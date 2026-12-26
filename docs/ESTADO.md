@@ -1,6 +1,6 @@
 # Estado
 
-26 de diciembre de 2026, 6:35 am.
+26 de diciembre de 2026, 10:00 am.
 
 | Pieza | Estado |
 | --- | --- |
@@ -11,19 +11,21 @@
 | Correcciones de Link, perfiles, laboratorio y emulador | Hechas y con pruebas (commit c42c4de) |
 | API: situación única y correcciones de la auditoría interna 1 | Hechas (ab197b3, ya en GitHub). `pnpm demo --sin-web --comprobar` arranca las tres casas con PostgreSQL |
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
-| Consola visual del emulador (`apps/consola`) | Hecha (cba47b3). http://127.0.0.1:8091, solo en local |
+| Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| En curso | Nada: pausa para reiniciar la Legion |
+| En curso | Rediseño: paneles editables e inicio del administrador. API: monitoreo como un equipo más y detalle único del sistema |
 
 ## La demo en marcha
 
 Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
 
-El prototipo del diseño nuevo que vio el dueño (primera entrega) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-1`.
+La copia está en el commit 9a8bb8c: consola nueva y API de la cuarta tanda, pero la app sigue con el diseño viejo.
+
+El prototipo del diseño nuevo (segunda entrega, con la ficha de cada sistema) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-2`. La primera entrega queda en `prototipo-1`. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
 
 - Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
-- Actualizar: en la copia, `git checkout <commit>`, `pnpm install` y volver a arrancar:
+- Actualizar: en la copia, `git checkout <commit>`, `pnpm install`, `pnpm --filter @electsun/consola montar` y volver a arrancar (`--sembrar` al final de `scripts/demo.ts` rehace los datos de ejemplo):
 
 ```sh
 D=~/.t3/worktrees/electsun-home/demo
