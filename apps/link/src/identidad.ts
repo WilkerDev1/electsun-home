@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { LinkId } from '@electsun/contratos'
 import { z } from 'zod'
@@ -26,4 +26,26 @@ export function cargarIdentidad(archivo: string): Identidad {
   const nueva = { linkId: `EL-${trozo()}-${trozo()}`, clave: randomBytes(32).toString('base64url'), codigo: String(randomInt(1_000_000)).padStart(6, '0') }
   guardarPrivado(archivo, nueva)
   return nueva
+}
+
+/** Cuándo arrancó un proceso: con el número solo no basta, porque Linux los reutiliza. */
+const arranque = (pid: number) => { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]!.split(' ')[19]! } catch { return '' } }
+
+/**
+ * Una sola copia por carpeta de datos: dos se quitarían la conexión una a otra y mezclarían la cola.
+ * Falso si ya hay otra en marcha. El turno de un proceso que murió no cuenta.
+ */
+export function tomarTurno(archivo: string): boolean {
+  mkdirSync(dirname(archivo), { recursive: true, mode: 0o700 })
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      writeFileSync(archivo, `${process.pid} ${arranque(process.pid)}`, { flag: 'wx', mode: 0o600 })
+      return true
+    } catch {
+      const [pid, desde] = readFileSync(archivo, 'utf8').split(' ')
+      if (desde && arranque(Number(pid)) === desde) return false
+      rmSync(archivo, { force: true })
+    }
+  }
+  return false
 }

@@ -1,4 +1,4 @@
-import { cargarPerfiles } from '@electsun/perfiles'
+import { cargarPerfiles, equiposPosibles } from '@electsun/perfiles'
 import type { Perfil } from '@electsun/contratos'
 import { describe, expect, it } from 'vitest'
 import { codificar, Imagen, repartir } from '../src/imagen.ts'
@@ -111,5 +111,53 @@ describe('codificación', () => {
     const m = repartir([t('baja', 1, 0.1), t('alta', 1, 6553.6)], 7000)
     expect(m.get('alta')).toBeCloseTo(6553.6)
     expect(m.get('baja')).toBeCloseTo(446.4)
+  })
+})
+
+/** Lo que dice el equipo, con el sentido que le da su perfil. */
+function dicho(p: Perfil, pl: Planta) {
+  const img = new Imagen(p, pl)
+  const crudo = (r: Perfil['registros'][number]) => Number(leerRegistro(r, img.leer(r.funcion, r.direccion, r.palabras)!))
+  const texto = (clave: string) => { const r = p.registros.find((x) => x.clave === clave); return r && r.enums![String(crudo(r))] }
+  const avisos = p.registros.filter((r) => /^(alarma|falla)\./.test(r.clave)).flatMap((r) => {
+    const n = crudo(r)
+    return r.bits ? Object.entries(r.bits).filter(([b]) => n & (1 << Number(b))).map(([, d]) => d) : r.porCodigo?.[n] ? [{ texto: r.enums![n]!, ...r.porCodigo[n] }] : []
+  })
+  return { estado: texto('inversor.estado'), detalle: texto('crudo.inversor.estadoDetalle'), avisos }
+}
+
+describe.each(PERFILES.map((p) => [p.id, p] as const))('apagón en %s', (id, p) => {
+  const cortar = (hora: number) => { const pl = planta(p, hora); pl.control.redCortada = true; pl.paso(1); pl.paso(1); return pl }
+
+  it('avisa de la calle, no de una avería, y el estado no es falla', () => {
+    for (const hora of [12, 20.5]) {
+      const pl = cortar(hora)
+      if (!pl.foto.encendido) continue
+      const x = dicho(p, pl)
+      // El WeCo no tiene aviso de «sin red»: se queja de la tensión baja. El «normal» del Deye no distingue el respaldo (lo resuelve el lector).
+      expect(x.avisos.map((a) => [a.clase, a.asunto])).toEqual([['red', id === 'weco-xt' ? 'voltaje_calle' : 'apagon']])
+      expect(x.estado).toMatch(p.tipoSistema === 'inyeccion' ? /^(espera|comprobando)$/ : id === 'deye' ? /^en_red$/ : /^(respaldo|aislado)$/)
+    }
+  })
+  it('sin apagón no hay aviso de la calle', () => expect(dicho(p, planta(p, 12)).avisos).toEqual([]))
+  it('de noche no dice que los paneles están entregando', () => {
+    if (id === 'weco-xt' || id.startsWith('luxpower')) expect(dicho(p, cortar(20.5)).detalle).toMatch(/batería/i)
+  })
+})
+
+// I13: con lo que el equipo dice de sí mismo, el perfil señala el inversor instalado en el catálogo.
+describe.each(['casa-hibrida', 'casa-inyeccion', 'casa-deye'])('catálogo en %s', (nombre) => {
+  it('el instalado está entre los posibles', () => {
+    const c = config(nombre)
+    const p = PERFILES.find((x) => x.id === c.perfil[0])!
+    const img = new Imagen(p, plantaEn(nombre, '2026-03-15', 12, { registros: c.registros }))
+    const leido = Object.fromEntries(p.registros.filter((r) => r.clave === 'identidad.tipoEquipo' || r.clave === 'identidad.potenciaNominal').map((r) => {
+      const x = leerRegistro(r, img.leer(r.funcion, r.direccion, r.palabras)!)!
+      return [r.clave, r.enums?.[String(x)] ?? x]
+    }))
+    const posibles = equiposPosibles(p, leido)
+    expect(posibles).toContain(c.inversor.catalogoId)
+    // Huawei y Deye dicen lo bastante para saber cuál es sin preguntar.
+    if (nombre !== 'casa-hibrida') expect(posibles).toEqual([c.inversor.catalogoId])
   })
 })

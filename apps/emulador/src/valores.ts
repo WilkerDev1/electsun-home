@@ -110,7 +110,7 @@ export function valores(p: Planta): Valores {
   pon('identidad.modelo', c.modelo)
   pon('identidad.descripcion', c.modelo)
   pon('identidad.firmware', c.firmware)
-  pon('identidad.potenciaNominal', p.nominal)
+  pon('identidad.potenciaNominal', p.asignada)
   pon('identidad.potenciaMaxima', p.nominal)
   pon('identidad.cadenas', c.mppts.length)
   pon('identidad.mppt', c.mppts.length)
@@ -119,14 +119,13 @@ export function valores(p: Planta): Valores {
   return v
 }
 
-/** Cómo reconocer cada alarma en los textos de un perfil. */
-export const TEXTO_ALARMA: Record<Alarma, RegExp> = {
+/** Cómo reconocer cada alarma en los textos de un perfil. El apagón no está: lo declara el propio perfil (`asunto`). */
+export const TEXTO_ALARMA: Record<Exclude<Alarma, 'red_ausente'>, RegExp> = {
   string_caido: /p[ée]rdida de string|string (perdido|desconectado)/i,
   aislamiento: /aislamiento/i,
   sobretemperatura: /sobretemperatura|temperatura del (disipador|radiador)|(disipador|igbt|inversor) (demasiado )?caliente/i,
   bms_sin_comunicacion: /comunicaci[oó]n con (el |la )?(bms|bater[ií]a)/i,
   panel_sucio: /panel(es)? suci/i,
-  red_ausente: /sin red|p[ée]rdida de (la )?red|red ausente|falta de red/i,
   bateria_baja: /baja tensi[oó]n de bater|bater[ií]a con baja|(capacidad de )?bater[ií]a baja/i,
   sobrecarga: /^sobrecarga$|sobrecarga (de|en) (la )?(salida|respaldo)/i,
 }
@@ -142,6 +141,14 @@ export function estadoLux(p: Planta): number {
   if (bat < -50) return f.inversorW > 0 ? 12 : 8
   if (bat > 50) return pv ? 20 : 16
   return pv ? 4 : 0
+}
+
+/** WeCo (Megarevo) sin red: aislado, y dice de dónde sale la energía. */
+export function estadoWeco(p: Planta): number | null {
+  const f = p.foto
+  if (p.estado.conectado || f.estado !== 'respaldo') return null
+  const pv = f.pvW > 30
+  return !pv ? 35 : (f.pila?.p ?? 0) > 50 ? 36 : 38
 }
 
 /** SUN2000: distingue esperar al sol, esperar a la red y las fases del arranque. */

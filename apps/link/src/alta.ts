@@ -8,6 +8,6 @@ export async function darDeAlta(api: string, claveAlta: string, i: Identidad, se
     })
     if (r.ok) return { ok: true, definitivo: true, motivo: '' }
     const { mensaje } = (await r.json().catch(() => ({}))) as { mensaje?: string }
-    return { ok: false, definitivo: r.status === 403 || r.status === 400, motivo: mensaje ?? `HTTP ${r.status}` }
+    return { ok: false, definitivo: [400, 401, 403, 409].includes(r.status), motivo: mensaje ?? `HTTP ${r.status}` }
   } catch (e) { return { ok: false, definitivo: false, motivo: (e as Error).message } }
 }

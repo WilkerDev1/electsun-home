@@ -13,3 +13,14 @@ export function cargarPerfiles(): Perfil[] {
     return r.data
   })
 }
+
+/**
+ * Ids del catálogo que puede ser un inversor, según lo que ha dicho de sí mismo. Vacío: no se sabe.
+ * Con uno solo se puede proponer al técnico; con varios, solo comprobar que el instalado está entre ellos.
+ */
+export function equiposPosibles(p: Perfil, valores: Readonly<Record<string, number | string | null | undefined>>): string[] {
+  const tipo = valores['identidad.tipoEquipo'], potencia = valores['identidad.potenciaNominal']
+  return p.catalogo
+    .filter((e) => (!e.tipo || typeof tipo !== 'string' || e.tipo === tipo) && (!e.potenciaW || typeof potencia !== 'number' || Math.abs(potencia - e.potenciaW) < 50))
+    .map((e) => e.id)
+}

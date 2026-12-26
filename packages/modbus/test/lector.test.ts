@@ -36,7 +36,7 @@ describe('decodificar', () => {
   })
   it('alarmas por bit y por código', () => {
     const r = reg('falla.1', 0, { tipo: 'bits', bits: { 3: { codigo: 'E3', texto: 'Aislamiento', gravedad: 'critica' } } })
-    expect(avisosDe(r, [0b1000])).toEqual([{ codigo: 'E3', texto: 'Aislamiento', gravedad: 'critica', tipo: 'falla' }])
+    expect(avisosDe(r, [0b1000])).toEqual([{ codigo: 'E3', texto: 'Aislamiento', gravedad: 'critica', clase: 'equipo', asunto: 'otro', tipo: 'falla', registro: 'falla.1' }])
     expect(avisosDe(r, [0b10])).toMatchObject([{ codigo: 'falla.1.b1' }])
     expect(avisosDe(reg('alarma.codigo', 0, { enums: { 0: 'Sin alarma', 5: 'Ventilador' } }), [5])).toMatchObject([{ texto: 'Ventilador' }])
     expect(avisosDe(r, [0])).toEqual([])
@@ -123,5 +123,34 @@ describe('búsqueda', () => {
       perfiles: [a, b], conocida: { ajustes: { baudios: 19200, paridad: 'N', bitsParada: 1 }, id: 5, dialecto: 'rtu' },
     })
     expect(r).toMatchObject({ probadas: 1, hallazgo: { id: 5 } })
+  })
+})
+
+describe('avisos: el sentido sale del perfil, no del texto', () => {
+  const codigo = (clave: string, x: object = {}) => reg(clave, 0, x)
+  it('por bit y por código llevan clase, asunto y registro', () => {
+    const bits = reg('falla.1', 0, { tipo: 'bits', bits: { 0: { codigo: 'F35', texto: 'Sin red', gravedad: 'aviso', clase: 'red', asunto: 'apagon' } } })
+    expect(avisosDe(bits, [1])).toMatchObject([{ clase: 'red', asunto: 'apagon', registro: 'falla.1' }])
+    const r = codigo('falla.codigo', { enums: { 7: 'Voltaje fuera', 8: 'Ventilador', 9: 'Sin falla' }, porCodigo: { 7: { clase: 'red', asunto: 'voltaje_calle' } } })
+    expect(avisosDe(r, [7])).toMatchObject([{ clase: 'red', asunto: 'voltaje_calle', gravedad: 'aviso' }])
+    expect(avisosDe(r, [8])).toMatchObject([{ clase: 'equipo', asunto: 'otro', gravedad: 'critica' }])
+  })
+  it('lo sin documentar de la batería es de la batería', () => {
+    expect(avisosDe(codigo('alarma.bms.proteccion', { tipo: 'bits' }), [0]).length).toBe(0)
+    expect(avisosDe(codigo('alarma.bms.proteccion', { tipo: 'bits', bits: {} }), [1])).toMatchObject([{ clase: 'bateria', asunto: 'otro' }])
+  })
+  it('«sin alarma» es un cero, nunca un texto que parezca un aviso', () => {
+    const r = codigo('alarma.bms.aviso', { enums: { 1: 'Celda alta' } })
+    expect(decodificar(r, [0])).toEqual({ ok: true, valor: 0 })
+    expect(decodificar(r, [1])).toEqual({ ok: true, valor: 'Celda alta' })
+    expect(decodificar(codigo('falla.codigo', { enums: { 3: 'Sin falla' } }), [3])).toEqual({ ok: true, valor: 0 })
+  })
+})
+
+describe('respaldo', () => {
+  const registros = [reg('inversor.estado', 0, { enums: { 2: 'en_red' } }), reg('red.tension', 1, { escala: 0.1 })]
+  it.each([[0, 'respaldo'], [1200, 'en_red']])('un «normal» con la calle a %i décimas de voltio es %s', async (w, estado) => {
+    const { l } = await lector({ registros: { 4: { 0: 2, 1: w } } }, { registros })
+    expect((await l.leer('rapida')).valores['inversor.estado']).toBe(estado)
   })
 })

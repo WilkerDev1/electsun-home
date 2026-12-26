@@ -512,8 +512,134 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
-                      "frase": {
-                        "type": "string"
+                      "situacion": {
+                        "type": "object",
+                        "properties": {
+                          "frase": {
+                            "type": "string"
+                          },
+                          "tono": {
+                            "type": "string",
+                            "enum": [
+                              "bien",
+                              "aviso",
+                              "urgente",
+                              "sin_datos"
+                            ]
+                          },
+                          "calle": {
+                            "type": "string",
+                            "enum": [
+                              "con_luz",
+                              "sin_luz",
+                              "sin_dato",
+                              "no_tiene"
+                            ]
+                          },
+                          "casa": {
+                            "type": "string",
+                            "enum": [
+                              "encendida",
+                              "apagada",
+                              "sin_dato"
+                            ]
+                          },
+                          "fuentes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "sol",
+                                "bateria",
+                                "calle",
+                                "generador"
+                              ]
+                            }
+                          },
+                          "bateria": {
+                            "type": "string",
+                            "enum": [
+                              "cargando",
+                              "en_uso",
+                              "en_reposo",
+                              "sin_dato",
+                              "no_tiene"
+                            ]
+                          },
+                          "autonomiaMin": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nubosidad": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "alertaId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "frase",
+                          "tono",
+                          "calle",
+                          "casa",
+                          "fuentes",
+                          "bateria",
+                          "autonomiaMin",
+                          "nubosidad",
+                          "alertaId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "averiado": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "motivo": {
+                                "type": "string"
+                              },
+                              "desde": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "motivo",
+                              "desde"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "monitoreo": {
                         "anyOf": [
@@ -595,7 +721,8 @@
                       "potenciaKwp",
                       "salud",
                       "alertasActivas",
-                      "frase",
+                      "situacion",
+                      "averiado",
                       "monitoreo",
                       "cliente"
                     ],
@@ -923,8 +1050,134 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
-                        "frase": {
-                          "type": "string"
+                        "situacion": {
+                          "type": "object",
+                          "properties": {
+                            "frase": {
+                              "type": "string"
+                            },
+                            "tono": {
+                              "type": "string",
+                              "enum": [
+                                "bien",
+                                "aviso",
+                                "urgente",
+                                "sin_datos"
+                              ]
+                            },
+                            "calle": {
+                              "type": "string",
+                              "enum": [
+                                "con_luz",
+                                "sin_luz",
+                                "sin_dato",
+                                "no_tiene"
+                              ]
+                            },
+                            "casa": {
+                              "type": "string",
+                              "enum": [
+                                "encendida",
+                                "apagada",
+                                "sin_dato"
+                              ]
+                            },
+                            "fuentes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "sol",
+                                  "bateria",
+                                  "calle",
+                                  "generador"
+                                ]
+                              }
+                            },
+                            "bateria": {
+                              "type": "string",
+                              "enum": [
+                                "cargando",
+                                "en_uso",
+                                "en_reposo",
+                                "sin_dato",
+                                "no_tiene"
+                              ]
+                            },
+                            "autonomiaMin": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "nubosidad": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "alertaId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "frase",
+                            "tono",
+                            "calle",
+                            "casa",
+                            "fuentes",
+                            "bateria",
+                            "autonomiaMin",
+                            "nubosidad",
+                            "alertaId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "averiado": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "motivo": {
+                                  "type": "string"
+                                },
+                                "desde": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "motivo",
+                                "desde"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "monitoreo": {
                           "anyOf": [
@@ -1261,7 +1514,8 @@
                         "potenciaKwp",
                         "salud",
                         "alertasActivas",
-                        "frase",
+                        "situacion",
+                        "averiado",
                         "monitoreo",
                         "cliente",
                         "zonaHoraria",
@@ -1729,8 +1983,134 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "frase": {
-                      "type": "string"
+                    "situacion": {
+                      "type": "object",
+                      "properties": {
+                        "frase": {
+                          "type": "string"
+                        },
+                        "tono": {
+                          "type": "string",
+                          "enum": [
+                            "bien",
+                            "aviso",
+                            "urgente",
+                            "sin_datos"
+                          ]
+                        },
+                        "calle": {
+                          "type": "string",
+                          "enum": [
+                            "con_luz",
+                            "sin_luz",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "casa": {
+                          "type": "string",
+                          "enum": [
+                            "encendida",
+                            "apagada",
+                            "sin_dato"
+                          ]
+                        },
+                        "fuentes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "sol",
+                              "bateria",
+                              "calle",
+                              "generador"
+                            ]
+                          }
+                        },
+                        "bateria": {
+                          "type": "string",
+                          "enum": [
+                            "cargando",
+                            "en_uso",
+                            "en_reposo",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "autonomiaMin": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nubosidad": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "alertaId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "frase",
+                        "tono",
+                        "calle",
+                        "casa",
+                        "fuentes",
+                        "bateria",
+                        "autonomiaMin",
+                        "nubosidad",
+                        "alertaId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "averiado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "motivo",
+                            "desde"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "monitoreo": {
                       "anyOf": [
@@ -2067,7 +2447,8 @@
                     "potenciaKwp",
                     "salud",
                     "alertasActivas",
-                    "frase",
+                    "situacion",
+                    "averiado",
                     "monitoreo",
                     "cliente",
                     "zonaHoraria",
@@ -2229,8 +2610,134 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "frase": {
-                      "type": "string"
+                    "situacion": {
+                      "type": "object",
+                      "properties": {
+                        "frase": {
+                          "type": "string"
+                        },
+                        "tono": {
+                          "type": "string",
+                          "enum": [
+                            "bien",
+                            "aviso",
+                            "urgente",
+                            "sin_datos"
+                          ]
+                        },
+                        "calle": {
+                          "type": "string",
+                          "enum": [
+                            "con_luz",
+                            "sin_luz",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "casa": {
+                          "type": "string",
+                          "enum": [
+                            "encendida",
+                            "apagada",
+                            "sin_dato"
+                          ]
+                        },
+                        "fuentes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "sol",
+                              "bateria",
+                              "calle",
+                              "generador"
+                            ]
+                          }
+                        },
+                        "bateria": {
+                          "type": "string",
+                          "enum": [
+                            "cargando",
+                            "en_uso",
+                            "en_reposo",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "autonomiaMin": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nubosidad": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "alertaId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "frase",
+                        "tono",
+                        "calle",
+                        "casa",
+                        "fuentes",
+                        "bateria",
+                        "autonomiaMin",
+                        "nubosidad",
+                        "alertaId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "averiado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "motivo",
+                            "desde"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "monitoreo": {
                       "anyOf": [
@@ -2312,7 +2819,367 @@
                     "potenciaKwp",
                     "salud",
                     "alertasActivas",
-                    "frase",
+                    "situacion",
+                    "averiado",
+                    "monitoreo",
+                    "cliente"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sistemas/{id}/averia": {
+      "put": {
+        "operationId": "marcarAveria",
+        "summary": "Marcar o quitar «averiado», con motivo",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "averiado": {
+                    "type": "boolean"
+                  },
+                  "motivo": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "averiado"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "inyeccion",
+                        "hibrido",
+                        "aislado"
+                      ]
+                    },
+                    "escena": {
+                      "type": "string",
+                      "enum": [
+                        "casa",
+                        "villa",
+                        "edificio",
+                        "comercio",
+                        "fabrica",
+                        "finca"
+                      ]
+                    },
+                    "sector": {
+                      "type": "string"
+                    },
+                    "potenciaKwp": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "salud": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "alertasActivas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "situacion": {
+                      "type": "object",
+                      "properties": {
+                        "frase": {
+                          "type": "string"
+                        },
+                        "tono": {
+                          "type": "string",
+                          "enum": [
+                            "bien",
+                            "aviso",
+                            "urgente",
+                            "sin_datos"
+                          ]
+                        },
+                        "calle": {
+                          "type": "string",
+                          "enum": [
+                            "con_luz",
+                            "sin_luz",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "casa": {
+                          "type": "string",
+                          "enum": [
+                            "encendida",
+                            "apagada",
+                            "sin_dato"
+                          ]
+                        },
+                        "fuentes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "sol",
+                              "bateria",
+                              "calle",
+                              "generador"
+                            ]
+                          }
+                        },
+                        "bateria": {
+                          "type": "string",
+                          "enum": [
+                            "cargando",
+                            "en_uso",
+                            "en_reposo",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "autonomiaMin": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nubosidad": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "alertaId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "frase",
+                        "tono",
+                        "calle",
+                        "casa",
+                        "fuentes",
+                        "bateria",
+                        "autonomiaMin",
+                        "nubosidad",
+                        "alertaId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "averiado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "motivo",
+                            "desde"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monitoreo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "linkId": {
+                              "type": "string",
+                              "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                            },
+                            "enLinea": {
+                              "type": "boolean"
+                            },
+                            "origen": {
+                              "type": "string",
+                              "enum": [
+                                "real",
+                                "emulado",
+                                "grabado"
+                              ]
+                            },
+                            "metodo": {
+                              "type": "string",
+                              "enum": [
+                                "qr",
+                                "usb",
+                                "wifi",
+                                "bluetooth",
+                                "manual"
+                              ]
+                            },
+                            "inversorDetectado": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "ultimaLectura": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "linkId",
+                            "enLinea",
+                            "origen",
+                            "metodo",
+                            "inversorDetectado",
+                            "ultimaLectura"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre",
+                    "tipo",
+                    "escena",
+                    "sector",
+                    "potenciaKwp",
+                    "salud",
+                    "alertasActivas",
+                    "situacion",
+                    "averiado",
                     "monitoreo",
                     "cliente"
                   ],
@@ -2556,6 +3423,21 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "origen": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "emulado",
+                            "grabado"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "unidad": {
                       "type": "string",
                       "enum": [
@@ -2601,6 +3483,65 @@
                             "type": [
                               "number",
                               "null"
+                            ]
+                          },
+                          "situacion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "frase": {
+                                    "type": "string"
+                                  },
+                                  "tono": {
+                                    "type": "string",
+                                    "enum": [
+                                      "bien",
+                                      "aviso",
+                                      "urgente",
+                                      "sin_datos"
+                                    ]
+                                  },
+                                  "calle": {
+                                    "type": "string",
+                                    "enum": [
+                                      "con_luz",
+                                      "sin_luz",
+                                      "sin_dato",
+                                      "no_tiene"
+                                    ]
+                                  },
+                                  "casa": {
+                                    "type": "string",
+                                    "enum": [
+                                      "encendida",
+                                      "apagada",
+                                      "sin_dato"
+                                    ]
+                                  },
+                                  "bateria": {
+                                    "type": "string",
+                                    "enum": [
+                                      "cargando",
+                                      "en_uso",
+                                      "en_reposo",
+                                      "sin_dato",
+                                      "no_tiene"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "frase",
+                                  "tono",
+                                  "calle",
+                                  "casa",
+                                  "bateria"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           }
                         },
@@ -2716,6 +3657,7 @@
                     "periodo",
                     "desde",
                     "hasta",
+                    "origen",
                     "unidad",
                     "puntos",
                     "totales",
@@ -3031,6 +3973,22 @@
                       "codigo": {
                         "type": "string"
                       },
+                      "asunto": {
+                        "type": "string",
+                        "enum": [
+                          "apagon",
+                          "voltaje_calle",
+                          "sin_conexion",
+                          "bateria_baja",
+                          "bateria_caliente",
+                          "bateria_sin_lectura",
+                          "inversor_caliente",
+                          "falla_equipo",
+                          "aviso_equipo",
+                          "garantia",
+                          "contrato"
+                        ]
+                      },
                       "gravedad": {
                         "type": "string",
                         "enum": [
@@ -3082,6 +4040,7 @@
                     "required": [
                       "id",
                       "codigo",
+                      "asunto",
                       "gravedad",
                       "titulo",
                       "detalle",
@@ -3242,6 +4201,53 @@
                           "null"
                         ]
                       },
+                      "contacto": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "nombre": {
+                                "type": "string"
+                              },
+                              "telefono": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "direccion": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "latitud": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "longitud": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "nombre",
+                              "telefono",
+                              "direccion",
+                              "latitud",
+                              "longitud"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "motivo": {
                         "type": [
                           "string",
@@ -3303,6 +4309,7 @@
                       "resumen",
                       "salud",
                       "portada",
+                      "contacto",
                       "motivo",
                       "alertaId",
                       "solicitudId",
@@ -3506,6 +4513,53 @@
                         "null"
                       ]
                     },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "motivo": {
                       "type": [
                         "string",
@@ -3567,6 +4621,7 @@
                     "resumen",
                     "salud",
                     "portada",
+                    "contacto",
                     "motivo",
                     "alertaId",
                     "solicitudId",
@@ -3720,6 +4775,53 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "motivo": {
@@ -3893,6 +4995,40 @@
                                         ]
                                       }
                                     },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "fallaCon": {
                                       "type": "array",
                                       "items": {
@@ -4015,6 +5151,12 @@
                           },
                           "sha256": {
                             "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -4023,7 +5165,8 @@
                           "tipo",
                           "rotulo",
                           "tomada",
-                          "sha256"
+                          "sha256",
+                          "campo"
                         ],
                         "additionalProperties": false
                       }
@@ -4109,6 +5252,12 @@
                                 },
                                 "sha256": {
                                   "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -4117,7 +5266,8 @@
                                 "tipo",
                                 "rotulo",
                                 "tomada",
-                                "sha256"
+                                "sha256",
+                                "campo"
                               ],
                               "additionalProperties": false
                             }
@@ -4189,6 +5339,83 @@
                         }
                       ]
                     },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "proxima": {
                       "anyOf": [
                         {
@@ -4215,6 +5442,7 @@
                     "resumen",
                     "salud",
                     "portada",
+                    "contacto",
                     "motivo",
                     "alertaId",
                     "solicitudId",
@@ -4225,6 +5453,7 @@
                     "fotos",
                     "hallazgos",
                     "lecturaInversor",
+                    "cambios",
                     "proxima"
                   ],
                   "additionalProperties": false
@@ -4368,6 +5597,53 @@
                           "null"
                         ]
                       },
+                      "contacto": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "nombre": {
+                                "type": "string"
+                              },
+                              "telefono": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "direccion": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "latitud": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "longitud": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "nombre",
+                              "telefono",
+                              "direccion",
+                              "latitud",
+                              "longitud"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "motivo": {
                         "type": [
                           "string",
@@ -4429,6 +5705,7 @@
                       "resumen",
                       "salud",
                       "portada",
+                      "contacto",
                       "motivo",
                       "alertaId",
                       "solicitudId",
@@ -4585,6 +5862,53 @@
                         "null"
                       ]
                     },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "motivo": {
                       "type": [
                         "string",
@@ -4756,6 +6080,40 @@
                                         ]
                                       }
                                     },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "fallaCon": {
                                       "type": "array",
                                       "items": {
@@ -4878,6 +6236,12 @@
                           },
                           "sha256": {
                             "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -4886,7 +6250,8 @@
                           "tipo",
                           "rotulo",
                           "tomada",
-                          "sha256"
+                          "sha256",
+                          "campo"
                         ],
                         "additionalProperties": false
                       }
@@ -4972,6 +6337,12 @@
                                 },
                                 "sha256": {
                                   "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -4980,7 +6351,8 @@
                                 "tipo",
                                 "rotulo",
                                 "tomada",
-                                "sha256"
+                                "sha256",
+                                "campo"
                               ],
                               "additionalProperties": false
                             }
@@ -5052,6 +6424,83 @@
                         }
                       ]
                     },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "proxima": {
                       "anyOf": [
                         {
@@ -5078,6 +6527,7 @@
                     "resumen",
                     "salud",
                     "portada",
+                    "contacto",
                     "motivo",
                     "alertaId",
                     "solicitudId",
@@ -5088,6 +6538,7 @@
                     "fotos",
                     "hallazgos",
                     "lecturaInversor",
+                    "cambios",
                     "proxima"
                   ],
                   "additionalProperties": false
@@ -5290,6 +6741,53 @@
                         "null"
                       ]
                     },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "motivo": {
                       "type": [
                         "string",
@@ -5461,6 +6959,40 @@
                                         ]
                                       }
                                     },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "fallaCon": {
                                       "type": "array",
                                       "items": {
@@ -5583,6 +7115,12 @@
                           },
                           "sha256": {
                             "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -5591,7 +7129,8 @@
                           "tipo",
                           "rotulo",
                           "tomada",
-                          "sha256"
+                          "sha256",
+                          "campo"
                         ],
                         "additionalProperties": false
                       }
@@ -5677,6 +7216,12 @@
                                 },
                                 "sha256": {
                                   "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -5685,7 +7230,8 @@
                                 "tipo",
                                 "rotulo",
                                 "tomada",
-                                "sha256"
+                                "sha256",
+                                "campo"
                               ],
                               "additionalProperties": false
                             }
@@ -5757,6 +7303,83 @@
                         }
                       ]
                     },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "proxima": {
                       "anyOf": [
                         {
@@ -5783,6 +7406,7 @@
                     "resumen",
                     "salud",
                     "portada",
+                    "contacto",
                     "motivo",
                     "alertaId",
                     "solicitudId",
@@ -5793,6 +7417,7 @@
                     "fotos",
                     "hallazgos",
                     "lecturaInversor",
+                    "cambios",
                     "proxima"
                   ],
                   "additionalProperties": false
@@ -5848,7 +7473,7 @@
     "/visitas/{id}/fotos": {
       "post": {
         "operationId": "subirFoto",
-        "summary": "Subir foto (multipart: archivo, tipo, rotulo, campo). Se borra la ubicación",
+        "summary": "Subir foto (multipart: archivo, tipo, rotulo, campo, clienteId). Repetir el mismo clienteId devuelve la foto ya guardada. Se borra la ubicación",
         "description": "Roles: tecnico, administrador",
         "parameters": [
           {
@@ -5896,6 +7521,12 @@
                     },
                     "sha256": {
                       "type": "string"
+                    },
+                    "campo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -5904,9 +7535,82 @@
                     "tipo",
                     "rotulo",
                     "tomada",
-                    "sha256"
+                    "sha256",
+                    "campo"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fotos/{id}": {
+      "delete": {
+        "operationId": "borrarFoto",
+        "summary": "Quitar una foto de una visita en curso",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
                 }
               }
             }
@@ -6008,6 +7712,11 @@
                   },
                   "descripcion": {
                     "type": "string"
+                  },
+                  "clienteId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -6105,6 +7814,12 @@
                           },
                           "sha256": {
                             "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -6113,7 +7828,8 @@
                           "tipo",
                           "rotulo",
                           "tomada",
-                          "sha256"
+                          "sha256",
+                          "campo"
                         ],
                         "additionalProperties": false
                       }
@@ -6277,6 +7993,53 @@
                         "null"
                       ]
                     },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "motivo": {
                       "type": [
                         "string",
@@ -6448,6 +8211,40 @@
                                         ]
                                       }
                                     },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "fallaCon": {
                                       "type": "array",
                                       "items": {
@@ -6570,6 +8367,12 @@
                           },
                           "sha256": {
                             "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -6578,7 +8381,8 @@
                           "tipo",
                           "rotulo",
                           "tomada",
-                          "sha256"
+                          "sha256",
+                          "campo"
                         ],
                         "additionalProperties": false
                       }
@@ -6664,6 +8468,12 @@
                                 },
                                 "sha256": {
                                   "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -6672,7 +8482,8 @@
                                 "tipo",
                                 "rotulo",
                                 "tomada",
-                                "sha256"
+                                "sha256",
+                                "campo"
                               ],
                               "additionalProperties": false
                             }
@@ -6744,6 +8555,83 @@
                         }
                       ]
                     },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "proxima": {
                       "anyOf": [
                         {
@@ -6770,6 +8658,7 @@
                     "resumen",
                     "salud",
                     "portada",
+                    "contacto",
                     "motivo",
                     "alertaId",
                     "solicitudId",
@@ -6780,6 +8669,912 @@
                     "fotos",
                     "hallazgos",
                     "lecturaInversor",
+                    "cambios",
+                    "proxima"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visitas/{id}/cambios": {
+      "put": {
+        "operationId": "guardarCambios",
+        "summary": "Equipos agregados, reemplazados o retirados. Se aplican al cerrar",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "accion": {
+                      "type": "string",
+                      "enum": [
+                        "agregado",
+                        "reemplazado",
+                        "retirado"
+                      ]
+                    },
+                    "equipoId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "catalogoId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cantidad": {
+                      "default": 1,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 500
+                    },
+                    "serie": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "nota": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accion",
+                    "equipoId",
+                    "catalogoId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "sistemaId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "sistema": {
+                      "type": "string"
+                    },
+                    "sector": {
+                      "type": "string"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "puesta_en_marcha",
+                        "preventiva",
+                        "correctiva"
+                      ]
+                    },
+                    "estado": {
+                      "type": "string",
+                      "enum": [
+                        "programada",
+                        "en_curso",
+                        "pendiente_validacion",
+                        "cerrada",
+                        "cancelada"
+                      ]
+                    },
+                    "programada": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "cerrada": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tecnico": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "resumen": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "salud": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "portada": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "motivo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alertaId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "solicitudId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hallazgoId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "avance": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "plantilla": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "titulo": {
+                          "type": "string"
+                        },
+                        "pasos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "titulo": {
+                                "type": "string"
+                              },
+                              "ayuda": {
+                                "type": "string"
+                              },
+                              "aplicaA": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "inyeccion",
+                                    "hibrido",
+                                    "aislado"
+                                  ]
+                                }
+                              },
+                              "campos": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "etiqueta": {
+                                      "type": "string"
+                                    },
+                                    "ayuda": {
+                                      "type": "string"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "si_no",
+                                        "numero",
+                                        "opcion",
+                                        "texto",
+                                        "foto",
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
+                                      ]
+                                    },
+                                    "unidad": {
+                                      "type": "string"
+                                    },
+                                    "min": {
+                                      "type": "number"
+                                    },
+                                    "max": {
+                                      "type": "number"
+                                    },
+                                    "opciones": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "string"
+                                          },
+                                          "etiqueta": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "etiqueta"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "minimo": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "metrica": {
+                                      "type": "string"
+                                    },
+                                    "obligatorio": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "siFalla": {
+                                      "default": [],
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "hallazgo",
+                                          "foto",
+                                          "nota"
+                                        ]
+                                      }
+                                    },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "fallaCon": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "siCampo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "campo": {
+                                          "type": "string"
+                                        },
+                                        "valores": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "campo",
+                                        "valores"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "etiqueta",
+                                    "tipo",
+                                    "obligatorio",
+                                    "siFalla"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "titulo",
+                              "aplicaA",
+                              "campos"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "titulo",
+                        "pasos"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "respuestas": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fotos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "antes",
+                              "despues",
+                              "danio",
+                              "otro"
+                            ]
+                          },
+                          "rotulo": {
+                            "type": "string"
+                          },
+                          "tomada": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "url",
+                          "tipo",
+                          "rotulo",
+                          "tomada",
+                          "sha256",
+                          "campo"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "hallazgos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "averia",
+                              "suciedad",
+                              "sombra",
+                              "aves",
+                              "danio_fisico",
+                              "monitoreo",
+                              "inversor",
+                              "bateria",
+                              "mejora",
+                              "expansion",
+                              "otro"
+                            ]
+                          },
+                          "severidad": {
+                            "type": "string",
+                            "enum": [
+                              "baja",
+                              "media",
+                              "alta"
+                            ]
+                          },
+                          "titulo": {
+                            "type": "string"
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "abierto",
+                              "en_cotizacion",
+                              "resuelto",
+                              "descartado"
+                            ]
+                          },
+                          "fotos": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "antes",
+                                    "despues",
+                                    "danio",
+                                    "otro"
+                                  ]
+                                },
+                                "rotulo": {
+                                  "type": "string"
+                                },
+                                "tomada": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "sha256": {
+                                  "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "url",
+                                "tipo",
+                                "rotulo",
+                                "tomada",
+                                "sha256",
+                                "campo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tipo",
+                          "severidad",
+                          "titulo",
+                          "descripcion",
+                          "estado",
+                          "fotos"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "lecturaInversor": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ts": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "origen": {
+                              "type": "string",
+                              "enum": [
+                                "real",
+                                "emulado",
+                                "grabado"
+                              ]
+                            },
+                            "valores": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "number",
+                                  "string"
+                                ]
+                              }
+                            },
+                            "fallidas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "antigua": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "ts",
+                            "origen",
+                            "valores",
+                            "fallidas",
+                            "antigua"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "proxima": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sistemaId",
+                    "sistema",
+                    "sector",
+                    "tipo",
+                    "estado",
+                    "programada",
+                    "cerrada",
+                    "tecnico",
+                    "resumen",
+                    "salud",
+                    "portada",
+                    "contacto",
+                    "motivo",
+                    "alertaId",
+                    "solicitudId",
+                    "hallazgoId",
+                    "avance",
+                    "plantilla",
+                    "respuestas",
+                    "fotos",
+                    "hallazgos",
+                    "lecturaInversor",
+                    "cambios",
                     "proxima"
                   ],
                   "additionalProperties": false
@@ -6971,6 +9766,53 @@
                         "null"
                       ]
                     },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "motivo": {
                       "type": [
                         "string",
@@ -7142,6 +9984,40 @@
                                         ]
                                       }
                                     },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "fallaCon": {
                                       "type": "array",
                                       "items": {
@@ -7264,6 +10140,12 @@
                           },
                           "sha256": {
                             "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -7272,7 +10154,8 @@
                           "tipo",
                           "rotulo",
                           "tomada",
-                          "sha256"
+                          "sha256",
+                          "campo"
                         ],
                         "additionalProperties": false
                       }
@@ -7358,6 +10241,12 @@
                                 },
                                 "sha256": {
                                   "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -7366,7 +10255,8 @@
                                 "tipo",
                                 "rotulo",
                                 "tomada",
-                                "sha256"
+                                "sha256",
+                                "campo"
                               ],
                               "additionalProperties": false
                             }
@@ -7438,6 +10328,83 @@
                         }
                       ]
                     },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "proxima": {
                       "anyOf": [
                         {
@@ -7464,6 +10431,7 @@
                     "resumen",
                     "salud",
                     "portada",
+                    "contacto",
                     "motivo",
                     "alertaId",
                     "solicitudId",
@@ -7474,6 +10442,7 @@
                     "fotos",
                     "hallazgos",
                     "lecturaInversor",
+                    "cambios",
                     "proxima"
                   ],
                   "additionalProperties": false
@@ -9788,8 +12757,134 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "frase": {
-                      "type": "string"
+                    "situacion": {
+                      "type": "object",
+                      "properties": {
+                        "frase": {
+                          "type": "string"
+                        },
+                        "tono": {
+                          "type": "string",
+                          "enum": [
+                            "bien",
+                            "aviso",
+                            "urgente",
+                            "sin_datos"
+                          ]
+                        },
+                        "calle": {
+                          "type": "string",
+                          "enum": [
+                            "con_luz",
+                            "sin_luz",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "casa": {
+                          "type": "string",
+                          "enum": [
+                            "encendida",
+                            "apagada",
+                            "sin_dato"
+                          ]
+                        },
+                        "fuentes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "sol",
+                              "bateria",
+                              "calle",
+                              "generador"
+                            ]
+                          }
+                        },
+                        "bateria": {
+                          "type": "string",
+                          "enum": [
+                            "cargando",
+                            "en_uso",
+                            "en_reposo",
+                            "sin_dato",
+                            "no_tiene"
+                          ]
+                        },
+                        "autonomiaMin": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nubosidad": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "alertaId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "frase",
+                        "tono",
+                        "calle",
+                        "casa",
+                        "fuentes",
+                        "bateria",
+                        "autonomiaMin",
+                        "nubosidad",
+                        "alertaId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "averiado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "motivo",
+                            "desde"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "monitoreo": {
                       "anyOf": [
@@ -10126,7 +13221,8 @@
                     "potenciaKwp",
                     "salud",
                     "alertasActivas",
-                    "frase",
+                    "situacion",
+                    "averiado",
                     "monitoreo",
                     "cliente",
                     "zonaHoraria",

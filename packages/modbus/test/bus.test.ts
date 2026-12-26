@@ -167,6 +167,24 @@ describe('volcado', () => {
     expect(Object.keys(v.registros[3]!)).toEqual(expect.arrayContaining(primero.map((b) => String(b.direccion))))
     expect(e.peticiones.length).toBeLessThan(120)
   })
+  it('una función que el equipo no admite se pregunta una vez, no registro a registro', async () => {
+    const { m, e } = await maestro({ registros, funciones: [3] })
+    const v = await volcar(m, nuevo(), [{ funcion: 4, desde: 0, hasta: 319 }, { funcion: 3, desde: 0, hasta: 39 }, { funcion: 4, desde: 1000, hasta: 1099 }], { maxRegistros: 40 })
+    expect(e.peticiones.filter((p) => p.funcion === 4)).toHaveLength(1)
+    expect(Object.keys(v.registros[3]!)).toHaveLength(40)
+    expect(v.huecos.filter((h) => h.funcion === 4).map((h) => [h.desde, h.hasta])).toEqual([[0, 319], [1000, 1099]])
+  })
+  it('con prisa, una zona muda se abandona pronto y sin repetir preguntas', async () => {
+    const zonas = [{ funcion: 4 as const, desde: 5000, hasta: 5319 }]
+    const contar = async (o: object) => {
+      const { m, e } = await maestro({ registros, huecos: 'silencio' }, { esperaMs: 5 })
+      const v = await volcar(m, nuevo(), zonas, { maxRegistros: 40, ...o })
+      expect(v.huecos.at(-1)).toMatchObject({ hasta: 5319 })
+      return e.peticiones.length
+    }
+    expect(await contar({ prisa: true })).toBeLessThanOrEqual(6)
+    expect(await contar({})).toBeGreaterThanOrEqual(12)
+  })
   it('un corte conserva lo leído', async () => {
     const { m } = await maestro({ registros })
     const v = nuevo(), corte = new AbortController()

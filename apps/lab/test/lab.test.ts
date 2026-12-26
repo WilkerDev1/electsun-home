@@ -16,7 +16,7 @@ describe('laboratorio de punta a punta por un puerto serie virtual', () => {
     expect(r.codigo).toBe(0)
     expect(r.out).toMatch(/Bus en silencio/)
     expect(r.out).toMatch(/Contesta a 9600 8N1, ID 1/)
-    expect(r.out).toMatch(/Deye SG03LP1.*puntos/)
+    expect(r.out).toMatch(/Es un Deye SG03LP1/)
     expect(r.out).toMatch(/Carga de la batería\s+78 %/)
     expect(readdirSync(b.sesion()).sort()).toEqual(['bus.jsonl', 'cambios.jsonl', 'identificacion.json', 'lectura.json', 'resumen.txt', 'vigilancia.json', 'volcado.json'])
     expect(JSON.parse(readFileSync(join(b.sesion(), 'volcado.json'), 'utf8'))).toMatchObject({ completo: true, perfil: 'deye', registros: { 3: { 184: 78 } } })

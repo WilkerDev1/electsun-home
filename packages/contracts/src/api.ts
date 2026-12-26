@@ -65,6 +65,28 @@ export const Monitoreo = z.strictObject({
   ultimaLectura: ts.nullable(),
 })
 
+/**
+ * Qué está pasando, decidido UNA vez en el servidor. La frase, las alertas, la salud, las cifras y la casa 3D salen de aquí;
+ * ninguna pantalla lo deduce por su cuenta, así no pueden contradecirse.
+ */
+export const Situacion = z.strictObject({
+  /** El titular. Si hay algo urgente, habla de eso y no de lo bien que va el sol. */
+  frase: z.string(),
+  tono: z.enum(['bien', 'aviso', 'urgente', 'sin_datos']),
+  calle: z.enum(['con_luz', 'sin_luz', 'sin_dato', 'no_tiene']),
+  /** Si la casa tiene energía. En un apagón sin batería está apagada: ni «0 W» ni luces encendidas. */
+  casa: z.enum(['encendida', 'apagada', 'sin_dato']),
+  /** De dónde sale la energía, de más a menos. */
+  fuentes: z.array(z.enum(['sol', 'bateria', 'calle', 'generador'])),
+  bateria: z.enum(['cargando', 'en_uso', 'en_reposo', 'sin_dato', 'no_tiene']),
+  /** Estimación con el consumo actual y la capacidad utilizable. Nulo si no se puede estimar. */
+  autonomiaMin: z.int().min(0).nullable(),
+  /** 0 despejado, 1 cubierto. Se estima comparando lo producido con cielo claro. Nulo de noche, sin datos o si la producción está limitada. */
+  nubosidad: z.number().min(0).max(1).nullable(),
+  /** La alerta que manda en el titular. */
+  alertaId: id.nullable(),
+})
+
 export const SistemaResumen = z.strictObject({
   id,
   nombre: z.string(),
@@ -74,8 +96,9 @@ export const SistemaResumen = z.strictObject({
   potenciaKwp: z.number().nullable(),
   salud: z.number().nullable(),
   alertasActivas: z.int(),
-  /** Una frase corta sobre lo que pasa ahora: «Con luz de la calle», «Usando la batería», «Sin conexión desde las 14:10». */
-  frase: z.string(),
+  situacion: Situacion,
+  /** Alguien lo marcó como averiado. Manda sobre el puntaje de salud. */
+  averiado: z.strictObject({ motivo: z.string(), desde: ts }).nullable(),
   monitoreo: Monitoreo.nullable(),
   /** Solo para técnicos y administradores. */
   cliente: z.string().nullable(),
@@ -105,10 +128,16 @@ export const Lectura = z.strictObject({
   antigua: z.boolean(),
 })
 
-/** Lo que llega por SSE en `/sistemas/:id/vivo`: `event: lectura | alerta | monitoreo`. */
+/** De qué trata una alerta. La app decide icono y comportamiento con esto, nunca con el texto ni con `codigo`. */
+export const Asunto = z.enum([
+  'apagon', 'voltaje_calle', 'sin_conexion', 'bateria_baja', 'bateria_caliente', 'bateria_sin_lectura', 'inversor_caliente',
+  'falla_equipo', 'aviso_equipo', 'garantia', 'contrato',
+])
+/** Lo que llega por SSE en `/sistemas/:id/vivo`: `event: lectura | situacion | alerta | monitoreo`. */
 export const Alerta = z.strictObject({
   id,
   codigo: z.string(),
+  asunto: Asunto,
   gravedad: Gravedad,
   /** Lenguaje claro para el cliente. */
   titulo: z.string(),
@@ -130,11 +159,15 @@ export const Punto = z.strictObject({
   red: z.number().nullable(),
   bateria: z.number().nullable(),
   soc: z.number().nullable(),
+  /** Solo en `dia`: la situación de ese momento, para recorrer el día sin deducir nada. */
+  situacion: Situacion.pick({ frase: true, tono: true, calle: true, casa: true, bateria: true }).nullable().optional(),
 })
 export const Historia = z.strictObject({
   periodo: Periodo,
   desde: ts,
   hasta: ts,
+  /** Nunca se mezclan: si el sistema cambió de emulado a real, la historia empieza ahí. */
+  origen: Origen.nullable(),
   unidad: z.enum(['W', 'kWh']),
   puntos: z.array(Punto),
   totales: z.strictObject({
@@ -173,6 +206,8 @@ export const Salud = z.strictObject({
 
 // ── Mantenimiento ──────────────────────────────────────────────────────────
 /** Los pasos son DATOS: cuando llegue la hoja real de requisitos se publica otra versión de la plantilla, sin tocar pantallas. */
+const TipoHallazgo = z.enum(['averia', 'suciedad', 'sombra', 'aves', 'danio_fisico', 'monitoreo', 'inversor', 'bateria', 'mejora', 'expansion', 'otro'])
+const Severidad = z.enum(['baja', 'media', 'alta'])
 export const Campo = z.strictObject({
   id: z.string(),
   etiqueta: z.string(),
@@ -191,6 +226,8 @@ export const Campo = z.strictObject({
   obligatorio: z.boolean().default(false),
   /** Qué exige una respuesta mala o fuera de rango. */
   siFalla: z.array(z.enum(['hallazgo', 'foto', 'nota'])).default([]),
+  /** Cómo nace el hallazgo que pide este campo. Por defecto, avería de gravedad media. */
+  hallazgo: z.strictObject({ tipo: TipoHallazgo, severidad: Severidad }).optional(),
   /** El valor que cuenta como malo en `si_no` y `opcion`. */
   fallaCon: z.array(z.string()).optional(),
   /** Solo aparece si otro campo tiene uno de estos valores. */
@@ -205,11 +242,15 @@ export const Paso = z.strictObject({
 })
 export const Plantilla = z.strictObject({ id: z.string(), version: z.int(), titulo: z.string(), pasos: z.array(Paso) })
 
-export const Foto = z.strictObject({ id, url: z.string(), tipo: z.enum(['antes', 'despues', 'danio', 'otro']), rotulo: z.string(), tomada: ts, sha256: z.string() })
+export const Foto = z.strictObject({
+  id, url: z.string(), tipo: z.enum(['antes', 'despues', 'danio', 'otro']), rotulo: z.string(), tomada: ts, sha256: z.string(),
+  /** A qué pertenece: la clave del campo (`antes_paneles`, `foto_bateria#<equipo>`) o `hallazgo:<id>`. */
+  campo: z.string().nullable(),
+})
 export const Hallazgo = z.strictObject({
   id,
-  tipo: z.enum(['averia', 'suciedad', 'sombra', 'aves', 'danio_fisico', 'monitoreo', 'inversor', 'bateria', 'mejora', 'expansion', 'otro']),
-  severidad: z.enum(['baja', 'media', 'alta']),
+  tipo: TipoHallazgo,
+  severidad: Severidad,
   titulo: z.string(),
   descripcion: z.string(),
   estado: z.enum(['abierto', 'en_cotizacion', 'resuelto', 'descartado']),
@@ -217,6 +258,18 @@ export const Hallazgo = z.strictObject({
 })
 /** Un campo obligatorio que no se pudo medir se responde con el motivo; nunca con un valor inventado. */
 export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.strictObject({ noMedido: z.string().min(1) }), z.null()])
+/** Lo que el técnico cambió en la instalación. Se aplica al perfil del sistema al cerrar la visita. */
+export const EntradaCambioEquipo = z.strictObject({
+  accion: z.enum(['agregado', 'reemplazado', 'retirado']),
+  /** El que sale. Obligatorio en `reemplazado` y `retirado`. */
+  equipoId: id.nullable(),
+  /** El que entra. Obligatorio en `agregado` y `reemplazado`. */
+  catalogoId: z.string().nullable(),
+  cantidad: z.int().min(1).max(500).default(1),
+  serie: z.string().max(60).nullable().default(null),
+  nota: z.string().max(500).nullable().default(null),
+})
+export const CambioEquipo = EntradaCambioEquipo.extend({ descripcion: z.string() })
 export const EstadoVisita = z.enum(['programada', 'en_curso', 'pendiente_validacion', 'cerrada', 'cancelada'])
 
 export const VisitaResumen = z.strictObject({
@@ -232,6 +285,10 @@ export const VisitaResumen = z.strictObject({
   resumen: z.string().nullable(),
   salud: z.number().nullable(),
   portada: z.string().nullable(),
+  /** Para llamar y llegar. Solo técnicos y administradores; al cliente le llega nulo. */
+  contacto: z.strictObject({
+    nombre: z.string(), telefono: z.string().nullable(), direccion: z.string().nullable(), latitud: z.number().nullable(), longitud: z.number().nullable(),
+  }).nullable(),
   /** Por qué se abrió y de dónde nació. */
   motivo: z.string().nullable(),
   alertaId: id.nullable(),
@@ -246,6 +303,7 @@ export const Visita = VisitaResumen.extend({
   fotos: z.array(Foto),
   hallazgos: z.array(Hallazgo),
   lecturaInversor: Lectura.nullable(),
+  cambios: z.array(CambioEquipo),
   proxima: dia.nullable(),
 })
 
@@ -340,7 +398,8 @@ export const EntradaSistema = z.strictObject({
 export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })
 
 export const EntradaRespuestas = z.strictObject({ respuestas: z.record(z.string(), Respuesta) })
-export const EntradaHallazgo = Hallazgo.pick({ tipo: true, severidad: true, titulo: true, descripcion: true })
+/** `clienteId` lo pone la app: si reintenta sin saber si llegó, el servidor devuelve lo ya guardado y no lo repite. */
+export const EntradaHallazgo = Hallazgo.pick({ tipo: true, severidad: true, titulo: true, descripcion: true }).extend({ clienteId: id.optional() })
 
 // ── Emulador (solo en la demo) ─────────────────────────────────────────────
 export const EstadoEmulador = z.strictObject({
@@ -374,9 +433,11 @@ export type Sesion = S<typeof Sesion>
 export type EquipoInstalado = S<typeof EquipoInstalado>
 export type StringPV = S<typeof StringPV>
 export type Monitoreo = S<typeof Monitoreo>
+export type Situacion = S<typeof Situacion>
 export type SistemaResumen = S<typeof SistemaResumen>
 export type Sistema = S<typeof Sistema>
 export type Lectura = S<typeof Lectura>
+export type Asunto = S<typeof Asunto>
 export type Alerta = S<typeof Alerta>
 export type Periodo = S<typeof Periodo>
 export type Punto = S<typeof Punto>
@@ -390,6 +451,8 @@ export type Hallazgo = S<typeof Hallazgo>
 export type Respuesta = S<typeof Respuesta>
 export type VisitaResumen = S<typeof VisitaResumen>
 export type Visita = S<typeof Visita>
+export type CambioEquipo = S<typeof CambioEquipo>
+export type EntradaCambioEquipo = S<typeof EntradaCambioEquipo>
 export type Cotizacion = S<typeof Cotizacion>
 export type Factura = S<typeof Factura>
 export type Solicitud = S<typeof Solicitud>

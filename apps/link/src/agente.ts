@@ -21,6 +21,11 @@ export interface OpcionesAgente {
   ritmoS?: number
   lentaS?: number
   reintentoMs?: number
+  /** Cada cuánto se vuelve a contar lo que sigue activo: así llega aunque el cliente se vincule después. */
+  repetirS?: number
+  /** Al arrancar, cuánto se espera al inversor antes de dar por perdida la comunicación. */
+  graciaS?: number
+  ahora?: () => Date
   grabador?: Grabador
   aviso?: (t: string) => void
 }
@@ -31,19 +36,32 @@ const leer = <T>(f: string): T | null => { try { return existsSync(f) ? (JSON.pa
 /** La identidad del equipo va en `equipo`; repetir el número de serie en cada lectura no aporta nada. */
 const sinIdentidad = (v: Vuelta['valores']) => Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('identidad.')))
 
+/** Lo que sigue activo, con la hora en que empezó y, si es del inversor, su registro. Va a disco: un reinicio no lo olvida. */
+type Activo = Evento & { ts: string; registro?: string }
+type Recordada = Direccion & { perfil?: string | null }
+const claveDe = (e: Evento) => `${e.tipo}.${e.codigo}`
+const SIN_RESPUESTA = 'comunicacion.inversor_sin_respuesta'
+
 /** Lee el inversor y lo cuenta. Aguanta que falte cualquiera de los dos extremos, en cualquier orden. */
 export class Agente {
   readonly #o: OpcionesAgente
   readonly #fin = new AbortController()
   readonly #servidor: Servidor
   readonly #cola: Cola
+  readonly #activos: Map<string, Activo>
   readonly #alarmas: Alarmas
-  readonly #red = new VigiaRed()
+  readonly #red: VigiaRed
   readonly #archivo: (n: string) => string
   #inversor: Inversor | null = null
+  /** El del último inversor reconocido, también tras un reinicio: de noche hay que saberlo sin hablar con él. */
+  #perfil: Perfil | null
   #ritmoS: number
   #seq = 0
-  #sinComunicacion = false
+  #sol = 0
+  #dormido = false
+  #respondio = false
+  #nacio = 0
+  #repeticion: NodeJS.Timeout | undefined
   #reidentificar = false
   #despertar = new AbortController()
   #bucle: Promise<void> | null = null
@@ -53,17 +71,28 @@ export class Agente {
     this.#ritmoS = o.ritmoS ?? 5
     this.#archivo = (n) => join(o.datos, n)
     this.#cola = new Cola(this.#archivo('cola'))
-    this.#alarmas = new Alarmas(leer(this.#archivo('alarmas.json')) ?? [])
+    const previos = leer<Activo[]>(this.#archivo('activos.json')) ?? []
+    this.#activos = new Map(previos.map((a) => [claveDe(a), a]))
+    this.#alarmas = new Alarmas(previos.flatMap(({ ts: _, registro, ...e }) => (registro ? [{ ...e, registro }] : [])))
+    this.#red = new VigiaRed(this.#activos.has('red.sin_red') ? false : null)
+    this.#perfil = o.perfiles.find((p) => p.id === leer<Recordada>(this.#archivo('ultimo-puerto.json'))?.perfil) ?? null
     this.#servidor = new Servidor({
       url: o.mqtt, identidad: o.identidad, cola: this.#cola, aviso: (t) => this.#di(t), alOrdenar: (x) => void this.#orden(x),
-      estado: () => { const ip = ipLocal(); return { ...sobre(), enLinea: true, firmware: VERSION, plataforma: 'linux', ...(ip && { ip }), enCola: this.#cola.largo } },
+      estado: () => { const ip = ipLocal(); return { ...sobre(), enLinea: true, firmware: VERSION, plataforma: 'linux', ...(ip && { ip }), inversorDormido: this.#dormido, enCola: this.#cola.largo } },
       alConectar: () => { this.#di('Conectado al servidor.'); this.#anunciarEquipo() },
+      alDia: () => this.#repetir(),
     })
   }
   #di(t: string) { this.#o.aviso?.(t) }
 
-  arrancar() { this.#bucle ??= this.#correr() }
+  arrancar() {
+    if (this.#bucle) return
+    this.#nacio = Date.now()
+    this.#repeticion = setInterval(() => this.#repetir(), (this.#o.repetirS ?? 60) * 1000)
+    this.#bucle = this.#correr()
+  }
   async parar() {
+    clearInterval(this.#repeticion)
     this.#fin.abort()
     this.#despertar.abort()
     await this.#bucle
@@ -72,11 +101,35 @@ export class Agente {
   }
 
   #anunciarEquipo() { if (this.#inversor) this.#servidor.anunciarEquipo({ ...sobre(), origen: this.#o.origen, ...this.#inversor.equipo }) }
-  async #evento(e: Evento) { this.#di(`${e.activo ? 'Empieza' : 'Termina'}: ${e.texto}`); await this.#servidor.importante('evento', { ...sobre(), ...e }) }
+  async #evento(e: Evento, registro?: string) {
+    const ts = new Date().toISOString()
+    if (e.activo) this.#activos.set(claveDe(e), { ...e, ts, ...(registro && { registro }) })
+    else this.#activos.delete(claveDe(e))
+    guardarPrivado(this.#archivo('activos.json'), [...this.#activos.values()])
+    this.#di(`${e.activo ? 'Empieza' : 'Termina'}: ${e.texto}`)
+    await this.#servidor.importante('evento', { v: 1, ts, ...e })
+  }
+  #repetir() { for (const { registro: _, ...a } of this.#activos.values()) this.#servidor.repetir('evento', { v: 1, ...a }) }
+
   async #comunicacion(bien: boolean, texto = 'Sin comunicación con el inversor') {
-    if (this.#sinComunicacion === !bien) return
-    this.#sinComunicacion = !bien
-    await this.#evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', texto: bien ? 'Sin comunicación con el inversor' : texto, gravedad: 'aviso', activo: !bien })
+    const antes = this.#activos.get(SIN_RESPUESTA)
+    if (bien === !antes) return
+    // Recién arrancado, el inversor (o su emulador) puede tardar en estar.
+    if (!bien && !this.#respondio && Date.now() - this.#nacio < (this.#o.graciaS ?? 30) * 1000) return
+    await this.#evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', texto: antes?.texto ?? texto, gravedad: 'aviso', clase: 'comunicacion', asunto: 'otro', activo: !bien })
+  }
+  /** El inversor calla. De noche, y si su perfil dice que sin sol se apaga, está dormido: no es una avería. */
+  async #callado() {
+    const hora = (this.#o.ahora?.() ?? new Date()).getHours()
+    const dormido = Boolean(this.#perfil?.comunicacion.duermeSinSol) && (hora >= 17 || hora < 8) && this.#sol < 200 && !this.#activos.has(SIN_RESPUESTA)
+    this.#dormir(dormido)
+    if (!dormido) await this.#comunicacion(false)
+  }
+  #dormir(si: boolean) {
+    if (si === this.#dormido) return
+    this.#dormido = si
+    this.#di(si ? 'Sin sol: el inversor está apagado hasta que amanezca.' : 'Se acabó la noche del inversor.')
+    this.#servidor.anunciarEstado()
   }
   async #pausa(ms: number) {
     this.#despertar = new AbortController()
@@ -106,11 +159,12 @@ export class Agente {
     const destino = this.#o.destino || puertoUsb()
     if (!destino) { this.#di('No hay adaptador USB-RS485 enchufado. Espero.'); await this.#comunicacion(false, 'Adaptador RS485 desconectado'); return false }
     this.#di(`Buscando el inversor en ${destino}…`)
-    const conocida = leer<Direccion>(this.#archivo('ultimo-puerto.json'))
+    const conocida = leer<Recordada>(this.#archivo('ultimo-puerto.json'))
     this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }) })
-    if (!this.#inversor) { this.#di('No contesta ningún inversor. Sigo probando.'); await this.#comunicacion(false); return false }
+    if (!this.#inversor) { this.#di('No contesta ningún inversor. Sigo probando.'); await this.#callado(); return false }
     const e = this.#inversor.equipo
-    guardarPrivado(this.#archivo('ultimo-puerto.json'), this.#inversor.direccion)
+    this.#perfil = this.#inversor.perfil
+    guardarPrivado(this.#archivo('ultimo-puerto.json'), { ...this.#inversor.direccion, perfil: e.perfil })
     this.#di(e.perfil ? `Reconocido: ${e.marca} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
     this.#anunciarEquipo()
     if (e.perfil) return true
@@ -131,9 +185,11 @@ export class Agente {
       if (v.huboRespuesta) {
         mudas = 0
         if (tocaLenta) lenta = t0
+        this.#respondio = true
+        this.#dormir(false)
         await this.#comunicacion(true)
         await this.#contar(v, inversor.perfil!)
-      } else if (++mudas === 3) await this.#comunicacion(false)
+      } else if (++mudas === 3) await this.#callado()
       // Mucho rato mudo: quizá cambiaron el equipo o sus ajustes. Se vuelve a empezar.
       else if (mudas >= 20) return
       await this.#pausa(Math.max(100, this.#ritmoS * 1000 - (Date.now() - t0)))
@@ -142,11 +198,12 @@ export class Agente {
 
   async #contar(v: Vuelta, perfil: Perfil) {
     const ts = new Date().toISOString()
-    await this.#servidor.telemetria({ v: 1, ts, seq: this.#seq++, origen: this.#o.origen, valores: sinIdentidad(v.valores), fallidas: v.fallidas })
-    const eventos = this.#alarmas.revisar(v, perfil)
-    if (eventos.length) guardarPrivado(this.#archivo('alarmas.json'), this.#alarmas.lista)
+    const sol = v.valores['pv.potencia']
+    if (typeof sol === 'number') this.#sol = sol
+    this.#servidor.telemetria({ v: 1, ts, seq: this.#seq++, origen: this.#o.origen, valores: sinIdentidad(v.valores), fallidas: v.fallidas })
+    for (const e of this.#alarmas.revisar(v, perfil)) await this.#evento(e, this.#alarmas.registro(e.codigo))
     const red = this.#red.revisar(v.valores['red.tension'])
-    for (const e of red ? [...eventos, red] : eventos) await this.#evento(e)
+    if (red) await this.#evento(red)
   }
 
   async #orden(o: MsgOrden) {
@@ -165,6 +222,7 @@ export class Agente {
         this.#despertar.abort()
         for (let i = 0; i < 1200 && !this.#fin.signal.aborted && (this.#reidentificar || !this.#inversor); i++) await dormir(100)
         const e = this.#inversor?.equipo
+        this.#repetir()
         return await responder(e ? { ok: true } : { ok: false, error: 'No contesta ningún inversor conocido' })
       }
       if (!this.#inversor) return await responder({ ok: false, error: 'No hay inversor conectado' })

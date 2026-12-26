@@ -1,6 +1,6 @@
 import type { Perfil, Registro } from '@electsun/contratos'
 import type { Alarma, Planta } from './planta.ts'
-import { estadoHuawei, estadoLux, TEXTO_ALARMA, valores, type Valores } from './valores.ts'
+import { estadoHuawei, estadoLux, estadoWeco, TEXTO_ALARMA, valores, type Valores } from './valores.ts'
 
 /** Cuando el perfil no distingue un estado, el más parecido que un equipo así mostraría. */
 const PARECIDOS: Record<string, string[]> = {
@@ -150,22 +150,33 @@ export class Imagen {
   private estado(r: Registro): number {
     const enums = Object.entries(r.enums ?? {})
     const quiere = this.planta.foto.estado
-    const propio = /luxpower/i.test(this.perfil.marca) ? estadoLux(this.planta) : /huawei/i.test(this.perfil.marca) ? estadoHuawei(this.planta) : null
+    const { marca } = this.perfil
+    const propio = /luxpower/i.test(marca) ? estadoLux(this.planta) : /huawei/i.test(marca) ? estadoHuawei(this.planta) : /weco/i.test(marca) ? estadoWeco(this.planta) : null
     if (propio !== null && r.enums?.[propio]) return propio
     for (const e of [quiere, ...(PARECIDOS[quiere] ?? [])]) { const x = enums.find(([, t]) => t === e); if (x) return Number(x[0]) }
     return Number(enums[0]?.[0] ?? 0)
   }
 
   private avisos(r: Registro): number {
-    const activas = [...this.planta.foto.alarmas]
-    const suena = (texto: string) => activas.some((a) => TEXTO_ALARMA[a].test(texto))
-    if (r.bits) return Object.entries(r.bits).reduce((n, [b, d]) => (suena(`${d.texto}`) ? n + 2 ** Number(b) : n), 0)
-    return Number(Object.entries(r.enums ?? {}).find(([c, t]) => c !== '0' && suena(t))?.[0] ?? 0)
+    if (r.bits) return Object.entries(r.bits).reduce((n, [b, d]) => (this.suena(d) ? n + 2 ** Number(b) : n), 0)
+    return Number(Object.entries(r.enums ?? {}).find(([c, texto]) => c !== '0' && this.suena({ texto, asunto: r.porCodigo?.[c]?.asunto }))?.[0] ?? 0)
   }
+
+  /** ¿Este aviso del perfil corresponde a algo que le pasa ahora a la planta? */
+  private suena(d: { texto: string; asunto?: string | undefined }, activas: Iterable<Alarma> = this.planta.foto.alarmas): boolean {
+    // El apagón lo declara el perfil; un equipo sin ese aviso (WeCo) se queja de la tensión baja.
+    return [...activas].some((a) => a !== 'red_ausente' ? TEXTO_ALARMA[a].test(d.texto) : this.avisaApagon ? d.asunto === 'apagon' : /tensión de red baja/i.test(d.texto))
+  }
+
+  private get todos() {
+    return this.perfil.registros.filter((r) => /^(alarma|falla)\./.test(r.clave))
+      .flatMap((r) => [...Object.values(r.bits ?? {}), ...Object.entries(r.enums ?? {}).map(([c, texto]) => ({ texto, asunto: r.porCodigo?.[c]?.asunto }))])
+  }
+  private get avisaApagon() { return this.todos.some((x) => x.asunto === 'apagon') }
 
   /** Fallas o alarmas activas que este perfil no puede contar por ningún registro. */
   mudas(): Alarma[] {
-    const textos = this.perfil.registros.filter((r) => /^(alarma|falla)\./.test(r.clave)).flatMap((r) => [...Object.values(r.bits ?? {}).map((b) => b.texto), ...Object.values(r.enums ?? {})])
-    return [...this.planta.foto.alarmas].filter((a) => !textos.some((t) => TEXTO_ALARMA[a].test(t)))
+    const todos = this.todos
+    return [...this.planta.foto.alarmas].filter((a) => !todos.some((d) => this.suena(d, [a])))
   }
 }

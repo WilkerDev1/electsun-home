@@ -80,7 +80,7 @@ export function candidatos(o: OpcionesBusqueda, dialectos: readonly Dialecto[] =
       sumar({ ajustes, id, dialecto: normal }, peso, sondas, c.esperaMs, c.pausaMs)
     }))
     // Luxpower tiene además una trama propia, a la que se pregunta sin saber el ID ni la serie. Va después de la estándar.
-    if (/lux/i.test(p.marca)) c.baudios.forEach((baudios, i) => {
+    if (c.tramaPropia === 'lux') c.baudios.forEach((baudios, i) => {
       if (o.red && i > 0) return
       sumar({ ajustes: { baudios, paridad: c.paridad, bitsParada: c.bitsParada }, id: 0, dialecto: 'lux' }, 0.01 / (1 + i), sondas, c.esperaMs, c.pausaMs)
     })

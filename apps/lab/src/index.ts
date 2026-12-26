@@ -128,7 +128,7 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
     const v = nuevoVolcado(x)
     try {
       await volcar(x.maestro, v, rangos, {
-        maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, conocidas: new Set(nombres(x.perfil).keys()), senal: o.senal, ...(x.perfil && !f.rango && { primero: planificar(x.perfil, x.perfil.registros) }),
+        maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, conocidas: new Set(nombres(x.perfil).keys()), senal: o.senal, prisa: !x.perfil, ...(x.perfil && !f.rango && { primero: planificar(x.perfil, x.perfil.registros) }),
         alAvanzar: (_, h, t) => { guardarJson(archivo, v); c.progreso(`Volcando ${Math.round((h / t) * 100)} % · ${total(v)} registros`) },
       })
     } catch (e) { if (!o.senal.aborted) throw e } finally { guardarJson(archivo, v); await x.cerrar() }

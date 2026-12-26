@@ -1,4 +1,4 @@
-import { ESTADOS_INVERSOR, metricaDe, type Perfil } from '@electsun/contratos'
+import { ESTADOS_INVERSOR, metricaDe, type MsgEvento, type Perfil } from '@electsun/contratos'
 
 type Registro = Perfil['registros'][number]
 export type Valor = number | string
@@ -53,6 +53,8 @@ export function decodificar(r: Registro, w: readonly number[]): Lectura {
   if (r.tipo === 'bits') return { ok: true, valor: n }
   if (r.enums) {
     const t = r.enums[String(n)]
+    // «Sin alarma» es un cero, no un texto: así nadie lo toma por un aviso.
+    if (tipoAviso(r.clave) && (t === 'Sin falla' || (n === 0 && !t))) return { ok: true, valor: 0 }
     if (r.clave === 'inversor.estado') {
       return t && (ESTADOS_INVERSOR as readonly string[]).includes(t) ? { ok: true, valor: t } : { ok: false, motivo: 'invalido', detalle: `estado desconocido: ${n}` }
     }
@@ -63,25 +65,37 @@ export function decodificar(r: Registro, w: readonly number[]): Lectura {
   return mal ? { ok: false, motivo: 'invalido', detalle: mal } : { ok: true, valor: v }
 }
 
-export interface Aviso { codigo: string; texto: string; gravedad: 'info' | 'aviso' | 'critica'; tipo: 'alarma' | 'falla' }
+export interface Aviso {
+  codigo: string; texto: string; gravedad: 'info' | 'aviso' | 'critica'; tipo: 'alarma' | 'falla'
+  /** De quién es y qué cuenta. Salen del perfil. */
+  clase: MsgEvento['clase']; asunto: MsgEvento['asunto']
+  /** Registro del que salió: solo si vuelve a leerse se puede dar por terminado. */
+  registro: string
+}
+
+const tipoAviso = (clave: string): Aviso['tipo'] | null => (clave.startsWith('falla.') ? 'falla' : clave.startsWith('alarma.') ? 'alarma' : null)
+/** Lo que el perfil no declara lo dice la clave: `alarma.bms.*` es de la batería; lo demás, del equipo. */
+const porClave = (clave: string): Pick<Aviso, 'clase' | 'asunto'> => ({ clase: clave.includes('.bms.') ? 'bateria' : 'equipo', asunto: 'otro' })
 
 /** Alarmas y fallas encendidas en un registro, sean bits sueltos o un único código. */
 export function avisosDe(r: Registro, w: readonly number[]): Aviso[] {
-  const tipo = r.clave.startsWith('falla.') ? 'falla' : r.clave.startsWith('alarma.') ? 'alarma' : null
+  const tipo = tipoAviso(r.clave)
   if (!tipo) return []
   const n = crudo(r, w)
+  const registro = r.clave
   if (r.bits) {
     const avisos: Aviso[] = []
     for (let b = 0; b < 16; b++) if (n & (1 << b)) {
-      const d = r.bits[b]
-      avisos.push(d ? { ...d, tipo } : { codigo: `${r.clave}.b${b}`, texto: `Aviso sin documentar (${r.descripcion}, bit ${b})`, gravedad: 'aviso', tipo })
+      const d = r.bits[b] ?? { codigo: `${r.clave}.b${b}`, texto: `Aviso sin documentar (${r.descripcion}, bit ${b})`, gravedad: 'aviso' as const, ...porClave(r.clave) }
+      avisos.push({ ...d, tipo, registro })
     }
     return avisos
   }
   // Algunos equipos ponen el estado normal y las fallas en el mismo registro: esos códigos se marcan «Sin falla».
   if (r.enums && n !== 0 && r.enums[String(n)] !== 'Sin falla') {
-    const texto = r.enums[String(n)] ?? `Código ${n} sin documentar`
-    return [{ codigo: `${r.clave}.${n}`, texto, gravedad: tipo === 'falla' && !/\bred\b/i.test(texto) ? 'critica' : 'aviso', tipo }]
+    const sentido = r.porCodigo?.[n] ?? porClave(r.clave)
+    const gravedad = tipo === 'falla' && sentido.clase !== 'red' ? 'critica' : 'aviso'
+    return [{ codigo: `${r.clave}.${n}`, texto: r.enums[String(n)] ?? `Código ${n} sin documentar`, gravedad, ...sentido, tipo, registro }]
   }
   return []
 }

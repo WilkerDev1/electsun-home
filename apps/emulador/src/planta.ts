@@ -98,6 +98,8 @@ const CABLES = 0.95 // cables, dispersión entre paneles y degradación inicial
 
 export class Planta {
   readonly nominal: number
+  /** La potencia que da nombre al modelo (la que el equipo declara como nominal); `nominal` es su máximo en alterna. */
+  readonly asignada: number
   readonly kwp: number
   readonly ficha: FichaBateria | null
   readonly control = controlNatural()
@@ -113,6 +115,7 @@ export class Planta {
     this.config = config
     const inv = buscar(config.inversor.catalogoId)
     this.nominal = (inv.maxAcPowerKW ?? inv.powerKW ?? 0) * 1000
+    this.asignada = (inv.powerKW ?? inv.maxAcPowerKW ?? 0) * 1000
     const [vMin = 120, vMax = 500] = (inv.voltageMPPT ?? '').match(/\d+/g)?.map(Number) ?? []
     this.ventanas = config.mppts.map((_, i) => ({ vMin, vMax, iMax: config.inversor.corrienteMpptA[i] ?? config.inversor.corrienteMpptA[0]! }))
     this.paneles = config.mppts.map((m) => panelDe(buscar(m.panel)))

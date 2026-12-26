@@ -1,0 +1,967 @@
+{
+  "id": "preventivo-residencial",
+  "version": 1,
+  "titulo": "Mantenimiento preventivo residencial (demo)",
+  "pasos": [
+    {
+      "id": "llegada",
+      "titulo": "Llegada",
+      "ayuda": "Si no es seguro, no subas.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "sitio_seguro",
+          "etiqueta": "Es seguro trabajar",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        },
+        {
+          "id": "cielo",
+          "etiqueta": "Cielo",
+          "tipo": "opcion",
+          "opciones": [
+            {
+              "valor": "despejado",
+              "etiqueta": "Despejado"
+            },
+            {
+              "valor": "parcial",
+              "etiqueta": "Parcial"
+            },
+            {
+              "valor": "nublado",
+              "etiqueta": "Nublado"
+            }
+          ],
+          "obligatorio": true
+        },
+        {
+          "id": "irradiancia",
+          "etiqueta": "Irradiancia",
+          "tipo": "numero",
+          "unidad": "W/m²",
+          "min": 0,
+          "max": 1400,
+          "obligatorio": false
+        },
+        {
+          "id": "reporte_cliente",
+          "etiqueta": "Qué reporta el cliente",
+          "tipo": "texto",
+          "obligatorio": false
+        }
+      ]
+    },
+    {
+      "id": "fotos_antes",
+      "titulo": "Fotos antes",
+      "ayuda": "Antes de tocar nada.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "antes_paneles",
+          "etiqueta": "Paneles",
+          "tipo": "foto",
+          "obligatorio": true,
+          "minimo": 1
+        },
+        {
+          "id": "antes_inversor",
+          "etiqueta": "Inversor",
+          "tipo": "foto",
+          "obligatorio": true,
+          "minimo": 1
+        },
+        {
+          "id": "antes_tablero",
+          "etiqueta": "Protecciones",
+          "tipo": "foto",
+          "obligatorio": true,
+          "minimo": 1
+        }
+      ]
+    },
+    {
+      "id": "inversor_lectura",
+      "titulo": "Lectura del inversor",
+      "ayuda": "Compara con la pantalla.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "foto_pantalla",
+          "etiqueta": "Pantalla",
+          "tipo": "foto",
+          "obligatorio": true,
+          "minimo": 1
+        },
+        {
+          "id": "potencia_fv",
+          "etiqueta": "Potencia solar",
+          "tipo": "medicion_inversor",
+          "unidad": "kW",
+          "min": 0,
+          "max": 100,
+          "obligatorio": true,
+          "metrica": "pv.potencia"
+        },
+        {
+          "id": "energia_hoy",
+          "etiqueta": "Energía hoy",
+          "tipo": "medicion_inversor",
+          "unidad": "kWh",
+          "min": 0,
+          "max": 1000,
+          "obligatorio": true,
+          "metrica": "energia.hoy.pv"
+        },
+        {
+          "id": "energia_total",
+          "etiqueta": "Energía total",
+          "tipo": "medicion_inversor",
+          "unidad": "kWh",
+          "min": 0,
+          "max": 10000000,
+          "obligatorio": false,
+          "metrica": "energia.total.pv"
+        },
+        {
+          "id": "pico_potencia",
+          "etiqueta": "Pico registrado",
+          "tipo": "medicion_inversor",
+          "unidad": "kW",
+          "min": 0,
+          "max": 100,
+          "obligatorio": false
+        },
+        {
+          "id": "sin_fallas",
+          "etiqueta": "Sin fallas activas",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "codigos",
+          "etiqueta": "Códigos de falla",
+          "tipo": "texto",
+          "obligatorio": false
+        },
+        {
+          "id": "hora_correcta",
+          "etiqueta": "Fecha y hora correctas",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paneles",
+      "titulo": "Paneles y estructura",
+      "ayuda": "Revisa suciedad, sombras y fijaciones.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "suciedad",
+          "etiqueta": "Suciedad",
+          "tipo": "opcion",
+          "opciones": [
+            {
+              "valor": "limpio",
+              "etiqueta": "Limpio"
+            },
+            {
+              "valor": "polvo",
+              "etiqueta": "Polvo"
+            },
+            {
+              "valor": "excremento_de_aves",
+              "etiqueta": "Excremento de aves"
+            },
+            {
+              "valor": "polvo_quimico",
+              "etiqueta": "Polvo químico"
+            }
+          ],
+          "obligatorio": true,
+          "siFalla": [
+            "foto"
+          ],
+          "fallaCon": [
+            "polvo",
+            "excremento_de_aves",
+            "polvo_quimico"
+          ]
+        },
+        {
+          "id": "sombras",
+          "etiqueta": "Sombras",
+          "tipo": "opcion",
+          "opciones": [
+            {
+              "valor": "sin_sombras",
+              "etiqueta": "Sin sombras"
+            },
+            {
+              "valor": "vegetacion",
+              "etiqueta": "Vegetación"
+            },
+            {
+              "valor": "estructura",
+              "etiqueta": "Estructura"
+            }
+          ],
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "vegetacion",
+            "estructura"
+          ],
+          "hallazgo": {
+            "tipo": "sombra",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "sin_danos",
+          "etiqueta": "Paneles sin daños",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "danio_fisico",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "estructura_firme",
+          "etiqueta": "Estructura firme y sin óxido",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "techo_sellado",
+          "etiqueta": "Techo sin filtraciones",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "cables_ok",
+          "etiqueta": "Cables y conectores bien",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        }
+      ]
+    },
+    {
+      "id": "strings",
+      "titulo": "Strings",
+      "ayuda": "Mide con pinza DC. Solo personal calificado.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "string_corriente",
+          "etiqueta": "Corriente",
+          "tipo": "numero",
+          "unidad": "A",
+          "min": 0,
+          "max": 30,
+          "obligatorio": true,
+          "repetirPor": "string"
+        },
+        {
+          "id": "string_voltaje",
+          "etiqueta": "Voltaje en operación",
+          "tipo": "numero",
+          "unidad": "V",
+          "min": 0,
+          "max": 1000,
+          "obligatorio": false,
+          "repetirPor": "string"
+        },
+        {
+          "id": "string_voc",
+          "etiqueta": "Voc",
+          "tipo": "numero",
+          "unidad": "V",
+          "min": 0,
+          "max": 1000,
+          "obligatorio": false,
+          "repetirPor": "string"
+        },
+        {
+          "id": "string_aislamiento",
+          "etiqueta": "Aislamiento",
+          "tipo": "numero",
+          "unidad": "MΩ",
+          "min": 1,
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "repetirPor": "string",
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "alta"
+          }
+        }
+      ]
+    },
+    {
+      "id": "protecciones",
+      "titulo": "Protecciones y tierra",
+      "ayuda": "Desconecta según el procedimiento del fabricante.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "breakers_ok",
+          "etiqueta": "Breakers y fusibles bien",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "sobretension_ok",
+          "etiqueta": "Protector de sobretensión bien",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "tierra_ok",
+          "etiqueta": "Tierra conectada",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "alta"
+          }
+        },
+        {
+          "id": "sin_puntos_calientes",
+          "etiqueta": "Sin calentamiento ni marcas",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "alta"
+          }
+        },
+        {
+          "id": "terminales_ok",
+          "etiqueta": "Terminales ajustados",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        },
+        {
+          "id": "rotulado_ok",
+          "etiqueta": "Rótulos legibles",
+          "tipo": "si_no",
+          "obligatorio": false,
+          "siFalla": [
+            "nota"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inversor_estado",
+      "titulo": "Inversor",
+      "ayuda": "Limpia ventiladores y conductos.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "ventilacion_libre",
+          "etiqueta": "Ventilación libre y limpia",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "foto"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        },
+        {
+          "id": "sin_ruido_olor",
+          "etiqueta": "Sin ruidos ni olores raros",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "inversor",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "temp_inversor",
+          "etiqueta": "Temperatura",
+          "tipo": "medicion_inversor",
+          "unidad": "°C",
+          "min": 0,
+          "max": 70,
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "metrica": "inversor.temperatura",
+          "hallazgo": {
+            "tipo": "inversor",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "monitoreo_en_linea",
+          "etiqueta": "Monitoreo en línea",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "monitoreo",
+            "severidad": "media"
+          }
+        }
+      ]
+    },
+    {
+      "id": "red",
+      "titulo": "Red",
+      "ayuda": "Sin luz de la calle, marca «No medido».",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion"
+      ],
+      "campos": [
+        {
+          "id": "v_l1_l2",
+          "etiqueta": "Voltaje L1-L2",
+          "tipo": "numero",
+          "unidad": "V",
+          "min": 208,
+          "max": 252,
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "v_l1_n",
+          "etiqueta": "Voltaje L1-N",
+          "tipo": "numero",
+          "unidad": "V",
+          "min": 108,
+          "max": 132,
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ]
+        },
+        {
+          "id": "v_l2_n",
+          "etiqueta": "Voltaje L2-N",
+          "tipo": "numero",
+          "unidad": "V",
+          "min": 108,
+          "max": 132,
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ]
+        },
+        {
+          "id": "frecuencia",
+          "etiqueta": "Frecuencia",
+          "tipo": "medicion_inversor",
+          "unidad": "Hz",
+          "min": 59.5,
+          "max": 60.5,
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ],
+          "metrica": "red.frecuencia"
+        },
+        {
+          "id": "antiisla_ok",
+          "etiqueta": "Al abrir la red, deja de exportar",
+          "tipo": "si_no",
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bateria",
+      "titulo": "Batería",
+      "ayuda": "Una ficha por batería.",
+      "aplicaA": [
+        "hibrido",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "foto_bateria",
+          "etiqueta": "Batería",
+          "tipo": "foto",
+          "obligatorio": true,
+          "repetirPor": "bateria",
+          "minimo": 1
+        },
+        {
+          "id": "soc",
+          "etiqueta": "Carga (SOC)",
+          "tipo": "medicion_inversor",
+          "unidad": "%",
+          "min": 0,
+          "max": 100,
+          "obligatorio": true,
+          "repetirPor": "bateria",
+          "metrica": "bateria.soc"
+        },
+        {
+          "id": "soh",
+          "etiqueta": "Salud según BMS (SOH)",
+          "tipo": "medicion_inversor",
+          "unidad": "%",
+          "min": 80,
+          "max": 100,
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "repetirPor": "bateria",
+          "metrica": "bateria.soh",
+          "hallazgo": {
+            "tipo": "bateria",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "ciclos",
+          "etiqueta": "Ciclos",
+          "tipo": "medicion_inversor",
+          "min": 0,
+          "max": 20000,
+          "obligatorio": false,
+          "repetirPor": "bateria",
+          "metrica": "bateria.ciclos"
+        },
+        {
+          "id": "temp_max_celda",
+          "etiqueta": "Temperatura máxima",
+          "tipo": "medicion_inversor",
+          "unidad": "°C",
+          "min": 10,
+          "max": 45,
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "repetirPor": "bateria",
+          "metrica": "bateria.temperatura",
+          "hallazgo": {
+            "tipo": "bateria",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "diferencia_celdas",
+          "etiqueta": "Diferencia entre celdas",
+          "tipo": "medicion_inversor",
+          "unidad": "mV",
+          "min": 0,
+          "max": 50,
+          "obligatorio": false,
+          "siFalla": [
+            "nota"
+          ],
+          "repetirPor": "bateria"
+        },
+        {
+          "id": "bms_comunica",
+          "etiqueta": "El inversor lee la batería",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "bateria",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "bornes_ok",
+          "etiqueta": "Bornes limpios y firmes",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "bateria",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "sin_deformacion",
+          "etiqueta": "Sin golpes, hinchazón ni fugas",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "bateria",
+            "severidad": "alta"
+          }
+        },
+        {
+          "id": "ambiente_ok",
+          "etiqueta": "Lugar seco y ventilado",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "foto"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "respaldo",
+      "titulo": "Respaldo",
+      "ayuda": "Pide permiso antes de cortar la red. En aislado, solo medir.",
+      "aplicaA": [
+        "hibrido",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "prueba_hecha",
+          "etiqueta": "Prueba autorizada y hecha",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        },
+        {
+          "id": "respaldo_ok",
+          "etiqueta": "Las cargas siguieron encendidas",
+          "tipo": "si_no",
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "v_respaldo",
+          "etiqueta": "Voltaje de salida L1-L2",
+          "tipo": "numero",
+          "unidad": "V",
+          "min": 220,
+          "max": 250,
+          "obligatorio": false,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        },
+        {
+          "id": "cargas",
+          "etiqueta": "Cargas en respaldo",
+          "tipo": "texto",
+          "obligatorio": false
+        }
+      ]
+    },
+    {
+      "id": "trabajo",
+      "titulo": "Trabajo y fotos después",
+      "ayuda": "Deja el sistema encendido.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "limpieza_hecha",
+          "etiqueta": "Limpieza de paneles",
+          "tipo": "si_no",
+          "obligatorio": true
+        },
+        {
+          "id": "reapriete_hecho",
+          "etiqueta": "Reapriete de conexiones",
+          "tipo": "si_no",
+          "obligatorio": true
+        },
+        {
+          "id": "trabajo_notas",
+          "etiqueta": "Otros trabajos",
+          "tipo": "texto",
+          "obligatorio": false
+        },
+        {
+          "id": "despues_paneles",
+          "etiqueta": "Paneles",
+          "tipo": "foto",
+          "obligatorio": true,
+          "minimo": 1
+        },
+        {
+          "id": "despues_equipos",
+          "etiqueta": "Equipos",
+          "tipo": "foto",
+          "obligatorio": true,
+          "minimo": 1
+        },
+        {
+          "id": "queda_operando",
+          "etiqueta": "El sistema queda funcionando",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "hallazgo"
+          ],
+          "fallaCon": [
+            "no"
+          ],
+          "hallazgo": {
+            "tipo": "averia",
+            "severidad": "media"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cierre",
+      "titulo": "Cierre",
+      "ayuda": "Escribe para el cliente.",
+      "aplicaA": [
+        "hibrido",
+        "inyeccion",
+        "aislado"
+      ],
+      "campos": [
+        {
+          "id": "resumen_cliente",
+          "etiqueta": "Resumen en palabras sencillas",
+          "tipo": "texto",
+          "obligatorio": true
+        },
+        {
+          "id": "recomendacion",
+          "etiqueta": "Mejora o expansión propuesta",
+          "tipo": "texto",
+          "obligatorio": false
+        },
+        {
+          "id": "proxima_visita",
+          "etiqueta": "Próxima visita",
+          "tipo": "opcion",
+          "opciones": [
+            {
+              "valor": "6_meses",
+              "etiqueta": "6 meses"
+            },
+            {
+              "valor": "3_meses",
+              "etiqueta": "3 meses"
+            },
+            {
+              "valor": "12_meses",
+              "etiqueta": "12 meses"
+            }
+          ],
+          "obligatorio": true
+        },
+        {
+          "id": "cliente_informado",
+          "etiqueta": "Cliente informado",
+          "tipo": "si_no",
+          "obligatorio": true,
+          "siFalla": [
+            "nota"
+          ],
+          "fallaCon": [
+            "no"
+          ]
+        }
+      ]
+    }
+  ]
+}

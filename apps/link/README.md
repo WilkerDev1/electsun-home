@@ -3,7 +3,7 @@
 El dispositivo que lee el inversor y lo cuenta al servidor. Hoy vive en la Legion; mañana, en un ESP32 con los mismos perfiles. Solo lee: el bloqueo está en `packages/modbus/src/bloqueo.ts`.
 
 ```sh
-pnpm run link --origen real                                             # primer adaptador USB
+pnpm run link --origen real                                             # el adaptador USB-RS485
 pnpm run link --origen emulado --puerto datos-locales/puertos/casa-deye # emulador
 ```
 
@@ -31,9 +31,12 @@ Para que el QR sirva desde un teléfono, `URL_APP` tiene que ser la dirección d
 ## Cómo se comporta
 
 - Lee cada 5 s lo rápido y cada 60 s lo lento. Si el inversor exige más pausa, manda el inversor.
-- Sin servidor guarda en disco hasta 50 000 mensajes (casi 3 días) y luego los entrega en orden. Si se llena, pierde lo más viejo. Puede repetir alguno: el servidor descarta repetidos por hora.
+- Sin servidor guarda en disco hasta 50 000 mensajes (casi 3 días) y luego los entrega en orden. Si se llena, pierde lo más viejo. Nada se da por entregado sin la confirmación del broker (QoS 1), así que puede repetir alguno: el servidor descarta repetidos por hora.
 - Sin adaptador o sin inversor, espera y vuelve solo. Avisa una vez al perderlo y otra al recuperarlo.
-- Una alarma se cuenta al aparecer y al irse. Un fallo de lectura no la apaga.
+- Una alarma se cuenta al aparecer y al irse. Un fallo de lectura no la apaga. Las activas se repiten cada minuto, al reconectar y tras `identificar`; se guardan en `activos.json`, y al reiniciar se cierra lo que ya no esté.
+- Un inversor de inyección que de noche deja de contestar no es una avería: publica `inversorDormido`.
+- Una sola marcha por carpeta de datos: el segundo Link se detiene y lo dice.
+- Sin `--puerto` elige el alias `/dev/electsun-rs485`; si no, un conversor serie conocido.
 - Órdenes: `identificar`, `escaneo_profundo`, `ritmo`. No existe ninguna de escritura.
 - El número de serie va en `equipo` y en el escaneo profundo, no en cada lectura.
 - Si contesta un equipo sin perfil, no inventa valores: publica `perfil: null` y deja libre el puerto.

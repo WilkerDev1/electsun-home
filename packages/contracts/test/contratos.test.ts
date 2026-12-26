@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { claveValida, metricaDe, METRICAS, MsgOrden, Perfil, RUTAS } from '../src/index.ts'
+import { campos, type Contexto, faltantes, PLANTILLA, sugeridos, visible } from '../src/visita.ts'
 
 const base = {
   esquema: 1, id: 'prueba', version: '0.1.0', marca: 'X', familia: 'X', modelos: ['X'], tipoSistema: 'hibrido', estado: 'documentado',
@@ -40,5 +41,31 @@ describe('mensajes y rutas', () => {
   it('no repite método y ruta', () => {
     const rutas = Object.values(RUTAS).map((r) => `${r.metodo} ${r.ruta}`)
     expect(new Set(rutas).size).toBe(rutas.length)
+  })
+})
+
+describe('visita', () => {
+  const c: Contexto = { tipo: 'hibrido', string: [{ id: 's1', nombre: 'String 1' }, { id: 's2', nombre: 'String 2' }], bateria: [{ id: 'b1', nombre: 'Batería 1' }] }
+  it('repite los campos por string y batería, y solo pide los pasos del tipo de sistema', () => {
+    const claves = campos(PLANTILLA, c).map((h) => h.clave)
+    expect(claves).toContain('string_corriente#s2')
+    expect(claves).toContain('soc#b1')
+    expect(campos(PLANTILLA, { ...c, tipo: 'inyeccion' }).some((h) => h.paso.id === 'bateria')).toBe(false)
+  })
+  it('una respuesta mala sugiere el hallazgo que dice la plantilla, no el código', () => {
+    const s = sugeridos(PLANTILLA, c, { tierra_ok: false, sombras: 'vegetacion' })
+    expect(s.find((x) => x.campo === 'tierra_ok')).toMatchObject({ tipo: 'averia', severidad: 'alta' })
+    for (const p of PLANTILLA.pasos) for (const f of p.campos) if (f.siFalla.includes('hallazgo')) expect(f.hallazgo).toBeDefined()
+  })
+  it('un campo oculto por su condición no se enseña ni se reclama', () => {
+    const p = { id: 'x', version: 1, titulo: 'x', pasos: [{ id: 'p', titulo: 'P', aplicaA: ['hibrido' as const], campos: [
+      { id: 'danos', etiqueta: 'Daños', tipo: 'si_no' as const, obligatorio: true, siFalla: [] },
+      { id: 'cuales', etiqueta: 'Cuáles', tipo: 'texto' as const, obligatorio: true, siFalla: [], siCampo: { campo: 'danos', valores: ['si'] } },
+    ] }] }
+    const cuales = campos(p, c)[1]!
+    expect(visible(cuales, { danos: false })).toBe(false)
+    expect(faltantes(p, c, { danos: false }, [])).toEqual([])
+    expect(visible(cuales, { danos: true })).toBe(true)
+    expect(faltantes(p, c, { danos: true }, []).map((f) => f.campo)).toEqual(['cuales'])
   })
 })

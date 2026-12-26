@@ -54,16 +54,24 @@ export function elegirDestino(o: Opciones): string {
 export const grabadorSuelto = (o: Opciones, orden: string) => new Grabador(join(o.carpeta, 'sueltas', `${marcaTiempo()}-${orden}.jsonl`))
 
 export async function buscarInversor(o: Opciones, destino: string, grabador: Grabador, extra: Partial<OpcionesBusqueda> = {}): Promise<Busqueda> {
+  // Los segundos corren solos: una pregunta sin respuesta tarda, y una línea quieta parece un programa colgado.
   const t0 = Date.now()
+  let que = ''
+  const contar = (t = que) => o.c.progreso(`${(que = t)} · ${Math.round((Date.now() - t0) / 1000)} s`)
+  const reloj = setInterval(() => { if (que) contar() }, 1000)
+  // Donde contestó la última vez se prueba primero: repetir la prueba es cosa de segundos.
+  const u = leerUltimo(o.carpeta)
+  const libre = !o.exhaustiva && o.baudios === undefined && o.paridad === undefined && o.id === undefined
   try {
     return await buscar(abridor(destino, { grabador }), {
       perfiles: cargarPerfiles(), red: esDeRed(destino), senal: o.senal, exhaustiva: o.exhaustiva ?? false,
       ...(o.baudios && { baudios: [o.baudios] }), ...(o.paridad && { paridades: [o.paridad] }), ...(o.id !== undefined && { ids: [o.id] }),
-      alProbar: (d, i, n) => o.c.progreso(`Buscando ${i + 1}/${n} · ${textoAjustes(d.ajustes)} · ${d.dialecto === 'lux' ? 'trama Luxpower' : `ID ${d.id}`} · ${Math.round((Date.now() - t0) / 1000)} s`),
-      alReconocer: () => o.c.progreso('Contesta alguien. Reconociendo la marca (medio minuto)…'),
+      ...(libre && u?.destino === destino && { conocida: { ajustes: u.ajustes, id: u.id, dialecto: u.dialecto } }),
+      alProbar: (d, i, n) => contar(`Buscando ${i + 1}/${n} · ${textoAjustes(d.ajustes)} · ${d.dialecto === 'lux' ? 'trama Luxpower' : `ID ${d.id}`}`),
+      alReconocer: () => contar('Contesta alguien. Viendo la marca (hasta 1 min)'),
       ...extra,
     })
-  } catch (e) { throw explicarApertura(e, destino) }
+  } catch (e) { throw explicarApertura(e, destino) } finally { clearInterval(reloj) }
 }
 
 export function explicarApertura(e: unknown, destino: string): unknown {

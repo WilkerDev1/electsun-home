@@ -52,6 +52,9 @@ export interface Vuelta {
   huboRespuesta: boolean
 }
 
+/** Por debajo de esta tensión no hay luz de la calle. */
+export const SIN_RED_V = 50
+
 /** Cada cuántas vueltas se vuelve a probar lo que el equipo dijo que no existe. */
 const REPASO = 200
 
@@ -93,6 +96,7 @@ export class LectorPerfil {
     }
     this.#planes.set(clave, siguiente)
     this.#derivar(v)
+    this.#situar(v)
     return v
   }
 
@@ -143,6 +147,12 @@ export class LectorPerfil {
       }
     }
     return [b]
+  }
+
+  /** El «normal» de algunos híbridos (Deye) no distingue la red del respaldo: con la calle sin tensión, es respaldo. */
+  #situar(v: Vuelta) {
+    const t = v.valores['red.tension']
+    if (this.perfil.tipoSistema === 'hibrido' && v.valores['inversor.estado'] === 'en_red' && typeof t === 'number' && t < SIN_RED_V) v.valores['inversor.estado'] = 'respaldo'
   }
 
   #derivar(v: Vuelta) {

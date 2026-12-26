@@ -6,6 +6,14 @@ import { claveValida } from './metricas.ts'
 export const FUNCIONES_LECTURA = [3, 4] as const
 const funcion = z.union([z.literal(3), z.literal(4)])
 
+export const ClaseAviso = z.enum(['red', 'equipo', 'bateria', 'comunicacion'])
+
+/** Qué cuenta el aviso, cuando hace falta distinguirlo. Evita que alguien lo adivine leyendo el texto del fabricante. */
+export const AsuntoAviso = z.enum(['apagon', 'voltaje_calle', 'bateria_sin_lectura', 'otro'])
+
+/** De quién es un aviso y qué cuenta. Los de `red` son de la calle: informan, pero no bajan la salud del sistema. */
+const SENTIDO = { clase: ClaseAviso.default('equipo'), asunto: AsuntoAviso.default('otro') }
+
 export const TipoDato = z.enum(['u16', 's16', 'u32le', 'u32be', 's32le', 's32be', 'u8', 's8', 'ascii', 'bits'])
 
 export const Registro = z.strictObject({
@@ -34,7 +42,10 @@ export const Registro = z.strictObject({
     codigo: z.string(),
     texto: z.string(),
     gravedad: z.enum(['info', 'aviso', 'critica']),
+    ...SENTIDO,
   })).optional(),
+  /** En registros de un solo código (`enums`): lo mismo, por código. Lo no listado sigue la clave (`alarma.bms.*` = batería). */
+  porCodigo: z.record(z.string(), z.strictObject(SENTIDO)).optional(),
   fuentes: z.array(z.string()).min(1),
   confianza: z.enum(['equipo_real', 'varias', 'una', 'dudosa']),
   notas: z.string().optional(),
@@ -73,6 +84,8 @@ export const Perfil = z.strictObject({
   marca: z.string(),
   familia: z.string(),
   modelos: z.array(z.string()).min(1),
+  /** Equipos del catálogo que pueden ser este inversor, con lo que el propio equipo dice cuando es cada uno. */
+  catalogo: z.array(z.strictObject({ id: z.string(), tipo: z.string().optional(), potenciaW: z.int().optional() })).default([]),
   tipoSistema: z.enum(['hibrido', 'inyeccion']),
   /** `documentado`: solo papeles. `verificado`: leído de un equipo real y comparado con su pantalla. */
   estado: z.enum(['documentado', 'verificado']),
@@ -87,6 +100,10 @@ export const Perfil = z.strictObject({
     /** Silencio mínimo entre una respuesta y la siguiente petición. */
     pausaMs: z.int().min(0),
     esperaMs: z.int().min(50),
+    /** Sin sol se apaga y no contesta: de noche, su silencio no es una avería. */
+    duermeSinSol: z.boolean().default(false),
+    /** Además de Modbus estándar entiende esta trama del fabricante. */
+    tramaPropia: z.literal('lux').optional(),
   }),
   /** Se da por reconocido al llegar a `umbral` puntos; gana el perfil con más. */
   identificacion: z.strictObject({ umbral: z.int().min(1), pruebas: z.array(PruebaIdentidad).min(1) }),

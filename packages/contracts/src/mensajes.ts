@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AsuntoAviso, ClaseAviso } from './perfil.ts'
 
 /**
  * Mensajes entre el Electsun Link y el servidor, en JSON sobre MQTT.
@@ -28,6 +29,8 @@ export const MsgEstado = z.strictObject({
   ...sobre,
   enLinea: z.boolean(),
   firmware: z.string().optional(),
+  /** El inversor no contesta porque es de noche y así está previsto en su perfil. No es una avería. */
+  inversorDormido: z.boolean().optional(),
   plataforma: z.enum(['linux', 'esp32']).optional(),
   ip: z.string().optional(),
   /** dBm */
@@ -65,6 +68,9 @@ export const MsgEvento = z.strictObject({
   codigo: z.string(),
   texto: z.string(),
   gravedad: z.enum(['info', 'aviso', 'critica']),
+  /** Sale del perfil del equipo, no se adivina por el texto. */
+  clase: ClaseAviso.default('equipo'),
+  asunto: AsuntoAviso.default('otro'),
   activo: z.boolean(),
 })
 

@@ -126,8 +126,8 @@ export async function esclavoEnPty(e: Esclavo, ruta: string): Promise<{ cerrar()
 
 /** Perfil mínimo para probar el lector sin depender de los mapas reales. */
 export const perfilPrueba = (extra: Partial<Perfil> = {}): Perfil => ({
-  esquema: 1, id: 'prueba', version: '0.1.0', marca: 'Prueba', familia: 'P', modelos: ['P'], tipoSistema: 'hibrido', estado: 'documentado',
-  comunicacion: { baudios: [9600], paridad: 'N', bitsParada: 1, ids: [1], funciones: [3, 4], maxRegistros: 40, pausaMs: 0, esperaMs: 80 },
+  esquema: 1, id: 'prueba', version: '0.1.0', marca: 'Prueba', familia: 'P', modelos: ['P'], catalogo: [], tipoSistema: 'hibrido', estado: 'documentado',
+  comunicacion: { baudios: [9600], paridad: 'N', bitsParada: 1, ids: [1], funciones: [3, 4], maxRegistros: 40, pausaMs: 0, esperaMs: 80, duermeSinSol: false },
   identificacion: { umbral: 2, pruebas: [{ funcion: 4, direccion: 0, cantidad: 1, regla: { tipo: 'igual', valores: [7] }, puntos: 2, descripcion: 'código 7' }] },
   bloques: [], derivados: [], notas: [], registros: [], ...extra,
 })

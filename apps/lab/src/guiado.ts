@@ -15,14 +15,14 @@ const conocidos = (v: Volcado) => Object.values(v.registros).reduce((a, r) => a 
 export function causas(b: Busqueda | null): string[] {
   const ruido = b?.pistas.filter((p) => p.tipo === 'ruido').map((p) => textoAjustes(p.ajustes)) ?? []
   const lista = [
-    'A y B al revés: intercámbialos y repite. No daña nada.',
-    'Puerto equivocado: tiene que ser el RS485 de monitoreo, no BMS, batería, medidor ni paralelo.',
-    'El dongle Wi-Fi sigue puesto en ese mismo bus: quítalo.',
-    'Pines distintos: en el Luxpower SNA van en el RJ45 «CT», 7 = B y 8 = A. Mira la tabla de la guía.',
-    'ID o velocidad cambiados en el menú. En Deye, «Modbus SN» no puede ser 0. El barrido largo los prueba.',
-    'El inversor está apagado. Los de inyección no contestan de noche.',
+    'A y B al revés: intercámbialos. No daña nada.',
+    'Puerto equivocado: el RS485 de monitoreo, no BMS ni medidor.',
+    'Dongle Wi-Fi puesto en ese bus: quítalo.',
+    'Luxpower SNA: RJ45 «CT», 7 = B y 8 = A (ver la guía).',
+    'ID o velocidad cambiados. En Deye, «Modbus SN» no puede ser 0.',
+    'Inversor apagado. Los de inyección no contestan de noche.',
   ]
-  return ruido.length ? [`Llegan bytes ilegibles (${ruido.join(', ')}): hay señal. Casi siempre es A y B al revés, u otro equipo hablando en ese bus.`, ...lista] : lista
+  return ruido.length ? [`Llegan bytes rotos (${ruido.join(', ')}): hay señal. Casi siempre, A y B al revés.`, ...lista] : lista
 }
 
 async function preguntar(o: Opciones, texto: string): Promise<string> {
@@ -82,13 +82,18 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
 
     // 2. Buscar.
     let exhaustiva = o.exhaustiva ?? false
+    let explicado = false
     while (!hallazgo) {
       const b = await buscarInversor({ ...o, exhaustiva }, destino, g)
       hallazgo = b.hallazgo
       if (hallazgo) break
       c.mal(`No contesta nadie (${b.probadas} combinaciones).`)
-      c.di('  Causas, de más a menos probable:')
-      causas(b).forEach((x, i) => c.di(`    ${i + 1}. ${x}`))
+      // La lista se da una vez; repetida solo empuja fuera de la pantalla lo que importa.
+      if (!explicado) {
+        c.di('  Causas, de más a menos probable:')
+        causas(b).forEach((x, i) => c.di(`    ${i + 1}. ${x}`))
+        explicado = true
+      } else c.di('  Las causas están más arriba.')
       nota(`Sin respuesta tras ${b.probadas} combinaciones. Pistas: ${b.pistas.map((p) => `${p.tipo} a ${textoAjustes(p.ajustes)}`).join(', ') || 'silencio total'}`)
       if (!interactivo) {
         if (exhaustiva) return 2
@@ -96,7 +101,7 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
         c.di('  Pruebo el barrido largo (unos 2 minutos)…')
         continue
       }
-      const r = await preguntar(o, '\n  Enter: repetir · l: barrido largo (2 min) · e: escuchar 30 s · s: salir › ')
+      const r = await preguntar(o, '\n  Cambia algo y pulsa Enter · l: barrido largo (2 min) · e: escuchar · s: salir › ')
       if (r === 's') return 2
       exhaustiva = r === 'l'
       if (r === 'e') (await escuchar(destino, { segundos: 30, grabador: g, senal: o.senal, c })).resumen.slice(0, 8).forEach((x) => c.di(`    ${x}`))
@@ -106,8 +111,12 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
     const h = hallazgo
     const via = lugar(destino, h)
     c.bien(`Contesta ${via}.`)
-    if (h.perfil) c.bien(h.explicacion)
-    else c.ojo(h.explicacion + ' Lo grabo todo igualmente.')
+    // De pie basta con la marca; las razones quedan en identificacion.json.
+    if (h.perfil) {
+      c.bien(`Es un ${h.perfil.marca} ${h.perfil.familia}.`)
+      const duda = h.explicacion.split(' Marca segura, ')[1]
+      if (duda) c.ojo(`Marca segura, ${duda}`)
+    } else c.ojo(h.explicacion + ' Lo grabo todo igualmente.')
     if (h.perfil && mapaDudoso(h.perfil)) c.ojo(h.perfil.notas[0] ?? 'Mapa sin confirmar: compara cada valor con la pantalla.')
     const nueva = join(o.carpeta, basename(carpeta).replace('sin-identificar', h.perfil?.id ?? 'desconocido'))
     if (!existsSync(nueva)) { renameSync(carpeta, nueva); carpeta = nueva }
@@ -121,22 +130,32 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
     // 4. Valores principales, para comparar con la pantalla mientras sigue lo demás.
     const x = usar(h)
     if (x.perfil) {
-      c.titulo('Compara ahora con la pantalla del inversor')
+      c.titulo(`Compara ahora con la pantalla y hazle una foto (${new Date().toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })})`)
       const v = await new LectorPerfil(x.maestro, x.perfil, x.id).leer('rapida', 'lenta', 'unica')
       mostrarValores(c, x.perfil, v, false)
       guardarJson(join(carpeta, 'lectura.json'), { ts: new Date().toISOString(), ...resumenLectura(x.perfil, v) })
     }
 
     // 5. Volcado completo.
-    c.titulo('Volcado completo')
+    c.titulo('Grabando todos los registros')
+    // Sin perfil hay mucho donde mirar: se pregunta con menos paciencia y se avisa de lo que viene.
+    if (!x.perfil) {
+      x.maestro.esperaMs = 1000
+      c.di('  Puede tardar unos minutos. Ctrl-C cuando quieras: lo leído queda guardado.')
+    }
+    const t0 = Date.now()
     const volcado = nuevoVolcado({ ...x, destino })
     const archivo = join(carpeta, 'volcado.json')
     const guardar = () => guardarJson(archivo, volcado)
     try {
       await volcar(x.maestro, volcado, x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO, {
-        maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, senal: o.senal,
+        maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, senal: o.senal, prisa: !x.perfil,
         conocidas: new Set(nombres(x.perfil).keys()), ...(x.perfil && { primero: planificar(x.perfil, x.perfil.registros) }),
-        alAvanzar: (_, hechos, total) => { guardar(); c.progreso(`Volcando ${Math.round((hechos / total) * 100)} % · ${conocidos(volcado)} registros`) },
+        alAvanzar: (_, hechos, total) => {
+          guardar()
+          const quedan = Math.ceil(((Date.now() - t0) / hechos) * (total - hechos) / 60_000)
+          c.progreso(`Grabando ${Math.round((hechos / total) * 100)} % · ${conocidos(volcado)} registros${quedan > 1 ? ` · ~${quedan} min` : ''}`)
+        },
       })
     } finally { guardar() }
     c.bien(`${conocidos(volcado)} registros guardados.`)
@@ -152,7 +171,7 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
     guardarJson(join(carpeta, 'vigilancia.json'), s)
     const mov = s.filter((y) => y.cambios).sort((a, b) => b.cambios - a.cambios)
     c.bien(`${mov.length} de ${s.length} registros cambiaron.`)
-    c.tabla(mov.slice(0, 12).map((y) => [`${y.funcion}:${y.direccion}`, `${y.min}–${y.max}`, `${y.cambios} cambios`, n.get(`${y.funcion}:${y.direccion}`) ?? 'sin documentar']))
+    c.tabla(mov.slice(0, 12).map((y) => [`${y.funcion}:${y.direccion}`, `${y.min}–${y.max}`, `${y.cambios} ${y.cambios === 1 ? 'cambio' : 'cambios'}`, n.get(`${y.funcion}:${y.direccion}`) ?? 'sin documentar']))
     nota(`Vigilancia: ${mov.length} de ${s.length} registros cambiaron.`)
     return 0
   } finally {

@@ -20,6 +20,9 @@
         "firmware": {
           "type": "string"
         },
+        "inversorDormido": {
+          "type": "boolean"
+        },
         "plataforma": {
           "type": "string",
           "enum": [
@@ -261,6 +264,26 @@
             "info",
             "aviso",
             "critica"
+          ]
+        },
+        "clase": {
+          "default": "equipo",
+          "type": "string",
+          "enum": [
+            "red",
+            "equipo",
+            "bateria",
+            "comunicacion"
+          ]
+        },
+        "asunto": {
+          "default": "otro",
+          "type": "string",
+          "enum": [
+            "apagon",
+            "voltaje_calle",
+            "bateria_sin_lectura",
+            "otro"
           ]
         },
         "activo": {

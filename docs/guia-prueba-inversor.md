@@ -40,11 +40,11 @@ Reinicia la Legion. Abre una terminal en la carpeta del proyecto y escribe `pnpm
    systemd-inhibit --what=sleep:idle pnpm lab
    ```
 
-4. Espera. En un minuto dice la marca y enseña los valores. **Compáralos con la pantalla y hazle una foto en ese momento.**
+4. Espera. En menos de un minuto dice la marca y enseña los valores. **Compáralos con la pantalla y hazle una foto en ese momento.** Un «?» marca un dato dudoso.
 5. Cuando diga «Vigilando cambios», enciende una carga grande.
-6. Al terminar, dice en qué carpeta quedó todo. Vuelve a poner el dongle y comprueba que conecta.
+6. Al terminar (unos 3 minutos; 6 si no conoce la marca), dice en qué carpeta quedó todo. Vuelve a poner el dongle y comprueba que conecta.
 
-Ctrl-C para cuando quieras sin perder nada.
+Ctrl-C para cuando quieras sin perder nada. Repetir no borra lo anterior: cada vez es una carpeta nueva.
 
 ## Qué anotar de la pantalla, con la hora
 
@@ -56,11 +56,13 @@ Modelo y versión · W de paneles · % , V y W de batería, y si **carga o desca
 
 ## Si no responde
 
-1. Intercambia A y B y pulsa Enter.
+El primer intento tarda medio minuto. Haz un cambio cada vez y pulsa Enter:
+
+1. Intercambia A y B.
 2. Revisa el puerto y los pines en la tabla.
 3. Comprueba que el dongle está quitado.
-4. Pulsa `l`: barrido largo, 2 minutos.
-5. Pulsa `e`: escucha si ya habla otro equipo en ese cable.
+
+Después, `l` prueba todas las velocidades e ID (2 minutos) y `e` escucha si ya habla otro equipo en ese cable.
 
 ### Si el RS485 no responde de ninguna forma
 
@@ -75,4 +77,4 @@ Modelo y versión · W de paneles · % , V y W de batería, y si **carga o desca
 
 ---
 
-**Para quien mantiene la Legion.** ModemManager está instalado pero parado; si se activa, puede escribir en el puerto y el laboratorio lo avisa. La regla `/etc/udev/rules.d/70-electsun-rs485.rules` se aplica al `tty` y usa `ID_MM_DEVICE_IGNORE`, que ModemManager busca en el dispositivo USB; en el `tty` la que vale es `ID_MM_PORT_IGNORE`. Cambio propuesto, **sin aplicar**: añadir `ENV{ID_MM_PORT_IGNORE}="1"` a esa línea y ejecutar `sudo udevadm control --reload`.
+**Legion.** ModemManager está parado; si se activa, el laboratorio avisa. Pendiente, sin aplicar: añadir `ENV{ID_MM_PORT_IGNORE}="1"` en `/etc/udev/rules.d/70-electsun-rs485.rules`.

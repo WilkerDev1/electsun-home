@@ -27,6 +27,30 @@
         "type": "string"
       }
     },
+    "catalogo": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "potenciaW": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
     "tipoSistema": {
       "type": "string",
       "enum": [
@@ -114,6 +138,14 @@
           "type": "integer",
           "minimum": 50,
           "maximum": 9007199254740991
+        },
+        "duermeSinSol": {
+          "default": false,
+          "type": "boolean"
+        },
+        "tramaPropia": {
+          "type": "string",
+          "const": "lux"
         }
       },
       "required": [
@@ -455,6 +487,26 @@
                     "aviso",
                     "critica"
                   ]
+                },
+                "clase": {
+                  "default": "equipo",
+                  "type": "string",
+                  "enum": [
+                    "red",
+                    "equipo",
+                    "bateria",
+                    "comunicacion"
+                  ]
+                },
+                "asunto": {
+                  "default": "otro",
+                  "type": "string",
+                  "enum": [
+                    "apagon",
+                    "voltaje_calle",
+                    "bateria_sin_lectura",
+                    "otro"
+                  ]
                 }
               },
               "required": [
@@ -462,6 +514,38 @@
                 "texto",
                 "gravedad"
               ],
+              "additionalProperties": false
+            }
+          },
+          "porCodigo": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "clase": {
+                  "default": "equipo",
+                  "type": "string",
+                  "enum": [
+                    "red",
+                    "equipo",
+                    "bateria",
+                    "comunicacion"
+                  ]
+                },
+                "asunto": {
+                  "default": "otro",
+                  "type": "string",
+                  "enum": [
+                    "apagon",
+                    "voltaje_calle",
+                    "bateria_sin_lectura",
+                    "otro"
+                  ]
+                }
+              },
               "additionalProperties": false
             }
           },

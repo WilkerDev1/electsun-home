@@ -59,7 +59,7 @@ export class Esclavo {
     this.id = id
     this.imagen = imagen
     this.serie = serie
-    this.lux = /luxpower/i.test(imagen.perfil.marca)
+    this.lux = imagen.perfil.comunicacion.tramaPropia === 'lux'
   }
 
   /** Nulo = silencio: la petición era para otro. */

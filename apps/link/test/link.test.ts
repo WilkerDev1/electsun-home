@@ -1,8 +1,11 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, tema } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { Aedes } from 'aedes'
@@ -12,7 +15,7 @@ import { imitar } from '../../../packages/modbus/test/imitadores.ts'
 import { Agente } from '../src/agente.ts'
 import { darDeAlta } from '../src/alta.ts'
 import { Cola } from '../src/cola.ts'
-import { cargarIdentidad } from '../src/identidad.ts'
+import { cargarIdentidad, tomarTurno } from '../src/identidad.ts'
 import { Alarmas, VigiaRed } from '../src/inversor.ts'
 
 const ESQUEMAS = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
@@ -24,11 +27,12 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 /** Broker de verdad en memoria. Todo lo que llega se valida contra el contrato. */
 async function abrirBroker(puerto = 0) {
   const broker = await Aedes.createBroker()
-  const msgs: { canal: string; m: any; qos: number; retain: boolean }[] = []
-  broker.authenticate = (_c, u, k, ok) => ok(null, /^EL-/.test(u ?? '') && (k?.length ?? 0) > 20)
+  const msgs: { canal: string; m: any; qos: number; retain: boolean; llegado: number }[] = []
+  // Como exige el servidor de verdad: cada Link entra con su propio nombre.
+  broker.authenticate = (c, u, k, ok) => ok(null, /^EL-/.test(u ?? '') && c.id === u && (k?.length ?? 0) > 20)
   broker.on('publish', (p) => {
     const canal = p.topic.split('/').at(-1) as keyof typeof ESQUEMAS
-    if (p.topic.startsWith('electsun/') && canal in ESQUEMAS) msgs.push({ canal, m: ESQUEMAS[canal].parse(JSON.parse(p.payload.toString())), qos: p.qos, retain: p.retain })
+    if (p.topic.startsWith('electsun/') && canal in ESQUEMAS) msgs.push({ canal, m: ESQUEMAS[canal].parse(JSON.parse(p.payload.toString())), qos: p.qos, retain: p.retain, llegado: Date.now() })
   })
   const srv: Server = createServer(broker.handle)
   await new Promise<void>((ok) => srv.listen(puerto, '127.0.0.1', ok))
@@ -44,7 +48,7 @@ const hasta = (f: () => unknown, ms = 15_000) => vi.waitFor(() => { if (!f()) th
 describe('Link contra un broker real y un inversor por pty', () => {
   let par: ParPty, e: Esclavo, bus: { cerrar(): Promise<void> }, agente: Agente, b: Awaited<ReturnType<typeof abrirBroker>>
   const identidad = () => cargarIdentidad(join(dir, 'identidad.json'))
-  const crear = (extra = {}) => new Agente({ identidad: identidad(), origen: 'emulado', destino: join(dir, 'tty'), perfiles: deye, mqtt: `mqtt://127.0.0.1:${b.puerto}`, datos: dir, ritmoS: 0.1, reintentoMs: 200, ...extra })
+  const crear = (extra = {}) => new Agente({ identidad: identidad(), origen: 'emulado', destino: join(dir, 'tty'), perfiles: deye, mqtt: `mqtt://127.0.0.1:${b.puerto}`, datos: dir, ritmoS: 0.1, reintentoMs: 200, graciaS: 0, ...extra })
   /** Como en la vida real, el puerto tiene un nombre fijo y detrás aparece un aparato nuevo. */
   const enchufar = async () => {
     par = await parPty()
@@ -102,10 +106,10 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await b.cerrar()
     await new Promise((ok) => setTimeout(ok, 1500))
     b = await abrirBroker(puerto)
-    await hasta(() => b.msgs.some((x) => x.canal === 'telemetria' && x.qos === 0) && b.msgs.filter((x) => x.canal === 'telemetria' && x.qos === 1).length > 5)
-    await hasta(() => b.de('estado').at(-1)?.enCola === 0)
-    const reenviados = b.msgs.filter((x) => x.canal === 'telemetria' && x.qos === 1).map((x) => x.m.seq as number)
-    expect(reenviados).toEqual([...reenviados].sort((x, y) => x - y))
+    /** Lo que llega bastante después de medirse viene de la cola. */
+    const atrasados = () => b.msgs.filter((x) => x.canal === 'telemetria' && x.llegado - Date.parse(x.m.ts) > 700).map((x) => x.m.seq as number)
+    await hasta(() => b.de('estado').at(-1)?.enCola === 0 && atrasados().length > 5)
+    expect(atrasados()).toEqual([...atrasados()].sort((x, y) => x - y))
     const seqs = new Set([...antes, ...b.de('telemetria')].map((x) => x.seq as number))
     expect(Array.from({ length: Math.max(...seqs) + 1 }, (_, i) => i).filter((i) => !seqs.has(i))).toEqual([])
   }, 40_000)
@@ -137,6 +141,123 @@ describe('Link contra un broker real y un inversor por pty', () => {
     for (const c of Object.values((b.broker as unknown as { clients: Record<string, { conn: { destroy(): void } }> }).clients)) c.conn.destroy()
     await hasta(() => b.de('estado').some((x) => x.enLinea === false))
   }, 20_000)
+
+  const eventos = (codigo: string) => b.de('evento').filter((x) => x.codigo === codigo)
+  /** Para el Link y arranca otro con la misma carpeta, como tras un reinicio de la máquina. */
+  const reiniciar = async () => { await agente.parar(); agente = crear(); agente.arrancar() }
+
+  it('tras reiniciar cuenta también el fin de lo que dejó de estar (apagón y comunicación)', async () => {
+    const tension = [150, 151].map((d) => e.o.registros[3]![d]!)
+    agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    for (const d of [150, 151]) e.o.registros[3]![d] = 0
+    await hasta(() => eventos('sin_red').length === 1)
+    expect(eventos('sin_red')[0]).toMatchObject({ activo: true, clase: 'red', asunto: 'apagon' })
+    await bus.cerrar()
+    await hasta(() => eventos('inversor_sin_respuesta').length === 1)
+    expect(eventos('inversor_sin_respuesta')[0]).toMatchObject({ activo: true, clase: 'comunicacion' })
+    await agente.parar()
+    ;[150, 151].forEach((d, i) => { e.o.registros[3]![d] = tension[i]! })
+    bus = await esclavoEnPty(e, par.esclavo)
+    agente = crear(); agente.arrancar()
+    await hasta(() => eventos('sin_red').some((x) => !x.activo) && eventos('inversor_sin_respuesta').some((x) => !x.activo))
+  }, 40_000)
+
+  it('lo que sigue activo se vuelve a contar, con su hora de inicio: al rato, al reconectar y tras reiniciar', async () => {
+    await agente.parar()
+    agente = crear({ repetirS: 0.3 })
+    agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    e.o.registros[3]![104] = 1 << 7
+    await hasta(() => eventos('F24').length >= 3)
+    const [primero, ...resto] = eventos('F24')
+    expect(primero).toMatchObject({ activo: true, clase: 'equipo', asunto: 'otro' })
+    for (const x of resto) expect(x).toEqual(primero)
+    const { puerto } = b
+    await b.cerrar()
+    b = await abrirBroker(puerto)
+    await hasta(() => eventos('F24').length >= 1)
+    await agente.parar()
+    await b.cerrar()
+    b = await abrirBroker(puerto)
+    agente = crear(); agente.arrancar()
+    await hasta(() => eventos('F24').length >= 1)
+    expect(eventos('F24')[0]).toEqual(primero)
+    e.o.registros[3]![104] = 0
+    await hasta(() => eventos('F24').some((x) => !x.activo))
+    const n = eventos('F24').length
+    await new Promise((ok) => setTimeout(ok, 800))
+    expect(eventos('F24')).toHaveLength(n)
+  }, 40_000)
+
+  it('el de inyección callado de noche está dormido, no averiado; de día sí es un fallo', async () => {
+    let hora = 22
+    await agente.parar()
+    const duerme = deye.map((p) => ({ ...p, comunicacion: { ...p.comunicacion, duermeSinSol: true } }))
+    e.o.registros[3]![186] = e.o.registros[3]![187] = 0
+    const nuevo = () => crear({ perfiles: duerme, ahora: () => new Date(2026, 0, 15, hora) })
+    agente = nuevo(); agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    await bus.cerrar()
+    await hasta(() => b.de('estado').at(-1)?.inversorDormido === true)
+    // También si el Link arranca de noche y aún no ha hablado con nadie.
+    await agente.parar()
+    agente = nuevo(); agente.arrancar()
+    await hasta(() => b.de('estado').at(-1)?.inversorDormido === true)
+    expect(eventos('inversor_sin_respuesta')).toEqual([])
+    hora = 12
+    await hasta(() => eventos('inversor_sin_respuesta').length === 1)
+    expect(b.de('estado').at(-1)).toMatchObject({ inversorDormido: false })
+    bus = await esclavoEnPty(e, par.esclavo)
+    await hasta(() => eventos('inversor_sin_respuesta').length === 2)
+  }, 40_000)
+
+  it('lo que el servidor no confirma no se da por entregado', async () => {
+    let falla = false
+    const guardados = new Set<number>()
+    // La base caída: se corta antes de confirmar. En aedes eso solo se puede al autorizar: el acuse sale antes que «published».
+    b.broker.authorizePublish = (_c, p, listo) => {
+      if (!p.topic.endsWith('/telemetria')) return listo()
+      if (falla) return listo(new Error('sin base de datos'))
+      guardados.add(JSON.parse(p.payload.toString()).seq)
+      listo()
+    }
+    agente.arrancar()
+    await hasta(() => guardados.size >= 2)
+    falla = true
+    await new Promise((ok) => setTimeout(ok, 1500))
+    falla = false
+    await hasta(() => { const max = Math.max(...guardados); return max > 8 && Array.from({ length: max }, (_, i) => i).every((i) => guardados.has(i)) }, 20_000)
+  }, 40_000)
+})
+
+describe('el programa', () => {
+  it('un segundo Link con la misma identidad no arranca, y lo explica', async () => {
+    const b = await abrirBroker()
+    const link = () => {
+      const p = spawn(fileURLToPath(new URL('../node_modules/.bin/node', import.meta.url)), [fileURLToPath(new URL('../src/index.ts', import.meta.url)), '--origen', 'emulado', '--puerto', join(dir, 'nada')], {
+        env: { ...process.env, DATOS_DIR: dir, MQTT_URL: `mqtt://127.0.0.1:${b.puerto}`, CLAVE_ALTA: '' },
+      })
+      const x = { p, out: '' }
+      p.stdout.on('data', (d) => { x.out += d }); p.stderr.on('data', (d) => { x.out += d })
+      return x
+    }
+    const uno = link()
+    let dos: ReturnType<typeof link> | undefined
+    try {
+      await hasta(() => /Conectado al servidor/.test(uno.out))
+      dos = link()
+      const [codigo] = await once(dos.p, 'exit')
+      expect(codigo).toBe(1)
+      expect(dos.out).toMatch(/Ya hay otro Link en marcha/)
+      expect(uno.p.exitCode).toBeNull()
+    } finally {
+      dos?.p.kill('SIGKILL')
+      uno.p.kill('SIGTERM')
+      await once(uno.p, 'exit')
+      await b.cerrar()
+    }
+  }, 30_000)
 })
 
 describe('piezas', () => {
@@ -166,10 +287,26 @@ describe('piezas', () => {
   it('un fallo de lectura no apaga una alarma', () => {
     const p = deye[0]!, base = { valores: {}, fallidas: [], ausentes: [], motivos: {}, huboRespuesta: true }
     const a = new Alarmas()
-    expect(a.revisar({ ...base, avisos: [{ tipo: 'falla', codigo: 'F24', texto: 'x', gravedad: 'critica' }], avisosLeidos: ['falla.2'] }, p)).toHaveLength(1)
+    expect(a.revisar({ ...base, avisos: [{ tipo: 'falla', codigo: 'F24', texto: 'x', gravedad: 'critica', clase: 'equipo', asunto: 'otro', registro: 'falla.2' }], avisosLeidos: ['falla.2'] }, p)).toHaveLength(1)
     const tras = new Alarmas(a.lista)
     expect(tras.revisar({ ...base, avisos: [], avisosLeidos: [] }, p)).toEqual([])
     expect(tras.revisar({ ...base, avisos: [], avisosLeidos: ['falla.2'] }, p)).toMatchObject([{ codigo: 'F24', activo: false }])
+  })
+  it('recién arrancado espera al inversor antes de dar la comunicación por perdida', async () => {
+    const b = await abrirBroker()
+    const a = new Agente({ identidad: cargarIdentidad(join(dir, 'identidad.json')), origen: 'emulado', destino: join(dir, 'nada'), perfiles: deye, mqtt: `mqtt://127.0.0.1:${b.puerto}`, datos: dir, reintentoMs: 100, graciaS: 1 })
+    a.arrancar()
+    await new Promise((ok) => setTimeout(ok, 500))
+    expect(b.de('evento')).toEqual([])
+    await hasta(() => b.de('evento').length === 1)
+    await a.parar()
+    await b.cerrar()
+  })
+  it('el turno de un Link que murió no estorba', () => {
+    const f = join(dir, 'turno')
+    writeFileSync(f, '999999999 123')
+    expect(tomarTurno(f)).toBe(true)
+    expect(tomarTurno(f)).toBe(false)
   })
   it('el apagón necesita dos lecturas y sin dato no se opina', () => {
     const v = new VigiaRed()
@@ -182,6 +319,9 @@ describe('piezas', () => {
     expect(f.mock.calls[0]).toMatchObject(['http://api/links/alta', { method: 'POST', headers: { 'x-clave-alta': 'secreta' }, body: JSON.stringify(i) }])
     f.mockResolvedValueOnce(Response.json({ mensaje: 'Alta no permitida.' }, { status: 403 }))
     expect(await darDeAlta('http://api', 'mala', i, s)).toEqual({ ok: false, definitivo: true, motivo: 'Alta no permitida.' })
+    // Otro equipo ya tiene este identificador: insistir no lo arregla.
+    f.mockResolvedValueOnce(Response.json({ mensaje: 'Ese equipo ya existe.' }, { status: 409 }))
+    expect(await darDeAlta('http://api', 'x', i, s)).toMatchObject({ ok: false, definitivo: true })
     f.mockRejectedValueOnce(new Error('caída'))
     expect(await darDeAlta('http://api', 'x', i, s)).toMatchObject({ ok: false, definitivo: false })
     f.mockRestore()
