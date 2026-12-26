@@ -1,6 +1,6 @@
 # Estado
 
-26 de diciembre de 2026, 5:35 am.
+26 de diciembre de 2026, 6:05 am.
 
 | Pieza | Estado |
 | --- | --- |
@@ -10,15 +10,24 @@
 | Auditorías 1 (interna y de interfaz) | Hechas (`docs/auditorias/01-*`). C1 interno corregido |
 | Correcciones de Link, perfiles, laboratorio y emulador | Hechas y con pruebas (commit c42c4de) |
 | API: situación única y correcciones de la auditoría interna 1 | Hechas (ab197b3, ya en GitHub). `pnpm demo --sin-web --comprobar` arranca las tres casas con PostgreSQL |
-| Vincular sin segunda búsqueda; reparto y minutos sin luz por punto | Hecho (71250e9, solo en local hasta que la app lo use) |
-| Pantallas del cliente y `/vincular` | Hechas; segunda vuelta en curso |
-| En curso | Segunda vuelta del cliente; pantallas del técnico y del administrador; los otros cinco edificios; consola del emulador |
+| Pantallas del cliente, del técnico y del administrador | Hechas. Segunda vuelta del técnico en curso |
+| Consola visual del emulador (`apps/consola`) | Hecha (cba47b3). http://127.0.0.1:8091, solo en local |
+| Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
+| En curso | Segunda vuelta del técnico; edificios 3D (villa, edificio y comercio renderizados; faltan fábrica y finca) |
+
+## La demo en marcha
+
+Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con dos servicios de usuario que no sobreviven a un reinicio: `electsun-demo` y `electsun-demo-tailscale`. Enlace: http://100.70.170.119:8090 (solo Tailscale).
+
+- Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale`.
+- Actualizar: en la copia, `git checkout <commit>`, `pnpm install` y volver a arrancar los servicios (`systemd-run --user`, ver el historial de este archivo) o `pnpm demo`.
+- Falta el https (`sudo tailscale serve --bg --https=8443 http://127.0.0.1:8090`), que pide la clave del dueño. Sin él no hay cámara en vivo para el QR.
 
 Si la Legion se reinició a mitad: `git status` muestra el trabajo sin subir de cada agente; mirar si quedó abierta una sesión de Colab (`colab sessions`) y retomar cada hilo delegado.
 
 Lo siguiente, por orden:
 
-1. Revisar y subir las cuatro tareas en curso.
-2. Contarle al agente de 3D que `pnpm --filter @electsun/app escenas` importa cada edificio terminado, y probarlo.
-3. Integración con `pnpm demo`, enlace por Tailscale y segunda ronda de auditorías.
+1. Revisar y subir las dos tareas en curso e importar los edificios con `pnpm --filter @electsun/app escenas`.
+2. Avisar al dueño del reinicio.
+3. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
 4. Tras el reinicio de la Legion: `id` debe mostrar `uucp` y `docker`; `pnpm lab puertos` con el adaptador.
