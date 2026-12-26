@@ -4,28 +4,29 @@ import { agendaDe } from '../datos/flota.ts'
 import { duracion, fraccionDia, num, reloj, sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Luces, usePaquete } from '../escena/Escena'
+import { copa } from '../escena/perfiles'
 import { Icono } from '../iconos'
 import { quieto, useAncho } from '../movimiento'
 import { BotonIcono, Brota, Carga, Insignia } from '../ui/base'
-import { Capa, irA } from '../ui/Navegacion'
+import { irA } from '../ui/Navegacion'
 import { useTirar } from './ClienteMovil'
-import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, FichaSistema, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
+import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
 
 const DONDE = { falla: ['paneles', 'String 3 sin corriente'], sinluz: ['red', 'Sin luz'], sindatos: ['inversor', 'Link callado'], aviso: ['paneles', 'Produce 18 % menos'], bien: null } as const
 /** Cielo, jornada y el edificio de la visita que toca, con el problema señalado donde está. */
 export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: boolean }) {
-  const { ahora, abrir } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(390), { p, faltan, enCurso, manana } = agendaDe(ahora), pq = usePaquete(p.item.escena), noche = sol(ahora).altura < -0.6
-  const c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], arco = compacto ? 176 : 196, W = Math.min((w * 0.99) / (c[2]! - c[0]!), ((alto - arco - (compacto ? 20 : 78)) * 1.2) / (c[3]! - c[1]!)), H = (W * 1250) / 1500, ox = w / 2 - ((c[0]! + c[2]!) / 2) * W, oy = alto - 16 - c[3]! * H, d = DONDE[p.item.estado], a = d && pq ? pq.anclajes[d[0]] : null, ax = a ? ox + a.x * W : 0, ay = a ? oy + a.y * H : 0, izq = ax > w / 2 && p.hora > 11, techo = oy + c[1]! * H, tono = p.item.estado === 'aviso' ? 'var(--sol)' : 'var(--fallaViva)'
+  const { ahora, tocarSistema } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(390), { p, faltan, enCurso, manana, lista } = agendaDe(ahora), pq = usePaquete(p.item.escena), noche = sol(ahora).altura < -0.6
+  const c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], arco = compacto ? 176 : 204, arriba = compacto ? 62 : 132, altoA = compacto ? 130 : 150, Wtope = Math.min((w * 0.99) / (c[2]! - c[0]!), ((alto - arco - (compacto ? 20 : 78)) * 1.2) / (c[3]! - c[1]!)), pone = (W: number) => { const H = (W * 1250) / 1500; return { W, H, ox: w / 2 - ((c[0]! + c[2]!) / 2) * W, oy: alto - 16 - c[3]! * H } }, choca = (q: ReturnType<typeof pone>) => lista.some((v) => { const a = enArco(v.hora, w, altoA); return q.oy + copa(p.item.escena, (a.x - 26 - q.ox) / q.W, (a.x + 26 - q.ox) / q.W) * q.H < arriba + a.y + 20 }), { W, H, ox, oy } = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.66].map((k) => pone(Wtope * k)).find((q) => !choca(q)) ?? pone(Wtope * 0.66), d = DONDE[p.item.estado], a = d && pq ? pq.anclajes[d[0]] : null, ax = a ? ox + a.x * W : 0, ay = a ? oy + a.y * H : 0, izq = ax > w / 2 && p.hora > 11, techo = oy + c[1]! * H, tono = p.item.estado === 'aviso' ? 'var(--sol)' : 'var(--fallaViva)'
   return <section ref={ref} className="t-heroe" style={{ height: alto }} data-noche={noche} aria-label="Tu próxima visita"><Cielo h={ahora} nubes={0.25} corte={compacto ? 122 : 97} hasta={compacto ? (noche ? '#0C1626' : '#DCE9F2') : 'var(--fondo)'} />
     <div className="t-cuenta"><span className="cifra-xl">{enCurso ? 'Ahora' : manana ? reloj(p.hora) : duracion(Math.round(faltan * 12) / 12)}</span><span>{enCurso ? p.item.nombre : manana ? `mañana, ${p.item.nombre}` : `para ${p.item.nombre}`}</span></div>
-    <div className="t-arco" style={{ top: compacto ? 62 : 120 }}><ArcoJornada w={w} alto={compacto ? 130 : 150} /></div>
-    <button type="button" className="t-edif" aria-label={`Abrir ${p.item.nombre}`} style={{ left: ox, top: oy, width: W, height: H }} onClick={() => abrir({ tipo: 'sistema', id: p.item.id })}><Luces escena={p.item.escena} tipo={p.item.tipo} d={fraccionDia(ahora)} nubes={0.2} gris={p.item.estado === 'sindatos' ? 0.6 : 0} /></button>
+    <div className="t-arco" style={{ top: arriba }}><ArcoJornada w={w} alto={altoA} /></div>
+    <button type="button" className="t-edif" data-mini aria-label={`Abrir ${p.item.nombre}`} style={{ left: ox, top: oy, width: W, height: H }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)}><Luces escena={p.item.escena} tipo={p.item.tipo} d={fraccionDia(ahora)} nubes={0.2} gris={p.item.estado === 'sindatos' ? 0.6 : 0} /></button>
     {a && d && <><svg className="capa" width={w} height={alto} aria-hidden><path d={`M${ax} ${ay}V${Math.max(techo - 2, 120)}`} stroke={noche ? '#fff' : '#0A1B3D'} strokeOpacity=".6" strokeWidth="1.500" strokeDasharray="1 4.500" strokeLinecap="round" /><circle cx={ax} cy={ay} r="9" fill={tono} className="late" opacity=".5" /><circle cx={ax} cy={ay} r="6" fill={tono} stroke="#fff" strokeWidth="2.200" /></svg>
-      <button type="button" className={`llamada mini t-mal ${p.item.estado === 'aviso' ? 'ojo' : 'mal'} ${izq ? 'izq' : ''}`} style={{ left: izq ? ax : Math.min(w - 196, Math.max(40, ax)), top: Math.max(techo - 40, 120) }} onClick={() => abrir({ tipo: 'sistema', id: p.item.id })}><span className="llam-ic" style={{ background: tono, color: '#1A0300' }}><Icono n={p.item.estado === 'sinluz' ? 'sinluz' : p.item.estado === 'sindatos' ? 'sindatos' : 'panel'} t={18} /></span><span className="llam-t"><b>{d[1]}</b></span></button></>}
+      <button type="button" className={`llamada mini t-mal ${p.item.estado === 'aviso' ? 'ojo' : 'mal'} ${izq ? 'izq' : ''}`} style={{ left: izq ? ax : Math.min(w - 196, Math.max(40, ax)), top: Math.max(techo - 40, 120) }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)}><span className="llam-ic" style={{ background: tono, color: '#1A0300' }}><Icono n={p.item.estado === 'sinluz' ? 'sinluz' : p.item.estado === 'sindatos' ? 'sindatos' : 'panel'} t={18} /></span><span className="llam-t"><b>{d[1]}</b></span></button></>}
   </section>
 }
 export function TecnicoMovil() {
-  const { ponerMenu, avisar, panel, abrir, ahora } = usar(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0), ag = agendaDe(ahora), sel = panel?.tipo === 'sistema' ? panel.id : null, [pieza, elegir] = useState<string | null>(null)
+  const { ponerMenu, avisar, ahora } = usar(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0), ag = agendaDe(ahora), [pieza, elegir] = useState<string | null>(null)
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   return (
     <div className="movil" {...tirar.eventos}>
@@ -39,7 +40,7 @@ export function TecnicoMovil() {
           <Brota><section className="bloque"><div className="celda"><div className="cabeza"><h2>{ag.manana ? 'Ruta de mañana' : 'Ruta de hoy'}</h2><span className="etiqueta tinta2">{num(ag.lista.reduce((a, p) => a + p.km, 0), 0)} km</span></div><Ruta /></div></section></Brota>
           <Brota><section aria-label="Te necesitan"><h2 className="titular m-t">Te necesitan</h2><TeNecesitan /></section></Brota>
           <Brota><Atajos /></Brota>
-          <Brota><section className="bloque" aria-label="La flota"><CeldaFlota /><DiaFlota /><div className="celda"><Piezas sel={sel ?? pieza} elegir={elegir} /></div></section></Brota>
+          <Brota><section className="bloque" aria-label="La flota"><CeldaFlota /><DiaFlota /><div className="celda"><Piezas sel={pieza} elegir={elegir} /></div></section></Brota>
           <Brota><Sistemas /></Brota>
           <Brota><section className="bloque" aria-label="Electsun Link"><CeldasLinks /></section></Brota>
           <Brota><section className="bloque"><CeldaVence /></section></Brota>
@@ -48,7 +49,6 @@ export function TecnicoMovil() {
       </main>
       <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['casa', 'sistemas', 'Sistemas'], ['calendario', 'agenda', 'Agenda']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : irA(avisar, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>
         <button type="button" className="flota-f" onClick={() => irA(avisar, 'nuevo', 'Nuevo sistema')} aria-label="Nuevo sistema"><Insignia n="mas" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={28} /></button></nav>
-      <Capa abierta={!!sel} cerrar={() => abrir(null)} lado="abajo" nombre="Ficha del sistema">{sel && <FichaSistema id={sel} />}</Capa>
     </div>
   )
 }

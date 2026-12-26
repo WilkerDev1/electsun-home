@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { color, curvas, tipografia } from '../../tokens'
 import { App } from './App'
 import './estilos.css'
+import './sistema.css'
 
 /** tokens.ts manda: de aquí salen las variables CSS de los dos temas, las curvas y los estilos de texto. */
 const vars = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';')

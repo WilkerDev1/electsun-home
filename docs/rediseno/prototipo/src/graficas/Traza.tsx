@@ -1,0 +1,38 @@
+import { useState, type ReactNode } from 'react'
+import { usar } from '../contexto'
+import { en, horaDe, N, num, PONE, reloj, SALE } from '../datos/modelo.ts'
+import { useAncho } from '../movimiento'
+import { area, escala, horaEje, linea, useIds } from './comun'
+
+import type { Suceso } from '../datos/ficha.ts'
+export interface Linea { fina?: boolean; id: string; nombre: string; v: (number | null)[]; color: string; punteada?: boolean; relleno?: boolean; prevista?: boolean }
+/**
+ * El día de una o varias lecturas de la misma unidad, con su límite dibujado y el cursor que comparten todas las gráficas.
+ * Lo que no se leyó queda en blanco; lo previsto, en puntos.
+ */
+export function Traza({ L, u, dec = 0, alto = 150, desde, hasta, limite, banda, nombre, fin, sinEje, pie, vista = [0, 24], acercar, sucesos, resalta }: { vista?: [number, number]; acercar?: (v: [number, number]) => void; sucesos?: Suceso[]; resalta?: string | null; L: Linea[]; u: string; dec?: number; alto?: number; desde?: number; hasta?: number; limite?: { v: number; t: string }[]; banda?: [number, number]; nombre: string; fin?: number; sinEje?: boolean; pie?: ReactNode }) {
+  const { h, ahora, mirar, mirada, estado } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(420), id = useIds(), corte = Math.round((fin ?? (estado === 'sindatos' ? ahora - 0.95 : ahora)) * 6), IZQ = 38, DER = 8, B = sinEje ? 6 : 24, W = w - IZQ - DER
+  const Q = L.flatMap((l) => l.v.slice(0, l.prevista ? N : corte + 1)).filter((x): x is number => x !== null), hi0 = Math.max(...Q, ...(limite ?? []).map((l) => l.v), 0.01), lo0 = desde ?? Math.min(0, ...Q), libre = hasta === undefined && (lo0 < 0 || hi0 > 0), [lo, hi, cortes] = hasta !== undefined ? [lo0, hasta, [lo0, (lo0 + hasta) / 2, hasta]] as const : libre ? escala(lo0, hi0, alto > 260 ? 4 : 3) : escala(0, 1), [va, vb] = vista, x = (q: number) => IZQ + ((q - va) / (vb - va)) * W, y = (v: number) => 8 + (1 - (v - lo) / (hi - lo || 1)) * (alto - 8 - B)
+  const horaEn = (cx: number, caja: DOMRect) => Math.min(vb, Math.max(va, va + ((cx - caja.left - IZQ) / W) * (vb - va))), cual = (cx: number, caja: DOMRect) => mirar(Math.min(corte / 6, Math.max(0.05, horaEn(cx, caja)))), marcas = cortes, tramo = vb - va, cada = tramo > 16 ? (w > 560 ? 3 : 6) : tramo > 8 ? (w > 560 ? 2 : 4) : tramo > 3 ? 1 : 0.5, [marco, enmarca] = useState<[number, number] | null>(null), ini = Math.ceil((va + 0.01) / cada) * cada, dentro = h * 6 <= corte + 0.5
+  return <div ref={ref} className="traza" style={{ height: alto }}><svg width={w} height={alto} role="slider" tabIndex={0} aria-label={nombre} aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={L.map((l) => `${l.nombre} ${num(dentro ? en(l.v, h) : null, dec)} ${u}`).join(', ')} style={{ display: 'block', touchAction: 'pan-y', cursor: 'crosshair' }}
+    onPointerDown={(e) => { const c = e.currentTarget.getBoundingClientRect(); cual(e.clientX, c); if (acercar && e.pointerType === 'mouse') { const q = horaEn(e.clientX, c); enmarca([q, q]); e.currentTarget.setPointerCapture(e.pointerId) } }} onPointerMove={(e) => { const c = e.currentTarget.getBoundingClientRect(); if (e.pointerType === 'mouse' || e.buttons) cual(e.clientX, c); if (marco) enmarca([marco[0], horaEn(e.clientX, c)]) }} onPointerLeave={() => !marco && mirar(null)}
+    onPointerUp={(e) => { if (marco) { const a = Math.min(...marco), b = Math.max(...marco); enmarca(null); if (b - a > (vb - va) * 0.04) acercar!([a, Math.max(b, a + 0.5)]) } if (e.pointerType !== 'mouse') mirar(null) }} onDoubleClick={() => acercar?.([0, 24])}
+    onKeyDown={(e) => { const p = e.key === 'ArrowLeft' ? -1 / 3 : e.key === 'ArrowRight' ? 1 / 3 : 0; if (p) { e.preventDefault(); mirar(Math.min(corte / 6, Math.max(0.05, (mirada ?? ahora) + p))) } if (e.key === 'Escape') mirar(null) }} onBlur={() => mirar(null)}>
+    <defs>{L.map((l) => <linearGradient key={l.id} id={id('g' + l.id)} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={l.color} stopOpacity=".38" /><stop offset="1" stopColor={l.color} stopOpacity=".03" /></linearGradient>)}</defs>
+    <clipPath id={id('m')}><rect x={IZQ - 1} y="0" width={W + 2} height={alto} /></clipPath><g clipPath={`url(#${id('m')})`}>{[[0, SALE], [PONE, 24]].map(([a, b]) => <rect key={a} x={x(a!)} y="8" width={Math.max(0, x(b!) - x(a!))} height={alto - 8 - B} rx="8" fill="currentColor" opacity=".045" />)}
+    {sucesos?.map((q) => <g key={q.t}>{q.hasta && <rect x={x(q.h)} y="8" width={Math.max(0, x(Math.min(q.hasta, Math.max(ahora, corte / 6))) - x(q.h))} height={alto - 8 - B} fill={q.n === 'sindatos' ? 'var(--calle)' : 'var(--fallaViva)'} opacity=".13" />}<path d={`M${x(q.h)} 8V${alto - B}`} stroke={q.mal ? 'var(--fallaViva)' : 'var(--bien)'} strokeWidth="1.800" strokeDasharray="2 4" strokeLinecap="round" /></g>)}</g>
+    {banda && <rect x={IZQ} y={y(Math.min(hi, banda[1]))} width={W} height={Math.max(0, y(Math.max(lo, banda[0])) - y(Math.min(hi, banda[1])))} rx="6" fill="var(--bien)" opacity=".1" />}
+    {marcas.map((v, i) => <g key={i}><path d={`M${IZQ} ${y(v)}H${w - DER}`} stroke="var(--rejilla)" /><text x={IZQ - 7} y={y(v) + (i === marcas.length - 1 ? 8 : i ? 4 : 0)} textAnchor="end" className="eje">{num(v, hi - lo < 4 ? 1 : 0)}</text></g>)}
+    {limite?.map((l) => <g key={l.t}><path d={`M${IZQ} ${y(l.v)}H${w - DER}`} stroke="var(--fallaViva)" strokeWidth="1.800" strokeDasharray="7 5" /><text x={w - DER - 4} y={y(l.v) + (y(l.v) < 24 ? 15 : -6)} textAnchor="end" className="eje" style={{ opacity: 0.9 }}>{l.t}</text></g>)}
+    <g clipPath={`url(#${id('m')})`}>{L.map((l) => { const z = l.prevista ? N - 1 : corte, X = (i: number) => x(horaDe(i)); return <g key={l.id}>{l.relleno && <path d={area(l.v, X, (v) => y(Math.max(lo, v)), 0, z)} fill={`url(#${id('g' + l.id)})`} />}<path d={linea(l.v, X, y, 0, z)} fill="none" stroke={l.color} strokeWidth={resalta === l.id ? 3.6 : l.prevista ? 2 : l.fina ? 1.5 : 2.4} opacity={resalta && resalta !== l.id ? 0.28 : 1} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={l.prevista ? '.1 6' : l.punteada ? '7 5' : undefined} /></g> })}
+    {marco && <rect x={x(Math.min(...marco))} y="8" width={Math.abs(x(marco[1]) - x(marco[0]))} height={alto - 8 - B} fill="var(--bateria)" opacity=".24" />}
+    <path d={`M${x(h)} 4V${alto - B}`} stroke="var(--tinta)" strokeWidth="1.500" opacity=".3" />
+    {dentro && L.map((l) => { const v = en(l.v, h); return v !== null && !l.prevista && !l.fina && <circle key={l.id} cx={x(h)} cy={y(v)} r="5" fill={l.color} stroke="var(--fondo-celda, var(--celda))" strokeWidth="2.500" /> })}</g>
+    {!sinEje && Array.from({ length: 24 }, (_, i) => ini + i * cada).filter((q) => q < vb - 0.01 && x(q) > IZQ + 12 && x(q) < w - 22).map((q) => <text key={q} x={x(q)} y={alto - 6} textAnchor="middle" className="eje">{q % 1 ? reloj(q) : horaEje(q)}</text>)}
+  </svg>{pie}</div>
+}
+/** Nombre, color y valor de cada línea en la hora que se mira. Es la leyenda y la lectura a la vez. */
+export function Leyenda({ L, u, dec = 0, resaltar }: { L: Linea[]; u: string; dec?: number; resaltar?: (id: string | null) => void }) {
+  const { h, ahora, estado } = usar(), corte = estado === 'sindatos' ? ahora - 0.95 : ahora
+  return <div className="leyenda">{L.map((l) => <span key={l.id} onPointerEnter={() => resaltar?.(l.id)} onPointerLeave={() => resaltar?.(null)}><svg width="18" height="10" aria-hidden><path d="M2 5h14" stroke={l.color} strokeWidth="3.500" strokeLinecap="round" strokeDasharray={l.prevista ? '.1 6' : l.punteada ? '5 5' : undefined} /></svg>{l.nombre}<b>{num(h <= corte + 0.09 || l.prevista ? en(l.v, h) : null, dec)}<span className="u"> {u}</span></b></span>)}</div>
+}

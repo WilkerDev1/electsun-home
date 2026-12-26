@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
-import { usar } from '../contexto'
+import { usar, type Papel } from '../contexto'
 import { SISTEMAS } from '../datos/sistemas.ts'
 import { Vista } from '../escena/Escena'
 import { Icono, type NombreIcono } from '../iconos'
@@ -10,7 +10,7 @@ import { BotonIcono, Insignia } from './base'
 import { Logo } from './Marca'
 
 export type Destino = { id: string; n: NombreIcono; nombre: string; cuenta?: number; mal?: boolean }
-export const NAV: Record<'cliente' | 'tecnico', { grupo: string; de: Destino[] }[]> = {
+export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
   cliente: [
     { grupo: 'Tu energía', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'energia', n: 'grafica', nombre: 'Energía' }, { id: 'equipos', n: 'equipos', nombre: 'Equipos' }, { id: 'calle', n: 'poste', nombre: 'La calle' }, { id: 'clima', n: 'sol', nombre: 'Clima' }, { id: 'dinero', n: 'hoja', nombre: 'Ahorro' }] },
     { grupo: 'Servicio', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas e informes', cuenta: 1 }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones', cuenta: 1 }, { id: 'facturas', n: 'billete', nombre: 'Facturas' }, { id: 'garantias', n: 'escudo', nombre: 'Garantías' }, { id: 'documentos', n: 'documento', nombre: 'Documentos' }] },
@@ -19,9 +19,13 @@ export const NAV: Record<'cliente' | 'tecnico', { grupo: string; de: Destino[] }
     { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas', cuenta: 36 }, { id: 'agenda', n: 'calendario', nombre: 'Agenda', cuenta: 3 }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', cuenta: 5, mal: true }, { id: 'diagnostico', n: 'pulso', nombre: 'Diagnóstico' }, { id: 'links', n: 'link', nombre: 'Electsun Link' }] },
     { grupo: 'Trabajo', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas' }, { id: 'garantias', n: 'escudo', nombre: 'Por vencer', cuenta: 6 }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
   ],
+  admin: [
+    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas', cuenta: 36 }, { id: 'agenda', n: 'calendario', nombre: 'Agenda', cuenta: 11 }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', cuenta: 5, mal: true }, { id: 'tecnicos', n: 'personas', nombre: 'Técnicos' }] },
+    { grupo: 'Negocio', de: [{ id: 'solicitudes', n: 'ayuda', nombre: 'Solicitudes', cuenta: 4 }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones', cuenta: 7 }, { id: 'cobros', n: 'billete', nombre: 'Cobros' }, { id: 'contratos', n: 'documento', nombre: 'Contratos', cuenta: 3 }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
+  ],
 }
 const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }]
-export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' } }
+export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora' } }
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id !== 'inicio') avisar(`${nombre} llega en la segunda entrega`) }
 
 export function Capa({ abierta, cerrar, lado, nombre, children, clase = '' }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string }) {

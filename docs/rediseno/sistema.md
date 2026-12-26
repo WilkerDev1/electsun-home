@@ -101,6 +101,20 @@ Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos s
 - El color va con la energía, nunca con el puesto en la lista. Casa y calle son neutras, así que además cambian de trazo.
 - Un límite se dibuja como tramo: bueno, visto hoy y la aguja.
 
+## La ficha de un sistema
+
+El circuito va al centro y todo lo demás cuelga de él.
+
+- **Diagrama.** Cada equipo con la foto de su modelo (`porCatalogo`), a escala entre sí. La energía corre por el cable con el color de su origen. Tocar un equipo abre su ficha al lado (móvil: en una hoja) sin perder el diagrama de vista. Rueda, pellizco, doble toque, arrastre, flechas, `+`, `−` y `0`. El plano es el mismo circuito en símbolos, y se guarda como imagen.
+- **La falla se señala donde ocurre.** Los números rojos del diagrama son los pasos de «Qué revisar», en el orden en que conviene hacerlos. Cada paso dice qué valor esperar.
+- **Diagnóstico.** Qué falla, desde cuándo, la gráfica que lo prueba, si ya pasó antes, qué revisar y qué llevar. Si no falla nada, la revisión automática enseña cada medida dentro de su rango.
+- **Análisis.** Una gráfica por unidad, nunca dos ejes. Los sucesos cruzan todas las gráficas en su hora. En varios días, los strings van en un mapa contra la mediana de todos: el que falla se queda solo en rojo. Hoy va siempre incluido, hasta la hora que es.
+- **Cada estado.** Sin luz: la calle en rojo a trazos y la batería alimentando. Sin datos: todo en gris con «—». Recién instalado: la lista de puesta en marcha en vez de la salud, que necesita siete días.
+- **Pleno sol** (móvil): blanco y negro puros, filos y letra más gruesa. Se recuerda en el teléfono.
+- **Entrar y volver.** La casa pequeña crece hasta la cabecera. Al volver, la lista está igual: orden, filtro, altura y fila elegida.
+
+Quien la construya: lo que cambia al desplazar (barra, secciones, acciones) vive aparte del diagrama y las gráficas. Junto, cada cambio de sección volvía a dibujarlo todo y daba tirones de 200 ms.
+
 ## Tamaños
 
 | Ancho | Qué cambia |

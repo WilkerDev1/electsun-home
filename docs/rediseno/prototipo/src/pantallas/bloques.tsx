@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { muelles } from '../../../tokens'
 import { usar, useResumen } from '../contexto'
 import { duracion, en, num, PONE, reloj, SALE, suma } from '../datos/modelo.ts'
-import { ayerDe, calleDe, historiaDe, HOY, lecturas, linkDe, mesesDe } from '../datos/sistemas.ts'
+import { caidoDe, stringsDe, ayerDe, calleDe, historiaDe, HOY, lecturas, linkDe, mesesDe } from '../datos/sistemas.ts'
 import { Clima } from '../dibujos/clima'
 import { trazo } from '../formas'
 import { Balance } from '../graficas/Balance'
@@ -23,7 +23,7 @@ export function AvisoEstado() {
   const { estado, sistema: s, ahora, avisar } = usar(), { autonomia: a } = useResumen()
   if (estado === 'sinluz') return <div className="bloque aviso-b"><div className="celda mal grande"><Insignia n="sinluz" de="estallido" a="galleta9" t={56} fondo="var(--fallaViva)" tinta="#fff" /><div className="crece"><h2 className="titular">Se fue la luz</h2><p className="etiqueta tinta2">Hace 47 min, a las {reloj(ahora - 0.783)}</p></div></div>
     <div className="celda bat grande"><span className="crece"><span className="cifra-m">{a === null ? '—' : duracion(Math.round(a * 2) / 2)}</span><span className="etiqueta tinta2" style={{ display: 'block' }}>te dura la batería</span></span><button type="button" className="bt chico tono" onClick={() => avisar('Seguirás viendo el apagón en vivo')}>Ver consejos</button></div></div>
-  if (estado === 'falla') return <div className="bloque aviso-b"><div className="celda mal grande"><Insignia n="panel" de="triangulo" a="galleta4" t={56} fondo="var(--fallaViva)" tinta="#fff" icono={26} /><div className="crece"><h2 className="titular">Medio techo sin producir</h2><p className="etiqueta tinta2">El string 2 se apagó a las 9:40 am</p></div></div>
+  if (estado === 'falla') return <div className="bloque aviso-b"><div className="celda mal grande"><Insignia n="panel" de="triangulo" a="galleta4" t={56} fondo="var(--fallaViva)" tinta="#fff" icono={26} /><div className="crece"><h2 className="titular">{stringsDe(s).length === 2 ? 'Medio techo' : 'Parte del techo'} sin producir</h2><p className="etiqueta tinta2">El string {caidoDe(s) + 1} se apagó a las 9:40 am</p></div></div>
     <div className="celda grande"><span className="crece etiqueta">Pide la revisión y va con las lecturas de hoy.</span><button type="button" className="bt chico" onClick={() => avisar('Revisión pedida')}>Pedir revisión</button></div></div>
   if (estado === 'sindatos') return <div className="bloque aviso-b"><div className="celda cal grande"><Insignia n="sindatos" de="gema" a="galleta6" t={56} fondo="var(--calle)" tinta="#fff" /><div className="crece"><h2 className="titular">Tu Link no responde</h2><p className="etiqueta tinta2">Última lectura a las {reloj(ahora - 0.95)}</p></div></div>
     <div className="celda grande"><span className="crece etiqueta">Mira si el wifi de {s.nombre} funciona.</span><button type="button" className="bt chico" onClick={() => avisar('Buscando el Link')}>Reconectar</button></div></div>

@@ -2,6 +2,12 @@ import type { CSSProperties, ReactNode } from 'react'
 /** Iconos propios en 24 × 24: trazo de 1,9 con puntas redondas y una mancha del mismo color al 26 %. */
 const m = { fill: 'currentColor', stroke: 'none', opacity: 0.26 } as const, f = { fill: 'currentColor', stroke: 'none' } as const
 const T = {
+  tocar: <><path d="M8 5.500v13l10.500-6.500Z" {...m} /><path d="M8 5.500v13l10.500-6.500Z" /></>,
+  pausa: <path d="M8.500 6v12M15.500 6v12" strokeWidth="3" />,
+  menos: <path d="M5.500 12h13" />,
+  encajar: <><path d="M4.500 9V6a1.500 1.500 0 0 1 1.500-1.500h3M15 4.500h3A1.500 1.500 0 0 1 19.500 6v3M19.500 15v3a1.500 1.500 0 0 1-1.500 1.500h-3M9 19.500H6A1.500 1.500 0 0 1 4.500 18v-3" /><rect x="8.500" y="9" width="7" height="6" rx="1.500" {...m} /></>,
+  plano: <><rect x="3.500" y="8" width="7" height="8" rx="1.500" {...m} /><rect x="3.500" y="8" width="7" height="8" rx="1.500" /><path d="M10.500 12h4M14.500 7.500v9M14.500 7.500h6M14.500 16.500h6" /></>,
+  foto: <><rect x="3.500" y="6.500" width="17" height="12.500" rx="3" {...m} /><rect x="3.500" y="6.500" width="17" height="12.500" rx="3" /><circle cx="12" cy="12.700" r="3.200" /></>,
   menu: <><path d="M4 7h11M4 12h16M4 17h8" /></>,
   recoger: <><rect x="3.5" y="4.5" width="17" height="15" rx="4" /><path d="M9.5 4.5v15" /><rect x="3.5" y="4.5" width="6" height="15" rx="3" {...m} /><path d="m16 9.5-2.5 2.5 2.5 2.5" /></>,
   campana: <><path d="M6 10a6 6 0 0 1 12 0c0 4 1.6 5.2 2 6.5H4C4.4 15.200 6 14 6 10Z" {...m} /><path d="M6 10a6 6 0 0 1 12 0c0 4 1.600 5.200 2 6.500H4C4.400 15.200 6 14 6 10ZM10 20h4" /></>,

@@ -1,0 +1,126 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { muelles } from '../../../../tokens'
+import { ConSistema, recordado, transita, usar, useResumen } from '../../contexto'
+import { casoDe, partesDe } from '../../datos/ficha.ts'
+import { diaFlota, estadoDe, FLOTA, JORNADA, MANANA, NOMBRE_ESTADO, sistemaDe, type Item } from '../../datos/flota.ts'
+import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
+import { Diagrama, LENTES, type Lente, type Mando, type Marca } from '../../diagrama/Diagrama'
+import { Tiempo } from '../../diagrama/Tiempo'
+import { guardarImagen } from '../../diagrama/Unifilar'
+import { Cielo } from '../../escena/Cielo'
+import { Luces, usePaquete } from '../../escena/Escena'
+import { trazo } from '../../formas'
+import { Icono } from '../../iconos'
+import { quieto, useAncho } from '../../movimiento'
+import { BotonIcono, Cifra, Grupo } from '../../ui/base'
+import { Escritorio } from '../../ui/Escritorio'
+import { AroSalud, fechaA, PildoraEstado, tonoSalud, VistaItem } from '../tecnico'
+import { Analisis, INICIAL } from './Analisis'
+import { Diagnostico } from './Diagnostico'
+import { Inspector } from './Inspector'
+import { Burbuja } from './piezas'
+import { Equipos, Historial, Monitoreo, Servicio } from './Secciones'
+
+export const SECCIONES = [['diagrama', 'Diagrama'], ['analisis', 'Análisis'], ['equipos', 'Equipos'], ['historial', 'Historial'], ['servicio', 'Servicio'], ['monitoreo', 'Monitoreo']] as const
+export type Seccion = (typeof SECCIONES)[number][0]
+export const irASeccion = (id: string) => document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: quieto() ? 'auto' : 'smooth', block: 'start' })
+
+// ── Lo que comparten el escritorio y el móvil ──
+/** La próxima visita de este sistema: de la agenda si está en ella; si no, el mantenimiento que le toca. */
+export function visitaDe(x: Item, nueva: { cuando: string; quien: string } | null) {
+  if (nueva) return { ...nueva, tipo: 'Agendada' }
+  const h = JORNADA.find((p) => p.item.id === x.id), m = MANANA.find((p) => p.item.id === x.id), p = h ?? m
+  return p ? { cuando: `${h ? 'Hoy' : 'Mañana'}, ${reloj(p.hora)}`, quien: 'Rafael Peña', tipo: p.tipo } : { cuando: fechaA(x.proxima), quien: 'Rafael Peña', tipo: 'Preventiva' }
+}
+export interface Acciones { nueva: { cuando: string; quien: string } | null; agendar: (cuando: string, quien: string) => void; averiado: boolean; averiar: (v: boolean) => void; llamar: () => void; escanear: () => void; barrido: number }
+export function useFicha(x: Item) {
+  const c = usar(), [sel, ponerSel] = useState<string | null>(null), [paso, pisar] = useState<number | null>(null), [ve, elegirVe] = useState<string[]>(() => INICIAL), [nueva, agendarA] = useState<Acciones['nueva']>(null), [averiado, averiar] = useState(false), [barrido, barrer] = useState(0), caso = useMemo(() => casoDe(x, c.ahora), [x, c.ahora]), mando = useRef<Mando | null>(null)
+  useEffect(() => { ponerSel(null); pisar(null); agendarA(null); averiar(false); barrer(0) }, [x.id])
+  const elegir = (id: string | null) => { ponerSel(id); pisar((n) => (id && caso?.pasos.find((p) => p.n === n)?.en.replace('!', '') === id ? n : null)) }
+  const acciones: Acciones = { nueva, averiado, barrido, agendar: (cuando, quien) => { agendarA({ cuando, quien }); c.avisar(`Visita ${cuando.toLowerCase()}, ${quien}`) }, averiar: (v) => { averiar(v); c.avisar(v ? 'Marcado como averiado' : 'Ya no está averiado') }, llamar: () => c.avisar(`Llamando a ${x.cliente}`), escanear: () => { irASeccion('monitoreo'); barrer((n) => n + 1) } }
+  const marcas: Marca[] | undefined = caso?.pasos.map((p) => ({ n: p.n, en: p.en, k: p.k, j: p.j, on: paso === p.n }))
+  return { sel, elegir, paso, pisar, ve, elegirVe, acciones, caso, marcas, mando }
+}
+/** Cielo de esta hora con la casa del sistema: la misma escena que en la lista, en ancho. El sol pasa por encima a su hora. */
+export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto: number; ancho?: number; techo?: number }) {
+  const { h, m, estado, tema } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(1200), pq = usePaquete(x.escena), c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], zona = Math.max(270, w * (parte ?? (w < 1060 ? 0.28 : 0.34))), W = Math.min(((alto - (techo > 40 ? techo : 48)) * 1.2) / (c[3]! - c[1]!), (zona - 20) / (c[2]! - c[0]!)), H = (W * 1250) / 1500, ox = zona / 2 - ((c[0]! + c[2]!) / 2) * W + 4, oy = alto - 10 - c[3]! * H, noche = tema === 'noche', d = fraccionDia(h), alt = sol(h).altura, sx = noche ? zona * 0.84 : 34 + Math.min(1, Math.max(0, d)) * (zona - 68), sy = noche ? Math.max(42, techo + 20) : alto * 0.62 - (Math.max(0, alt) / 50) * (alto * 0.62 - techo), r = 25
+  return <div ref={ref} className="pano" style={{ height: alto }}><Cielo h={h} nubes={Math.min(0.85, (x.planta.nubes ?? 0.2) * 0.9)} corte={34} ancho={w} hasta={noche ? '#0C1626' : '#DCE9F2'} /><span className={`pano-s ${noche ? 'luna' : ''}`} style={{ left: sx - r, top: sy - r, width: r * 2, height: r * 2 }}><svg viewBox="-50 -50 100 100" className={noche || !m.pv ? '' : 'rueda'}><path d={trazo(noche ? 'circulo' : 'galleta12', 'galleta12', 0, noche ? 38 : 50)} fill={noche ? '#DCE7F8' : '#F7A230'} /></svg></span>
+    <div className="pano-e" style={{ left: ox, top: oy, width: W, height: H }}><Luces escena={x.escena} tipo={x.tipo} d={d} nubes={0.15} luces={m.casa === null && estado !== 'sindatos' ? 0 : 1} gris={estado === 'sindatos' ? 0.85 : 0} /></div></div>
+}
+/** Los huecos libres de la agenda, para poner la visita sin salir de aquí. */
+export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; agendar: Acciones['agendar'] }) {
+  const { papel, ahora, avisar } = usar(), admin = papel === 'admin', noche = ahora > 15.5, [q, quien] = useState('Rafael Peña'), T = [['Rafael Peña', 3], ['Yudelka Marte', 2], ['Junior Almonte', 4]] as const, H = noche ? ['Mañana, 4 pm', 'Jueves 14, 9 am', 'Viernes 15, 2 pm'] : ['Hoy, 3 pm', 'Mañana, 4 pm', 'Jueves 14, 9 am']
+  return <div className="agendar"><b className="subtitulo">{x.estado === 'bien' ? 'Visita preventiva' : 'Visita correctiva'}</b>{admin && <div className="ag-t">{T.map(([n, k]) => <button type="button" key={n} aria-pressed={q === n} onClick={() => quien(n)}><span>{n}</span><i aria-label={`${k} visitas hoy`}>{Array.from({ length: 5 }, (_, i) => <em key={i} className={i < k ? 'on' : ''} />)}</i></button>)}</div>}<div className="ag-h">{H.map((t) => <button type="button" key={t} className="bt chico tono" onClick={() => { agendar(t, q); cerrar() }}>{t}</button>)}<button type="button" className="bt chico claro-b" onClick={() => { cerrar(); avisar('La agenda completa llega con el resto de la segunda entrega') }}><Icono n="calendario" t={18} />Otra</button></div></div>
+}
+export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {
+  return <div className="agendar"><b className="subtitulo">{a.averiado ? 'Quitar la marca de averiado' : 'Marcar como averiado'}</b><p className="etiqueta tinta2">{a.averiado ? 'La salud vuelve a calcularse.' : 'El cliente lo verá en su inicio.'}</p><div className="fila"><button type="button" className={`bt chico ${a.averiado ? '' : 'rojo'}`} onClick={() => { a.averiar(!a.averiado); cerrar() }}>{a.averiado ? 'Quitar' : 'Marcar'}</button><button type="button" className="bt chico tono" onClick={cerrar}>Cancelar</button></div></div>
+}
+/** Dentro del sistema: su día, su estado y su foco, para todo lo que cuelga de aquí. */
+export function ConItem({ x, children }: { x: Item; children: ReactNode }) { const { ahora } = usar(); return <ConSistema sistema={sistemaDe(x)} dia={diaFlota(x, ahora)} estado={estadoDe(x)}>{children}</ConSistema> }
+/** Anterior y siguiente en el mismo orden en que estaba la lista. */
+export function useVecinos(id: string) { const L = recordado<string[]>('tec-orden', FLOTA.map((x) => x.id)), O = L.includes(id) ? L : FLOTA.map((x) => x.id), i = O.indexOf(id); return { i, n: O.length, antes: O[(i - 1 + O.length) % O.length]!, luego: O[(i + 1) % O.length]! } }
+/** Qué sección se está viendo. */
+export function useSeccion(activa: boolean, lista: readonly string[], margen: string) {
+  const [v, poner] = useState(lista[0]!), k = lista.join()
+  useEffect(() => { if (!activa) return; const ve = new Set<string>(), o = new IntersectionObserver((E) => { for (const e of E) e.isIntersecting ? ve.add(e.target.id) : ve.delete(e.target.id); const p = lista.find((s) => ve.has(`sec-${s}`)); if (p) poner(p) }, { rootMargin: margen }); for (const s of lista) { const n = document.getElementById(`sec-${s}`); if (n) o.observe(n) } return () => o.disconnect() }, [activa, k, margen]) // eslint-disable-line
+  return v
+}
+
+// ── Escritorio ──
+function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTMLElement | null> }) {
+  const { m, h, estado, papel } = usar(), { b } = useResumen(), v = visitaDe(x, a.nueva), P = partesDe(x), noche = sol(h).altura < -0.6
+  return <header ref={marca} className="s-cab" data-noche={noche}><div className="s-pano"><Panorama x={x} alto={184} /></div>
+    <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n">{x.nombre}</h1><p>{x.cliente}, {x.sector}</p>
+      <div className="s-acc"><Burbuja nombre="Agendar visita" lado="izq" boton={(p) => <button type="button" className="bt chico" aria-expanded={p.abierta} onClick={p.alternar}><Icono n="visita" t={18} />{papel === 'admin' ? 'Asignar' : 'Visitar'}</button>}>{(c) => <Agendar x={x} cerrar={c} agendar={a.agendar} />}</Burbuja><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
+    <div className="bloque s-c"><div className="celda s-sal"><AroSalud v={x.salud} />{P.length ? <ul>{P.map((q) => <li key={q.t} title={`${q.t}: ${q.v}`}><span>{q.t}</span><i><em style={{ width: `${q.v}%`, background: tonoSalud(q.v) }} /></i></li>)}</ul> : <span className="etiqueta tinta2">Salud, el 19 de enero</span>}</div>
+      <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" /></span><small className="tinta2">{estado === 'sindatos' ? 'sin lectura' : `de ${num(x.kwp)} kWp`}</small></div>
+      <div className="celda s-k"><span className="cifra-m"><Cifra v={b.sol} dec={b.sol > 99 ? 0 : 1} u="kWh" /></span><small className="tinta2">hoy</small></div>
+      <div className={`celda s-k s-v ${a.nueva ? 'sol' : ''}`}><span className="s-f">{v.cuando}</span><small className="tinta2 corta">{v.tipo}, {v.quien}</small></div></div></header>
+}
+/** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
+function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>; verHistoria: () => void }) {
+  const { avisar } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), { sel, elegir, paso, pisar } = f
+  useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
+  useEffect(() => { if (!llena) return; document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !sel && transita(() => llenar(false)); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [llena, sel])
+  const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); if (p) f.mando.current?.centra(`marca${n}`); else f.mando.current?.encaja() }
+  const alAnalisis = (ids: string[]) => { f.elegirVe(ids); irASeccion('analisis') }
+  return <div className={`cabina ${llena ? 'llena' : ''}`}><div className="esc-d"><Diagrama alta={false} margen={{ t: 74, r: 22, b: 92, l: 22 }} sel={sel} elegir={elegir} lente={lente} modo={modo} marcas={f.marcas} mando={(m) => { f.mando.current = m }} svg={(n) => { svg.current = n }}>
+      <div className="dg-ui dg-bar"><Grupo bajo nombre="Qué leer" v={lente} poner={mirarCon} de={LENTES} /><Grupo bajo nombre="Dibujo" v={modo} poner={ponerModo} de={[['real', 'Equipos'], ['plano', 'Plano']]} /><span className="crece" /><div className="dg-z"><BotonIcono n="menos" nombre="Alejar (−)" chico claro onClick={() => f.mando.current?.acerca(1 / 1.5)} /><BotonIcono n="encajar" nombre="Verlo entero (0)" chico claro onClick={() => f.mando.current?.encaja()} /><BotonIcono n="mas" nombre="Acercar (+)" chico claro onClick={() => f.mando.current?.acerca(1.5)} /></div>{modo === 'plano' && <BotonIcono n="descargar" nombre="Guardar el plano como imagen" chico claro onClick={() => { if (svg.current) { void guardarImagen(svg.current, `${x.nombre}, plano.png`, getComputedStyle(document.documentElement).getPropertyValue('--celda')); avisar('Plano descargado') } }} />}<BotonIcono n={llena ? 'cerrar' : 'ampliar'} nombre={llena ? 'Salir de pantalla completa' : 'Pantalla completa'} chico claro onClick={() => transita(() => llenar(!llena))} /></div>
+      <Tiempo /></Diagrama></div>
+    <aside ref={lado} className="cab-l" aria-label={sel ? 'Equipo elegido' : 'Diagnóstico'}><AnimatePresence initial={false} mode="popLayout"><motion.div key={sel ? 'equipo' : 'diagnostico'} initial={quieto() ? { opacity: 0 } : { opacity: 0, x: sel ? 36 : -36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}>{sel ? <Inspector x={x} id={sel} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={alAnalisis} /> : <Diagnostico x={x} sel={sel} elegir={elegir} paso={paso} pisar={pisa} verHistoria={verHistoria} agendar={() => { document.querySelector<HTMLButtonElement>('.s-acc .burbuja button')?.click(); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }} />}</motion.div></AnimatePresence></aside></div>
+}
+export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; children: ReactNode }) => <section id={`sec-${id}`} className="sec" aria-label={SECCIONES.find((s) => s[0] === id)![1]}>{titulo && <h2 className="titular sec-t">{titulo}</h2>}{children}</section>
+
+function Cuerpo({ x, cab }: { x: Item; cab: RefObject<HTMLElement | null> }) {
+  const f = useFicha(x), [pide, pedir] = useState<string | null>(null), tocar = (id: string) => { f.elegir(id); irASeccion('diagrama') }
+  return <div className="sis"><Cabecera x={x} a={f.acciones} marca={cab} />
+    <Sec id="diagrama"><Puesto x={x} f={f} verHistoria={() => { pedir('corr'); irASeccion('historial') }} /></Sec>
+    <Sec id="analisis" titulo="Análisis"><Analisis x={x} ve={f.ve} poner={f.elegirVe} /><Strings x={x} f={f} tocar={tocar} /></Sec>
+    <Sec id="equipos" titulo="Equipos"><Equipos x={x} sel={f.sel} elegir={tocar} /></Sec>
+    <Sec id="historial" titulo="Historial"><Historial x={x} elegir={tocar} pide={pide} /></Sec>
+    <Sec id="servicio" titulo="Servicio"><Servicio x={x} llamar={f.acciones.llamar} /></Sec>
+    <Sec id="monitoreo" titulo="Monitoreo"><Monitoreo x={x} arranca={f.acciones.barrido} /></Sec></div>
+}
+import { MapaStrings } from './Analisis'
+import { Parejos } from './Inspector'
+import { circuito } from '../../diagrama/circuito'
+import { otroDia } from '../../datos/ficha.ts'
+/** Los strings entre sí: cada hora del día y lo que da cada panel ahora. */
+export function Strings({ x, f, tocar }: { x: Item; f: ReturnType<typeof useFicha>; tocar: (id: string) => void }) {
+  const { sistema: s, dia, h, estado, m, ahora } = usar(), [cual, ver] = useState<'hoy' | 'ayer' | 'mejor'>('hoy'), d = cual === 'hoy' ? dia : otroDia(x, cual), sinSol = sol(h).altura < 8, C = useMemo(() => circuito(s, dia, sinSol ? 12 : h, estado, sinSol && m.pv !== null ? { ...m, pv: 1 } : m), [s, dia, h, estado, m, sinSol])
+  return <div className="strs"><div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings x={x} sel={f.sel} elegir={tocar} d={d} clave={cual} /></div></div>
+    <div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Vatios por panel</h3><span className="etiqueta tinta2">{sinSol ? '12 pm' : h === ahora ? 'ahora' : reloj(h)}</span></div><Parejos S={C.strings} sel={f.sel} elegir={tocar} /></div></div></div>
+}
+export function SistemaEscritorio() {
+  const c = usar(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), s = useSeccion(true, SECCIONES.map((q) => q[0]), '-96px 0px -55% 0px')
+  // La sección que se ve y la barra cambian al desplazar; el contenido no tiene por qué volver a dibujarse con ellas.
+  const cuerpo = useMemo(() => <ConItem x={x}><Cuerpo key={x.id} x={x} cab={cab} /></ConItem>, [x])
+  const pasa = (id: string) => ir({ id: 'sistema', de: id }, true), volver = () => (history.state === null && history.length < 2 ? ir({ id: 'inicio' }) : history.length > 1 ? history.back() : ir({ id: 'inicio' }))
+  useEffect(() => { const n = cab.current; if (!n) return; const o = new IntersectionObserver(([e]) => bajar(!e!.isIntersecting), { rootMargin: '-70px 0px 0px 0px' }); o.observe(n); return () => o.disconnect() }, [x.id])
+  useEffect(() => { const t = (e: KeyboardEvent) => { if ((e.target as Element).matches('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'j' || e.key === 'k') pasa(e.key === 'j' ? V.luego : V.antes) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [x.id]) // eslint-disable-line
+  return <Escritorio recogida titulo={<span className="migas"><BotonIcono n="izquierda" nombre="Volver a la lista" onClick={volver} /><AnimatePresence initial={false} mode="popLayout">{baja ? <motion.button type="button" key="n" className="migas-n" onClick={() => scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' })} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}><span className="fil-v"><VistaItem x={x} zoom={1.4} ancho={360} /></span><b>{x.nombre}</b>{x.estado !== 'bien' && <span className={`pildora ${x.estado === 'aviso' ? 'aviso' : x.estado === 'sindatos' ? 'gris' : 'mal'}`}>{NOMBRE_ESTADO[x.estado]}</span>}</motion.button> : <motion.span key="v" className="migas-v" initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}><BotonIcono n="arriba" nombre="Sistema anterior (K)" chico claro onClick={() => pasa(V.antes)} /><BotonIcono n="abajo" nombre="Sistema siguiente (J)" chico claro onClick={() => pasa(V.luego)} /><span><b>{V.i + 1}</b> de {V.n}</span></motion.span>}</AnimatePresence></span>}
+    centro={<nav className="grupo bajo secs" aria-label="Secciones">{SECCIONES.map(([id, t]) => <button type="button" key={id} aria-current={s === id ? 'true' : undefined} aria-pressed={s === id} onClick={() => (id === 'diagrama' && !baja ? scrollTo({ top: 0, behavior: 'smooth' }) : irASeccion(id))}>{t}</button>)}</nav>}>
+    {cuerpo}
+  </Escritorio>
+}

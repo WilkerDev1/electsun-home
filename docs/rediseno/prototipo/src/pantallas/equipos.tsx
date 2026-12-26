@@ -1,21 +1,21 @@
 import { usar, useResumen } from '../contexto'
 import { DibujoEquipo } from '../dibujos/equipos'
 import { fraccionDia, num } from '../datos/modelo.ts'
-import { calleDe, lecturas, linkDe, type Equipo } from '../datos/sistemas.ts'
+import { calleDe, lecturas, limitesDe, linkDe, PANEL, type Equipo } from '../datos/sistemas.ts'
 import { Luces, usePaquete } from '../escena/Escena'
 import { Onda, Rango } from '../graficas/comunRe'
 import { trazo, type Forma } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
 import { Cifra } from '../ui/base'
-import { FotoEstudio, usePieza } from './estudio'
+import { FotoEstudio, piezaDe, usePieza } from './estudio'
 
 export const ICONO: Record<Equipo['id'], NombreIcono> = { paneles: 'panel', inversor: 'inversor', bateria: 'bateria', medidor: 'medidor', link: 'link' }
 const FORMA: Record<Equipo['id'], Forma> = { paneles: 'soleada', inversor: 'galleta4', bateria: 'cuadrado', medidor: 'galleta9', link: 'galleta6' }
 /** Imagen del equipo. Por orden: la de estudio si ya llegó, el recorte vivo de la escena a esta hora, o el dibujo. */
 export function ImagenEquipo({ id, alto = 150, dibujo }: { id: Equipo['id']; alto?: number; dibujo?: boolean }) {
-  const { sistema: s, h, m, estado } = usar(), pq = usePaquete(s.escena), pieza = usePieza(id), gris = estado === 'sindatos'
+  const { sistema: s, h, m, estado } = usar(), pq = usePaquete(s.escena), base = usePieza(id), e = s.equipos.find((q) => q.id === id), foto = base && e ? piezaDe(e, s.tipo) : id, pieza = base, gris = estado === 'sindatos'
   if (pieza && !dibujo) return <div className="img-eq estudio" style={{ height: alto }}><svg viewBox="-50 -50 100 100" aria-hidden><path d={trazo(FORMA[id], FORMA[id], 0, 50)} fill="currentColor" opacity=".08" /></svg><div className="img-eq-f" style={{ gap: alto * 0.05 }}>
-    {id === 'paneles' && alto > 90 && <FotoEstudio id={id} alto={alto * 0.8} estado="dorso" style={{ marginRight: -alto * 0.2, zIndex: -1 }} />}<FotoEstudio id={id} alto={alto * (alto > 90 ? 0.86 : 0.88)} luz={id === 'link' ? (gris ? 'falla' : 'bien') : gris ? null : id === 'inversor' && estado === 'falla' ? 'falla' : 'bien'} pantalla={!gris} interior={id === 'bateria' && alto > 90} carga={id === 'bateria' ? m.soc : null} />{id === 'bateria' && alto > 90 && (s.equipos.find((e) => e.id === 'bateria')?.cantidad ?? 1) > 1 && <FotoEstudio id={id} alto={alto * 0.8} luz={gris ? null : 'bien'} interior carga={m.soc} />}</div></div>
+    {id === 'paneles' && alto > 90 && <FotoEstudio id={foto} alto={alto * 0.8} estado="dorso" style={{ marginRight: -alto * 0.2, zIndex: -1 }} />}<FotoEstudio id={foto} alto={alto * (alto > 90 ? 0.86 : 0.88)} luz={id === 'link' ? (gris ? 'falla' : 'bien') : gris ? null : id === 'inversor' && estado === 'falla' ? 'falla' : 'bien'} pantalla={!gris} interior={id === 'bateria' && alto > 90} carga={id === 'bateria' ? m.soc : null} />{id === 'bateria' && alto > 90 && (s.equipos.find((e) => e.id === 'bateria')?.cantidad ?? 1) > 1 && <FotoEstudio id={foto} alto={alto * 0.8} luz={gris ? null : 'bien'} interior carga={m.soc} />}</div></div>
   if (dibujo || id === 'link' || !pq) return <div className="img-eq estudio" style={{ height: alto }}><svg viewBox="-50 -50 100 100" aria-hidden><path d={trazo(FORMA[id], FORMA[id], 0, 50)} fill="currentColor" opacity=".08" /></svg><DibujoEquipo n={id} t={alto * 0.86} vivo={id !== 'link' || linkDe(s, 'normal').enLinea} /></div>
   const r = pq.detalle.recorte, a = pq.anclajes[id === 'medidor' ? 'medidor' : id], enDet = id !== 'paneles', W = id === 'paneles' ? 760 : id === 'medidor' ? alto * 5.4 : id === 'inversor' ? alto * 4.6 : alto * 3.9
   const x = enDet ? (a.x * 1500 - r[0]!) / r[2]! : a.x, y = enDet ? (a.y * 1250 - r[1]!) / r[3]! : a.y, H = enDet ? (W * pq.detalle.alto) / pq.detalle.ancho : (W * 1250) / 1500, cy = Math.min(H - alto / 2, Math.max(alto / 2, y * H))
@@ -25,9 +25,9 @@ export const Senal = ({ n, t = 22 }: { n: number; t?: number }) => <svg width={t
 
 interface Lectura { nombre: string; v: number | null; dec: number; u: string; rango?: { a: number; b: number; bueno: [number, number]; visto?: [number, number] } }
 export function lecturasDe(id: Equipo['id'], c: ReturnType<typeof usar>): Lectura[] {
-  const { sistema: s, dia, h, estado, m } = c, L = lecturas(s, dia, h, estado), red = calleDe(s, h, m.sinLuz), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), n = s.equipos[0]!.cantidad / 2
+  const { sistema: s, dia, h, estado, m } = c, L = lecturas(s, dia, h, estado), red = calleDe(s, h, m.sinLuz), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s)
   switch (id) {
-    case 'paneles': return [...L.strings.flatMap((x) => [{ nombre: x.nombre, v: q(x.v), dec: 0, u: 'V', rango: { a: 0, b: 600, bueno: [120, 500] as [number, number] } }, { nombre: `${x.nombre}, corriente`, v: q(x.a), dec: 1, u: 'A', rango: { a: 0, b: 18, bueno: [0, 13.54] as [number, number] } }]), { nombre: 'Paneles por string', v: n, dec: 0, u: '' }]
+    case 'paneles': return [...L.strings.flatMap((x) => [{ nombre: x.nombre, v: q(x.v), dec: 0, u: 'V', rango: { a: 0, b: lim.vMax, bueno: lim.mppt } }, { nombre: `${x.nombre}, corriente`, v: q(x.a), dec: 1, u: 'A', rango: { a: 0, b: 18, bueno: [0, PANEL.isc] as [number, number] } }])]
     case 'inversor': return [{ nombre: 'Potencia', v: q(L.inversorKw), dec: 1, u: 'kW', rango: { a: 0, b: s.planta.inversorKw * 1.15, bueno: [0, s.planta.inversorKw] } }, { nombre: 'Temperatura', v: q(L.inversorTemp), dec: 0, u: '°C', rango: { a: 0, b: 90, bueno: [0, 60] } }, { nombre: 'Disipador', v: q(L.disipadorTemp), dec: 0, u: '°C', rango: { a: 0, b: 100, bueno: [0, 80] } }]
     case 'bateria': return [{ nombre: 'Tensión', v: q(L.bateriaV), dec: 1, u: 'V', rango: { a: 44, b: 58, bueno: [48, 56] } }, { nombre: 'Corriente', v: q(L.bateriaA), dec: 0, u: 'A', rango: { a: -250, b: 250, bueno: [-200, 200] } }, { nombre: 'Temperatura', v: q(L.bateriaTemp), dec: 0, u: '°C', rango: { a: -10, b: 60, bueno: [0, 45] } }, { nombre: 'Celda más alta', v: q(L.celdaMax), dec: 3, u: 'V', rango: { a: 2.8, b: 3.7, bueno: [3.0, 3.6] } }, { nombre: 'Celda más baja', v: q(L.celdaMin), dec: 3, u: 'V', rango: { a: 2.8, b: 3.7, bueno: [3.0, 3.6] } }]
     case 'medidor': return [{ nombre: 'Tensión', v: q(red.tension), dec: 0, u: 'V', rango: { a: 200, b: 270, bueno: [216, 254], visto: [red.min, red.max] } }, { nombre: 'Frecuencia', v: q(red.frecuencia), dec: 2, u: 'Hz', rango: { a: 58, b: 62, bueno: [59.3, 60.5] } }, { nombre: (m.calle ?? 0) < 0 ? 'Entregando' : 'Comprando', v: m.calle === null ? null : Math.abs(m.calle), dec: 1, u: 'kW' }]

@@ -30,8 +30,10 @@ export function useMuelle(meta: number, m: Muelle = muelles.espacio.normal, prec
 }
 
 /** Verdadero desde que el elemento entra en la pantalla. Un solo disparo. */
+/** Al volver atrás la pantalla ya se conocía: aparece como estaba, sin repetir su entrada. */
+export const regreso = { ya: false }
 export function useVisto<T extends Element>(margen = '-8% 0px') {
-  const ref = useRef<T>(null), [visto, poner] = useState(false)
+  const ref = useRef<T>(null), [visto, poner] = useState(regreso.ya)
   useEffect(() => {
     const n = ref.current; if (!n || visto) return
     const o = new IntersectionObserver(([x]) => { if (x!.isIntersecting) { poner(true); o.disconnect() } }, { rootMargin: margen })

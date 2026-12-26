@@ -10,8 +10,8 @@ import { Emblema, Logo } from './Marca'
 import { CUENTA, irA, NAV, OTROS, type Destino } from './Navegacion'
 
 /** Armazón del escritorio: barra que se recoge a iconos, buscador, y el tablero a todo el ancho. */
-export function Escritorio({ titulo, barra, children }: { titulo: string; barra?: ReactNode; children: ReactNode }) {
-  const c = usar(), { papel, sistema, ponerSistema, avisar, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)'), [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = CUENTA[papel]
+export function Escritorio({ titulo, barra, centro, recogida, children }: { titulo: ReactNode; barra?: ReactNode; centro?: ReactNode; recogida?: boolean; children: ReactNode }) {
+  const c = usar(), { papel, sistema, ponerSistema, avisar, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = CUENTA[papel]
   useEffect(() => abrir(cabe), [cabe])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === '[' && !(e.target as Element).matches('input')) abrir((x) => !x) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
   useEffect(() => { if (!elige) return; const f = (e: Event) => { if (!(e.target as Element).closest('.l-sis')) elegir(false) }, t = (e: KeyboardEvent) => e.key === 'Escape' && elegir(false); addEventListener('pointerdown', f); addEventListener('keydown', t); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', t) } }, [elige])
@@ -27,7 +27,7 @@ export function Escritorio({ titulo, barra, children }: { titulo: string; barra?
         <button type="button" className="menu-c" onClick={() => irA(avisar, 'cuenta', 'Tu cuenta')} aria-label={`Cuenta de ${u.nombre}`}><Insignia de="galleta9" a="flor" t={44} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo corta" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span></button>
       </aside>
       <div className="e-cuerpo">
-        <header className="e-barra"><h1 className="titular">{titulo}</h1><button type="button" className="e-busca" onClick={() => ponerBuscador(true)}><Icono n="buscar" t={20} /><span className="crece">Buscar</span><kbd>Ctrl K</kbd></button>{barra}
+        <header className="e-barra">{typeof titulo === 'string' ? <h1 className="titular">{titulo}</h1> : titulo}{centro}{centro ? <BotonIcono n="buscar" nombre="Buscar (Ctrl K)" onClick={() => ponerBuscador(true)} /> : <button type="button" className="e-busca" onClick={() => ponerBuscador(true)}><Icono n="buscar" t={20} /><span className="crece">Buscar</span><kbd>Ctrl K</kbd></button>}{barra}
           <span className={`e-hora ${mirada === null ? '' : 'mirando'}`}><i />{mirada === null ? 'Hoy' : 'Mirando'}, <b>{reloj(h)}</b></span><BotonIcono n="campana" nombre="Avisos: 2 sin leer" aviso={papel === 'cliente' ? 2 : 5} onClick={() => irA(avisar, 'avisos', 'Avisos')} /></header>
         <main id="tablero" tabIndex={-1}>{children}</main>
       </div>

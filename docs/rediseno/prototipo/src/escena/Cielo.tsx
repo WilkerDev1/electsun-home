@@ -8,12 +8,14 @@ export function coloresCielo(h: number, nubes = 0) {
 }
 const NUBE = trazo('nube', 'nube', 0, 50)
 /** Cielo del héroe: degradado por la altura del sol, nubes con la forma del sistema y estrellas. Se funde con el fondo de la página. */
-export function Cielo({ h, nubes, hasta = 'var(--fondo)', corte = 100 }: { h: number; nubes: number; hasta?: string; corte?: number }) {
+export function Cielo({ h, nubes, hasta = 'var(--fondo)', corte = 100, ancho }: { h: number; nubes: number; hasta?: string; corte?: number; ancho?: number }) {
+  // En un cielo ancho las estrellas no crecen: salen más.
+  const V = ancho ? Math.max(400, Math.round(ancho / 1.25)) : 400
   const c = coloresCielo(h, nubes), noche = Math.min(1, Math.max(0, (-1 - sol(h).altura) / 9))
   return (
     <div aria-hidden className="cielo" style={{ background: `linear-gradient(180deg, ${c[0]} 0%, ${c[1]} ${corte * 0.42}%, ${c[2]} ${corte * 0.74}%, ${hasta} ${corte}%)` }}>
-      {noche > 0 && <svg className="estrellas" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" style={{ opacity: noche }}>{Array.from({ length: 46 }, (_, i) => <circle key={i} cx={azar(i) * 400} cy={azar(i + 90) * 210} r={0.4 + azar(i + 40) * 0.8} fill="#DCE8FF" opacity={0.25 + 0.6 * azar(i + 7)} style={i % 5 === 0 ? { animation: `brilla ${2.5 + azar(i) * 3}s ease-in-out infinite` } : undefined} />)}</svg>}
-      <svg className="nubes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" style={{ opacity: (0.35 + nubes * 0.6) * (1 - noche * 0.82) }}>{([[52, 92, 0.9, 11], [344, 66, 1.15, 14], [300, 176, 0.66, 9], [92, 196, 0.5, 12]] as const).map(([x, y, s, t], i) => <g key={i} transform={`translate(${x} ${y}) scale(${s})`}><path d={NUBE} fill="#fff" opacity={0.6 - i * 0.09} style={{ animation: `nada ${t}s ease-in-out infinite` }} /></g>)}</svg>
+      {noche > 0 && <svg className="estrellas" viewBox={`0 0 ${V} 300`} preserveAspectRatio="xMidYMin slice" style={{ opacity: noche }}>{Array.from({ length: Math.min(120, Math.round((46 * V) / 400)) }, (_, i) => <circle key={i} cx={azar(i) * V} cy={azar(i + 90) * 210} r={0.4 + azar(i + 40) * 0.8} fill="#DCE8FF" opacity={0.25 + 0.6 * azar(i + 7)} />)}</svg>}
+      <div className="nubes" style={{ opacity: (0.35 + nubes * 0.6) * (1 - noche * 0.82) }}>{([[13, 92, 90, 11], [86, 66, 115, 14], [75, 176, 66, 9], [23, 196, 50, 12]] as const).map(([x, y, s, t], i) => <svg key={i} viewBox="-50 -50 100 100" style={{ left: `${x}%`, top: y, width: s, height: s, opacity: 0.6 - i * 0.09, animationDuration: `${t}s` }}><path d={NUBE} fill="#fff" /></svg>)}</div>
     </div>
   )
 }

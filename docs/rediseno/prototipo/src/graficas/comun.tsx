@@ -9,6 +9,8 @@ export const area = (v: (number | null)[], x: (i: number) => number, y: (v: numb
 export const Trama = ({ id, color, paso = 6, grueso = 2, giro = 45 }: { id: string; color: string; paso?: number; grueso?: number; giro?: number }) => <pattern id={id} width={paso} height={paso} patternUnits="userSpaceOnUse" patternTransform={`rotate(${giro})`}><rect width={grueso} height={paso} fill={color} /></pattern>
 export const useIds = () => { const b = useId().replace(/[^a-z0-9]/gi, ''); return (s: string) => b + s }
 export const horaEje = (h: number) => (h % 24 === 0 ? '12 am' : h === 12 ? '12 pm' : `${h % 12} ${h < 12 ? 'am' : 'pm'}`)
+/** Escala con cortes redondos que siempre incluye el cero si los datos lo cruzan: [abajo, arriba, cortes]. */
+export const escala = (a: number, b: number, n = 3): [number, number, number[]] => { const p = redondo((b - a || 1) / n), lo = Math.floor(a / p + 1e-6) * p, hi = Math.ceil(b / p - 1e-6) * p; return [lo, hi, Array.from({ length: Math.round((hi - lo) / p) + 1 }, (_, i) => +(lo + i * p).toFixed(6))] }
 export const redondo = (x: number) => { const p = 10 ** Math.floor(Math.log10(x || 1)), n = x / p; return (n <= 1 ? 1 : n <= 1.5 ? 1.5 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 3 ? 3 : n <= 4 ? 4 : n <= 5 ? 5 : n <= 6 ? 6 : n <= 8 ? 8 : n <= 9 ? 9 : 10) * p }
 
 /** Minigráfica: lo medido relleno, lo esperado en puntos y la hora mirada marcada. */

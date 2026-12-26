@@ -1,17 +1,22 @@
 import { azar, balance, dia, en, horaDe, irradianciaLimpia, N, ruido, sol, suma, type Apagon, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
-export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; nombre: string; marca: string; modelo: string; cantidad: number; garantia: number; de: number }
+/** `cat`: su ficha del catálogo; de ahí sale la foto. */
+export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; cat?: string; nombre: string; marca: string; modelo: string; cantidad: number; garantia: number; de: number }
 export interface Sistema {
   id: string; nombre: string; sector: string; escena: EscenaId; tipo: Tipo; planta: Planta; tarifa: number; costo: number; ahorrado: number
   salud: { total: number; partes: { id: string; nombre: string; valor: number }[] }; ciclos: number; soh: number
   equipos: Equipo[]; apagones: Apagon[]; visita: { dia: number; mes: string; semana: string; hora: number; tecnico: string }; contrato: { nombre: string; vence: string; queda: number }
+  /** Hora a la que empezó a leerse hoy, si es recién instalado. */
+  desde?: number
+  /** Grados de más en la batería, por mala ventilación. */
+  calor?: number
 }
 export const HOY = 12
-const equipos = (n: number, panel: string, inv: [string, string], bat: [string, string, number] | null): Equipo[] => [
-  { id: 'paneles', nombre: 'Paneles', marca: 'Canadian Solar', modelo: panel, cantidad: n, garantia: 23.9, de: 25 },
-  { id: 'inversor', nombre: 'Inversor', marca: inv[0], modelo: inv[1], cantidad: 1, garantia: 8.9, de: 10 },
-  ...(bat ? [{ id: 'bateria' as const, nombre: 'Batería', marca: bat[0], modelo: bat[1], cantidad: bat[2], garantia: 8.9, de: 10 }] : []),
+export const equipos = (n: number, panel: string, inv: [string, string, string?, number?], bat: [string, string, number, string?] | null): Equipo[] => [
+  { id: 'paneles', cat: 'eq-mod-cs-590', nombre: 'Paneles', marca: 'Canadian Solar', modelo: panel, cantidad: n, garantia: 23.9, de: 25 },
+  { id: 'inversor', cat: inv[2], nombre: 'Inversor', marca: inv[0], modelo: inv[1], cantidad: inv[3] ?? 1, garantia: 8.9, de: 10 },
+  ...(bat ? [{ id: 'bateria' as const, cat: bat[3], nombre: 'Batería', marca: bat[0], modelo: bat[1], cantidad: bat[2], garantia: 8.9, de: 10 }] : []),
   { id: 'medidor', nombre: 'Medidor', marca: 'Bidireccional', modelo: 'Fase dividida 240 V', cantidad: 1, garantia: 0.9, de: 2 },
   { id: 'link', nombre: 'Electsun Link', marca: 'Electsun', modelo: 'RS485 y wifi', cantidad: 1, garantia: 1.9, de: 3 },
 ]
@@ -20,7 +25,7 @@ export const SISTEMAS: Sistema[] = [
     id: 'villa', nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 214_300, ciclos: 214, soh: 98,
     planta: { kwp: 11.8, inversorKw: 12, bateriaKwh: 28.6, tipo: 'hibrido', consumo: 1.3, semilla: 4, nubes: 0.24 },
     salud: { total: 94, partes: [{ id: 'produccion', nombre: 'Producción', valor: 96 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 98 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 78 }] },
-    equipos: equipos(20, 'CS6.1-72TB-590', ['LuxpowerTek', 'LXP-LB-US 12K'], ['HinaESS', 'PowerGem Plus 14.3', 2]),
+    equipos: equipos(20, 'CS6.1-72TB-590', ['LuxpowerTek', 'LXP-LB-US 12K', 'eq-inv-luxpowertek-lxp-lb-us-12k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']),
     apagones: [{ dia: 6, desde: 14.2, hasta: 15.9 }, { dia: 8, desde: 9.3, hasta: 9.8 }, { dia: 9, desde: 20.1, hasta: 22.4 }, { dia: 11, desde: 6.4, hasta: 7.2 }],
     visita: { dia: 28, mes: 'ene', semana: 'jueves', hora: 9, tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Cuidado', vence: '10 feb', queda: 29 },
   },
@@ -28,7 +33,7 @@ export const SISTEMAS: Sistema[] = [
     id: 'colmado', nombre: 'Colmado La Fe', sector: 'Villa Mella', escena: 'comercio', tipo: 'hibrido', tarifa: 13.2, costo: 1_164_000, ahorrado: 508_900, ciclos: 402, soh: 95,
     planta: { kwp: 17.7, inversorKw: 16, bateriaKwh: 32, tipo: 'hibrido', consumo: 2.3, semilla: 9, nubes: 0.34, negocio: true },
     salud: { total: 88, partes: [{ id: 'produccion', nombre: 'Producción', valor: 86 }, { id: 'equipos', nombre: 'Equipos', valor: 92 }, { id: 'bateria', nombre: 'Batería', valor: 95 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 82 }] },
-    equipos: equipos(30, 'CS6.1-72TB-590', ['LuxpowerTek', 'GEN-LB-US 16K'], ['HinaESS', '16K', 2]),
+    equipos: equipos(30, 'CS6.1-72TB-590', ['LuxpowerTek', 'GEN-LB-US 16K', 'eq-inv-luxpowertek-gen-lb-us-16k'], ['HinaESS', '16K', 2, 'eq-bat-hinaess-16k']),
     apagones: [{ dia: 6, desde: 10.2, hasta: 12.4 }, { dia: 7, desde: 18.5, hasta: 20 }, { dia: 9, desde: 13, hasta: 16.2 }, { dia: 10, desde: 19.6, hasta: 21 }, { dia: 11, desde: 8.1, hasta: 8.8 }],
     visita: { dia: 19, mes: 'ene', semana: 'martes', hora: 14.5, tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Negocio', vence: '3 ago', queda: 203 },
   },
@@ -36,7 +41,7 @@ export const SISTEMAS: Sistema[] = [
     id: 'finca', nombre: 'Finca Jamao', sector: 'Jamao al Norte', escena: 'finca', tipo: 'aislado', tarifa: 16, costo: 545_000, ahorrado: 171_200, ciclos: 611, soh: 93,
     planta: { kwp: 7.1, inversorKw: 6, bateriaKwh: 28.6, tipo: 'aislado', consumo: 0.82, semilla: 15, nubes: 0.42 },
     salud: { total: 91, partes: [{ id: 'produccion', nombre: 'Producción', valor: 90 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 93 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 80 }] },
-    equipos: equipos(12, 'CS6.1-72TB-590', ['LuxpowerTek', 'SNA-US-6K'], ['HinaESS', 'PowerGem Plus 14.3', 2]).filter((e) => e.id !== 'medidor'),
+    equipos: equipos(12, 'CS6.1-72TB-590', ['LuxpowerTek', 'SNA-US-6K', 'eq-inv-luxpower-sna-us-6k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']).filter((e) => e.id !== 'medidor'),
     apagones: [], visita: { dia: 4, mes: 'feb', semana: 'jueves', hora: 10, tecnico: 'Yudelka Marte' }, contrato: { nombre: 'Plan Cuidado', vence: '22 sep', queda: 253 },
   },
 ]
@@ -50,9 +55,9 @@ export function hoyDe(s: Sistema, estado: Estado, ahora: number): Dia {
   if (!d) {
     d = dia(s.planta, HOY, { socInicial: s.tipo === 'aislado' ? 0.55 : 0.36, apagones: estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [] })
     if (estado === 'falla') {
-      const sano = d, malo = dia(s.planta, HOY, { socInicial: 0.36, sinSeries: 0.5 })
+      const sano = d, malo = dia(s.planta, HOY, { socInicial: 0.36, sinSeries: 1 / stringsDe(s).length })
       const c = Math.round(9.67 * 6), mezcla = (a: (number | null)[], b: (number | null)[]) => a.map((x, i) => (i < c ? x : b[i]!))
-      d = { ...sano, pv: mezcla(sano.pv, malo.pv), bateria: mezcla(sano.bateria, malo.bateria), calle: mezcla(sano.calle, malo.calle), soc: mezcla(sano.soc, malo.soc), esperado: sano.esperado.map((x, i) => (i >= ahora * 6 - 1 ? x * 0.5 : x)), margen: sano.margen.map((x, i) => (i >= ahora * 6 - 1 ? x * 0.5 : x)) }
+      d = { ...sano, pv: mezcla(sano.pv, malo.pv), bateria: mezcla(sano.bateria, malo.bateria), calle: mezcla(sano.calle, malo.calle), soc: mezcla(sano.soc, malo.soc), esperado: sano.esperado.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)), margen: sano.margen.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)) }
     }
     if (memoria.size > 60) memoria.clear()
     memoria.set(k, d)
@@ -78,14 +83,14 @@ export const llena = (d: Dia, h: number) => { for (let i = Math.round(h * 6); i 
 
 // ── Historia: 30 días, 12 meses y mapa de calor ──
 const nubesDia = (s: Sistema, k: number) => Math.min(0.95, 0.12 + 0.75 * Math.pow(azar(s.planta.semilla * 13 + k * 3.7), 2.2))
-const historia = new Map<string, { dias: { k: number; pv: number; esperado: number; casa: number; comprada: number }[]; calor: number[][] }>()
+const historia = new Map<string, { dias: { k: number; pv: number; esperado: number; casa: number; comprada: number; cargada: number; sacada: number; entregada: number }[]; calor: number[][] }>()
 export function historiaDe(s: Sistema) {
   let r = historia.get(s.id)
   if (!r) {
     const dias = [], calor: number[][] = []
     for (let k = 30; k >= 1; k--) {
       const p = { ...s.planta, nubes: nubesDia(s, k) }, d = dia(p, HOY - k, { socInicial: 0.4, apagones: s.apagones }), b = balance(d)
-      dias.push({ k, pv: suma(d.pv), esperado: suma(dia({ ...s.planta, nubes: 0.3 }, HOY - k).esperado), casa: b.casa, comprada: b.calleCasa })
+      dias.push({ k, pv: suma(d.pv), esperado: suma(dia({ ...s.planta, nubes: 0.3 }, HOY - k).esperado), casa: b.casa, comprada: b.calleCasa, cargada: b.solBateria, sacada: b.bateriaCasa, entregada: b.solCalle })
       if (k <= 14) calor.push(Array.from({ length: 24 }, (_, h) => suma(d.pv.slice(h * 6, h * 6 + 6))))
     }
     historia.set(s.id, (r = { dias, calor }))
@@ -127,16 +132,27 @@ export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
   return { tension: sinLuz ? 0 : v[i]! + (v[Math.min(47, i + 1)]! - v[i]!) * (q - i), min: Math.min(...hasta), max: Math.max(...hasta), frecuencia: sinLuz ? 0 : 59.97 + 0.06 * ruido(h * 5, 8), serie: v }
 }
 
+/** Cuántos strings tiene el techo y cuántos paneles lleva cada uno: los que admite la entrada del inversor. */
+export function stringsDe(s: Sistema) {
+  const n = s.equipos[0]!.cantidad, k = Math.max(2, Math.ceil(n / (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? 18 : 11)))
+  return Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0))
+}
+/** El que se cae en el estado de falla, contando desde 0. */
+export const caidoDe = (s: Sistema) => (stringsDe(s).length > 2 ? 2 : 1)
+/** Límites del inversor, de su ficha. */
+export const limitesDe = (s: Sistema) => (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? { vMax: 1080, mppt: [200, 1000] as [number, number], aMax: 26 } : s.tipo === 'aislado' ? { vMax: 480, mppt: [120, 385] as [number, number], aMax: 17 } : { vMax: 600, mppt: [120, 500] as [number, number], aMax: 26 })
+/** Ficha del panel, en condiciones de laboratorio. */
+export const PANEL = { w: 590, voc: 52.3, isc: 14.23, vmp: 43.9, imp: 13.44, celdas: 144, largo: 2382, ancho: 1134, eficiencia: 21.8, coefP: -0.29, coefV: -0.25 }
+export interface StringL { nombre: string; n: number; v: number; a: number; kw: number; caido: boolean }
 /** Lo que marca cada equipo a una hora. Todo sale del mismo día simulado. */
 export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado) {
-  const pv = en(d.pv, h) ?? 0, bat = en(d.bateria, h) ?? 0, soc = en(d.soc, h), casa = en(d.casa, h) ?? 0, n = s.equipos[0]!.cantidad / 2
-  const voc = n * 43.6 * (pv > 0.05 ? 0.965 : 0) - pv * 0.9, v1 = pv > 0.05 ? voc : 0, caido = estado === 'falla'
-  const p1 = caido ? pv : pv * 0.507, p2 = caido ? 0 : pv - p1
-  const vb = soc === null ? null : 50.6 + (soc / 100) * 3.1 - bat * 0.09
+  const pv = en(d.pv, h) ?? 0, bat = en(d.bateria, h) ?? 0, soc = en(d.soc, h), casa = en(d.casa, h) ?? 0, S = stringsDe(s), malo = estado === 'falla' && h > 9.67 ? caidoDe(s) : -1
+  const peso = S.map((n, i) => (i === malo ? 0 : n * (1 + 0.014 * Math.sin(i * 2.7 + 1)))), total = peso.reduce((a, x) => a + x, 0), carga = pv / (s.planta.kwp || 1)
+  const strings: StringL[] = S.map((n, i) => { const kw = (pv * peso[i]!) / total, v = i === malo || pv <= 0.05 ? 0 : n * 43.6 * (0.985 - 0.045 * carga) * (1 - 0.004 * (i % 3)); return { nombre: `String ${i + 1}`, n, kw, v, a: v ? (kw * 1000) / v : 0, caido: i === malo } })
+  const vb = soc === null ? null : 50.6 + (soc / 100) * 3.1 - bat * 0.09 * Math.min(1, 12 / s.planta.inversorKw)
   return {
-    strings: [{ nombre: 'String 1', v: v1, a: v1 ? (p1 * 1000) / v1 : 0, kw: p1 }, { nombre: 'String 2', v: caido ? 0 : v1 * 0.994, a: v1 && !caido ? (p2 * 1000) / (v1 * 0.994) : 0, kw: p2 }],
-    inversorTemp: 33 + 2.1 * pv + 0.9 * casa, disipadorTemp: 36 + 2.9 * pv + casa, inversorKw: Math.max(pv, casa),
-    bateriaV: vb, bateriaA: vb ? (bat * 1000) / vb : null, bateriaTemp: 27.4 + Math.abs(bat) * 0.6, celdaMax: vb ? vb / 16 + 0.006 : null, celdaMin: vb ? vb / 16 - 0.006 - 0.002 * ruido(h * 2, 4) : null,
+    strings, inversorTemp: 33 + 25 * (pv / s.planta.inversorKw) + 9 * Math.min(1, casa / s.planta.inversorKw), disipadorTemp: 36 + 34 * (pv / s.planta.inversorKw) + 11 * Math.min(1, casa / s.planta.inversorKw), inversorKw: Math.max(pv, casa),
+    bateriaV: vb, bateriaA: vb ? (bat * 1000) / vb : null, bateriaTemp: 27.4 + Math.abs(bat) * 0.6 * Math.min(1, 12 / s.planta.inversorKw) + (s.calor ?? 0) * Math.max(0, Math.min(1, (h - 6.5) / 5)) * (h > 15 ? Math.max(0.35, 1 - (h - 15) / 9) : 1), celdaMax: vb ? vb / 16 + 0.006 : null, celdaMin: vb ? vb / 16 - 0.006 - 0.002 * ruido(h * 2, 4) : null,
   }
 }
 /** Series de 24 h de cualquier parámetro, para las pistas con cursor común. */

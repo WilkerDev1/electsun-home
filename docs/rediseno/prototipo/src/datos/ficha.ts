@@ -1,0 +1,175 @@
+import { azar, balance, dia, duracion, en, horaDe, N, num, reloj, sol, suma } from './modelo.ts'
+import { calladoHace, diaFlota, estadoDe, FLOTA, kmEntre, linkDeItem, sistemaDe, vivoDe, type Item } from './flota.ts'
+import { ayerDe, caidoDe, calleDe, historiaDe, HOY, lecturas, limitesDe, PANEL, stringsDe, type Equipo, type Sistema } from './sistemas.ts'
+
+/** Todo lo que la ficha de un sistema enseña además de sus lecturas. Las fechas se cuentan hacia atrás desde hoy, 12 de enero de 2027. */
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export const fechaHace = (d: number, anio = true) => { const f = new Date(Date.UTC(2027, 0, HOY - Math.round(d))); return `${f.getUTCDate()} ${MES[f.getUTCMonth()]}${anio ? ` ${f.getUTCFullYear()}` : ''}` }
+export const haceTexto = (d: number) => (d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
+const nDe = (x: Item) => +x.id.slice(1)
+/** Días que lleva instalado. */
+export const edadDe = (x: Item) => (x.desde ? 0 : x.nombre === 'Villa Naco' ? 393 : x.nombre === 'Nave Haina' ? 742 : 130 + Math.round(azar(nDe(x) * 37 + 3) * 900))
+export const TECNICOS = ['Rafael Peña', 'Yudelka Marte', 'Junior Almonte']
+const quien = (k: number) => TECNICOS[Math.floor(azar(k) * 3)]!
+
+// ── Diagnóstico ──
+export type Nota = 'bien' | 'aviso' | 'mal' | 'sin'
+/** Una comprobación automática. `f`: dónde cae el valor (0 a 1) y `ok`: el tramo bueno, para dibujarlo. `eq`: a qué equipo lleva. */
+export interface Revision { id: string; nombre: string; nota: Nota; v: number | null; dec: number; u: string; a: number; b: number; ok: [number, number]; eq: string; pie?: string }
+/** `en`: cable donde va el número; con «!» al final, el equipo. */
+export interface Paso { n: number; en: string; k?: number; j?: number; que: string; espera: string }
+export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number }[] }
+
+/** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
+export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
+/** Última hora con lecturas. */
+export const corteDe = (x: Item, ahora: number) => (x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora)
+export function revisionesDe(x: Item, ahora: number): Revision[] {
+  const s = sistemaDe(x), d = diaFlota(x, ahora), e = estadoDe(x), H = corteDe(x, ahora), ht = Math.min(H, horaTecho(ahora) === ahora ? H : 12), L = lecturas(s, d, H, e), T = lecturas(s, d, ht, e), v = vivoDe(x, ahora), lim = limitesDe(s), k = linkDeItem(x), P = s.planta, iny = s.tipo === 'inyeccion'
+  const pp = T.strings.map((q) => q.kw / q.n), med = [...pp].sort((a, b) => a - b)[Math.floor(pp.length / 2)] || 1, peor = Math.max(...pp.map((q) => Math.abs(q / med - 1))) * 100, malo = T.strings.findIndex((q) => q.caido), vMin = Math.min(...T.strings.filter((q) => !q.caido).map((q) => q.v)), red = calleDe(s, H, x.estado === 'sinluz'), noche = ht !== H, delta = L.celdaMax && L.celdaMin ? (L.celdaMax - L.celdaMin) * 1000 : null, sin = x.estado === 'sindatos'
+  const n = (val: number, bien: boolean, casi?: boolean): Nota => (Number.isNaN(val) ? 'sin' : bien ? 'bien' : casi ? 'aviso' : 'mal'), pie = noche ? 'a las 12 pm' : sin ? 'a las 10:52 am' : undefined
+  const R: Revision[] = [
+    { id: 'strings', nombre: malo >= 0 ? `String ${malo + 1}, contra los demás` : 'Strings parejos', nota: n(peor, peor < 5, peor < 15), v: malo >= 0 ? -100 : peor, dec: malo >= 0 ? 0 : 1, u: '%', a: malo >= 0 ? -100 : 0, b: malo >= 0 ? 20 : 20, ok: malo >= 0 ? [-5, 5] : [0, 5], eq: malo >= 0 ? `s${malo}` : 's0', pie },
+    { id: 'rinde', nombre: 'Contra lo esperado hoy', nota: v.rinde === null ? 'sin' : n(v.rinde, v.rinde > 0.85, v.rinde > 0.7), v: v.rinde === null ? null : v.rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: [85, 115], eq: 'inversor' },
+    { id: 'mppt', nombre: 'Tensión de los strings', nota: n(vMin, vMin > lim.mppt[0] && vMin < lim.mppt[1]), v: vMin, dec: 0, u: 'V', a: 0, b: lim.vMax, ok: lim.mppt, eq: 's0', pie },
+    { id: 'inversor', nombre: 'Inversor', nota: n(L.inversorTemp, L.inversorTemp < 65, L.inversorTemp < 75), v: L.inversorTemp, dec: 0, u: '°C', a: 0, b: 90, ok: [0, 65], eq: 'inversor' },
+    ...(P.bateriaKwh ? [
+      { id: 'bateria', nombre: 'Batería', nota: n(L.bateriaTemp, L.bateriaTemp < 40, L.bateriaTemp < 45.01), v: L.bateriaTemp, dec: 0, u: '°C', a: 0, b: 60, ok: [0, 45] as [number, number], eq: 'bateria' },
+      { id: 'celdas', nombre: 'Diferencia entre celdas', nota: delta === null ? 'sin' as Nota : n(delta, delta < 30, delta < 60), v: delta, dec: 0, u: 'mV', a: 0, b: 60, ok: [0, 30] as [number, number], eq: 'bateria' }] : []),
+    ...(s.tipo === 'aislado' ? [] : [{ id: 'calle', nombre: 'Tensión de la calle', nota: n(red.tension, red.tension > 216 && red.tension < 254, red.tension > 200), v: iny && P.kwp > 25 ? red.tension * 2 : red.tension, dec: 0, u: 'V', a: iny && P.kwp > 25 ? 400 : x.estado === 'sinluz' ? 0 : 200, b: iny && P.kwp > 25 ? 540 : 270, ok: (iny && P.kwp > 25 ? [432, 508] : [216, 254]) as [number, number], eq: 'medidor' }]),
+    { id: 'link', nombre: 'Lecturas que llegan', nota: sin ? 'mal' : n(k.llegan, k.llegan > 97, true), v: k.llegan, dec: 1, u: '%', a: 80, b: 100, ok: [97, 100], eq: 'link' },
+  ]
+  return R.sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
+}
+const ORDEN = { mal: 0, aviso: 1, sin: 2, bien: 3 }
+const dcs = (v: string, t: string, u?: string) => ({ v, t, u })
+/** El problema abierto: desde cuándo, cuánto cuesta y qué hay que mirar, con lo que debería marcar cada medida. */
+export function casoDe(x: Item, ahora: number): Caso | null {
+  const s = sistemaDe(x), d = diaFlota(x, ahora), i = Math.round(ahora * 6)
+  if (x.estado === 'falla') {
+    const S = stringsDe(s), c = caidoDe(s), i0 = Math.round(9.67 * 6), perdido = suma(d.pv.map((v, k) => (k >= i0 && k <= i ? (v ?? 0) / (S.length - 1) : 0))), T = lecturas(s, d, horaTecho(ahora), 'falla'), v = Math.max(...T.strings.map((q) => q.v / q.n)) * S[c]!
+    return { titulo: `String ${c + 1} sin corriente`, desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'strings', datos: [dcs(num(perdido, 0), 'perdidos hoy', 'kWh'), dcs(num((S[c]! / S.reduce((a, q) => a + q, 0)) * 100, 0), 'del techo', '%')], antes: 'Mismo string: conector MC4 quemado, 6 may 2026',
+      pasos: [{ n: 1, en: `s${c}`, k: 0.94, que: `Tensión en el borne PV${c + 1}`, espera: `${num(v, 0)} V` }, { n: 2, en: `s${c}`, k: 0.45, que: 'Fusible y conectores MC4', espera: 'Continuidad' }, { n: 3, en: `s${c}!`, k: 0.86, que: 'Tensión del string abierto', espera: `${num(S[c]! * PANEL.voc * 0.99, 0)} V` }],
+      lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] }
+  }
+  if (x.estado === 'sinluz') {
+    const soc = en(d.soc, ahora) ?? 0; let e = ((soc - 8) / 100) * s.planta.bateriaKwh, t = 0; while (e > 0 && t < 48) { e -= Math.max(0, (en(d.casa, (ahora + t) % 24) ?? 0.5) - (en(d.esperado, (ahora + t) % 24) ?? 0)) / 6; t += 1 / 6 }
+    return { titulo: 'No llega luz de la calle', desde: reloj(ahora - 1.2), hace: '1 h 12', tono: 'mal', prueba: 'apagon', datos: [dcs(`${num(soc, 0)}`, 'en la batería', '%'), dcs(t > 47 ? '+48 h' : duracion(Math.round(t * 2) / 2), 'aguanta así')], pasos: [{ n: 1, en: 'medidor', k: -0.42, j: 0.62, que: 'Tensión en el medidor', espera: '0 V, es la calle' }, { n: 2, en: 'calle', k: 0.3, que: 'Breaker de la calle', espera: 'Cerrado' }, { n: 3, en: 'casa', k: 0.7, que: 'Salida de respaldo', espera: '240 V, 60 Hz' }], lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] }
+  }
+  if (x.estado === 'sindatos') return { titulo: 'El Link dejó de responder', desde: '10:52 am', hace: duracion(Math.round(calladoHace(ahora) * 12) / 12), tono: 'cal', prueba: 'mudo', datos: [dcs(num(calladoHace(ahora) * 360, 0), 'lecturas por llegar'), dcs('-61', 'última señal', 'dBm')], antes: 'Se cayó también el 3 y el 8 de enero, 40 min', pasos: [{ n: 1, en: 'link!', k: 0.5, j: 1.75, que: 'Luz del Link', espera: 'Verde fija' }, { n: 2, en: 'link!', k: 1.95, j: 0.3, que: 'Wi-Fi del cliente', espera: 'Mejor que −75 dBm' }, { n: 3, en: 'datos', k: 0.74, que: 'Cable RS485, A y B', espera: 'Continuidad' }], lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }] }
+  if (x.nombre === 'Finca Constanza') { const t = lecturas(s, d, ahora, 'normal').bateriaTemp; return { titulo: `Batería a ${num(t, 0)} °C`, desde: '10:30 am', hace: duracion(Math.max(0.2, ahora - 10.5)), tono: 'sol', prueba: 'calor', datos: [dcs(num(45 - t, 0), 'para el límite', '°C'), dcs('+11', 'sobre la semana pasada', '°C')], pasos: [{ n: 1, en: 'bateria!', k: 0.5, que: 'Rejillas y espacio libre', espera: '15 cm por lado' }, { n: 2, en: 'bateria', k: 0.1, que: 'Bornes, con termómetro', espera: 'Menos de 5 °C entre ellos' }, { n: 3, en: 'bateria', k: 0.9, que: 'Corriente de carga', espera: 'Hasta 100 A' }], lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] } }
+  if (x.nombre === 'Casa Alma Rosa') return { titulo: 'Produce 18 % menos', desde: '9 ene', hace: '4 días', tono: 'sol', prueba: 'dias', datos: [dcs(num(diasDe(x, ahora).slice(-4).reduce((a, q) => a + q.e - q.v, 0), 0), 'perdidos en 4 días', 'kWh'), dcs('Parejos', 'los strings')], pasos: [{ n: 1, en: 's0!', k: 0.86, que: 'Lavar un string y comparar', espera: '+5 % o más' }, { n: 2, en: 's1!', k: 0.86, que: 'Sombra nueva sobre el techo', espera: 'Ninguna de 9 am a 4 pm' }, { n: 3, en: 'inversor', k: 0.5, que: 'Límite de salida en la pantalla', espera: '100 %' }], lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 4 }] }
+  if (x.desde) return { titulo: 'Recién instalado', desde: reloj(x.desde), hace: duracion(ahora - x.desde), tono: 'bat', prueba: 'puesta', datos: [], pasos: [], lleva: [] }
+  return null
+}
+/** Lo que falta para dar por terminada una puesta en marcha. */
+export const puestaDe = (x: Item, ahora: number) => { const soc = en(diaFlota(x, ahora).soc, ahora) ?? 0; return [
+  { t: 'Link en línea', on: true, v: reloj(x.desde ?? 9) }, { t: 'Strings medidos', on: true, v: 'Parejos' }, { t: 'Aislamiento y tierra', on: true, v: '> 20 MΩ, 4.1 Ω' }, { t: 'Respaldo probado', on: true, v: '12 ms' },
+  { t: 'Primera carga completa', on: soc > 99, v: `${num(soc, 0)} %`, f: soc / 100 }, { t: 'Primer día entero', on: false, v: 'Mañana, 9:10 am', f: Math.min(1, (ahora - (x.desde ?? 9)) / 24) }, { t: 'Siete días, para la salud', on: false, v: '19 ene', f: (ahora - (x.desde ?? 9)) / 168 }, { t: 'Firma del cliente', on: false, v: 'Falta' }] }
+/** Los vecinos dicen si el apagón es de la calle o de la casa. */
+/** Temperatura del aire en su sector, estimada. */
+export const aireDe = (s: Sistema, h: number) => 25.6 + 4.1 * Math.cos(((h - 14.2) / 24) * 2 * Math.PI) - (s.planta.nubes ?? 0.25)
+export const vecinosDe = (x: Item) => FLOTA.filter((q) => q.id !== x.id && q.tipo !== 'aislado' && q.estado !== 'sindatos').map((q) => ({ x: q, km: kmEntre(x, q), luz: q.estado !== 'sinluz' })).sort((a, b) => a.km - b.km).slice(0, 3)
+
+/** Los cuatro componentes de la salud, con los pesos de la API: 40, 25, 15 y 20. Los que no aplican no salen. */
+export function partesDe(x: Item): { t: string; v: number }[] {
+  if (x.salud === null) return []
+  const i = nDe(x), v = x.estado === 'falla' ? [60, 40, 0, 77] : x.nombre === 'Finca Constanza' ? [88, 70, 40, 78] : x.nombre === 'Casa Alma Rosa' ? [47, 100, 96, 80] : x.estado === 'sindatos' ? [82, 75, 0, 87] : [x.salud, Math.min(100, x.salud + 6), Math.min(100, x.salud + 2), Math.max(40, Math.round(x.salud - 9 - azar(i) * 2))]
+  return ['Producción', 'Equipos', 'Batería', 'Mantenimiento'].map((t, k) => ({ t, v: v[k]! })).filter((q) => q.t !== 'Batería' || x.planta.bateriaKwh > 0)
+}
+
+// ── Días ──
+/** Los últimos 30 días y hoy: medido contra esperado. */
+export function diasDe(x: Item, ahora: number) {
+  if (x.desde) return [{ k: 0, t: 'Hoy', v: vivoDe(x, ahora).hoy ?? 0, e: suma(diaFlota(x, ahora).esperado, Math.round(ahora * 6)) - suma(diaFlota(x, ahora).esperado, Math.round(x.desde * 6)) }]
+  const s = sistemaDe(x), h = historiaDe(s).dias, flojo = x.nombre === 'Casa Alma Rosa' ? 0.8 : 1
+  return h.map((q) => ({ k: q.k, t: fechaHace(q.k, false), v: q.pv * (q.k < 4 ? flojo : 1), e: q.esperado }))
+}
+/** La energía de cada día por separado, con hoy hasta esta hora. Lo que entra a la batería o sale a la calle va aparte de lo que vuelve. */
+export function energiaDe(x: Item, ahora: number, n: number) {
+  const f = x.nombre === 'Casa Alma Rosa' ? 0.8 : 1, k = Math.round(corteDe(x, ahora) * 6), d = diaFlota(x, ahora), b = balance(d, k), hoy = diasDe(x, ahora)[0]
+  return [...(x.desde ? [] : historiaDe(sistemaDe(x)).dias.slice(-n).map((q) => { const v = q.pv * (q.k < 4 ? f : 1), sale = Math.max(0, q.entregada - (q.pv - v)); return { t: fechaHace(q.k, false), pv: v, e: q.esperado as number | undefined, casa: q.casa, entra: q.cargada, saca: q.sacada, sale, compra: q.comprada } })),
+    { t: 'Hoy', pv: b.sol, e: x.desde ? hoy!.e : suma(d.esperado, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaCasa, sale: b.solCalle, compra: b.calleCasa }]
+}
+/** Cada string contra la mediana de todos, día a día. 1 = parejo. `luz` es lo bueno que fue el día. */
+export function stringsPorDia(x: Item, ahora: number, n: number) {
+  const s = sistemaDe(x), S = stringsDe(s), E = energiaDe(x, ahora, n), top = Math.max(...E.map((q) => q.pv)), i = nDe(x), D = diaFlota(x, ahora), k = Math.round(corteDe(x, ahora) * 6), A = S.map((_, j) => { let a = 0; for (let q = 36; q <= k; q++) a += lecturas(s, D, q / 6, estadoDe(x)).strings[j]!.a; return a }), m = [...A].sort((a, b) => a - b)[Math.floor(A.length / 2)] || 1
+  return E.map((q, d) => ({ t: q.t, luz: q.pv / top, v: S.map((_, j) => (d === E.length - 1 ? A[j]! / m : 1 + (azar(i * 17 + j * 5 + d * 11) - 0.5) * 0.045)) }))
+}
+/** Otro día del mismo sistema, para comparar. */
+const otros = new Map<string, ReturnType<typeof dia>>()
+export function otroDia(x: Item, cual: 'ayer' | 'mejor') {
+  const s = sistemaDe(x), k = x.id + cual; if (cual === 'ayer') return ayerDe(s)
+  return otros.get(k) ?? (otros.set(k, dia({ ...s.planta, nubes: 0.06 }, HOY - 9, { socInicial: 0.36 })), otros.get(k)!)
+}
+/** Extremos por día de un parámetro cualquiera, en los últimos `n` días. */
+const porDia = new Map<string, { t: string; min: number; max: number; med: number }[]>()
+export function extremosDe(x: Item, id: string, n: number, f: (l: ReturnType<typeof lecturas>, d: ReturnType<typeof dia>, h: number) => number | null) {
+  const k = `${x.id}|${id}|${n}`; let r = porDia.get(k)
+  if (!r) { const s = sistemaDe(x); r = Array.from({ length: n }, (_, i) => { const q = n - i, d = dia({ ...s.planta, nubes: Math.min(0.95, 0.12 + 0.75 * Math.pow(azar(s.planta.semilla * 13 + q * 3.7), 2.2)) }, HOY - q, { socInicial: 0.4, apagones: s.apagones }), V: number[] = []; for (let j = 0; j < N; j += 2) { const v = f(lecturas({ ...s, calor: (s.calor ?? 0) * (q < 2 ? 0.7 : 0.15) }, d, horaDe(j), 'normal'), d, horaDe(j)); if (v !== null) V.push(v) } return { t: fechaHace(q, false), min: Math.min(...V), max: Math.max(...V), med: V.reduce((a, b) => a + b, 0) / (V.length || 1) } }); porDia.set(k, r) }
+  return r
+}
+
+// ── Equipos ──
+export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; firmware?: string; nota?: string; nuevo?: boolean }
+/** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. Las series son inventadas y van tapadas. */
+export function puestosDe(x: Item): Puesto[] {
+  const s = sistemaDe(x), i = nDe(x), edad = edadDe(x), pronto = venceDe(x), cambio = historialDe(x).find((q) => q.que === 'cambio' && q.eq)
+  return s.equipos.map((e, k) => { const cambiado = cambio?.eq === e.id, dias = cambiado ? cambio!.hace : e.id === 'link' ? Math.max(0, edad - 3) : edad, de = e.de; return { id: e.id, e, serie: `•••• ${1000 + ((i * 977 + k * 1613) % 8999)}`, dias, quien: cambiado ? cambio!.quien : quien(i * 3 + 1), garantia: { dias: pronto === e.id && x.garantia <= 90 ? x.garantia : de * 365 - dias, de }, firmware: e.id === 'inversor' ? `v${2 + (i % 3)}.${(i * 7) % 10}` : e.id === 'link' ? '1.4.2' : e.id === 'bateria' ? `BMS ${3 + (i % 2)}.1` : undefined, nuevo: cambiado } })
+}
+export const venceDe = (x: Item): Equipo['id'] => { const L = (['inversor', 'bateria', 'medidor'] as const).filter((q) => !(q === 'bateria' && x.tipo === 'inyeccion') && !(q === 'medidor' && x.tipo === 'aislado')); return L[Math.floor(x.kwp) % L.length]! }
+
+// ── Historial ──
+export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
+export interface Foto { t: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
+export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string }
+const memoria = new Map<string, Hecho[]>()
+export function historialDe(x: Item): Hecho[] {
+  let L = memoria.get(x.id); if (L) return L
+  const s = sistemaDe(x), i = nDe(x), edad = edadDe(x), S = stringsDe(s), haina = x.nombre === 'Nave Haina', tri = /277\/480/.test(JSON.stringify(s.equipos)), A = (k: number, m = -1) => S.map((_, j) => (j === m ? 6.1 : 11.4 + 0.5 * azar(i * 5 + k * 3 + j))), F = (k: number): Foto[] => [{ t: 'Paneles, antes', antes: true, pieza: 'panel-grupo' }, { t: 'Paneles, después', pieza: 'panel-grupo' }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Instalación', escena: [azar(i + k) - 0.5, azar(i * 2 + k) - 0.5] }]
+  const med = (k: number) => [{ t: 'Aislamiento', v: `${20 + Math.round(azar(i + k) * 30)} MΩ` }, { t: 'Tierra', v: `${num(3 + azar(i * 2 + k) * 3)} Ω` }, { t: 'Calle', v: `${(234 + Math.round(azar(i * 3 + k) * 9)) * (tri ? 2 : 1)} V` }]
+  L = [{ id: 'puesta', hace: edad, que: 'puesta', titulo: 'Puesta en marcha', quien: quien(i * 3 + 1), dura: 6.5, medidas: med(9), strings: A(9), fotos: [{ t: 'Instalación', escena: [0.1, 0] }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Paneles', pieza: 'panel-grupo' }], hallazgos: [] }]
+  for (let k = 0, d = edad - 182; d > 20; k++, d -= 178 + Math.round(azar(i * 7 + k) * 18)) L.push({ id: `prev${k}`, hace: d, que: 'visita', titulo: 'Mantenimiento', quien: quien(i * 5 + k), dura: 1.25 + azar(i + k * 3), salud: 84 + Math.round(azar(i * 9 + k) * 13), medidas: med(k), strings: A(k), fotos: F(k), hallazgos: azar(i * 3 + k * 5) > 0.45 ? [{ titulo: ['Polvo en los paneles', 'Sombra de una mata de mango', 'Tornillo flojo en el riel'][Math.floor(azar(i + k * 7) * 3)]!, gravedad: 'baja', estado: k && azar(i * 4 + k) > 0.6 ? 'abierto' : 'resuelto', eq: 'paneles' }] : [] })
+  if (haina) L.push({ id: 'corr', hace: 251, que: 'visita', titulo: 'Conector quemado en el string 3', quien: 'Rafael Peña', dura: 1.8, salud: 86, medidas: med(4), strings: A(4), fotos: [{ t: 'Conector, antes', pieza: 'panel-bifacial', estado: 'dorso', antes: true }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Paneles', pieza: 'panel-grupo' }], hallazgos: [{ titulo: 'MC4 recalentado, mal apretado', gravedad: 'alta', estado: 'resuelto', eq: 's2' }] }, { id: 'c1', hace: 251, que: 'cambio', titulo: '2 conectores MC4', quien: 'Rafael Peña', de: 'MC4 genérico', a: 'MC4 original' })
+  else if (edad > 260 && azar(i * 6) > 0.3) L.push({ id: 'c1', hace: Math.round(edad * 0.4), que: 'cambio', titulo: 'Electsun Link', eq: 'link', quien: quien(i * 8), de: 'Link, serie •••• 2204', a: `Link, serie •••• ${1000 + ((i * 977 + s.equipos.findIndex((q) => q.id === 'link') * 1613) % 8999)}` })
+  if (edad > 60) L.push({ id: 'av1', hace: 24 + Math.round(azar(i * 12) * 30), que: 'aviso', titulo: s.tipo === 'aislado' ? 'Batería por debajo de 20 %' : `Tensión de la calle alta, ${tri ? '512' : '256'} V`, quien: 'Duró 42 min' })
+  L.sort((a, b) => a.hace - b.hace); memoria.set(x.id, L); return L
+}
+export const abiertosDe = (x: Item) => historialDe(x).flatMap((q) => (q.hallazgos ?? []).filter((z) => z.estado !== 'resuelto').map((z) => ({ ...z, hace: q.hace })))
+
+// ── Servicio ──
+export function servicioDe(x: Item) {
+  const i = nDe(x), edad = edadDe(x), queda = x.desde ? 365 : 20 + Math.round(azar(i * 31) * 330), plan = x.planta.negocio ? 'Plan Negocio' : 'Plan Cuidado', usadas = x.desde ? 0 : 1 + Math.floor(azar(i * 14) * 2)
+  return { plan, queda, vence: fechaHace(-queda), visitas: x.planta.negocio ? 4 : 2, usadas,
+    cotizaciones: x.desde ? [] : [{ n: `COT-${1200 + i * 3}`, t: ['Limpieza de paneles', x.tipo === 'inyeccion' ? 'Un string más' : 'Una batería más', 'Protector de tensión'][i % 3]!, estado: (['enviada', 'aceptada', 'vencida'] as const)[i % 3]!, hace: 6 + (i * 5) % 60, monto: 8500 + Math.round(azar(i * 16) * 90) * 500 }],
+    documentos: [{ t: 'Plano unifilar', d: edad, n: 'plano' as const }, { t: 'Garantías de los equipos', d: edad, n: 'escudo' as const }, ...(x.tipo === 'aislado' ? [] : [{ t: 'Permiso de medición neta', d: Math.max(0, edad - 41), n: 'documento' as const }]), ...(historialDe(x).filter((q) => q.que === 'visita').slice(0, 2).map((q) => ({ t: `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const })))] }
+}
+
+// ── Monitoreo ──
+/** Cómo está el Link de este sistema. */
+export function linkDatos(x: Item) { const k = linkDeItem(x), d = k.dbm; return { ...k, version: '1.4.2', barras: !k.enLinea ? 0 : d === null ? 4 : d > -62 ? 4 : d > -72 ? 3 : d > -84 ? 2 : 1, cola: (ahora: number) => (k.enLinea ? 0 : Math.round(calladoHace(ahora) * 360)), hace: (ahora: number) => (k.enLinea ? k.hace : duracion(Math.round(calladoHace(ahora) * 12) / 12)) } }
+export interface Corte { dia: number; desde: number; hasta: number; que: 'luz' | 'internet' | 'inversor'; tarde: boolean }
+/** Los huecos de las últimas dos semanas. `tarde`: el Link guardó las lecturas y llegaron después. */
+export function cortesDe(x: Item, ahora: number): Corte[] {
+  if (x.desde) return []
+  const i = nDe(x), k = linkDeItem(x), n = k.via === 'Ethernet' ? 1 : 2 + Math.floor(azar(i * 41) * 3) + ((k.dbm ?? -60) < -80 ? 3 : 0)
+  const L: Corte[] = Array.from({ length: n }, (_, j) => { const desde = azar(i * 43 + j * 3) * 21, que = (['internet', 'internet', 'inversor'] as const)[Math.floor(azar(i * 47 + j) * 3)]!; return { dia: 1 + Math.floor(azar(i * 53 + j * 7) * 13), desde, hasta: desde + 0.35 + azar(i * 59 + j) * 2.4, que, tarde: que === 'internet' } })
+  if (x.estado === 'sindatos') L.push({ dia: 9, desde: 15.2, hasta: 15.9, que: 'internet', tarde: true }, { dia: 4, desde: 8.4, hasta: 9.1, que: 'internet', tarde: true }, { dia: 0, desde: 10.87, hasta: ahora, que: 'internet', tarde: false })
+  return L.sort((a, b) => a.dia - b.dia || b.desde - a.desde)
+}
+export const NOMBRE_CORTE = { luz: 'Sin luz', internet: 'Sin internet', inversor: 'El inversor no contestó' }
+/** Sucesos de hoy, para marcarlos en la línea de tiempo. */
+export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean }
+export function sucesosDe(x: Item, ahora: number): Suceso[] {
+  const L: Suceso[] = []
+  if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: `String ${caidoDe(sistemaDe(x)) + 1} cae`, mal: true })
+  if (x.estado === 'sinluz') L.push({ h: Math.max(0, ahora - 1.2), hasta: 24, n: 'sinluz', t: 'Sin luz', mal: true })
+  if (x.estado === 'sindatos') L.push({ h: 10.87, hasta: 24, n: 'sindatos', t: 'Sin datos', mal: true })
+  if (x.nombre === 'Finca Constanza') L.push({ h: 10.5, n: 'termometro', t: 'Pasa de 40 °C', mal: true })
+  if (x.desde) L.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
+  return L.filter((q) => q.h <= ahora)
+}
+/** Los registros que cambian entre un escaneo y el siguiente. Solo lectura. */
+export const REGISTROS = 254
+export const cambiadosDe = (x: Item, ahora: number) => { const L = lecturas(sistemaDe(x), diaFlota(x, ahora), corteDe(x, ahora), estadoDe(x)); return [{ r: 0, t: 'Estado', a: '4', b: x.estado === 'sinluz' ? '64' : '12' }, { r: 60, t: 'Código de falla', a: '0', b: x.estado === 'falla' ? '18' : '0' }, { r: 64, t: 'Temperatura interna', a: '41', b: num(L.inversorTemp, 0) }, { r: 147, t: 'Versión', a: '2.8', b: '2.8' }].filter((q) => q.a !== q.b) }
+export type { Sistema }
