@@ -23,7 +23,7 @@ Certeza: **visto** (en el equipo) · **probable** (encaja, sin comprobar) · **s
 | Vía | Resultado | |
 |---|---|---|
 | Red de la casa | El módulo Wi-Fi rechaza 502, 80, 443, 6607, 8000, 8080 y 8899 | visto: cerrada |
-| **Bluetooth del inversor** | Se anuncia siempre, también con el Wi-Fi conectado. Conecta sin emparejar | **visto** |
+| **Bluetooth del inversor** | Se anuncia siempre, también con el Wi-Fi conectado. Conecta sin emparejar y **contesta Modbus**: ID 1, función 03 | **visto** |
 | Bluetooth del módulo Wi-Fi | Se anuncia aparte, como `WN` y su serie, servicio `00FF`. Es para darle el Wi-Fi: no se usa | visto |
 | Borne RS485 interno | Hay que abrir: [cable-weco-xts.md](../cable-weco-xts.md) | sin probar |
 
@@ -33,12 +33,56 @@ Nombre: `BLE` y las 6 últimas de la serie del inversor. Dirección de tipo *ran
 
 | Servicio | Característica | Permite | Para qué |
 |---|---|---|---|
-| `FF10` | `FF11` | leer, escribir | Preguntar, con tramas Modbus: probable |
-| `FF10` | `FF12` | leer, avisar | La respuesta: probable |
+| `FF10` | `FF11` | leer, escribir | Preguntar, con tramas Modbus RTU: **visto** |
+| `FF10` | `FF12` | leer, avisar | La respuesta: **visto** |
 | `02F00000-…-FE00` | `FF00` a `FF05` | varios | Actualizar el firmware: supuesto. **No se toca nunca** |
 
 - A un metro, −61 dBm; en el teléfono del dueño, −74 cerca y −86 a unos 5 m. Desde otra parte de la casa no se ve.
 - Conectar tarda 3 o 4 s y los servicios salen a los 5. Si se para el escáner antes de tener su señal, la conexión no llega a completarse.
+
+### Primera lectura, 26-dic-2026, 1:42 pm
+
+Pregunta y respuesta de la primera, la tensión de la calle:
+
+```
+→ 01 03 13 1a 00 01 a1 49
+← 01 03 02 05 0a 3b 13        0x050A = 1290 → 129,0 V
+```
+
+Diez lecturas con 1 s de pausa, todas contestadas a la primera. Ninguna hizo falta repetirla. Hasta 14 registros por pregunta.
+
+| Registro | Crudo | Valor | ¿Cuadra? |
+|---|---|---|---|
+| 0x1A00, modelo | texto | XTS-8K | con la etiqueta |
+| 0x1A10, serie | texto | tapada | con la etiqueta |
+| 0x1A18, protocolo | 0x0419 | V4.19 | |
+| 0x1010, 0x1011 y 0x1012, string 1 | 2376 · 484 · 11520 | 237,6 V · 4,84 A · 1.152 W | V × A = 1.150 W |
+| 0x1014, 0x1015 y 0x1016, string 2 | 2548 · 384 · 9790 | 254,8 V · 3,84 A · 979 W | V × A = 978 W |
+| 0x1018, string 3 | 0 | sin nada conectado | |
+| 0x101C, temperatura | 58 | 58 °C | |
+| 0x101D, estado | 3 | en red | |
+| 0x1027, producido hoy | 11965 | 11,965 kWh | falta Noor |
+| 0x1300 y 0x1302, calle por fase | −9570 · −8670 | −957 W · −867 W | |
+| 0x1306, comprado en total | 212248 | 2.122,48 kWh | falta Noor |
+| 0x1308, vendido en total | 183665 | 1.836,65 kWh | falta Noor |
+| 0x130A, casa | 0 | 0 W | ver abajo |
+| 0x131A y 0x1338, calle | 1290 · 5995 | 129,0 V · 59,95 Hz | |
+| 0x1353 y 0x1359, respaldo por fase | 1480 · 1600 | 148 W · 160 W | |
+| 0x2000, batería | 98 | 98 % | falta Noor |
+| 0x2006, batería | 532 | 53,2 V | falta Noor |
+| 0x2007 y 0x2009, batería | 0 · 0 | 0 A · 0 W: llena y en reposo | |
+
+**La cuenta cierra:** los paneles dan 2.131 W; la calle recibe 1.824 y el respaldo gasta 308, que suman 2.132.
+
+Lo que enseña:
+
+- **La casa cuelga de la salida BACKUP.** Su consumo es la suma de 0x1353 y 0x1359; 0x130A da cero. Quien enseñe 0x130A como «la casa» dirá 0 W. Visto en este equipo; en otros depende de cómo se conecte.
+- **El signo de la calle:** negativo es vender. Lo confirma la cuenta de arriba.
+- **La tensión de red es de fase a neutro** (129 V), no los 240 V entre fases.
+- Hay **dos** strings conectados, no uno.
+- **Registros nuevos, deducidos:** 0x1355 = 5997, la frecuencia del respaldo (59,97 Hz); 0x1356 = 1278 y 0x1358 = 125, la segunda fase del respaldo: 127,8 V × 1,25 A = 160 W, justo su potencia. La primera fase estaría en 0x1350 a 0x1354: probable.
+- 0x2002 = 192: no se sabe qué es.
+- 0x1307 es la mitad baja del total comprado, no el bus de continua que decía el usuario del Dura-i5.
 
 ### Qué hay publicado
 
@@ -48,10 +92,10 @@ Nombre: `BLE` y las 6 últimas de la serie del inversor. Dirección de tipo *ran
 |---|---|
 | Se anuncia como `BLE` y 6 caracteres | igual: visto |
 | Servicio `FF10`, pregunta en `FF11`, respuesta en `FF12` | igual: visto |
-| Tramas Modbus con su CRC; funciones 03 y 04. La respuesta llega a trozos y hay que juntarla | por probar |
+| Tramas Modbus con su CRC; funciones 03 y 04. La respuesta llega a trozos y hay que juntarla | la 03, visto; la 04 no se ha usado |
 | Espera 2,5 s después de conectar, 0,5 s entre preguntas y hasta 3 s por respuesta | se usará igual |
 | Pidió 57 registros seguidos sin problema | por probar, empezando por pocos |
-| 0x131A, voltaje de la calle ÷10 · 0x1338, frecuencia ÷100 | primera pregunta |
+| 0x131A, voltaje de la calle ÷10 · 0x1338, frecuencia ÷100 | visto |
 | 0x2008, corriente de batería ÷100 · 0x2010, su temperatura ÷10 · 0x2016, su salud en % · 0x139B, potencia de la calle | por probar |
 
 WeCo tuvo una app para esto, Noor BT, que veía el sistema y cambiaba el modo de trabajo por Bluetooth. **Hoy no está en las tiendas** (lo comprobó el dueño en Android y iPhone el 26-dic-2026); queda una [ficha suelta](https://apps.apple.com/tw/app/noor-bt/id6471074791?l=en-GB) en la tienda de Apple de Taiwán. No hace falta para leer. Lo que importa es que **por esta vía también se puede escribir**: por eso el bloqueo es obligatorio. En otras marcas (Renogy) hay que «despertar» el Bluetooth antes de preguntar; si el XTS no contesta, puede ser eso.
@@ -65,3 +109,4 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 1:27 pm. El dueño escanea con su teléfono y aparece el Bluetooth del inversor.
 - 1:31 pm. Con su permiso, primera conexión: se listan los servicios y se desconecta. No se escribió nada.
 - 1:33 pm. El dueño autoriza leer los datos por esa vía.
+- 1:42 pm. **Primera lectura real:** diez preguntas, diez respuestas, 30 s conectado. Antes se revisó el bloqueo de escritura y se repitieron sus pruebas. Los datos en crudo, fuera de git.
