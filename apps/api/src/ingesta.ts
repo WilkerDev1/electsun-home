@@ -1,11 +1,12 @@
 /** Lo que llega del Link por MQTT. Un mensaje inválido se descarta; un valor imposible, también. */
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import { claveValida, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, TEMA } from '@electsun/contratos'
-import { crudo, cubos, links, ultimos } from './bd/esquema.ts'
+import { crudo, cubos, links, ordenesLink, ultimos } from './bd/esquema.ts'
 import type { Ctx } from './contexto.ts'
 import { cerrarComunicacion, deEvento, evaluarReglas } from './alertas.ts'
 import { CUBO_MS } from './dominio/energia.ts'
 import { calleSegun } from './dominio/situacion.ts'
+import { anotarConexion } from './consultas/conexion.ts'
 import { lecturaDe, monitoreoDe } from './consultas/vivo.ts'
 import { duermeAhora, emitirSituacion } from './consultas/situacion.ts'
 import { anotarInversor, revisarEquipoDetectado } from './consultas/inversor.ts'
@@ -60,7 +61,10 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
   if (canal === 'estado') {
     const m = MsgEstado.safeParse(dato)
     if (!m.success) return
-    await ctx.bd.update(links).set({ estado: m.data, enLinea: m.data.enLinea, ...(m.data.enLinea ? { visto: ctx.ahora() } : {}) }).where(eq(links.linkId, linkId))
+    // Al despedirse (o su última voluntad) solo dice que se va: lo demás que sabíamos de él se conserva.
+    const estado = m.data.enLinea ? m.data : { ...link.estado, ...m.data }
+    await ctx.bd.update(links).set({ estado, enLinea: m.data.enLinea, ...(m.data.enLinea ? { visto: ctx.ahora() } : {}) }).where(eq(links.linkId, linkId))
+    await anotarConexion(ctx, link, m.data.enLinea)
     if (sistemaId && m.data.inversorDormido) await cerrarComunicacion(ctx, sistemaId, ctx.ahora())
     await avisar()
   } else if (canal === 'equipo') {
@@ -87,6 +91,9 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     await emitirSituacion(ctx, sistemaId)
   } else if (canal === 'respuesta') {
     const m = MsgRespuesta.safeParse(dato)
+    // Una orden a la que ya nadie espera también queda anotada, pero solo si la contesta su propio Link.
+    if (m.success) await ctx.bd.update(ordenesLink).set({ ok: m.data.ok, error: m.data.error ?? null, respondido: ctx.ahora() })
+      .where(and(eq(ordenesLink.id, m.data.id), eq(ordenesLink.linkId, linkId)))
     const espera = m.success ? ctx.esperas.get(m.data.id) : undefined
     if (m.success && espera?.linkId === linkId) espera.resolver(m.data)
   } else {
@@ -100,6 +107,7 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     const valores = filtrarValores(m.data.valores)
     const ajena = deAntes(link, ts)
     await ctx.bd.update(links).set({ enLinea: true, visto: ahora, ...(!ajena && (!link.ultimaLectura || ts > link.ultimaLectura) ? { ultimaLectura: ts } : {}) }).where(eq(links.linkId, linkId))
+    if (!link.enLinea || !link.registradoDesde) await anotarConexion(ctx, link, true, ahora)
     if (sistemaId && !ajena) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas)
   }
 }

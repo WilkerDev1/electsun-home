@@ -20,6 +20,7 @@ import { darDeAlta } from '../src/alta.ts'
 import { Cola } from '../src/cola.ts'
 import { cargarIdentidad, tomarTurno } from '../src/identidad.ts'
 import { Alarmas, puertoUsb, VigiaRed } from '../src/inversor.ts'
+import { salidaAInternet } from '../src/red.ts'
 import { Ventana, type Vista } from '../src/ventana.ts'
 
 const ESQUEMAS = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
@@ -111,6 +112,45 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await b.ordenar(linkId, { id: id[2], orden: 'identificar' })
     await hasta(() => b.de('respuesta').some((x) => x.id === id[2] && x.ok))
     expect(busquedas()).toBe(2)
+  }, 40_000)
+
+  it('cuenta cómo está él, y el ritmo que se le pone sobrevive a un reinicio', async () => {
+    const { linkId } = identidad()
+    const nuevo = (extra = {}) => crear({ ritmoS: undefined, estadoS: 0.2, red: () => ({ red: 'wifi' as const, senal: -61 }), ...extra })
+    await agente.parar()
+    agente = nuevo()
+    agente.arrancar()
+    await hasta(() => b.de('estado').some((x) => x.fase === 'leyendo' && x.lecturas.buenas >= 1))
+    const ultimo = () => b.de('estado').filter((x) => x.enLinea).at(-1)!
+    expect(ultimo()).toMatchObject({ firmware: expect.any(String), red: 'wifi', senal: -61, ritmoS: 5, otroEquipo: false, adaptador: { puerto: join(dir, 'tty') }, lecturas: { fallidas: 0, ilegibles: 0 } })
+    expect(ultimo().respuestaMs).toBeGreaterThanOrEqual(0)
+    const id = randomUUID()
+    await b.ordenar(linkId, { id, orden: 'ritmo', segundos: 2 })
+    await hasta(() => b.de('respuesta').some((x) => x.id === id && x.ok))
+    await hasta(() => ultimo().ritmoS === 2)
+
+    await agente.parar()
+    const antes = b.de('estado').length
+    agente = nuevo()
+    agente.arrancar()
+    await hasta(() => b.de('estado').length > antes && ultimo().ritmoS === 2)
+    // Dicho al arrancar, manda lo que se diga.
+    await agente.parar()
+    agente = nuevo({ ritmoS: 0.1 })
+    agente.arrancar()
+    await hasta(() => ultimo().ritmoS === 0.1)
+  }, 40_000)
+
+  it('«identificar» pedido por un técnico vuelve a buscar aunque el inversor conteste; y solo lee', async () => {
+    const dicho: string[] = [], { linkId } = identidad(), id = randomUUID()
+    await agente.parar()
+    agente = crear({ aviso: (t: string) => dicho.push(t) })
+    agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    await b.ordenar(linkId, { id, orden: 'identificar', forzar: true })
+    await hasta(() => b.de('respuesta').some((x) => x.id === id && x.ok))
+    expect(dicho.filter((t) => t.startsWith('Buscando'))).toHaveLength(2)
+    expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
   }, 40_000)
 
   it('una alarma avisa al aparecer y al irse, no en cada lectura', async () => {
@@ -450,5 +490,30 @@ describe('piezas', () => {
     f.mockRejectedValueOnce(new Error('caída'))
     expect(await darDeAlta('http://api', 'x', i, s)).toMatchObject({ ok: false, definitivo: false })
     f.mockRestore()
+  })
+})
+
+describe('por dónde sale a internet', () => {
+  const montar = async (interfaz: string, o: { inalambrica?: boolean; tipo?: string } = {}) => {
+    const { mkdirSync } = await import('node:fs')
+    const interfaces = join(dir, 'net')
+    mkdirSync(join(interfaces, interfaz, ...(o.inalambrica ? ['wireless'] : [])), { recursive: true })
+    writeFileSync(join(interfaces, interfaz, 'uevent'), `INTERFACE=${interfaz}\n${o.tipo ? `DEVTYPE=${o.tipo}\n` : ''}`)
+    writeFileSync(join(dir, 'route'), 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n'
+      + `otra0\t00000000\t0101A8C0\t0003\t0\t0\t900\t00000000\n${interfaz}\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\n`)
+    writeFileSync(join(dir, 'wireless'), 'Inter-| sta-|   Quality\n face | tus | link level noise\n  wlan0: 0000   54.  -56.  -256        0      0      0      0      0        0\n')
+    return salidaAInternet({ rutas: join(dir, 'route'), interfaces, inalambrico: join(dir, 'wireless') })
+  }
+  it('por Wi-Fi, con su señal si el sistema la da', async () => {
+    expect(await montar('wlan0', { inalambrica: true })).toEqual({ red: 'wifi', senal: -56 })
+    expect(await montar('wlp2s0', { inalambrica: true })).toEqual({ red: 'wifi' })
+  })
+  it('por cable o por red móvil, sin señal inventada', async () => {
+    expect(await montar('enp1s0')).toEqual({ red: 'ethernet' })
+    expect(await montar('wwan0')).toEqual({ red: 'movil' })
+    expect(await montar('usb0', { tipo: 'wwan' })).toEqual({ red: 'movil' })
+  })
+  it('sin ruta por defecto no dice nada', () => {
+    expect(salidaAInternet({ rutas: join(dir, 'no-hay'), interfaces: dir, inalambrico: dir })).toEqual({})
   })
 })

@@ -1,0 +1,67 @@
+/**
+ * Cuándo estuvo conectado cada Link. Se anota en el servidor, con su reloj, al ver que un Link entra o sale: lo que pasó
+ * antes de empezar a anotar no se sabe, y no cuenta ni a favor ni en contra.
+ */
+import { and, desc, eq, gt, isNull, or } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
+import { linkCortes, links } from '../bd/esquema.ts'
+import type { Ctx } from '../contexto.ts'
+import { calculado, falta } from '../dominio/dato.ts'
+
+const DIA = 86_400_000
+export const VENTANA_DIAS = 30
+/** Menos que esto es un parpadeo al reconectar, no un corte que enseñar. */
+const PARPADEO_MS = 60_000
+/** Con menos de una hora anotada, un porcentaje no dice nada. */
+const MINIMO_MS = 3_600_000
+
+type Link = typeof links.$inferSelect
+
+export async function anotarConexion(ctx: Ctx, l: Pick<Link, 'linkId' | 'sistemaId'>, enLinea: boolean, cuando = ctx.ahora()): Promise<void> {
+  if (!l.sistemaId) return
+  if (enLinea) {
+    await ctx.bd.update(linkCortes).set({ hasta: cuando }).where(and(eq(linkCortes.linkId, l.linkId), isNull(linkCortes.hasta)))
+    await ctx.bd.update(links).set({ registradoDesde: cuando }).where(and(eq(links.linkId, l.linkId), isNull(links.registradoDesde)))
+  } else {
+    // Ya abierto: el corte sigue siendo el mismo.
+    await ctx.bd.insert(linkCortes).values({ linkId: l.linkId, sistemaId: l.sistemaId, desde: cuando }).onConflictDoNothing()
+  }
+}
+
+const suyos = (l: Link, desde?: Date) => and(
+  eq(linkCortes.linkId, l.linkId), eq(linkCortes.sistemaId, l.sistemaId!), desde && or(isNull(linkCortes.hasta), gt(linkCortes.hasta, desde)),
+)
+
+/** Desde cuándo está como está. */
+export async function desdeCuando(ctx: Ctx, l: Link): Promise<Date | null> {
+  if (!l.sistemaId) return null
+  const [ultimo] = await ctx.bd.select().from(linkCortes).where(suyos(l)).orderBy(desc(linkCortes.desde)).limit(1)
+  if (l.enLinea) return ultimo?.hasta ?? l.registradoDesde
+  return ultimo && !ultimo.hasta ? ultimo.desde : (l.visto ?? l.ultimaLectura)
+}
+
+/** La disponibilidad y los cortes de los últimos días, contando solo lo que se ha podido ver. */
+export async function disponibilidadDe(ctx: Ctx, l: Link): Promise<{ disponibilidad: Api.FichaMonitoreo['disponibilidad']; cortes: Api.Corte[] }> {
+  const ahora = ctx.ahora().getTime()
+  const registro = l.registradoDesde?.getTime()
+  if (!l.sistemaId || registro === undefined) return { disponibilidad: { fraccion: falta('sin_historia'), desde: null, dias: 0 }, cortes: [] }
+  // Lo de antes de llegar a este sistema es de otra casa.
+  const desde = Math.max(ahora - VENTANA_DIAS * DIA, registro, l.vinculado?.getTime() ?? 0)
+  const filas = await ctx.bd.select().from(linkCortes).where(suyos(l, new Date(desde))).orderBy(desc(linkCortes.desde))
+  let fuera = 0
+  const cortes: Api.Corte[] = []
+  for (const c of filas) {
+    const inicio = Math.max(c.desde.getTime(), desde), fin = Math.min(c.hasta?.getTime() ?? ahora, ahora)
+    if (fin <= inicio) continue
+    fuera += fin - inicio
+    if (!c.hasta || fin - c.desde.getTime() >= PARPADEO_MS) cortes.push({ desde: c.desde.toISOString(), hasta: c.hasta?.toISOString() ?? null, minutos: Math.round((fin - c.desde.getTime()) / 60_000) })
+  }
+  const total = ahora - desde
+  return {
+    disponibilidad: {
+      fraccion: total < MINIMO_MS ? falta('sin_historia') : calculado(Math.max(0, 1 - fuera / total), 'sin_historia', 4),
+      desde: new Date(desde).toISOString(), dias: Math.round((total / DIA) * 10) / 10,
+    },
+    cortes,
+  }
+}

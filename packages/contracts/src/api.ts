@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LinkId, Origen, Valor } from './mensajes.ts'
+import { LinkId, Origen, SalidaInternet, Valor } from './mensajes.ts'
 
 /** Objetos que la API entrega a la app. Fechas en ISO 8601 UTC; días en AAAA-MM-DD de la zona horaria del sistema. */
 const id = z.uuid()
@@ -82,6 +82,11 @@ export const Monitoreo = z.strictObject({
   metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),
   inversorDetectado: z.string().nullable(),
   ultimaLectura: ts.nullable(),
+  /** Desde cuándo está así: conectado, o sin conexión. Nulo: no se ha registrado. */
+  desde: ts.nullable().optional(),
+  /** Por dónde sale a internet y qué versión tiene. Nulo: no lo ha dicho. */
+  salida: SalidaInternet.nullable().optional(),
+  version: z.string().nullable().optional(),
 })
 
 /**
@@ -367,6 +372,8 @@ export const Visita = VisitaResumen.extend({
   fotos: z.array(Foto),
   hallazgos: z.array(Hallazgo),
   lecturaInversor: Lectura.nullable(),
+  /** Las que la vigente dejó atrás al volver a leer, de la más vieja a la más nueva. */
+  lecturasAnteriores: z.array(Lectura).optional(),
   cambios: z.array(CambioEquipo),
   proxima: dia.nullable(),
   /** Lo que se publicará si el administrador no lo cambia. Solo mientras la visita no esté cerrada; al cliente nunca. */

@@ -17,7 +17,9 @@ import { lugarDe } from '../clima/index.ts'
 import { CUBO_MS, repartir } from '../dominio/energia.ts'
 import { kwEn, type Paneles } from '../dominio/modelo.ts'
 import { diaLocal, horaDelDia, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { anotarConexion } from '../consultas/conexion.ts'
 import { armarPerfil, perfilDe } from '../consultas/equipos.ts'
+import { perfilDeRegistros } from '../consultas/vivo.ts'
 import { guardarLectura } from '../ingesta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
 import { fijarUltimo, importarHistoria } from './historico.ts'
@@ -379,11 +381,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
       await fijarUltimo(ctx, id, new Date(callado ? cuando : ahora.getTime()), final)
     }
     const visto = new Date(callado ? cuando : ahora.getTime())
-    await ctx.bd.insert(t.links).values({
-      linkId: `EL-DEMO-${String(ids.length).padStart(4, '0')}`, claveHash: randomBytes(32).toString('hex'), codigoHash: randomBytes(32).toString('hex'), sistemaId: id,
-      metodo: 'qr', enLinea: !callado, ultimaLectura: visto, visto,
-      equipo: { v: 1, ts: visto.toISOString(), origen: 'emulado', ...s.identidad, perfilVersion: null, serie: `DEMO-${s.clave.toUpperCase()}-01`, firmware: null, puerto: null, candidatos: [] },
-    }).onConflictDoNothing()
+    await linkDeDemo(ctx, s, ids.length, visto, o.tecnicos[s.tecnico - 1]!)
 
     // Los cortes de los últimos dos meses, por el mismo camino que los de verdad.
     const apagon = { tipo: 'red', codigo: 'sin_red', texto: 'Sin red eléctrica', gravedad: 'info', clase: 'red', asunto: 'apagon' } as const
@@ -405,6 +403,60 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
   }
   await agendaDeFlota(ctx, o.tecnicos, o.plantilla)
   return ids
+}
+
+/** Por dónde sale a internet cada uno. La señal solo la da el Wi-Fi: con datos móviles este equipo no la sabe. */
+const SALIDA: Record<string, { red: 'ethernet' | 'wifi' | 'movil'; senal?: number }> = {
+  santiago: { red: 'ethernet' }, lavega: { red: 'wifi', senal: -58 }, haina: { red: 'ethernet' }, samana: { red: 'movil' },
+  bavaro: { red: 'wifi', senal: -74 }, puertoplata: { red: 'wifi', senal: -51 }, sanjuan: { red: 'wifi', senal: -66 }, romana: { red: 'ethernet' },
+}
+const DIAS_REGISTRADOS = 45
+
+/** El Link ficticio de un sitio: lo que contaría de sí mismo, sus cortes y lo que se le ha pedido. */
+async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId: string) {
+  const ahora = ctx.ahora(), id = idSitio(s), semilla = semillaDe(s), callado = s.estado === 'sin_conexion'
+  const linkId = `EL-DEMO-${String(n).padStart(4, '0')}`
+  const registradoDesde = new Date(ahora.getTime() - DIAS_REGISTRADOS * 24 * HORA)
+  const arrancado = new Date(visto.getTime() - 6 * 24 * HORA)
+  const perfil = perfilDeRegistros(s.identidad.perfil)
+  const maximo = perfil?.identificacion.pruebas.reduce((a, p) => a + Math.max(p.puntos, 0), 0) ?? 0
+  const candidatos = !perfil ? [] : [
+    { perfil: perfil.id, puntos: maximo - (n % 3 === 0 ? 1 : 0) },
+    ...(perfil.id === 'luxpower-sna' ? [{ perfil: 'luxpower-lxp', puntos: 3 }] : []),
+  ]
+  const vueltas = Math.floor((visto.getTime() - arrancado.getTime()) / 5000)
+  const fallidas = Math.round(vueltas * (0.001 + azar(semilla, 160, n) * 0.004))
+  await ctx.bd.insert(t.links).values({
+    linkId, claveHash: randomBytes(32).toString('hex'), codigoHash: randomBytes(32).toString('hex'), sistemaId: id,
+    metodo: 'qr', enLinea: !callado, ultimaLectura: visto, visto, registradoDesde,
+    equipo: { v: 1, ts: visto.toISOString(), origen: 'emulado', ...s.identidad, perfilVersion: perfil?.version ?? null, serie: `DEMO-${s.clave.toUpperCase()}-01`, firmware: null,
+      puerto: { baudios: perfil?.comunicacion.baudios[0] ?? 9600, paridad: perfil?.comunicacion.paridad ?? 'N', idModbus: perfil?.comunicacion.ids[0] ?? 1 }, candidatos },
+    estado: { v: 1, ts: visto.toISOString(), enLinea: !callado, firmware: '0.1.0', plataforma: 'linux', ip: `192.168.1.${20 + n}`, enCola: 0, inversorDormido: false, ...SALIDA[s.clave]!,
+      fase: 'leyendo', ritmoS: 5, adaptador: { puerto: '/dev/ttyUSB0', chip: 'CH340 · USB Serial' }, arrancado: arrancado.toISOString(),
+      lecturas: { buenas: vueltas - fallidas, fallidas, ilegibles: Math.round(fallidas * 0.2) }, respuestaMs: 140 + Math.round(azar(semilla, 161, n) * 700), otroEquipo: false },
+  }).onConflictDoNothing()
+
+  // Sin luz se apaga el router de quien no tiene respaldo; y de vez en cuando se cae internet.
+  const cortes: { desde: number; hasta: number }[] = []
+  for (const dia of rangoDias(sumarDias(diaLocal(ahora, ZONA), -DIAS_REGISTRADOS + 1), sumarDias(diaLocal(ahora, ZONA), -1))) {
+    const k = Math.round(Date.parse(dia) / 86_400_000)
+    const luz = s.tipo === 'inyeccion' ? corteDe(s, dia) : null
+    if (luz) cortes.push({ desde: luz[0], hasta: luz[1] })
+    else if (azar(semilla, 162, k) < 0.08) {
+      const desde = inicioDia(dia, ZONA).getTime() + Math.round(azar(semilla, 163, k) * 23 * 60) * 60_000
+      cortes.push({ desde, hasta: desde + (3 + Math.round(azar(semilla, 164, k) * 40)) * 60_000 })
+    }
+  }
+  const filas = cortes.filter((c) => c.hasta < visto.getTime()).map((c) => ({ linkId, sistemaId: id, desde: new Date(c.desde), hasta: new Date(c.hasta) as Date | null }))
+  if (callado) filas.push({ linkId, sistemaId: id, desde: visto, hasta: null })
+  if (filas.length) await ctx.bd.insert(t.linkCortes).values(filas)
+
+  const pedido = s.clave === 'santiago' ? { accion: 'ritmo' as const, segundos: 5, hace: 9 * 24 } : s.clave === 'lavega' ? { accion: 'identificar' as const, segundos: null, hace: 40 * 24 } : null
+  if (!pedido) return
+  const [tecnico] = await ctx.bd.select({ nombre: t.usuarios.nombre }).from(t.usuarios).where(eq(t.usuarios.id, tecnicoId))
+  const cuando = new Date(ahora.getTime() - pedido.hace * HORA)
+  await ctx.bd.insert(t.ordenesLink).values({ id: idDemo(`flota:${s.clave}:orden`), linkId, sistemaId: id, usuarioId: tecnicoId, quien: tecnico!.nombre,
+    accion: pedido.accion, segundos: pedido.segundos, pedido: cuando, respondido: new Date(cuando.getTime() + 1200), ok: true })
 }
 
 /** Visitas, cotizaciones, facturas y solicitudes de la flota. */
@@ -460,7 +512,7 @@ const vivos = new WeakMap<Ctx, Map<string, Acumulado>>()
 /** La lectura de ahora de cada sitio de la flota, como la mandaría su Link. Solo en la demostración. */
 export async function alimentarFlota(ctx: Ctx): Promise<void> {
   if (!ctx.config.modoDemo) return
-  const filas = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId }).from(t.links).where(inArray(t.links.sistemaId, SITIOS.map(idSitio)))
+  const filas = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId, enLinea: t.links.enLinea }).from(t.links).where(inArray(t.links.sistemaId, SITIOS.map(idSitio)))
   const ahora = ctx.ahora()
   const estados = vivos.get(ctx) ?? new Map<string, Acumulado>()
   vivos.set(ctx, estados)
@@ -480,6 +532,8 @@ export async function alimentarFlota(ctx: Ctx): Promise<void> {
     // La lectura de ahora no avanza el día: mediría el mismo tramo muchas veces.
     const v = segunEstado(s, muestra(p, ahora.getTime() - 30_000, 0.5, a), true)
     await guardarLectura(ctx, id, ahora, 'emulado', v, [])
+    // Si se había dado por fuera (un servidor apagado un rato), su corte se cierra.
+    if (!link.enLinea) await anotarConexion(ctx, link, true, ahora)
     await ctx.bd.update(t.links).set({ enLinea: true, ultimaLectura: ahora, visto: ahora }).where(eq(t.links.linkId, link.linkId))
   }
 }

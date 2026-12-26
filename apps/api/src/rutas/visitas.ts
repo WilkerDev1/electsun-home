@@ -177,6 +177,12 @@ function medidaDe(h: Hueco, p: Perfil, valores: Record<string, number | string>)
   return metrica.replace('*', String(s.mppt))
 }
 
+/** Lo que una lectura contesta a este hueco, en la unidad del campo. Nulo si no lo contesta: nunca un cero puesto. */
+function delInversor(h: Hueco, p: Perfil, l: Api.Lectura): number | null {
+  const x = l.valores[medidaDe(h, p, l.valores) ?? '']
+  return typeof x !== 'number' ? null : h.campo.unidad === 'kW' ? Math.round(x / 10) / 100 : Math.round(x * 100) / 100
+}
+
 /** Solo avanza lo que aún no había empezado: quien leyó la visita antes de que se enviara no la devuelve atrás. */
 const empezada = sql<Visita['estado']>`case when ${visitas.estado} = 'programada' then 'en_curso' else ${visitas.estado} end`
 
@@ -243,7 +249,7 @@ async function cerrarAvisos(tx: Ctx, s: Sistema, v: Visita, sustituidos: Set<str
 }
 
 export const visitasRutas: Manejadores<
-  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'responder' | 'subirFoto' | 'borrarFoto' |
+  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'releerVisita' | 'responder' | 'subirFoto' | 'borrarFoto' |
   'anotarHallazgo' | 'agregarCambio' | 'quitarCambio' | 'guardarCambios' | 'enviarVisita' | 'cerrarVisita'
 > = {
   async visitas({ ctx, u, s }) {
@@ -296,7 +302,7 @@ export const visitasRutas: Manejadores<
     if (programada) exigirDia(ctx, s, programada)
     // Vuelve a estar por empezar: lo que rellenó el monitoreo aquel día no vale para otro.
     const [nueva] = await ctx.bd.update(visitas)
-      .set({ programada, tecnicoId, estado: 'programada', lectura: null, respuestas: {}, sistemaInicial: null })
+      .set({ programada, tecnicoId, estado: 'programada', lectura: null, lecturasAnteriores: [], delInversor: null, respuestas: {}, sistemaInicial: null })
       .where(and(eq(visitas.id, id), or(eq(visitas.estado, 'programada'), and(eq(visitas.estado, 'en_curso'), eq(visitas.trabajada, false))))).returning()
     if (!nueva) throw sinTrabajo()
     await ctx.vivo.revisar()
@@ -322,21 +328,55 @@ export const visitasRutas: Manejadores<
     let v = await cargarVisita(ctx, id)
     editable(v, u.rol)
     v = await asegurarFoto(ctx, v)
-    let { lectura, respuestas } = v
+    let { lectura, respuestas, delInversor: puestas } = v
     if (!lectura) {
       const l = await lecturaDe(ctx, s.id)
       if (l && !l.antigua) {
         lectura = l
         respuestas = { ...respuestas }
+        puestas = []
         const p = await perfilVisita(ctx, v)
         for (const h of campos(v.plantilla, contextoDe(s.tipo, p))) {
-          const x = l.valores[medidaDe(h, p, l.valores) ?? '']
-          if (typeof x !== 'number' || respuestas[h.clave] !== undefined) continue
-          respuestas[h.clave] = h.campo.unidad === 'kW' ? Math.round(x / 10) / 100 : Math.round(x * 100) / 100
+          const x = delInversor(h, p, l)
+          if (x === null || respuestas[h.clave] !== undefined) continue
+          respuestas[h.clave] = x
+          puestas.push(h.clave)
         }
       }
     }
-    const nueva = await guardar(ctx, id, { estado: empezada, tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas })
+    const nueva = await guardar(ctx, id, { estado: empezada, tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
+    return detalleVisita(ctx, nueva, u.rol)
+  },
+  async releerVisita({ ctx, u, s, id }) {
+    const comprobar = (v: Visita) => {
+      if (v.estado !== 'en_curso') throw new ErrorHttp(409, 'no_en_curso', 'Solo se vuelve a leer mientras la visita está en curso.')
+      if (v.tecnicoId && v.tecnicoId !== u.id) throw new ErrorHttp(403, 'no_es_tu_visita', 'Solo la lee quien atiende la visita.')
+    }
+    const vista = await cargarVisita(ctx, id)
+    comprobar(vista)
+    const l = await lecturaDe(ctx, s.id)
+    if (!l || l.antigua) throw new ErrorHttp(409, 'sin_lectura', 'El inversor no contesta: no hay una lectura reciente.')
+    const c = await contextos(ctx, s, await asegurarFoto(ctx, vista))
+    const nueva = await ctx.bd.transaction(async (tx) => {
+      const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
+      comprobar(v!)
+      // La misma de antes (dos toques seguidos, o nada nuevo desde entonces) no se apunta dos veces.
+      if (v!.lectura?.ts === l.ts) return v!
+      const p = await perfilVisita({ ...ctx, bd: tx }, v!)
+      const huecos = campos(v!.plantilla, contextoDe(s.tipo, p))
+      // De una visita de antes de anotarlo: es del inversor lo que sigue como lo dejó su lectura.
+      const suyas = new Set(v!.delInversor ?? huecos.filter((h) => v!.lectura && v!.respuestas[h.clave] === delInversor(h, p, v!.lectura)).map((h) => h.clave))
+      const respuestas = { ...v!.respuestas }
+      for (const h of huecos) {
+        const x = delInversor(h, p, l)
+        if (x === null || (respuestas[h.clave] !== undefined && !suyas.has(h.clave))) continue
+        respuestas[h.clave] = x
+        suyas.add(h.clave)
+      }
+      await ponerBorradores({ ...ctx, bd: tx }, v!, c, respuestas)
+      const lecturasAnteriores = v!.lectura ? [...v!.lecturasAnteriores, v!.lectura] : v!.lecturasAnteriores
+      return (await tx.update(visitas).set({ lectura: l, lecturasAnteriores, delInversor: [...suyas], respuestas }).where(eq(visitas.id, id)).returning())[0]!
+    })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async responder({ ctx, u, s, id, entrada }) {
@@ -362,7 +402,8 @@ export const visitasRutas: Manejadores<
       // Si el administrador corrige algo ya enviado, la salud calculada lo sigue.
       const saludCalculada = v!.estado === 'pendiente_validacion' ? calculoDe(c.perfil, respuestas) : v!.saludCalculada
       const trabajada = v!.trabajada || Object.keys(entrada.respuestas).length > 0
-      return (await tx.update(visitas).set({ respuestas, saludCalculada, trabajada, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
+      const puestas = v!.delInversor?.filter((k) => !(k in entrada.respuestas)) ?? null
+      return (await tx.update(visitas).set({ respuestas, saludCalculada, trabajada, delInversor: puestas, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
     })
     return detalleVisita(ctx, nueva, u.rol)
   },

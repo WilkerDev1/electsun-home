@@ -6,8 +6,8 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Escena, EquipoInstalado, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
-import { Origen } from './mensajes.ts'
+import { Alerta, Escena, EquipoInstalado, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { FaseLink, Origen } from './mensajes.ts'
 
 const id = z.uuid()
 const ts = z.iso.datetime()
@@ -300,6 +300,59 @@ export const Calle = z.strictObject({
   puntos: z.array(z.strictObject({ fecha: dia, minutosSinLuz: z.int().nullable(), cortes: z.int().nullable() })),
 })
 
+// ── El monitoreo, como un equipo más ───────────────────────────────────────
+/** Una orden al propio Link. Nunca toca el inversor. */
+export const AjusteMonitoreo = z.strictObject({
+  id,
+  pedido: ts,
+  quien: z.string(),
+  accion: z.enum(['ritmo', 'identificar']),
+  segundos: z.int().nullable(),
+  /** `pendiente`: el Link aún no ha contestado. */
+  estado: z.enum(['pendiente', 'hecho', 'fallido']),
+  error: z.string().nullable(),
+})
+/** Lo que mira quien va a arreglarlo. Cada dato es lo último que dijo el Link; nulo es que no lo dijo. */
+export const DiagnosticoMonitoreo = z.strictObject({
+  fase: FaseLink.nullable(),
+  /** El puerto del adaptador y su chip. */
+  puerto: z.string().nullable(),
+  chip: z.string().nullable(),
+  baudios: z.int().nullable(),
+  paridad: z.string().nullable(),
+  /** La dirección Modbus del inversor. */
+  direccion: z.int().nullable(),
+  perfil: z.strictObject({ id: z.string(), version: z.string().nullable(), marca: z.string().nullable() }).nullable(),
+  /** Cuánto de lo que se comprueba para reconocer ese perfil se cumplió. `segundo`: el que más se le acercó. */
+  confianza: z.strictObject({
+    valor: Dato, puntos: z.int(), umbral: z.int(), segundo: z.strictObject({ perfil: z.string(), puntos: z.int() }).nullable(),
+  }).nullable(),
+  equipo: z.strictObject({ marca: z.string().nullable(), modelo: z.string().nullable(), serie: z.string().nullable(), firmware: z.string().nullable() }).nullable(),
+  ritmoS: z.number().nullable(),
+  /** Mensajes guardados en el Link sin entregar. */
+  enCola: z.int().nullable(),
+  lecturas: z.strictObject({ buenas: z.int(), fallidas: z.int(), ilegibles: z.int(), desde: ts.nullable() }).nullable(),
+  respuestaMs: z.int().nullable(),
+  otroEquipo: z.boolean().nullable(),
+  ip: z.string().nullable(),
+})
+export const FichaMonitoreo = z.strictObject({
+  sistemaId: id,
+  monitoreo: Monitoreo,
+  /** La pieza del juego de imágenes. */
+  imagen: z.string(),
+  /** dBm. Solo si el equipo la da. */
+  senalDbm: Dato,
+  /** Parte del tiempo conectado en los últimos 30 días, o desde que se registra si es menos (`dias`). */
+  disponibilidad: z.strictObject({ fraccion: Dato, desde: ts.nullable(), dias: z.number().min(0) }),
+  /** Los de esos días, el más reciente primero. `hasta` nulo: sigue sin conexión. */
+  cortes: z.array(Corte),
+  /** Nulos para el cliente. */
+  diagnostico: DiagnosticoMonitoreo.nullable(),
+  ajustes: z.array(AjusteMonitoreo).nullable(),
+})
+export const EntradaRitmo = z.strictObject({ segundos: z.int().min(2).max(300) })
+
 // ── Mapa de calor y series ─────────────────────────────────────────────────
 export const DatoCalor = z.enum(['pv', 'carga', 'importada', 'exportada'])
 export const Calor = z.strictObject({
@@ -446,6 +499,10 @@ export type Pronostico = S<typeof Pronostico>
 export type PuntoRendimiento = S<typeof PuntoRendimiento>
 export type Rendimiento = S<typeof Rendimiento>
 export type Balance = S<typeof Balance>
+export type AjusteMonitoreo = S<typeof AjusteMonitoreo>
+export type DiagnosticoMonitoreo = S<typeof DiagnosticoMonitoreo>
+export type FichaMonitoreo = S<typeof FichaMonitoreo>
+export type EntradaRitmo = S<typeof EntradaRitmo>
 export type Dinero = S<typeof Dinero>
 export type Ahorro = S<typeof Ahorro>
 export type Bateria = S<typeof Bateria>

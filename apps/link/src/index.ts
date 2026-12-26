@@ -19,7 +19,7 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
   pnpm run link --origen real                          Primer adaptador USB
   pnpm run link --origen emulado --puerto <ruta>       Emulador
   --puerto acepta /dev/… y modbus-tcp://ip
-  --ritmo 5      Segundos entre lecturas (2 a 300)
+  --ritmo 5      Segundos entre lecturas (2 a 300). Sin él, el último puesto desde el servidor
   --grabar DIR   Guarda además cada trama
   --compartido   Pregunta aunque oiga a otro equipo en el cable
   --ventana N    Deja mirar lo que lee en http://127.0.0.1:N (8092 con --origen real; 0 = cerrada)`
@@ -31,8 +31,9 @@ const morir = (t: string): never => { console.error(t); process.exit(1) }
 if (f.ayuda) { console.log(AYUDA); process.exit(0) }
 const origen = Origen.safeParse(f.origen)
 if (!origen.success) morir(`Falta --origen real | emulado | grabado. El Link no lo adivina.\n\n${AYUDA}`)
-const ritmoS = Number(f.ritmo ?? 5)
-if (!Number.isInteger(ritmoS) || ritmoS < 2 || ritmoS > 300) morir('--ritmo: entre 2 y 300 segundos')
+// Sin `--ritmo` manda el último que se le puso desde el servidor, y si nunca hubo, 5.
+const ritmoS = f.ritmo === undefined ? undefined : Number(f.ritmo)
+if (ritmoS !== undefined && (!Number.isInteger(ritmoS) || ritmoS < 2 || ritmoS > 300)) morir('--ritmo: entre 2 y 300 segundos')
 
 const puertoVentana = Number(f.ventana ?? (process.env.LINK_VENTANA || (origen.data === 'real' ? 8092 : 0)))
 if (!Number.isInteger(puertoVentana) || puertoVentana < 0 || puertoVentana > 65535) morir('--ventana: un puerto, o 0 para dejarla cerrada')
@@ -56,7 +57,7 @@ const fin = new AbortController()
 const grabador = f.grabar ? new Grabador(join(resolve(process.env.INIT_CWD ?? process.cwd(), f.grabar), `link-${Date.now()}.jsonl`)) : undefined
 const ventana = puertoVentana ? new Ventana({ vista: () => agente.vista(), perfil: () => agente.perfil }) : null
 const agente: Agente = new Agente({
-  identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ritmoS, aviso,
+  identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ...(ritmoS !== undefined && { ritmoS }), aviso,
   mqtt: env('MQTT_URL', `mqtt://${env('MQTT_HOST', '127.0.0.1')}:${env('MQTT_PUERTO', '1883')}`),
   ...(f.puerto && { destino: f.puerto }), ...(grabador && { grabador }), ...(f.compartido && { compartido: true }),
   ...(ventana && { alCambiar: () => ventana.cambio(), mirar: (t) => ventana.trama(t) }),

@@ -17,6 +17,7 @@ import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
+import { anotarConexion } from './consultas/conexion.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
@@ -234,6 +235,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   async function vigilar() {
     await alimentarFlota(ctx)
     for (const l of await ctx.bd.select().from(links)) {
+      // Se fue sin que nadie lo viera (con el servidor parado, por ejemplo): el corte se cuenta desde que dejó de verse.
+      if (!l.enLinea && l.registradoDesde && l.visto && ctx.ahora().getTime() - l.visto.getTime() > MINUTOS_SIN_COMUNICACION * 60_000) await anotarConexion(ctx, l, false, l.visto)
       if (!l.sistemaId || !l.ultimaLectura || ctx.ahora().getTime() - l.ultimaLectura.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
       if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }

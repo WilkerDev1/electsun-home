@@ -101,3 +101,46 @@ describe('migración 0004', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0005', () => {
+  it('los Links que ya había quedan como estaban, sin historia inventada', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(5))
+    const [cliente, sistema] = [id(1), id(2)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into links (link_id, clave_hash, codigo_hash, sistema_id, metodo, en_linea, ultima_lectura, visto) values ('EL-VIEJ-0001', 'x', 'y', '${sistema}', 'qr', true, '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')`)
+
+    await x.migrar(todas)
+
+    const filas = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows as Record<string, any>[]
+    expect((await filas('select link_id, en_linea, registrado_desde from links'))[0]).toEqual({ link_id: 'EL-VIEJ-0001', en_linea: true, registrado_desde: null })
+    for (const tabla of ['link_cortes', 'ordenes_link']) expect(await filas(`select * from ${tabla}`), tabla).toEqual([])
+    const corte = (desde: string) => hacer(`insert into link_cortes (link_id, sistema_id, desde) values ('EL-VIEJ-0001', '${sistema}', '${desde}')`)
+    await corte('2026-01-02T00:00:00Z')
+    // Nunca dos abiertos del mismo equipo.
+    await expect(corte('2026-01-03T00:00:00Z')).rejects.toThrow()
+    await hacer(`delete from links`)
+    expect(await filas('select * from link_cortes')).toEqual([])
+    await x.cerrar()
+  })
+})
+
+describe('migración 0006', () => {
+  it('las visitas con lectura la conservan como vigente, sin anteriores', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(6))
+    const [cliente, sistema, visita] = [id(1), id(2), id(3)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into visitas (id, sistema_id, tipo, estado, programada, plantilla, respuestas, lectura) values ('${visita}', '${sistema}', 'preventiva', 'en_curso', '2026-02-01', '{}', '{"potencia_fv":2.4}', '{"ts":"2026-02-01T13:00:00Z","valores":{"pv.potencia":2400}}')`)
+
+    await x.migrar(todas)
+
+    const [v] = (await x.bd.execute(sql.raw(`select respuestas, lectura, lecturas_anteriores, del_inversor from visitas`))).rows as Record<string, any>[]
+    expect(v).toMatchObject({ respuestas: { potencia_fv: 2.4 }, lectura: { valores: { 'pv.potencia': 2400 } }, lecturas_anteriores: [], del_inversor: null })
+    await x.cerrar()
+  })
+})

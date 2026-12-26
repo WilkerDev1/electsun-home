@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
+import { guardarLectura } from '../src/ingesta.ts'
 import { crearEntorno, linkDePrueba, type Entorno } from './ayuda.ts'
 
 const CLAVE_DE_DINERO = /^(precio|subtotal|impuesto|total|moneda|monto|importe|lineas|saldo|retornoAnios)$|tarifa|ahorro|costo|precio|importe/i
@@ -82,6 +83,8 @@ describe('el técnico no recibe importes', () => {
 
     const v = await pide<Api.VisitaResumen>('crearVisita', casa, { cuerpo: { tipo: 'preventiva', programada: '2026-12-27T13:00:00Z' } })
     await pide('empezarVisita', v.id)
+    await guardarLectura(e.ctx, casa, e.ctx.ahora(), 'emulado', { 'pv.potencia': 1800, 'bateria.soc': 64 }, [])
+    await pide('releerVisita', v.id)
     await pide('responder', v.id, { cuerpo: { respuestas: { resumen_cliente: 'Revisado.' } } })
     const archivo = new FormData()
     for (const [k, x] of Object.entries({ tipo: 'antes', campo: 'antes_paneles' })) archivo.set(k, x)
@@ -118,11 +121,15 @@ describe('el técnico no recibe importes', () => {
     l.cliente.on('message', (_tema, carga) => {
       const orden = JSON.parse(carga.toString()) as { id: string; orden: string }
       if (orden.orden === 'escaneo_profundo') contestado = l.publicar('respuesta', { id: orden.id, ok: true, valores: { 'identidad.serie': 'DEMO-LEIDA-1', 'pv.potencia': 900 }, fallidas: [] })
+      else void l.publicar('respuesta', { id: orden.id, ok: true })
     })
     const escaneo = await pide<Api.Escaneo>('escanear', otra)
     await contestado
     await pide('escaneo', escaneo.id)
     await pide('escaneos', otra)
+    await pide('ritmoMonitoreo', otra, { cuerpo: { segundos: 10 } })
+    await pide('identificarMonitoreo', otra, { cuerpo: {} })
+    await pide('monitoreo', otra)
     await pide('aplicarEscaneo', escaneo.id, { cuerpo: { campos: ['Serie del inversor'] } })
     await pide('emulador', casa)
     await pide('ajustarEmulador', casa, { cuerpo: { nubes: 0.5 } })

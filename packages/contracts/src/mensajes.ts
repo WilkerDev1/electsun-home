@@ -25,6 +25,20 @@ const sobre = { v: z.literal(1), ts }
 export const Origen = z.enum(['real', 'emulado', 'grabado'])
 export const Valor = z.union([z.number(), z.string()])
 
+/** En qué anda el Link con el inversor. */
+export const FaseLink = z.enum([
+  'arrancando', 'sin_adaptador',
+  /** Escucha antes de preguntar, para no estorbar. */
+  'oyendo',
+  /** Otro equipo usa el cable, o hay ruido: no pregunta. */
+  'cable_ocupado',
+  'buscando', 'leyendo', 'no_contesta', 'dormido',
+  /** Contesta, pero no hay perfil para entenderlo. */
+  'desconocido',
+])
+/** Por dónde sale a internet. */
+export const SalidaInternet = z.enum(['ethernet', 'wifi', 'movil', 'otra'])
+
 export const MsgEstado = z.strictObject({
   ...sobre,
   enLinea: z.boolean(),
@@ -33,9 +47,21 @@ export const MsgEstado = z.strictObject({
   inversorDormido: z.boolean().optional(),
   plataforma: z.enum(['linux', 'esp32']).optional(),
   ip: z.string().optional(),
-  /** dBm */
+  /** dBm. Solo si el equipo la da: lo que no, no se manda. */
   senal: z.number().optional(),
   enCola: z.int().min(0).optional(),
+  red: SalidaInternet.optional(),
+  fase: FaseLink.optional(),
+  /** Segundos entre lecturas. */
+  ritmoS: z.number().positive().max(3600).optional(),
+  /** El puerto por el que habla con el inversor y el chip del adaptador. */
+  adaptador: z.strictObject({ puerto: z.string().max(200), chip: z.string().max(100).nullable() }).optional(),
+  /** Desde que arrancó. `ilegibles`: llegaron bytes que no se entienden, o de otro equipo. */
+  lecturas: z.strictObject({ buenas: z.int().min(0), fallidas: z.int().min(0), ilegibles: z.int().min(0) }).optional(),
+  arrancado: ts.optional(),
+  /** Lo que tardó la última lectura completa. */
+  respuestaMs: z.int().min(0).optional(),
+  otroEquipo: z.boolean().optional(),
 })
 
 export const MsgEquipo = z.strictObject({
@@ -77,7 +103,8 @@ export const MsgEvento = z.strictObject({
 })
 
 export const MsgOrden = z.discriminatedUnion('orden', [
-  z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('identificar') }),
+  /** `forzar`: vuelve a buscar aunque lo que hay siga contestando (lo pide un técnico, no el alta). Solo lee. */
+  z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('identificar'), forzar: z.boolean().optional() }),
   z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('escaneo_profundo') }),
   z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('ritmo'), segundos: z.int().min(2).max(300) }),
 ])
@@ -93,6 +120,8 @@ export const MsgRespuesta = z.strictObject({
   duracionMs: z.int().optional(),
 })
 
+export type FaseLink = z.infer<typeof FaseLink>
+export type SalidaInternet = z.infer<typeof SalidaInternet>
 export type MsgEstado = z.infer<typeof MsgEstado>
 export type MsgEquipo = z.infer<typeof MsgEquipo>
 export type MsgTelemetria = z.infer<typeof MsgTelemetria>

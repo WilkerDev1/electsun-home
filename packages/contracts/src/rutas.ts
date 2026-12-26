@@ -60,6 +60,7 @@ export const RUTAS = {
   moverVisita: { metodo: 'PUT', ruta: '/visitas/:id', resumen: 'Cambiar fecha o técnico de una visita sin trabajo hecho', roles: campo, params: ID, entrada: a.EntradaMoverVisita, salida: a.VisitaResumen },
   cancelarVisita: { metodo: 'POST', ruta: '/visitas/:id/cancelar', resumen: 'Cancelar con motivo', roles: campo, params: ID, entrada: a.EntradaCancelar, salida: a.VisitaResumen },
   empezarVisita: { metodo: 'POST', ruta: '/visitas/:id/empezar', resumen: 'Empezar o retomar', roles: campo, params: ID, salida: a.Visita },
+  releerVisita: { metodo: 'POST', ruta: '/visitas/:id/lectura', resumen: 'Volver a leer el inversor: no pisa lo anotado a mano ni borra la lectura anterior', roles: campo, params: ID, salida: a.Visita },
   responder: { metodo: 'PUT', ruta: '/visitas/:id/respuestas', resumen: 'Guardar borrador (se mezcla con lo anterior)', roles: campo, params: ID, entrada: a.EntradaRespuestas, salida: a.Visita },
   subirFoto: { metodo: 'POST', ruta: '/visitas/:id/fotos', resumen: 'Subir foto (multipart: archivo, tipo, rotulo, campo, clienteId). Repetir el mismo clienteId devuelve la foto ya guardada. Se borra la ubicación', roles: campo, params: ID, salida: a.Foto },
   borrarFoto: { metodo: 'DELETE', ruta: '/fotos/:id', resumen: 'Quitar una foto de una visita en curso', roles: campo, params: ID, salida: nada },
@@ -112,6 +113,9 @@ export const RUTAS = {
   listaEquipos: { metodo: 'GET', ruta: '/listas/equipos', resumen: 'Tabla de equipos instalados', roles: todos, consulta: l.ConsultaEquipos, salida: l.PaginaEquipos },
   listaCotizaciones: { metodo: 'GET', ruta: '/listas/cotizaciones', resumen: 'Tabla de cotizaciones, con lo que suman', roles: precios, consulta: l.ConsultaCotizaciones, salida: l.PaginaCotizaciones },
   listaFacturas: { metodo: 'GET', ruta: '/listas/facturas', resumen: 'Tabla de facturas, con lo que suman', roles: precios, consulta: l.ConsultaFacturas, salida: l.PaginaFacturas },
+  monitoreo: { metodo: 'GET', ruta: '/sistemas/:id/monitoreo', resumen: 'El monitoreo como un equipo: conexión, disponibilidad y, en campo, diagnóstico', roles: todos, params: ID, salida: n.FichaMonitoreo },
+  ritmoMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/ritmo', resumen: 'Cada cuánto lee el Link. No toca el inversor', roles: campo, params: ID, entrada: n.EntradaRitmo, salida: n.AjusteMonitoreo },
+  identificarMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/identificar', resumen: 'El Link vuelve a reconocer el inversor. Solo lee', roles: campo, params: ID, salida: n.AjusteMonitoreo },
   buscar: { metodo: 'GET', ruta: '/buscar', resumen: 'Buscador global: sistemas, clientes, equipos y visitas que esa cuenta ve', roles: todos, consulta: l.ConsultaBusqueda, salida: l.Busqueda },
 
   emulador: { metodo: 'GET', ruta: '/sistemas/:id/emulador', resumen: 'Estado de la planta emulada. 404 si no es emulada', roles: campo, params: ID, salida: a.EstadoEmulador },
@@ -127,6 +131,7 @@ export const POR_ADOPTAR = [
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
   'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'equipo', 'flota',
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
+  'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

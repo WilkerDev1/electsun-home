@@ -6,6 +6,7 @@ import { TEMA } from '@electsun/contratos'
 import { links } from './bd/esquema.ts'
 import { comprobar } from './claves.ts'
 import type { Ctx } from './contexto.ts'
+import { anotarConexion } from './consultas/conexion.ts'
 import { ingerir } from './ingesta.ts'
 import { monitoreoDe } from './consultas/vivo.ts'
 
@@ -66,6 +67,7 @@ export async function abrirBroker(ctx: Omit<Ctx, 'publicar'> & Partial<Pick<Ctx,
     if (!linkId || cerrando) return
     cola = cola.then(async () => {
       const [l] = await completo.bd.update(links).set({ enLinea: false }).where(eq(links.linkId, linkId)).returning()
+      if (l) await anotarConexion(completo, l, false)
       if (l?.sistemaId) completo.vivo.emitir(l.sistemaId, { event: 'monitoreo', data: await monitoreoDe(completo, l.sistemaId) })
     }).catch((e) => console.error(`desconexión de ${linkId}:`, e.message))
   })

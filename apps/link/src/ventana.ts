@@ -2,20 +2,12 @@
  * Una ventana para mirar el Link desde esta misma máquina: qué hace, qué lee y cada trama que pasa. La usa la consola del emulador
  * para enseñar un inversor real igual que uno emulado. Solo contesta preguntas: aquí no hay nada que cambie el Link ni el inversor.
  */
-import type { MsgEvento, MsgTelemetria, Perfil } from '@electsun/contratos'
+import type { FaseLink, MsgEvento, MsgTelemetria, Perfil } from '@electsun/contratos'
 import type { TramaVista } from '@electsun/modbus'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { EquipoLeido } from './inversor.ts'
 
-export type Fase =
-  | 'arrancando' | 'sin_adaptador'
-  /** Escucha antes de preguntar, para no estorbar. */
-  | 'oyendo'
-  /** Otro equipo usa el cable, o hay ruido: no pregunta. */
-  | 'cable_ocupado'
-  | 'buscando' | 'leyendo' | 'no_contesta' | 'dormido'
-  /** Contesta, pero no hay perfil para entenderlo. */
-  | 'desconocido'
+export type Fase = FaseLink
 
 export interface Vista {
   v: 1

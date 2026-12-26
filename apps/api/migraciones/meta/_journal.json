@@ -36,6 +36,20 @@
       "when": 1798287639900,
       "tag": "0004_clima_series_y_flota",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798292890071,
+      "tag": "0005_monitoreo_como_equipo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798293689061,
+      "tag": "0006_releer_en_la_visita",
+      "breakpoints": true
     }
   ]
 }

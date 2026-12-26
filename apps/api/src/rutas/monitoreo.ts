@@ -1,18 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, isNull, notInArray, sql } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
-import { alertas, equipos, escaneos, links } from '../bd/esquema.ts'
+import { alertas, equipos, escaneos, linkCortes, links, ordenesLink } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, porRehacer, type Ctx } from '../contexto.ts'
 import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
-import { detalleSistema, type Sistema } from '../consultas/sistemas.ts'
+import { detalleSistema, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { emitirSituacion } from '../consultas/situacion.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
+import { ajusteApi, fichaMonitoreo, linkDe } from '../consultas/monitoreo.ts'
 import { filaEquipo } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
 
+/** Los identificadores de los Link de la flota de demostración: no hay nadie detrás. */
+const LINK_DE_MENTIRA = 'EL-DEMO-'
 export const huellaCodigo = (linkId: string, codigo: string) => huella(`${linkId}:${codigo}`)
 
 async function cargarEscaneo(ctx: Ctx, id: string) {
@@ -22,7 +25,7 @@ async function cargarEscaneo(ctx: Ctx, id: string) {
 }
 
 export function monitoreoRutas(ctx: Ctx): Manejadores<
-  'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneos' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador'
+  'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneos' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador' | 'monitoreo' | 'ritmoMonitoreo' | 'identificarMonitoreo'
 > {
   const intentos = limitador(5, 3_600_000, ctx.ahora)
   const escaneando = new Map<string, Promise<Api.Escaneo>>()
@@ -36,6 +39,32 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     const estado = respuesta?.ok ? Api.EstadoEmulador.strip().safeParse(await respuesta.json().catch(() => null)) : null
     if (!estado?.success) throw new ErrorHttp(503, 'emulador_apagado', 'El emulador no responde.')
     return estado.data
+  }
+
+  /** Manda una orden al Link, deja escrito quién la dio y espera un poco a que conteste. */
+  async function ordenar(s: Sistema, u: Quien, pedir: { accion: 'ritmo'; segundos: number } | { accion: 'identificar' }): Promise<Api.AjusteMonitoreo> {
+    const l = await linkDe(ctx, s.id)
+    if (!l.enLinea) throw new ErrorHttp(409, 'sin_conexion', 'El monitoreo está sin conexión: la orden no llegaría.')
+    const id = randomUUID(), pedido = ctx.ahora()
+    const segundos = pedir.accion === 'ritmo' ? pedir.segundos : null
+    await ctx.bd.insert(ordenesLink).values({ id, linkId: l.linkId, sistemaId: s.id, usuarioId: u!.id, quien: u!.nombre, accion: pedir.accion, segundos, pedido })
+    if (ctx.config.modoDemo && l.linkId.startsWith(LINK_DE_MENTIRA)) {
+      // Los de la flota de demostración no existen: se da por hecho, para que se pueda enseñar.
+      await ctx.bd.update(ordenesLink).set({ ok: true, respondido: ctx.ahora() }).where(eq(ordenesLink.id, id))
+      if (segundos !== null && l.estado) await ctx.bd.update(links).set({ estado: { ...l.estado, ritmoS: segundos } }).where(eq(links.linkId, l.linkId))
+    } else {
+      const espera = new Promise<void>((resolver) => {
+        const corte = setTimeout(resolver, ctx.config.esperaEscaneoMs)
+        ctx.esperas.set(id, { linkId: l.linkId, resolver: () => { clearTimeout(corte); resolver() } })
+      })
+      const sobre = { v: 1 as const, ts: pedido.toISOString(), id }
+      const orden: MsgOrden = pedir.accion === 'ritmo' ? { ...sobre, orden: 'ritmo', segundos: pedir.segundos } : { ...sobre, orden: 'identificar', forzar: true }
+      await ctx.publicar(tema(l.linkId, 'orden'), JSON.stringify(orden))
+      await espera
+      ctx.esperas.delete(id)
+    }
+    const [hecha] = await ctx.bd.select().from(ordenesLink).where(eq(ordenesLink.id, id))
+    return ajusteApi(hecha!)
   }
 
   async function explorar(s: Sistema): Promise<Api.Escaneo> {
@@ -88,7 +117,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       const [otro] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
       if (otro && otro.linkId !== linkId) throw new ErrorHttp(409, 'sistema_con_link', 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
       // Al llegar a un sistema, lo que traiga de antes (lecturas, avisos, su última hora) se queda fuera.
-      await ctx.bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null }) }).where(eq(links.linkId, linkId))
+      await ctx.bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null, registradoDesde: l.enLinea ? ctx.ahora() : null }) }).where(eq(links.linkId, linkId))
       // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
       const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
       await ctx.publicar(tema(linkId, 'orden'), JSON.stringify(orden))
@@ -100,7 +129,8 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     async desvincular({ ctx, s }) {
       // Sin Link nadie va a avisar de que lo suyo terminó. Las garantías y el contrato no vienen de él.
       await ctx.bd.transaction(async (tx) => {
-        await tx.update(links).set({ sistemaId: null, metodo: null, vinculado: null }).where(eq(links.sistemaId, s.id))
+        const [quitado] = await tx.update(links).set({ sistemaId: null, metodo: null, vinculado: null, registradoDesde: null }).where(eq(links.sistemaId, s.id)).returning()
+        if (quitado) await tx.update(linkCortes).set({ hasta: ctx.ahora() }).where(and(eq(linkCortes.linkId, quitado.linkId), isNull(linkCortes.hasta)))
         await tx.update(alertas).set({ hasta: ctx.ahora() })
           .where(and(eq(alertas.sistemaId, s.id), isNull(alertas.hasta), notInArray(alertas.clase, ['garantia'])))
       })
@@ -108,6 +138,15 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       ctx.vivo.emitir(s.id, { event: 'monitoreo', data: null })
       await emitirSituacion(ctx, s.id)
       return null
+    },
+    async monitoreo({ ctx, u, s }) {
+      return fichaMonitoreo(ctx, s.id, u!.rol)
+    },
+    async ritmoMonitoreo({ s, u, entrada }) {
+      return ordenar(s, u, { accion: 'ritmo', segundos: entrada.segundos })
+    },
+    async identificarMonitoreo({ s, u }) {
+      return ordenar(s, u, { accion: 'identificar' })
     },
     async escanear({ s }) {
       // El Link lee un mapa entero a la vez: quien lo pida mientras tanto recibe ese mismo.

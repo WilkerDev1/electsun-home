@@ -125,7 +125,37 @@ export const links = pgTable('links', {
   vinculado: ts(),
   /** Hora en que dejó de verse, para la alerta de comunicación. */
   visto: ts(),
+  /** Desde cuándo se anotan sus cortes: antes de eso no se sabe si estuvo conectado. */
+  registradoDesde: ts(),
 }, (t) => [uniqueIndex().on(t.sistemaId)])
+
+/** Cada vez que un Link deja de estar conectado. `hasta` nulo: sigue fuera. */
+export const linkCortes = pgTable('link_cortes', {
+  linkId: text().notNull().references(() => links.linkId, { onDelete: 'cascade' }),
+  sistemaId: sistemaRef(),
+  desde: ts().notNull(),
+  hasta: ts(),
+}, (t) => [
+  index().on(t.linkId, t.sistemaId, t.desde),
+  // Nunca dos abiertos del mismo equipo, aunque lo noten a la vez el broker y su última voluntad.
+  uniqueIndex('link_cortes_abierto_unico').on(t.linkId).where(sql`hasta is null`),
+])
+
+/** Las órdenes que alguien mandó a un Link, con quién y cómo acabaron. */
+export const ordenesLink = pgTable('ordenes_link', {
+  id: uuid().primaryKey(),
+  linkId: text().notNull(),
+  sistemaId: sistemaRef(),
+  /** Se conserva aunque la cuenta se borre: su nombre queda escrito. */
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  quien: text().notNull(),
+  accion: text().$type<'ritmo' | 'identificar'>().notNull(),
+  segundos: integer(),
+  pedido: ts().notNull(),
+  respondido: ts(),
+  ok: boolean(),
+  error: text(),
+}, (t) => [index().on(t.sistemaId, t.pedido)])
 
 /** Lecturas tal como llegaron, solo las recientes. */
 export const crudo = pgTable('crudo', {
@@ -235,7 +265,12 @@ export const visitas = pgTable('visitas', {
   salud: doublePrecision(),
   /** Por qué el administrador cambió la salud calculada. */
   motivoAjuste: text(),
+  /** La vigente, la que enseña el informe. */
   lectura: jsonb().$type<Api.Lectura>(),
+  /** Las que se tomaron antes en esta misma visita. */
+  lecturasAnteriores: jsonb().$type<Api.Lectura[]>().notNull().default([]),
+  /** Respuestas que puso una lectura y nadie ha tocado: solo esas cambia la siguiente. Nulo en las visitas de antes. */
+  delInversor: jsonb().$type<string[]>(),
   proxima: date(),
   motivo: text(),
   alertaId: uuid().references(() => alertas.id, { onDelete: 'set null' }),

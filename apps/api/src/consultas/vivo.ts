@@ -4,6 +4,7 @@ import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
+import { desdeCuando } from './conexion.ts'
 
 let cargados: Perfil[] | undefined
 /** El perfil de registros con el que el Link lee ese equipo. */
@@ -66,5 +67,8 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string): Promise<Api.Moni
     origen: l.equipo?.origen ?? u?.origen ?? (s?.planta ? 'emulado' : 'real'),
     inversorDetectado: nombreEquipo(l.equipo),
     ultimaLectura: l.ultimaLectura?.toISOString() ?? null,
+    desde: (await desdeCuando(ctx, l))?.toISOString() ?? null,
+    salida: l.estado?.red ?? null,
+    version: l.estado?.firmware ?? null,
   }
 }

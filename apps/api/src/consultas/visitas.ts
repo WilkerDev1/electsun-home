@@ -112,6 +112,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     fotos: suyas.map(fotoApi),
     hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
+    lecturasAnteriores: v.lecturasAnteriores.map((l) => lecturaPara(l, rol)),
     // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
     cambios: rol === 'cliente' ? v.cambios.map((c) => (c.serie ? { ...c, serie: enmascarar(c.serie)! } : c)) : v.cambios,
     proxima,
