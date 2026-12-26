@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { eq, inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { z } from 'zod'
-import type { Api, MsgEvento } from '@electsun/contratos'
+import { importesDe, type Api, type MsgEvento } from '@electsun/contratos'
 import { abrirBd } from '../bd/conexion.ts'
 import * as t from '../bd/esquema.ts'
 import { deEvento, evaluarReglas } from '../alertas.ts'
@@ -27,7 +27,6 @@ import { calculoDe, contextoDe } from '../consultas/visitas.ts'
 import { guardarFoto } from '../fotos.ts'
 import { CORREOS_DEMO } from '../rutas/cuenta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
-import { ITBIS } from '../rutas/servicios.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
@@ -273,19 +272,20 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   await programada(c, 'c:proxima', dia('2027-04-08', 9), 'Mantenimiento periódico')
 
   const lineas = [{ concepto: 'Protector de sobretensión AC', cantidad: 1, precio: 6500 }, { concepto: 'Mano de obra', cantidad: 1, precio: 2500 }]
+  const malla = [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }]
   await ctx.bd.insert(t.cotizaciones).values({
-    id: idDemo('cot:a'), numero: 'COT-DEMO-0001', sistemaId: a, visitaId: revisionA, hallazgoId: idDemo('a:mejora'), moneda: 'DOP', lineas,
-    subtotal: 9000, impuesto: 9000 * ITBIS, total: 9000 * (1 + ITBIS), motivo: 'Protector de sobretensión en el tablero',
+    id: idDemo('cot:a'), numero: 'COT-DEMO-0001', sistemaId: a, visitaId: revisionA, hallazgoId: idDemo('a:mejora'), moneda: 'DOP', lineas, ...importesDe(lineas),
+    motivo: 'Protector de sobretensión en el tablero',
     estado: 'enviada', vence: sumarDias(hoy, 20),
   })
   await ctx.bd.insert(t.cotizaciones).values({
     id: idDemo('cot:c'), numero: 'COT-DEMO-0002', sistemaId: c, visitaId: revisionC, hallazgoId: idDemo('c:aves'), moneda: 'DOP',
-    lineas: [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }], subtotal: 8200, impuesto: 8200 * ITBIS, total: 8200 * (1 + ITBIS),
+    lineas: malla, ...importesDe(malla),
     motivo: 'Aves anidando bajo los paneles', estado: 'aceptada', vence: '2026-11-07',
   })
   await ctx.bd.insert(t.facturas).values([
     { numero: 'FAC-DEMO-0001', sistemaId: a, visitaId: revisionA, moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo (cubierto por contrato)', cantidad: 1, precio: 4500 }], subtotal: 4500, impuesto: 0, total: 0, estado: 'cubierta', emitida: '2026-08-14' },
-    { numero: 'FAC-DEMO-0002', sistemaId: c, visitaId: revisionC, cotizacionId: idDemo('cot:c'), moneda: 'DOP', lineas: [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }], subtotal: 8200, impuesto: 8200 * ITBIS, total: 8200 * (1 + ITBIS), estado: 'pagada', emitida: '2026-10-12' },
+    { numero: 'FAC-DEMO-0002', sistemaId: c, visitaId: revisionC, cotizacionId: idDemo('cot:c'), moneda: 'DOP', lineas: malla, ...importesDe(malla), estado: 'pagada', emitida: '2026-10-12' },
   ])
 
   // Alertas pasadas, por el mismo camino que las de verdad.

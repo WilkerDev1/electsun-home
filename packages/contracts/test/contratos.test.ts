@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claveValida, metricaDe, METRICAS, MsgOrden, Perfil, RUTAS } from '../src/index.ts'
+import { claveValida, importesDe, metricaDe, METRICAS, MsgOrden, Perfil, RUTAS } from '../src/index.ts'
 import { campos, type Contexto, faltantes, PLANTILLA, sugeridos, visible } from '../src/visita.ts'
 
 const base = {
@@ -67,5 +67,15 @@ describe('visita', () => {
     expect(faltantes(p, c, { danos: false }, [])).toEqual([])
     expect(visible(cuales, { danos: true })).toBe(true)
     expect(faltantes(p, c, { danos: true }, []).map((f) => f.campo)).toEqual(['cuales'])
+  })
+})
+
+describe('dinero', () => {
+  const lineas = [{ cantidad: 3, precio: 33.33 }, { cantidad: 1, precio: 0.1 }]
+  it('suma el ITBIS sobre el subtotal, al centavo', () => {
+    expect(importesDe(lineas)).toEqual({ subtotal: 100.09, impuesto: 18.02, total: 118.11 })
+  })
+  it('lo cubierto no se cobra, pero se sabe cuánto valía', () => {
+    expect(importesDe(lineas, true)).toEqual({ subtotal: 100.09, impuesto: 0, total: 0 })
   })
 })

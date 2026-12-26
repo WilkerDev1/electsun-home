@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray, like, ne, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { importesDe, type Api } from '@electsun/contratos'
 import { alertas, asignaciones, cotizaciones, facturas, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { aLas, diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
@@ -11,7 +11,6 @@ import { enlaceWhatsapp } from '../whatsapp.ts'
 import { programarVisita } from './visitas.ts'
 import type { Manejadores } from './tipos.ts'
 
-export const ITBIS = 0.18
 const SERVICIOS: Record<Api.Solicitud['tipo'], string> = {
   problema: 'Tengo un problema', revision: 'Quiero una revisión', mantenimiento: 'Quiero un mantenimiento',
   expansion: 'Quiero ampliar mi sistema', garantia: 'Consulta de garantía', otro: 'Consulta',
@@ -55,8 +54,6 @@ export function cotizacionApi(c: typeof cotizaciones.$inferSelect, hoy: string):
     hallazgoId: c.hallazgoId, cubierto: c.cubierto,
   }
 }
-
-const centavos = (x: number) => Math.round(x * 100) / 100
 
 export async function numerar(ctx: Ctx, tabla: typeof cotizaciones | typeof facturas, prefijo: string): Promise<string> {
   // Dentro de una transacción: dos a la vez no pueden tomar el mismo número.
@@ -114,15 +111,13 @@ export const serviciosRutas: Manejadores<
       .where(and(eq(cotizaciones.hallazgoId, h.id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, hoy)))
     if (h.estado !== 'abierto' && (h.estado !== 'en_cotizacion' || vigentes.length)) throw new ErrorHttp(409, 'ya_cotizado', 'El hallazgo ya está cotizado o resuelto.')
     const { cubierto } = await cobertura(ctx, s, h)
-    const subtotal = centavos(entrada.lineas.reduce((a, l) => a + l.cantidad * l.precio, 0))
-    const impuesto = cubierto ? 0 : centavos(subtotal * ITBIS)
     const c = await ctx.bd.transaction(async (tx) => {
       // La fila queda tomada: dos a la vez no cotizan el mismo hallazgo.
       const [libre] = await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, h.id), eq(hallazgos.estado, h.estado))).returning()
       if (!libre) throw new ErrorHttp(409, 'ya_cotizado', 'El hallazgo ya está cotizado o resuelto.')
       const [c] = await tx.insert(cotizaciones).values({
         numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s.id, visitaId: v.id, hallazgoId: h.id,
-        moneda: entrada.moneda, lineas: entrada.lineas, subtotal, impuesto, total: cubierto ? 0 : centavos(subtotal + impuesto),
+        moneda: entrada.moneda, lineas: entrada.lineas, ...importesDe(entrada.lineas, Boolean(cubierto)),
         motivo: h.titulo, estado: 'enviada', vence: sumarDias(hoy, 30), cubierto,
       }).returning()
       return c!
