@@ -174,7 +174,7 @@ export class Imagen {
   }
 
   private avisos(r: Registro): number {
-    if (r.bits) return Object.entries(r.bits).reduce((n, [b, d]) => (this.suena(d) || this.planta.control.codigos.has(d.codigo) ? n + 2 ** Number(b) : n), 0)
+    if (r.bits) return Object.entries(r.bits).reduce((n, [b, d]) => (this.suena(d) || this.planta.control.codigos.has(d.codigo) || this.planta.estado.sigue === d.codigo ? n + 2 ** Number(b) : n), 0)
     return Number(Object.entries(r.enums ?? {}).find(([c, texto]) => c !== '0' && this.suena({ texto, asunto: r.porCodigo?.[c]?.asunto }))?.[0] ?? 0)
   }
 

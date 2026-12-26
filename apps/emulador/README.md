@@ -90,6 +90,7 @@ El de la Villa se comporta como uno de verdad leído en vivo. Lo medido está en
 - Responde lo que cuenta su BMS (0x2017 a 0x2035): celdas, temperaturas, límites y estado.
 - Autoconsumo y autosuficiencia (0x2160 a 0x2167, y 0x1368 en kWh) salen de sus contadores, sin decimales. Las protecciones de la calle, 0x5000 a 0x511F, son las que tenía el real: se leen, pero la planta no se gobierna con ellas.
 - 0x211B, 0x214A, 0x5002, 0x5003, 0x5006, 0x5007, 0x5117 y 0x5118 contestan las mismas palabras que el real. Van sin interpretar: no se saca nada de ellas.
+- `{"codigos": {"A6": true}}` lo suelta de la calle con luz, como se vio el 26-dic-2026: estado 4, calle a 0 W con sus 130 V, BACKUP a 120 V y la batería dando lo que falte. Al quitarlo espera sus 300 s, con el aviso puesto (supuesto), y vuelve solo.
 - Cada aviso enciende su bit en 0x101E, 0x101F, 0x1020 o 0x2013. Lo que le hace a la planta es supuesto, por su clase y su gravedad: una falla del equipo lo para.
 - Por Bluetooth lo lee un Link simulado dentro de este proceso (`src/radio.ts`), con sus tiempos: unos 9 s en conectar y 90 ms por pregunta. A menos de −95 dBm empieza a fallar y a −98 se corta. No toca el Bluetooth de la máquina ni se anuncia a nadie.
 

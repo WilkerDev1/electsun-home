@@ -37,7 +37,7 @@ describe.concurrent('primer contacto por el borne RS485', () => {
       expect(r.out).toMatch(/Modelo: XTS-8K/)
       expect(r.out).toMatch(/Protocolo: V4\.19/)
       expect(r.out).toMatch(/Carga de la batería\s+78 %/)
-      expect(r.out).toMatch(/Falta ver la batería trabajando/)
+      expect(r.out).toMatch(/Falta ver la tensión de la batería/)
       expect(r.out).not.toContain('WX00000000000001')
       const sesion = join(b.carpeta, readdirSync(b.carpeta).find((x) => /contacto$/.test(x))!)
       expect(readdirSync(sesion).sort()).toEqual(['bus.jsonl', 'lectura.json', 'volcado.json'])

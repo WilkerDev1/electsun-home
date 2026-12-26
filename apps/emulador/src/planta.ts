@@ -35,6 +35,8 @@ export interface Estado {
   comprobado: number
   /** Sin red y sin con qué alimentar la casa. */
   agotado: boolean
+  /** El código que lo soltó de la calle y que sigue puesto hasta que vuelva. */
+  sigue?: string
   /** Con la batería primero: se llenó, y no vuelve a cargar hasta que baje un poco. */
   llena?: boolean
   /** Solo en el equipo que pone sus contadores al día a saltos: lo que enseña mientras tanto. */
@@ -270,6 +272,10 @@ export class Planta {
       if (e.comprobado >= espera) e.conectado = true
     }
 
+    const deja = [...control.codigos].find(([, x]) => x.hastaVolver)?.[0]
+    if (deja) e.sigue = deja
+    else if (e.conectado) delete e.sigue
+
     // ── Reparto. Bus DC: solar + batería = salida AC + conversión + consumo propio
     const tope = this.nominal * (1 - 0.6 * acotar((e.disipador - 78) / 22, 0, 1)) * Math.min(1, ...averias.map((x) => x.tope ?? 1))
     const propio = averiado ? 15 : hibrido || arranca ? c.inversor.consumoPropioW : c.duermeDeNoche ? 1 : 4
@@ -284,9 +290,9 @@ export class Planta {
     const papel = bat && e.conectado ? papelDe(modo, bat.horario, horaLocal(t)) : 'auto'
     // Con la batería primero, al llenarse descansa hasta que baje al 95 % (manual).
     if (papel === 'carga' && e.bateria!.soc >= 0.998) e.llena = true
-    else if (e.llena && (papel !== 'carga' || e.bateria!.soc < 0.95)) delete e.llena
+    else if (e.llena && ((e.conectado && papel !== 'carga') || e.bateria!.soc < 0.95)) delete e.llena
     if (papel === 'quieta' || papel === 'carga') lim.descarga = 0
-    if (papel === 'quieta' || papel === 'descarga' || e.llena) lim.carga = 0
+    if (papel === 'quieta' || papel === 'descarga' || (e.llena && papel === 'carga')) lim.carga = 0
     const respaldada = demanda * (bat?.respaldada ?? 0)
     const isla = hibrido && !e.conectado && !averiado
     let pedido = averiado ? 0 : hibrido ? (isla ? respaldada : papel === 'descarga' ? tope : demanda) : e.conectado ? tope : 0
@@ -353,7 +359,7 @@ export class Planta {
     const exporta = isla ? 0 : Math.max(0, ac - servida)
     const estado: EstadoInversor = apagado ? 'espera' : averiado ? 'falla'
       : !hibrido ? (e.conectado ? 'en_red' : hayRed && util ? 'comprobando' : 'espera')
-      : isla ? (hayRed && !malaRed ? 'comprobando' : e.agotado ? 'espera' : 'respaldo')
+      : isla ? (hayRed && !malaRed && !c.inversor.gemelo ? 'comprobando' : e.agotado ? 'espera' : 'respaldo')
       : bateriaW < -120 ? 'cargando' : bateriaW > 120 ? 'descargando' : ac > 0 ? 'autoconsumo' : 'en_red'
 
     // ── Los paneles entregan lo que el bus pudo tomar

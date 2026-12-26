@@ -14,7 +14,8 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
     expect(p.registros.filter((r) => r.confianza === 'equipo_real')).toEqual([])
     // Lo que falta por comprobar no se cuela, y el consumo del día no lo da el equipo: lo calcula la API y lo dice.
     if (p.id === 'weco-xts') {
-      for (const k of ['bateria.potencia', 'bateria.corriente', 'energia.hoy.descargaBateria']) expect(p.registros.find((r) => r.clave === k)!.notas).toMatch(/solo se ha visto a 0/)
+      expect(p.registros.find((r) => r.clave === 'energia.hoy.descargaBateria')!.notas).toMatch(/solo se ha visto pasar de 0 a 0,01/)
+      for (const k of ['bateria.potencia', 'bateria.corriente']) expect(p.registros.find((r) => r.clave === k)!.notas).toMatch(/Vista cargando \(negativa\) y descargando \(positiva\)/)
       expect([...p.registros, ...p.derivados].filter((r) => /^energia\.(hoy|total)\.carga$/.test(r.clave))).toEqual([])
     }
     // 0x1037 es solo lo que va a la calle: con ese nombre se leía «161 W» con la casa gastando 1,6 kW. La potencia del inversor es la suma, y un 0 justo no es una medida.
@@ -104,8 +105,9 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     // Con poco sol salen cada día: informan, no son una avería.
     const bits = p.registros.flatMap((r) => Object.values(r.bits ?? {}))
     for (const c of ['B4', 'B5']) expect(bits.find((a) => a.codigo === c)!.gravedad).toBe('info')
-    // Nadie las ha visto encendidas.
-    for (const r of p.registros.filter((x) => x.bits)) expect([r.confianza, r.notas]).toEqual(['varias', expect.stringMatching(/ninguno se ha visto encendido/)])
+    // Encendida solo se ha visto A6, con luz en la calle: ni ella ni el estado «respaldo» son un apagón.
+    for (const r of p.registros.filter((x) => x.bits)) expect([r.confianza, r.notas]).toEqual(['varias', expect.stringMatching(r.direccion === 0x101f ? /solo se ha visto encendido A6/ : /ninguno se ha visto encendido/)])
+    expect(r3 && bits.find((a) => a.codigo === 'A6')).toMatchObject({ clase: 'red', asunto: 'otro', gravedad: 'aviso' })
   })
   it('en los Senergy una entrada sin tensión no cuenta, y lo de la batería por dentro no va en la vuelta rápida', () => {
     if ((p.hereda ?? id) !== 'senergy') return
@@ -126,8 +128,9 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     expect(ocho.registros.filter((r) => r.direccion >= 0x5000 && r.confianza === 'equipo_real')).toEqual([])
     // Lo que el BMS dice en bruto no enciende avisos: nadie ha visto uno.
     for (const k of ['crudo.bateria.estadoBms', 'crudo.bateria.avisosBms', 'crudo.bateria.permisos']) { const r = p.registros.find((x) => x.clave === k)!; expect([k, r.bits, r.confianza]).toEqual([k, undefined, 'dudosa']) }
-    // Dos medidas de la misma batería: la que manda sigue siendo la documentada hasta verla trabajar.
+    // 0x209C-0x20A0 parecía la batería con decimales y no se movió al cargar: sin nombre, y fuera de las vueltas del Link.
     expect(p.registros.find((r) => r.clave === 'bateria.potencia')!.direccion).toBe(0x2009)
+    for (const r of p.registros.filter((x) => x.direccion >= 0x209c && x.direccion <= 0x20a0)) expect([r.descripcion, r.unidad, r.ritmo]).toEqual([expect.stringMatching(/sin interpretar/), null, 'profunda'])
   })
   it('de una protección que no cuadra no se dice nada: el número y ya', () => {
     if ((p.hereda ?? id) !== 'senergy') return
@@ -179,16 +182,16 @@ describe('una familia y sus modelos', () => {
   it('solo el XTS-8K tiene registros vistos en un equipo real, los de su bitácora', () => {
     const { perfil } = deModelo(perfiles, base, OCHO)
     expect(vistas(perfil).map((r) => r.clave).sort()).toEqual([
-      'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
+      'bateria.celda.max', 'bateria.celda.min', 'bateria.corriente', 'bateria.potencia', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
       'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.carga.calle.1.tension', 'crudo.carga.calle.2.tension', 'crudo.energia.hoy.autoconsumo', 'crudo.energia.hoy.autoconsumoKwh',
-      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autosuficiencia',
+      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.pvEnteros', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autoconsumoKwh', 'crudo.energia.total.autosuficiencia',
       'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.2.frecuencia', 'crudo.inversor.calle.potencia',
-      'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.frecuencia', 'crudo.nominal.mppt.tensionMaxima', 'crudo.nominal.mppt.tensionMinima', 'crudo.nominal.mppt1.corriente',
+      'crudo.inversor.estadoDetalle', 'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.frecuencia', 'crudo.nominal.mppt.tensionMaxima', 'crudo.nominal.mppt.tensionMinima', 'crudo.nominal.mppt1.corriente',
       'crudo.nominal.mppt2.corriente', 'crudo.nominal.mppt3.corriente', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.nominal.pv.tensionMaxima',
-      'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.red.frecuenciaRepetida', 'crudo.respaldo.1.corriente',
+      'crudo.pv.aCasa.potencia', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.red.frecuenciaRepetida', 'crudo.respaldo.1.corriente',
       'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension', 'energia.hoy.cargaBateria',
       'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal', 'identidad.firmware.secundario',
-      'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal', 'pv.1.corriente', 'pv.1.potencia',
+      'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal', 'inversor.estado', 'pv.1.corriente', 'pv.1.potencia',
       'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia', 'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
     ])
     for (const r of vistas(perfil)) expect(r.fuentes[0]).toMatch(/^docs\/investigacion\/.*bitacora\.md$/)

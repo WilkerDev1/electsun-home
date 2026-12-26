@@ -14,6 +14,8 @@ export interface Efecto {
   apagado?: boolean
   /** Hay calle, pero no sirve: el inversor se suelta y da respaldo. Con la tensión (entre líneas) o la frecuencia que la hace mala. */
   malaRed?: { tension?: number; frecuencia?: number }
+  /** El aviso no se apaga al arreglarse la causa: dura hasta que vuelve a la calle. */
+  hastaVolver?: boolean
   sinCarga?: boolean
   sinDescarga?: boolean
   /** La batería no está: ni se usa ni se sabe de ella. */
@@ -27,6 +29,8 @@ export interface Codigo { codigo: string; texto: string; gravedad: string; clase
 export function efectoDe({ texto, gravedad, clase }: Omit<Codigo, 'codigo'>): Efecto {
   const es = (r: RegExp) => r.test(texto)
   if (clase === 'red') {
+    // Visto: 130 V y 60 Hz, y el aviso puesto los diez minutos que estuvo suelto.
+    if (es(/^red anormal/i)) return { malaRed: {}, hastaVolver: true }
     return { malaRed: es(/tensi[oó]n (media )?de red alta/i) ? { tension: 272 } : es(/tensi[oó]n de red baja/i) ? { tension: 204 } : es(/frecuencia de red alta/i) ? { frecuencia: 60.9 } : es(/frecuencia de red baja/i) ? { frecuencia: 58.9 } : {} }
   }
   if (clase === 'bateria') {

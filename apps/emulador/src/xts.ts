@@ -96,7 +96,13 @@ const PROTECCIONES: readonly (readonly [number, number])[] = [
 /** Lo que contestó en los que nadie sabe leer todavía. Las mismas palabras, sin darles sentido: de aquí no se saca nada. */
 const SIN_INTERPRETAR: readonly (readonly [number, number])[] = [
   [0x211b, 20], [0x214a, 90], [0x5002, 7000], [0x5003, 4000], [0x5006, 160], [0x5007, 160], [0x5117, 0], [0x5118, 0],
+  // Con la batería quieta.
+  [0x209c, 532], [0x209d, 0xffff], [0x209e, 65476], [0x209f, 0xffff], [0x20a0, 65217],
 ]
+
+/** Supuesto: cada línea de BACKUP lleva una reactiva casi fija, que es lo que cuadra con las cinco lecturas. */
+const REACTIVA = [95, 240] as const
+const aparente = (casa: readonly number[]) => casa.map((w, i) => (w > 0 ? Math.hypot(w, REACTIVA[i]!) : 0))
 
 const dos = (d: number, x: number): [number, number][] => { const n = Math.max(0, Math.round(x)); return [[d, (n >>> 16) & 0xffff], [d + 1, n & 0xffff]] }
 /**
@@ -109,8 +115,10 @@ export function palabrasXts(p: Planta): Map<number, number> {
     ...dos(0x1023, Math.floor((e.t - deFecha(p.config.instalada)) / 3600)), [0x104c, Math.floor(total.pv * 1000) % 1000], [0x1a5a, 3],
     // Todo lo que sale por BACKUP, que aquí es la casa entera.
     ...dos(0x1360, hoy.carga * 100), ...dos(0x1362, total.carga * 100),
-    // Lo producido que no se vendió, y qué parte es.
-    ...dos(0x1368, Math.max(0, hoy.pv - hoy.exportada) * 100),
+    [0x1025, 0], [0x1026, Math.floor(hoy.pv)],
+    // De los paneles a la casa, ahora, siempre y hoy; y qué parte es.
+    ...dos(0x1364, Math.min(f.pvW, f.respaldoW) * 10), ...dos(0x1366, Math.max(0, total.pv - total.exportada) * 100), ...dos(0x1368, Math.max(0, hoy.pv - hoy.exportada) * 100),
+    ...aparente(porLinea(f.aparatos, f.respaldoW)).flatMap((va, i) => dos(0x1380 + 2 * i, va * 10)),
     ...[hoy, menos(total, e.alEmpezar?.mes), menos(total, e.alEmpezar?.anio), total].flatMap((x, i) => aprovechado(x).map((n, j): [number, number] => [0x2160 + 2 * i + j, n])),
     // Repetidos: la calle medida otra vez del lado de las cargas, y las dos frecuencias.
     [0x1323, Math.round(f.red.l1 * 10)], [0x1324, Math.round(f.red.l2 * 10)], [0x1339, f.red.presente ? Math.round(f.red.frecuencia * 100) : 0],

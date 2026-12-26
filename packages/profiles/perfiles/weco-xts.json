@@ -2,7 +2,7 @@
   "esquema": 1,
   "id": "weco-xts",
   "hereda": "senergy",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "marca": "WeCo",
   "familia": "XTS (mapa Senergy, en parte sin confirmar)",
   "modelos": ["XTS-8K", "XTS-10K", "XTS-12K"],
@@ -11,7 +11,7 @@
   "estado": "documentado",
   "sin": ["crudo.red.3.potencia", "red.3.tension", "crudo.carga.calle.3.potencia", "crudo.respaldo.3.tension", "crudo.respaldo.3.corriente", "crudo.respaldo.3.potencia"],
   "variantes": [
-    {"modelo": "XTS-8K", "catalogo": "eq-inv-weco-xts-8k", "potenciaW": 8000, "fases": 2, "mppt": 3, "vistos": {"bitacora": "docs/investigacion/weco-xts-bitacora.md", "claves": ["pv.1.tension", "pv.1.corriente", "pv.1.potencia", "pv.2.tension", "pv.2.corriente", "pv.2.potencia", "crudo.pv.potenciaTotal", "crudo.inversor.calle.potencia", "crudo.inversor.1.tension", "crudo.inversor.1.corriente", "crudo.inversor.1.potencia", "crudo.inversor.frecuencia", "crudo.red.1.potencia", "crudo.red.2.potencia", "red.tension", "red.1.tension", "red.2.tension", "crudo.red.1.corriente", "crudo.red.2.corriente", "respaldo.tension", "crudo.respaldo.1.corriente", "crudo.respaldo.1.potencia", "respaldo.frecuencia", "crudo.respaldo.2.tension", "crudo.respaldo.2.corriente", "crudo.respaldo.2.potencia", "bateria.soc", "bateria.soh", "bateria.celda.max", "bateria.celda.min", "crudo.energia.hoy.respaldo", "crudo.energia.total.pvDecimales", "energia.hoy.pv", "energia.hoy.importada", "energia.hoy.exportada", "energia.hoy.cargaBateria", "identidad.modelo", "identidad.serie", "identidad.firmware.principal", "identidad.firmware.secundario", "identidad.mppt", "crudo.nominal.potenciaPv", "crudo.nominal.potenciaAparente", "identidad.tensionNominal", "identidad.potenciaNominal", "identidad.fases", "config.modoTrabajo", "config.bateria.potenciaCarga", "config.bateria.potenciaDescarga", "crudo.inversor.potenciaReactiva", "crudo.inversor.factorPotencia", "crudo.bateria.capacidad", "config.bateria.corrienteDescarga", "config.bateria.corrienteCarga", "crudo.energia.hoy.autoconsumo", "crudo.energia.hoy.autosuficiencia", "crudo.energia.total.autoconsumo", "crudo.energia.total.autosuficiencia", "crudo.energia.hoy.autoconsumoKwh", "crudo.inversor.2.frecuencia", "crudo.carga.calle.1.tension", "crudo.carga.calle.2.tension", "crudo.red.frecuenciaRepetida", "crudo.nominal.pv.tensionMaxima", "crudo.nominal.mppt.tensionMinima", "crudo.nominal.mppt.tensionMaxima", "crudo.nominal.mppt1.corriente", "crudo.nominal.mppt2.corriente", "crudo.nominal.mppt3.corriente", "crudo.nominal.frecuencia"]}},
+    {"modelo": "XTS-8K", "catalogo": "eq-inv-weco-xts-8k", "potenciaW": 8000, "fases": 2, "mppt": 3, "vistos": {"bitacora": "docs/investigacion/weco-xts-bitacora.md", "claves": ["inversor.estado", "crudo.inversor.estadoDetalle", "pv.1.tension", "pv.1.corriente", "pv.1.potencia", "pv.2.tension", "pv.2.corriente", "pv.2.potencia", "crudo.pv.potenciaTotal", "crudo.inversor.calle.potencia", "crudo.inversor.1.tension", "crudo.inversor.1.corriente", "crudo.inversor.1.potencia", "crudo.inversor.frecuencia", "crudo.red.1.potencia", "crudo.red.2.potencia", "red.tension", "red.1.tension", "red.2.tension", "crudo.red.1.corriente", "crudo.red.2.corriente", "respaldo.tension", "crudo.respaldo.1.corriente", "crudo.respaldo.1.potencia", "respaldo.frecuencia", "crudo.respaldo.2.tension", "crudo.respaldo.2.corriente", "crudo.respaldo.2.potencia", "bateria.soc", "bateria.corriente", "bateria.potencia", "bateria.soh", "bateria.celda.max", "bateria.celda.min", "crudo.energia.hoy.respaldo", "crudo.energia.total.pvDecimales", "energia.hoy.pv", "energia.hoy.importada", "energia.hoy.exportada", "energia.hoy.cargaBateria", "identidad.modelo", "identidad.serie", "identidad.firmware.principal", "identidad.firmware.secundario", "identidad.mppt", "crudo.nominal.potenciaPv", "crudo.nominal.potenciaAparente", "identidad.tensionNominal", "identidad.potenciaNominal", "identidad.fases", "config.modoTrabajo", "config.bateria.potenciaCarga", "config.bateria.potenciaDescarga", "crudo.inversor.potenciaReactiva", "crudo.inversor.factorPotencia", "crudo.bateria.capacidad", "config.bateria.corrienteDescarga", "config.bateria.corrienteCarga", "crudo.energia.hoy.autoconsumo", "crudo.energia.hoy.autosuficiencia", "crudo.energia.total.autoconsumo", "crudo.energia.total.autosuficiencia", "crudo.energia.hoy.autoconsumoKwh", "crudo.energia.total.autoconsumoKwh", "crudo.pv.aCasa.potencia", "crudo.energia.hoy.pvEnteros", "crudo.inversor.2.frecuencia", "crudo.carga.calle.1.tension", "crudo.carga.calle.2.tension", "crudo.red.frecuenciaRepetida", "crudo.nominal.pv.tensionMaxima", "crudo.nominal.mppt.tensionMinima", "crudo.nominal.mppt.tensionMaxima", "crudo.nominal.mppt1.corriente", "crudo.nominal.mppt2.corriente", "crudo.nominal.mppt3.corriente", "crudo.nominal.frecuencia"]}},
     {"modelo": "XTS-10K", "catalogo": "eq-inv-weco-xts-10k", "potenciaW": 10000, "fases": 2, "mppt": 3},
     {"modelo": "XTS-12K", "catalogo": "eq-inv-weco-xts-12k", "potenciaW": 12000, "fases": 2, "mppt": 3}
   ],
@@ -19,23 +19,23 @@
     {"funcion": 3, "direccion": 6656, "cantidad": 8, "regla": {"tipo": "ascii", "patron": "^XTS"}, "puntos": 3, "descripcion": "dice ser un XTS"}
   ] },
   "registros": [
-    {"clave": "inversor.estado", "notas": "Lo dicen igual dos documentos del fabricante y el dueño de un híbrido G3. En el XTS solo se ha visto el 3. No hay un código para bypass. Los equipos de solo red usan otros."},
-    {"clave": "crudo.inversor.estadoDetalle", "notas": "Lo dicen igual dos documentos del fabricante y el dueño de un híbrido G3. En el XTS solo se ha visto el 3. No hay un código para bypass. Los equipos de solo red usan otros."},
+    {"clave": "inversor.estado", "notas": "Lo dicen igual dos documentos del fabricante y el dueño de un híbrido G3. En el XTS se han visto el 3 y el 4. El 4 no quiere decir que no haya luz en la calle: se vio con 130 V. Eso lo dicen 0x131A y 0x131B. No hay un código para bypass. Los equipos de solo red usan otros."},
+    {"clave": "crudo.inversor.estadoDetalle", "notas": "Lo dicen igual dos documentos del fabricante y el dueño de un híbrido G3. En el XTS se han visto el 3 y el 4. El 4 no quiere decir que no haya luz en la calle: se vio con 130 V. Eso lo dicen 0x131A y 0x131B. No hay un código para bypass. Los equipos de solo red usan otros."},
     {"clave": "crudo.inversor.calle.potencia", "notas": "Positivo al entregar, negativo al comprar. Con BACKUP suma el 98 % de los paneles. La calle (0x1300 y 0x1302) da unos 100 W más, sin explicar."},
     {"clave": "crudo.red.1.potencia", "notas": "Positivo al comprar: en el XTS cuadra con paneles y respaldo. Polycab dice lo contrario, de un equipo de solo red."},
     {"clave": "crudo.red.2.potencia", "notas": "Positivo al comprar: en el XTS cuadra con paneles y respaldo. Polycab dice lo contrario, de un equipo de solo red."},
     {"clave": "red.tension", "notas": "De fase a neutro: 120 V, no los 240 V entre fases."},
     {"clave": "crudo.carga.calle.potencia", "notas": "Las ve con su pinza: sin ella lee 0 aunque haya consumo. No incluye la salida de respaldo."},
-    {"clave": "bateria.corriente", "notas": "En el XTS solo se ha visto a 0. El signo lo comprobó en marcha el dueño de un híbrido G3; falta verlo aquí."},
-    {"clave": "bateria.potencia", "notas": "En el XTS solo se ha visto a 0. El signo lo comprobó en marcha el dueño de un híbrido G3; falta verlo aquí."},
-    {"clave": "energia.hoy.pv", "notas": "Noor enseña menos: probable que reste 0x1021, que solo cuenta kWh enteros. Este es más fino. No está parado: el equipo lo cambia a saltos, cada 5 minutos, y a la vez lo vendido."},
+    {"clave": "bateria.corriente", "notas": "Vista cargando (negativa) y descargando (positiva), y las dos cuadran con el balance."},
+    {"clave": "bateria.potencia", "notas": "Vista cargando (negativa) y descargando (positiva), y las dos cuadran con el balance."},
+    {"clave": "energia.hoy.pv", "notas": "Noor enseña menos porque quita los decimales, como 0x1025. No está parado: el equipo lo cambia a saltos, cada 5 minutos, y a la vez lo vendido."},
     {"clave": "crudo.energia.hoy.cargaCalle", "notas": "Da 0 con la casa encendida: como 0x130A, no ve lo que cuelga de BACKUP."},
-    {"clave": "energia.hoy.descargaBateria", "notas": "En el XTS solo se ha visto a 0, igual que en Noor."},
+    {"clave": "energia.hoy.descargaBateria", "notas": "En un XTS solo se ha visto pasar de 0 a 0,01 kWh, con la batería dando unos 140 W nueve minutos."},
     {"clave": "config.modoTrabajo", "notas": "Visto el 3, que Noor enseña como «Battery Priority». Los demás, solo documentados, y del 2 dos fuentes no dicen lo mismo."},
     {"clave": "crudo.bateria.registro214A", "notas": "El dueño del equipo leído dice que es lo que puede descargarse la batería cuando se va la luz: con 90 queda un 10 % (probable). Falta verlo en Noor o en un apagón. Va con 0x211B."}
   ],
   "notas": [
-    "En un XTS-8K cuadran con Noor la casa, la energía de hoy y la carga de la batería. Falta ver la batería trabajando (el signo), su tensión y los totales de siempre.",
+    "En un XTS-8K cuadran con Noor la casa, la energía de hoy y la carga de la batería. Falta ver la tensión de la batería y los totales de siempre.",
     "Lo leído en el equipo real, en docs/investigacion/weco-xts-bitacora.md: solo vale para el XTS-8K.",
     "No cubre XT, XTR ni XTE."
   ]

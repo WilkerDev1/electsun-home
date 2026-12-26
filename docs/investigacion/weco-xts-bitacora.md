@@ -220,7 +220,7 @@ En vez de los registros conocidos, zonas enteras, también lo que no tiene nombr
 | Autoconsumo, 0x2160 | 33 %; la cuenta, 33,4 | 31 %; la cuenta, 31,8: quita los decimales |
 | Autosuficiencia, 0x2161 | 28 %; la cuenta, 28,5 | 29 %; la cuenta, 29,0 |
 | Factor de potencia, 0x103D | 0,999; la cuenta, 0,9987 | 0,999; la cuenta, 0,9979 |
-| Batería, medida fina, 0x209C a 0x20A0 | 53,2 V × −0,30 A = −16,0 W; marca −15,9 | 53,2 V × −0,60 A = −31,9 W; marca −31,9 |
+| 0x209C, 0x209D, 0x209F: sin aclarar | 532, −30, −159 | 532, −60, −319 |
 
 Lo que se aclara:
 
@@ -232,6 +232,78 @@ Lo que se aclara:
 - **No se interpretan** 0x5117 y 0x5118 (los dos a 0) ni 0x5002 y 0x5003 (7000 y 4000): lo que dirían según los documentos no encaja con la ficha. Falta un técnico.
 - **0x214A = 90:** según el dueño, lo que puede descargarse la batería cuando se va la luz, o sea que queda un 10 %. Probable; falta verlo en Noor o en un apagón. 0x211B = 20 es otro límite, sin aclarar.
 - **No contestan:** 0x1AA0 a 0x1AFF y 0x50A0 a 0x50FF.
+
+### La batería cargando, 26-dic-2026, 4:52 pm
+
+Primera vez que se la ve trabajar. 1.009 registros en 40 preguntas, con poco sol y vendiendo poco.
+
+| | En reposo, 4:02 pm | Cargando, 4:52 pm |
+|---|---|---|
+| Batería, 0x2007 y 0x2009 | 0 A · 0 W | **−2,25 A · −120 W**; 53,1 V × 2,25 A = 119,5 |
+| Paneles 1 y 2 | 1.301 + 1.279 W | 297 + 346 W |
+| A la calle, 0x1037 | 2.206 W | 217 W |
+| BACKUP | 252 W | 243 W |
+| Lo que falta | 122 W, pérdidas | 183 W: 120 de carga y 63 de pérdidas |
+
+- **Negativo es cargar.** Con el signo al revés se perderían 303 W con el inversor casi parado. Descargando se vio a las 5:17 pm.
+- La cuenta con 0x1300 y 0x1302 deja solo 88 W para la batería, menos de los 120. Esos dos parecen calculados: añadiendo el resto de PV3 (36 W) salen 124.
+- **0x209C a 0x20A0 no se movió**: 532, −60 y −319, igual que en reposo. No es la batería en vivo.
+- Tampoco cambiaron los permisos y alarmas (0x2002, 0x202D, 0x202E, 0x2046 a 0x204B), las tres temperaturas ni el límite de carga 0x2033, que sigue en 0 mientras carga.
+- «Cargado hoy» (0x200B) seguía en 0,97 kWh; a las 5:17 pm había subido a 0,99, que confirma la carga por otro camino.
+- Autoconsumo de hoy (0x1368): 5,82 kWh; la resta da 5,84.
+- 0x134F bajó de 4274 a 4075 con el sol.
+
+### Se suelta de la calle con luz, 26-dic-2026, 5:16 pm
+
+Entre las 5:16:41 y las 5:16:46 pm pasó de «en red» a «respaldo» (0x101D, de 3 a 4) y encendió **A6, «Red anormal»** (0x101F = 0x2000, bit 13). La calle seguía ahí.
+
+| | 5:16:41 pm | 5:17:26 pm |
+|---|---|---|
+| Calle, 0x131A y 0x131B | 129,5 · 128,9 V | 129,8 · 129,5 V, 60,04 Hz |
+| Salida BACKUP, 0x1350 y 0x1356 | 129,1 V en L1: sigue a la calle | **120,3 · 120,1 V**: la hace el inversor |
+| Batería, 0x2007 y 0x2009 | 0 | **+2,65 A · +141 W** |
+| Paneles | 218 W | 82 W |
+| La casa | 222 W | 219 W; paneles + batería, 223 |
+
+**Positivo es descargar.** **Volvió solo a las 5:27:30**, casi 11 minutos después, con la calle en 129,7 y 129,1 V y 60 Hz. En todo ese rato no se midió nada raro en ella. Desde las 5:25:08 la batería ya no daba nada: la casa había bajado a unos 125 W y le bastaba el sol.
+
+**¿Por qué? No se sabe.** Lo que hay:
+
+| Idea | A favor | En contra |
+|---|---|---|
+| Algo de la calle que el inversor no aceptó | Él mismo lo dice: A6 | No dice qué. En lo leído, cada 5 s, tensión y frecuencia eran normales |
+| Tensión alta | A las 5:13:21 subió a 131,8 V y la reactiva pasó de 125 a 505 var unos 15 s | Al soltarse había 129,5 V. El límite leído es 140,4 V. A0 y A7, que son las de tensión alta, apagadas |
+| El modo: con poco sol, primero la batería | Pasó al atardecer, con los paneles justos para la casa | A las 7:00 pm, sin sol, la casa iba con la calle y la batería quieta. El manual dice que en «Battery Priority» la casa va con la calle si falta sol. Noor da 0,6 kWh sacados de la batería en seis días, con 13 a 20 comprados cada día entero: de noche no trabaja. Y un modo no encendería A6 |
+| La protección antiisla, engañada | Casi nada entraba ni salía por la calle, que es cuando más se confunde | Nadie lo dice: supuesto |
+
+El 22 y el 23 de diciembre Noor da 0,5 y 0,1 kWh sacados de la batería, y 0 los demás días. Pudieron ser apagones o esto mismo.
+
+- Tres segundos de tensión rara entre dos lecturas no se verían.
+
+### De noche con la calle, 26-dic-2026, 7:00 pm
+
+857 registros. Sin sol, la batería quieta al 98 % y sin avisos. Con esta hay tres estados para comparar:
+
+| | Cargando, 4:52 pm | Suelto, 5:17 pm | De noche, 7:00 pm |
+|---|---|---|---|
+| Estado y avisos, 0x101D y 0x101F | 3 · 0 | 4 · A6 | 3 · 0 |
+| Paneles | 643 W | 82 W | 0 |
+| Batería, 0x2009 | −120 W | +141 W | 0 |
+| La casa, 0x1353 + 0x1359 | 243 W | 219 W | 127 + 343 = 470 W |
+| La calle, 0x1300 + 0x1302 | −312 W | 0 | 105 + 360 = **+465 W** |
+| Lo que entra por la calle, 0x1037 | −217 (entrega) | 83 W | 439 W |
+| 0x139A + 0x139C | 308 | 4 | −469 |
+| Paneles + batería − casa | 310, con 0x1048 | 1 | −470 |
+| De los paneles a la casa, 0x1364 | 243,0 W | 86,0 W | 0 |
+| BACKUP frente a la calle, L1 | 128,4 · 128,6 V | 120,3 · 129,8 V | 128,6 · 128,9 V |
+
+- **0x1364 es lo que va de los paneles a la casa.** Con sol de sobra da lo que gasta la casa: 254, 252 y 243 W, con la casa en 253, 252 y 243. Con poco, lo que dan los paneles; de noche, 0.
+- **0x1366 y 0x1368 son esa misma energía, en total y de hoy.** Subieron a la par: 0,10 y 0,11 · 0,21 y 0,20 · 0,10 y 0,10 · 0,10 y 0,11 kWh. Entre las 5:17 y las 7:00 pm la casa gastó 0,54 y ellos solo subieron lo que dio el sol. El total, 1.262,04 kWh, no cuadra con producido menos vendido, 953,58.
+- **0x1025 es lo producido hoy en kWh enteros.** Eran los «16, 17, 18, 19» de 0x1026. Es lo que enseña Noor.
+- **0x139A y 0x139C son una resta, no un medidor** (probable): paneles más batería menos casa.
+- **Los totales avanzan lo que deben.** De 3:35 a 7:00 pm: producido 2,655 y 2,655 kWh hoy; comprado 0,43 y 0,42; vendido 2,12 y 2,13; BACKUP 0,96 y 0,95.
+- La batería descargó 0,01 kWh en total y hoy (0x200F y 0x2011): lo de las 5:16 pm.
+- La casa por balance desde las 5:17: 0,109 de paneles + 0,42 comprado + 0,01 de batería = 0,54 kWh. 0x1360 subió 0,54.
 
 ### Qué hay publicado
 
@@ -268,3 +340,8 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 3:21 pm. **Lectura completa, 19 de 19**, con la batería en reposo: celdas, temperaturas y límites de la batería, y el consumo de la casa contado por el inversor.
 - 3:35 pm. **Primer recorrido por zonas:** 658 registros, con los ajustes. Solo lectura.
 - 4:02 pm. **Segundo recorrido:** 1.009 registros, con las protecciones de la red y los límites del equipo.
+- 4:52 pm. **La batería, cargando:** negativo es cargar. 1.009 registros.
+- 5:16 pm. **Se suelta de la calle, con luz:** estado 4, A6 y la batería dando 141 W. Positivo es descargar.
+- 5:17 pm. Recorrido de 857 registros en ese estado.
+- 5:27 pm. Vuelve solo a la calle.
+- 7:00 pm. Recorrido de noche: la casa con la calle y la batería quieta.

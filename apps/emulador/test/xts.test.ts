@@ -260,6 +260,44 @@ describe('un apagón', () => {
   })
 })
 
+describe('los tres estados vistos el 26-dic-2026', () => {
+  it('de noche y en reposo, suelto con luz en la calle, y la vuelta', () => {
+    const { p, img } = xts(20.5), v = () => ({ red: u16(img, 0x131a) / 10, casa: u16(img, 0x1350) / 10 })
+    const enReposo = () => {
+      const x = lee(img)
+      expect(x).toMatchObject({ estado: 3, a1: 0, paneles: 0, bateria: 0 })
+      expect(suma(x.calle)).toBeCloseTo(suma(x.casa), 0)
+      expect(Math.abs(v().red - v().casa)).toBeLessThan(3)
+      expect(s32(img, 0x1364)).toBe(0)
+    }
+    enReposo()
+
+    ajustar(p, porCodigo(PERFIL, p, { A6: true }))
+    const suelto = () => {
+      const x = lee(img)
+      expect([x.estado, x.a1, x.calle]).toEqual([4, 1 << 13, [0, 0]])
+      // Paneles más batería dan la casa, con lo que se pierde por el camino.
+      expect(x.bateria).toBeGreaterThan(suma(x.casa)); expect(s32(img, 0x2007)).toBeGreaterThan(0)
+      // La calle sigue ahí, con su tensión; la de la casa la pone él.
+      expect(v().red).toBeGreaterThan(124); expect(v().casa).toBeGreaterThan(118); expect(v().casa).toBeLessThan(121)
+      expect(u16(img, 0x1338)).toBeGreaterThan(5900)
+    }
+    suelto()
+
+    // Se arregla la causa: espera lo suyo, con el mismo estado y el aviso puesto, y vuelve solo sin tocar la batería.
+    ajustar(p, porCodigo(PERFIL, p, { A6: false }))
+    p.avanzar(p.estado.t + 200); suelto()
+    p.avanzar(p.estado.t + 100); enReposo()
+  })
+  it('lo de los paneles a la casa: lo que gasta si sobra sol, y los kWh de hoy también enteros', () => {
+    const { p, img } = xts(12)
+    expect(W(img, 0x1364)).toBeCloseTo(suma(lee(img).casa), 0)
+    expect(s32(img, 0x1025)).toBe(Math.floor(s32(img, 0x1027) / 1000))
+    expect(s32(img, 0x1366) / 100).toBeCloseTo(p.estado.publicado!.total.pv - p.estado.publicado!.total.exportada, 1)
+    for (const [va, w] of [[0x1380, 0x1353], [0x1382, 0x1359]] as const) expect(s32(img, va)).toBeGreaterThan(s32(img, w))
+  })
+})
+
 describe('cada código, en su bit', () => {
   const REGISTROS = ['falla.1', 'alarma.1', 'alarma.2', 'falla.2'].map((k) => PERFIL.registros.find((r) => r.clave === k)!)
   const { p, img } = xts(12)

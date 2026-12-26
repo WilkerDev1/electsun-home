@@ -71,8 +71,8 @@ describe('Link por Bluetooth', () => {
     await hasta(() => de('telemetria').length >= 3)
     expect(de('telemetria')[0]).toMatchObject({ fallidas: [], valores: { 'carga.potencia': 460, 'inversor.potencia': 460, 'bateria.soc': 78, 'red.potencia': 60, 'energia.hoy.pv': 7.4, 'inversor.estado': 'en_red' } })
     expect(de('equipo')[0]).toMatchObject({ perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS-8K', serie: null, puerto: null })
-    // 5 de identidad y 10 de datos la primera vez; después, solo las 10.
-    expect([primera, (e.peticiones.length - primera) / (veces('Connect') - 1)]).toEqual([15, 10])
+    // 5 de identidad y 9 de datos la primera vez; después, solo las 9.
+    expect([primera, (e.peticiones.length - primera) / (veces('Connect') - 1)]).toEqual([14, 9])
     expect(e.peticiones.every((p) => p.funcion === 3 && p.cantidad <= 40)).toBe(true)
     // Entre una vuelta y la siguiente el inversor queda libre, y pasan los segundos pedidos.
     const t = msgs.filter((x) => x.canal === 'telemetria').map((x) => x.t)
@@ -169,7 +169,7 @@ describe('Link por Bluetooth', () => {
   }, 30_000)
 
   describe('seguido', () => {
-    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x209c, 0x2100], TODO = MOVIDO.length + LENTO.length, TRES = TODO + 2 * MOVIDO.length, QUIEN = 5
+    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x2100], TODO = MOVIDO.length + LENTO.length, TRES = TODO + 2 * MOVIDO.length, QUIEN = 5
     /** El espacio va de principio a principio de vuelta, y la primera pregunta puede esperar a que pase el aire de la anterior. */
     const AIRE = 320
     const ajustes = { minimoS: 1, buscarMs: 300, conectarMs: 800, reposoMs: 20, esperaMs: 400, espaciosS: [2.2, 3, 4, 5] }
