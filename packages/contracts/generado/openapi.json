@@ -3577,6 +3577,45 @@
                               "null"
                             ]
                           },
+                          "origen": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "solar": {
+                                    "type": "number"
+                                  },
+                                  "bateria": {
+                                    "type": "number"
+                                  },
+                                  "red": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "solar",
+                                  "bateria",
+                                  "red"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sinLuzMin": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "situacion": {
                             "anyOf": [
                               {
@@ -3643,7 +3682,9 @@
                           "carga",
                           "red",
                           "bateria",
-                          "soc"
+                          "soc",
+                          "origen",
+                          "sinLuzMin"
                         ],
                         "additionalProperties": false
                       }

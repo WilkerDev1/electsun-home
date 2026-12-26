@@ -122,6 +122,18 @@ function balance(t: Totales, conBateria: boolean): number | null {
   return redondear(Math.max(0, t.pv + t.importada - t.exportada + (conBateria ? t.descargaBateria! - t.cargaBateria! : 0)))
 }
 
+/** De dónde salió el consumo de un tramo, en W: primero sol, luego batería, el resto de la red. Sin medida de red ni de batería no se sabe. */
+export function repartir(c: { pv: number | null; carga: number | null; red: number | null; bateria: number | null }): Origen | null {
+  if (c.carga === null || (c.red === null && c.bateria === null)) return null
+  const carga = Math.max(0, c.carga), hayRed = (c.red ?? 0) > 0, hayBateria = (c.bateria ?? 0) > 0
+  const solar = Math.min(Math.max(c.pv ?? 0, 0), carga)
+  const bateria = Math.min(Math.max(c.bateria ?? 0, 0), carga - solar)
+  const red = Math.min(Math.max(c.red ?? 0, 0), carga - solar - bateria)
+  // Lo que sobra es desajuste de medida: sin red va a batería o sol, nunca a una red que no estaba.
+  const resto = carga - solar - bateria - red
+  return { solar: solar + (!hayRed && !hayBateria ? resto : 0), bateria: bateria + (!hayRed && hayBateria ? resto : 0), red: red + (hayRed ? resto : 0) }
+}
+
 /**
  * Reparte el consumo cubo a cubo (primero sol, luego batería, el resto de la red)
  * y lo ajusta a los totales del día, de modo que solar + batería + red = consumo.
@@ -138,16 +150,9 @@ export function origenDe(cubos: Cubo[], t: Totales, entero = true): Origen | nul
   }
   let sol = 0, bat = 0, red = 0
   for (const c of cubos) {
-    if (c.carga === null) continue
-    const solar = Math.min(Math.max(c.pv ?? 0, 0), c.carga)
-    const bateria = Math.min(Math.max(c.bateria ?? 0, 0), c.carga - solar)
-    let resto = c.carga - solar - bateria
-    const deRed = Math.min(Math.max(c.red ?? 0, 0), resto)
-    resto -= deRed
-    // Lo que sobra es desajuste de medida: sin red va a batería o sol, nunca a una red que no estaba.
-    red += deRed + ((c.red ?? 0) > 0 ? resto : 0)
-    bat += bateria + ((c.red ?? 0) <= 0 && (c.bateria ?? 0) > 0 ? resto : 0)
-    sol += solar + ((c.red ?? 0) <= 0 && (c.bateria ?? 0) <= 0 ? resto : 0)
+    // El día ya se sabe medido (arriba): un tramo suelto sin red ni batería cuenta como si no hubieran dado nada.
+    const r = repartir({ ...c, red: c.red ?? 0 })
+    if (r) { sol += r.solar; bat += r.bateria; red += r.red }
   }
   const suma = sol + bat + red
   // Sin cubos de potencia solo quedan los totales: de la red, lo comprado; de batería, lo descargado.

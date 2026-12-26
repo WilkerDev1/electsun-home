@@ -1,4 +1,5 @@
 /** Huecos, cobertura, cambio de día, reinicio de contador e importación, contra la base. */
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as t from '../src/bd/esquema.ts'
 import { importarHistoria } from '../src/datos/historico.ts'
@@ -73,6 +74,26 @@ describe('historia', () => {
     const mes = await historia('mes', '2026-11-10')
     expect(mes.totales.pv).toBe(30)
     expect((await historia('anio', '2026-11-10')).puntos[10].pv).toBe(30)
+  })
+
+  it('cada punto dice de dónde salió la luz y cuánto faltó la de la calle', async () => {
+    e.reloj.t = Date.parse('2026-12-27T12:00:00Z')
+    const [a] = await e.ctx.bd.insert(t.alertas).values({
+      sistemaId: sistema, codigo: 'sin_red', clase: 'red', asunto: 'apagon', gravedad: 'info', titulo: 'Se fue la luz', detalle: '',
+      desde: new Date('2026-11-10T16:03:00Z'), hasta: new Date('2026-11-10T16:43:00Z'),
+    }).returning()
+    const dia = await historia('dia', '2026-11-10')
+    const de = (ts: string) => dia.puntos.find((p: any) => p.ts === ts)
+    expect(de('2026-11-10T16:00:00.000Z')).toMatchObject({ carga: 600, origen: { solar: 600, bateria: 0, red: 0 }, sinLuzMin: 2 })
+    expect(de('2026-11-10T16:05:00.000Z').sinLuzMin).toBe(5)
+    // Sin lectura no se opina, ni siquiera de lo que duró el apagón.
+    expect(de('2026-11-10T16:10:00.000Z')).toMatchObject({ origen: null, sinLuzMin: null })
+    const mes = await historia('mes', '2026-11-10')
+    expect(mes.puntos[9]).toMatchObject({ sinLuzMin: 40, red: 4 - 14 })
+    expect(mes.puntos[9].origen).toEqual(mes.origenConsumo)
+    expect(mes.puntos[10]).toMatchObject({ origen: null, sinLuzMin: null })
+    expect((await historia('anio', '2026-11-10')).puntos[10].sinLuzMin).toBe(40)
+    await e.ctx.bd.delete(t.alertas).where(eq(t.alertas.id, a!.id))
   })
 
   it('la limpieza borra lo viejo y los totales del día se conservan', async () => {

@@ -63,6 +63,8 @@ export class Agente {
   #nacio = 0
   #repeticion: NodeJS.Timeout | undefined
   #reidentificar = false
+  /** La última lectura tuvo respuesta. */
+  #contesta = false
   #despertar = new AbortController()
   #bucle: Promise<void> | null = null
 
@@ -165,6 +167,7 @@ export class Agente {
     const e = this.#inversor.equipo
     this.#perfil = this.#inversor.perfil
     guardarPrivado(this.#archivo('ultimo-puerto.json'), { ...this.#inversor.direccion, perfil: e.perfil })
+    this.#contesta = true
     this.#di(e.perfil ? `Reconocido: ${e.marca} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
     this.#anunciarEquipo()
     if (e.perfil) return true
@@ -182,6 +185,7 @@ export class Agente {
       const t0 = Date.now()
       const tocaLenta = t0 - lenta >= (this.#o.lentaS ?? 60) * 1000
       const v = await inversor.leer('rapida', ...(tocaLenta ? ['lenta' as const] : []))
+      this.#contesta = v.huboRespuesta
       if (v.huboRespuesta) {
         mudas = 0
         if (tocaLenta) lenta = t0
@@ -218,10 +222,12 @@ export class Agente {
         return await responder({ ok: true })
       }
       if (o.orden === 'identificar') {
-        this.#reidentificar = true
+        // Buscar deja un buen rato sin datos: solo se empieza de cero si lo que había dejó de contestar.
+        if (this.#inversor && !this.#contesta) this.#reidentificar = true
         this.#despertar.abort()
         for (let i = 0; i < 1200 && !this.#fin.signal.aborted && (this.#reidentificar || !this.#inversor); i++) await dormir(100)
         const e = this.#inversor?.equipo
+        this.#anunciarEquipo()
         this.#repetir()
         return await responder(e ? { ok: true } : { ok: false, error: 'No contesta ningún inversor conocido' })
       }

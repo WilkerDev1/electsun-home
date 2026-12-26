@@ -85,6 +85,30 @@ describe('Link contra un broker real y un inversor por pty', () => {
     expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
   }, 40_000)
 
+  it('«identificar» no lo deja a oscuras: si ya busca o ya lee, no empieza de cero', async () => {
+    const dicho: string[] = [], { linkId } = identidad(), id = [randomUUID(), randomUUID(), randomUUID()] as const
+    const busquedas = () => dicho.filter((t) => t.startsWith('Buscando')).length
+    await agente.parar()
+    agente = crear({ aviso: (t: string) => dicho.push(t) })
+    agente.arrancar()
+    await hasta(() => dicho.includes('Conectado al servidor.'))
+    await b.ordenar(linkId, { id: id[0], orden: 'identificar' })
+    await hasta(() => b.de('respuesta').some((x) => x.id === id[0] && x.ok))
+    await hasta(() => b.de('telemetria').length >= 2)
+    const antes = b.de('equipo').length
+    await b.ordenar(linkId, { id: id[1], orden: 'identificar' })
+    await hasta(() => b.de('respuesta').some((x) => x.id === id[1] && x.ok))
+    await hasta(() => b.de('equipo').length > antes)
+    expect(busquedas()).toBe(1)
+    // Si dejó de contestar, entonces sí: puede que haya otro equipo en el cable.
+    e.o = { ...e.o, id: 9 }
+    await hasta(() => dicho.includes('Empieza: Sin comunicación con el inversor'))
+    e.o = { ...e.o, id: 1 }
+    await b.ordenar(linkId, { id: id[2], orden: 'identificar' })
+    await hasta(() => b.de('respuesta').some((x) => x.id === id[2] && x.ok))
+    expect(busquedas()).toBe(2)
+  }, 40_000)
+
   it('una alarma avisa al aparecer y al irse, no en cada lectura', async () => {
     agente.arrancar()
     await hasta(() => b.de('telemetria').length >= 2)

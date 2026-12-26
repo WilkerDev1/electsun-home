@@ -154,14 +154,21 @@ export const Alerta = z.strictObject({
 })
 
 export const Periodo = z.enum(['dia', 'semana', 'mes', 'anio'])
+export const OrigenConsumo = z.strictObject({ solar: z.number(), bateria: z.number(), red: z.number() })
 export const Punto = z.strictObject({
   ts,
   /** Nulo = sin datos. Se dibuja como hueco. `dia`: W medios. El resto: kWh. */
   pv: z.number().nullable(),
   carga: z.number().nullable(),
+  /** Neto: positivo = más comprado que entregado. */
   red: z.number().nullable(),
+  /** Neto: positivo = más descargado que cargado. */
   bateria: z.number().nullable(),
   soc: z.number().nullable(),
+  /** De dónde salió `carga`, en su misma unidad. Nulo = no se sabe. */
+  origen: OrigenConsumo.nullable(),
+  /** Minutos sin luz de la calle dentro del punto. Nulo = sin datos. */
+  sinLuzMin: z.number().int().nullable(),
   /** Solo en `dia`: la situación de ese momento, para recorrer el día sin deducir nada. */
   situacion: Situacion.pick({ frase: true, tono: true, calle: true, casa: true, bateria: true }).nullable().optional(),
 })
@@ -181,7 +188,7 @@ export const Historia = z.strictObject({
     ahorroEstimado: z.number().nullable(),
   }),
   /** De dónde salió lo consumido, en kWh. Se calcula UNA vez aquí; ninguna pantalla lo recalcula. */
-  origenConsumo: z.strictObject({ solar: z.number(), bateria: z.number(), red: z.number() }).nullable(),
+  origenConsumo: OrigenConsumo.nullable(),
   /** Porción del periodo con datos, 0 a 1. Por debajo de 0.9 la app lo avisa. */
   cobertura: z.number().min(0).max(1),
 })

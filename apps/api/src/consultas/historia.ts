@@ -3,7 +3,7 @@ import { and, asc, between, desc, eq, gt, gte, isNull, lt, or, sql } from 'drizz
 import type { Api } from '@electsun/contratos'
 import { alertas, crudo, cubos, diarios, equipos, escaneos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import { CUBO_MS, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { CUBO_MS, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
 import { posicionSol } from '../dominio/sol.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
@@ -117,11 +117,20 @@ function rango(periodo: Api.Periodo, fecha: string): [string, string] {
 
 const neto = (a: number | null, b: number | null) => (a === null && b === null ? null : Math.round(((a ?? 0) - (b ?? 0)) * 1000) / 1000)
 
+type Aviso = typeof alertas.$inferSelect
+const avisosEntre = (ctx: Ctx, sistemaId: string, desde: Date, hasta: Date): Promise<Aviso[]> => ctx.bd.select().from(alertas)
+  .where(and(eq(alertas.sistemaId, sistemaId), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gt(alertas.hasta, desde))))
+
+/** Minutos sin luz de la calle entre dos momentos. Los apagones de un sistema no se solapan. */
+function sinLuz(avisos: Aviso[], desde: Date, hasta: Date, ahora: Date): number {
+  const ms = avisos.filter((a) => a.asunto === 'apagon')
+    .reduce((s, a) => s + Math.max(0, Math.min((a.hasta ?? ahora).getTime(), hasta.getTime()) - Math.max(a.desde.getTime(), desde.getTime())), 0)
+  return Math.round(ms / 60_000)
+}
+
 /** La situación de cada momento del día, con la misma regla que la de ahora. */
-async function situacionesDe(ctx: Ctx, sistemaId: string, desde: Date, hasta: Date) {
+async function situacionesDe(ctx: Ctx, sistemaId: string, avisos: Aviso[]) {
   const s = await datosDe(ctx, sistemaId)
-  const avisos = await ctx.bd.select().from(alertas)
-    .where(and(eq(alertas.sistemaId, sistemaId), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gt(alertas.hasta, desde))))
   return (c: typeof cubos.$inferSelect): Api.Punto['situacion'] => {
     const medidas = {
       'pv.potencia': c.pv, 'carga.potencia': c.carga, 'red.potencia': c.red, 'bateria.potencia': c.bateria, 'bateria.soc': c.soc,
@@ -159,25 +168,30 @@ export async function historia(
   const suma = filas.reduce((a, f) => a + (f.dia === hoy ? Math.min(1, parteDeHoy > 0 ? f.cobertura / parteDeHoy : 0) : f.cobertura), 0)
   const cobertura = transcurridos ? Math.min(1, suma / transcurridos) : 0
 
+  const avisos = await avisosEntre(ctx, s.id, desde, hasta)
   let puntos: Api.Punto[]
   if (periodo === 'dia') {
     const porTs = new Map((await cubosEntre(ctx, s.id, desde, hasta)).filter((c) => c.origen === origen).map((c) => [c.ts.getTime(), c]))
-    const situar = await situacionesDe(ctx, s.id, desde, hasta)
+    const situar = await situacionesDe(ctx, s.id, avisos)
     puntos = []
     for (let t = desde.getTime(); t < hasta.getTime(); t += CUBO_MS) {
       const c = porTs.get(t)
       puntos.push({
         ts: new Date(t).toISOString(), pv: c?.pv ?? null, carga: c?.carga ?? null, red: c?.red ?? null, bateria: c?.bateria ?? null, soc: c?.soc ?? null,
+        origen: c ? repartir(c) : null, sinLuzMin: c ? sinLuz(avisos, c.ts, new Date(t + CUBO_MS), ctx.ahora()) : null,
         situacion: c ? situar(c) : null,
       })
     }
   } else {
     const claves = periodo === 'anio' ? Array.from({ length: 12 }, (_, i) => sumarMeses(primero, i)) : rangoDias(primero, ultimo)
     puntos = claves.map((d) => {
-      const t = sumarTotales(filas.filter((f) => (periodo === 'anio' ? f.dia.startsWith(d.slice(0, 7)) : f.dia === d)), null).totales
+      const suyas = filas.filter((f) => (periodo === 'anio' ? f.dia.startsWith(d.slice(0, 7)) : f.dia === d))
+      const { totales: t, origenConsumo } = sumarTotales(suyas, null)
+      const inicio = inicioDia(d, zona), fin = inicioDia(periodo === 'anio' ? sumarMeses(d, 1) : sumarDias(d, 1), zona)
       return {
-        ts: inicioDia(d, zona).toISOString(), pv: t.pv, carga: t.carga,
+        ts: inicio.toISOString(), pv: t.pv, carga: t.carga,
         red: neto(t.importada, t.exportada), bateria: neto(t.descargaBateria, t.cargaBateria), soc: null,
+        origen: origenConsumo, sinLuzMin: suyas.length ? sinLuz(avisos, inicio, fin, ctx.ahora()) : null,
       }
     })
   }
