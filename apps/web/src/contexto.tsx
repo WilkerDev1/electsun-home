@@ -42,12 +42,14 @@ export const recordar = (k: string, v: unknown) => recuerdos.set(k, v)
 export const recordado = <T,>(k: string, d: T) => (recuerdos.has(k) ? (recuerdos.get(k) as T) : d)
 /** Cambia de pantalla llevando la casa de donde está a donde va. En nativo: la transición de elemento compartido de Reanimated. */
 export function transita(hacer: () => void, de?: Element | null, a?: () => Element | null, luego?: () => void) {
-  const doc = document as Document & { startViewTransition?: (f: () => Promise<void>) => { finished: Promise<void> } }
+  const doc = document as Document & { startViewTransition?: (f: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> } }
   if (quieto() || !doc.startViewTransition || document.hidden) { flushSync(hacer); return luego?.() }
   const n = de as HTMLElement | null | undefined; if (n) n.style.viewTransitionName = 'sis-escena'
   let z: HTMLElement | null = null; const t = doc.startViewTransition(async () => { flushSync(hacer); luego?.(); if (n) n.style.viewTransitionName = ''; z = (a?.() as HTMLElement | null) ?? null; if (z) z.style.viewTransitionName = 'sis-escena'
     // La casa grande llega dibujada: se la espera un momento, nunca más de 300 ms.
     if (n) for (let i = 0; i < 12 && !document.querySelector('.pano-e canvas[data-lista=true]'); i++) await new Promise((r) => setTimeout(r, 25)) })
+  // Si empieza otra antes de acabar esta, el navegador la salta y lo dice por aquí. La pantalla ya cambió.
+  t.ready.catch(() => {})
   t.finished.finally(() => { if (z) z.style.viewTransitionName = '' }).catch(() => {})
 }
 /** Vuelve a la altura guardada. Si la página aún está creciendo y no alcanza, insiste un momento, salvo que ya se haya movido. */

@@ -1,42 +1,119 @@
 # Pendiente
 
-Lo visto al conectar el técnico con la demostración (26 de diciembre de 2026). Todo lo de aquí sale hoy en pantalla como «—» o no sale.
+Lo visto al conectar el técnico y el administrador con la demostración (26 de diciembre de 2026). Todo lo de aquí sale hoy en pantalla como «—»
+o no sale.
 
 ## Datos que faltan en la API
 
 | Dato | Unidad | Pantalla |
 | --- | --- | --- |
-| Zona horaria de cada sistema en `/flota` ¹ | | Inicio: hora de las visitas y de los avisos |
-| Vía del Link, señal y parte de lecturas que llegan, en `/flota` ¹ | dBm, % | Inicio: «Señal», «con señal floja»; ficha de al lado |
-| Capacidad y carga de las baterías de la flota ¹ | kWh | Inicio: «% en baterías» |
-| Día de toda la flota, con lo esperado y el consumo ¹ | kW | Inicio: curva grande. Hoy se suma la chispa por horas y no hay casa ni esperado |
-| Modelo del inversor y foto, en `/flota` ¹ | | Lista: columna de inversor, buscador, vista |
-| `llevar` en las visitas de la agenda | | Inicio: qué llevar a una visita que no es la de ese aviso |
-| Visitas cerradas hoy | | Inicio: la jornada con lo ya hecho |
 | Base del técnico, provincias que cubre y km hasta la primera parada | km | Inicio: ruta de hoy, «Cómo llegar» |
-| Avisos leídos y sin leer | | Campana |
-| Corriente de la calle, de la casa y de la salida del inversor | A | Diagrama con la lente «A», tablero, inspector |
-| Fases o tipo de red de la acometida | | Plano, inspector de la calle |
 | `tensionMaxV` y `corrientePorEntradaA` de los inversores de la demo | V, A | Plano y strings: margen hasta el límite |
 | Temperatura ambiente | °C | Análisis, «Calor»: línea del aire |
 | Documentos del sistema | | Servicio. Mientras, la lista son los informes |
 | Lo que dice la ficha junto a lo que leyó el escaneo, y los registros por número | | Monitoreo, «Registros» |
-| Quién instaló cada equipo, y su número de serie | | Equipos |
 
-¹ Ya está en el contrato (`packages/contracts/src/analisis.ts`), sin subir. Falta leerlo en `src/datos/flota.ts` y `app.ts`.
+**Ya lo da la API en la 08b** (`docs/api-cambios-08b.md`, sin subir el día 26) **y falta conectarlo aquí**: avisos leídos (`alertas[].leido`,
+`POST /yo/avisos/leidos`), `agenda[].llevar`, la `red` de la acometida (plano e inspector de la calle) y `corrientesCalculadas` (lente «A»; son
+calculadas, así que van con «≈»). Quien instaló cada equipo y su serie ya vienen en `equipos[]`.
 
-## Cosas que no cuadran en lo que contesta la API
+## Lo que falta en la API para el administrador (entrega 09)
 
-- **Un string caído que no avisa.** A la media hora la ficha trae el caso `string_sin_corriente`, pero no hay alerta y `/flota` sigue diciendo
-  `bien`: no sale en «Te necesitan», ni en la lista, ni en la campana. Aquí la ficha ya no enseña «Bien» con un caso abierto, pero quien no
-  la abra no se entera.
-- «Tensión en el breaker de entrada» pide 208 a 252 V también donde la calle mide 120 V (Nave Industrial Haina, Finca Arroyo Hondo): la
-  plantilla no mira la red del sistema. Es un valor esperado que un técnico se va a creer.
-- Nave Industrial Haina: 60,9 kWh hoy y 108 % de rendimiento con todas las lecturas de los paneles en cero.
-- Villa Coral Bávaro: 123 % de rendimiento sin conexión desde hace dos días.
-- `monitoreo.cortes` trae cortes en medias horas que `llegadas` da por recibidas (Haina, 16 dic, 10:55 am).
-- Una cotización «enviada» con la fecha de envío nula.
-- La demo no guarda la historia de `inversor.temperatura`: «Calor» sale vacío en los días pasados.
+Mirado contra la entrega 08 en marcha, con la sesión de `admin@`. Va por orden: sin las cuatro primeras no se puede dar por buena una pantalla
+que el dueño ya aprobó. Fechas y formas, como en el resto del contrato; todo lo nuevo, solo para el administrador si no se dice otra cosa.
+
+| Nº | Dato | Unidad | Pantalla | Mientras no esté |
+| --- | --- | --- | --- | --- |
+| 1 | Todas las solicitudes, no solo las «enviada» | | Solicitudes: «Con visita», «Atendidas»; contador | Solo las que esperan |
+| 2 | Cotizaciones con envío, líneas, visita y duración | moneda, h | Cotizaciones: ficha, «enviada hace 4 días» | Se piden las del sistema al abrir una |
+| 3 | Facturas con su concepto, y lo cobrado por mes | moneda | Cobros: lista, barras de 12 meses; Inicio: «cobrados en enero» | Se bajan todas y se suman aquí; concepto «—» |
+| 4 | Contrato de cada sistema, con su cuota | moneda al mes | Contratos; Inicio: «al mes»; tabla de sistemas | Se pide `/sistemas/:id` de cada uno; cuota «—» |
+| 5 | Rendimiento de cada sistema por día | %, kWh | Rendimiento: matriz de 15 días; Inicio | Una petición por sistema, guardada por día |
+| 6 | Deshacer un cobro, una solicitud atendida y un envío | | «Deshacer» del aviso | Se pregunta antes y no se deshace |
+| 7 | Enviar un borrador y reenviar una vencida | | Cotizaciones | El botón no sale |
+| 8 | Base, provincias, teléfono, jornada y ausencias del técnico | km, h | Técnicos; «el más cerca» al dar una visita | Provincias, las de sus sistemas; lo demás «—» |
+| 9 | Ajustes guardados en la cuenta | | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
+| 10 | Si el servidor es de demostración | | Entrar | Se abre y se cierra una sesión de cliente |
+| 11 | Avisos leídos | | Campana | Sale todo lo de los últimos días |
+
+### Formas que vendrían bien
+
+**1. `GET /listas/solicitudes`**, con `estado` y `tipo` como filtros y sus `opciones`, igual que las otras listas:
+
+```json
+{ "id": "…", "sistemaId": "…", "sistema": "Casa Costambar", "sector": "Costambar", "cliente": "…", "tipo": "expansion", "detalle": "…",
+  "creada": "2026-12-25T11:35:59Z", "estado": "en_proceso", "alertaId": null, "equipoId": null, "nota": null,
+  "visita": { "id": "…", "programada": "2026-12-28T13:00:00Z", "tecnico": "…" },
+  "cerrada": { "ts": "2026-12-26T15:00:00Z", "por": "…" } }
+```
+
+**2. En cada fila de `/listas/cotizaciones`**: `enviada`, `lineas`, `subtotal`, `impuesto`, `visita {id, programada}` (ya están en
+`/sistemas/:id/cotizaciones`) y, nuevo, `duracionMin`: lo que ocupa el trabajo, para agendarlo al aceptarse.
+
+**3. En cada fila de `/listas/facturas`**: `concepto` («Plan Cuidado, enero», o el motivo de la cotización) y `cotizacionId`. Aparte, `GET /dinero`:
+
+```json
+{ "monedas": [ { "moneda": "DOP", "porCobrar": 128400, "facturas": 9,
+    "tramos": { "hasta30": 61200, "de31a60": 42000, "masDe60": 25200 },
+    "meses": [ { "mes": "2026-01", "facturado": 98000, "cobrado": 91200 }, "… 12, el último es el que corre" ] } ] }
+```
+
+`cobrado` va por la fecha del pago y `facturado` por la de emisión. Una lista por moneda: pesos y dólares no se suman.
+
+**4. En cada sistema de `/flota`** (nulo para el técnico y sin `cuota` para nadie más que el administrador y el dueño de la casa):
+
+```json
+"contrato": { "nombre": "Plan Cuidado", "desde": "2026-02-28", "vence": "2027-02-28", "cubreMantenimiento": true,
+  "visitas": { "incluidas": 2, "usadas": 1 }, "cuota": { "moneda": "DOP", "total": 4720, "cada": "mes" } }
+```
+
+Hoy `vencimientos.contratos` solo trae los que vencen entre −30 y 60 días, y la pantalla los enseña todos. Para renovar vale `editarContrato`.
+
+**5. `GET /flota/rendimiento?dias=15`**:
+
+```json
+{ "dias": ["2026-12-12", "…"], "sistemas": [ { "sistemaId": "…", "kwh": [41.2, null], "esperadoKwh": [44.0, 43.8], "rinde": [0.94, null], "sinMedir": [null, "sin_datos"] } ] }
+```
+
+Nulo si ese día no hubo lecturas bastantes. `sinMedir` dice por qué: `sin_datos`, `bateria_llena` (un aislado que ya no tiene dónde meter la
+energía no rinde menos) o `averia`. Que lo decida el servidor: es el mismo cálculo que `rendimiento`.
+
+**6. Deshacer**: `DELETE /facturas/:id/pago`, `DELETE /solicitudes/:id/atender` y `DELETE /cotizaciones/:id/enviar`. Con un plazo corto (10
+minutos, por ejemplo) o con 409 si el cliente ya lo vio o contestó. Queda en el historial quién lo hizo.
+
+**7. `POST /cotizaciones/:id/enviar`** con `{ "vence": "2027-01-15" }`, desde `borrador` o `vencida`. Los borradores no se pueden crear por la API:
+el prototipo tampoco lo dibuja, solo los envía.
+
+**8. En `/tecnicos`**: `telefono`, `provincias`, `base {lat, lon}`, `jornadaMin` por semana y `ausencias [{desde, hasta, motivo}]`. Si la agenda trae
+base, jornada y ausencias, mejor que salgan de ahí y no dos veces.
+
+**9. `GET /yo/preferencias`** → `{ "panel-admin": {…} }` y `PUT /yo/preferencias/:clave` con el objeto entero (hasta 8 KB). Es de quien está dentro,
+cualquiera de los tres papeles; el servidor no mira qué hay.
+
+**10. `demo: true`** en una ruta sin sesión (`/soporte`, o `/estado`).
+
+**11. `POST /yo/avisos/vistos`** con la hora del último visto, y `avisosVistos` en `GET /yo` o en `/flota`.
+
+### Decidido
+
+- **Cuotas del plan:** las crea la API como cobro pendiente por período, no como factura fiscal. Falta que la empresa diga cada cuánto cobra.
+- **Comprobante fiscal:** solo un campo para anotar su número.
+- **Pesos y dólares:** no se suman nunca. Cada pantalla lleva un total por moneda (`Total` y `enMoneda` en `pantallas/admin/comun.tsx`).
+- **Clientes:** sin pantalla hasta que la dibuje el diseñador. Hoy se llega a ellos por el buscador y por su sistema.
+- **Agenda de la oficina:** fuera del menú y de las direcciones hasta que llegue la suya (`AGENDA` en `src/datos/app.ts`). Una visita suelta
+  se abre, se mueve y se quita en una hoja (`pantallas/admin/Suelta.tsx`).
+
+### Datos de la demostración
+
+El dueño va a probar el panel aquí, y casi no hay con qué: cuatro cotizaciones, tres facturas (una pendiente, una cobrada y una cubierta) y ninguna
+solicitud atendida. Contratos hay cinco, sin cuota. Haría falta la cuota, alguno vencido y dos por vencer, doce meses de facturas del plan con dos o
+tres sin cobrar de más de 30 y de más de 60 días, y cotizaciones y solicitudes en todos sus estados. Todo inventado, como lo demás.
+
+## Lo que no cuadraba en lo que contesta la API
+
+La 08b dice arreglado: el string caído sin aviso, el rango del breaker donde la calle mide 120 V, el rendimiento de Haina y de Villa Coral, los
+cortes que chocaban con `llegadas`, la cotización enviada sin fecha y la historia de `inversor.temperatura`. Falta verlo aquí con la demo
+sembrada otra vez. Hasta entonces, Haina sigue saliendo con 108 % y las lecturas de los paneles en cero.
 
 ## Para el diseñador
 
@@ -51,6 +128,10 @@ Lo visto al conectar el técnico con la demostración (26 de diciembre de 2026).
   y multímetro comparten dibujo. Y qué hacer cuando son diez o más: en escritorio la lista se desplaza.
 - Sin contrato, historial vacío y garantía sin anotar.
 - Un escaneo que contesta por secciones: no hay dónde ver el valor leído, solo la cuadrícula.
+- Clientes, en la oficina: lista y ficha.
+- Dos monedas en la misma pantalla. Aquí, una cifra debajo de otra.
+- La oficina sin nada que enseñar: sin solicitudes, sin cobros, un mes sin facturas. Aquí, una línea en gris.
+- El administrador en tableta. Sale el de escritorio desde 1120 px de ancho y el del teléfono por debajo.
 
 **No va bien**
 
@@ -66,4 +147,9 @@ Lo visto al conectar el técnico con la demostración (26 de diciembre de 2026).
 - «Cuándo se fue la luz»: las fechas chocan con las barras.
 - Un nombre largo («Nave Industrial Haina») se corta en las tarjetas y empuja la ficha de al lado.
 - En tableta, seis fotos de una visita quedan en tiras sin rótulo, y «1 abierto» se come la fecha del hecho.
+- «El equipo», en el inicio de la oficina, está dibujado para cinco técnicos: con dos queda media tarjeta vacía.
+- «Técnicos», en escritorio, reparte el alto entre las tarjetas: con dos, se estiran y quedan casi vacías.
+- «Sábado 26 de diciembre» no cabe en una línea en el teléfono, en el inicio: el título pasa a dos.
+- Sin facturas por cobrar no hay nada elegido en Cobros. Aquí la columna de la derecha se queda con las barras de los meses.
+- «Solicitudes» con una sola pestaña (hoy solo hay las que esperan) deja el selector suelto.
 - El historial con doce medidas pasa a dos filas; strings de distinta orientación no se comparan y no se dice por qué.

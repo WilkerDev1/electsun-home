@@ -13,6 +13,7 @@ import { AdminMovil } from './pantallas/AdminMovil'
 import { Agenda, Cobros, Contratos, Cotizaciones, Rendimiento, Solicitudes, Tecnicos } from './pantallas/admin/Pantallas'
 import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
+import { VisitaSuelta } from './pantallas/admin/Suelta'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
 import { SistemaMovil } from './pantallas/sistema/SistemaMovil'
 import { Buscador } from './ui/Buscador'
@@ -25,6 +26,7 @@ function Pantalla() {
   const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel !== 'cliente' && RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : OFICINA[ver.id]) : undefined
   return <>
     {ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
+    {papel === 'admin' && <VisitaSuelta />}
     <div className="avisos" role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>Deshacer</button>}</motion.div>}</AnimatePresence></div>
     {demo && <Demo />}
   </>

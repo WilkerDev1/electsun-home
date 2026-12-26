@@ -24,14 +24,23 @@ const PESO = { critica: 0, aviso: 1, info: 2 } as const
 export const alertaDe = (f: Api.Flota, id: string) => { const L = f.alertas.filter((q) => q.sistemaId === id && q.alerta.asunto !== 'garantia' && q.alerta.asunto !== 'contrato').map((q) => q.alerta); const s = f.sistemas.find((q) => q.id === id); return L.find((a) => a.id === s?.situacion.alertaId) ?? L.sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])[0] ?? null }
 export function asuntoDe(f: Api.Flota, s: S): string | undefined {
   const e = estadoFlota(s); if (e === 'bien') return undefined
-  if (s.estado === 'sin_datos') return 'Aún sin conectar'
+  // «Aún» es no haber leído nunca. Si leyó y calló, lo dice su aviso.
+  if (s.estado === 'sin_datos' && !s.ultimaLectura) return 'Aún sin conectar'
   const a = alertaDe(f, s.id)
   return a && !(e === 'sinluz' && a.asunto !== 'apagon') ? corto(a) : e === 'sinluz' ? 'Se fue la luz' : e === 'sindatos' ? 'Sin conexión' : e === 'falla' ? 'Marcado como averiado' : undefined
 }
 /** Con qué corre la casa: lo que más pone. Nulo si no se sabe. */
 export const fuenteFlota = (s: S): Fuente | null => s.situacion.fuentes.find((x): x is Fuente => x !== 'generador') ?? null
-/** La producción de hoy por horas, en tramos de 10 minutos, hasta la última lectura. */
+/** Medias horas desde la medianoche, en kW → tramos de 10 minutos. `ya`: lo de ahora, a las `h`; después no hay nada. */
+export function deMedias(V: readonly (number | null)[], h: number, ya: number | null): Curva {
+  const P = V.slice(0, Math.floor(h * 2)).map((v, i) => ({ h: (i + 0.5) / 2, w: v === null ? null : v * 1000 })); if (ya !== null) P.push({ h, w: ya * 1000 })
+  return deHoras(P, Math.round((ya !== null ? h : Math.min(h, (P.findLastIndex((p) => p.w !== null) + 1) / 2)) * 6))
+}
+/** Un día normal de esta época, entero. */
+export const normalDe = (V: readonly (number | null)[]): Curva => deHoras(V.map((v, i) => ({ h: (i + 0.5) / 2, w: v === null ? null : v * 1000 })), 143)
+/** La producción de hoy en tramos de 10 minutos, hasta la última lectura. */
 export function serieHoy(s: S, ts: string, zona: string, h: number): Curva {
+  if (s.dia) return deMedias(s.dia.pvKw, h, kw(valor(s.produccionW)))
   const HORA = 3_600_000, ultima = Math.floor(Date.parse(ts) / HORA), hoy = local(Date.parse(ts), zona).dia, fin = s.ultimaLectura ? deTs(s.ultimaLectura, zona) : null
   const P = s.chispa.map((w, i) => { const ini = (ultima - 23 + i) * HORA, q = local(ini + HORA / 2, zona); return { h: q.h + (q.dia - hoy) * 24, w } }), ya = s.produccionW.valor
   // La hora en curso es media hora de media: su punto es la lectura de ahora.
@@ -47,8 +56,8 @@ export type TipoVisita = (typeof TIPO)[keyof typeof TIPO]
 /** Lo que dura una visita si nadie lo dijo: lo mismo que supone el servidor. */
 export interface Cita { v: Api.VisitaResumen; dia: number; hora: number; dura: number | null; hecha: boolean; enCurso: boolean }
 /** Las de esa persona, por fecha. Una empezada que quedó abierta sigue siendo de hoy. */
-export function citasDe(L: readonly Api.VisitaResumen[], zona: string, hoy: number, yo?: string | null): Cita[] {
-  return L.filter((v) => v.estado !== 'cancelada' && (!yo || !v.tecnicoId || v.tecnicoId === yo)).map((v) => { const t = deTs(v.programada, zona), enCurso = v.estado === 'en_curso'; return { v, dia: enCurso ? hoy : t.dia, hora: t.h, dura: v.duracionMin === undefined ? null : v.duracionMin / 60, enCurso, hecha: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' } }).sort((a, b) => a.dia - b.dia || a.hora - b.hora)
+export function citasDe(L: readonly Api.VisitaResumen[], zona: string | ((sistema: string) => string), hoy: number, yo?: string | null): Cita[] {
+  return L.filter((v) => v.estado !== 'cancelada' && (!yo || !v.tecnicoId || v.tecnicoId === yo)).map((v) => { const t = deTs(v.programada, typeof zona === 'string' ? zona : zona(v.sistemaId)), enCurso = v.estado === 'en_curso'; return { v, dia: enCurso ? hoy : t.dia, hora: t.h, dura: v.duracionMin === undefined ? null : v.duracionMin / 60, enCurso, hecha: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' } }).sort((a, b) => a.dia - b.dia || a.hora - b.hora)
 }
 /** El día que toca enseñar: hoy si queda algo por hacer; si no, el siguiente con visitas. */
 export function jornadaDe(C: Cita[], hoy: number): { dia: number; citas: Cita[]; k: number } | null {

@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { usar, type Papel } from '../contexto'
-import { cuentaDe, cuentasMenu } from '../datos/app.ts'
+import { AGENDA, cuentaDe, cuentasMenu } from '../datos/app.ts'
 import { SISTEMAS } from '../datos/sistemas.ts'
 import { Vista } from '../escena/Escena'
 import { Icono, type NombreIcono } from '../iconos'
@@ -22,7 +22,7 @@ export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
     { grupo: 'Trabajo', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas' }, { id: 'garantias', n: 'escudo', nombre: 'Por vencer' }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
   ],
   admin: [
-    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'agenda', n: 'calendario', nombre: 'Agenda' }, { id: 'tecnicos', n: 'personas', nombre: 'Técnicos' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'rendimiento', n: 'grafica', nombre: 'Rendimiento' }] },
+    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, ...(AGENDA ? [{ id: 'agenda', n: 'calendario', nombre: 'Agenda' } as const] : []), { id: 'tecnicos', n: 'personas', nombre: 'Técnicos' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'rendimiento', n: 'grafica', nombre: 'Rendimiento' }] },
     { grupo: 'Negocio', de: [{ id: 'solicitudes', n: 'ayuda', nombre: 'Solicitudes' }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones' }, { id: 'cobros', n: 'billete', nombre: 'Cobros' }, { id: 'contratos', n: 'documento', nombre: 'Contratos' }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
   ],
 }
@@ -30,7 +30,7 @@ const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'a
 /** La cuenta se abre encima de lo que haya: la pinta `entrada/Cuenta`. */
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas'], admin: ['sistemas', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
 export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) } else irA(c.avisar, id, nombre) }
 /** El menú de un papel con sus cuentas al día: las de la oficina bajan solas al resolver algo. */

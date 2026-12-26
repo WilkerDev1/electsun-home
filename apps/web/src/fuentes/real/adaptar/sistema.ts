@@ -22,7 +22,7 @@ export function juntos(N: string[]) {
 }
 const NOMBRE: Record<string, string> = { panel: 'Paneles', inversor: 'Inversor', bateria: 'Batería', medidor: 'Medidor', monitoreo: 'Electsun Link' }
 const ID: Record<string, Equipo['id'] | undefined> = { panel: 'paneles', inversor: 'inversor', bateria: 'bateria', medidor: 'medidor', monitoreo: 'link' }
-export const VIA: Record<string, 'Wi-Fi' | 'Ethernet' | 'LTE' | undefined> = { wifi: 'Wi-Fi', ethernet: 'Ethernet', lte: 'LTE', celular: 'LTE', '4g': 'LTE' }
+export const VIA: Record<string, 'Wi-Fi' | 'Ethernet' | 'LTE' | undefined> = { wifi: 'Wi-Fi', ethernet: 'Ethernet', movil: 'LTE' }
 
 /** Un equipo de la API con la forma de las pantallas. Nulo si es de una clase que no se dibuja. */
 export function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string): Equipo | null {

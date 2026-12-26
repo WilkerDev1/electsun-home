@@ -11,7 +11,7 @@ import type { NombreIcono } from '../iconos'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
 import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { duracion, irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
-import { iniciales, TECNICOS, type Visita } from './negocio.ts'
+import { abre, fijo, iniciales, lee, llego, lunes, PUEDE, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
 // ── La fecha ──
@@ -191,4 +191,26 @@ export function sinAhora(x: Item): { t: string; d: string; n: NombreIcono } | nu
 /** Hoy no ha llegado nada, así que tampoco se puede decir que no pasó nada. */
 export const sinLecturas = (x: Item) => { const d = diaFlota(x, 0); return d.pv.every((v) => v === null) && d.casa.every((v) => v === null) }
 export const estaSinLink = (s: Sistema) => { const f = fichaDe(s.id); return !!f && !f.sistema.monitoreo }
+
+// ── La oficina ──
+/** La agenda de la oficina llega con su propio diseño: mientras, no está en el menú y una visita se abre suelta. */
+export const AGENDA = false
+export const mesDeHoy = () => larga(hora.dia, true).split(' de ')[1]!
+/** Quién lleva ese sistema. */
+export const tecnicoDeItem = (x: Item): string | null => DATOS?.sistemas.find((s) => s.id === x.id)?.tecnico?.id ?? null
+export const suyosDe = (t: string): Item[] => FLOTA.filter((x) => tecnicoDeItem(x) === t)
+/** Qué mide el porcentaje de cada sistema en «Rendimiento». */
+export const RINDE_QUE = 'de lo normal, 7 días'
+export { sinRinde } from './negocio.ts'
+/** Lo que sale abierto en escritorio al entrar en cada pantalla. */
+export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | null => (que === 'tecnico' ? TECNICOS[0]?.id : que === 'cotizacion' ? (lee().cotizaciones.find((c) => c.estado === 'enviada') ?? lee().cotizaciones[0])?.id : FLOTA.filter((x) => vivoDe(x, 0).rinde !== null).sort((a, b) => vivoDe(a, 0).rinde! - vivoDe(b, 0).rinde!)[0]?.id) ?? null
+/** Solo se ofrece «Deshacer» si de verdad se puede. */
+export const seDeshace = (d: () => void) => (d === fijo ? undefined : d)
+/** «≈ 12 km»; nada si no se sabe de dónde sale. */
+export const kmTexto = (km: number | null) => (km === null ? '' : `≈ ${num(km, 0)} km`)
+const escribe = (x: Item, texto: string): string | null => { const t = telefonoDe(x); if (!t) return fichaLista(x) === true ? `${x.cliente} no tiene teléfono anotado` : 'Un momento, aún se carga su teléfono'; open(`https://wa.me/${t}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return null }
+/** Abre WhatsApp con el recordatorio escrito. Devuelve lo que hay que decir, si hay algo. */
+export const recuerda = (q: Cotizacion, x: Item) => escribe(x, `Hola, ${x.cliente}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`)
+export const ofrecePlan = (x: Item) => escribe(x, `Hola, ${x.cliente}. Le escribimos de Electsun por el mantenimiento de ${x.nombre}.`)
+export { abre, llego, lunes, PUEDE }
 export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, vivaDe }

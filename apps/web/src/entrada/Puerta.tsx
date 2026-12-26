@@ -19,7 +19,7 @@ import { Capa } from '../ui/Navegacion'
 import './entrada.css'
 
 /** Papeles con pantallas conectadas a los datos de verdad. Los demás llegan en las siguientes entregas. */
-const LISTOS: Papel[] = ['tecnico']
+const LISTOS: Papel[] = ['tecnico', 'admin']
 const PAPELES: [Papel, string][] = [['cliente', 'Cliente'], ['tecnico', 'Técnico'], ['admin', 'Administración']]
 let abierta = false
 

@@ -5,7 +5,7 @@ import type { Conductor, Escaneo, Necesidad } from '../../../datos/app.ts'
 import { cambiadosDe, cortesDe, fechaHace, REGISTROS, venceDe } from './ficha.ts'
 import { calladoHace, FLOTA, JORNADA, type Item, type Parada } from './flota.ts'
 import { duracion, en, irradianciaLimpia, num, type Apagon, type Dia } from './modelo.ts'
-import { TECNICOS, type Visita } from './negocio.ts'
+import { TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { HOY, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
 
 export const tituloDia = (mes = false) => (mes ? 'Martes 12 de enero' : 'Martes 12')
@@ -91,4 +91,19 @@ export const sinAhora = (_x: Item): { t: string; d: string; n: NombreIcono } | n
 export const sinLecturas = (_x: Item) => false
 export const estaSinLink = (_s: Sistema) => false
 export const vivaDe = (_c: (number | null)[]): { h: number; v: number | null } | undefined => undefined
+export const AGENDA = true
+export const mesDeHoy = () => 'enero'
+export const tecnicoDeItem = (x: Item): string | null => TECNICOS.find((t) => t.provincias.includes(x.provincia))!.id
+export const suyosDe = (t: string): Item[] => FLOTA.filter((x) => tecnicoDeItem(x) === t)
+export const RINDE_QUE = 'de lo posible, hoy'
+export const sinRinde = (_x: Item, _i: number, _v: number | null | undefined) => 'sin lecturas'
+export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | null => ({ tecnico: 't2', cotizacion: 'c129', rinde: 's25' })[que]
+export const seDeshace = (d: () => void): (() => void) | undefined => d
+export const kmTexto = (km: number | null) => `≈ ${num(km, 0)} km`
+export const recuerda = (_q: Cotizacion, x: Item): string | null => `Recordatorio listo para ${x.cliente}`
+export const ofrecePlan = (x: Item): string | null => `Oferta del Plan Cuidado lista para ${x.nombre}`
+export const abre = (_sistema: string) => {}
+export const llego = (_que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => true
+export const lunes = () => -1
+export const PUEDE = { enviar: true, todasLasSolicitudes: true }
 export const SIN_ITEM = FLOTA[0]!

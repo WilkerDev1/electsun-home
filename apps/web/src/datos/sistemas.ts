@@ -1,9 +1,10 @@
 import type { Api } from '@electsun/contratos'
 import { diaDeHistoria, diaVacio, esperadoDe, valor, ahoraDe, aTramos } from '../fuentes/real/adaptar/dia.ts'
+import { serieHoy, viva as deLista } from '../fuentes/real/adaptar/flota.ts'
 import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeFicha, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
 import { deTs, diaDe, fechaDe, medianoche, msDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, hora, leer, vivas } from '../fuentes/real/tienda.ts'
-import { en, ETA, horaDe, N, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import { en, ETA, horaDe, N, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -36,6 +37,13 @@ export function ultimaDe(id: string): { l: Api.Lectura; vale: boolean } | null {
   const mudo = !!f && (f.sistema.monitoreo?.enLinea === false || f.sistema.situacion.tono === 'sin_datos') && l.ts <= f.ts
   return { l, vale: !mudo && !l.antigua && hora.ms - Date.parse(l.ts) < 15 * 60_000 }
 }
+/** Mientras llega la ficha, lo que la lista ya sabe: así no se enseña «—» en una cifra que está al lado. Nulo si ya hay lectura o si la de la lista es vieja. */
+function semillaDe(id: string): { d: Partial<Dia>; ya: { h: number; pv: number | null; casa: number | null; bateria: null; calle: null; soc: number | null } } | null {
+  if (!UUID.test(id) || fichaDe(id) || vivas.has(id)) return null
+  const f = leer('flota', {}, 60_000), s = f?.sistemas.find((q) => q.id === id); if (!f || !s?.ultimaLectura || s.estado === 'sin_conexion' || s.estado === 'sin_datos' || s.monitoreo?.enLinea === false || hora.ms - Date.parse(s.ultimaLectura) > 15 * 60_000) return null
+  const v = deLista(s); return { ya: { h: hora.h, pv: v.pv, casa: v.casa, bateria: null, calle: null, soc: v.soc }, d: { pv: serieHoy(s, f.ts, hora.zona, hora.h), contador: { sol: v.hoy, casa: null, entregada: null, comprada: null, carga: null, descarga: null, origen: null } } }
+}
+const SEMBRADO = new WeakSet<Dia>()
 /** Hora de hoy hasta la que hay lecturas; 0 si hoy no ha llegado ninguna. */
 export function finDe(id: string, estado: Estado): number {
   if (estado !== 'sindatos') return hora.h
@@ -54,7 +62,10 @@ export function diaDeSistema(id: string, dia = hora.dia): Dia {
   else {
     const f = fichaDe(id), hoy = dia === hora.dia, fecha = fechaDe(dia), h = leer('historia', { id, consulta: { periodo: 'dia', fecha } }, hoy ? 5 * 60_000 : 3_600_000), u = hoy ? ultimaDe(id) : null
     const e = hoy && f ? esperadoDe(fecha, hora.zona, f.sistema.latitud, f.sistema.longitud, leer('pronostico', { id }, 30 * 60_000), valor(f.hoy.esperadoKwh), f.sistema.monitoreo?.origen === 'real') : null
-    d = diaDeHistoria(h, fecha, hora.zona, e, u?.vale ? ahoraDe(u.l, hora.h) : null)
+    const q = hoy && !u ? semillaDe(id) : null
+    d = diaDeHistoria(h, fecha, hora.zona, e, u?.vale ? ahoraDe(u.l, hora.h) : h ? q?.ya ?? null : null)
+    if (q && !h) { d = { ...diaDeHistoria(undefined, fecha, hora.zona, null, q.ya), ...q.d }; d.pv = d.pv.slice(); ponerViva(d.pv, q.ya.h, q.ya.pv) }
+    if (q) SEMBRADO.add(d)
     // Callado, los kWh de hoy siguen siendo los del contador hasta su última lectura.
     if (u && !u.vale) { const t = deTs(u.l.ts, hora.zona); if (t.dia === dia) d.hasta = Math.floor(t.h * 6) }
   }
@@ -69,7 +80,7 @@ export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Mom
   const o = ORIGEN.get(d), fin = o && estado === 'sindatos' ? finDe(o.id, estado) : ahora
   if (h > ahora + 0.09) return { hora: h, pv: en(d.esperado, h), casa: null, bateria: null, calle: null, soc: null, estimado: true, sinLuz: false }
   // Lo de ahora solo lo dice una lectura de ahora: la de hace un rato está en la curva, no en la cifra grande.
-  if (h > fin + 0.09 || (o?.id && o.dia === hora.dia && Math.abs(h - ahora) < 0.02 && !ultimaDe(o.id)?.vale)) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: h === ahora && estado === 'sinluz' }
+  if (h > fin + 0.09 || (o?.id && o.dia === hora.dia && Math.abs(h - ahora) < 0.02 && !ultimaDe(o.id)?.vale && !SEMBRADO.has(d))) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: h === ahora && estado === 'sinluz' }
   // La calle cortada ahora la dice la situación, antes de que el tramo se cierre.
   return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: false, sinLuz: h === ahora ? estado === 'sinluz' : !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))] }
 }

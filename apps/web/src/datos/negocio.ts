@@ -1,14 +1,14 @@
 /**
  * El negocio con los datos del servidor. Las cuentas son las del prototipo; las visitas salen de la agenda de `/flota`.
  * Los días son enteros contados desde hoy: 0 es hoy, −1 ayer. Las horas, decimales y del sistema.
- * Solicitudes, cotizaciones, facturas y contratos llegan con las pantallas del administrador (entrega 2): aquí van vacíos.
+ * Solicitudes, cotizaciones, facturas y contratos se piden solo con la cuenta de administrador: a nadie más se le mandan.
  */
 import type { Api } from '@electsun/contratos'
 import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts'
-import { corta, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { corta, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
-import { alPublicar, caduca, cambiar, hora, mandar, quien } from '../fuentes/real/tienda.ts'
-import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, vivoDe, type Item, type Parada } from './flota.ts'
+import { alPublicar, caduca, cambiar, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
+import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, vivoDe, zonaDe, type Item, type Parada } from './flota.ts'
 
 // ── Fechas ──
 export const fecha = (d: number) => corta(hora.dia + d, partes(hora.dia + d).anio !== partes(hora.dia).anio && d <= -120)
@@ -18,10 +18,13 @@ export const domingo = (d: number) => partes(hora.dia + d).semana === 0
 /** Meses atrás desde este. */
 const mesesAtras = (d: number) => { const a = partes(hora.dia), b = partes(hora.dia + d); return (a.anio - b.anio) * 12 + a.mes - b.mes }
 export const NOMBRE_MES = (k: number) => nombreMes(partes(hora.dia).mes - k)
+/** El lunes de esta semana, contado desde hoy: 0 si hoy es lunes. */
+export const lunes = () => -((partes(hora.dia).semana + 6) % 7) || 0
+const enSemana = (d: number, s: number) => { const l = lunes() + s * 7; return d >= l && d <= l + 5 }
 
 // ── Técnicos ──
 const FORMAS_T = ['galleta9', 'galleta6', 'pentagono', 'gema'] as const
-/** `base` y `provincias`: la API aún no las da. */
+/** `base`: la API aún no la da. `provincias`: las de los sistemas que lleva, la que más tiene primero. */
 export interface Tecnico { id: string; nombre: string; ini: string; zona: string; forma: (typeof FORMAS_T)[number]; base: { lat: number; lon: number } | null; provincias: string[] }
 export const iniciales = (n: string) => n.split(/\s+/).filter((p) => /^[A-ZÁÉÍÓÚÑ]/i.test(p)).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
 /** Los que se conocen: los de la oficina o, para un técnico, quienes salen en su agenda. */
@@ -42,9 +45,9 @@ export const estadoVisita = (v: Visita, _ahora: number): EstadoVisita => (v.canc
 export const activas = (L: Visita[]) => L.filter((v) => !v.cancelada)
 export const deTecnico = (L: Visita[], t: string, d: number) => activas(L).filter((v) => v.tecnico === t && v.dia === d).sort((a, b) => a.hora - b.hora)
 /** Horas puestas en una semana. `s`: 0 es esta, 1 la que viene. */
-export const horasDe = (L: Visita[], t: string, s = 0) => activas(L).filter((v) => v.tecnico === t && v.dia >= -1 + s * 7 && v.dia <= 4 + s * 7).reduce((a, v) => a + v.dura, 0)
-/** Horas de carretera de una semana, a 45 km/h. Estimadas: no hay servicio de rutas. */
-export const caminoDe = (L: Visita[], t: string, s = 0) => activas(L).filter((v) => v.tecnico === t && v.dia >= -1 + s * 7 && v.dia <= 4 + s * 7).reduce((a, v) => a + (kmHasta(L, v).km ?? 0) / 45, 0)
+export const horasDe = (L: Visita[], t: string, s = 0) => activas(L).filter((v) => v.tecnico === t && enSemana(v.dia, s)).reduce((a, v) => a + v.dura, 0)
+/** Horas de carretera de una semana, a 45 km/h. Estimadas: no hay servicio de rutas. `NaN` si no se sabe la distancia de ninguna. */
+export const caminoDe = (L: Visita[], t: string, s = 0) => activas(L).filter((v) => v.tecnico === t && enSemana(v.dia, s)).map((v) => kmHasta(L, v).km).reduce((a: number, km, _i, K) => (K.every((q) => q === null) ? NaN : a + (km ?? 0) / 45), 0)
 const MEDIA = 0.5
 const libre = (O: { hora: number; dura: number }[], h: number, dura: number) => O.every((v) => h + dura <= v.hora + 1e-6 || h >= v.hora + v.dura - 1e-6)
 /**
@@ -74,25 +77,26 @@ export function huecosPara(L: Visita[], sistema: string, dura: number, ahora: nu
 
 // ── Solicitudes ──
 export type TipoSolicitud = 'problema' | 'revision' | 'mantenimiento' | 'expansion' | 'garantia' | 'otro'
-export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando a las 11:36 de hoy. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string }
+export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string }
 export const NOMBRE_SOLICITUD: Record<TipoSolicitud, string> = { problema: 'Problema', revision: 'Revisión', mantenimiento: 'Mantenimiento', expansion: 'Ampliación', garantia: 'Garantía', otro: 'Otro' }
 export const llevaEsperando = (q: Solicitud, _ahora: number) => Math.max(0.1, q.espera)
 export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 1, mantenimiento: 2, expansion: 1.5, garantia: 1, otro: 1 }
 
 // ── Cotizaciones ──
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
+export type Moneda = 'DOP' | 'USD'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number }
+export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string }
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
 export const subtotalDe = (L: Linea[]) => redondo(L.reduce((a, l) => a + l.cantidad * l.precio, 0)), impuestoDe = (L: Linea[]) => redondo(subtotalDe(L) * ITBIS), totalDe = (L: Linea[]) => redondo(subtotalDe(L) + impuestoDe(L))
 export const NOMBRE_COTIZACION: Record<EstadoCotizacion, string> = { borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida' }
 
 // ── Contratos ──
-export interface Contrato { sistema: string; nombre: string; /** Días hasta que vence; negativo si ya venció. */ vence: number; /** RD$ al mes, con ITBIS. */ cuota: number }
+export interface Contrato { sistema: string; nombre: string; /** Días hasta que vence; negativo si ya venció. */ vence: number; /** Al mes, con ITBIS. `NaN`: la API aún no la da. */ cuota: number; moneda?: Moneda }
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null }
+export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 export const TRAMOS = [{ id: 'nueva', nombre: '30 días o menos', hasta: 30 }, { id: 'mes', nombre: '31 a 60', hasta: 60 }, { id: 'dos', nombre: 'más de 60', hasta: 1e9 }] as const
 export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.hasta)
@@ -102,8 +106,29 @@ export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null)
 export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total, 0)
 
 // ── Rendimiento de la flota ──
-/** El rendimiento día a día de cada sistema llega con la entrega 2; de momento, solo el de la semana. */
-export const rindeDe = (x: Item, ahora: number): (number | null)[] => [...Array<null>(14).fill(null), vivoDe(x, ahora).rinde]
+const medido = new Map<string, { clave: string; r: (number | null)[] }>()
+/** Los últimos 14 días y hoy, contra un día normal de esa época. Nulo: ese día no hubo lecturas; `NaN`: aún no ha llegado, o hoy no se puede decir (`sinRinde`). Se pide solo para quien mira la matriz. */
+export function rindeDe(x: Item, _ahora: number): (number | null)[] {
+  const D = Array.from({ length: 15 }, (_, i) => hora.dia - 14 + i), M = [...new Set(D.slice(0, 14).map((d) => fechaDe(d).slice(0, 7)))].map((m) => ({ m, q: leer('rendimiento', { id: x.id, consulta: { periodo: 'mes', fecha: `${m}-01` } }, 6 * 3_600_000) })), hoy = rindeHoy(x), clave = `${hora.dia}|${hoy}|${M.map(({ q }) => q?.puntos.length ?? '-')}`, ya = medido.get(x.id)
+  if (ya?.clave === clave) return ya.r
+  const falta = new Set(M.filter(({ m, q }) => !q && !falloDe('rendimiento', { id: x.id, consulta: { periodo: 'mes', fecha: `${m}-01` } })).map(({ m }) => m)), P = new Map(M.flatMap(({ q }) => q?.puntos ?? []).map((p) => [p.fecha, p])), r = D.map((d, i) => { if (i === 14) return hoy; if (falta.has(fechaDe(d).slice(0, 7))) return NaN; const p = P.get(fechaDe(d)); return !p || p.kwh === null || !p.esperadoKwh ? null : p.kwh / p.esperadoKwh })
+  medido.set(x.id, { clave, r }); return r
+}
+/** Lo de hoy hasta ahora, solo con las medias horas que tienen lectura. A primera hora aún no dice nada. */
+export function rindeHoy(x: Item): number | null {
+  const q = DATOS?.sistemas.find((s) => s.id === x.id), D = q?.dia; if (!D || !hayLectura(D)) return null
+  if (llenoDe(q)) return NaN
+  let a = 0, b = 0, todo = 0; D.esperadoKw.forEach((e, i) => { const v = D.pvKw[i]; todo += e ?? 0; if (e !== null && v !== null && v !== undefined) { a += v; b += e } }); return todo > 0 && b > todo * 0.12 ? a / b : NaN
+}
+const hayLectura = (D: { pvKw: readonly (number | null)[] }) => D.pvKw.some((v) => v !== null)
+/** Un aislado con la batería llena no tiene dónde meter la energía: no rinde menos. */
+const llenoDe = (q: Api.SistemaFlota) => q.tipo === 'aislado' && (q.socPct.valor ?? 0) > 95
+/** Lo que se lee en una celda sin porcentaje. `i`: 14 es hoy. */
+export function sinRinde(x: Item, i: number, v: number | null | undefined): string {
+  if (v === null || v === undefined) return 'sin lecturas'
+  const q = DATOS?.sistemas.find((s) => s.id === x.id); return i < 14 ? 'cargando' : q && llenoDe(q) ? 'batería llena' : 'aún es temprano'
+}
+/** Lo que faltó hoy no se sabe: lo esperado es un día normal, y un día nublado no es una falla. */
 export const perdidoHoy = (_x: Item, _ahora: number) => 0
 
 // ── Estado y lo que se puede hacer ──
@@ -114,14 +139,49 @@ export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 /** Las puestas desde aquí, para señalarlas. */
 const puestas = new Set<string>()
-const deApi = (f: Api.Flota): Visita[] => citasDe(f.agenda, hora.zona, hora.dia).map((c) => ({ id: c.v.id, sistema: c.v.sistemaId, tecnico: c.v.tecnicoId ?? '', dia: c.dia - hora.dia, hora: c.hora, dura: c.dura ?? DURA, tipo: TIPO[c.v.tipo], motivo: c.v.motivo ?? (c.v.tipo === 'preventiva' ? MANT : TIPO[c.v.tipo]), estado: c.enCurso ? 'en_curso' : c.hecha ? 'cerrada' : 'programada', nueva: puestas.has(c.v.id) || undefined }))
-let de: unknown = null, delDia = -1
+const deApi = (f: Api.Flota): Visita[] => citasDe(visitasDe(f), zonaDe, hora.dia).map((c) => ({ id: c.v.id, sistema: c.v.sistemaId, tecnico: c.v.tecnicoId ?? '', dia: c.dia - hora.dia, hora: c.hora, dura: c.dura ?? DURA, tipo: TIPO[c.v.tipo], motivo: c.v.motivo ?? (c.v.tipo === 'preventiva' ? MANT : TIPO[c.v.tipo]), estado: c.enCurso ? 'en_curso' : c.hecha ? 'cerrada' : 'programada', nueva: puestas.has(c.v.id) || undefined }))
+let de: unknown[] = []
+const admin = () => quien.yo?.rol === 'administrador', dias = (ts: string, id: string) => deTs(ts, zonaDe(id)).dia - hora.dia, enDia = (d: string) => diaDe(d) - hora.dia
+/** Los sistemas de los que se piden las líneas y los conceptos: los que se han abierto. */
+const abiertos = new Set<string>()
+/** Se está mirando algo de este sistema: hacen falta sus líneas y el teléfono. */
+export const abre = (sistema: string) => { if (admin() && sistema) abiertos.add(sistema) }
+/** Una lista entera, página a página. Nulo hasta que llegue la primera. */
+function entera<F>(pagina: (n: number) => { filas: F[]; totalFilas: number } | undefined): F[] | null {
+  const a = pagina(1); if (!a) return null
+  const L = [...a.filas]; for (let n = 2; n <= Math.min(20, Math.ceil(a.totalFilas / 200)); n++) L.push(...(pagina(n)?.filas ?? [])); return L
+}
+const CADA = 5 * 60_000
+const cotizacionesDe = (): Cotizacion[] => (entera((pagina) => leer('listaCotizaciones', { consulta: { pagina, porPagina: 200 } }, CADA)) ?? []).map((c) => {
+  const d = abiertos.has(c.sistemaId) ? leer('cotizaciones', { id: c.sistemaId }, CADA)?.find((q) => q.id === c.id) : undefined
+  return { id: c.id, numero: c.numero, sistema: c.sistemaId, motivo: c.motivo ?? '', estado: c.estado, enviada: d?.enviada ? dias(d.enviada, c.sistemaId) : null, vence: enDia(c.vence), lineas: d?.lineas ?? [], total: c.total, subtotal: d?.subtotal, impuesto: d?.impuesto, visita: d?.visita?.id, dura: DURA, moneda: c.moneda, entera: !!d, hallazgo: d?.hallazgoId ?? undefined }
+})
+/** Las que cubre el contrato no se cobran: no son dinero. */
+const facturasDe = (): Factura[] => (entera((pagina) => leer('listaFacturas', { consulta: { pagina, porPagina: 200 } }, CADA)) ?? []).filter((f) => f.estado !== 'cubierta').map((f) => {
+  const d = abiertos.has(f.sistemaId) ? leer('facturas', { id: f.sistemaId }, CADA)?.find((q) => q.id === f.id) : undefined
+  return { id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: !d?.lineas.length ? '' : d.lineas.length === 1 ? d.lineas[0]!.concepto : `${d.lineas[0]!.concepto} y ${d.lineas.length - 1} más`, total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda }
+}).sort((a, b) => a.emitida - b.emitida)
+/** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. */
+const contratosDe = (f: Api.Flota): Contrato[] => f.sistemas.flatMap((s) => { const c = leer('sistema', { id: s.id }, 3_600_000)?.contrato; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: NaN }] : [] })
+const solicitudesDe = (f: Api.Flota): Solicitud[] => (f.solicitudes ?? []).map(({ sistemaId, solicitud: q }) => ({ id: q.id, sistema: sistemaId, tipo: q.tipo, detalle: q.detalle || NOMBRE_SOLICITUD[q.tipo], espera: Math.floor((hora.ms - Date.parse(q.creada)) / 6e4) / 60, estado: q.estado, visita: q.visitaId ?? undefined, nota: q.nota ?? undefined }))
+/** ¿Llegó ya esta lista? Mientras no, una vacía no quiere decir «ninguna». */
+export const llego = (que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => { const p = { consulta: { pagina: 1, porPagina: 200 } }; return que === 'cotizaciones' ? !!leer('listaCotizaciones', p, CADA) : que === 'facturas' ? !!leer('listaFacturas', p, CADA) : que === 'solicitudes' ? !!DATOS : !!DATOS && DATOS.sistemas.every((s) => leer('sistema', { id: s.id }, 3_600_000)) }
+const mismo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 alPublicar(() => {
-  if (de === DATOS && delDia === hora.dia) return
-  de = DATOS; delDia = hora.dia
-  const T = new Map<string, string>(); if (quien.yo?.rol === 'tecnico') T.set(quien.yo.id, quien.yo.nombre); for (const t of DATOS?.tecnicos ?? []) T.set(t.id, t.nombre); for (const v of DATOS?.agenda ?? []) if (v.tecnicoId && v.tecnico) T.set(v.tecnicoId, v.tecnico)
-  TECNICOS = [...T].map(([id, nombre], i) => ({ id, nombre, ini: iniciales(nombre), zona: '', forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias: [] }))
-  E = { ...inicial(), visitas: DATOS ? deApi(DATOS) : [] }; oyen.forEach((f) => f())
+  const f = DATOS, soy = admin(); if (!soy) abiertos.clear()
+  const gente = soy ? leer('tecnicos', {}, CADA) : undefined
+  if (de[0] !== f || de[1] !== hora.dia || de[2] !== gente || de[3] !== quien.yo) {
+    de = [f, hora.dia, gente, quien.yo]
+    const T = new Map<string, string>(); if (quien.yo?.rol === 'tecnico') T.set(quien.yo.id, quien.yo.nombre); for (const t of gente ?? f?.tecnicos ?? []) T.set(t.id, t.nombre); for (const v of f?.agenda ?? []) if (v.tecnicoId && v.tecnico && !T.has(v.tecnicoId)) T.set(v.tecnicoId, v.tecnico)
+    TECNICOS = [...T].map(([id, nombre], i) => {
+      const n = new Map<string, number>(); for (const s of f?.sistemas ?? []) if (s.tecnico?.id === id && s.provincia) n.set(s.provincia, (n.get(s.provincia) ?? 0) + 1)
+      const provincias = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([p]) => p); return { id, nombre, ini: iniciales(nombre), zona: provincias.slice(0, 2).join(' y '), forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias }
+    })
+  }
+  const N: Negocio = { visitas: f ? deApi(f) : [], ...(f && soy ? { solicitudes: solicitudesDe(f), cotizaciones: cotizacionesDe(), facturas: facturasDe(), contratos: contratosDe(f) } : { solicitudes: [], cotizaciones: [], facturas: [], contratos: [] }) }
+  // Lo que no cambió conserva su identidad: así no se repinta todo en cada latido.
+  let cambio = false; const n = { ...E }; for (const k of Object.keys(N) as (keyof Negocio)[]) if (!mismo(N[k], E[k])) { (n as Record<string, unknown>)[k] = N[k]; cambio = true }
+  if (cambio) { E = n; oyen.forEach((g) => g()) }
 })
 /** Lo que no entró en el servidor, para decirlo. */
 let queja: (t: string) => void = () => {}
@@ -129,16 +189,48 @@ export const alFallar = (f: (t: string) => void) => { queja = f }
 /** Lo que hay que decir desde fuera de una pantalla. */
 export const decir = (t: string) => queja(t)
 const falla = (e: unknown) => queja(e instanceof Error ? e.message : 'No se pudo guardar.')
-/** Mover, cancelar, confirmar, cobrar y cotizar: entrega 2. Nulo es «no se pudo». */
-export function mover(_id: string, _a: { tecnico: string; dia: number; hora: number }, _ahora: number): { hora: number; deshacer: () => void } | null { return null }
-export function cancelar(_id: string, _motivo: string, _ahora: number): (() => void) | null { return null }
-const nada = () => {}
-export const confirmar = (_id: string) => nada, atender = (_id: string, _nota: string) => nada, renovar = (_sistema: string) => nada
-export const pagar = (_id: string, _dia: number, _forma: Forma): (() => void) | null => null, enviar = (_id: string): (() => void) | null => null, reinicia = () => nada
+/** Lo que el servidor aún no sabe deshacer. Quien lo recibe no ofrece «Deshacer». */
+export const fijo = () => {}
+/** Lo que esta entrega de la API sabe hacer. */
+export const PUEDE = { enviar: false, todasLasSolicitudes: false }
+const manda = (p: Promise<unknown>, atras: () => void, listo: () => void) => void p.then(listo, (e: unknown) => { atras(); falla(e); listo() })
+const conVisita = (id: string, f: (v: Api.VisitaResumen) => Api.VisitaResumen | null) => cambiar('flota', {}, (F) => ({ ...F, agenda: F.agenda.flatMap((v) => { if (v.id !== id) return [v]; const n = f(v); return n ? [n] : [] }) }))
+/** Mueve una visita que no ha empezado. Nulo es «no cabe» o «ya no se puede». */
+export function mover(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number): { hora: number; deshacer: () => void } | null {
+  const v = E.visitas.find((q) => q.id === id); if (!v || estadoVisita(v, ahora) !== 'programada') return null
+  const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, v.dura, ahora, id); if (h === null) return null
+  const pon = (q: { tecnico: string; dia: number; hora: number }) => {
+    const otro = q.tecnico !== E.visitas.find((x) => x.id === id)?.tecnico, programada = new Date(msDe(hora.dia + q.dia, q.hora, zonaDe(v.sistema))).toISOString(), atras = conVisita(id, (x) => ({ ...x, programada, tecnicoId: q.tecnico || null, tecnico: q.tecnico ? tecnico(q.tecnico).nombre : null }))
+    manda(mandar('moverVisita', { id, entrada: { programada, ...(otro ? { tecnicoId: q.tecnico || null } : {}) } }), atras, () => { caduca('flota'); caduca('fichaSistema', v.sistema) })
+  }
+  pon({ ...a, hora: h }); return { hora: h, deshacer: () => pon(v) }
+}
+export function cancelar(id: string, motivo: string, ahora: number): (() => void) | null {
+  const v = E.visitas.find((q) => q.id === id); if (!v || motivo.trim().length < 3 || estadoVisita(v, ahora) !== 'programada') return null
+  manda(mandar('cancelarVisita', { id, entrada: { motivo: motivo.trim() } }), conVisita(id, () => null), () => { caduca('flota'); caduca('fichaSistema', v.sistema) }); return fijo
+}
+/** La API no guarda si el cliente dijo que sí: ninguna visita sale «por confirmar». */
+export const confirmar = (_id: string): (() => void) => fijo
+export function atender(id: string, nota: string): () => void {
+  manda(mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} }), cambiar('flota', {}, (F) => ({ ...F, solicitudes: F.solicitudes?.filter((q) => q.solicitud.id !== id) ?? null })), () => { caduca('flota'); caduca('solicitudes') }); return fijo
+}
+/** Un año más desde que vence, o desde hoy si ya venció. */
+export function renovar(sistema: string): () => void {
+  const c = leer('sistema', { id: sistema }, 3_600_000)?.contrato; if (!c) return fijo
+  const { visitas: _v, ...antes } = c, d = Math.max(hora.dia, diaDe(c.vence)), p = partes(d), vence = fechaDe(Math.round(Date.UTC(p.anio + 1, p.mes, p.n) / 864e5))
+  const pon = (contrato: typeof antes) => manda(mandar('editarContrato', { id: sistema, entrada: { contrato } }), cambiar('sistema', { id: sistema }, (s) => ({ ...s, contrato: { ...contrato, visitas: c.visitas } })), () => { caduca('sistema', sistema); caduca('flota'); caduca('fichaSistema', sistema) })
+  pon({ ...antes, ...(antes.desde ? { desde: fechaDe(d) } : {}), vence }); return () => pon(antes)
+}
+export function pagar(id: string, dia: number, forma: Forma): (() => void) | null {
+  const f = E.facturas.find((q) => q.id === id); if (!f || f.pagada !== null || dia > 0 || dia < f.emitida) return null
+  const fecha = fechaDe(hora.dia + dia), marca = [...Array(20).keys()].map((n) => cambiar('listaFacturas', { consulta: { pagina: n + 1, porPagina: 200 } }, (L) => ({ ...L, filas: L.filas.map((q) => (q.id === id ? { ...q, estado: 'pagada' as const, pagada: fecha, formaPago: forma } : q)) })))
+  manda(mandar('pagarFactura', { id, entrada: { fecha, forma } }), () => marca.reverse().forEach((g) => g()), () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') }); return fijo
+}
+export const enviar = (_id: string): (() => void) | null => null, reinicia = () => {}
 /** Lo que espera fecha: solicitudes y cotizaciones aceptadas que aún no tienen visita. */
 export interface PorAgendar { id: string; de: 'solicitud' | 'cotizacion'; sistema: string; motivo: string; dura: number; tipo: TipoVisita }
 export const porAgendar = (S: Negocio): PorAgendar[] => [
-  ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && !vigente(S, c.visita)).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
+  ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && c.entera && !c.visita).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
   ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, motivo: NOMBRE_SOLICITUD[q.tipo], dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
 ]
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
@@ -153,12 +245,12 @@ const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id 
 export function agendar(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
   const q = cosaDe(E, id), f = DATOS; if (!q || !f) return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
-  const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, hora.zona)).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' ? alertaDe(f, q.sistema)?.id : undefined
-  const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: null, hallazgoId: null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
+  const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, zonaDe(q.sistema))).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' && q.de === 'sistema' ? alertaDe(f, q.sistema)?.id : undefined, solicitudId = q.de === 'solicitud' ? id : undefined, hallazgoId = q.de === 'cotizacion' ? E.cotizaciones.find((c) => c.id === id)?.hallazgo : undefined
+  const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: solicitudId ?? null, hallazgoId: hallazgoId ?? null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
   puestas.add(provisional)
-  const atras = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v] })), al = () => { caduca('flota'); caduca('fichaSistema', q.sistema) }
+  const atras = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v], solicitudes: F.solicitudes?.filter((s) => s.solicitud.id !== solicitudId) ?? null })), al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema) }
   // Con la cuenta de administrador se elige quién va; un técnico solo se la pone a sí mismo.
-  const va = mandar('crearVisita', { id: q.sistema, entrada: { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, tecnicoId: quien.yo?.rol === 'administrador' ? a.tecnico || undefined : undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
+  const va = mandar('crearVisita', { id: q.sistema, entrada: { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: quien.yo?.rol === 'administrador' ? a.tecnico || undefined : undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
   return { hora: h, visita: provisional, deshacer: () => { atras(); void va.then((r) => r && mandar('cancelarVisita', { id: r.id, entrada: { motivo: 'Se deshizo al agendarla' } })).catch(falla).finally(al) } }
 }
 /** Cuándo le toca el mantenimiento, en días. */

@@ -1,10 +1,12 @@
 import { useMemo, type ReactNode } from 'react'
 import { usar } from '../contexto'
+import { tituloDia } from '../datos/app.ts'
 import { Panel } from '../panel/Panel'
 import type { Puesta } from '../panel/rejilla.ts'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { Escritorio } from '../ui/Escritorio'
 import { CeldaCargaEquipo, CeldaCobros, CeldaContratos, CeldaCotizado, CeldaDinero, CeldaRinde, CeldaSolicitudes, EquipoHoy } from './admin/piezas'
+import { verVisita } from './admin/comun'
 import { useOperacion } from './TecnicoEscritorio'
 
 const B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, N = 'Negocio', E = 'Equipo', F = 'Flota'
@@ -12,7 +14,7 @@ const B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</di
 function useTarjetas() {
   const c = usar(), { ir, tocarSistema, panel } = c, { tarjetas: O, doblada } = useOperacion(false), va = (id: string) => (de?: string) => ir({ id, de })
   const mias = useMemo<Tarjeta[]>(() => [
-    { id: 'equipo', nombre: 'El equipo', n: 'personas', grupo: E, tallas: [{ w: 13, h: 6 }, { w: 16, h: 6 }, { w: 24, h: 6 }], pinta: () => B(<EquipoHoy abrir={va('agenda')} />) },
+    { id: 'equipo', nombre: 'El equipo', n: 'personas', grupo: E, tallas: [{ w: 13, h: 6 }, { w: 16, h: 6 }, { w: 24, h: 6 }], pinta: () => B(<EquipoHoy abrir={(id) => verVisita(c, id)} />) },
     { id: 'dinero', nombre: 'Dinero', n: 'billete', grupo: N, tallas: [{ w: 8, h: 6 }, { w: 11, h: 6 }], pinta: () => B(<CeldaDinero al={(q) => ir({ id: q })} />, 'ad-din-b') },
     { id: 'solicitudes', nombre: 'Solicitudes', n: 'ayuda', grupo: N, tallas: [{ w: 7, h: 6 }, { w: 9, h: 6 }], pinta: () => B(<CeldaSolicitudes abrir={va('solicitudes')} />, 'rueda-v') },
     { id: 'cotizado', nombre: 'Cotizaciones', n: 'factura', grupo: N, tallas: [{ w: 7, h: 6 }, { w: 10, h: 6 }], pinta: () => B(<CeldaCotizado abrir={va('cotizaciones')} />) },
@@ -26,5 +28,5 @@ function useTarjetas() {
 const FABRICA: Puesta[] = [['equipo', 1], ['dinero', 0], ['mapa', 0], ['solicitudes', 0], ['cotizado', 0], ['necesitan', 1], ['rinde', 1], ['contratos', 0], ['tabla', 1], ['cobros', 0], ['links', 0], ['cargaeq', 1], ['flota', 1], ['actividad', 1], ['vence', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 export function AdminEscritorio() {
   const { tarjetas, doblada } = useTarjetas(), P = usePanel(tarjetas, FABRICA)
-  return <Escritorio titulo="Martes 12 de enero" panel={P}><div className="tablero-p"><Panel p={P} dobla={doblada ? 'ficha' : undefined} /></div></Escritorio>
+  return <Escritorio titulo={tituloDia(true)} panel={P}><div className="tablero-p"><Panel p={P} dobla={doblada ? 'ficha' : undefined} /></div></Escritorio>
 }

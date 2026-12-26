@@ -1,0 +1,101 @@
+/** La oficina: lo que ve el administrador, lo que se manda al servidor y lo que nadie más recibe. */
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Api, type NombreApi } from '@electsun/contratos'
+import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
+import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
+import { abre, agendar, alFallar, atender, cancelar, caminoDe, enviar, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
+import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
+import { diaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
+import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
+import { arrancar, hora, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
+
+const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
+const F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
+type Pedido = { n: NombreApi; id?: string; entrada?: unknown }
+const pedidos: Pedido[] = []; let falla: ErrorDatos | null = null
+const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada }); return p.entrada === undefined ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve({ id: '00000000-0000-4000-8000-0000000000aa' }) }, escuchar: () => () => {} } as unknown as Fuente
+const manda = () => pedidos.filter((p) => p.entrada !== undefined), un = () => new Promise((ok) => setTimeout(ok, 0))
+const ROL = { administrador: 'admin', tecnico: 'tecnico', cliente: 'cliente' } as const
+function entra(rol: keyof typeof ROL, cambia: (f: Api.Flota) => Api.Flota = (f) => f) {
+  pedidos.length = 0; falla = null; const f = cambia(Api.Flota.parse(J(`${ROL[rol]}-flota`))), yo = rol === 'tecnico' ? F0.tecnicos!.find((t) => t.sistemas === 8)!.id : '00000000-0000-4000-8000-000000000001'
+  arrancar(fuente, { id: yo, nombre: 'Persona', correo: 'p@example.com', rol }); poner('flota', {}, f)
+  if (rol === 'administrador') { poner('listaCotizaciones', LISTA, J('admin-cotizaciones')); poner('listaFacturas', LISTA, J('admin-facturas')); poner('tecnicos', {}, J('admin-tecnicos')); for (const s of f.sistemas) poner('sistema', { id: s.id }, { ...S0, id: s.id, contrato: s.id === NACO ? S0.contrato : null }) }
+  ponerAhora(Date.parse(f.ts) + 1000)
+}
+afterEach(parar)
+
+describe('cada papel, lo suyo', () => {
+  it('el administrador tiene su dinero, sus contratos y su gente', () => { entra('administrador'); const E = lee(); expect([E.solicitudes.length, E.cotizaciones.length, E.facturas.length, E.contratos.length]).toEqual([2, 4, 2, 1]); expect(TECNICOS.map((t) => t.nombre).sort()).toEqual(['Daniela Demo', 'Rafael Demo']) })
+  it.each(['tecnico', 'cliente'] as const)('%s: ni se le enseña ni se pide nada de la oficina', async (rol) => {
+    entra(rol); await un(); const E = lee(); expect([E.solicitudes, E.cotizaciones, E.facturas, E.contratos]).toEqual([[], [], [], []])
+    for (const x of FLOTA) { abre(x.id); vivoDe(x, 0) } ponerAhora(hora.ms + 1000); await un()
+    expect(pedidos.map((p) => p.n).filter((n) => /cotizacion|factura|cliente|tecnicos|contrato|dinero/i.test(n))).toEqual([])
+  })
+  it('lo que se le manda al técnico no trae ningún importe, ni al cliente la gente de Electsun', () => {
+    const busca = (x: unknown, k: RegExp, r: string[] = [], en = ''): string[] => { if (Array.isArray(x)) x.forEach((v) => busca(v, k, r, en)); else if (x && typeof x === 'object') for (const [q, v] of Object.entries(x)) { if (k.test(q) && v !== null && !(Array.isArray(v) && !v.length)) r.push(`${en}.${q}`); busca(v, k, r, `${en}.${q}`) } return [...new Set(r)] }
+    const t = J('tecnico-flota'), c = J('cliente-flota'); expect(busca(t, /^(total|subtotal|precio|importe|cuota|costo.*|tarifa.*|moneda|facturas)$/)).toEqual([]); expect(c.tecnicos).toBeNull(); expect(c.sistemas).toHaveLength(1); expect(c.facturas?.every((f: { sistemaId: string }) => f.sistemaId === c.sistemas[0].id) ?? true).toBe(true)
+  })
+  it('al salir uno y entrar otro no queda nada del primero', () => { entra('administrador'); expect(lee().facturas.length).toBeGreaterThan(0); entra('tecnico'); expect(lee().facturas).toEqual([]); expect(TECNICOS.map((t) => t.id)).not.toContain(F0.tecnicos!.find((t) => t.sistemas === 4)!.id) })
+})
+
+describe('lo que aún no ha llegado no es cero', () => {
+  it('sin las listas, no se sabe', () => { pedidos.length = 0; arrancar(fuente, { id: '00000000-0000-4000-8000-000000000001', nombre: 'P', correo: 'p@example.com', rol: 'administrador' }); expect(['facturas', 'cotizaciones', 'contratos', 'solicitudes'].map((q) => llego(q as 'facturas'))).toEqual([false, false, false, false]); expect(elegidoDe('cotizacion')).toBeNull() })
+  it('un mes sin cobros sí es cero, y la cuota que nadie ha dicho no', () => { entra('administrador'); expect(mesesDinero(lee().facturas).at(-1)!.cobrado).toBe(0); expect(lee().contratos[0]!.cuota).toBeNaN() })
+  it('la factura que cubre el contrato no es dinero: ni se debe ni se cobró', () => { entra('administrador'); expect(lee().facturas.map((f) => f.numero)).not.toContain('FAC-DEMO-0001'); expect(porCobrar(lee().facturas).map((f) => f.total)).toEqual([10030]) })
+  it('el rendimiento de un día sin pedir es «cargando»; sin lecturas, un hueco; con ellas, contra un día normal', () => {
+    entra('administrador'); const x = FLOTA.find((q) => q.id === NACO)!; expect(rindeDe(x, 0).slice(0, 14).every((v) => Number.isNaN(v))).toBe(true)
+    const R = Api.Rendimiento.parse(J('admin-naco-rendimiento')); poner('rendimiento', { id: NACO, consulta: { periodo: 'mes', fecha: '2026-12-01' } }, { ...R, puntos: R.puntos.map((p) => (p.fecha === '2026-12-20' ? { ...p, kwh: null } : p)) }); ponerAhora(hora.ms + 1000)
+    const r = rindeDe(x, 0), p = R.puntos.find((q) => q.fecha === '2026-12-23')!; expect(r).toHaveLength(15); expect(r[14 - 6]).toBeNull(); expect(r[14 - 3]).toBeCloseTo(p.kwh! / p.esperadoKwh!); expect(r[14]).toBe(rindeHoy(x))
+  })
+  it('lo de hoy solo cuenta las medias horas leídas, y un aislado con la batería llena no rinde menos', () => {
+    entra('administrador', (f) => ({ ...f, sistemas: f.sistemas.map((s) => (s.id === NACO ? { ...s, dia: { esperadoKw: Array<number>(48).fill(1), pvKw: Array.from({ length: 48 }, (_, i) => (i < 20 ? 0.5 : null)) } } : s)) })); expect(rindeHoy(FLOTA.find((q) => q.id === NACO)!)).toBe(0.5); const a = FLOTA.find((q) => q.tipo === 'aislado')!; expect(rindeHoy(a)).toBeNaN(); expect(sinRinde(a, 14, NaN)).toBe('batería llena'); expect(sinRinde(a, 3, NaN)).toBe('cargando')
+  })
+  it('temprano no es «sin lecturas»: eso es no haber leído nada hoy', () => {
+    const con = (pvKw: (number | null)[]) => { entra('administrador', (f) => ({ ...f, sistemas: f.sistemas.map((s) => (s.id === NACO ? { ...s, dia: { esperadoKw: Array<number>(48).fill(1), pvKw } } : s)) })); const x = FLOTA.find((q) => q.id === NACO)!, v = rindeHoy(x); return [v, sinRinde(x, 14, v)] }
+    expect(con(Array.from({ length: 48 }, (_, i) => (i < 3 ? 0 : null)))).toEqual([NaN, 'aún es temprano']); expect(con(Array(48).fill(null))).toEqual([null, 'sin lecturas'])
+  })
+  it('mientras llega la ficha, las cifras son las de la lista; si son viejas o el Link calló, no', () => {
+    const mira = (cambia: (s: Api.SistemaFlota) => Api.SistemaFlota) => { entra('administrador', (f) => ({ ...f, sistemas: f.sistemas.map((s) => (s.id === NACO ? cambia({ ...s, ultimaLectura: f.ts }) : s)) })); const x = FLOTA.find((q) => q.id === NACO)!, d = diaDeSistema(x.id); return { x, d, v: vivoDe(x, 0), m: momentoDe(d, hora.h, hora.h, 'normal') } }
+    const a = mira((s) => s); expect(a.v.pv).toBeGreaterThan(0); expect(a.m).toMatchObject({ pv: a.v.pv, casa: a.v.casa, soc: a.v.soc, bateria: null, calle: null }); expect(a.d.contador?.sol).toBe(a.v.hoy)
+    for (const b of [mira((s) => ({ ...s, ultimaLectura: '2026-12-01T12:00:00.000Z' })), mira((s) => ({ ...s, estado: 'sin_conexion' })), mira((s) => ({ ...s, monitoreo: { ...s.monitoreo!, enLinea: false } }))]) expect(b.m).toMatchObject({ pv: null, casa: null, soc: null })
+  })
+  it('«aún sin conectar» es de quien nunca ha leído, no de quien calló hoy', () => {
+    const dice = (ultimaLectura: string | null) => { entra('administrador', (f) => ({ ...f, alertas: f.alertas.filter((q) => q.sistemaId !== NACO), sistemas: f.sistemas.map((s) => (s.id === NACO ? { ...s, estado: 'sin_datos', ultimaLectura } : s)) })); return FLOTA.find((q) => q.id === NACO)!.asunto }
+    expect(dice(null)).toBe('Aún sin conectar'); expect(dice(F0.ts)).toBe('Sin conexión')
+  })
+  it('el Link por la red del teléfono se dice', () => { entra('administrador', (f) => ({ ...f, sistemas: f.sistemas.map((s) => (s.id === NACO ? { ...s, monitoreo: { ...s.monitoreo!, enLinea: true, salida: 'movil' } } : s)) })); expect(linkDeItem(FLOTA.find((q) => q.id === NACO)!).via).toBe('LTE') })
+  it('sin saber de dónde sale un técnico no se inventa la distancia', () => { entra('administrador'); const L = lee().visitas, v = L.find((q) => q.dia === 0)!; expect(horasDe(L, v.tecnico)).toBeGreaterThan(0); expect(caminoDe(L, v.tecnico)).toBeNaN(); expect(caminoDe([], v.tecnico)).toBe(0); expect(kmTexto(null)).toBe('') })
+})
+
+describe('la flota entera', () => {
+  it('se compara con lo esperado de los que hablan', () => { entra('administrador'); const T = totalFlota(hora.h), k = Math.floor(hora.h * 2) - 2, D = F0.dia!; expect(T.ahora).toBeCloseTo(F0.resumen.produccionW.valor! / 1000); expect(T.gasta).toBeCloseTo(F0.resumen.consumoW!.valor! / 1000); expect(T.capacidad).toBe(F0.resumen.capacidadLeidaKwh); expect(T.esperado[Math.round((k + 0.5) * 3)]!).toBeLessThan(D.esperadoKw[k]!); expect(T.pv.slice(Math.ceil(hora.h * 6) + 1).every((v) => v === null)).toBe(true); expect(T.esperado[140]).toBe(0) })
+  it('la señal y la vía de cada Link salen de la lista, sin abrir ninguna ficha', async () => { entra('administrador'); await un(); for (const x of FLOTA) { const q = F0.sistemas.find((s) => s.id === x.id)!, k = linkDeItem(x); expect(k.enLinea).toBe(q.monitoreo?.enLinea ?? false); expect(k.dbm).toBe(q.monitoreo?.senalDbm ?? null) } await un(); expect(pedidos.filter((p) => p.n === 'fichaSistema')).toEqual([]) })
+  it('cada sistema es de quien lo lleva, no de quien cubre la provincia', () => { entra('administrador'); for (const s of F0.sistemas) expect(tecnicoDeItem(FLOTA.find((x) => x.id === s.id)!)).toBe(s.tecnico?.id ?? null); expect(TECNICOS.map((t) => suyosDe(t.id).length).sort()).toEqual([4, 8]); for (const t of TECNICOS) expect(new Set(t.provincias)).toEqual(new Set(suyosDe(t.id).map((x) => x.provincia))) })
+  it('las visitas ya cerradas hoy siguen en el día de quien fue', () => { const v = F0.agenda.find((q) => q.tecnicoId)!, hecha = { ...v, id: '00000000-0000-4000-8000-0000000000bb', estado: 'cerrada' as const, programada: '2026-12-26T13:00:00Z', cerrada: '2026-12-26T14:20:00Z' }; entra('administrador', (f) => ({ ...f, hechas: [hecha] })); expect(lee().visitas.find((q) => q.id === hecha.id)).toMatchObject({ dia: 0, hora: 9, estado: 'cerrada', tecnico: v.tecnicoId }) })
+})
+
+describe('pesos y dólares no se suman', () => {
+  const L = [{ total: 100, moneda: 'DOP' as const }, { total: 7, moneda: 'USD' as const }]
+  it('cada moneda va aparte', () => { expect(monedaDe(L)).toBe('DOP'); expect(enMoneda(L)).toEqual([L[0]]); expect(mixta(L)).toBe(true); expect(mixta([L[0]!])).toBe(false); expect(monedaDe([L[1]!])).toBe('USD'); expect(monedaDe([])).toBe('DOP') })
+})
+
+describe('lo que se manda', () => {
+  it('cobrar: se ve al momento y lleva el día y la forma', async () => { entra('administrador'); const f = porCobrar(lee().facturas)[0]!; expect(pagar(f.id, 1, 'efectivo')).toBeNull(); expect(pagar(f.id, f.emitida - 1, 'efectivo')).toBeNull(); const d = pagar(f.id, -1, 'cheque')!; expect(seDeshace(d)).toBeUndefined(); expect(lee().facturas.find((q) => q.id === f.id)).toMatchObject({ pagada: -1, forma: 'cheque' }); expect(manda()).toEqual([{ n: 'pagarFactura', id: f.id, entrada: { fecha: '2026-12-25', forma: 'cheque' } }]); expect(pagar(f.id, 0, 'cheque')).toBeNull(); await un() })
+  it('si el servidor no lo acepta, vuelve a deberse y se dice', async () => { entra('administrador'); falla = new ErrorDatos(409, 'ya', 'Esa factura ya no está pendiente.'); const dicho: string[] = []; alFallar((t) => dicho.push(t)); const f = porCobrar(lee().facturas)[0]!; pagar(f.id, 0, 'efectivo'); await un(); await un(); expect(lee().facturas.find((q) => q.id === f.id)!.pagada).toBeNull(); expect(dicho).toEqual(['Esa factura ya no está pendiente.']) })
+  it('mover: al hueco que cabe, con quien se elija, y se puede deshacer', async () => {
+    entra('administrador'); const v = lee().visitas.filter((q) => q.dia > 0 && q.dia < 9).at(-1)!, otro = TECNICOS.find((t) => t.id !== v.tecnico)!.id, d = v.dia + 1, r = mover(v.id, { tecnico: otro, dia: d, hora: 9 }, hora.h)!
+    expect(lee().visitas.find((q) => q.id === v.id)).toMatchObject({ dia: d, hora: r.hora, tecnico: otro }); r.deshacer(); expect(lee().visitas.find((q) => q.id === v.id)).toMatchObject({ dia: v.dia, hora: v.hora, tecnico: v.tecnico }); await un()
+    expect(manda().map((p) => [p.n, (p.entrada as { tecnicoId?: string }).tecnicoId])).toEqual([['moverVisita', otro], ['moverVisita', v.tecnico]])
+  })
+  it('mover solo la hora no toca a quién le toca', () => { entra('administrador'); const v = lee().visitas.find((q) => q.dia === 2)!; mover(v.id, { tecnico: v.tecnico, dia: v.dia, hora: 15 }, hora.h); expect(manda()[0]!.entrada).toEqual({ programada: expect.stringMatching(/^2026-12-28T/) }) })
+  it('no se mueve a un domingo, ni una ya empezada', () => { entra('administrador', (f) => ({ ...f, agenda: f.agenda.map((v, i) => (i === 1 ? { ...v, estado: 'en_curso' as const } : v)) })); const [a, b] = [lee().visitas.find((v) => v.estado === 'programada')!, lee().visitas.find((v) => v.estado === 'en_curso')!]; expect(mover(a.id, { tecnico: a.tecnico, dia: 1, hora: 9 }, hora.h)).toBeNull(); expect(mover(b.id, { tecnico: b.tecnico, dia: 3, hora: 9 }, hora.h)).toBeNull(); expect(manda()).toEqual([]) })
+  it('cancelar pide un motivo de verdad', async () => { entra('administrador'); const v = lee().visitas.find((q) => q.dia > 0)!; expect(cancelar(v.id, ' a ', hora.h)).toBeNull(); expect(cancelar(v.id, 'Mal tiempo', hora.h)).not.toBeNull(); expect(lee().visitas.some((q) => q.id === v.id)).toBe(false); expect(manda()).toEqual([{ n: 'cancelarVisita', id: v.id, entrada: { motivo: 'Mal tiempo' } }]); await un() })
+  it('atender una solicitud la quita de las que esperan', async () => { entra('administrador'); const q = lee().solicitudes[0]!; atender(q.id, '  Se explicó  '); expect(lee().solicitudes.map((s) => s.id)).not.toContain(q.id); expect(manda()).toEqual([{ n: 'atenderSolicitud', id: q.id, entrada: { nota: 'Se explicó' } }]); await un() })
+  it('agendar una solicitud la manda enlazada, con la persona elegida', async () => { entra('administrador'); const q = lee().solicitudes.find((s) => s.tipo === 'expansion')!, t = TECNICOS[0]!.id, r = agendar(q.id, { tecnico: t, dia: 3, hora: 10 }, hora.h)!; expect(r.hora).toBe(10); expect(manda()[0]).toMatchObject({ n: 'crearVisita', id: q.sistema, entrada: { solicitudId: q.id, tecnicoId: t, tipo: 'correctiva', duracionMin: 90 } }); expect(porAgendar(lee()).map((p) => p.id)).not.toContain(q.id); await un() })
+  it('renovar: un año más desde que vence, y deshacer lo deja como estaba', async () => { entra('administrador'); const antes = S0.contrato!, d = renovar(NACO); expect(lee().contratos[0]!.vence).toBe(diaDe('2028-02-28') - hora.dia); expect(seDeshace(d)).toBeDefined(); d(); expect(lee().contratos[0]!.vence).toBe(diaDe(antes.vence) - hora.dia); await un(); const { visitas: _v, ...c } = antes; expect(manda().map((p) => p.entrada)).toEqual([{ contrato: { ...c, vence: '2028-02-28' } }, { contrato: c }]); expect(manda().every((p) => Api.EditarContrato.safeParse(p.entrada).success)).toBe(true) })
+  it('enviar una cotización aún no se puede, y no se finge', () => { entra('administrador'); expect(enviar(lee().cotizaciones[0]!.id)).toBeNull(); expect(manda()).toEqual([]) })
+})
+it('la semana empieza el lunes de verdad', () => { entra('administrador'); expect(lunes()).toBe(-5); ponerAhora(Date.parse('2026-12-28T14:00:00Z')); expect(lunes()).toBe(0); ponerAhora(Date.parse('2027-01-03T14:00:00Z')); expect(lunes()).toBe(-6); expect(tecnico('nadie').nombre).toBe('Sin asignar') })

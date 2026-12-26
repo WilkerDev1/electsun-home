@@ -98,7 +98,27 @@ Para que siga entrando limpio, en los archivos de las vistas:
 - un fallo visual no se arregla aquí: se anota y se le pasa al diseñador;
 - lo que es solo nuestro (entrada, rutas, avisos de red) va en archivos propios.
 
+## La oficina
+
+- Lo que solo ve la administración (cotizaciones, facturas, contratos, técnicos) se pide únicamente con ese papel. Quien manda es el servidor:
+  a los demás les contesta 403, y `herramientas/recorrido-oficina.mjs` lo comprueba.
+- **Una lista sin llegar no es una lista vacía.** `llego(que)` lo distingue, y `Total` y `Vacio` (`pantallas/admin/comun.tsx`) ponen «—» hasta
+  entonces.
+- **El dinero lleva su moneda** y no se suma con otra.
+- **Rendimiento:** `NaN` es «cargando» y `null` es «sin lecturas». Se pintan distinto.
+- **Deshacer** solo se ofrece si la API sabe deshacerlo (`seDeshace`). Si no, se pregunta antes.
+- `PUEDE` y `AGENDA` (`src/datos/`) apagan lo que la API todavía no hace: enviar cotizaciones, ver las solicitudes ya cerradas y la agenda de la
+  oficina. Al llegar su ruta, se conecta y se enciende.
+
+## Probar la oficina
+
+```sh
+pnpm --filter @electsun/web recorrido:oficina http://127.0.0.1:8150   # ANCHO=390 en el teléfono; el del técnico está arriba
+```
+
+El recorrido de la oficina deja todo como estaba, salvo con `COBRA=1`: un cobro no se puede deshacer todavía.
+
 ## Lo que falta por conectar
 
-`ClienteEscritorio`, `ClienteMovil`, `bloques`, `equipos` y `Balance` (cliente) y `pantallas/admin/` siguen como en el prototipo. Compilan,
-las primeras con `@ts-nocheck`, y `Puerta` no deja llegar a ellas: `LISTOS` dice qué papeles tienen pantallas de verdad.
+`ClienteEscritorio`, `ClienteMovil`, `bloques`, `equipos` y `Balance` (el cliente) siguen como en el prototipo. Compilan con `@ts-nocheck`, y
+`Puerta` no deja llegar a ellas: `LISTOS` dice qué papeles tienen pantallas de verdad. Lo que falta en la API está en `PENDIENTE.md`.
