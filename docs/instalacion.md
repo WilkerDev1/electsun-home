@@ -33,7 +33,7 @@ Pedido del dueño, 26-dic-2026. Tres cosas que son una sola:
 | | Qué es | Cómo se ve |
 |---|---|---|
 | **Medido** | Lo leyó el inversor, el Link o un aparato propio | La cifra |
-| **Calculado** | Sale de lo medido sin suponer nada: amperios = vatios ÷ voltios | La cifra |
+| **Calculado** | Sale de lo medido sin suponer nada: en paneles y baterías, amperios = vatios ÷ voltios | La cifra |
 | **Estimado** | Hace falta suponer algo, y se sabe qué | «≈» y, al tocar, qué se supuso |
 | **Anotado** | Lo escribió alguien: 100 A, 3/0 AWG | Con quién y cuándo |
 | **Sin dato** | No se sabe | «—». Nunca cero |
@@ -49,18 +49,18 @@ Es el caso normal.
 | Strings | Voltios, amperios y vatios de cada entrada. Si dos strings comparten entrada, solo la suma | medido |
 | Fusible y cable de cada string | Amperios por él y % de lo que aguanta | medido |
 | Batería, su cable y su breaker | Voltios, amperios, sentido, %. Con varias en paralelo, el reparto igual | medido; el reparto, estimado |
-| Salida, tablero, breaker principal | Amperios por fase si el inversor da las fases; si no, repartido en dos | calculado o estimado |
+| Salida, tablero, breaker principal | Vatios. Los amperios, solo si el inversor los da; si no, vatios ÷ voltios es **lo menos** que pasa: un motor pide más, y una fase puede ir más cargada | medido; los amperios, estimado |
 | Cada breaker del tablero | Lo anotado: qué alimenta y de cuánto es. **No su consumo**: nadie lo mide | anotado |
 | La calle | Voltios, frecuencia, lo que entra y sale. Sin voltaje: o se fue la luz o el breaker está abierto; se dicen las dos, y los vecinos ayudan | medido |
 | Medidor | Lo que pasa por él ahora, y **cuánto debería marcar**: la última lectura anotada más lo comprado desde entonces | estimado |
 | Protector de sobretensión, tierra, seccionador | Su último estado visto en una visita, y cuándo | anotado |
-| Cables | Amperios y %. Con el largo anotado, la caída de voltaje | calculado |
+| Cables | Amperios y %. Con el largo anotado, la caída de voltaje, que depende de lo caliente que esté | como sus amperios; la caída, estimado |
 
 **Lo que el inversor no ve se dice.** Si solo alimenta un tablero de respaldo y no hay pinza en la entrada, su «consumo de la casa» no es el de toda la casa, y lo que marca el medidor no se puede estimar con él. Por eso hay que anotar la conexión.
 
-**Lo normal en Electsun** (dicho por el dueño, 26-dic-2026): toda la casa pasa por el inversor, y las pinzas van dentro de él o al lado. Es la plantilla por defecto. Lo que cuelgue entre el medidor y la pinza no se ve, y se pregunta.
+**Lo normal en Electsun** (dicho por el dueño, 26-dic-2026): toda la casa pasa por el inversor, y las pinzas van dentro de él o al lado. Es la plantilla por defecto. Lo que cuelgue entre el medidor y la pinza no se ve, y se pregunta. Mientras nadie diga dónde va la pinza, lo de la casa sale con «≈», salvo que el inversor dé aparte lo que sale por su respaldo: ese es el cable que va a la casa.
 
-**El bypass es una pieza.** Algunas casas lo llevan para tener luz de la calle sin pasar por el inversor. Con él puesto, el consumo de la casa y el medidor quedan ausentes, nunca en cero, y la calle puede llegar a la salida del inversor. Nadie lee su posición: si la casa marca casi 0 W y hay calle, se pregunta.
+**El bypass es una pieza.** Algunas casas lo llevan para tener luz de la calle sin pasar por el inversor. Con él puesto, el consumo de la casa y el medidor quedan ausentes, nunca en cero, y la calle puede llegar a la salida del inversor. Nadie lee su posición: si la casa marca casi 0 W y hay calle, se pregunta. Si el inversor ve salir corriente hacia la casa, se supone que no está puesto y se dice («≈»): sin enclavamiento, la casa puede tomar de los dos lados a la vez.
 
 Cada lectura del medidor que alguien anote (un número y una foto, o el recibo) sirve para corregir: la diferencia con lo estimado es lo que el inversor no está viendo.
 
@@ -74,9 +74,9 @@ Cualquier pieza puede tener su propia lectura. Cuando la tenga, manda sobre lo d
 
 ## Qué se guarda
 
-- **Piezas:** clase (inversor, panel, batería, medidor, tablero, breaker, seccionador, fusible, protector de sobretensión, transferencia, generador, transformador, pinza, tierra, carga, monitoreo), nombre, marca y modelo si se saben, y los datos de su clase: amperios, polos, voltaje. Fotos. Quién y cuándo.
+- **Piezas:** clase (calle, inversor, panel, batería, medidor, tablero, breaker, seccionador, fusible, protector de sobretensión, transferencia, bypass, generador, transformador, pinza, tierra, carga, monitoreo). Una por string y una por batería, nombre, marca y modelo si se saben, y los datos de su clase: amperios y polos; en el medidor, si cuelga algo antes del inversor, si da una cifra o dos y si lleva transformadores; en un tablero, si están todos sus circuitos. Fotos. Quién y cuándo.
 - **Cables:** de qué pieza a cuál, calibre, material, conductores y largo.
-- **Cómo está conectada:** toda la casa, un tablero de respaldo o solo inyección; dónde mide el inversor la calle.
+- **Cómo está conectada:** no se guarda aparte: lo dicen los cables, y la pinza es una pieza más en el cable que mide. La lista campo a campo está en `packages/instalacion/LEEME.md`.
 - **El servicio:** voltaje, fases, amperios, medición neta.
 - **Lecturas del medidor:** número, fecha y foto.
 - **Dónde va cada pieza en el dibujo:** una disposición para el teléfono y otra para pantalla ancha. Vacías: se ordena sola.

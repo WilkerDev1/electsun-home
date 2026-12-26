@@ -1,0 +1,13 @@
+/** La instalación de un cliente: sus piezas y cables, y lo que se puede decir de cada uno. Ver `docs/instalacion.md` y el `LEEME.md`. */
+export type * from './tipos.ts'
+export { ahora, lecturasDe } from './ahora.ts'
+export { avisos, type Aviso, type Momento } from './avisos.ts'
+export { conTension, queAbrir, type Llaves, type Vida, type Vivos } from './corte.ts'
+export { delManual, MANUALES, type DelManual, type Lleva } from './fabricante.ts'
+export { faltas, type Falta } from './faltas.ts'
+export { comparar, debeMarcar, type Comparacion, type Hueco, type LecturaMedidor, type Marca, type Tramo } from './medidor.ts'
+export { aguantaCable, breakerPara, calibre, ESTANDAR, NORMA } from './norma.ts'
+export { deberian, gasto, limites, type Limite, type Recibo } from './pasivo.ts'
+export { insertar, plantilla, propuestas, quitar, revisar, type Modelo, type Propuesta } from './plantilla.ts'
+export { dato, PORQUES, SUPUESTOS } from './valor.ts'
+export { preguntas, vista, type Vista } from './vista.ts'

@@ -1,0 +1,19 @@
+{
+  "name": "@electsun/instalacion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p .",
+    "muchas": "CASAS=5000 vitest run test/azar.test.ts",
+    "romper": "node test/romper.ts",
+    "ejemplos": "node test/ejemplos.ts"
+  },
+  "devDependencies": {
+    "@electsun/catalogo": "workspace:*",
+    "@electsun/contratos": "workspace:*",
+    "@electsun/perfiles": "workspace:*"
+  }
+}
