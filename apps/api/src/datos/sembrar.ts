@@ -68,7 +68,16 @@ const CASAS = [
   },
 ] as const
 
-async function fotoEjemplo(datos: string, rotulo: string, fondo: string) {
+/** Las fotos ficticias de la demostración de la app, por campo. Si no están, un cartel que lo dice. */
+const FOTOS_DEMO = fileURLToPath(new URL('../../../app/assets/demo/', import.meta.url))
+const FOTO_DE: Record<string, string> = {
+  antes_paneles: 'paneles-antes', antes_inversor: 'inversor-antes', antes_tablero: 'tablero-antes', despues_paneles: 'paneles-despues',
+  despues_equipos: 'equipos-despues', foto_pantalla: 'pantalla', foto_bateria: 'bateria',
+}
+
+async function fotoEjemplo(datos: string, campo: string, rotulo: string, fondo: string) {
+  const archivo = join(FOTOS_DEMO, `${FOTO_DE[campo.split('#')[0]!] ?? 'equipos-despues'}.webp`)
+  if (existsSync(archivo)) return guardarFoto(datos, readFileSync(archivo))
   const seguro = rotulo.replace(/[<>&]/g, '')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720">
     <rect width="960" height="720" fill="${fondo}"/>
@@ -132,7 +141,7 @@ async function visitaCerrada(ctx: Ctx, v: VisitaDemo) {
     await ctx.bd.insert(t.fotos).values({
       visitaId: id, campo: f.clave, tipo: despues ? 'despues' : f.clave.startsWith('antes') ? 'antes' : 'otro', rotulo: f.rotulo,
       tomada: new Date(v.cerrada.getTime() - (fotos.length - i) * 60_000),
-      ...(await fotoEjemplo(ctx.config.datos, f.rotulo, despues ? '#0F2C64' : '#3b4a63')),
+      ...(await fotoEjemplo(ctx.config.datos, f.clave, f.rotulo, despues ? '#0F2C64' : '#3b4a63')),
     })
   }
   for (const { clave, ...h } of v.hallazgos ?? []) await ctx.bd.insert(t.hallazgos).values({ ...h, id: idDemo(clave), visitaId: id })
