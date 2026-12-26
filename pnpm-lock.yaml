@@ -435,6 +435,8 @@ importers:
         specifier: runtime:^24.0.0
         version: runtime:24.24.0
 
+  packages/agenda: {}
+
   packages/catalog: {}
 
   packages/contracts:

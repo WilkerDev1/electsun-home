@@ -1,0 +1,13 @@
+{
+  "name": "@electsun/agenda",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p .",
+    "meses": "VIDAS=120 vitest run test/meses.test.ts",
+    "romper": "node test/romper.ts"
+  }
+}
