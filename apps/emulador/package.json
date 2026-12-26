@@ -1,0 +1,19 @@
+{
+  "name": "@electsun/emulador",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "inicio": "node --max-semi-space-size=2 --max-old-space-size=64 src/index.ts",
+    "historico": "node --max-semi-space-size=2 --max-old-space-size=64 src/historico.ts",
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  },
+  "dependencies": {
+    "@electsun/catalogo": "workspace:*",
+    "@electsun/contratos": "workspace:*",
+    "@electsun/perfiles": "workspace:*",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": { "modbus-serial": "^8.0.0" }
+}

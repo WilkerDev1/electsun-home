@@ -1,0 +1,177 @@
+import type { EstadoInversor } from '@electsun/contratos'
+import { equipo } from '@electsun/catalogo'
+import type { Aparato } from './consumo.ts'
+import type { Operacion, PuntoDia } from './operacion.ts'
+import type { Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
+import type { Cuentas, Puerto, Trafico } from './puerto.ts'
+
+/** Lo que el modelo sabe y el inversor no cuenta. Tipos para la interfaz del emulador; potencias en W, energía en kWh, horas en ISO 8601. */
+export interface Detalle {
+  nombre: string
+  marca: string
+  modelo: string
+  perfil: string
+  hora: string
+  horaReal: boolean
+  velocidad: number
+  pausado: boolean
+  sol: {
+    elevacion: number
+    azimut: number
+    /** W/m² sobre el suelo, ya con nubes. */
+    global: number
+    directaNormal: number
+    difusa: number
+  }
+  clima: { /** 0 a 1 */ nubes: number; temperatura: number; /** m/s */ viento: number }
+  strings: DetalleString[]
+  bateria: DetalleBateria | null
+  casa: {
+    /** Lo que pide y lo que recibe; difieren en un apagón. */
+    pide: number
+    recibe: number
+    aparatos: { clave: Aparato; etiqueta: string; w: number }[]
+  }
+  red: {
+    presente: boolean
+    tension: number
+    l1: number
+    l2: number
+    frecuencia: number
+    /** Positiva al importar. */
+    potencia: number
+    /** Del más reciente al más antiguo. `hasta` nulo: sigue sin luz. */
+    apagones: { desde: string; hasta: string | null }[]
+  }
+  inversor: {
+    estado: EstadoInversor
+    encendido: boolean
+    conectado: boolean
+    /** Segundos de comprobación de red que lleva antes de conectar. */
+    comprobando: number | null
+    /** Positiva hacia la casa; negativa al cargar desde la red. */
+    potencia: number
+    nominal: number
+    /** Baja de la nominal cuando se calienta. */
+    limite: number
+    /** Lo que sale entre lo que entra, 0 a 1. Nulo si no trabaja. */
+    rendimiento: number | null
+    perdidas: Perdidas
+    temperatura: number
+    disipador: number
+    respaldo: { potencia: number; tension: number }
+  }
+  fallas: Falla[]
+  alarmas: Alarma[]
+  /** Alarmas activas que este modelo de inversor no sabe informar. */
+  alarmasMudas: Alarma[]
+  contadores: { hoy: Contadores; total: Contadores }
+  /** kWh de hoy que no cuadran entre lo que entra, sale, se pierde y se guarda. */
+  errorBalance: number
+  puerto: { ruta: string; baudios: number; paridad: string; idModbus: number; cuentas: Cuentas } | null
+}
+
+export interface DetalleString {
+  nombre: string
+  panel: string
+  paneles: number
+  potenciaPico: number
+  azimut: number
+  inclinacion: number
+  /** W/m² en el plano del panel. */
+  directa: number
+  difusa: number
+  celda: number
+  tension: number
+  corriente: number
+  potencia: number
+  /** Lo que daría ahora mismo si el inversor lo tomara todo. */
+  posible: number
+  /** Con esa luz, a 25 °C, limpio y sin sombra. De aquí a `potencia` se baja restando `perdidas`. */
+  ideal: number
+  perdidas: { motivo: MotivoPerdida; w: number }[]
+}
+
+export interface DetalleBateria {
+  nombre: string
+  soc: number
+  soh: number
+  ciclos: number
+  tension: number
+  corriente: number
+  /** Positiva al descargar. */
+  potencia: number
+  temperatura: number
+  celdas: number
+  celdaMax: number
+  celdaMin: number
+  capacidad: number
+  guardado: number
+  /** SOC al que deja de descargar con red y sin red. */
+  reserva: number
+  minimo: number
+  limiteCarga: number
+  limiteDescarga: number
+  comunica: boolean
+}
+
+/** Eventos de GET /plantas/:nombre/vivo: `event: detalle` con un Detalle y `event: trafico` con una lista de Trafico. */
+export interface EventosVivo { detalle: Detalle; trafico: Trafico[] }
+/** GET /plantas/:nombre/dia */
+export interface Dia { fecha: string; tramoSegundos: number; puntos: PuntoDia[] }
+export type { Alarma, Aparato, Contadores, Cuentas, Falla, MotivoPerdida, Perdidas, PuntoDia, Trafico }
+
+export const APARATOS: Record<Aparato, string> = {
+  siempre: 'Siempre encendido', nevera: 'Nevera', aires: 'Aires', bomba: 'Bomba de agua', cocina: 'Cocina', calentador: 'Calentador',
+  plancha: 'Plancha', lavadora: 'Lavadora', television: 'Televisión', luces: 'Luces', abanicos: 'Abanicos',
+}
+const iso = (t: number) => new Date(t * 1000).toISOString()
+const r = (x: number, d = 1) => { const n = Number(x.toFixed(d)); return n === 0 ? 0 : n }
+const redondos = (c: Contadores): Contadores => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, typeof x === 'number' ? r(x, 3) : x.map((y) => r(y, 3))])) as unknown as Contadores
+
+export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perfil: string): Detalle {
+  const { planta } = o
+  const { config: c, foto: f, estado: e, ficha } = planta
+  const entra = f.pvW + Math.max(0, f.pila?.p ?? 0) + Math.max(0, -f.inversorW)
+  const sale = Math.max(0, f.inversorW) + Math.max(0, -(f.pila?.p ?? 0))
+  return {
+    nombre: c.nombre, marca, modelo: c.modelo, perfil,
+    hora: iso(e.t), horaReal: o.enHoraReal, velocidad: o.velocidad, pausado: o.pausado,
+    sol: { elevacion: r(f.sol.elevacion, 2), azimut: r(f.sol.azimut, 2), global: r(f.irradiancia.ghi), directaNormal: r(f.irradiancia.dni), difusa: r(f.irradiancia.dhi) },
+    clima: { nubes: r(f.clima.nubes, 3), temperatura: r(f.clima.temperatura), viento: r(f.clima.viento) },
+    strings: c.mppts.map((m, k) => {
+      const s = f.pv[k]!
+      const x = planta.explicar(k)
+      const panel = equipo(m.panel)!
+      return {
+        nombre: `String ${k + 1}`, panel: panel.displayName, paneles: m.enSerie * m.paralelo, potenciaPico: m.enSerie * m.paralelo * (panel.powerW ?? 0),
+        azimut: m.azimut, inclinacion: m.inclinacion, directa: r(s.directa), difusa: r(s.difusa), celda: r(s.celda),
+        tension: r(s.v), corriente: r(s.i, 2), potencia: r(s.p), posible: r(s.disponible), ideal: r(x.ideal), perdidas: x.perdidas.map((p) => ({ ...p, w: r(p.w) })),
+      }
+    }),
+    bateria: ficha && e.bateria && f.pila && c.bateria ? {
+      nombre: equipo(c.bateria.catalogoId)!.displayName, soc: r(e.bateria.soc * 100), soh: r(e.bateria.soh * 100), ciclos: r(e.bateria.ciclos),
+      tension: r(f.pila.v, 2), corriente: r(f.pila.i), potencia: r(f.pila.p), temperatura: r(e.bateria.temperatura), celdas: ficha.celdas,
+      celdaMax: r(f.pila.celdaMax, 3), celdaMin: r(f.pila.celdaMin, 3), capacidad: r(ficha.kwh * e.bateria.soh, 2), guardado: r(planta.energiaBateria(), 2),
+      reserva: c.bateria.reserva * 100, minimo: c.bateria.minimo * 100, limiteCarga: r(f.limites.carga, 0), limiteDescarga: r(f.limites.descarga, 0),
+      comunica: !f.alarmas.has('bms_sin_comunicacion'),
+    } : null,
+    casa: {
+      pide: r(f.demandaW), recibe: r(f.cargaW),
+      aparatos: Object.entries(f.aparatos).filter(([, w]) => w >= 0.5).map(([k, w]) => ({ clave: k as Aparato, etiqueta: APARATOS[k as Aparato], w: r(w) })).sort((a, b) => b.w - a.w),
+    },
+    red: {
+      presente: f.red.presente, tension: r(f.red.tension), l1: r(f.red.l1), l2: r(f.red.l2), frecuencia: r(f.red.frecuencia, 2), potencia: r(f.redW),
+      apagones: e.cortes.map((x) => ({ desde: iso(x.ini), hasta: x.fin === null ? null : iso(x.fin) })).reverse(),
+    },
+    inversor: {
+      estado: f.estado, encendido: f.encendido, conectado: e.conectado, comprobando: f.estado === 'comprobando' ? Math.round(e.comprobado) : null,
+      potencia: r(f.inversorW), nominal: planta.nominal, limite: r(f.topeW, 0), rendimiento: entra > 100 && sale > 0 ? r(sale / entra, 4) : null,
+      perdidas: { seguidor: r(f.perdidas.seguidor), conversion: r(f.perdidas.conversion), propio: r(f.perdidas.propio), bateria: r(f.perdidas.bateria) },
+      temperatura: r(e.interior), disipador: r(e.disipador), respaldo: { potencia: r(f.respaldoW), tension: r(f.respaldoV) },
+    },
+    fallas: [...planta.control.fallas], alarmas: [...f.alarmas], alarmasMudas: puerto?.opciones.esclavo.imagen.mudas() ?? [],
+    contadores: { hoy: redondos(e.hoy), total: redondos(e.total) }, errorBalance: r(planta.errorBalance(), 5),
+    puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, cuentas: puerto.cuentas },
+  }
+}
