@@ -48,6 +48,7 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | `POST /plantas/:nombre/lector` | `{"activo": true}` pone a alguien a preguntar. 409 si ya lee un Link |
 | `GET /lugares` | Edificios y combinaciones, para elegir |
 | `GET /plantas/real` y sus `/vivo` y `/perfil` | La ventana del Link que lee el inversor real. Solo `GET`: lo demás da 405 |
+| `GET /plantas/real/dia` | Lo leído hoy, en medias de cinco minutos. Lo que no se leyó no está. Se guarda en `DATOS_DIR/inversor-real.json`, para que recargar o reiniciar no lo borre |
 | `GET /estado` | Memoria y cuentas de cada puerto. **`escrituras` debe ser siempre 0** |
 
 - `velocidad`, `pausado` y `hora` sacan a la planta de la hora real. `{"hora": null}` la devuelve, como si nada hubiera pasado, salvo los totales: nunca retroceden.
@@ -63,6 +64,8 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | `EMULADOR_VENTANAS` | Primer puerto de las `--ventana` de los Link, uno por planta en su orden. Así la consola enseña qué hace cada uno |
 | `EMULADOR_SALIDAS` | Primer puerto de un paso TCP hacia el broker, uno por planta. El Link lo usa en `MQTT_URL` y desde la consola se le puede cortar |
 | `LINK_REAL_URL` | Ventana del Link que lee el inversor real (`http://127.0.0.1:8092`). `0` esconde la planta «Real» |
+| `LINK_REAL_NOMBRE` | Cómo se llama en la consola. Sin él, «Inversor real». Va en `.env`, nunca en el código |
+| `LINK_REAL_ESCENA` | El edificio con que se dibuja: `casa` si no se dice |
 
 **El emulador no abre nunca el puerto del adaptador real.** El único que habla con ese inversor es el Link; aquí solo se mira por su ventana.
 

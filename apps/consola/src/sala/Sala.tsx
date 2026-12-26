@@ -10,6 +10,7 @@ import { estadoInversor } from '../estado'
 import { di, haceBateria, haceCalle, pega, rumbo, vatios } from '../palabras'
 import { Cifra } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
+import { SIGNOS } from '../ui/signos'
 import { corrientesDe, type Mezcla } from './corrientes'
 import type { Caja, PlanoSala } from './plano'
 import { Rios } from './Rios'
@@ -18,13 +19,14 @@ export type Pieza = `string${number}` | 'inversor' | 'bateria' | 'calle' | 'link
 export const en = (c: Caja): CSSProperties => ({ left: c.x, top: c.y, width: c.ancho, height: c.alto })
 
 /** Los últimos intercambios, uno por barra: lo alto, lo que tardó; en rojo, el que falló. */
-export function Latidos({ cinta, cuantos = 14 }: { cinta: Cinta; cuantos?: number }) {
+export function Latidos({ cinta, cuantos = 14, vueltas }: { cinta: Cinta; cuantos?: number; /** Las que cuenta el propio Link: están desde antes de abrir la consola. */ vueltas?: readonly { ts: string; ms: number; hechas: number; contestadas: number }[] | undefined }) {
+  if (vueltas?.length) { const v = vueltas.slice(-cuantos), tope = Math.max(400, ...v.map((x) => x.ms)); return <span className="latidos" aria-hidden>{Array.from({ length: cuantos }, (_, k) => { const x = v[k - (cuantos - v.length)]; return <i key={x?.ts ?? `v${k}`} data-mal={(x && x.contestadas < x.hechas) || undefined} data-nada={!x || undefined} style={{ '--h': x ? 0.2 + (x.ms / tope) * 0.8 : 0.5 } as CSSProperties} /> })}</span> }
   const l = cinta.lista.filter((i) => i.cerrado).slice(0, cuantos).reverse()
   return <span className="latidos" aria-hidden>{Array.from({ length: cuantos }, (_, k) => { const i = l[k - (cuantos - l.length)]; return <i key={i?.n ?? `v${k}`} data-mal={(i?.fallo && !dormido(i)) || undefined} data-nada={!i || dormido(i) || undefined} style={{ '--h': i?.ms != null ? Math.min(1, 0.2 + i.ms / 420) : 0.5 } as CSSProperties} /> })}</span>
 }
 
 /** El par RS485, del inversor al Link: una luz por cada trama que pasa, de ida o de vuelta. */
-export function HiloDatos({ de, a, cinta, suelto = false, camino }: { de: readonly [number, number]; a: readonly [number, number]; cinta: Cinta; suelto?: boolean; /** Por dónde va, si no es derecho. */ camino?: string }) {
+export function HiloDatos({ de, a, cinta, suelto = false, camino, radio = false }: { /** Hablan por Bluetooth: no hay cable que pintar. */ radio?: boolean; de: readonly [number, number]; a: readonly [number, number]; cinta: Cinta; suelto?: boolean; /** Por dónde va, si no es derecho. */ camino?: string }) {
   const g = useRef<SVGGElement>(null), quieto = useReducedMotion(), u = cinta.lista[0], [x0, y0] = de, [x1, y1] = a, recta = Math.abs(y1 - y0) < 8
   const d = camino ?? (recta ? `M${x0} ${y0}H${x1}` : `M${x0} ${y0}C${x0} ${(y0 + y1) / 2 + 6} ${x1} ${(y0 + y1) / 2 - 6} ${x1} ${y1}`), vuelve = !!u?.responde, n = u?.n
   useEffect(() => {
@@ -37,7 +39,13 @@ export function HiloDatos({ de, a, cinta, suelto = false, camino }: { de: readon
     x.onfinish = () => p.remove()
     return () => { if (x.playState !== 'running') p.remove() }
   }, [n, vuelve, quieto, d])
-  return <svg className="hilo-datos" aria-hidden data-suelto={suelto || undefined}><path d={d} /><g ref={g} /></svg>
+  const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], giro = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
+  return (
+    <svg className="hilo-datos" aria-hidden data-suelto={suelto || undefined} data-radio={radio || undefined}>
+      {radio ? <g transform={`translate(${mx} ${my})`}><g className="arcos" transform={`rotate(${giro})`}><path d="M17 -9a13 13 0 0 1 0 18M25 -14a21 21 0 0 1 0 28M-17 -9a13 13 0 0 0 0 18M-25 -14a21 21 0 0 0 0 28" /></g><circle r="13" className="disco" /><path className="b" transform="translate(-8.5 -8.5) scale(.0664)" d={SIGNOS.bluetooth} /></g> : <path d={d} />}
+      <g ref={g} />
+    </svg>
+  )
 }
 
 /** De dónde sale la luz que se gasta: sol, batería y calle. */

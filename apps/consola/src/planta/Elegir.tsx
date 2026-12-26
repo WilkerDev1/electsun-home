@@ -2,7 +2,7 @@ import { EDIFICIOS } from '@/escena/catalogo'
 import { useState } from 'react'
 import { REAL, type Lugares } from '../datos'
 import { Equipo, estadoDe, huecosDe, modulosDe, piezaDe, vistaDe, type Manifiesto } from '../equipos/Equipo'
-import { Hoja } from '../ui/piezas'
+import { DeVerdad, Hoja, Simulada } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 
 type Combinacion = Lugares['lugares'][number]['combinaciones'][number]
@@ -21,15 +21,20 @@ export function Conjunto({ m, c }: { m: Manifiesto | null; c: Combinacion }) {
 
 /** Elegir se hace mirando: el edificio, y los equipos que puede llevar. */
 export function Elegir({ lugares, planta, combinacion, cambiandoA, noche, m, alElegir, alCerrar }: { lugares: Lugares; planta: string; combinacion: string | null; cambiandoA: string | null; noche: boolean; m: Manifiesto | null; alElegir: (planta: string, combinacion?: string) => void; alCerrar: () => void }) {
-  const [vista, ver] = useState(planta), l = lugares.lugares.find((x) => x.nombre === vista)
+  const [vista, ver] = useState(planta), l = lugares.lugares.find((x) => x.nombre === vista), r = lugares.real
   return (
     <Hoja titulo="Planta" clase="elegir" entera alCerrar={alCerrar}>
       <div className="cuerpo">
-        <div className="edificios" role="radiogroup" aria-label="Sitio">
+        {r ? (
+          <button type="button" className="de-verdad-elegir" aria-pressed={planta === REAL} onClick={() => { if (planta === REAL) alCerrar(); else alElegir(REAL) }}>
+            <img src={String(noche ? EDIFICIOS[r.escena].noche : EDIFICIOS[r.escena].dia)} alt="" /><span><b>{r.nombre ?? 'Inversor real'}</b><small><i className="punto" data-vivo={r.leyendo || undefined} />{r.leyendo ? 'En vivo' : 'Sin lecturas'}</small></span><DeVerdad />
+          </button>
+        ) : null}
+        <h3 className="grupo-titulo"><Simulada dicho="Simuladas" /></h3>
+        <div className="edificios" role="radiogroup" aria-label="Plantas simuladas">
           {lugares.lugares.map((x) => { const e = EDIFICIOS[x.escena]; return (
             <button key={x.nombre} type="button" role="radio" aria-checked={vista === x.nombre} onClick={() => ver(x.nombre)}><img src={String(noche ? e.noche : e.dia)} alt="" /><b>{e.nombre}</b></button>
           ) })}
-          {lugares.real ? <button type="button" role="radio" aria-checked={vista === REAL} className="es-real" onClick={() => { if (planta === REAL) alCerrar(); else alElegir(REAL) }}><Equipo m={m} pieza="electsun-link" estado="instalado" capas={['luz-vinculando']} /><b>Real</b><Signo n="mirar" t={16} /></button> : null}
         </div>
         {l ? (
           <div className="combinaciones" role="radiogroup" aria-label="Equipos">

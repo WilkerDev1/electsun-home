@@ -5,6 +5,7 @@ const N = {
   seguir: 'play', pausa: 'pause', sol: 'sun', luna: 'moon', nubes: 'cloud', reloj: 'clock', ahora: 'clock-clockwise', normal: 'arrow-counter-clockwise', travesura: 'hand-tap', cable: 'waveform', luz: 'lightning', sinLuz: 'lightning-slash', casa: 'house-simple',
   calor: 'thermometer-hot', fuga: 'warning-diamond', suelta: 'link-break', polvo: 'broom', muda: 'battery-warning-vertical', sueltoCable: 'plugs', sinInternet: 'wifi-slash', internet: 'cloud-check', panel: 'solar-panel', bateria: 'battery-vertical-high', aviso: 'warning-circle',
   cerrar: 'x', abajo: 'caret-down', arriba: 'caret-up', atras: 'caret-left', delante: 'caret-right', fijar: 'push-pin', copiar: 'copy', listo: 'check', mirar: 'eye', mapa: 'squares-four', trama: 'binary', lista: 'list-bullets', mas: 'plus', menos: 'minus', lado: 'square-split-horizontal', bajo: 'square-split-vertical', buscar: 'magnifying-glass', usb: 'usb', oir: 'ear', dormido: 'moon-stars', nodo: 'broadcast', chip: 'cpu', energia: 'chart-bar',
+  bluetooth: 'bluetooth', temperatura: 'thermometer', memoria: 'memory', disco: 'hard-drives', enchufe: 'plug-charging',
 }
 const saca = (n) => [...readFileSync(new URL(`../../app/node_modules/@phosphor-icons/core/assets/bold/${n}-bold.svg`, import.meta.url), 'utf8').matchAll(/ d="([^"]+)"/g)].map((m) => m[1]).join('')
 // La torre de la calle no está en Phosphor: es nuestra, con el mismo grueso.

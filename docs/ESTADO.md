@@ -1,10 +1,10 @@
 # Estado
 
-26 de diciembre de 2026, 1:40 pm.
+26 de diciembre de 2026, 3:20 pm.
 
 | Pieza | Estado |
 | --- | --- |
-| Contratos, API, emulador, laboratorio RS485, perfiles, Link | Hechos y con pruebas. Nada probado en un inversor real |
+| Contratos, API, emulador, laboratorio, perfiles, Link | Hechos y con pruebas. El Link lee un inversor real por Bluetooth desde el 26-dic |
 | Diseño, tokens, entrada e inicio del cliente, con la casa 3D definitiva | Hechos. Auditoría de interfaz 1 corregida (commit bc57dec) |
 | Los seis edificios 3D | Terminados y en la app (`packages/escenas/salida`). El detalle a 2,5× de los equipos está en los paquetes, pero la app aún no lo usa al acercarse |
 | Auditorías 1 (interna y de interfaz) | Hechas (`docs/auditorias/01-*`). C1 interno corregido |
@@ -13,17 +13,19 @@
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| La app con el diseño nuevo (`apps/web`) | Entrar, inicio del técnico y ficha, con datos en vivo (6e5e143). Falta: `apps/web/PENDIENTE.md` |
-| Agenda (`packages/agenda`) | Lógica hecha y probada. En curso, su parte en el servidor |
-| Inversor real | El WeCo XTS-8K de la casa del dueño. Lo cablea un técnico de Electsun con `docs/cable-weco-xts.md`. Primero escuchar; la primera lectura, con el sí del dueño |
-| En curso | Diseño: corte de la visita (`prototipo-5`) y después `docs/instalacion.md`. App: administrador. API: 08, 08b y 09. `packages/instalacion`. Laboratorio: WeCo XTS |
+| La app con el diseño nuevo (`apps/web`) | Técnico y administrador con datos en vivo. Falta el cliente, la agenda y lo de `apps/web/PENDIENTE.md` |
+| Agenda | Lógica y servidor hechos (migración 0012, `docs/api-cambios-agenda.md`). Falta conectar sus pantallas |
+| Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). Falta: batería trabajando, BMS y una falla de verdad |
+| En curso | Consola: planta «Real» con la casa viva. App: diseño de la visita y agenda. API: lo esperado en el plano del panel. Perfil por familia de Senergy. Diseño: clientes de la oficina y `docs/instalacion.md` |
 
 ## La demo en marcha
 
 Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
 
-La copia está en el commit 6e5e143. En el 8090 sigue la app con el diseño viejo, porque es la única con cliente y administrador. **La nueva está en http://100.70.170.119:8092**, servicio `electsun-app`: solo técnico, con la API de la misma demo. `~/.cache/electsun-limpio/publica-app.sh <commit>` actualiza las dos.
+El 8090 sirve la app con el diseño viejo. **La nueva está en http://100.70.170.119:8092**, servicio `electsun-app`, con la API de la misma demo. `~/.cache/electsun-limpio/publica-app.sh <commit>` actualiza todo: siembra otra vez solo lo de ejemplo, y las casas dadas de alta a mano se quedan con sus lecturas.
+
+En esa base hay una casa real, «Mi casa», y sus datos solo están ahí. La lee el servicio `electsun-link-casa` (Bluetooth seguido). Si la API se para, guarda las lecturas y las manda al volver.
 
 La revisión del técnico (pasos del corte y formulario) está en http://100.70.170.119:8094, servicio `electsun-revision`, fuera de git: `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
 
@@ -45,9 +47,8 @@ Si la Legion se reinició a mitad: `git status` muestra el trabajo sin subir de 
 
 Lo siguiente, por orden:
 
-1. Tras el reinicio: volver a levantar la demo (abajo).
+1. Tras el reinicio: volver a levantar la demo (arriba) y el Link de la casa.
 2. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
-4. Tras el reinicio de la Legion: `id` debe mostrar `uucp` y `docker`; `pnpm lab puertos` con el adaptador.
 
 ## Visto en la demo, para la segunda auditoría
 

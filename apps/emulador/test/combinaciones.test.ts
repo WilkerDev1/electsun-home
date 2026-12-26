@@ -11,7 +11,7 @@ import { Ventana, type Vista } from '../../link/src/ventana.ts'
 import { cargarLugares, RUTA_PLANTAS, type ConfigPlanta } from '../src/config.ts'
 import type { Detalle, Lugares } from '../src/detalle.ts'
 import { arrancar, type Emulador } from '../src/emulador.ts'
-import { Salida, saludaMqtt } from '../src/enlace.ts'
+import { Salida, saludaMqtt, type DiaReal } from '../src/enlace.ts'
 import { Imagen } from '../src/imagen.ts'
 import { Operacion } from '../src/operacion.ts'
 import { leerRegistro, plantaEn } from './util.ts'
@@ -106,7 +106,7 @@ describe('por la consola', () => {
     const puertoVentana = await ventana.abrir(0)
     await new Promise<void>((ok) => broker.listen(0, '127.0.0.1', ok))
     const suya = `http://127.0.0.1:${puertoVentana}`
-    e = await arrancar({ ...opciones(), ventanas: [suya], real: suya, salidas: { puertos: [0], destino: { host: '127.0.0.1', port: (broker.address() as AddressInfo).port } } })
+    e = await arrancar({ ...opciones(), ventanas: [suya], real: suya, realNombre: 'Casa de prueba', realEscena: 'finca', salidas: { puertos: [0], destino: { host: '127.0.0.1', port: (broker.address() as AddressInfo).port } } })
     url = `http://127.0.0.1:${e.puerto}`
   }, 40_000)
   afterAll(async () => { await e.parar(); await ventana.cerrar(); broker.close() })
@@ -124,7 +124,7 @@ describe('por la consola', () => {
 
   it('enseña los equipos de cada sitio con lo que dice su ficha', async () => {
     const { lugares, real } = await lee<Lugares>('/lugares')
-    expect(real).toBe(true)
+    expect(real).toEqual({ nombre: 'Casa de prueba', escena: 'finca', leyendo: true })
     expect(lugares[0]).toMatchObject({ nombre: 'casa-hibrida', escena: 'villa', elegida: 'luxpower-hinaess' })
     expect(lugares[0]!.combinaciones.map((c) => [c.id, c.marca, c.bateria?.marca])).toEqual([['luxpower-hinaess', 'Luxpower', 'HinaESS'], ['luxpower', 'Luxpower', 'Luxpower'], ['deye', 'Deye', 'Deye'], ['weco', 'WeCo', 'WeCo']])
     expect(lugares[0]!.combinaciones[1]!.bateria).toMatchObject({ cantidad: 2, kwh: 30 })
@@ -189,8 +189,9 @@ describe('por la consola', () => {
   it('el inversor real se mira y no se toca', async () => {
     expect(await lee('/plantas/real')).toMatchObject({ origen: 'real', valores: { 'pv.potencia': { valor: 1200 } } })
     expect((await fetch(`${url}/plantas/real/perfil`)).status).toBe(404)
-    for (const ruta of ['/plantas/real', '/plantas/real/lector', '/plantas/real/perfil']) expect((await manda(ruta, { activo: true })).status).toBe(405)
+    for (const ruta of ['/plantas/real', '/plantas/real/lector', '/plantas/real/perfil', '/plantas/real/dia']) expect((await manda(ruta, { activo: true })).status).toBe(405)
     expect((await fetch(`${url}/plantas/real/..%2festado`)).status).toBe(404)
+    expect((await lee<DiaReal>('/plantas/real/dia')).puntos.map(({ t: _, ...p }) => p)).toEqual([{ pv: 1200, carga: null, red: null, bateria: null, soc: null }])
     expect((await lee<{ nombre: string }[]>('/plantas')).map((p) => p.nombre)).not.toContain('real')
     const corte = new AbortController()
     const r = await fetch(`${url}/plantas/real/vivo`, { signal: corte.signal })

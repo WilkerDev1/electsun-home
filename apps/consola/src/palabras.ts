@@ -67,5 +67,7 @@ export const normalidad = (d: Detalle): Entrada => ({
   ...(d.puerto && (d.puerto.suelto || d.puerto.ruido > 0 || d.puerto.perdidas > 0) ? { cable: { suelto: false, ruido: 0, perdidas: 0 } } : {}),
   aparatos: Object.fromEntries(d.casa.aparatos.filter((a) => a.mano !== null).map((a) => [a.clave, null])),
 })
+/** «ahora», «hace 4 s». */
+export const hace = (iso: string, ahora = Date.now()): string => { const x = haceTanto(iso, ahora); return x === 'ahora' ? x : `hace ${x}` }
 /** Hace cuánto, en lo que cabe en una tarjeta. */
 export const haceTanto = (iso: string, ahora = Date.now()): string => { const s = Math.max(0, Math.round((ahora - Date.parse(iso)) / 1000)); return s < 2 ? 'ahora' : s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} d` }

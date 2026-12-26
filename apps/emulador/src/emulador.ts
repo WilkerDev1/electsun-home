@@ -1,5 +1,6 @@
 import { cargarPerfiles } from '@electsun/perfiles'
-import type { Perfil } from '@electsun/contratos'
+import type { Api, Perfil } from '@electsun/contratos'
+import { join } from 'node:path'
 import type { ConfigPlanta } from './config.ts'
 import { LinkVisto, Real, Salida } from './enlace.ts'
 import { Puesto, recuerdo } from './puesto.ts'
@@ -18,19 +19,23 @@ export interface Opciones {
   salidas?: { puertos: number[]; destino: { host: string; port: number } }
   /** Ventana del Link del inversor real. */
   real?: string | null
+  realNombre?: string | null
+  realEscena?: Api.Escena
 }
 export interface Emulador { puestos: Map<string, Puesto>; puerto: number; parar: () => Promise<void> }
 
-export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null }: Opciones): Promise<Emulador> {
+export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null, realNombre, realEscena }: Opciones): Promise<Emulador> {
   const puestos = new Map<string, Puesto>()
   let reloj: NodeJS.Timeout | undefined
   const parar = async () => {
     clearInterval(reloj)
+    elReal?.parar()
     await Promise.all([...puestos.values()].map((p) => p.parar()))
     servidor.closeAllConnections()
     if (servidor.listening) await new Promise((ok) => servidor.close(ok))
   }
-  const servidor = crearServidor(puestos, real ? new Real(real) : null)
+  const elReal = real ? new Real(real, { nombre: realNombre, escena: realEscena, archivo: join(datos, 'inversor-real.json') }) : null
+  const servidor = crearServidor(puestos, elReal)
   const memoria = recuerdo(datos)
   const lista = plantas.map((x, i) => {
     const combinaciones = [x].flat(), { nombre } = combinaciones[0]!
@@ -49,6 +54,7 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
     const tic = () => { for (const p of puestos.values()) p.operacion.tic() }
     tic() // la primera planta esperó a que las demás se pusieran al día
     reloj = setInterval(tic, 500)
+    elReal?.seguir()
     await new Promise<void>((ok, no) => { servidor.once('error', no); servidor.listen(puerto, '127.0.0.1', ok) })
   } catch (e) { await parar(); throw e }
   // Las demás combinaciones viven su historia de a una y sin prisa: así, al elegirlas, ya están.

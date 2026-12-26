@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useCaja } from '../ui/piezas'
 import { anclaDe, Equipo, vistaDe, type Manifiesto } from './Equipo'
 
-export interface Llamada { /** Punto del equipo al que se refiere, o su sitio en fracción de la imagen. */ ancla: string | readonly [number, number]; /** Dónde ponerlo si esta imagen no lo señala. */ si_no?: readonly [number, number]; lado: 'izq' | 'der'; nombre: string; valor: ReactNode; vivo?: boolean }
+export interface Llamada { /** Punto del equipo al que se refiere, o su sitio en fracción de la imagen. */ ancla: string | readonly [number, number]; /** Dónde ponerlo si esta imagen no lo señala. */ si_no?: readonly [number, number]; lado: 'izq' | 'der'; nombre: string; valor: ReactNode; vivo?: boolean; /** El equipo lo tiene, pero aquí no se usa. */ apagada?: boolean }
 interface Props { m: Manifiesto | null; pieza: string | null; estado?: string; vista?: string; capas?: readonly (string | false | null)[]; nivel?: number | null; modulos?: number; /** Lo que se pinta encima de la imagen, en sus medidas. */ encima?: ReactNode; llamadas: readonly Llamada[]; alto?: number; etiqueta?: string }
 
 const CHAPA = 46
@@ -20,7 +20,7 @@ export function Retrato({ m, pieza, estado, vista, capas, nivel, modulos, encima
   const lado = Math.max(84, Math.min(150, W * 0.27)), w = tumbado ? Math.min((alto - CHAPA * 2 - 20) * prop, W) : Math.min(alto * prop, Math.max(80, W - lado * 2 - 28)), h = w / prop, x0 = (W - w) / 2, y0 = (alto - h) / 2
   const puestas = llamadas.flatMap((l) => { const p = typeof l.ancla === 'string' ? (v ? anclaDe(v, l.ancla) ?? l.si_no : null) : l.ancla; return p ? [{ ...l, id: String(l.ancla) + l.nombre, x: x0 + p[0] * w, y: y0 + p[1] * h }] : [] })
   const dibuja = (p: (typeof puestas)[number], camino: string, sitio: object, donde: string) => (
-    <div key={p.id} className="llamada" data-lado={donde} data-vivo={p.vivo || undefined}>
+    <div key={p.id} className="llamada" data-lado={donde} data-vivo={p.vivo || undefined} data-apagada={p.apagada || undefined}>
       <svg aria-hidden><path d={camino} /><circle cx={p.x} cy={p.y} r="4" /></svg>
       <span style={sitio}><span><small>{p.nombre}</small><b>{p.valor}</b></span></span>
     </div>

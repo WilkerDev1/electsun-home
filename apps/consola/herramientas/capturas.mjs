@@ -2,11 +2,11 @@
  * Capturas de la consola con un emulador propio: node herramientas/capturas.mjs [filtro] [salida]
  * Cada caso deja la planta como hace falta por la misma API que usan los mandos. La planta «Real» sale de una ventana de mentira.
  */
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dormir, emulador, mandar, navegador, pagina, preguntar, PUERTO } from './comun.mjs'
 import { enlace } from './enlace.mjs'
-import { ventana } from './ventana.mjs'
+import { diaInventado, ventana } from './ventana.mjs'
 
 const filtro = new RegExp(process.argv[2] ?? '.'), salida = process.argv[3] ?? `${homedir()}/Proyectos/electsun-home-material/capturas/consola`
 const maniana = new Date(Date.now() + 86_400_000 - 4 * 3_600_000).toISOString().slice(0, 10), a = (h) => new Date(Date.parse(`${maniana}T${h}:00Z`) + 4 * 3_600_000).toISOString() // hora de Santo Domingo
@@ -45,7 +45,7 @@ const REAL = ['sin_adaptador', 'oyendo', 'cable_ocupado', 'buscando', 'no_contes
 mkdirSync(salida, { recursive: true })
 const falsa = await ventana(PUERTO + 2), en = await enlace(), e = await emulador({ LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, ...en.env }), nav = await navegador()
 async function foto(c, planta, antes) {
-  const { p, ctx, malas } = await pagina(nav, c.t, planta, { letra: c.letra && c.letra / 100 })
+  const { p, ctx, malas } = await pagina(nav, c.t, planta, { letra: c.letra && c.letra / 100, ...c.o })
   await dormir(2600)
   await antes?.(p).catch((x) => malas.push(x.message.slice(0, 200)))
   await p.screenshot({ path: `${salida}/${c.nombre}.png`, fullPage: c.entera })
@@ -55,6 +55,22 @@ async function foto(c, planta, antes) {
 const link = await en.link(e, 0) // el de verdad, leyendo la villa por su pseudoterminal
 // Cada momento se prepara una vez y se mira a la vez en todas las pantallas que lo piden, de tres en tres.
 try {
+  // La real, por Bluetooth, de día y de noche: `casa-real-dia-movil`, `casa-real-link-noche-portatil`…
+  for (const [luz, h] of [['dia', '13:20'], ['noche', '21:40']]) {
+    const reloj = Date.parse(a(h)) - 86_400_000, tam = { movil: ['movil'], portatil: ['portatil'], partida: ['movil', { viewport: { width: 390, height: 400 } }] }
+    const suyos = Object.keys(tam).flatMap((t) => ['', 'link', 'casa', 'calle', 'string0', 'inversor', 'mudo', 'elegir', 'entera'].map((x) => ({ nombre: `casa-real-${x && `${x}-`}${luz}-${t}`, t: tam[t][0], o: { ...tam[t][1], reloj }, x, entera: x === 'entera' }))).filter((c) => filtro.test(c.nombre))
+    if (!suyos.length) continue
+    falsa.poner('radio leyendo', { a: reloj })
+    const suyo = await emulador({ EMULADOR_PUERTO: String(PUERTO + 30), LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba' }, (d) => writeFileSync(`${d}/inversor-real.json`, diaInventado(reloj)), PUERTO + 30)
+    try {
+      const saca = (c) => foto({ ...c, o: { ...c.o, url: `http://127.0.0.1:${PUERTO + 30}` } }, 'real', !c.x || /mudo|entera/.test(c.x) ? undefined : c.x === 'elegir' ? async (p) => { await p.locator('.sitio').click(); await dormir(1300) } : pieza(c.x))
+      for (const callado of [false, true]) {
+        const l = suyos.filter((c) => (c.x === 'mudo') === callado)
+        if (l.length) falsa.poner(callado ? 'radio mudo' : 'radio leyendo', { a: reloj })
+        for (let i = 0; i < l.length; i += 3) await Promise.all(l.slice(i, i + 3).map(saca))
+      }
+    } finally { await suyo.cerrar() }
+  }
   for (const [m, [planta, ...pasos]] of Object.entries(MOMENTOS)) {
     const suyos = casos.filter((c) => c.m === m && filtro.test(c.nombre))
     if (!suyos.length) continue

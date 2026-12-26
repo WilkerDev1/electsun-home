@@ -2,7 +2,9 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
 type XY = readonly [number, number]
 interface Vista { archivo: string; ancho: number; alto: number; /** El equipo dentro de la imagen, sin su sombra: [x0, y0, x1, y1]. */ caja: readonly [number, number, number, number]; capas: Record<string, string>; anclas: Record<string, XY>; /** Cuatro puntos: abajo izquierda, abajo derecha, arriba derecha, arriba izquierda. `modulo1` es el de más abajo. */ zonas?: Record<string, readonly [XY, XY, XY, XY]> }
-export interface Pieza { nombre: string; estados: Record<string, Record<string, Vista>>; catalogo: { type: string; category?: string[] }; /** Recuerda a un equipo de esta marca. */ variante?: { marca: string } }
+export interface Pieza { nombre: string; estados: Record<string, Record<string, Vista>>; catalogo: { type: string; category?: string[] }; /** Recuerda a un equipo de esta marca. */ variante?: { marca: string }; /** Cómo luce cada una de sus luces. */ luces?: Record<string, Ritmo & { [caso: string]: unknown }> }
+/** Segundos encendida y apagada. Sin ellos, fija. */
+interface Ritmo { enciende?: number; apaga?: number }
 /** `equipos.json` de packages/escenas: qué imágenes hay de cada equipo y dónde tiene cada cosa. */
 export interface Manifiesto { piezas: Record<string, Pieza>; /** De abajo arriba. */ orden_capas?: string[]; /** Qué imagen le toca a cada equipo del catálogo. */ porCatalogo?: Record<string, { pieza: string; generica?: string; /** Falso: se le parece, no es ese modelo. */ exacta?: boolean }> }
 
@@ -28,6 +30,12 @@ export const vistaDe = (m: Manifiesto | null, pieza: string | null, estado?: str
   return e ? (e[vista] ?? Object.values(e)[0] ?? null) : null
 }
 
+/** El ritmo de una luz: el suyo, o el de un caso («luz-bien:sin_calle»). */
+function ritmoDe(p: Pieza | undefined, capa: string): { 'data-ritmo'?: string; style?: CSSProperties } {
+  const [luz, caso] = capa.split(':') as [string, string?], x = p?.luces?.[luz], r = (caso ? x?.[caso] : x) as Ritmo | undefined
+  return r?.enciende && r.apaga ? { 'data-ritmo': r.enciende > r.apaga ? 'largo' : 'igual', style: { '--ritmo': `${r.enciende + r.apaga}s` } as CSSProperties } : {}
+}
+
 /** Cuántos módulos enseñar en el gabinete. Si la foto no es de ese modelo, se enseña tal cual. */
 export const modulosDe = (m: Manifiesto | null, b: { id: string; cantidad: number } | null): { modulos?: number } => (b && m?.porCatalogo?.[b.id]?.exacta ? { modulos: b.cantidad } : {})
 /** Los huecos de un gabinete, de abajo arriba. */
@@ -44,14 +52,14 @@ export function Equipo({ m, pieza, estado, vista, capas = [], nivel, modulos, gr
   if (!v) { const h = <span className={`equipo hueco ${clase}`} style={{ '--ar': 0.62, ...style } as CSSProperties} aria-hidden />; return marco ? <span className="marco">{h}</span> : h }
   const [x0, y0, x1, y1] = v.caja, base = `/equipos/${pieza}/${grande ? '' : '480/'}`, huecos = huecosDe(v), faltan = modulos ? Math.max(0, huecos.length - modulos) : 0, frente = v.zonas?.carga, z = frente && faltan ? ([huecos[faltan]![0], huecos[faltan]![1], frente[2], frente[3]] as const) : frente, baja = nivel != null && nivel <= 0.2 && v.capas['carga-baja'] ? 'carga-baja' : 'carga'
   // El paquete dice qué va encima de qué.
-  const orden = m?.orden_capas ?? [], en = (c: string) => orden.findIndex((o) => (o.endsWith('*') ? c.startsWith(o.slice(0, -1)) : o === c)), puestas = capas.filter((c): c is string => !!c).sort((a, b) => en(a) - en(b))
+  const orden = m?.orden_capas ?? [], en = (x: string, c = x.split(':')[0]!) => orden.findIndex((o) => (o.endsWith('*') ? c.startsWith(o.slice(0, -1)) : o === c)), puestas = capas.filter((c): c is string => !!c).sort((a, b) => en(a) - en(b))
   const hoja: CSSProperties = { left: `${(-x0 / (x1 - x0)) * 100}%`, top: `${(-y0 / (y1 - y0)) * 100}%`, width: `${100 / (x1 - x0)}%`, height: `${100 / (y1 - y0)}%` }
   const ar = (v.ancho * (x1 - x0)) / (v.alto * (y1 - y0)), corte = (k: number) => z && `${lerp(z[0], z[0], 0)}, ${lerp(z[1], z[1], 0)}, ${lerp(z[1], z[2], k)}, ${lerp(z[0], z[3], k)}`
   const foto = (
     <span className={`equipo ${clase}`} aria-hidden style={{ aspectRatio: String(ar), '--ar': ar, ...style } as CSSProperties}>
       <span className="hoja-equipo" style={hoja}>
         <img src={base + v.archivo} alt="" decoding="async" />
-        {puestas.map((c) => (v.capas[c] ? <img key={c} className="capa" data-capa={c} src={base + v.capas[c]} alt="" decoding="async" /> : null))}
+        {puestas.map((c) => { const s = c.split(':')[0]!; return v.capas[s] ? <img key={s} className="capa" data-capa={s} src={base + v.capas[s]} alt="" decoding="async" {...ritmoDe(pieza ? m?.piezas[pieza] : undefined, c)} /> : null })}
         {faltan ? <svg className="encima" viewBox={`0 0 ${v.ancho} ${v.alto}`}>{huecos.slice(0, faltan).map((h, i) => <polygon key={i} className="tapa" points={h.map(([x, y]) => `${x * v.ancho},${y * v.alto}`).join(' ')} />)}</svg> : null}
         {children ? <svg className="encima" viewBox={`0 0 ${v.ancho} ${v.alto}`}>{children}</svg> : null}
         {nivel != null && z && v.capas[baja] ? <img className="capa carga" src={base + v.capas[baja]} alt="" decoding="async" style={{ clipPath: `polygon(${corte(nivel)})` }} />
@@ -78,7 +86,7 @@ export function Rosa({ azimut, sol, luz, tamano = 48 }: { azimut: number; sol: {
   )
 }
 
-interface Mide { /** El voltaje, para su pantalla. */ v: string; /** Hacia la calle, 1; hacia la casa, −1. */ sentido: -1 | 0 | 1; corta: boolean }
+interface Mide { /** El voltaje, para su pantalla. */ v: string; /** Comprando, 1; mandando, −1. */ sentido: -1 | 0 | 1; corta: boolean }
 /** Lo que marca la pantalla del medidor de la foto: el voltaje de verdad, y hacia dónde va la luz. */
 export const Marca = ({ v, sentido, corta }: Mide) => (corta ? null : (
   <g className="marca-lcd"><rect x="190" y="363" width="167" height="61" rx="3" /><text x={sentido ? 254 : 273} y="410" textAnchor="middle">{v}</text>{sentido ? <path d={sentido > 0 ? 'M314 394h28m-11-11 11 11-11 11' : 'M342 394h-28m11-11-11 11 11 11'} /> : null}</g>

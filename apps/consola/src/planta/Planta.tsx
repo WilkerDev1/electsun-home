@@ -14,7 +14,7 @@ import type { Manifiesto } from '../equipos/Equipo'
 import { averias, normalidad, tocada, vatios } from '../palabras'
 import { planoSala } from '../sala/plano'
 import { Aparatos, Latidos, Sala, type Pieza } from '../sala/Sala'
-import { Boton, Cifra, Hoja } from '../ui/piezas'
+import { Boton, Cifra, Hoja, Simulada } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 import { Elegir } from './Elegir'
 import { FichaDe } from './Fichas'
@@ -47,6 +47,26 @@ export function repartir({ ancho: W, alto: H, escala: k }: Medidas): { forma: Fo
   return { forma: 'movil', heroe, anchoSala: W, libreSala: H - heroe - MUELLE }
 }
 
+/** El cielo y la casa, según lo que quede libre. `alto`: el de la pantalla; `sala`: el de la sala de máquinas. */
+export function etapaDe(r: ReturnType<typeof repartir>, alto: number, sala: number, k: number): Etapa {
+  if (r.forma === 'acostado') return { ancho: r.heroe, alto, x: 0, anchoCasa: r.heroe, desde: 58, dos: false, sol: 60 }
+  if (r.forma === 'movil') return { ancho: r.anchoSala, alto: r.heroe, x: 0, anchoCasa: r.anchoSala, desde: 54 * k, dos: false, sol: r.anchoSala >= 700 ? 76 : 60 }
+  const borde = r.anchoSala >= 1100 ? 40 : 20, col = (r.anchoSala >= 1600 ? 460 : r.anchoSala >= 1100 ? 390 : 340) * Math.min(k, 1.2)
+  return { ancho: r.anchoSala, alto: Math.max(262, alto - sala), x: borde + col, anchoCasa: r.anchoSala - borde - col, desde: 34, dos: true, sol: 84 }
+}
+/** Con la ventana partida no sobra alto: los mandos se apartan al bajar y vuelven al subir. */
+export function useApartado(bajita: boolean): boolean {
+  const [si, poner] = useState(false)
+  useEffect(() => {
+    if (!bajita) return poner(false)
+    let antes = scrollY
+    const f = () => { const y = scrollY; if (Math.abs(y - antes) < 6) return; poner(y > antes && y > 24); antes = y }
+    addEventListener('scroll', f, { passive: true })
+    return () => removeEventListener('scroll', f)
+  }, [bajita])
+  return si
+}
+
 interface Props { d: Detalle; dia: Dia | null; cinta: Cinta; perfil: Perfil | null; cortada: boolean; aviso: string | null; mandar: (e: Entrada) => Promise<void>; preguntar: (si: boolean) => Promise<void>; lugares: Lugares; m: Manifiesto | null; alIr: (planta: string, combinacion?: string) => void }
 
 export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, preguntar, lugares, m, alIr }: Props) {
@@ -58,13 +78,8 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
   const esAncho = medidas.ancho >= 900 && medidas.escala <= 1.4 && medidas.alto >= 520, lado = esAncho && bus && sitio.donde === 'lado' ? sitio.ancho : 0, abajo = esAncho && bus && sitio.donde === 'bajo' ? sitio.alto : 0
   const r = useMemo(() => repartir({ ...medidas, ancho: medidas.ancho - lado, alto: esAncho ? Math.max(520, medidas.alto - abajo) : medidas.alto }), [medidas, esAncho, lado, abajo]), ancha = r.forma === 'ancho', k = medidas.escala, alto = Math.max(ancha ? 520 : 0, medidas.alto - abajo)
   const plano = useMemo(() => planoSala({ ancho: r.anchoSala, alto: r.libreSala, strings: d.strings.length, bateria: d.bateria !== null, aparatos: d.casa.aparatos.length, tactil: medidas.tactil, escala: k }), [r, d.strings.length, d.bateria !== null, d.casa.aparatos.length, medidas.tactil, k])
-  const etapa = useMemo<Etapa>(() => {
-    if (r.forma === 'acostado') return { ancho: r.heroe, alto: medidas.alto, x: 0, anchoCasa: r.heroe, desde: 58, dos: false, sol: 60 }
-    if (!ancha) return { ancho: r.anchoSala, alto: r.heroe, x: 0, anchoCasa: r.anchoSala, desde: 54 * k, dos: false, sol: r.anchoSala >= 700 ? 76 : 60 }
-    const borde = r.anchoSala >= 1100 ? 40 : 20, col = (r.anchoSala >= 1600 ? 460 : r.anchoSala >= 1100 ? 390 : 340) * Math.min(k, 1.2)
-    return { ancho: r.anchoSala, alto: Math.max(262, alto - plano.alto), x: borde + col, anchoCasa: r.anchoSala - borde - col, desde: 34, dos: true, sol: 84 }
-  }, [r, medidas.alto, ancha, plano.alto, alto, k])
-  const cielo = useCielo(d, dia, etapa)
+  const etapa = useMemo(() => etapaDe(r, alto, plano.alto, k), [r, alto, plano.alto, k]), bajita = r.forma === 'movil' && medidas.alto < 520, apartado = useApartado(bajita)
+  const cielo = useCielo({ escena: d.escena, kwp: d.strings.reduce((s, x) => s + x.potenciaPico, 0) / 1000, puntos: dia?.puntos }, etapa)
 
   const [sabe, ponerSabe] = useState(() => !!localStorage.getItem('consola.arrastro'))
   useEffect(() => { if (explorando && !sabe) { ponerSabe(true); localStorage.setItem('consola.arrastro', '1') } }, [explorando, sabe])
@@ -81,8 +96,8 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
   useEffect(() => { const o = new IntersectionObserver(([x]) => irse(!x!.isIntersecting), { rootMargin: '-64px 0px 0px' }); if (heroe.current) o.observe(heroe.current); return () => o.disconnect() }, [])
 
   const ficha = (
-    <button type="button" className="sitio" onClick={() => { cerrarTodo(); elegir(true) }} aria-label={`${ed.nombre}, ${d.equipos.inversor.marca} ${d.modelo}. Cambiar de planta o de equipos`}>
-      <img src={String(noche ? ed.noche : ed.dia)} alt="" /><span><b>{ed.nombre}</b><small>{d.equipos.inversor.marca}</small></span><Signo n="abajo" t={16} />
+    <button type="button" className="sitio" onClick={() => { cerrarTodo(); elegir(true) }} aria-label={`${ed.nombre} simulada, ${d.equipos.inversor.marca} ${d.modelo}. Cambiar de planta o de equipos`}>
+      <img src={String(noche ? ed.noche : ed.dia)} alt="" /><span><b>{ed.nombre}</b><small>{d.equipos.inversor.marca}</small></span><Simulada /><Signo n="abajo" t={16} />
     </button>
   )
   const nadie = d.link || d.lector ? undefined : <div className="nadie"><Signo n="oir" t={34} /><Boton n="cable" alTocar={() => void preguntar(true)}>Leer este inversor</Boton></div>
@@ -113,7 +128,7 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
     </Heroe>
   )
   return (
-    <main className="consola" data-forma={r.forma} data-cortada={cortada || undefined} style={{ '--lado': `${lado}px`, '--abajo': `${abajo}px`, '--heroe': `${r.heroe}px` } as CSSProperties}>
+    <main className="consola" data-forma={r.forma} data-bajita={bajita || undefined} data-apartado={apartado || undefined} data-cortada={cortada || undefined} style={{ '--lado': `${lado}px`, '--abajo': `${abajo}px`, '--heroe': `${r.heroe}px` } as CSSProperties}>
       <div ref={heroe} className="escenario">{escena}</div>
       {ancha ? sala : (
         <div className="debajo">{sala}<Aparatos d={d} mandar={manda} /></div>
@@ -121,7 +136,7 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
       {ancha ? null : (
         <>
           <button type="button" className="barra-chica" data-si={(ido && r.forma === 'movil') || undefined} tabIndex={ido ? 0 : -1} aria-hidden={!ido} aria-label="Volver arriba" onClick={() => scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' })}>
-            <img src={String(noche ? ed.noche : ed.dia)} alt="" /><b className="hora">{hora}</b><span data-de="sol"><Signo n="sol" t={16} /><Cifra c={vatios(pv)} /></span><span data-de="casa"><Signo n="casa" t={16} /><Cifra c={vatios(d.casa.recibe)} /></span>{d.bateria ? <span data-de="bateria"><Signo n="bateria" t={16} /><Cifra c={porciento(d.bateria.soc)} /></span> : null}
+            <img src={String(noche ? ed.noche : ed.dia)} alt="" /><span className="donde"><b className="hora">{hora}</b><Simulada /></span><span data-de="sol"><Signo n="sol" t={16} /><Cifra c={vatios(pv)} /></span><span data-de="casa"><Signo n="casa" t={16} /><Cifra c={vatios(d.casa.recibe)} /></span>{d.bateria ? <span data-de="bateria"><Signo n="bateria" t={16} /><Cifra c={porciento(d.bateria.soc)} /></span> : null}
           </button>
           <Muelle d={d} dia={dia} panel={panel} alAbrir={abrir.panel} mandar={manda} alCable={() => abrir.bus(true)} />
         </>
@@ -129,7 +144,7 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
       {ancha && panel === 'provocar' ? <Hoja titulo="Provocar" clase="esquina" alCerrar={() => abrirPanel(null)}><div className="cuerpo"><Provocar d={d} mandar={manda} /></div></Hoja> : null}
       {pieza ? <FichaDe key={pieza} pieza={pieza} d={d} m={m} cinta={cinta} mandar={manda} preguntar={(si) => void preguntar(si)} alCable={() => abrir.bus(true)} alCerrar={() => abrirPieza(null)} /> : null}
       {bus ? ancha ? <PanelCable sitio={sitio} alCerrar={() => abrirBus(false)} extra={d.lector ? <Boton clase="chico tono" alTocar={() => void preguntar(false)}>Dejar de leer</Boton> : null}>{instrumento(sitio.donde === 'lado' ? 'pila' : 'columnas')}</PanelCable>
-        : <Hoja titulo={<>Cable<small>{d.equipos.inversor.nombre}</small></>} clase="cable" entera alCerrar={() => abrirBus(false)} cabecera={d.lector ? <Boton n="pausa" etiqueta="Dejar de leer" clase="claro" alTocar={() => void preguntar(false)} /> : null}>{instrumento(r.forma === 'acostado' ? 'columnas' : 'pila')}</Hoja> : null}
+        : <Hoja titulo={<>Cable<small>{d.equipos.inversor.nombre}</small></>} clase="cable" entera alCerrar={() => abrirBus(false)} cabecera={<><Simulada />{d.lector ? <Boton n="pausa" etiqueta="Dejar de leer" clase="claro" alTocar={() => void preguntar(false)} /> : null}</>}>{instrumento(r.forma === 'acostado' ? 'columnas' : 'pila')}</Hoja> : null}
       {eligiendo ? <Elegir lugares={lugares} planta={d.nombre} combinacion={d.combinacion} cambiandoA={d.cambiandoA} noche={noche} m={m} alElegir={alIr} alCerrar={() => elegir(false)} /> : null}
       {cortada || aviso ? <div className="aviso" role="status"><Signo n="aviso" t={18} />{cortada ? 'Sin conexión con el emulador' : aviso}{cortada || !tocada(d) ? null : <Boton clase="chico claro" alTocar={() => manda(normalidad(d))}>Todo normal</Boton>}</div> : null}
     </main>

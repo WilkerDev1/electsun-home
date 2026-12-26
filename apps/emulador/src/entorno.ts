@@ -1,3 +1,4 @@
+import { Api } from '@electsun/contratos'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,3 +16,6 @@ const broker = URL.parse(process.env.MQTT_URL || `mqtt://${process.env.MQTT_HOST
 export const DESTINO_MQTT = { host: broker?.hostname || '127.0.0.1', port: Number(broker?.port || 1883) }
 /** Ventana del Link que lee el inversor real. `0`: la consola no ofrece la planta «Real». */
 export const REAL = process.env.LINK_REAL_URL === '0' ? null : process.env.LINK_REAL_URL || 'http://127.0.0.1:8092'
+/** Cómo se llama en la consola y qué edificio la dibuja. El nombre solo vive en el `.env`. */
+export const REAL_NOMBRE = process.env.LINK_REAL_NOMBRE?.trim() || null
+export const REAL_ESCENA = Api.Escena.catch('casa').parse(process.env.LINK_REAL_ESCENA)

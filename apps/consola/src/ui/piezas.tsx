@@ -17,6 +17,10 @@ export function Boton({ n, children, etiqueta, clase = '', alTocar, ...x }: Prop
   return <button type="button" className={`${children === undefined ? 'ic' : 'bt'} ${clase}`} aria-label={etiqueta} title={children === undefined ? etiqueta : undefined} onClick={alTocar} {...x}>{n ? <Signo n={n} t={children === undefined ? 22 : 20} /> : null}{children}</button>
 }
 
+/** Lo inventado por el emulador lleva este sello, siempre a la vista; lo leído de un equipo de verdad, el otro. */
+export const Simulada = ({ dicho = 'Simulada' }: { dicho?: string }) => <em className="sello simulada">{dicho}</em>
+export const DeVerdad = () => <em className="sello de-verdad"><Signo n="mirar" t={13} />Real</em>
+
 /** Una de varias. */
 export function Grupo<T extends string | number>({ nombre, opciones, valor, alElegir, clase = '' }: { nombre: string; opciones: readonly { valor: T; texto: ReactNode; voz?: string }[]; valor: T | null; alElegir: (v: T) => void; clase?: string }) {
   return (

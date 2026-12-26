@@ -6,7 +6,8 @@ import { Planta } from './planta/Planta'
 import { Real } from './real/Real'
 import { RelojEmulado } from './reloj'
 
-const ELEGIDA = 'consola.planta'
+/** Lo que se eligió cuando real y simuladas no se distinguían (`consola.planta`) ya no cuenta. */
+const ELEGIDA = 'consola.sitio'
 
 export function Consola() {
   const [lugares, poner] = useState<Lugares | null>(null), [elegida, elegir] = useState<string | null>(null), [error, ponerError] = useState(false), m = useManifiesto()
@@ -18,7 +19,9 @@ export function Consola() {
         if (!vivo) return
         poner(l); ponerError(false)
         const pedida = new URLSearchParams(location.search).get('planta') ?? localStorage.getItem(ELEGIDA)
-        elegir((a) => a ?? (pedida === REAL && l.real ? REAL : (l.lugares.find((p) => p.nombre === pedida) ?? l.lugares[0])?.nombre ?? null))
+        const suya = pedida === REAL ? (l.real ? REAL : undefined) : l.lugares.find((p) => p.nombre === pedida)?.nombre
+        // Si no se ha elegido otra, manda el inversor de verdad.
+        elegir((a) => a ?? suya ?? (l.real?.leyendo ? REAL : l.lugares[0]?.nombre ?? null))
       } catch { ponerError(true); t = setTimeout(() => void traer(), 2000) }
     }
     void traer()
@@ -31,7 +34,7 @@ export function Consola() {
     elegir(n)
     if (combinacion) void fetch(`/plantas/${n}`, { method: 'POST', body: JSON.stringify({ combinacion }) }).then(() => verLugares()).then(poner).catch(() => {})
   }, [])
-  useEffect(() => { document.title = elegida === REAL ? 'Inversor real' : d ? `Emulador: ${EDIFICIOS[d.escena].nombre}` : 'Emulador' }, [d?.escena, d === null, elegida])
+  useEffect(() => { document.title = elegida === REAL ? lugares?.real?.nombre ?? 'Inversor real' : d ? `${EDIFICIOS[d.escena].nombre} simulada` : 'Consola' }, [d?.escena, d === null, elegida, lugares?.real?.nombre])
   if (lugares && elegida === REAL) return <Real lugares={lugares} m={m} alIr={ir} />
   if (!lugares || !d) return <main className="espera"><span className="cargando" data-mal={error || undefined} role="status">{error ? 'El emulador no responde' : <span className="solo-voz">Abriendo la planta</span>}</span></main>
   return <RelojEmulado key={d.nombre} detalle={d} alMover={mover}><Planta {...planta} d={d} dia={dia} lugares={lugares} m={m} alIr={ir} /></RelojEmulado>

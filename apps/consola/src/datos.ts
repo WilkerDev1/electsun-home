@@ -1,11 +1,26 @@
 import type { Perfil } from '@electsun/contratos'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Detalle, Dia, EquipoVisto, Lugares, Trafico } from '../../emulador/src/detalle.ts'
+import type { Detalle, Dia, DiaReal, EquipoVisto, Lugares, PuntoReal, RealVisto, Trafico } from '../../emulador/src/detalle.ts'
 import type { Entrada } from '../../emulador/src/servidor.ts'
-import type { Vista } from '../../link/src/ventana.ts'
+import type { Vista as VistaDelLink } from '../../link/src/ventana.ts'
 import { anotar, CINTA_VACIA, type Cinta, type Trama } from './bus/cinta'
 
-export type { Detalle, Dia, Entrada, EquipoVisto, Lugares, Trafico, Vista }
+export type { Detalle, Dia, DiaReal, Entrada, EquipoVisto, Lugares, PuntoReal, RealVisto, Trafico }
+/** Cómo se lleva el Link con su inversor. Un Link de antes no lo cuenta. */
+export interface Enlace {
+  via: 'bluetooth' | 'cable' | 'red'; desde: string | null; cortes: number; senal: { dbm: number; ts: string } | null
+  preguntas: { hechas: number; contestadas: number; ilegibles: number }
+  /** De los últimos cinco minutos. */
+  msPregunta: { ultimo: number; media: number; peor: number } | null
+  /** Las últimas vueltas, de la más vieja a la más nueva. */
+  reciente: { ts: string; ms: number; hechas: number; contestadas: number }[]
+}
+/** El aparato que hace de Link. Lo que no puede medir viene nulo. */
+export interface Maquina {
+  arranque: string; cpuPct: number | null; tempC: number | null; memoria: { usadaMb: number; totalMb: number } | null; discoLibreGb: number | null
+  bateria: { pct: number; enchufada: boolean } | null; red: { via: 'wifi' | 'cable'; dbm: number | null } | null
+}
+export type Vista = VistaDelLink & { enlace?: Enlace; maquina?: Maquina }
 /** La planta que se lee de un inversor de verdad. */
 export const REAL = 'real'
 
@@ -92,6 +107,17 @@ export function useDia(nombre: string | null, hora: string | undefined, combinac
     }, Math.max(0, 1000 - (performance.now() - ultima.current)))
     return () => { vivo = false; clearTimeout(t) }
   }, [nombre, tramo, combinacion])
+  return dia
+}
+
+/** Lo leído hoy del inversor real, que guarda el emulador. Se vuelve a pedir al cerrarse cada tramo; entre medias, la punta la pone lo que llega en vivo. */
+export function useDiaReal(ultima: string | undefined): DiaReal | null {
+  const [dia, poner] = useState<DiaReal | null>(null), tramo = Math.floor((ultima ? Date.parse(ultima) : Date.now()) / 300_000)
+  useEffect(() => {
+    let vivo = true
+    void pedir<DiaReal>(`/plantas/${REAL}/dia`).then((d) => { if (vivo) poner(d) }).catch(() => {})
+    return () => { vivo = false }
+  }, [tramo])
   return dia
 }
 

@@ -1,6 +1,11 @@
+import type { Api } from '@electsun/contratos'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { get, type ClientRequest, type IncomingMessage, type ServerResponse } from 'node:http'
 import { connect, createServer, type Server, type Socket } from 'node:net'
+import { dirname } from 'node:path'
 import { canal } from './canal.ts'
+import { TRAMO } from './operacion.ts'
+import { fechaLocal } from './tiempo.ts'
 import type { Vista } from '../../link/src/ventana.ts'
 
 /** Lo que un Link cuenta de sí mismo, sin las lecturas: de esas ya sabe más la planta. */
@@ -111,11 +116,93 @@ export class Salida {
   }
 }
 
-const REINTENTO = 2500
+const MIDE = { pv: 'pv.potencia', carga: 'carga.potencia', red: 'red.potencia', bateria: 'bateria.potencia', soc: 'bateria.soc' } as const
+type Medida = keyof typeof MIDE
+/** Media de cinco minutos de lo leído. Lo que no se leyó en ese rato es nulo: ni cero ni lo de antes. */
+export type PuntoReal = { t: number } & Record<Medida, number | null>
+export interface DiaReal { fecha: string; tramoSegundos: number; puntos: PuntoReal[]; /** Lo más que se ha visto dar a los paneles, para saber cuánto es mucho. */ mayor: number | null; /** Las entradas de paneles que alguna vez dieron algo: de noche no se distinguen de las vacías. */ entradas: number[] }
+type Tramo = { t: number } & Partial<Record<Medida, [suma: number, veces: number]>>
+interface Guardado { fecha: string; equipo: string | null; tramos: Tramo[]; mayor: number | null; entradas: number[] }
+
+/** Lo que ha ido leyendo el Link hoy, en medias de cinco minutos. Vive en la carpeta de datos, fuera de git: recargar o reiniciar no lo borra. */
+export class Diario {
+  private x: Guardado = { fecha: '', equipo: null, tramos: [], mayor: null, entradas: [] }
+  /** De cuándo es lo último apuntado de cada medida: la misma lectura no cuenta dos veces. */
+  private readonly visto: Partial<Record<Medida, number>> = {}
+  private readonly archivo: string | null
+  private guardado = 0
+  constructor(archivo: string | null) {
+    this.archivo = archivo
+    if (archivo) try { const g = JSON.parse(readFileSync(archivo, 'utf8')) as Guardado; if (Array.isArray(g.tramos)) this.x = { ...this.x, ...g } } catch { /* aún no hay */ }
+  }
+
+  apuntar(v: Vista): void {
+    const { equipo: q, valores } = v, { x } = this, suyo = q && [q.perfil, q.modelo].join('/')
+    if (suyo && x.equipo && suyo !== x.equipo) { x.tramos = []; x.mayor = null; x.entradas = [] } // la curva de otro inversor no es la de este
+    if (suyo) x.equipo = suyo
+    let nuevo = false
+    for (const [k, clave] of Object.entries(MIDE) as [Medida, string][]) {
+      const l = valores[clave], ts = l ? Date.parse(l.ts) / 1000 : NaN
+      if (typeof l?.valor !== 'number' || !Number.isFinite(l.valor) || !Number.isFinite(ts) || ts <= (this.visto[k] ?? 0)) continue
+      this.visto[k] = ts
+      const fecha = fechaLocal(ts), t = Math.floor(ts / TRAMO) * TRAMO
+      if (fecha < x.fecha) continue
+      if (fecha > x.fecha) { x.fecha = fecha; x.tramos = [] }
+      let p = x.tramos.find((y) => y.t === t)
+      if (!p) { x.tramos.push(p = { t }); x.tramos.sort((a, b) => a.t - b.t) }
+      const [suma, veces] = p[k] ?? [0, 0]
+      p[k] = [suma + l.valor, veces + 1]
+      if (k === 'pv') x.mayor = Math.max(x.mayor ?? 0, l.valor)
+      nuevo = true
+    }
+    // Vatios sin voltios no son paneles: un XTS los dice de vez en cuando en una boca vacía.
+    for (let k = 1; k <= 8; k++) if (Number(valores[`pv.${k}.potencia`]?.valor) > 5 && Number(valores[`pv.${k}.tension`]?.valor ?? 99) > 5 && !x.entradas.includes(k)) x.entradas.push(k)
+    if (nuevo && Date.now() - this.guardado > 60_000) this.guardar()
+  }
+
+  /** De un día que ya pasó no se dice nada. */
+  dia(ahora = Date.now() / 1000): DiaReal {
+    const fecha = fechaLocal(ahora), { x } = this
+    const media = (p: Tramo, k: Medida) => { const m = p[k]; return m ? Math.round((m[0] / m[1]) * 10) / 10 : null }
+    return { fecha, tramoSegundos: TRAMO, mayor: x.mayor, entradas: x.entradas, puntos: x.fecha !== fecha ? [] : x.tramos.map((p) => ({ t: p.t, pv: media(p, 'pv'), carga: media(p, 'carga'), red: media(p, 'red'), bateria: media(p, 'bateria'), soc: media(p, 'soc') })) }
+  }
+  guardar(): void {
+    this.guardado = Date.now()
+    if (!this.archivo || !this.x.tramos.length) return
+    try { mkdirSync(dirname(this.archivo), { recursive: true }); writeFileSync(`${this.archivo}.tmp`, JSON.stringify(this.x)); renameSync(`${this.archivo}.tmp`, this.archivo) } catch (e) { console.error(`No se pudo guardar el día del inversor real: ${(e as Error).message}`) }
+  }
+}
+
+/** Cómo se presenta en la consola. `leyendo`: hay un Link y ha oído a su inversor hace poco. */
+export interface RealVisto { nombre: string | null; escena: Api.Escena; leyendo: boolean }
+export interface AjustesReal { nombre?: string | null; escena?: Api.Escena; /** Dónde se guarda el día; nulo, solo en memoria. */ archivo?: string | null }
+
+const REINTENTO = 2500, SEGUIDO = 5000, HACE_POCO = 3_600_000
 /** La ventana del Link que lee el inversor real, reenviada a la consola. De aquí no sale ninguna orden: solo GET a tres rutas fijas. */
 export class Real {
   readonly url: string
-  constructor(url: string) { this.url = url.replace(/\/+$/, '') }
+  readonly diario: Diario
+  private readonly o: AjustesReal
+  private ultima: Vista | null = null
+  private mirado = 0
+  private mirando: Promise<void> | null = null
+  private reloj: NodeJS.Timeout | undefined
+  constructor(url: string, o: AjustesReal = {}) { this.url = url.replace(/\/+$/, ''); this.o = o; this.diario = new Diario(o.archivo ?? null) }
+
+  /** Lleva el día aunque nadie tenga la consola abierta. */
+  seguir(): void {
+    const mirar = async () => { await this.mirar(); if (this.reloj) this.reloj = setTimeout(() => void mirar(), SEGUIDO).unref() }
+    this.reloj = setTimeout(() => void mirar(), 0).unref()
+  }
+  parar(): void { clearTimeout(this.reloj); this.reloj = undefined; this.diario.guardar() }
+  private mirar(): Promise<void> {
+    return this.mirando ??= this.pedir<Vista>('/estado').then((v) => { this.ultima = v; this.mirado = Date.now(); if (v) this.diario.apuntar(v) }).finally(() => { this.mirando = null })
+  }
+  async visto(): Promise<RealVisto> {
+    if (!this.ultima || Date.now() - this.mirado > 2 * SEGUIDO) await this.mirar()
+    const v = this.ultima
+    return { nombre: this.o.nombre || null, escena: this.o.escena ?? 'casa', leyendo: !!v && (v.fase === 'leyendo' || v.fase === 'dormido' || (!!v.equipo && Date.now() - Date.parse(v.equipo.visto) < HACE_POCO)) }
+  }
 
   /** Nulo si el Link no está en marcha. */
   async pedir<T>(ruta: '/estado' | '/perfil'): Promise<T | null> {

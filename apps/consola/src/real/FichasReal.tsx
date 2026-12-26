@@ -1,39 +1,43 @@
 import { metricaDe } from '@electsun/contratos'
 import type { ReactNode } from 'react'
-import { pulso, type Cinta } from '../bus/cinta'
+import type { Perfil } from '@electsun/contratos'
+import type { Cinta } from '../bus/cinta'
 import { Dudoso } from '../bus/Lecturas'
 import type { Vista } from '../datos'
 import { capasMedidor, Marca, piezaDe, vistaDe, type Manifiesto } from '../equipos/Equipo'
 import { FASES, type LuzLink } from '../equipos/estado'
 import { Retrato, type Llamada } from '../equipos/Retrato'
-import { Concepto } from '../planta/Fichas'
-import { haceTanto } from '../palabras'
-import { Latidos, type Pieza } from '../sala/Sala'
-import { Dato as Fila, Hoja } from '../ui/piezas'
+import { Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
+import { energia } from '@/formato'
+import { di, hace, haceTanto } from '../palabras'
+import type { Pieza } from '../sala/Sala'
+import { Dato as Fila, DeVerdad, Hoja } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
-import { dicho, nombreDe, type Dato, type Entrada, type Leido } from './leido'
+import { dicho, lineas, nombreDe, type Dato, type Entrada, type Hoy, type Leido, type Linea } from './leido'
 
-interface Props { pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
-const VENTAJA: [string, string][] = [['energia.hoy.pv', 'sol'], ['energia.hoy.carga', 'casa'], ['energia.hoy.importada', 'calle'], ['energia.hoy.exportada', 'calle'], ['energia.hoy.cargaBateria', 'bateria'], ['energia.hoy.descargaBateria', 'bateria']]
+interface Props { mudo: boolean; /** La curva del día, si no cabe fuera. */ curva?: ReactNode; hoy: Hoy; radio: boolean; perfil: Perfil | null; pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
+const BARRAS: [Exclude<keyof Hoy, 'deducido'>, string, string][] = [['producido', 'Producido', 'sol'], ['gastado', 'Gastado', 'casa'], ['comprado', 'Comprado', 'calle'], ['vendido', 'Vendido', 'calle'], ['cargado', 'Cargado en la batería', 'bateria'], ['usado', 'Usado de la batería', 'bateria']]
 
 /** Todo lo que el inversor ha dicho de una pieza, con la hora de lo que ya no es de ahora. */
-export function FichaReal({ pieza, v, l, e, m, foto, luz, luzLink, cinta, alCable, alCerrar }: Props) {
+export function FichaReal({ mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, foto, luz, luzLink, cinta, alCable, alCerrar }: Props) {
   const edad = (d: Dato) => (d.viejo ? <small className="edad">{haceTanto(new Date(d.ts).toISOString(), l.ahora)}</small> : null)
   const valor = (d: Dato): ReactNode => <><Dudoso si={!d.verificado}>{dicho(d, true)}</Dudoso>{edad(d)}</>
   const filas = (si: (k: string) => boolean) => { const x = l.todos.filter((d) => metricaDe(d.clave) && si(d.clave)); return x.length ? <dl className="datos">{x.map((d) => <Fila key={d.clave} nombre={nombreDe(d.clave)}>{valor(d)}</Fila>)}</dl> : null }
   const llama = (clave: string, ancla: Llamada['ancla'], lado: 'izq' | 'der', nombre: string, si_no?: readonly [number, number]): Llamada[] => { const d = l.de(clave); return d ? [{ ancla, lado, nombre, valor: dicho(d), ...(si_no && { si_no }), vivo: !d.viejo && metricaDe(clave)?.unidad === 'W' && Math.abs(Number(d.valor)) > 50 }] : [] }
+  /** Los voltios, amperios y vatios de cada línea, en columnas. */
+  const porLinea = (x: Linea[]) => (x.length ? <table className="lineas"><thead><tr><td /><th scope="col">Tensión</th><th scope="col">Corriente</th><th scope="col">Potencia</th></tr></thead><tbody>{x.map((y) => <tr key={y.k}><th scope="row">Línea {y.k}</th>{([['v', 'V', 1], ['a', 'A', 2], ['w', 'W', 0]] as const).map(([c, u, dec]) => { const d = y[c]; return <td key={c}>{d && typeof d.valor === 'number' ? <Dudoso si={!d.verificado}>{Math.abs(d.valor).toFixed(dec)} {u}</Dudoso> : '—'}</td> })}</tr>)}</tbody></table> : null)
   const nadaAun = <p className="nada-aun">Sin lecturas</p>
 
-  if (pieza === 'link') return <FichaLinkReal {...{ v, m, luzLink, cinta, alCable, alCerrar }} />
+  if (pieza === 'link') return <FichaLinkReal {...{ mudo, v, l, m, luzLink, cinta, radio, alCable, alCerrar }} />
   if (pieza === 'inversor') {
-    const q = v?.equipo, avisos = v?.avisos ?? []
+    const q = v?.equipo, avisos = v?.avisos ?? [], modo = l.de('config.modoTrabajo')
     return (
       <Hoja titulo={<>{q?.marca ?? 'Inversor'}<small>{q?.modelo ?? 'Sin reconocer'}</small></>} alCerrar={alCerrar}>
         <div className="cuerpo">
-          {foto ? <Retrato m={m} pieza={foto} capas={v?.fase === 'leyendo' ? ['pantalla', luz] : []} llamadas={[...llama('inversor.estado', 'luz', 'izq', 'Estado'), ...llama('pv.potencia', 'paneles', 'izq', 'Paneles'), ...llama('bateria.potencia', 'bateria', 'izq', 'Batería'), ...llama(l.de('inversor.disipador.temperatura') ? 'inversor.disipador.temperatura' : 'inversor.temperatura', 'disipador', 'der', 'Radiador', [0.93, 0.2]), ...llama('carga.potencia', 'casa', 'der', 'Casa'), ...llama('red.potencia', 'calle', 'der', 'Calle')]} /> : null}
+          {foto ? <Retrato m={m} pieza={foto} capas={v?.fase === 'leyendo' && !mudo ? ['pantalla', luz] : []} llamadas={[...llama('inversor.estado', 'luz', 'izq', 'Estado'), ...llama('pv.potencia', 'paneles', 'izq', 'Paneles'), ...llama('bateria.potencia', 'bateria', 'izq', 'Batería'), ...llama(l.de('inversor.disipador.temperatura') ? 'inversor.disipador.temperatura' : 'inversor.temperatura', 'disipador', 'der', 'Radiador', [0.93, 0.2]), ...llama('carga.potencia', 'casa', 'der', 'Casa'), ...llama('red.potencia', 'calle', 'der', 'Calle')]} /> : null}
           {avisos.length ? <ul className="avisos">{avisos.map((a) => <li key={a.codigo} data-gravedad={a.gravedad}><Signo n="aviso" t={18} />{a.texto}</li>)}</ul> : null}
           {filas((k) => /^(inversor|respaldo|generador)\./.test(k)) ?? nadaAun}
-          {q ? <dl className="datos">{q.serie ? <Fila nombre="Serie">{q.serie}</Fila> : null}{q.firmware ? <Fila nombre="Firmware">{q.firmware}</Fila> : null}</dl> : null}
+          {q ? <dl className="datos">{modo ? <Fila nombre="Modo de trabajo">{valor(modo)}</Fila> : null}{q.serie ? <Fila nombre="Serie">{q.serie}</Fila> : null}{q.firmware ? <Fila nombre="Firmware">{q.firmware}</Fila> : null}</dl> : null}
         </div>
       </Hoja>
     )
@@ -54,19 +58,21 @@ export function FichaReal({ pieza, v, l, e, m, foto, luz, luzLink, cinta, alCabl
     return (
       <Hoja titulo="La calle" alCerrar={alCerrar}>
         <div className="cuerpo">
-          {t !== null ? <Retrato m={m} pieza="medidor" vista="frontal" capas={capasMedidor(corta)} encima={<Marca v={t.toFixed(0)} sentido={w > 20 ? -1 : w < -20 ? 1 : 0} corta={corta} />} alto={290} llamadas={[...llama('red.1.tension', [0.2, 0.75], 'izq', 'Línea 1'), ...llama('red.2.tension', [0.3, 0.77], 'izq', 'Línea 2'), ...llama('red.frecuencia', [0.24, 0.278], 'izq', 'Frecuencia'), ...llama('energia.hoy.importada', [0.5, 0.33], 'der', 'Comprado hoy'), ...llama('energia.hoy.exportada', [0.5, 0.33], 'der', 'Mandado hoy'), ...llama('red.potencia', 'pinza', 'der', 'Ahora')]} /> : null}
-          {filas((k) => k.startsWith('red.') || /^energia\..*(importada|exportada)$/.test(k)) ?? nadaAun}
+          {t !== null ? <Retrato m={m} pieza="medidor" vista="frontal" capas={capasMedidor(corta)} encima={<Marca v={t.toFixed(0)} sentido={w > 20 ? 1 : w < -20 ? -1 : 0} corta={corta} />} alto={290} llamadas={[...llama('red.1.tension', [0.2, 0.75], 'izq', 'Línea 1'), ...llama('red.2.tension', [0.3, 0.77], 'izq', 'Línea 2'), ...llama('red.frecuencia', [0.24, 0.278], 'izq', 'Frecuencia'), ...llama('energia.hoy.importada', [0.5, 0.33], 'der', 'Comprado hoy'), ...llama('energia.hoy.exportada', [0.5, 0.33], 'der', 'Mandado hoy'), ...llama('red.potencia', 'pinza', 'der', 'Ahora')]} /> : null}
+          {porLinea(lineas(l, perfil, 'calle'))}
+          {filas((k) => /^red\.(potencia|frecuencia)$/.test(k) || /^energia\..*(importada|exportada)$/.test(k)) ?? nadaAun}
         </div>
       </Hoja>
     )
   }
   if (pieza === 'casa') {
-    const b = VENTAJA.flatMap(([k, de]) => { const d = l.de(k); return d && typeof d.valor === 'number' ? [{ d, de, x: d.valor }] : [] }), tope = Math.max(0.1, ...b.map((x) => x.x)), ahora = l.de('carga.potencia')
+    const b = BARRAS.flatMap(([k, nombre, de]) => { const d = hoy[k]; return d ? [{ k, nombre, de, d, x: Number(d.valor) }] : [] }), tope = Math.max(0.1, ...b.map((x) => x.x)), ahora = l.de('carga.potencia'), suyas = lineas(l, perfil, 'casa')
     return (
       <Hoja titulo={<>La casa{ahora ? <small>{dicho(ahora)}</small> : null}</>} alCerrar={alCerrar}>
         <div className="cuerpo">
-          {b.length ? <div className="barras">{b.map(({ d, de, x }) => <div key={d.clave}><span>{nombreDe(d.clave)}</span><b>{valor(d)}</b><i data-de={de} style={{ width: `${(x / tope) * 100}%` }} /></div>)}</div> : null}
-          {filas((k) => k.startsWith('carga.') || /^energia\.total\.(pv|carga)$/.test(k)) ?? (b.length ? null : nadaAun)}
+          {curva}{porLinea(suyas)}
+          {b.length ? <div className="barras">{b.map(({ k, nombre, de, d, x }) => <div key={k}><span>{nombre}</span><b><Dudoso si={!d.verificado}>{k === 'gastado' && hoy.deducido ? '≈ ' : ''}{di(energia(x))}</Dudoso>{edad(d)}</b><i data-de={de} style={{ width: `${(x / tope) * 100}%` }} /></div>)}</div> : null}
+          {filas((k) => (k.startsWith('carga.') && k !== 'carga.potencia') || /^energia\.total\.(pv|carga)$/.test(k)) ?? (b.length || suyas.length ? null : nadaAun)}
         </div>
       </Hoja>
     )
@@ -83,26 +89,29 @@ export function FichaReal({ pieza, v, l, e, m, foto, luz, luzLink, cinta, alCabl
 }
 
 /** Lo que hay montado de verdad, sin mandos: aquí solo se mira. */
-function FichaLinkReal({ v, m, luzLink, cinta, alCable, alCerrar }: Pick<Props, 'v' | 'm' | 'luzLink' | 'cinta' | 'alCable' | 'alCerrar'>) {
-  const q = v?.equipo, x = pulso(cinta), p = q?.puerto
+function FichaLinkReal({ mudo, v, l, m, luzLink, cinta, radio, alCable, alCerrar }: Pick<Props, 'mudo' | 'v' | 'l' | 'm' | 'luzLink' | 'cinta' | 'radio' | 'alCable' | 'alCerrar'>) {
+  const q = v?.equipo, p = q?.puerto, e = v?.enlace, z = v?.maquina, via = e?.via ?? (radio ? 'bluetooth' : v?.adaptador ? 'cable' : null)
   return (
-    <Hoja titulo={<>Electsun Link<small>{v ? FASES[v.fase] : 'Apagado'}</small></>} cabecera={<span className="sello">Concepto</span>} alCerrar={alCerrar}>
+    <Hoja titulo={<>Electsun Link<small>{!v ? 'Apagado' : v.fase === 'leyendo' && mudo ? 'Sin lecturas' : FASES[v.fase]}</small></>} cabecera={<DeVerdad />} alCerrar={alCerrar}>
       <div className="cuerpo">
-        <Concepto m={m} luz={luzLink} />
         {v?.dice && v.fase !== 'leyendo' ? <p className="dice">{v.dice}</p> : null}
-        {v ? <button type="button" className="pulso" onClick={alCable} aria-label="Ver el cable"><Latidos cinta={cinta} cuantos={30} /><span><b>{x.ms ?? '—'}</b> ms</span><span><b>{x.bien ?? '—'}</b> %</span><Signo n="delante" t={16} /></button> : null}
+        {e ? <Senal e={e} ahora={l.ahora} /> : null}
+        {v ? <PulsoLink enlace={e} cinta={cinta} voz={radio ? 'Ver el Bluetooth' : 'Ver el cable'} alAbrir={alCable} /> : null}
         {v ? (
           <dl className="datos">
-            {v.adaptador ? <><Fila nombre="Puerto">{v.adaptador.ruta.replace(/^\/dev\//, '').split('/').slice(-2).join('/')}</Fila>{v.adaptador.chip ? <Fila nombre="Adaptador">{v.adaptador.chip}</Fila> : null}</> : <Fila nombre="Puerto">Sin adaptador</Fila>}
+            {v.ultima ? <Fila nombre="Última lectura">{hace(v.ultima.ts, l.ahora)}</Fila> : null}<Fila nombre="Ritmo">{v.ritmoS} s</Fila>
+            {e ? <DatosEnlace e={e} leyendo={v.fase === 'leyendo' && !mudo} /> : <><Fila nombre="Lecturas buenas">{v.vueltas.buenas.toLocaleString('en-US')}</Fila><Fila nombre="Sin respuesta">{v.vueltas.mudas.toLocaleString('en-US')}</Fila></>}
+            <Fila nombre="Servidor">{v.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Fila><Fila nombre="En cola">{v.servidor.enCola}</Fila>
+            {radio ? <Fila nombre="Por">Bluetooth</Fila> : v.adaptador ? <><Fila nombre="Puerto">{v.adaptador.ruta.replace(/^\/dev\//, '').split('/').slice(-2).join('/')}</Fila>{v.adaptador.chip ? <Fila nombre="Adaptador">{v.adaptador.chip}</Fila> : null}</> : <Fila nombre="Puerto">Sin adaptador</Fila>}
             {p ? <><Fila nombre="Velocidad">{p.baudios} 8{p.paridad}1</Fila><Fila nombre="Dirección">{p.idModbus}</Fila></> : null}
             {q ? <Fila nombre="Perfil">{q.perfil ?? 'Ninguno'}</Fila> : null}
-            {q && v.fase !== 'leyendo' ? <Fila nombre="Visto por última vez">{haceTanto(q.visto)}</Fila> : null}
-            {v.ultima ? <Fila nombre="Última lectura">{haceTanto(v.ultima.ts)}</Fila> : null}
-            <Fila nombre="Ritmo">{v.ritmoS} s</Fila><Fila nombre="Lecturas buenas">{v.vueltas.buenas.toLocaleString('en-US')}</Fila><Fila nombre="Sin respuesta">{v.vueltas.mudas.toLocaleString('en-US')}</Fila>
+            {q && v.fase !== 'leyendo' ? <Fila nombre="Visto por última vez">{hace(q.visto, l.ahora)}</Fila> : null}
             {v.vueltas.mezcladas ? <Fila nombre="Mezcladas con otro equipo">{v.vueltas.mezcladas}</Fila> : null}
-            <Fila nombre="Servidor">{v.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Fila><Fila nombre="En cola">{v.servidor.enCola}</Fila><Fila nombre="Versión">{v.version}</Fila>
+            <Fila nombre="Versión">{v.version}</Fila>
           </dl>
         ) : null}
+        {z ? <LaMaquina m={z} /> : null}
+        <Concepto m={m} luz={luzLink} usa={via ? { via, internet: z?.red?.via ?? null, enchufado: z?.bateria?.enchufada ?? null } : null} />
       </div>
     </Hoja>
   )

@@ -18,7 +18,8 @@ export function Astro({ astros, tamano: t, sol, luna, tapa }: { astros: SharedVa
     // Rueda según avanza; quieto no gasta nada.
     if (s.current) (s.current.firstElementChild as SVGElement).style.rotate = `${((a.x / t) * 60).toFixed(1)}deg`
     // Si una palma tapa la cifra, sale por delante.
-    s.current?.parentElement?.toggleAttribute('data-tapado', !!tapa && a.sol > 0.5 && a.ySol + t * 0.2 > tapa(a.x - t * 0.24, a.x + t * 0.24))
+    const y = a.sol > 0.5 ? a.ySol : a.luna > 0.5 ? a.yLuna : -Infinity
+    s.current?.parentElement?.toggleAttribute('data-tapado', !!tapa && y + t * 0.2 > tapa(a.x - t * 0.24, a.x + t * 0.24))
   }, [astros, t, tapa])
   return (
     <>
@@ -28,11 +29,11 @@ export function Astro({ astros, tamano: t, sol, luna, tapa }: { astros: SharedVa
   )
 }
 
-/** La cifra del sol, por delante de la casa, para cuando una palma se la tapa. */
-export function CifraDelante({ astros, tamano: t, sol }: { astros: SharedValue<Astros>; tamano: number; sol: Cifra }) {
+/** La cifra del sol o de la luna, por delante de la casa, para cuando una palma se la tapa. */
+export function CifraDelante({ astros, tamano: t, sol, luna }: { astros: SharedValue<Astros>; tamano: number; sol: Cifra | null; luna: Cifra | null }) {
   const e = useRef<HTMLSpanElement>(null)
-  useAnimatedReaction(() => astros.value, (a) => { if (e.current) e.current.style.transform = `translate(${a.x}px,${a.ySol}px)` }, [astros, t])
-  return <span ref={e} className="delante" aria-hidden><b>{sol.valor} {sol.unidad}</b></span>
+  useAnimatedReaction(() => astros.value, (a) => { if (!e.current) return; const noche = a.luna > a.sol; e.current.style.transform = `translate(${a.x}px,${noche ? a.yLuna : a.ySol}px)`; e.current.toggleAttribute('data-luna', noche) }, [astros, t])
+  return <span ref={e} className="delante" aria-hidden>{sol ? <b>{sol.valor} {sol.unidad}</b> : null}{luna ? <b className="de-luna">{luna.valor}{luna.unidad}</b> : null}</span>
 }
 
 /**

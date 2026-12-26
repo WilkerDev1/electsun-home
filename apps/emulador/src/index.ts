@@ -1,11 +1,11 @@
 import { cargarLugares } from './config.ts'
 import { arrancar } from './emulador.ts'
-import { DATOS, DESTINO_MQTT, PUERTO, REAL, SALIDAS, VENTANAS } from './entorno.ts'
+import { DATOS, DESTINO_MQTT, PUERTO, REAL, REAL_ESCENA, REAL_NOMBRE, SALIDAS, VENTANAS } from './entorno.ts'
 
 const plantas = cargarLugares()
 const seguidos = (primero: number) => plantas.map((_, i) => primero + i)
 const e = await arrancar({
-  plantas, datos: DATOS, puerto: PUERTO, real: REAL,
+  plantas, datos: DATOS, puerto: PUERTO, real: REAL, realNombre: REAL_NOMBRE, realEscena: REAL_ESCENA,
   ...(VENTANAS && { ventanas: seguidos(VENTANAS).map((n) => `http://127.0.0.1:${n}`) }),
   ...(SALIDAS && { salidas: { puertos: seguidos(SALIDAS), destino: DESTINO_MQTT } }),
 })

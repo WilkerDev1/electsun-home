@@ -1,17 +1,15 @@
-import { useState } from 'react'
 import { energia, horaEn, porciento } from '@/formato'
 import type { Cinta } from '../bus/cinta'
-import { pulso } from '../bus/cinta'
-import type { Detalle, Entrada } from '../datos'
+import type { Detalle, Entrada, Vista } from '../datos'
 import { capasMedidor, estadoDe, huecosDe, Marca, modulosDe, piezaDe, Rosa, vistaDe, type Manifiesto } from '../equipos/Equipo'
 import { dichoLink, luzBateria, luzInversor, luzLink } from '../equipos/estado'
+import { Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
 import { estadoInversor } from '../estado'
 import { bateriaAhora, DENTRO, di, FALLAS, haceTanto, PERDIDAS, rumbo, sinDestino, vatios } from '../palabras'
 import { corrientesDe, perdidasDe } from '../sala/corrientes'
-import { Latidos, Mezclado, type Pieza } from '../sala/Sala'
-import { Barra, Boton, Cascada, Dato, Grupo, Hoja, Losa } from '../ui/piezas'
-import { Signo } from '../ui/Signo'
+import { Mezclado, type Pieza } from '../sala/Sala'
+import { Barra, Boton, Cascada, Dato, Grupo, Hoja, Losa, Simulada } from '../ui/piezas'
 
 type Falla = Detalle['fallas'][number]
 interface Props { pieza: Pieza; d: Detalle; m: Manifiesto | null; cinta: Cinta; mandar: (e: Entrada) => void; preguntar: (si: boolean) => void; alCable: () => void; alCerrar: () => void }
@@ -107,31 +105,13 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
   )
 }
 
-const VISTAS = [{ valor: 'normal', texto: 'De frente' }, { valor: 'despiece', texto: 'Por dentro' }, { valor: 'instalado', texto: 'Puesto' }] as const
-type VistaLink = (typeof VISTAS)[number]['valor']
-const PARTES: Record<VistaLink, [ancla: string, lado: 'izq' | 'der', nombre: string, valor: string][]> = {
-  normal: [['luz', 'izq', 'Estado', 'Luz'], ['alimentacion', 'izq', 'Entrada', 'Corriente'], ['inversor', 'izq', 'Al inversor', 'RS485'], ['antena', 'der', 'LTE', 'Antena'], ['red', 'der', 'Cable', 'Red'], ['boton', 'der', 'Vincular', 'Botón'], ['qr', 'der', 'Vincular', 'QR']],
-  despiece: [['luz', 'izq', 'Estado', 'Luz'], ['rs485', 'izq', 'Al inversor', 'RS485'], ['esp32', 'izq', 'Cerebro', 'ESP32'], ['borna', 'izq', 'Se enchufa', 'Borna'], ['antena', 'der', 'LTE', 'Antena'], ['lte', 'der', 'LTE', 'Módem'], ['sim', 'der', 'Tarjeta', 'SIM'], ['garra', 'der', 'Al riel', 'Garra']],
-  instalado: [['conexion', 'izq', 'Comunicación', 'Puerto'], ['antena', 'der', 'LTE', 'Antena'], ['link', 'der', 'Electsun', 'Link'], ['cable', 'der', 'RS485', 'Cable']],
-}
-/** Cómo sería el aparato. Es un concepto, y se dice. */
-export function Concepto({ m, luz, alto = 280 }: { m: Manifiesto | null; luz: ReturnType<typeof luzLink>; alto?: number }) {
-  const [v, ver] = useState<VistaLink>('normal')
-  return (
-    <figure className="concepto">
-      <Retrato m={m} pieza="electsun-link" estado={v} capas={[luz, v === 'instalado' && 'pantalla']} alto={alto} etiqueta="El Electsun Link, en concepto" llamadas={PARTES[v].map(([ancla, lado, nombre, valor]) => ({ ancla, lado, nombre, valor }))} />
-      <Grupo nombre="Vista" opciones={VISTAS} valor={v} alElegir={ver} clase="bajo" />
-    </figure>
-  )
-}
-
 function FichaLink({ d, m, cinta, mandar, preguntar, alCable, alCerrar }: Omit<Props, 'pieza'>) {
-  const { link: l, puerto: p, internet: r } = d, luz = luzLink(l), x = pulso(cinta), e = l?.equipo
+  const { link: l, puerto: p, internet: r } = d, luz = luzLink(l), z = l as (typeof l & Pick<Vista, 'enlace' | 'maquina'>) | null, e = l?.equipo
   return (
-    <Hoja titulo={<>Electsun Link<small>{dichoLink(d)}</small></>} cabecera={<span className="sello">Concepto</span>} alCerrar={alCerrar}>
+    <Hoja titulo={<>Electsun Link<small>{dichoLink(d)}</small></>} cabecera={<Simulada dicho="Simulado" />} alCerrar={alCerrar}>
       <div className="cuerpo">
-        <Concepto m={m} luz={luz} />
-        <button type="button" className="pulso" onClick={alCable} aria-label="Ver el cable"><Latidos cinta={cinta} cuantos={30} /><span><b>{x.ms ?? '—'}</b> ms</span><span><b>{x.bien ?? '—'}</b> %</span><Signo n="delante" t={16} /></button>
+        {z?.enlace ? <Senal e={z.enlace} ahora={Date.now()} /> : null}
+        <PulsoLink enlace={z?.enlace} cinta={cinta} voz="Ver el cable" alAbrir={alCable} />
         {!l && !d.lector ? <Boton n="oir" alTocar={() => preguntar(true)}>Leer desde aquí</Boton> : !l ? <Boton n="pausa" clase="tono" alTocar={() => preguntar(false)}>Dejar de leer</Boton> : null}
         {p ? (
           <section className="ajustes" aria-label="El cable">
@@ -150,7 +130,10 @@ function FichaLink({ d, m, cinta, mandar, preguntar, alCable, alCerrar }: Omit<P
           {p?.cuentas.escrituras ? <Dato nombre="Escrituras rechazadas">{p.cuentas.escrituras}</Dato> : null}
           {l ? <><Dato nombre="Sale por">{r ? (r.cortado ? 'Cortado' : 'Router de la casa') : 'Red de esta máquina'}</Dato><Dato nombre="Servidor">{l.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Dato><Dato nombre="En cola">{l.servidor.enCola}</Dato><Dato nombre="Versión">{l.version}</Dato></> : null}
           {p ? <Dato nombre="Puerto">{p.ruta.split('/').slice(-2).join('/')}</Dato> : null}
+          {z?.enlace ? <DatosEnlace e={z.enlace} /> : null}
         </dl>
+        {z?.maquina ? <LaMaquina m={z.maquina} /> : null}
+        <Concepto m={m} luz={luz} usa={z?.enlace ? { via: z.enlace.via, internet: z.maquina?.red?.via ?? null, enchufado: z.maquina?.bateria?.enchufada ?? null } : null} />
       </div>
     </Hoja>
   )

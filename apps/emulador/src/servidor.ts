@@ -6,14 +6,14 @@ import { canal } from './canal.ts'
 import { acepta, servirConsola } from './consola.ts'
 import { TODOS } from './consumo.ts'
 import { detalle, type Detalle, type Dia } from './detalle.ts'
-import type { Real } from './enlace.ts'
+import type { Real, RealVisto } from './enlace.ts'
 import { TRAMO } from './operacion.ts'
 import type { Trafico } from './puerto.ts'
 import type { Combinacion, Puesto } from './puesto.ts'
 import { fechaLocal } from './tiempo.ts'
 
 /** GET /lugares: dónde se puede mirar y con qué equipos. */
-export interface Lugares { lugares: { nombre: string; escena: Api.Escena; elegida: string; combinaciones: Combinacion[] }[]; /** Hay una ventana del Link del inversor real que mirar. */ real: boolean }
+export interface Lugares { lugares: { nombre: string; escena: Api.Escena; elegida: string; combinaciones: Combinacion[] }[]; /** El inversor de verdad, si hay una ventana de su Link que mirar. */ real: RealVisto | null }
 
 export function estadoDe({ operacion: o, perfil, elegida, combinaciones, cambiandoA }: Puesto): Api.EstadoEmulador {
   const { foto, estado, control } = o.planta
@@ -68,7 +68,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
       return json(res, 200, { memoriaMb: Math.round(process.memoryUsage.rss() / 1048576), plantas: Object.fromEntries([...puestos].map(([n, p]) => [n, p.puerto?.cuentas ?? null])) })
     }
     if (raiz === 'lugares' && !nombre && lee) {
-      return json(res, 200, { lugares: [...puestos].map(([n, p]) => ({ nombre: n, escena: p.config.escena, elegida: p.elegida, combinaciones: p.opciones() })), real: real !== null } satisfies Lugares)
+      return json(res, 200, { lugares: [...puestos].map(([n, p]) => ({ nombre: n, escena: p.config.escena, elegida: p.elegida, combinaciones: p.opciones() })), real: real && await real.visto() } satisfies Lugares)
     }
     if (raiz !== 'plantas' && lee && await servirConsola(pathname, req, res)) return
     if (raiz !== 'plantas' || resto.length) return json(res, 404, { codigo: 'no_existe', mensaje: 'Ruta desconocida' })
@@ -122,6 +122,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
   async function delReal(r: Real, vista: string | undefined, req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method !== 'GET') return json(res, 405, { codigo: 'solo_lectura', mensaje: 'El inversor real solo se mira' })
     if (vista === 'vivo') return r.vivo(req, res)
+    if (vista === 'dia') return json(res, 200, r.diario.dia())
     if (vista !== undefined && vista !== 'perfil') return json(res, 404, { codigo: 'no_existe', mensaje: 'Ruta desconocida' })
     const x = await r.pedir(vista ? '/perfil' : '/estado')
     return x ? json(res, 200, x) : json(res, 404, { codigo: 'sin_link', mensaje: vista ? 'Aún no se ha reconocido ningún inversor' : 'No hay ningún Link leyendo un inversor real' })

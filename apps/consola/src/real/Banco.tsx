@@ -7,7 +7,7 @@ import { HiloDatos } from '../sala/Sala'
 import { Signo } from '../ui/Signo'
 
 export type Paso = Vista['fase'] | 'sin_link'
-interface Props { fase: Paso; m: Manifiesto | null; /** La imagen del reconocido; sin reconocer, una silueta. */ pieza: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; x: number; ancho: number; alto: number; /** Dónde pisa. */ suelo: number; vieja: boolean }
+interface Props { /** El Link habla con el inversor por Bluetooth. */ radio: boolean; fase: Paso; m: Manifiesto | null; /** La imagen del reconocido; sin reconocer, una silueta. */ pieza: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; x: number; ancho: number; alto: number; /** Dónde pisa. */ suelo: number; vieja: boolean }
 
 /** Dónde queda cada cosa, según lo que mida la imagen de cada una. */
 export function medirBanco({ m, pieza, x, ancho: W, alto: H, suelo }: Pick<Props, 'm' | 'pieza' | 'x' | 'ancho' | 'alto' | 'suelo'>) {
@@ -19,7 +19,7 @@ export function medirBanco({ m, pieza, x, ancho: W, alto: H, suelo }: Pick<Props
 }
 
 /** El Link, el cable y el inversor: lo que pasa entre ellos en cada momento. El inversor es una sombra hasta que dice quién es. */
-export function Banco({ fase, m, pieza, luz, luzLink, cinta, x, ancho: W, alto: H, suelo, vieja }: Props) {
+export function Banco({ radio, fase, m, pieza, luz, luzLink, cinta, x, ancho: W, alto: H, suelo, vieja }: Props) {
   const medida = medirBanco({ m, pieza, x, ancho: W, alto: H, suelo })
   if (!medida) return null
   const { inv, vi, vl, L, I } = medida, { ancho: wi, alto: hi } = I, { ancho: wl, alto: hl } = L
@@ -29,7 +29,7 @@ export function Banco({ fase, m, pieza, luz, luzLink, cinta, x, ancho: W, alto: 
   const marca = fase === 'desconocido' ? <b>?</b> : fase === 'dormido' ? <Signo n="dormido" t={30} /> : null
   return (
     <div className="banco" data-fase={fase} data-vieja={vieja || undefined} aria-hidden>
-      {sinLink ? null : <HiloDatos cinta={cinta} de={b} a={a} camino={camino} suelto={fase === 'sin_adaptador'} />}
+      {sinLink ? null : radio ? <HiloDatos radio cinta={cinta} de={[I.x, L.y + hl * 0.42]} a={[L.x + wl, L.y + hl * 0.42]} /> : <HiloDatos cinta={cinta} de={b} a={a} camino={camino} suelto={fase === 'sin_adaptador'} />}
       <span className={`puesto inv ${pieza ? '' : 'silueta'}`} style={{ left: I.x, top: I.y, width: wi, height: hi }}><Equipo key={inv} m={m} pieza={inv} capas={pieza && fase !== 'dormido' ? ['pantalla', luz] : []} grande={wi * devicePixelRatio > 300} /></span>
       <span className={`puesto ${sinLink ? 'silueta' : ''}`} style={{ left: L.x, top: L.y, width: wl, height: hl }}><Equipo m={m} pieza="electsun-link" capas={[luzLink]} /></span>
       {marca ? <span className="marca-inv" style={{ left: I.x + wi / 2, top: I.y + hi * 0.44 }}>{marca}</span> : null}

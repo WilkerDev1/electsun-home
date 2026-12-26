@@ -4,11 +4,11 @@
  * Cada parte levanta lo suyo: con otro PRUEBA_PUERTO se pueden correr dos a la vez. `gasto` va mejor a solas.
  */
 import { spawn } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { detalle, dormir, emulador, mandar, navegador, pagina, preguntar, PUERTO, URL_ } from './comun.mjs'
 import { enlace } from './enlace.mjs'
-import { ventana } from './ventana.mjs'
+import { diaInventado, ventana } from './ventana.mjs'
 
 let mal = 0
 const di = (quien) => (que, ok, extra = '') => { if (!ok) mal++; console.log(`${ok ? '  bien' : '  MAL '} ${quien}: ${que}${extra !== '' ? ` (${extra})` : ''}`) }
@@ -231,23 +231,80 @@ async function estados(nav, cual) {
 
 /** La planta «Real», con una ventana de mentira: cada momento se ve, y no hay nada que toque el inversor. */
 async function real(nav, falsa) {
-  const ok = di('real'), { p, ctx, malas } = await pagina(nav, 'telefono', 'real'), pone = async (f, ms = 500) => { falsa.poner(f); await dormir(ms) }
+  await Promise.all([porCable(nav, falsa).then(() => porRadio(nav, falsa)), sinTocar()])
+}
+async function sinTocar() {
+  const ok = di('real')
+  for (const [ruta, o] of [['', { method: 'POST', body: '{"redPresente":false}' }], ['/lector', { method: 'POST', body: '{"activo":true}' }], ['/dia', { method: 'POST', body: '{}' }]]) { const r = await fetch(`${URL_}/plantas/real${ruta}`, o); ok(`la API no deja tocarla (POST ${ruta || '/'})`, r.status === 405, r.status) }
+}
+const MANDOS = '[role=switch], input:not([aria-label="Hora del día"]), .cuchilla, .provoca, .mando'
+async function porCable(nav, falsa) {
+  const ok = di('real, por cable'), { p, ctx, malas } = await pagina(nav, 'telefono', 'real'), pone = async (f, ms = 500) => { falsa.poner(f); await dormir(ms) }
   const titulo = () => p.locator('.fase b').innerText()
-  for (const [f, t] of [['sin_adaptador', 'Falta el adaptador'], ['oyendo', 'Oyendo el cable'], ['cable_ocupado', 'Cable ocupado'], ['no_contesta', 'Nadie contesta'], ['desconocido', 'No sé qué equipo es'], ['dormido', 'Dormido hasta que salga el sol']]) { await pone(f); ok(`${f}: se dice y nada se inventa`, (await titulo()) === t && (await p.locator('.pieza:not(.link):not([data-espera])').count()) === 0) }
+  for (const [f, t] of [['sin_adaptador', 'Falta el adaptador'], ['oyendo', 'Oyendo el cable'], ['cable_ocupado', 'Cable ocupado'], ['no_contesta', 'Nadie contesta'], ['desconocido', 'No sé qué equipo es'], ['dormido', 'Dormido hasta que salga el sol']]) { await pone(f); ok(`${f}: se dice y nada se inventa`, (await titulo()) === t && (await p.locator('.pieza:not(.link):not([data-espera])').count()) === 0 && !(await p.getByLabel('La casa, en dibujo').count())) }
   await pone('buscando', 8500)
   ok('buscando: las velocidades salen de lo que pregunta', (await p.locator('.dial li').allInnerTexts()).join() === '9600,19200,115200')
   await pone('leyendo', 1500)
   ok('al reconocerlo aparece su marca y se encienden las tarjetas', (await p.locator('.sitio').innerText()).includes('Luxpower') && !(await p.locator('.pieza[data-espera]').count()) && (await p.locator('.string').count()) === 2)
   ok('lo que solo está documentado va marcado', (await p.locator('.sala .dudoso').count()) >= 5)
-  ok('no hay ningún mando', !(await p.locator('[role=switch], input, .cuchilla, .provoca, .mando').count()) && (await p.getByText('Solo lectura').isVisible()))
+  ok('no hay ningún mando', !(await p.locator(MANDOS).count()))
   await p.locator('.link').tap(); await dormir(500)
-  ok('ni en la ficha del Link', !(await ficha(p).locator('[role=switch], input').count()) && /electsun-rs485/.test(await ficha(p).innerText()) && !(await p.getByText('Leer desde aquí').count()))
+  ok('ni en la ficha del Link', !(await ficha(p).locator(MANDOS).count()) && /electsun-rs485/.test(await ficha(p).innerText()) && !(await p.getByText('Leer desde aquí').count()))
   await p.keyboard.press('Escape')
   await pone('viejo')
   ok('lo viejo se ve viejo, con su edad', (await p.locator('.pieza[data-vieja]').count()) >= 5 && (await p.locator('.bateria').innerText()).includes('14 min'))
-  for (const [ruta, o] of [['', { method: 'POST', body: '{"redPresente":false}' }], ['/lector', { method: 'POST', body: '{"activo":true}' }]]) { const r = await fetch(`${URL_}/plantas/real${ruta}`, o); ok(`la API no deja tocarla (POST ${ruta || '/'})`, r.status === 405, r.status) }
   ok('sin errores en la página', !malas.length, malas.join(' | '))
   await ctx.close()
+}
+/** Un Link por Bluetooth que cuenta su enlace, como el de la casa. */
+async function porRadio(nav, falsa) {
+  const ok = di('real, por Bluetooth')
+  falsa.poner('radio leyendo'); await hasta(async () => (await (await fetch(`${URL_}/lugares`)).json()).real?.leyendo, 9000)
+  const { p, ctx, malas } = await pagina(nav, 'telefono', ''), sala = () => p.locator('.consola').innerText()
+  ok('con un Link leyendo, abre en la de verdad y con su nombre', await hasta(async () => (await p.locator('.sitio').innerText()).includes('Casa de prueba')) && await p.locator('.sitio .de-verdad').isVisible())
+  ok('la casa dibujada no trae aparatos que no se leen', await p.getByLabel('La casa, en dibujo').isVisible() && !/nevera|aire|bomba|calentador/i.test(await sala()) && !(await p.locator('.aparato, .aparatos').count()))
+  const vatios = () => p.locator('.string').first().innerText(), uno = await vatios()
+  ok('lo que llega se pinta solo', await hasta(async () => (await vatios()) !== uno, 15_000))
+  ok('voltios y amperios en cada entrada', /\d V\s+[\d.]+ A/.test(await vatios()), (await vatios()).replace(/\s+/g, ' '))
+  ok('una boca vacía no es un grupo de paneles', (await p.locator('.string').count()) === 2)
+  ok('sin cable entre el Link y el inversor', await p.locator('.sala .hilo-datos[data-radio]').count() === 1)
+  ok('el gasto de hoy lleva «≈»', (await p.locator('.hoy-movil').innerText()).includes('≈'))
+  const curva = () => p.locator('.hoy-movil svg path').evaluateAll((x) => Math.max(0, ...x.map((e) => e.getAttribute('d')?.length ?? 0)))
+  const larga = await curva(); await p.reload(); await p.waitForSelector('.hoy-movil svg path', { state: 'attached' })
+  ok('recargar no borra la curva', larga > 60 && await hasta(async () => (await curva()) >= larga * 0.9), larga)
+
+  await p.locator('[data-pieza=link]').tap(); await ficha(p).waitFor()
+  const dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' '), barras = () => p.locator('.tira-vueltas i').last().getAttribute('style')
+  ok('la señal, con palabras', /Buena.*−67/.test(await dice()))
+  const antes = await p.locator('.pie-vueltas').innerText(), b = await barras()
+  ok('la gráfica se mueve con cada vuelta', await hasta(async () => (await p.locator('.pie-vueltas').innerText()) !== antes || (await barras()) !== b, 8000))
+  ok('cómo va, y la máquina que hace de Link', /Conectado desde.*Cortes 2.*Preguntas 5,684.*En cola 0/.test(await dice()) && /Procesador 18%.*Temperatura 58 °C/.test(await dice()))
+  ok('lo que no usa se apaga en el dibujo', (await p.locator('.llamada[data-apagada], [data-apagada]').count()) >= 3 && /RS485 Sin usar/.test(await dice()))
+  falsa.poner('radio leyendo', { dbm: -91 }); ok('al alejarlo cambia', await hasta(async () => /Justa.*−91/.test(await dice())))
+  falsa.poner('radio leyendo', { cuenta: false }); ok('un Link de antes no lo cuenta y la ficha sigue', await hasta(async () => !(await p.locator('.senal').count()) && await ficha(p).locator('.pulso').isVisible()) && !/Procesador/.test(await dice()))
+  await p.keyboard.press('Escape'); falsa.poner('radio leyendo')
+  await p.getByRole('button', { name: 'El Bluetooth', exact: true }).tap(); await ficha(p).waitFor()
+  ok('las preguntas y respuestas, traducidas', /Bluetooth/.test(await dice()) && await hasta(async () => (await p.locator('.lecturas li').count()) >= 4, 9000), (await p.locator('.lecturas li').first().innerText().catch(() => '')).replace(/\s+/g, ' '))
+  await p.keyboard.press('Escape'); await dormir(400)
+
+  falsa.poner('radio mudo')
+  ok('si se calla se dice, y lo último se apaga', await hasta(async () => /Última lectura, hace 14 min/.test(await sala()) && /Sin lecturas/.test(await sala())) && await p.locator('.consola[data-mudo]').count() === 1 && (await p.locator('.pieza[data-vieja]').count()) >= 5)
+  falsa.poner('radio leyendo')
+  await p.locator('.sitio').tap(); await ficha(p).waitFor()
+  ok('en el selector, la real va la primera y las demás dicen que son simuladas', await ficha(p).evaluate((x) => { const r = x.querySelector('.de-verdad-elegir'), s = [...x.querySelectorAll('*')].find((e) => e.childElementCount === 0 && /Simulada/.test(e.textContent)); return !!r && !!s && !!(r.compareDocumentPosition(s) & 4) }))
+  await ficha(p).getByRole('radio', { name: 'Casa' }).tap(); await ficha(p).locator('.combinaciones [role=radio]').first().tap(); await dormir(1500)
+  ok('y la simulada lo lleva escrito arriba', await p.locator('.sitio .simulada').isVisible())
+  await p.goto(URL_); await p.waitForSelector('.sala')
+  ok('si se eligió otra, se respeta', await hasta(async () => !(await p.locator('.sitio').innerText()).includes('Casa de prueba')))
+  ok('sin errores en la página', !malas.length, malas.join(' | '))
+  await ctx.close()
+
+  // La ventana partida del teléfono: la barra no tapa lo que se lee.
+  const q = await pagina(nav, 'movil', 'real', { viewport: { width: 390, height: 400 } })
+  await dormir(1500); await q.p.locator('.sala .casa').scrollIntoViewIfNeeded(); await q.p.mouse.wheel(0, 320); await dormir(900)
+  const [muelle, casa] = await Promise.all([q.p.locator('.muelle').boundingBox(), q.p.locator('.sala .casa').boundingBox()])
+  ok('con la ventana partida, la barra se aparta al bajar', muelle.y >= 396 || casa.y + casa.height <= muelle.y, `barra en ${Math.round(muelle.y)}`)
+  await q.ctx.close()
 }
 
 /** Un Electsun Link de verdad leyendo la villa: lo que se le hace desde la consola le pasa a él. */
@@ -266,7 +323,7 @@ async function conLink(nav, en) {
   await losa('Sin internet').tap()
   ok('y al volver lo manda', await hasta(async () => { const { servidor: s } = await visto(); return s.conectado && s.enCola === 0 && en.recibidas.length > antes }, 25_000), `${en.recibidas.length - antes} mensajes`)
   await losa('Cable suelto').tap()
-  ok('el cable suelto se dice en la ficha', await hasta(async () => (await dice()).includes('Cable suelto Concepto')))
+  ok('el cable suelto se dice en la ficha', await hasta(async () => (await dice()).includes('Cable suelto Simulado')))
   await dormir(3000); await losa('Cable suelto').tap()
   const { buenas } = (await visto()).vueltas
   ok('y al enchufarlo vuelve a leer', await hasta(async () => (await visto()).vueltas.buenas > buenas, 25_000))
@@ -329,7 +386,7 @@ async function gasto(nav, e) {
 }
 
 const parte = process.argv[2], toca = (x) => !parte || parte === x, falsa = toca('real') ? await ventana(PUERTO + 2) : null, en = toca('link') ? await enlace() : null
-const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}` }), ...en?.env }), nav = await navegador()
+const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba' }), ...en?.env }, falsa ? (datos) => writeFileSync(`${datos}/inversor-real.json`, diaInventado(Date.now())) : undefined), nav = await navegador()
 try {
   await fetch(URL_).then((r) => r.text()) // que esté montada antes de medir nada
   if (toca('mandos')) {

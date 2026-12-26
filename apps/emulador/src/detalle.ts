@@ -2,7 +2,7 @@ import type { Api, EstadoInversor } from '@electsun/contratos'
 import { equipo } from '@electsun/catalogo'
 import { energiaGuardada } from './bateria.ts'
 import { encendido, TODOS, type Aparato } from './consumo.ts'
-import type { LinkResumen } from './enlace.ts'
+import type { DiaReal, LinkResumen, PuntoReal, RealVisto } from './enlace.ts'
 import type { PuntoDia } from './operacion.ts'
 import type { Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
 import type { Cuentas, Trafico } from './puerto.ts'
@@ -148,7 +148,7 @@ export interface DetalleBateria {
 export interface EventosVivo { detalle: Detalle; trafico: Trafico[] }
 /** GET /plantas/:nombre/dia */
 export interface Dia { fecha: string; tramoSegundos: number; puntos: PuntoDia[] }
-export type { Alarma, Aparato, Combinacion, Contadores, Cuentas, EquiposPuestos, EquipoVisto, Falla, LinkResumen, Lugares, MotivoPerdida, Perdidas, PuntoDia, Trafico }
+export type { Alarma, Aparato, Combinacion, Contadores, Cuentas, DiaReal, EquiposPuestos, EquipoVisto, Falla, LinkResumen, Lugares, MotivoPerdida, Perdidas, PuntoDia, PuntoReal, RealVisto, Trafico }
 
 export const APARATOS: Record<Aparato, string> = {
   siempre: 'Siempre encendido', nevera: 'Nevera', aires: 'Aires', bomba: 'Bomba de agua', cocina: 'Cocina', calentador: 'Calentador',
