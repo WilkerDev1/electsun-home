@@ -43,12 +43,15 @@ export const sistemas = pgTable('sistemas', {
   contrato: jsonb().$type<NonNullable<Api.Sistema['contrato']>>(),
   /** Nombre de la planta en el emulador; nulo si no es emulada. */
   plantaEmulada: text(),
-})
+  direccion: text(),
+  /** Marcado como averiado por un técnico. */
+  averia: jsonb().$type<NonNullable<Api.SistemaResumen['averiado']>>(),
+}, (t) => [index().on(t.clienteId)])
 
 export const asignaciones = pgTable('asignaciones', {
   sistemaId: sistemaRef(),
   tecnicoId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
-}, (t) => [primaryKey({ columns: [t.sistemaId, t.tecnicoId] })])
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.tecnicoId] }), index().on(t.tecnicoId)])
 
 export interface GarantiaGuardada { concepto: string; vence: string; condiciones: string | null }
 
@@ -65,7 +68,9 @@ export const equipos = pgTable('equipos', {
   garantias: jsonb().$type<GarantiaGuardada[]>().notNull().default([]),
   notas: text(),
   orden: integer().notNull().default(0),
-})
+  /** Los que se quitaron en una visita se conservan para el historial. */
+  retirado: ts(),
+}, (t) => [index().on(t.sistemaId)])
 
 export const strings = pgTable('strings', {
   id: id(),
@@ -76,7 +81,7 @@ export const strings = pgTable('strings', {
   enSerie: integer().notNull(),
   azimut: doublePrecision(),
   inclinacion: doublePrecision(),
-})
+}, (t) => [index().on(t.sistemaId)])
 
 export const links = pgTable('links', {
   linkId: text().primaryKey(),
@@ -124,6 +129,10 @@ export const saludes = pgTable('saludes', {
 export const cubos = pgTable('cubos', {
   sistemaId: sistemaRef(),
   ts: ts().notNull(),
+  origen: text().$type<Api.Lectura['origen']>().notNull().default('emulado'),
+  /** La tensión de red más baja del cubo: con ella se sabe si hubo calle. */
+  tension: doublePrecision(),
+  generador: doublePrecision(),
   pv: doublePrecision(),
   carga: doublePrecision(),
   red: doublePrecision(),
@@ -145,8 +154,9 @@ export const diarios = pgTable('diarios', {
   origenSolar: doublePrecision(),
   origenBateria: doublePrecision(),
   origenRed: doublePrecision(),
-  /** Porción del día con datos, 0 a 1. */
+  /** Porción del día con datos, 0 a 1. Sin batería, de las horas de sol. */
   cobertura: doublePrecision().notNull(),
+  origen: text().$type<Api.Lectura['origen']>().notNull().default('emulado'),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.dia] })])
 
 export const alertas = pgTable('alertas', {
@@ -158,6 +168,9 @@ export const alertas = pgTable('alertas', {
   titulo: text().notNull(),
   detalle: text().notNull(),
   accion: text().$type<Api.Alerta['accion']>().notNull().default('ninguna'),
+  asunto: text().$type<Api.Asunto>().notNull().default('aviso_equipo'),
+  /** En las de la calle, quién la sostiene (la lectura, el Link, el inversor): es un solo apagón. */
+  fuentes: jsonb().$type<string[]>().notNull().default([]),
   tecnico: text(),
   desde: ts().notNull(),
   hasta: ts(),
@@ -190,7 +203,9 @@ export const visitas = pgTable('visitas', {
   alertaId: uuid().references(() => alertas.id, { onDelete: 'set null' }),
   solicitudId: uuid(),
   hallazgoId: uuid(),
-}, (t) => [index().on(t.sistemaId)])
+  /** Equipos agregados, reemplazados o retirados; se aplican al cerrar. */
+  cambios: jsonb().$type<Api.CambioEquipo[]>().notNull().default([]),
+}, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
 
 export const fotos = pgTable('fotos', {
   id: id(),
@@ -202,7 +217,9 @@ export const fotos = pgTable('fotos', {
   tomada: ts().notNull(),
   sha256: text().notNull(),
   archivo: text().notNull(),
-})
+  /** Lo pone la app: un reintento devuelve la misma foto. */
+  clienteId: uuid(),
+}, (t) => [index().on(t.visitaId), uniqueIndex('fotos_reintento').on(t.visitaId, t.clienteId)])
 
 export const hallazgos = pgTable('hallazgos', {
   id: id(),
@@ -214,7 +231,8 @@ export const hallazgos = pgTable('hallazgos', {
   estado: text().$type<Api.Hallazgo['estado']>().notNull().default('abierto'),
   /** Campo de la plantilla que lo sugirió; evita sugerirlo dos veces. */
   campo: text(),
-})
+  clienteId: uuid(),
+}, (t) => [index().on(t.visitaId), uniqueIndex('hallazgos_reintento').on(t.visitaId, t.clienteId)])
 
 const importes = () => ({
   numero: text().notNull().unique(),
@@ -236,7 +254,7 @@ export const cotizaciones = pgTable('cotizaciones', {
   retornoAnios: doublePrecision(),
   hallazgoId: uuid().references(() => hallazgos.id, { onDelete: 'set null' }),
   cubierto: text().$type<NonNullable<Api.Cotizacion['cubierto']>>(),
-})
+}, (t) => [index().on(t.sistemaId)])
 
 export const facturas = pgTable('facturas', {
   id: id(),
@@ -244,7 +262,7 @@ export const facturas = pgTable('facturas', {
   estado: text().$type<Api.Factura['estado']>().notNull(),
   emitida: date().notNull(),
   cotizacionId: uuid().references(() => cotizaciones.id, { onDelete: 'set null' }),
-})
+}, (t) => [index().on(t.sistemaId)])
 
 export const solicitudes = pgTable('solicitudes', {
   id: id(),
@@ -255,10 +273,10 @@ export const solicitudes = pgTable('solicitudes', {
   estado: text().$type<Api.Solicitud['estado']>().notNull().default('enviada'),
   alertaId: uuid().references(() => alertas.id, { onDelete: 'set null' }),
   equipoId: uuid().references(() => equipos.id, { onDelete: 'set null' }),
-})
+}, (t) => [index().on(t.sistemaId)])
 
 export const escaneos = pgTable('escaneos', {
   id: id(),
   sistemaId: sistemaRef(),
   resultado: jsonb().$type<Api.Escaneo>().notNull(),
-})
+}, (t) => [index().on(t.sistemaId)])

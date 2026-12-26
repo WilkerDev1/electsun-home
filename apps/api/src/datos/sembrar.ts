@@ -1,15 +1,15 @@
 /**
- * Datos de demostración, todos ficticios. Repetible: borra y vuelve a crear.
- * `pnpm sembrar [--historico carpeta] [--forzar]`
+ * Datos de demostración, todos ficticios. Repetible: vuelve a crear las tres casas y no toca nada que no haya creado.
+ * `pnpm sembrar [--historico carpeta]`
  */
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { eq, isNotNull } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import sharp from 'sharp'
 import { z } from 'zod'
 import type { Api, MsgEvento } from '@electsun/contratos'
@@ -19,7 +19,7 @@ import { deEvento, evaluarReglas } from '../alertas.ts'
 import { cifrar } from '../claves.ts'
 import { leerConfig } from '../config.ts'
 import type { Ctx } from '../contexto.ts'
-import { campos, PLANTILLA } from '../dominio/visita.ts'
+import { campos, PLANTILLA } from '@electsun/contratos/visita'
 import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
@@ -31,12 +31,9 @@ import { ITBIS } from '../rutas/servicios.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
+import { idDemo } from './id-demo.ts'
 
-/** Ids estables: los enlaces de la app siguen valiendo tras volver a sembrar. */
-export function idDemo(nombre: string): string {
-  const h = createHash('sha256').update(`demo:${nombre}`).digest('hex')
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
-}
+export { idDemo }
 
 /** Lo que se toma de `apps/emulador/plantas.json`, para que emulador y demo describan la misma casa. */
 const Planta = z.object({
@@ -50,19 +47,22 @@ const Planta = z.object({
 const CASAS = [
   {
     planta: 'casa-hibrida', nombre: 'Villa Naco', tipo: 'hibrido', escena: 'villa', sector: 'Naco', rendimiento: 0.98,
-    cliente: { nombre: 'Ana Demo Pérez', correo: CORREOS_DEMO.cliente, telefono: null },
+    cliente: { nombre: 'Ana Demo Pérez', correo: CORREOS_DEMO.cliente, telefono: '809-555-0101' },
+    direccion: 'Calle de Ejemplo 1, Naco (dirección ficticia)',
     contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-10', cubreMantenimiento: true },
     garantias: { inversor: ['Garantía de producto', 60], bateria: ['Garantía de producto', 120], panel: ['Garantía de producto', 144] },
   },
   {
     planta: 'casa-inyeccion', nombre: 'Casa Gazcue', tipo: 'inyeccion', escena: 'casa', sector: 'Gazcue', rendimiento: 0.83,
-    cliente: { nombre: 'Luis Demo Gómez', correo: 'cliente2@demo.electsun.test', telefono: null },
+    cliente: { nombre: 'Luis Demo Gómez', correo: 'cliente2@demo.electsun.test', telefono: '809-555-0102' },
+    direccion: 'Calle de Ejemplo 2, Gazcue (dirección ficticia)',
     contrato: null,
     garantias: { inversor: ['Garantía de instalación', 12], panel: ['Garantía de producto', 144] },
   },
   {
     planta: 'casa-deye', nombre: 'Finca Arroyo Hondo', tipo: 'hibrido', escena: 'finca', sector: 'Arroyo Hondo', rendimiento: 0.95,
-    cliente: { nombre: 'Carmen Demo Díaz', correo: 'cliente3@demo.electsun.test', telefono: null },
+    cliente: { nombre: 'Carmen Demo Díaz', correo: 'cliente3@demo.electsun.test', telefono: '809-555-0103' },
+    direccion: 'Camino de Ejemplo 3, Arroyo Hondo (dirección ficticia)',
     contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-09-30', cubreMantenimiento: true },
     garantias: { inversor: ['Garantía de producto', 60], bateria: ['Garantía de producto', 60], panel: ['Mano de obra', 6] },
   },
@@ -139,24 +139,27 @@ async function visitaCerrada(ctx: Ctx, v: VisitaDemo) {
   return id
 }
 
-/** `historico` devuelve el JSONL de una planta, o nada para usar el generador. */
-export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (planta: string) => string | undefined; forzar?: boolean; dias?: number }) {
-  const ajenos = (await ctx.bd.select({ c: t.usuarios.correo }).from(t.usuarios)).filter((u) => !u.c.endsWith('@demo.electsun.test'))
-  if (ajenos.length && !o.forzar) throw new Error(`Hay ${ajenos.length} cuentas que no son de demostración. No borro nada (usa --forzar si de verdad quieres).`)
-
-  const vinculos = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId, metodo: t.links.metodo }).from(t.links).where(isNotNull(t.links.sistemaId))
-  for (const tabla of [t.facturas, t.cotizaciones, t.solicitudes, t.escaneos, t.fotos, t.hallazgos, t.visitas, t.alertas, t.saludes,
-    t.diarios, t.cubos, t.ultimos, t.crudo, t.strings, t.equipos, t.asignaciones, t.sesiones, t.sistemas, t.usuarios, t.clientes]) {
-    await ctx.bd.delete(tabla)
-  }
-  await rm(join(ctx.config.datos, 'fotos'), { recursive: true, force: true })
+/**
+ * `historico` devuelve el JSONL de una planta, o nada para usar el generador. Solo se borra y se rehace lo de las tres
+ * casas de demostración; los sistemas, clientes y cuentas que se hayan cargado a mano se quedan.
+ */
+export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (planta: string) => string | undefined; dias?: number }) {
+  const demo = CASAS.map((c) => idDemo(c.planta))
+  const vinculos = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId, metodo: t.links.metodo }).from(t.links).where(inArray(t.links.sistemaId, demo))
+  const viejas = await ctx.bd.select({ archivo: t.fotos.archivo }).from(t.fotos).innerJoin(t.visitas, eq(t.fotos.visitaId, t.visitas.id)).where(inArray(t.visitas.sistemaId, demo))
+  // Lo que cuelga de cada sistema se va con él.
+  await ctx.bd.delete(t.sistemas).where(inArray(t.sistemas.id, demo))
+  for (const f of viejas) await rm(join(ctx.config.datos, 'fotos', f.archivo), { force: true })
 
   const claveHash = await cifrar(o.claveDemo)
   const tecnicoId = idDemo('tecnico')
-  await ctx.bd.insert(t.usuarios).values([
-    { id: tecnicoId, nombre: 'Rafael Demo', correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash },
-    { id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash },
-  ])
+  const cuenta = async (u: typeof t.usuarios.$inferInsert) => {
+    const { id: _id, ...cambios } = u
+    await ctx.bd.insert(t.usuarios).values(u).onConflictDoUpdate({ target: t.usuarios.correo, set: cambios })
+    return (await ctx.bd.select({ id: t.usuarios.id }).from(t.usuarios).where(eq(t.usuarios.correo, u.correo)))[0]!.id
+  }
+  const tecnico = await cuenta({ id: tecnicoId, nombre: 'Rafael Demo', correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash })
+  await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash })
 
   const plantas = z.array(Planta).parse(JSON.parse(readFileSync(new URL('../../../emulador/plantas.json', import.meta.url), 'utf8')))
   const ahora = ctx.ahora()
@@ -168,14 +171,14 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     if (!planta) throw new Error(`Falta la planta ${casa.planta} en apps/emulador/plantas.json`)
     const clienteId = idDemo(`cliente:${casa.planta}`)
     const sistemaId = (ids[casa.planta] = idDemo(casa.planta))
-    await ctx.bd.insert(t.clientes).values({ id: clienteId, ...casa.cliente })
-    await ctx.bd.insert(t.usuarios).values({ id: idDemo(casa.cliente.correo), nombre: casa.cliente.nombre, correo: casa.cliente.correo, rol: 'cliente', clienteId, claveHash })
+    await ctx.bd.insert(t.clientes).values({ id: clienteId, ...casa.cliente }).onConflictDoUpdate({ target: t.clientes.id, set: casa.cliente })
+    await cuenta({ id: idDemo(casa.cliente.correo), nombre: casa.cliente.nombre, correo: casa.cliente.correo, rol: 'cliente', clienteId, claveHash })
     await ctx.bd.insert(t.sistemas).values({
       id: sistemaId, clienteId, nombre: casa.nombre, tipo: casa.tipo, escena: casa.escena, sector: casa.sector,
       latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5,
-      contrato: casa.contrato, plantaEmulada: planta.nombre,
+      contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion,
     })
-    await ctx.bd.insert(t.asignaciones).values({ sistemaId, tecnicoId })
+    await ctx.bd.insert(t.asignaciones).values({ sistemaId, tecnicoId: tecnico })
 
     const paneles = new Map<string, number>()
     for (const m of planta.mppts) paneles.set(m.panel, (paneles.get(m.panel) ?? 0) + m.enSerie * m.paralelo)
@@ -238,23 +241,23 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   const hace = (dias: number, hora: number) => dia(sumarDias(hoy, -dias), hora)
   const a = ids['casa-hibrida']!, b = ids['casa-inyeccion']!, c = ids['casa-deye']!
 
-  await visitaCerrada(ctx, { clave: 'a:alta', sistemaId: a, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-02-12'), proxima: '2026-08-12', tecnicoId, resumen: 'Instalación terminada y probada. Todo funciona, incluido el respaldo.' })
+  await visitaCerrada(ctx, { clave: 'a:alta', sistemaId: a, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-02-12'), proxima: '2026-08-12', tecnicoId: tecnico, resumen: 'Instalación terminada y probada. Todo funciona, incluido el respaldo.' })
   const revisionA = await visitaCerrada(ctx, {
-    clave: 'a:preventiva', sistemaId: a, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-08-14'), proxima: '2027-02-12', tecnicoId,
+    clave: 'a:preventiva', sistemaId: a, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-08-14'), proxima: '2027-02-12', tecnicoId: tecnico,
     resumen: 'Sistema en buen estado. Limpiamos los paneles y reapretamos conexiones. Recomendamos un protector de sobretensión adicional.',
     hallazgos: [{ clave: 'a:mejora', tipo: 'mejora', severidad: 'baja', titulo: 'Protector de sobretensión en el tablero', descripcion: 'Añadir protección en la salida de respaldo.', estado: 'en_cotizacion' }],
   })
-  await visitaCerrada(ctx, { clave: 'b:alta', sistemaId: b, tipo: 'inyeccion', clase: 'puesta_en_marcha', cerrada: dia('2026-01-17'), proxima: '2026-07-17', tecnicoId, resumen: 'Instalación terminada. El sistema quedó produciendo.' })
-  await visitaCerrada(ctx, { clave: 'c:alta', sistemaId: c, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-04-03'), proxima: '2026-10-03', tecnicoId, resumen: 'Instalación terminada y respaldo probado.' })
+  await visitaCerrada(ctx, { clave: 'b:alta', sistemaId: b, tipo: 'inyeccion', clase: 'puesta_en_marcha', cerrada: dia('2026-01-17'), proxima: '2026-07-17', tecnicoId: tecnico, resumen: 'Instalación terminada. El sistema quedó produciendo.' })
+  await visitaCerrada(ctx, { clave: 'c:alta', sistemaId: c, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-04-03'), proxima: '2026-10-03', tecnicoId: tecnico, resumen: 'Instalación terminada y respaldo probado.' })
   const revisionC = await visitaCerrada(ctx, {
-    clave: 'c:preventiva', sistemaId: c, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-10-08'), proxima: '2027-04-08', tecnicoId,
+    clave: 'c:preventiva', sistemaId: c, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-10-08'), proxima: '2027-04-08', tecnicoId: tecnico,
     resumen: 'Limpiamos excremento de aves y cambiamos un terminal de batería flojo. Quedó funcionando.',
     respuestas: { suciedad: 'excremento_de_aves' },
     hallazgos: [{ clave: 'c:aves', tipo: 'aves', severidad: 'media', titulo: 'Aves anidando bajo los paneles', descripcion: 'Colocar malla perimetral.', estado: 'resuelto' }],
   })
 
   const programada = (sistemaId: string, clave: string, cuando: Date, motivo: string) => ctx.bd.insert(t.visitas).values({
-    id: idDemo(clave), sistemaId, tipo: 'preventiva', estado: 'programada', programada: cuando, tecnicoId, plantilla: PLANTILLA, motivo,
+    id: idDemo(clave), sistemaId, tipo: 'preventiva', estado: 'programada', programada: cuando, tecnicoId: tecnico, plantilla: PLANTILLA, motivo,
   })
   await programada(a, 'a:proxima', dia('2027-02-12', 9), 'Mantenimiento periódico')
   await programada(b, 'b:pendiente', dia(sumarDias(hoy, 2), 9), 'Mantenimiento periódico atrasado')
@@ -262,40 +265,41 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
 
   const lineas = [{ concepto: 'Protector de sobretensión AC', cantidad: 1, precio: 6500 }, { concepto: 'Mano de obra', cantidad: 1, precio: 2500 }]
   await ctx.bd.insert(t.cotizaciones).values({
-    id: idDemo('cot:a'), numero: 'COT-2026-0001', sistemaId: a, visitaId: revisionA, hallazgoId: idDemo('a:mejora'), moneda: 'DOP', lineas,
+    id: idDemo('cot:a'), numero: 'COT-DEMO-0001', sistemaId: a, visitaId: revisionA, hallazgoId: idDemo('a:mejora'), moneda: 'DOP', lineas,
     subtotal: 9000, impuesto: 9000 * ITBIS, total: 9000 * (1 + ITBIS), motivo: 'Protector de sobretensión en el tablero',
     estado: 'enviada', vence: sumarDias(hoy, 20),
   })
   await ctx.bd.insert(t.cotizaciones).values({
-    id: idDemo('cot:c'), numero: 'COT-2026-0002', sistemaId: c, visitaId: revisionC, hallazgoId: idDemo('c:aves'), moneda: 'DOP',
+    id: idDemo('cot:c'), numero: 'COT-DEMO-0002', sistemaId: c, visitaId: revisionC, hallazgoId: idDemo('c:aves'), moneda: 'DOP',
     lineas: [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }], subtotal: 8200, impuesto: 8200 * ITBIS, total: 8200 * (1 + ITBIS),
     motivo: 'Aves anidando bajo los paneles', estado: 'aceptada', vence: '2026-11-07',
   })
   await ctx.bd.insert(t.facturas).values([
-    { numero: 'FAC-2026-0001', sistemaId: a, visitaId: revisionA, moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo (cubierto por contrato)', cantidad: 1, precio: 4500 }], subtotal: 4500, impuesto: 0, total: 0, estado: 'cubierta', emitida: '2026-08-14' },
-    { numero: 'FAC-2026-0002', sistemaId: c, visitaId: revisionC, cotizacionId: idDemo('cot:c'), moneda: 'DOP', lineas: [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }], subtotal: 8200, impuesto: 8200 * ITBIS, total: 8200 * (1 + ITBIS), estado: 'pagada', emitida: '2026-10-12' },
+    { numero: 'FAC-DEMO-0001', sistemaId: a, visitaId: revisionA, moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo (cubierto por contrato)', cantidad: 1, precio: 4500 }], subtotal: 4500, impuesto: 0, total: 0, estado: 'cubierta', emitida: '2026-08-14' },
+    { numero: 'FAC-DEMO-0002', sistemaId: c, visitaId: revisionC, cotizacionId: idDemo('cot:c'), moneda: 'DOP', lineas: [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }], subtotal: 8200, impuesto: 8200 * ITBIS, total: 8200 * (1 + ITBIS), estado: 'pagada', emitida: '2026-10-12' },
   ])
 
   // Alertas pasadas, por el mismo camino que las de verdad.
-  const evento = async (sistemaId: string, desde: Date, minutos: number, x: Pick<MsgEvento, 'tipo' | 'codigo' | 'texto' | 'gravedad'>) => {
+  const evento = async (sistemaId: string, desde: Date, minutos: number, x: Pick<MsgEvento, 'tipo' | 'codigo' | 'texto' | 'gravedad' | 'clase' | 'asunto'>) => {
     await deEvento(ctx, sistemaId, { v: 1, ts: desde.toISOString(), activo: true, ...x })
     await deEvento(ctx, sistemaId, { v: 1, ts: new Date(desde.getTime() + minutos * 60_000).toISOString(), activo: false, ...x })
   }
-  const apagon = { tipo: 'red', codigo: 'apagon', texto: 'Sin red', gravedad: 'info' } as const
+  const apagon = { tipo: 'red', codigo: 'sin_red', texto: 'Sin red eléctrica', gravedad: 'info', clase: 'red', asunto: 'apagon' } as const
   await evento(a, hace(6, 19), 95, apagon)
   await evento(c, hace(2, 8), 40, apagon)
   await evento(c, hace(2, 14), 55, apagon)
   await evento(c, hace(2, 20), 30, apagon)
-  await evento(b, hace(16, 11), 25, { tipo: 'comunicacion', codigo: 'inversor', texto: 'El inversor no respondió', gravedad: 'aviso' })
-  await evaluarReglas(ctx, c, { 'bateria.soc': 12 }, hace(3, 5))
-  await evaluarReglas(ctx, c, { 'bateria.soc': 40 }, hace(3, 9))
+  await evento(b, hace(16, 11), 25, { tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', texto: 'El inversor no respondió', gravedad: 'aviso', clase: 'comunicacion', asunto: 'otro' })
+  // Una madrugada sin luz en la que la batería de la finca bajó de más.
+  await evaluarReglas(ctx, c, { 'bateria.soc': 12, 'red.tension': 0 }, hace(3, 5))
+  await evaluarReglas(ctx, c, { 'bateria.soc': 40, 'red.tension': 121 }, hace(3, 9))
 
   const [alerta] = await ctx.bd.select().from(t.alertas).where(eq(t.alertas.sistemaId, b))
   const [inversorB] = (await perfilDe(ctx, b)).equipos
   await ctx.bd.insert(t.solicitudes).values({ sistemaId: b, tipo: 'revision', detalle: 'Quiero que revisen el inversor.', creada: hace(15, 9), estado: 'cerrada', alertaId: alerta?.id ?? null, equipoId: inversorB?.id ?? null })
 
   for (const v of vinculos) await ctx.bd.update(t.links).set({ sistemaId: v.sistemaId, metodo: v.metodo }).where(eq(t.links.linkId, v.linkId))
-  await revisarVencimientos(ctx)
+  for (const id of demo) await revisarVencimientos(ctx, id)
   // La gráfica de salud: una foto por semana de las últimas ocho.
   for (const id of Object.values(ids)) {
     const [s] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, id))
@@ -337,7 +341,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     const carpeta = arg('--historico')
     const r = await sembrar(ctx, {
-      claveDemo: clave, forzar: process.argv.includes('--forzar'),
+      claveDemo: clave,
       // Con `--historico` se usa tal cual; sin él, el emulador la genera fresca hasta ahora.
       historico: historiaDelEmulador(carpeta ?? join(config.datos, 'historico'), !carpeta),
     })

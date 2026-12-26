@@ -5,7 +5,7 @@ import * as i from '../src/dominio/indice.ts'
 import { saludVisita, type StringMedido } from '../src/dominio/salud-visita.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../src/dominio/tiempo.ts'
 import { esperadoDia, factorOrientacion } from '../src/dominio/produccion.ts'
-import { esMala, PLANTILLA } from '../src/dominio/visita.ts'
+import { esMala, PLANTILLA } from '@electsun/contratos/visita'
 import { equipo } from '@electsun/catalogo'
 import { enlaceWhatsapp } from '../src/whatsapp.ts'
 

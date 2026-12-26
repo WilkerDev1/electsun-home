@@ -1,22 +1,39 @@
-/** Lo de ahora: última lectura, estado del monitoreo y la frase del sistema. */
+/** Lo de ahora: la última lectura y el estado del monitoreo. */
 import { eq } from 'drizzle-orm'
-import { metricaDe, type Api } from '@electsun/contratos'
+import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
+import { cargarPerfiles } from '@electsun/perfiles'
 import { links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import type { Alerta } from '../alertas.ts'
-import { diaLocal, fechaCorta, horaLocal } from '../dominio/tiempo.ts'
 
-/** Claves de ritmo lento: valen unos minutos aunque no vengan en el último mensaje. */
-const LENTAS = /^(energia\.|identidad\.|config\.|bateria\.(soh|ciclos|celda)|.*temperatura$)/
+let cargados: Perfil[] | undefined
+/** El perfil de registros con el que el Link lee ese equipo. */
+export const perfilDeRegistros = (id: string | null | undefined): Perfil | undefined => (cargados ??= cargarPerfiles()).find((p) => p.id === id)
+
+const lentasDe = new WeakMap<Perfil, Set<string>>()
+/** Las claves que el perfil no lee en cada vuelta, también las que se calculan a partir de ellas. */
+function lentas(perfil: Perfil): Set<string> {
+  let s = lentasDe.get(perfil)
+  if (!s) {
+    s = new Set(perfil.registros.filter((r) => r.ritmo === 'lenta' || r.ritmo === 'unica').map((r) => r.clave))
+    for (const d of perfil.derivados) if (d.terminos.some((t) => s!.has(t.clave))) s.add(d.clave)
+    lentasDe.set(perfil, s)
+  }
+  return s
+}
+
+/** Lo que se lee cada minuto vale unos minutos aunque no venga en el último mensaje. */
 const VIGENCIA_LENTA_MS = 6 * 60_000
 
 export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectura | null> {
   const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   if (!u) return null
+  const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
+  const perfil = perfilDeRegistros(l?.equipo?.perfil)
+  const deRitmoLento = perfil ? lentas(perfil) : new Set<string>()
   const valores: Api.Lectura['valores'] = {}
   for (const [k, [v, t]] of Object.entries(u.valores)) {
     const deAhora = t === u.ts.getTime()
-    if (deAhora || (LENTAS.test(k) && u.ts.getTime() - t <= VIGENCIA_LENTA_MS && !u.fallidas.includes(k))) valores[k] = v
+    if (deAhora || (deRitmoLento.has(k) && u.ts.getTime() - t <= VIGENCIA_LENTA_MS && !u.fallidas.includes(k))) valores[k] = v
   }
   return {
     ts: u.ts.toISOString(), origen: u.origen, valores, fallidas: u.fallidas,
@@ -45,33 +62,4 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string): Promise<Api.Moni
     inversorDetectado: nombreEquipo(l.equipo),
     ultimaLectura: l.ultimaLectura?.toISOString() ?? null,
   }
-}
-
-/** Una sola frase corta sobre lo que pasa ahora. */
-export function frase(o: {
-  monitoreo: Api.Monitoreo | null
-  lectura: Api.Lectura | null
-  activas: Alerta[]
-  conBateria: boolean
-  zona: string
-  ahora: Date
-}): string {
-  const { monitoreo, lectura } = o
-  if (!monitoreo) return 'Sin monitoreo'
-  if (!lectura) return monitoreo.enLinea ? 'Esperando datos' : 'Sin conexión'
-  if (lectura.antigua) {
-    const t = new Date(lectura.ts)
-    const dia = diaLocal(t, o.zona)
-    return dia === diaLocal(o.ahora, o.zona) ? `Sin conexión desde las ${horaLocal(t, o.zona)}` : `Sin conexión desde el ${fechaCorta(dia)}`
-  }
-  if (o.activas.some((a) => a.gravedad === 'critica')) return 'Necesita revisión'
-  const n = (k: string) => (typeof lectura.valores[k] === 'number' ? (lectura.valores[k] as number) : null)
-  const sinCalle = o.activas.some((a) => a.clase === 'red' && a.titulo.startsWith('Se fue')) || (n('red.tension') !== null && n('red.tension')! < 50)
-  if (sinCalle) return !o.conBateria ? 'Sin luz de la calle' : (n('bateria.potencia') ?? 0) > 100 ? 'Sin luz de la calle, usando la batería' : 'Sin luz de la calle, con respaldo'
-  const pv = n('pv.potencia'), red = n('red.potencia'), bateria = n('bateria.potencia')
-  if (red !== null && red < -150) return 'Entregando energía a la red'
-  if (bateria !== null && bateria > 150 && (red ?? 0) < 150) return 'Usando la batería'
-  if (pv !== null && pv > 150) return red === null ? 'Produciendo' : red < 150 ? 'Con energía del sol' : 'Con el sol y la luz de la calle'
-  if (red !== null && red >= 50) return 'Con luz de la calle'
-  return 'En espera'
 }

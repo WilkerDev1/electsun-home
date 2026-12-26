@@ -14,7 +14,10 @@ const migrationsFolder = fileURLToPath(new URL('../../migraciones', import.meta.
 /** PostgreSQL si hay `url`; si no, PGlite en `carpeta` (en memoria si no se da). Aplica las migraciones. */
 export async function abrirBd(o: { url?: string; carpeta?: string }): Promise<{ bd: Bd; cerrar(): Promise<void> }> {
   if (o.url) {
-    const pool = new pg.Pool({ connectionString: o.url, max: 5 })
+    const pool = new pg.Pool({ connectionString: o.url, max: 5, connectionTimeoutMillis: 5000 })
+    // Si la base se reinicia, las conexiones caídas se anotan y se reemplazan: sin estos avisos el proceso muere.
+    pool.on('error', (e) => console.error('base:', e.message))
+    pool.on('connect', (c) => c.on('error', () => {}))
     const bd = enPg(pool, { casing: 'snake_case' })
     await migrarPg(bd, { migrationsFolder }).catch(async (e: Error & { cause?: { code?: string } }) => {
       await pool.end()

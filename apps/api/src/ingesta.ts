@@ -3,9 +3,11 @@ import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import { claveValida, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, TEMA } from '@electsun/contratos'
 import { crudo, cubos, links, ultimos } from './bd/esquema.ts'
 import type { Ctx } from './contexto.ts'
-import { cerrarAlerta, deEvento, evaluarReglas, SIN_COMUNICACION } from './alertas.ts'
+import { cerrarComunicacion, deEvento, evaluarReglas } from './alertas.ts'
 import { CUBO_MS } from './dominio/energia.ts'
+import { calleSegun } from './dominio/situacion.ts'
 import { lecturaDe, monitoreoDe } from './consultas/vivo.ts'
+import { duermeAhora, emitirSituacion } from './consultas/situacion.ts'
 import { marcarDia } from './consultas/historia.ts'
 
 /** Deja solo claves conocidas, del tipo correcto y dentro del rango físico. */
@@ -24,6 +26,16 @@ export function filtrarValores(valores: Record<string, number | string>): Record
 }
 
 const canales = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
+const relojAvisado = new WeakMap<Ctx, Map<string, number>>()
+
+/** Un reloj adelantado deja el sistema «sin datos» sin explicación: se anota, una vez por hora. */
+function avisarDelReloj(ctx: Ctx, linkId: string, ts: Date) {
+  const vistos = relojAvisado.get(ctx) ?? new Map<string, number>()
+  relojAvisado.set(ctx, vistos)
+  if (ctx.ahora().getTime() - (vistos.get(linkId) ?? 0) < 3_600_000) return
+  vistos.set(linkId, ctx.ahora().getTime())
+  console.warn(`${linkId}: su reloj va adelantado (${ts.toISOString()}); se descartan sus lecturas.`)
+}
 
 export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: string): Promise<void> {
   const canal = tema.startsWith(`${TEMA}/${linkId}/`) ? tema.slice(TEMA.length + linkId.length + 2) : ''
@@ -33,23 +45,30 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
   const [link] = await ctx.bd.select().from(links).where(eq(links.linkId, linkId))
   if (!link) return
   const sistemaId = link.sistemaId
-  const avisarMonitoreo = async () => {
-    if (sistemaId) ctx.vivo.emitir(sistemaId, { event: 'monitoreo', data: await monitoreoDe(ctx, sistemaId) })
+  const avisar = async () => {
+    if (!sistemaId) return
+    ctx.vivo.emitir(sistemaId, { event: 'monitoreo', data: await monitoreoDe(ctx, sistemaId) })
+    await emitirSituacion(ctx, sistemaId)
   }
 
   if (canal === 'estado') {
     const m = MsgEstado.safeParse(dato)
     if (!m.success) return
     await ctx.bd.update(links).set({ estado: m.data, enLinea: m.data.enLinea, ...(m.data.enLinea ? { visto: ctx.ahora() } : {}) }).where(eq(links.linkId, linkId))
-    await avisarMonitoreo()
+    if (sistemaId && m.data.inversorDormido) await cerrarComunicacion(ctx, sistemaId, ctx.ahora())
+    await avisar()
   } else if (canal === 'equipo') {
     const m = MsgEquipo.safeParse(dato)
     if (!m.success) return
     await ctx.bd.update(links).set({ equipo: m.data }).where(eq(links.linkId, linkId))
-    await avisarMonitoreo()
+    await avisar()
   } else if (canal === 'evento') {
     const m = MsgEvento.safeParse(dato)
-    if (m.success && sistemaId) await deEvento(ctx, sistemaId, m.data)
+    if (!m.success) return
+    // De noche el inversor duerme: que no conteste no es un aviso.
+    if (!sistemaId || (m.data.activo && m.data.tipo === 'comunicacion' && (await duermeAhora(ctx, sistemaId, link)))) return
+    await deEvento(ctx, sistemaId, m.data)
+    await emitirSituacion(ctx, sistemaId)
   } else if (canal === 'respuesta') {
     const m = MsgRespuesta.safeParse(dato)
     const espera = m.success ? ctx.esperas.get(m.data.id) : undefined
@@ -60,70 +79,90 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     const ts = new Date(m.data.ts)
     const ahora = ctx.ahora()
     // Ni del futuro ni más vieja que lo que se conserva en crudo.
-    if (ts.getTime() > ahora.getTime() + 5 * 60_000 || ts.getTime() < ahora.getTime() - ctx.config.retencionCrudoDias * 86_400_000) return
+    if (ts.getTime() > ahora.getTime() + 5 * 60_000) return avisarDelReloj(ctx, linkId, ts)
+    if (ts.getTime() < ahora.getTime() - ctx.config.retencionCrudoDias * 86_400_000) return
+    const valores = filtrarValores(m.data.valores)
     await ctx.bd.update(links).set({ enLinea: true, visto: ahora, ...(!link.ultimaLectura || ts > link.ultimaLectura ? { ultimaLectura: ts } : {}) }).where(eq(links.linkId, linkId))
-    if (sistemaId) await guardarLectura(ctx, sistemaId, ts, m.data.origen, filtrarValores(m.data.valores), m.data.fallidas)
+    if (sistemaId) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas)
   }
 }
+
+type Origen = 'real' | 'emulado' | 'grabado'
 
 export async function guardarLectura(
-  ctx: Ctx, sistemaId: string, ts: Date, origen: 'real' | 'emulado' | 'grabado',
-  valores: Record<string, number | string>, fallidas: string[],
+  ctx: Ctx, sistemaId: string, ts: Date, origen: Origen, valores: Record<string, number | string>, fallidas: string[],
 ): Promise<void> {
-  const nueva = await ctx.bd.insert(crudo).values({ sistemaId, ts, origen, valores, fallidas }).onConflictDoNothing().returning({ ts: crudo.ts })
-  if (!nueva.length) return
+  const inicio = new Date(Math.floor(ts.getTime() / CUBO_MS) * CUBO_MS)
+  // Todo o nada: o la lectura queda entera, o el Link no recibe confirmación y la reenvía.
+  const antes = await ctx.bd.transaction(async (tx) => {
+    const nueva = await tx.insert(crudo).values({ sistemaId, ts, origen, valores, fallidas }).onConflictDoNothing().returning({ ts: crudo.ts })
+    if (!nueva.length) return null
 
-  const [previo] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
-  const reciente = !previo || ts >= previo.ts
-  const acumulado = { ...previo?.valores }
-  for (const [k, v] of Object.entries(valores)) {
-    if (!acumulado[k] || acumulado[k][1] <= ts.getTime()) acumulado[k] = [v, ts.getTime()]
-  }
-  const intervalo = previo ? (ts.getTime() - previo.ts.getTime()) / 1000 : 0
-  const fila = {
-    sistemaId,
-    ts: reciente ? ts : previo.ts,
-    origen: reciente ? origen : previo.origen,
-    fallidas: reciente ? fallidas : previo.fallidas,
-    // Un silencio largo no es un ritmo nuevo.
-    ritmo: intervalo >= 1 && intervalo <= 300 ? Math.round(intervalo) : (previo?.ritmo ?? 10),
-    valores: acumulado,
-  }
-  await ctx.bd.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
-
-  await recalcularCubo(ctx, sistemaId, ts)
+    const [previo] = await tx.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
+    const reciente = !previo || ts >= previo.ts
+    // Al cambiar de origen no se mezcla: ni se arrastra lo anterior ni entra lo rezagado del otro.
+    const otro = !!previo && previo.origen !== origen
+    const acumulado = previo && !(otro && reciente) ? { ...previo.valores } : {}
+    for (const [k, v] of Object.entries(otro && !reciente ? {} : valores)) {
+      if (!acumulado[k] || acumulado[k][1] <= ts.getTime()) acumulado[k] = [v, ts.getTime()]
+    }
+    const intervalo = previo ? (ts.getTime() - previo.ts.getTime()) / 1000 : 0
+    const fila = {
+      sistemaId,
+      ts: reciente ? ts : previo.ts,
+      origen: reciente ? origen : previo.origen,
+      fallidas: reciente ? fallidas : previo.fallidas,
+      // Un silencio largo no es un ritmo nuevo.
+      ritmo: intervalo >= 1 && intervalo <= 300 ? Math.round(intervalo) : (previo?.ritmo ?? 10),
+      valores: acumulado,
+    }
+    await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
+    await recalcularCubo({ ...ctx, bd: tx }, sistemaId, inicio)
+    // Lo que la lectura de hace un momento decía de la calle.
+    const hace = Object.entries(previo?.valores ?? {}).filter(([, [, t]]) => ts.getTime() - t < 120_000)
+    return { reciente, faltaba: calleSegun(Object.fromEntries(hace.map(([k, [v]]) => [k, v]))) === false }
+  })
+  if (!antes) return
+  await marcarDia(ctx, sistemaId, inicio)
 
   // Lo reenviado desde la cola del Link completa la historia, pero no dispara avisos de «ahora».
-  if (reciente && ctx.ahora().getTime() - ts.getTime() < 10 * 60_000) {
-    await cerrarAlerta(ctx, sistemaId, SIN_COMUNICACION, ts)
-    await evaluarReglas(ctx, sistemaId, valores, ts)
+  if (antes.reciente && ctx.ahora().getTime() - ts.getTime() < 10 * 60_000) {
+    if (Object.keys(valores).length) await cerrarComunicacion(ctx, sistemaId, ts)
+    await evaluarReglas(ctx, sistemaId, valores, ts, antes.faltaba)
+    if (!ctx.vivo.escuchado(sistemaId)) return
     const lectura = await lecturaDe(ctx, sistemaId)
     if (lectura) ctx.vivo.emitir(sistemaId, { event: 'lectura', data: lectura })
+    await emitirSituacion(ctx, sistemaId)
   }
 }
 
-const POTENCIAS = { pv: 'pv.potencia', carga: 'carga.potencia', red: 'red.potencia', bateria: 'bateria.potencia', soc: 'bateria.soc' } as const
+const POTENCIAS = { pv: 'pv.potencia', carga: 'carga.potencia', red: 'red.potencia', bateria: 'bateria.potencia', soc: 'bateria.soc', generador: 'generador.potencia' } as const
 
-async function recalcularCubo(ctx: Ctx, sistemaId: string, ts: Date): Promise<void> {
-  const inicio = new Date(Math.floor(ts.getTime() / CUBO_MS) * CUBO_MS)
-  const filas = await ctx.bd.select({ valores: crudo.valores }).from(crudo)
+const redondo = (x: number) => Math.round(x * 10) / 10
+
+async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promise<void> {
+  const todas = await ctx.bd.select({ valores: crudo.valores, origen: crudo.origen }).from(crudo)
     .where(and(eq(crudo.sistemaId, sistemaId), gte(crudo.ts, inicio), lt(crudo.ts, new Date(inicio.getTime() + CUBO_MS))))
     .orderBy(asc(crudo.ts))
-  const media = (k: string) => {
-    const v = filas.map((f) => f.valores[k]).filter((x): x is number => typeof x === 'number')
-    return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null
-  }
+  // Nunca se promedia una lectura real con una emulada.
+  const { origen } = todas.at(-1)!
+  const filas = todas.filter((f) => f.origen === origen)
+  const de = (k: string) => filas.map((f) => f.valores[k]).filter((x): x is number => typeof x === 'number')
+  const media = (k: string) => { const v = de(k); return v.length ? redondo(v.reduce((a, b) => a + b, 0) / v.length) : null }
   const contadores: Record<string, number> = {}
   for (const { valores } of filas) {
     for (const [k, v] of Object.entries(valores)) if (k.startsWith('energia.') && typeof v === 'number') contadores[k] = v
   }
+  const tensiones = de('red.tension').sort((a, b) => a - b)
   const cubo = {
-    sistemaId, ts: inicio, contadores,
+    sistemaId, ts: inicio, origen, contadores,
     pv: media(POTENCIAS.pv), carga: media(POTENCIAS.carga), red: media(POTENCIAS.red), bateria: media(POTENCIAS.bateria), soc: media(POTENCIAS.soc),
+    generador: media(POTENCIAS.generador),
+    // La mediana: dice si hubo luz en la mayor parte del tramo, sin valores a medias.
+    tension: tensiones.length ? redondo(tensiones[Math.floor((tensiones.length - 1) / 2)]!) : null,
   }
   await ctx.bd.insert(cubos).values(cubo).onConflictDoUpdate({
     target: [cubos.sistemaId, cubos.ts],
-    set: { contadores: sql`excluded.contadores`, pv: sql`excluded.pv`, carga: sql`excluded.carga`, red: sql`excluded.red`, bateria: sql`excluded.bateria`, soc: sql`excluded.soc` },
+    set: Object.fromEntries((['origen', 'contadores', 'pv', 'carga', 'red', 'bateria', 'soc', 'generador', 'tension'] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
   })
-  await marcarDia(ctx, sistemaId, inicio)
 }

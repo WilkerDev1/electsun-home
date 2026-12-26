@@ -54,7 +54,7 @@ export function* generar(casa: Casa, desde: Date, hasta: Date) {
     hoy.exportada += Math.max(-red, 0) / 12_000
     hoy.cargaBateria += Math.max(-bateria, 0) / 12_000
     hoy.descargaBateria += Math.max(bateria, 0) / 12_000
-    const valores: Record<string, number> = { 'pv.potencia': pv, 'carga.potencia': carga, 'red.potencia': red }
+    const valores: Record<string, number> = { 'pv.potencia': pv, 'carga.potencia': carga, 'red.potencia': red, 'red.tension': 122 }
     for (const [k, v] of Object.entries(hoy)) {
       if (casa.bateriaKwh || !k.endsWith('Bateria')) valores[`energia.hoy.${k}`] = r3(v)
     }

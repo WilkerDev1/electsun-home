@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, notInArray } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
-import { cargarPerfiles } from '@electsun/perfiles'
-import { equipos, escaneos, links } from '../bd/esquema.ts'
+import { alertas, equipos, escaneos, links } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { detalleSistema } from '../consultas/sistemas.ts'
-import { monitoreoDe, nombreEquipo } from '../consultas/vivo.ts'
+import { emitirSituacion } from '../consultas/situacion.ts'
+import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
 import { filaEquipo } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
 
@@ -24,7 +24,6 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
   'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador'
 > {
   const intentos = limitador(5, 3_600_000, ctx.ahora)
-  let perfiles: ReturnType<typeof cargarPerfiles> | undefined
 
   async function emulador(planta: string | null, cuerpo?: unknown): Promise<Api.EstadoEmulador> {
     if (!planta) throw new ErrorHttp(404, 'no_emulado', 'Este sistema no es emulado.')
@@ -58,13 +57,23 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       if (otro && otro.linkId !== linkId) throw new ErrorHttp(409, 'sistema_con_link', 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
       await ctx.bd.update(links).set({ sistemaId: s.id, metodo }).where(eq(links.linkId, linkId))
       intentos.limpiar(linkId)
+      // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
+      const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
+      await ctx.publicar(tema(linkId, 'orden'), JSON.stringify(orden))
       const monitoreo = (await monitoreoDe(ctx, s.id))!
       ctx.vivo.emitir(s.id, { event: 'monitoreo', data: monitoreo })
+      await emitirSituacion(ctx, s.id)
       return monitoreo
     },
     async desvincular({ ctx, s }) {
-      await ctx.bd.update(links).set({ sistemaId: null, metodo: null }).where(eq(links.sistemaId, s.id))
+      // Sin Link nadie va a avisar de que lo suyo terminó. Las garantías y el contrato no vienen de él.
+      await ctx.bd.transaction(async (tx) => {
+        await tx.update(links).set({ sistemaId: null, metodo: null }).where(eq(links.sistemaId, s.id))
+        await tx.update(alertas).set({ hasta: ctx.ahora() })
+          .where(and(eq(alertas.sistemaId, s.id), isNull(alertas.hasta), notInArray(alertas.clase, ['garantia'])))
+      })
       ctx.vivo.emitir(s.id, { event: 'monitoreo', data: null })
+      await emitirSituacion(ctx, s.id)
       return null
     },
     async escanear({ ctx, s }) {
@@ -82,15 +91,14 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         respuesta = await espera
         ctx.esperas.delete(id)
       }
-      perfiles ??= cargarPerfiles()
-      const perfil = perfiles.find((p) => p.id === l.equipo?.perfil)
+      const perfil = perfilDeRegistros(l.equipo?.perfil)
       const resultado: Api.Escaneo = {
         id, sistemaId: s.id, pedido: pedido.toISOString(),
         estado: respuesta?.ok ? 'listo' : 'error',
         duracionMs: respuesta ? (respuesta.duracionMs ?? ctx.ahora().getTime() - pedido.getTime()) : null,
         error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
-        secciones: respuesta?.ok ? secciones(respuesta, perfil) : [],
-        deducido: respuesta?.ok ? deducir(respuesta, l.equipo, await perfilDe(ctx, s.id)) : [],
+        secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo) : [],
+        deducido: respuesta?.ok ? deducir(respuesta, l.equipo, await perfilDe(ctx, s.id), perfil) : [],
       }
       await ctx.bd.insert(escaneos).values({ id, sistemaId: s.id, resultado })
       return resultado

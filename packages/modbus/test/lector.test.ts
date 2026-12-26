@@ -85,6 +85,15 @@ describe('lector', () => {
     expect(v.fallidas).toHaveLength(30)
     expect(Date.now() - t0).toBeLessThan(600)
   })
+  it('si se duerme antes de haberlo leído todo, tampoco se eterniza', async () => {
+    const rapidos = [reg('bateria.soc', 200), reg('pv.potencia', 260)], lentos = Array.from({ length: 24 }, (_, i) => reg(`crudo.r${i}`, i, { ritmo: 'lenta' }))
+    const { l, e } = await lector({ registros: { 4: { 200: 80, 260: 10 } } }, { registros: [...lentos, ...rapidos] })
+    expect((await l.leer('rapida')).huboRespuesta).toBe(true)
+    e.o = { ...e.o, id: 9 }
+    const antes = e.recibido.length
+    expect(await l.leer('rapida', 'lenta')).toMatchObject({ valores: {}, huboRespuesta: false })
+    expect(e.recibido.length - antes).toBeLessThanOrEqual(2)
+  })
 })
 
 describe('búsqueda', () => {

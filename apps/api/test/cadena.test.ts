@@ -8,7 +8,7 @@ import * as t from '../src/bd/esquema.ts'
 import { abrirAlerta } from '../src/alertas.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { guardarLectura } from '../src/ingesta.ts'
-import { campos, PLANTILLA } from '../src/dominio/visita.ts'
+import { campos, PLANTILLA } from '@electsun/contratos/visita'
 import { eq } from 'drizzle-orm'
 import { crearEntorno, type Entorno } from './ayuda.ts'
 
@@ -39,7 +39,7 @@ describe('cadena de servicio', () => {
 
   it('1. una alerta del equipo baja la salud', async () => {
     saludAntes = (await salud()).puntaje!
-    await abrirAlerta(e.ctx, sistema, { codigo: 'falla.E031', clase: 'equipo', gravedad: 'critica', titulo: 'El inversor reporta una falla', detalle: 'Escríbenos.', accion: 'contactar', tecnico: 'E031' }, e.ctx.ahora())
+    await abrirAlerta(e.ctx, sistema, { codigo: 'falla.E031', clase: 'equipo', asunto: 'falla_equipo', gravedad: 'critica', titulo: 'El inversor reporta una falla', detalle: 'Escríbenos.', accion: 'contactar', tecnico: 'E031' }, e.ctx.ahora())
     alerta = (await e.ok<Api.Alerta[]>('GET', `/sistemas/${sistema}/alertas?activas=true`, { token: cliente })).find((a) => a.codigo === 'falla.E031')!.id
     expect((await salud()).puntaje).toBeLessThan(saludAntes)
   })
@@ -227,7 +227,7 @@ describe('perfil a mano', () => {
     expect(avisos.map((a: any) => a.codigo)).toContain('mppt_rango')
     const r = await e.ok('POST', '/sistemas', { token: tecnico, cuerpo: entrada })
     expect(r.avisos.length).toBeGreaterThan(0)
-    expect(r.sistema).toMatchObject({ escena: 'casa', potenciaKwp: 7.08, frase: 'Sin monitoreo', salud: null, cliente: 'Pedro Demo' })
+    expect(r.sistema).toMatchObject({ escena: 'casa', potenciaKwp: 7.08, situacion: expect.objectContaining({ frase: 'Tu sistema aún no está conectado' }), salud: null, cliente: 'Pedro Demo' })
     expect((await e.ok('GET', '/sistemas', { token: tecnico })).map((s: any) => s.id)).toContain(r.sistema.id)
     const escena = await e.ok('PUT', `/sistemas/${r.sistema.id}/escena`, { token: tecnico, cuerpo: { escena: 'comercio' } })
     expect(escena.escena).toBe('comercio')

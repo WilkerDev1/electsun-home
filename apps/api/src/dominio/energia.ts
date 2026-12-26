@@ -11,6 +11,8 @@ export interface Cubo {
   bateria: number | null
   soc: number | null
   contadores: Record<string, number>
+  tension?: number | null
+  generador?: number | null
 }
 
 export type Totales = Record<Cantidad, number | null>
@@ -34,19 +36,28 @@ const redondear = (x: number) => Math.round(x * 1000) / 1000
 /** Un contador «vuelve a cero» si cae a menos de la mitad; bajadas pequeñas son redondeo del equipo. */
 const reinicio = (antes: number, ahora: number) => ahora < antes * 0.5 && antes - ahora > 0.2
 
-/** Contador del día: suma lo acumulado en cada tramo entre reinicios. */
-export function deContadorDiario(lecturas: { t: number; v: number }[], inicio: number): number | null {
+interface Toma { t: number; v: number }
+
+/**
+ * Contador del día: suma lo acumulado en cada tramo entre reinicios. `previa` es el último valor visto antes del día:
+ * el reloj del inversor puede ir atrasado o corrido, y a medianoche seguir contando lo de ayer.
+ */
+export function deContadorDiario(lecturas: Toma[], inicio: number, previa?: Toma): number | null {
   if (!lecturas.length) return null
+  const primera = lecturas[0]!
+  const arrastra = !!previa && primera.v >= previa.v && (primera.v === previa.v || primera.t - previa.t <= 2 * 3_600_000)
+  let base = arrastra ? previa.v : 0
   let total = 0
-  let pico = lecturas[0]!.v
+  let pico = primera.v
   for (const { t, v } of lecturas.slice(1)) {
     if (reinicio(pico, v)) {
-      // Un reinicio en la primera hora es el reloj del inversor cerrando el día anterior: ese tramo no cuenta.
-      if (t - inicio > 3_600_000) total += pico
+      // Sin saber de ayer, un reinicio en la primera hora es el reloj cerrando el día anterior: ese tramo no cuenta.
+      if (previa || t - inicio > 3_600_000) total += pico - base
+      base = 0
       pico = v
     } else pico = Math.max(pico, v)
   }
-  return redondear(total + pico)
+  return redondear(total + pico - base)
 }
 
 /** Contador acumulado de toda la vida: suma de subidas; tras un reinicio cuenta lo nuevo. */
@@ -63,29 +74,68 @@ export function deContadorTotal(lecturas: number[]): number | null {
   return redondear(total)
 }
 
-function total(cubos: Cubo[], c: Cantidad, inicio: number, previo: Cubo | undefined): number | null {
-  const clave = `energia.total.${c}`
-  const acumulado = (previo ? [previo, ...cubos] : cubos).map((x) => x.contadores[clave]).filter((v): v is number => v !== undefined)
-  const porTotal = deContadorTotal(acumulado)
-  const diario = deContadorDiario(
-    cubos.flatMap((x) => { const v = x.contadores[`energia.hoy.${c}`]; return v === undefined ? [] : [{ t: x.ts.getTime(), v }] }),
-    inicio,
-  )
-  // El contador del día es más fino (decimales) y no depende de la lectura anterior.
-  if (diario !== null) return diario
-  if (porTotal !== null) return porTotal
+/** Lo que marcaba a esa hora, repartiendo por igual lo que pasó entre dos lecturas. */
+const enEl = (a: Toma, b: Toma, t: number) => (b.v < a.v || b.t === a.t ? a.v : a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t))
+
+/** Lo que dura como mucho una noche sin leer. */
+const NOCHE_MS = 16 * 3_600_000
+
+/**
+ * Lo de este día según un contador acumulado. Hace falta saber cuánto llevaba a medianoche: con un hueco mayor que una
+ * noche y sin lectura cerca de las doce, repartirlo sería inventarlo.
+ */
+function delTotal(dia: Toma[], antes: Toma | undefined, despues: Toma | undefined, inicio: number, fin: number): number | null {
+  if (!antes || !dia.length) return null
+  if (dia[0]!.t - antes.t > NOCHE_MS && Math.min(inicio - antes.t, dia[0]!.t - inicio) > 3_600_000) return null
+  const ultima = dia.at(-1)!
+  return deContadorTotal([enEl(antes, dia[0]!, inicio), ...dia.map((x) => x.v), despues ? enEl(ultima, despues, fin) : ultima.v])
+}
+
+export interface Entorno {
+  /** Cubos de las horas anteriores y posteriores: con ellos se cortan los contadores a medianoche. */
+  antes?: Cubo[]
+  despues?: Cubo[]
+  conBateria?: boolean
+  fin?: Date
+}
+
+/** Si los tramos medidos cubren casi todo lo que ha pasado del día. Con huecos, sumar potencias miente. */
+const completo = (cubos: Cubo[], c: Cantidad, transcurridos: number) => cubos.filter((x) => potencia[c](x) !== null).length >= transcurridos * 0.9
+
+function total(cubos: Cubo[], c: Cantidad, inicio: number, transcurridos: number, o: Entorno): number | null {
+  const tomas = (lista: Cubo[], clave: string) => lista.flatMap((x): Toma[] => { const v = x.contadores[clave]; return v === undefined ? [] : [{ t: x.ts.getTime(), v }] })
+  const hoy = `energia.hoy.${c}`, acumulado = `energia.total.${c}`
+  // El contador del día es más fino (decimales) y no depende de haber visto el anterior.
+  return deContadorDiario(tomas(cubos, hoy), inicio, tomas(o.antes ?? [], hoy).at(-1))
+    ?? delTotal(tomas(cubos, acumulado), tomas(o.antes ?? [], acumulado).at(-1), tomas(o.despues ?? [], acumulado)[0], inicio, o.fin?.getTime() ?? inicio + 86_400_000)
+}
+
+function integrar(cubos: Cubo[], c: Cantidad): number | null {
   const medidas = cubos.map(potencia[c]).filter((v): v is number => v !== null)
-  if (!medidas.length) return null
-  return redondear(medidas.reduce((s, w) => s + w, 0) * HORAS_CUBO / 1000)
+  return medidas.length ? redondear((medidas.reduce((s, w) => s + w, 0) * HORAS_CUBO) / 1000) : null
+}
+
+/** Sin contador de consumo: sol + comprado − entregado, más lo que puso la batería. Si falta un término, no se sabe. */
+function balance(t: Totales, conBateria: boolean): number | null {
+  if (t.pv === null || t.importada === null || t.exportada === null) return null
+  if (conBateria && (t.descargaBateria === null || t.cargaBateria === null)) return null
+  return redondear(Math.max(0, t.pv + t.importada - t.exportada + (conBateria ? t.descargaBateria! - t.cargaBateria! : 0)))
 }
 
 /**
  * Reparte el consumo cubo a cubo (primero sol, luego batería, el resto de la red)
  * y lo ajusta a los totales del día, de modo que solar + batería + red = consumo.
  */
-export function origenDe(cubos: Cubo[], t: Totales): Origen | null {
+export function origenDe(cubos: Cubo[], t: Totales, entero = true): Origen | null {
   // Sin medida de red ni de batería no se sabe de dónde salió: no se le regala al sol.
   if (t.carga === null || (t.importada === null && t.descargaBateria === null)) return null
+  if (!entero) {
+    // Con huecos (de noche el de inyección duerme) el reparto por tramos le regalaría al sol lo comprado: mandan los totales.
+    if (t.importada === null) return null
+    const red = redondear(Math.min(t.carga, t.importada))
+    const bateria = redondear(Math.min(t.carga - red, t.descargaBateria ?? 0))
+    return { red, bateria, solar: redondear(t.carga - red - bateria) }
+  }
   let sol = 0, bat = 0, red = 0
   for (const c of cubos) {
     if (c.carga === null) continue
@@ -107,10 +157,14 @@ export function origenDe(cubos: Cubo[], t: Totales): Origen | null {
   return { red: deRed, bateria: deBat, solar: redondear(t.carga - deRed - deBat) }
 }
 
-/** `previo` es el último cubo anterior al día, para los contadores acumulados. `esperados`: cubos que ya deberían existir. */
-export function resumirDia(cubos: Cubo[], inicio: Date, esperados: number, previo?: Cubo): Dia {
-  const t = Object.fromEntries(CANTIDADES.map((c) => [c, total(cubos, c, inicio.getTime(), previo)])) as Totales
-  return { ...t, origen: origenDe(cubos, t), cobertura: esperados > 0 ? Math.min(1, cubos.length / esperados) : 0 }
+/** `transcurridos`: tramos de 5 minutos del día que ya han pasado. */
+export function resumirDia(cubos: Cubo[], inicio: Date, transcurridos: number, o: Entorno = {}): Dia {
+  const conBateria = o.conBateria ?? cubos.some((c) => c.bateria !== null || c.contadores['energia.hoy.descargaBateria'] !== undefined)
+  const t = Object.fromEntries(CANTIDADES.map((c) => [c, total(cubos, c, inicio.getTime(), transcurridos, o)])) as Totales
+  // Lo que ningún contador da se suma de las potencias, solo si no hay huecos. El sol es la excepción: de noche no hay.
+  for (const c of CANTIDADES) if (c !== 'carga') t[c] ??= c === 'pv' || completo(cubos, c, transcurridos) ? integrar(cubos, c) : null
+  t.carga ??= balance(t, conBateria) ?? (completo(cubos, 'carga', transcurridos) ? integrar(cubos, 'carga') : null)
+  return { ...t, origen: origenDe(cubos, t, completo(cubos, 'carga', transcurridos)), cobertura: transcurridos > 0 ? Math.min(1, cubos.length / transcurridos) : 0 }
 }
 
 export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number }

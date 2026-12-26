@@ -1,11 +1,14 @@
-import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, like, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, cotizaciones, facturas, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, cotizaciones, facturas, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { diaLocal, fechaCorta, horaLocal, sumarDias } from '../dominio/tiempo.ts'
+import { aLas, diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { estadoGarantia, perfilDe, type Perfil } from '../consultas/equipos.ts'
-import { alertasActivas, type Sistema } from '../consultas/sistemas.ts'
+import type { Sistema } from '../consultas/sistemas.ts'
+import { momentoDe } from '../consultas/situacion.ts'
+import { alertaApi, alertasActivas } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
+import { programarVisita } from './visitas.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const ITBIS = 0.18
@@ -58,14 +61,30 @@ const centavos = (x: number) => Math.round(x * 100) / 100
 export async function numerar(ctx: Ctx, tabla: typeof cotizaciones | typeof facturas, prefijo: string): Promise<string> {
   // Dentro de una transacción: dos a la vez no pueden tomar el mismo número.
   await ctx.bd.execute(sql`select pg_advisory_xact_lock(7001)`)
-  const [{ n }] = await ctx.bd.select({ n: count() }).from(tabla) as [{ n: number }]
-  return `${prefijo}-${ctx.ahora().getUTCFullYear()}-${String(n + 1).padStart(4, '0')}`
+  // Sigue al mayor del año, no a la cuenta: así un hueco no repite un número.
+  const serie = `${prefijo}-${ctx.ahora().getUTCFullYear()}-`
+  const usados = await ctx.bd.select({ n: tabla.numero }).from(tabla).where(like(tabla.numero, `${serie}%`))
+  return `${serie}${String(Math.max(0, ...usados.map((x) => Number(x.n.slice(serie.length)) || 0)) + 1).padStart(4, '0')}`
 }
 
 async function hallazgoDe(ctx: Ctx, id: string) {
   const [f] = await ctx.bd.select().from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(eq(hallazgos.id, id))
   if (!f) throw noExiste()
   return f
+}
+
+/** Lo aceptado queda en la agenda del técnico: en tres días, a las 9, hasta que alguien lo mueva. */
+async function programarReparacion(ctx: Ctx, s: Sistema, c: typeof cotizaciones.$inferSelect): Promise<void> {
+  if (!c.hallazgoId) return
+  const [ya] = await ctx.bd.select({ id: visitas.id }).from(visitas)
+    .where(and(eq(visitas.hallazgoId, c.hallazgoId), inArray(visitas.estado, ['programada', 'en_curso', 'pendiente_validacion'])))
+  if (ya) return
+  const dia = sumarDias(diaLocal(ctx.ahora(), s.zonaHoraria), 3)
+  const [a] = await ctx.bd.select().from(asignaciones).where(eq(asignaciones.sistemaId, s.id)).limit(1)
+  await programarVisita(ctx, s, {
+    tipo: 'correctiva', programada: new Date(inicioDia(dia, s.zonaHoraria).getTime() + 9 * 3_600_000),
+    motivo: c.motivo, hallazgoId: c.hallazgoId, tecnicoId: a?.tecnicoId,
+  })
 }
 
 export const serviciosRutas: Manejadores<
@@ -89,13 +108,17 @@ export const serviciosRutas: Manejadores<
   async cotizarHallazgo({ ctx, s, id, entrada }) {
     const { hallazgos: h, visitas: v } = await hallazgoDe(ctx, id)
     if (v.estado !== 'cerrada') throw new ErrorHttp(409, 'visita_abierta', 'Cierra la visita antes de cotizar.')
-    if (h.estado !== 'abierto') throw new ErrorHttp(409, 'ya_cotizado', 'El hallazgo ya está cotizado o resuelto.')
+    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+    // Con la cotización vencida se puede volver a cotizar.
+    const vigentes = await ctx.bd.select({ id: cotizaciones.id }).from(cotizaciones)
+      .where(and(eq(cotizaciones.hallazgoId, h.id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, hoy)))
+    if (h.estado !== 'abierto' && (h.estado !== 'en_cotizacion' || vigentes.length)) throw new ErrorHttp(409, 'ya_cotizado', 'El hallazgo ya está cotizado o resuelto.')
     const { cubierto } = await cobertura(ctx, s, h)
     const subtotal = centavos(entrada.lineas.reduce((a, l) => a + l.cantidad * l.precio, 0))
     const impuesto = cubierto ? 0 : centavos(subtotal * ITBIS)
-    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
     const c = await ctx.bd.transaction(async (tx) => {
-      const [libre] = await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, h.id), eq(hallazgos.estado, 'abierto'))).returning()
+      // La fila queda tomada: dos a la vez no cotizan el mismo hallazgo.
+      const [libre] = await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, h.id), eq(hallazgos.estado, h.estado))).returning()
       if (!libre) throw new ErrorHttp(409, 'ya_cotizado', 'El hallazgo ya está cotizado o resuelto.')
       const [c] = await tx.insert(cotizaciones).values({
         numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s.id, visitaId: v.id, hallazgoId: h.id,
@@ -122,6 +145,7 @@ export const serviciosRutas: Manejadores<
       } else if (x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(eq(hallazgos.id, x.hallazgoId))
       return x
     })
+    if (entrada.acepta) await programarReparacion(ctx, s, nueva)
     return cotizacionApi(nueva, diaLocal(ctx.ahora(), s.zonaHoraria))
   },
   async solicitar({ ctx, s, entrada }) {
@@ -140,13 +164,15 @@ export const serviciosRutas: Manejadores<
     const [x] = await ctx.bd.insert(solicitudes).values({
       sistemaId: s.id, tipo: entrada.tipo, detalle: entrada.detalle.trim(), creada: ctx.ahora(), alertaId: alerta?.id ?? null, equipoId: equipo?.id ?? null,
     }).returning()
-    const desde = alerta && `${fechaCorta(diaLocal(alerta.desde, s.zonaHoraria))}, ${horaLocal(alerta.desde, s.zonaHoraria)}`
+    const ahora = await momentoDe(ctx, s.id)
+    const desde = alerta && `desde el ${fechaCorta(diaLocal(alerta.desde, s.zonaHoraria))} a ${aLas(alerta.desde, s.zonaHoraria)}`
     return {
       solicitud: solicitudApi(x!),
       whatsapp: enlaceWhatsapp(ctx.config.whatsapp, {
         servicio: SERVICIOS[entrada.tipo], sistema: `${s.nombre} (${s.sector})`,
         equipo: equipo ? `${equipo.marca} ${equipo.modelo}` : null,
-        alerta: alerta && !alerta.hasta ? `${alerta.titulo} (desde el ${desde})` : null,
+        ahora: ahora.s.frase,
+        alerta: alerta && !alerta.hasta ? `${alertaApi(alerta, 'cliente', ahora).titulo} (${desde})` : null,
         detalle: entrada.detalle.trim(),
       }),
     }

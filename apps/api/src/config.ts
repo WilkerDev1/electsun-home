@@ -23,7 +23,12 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     emuladorUrl: env.EMULADOR_URL || 'http://127.0.0.1:8091',
     retencionCrudoDias: n(env.RETENCION_CRUDO_DIAS, 3),
     retencionCubosDias: n(env.RETENCION_5MIN_DIAS, 400),
-    esperaEscaneoMs: n(env.ESPERA_ESCANEO_MS, 25_000),
+    /** El Link tarda hasta medio minuto en leer todo el mapa. */
+    esperaEscaneoMs: n(env.ESPERA_ESCANEO_MS, 45_000),
+    /** Por debajo, sin calle que la releve, se avisa antes de que se acabe. */
+    socBajo: n(env.BATERIA_BAJA_PORCIENTO, 20),
+    /** Lo que la batería guarda y no entrega: no cuenta para la autonomía. */
+    socMinimo: n(env.BATERIA_MINIMO_PORCIENTO, 10),
   }
 }
 export type Config = ReturnType<typeof leerConfig>

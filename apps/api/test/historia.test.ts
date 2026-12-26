@@ -25,15 +25,21 @@ async function lectura(ts: string, valores: Record<string, number>) {
 
 describe('historia', () => {
   it('un hueco es nulo, no cero, y la cobertura lo dice', async () => {
-    // 26-12 de 00:00 a 00:30 locales, saltando dos cubos.
-    for (const m of ['00', '05', '10', '25']) await lectura(`2026-12-26T04:${m}:30Z`, { 'pv.potencia': 0, 'carga.potencia': 600 })
+    // Con batería se esperan datos todo el día: 26-12 de 00:00 a 00:30 locales, saltando dos cubos.
+    const casa = idDemo('casa-hibrida')
+    await e.ctx.bd.delete(t.alertas)
+    for (const m of ['00', '05', '10', '25']) {
+      e.reloj.t = Date.parse(`2026-12-26T04:${m}:30Z`) + 1000
+      await guardarLectura(e.ctx, casa, new Date(`2026-12-26T04:${m}:30Z`), 'emulado', { 'pv.potencia': 0, 'carga.potencia': 600 }, [])
+    }
     e.reloj.t = Date.parse('2026-12-26T04:30:00Z')
-    const h = await historia('dia', '2026-12-26')
+    const h = await e.ok('GET', `/sistemas/${casa}/historia?periodo=dia&fecha=2026-12-26`, { token })
     expect(h.puntos).toHaveLength(288)
     expect(h.puntos.slice(0, 6).map((p: any) => p.carga)).toEqual([600, 600, 600, null, null, 600])
     expect(h.puntos[100]).toMatchObject({ pv: null, carga: null, red: null, soc: null })
     expect(h.cobertura).toBeCloseTo(4 / 6, 2)
-    expect(h.totales).toMatchObject({ pv: 0, carga: 0.2, importada: null, cargaBateria: null })
+    // Con un tercio del rato sin leer, el consumo sería de menos: no se da.
+    expect(h.totales).toMatchObject({ pv: 0, carga: null, importada: null, cargaBateria: null })
     expect(h.origenConsumo).toBeNull()
   })
 

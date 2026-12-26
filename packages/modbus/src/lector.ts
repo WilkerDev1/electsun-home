@@ -57,6 +57,7 @@ export const SIN_RED_V = 50
 
 /** Cada cuántas vueltas se vuelve a probar lo que el equipo dijo que no existe. */
 const REPASO = 200
+const claveDe = (b: Bloque) => `${b.funcion}:${b.direccion}+${b.cantidad}`
 
 export class LectorPerfil {
   readonly #planes = new Map<string, Bloque[]>()
@@ -83,7 +84,9 @@ export class LectorPerfil {
     const v: Vuelta = { valores: {}, fallidas: [], ausentes: [], motivos: {}, avisos: [], avisosLeidos: [], huboRespuesta: false }
     const siguiente: Bloque[] = []
     let silencios = 0
-    for (const b of plan) {
+    // Primero lo que ya contestó alguna vez: dice si hay alguien antes de gastar esperas en lo dudoso.
+    const orden = [...plan].sort((a, b) => Number(this.#buenos.has(claveDe(b))) - Number(this.#buenos.has(claveDe(a))))
+    for (const b of orden) {
       if (silencios >= 2 && !v.huboRespuesta) {
         // Nadie contesta: no tiene sentido agotar la espera de cada bloque.
         this.#fallar(v, b.registros, 'Sin respuesta')
@@ -106,7 +109,7 @@ export class LectorPerfil {
 
   /** Lee un bloque. Devuelve los trozos en que hubo que partirlo, para no tropezar dos veces con el mismo hueco. */
   async #bloque(b: Bloque, v: Vuelta): Promise<Bloque[] | 'silencio'> {
-    const clave = `${b.funcion}:${b.direccion}+${b.cantidad}`
+    const clave = claveDe(b)
     const visto = this.#noExisten.get(clave)
     if (visto !== undefined && this.#vuelta - visto < REPASO) return [b]
     let palabras: number[]
@@ -117,7 +120,7 @@ export class LectorPerfil {
       const rechazo = e.fallo === 'excepcion'
       if (rechazo) v.huboRespuesta = true
       // Hay equipos que ante un hueco no dan excepción, se callan. Solo se parte si ese bloque nunca funcionó y el resto sí contesta.
-      const partir = rechazo ? e.codigo !== 6 : !this.#buenos.has(clave) && (v.huboRespuesta || this.#buenos.size > 0)
+      const partir = rechazo ? e.codigo !== 6 : !this.#buenos.has(clave) && v.huboRespuesta
       if (partir && b.registros.length > 1) {
         const trozos: Bloque[] = []
         for (const m of mitades(b)) {

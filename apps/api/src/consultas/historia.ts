@@ -1,27 +1,37 @@
 /** Consolidación diaria, series por periodo y limpieza de lo viejo. */
-import { and, asc, between, desc, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { crudo, cubos, diarios, sistemas } from '../bd/esquema.ts'
+import { alertas, crudo, cubos, diarios, equipos, escaneos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { CUBO_MS, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
+import { posicionSol } from '../dominio/sol.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 
-const zonas = new Map<string, string>()
-export async function zonaDe(ctx: Ctx, sistemaId: string): Promise<string> {
-  let z = zonas.get(sistemaId)
-  if (!z) {
-    const [s] = await ctx.bd.select({ z: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId))
-    zonas.set(sistemaId, (z = s!.z))
-  }
-  return z
+const HORA = 3_600_000
+type Lugar = { latitud: number; longitud: number }
+
+async function datosDe(ctx: Ctx, sistemaId: string) {
+  const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, sistemaId))
+  const [bateria] = await ctx.bd.select({ id: equipos.id }).from(equipos)
+    .where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'bateria'), isNull(equipos.retirado))).limit(1)
+  return { ...s!, conBateria: !!bateria }
 }
+
+export const zonaDe = async (ctx: Ctx, sistemaId: string) =>
+  (await ctx.bd.select({ z: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId)))[0]!.z
 
 /** Días con cubos nuevos que aún no se han vuelto a sumar. */
 const pendientes = new WeakMap<Ctx, Set<string>>()
 
 export async function marcarDia(ctx: Ctx, sistemaId: string, ts: Date): Promise<void> {
-  const s = pendientes.get(ctx) ?? new Set()
-  pendientes.set(ctx, s.add(`${sistemaId}|${diaLocal(ts, await zonaDe(ctx, sistemaId))}`))
+  const s = pendientes.get(ctx) ?? new Set<string>()
+  pendientes.set(ctx, s)
+  const zona = await zonaDe(ctx, sistemaId)
+  const dia = diaLocal(ts, zona)
+  s.add(`${sistemaId}|${dia}`)
+  // Lo de la mañana termina de cerrar el día anterior: de noche el inversor no contó, pero el medidor sí.
+  if (ts.getTime() - inicioDia(dia, zona).getTime() < 14 * HORA) s.add(`${sistemaId}|${sumarDias(dia, -1)}`)
 }
 
 const turnos = new WeakMap<Ctx, Promise<void>>()
@@ -31,35 +41,60 @@ export function consolidar(ctx: Ctx): Promise<void> {
   const tanda = (turnos.get(ctx) ?? Promise.resolve()).then(async () => {
     const s = pendientes.get(ctx)
     for (const clave of s ? [...s] : []) {
-      s!.delete(clave)
       const [sistemaId, dia] = clave.split('|')
       await consolidarDia(ctx, sistemaId!, dia!)
+      // Solo se olvida cuando salió bien: si la base falla, se rehace.
+      s!.delete(clave)
     }
   })
   turnos.set(ctx, tanda.catch(() => {}))
   return tanda
 }
 
+/** De dónde son los datos de ahora. La historia no mezcla: si se pasó de emulado a real, empieza ahí. */
+export async function origenActual(ctx: Ctx, sistemaId: string): Promise<Api.Lectura['origen'] | null> {
+  const [u] = await ctx.bd.select({ o: ultimos.origen }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
+  if (u) return u.o
+  const [c] = await ctx.bd.select({ o: cubos.origen }).from(cubos).where(eq(cubos.sistemaId, sistemaId)).orderBy(desc(cubos.ts)).limit(1)
+  if (c) return c.o
+  const [d] = await ctx.bd.select({ o: diarios.origen }).from(diarios).where(eq(diarios.sistemaId, sistemaId)).orderBy(desc(diarios.dia)).limit(1)
+  return d?.o ?? null
+}
+
 export async function cubosEntre(ctx: Ctx, sistemaId: string, desde: Date, hasta: Date) {
   return ctx.bd.select().from(cubos).where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, desde), lt(cubos.ts, hasta))).orderBy(asc(cubos.ts))
 }
 
+/** En qué momentos se esperan datos: siempre con batería; sin ella, solo con sol, que de noche el inversor duerme. */
+const seEsperan = (t: number, lugar: Lugar | null) => !lugar || posicionSol(new Date(t), lugar.latitud, lugar.longitud).altura > ALTURA_DESPIERTO
+
+function tramos(desde: Date, hasta: Date, lugar: Lugar | null): number {
+  let n = 0
+  for (let t = desde.getTime(); t < hasta.getTime(); t += CUBO_MS) if (seEsperan(t, lugar)) n++
+  return n
+}
+
 /** Sin cubos no toca el día: puede venir de una importación o ser anterior a la retención. */
 export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): Promise<void> {
-  const zona = await zonaDe(ctx, sistemaId)
-  const desde = inicioDia(dia, zona), hasta = inicioDia(sumarDias(dia, 1), zona)
-  const filas = await cubosEntre(ctx, sistemaId, desde, hasta)
-  if (!filas.length) return
-  const [previo] = await ctx.bd.select().from(cubos)
-    .where(and(eq(cubos.sistemaId, sistemaId), lt(cubos.ts, desde), gte(cubos.ts, new Date(desde.getTime() - 86_400_000))))
-    .orderBy(desc(cubos.ts)).limit(1)
-  const esperados = Math.floor((Math.min(hasta.getTime(), ctx.ahora().getTime()) - desde.getTime()) / CUBO_MS)
-  const r = resumirDia(filas, desde, Math.max(esperados, 1), previo)
+  const s = await datosDe(ctx, sistemaId)
+  const desde = inicioDia(dia, s.zonaHoraria), hasta = inicioDia(sumarDias(dia, 1), s.zonaHoraria)
+  const cerca = await cubosEntre(ctx, sistemaId, new Date(desde.getTime() - 36 * HORA), new Date(hasta.getTime() + 36 * HORA))
+  const delDia = cerca.filter((c) => c.ts >= desde && c.ts < hasta)
+  if (!delDia.length) return
+  const { origen } = delDia.at(-1)!
+  const mismos = cerca.filter((c) => c.origen === origen)
+  const filas = delDia.filter((c) => c.origen === origen)
+  const transcurridos = Math.floor((Math.min(hasta.getTime(), ctx.ahora().getTime()) - desde.getTime()) / CUBO_MS)
+  const r = resumirDia(filas, desde, Math.max(transcurridos, 1), {
+    antes: mismos.filter((c) => c.ts < desde), despues: mismos.filter((c) => c.ts >= hasta), conBateria: s.conBateria, fin: hasta,
+  })
+  const lugar = s.conBateria ? null : s
   const fila = {
-    sistemaId, dia, pv: r.pv, carga: r.carga, importada: r.importada, exportada: r.exportada,
+    sistemaId, dia, origen, pv: r.pv, carga: r.carga, importada: r.importada, exportada: r.exportada,
     cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
     origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null,
-    cobertura: r.cobertura,
+    // Sobre el día entero: así un día que se cortó a media mañana no parece completo.
+    cobertura: Math.min(1, filas.filter((c) => seEsperan(c.ts.getTime(), lugar)).length / Math.max(tramos(desde, hasta, lugar), 1)),
   }
   await ctx.bd.insert(diarios).values(fila).onConflictDoUpdate({ target: [diarios.sistemaId, diarios.dia], set: fila })
 }
@@ -82,6 +117,28 @@ function rango(periodo: Api.Periodo, fecha: string): [string, string] {
 
 const neto = (a: number | null, b: number | null) => (a === null && b === null ? null : Math.round(((a ?? 0) - (b ?? 0)) * 1000) / 1000)
 
+/** La situación de cada momento del día, con la misma regla que la de ahora. */
+async function situacionesDe(ctx: Ctx, sistemaId: string, desde: Date, hasta: Date) {
+  const s = await datosDe(ctx, sistemaId)
+  const avisos = await ctx.bd.select().from(alertas)
+    .where(and(eq(alertas.sistemaId, sistemaId), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gt(alertas.hasta, desde))))
+  return (c: typeof cubos.$inferSelect): Api.Punto['situacion'] => {
+    const medidas = {
+      'pv.potencia': c.pv, 'carga.potencia': c.carga, 'red.potencia': c.red, 'bateria.potencia': c.bateria, 'bateria.soc': c.soc,
+      'red.tension': c.tension, 'generador.potencia': c.generador,
+    }
+    const r = situacion({
+      tipo: s.tipo, zona: s.zonaHoraria, ahora: c.ts, monitoreo: { enLinea: true }, dormido: false, cielo: null,
+      bateria: s.conBateria ? { kwh: null, soh: null } : null,
+      lectura: { ts: c.ts, antigua: false, valores: Object.fromEntries(Object.entries(medidas).filter((x): x is [string, number] => x[1] !== null)) },
+      alertas: avisos.filter((a) => a.desde.getTime() < c.ts.getTime() + CUBO_MS && (!a.hasta || a.hasta > c.ts)),
+      averiado: !!s.averia && Date.parse(s.averia.desde) <= c.ts.getTime(),
+      socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo,
+    })
+    return { frase: r.frase, tono: r.tono, calle: r.calle, casa: r.casa, bateria: r.bateria }
+  }
+}
+
 export async function historia(
   ctx: Ctx, s: { id: string; zonaHoraria: string; tarifaKwh: number | null }, periodo: Api.Periodo, fecha?: string,
 ): Promise<Api.Historia> {
@@ -89,20 +146,30 @@ export async function historia(
   const hoy = diaLocal(ctx.ahora(), zona)
   const [primero, ultimo] = rango(periodo, fecha ?? hoy)
   await consolidar(ctx)
-  // La cobertura de hoy depende de la hora.
+  // Lo de hoy cambia con la hora.
   if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
-  const filas: DiaGuardado[] = await diasEntre(ctx, s.id, primero, ultimo)
+  const origen = await origenActual(ctx, s.id)
+  const filas: DiaGuardado[] = (await diasEntre(ctx, s.id, primero, ultimo)).filter((d) => d.origen === origen)
   const desde = inicioDia(primero, zona), hasta = inicioDia(sumarDias(ultimo, 1), zona)
   const transcurridos = rangoDias(primero, ultimo < hoy ? ultimo : hoy).length
-  const cobertura = transcurridos ? Math.min(1, filas.reduce((a, f) => a + f.cobertura, 0) / transcurridos) : 0
+  // La cobertura de hoy se cuenta sobre lo que va del día.
+  const datos = await datosDe(ctx, s.id)
+  const lugar = datos.conBateria ? null : datos
+  const parteDeHoy = tramos(inicioDia(hoy, zona), ctx.ahora(), lugar) / Math.max(tramos(inicioDia(hoy, zona), inicioDia(sumarDias(hoy, 1), zona), lugar), 1)
+  const suma = filas.reduce((a, f) => a + (f.dia === hoy ? Math.min(1, parteDeHoy > 0 ? f.cobertura / parteDeHoy : 0) : f.cobertura), 0)
+  const cobertura = transcurridos ? Math.min(1, suma / transcurridos) : 0
 
   let puntos: Api.Punto[]
   if (periodo === 'dia') {
-    const porTs = new Map((await cubosEntre(ctx, s.id, desde, hasta)).map((c) => [c.ts.getTime(), c]))
+    const porTs = new Map((await cubosEntre(ctx, s.id, desde, hasta)).filter((c) => c.origen === origen).map((c) => [c.ts.getTime(), c]))
+    const situar = await situacionesDe(ctx, s.id, desde, hasta)
     puntos = []
     for (let t = desde.getTime(); t < hasta.getTime(); t += CUBO_MS) {
       const c = porTs.get(t)
-      puntos.push({ ts: new Date(t).toISOString(), pv: c?.pv ?? null, carga: c?.carga ?? null, red: c?.red ?? null, bateria: c?.bateria ?? null, soc: c?.soc ?? null })
+      puntos.push({
+        ts: new Date(t).toISOString(), pv: c?.pv ?? null, carga: c?.carga ?? null, red: c?.red ?? null, bateria: c?.bateria ?? null, soc: c?.soc ?? null,
+        situacion: c ? situar(c) : null,
+      })
     }
   } else {
     const claves = periodo === 'anio' ? Array.from({ length: 12 }, (_, i) => sumarMeses(primero, i)) : rangoDias(primero, ultimo)
@@ -115,8 +182,8 @@ export async function historia(
     })
   }
   return {
-    periodo, desde: desde.toISOString(), hasta: hasta.toISOString(), unidad: periodo === 'dia' ? 'W' : 'kWh',
-    puntos, ...sumarTotales(filas, s.tarifaKwh), cobertura: Math.round(cobertura * 1000) / 1000,
+    periodo, desde: desde.toISOString(), hasta: hasta.toISOString(), origen: filas.length || puntos.some((p) => p.pv !== null || p.carga !== null) ? origen : null,
+    unidad: periodo === 'dia' ? 'W' : 'kWh', puntos, ...sumarTotales(filas, s.tarifaKwh), cobertura: Math.round(cobertura * 1000) / 1000,
   }
 }
 
@@ -125,4 +192,6 @@ export async function purgar(ctx: Ctx): Promise<void> {
   const antes = (dias: number) => new Date(ctx.ahora().getTime() - dias * 86_400_000)
   await ctx.bd.delete(crudo).where(lt(crudo.ts, antes(ctx.config.retencionCrudoDias)))
   await ctx.bd.delete(cubos).where(lt(cubos.ts, antes(ctx.config.retencionCubosDias)))
+  await ctx.bd.delete(escaneos).where(sql`${escaneos.resultado}->>'pedido' < ${antes(90).toISOString()}`)
+  await ctx.bd.delete(saludes).where(lt(saludes.dia, antes(ctx.config.retencionCubosDias).toISOString().slice(0, 10)))
 }

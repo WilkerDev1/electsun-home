@@ -1,5 +1,5 @@
 /** El perfil del sistema leído una sola vez: equipos con su ficha del catálogo, strings, potencias y garantías. */
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { equipos, sistemas, strings } from '../bd/esquema.ts'
@@ -10,7 +10,7 @@ import { diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts
 export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
 
 export async function perfilDe(ctx: Ctx, sistemaId: string) {
-  const filas = await ctx.bd.select().from(equipos).where(eq(equipos.sistemaId, sistemaId)).orderBy(asc(equipos.orden))
+  const filas = await ctx.bd.select().from(equipos).where(and(eq(equipos.sistemaId, sistemaId), isNull(equipos.retirado))).orderBy(asc(equipos.orden))
   const todos: Equipo[] = filas.map((e) => ({ ...e, ficha: e.catalogoId ? delCatalogo(e.catalogoId) : undefined }))
   const cadenas = (await ctx.bd.select().from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(asc(strings.mppt), asc(strings.nombre)))
     .map((s) => {
@@ -72,16 +72,18 @@ export async function revisarVencimientos(ctx: Ctx, sistemaId?: string): Promise
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
     const lista = await ctx.bd.select().from(equipos).where(eq(equipos.sistemaId, s.id))
     const cosas = lista.flatMap((e) => e.garantias.map((g, i) => ({
-      codigo: `garantia.${e.id}.${i}`, vence: g.vence, titulo: `Garantía por vencer: ${e.marca} ${e.modelo}`,
+      codigo: `garantia.${e.id}.${i}`, vence: g.vence, asunto: 'garantia' as Api.Asunto, titulo: `Garantía por vencer: ${e.marca} ${e.modelo}`,
       detalle: `${g.concepto} vence el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}.`,
+      // La de un equipo retirado ya no importa: se cierra.
+      vigente: !e.retirado,
     })))
-    if (s.contrato) cosas.push({ codigo: 'contrato', vence: s.contrato.vence, titulo: 'Tu contrato está por vencer', detalle: `${s.contrato.nombre} vence el ${fechaCorta(s.contrato.vence)} ${s.contrato.vence.slice(0, 4)}.` })
+    if (s.contrato) cosas.push({ codigo: 'contrato', vence: s.contrato.vence, asunto: 'contrato', titulo: 'Tu contrato está por vencer', detalle: `${s.contrato.nombre} vence el ${fechaCorta(s.contrato.vence)} ${s.contrato.vence.slice(0, 4)}.`, vigente: true })
     for (const c of cosas) {
-      if (estadoGarantia(c.vence, hoy) === 'por_vencer') {
+      if (c.vigente && estadoGarantia(c.vence, hoy) === 'por_vencer') {
         await abrirAlerta(ctx, s.id, {
-          codigo: c.codigo, clase: 'garantia', gravedad: 'info', titulo: c.titulo, detalle: c.detalle, accion: 'contactar', tecnico: null,
+          codigo: c.codigo, clase: 'garantia', gravedad: 'info', asunto: c.asunto, titulo: c.titulo, detalle: c.detalle, accion: 'contactar', tecnico: null,
         }, inicioDia(sumarDias(c.vence, -DIAS_AVISO), s.zonaHoraria))
-      } else await cerrarAlerta(ctx, s.id, c.codigo, inicioDia(c.vence, s.zonaHoraria))
+      } else await cerrarAlerta(ctx, s.id, c.codigo, c.vigente ? inicioDia(c.vence, s.zonaHoraria) : ctx.ahora())
     }
   }
 }

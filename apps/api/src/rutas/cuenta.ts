@@ -48,6 +48,7 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'salir' 
     async salir(p) {
       await p.ctx.bd.delete(sesiones).where(eq(sesiones.tokenHash, huella(p.token)))
       p.ponerCookie(null)
+      await p.ctx.vivo.revisar()
       return null
     },
     async yo(p) {

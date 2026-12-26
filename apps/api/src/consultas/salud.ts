@@ -1,13 +1,13 @@
 /** La salud del sistema, calculada en un solo sitio. */
 import { and, asc, between, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import { SIN_COMUNICACION } from '../alertas.ts'
 import * as i from '../dominio/indice.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
-import { diaLocal, horaDelDia, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
-import { cubosEntre, diasEntre } from './historia.ts'
+import { aLas, diaLocal, horaDelDia, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { cubosEntre, diasEntre, origenActual } from './historia.ts'
+import { duerme, situacionDe } from './situacion.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
 
 type Sistema = typeof sistemas.$inferSelect
@@ -19,7 +19,9 @@ async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
     ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
     : p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
   if (!grupos.length) return []
-  const filas = (await diasEntre(ctx, s.id, desde, hasta)).filter((d) => d.pv !== null && d.cobertura >= 0.8)
+  // Lo emulado no sirve para juzgar lo real.
+  const origen = await origenActual(ctx, s.id)
+  const filas = (await diasEntre(ctx, s.id, desde, hasta)).filter((d) => d.origen === origen && d.pv !== null && d.cobertura >= 0.8)
 
   const excluidos = new Set<string>()
   const inicio = inicioDia(desde, s.zonaHoraria), fin = inicioDia(hoy, s.zonaHoraria)
@@ -36,10 +38,26 @@ async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
     for (const [d, n] of recortes) if (n >= 24) excluidos.add(d)
   } else {
     // Sin batería, un apagón largo detiene la producción.
-    const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.clase, 'red'), between(alertas.desde, inicio, fin)))
+    const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.asunto, 'apagon'), between(alertas.desde, inicio, fin)))
     for (const c of cortes) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
   }
   return filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ real: d.pv!, esperado: esperadoDia(d.dia, grupos) }))
+}
+
+/** El resumen no puede decir «todo en orden» mientras la situación de ahora dice otra cosa. */
+function segunAhora(
+  t: ReturnType<typeof i.indice>, s: Sistema, ahora: Api.Situacion, u: { ts: Date; ritmo: number } | null, momento: Date,
+): ReturnType<typeof i.indice> {
+  if (s.averia) return { ...t, puntaje: t.puntaje === null ? null : Math.min(t.puntaje, 74), estado: 'averiado', resumen: `Marcado como averiado: ${s.averia.motivo || 'sin motivo anotado'}` }
+  const critica = ahora.tono === 'urgente'
+  if (critica || ahora.tono === 'aviso') {
+    const estado = critica ? 'revisar' : t.estado === 'bien' ? 'atencion' : t.estado
+    return { ...t, estado, resumen: ahora.frase }
+  }
+  if (u && momento.getTime() - u.ts.getTime() > Math.max(u.ritmo * 3000, 10 * 60_000)) {
+    return { ...t, estado: 'desconocida', resumen: `Con datos hasta ${aLas(u.ts, s.zonaHoraria)}` }
+  }
+  return t
 }
 
 /** `momento` permite reconstruir la gráfica hacia atrás. */
@@ -50,7 +68,8 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora())
 
   const activas = await ctx.bd.select().from(alertas).where(and(
     eq(alertas.sistemaId, s.id), lte(alertas.desde, momento), or(isNull(alertas.hasta), gt(alertas.hasta, momento))))
-  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.codigo !== 'bateria_baja' && a.codigo !== SIN_COMUNICACION && a.clase !== 'red')
+  // La calle, el internet y la poca carga no son averías del equipo.
+  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.clase !== 'red' && a.clase !== 'comunicacion' && a.asunto !== 'bateria_baja')
   const deEquipo = fallas.filter((a) => a.clase !== 'bateria')
   const peor = deEquipo.some((a) => a.gravedad === 'critica') ? 'critica' : deEquipo.length ? 'aviso' : null
 
@@ -75,7 +94,8 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora())
   const graves = await ctx.bd.select({ id: hallazgos.id }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(hallazgos.severidad, 'alta'), or(eq(hallazgos.estado, 'abierto'), eq(hallazgos.estado, 'en_cotizacion'))))
     .limit(1)
-  const total = i.indice(componentes, fallas.some((a) => a.gravedad === 'critica') || graves.length > 0)
+  let total = i.indice(componentes, fallas.some((a) => a.gravedad === 'critica') || graves.length > 0)
+  if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), u && !duerme(ctx, s, link, p.conBateria) ? u : null, momento)
 
   if (total.puntaje !== null) {
     const fila = { sistemaId: s.id, dia: hoy, puntaje: total.puntaje }

@@ -4,8 +4,11 @@ import { mkdtempSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import mqtt, { type MqttClient } from 'mqtt'
 import pg from 'pg'
-import type { Api } from '@electsun/contratos'
+import { tema, type Api } from '@electsun/contratos'
+import { eq } from 'drizzle-orm'
+import * as t from '../src/bd/esquema.ts'
 import { leerConfig } from '../src/config.ts'
 import { sembrar } from '../src/datos/sembrar.ts'
 import { crearServidor } from '../src/servidor.ts'
@@ -74,3 +77,36 @@ export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, 
   }
 }
 export type Entorno = Awaited<ReturnType<typeof crearEntorno>>
+
+/** Hora local de Santo Domingo (UTC-4, sin cambio de horario). */
+export const local = (dia: string, hora: string) => new Date(`${dia}T${hora.length === 5 ? `${hora}:00` : hora}-04:00`)
+
+/** Deja un sistema sin historia ni avisos, para contar desde cero. */
+export async function vaciar(e: Entorno, sistema: string) {
+  for (const x of [t.diarios, t.cubos, t.crudo, t.ultimos, t.alertas, t.saludes]) await e.ctx.bd.delete(x).where(eq(x.sistemaId, sistema))
+}
+
+/** Un Electsun Link de prueba contra el broker real: se da de alta, se conecta y publica. */
+export async function linkDePrueba(e: Entorno, linkId: string, o: { codigo?: string; clave?: string; clientId?: string } = {}) {
+  const clave = o.clave ?? `clave-${linkId}`, codigo = o.codigo ?? '123456'
+  const alta = await e.pedir('POST', '/links/alta', { cuerpo: { linkId, clave, codigo }, cabeceras: { 'x-clave-alta': ALTA } })
+  if (alta.estado !== 200) throw new Error(`alta ${alta.estado} ${JSON.stringify(alta.cuerpo)}`)
+  const conectar = () => mqtt.connectAsync(`mqtt://127.0.0.1:${e.broker.puerto}`, { username: linkId, password: clave, clientId: o.clientId ?? linkId, reconnectPeriod: 0 })
+  let c: MqttClient = await conectar()
+  let seq = 0
+  const publicar = async (canal: Parameters<typeof tema>[1], cuerpo: object) => {
+    await c.publishAsync(tema(linkId, canal), JSON.stringify({ v: 1, ts: new Date(e.reloj.t).toISOString(), ...cuerpo }), { qos: 1 })
+    await e.broker.vaciar()
+  }
+  return {
+    linkId, codigo,
+    get cliente() { return c },
+    publicar,
+    telemetria: (valores: Record<string, number | string>, fallidas: string[] = []) => publicar('telemetria', { seq: seq++, origen: 'emulado', valores, fallidas }),
+    evento: (x: { tipo: string; codigo: string; activo: boolean; gravedad?: string; texto?: string; clase?: string; asunto?: string }) =>
+      publicar('evento', { gravedad: 'aviso', texto: x.codigo, ...x }),
+    vincular: async (sistema: string) => e.ok('POST', `/sistemas/${sistema}/vinculo`, { token: await e.entrar('administrador'), cuerpo: { linkId, codigo, metodo: 'manual' } }),
+    async reconectar() { c.end(true); c = await conectar() },
+    cerrar: () => c.endAsync(true),
+  }
+}

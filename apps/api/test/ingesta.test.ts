@@ -32,7 +32,7 @@ const alta = (linkId: string, codigo: string, claveAlta = ALTA) =>
 
 async function conectar(linkId: string, clave = `clave-${linkId}`) {
   const c = await mqtt.connectAsync(`mqtt://127.0.0.1:${e.broker.puerto}`, {
-    username: linkId, password: clave, reconnectPeriod: 0,
+    username: linkId, password: clave, clientId: linkId, reconnectPeriod: 0,
     will: { topic: tema(linkId, 'estado'), payload: Buffer.from(JSON.stringify({ v: 1, ts: e.ctx.ahora().toISOString(), enLinea: false })), qos: 1, retain: true },
   })
   clientes.push(c)
@@ -115,7 +115,7 @@ describe('telemetría', () => {
     const l = await ahora()
     expect(l.valores).toEqual({ 'pv.potencia': 4200, 'carga.potencia': 900, 'red.potencia': -800, 'bateria.soh': 98 })
     expect(l).toMatchObject({ antigua: false, fallidas: ['bateria.potencia'] })
-    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).frase).toBe('Entregando energía a la red')
+    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toBe('El sol cubre tu casa y sobra')
   })
 
   it('no disfraza el valor anterior; lo de ritmo lento vale unos minutos', async () => {
@@ -130,7 +130,7 @@ describe('telemetría', () => {
     expect((await ahora()).antigua).toBe(false)
     e.reloj.t += 15_000
     expect((await ahora()).antigua).toBe(true)
-    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).frase).toMatch(/^Sin conexión desde las \d\d:\d\d$/)
+    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toMatch(/^Sin datos desde las? \d{1,2}:\d\d [ap]m$/)
     e.reloj.t += 11 * 60_000
     await e.vigilar()
     await e.vigilar()
@@ -141,24 +141,30 @@ describe('telemetría', () => {
 
   it('reglas propias con histéresis y sin duplicados', async () => {
     const baja = async () => (await alertas()).filter((x: any) => x.codigo === 'bateria_baja').length
-    for (const [soc, abiertas] of [[20, 0], [14, 1], [12, 1], [20, 1], [24, 1], [26, 0], [20, 0]] as const) {
+    // Sin luz de la calle: se abre al 20 % y se cierra al 30 %.
+    for (const [soc, abiertas] of [[25, 0], [20, 1], [12, 1], [25, 1], [29, 1], [30, 0], [25, 0]] as const) {
       e.reloj.t += 10_000
-      await telemetria(a, { 'bateria.soc': soc })
+      await telemetria(a, { 'bateria.soc': soc, 'red.tension': 0 })
       expect(await baja(), `soc ${soc}`).toBe(abiertas)
     }
+    // Con la calle puesta, una batería baja no avisa.
+    e.reloj.t += 10_000
+    await telemetria(a, { 'bateria.soc': 12, 'red.tension': 121 })
+    expect(await baja()).toBe(0)
   })
 
   it('los apagones son informativos, no bajan la salud y se agrupan', async () => {
     const salud = async () => (await e.ok('GET', `/sistemas/${sistema}/salud`, { token: cliente })).puntaje
+    await e.ctx.bd.delete(t.alertas).where(eq(t.alertas.codigo, 'red.apagon'))
     const antes = await salud()
-    const evento = (activo: boolean) => publicar(a, A, 'evento', { tipo: 'red', codigo: 'apagon', texto: 'AC lost', gravedad: 'critica', activo })
+    const evento = (activo: boolean) => publicar(a, A, 'evento', { tipo: 'red', codigo: 'sin_red', texto: 'Sin red', gravedad: 'critica', clase: 'red', asunto: 'apagon', activo })
     for (let i = 0; i < 3; i++) {
       e.reloj.t += 60_000
       await evento(true)
       await evento(true)
       await telemetria(a, { 'pv.potencia': 2000, 'carga.potencia': 700 })
       expect((await alertas(cliente))[0]).toMatchObject({ gravedad: 'info', tecnico: null })
-      expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).frase).toContain('Sin luz de la calle')
+      expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toContain('Se fue la luz')
       expect(await salud()).toBe(antes)
       e.reloj.t += 60_000
       await evento(false)
@@ -166,7 +172,7 @@ describe('telemetría', () => {
     const todas = await e.ok('GET', `/sistemas/${sistema}/alertas`, { token: tecnico })
     const hoy = todas.filter((x: any) => x.codigo === 'red.apagon' && x.titulo.includes('veces'))
     expect(hoy).toHaveLength(1)
-    expect(hoy[0].titulo).toBe('Se fue la luz de la calle 3 veces hoy')
+    expect(hoy[0].titulo).toBe('Se fue la luz 3 veces hoy')
   })
 
   it('una falla del inversor sí pesa, con texto claro para el cliente y código para el técnico', async () => {
@@ -203,16 +209,18 @@ describe('telemetría', () => {
 
   it('escanea por orden de solo lectura y propone completar el perfil', async () => {
     await a.subscribeAsync(tema(A, 'orden'), { qos: 1 })
+    let contestado: Promise<void> | undefined
     a.once('message', (_t, carga) => {
       const orden = JSON.parse(carga.toString())
       expect(orden.orden).toBe('escaneo_profundo')
-      void publicar(a, A, 'respuesta', {
+      contestado = publicar(a, A, 'respuesta', {
         id: orden.id, ok: true, duracionMs: 1234,
         valores: { 'pv.1.tension': 310.5, 'pv.2.tension': 290, 'pv.3.tension': 0, 'bateria.tension': 52.4, 'inversor.temperatura': 41, 'identidad.serie': 'DEMO999999', 'falla.E031': 1 },
         fallidas: ['red.tension'],
       })
     })
     const r = await e.ok('POST', `/sistemas/${sistema}/escaneos`, { token: tecnico })
+    await contestado
     expect(r).toMatchObject({ estado: 'listo', duracionMs: 1234 })
     expect(r.secciones.map((s: any) => s.titulo)).toEqual(['Paneles', 'Batería', 'Red', 'Inversor', 'Alarmas y fallas', 'Identidad'])
     expect(r.secciones[2].filas[0]).toMatchObject({ etiqueta: 'Tensión de red', valor: null })
@@ -239,6 +247,6 @@ describe('telemetría', () => {
     const r = await e.ok('POST', `/sistemas/${sistema}/escaneos`, { token: tecnico })
     expect(r).toMatchObject({ estado: 'error', error: 'El monitoreo está sin conexión.', secciones: [] })
     await e.ok('DELETE', `/sistemas/${sistema}/vinculo`, { token: tecnico })
-    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).frase).toBe('Sin monitoreo')
+    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toBe('Tu sistema aún no está conectado')
   })
 })

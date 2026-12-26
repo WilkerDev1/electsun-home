@@ -976,6 +976,50 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "direccion": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contrato": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nombre": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 120
+                          },
+                          "vence": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "cubreMantenimiento": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "nombre",
+                          "vence",
+                          "cubreMantenimiento"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -1463,7 +1507,9 @@
                               "type": "object",
                               "properties": {
                                 "nombre": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 120
                                 },
                                 "vence": {
                                   "type": "string",
@@ -1815,6 +1861,50 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "direccion": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contrato": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nombre": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 120
+                          },
+                          "vence": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "cubreMantenimiento": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "nombre",
+                          "vence",
+                          "cubreMantenimiento"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2396,7 +2486,9 @@
                           "type": "object",
                           "properties": {
                             "nombre": {
-                              "type": "string"
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 120
                             },
                             "vence": {
                               "type": "string",
@@ -13170,7 +13262,9 @@
                           "type": "object",
                           "properties": {
                             "nombre": {
-                              "type": "string"
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 120
                             },
                             "vence": {
                               "type": "string",

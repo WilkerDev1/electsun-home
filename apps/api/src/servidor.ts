@@ -5,17 +5,18 @@ import estaticos from '@fastify/static'
 import { eq } from 'drizzle-orm'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
-import { LinkId, RUTAS, type NombreRuta, type Ruta } from '@electsun/contratos'
+import { LinkId, RUTAS, type Api, type NombreRuta, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
 import { cotizaciones, escaneos, fotos, hallazgos, links, sesiones, usuarios, visitas } from './bd/esquema.ts'
 import { abrirSinComunicacion, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
-import { cifrar, huella, iguales, limitador } from './claves.ts'
+import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
 import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
+import { duermeAhora, situacionDe } from './consultas/situacion.ts'
 import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
 import { MAX_BYTES } from './fotos.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
@@ -49,6 +50,10 @@ async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
     const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(eq(hallazgos.id, id))
     return f?.s
   }
+  if (ruta.startsWith('/fotos/')) {
+    const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
+    return f?.s
+  }
   const tabla = ruta.startsWith('/visitas/') ? visitas : ruta.startsWith('/cotizaciones/') ? cotizaciones : ruta.startsWith('/escaneos/') ? escaneos : null
   if (!tabla) return undefined
   const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
@@ -65,8 +70,6 @@ const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): 
 export async function crearServidor(config: Config, o: { ahora?: () => Date; bdEnMemoria?: boolean; registro?: boolean; tareas?: boolean } = {}) {
   const base = await abrirBd(config.databaseUrl ? { url: config.databaseUrl } : { carpeta: o.bdEnMemoria ? undefined : join(config.datos, 'bd') })
   const parcial = { bd: base.bd, config, vivo: crearVivo(), ahora: o.ahora ?? (() => new Date()), esperas: new Map() }
-  // Al arrancar nadie está conectado todavía.
-  await base.bd.update(links).set({ enLinea: false })
   const broker = await abrirBroker(parcial, config.mqttPuerto)
   const ctx: Ctx = Object.assign(parcial, { publicar: broker.publicar })
 
@@ -120,21 +123,42 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
 
   app.get('/api/sistemas/:id/vivo', async (req, res) => {
-    const u = await quien(ctx, tokenDe(req))
+    const token = tokenDe(req)
+    let u = await quien(ctx, token)
     const s = await exigirAcceso(ctx, u, (req.params as { id: string }).id)
     res.hijack()
     res.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
     const enviar = (event: string, data: unknown) => res.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    let dicha = ''
+    const situar = (x: Api.Situacion) => {
+      const nueva = JSON.stringify(x)
+      if (nueva !== dicha) enviar('situacion', x)
+      dicha = nueva
+    }
+    /** La sesión y el permiso se comprueban mientras dure; de paso, lo que cambia solo con la hora. */
+    const revisar = async () => {
+      try {
+        u = await quien(ctx, token)
+        situar(await situacionDe(ctx, await exigirAcceso(ctx, u, s.id)))
+      } catch (e) {
+        // Con la base caída no se corta: se vuelve a mirar en el siguiente latido.
+        if (e instanceof ErrorHttp) res.raw.end()
+        else avisar(e as Error)
+      }
+    }
     const dejar = ctx.vivo.escuchar(s.id, (a) => {
+      if (res.raw.writableEnded) return
       if (a.event === 'lectura') enviar(a.event, lecturaPara(a.data, u.rol))
       else if (a.event === 'alerta') enviar(a.event, u.rol === 'cliente' ? { ...a.data, tecnico: null } : a.data)
+      else if (a.event === 'situacion') situar(a.data)
       else enviar(a.event, a.data)
-    })
-    const latido = setInterval(() => res.raw.write(': vivo\n\n'), 25_000)
-    req.raw.on('close', () => { clearInterval(latido); dejar() })
-    const lectura = await lecturaDe(ctx, s.id)
+    }, revisar)
+    const latido = setInterval(() => { res.raw.write(': vivo\n\n'); void revisar() }, 15_000)
+    res.raw.on('close', () => { clearInterval(latido); dejar() })
     res.raw.write('retry: 3000\n\n')
+    const lectura = await lecturaDe(ctx, s.id)
     if (lectura) enviar('lectura', lecturaPara(lectura, u.rol))
+    situar(await situacionDe(ctx, s))
   })
 
   app.get('/api/fotos/:id', async (req, res) => {
@@ -156,9 +180,16 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     if (altasFallidas.agotado(req.ip)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos.')
     const datos = entrada(Alta, req.body)
     const presentada = datos.claveAlta ?? (req.headers['x-clave-alta'] as string | undefined) ?? tokenDe(req)
-    if (!config.claveAlta || !presentada || !iguales(presentada, config.claveAlta)) {
+    const negar = () => {
       altasFallidas.anotar(req.ip)
-      throw new ErrorHttp(403, 'alta_no_permitida', 'Alta no permitida.')
+      return new ErrorHttp(403, 'alta_no_permitida', 'Alta no permitida.')
+    }
+    if (!config.claveAlta || !presentada || !iguales(presentada, config.claveAlta)) throw negar()
+    // Un Link ya registrado no cambia de manos con la clave de alta: hace falta la suya, o un administrador.
+    const [previo] = await ctx.bd.select({ claveHash: links.claveHash }).from(links).where(eq(links.linkId, datos.linkId))
+    if (previo && !(await comprobar(datos.clave, previo.claveHash))) {
+      const admin = await quien(ctx, tokenDe(req)).then((u) => u.rol === 'administrador', () => false)
+      if (!admin) throw negar()
     }
     const fila = { claveHash: await cifrar(datos.clave), codigoHash: huellaCodigo(datos.linkId, datos.codigo) }
     await ctx.bd.insert(links).values({ linkId: datos.linkId, ...fila }).onConflictDoUpdate({ target: links.linkId, set: fila })
@@ -177,9 +208,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   /** Lo que no depende de que llegue nada: silencios, vencimientos y limpieza. */
   async function vigilar() {
     for (const l of await ctx.bd.select().from(links)) {
-      if (l.sistemaId && l.ultimaLectura && ctx.ahora().getTime() - l.ultimaLectura.getTime() > MINUTOS_SIN_COMUNICACION * 60_000) {
-        await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
-      }
+      if (!l.sistemaId || !l.ultimaLectura || ctx.ahora().getTime() - l.ultimaLectura.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
+      if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }
     await consolidar(ctx)
   }

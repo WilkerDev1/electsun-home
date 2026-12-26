@@ -1,11 +1,13 @@
-import { and, eq, inArray, isNull, desc } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, asignaciones, clientes, sistemas } from '../bd/esquema.ts'
+import { asignaciones, clientes, sistemas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { equipoApi, perfilDe } from './equipos.ts'
 import { calcularSalud } from './salud.ts'
-import { frase, lecturaDe, monitoreoDe } from './vivo.ts'
+import { monitoreoDe } from './vivo.ts'
+import { situacionDe } from './situacion.ts'
+import { alertasActivas } from '../alertas.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
 export type Quien = { id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string }
@@ -27,9 +29,6 @@ export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<S
   return a ? s : null
 }
 
-export const alertasActivas = (ctx: Ctx, sistemaId: string) =>
-  ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), isNull(alertas.hasta))).orderBy(desc(alertas.desde))
-
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)
   const activas = await alertasActivas(ctx, s.id)
@@ -40,7 +39,8 @@ export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     potenciaKwp: perfil.potenciaKwp,
     salud: (await calcularSalud(ctx, s)).puntaje,
     alertasActivas: activas.length,
-    frase: frase({ monitoreo, lectura: await lecturaDe(ctx, s.id), activas, conBateria: perfil.conBateria, zona: s.zonaHoraria, ahora: ctx.ahora() }),
+    situacion: await situacionDe(ctx, s, perfil),
+    averiado: s.averia,
     monitoreo,
     cliente: cliente?.n ?? null,
   }

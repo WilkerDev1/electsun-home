@@ -1,0 +1,14 @@
+# Ejemplo, sin instalar. Pasos en apps/api/README.md.
+[Unit]
+Description=Electsun Home: emulador de las plantas de ejemplo
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/Proyectos/electsun-home
+ExecStart=/usr/bin/node --max-semi-space-size=2 --max-old-space-size=64 apps/emulador/src/index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

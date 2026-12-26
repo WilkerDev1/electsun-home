@@ -1,0 +1,110 @@
+/** El juego completo de frases, como tabla: qué se dice en cada situación. */
+import { describe, expect, it } from 'vitest'
+import type { Api } from '@electsun/contratos'
+import { situacion, textoAlerta, type AlertaViva, type Entrada } from '../src/dominio/situacion.ts'
+import { local } from './ayuda.ts'
+
+const alerta = (asunto: Api.Asunto, gravedad: AlertaViva['gravedad'] = 'aviso', clase = 'equipo', codigo: string = asunto): AlertaViva =>
+  ({ id: `id-${asunto}`, asunto, gravedad, clase, codigo })
+const apagon = alerta('apagon', 'info', 'red')
+
+interface Caso {
+  tipo?: Api.TipoSistema
+  bateria?: boolean
+  hora?: string
+  /** Minutos que lleva sin llegar nada. */
+  hace?: number
+  v?: Record<string, number | string> | null
+  alertas?: AlertaViva[]
+  dormido?: boolean
+  averiado?: boolean
+  monitoreo?: Entrada['monitoreo']
+}
+
+function de(c: Caso): Api.Situacion {
+  const ahora = local('2026-12-26', c.hora ?? '12:00')
+  const bateria = c.bateria ?? (c.tipo ?? 'hibrido') !== 'inyeccion'
+  return situacion({
+    tipo: c.tipo ?? 'hibrido', zona: 'America/Santo_Domingo', ahora,
+    bateria: bateria ? { kwh: 10, soh: 100 } : null,
+    monitoreo: c.monitoreo === undefined ? { enLinea: true } : c.monitoreo,
+    lectura: c.v === null ? null : { ts: new Date(ahora.getTime() - (c.hace ?? 0) * 60_000), antigua: (c.hace ?? 0) > 1, valores: c.v ?? {} },
+    dormido: c.dormido ?? false, alertas: c.alertas ?? [], averiado: c.averiado ?? false, cielo: null,
+    socBajo: 20, socMinimo: 10,
+  })
+}
+
+const sobra = { 'pv.potencia': 4000, 'carga.potencia': 900, 'red.potencia': -3000, 'red.tension': 122, 'bateria.soc': 100, 'bateria.potencia': 0 }
+const sinLuz = { 'red.tension': 0, 'red.potencia': 0 }
+
+const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion>?][] = [
+  // Lo urgente manda, aunque el sol esté de sobra.
+  ['falla crítica con sol de sobra', { v: sobra, alertas: [alerta('falla_equipo', 'critica')] }, 'El inversor reporta una falla. Escríbenos', 'urgente'],
+  ['falla crítica de la batería', { v: sobra, alertas: [alerta('falla_equipo', 'critica', 'bateria')] }, 'La batería reporta una falla. Escríbenos', 'urgente'],
+  ['averiado con sol de sobra', { v: sobra, averiado: true }, 'Tu sistema está averiado. Ya lo sabemos', 'urgente'],
+  // Sin datos no se dice «todo bien».
+  ['sin monitoreo', { v: null, monitoreo: null }, 'Tu sistema aún no está conectado', 'sin_datos'],
+  ['recién vinculado', { v: null }, 'Esperando los primeros datos', 'sin_datos'],
+  ['nunca llegó nada y no está', { v: null, monitoreo: { enLinea: false } }, 'Sin conexión con tu sistema', 'sin_datos'],
+  ['datos de hace rato', { v: sobra, hace: 40 }, 'Sin datos desde las 11:20 am', 'sin_datos', { casa: 'sin_dato', fuentes: [] }],
+  ['datos de anoche', { v: sobra, hace: 15 * 60 }, 'Sin datos desde ayer a las 9:00 pm', 'sin_datos'],
+  ['datos de hace días', { v: sobra, hace: 3 * 1440 }, 'Sin datos desde el 23 dic', 'sin_datos'],
+  ['inversor dormido de noche', { tipo: 'inyeccion', hora: '21:00', v: sobra, hace: 180, dormido: true }, 'Es de noche. El inversor descansa', 'sin_datos', { casa: 'sin_dato' }],
+  // Apagón sin batería.
+  ['apagón de día sin batería', { tipo: 'inyeccion', v: { ...sinLuz, 'pv.potencia': 0 }, alertas: [apagon] }, 'Se fue la luz. Tu casa está sin energía', 'aviso', { casa: 'apagada', fuentes: [], autonomiaMin: null }],
+  ['apagón de noche sin batería', { tipo: 'inyeccion', hora: '21:00', v: sinLuz }, 'Se fue la luz. Tu casa está sin energía', 'aviso', { casa: 'apagada' }],
+  // Apagón con respaldo.
+  ['apagón con sol y batería', { v: { ...sinLuz, 'pv.potencia': 800, 'carga.potencia': 1800, 'bateria.potencia': 1000, 'bateria.soc': 80 } }, 'Se fue la luz. Vas con el sol y la batería hasta las 7:00 pm', 'aviso', { fuentes: ['bateria', 'sol'], autonomiaMin: 420 }],
+  ['apagón solo con batería', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300 }],
+  ['apagón con el sol sobrado', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 900, 'bateria.potencia': -2000, 'bateria.soc': 70 } }, 'Se fue la luz. Tu casa sigue con el sol', 'aviso', { bateria: 'cargando', autonomiaMin: null }],
+  // El inversor puede seguir diciendo «en red»: manda la tensión.
+  ['apagón con el inversor diciendo «en red»', { v: { ...sinLuz, 'inversor.estado': 'en_red', 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 90, 'pv.potencia': 0 }, hora: '21:00' }, 'Se fue la luz. Vas con la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
+  ['apagón con poca batería', { hora: '21:00', v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18, 'pv.potencia': 0 } }, 'Se fue la luz y queda poca batería: te alcanza hasta las 10:40 pm', 'urgente'],
+  ['apagón con poca batería pero el sol cargando', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 500, 'bateria.potencia': -2400, 'bateria.soc': 15 } }, 'Se fue la luz. Tu casa sigue con el sol', 'aviso'],
+  ['apagón y batería agotada', { hora: '23:00', v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Se fue la luz y no queda batería', 'urgente', { casa: 'apagada', autonomiaMin: null }],
+  ['apagón con planta eléctrica', { v: { ...sinLuz, 'generador.potencia': 2000, 'carga.potencia': 900, 'bateria.potencia': -900, 'bateria.soc': 40 } }, 'Se fue la luz. Vas con la planta eléctrica', 'aviso'],
+  // Aislado: la batería es lo único.
+  ['aislado de noche', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 70, 'pv.potencia': 0 } }, 'Tu casa va con la batería hasta las 6:00 am', 'bien', { calle: 'no_tiene' }],
+  ['aislado con poca batería', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 19, 'pv.potencia': 0 } }, 'Queda poca batería: te alcanza hasta las 9:30 pm', 'urgente'],
+  ['aislado sin batería útil', { tipo: 'aislado', v: { 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Se acabó la batería', 'urgente'],
+  ['poca batería pero con luz de la calle', { v: { 'red.tension': 121, 'red.potencia': 900, 'carga.potencia': 900, 'bateria.potencia': 0, 'bateria.soc': 12, 'pv.potencia': 0 } }, 'Tu casa va con la luz de la calle', 'bien'],
+  // Lo que conviene mirar.
+  ['voltaje malo', { v: sobra, alertas: [alerta('voltaje_calle', 'info', 'red')] }, 'La luz de la calle llega mal', 'aviso'],
+  ['aviso del inversor', { v: sobra, alertas: [alerta('aviso_equipo')] }, 'El inversor reporta un aviso', 'aviso'],
+  ['un aviso informativo no cambia el titular', { v: sobra, alertas: [alerta('aviso_equipo', 'info')] }, 'El sol cubre tu casa y sobra', 'bien'],
+  ['batería sin lectura', { v: sobra, alertas: [alerta('bateria_sin_lectura', 'aviso', 'bateria')] }, 'El inversor no lee la batería', 'aviso'],
+  ['inversor caliente', { v: sobra, alertas: [alerta('inversor_caliente')] }, 'El inversor está muy caliente', 'aviso'],
+  ['batería caliente', { v: sobra, alertas: [alerta('bateria_caliente', 'aviso', 'bateria')] }, 'La batería está muy caliente', 'aviso'],
+  ['el Link no logra leer', { v: sobra, alertas: [alerta('sin_conexion', 'aviso', 'comunicacion')] }, 'No podemos leer el inversor', 'aviso'],
+  // Todo en marcha.
+  ['sol de sobra', { v: sobra }, 'El sol cubre tu casa y sobra', 'bien'],
+  ['el sol carga la batería', { v: { 'pv.potencia': 3000, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': -2200, 'bateria.soc': 50 } }, 'El sol cubre tu casa y carga la batería', 'bien'],
+  ['la calle carga la batería', { hora: '02:00', v: { 'pv.potencia': 0, 'carga.potencia': 400, 'red.potencia': 2000, 'red.tension': 122, 'bateria.potencia': -1600, 'bateria.soc': 30 } }, 'Cargando la batería con la luz de la calle', 'bien'],
+  ['sol y batería', { v: { 'pv.potencia': 900, 'carga.potencia': 1600, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': 700, 'bateria.soc': 60 } }, 'El sol y la batería mueven tu casa', 'bien'],
+  ['batería y calle', { hora: '21:00', v: { 'pv.potencia': 0, 'carga.potencia': 1600, 'red.potencia': 800, 'red.tension': 122, 'bateria.potencia': 800, 'bateria.soc': 60 } }, 'Tu casa va con la batería y la calle', 'bien'],
+  ['solo batería con calle', { hora: '21:00', v: { 'pv.potencia': 0, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': 800, 'bateria.soc': 60 } }, 'Tu casa va con la batería', 'bien'],
+  ['sol y calle', { v: { 'pv.potencia': 900, 'carga.potencia': 1600, 'red.potencia': 700, 'red.tension': 122 }, tipo: 'inyeccion' }, 'Tu casa va con el sol y la calle', 'bien'],
+  ['solo calle', { tipo: 'inyeccion', hora: '19:00', v: { 'pv.potencia': 0, 'carga.potencia': 700, 'red.potencia': 700, 'red.tension': 122 } }, 'Tu casa va con la luz de la calle', 'bien'],
+  ['conectado sin medidas', { v: { 'inversor.temperatura': 30 }, tipo: 'inyeccion' }, 'Conectado, sin lecturas por ahora', 'sin_datos'],
+]
+
+describe('situación', () => {
+  it.each(TABLA)('%s', (_nombre, caso, frase, tono, resto) => {
+    expect(de(caso)).toMatchObject({ frase, tono, ...resto })
+  })
+
+  it('las frases son cortas, sin punto final y sin «0 W»', () => {
+    for (const [, caso] of TABLA) {
+      const { frase } = de(caso)
+      expect(frase.length).toBeLessThanOrEqual(75)
+      expect(frase).not.toMatch(/\.$|\b0 ?W\b|arrancan solos/)
+    }
+  })
+
+  it('la alerta del apagón dice lo mismo que el titular', () => {
+    const con = (s: Api.Situacion) => textoAlerta(apagon, { s, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '21:00') })!
+    expect(con(de({ tipo: 'inyeccion', hora: '21:00', v: sinLuz }))).toMatchObject({ titulo: 'Se fue la luz', detalle: 'Tu casa está sin energía hasta que vuelva. No tienes que hacer nada.' })
+    expect(con(de({ hora: '21:00', v: { ...sinLuz, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60, 'pv.potencia': 0 } })).detalle)
+      .toBe('Tu casa sigue con energía. Te alcanza hasta las 2:00 am.')
+  })
+})

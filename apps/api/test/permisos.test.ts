@@ -1,6 +1,7 @@
 /** Permisos de cada ruta por rol y por pertenencia. La tabla sale de RUTAS: una ruta nueva queda cubierta sola. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Api, RUTAS, type NombreRuta, type Ruta } from '@electsun/contratos'
+import { eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
 import { cifrar } from '../src/claves.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
@@ -9,8 +10,8 @@ import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
 let e: Entorno
 const tokens: Record<string, string> = {}
 const ids = {
-  propio: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '' },
-  ajeno: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '' },
+  propio: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '', foto: '' },
+  ajeno: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '', foto: '' },
 }
 const acceder = async (correo: string) => (await e.ok('POST', '/sesion', { cuerpo: { correo, clave: CLAVE } })).token as string
 
@@ -27,6 +28,7 @@ beforeAll(async () => {
     ids[quien] = {
       sistema, visita: idDemo(`${letra}:preventiva`), hallazgo: idDemo(letra === 'a' ? 'a:mejora' : 'c:aves'),
       cotizacion: idDemo(`cot:${letra}`), escaneo,
+      foto: (await e.ctx.bd.select({ id: t.fotos.id }).from(t.fotos).where(eq(t.fotos.visitaId, idDemo(`${letra}:preventiva`))))[0]!.id,
     }
   }
   // Un técnico sin ningún sistema asignado.
@@ -38,7 +40,7 @@ afterAll(() => e.cerrar())
 
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
   const tipo = ruta.startsWith('/visitas/:id') ? 'visita' : ruta.startsWith('/hallazgos/') ? 'hallazgo'
-    : ruta.startsWith('/cotizaciones/') ? 'cotizacion' : ruta.startsWith('/escaneos/') ? 'escaneo' : 'sistema'
+    : ruta.startsWith('/cotizaciones/') ? 'cotizacion' : ruta.startsWith('/escaneos/') ? 'escaneo' : ruta.startsWith('/fotos/') ? 'foto' : 'sistema'
   return ruta.replace(':id', ids[quien][tipo]) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
 const rutas = Object.entries(RUTAS) as [NombreRuta, Ruta][]

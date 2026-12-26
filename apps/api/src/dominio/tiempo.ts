@@ -15,9 +15,17 @@ export function diaLocal(t: Date, zona: string): string {
   return `${p.year}-${p.month}-${p.day}`
 }
 
-export function horaLocal(t: Date, zona: string): string {
+/** «7:53 pm» */
+export function hora12(t: Date, zona: string): string {
   const p = partes(t, zona)
-  return `${p.hour}:${p.minute}`
+  const h = Number(p.hour)
+  return `${h % 12 || 12}:${p.minute} ${h < 12 ? 'am' : 'pm'}`
+}
+
+/** «las 7:53 pm», «la 1:05 am». */
+export function aLas(t: Date, zona: string): string {
+  const h = hora12(t, zona)
+  return `${h.startsWith('1:') ? 'la' : 'las'} ${h}`
 }
 
 export function horaDelDia(t: Date, zona: string): number {

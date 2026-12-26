@@ -1,0 +1,18 @@
+# Ejemplo, sin instalar: el Link de la casa híbrida emulada. El de un inversor real es apps/link/electsun-link.service.
+# Pasos en apps/api/README.md.
+[Unit]
+Description=Electsun Link de una casa emulada
+After=electsun-api.service electsun-emulador.service
+Wants=electsun-emulador.service
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/Proyectos/electsun-home
+Environment=DATOS_DIR=%h/Proyectos/electsun-home/datos-locales/links/casa-hibrida
+ExecStart=%h/Proyectos/electsun-home/apps/link/node_modules/.bin/node apps/link/src/index.ts --origen emulado --puerto %h/Proyectos/electsun-home/datos-locales/puertos/casa-hibrida
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

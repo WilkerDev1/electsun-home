@@ -1,6 +1,7 @@
 /** Presenta un escaneo profundo por secciones y deduce qué hay, para completar o corregir el perfil. */
-import { CATALOGO, type EquipoCatalogo } from '@electsun/catalogo'
+import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import { metricaDe, type Api, type MsgEquipo, type MsgRespuesta, type Perfil as PerfilRegistros } from '@electsun/contratos'
+import { equiposPosibles } from '@electsun/perfiles'
 import { REGLAS } from '../alertas.ts'
 import type { Perfil } from './equipos.ts'
 import { nombreEquipo } from './vivo.ts'
@@ -20,7 +21,7 @@ const SECCIONES: [string, (clave: string) => boolean][] = [
   ['Sin procesar', (k) => k.startsWith('crudo.')],
 ]
 
-function fila(clave: string, v: number | string | undefined, perfil: PerfilRegistros | undefined): Api.Escaneo['secciones'][number]['filas'][number] {
+function fila(clave: string, v: number | string | undefined, perfil: PerfilRegistros | undefined, socBajo: number): Api.Escaneo['secciones'][number]['filas'][number] {
   const m = metricaDe(clave)
   const numero = clave.match(/^\w+\.(\d+)\./)?.[1]
   const registro = perfil?.registros.find((r) => r.clave === clave)
@@ -30,14 +31,14 @@ function fila(clave: string, v: number | string | undefined, perfil: PerfilRegis
   const activa = v !== undefined && v !== 0 && v !== ''
   let nivel: 'normal' | 'aviso' | 'critica' = activa && clave.startsWith('falla.') ? 'critica' : activa && clave.startsWith('alarma.') ? 'aviso' : 'normal'
   const regla = REGLAS.find((r) => r.clave === clave)
-  if (regla && typeof v === 'number' && (v - regla.abre) * regla.sentido >= 0) nivel = 'aviso'
+  if (typeof v === 'number' && ((regla && v >= regla.abre) || (clave === 'bateria.soc' && v <= socBajo))) nivel = 'aviso'
   return { clave, etiqueta, valor, nivel }
 }
 
-export function secciones(r: MsgRespuesta, perfil: PerfilRegistros | undefined): Api.Escaneo['secciones'] {
+export function secciones(r: MsgRespuesta, perfil: PerfilRegistros | undefined, socBajo: number): Api.Escaneo['secciones'] {
   const valores = r.valores ?? {}
   const claves = [...new Set([...Object.keys(valores), ...(r.fallidas ?? [])])].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
-  return SECCIONES.map(([titulo, es]) => ({ titulo, filas: claves.filter(es).map((k) => fila(k, valores[k], perfil)) })).filter((s) => s.filas.length)
+  return SECCIONES.map(([titulo, es]) => ({ titulo, filas: claves.filter(es).map((k) => fila(k, valores[k], perfil, socBajo)) })).filter((s) => s.filas.length)
 }
 
 const plano = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -49,18 +50,37 @@ export function enCatalogo(marcaModelo: string): EquipoCatalogo | undefined {
     .sort((a, b) => b.modelSeries.length - a.modelSeries.length)[0]
 }
 
+/**
+ * Qué entradas del catálogo puede ser lo detectado. Si el texto nombra un modelo, ese; si no, las que diga el perfil
+ * (que pueden ser varias: «SUN2000» no dice cuál). Vacío: no se sabe.
+ */
+function posibles(dice: MsgEquipo, perfil: PerfilRegistros | undefined, valores: MsgRespuesta['valores']): string[] {
+  const c = enCatalogo(nombreEquipo(dice) ?? '')
+  return c ? [c.id] : perfil ? equiposPosibles(perfil, valores ?? {}) : []
+}
+
+/** Verdadero si el instalado está entre lo posible; falso si no lo está o la marca es otra; nulo si no se sabe. */
+function esElInstalado(dice: MsgEquipo, inversor: { marca: string; catalogoId: string | null }, candidatos: string[]): boolean | null {
+  if (candidatos.length && inversor.catalogoId) return candidatos.includes(inversor.catalogoId)
+  const [marca, puesta] = [plano(dice.marca ?? ''), plano(inversor.marca)]
+  // «Luxpower» y «LuxpowerTek» son la misma.
+  return marca && !puesta.startsWith(marca) && !marca.startsWith(puesta) ? false : null
+}
+
 export const CAMPO_MODELO = 'Modelo del inversor'
 export const CAMPO_SERIE = 'Serie del inversor'
 
-export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil): Api.Escaneo['deducido'] {
+export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, perfil: PerfilRegistros | undefined): Api.Escaneo['deducido'] {
   const valores = r.valores ?? {}
   const inversor = p.equipos.find((e) => e.tipo === 'inversor')
   const deducido: Api.Escaneo['deducido'] = []
   const detectado = nombreEquipo(equipo)
   if (detectado) {
-    const c = enCatalogo(detectado)
-    const coincide = inversor ? (c ? c.id === inversor.catalogoId : plano(detectado).includes(plano(inversor.marca))) : null
-    deducido.push({ campo: CAMPO_MODELO, valor: detectado, coincide, aplicable: !!c && c.id !== inversor?.catalogoId })
+    const candidatos = posibles(equipo!, perfil, valores)
+    const coincide = inversor ? esElInstalado(equipo!, inversor, candidatos) : null
+    // Solo se propone cuando no hay duda de cuál es; entonces se nombra como en el catálogo.
+    const c = candidatos.length === 1 && coincide !== true ? delCatalogo(candidatos[0]!) : undefined
+    deducido.push({ campo: CAMPO_MODELO, valor: c ? `${c.brand} ${c.modelSeries}` : detectado, coincide, aplicable: !!c })
   }
   const serie = equipo?.serie ?? (typeof valores['identidad.serie'] === 'string' ? valores['identidad.serie'] : null)
   if (serie) {

@@ -104,6 +104,9 @@ export const SistemaResumen = z.strictObject({
   cliente: z.string().nullable(),
 })
 
+/** Contrato de mantenimiento. */
+export const Contrato = z.strictObject({ nombre: z.string().trim().min(2).max(120), vence: dia, cubreMantenimiento: z.boolean() })
+
 export const Sistema = SistemaResumen.extend({
   zonaHoraria: z.string(),
   latitud: z.number(),
@@ -112,7 +115,7 @@ export const Sistema = SistemaResumen.extend({
   potenciaInversorKw: z.number().nullable(),
   equipos: z.array(EquipoInstalado),
   strings: z.array(StringPV),
-  contrato: z.strictObject({ nombre: z.string(), vence: dia, cubreMantenimiento: z.boolean() }).nullable(),
+  contrato: Contrato.nullable(),
   /** RD$ por kWh, para estimar ahorro. */
   tarifaKwh: z.number().nullable(),
   instalado: dia.nullable(),
@@ -393,6 +396,9 @@ export const EntradaSistema = z.strictObject({
   instalado: dia.nullable().default(null),
   equipos: z.array(EntradaEquipo).min(1),
   strings: z.array(EntradaString).default([]),
+  /** Para llegar y para la visita: calle, número y referencia. */
+  direccion: z.string().trim().max(300).nullable().default(null),
+  contrato: Contrato.nullable().default(null),
 })
 /** Aviso de compatibilidad al armar el perfil. Nunca bloquea. */
 export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })

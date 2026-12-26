@@ -1,0 +1,15 @@
+# Ejemplo, sin instalar. Pasos en apps/api/README.md.
+# La API aguanta que la base se reinicie; esto cubre que el proceso muera.
+[Unit]
+Description=Electsun Home: API y broker de los Link
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/Proyectos/electsun-home
+ExecStart=/usr/bin/node --env-file-if-exists=.env apps/api/src/index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

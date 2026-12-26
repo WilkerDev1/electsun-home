@@ -6,6 +6,7 @@
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { and, eq, sql } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
 import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { CANTIDADES, CUBO_MS, origenDe, type Cantidad, type Totales } from '../dominio/energia.ts'
@@ -19,18 +20,21 @@ export async function* leerJsonl(archivo: string): AsyncGenerator<unknown> {
   }
 }
 
-export type Linea = { tipo?: 'punto' | 'dia'; ts?: string; fecha?: string; valores?: Record<string, number | string> }
+export type Linea = { tipo?: 'punto' | 'dia'; ts?: string; fecha?: string; origen?: Api.Lectura['origen']; valores?: Record<string, number | string> }
 
 export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: AsyncIterable<unknown> | Iterable<unknown>) {
   const lote: (typeof cubos.$inferInsert)[] = []
-  const totales = new Map<string, Partial<Totales>>()
+  const totales = new Map<string, Partial<Totales> & { origen: Api.Lectura['origen'] }>()
   let puntos = 0
 
   const volcar = async () => {
     if (!lote.length) return
     await ctx.bd.insert(cubos).values(lote).onConflictDoUpdate({
       target: [cubos.sistemaId, cubos.ts],
-      set: { pv: sql`excluded.pv`, carga: sql`excluded.carga`, red: sql`excluded.red`, bateria: sql`excluded.bateria`, soc: sql`excluded.soc`, contadores: sql`excluded.contadores` },
+      set: {
+        origen: sql`excluded.origen`, pv: sql`excluded.pv`, carga: sql`excluded.carga`, red: sql`excluded.red`, bateria: sql`excluded.bateria`, soc: sql`excluded.soc`,
+        tension: sql`excluded.tension`, generador: sql`excluded.generador`, contadores: sql`excluded.contadores`,
+      },
     })
     for (const c of lote) await marcarDia(ctx, sistemaId, c.ts)
     lote.length = 0
@@ -43,15 +47,16 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
       const n = (k: string) => (typeof v[k] === 'number' ? (v[k] as number) : null)
       const contadores = Object.fromEntries(Object.entries(v).filter(([k, x]) => k.startsWith('energia.') && typeof x === 'number')) as Record<string, number>
       lote.push({
-        sistemaId, ts: new Date(Math.floor(Date.parse(l.ts) / CUBO_MS) * CUBO_MS), contadores,
+        sistemaId, ts: new Date(Math.floor(Date.parse(l.ts) / CUBO_MS) * CUBO_MS), origen: l.origen ?? 'emulado', contadores,
         pv: n('pv.potencia'), carga: n('carga.potencia'), red: n('red.potencia'), bateria: n('bateria.potencia'), soc: n('bateria.soc'),
+        tension: n('red.tension'), generador: n('generador.potencia'),
       })
       puntos++
       // Dos líneas en el mismo cubo romperían la inserción conjunta.
       if (lote.length > 1 && lote.at(-2)!.ts.getTime() === lote.at(-1)!.ts.getTime()) lote.splice(-2, 1)
       if (lote.length >= 500) await volcar()
     } else if (l.fecha) {
-      const t: Partial<Totales> = {}
+      const t: Partial<Totales> & { origen: Api.Lectura['origen'] } = { origen: l.origen ?? 'emulado' }
       for (const c of CANTIDADES) {
         const x = l.valores?.[`energia.hoy.${c}`]
         if (typeof x === 'number' && x >= 0 && x <= 2000) t[c as Cantidad] = x
@@ -68,10 +73,11 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
     const filas = await cubosEntre(ctx, sistemaId, inicioDia(dia, zona), inicioDia(sumarDias(dia, 1), zona))
     const [previo] = await ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, sistemaId), eq(diarios.dia, dia)))
     const vacio = Object.fromEntries(CANTIDADES.map((c) => [c, null])) as Totales
-    const suma: Totales = { ...vacio, ...(previo ? Object.fromEntries(CANTIDADES.map((c) => [c, previo[c]])) : {}), ...t }
+    const { origen: de, ...leidos } = t
+    const suma: Totales = { ...vacio, ...(previo ? Object.fromEntries(CANTIDADES.map((c) => [c, previo[c]])) : {}), ...leidos }
     const origen = origenDe(filas, suma)
     const fila = {
-      sistemaId, dia, ...suma,
+      sistemaId, dia, origen: de, ...suma,
       origenSolar: origen?.solar ?? null, origenBateria: origen?.bateria ?? null, origenRed: origen?.red ?? null,
       cobertura: previo?.cobertura ?? 1,
     }

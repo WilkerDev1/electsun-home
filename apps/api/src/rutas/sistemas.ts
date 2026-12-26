@@ -4,6 +4,7 @@ import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/
 import type { Api } from '@electsun/contratos'
 import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, type GarantiaGuardada } from '../bd/esquema.ts'
 import { alertaApi } from '../alertas.ts'
+import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { cifrar } from '../claves.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
@@ -30,7 +31,7 @@ function avisosDe(e: Api.EntradaSistema) {
   })
 }
 
-const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
+export const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
 
 /** La fila de un equipo del catálogo; la garantía sale de la ficha y la fecha de instalación. */
 export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null }, orden: number) {
@@ -45,7 +46,7 @@ export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad:
 }
 
 export const sistemasRutas: Manejadores<
-  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
+  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
 > = {
   async sistemas({ ctx, u }) {
     const lista = []
@@ -71,6 +72,7 @@ export const sistemasRutas: Manejadores<
       const [s] = await tx.insert(sistemas).values({
         clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
         latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
+        direccion: e.direccion || null, contrato: e.contrato,
       }).returning()
       const filas = e.equipos.map((x, n) => filaEquipo(s!.id, x, n))
       // Un panel que solo aparece en un string también es un equipo del sistema.
@@ -98,6 +100,12 @@ export const sistemasRutas: Manejadores<
     const [nuevo] = await ctx.bd.update(sistemas).set({ escena: entrada.escena }).where(eq(sistemas.id, s.id)).returning()
     return resumenSistema(ctx, nuevo!, u.rol)
   },
+  async marcarAveria({ ctx, u, s, entrada }) {
+    const averia = entrada.averiado ? { motivo: entrada.motivo.trim(), desde: s.averia?.desde ?? ctx.ahora().toISOString() } : null
+    const [nuevo] = await ctx.bd.update(sistemas).set({ averia }).where(eq(sistemas.id, s.id)).returning()
+    await emitirSituacion(ctx, s.id)
+    return resumenSistema(ctx, nuevo!, u.rol)
+  },
   async ahora({ ctx, u, s }) {
     const l = await lecturaDe(ctx, s.id)
     return l && lecturaPara(l, u.rol)
@@ -113,9 +121,10 @@ export const sistemasRutas: Manejadores<
       .where(and(eq(alertas.sistemaId, s.id), consulta.activas ? isNull(alertas.hasta) : undefined))
       .orderBy(desc(alertas.desde)).limit(200)
     // Activas primero; `activas=false` deja solo las pasadas.
+    const ahora = await momentoDe(ctx, s.id)
     return filas.filter((a) => consulta.activas !== false || a.hasta)
       .sort((a, b) => Number(!!a.hasta) - Number(!!b.hasta))
-      .map((a) => alertaApi(a, u.rol))
+      .map((a) => alertaApi(a, u.rol, ahora))
   },
   async catalogo({ consulta }) {
     const q = consulta.q?.toLowerCase()
