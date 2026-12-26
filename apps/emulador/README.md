@@ -15,6 +15,16 @@ Necesita `socat`. La primera vez simula cada planta desde su instalación (unos 
 | `casa-inyeccion` | Huawei SUN2000-5KTL-L1 | 9600 8N1, ID 1 | 6 kWp, sin batería. De noche se apaga y no contesta, como el real |
 | `casa-deye` | Deye SUN-8K-SG05LP1 | 9600 8N1, ID 1 | 7 kWp, 10 kWh, apagones casi a diario |
 
+Esos son los equipos de fábrica. Cada edificio trae además otras marcas, con los datos de su ficha técnica (el enlace está en las `notas` de `plantas.json`; lo que no dice la ficha va como supuesto):
+
+| | Luxpower | Deye | Otras |
+| --- | --- | --- | --- |
+| Villa | LXP-LB-US 12K y 2 × Li 15 kWh | SUN-12K-SG05LP2-US y SE-F16 | WeCo XTS-12K y 16K0-LV |
+| Casa | SNA-US 6K y 2 × Li 5 kWh | SUN-6K-SG03LP1-EU y 2 × SE-G5.1 Pro-B | Solis S6-GR1P5K, sin batería |
+| Finca | LXP-LB-US 8K (ID 2) y Li 11,8 kWh | SUN-8K-SG05LP1 y 3 × SE-G5.1 Pro-B | WeCo XT-6K y 16K0-LV |
+
+Se cambian desde la consola o con `{"combinacion": "deye"}`. El puerto y el edificio son los mismos: cambia quien contesta, con su perfil, su velocidad y sus totales. `node herramientas/reconocer.mjs` pone el Link de verdad a reconocerlas todas.
+
 Las plantas se describen en `plantas.json` (o el archivo de `EMULADOR_PLANTAS`); `escena` es el edificio con que se dibujan. Los registros salen de `packages/profiles`: si se corrige un perfil, el emulador contesta con la corrección.
 
 ## Consola
@@ -36,11 +46,25 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | `GET /plantas/:nombre/dia` | Curva del día simulado, cada cinco minutos |
 | `GET /plantas/:nombre/perfil` | El perfil con que contesta |
 | `POST /plantas/:nombre/lector` | `{"activo": true}` pone a alguien a preguntar. 409 si ya lee un Link |
+| `GET /lugares` | Edificios y combinaciones, para elegir |
+| `GET /plantas/real` y sus `/vivo` y `/perfil` | La ventana del Link que lee el inversor real. Solo `GET`: lo demás da 405 |
 | `GET /estado` | Memoria y cuentas de cada puerto. **`escrituras` debe ser siempre 0** |
 
 - `velocidad`, `pausado` y `hora` sacan a la planta de la hora real. `{"hora": null}` la devuelve, como si nada hubiera pasado, salvo los totales: nunca retroceden.
 - `nubes` y `aparatos` (`{"bomba": true}`) mandan hasta la medianoche simulada y viajan con la hora si se mueve; `null` los devuelve a su costumbre. `redPresente: false` corta la luz hasta que se devuelva; `true` termina también un apagón natural.
 - Una planta en otra hora no se guarda al parar: al arrancar vuelve a la hora real.
+
+- `cable` toca la línea: `baudios`, `id`, `ruido`, `perdidas` y `suelto`. `{"internet": false}` corta la salida del Link; hace falta `EMULADOR_SALIDAS`.
+
+## Con el Electsun Link
+
+| Variable | Para qué |
+| --- | --- |
+| `EMULADOR_VENTANAS` | Primer puerto de las `--ventana` de los Link, uno por planta en su orden. Así la consola enseña qué hace cada uno |
+| `EMULADOR_SALIDAS` | Primer puerto de un paso TCP hacia el broker, uno por planta. El Link lo usa en `MQTT_URL` y desde la consola se le puede cortar |
+| `LINK_REAL_URL` | Ventana del Link que lee el inversor real (`http://127.0.0.1:8092`). `0` esconde la planta «Real» |
+
+**El emulador no abre nunca el puerto del adaptador real.** El único que habla con ese inversor es el Link; aquí solo se mira por su ventana.
 
 ## Como un equipo real
 

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path'
 import type { ConfigPlanta } from './config.ts'
 import type { Aparato } from './consumo.ts'
-import { CONTADORES, Planta, type Contadores, type Estado, type Falla, type Foto } from './planta.ts'
+import { CONTADORES, controlNatural, Planta, type Contadores, type Control, type Estado, type Falla, type Foto } from './planta.ts'
 import { diaLocal } from './tiempo.ts'
 
 /** Medias de cinco minutos, para dibujar el día. Potencias en W y SOC en %. */
@@ -24,6 +24,8 @@ export class Resumen {
 }
 
 export interface Ajustes { velocidad?: number; pausado?: boolean; /** Segundos Unix, o nulo para volver a la hora real. */ hora?: number | null; /** Nulo: las que tocan ese día. */ nubes?: number | null; redPresente?: boolean; fallas?: Falla[]; /** Nulo: vuelve a su costumbre. Lo que no se nombra queda como estaba. */ aparatos?: Partial<Record<Aparato, boolean | null>> }
+/** Lo que es del sitio y no de sus equipos: el reloj, el cielo, la calle y lo que alguien encendió. Pasa de una combinación a otra. */
+export interface Momento { /** Nulo: la hora real. */ hora: number | null; velocidad: number; pausado: boolean; control: Omit<Control, 'fallas'> }
 const ahora = () => Date.now() / 1000
 const ANIO = 366 * 86400
 
@@ -84,6 +86,28 @@ export class Operacion {
     if (a.pausado !== undefined && a.pausado !== this.pausado) { this.salir(); this.pausado = a.pausado }
     if (this.ancla) this.ancla = { real: ahora(), simulado: this.planta.estado.t }
     this.planta.paso(1) // el cambio se ve en la siguiente lectura, aun en pausa
+  }
+
+  get momento(): Momento {
+    const { fallas: _, ...control } = this.planta.control
+    return { hora: this.ancla && this.planta.estado.t, velocidad: this.velocidad, pausado: this.pausado, control: structuredClone(control) }
+  }
+
+  /** Se pone en el momento de otra combinación del mismo sitio. Lo que pasó mientras no estaba se vive sin nada puesto a mano. */
+  seguir(m: Momento): void {
+    const { control } = this.planta
+    const { fallas: _, ...natural } = controlNatural()
+    if (m.hora === null || Math.abs(m.hora - this.planta.estado.t) > 2) Object.assign(control, natural)
+    if (m.hora === null) { this.volver(); this.avanzar(ahora()) }
+    else {
+      if (Math.abs(m.hora - this.planta.estado.t) > 2) this.saltar(m.hora)
+      this.salir()
+      this.velocidad = m.velocidad
+      this.pausado = m.pausado
+      this.ancla = { real: ahora(), simulado: this.planta.estado.t }
+    }
+    Object.assign(control, structuredClone(m.control))
+    this.planta.paso(1)
   }
 
   /** Deja la hora real y guarda dónde estaba la planta, para poder volver. */
@@ -157,19 +181,19 @@ export class Operacion {
   }
 }
 
-/** Lo guardado de una planta, o nulo si no hay o ya no corresponde a su configuración. */
+/** Lo guardado de una planta, o nulo si no hay o ya no corresponde a su configuración. Cada cambio a mano la adelanta un segundo: puede ir algo por delante del reloj. */
 export function recuperar(config: ConfigPlanta, archivo: string): { estado: Estado; puntos: PuntoDia[]; noche?: Estado } | null {
   if (!existsSync(archivo)) return null
   try {
     const x = JSON.parse(readFileSync(archivo, 'utf8'))
-    if (x.config === huella(config) && x.estado.t <= ahora()) return x
+    if (huella(JSON.parse(x.config)) === huella(config) && x.estado.t <= ahora() + 300) return x
     console.warn(`${config.nombre}: cambió la configuración, la planta empieza de nuevo`)
   } catch (e) { console.warn(`${config.nombre}: estado guardado ilegible (${(e as Error).message}), la planta empieza de nuevo`) }
   return null
 }
 
 /** Lo que define la física de la planta: si cambia, el estado guardado ya no sirve. */
-const huella = ({ semilla, instalada, inversor, mppts, bateria, casa }: ConfigPlanta) => JSON.stringify({ semilla, instalada, inversor, mppts, bateria, casa })
+const huella = ({ semilla, instalada, inversor: { notas: _, ...inversor }, mppts, bateria, casa }: ConfigPlanta) => JSON.stringify({ semilla, instalada, inversor, mppts, bateria, casa })
 function mayores(a: Contadores, b: Contadores): Contadores {
   const m = { ...b, strings: b.strings.map((x, i) => Math.max(x, a.strings[i] ?? 0)) }
   for (const x of CONTADORES) m[x] = Math.max(a[x], b[x])

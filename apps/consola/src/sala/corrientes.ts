@@ -21,20 +21,16 @@ const SOL: Mezcla = [1, 0, 0], BATERIA: Mezcla = [0, 1, 0], CALLE: Mezcla = [0, 
 const partir = (a: number, b: number, c: number): Mezcla | null => { const t = a + b + c; return t > 0.5 ? [a / t, b / t, c / t] : null }
 
 /** Reparte lo que mide el modelo entre los cauces de la sala. No calcula física: solo dice qué parte de cada corriente es de quién. */
-export function corrientesDe(d: Detalle): Corrientes {
-  const pv = d.strings.reduce((s, x) => s + x.potencia, 0), bat = d.bateria?.potencia ?? 0, red = d.red.potencia
+export const corrientesDe = (d: Detalle): Corrientes => mezclar({
+  strings: d.strings.map((s) => ({ w: s.potencia, perdido: Math.max(0, s.ideal - s.potencia) })), bat: d.bateria?.potencia ?? 0, red: d.red.potencia, recibe: d.casa.recibe,
   // Por el nudo de la casa y no por lo que dice el inversor: lo que él gasta en espera sale de la calle y también se ve.
-  const ac = d.casa.recibe - red
-  const entraRed = Math.max(0, -ac), sale = Math.max(0, bat), entra = partir(pv, sale, 0) ?? SOL
-  const { recibe, pide } = d.casa, delInversor = Math.min(recibe, Math.max(0, ac)), deCalle = recibe - delInversor
+  ac: d.casa.recibe - d.red.potencia, aparatos: d.casa.aparatos.map((a) => (d.casa.pide > 0 ? (a.w * d.casa.recibe) / d.casa.pide : 0)), calor: calorDe(d),
+})
+export function mezclar({ strings, bat, red, recibe, ac, aparatos, calor }: { strings: Corrientes['strings']; bat: number; red: number; recibe: number; ac: number; aparatos: number[]; calor: number }): Corrientes {
+  const pv = strings.reduce((s, x) => s + x.w, 0), entraRed = Math.max(0, -ac), entra = partir(pv, Math.max(0, bat), 0) ?? SOL, delInversor = Math.min(recibe, Math.max(0, ac)), deCalle = recibe - delInversor
   return {
-    strings: d.strings.map((s) => ({ w: s.potencia, perdido: Math.max(0, s.ideal - s.potencia) })),
-    bateria: { w: bat, mezcla: bat > 0 ? BATERIA : partir(pv, 0, entraRed) ?? SOL },
-    inversor: { w: ac, mezcla: ac < 0 ? CALLE : entra },
-    calle: { w: red, mezcla: red < 0 ? entra : CALLE },
-    casa: { w: recibe, mezcla: partir(delInversor * entra[0], delInversor * entra[1], deCalle) ?? CALLE },
-    aparatos: d.casa.aparatos.map((a) => (pide > 0 ? (a.w * recibe) / pide : 0)),
-    calor: calorDe(d),
+    strings, bateria: { w: bat, mezcla: bat > 0 ? BATERIA : partir(pv, 0, entraRed) ?? SOL }, inversor: { w: ac, mezcla: ac < 0 ? CALLE : entra }, calle: { w: red, mezcla: red < 0 ? entra : CALLE },
+    casa: { w: recibe, mezcla: partir(delInversor * entra[0], delInversor * entra[1], deCalle) ?? CALLE }, aparatos, calor,
   }
 }
 /** Lo más grande que corre ahora, para elegir la escala. */

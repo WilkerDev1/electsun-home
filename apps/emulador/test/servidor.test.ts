@@ -32,6 +32,17 @@ describe('servidor', () => {
     expect(s).toMatchObject({ activo: true, velocidad: 1, pausado: false, fallas: [] })
   })
 
+  it('aprieta en gzip lo que pesa, y lo deja igual a quien no lo pide', async () => {
+    const pide = async (como: string) => {
+      const r = await fetch(`${url}/plantas/casa-hibrida/perfil`, { headers: { 'accept-encoding': como } })
+      return { como: r.headers.get('content-encoding'), texto: await r.text() }
+    }
+    const [con, sin] = [await pide('gzip, deflate'), await pide('identity')]
+    expect(con.como).toBe('gzip')
+    expect(sin.como).toBeNull()
+    expect(con.texto).toBe(sin.texto)
+  })
+
   it('rechaza lo que no entiende, sin tocar la planta', async () => {
     expect((await manda('/plantas/casa-hibrida', { velocidad: 9999 })).status).toBe(400)
     expect((await manda('/plantas/casa-hibrida', { escribir: 1 })).status).toBe(400)
@@ -73,16 +84,22 @@ describe('servidor', () => {
     expect(Math.abs(Date.parse(r.horaSimulada) - Date.now())).toBeLessThan(3000)
   })
 
-  it('transmite el detalle dos veces por segundo', async () => {
-    const corte = new AbortController()
-    const res = await fetch(`${url}/plantas/casa-deye/vivo`, { signal: corte.signal })
-    expect(res.headers.get('content-type')).toContain('event-stream')
-    let texto = ''
-    const t0 = performance.now()
-    for await (const x of res.body!) { texto += Buffer.from(x).toString(); if (texto.split('event: detalle').length > 3) break }
-    expect(performance.now() - t0).toBeLessThan(1600)
-    expect((JSON.parse(/data: (.*)/.exec(texto)![1]!) as Detalle).nombre).toBe('casa-deye')
-    corte.abort()
+  it('transmite el detalle cada segundo, y dos veces por segundo con el tiempo acelerado', async () => {
+    const pedir = async (cuantos: number) => {
+      const corte = new AbortController(), res = await fetch(`${url}/plantas/casa-deye/vivo`, { signal: corte.signal })
+      expect(res.headers.get('content-type')).toBe('text/event-stream')
+      let texto = ''
+      const t0 = performance.now()
+      for await (const x of res.body!) { texto += Buffer.from(x).toString(); if ((texto.match(/event: detalle/g) ?? []).length >= cuantos) break }
+      const tardo = performance.now() - t0
+      expect((JSON.parse(/data: (.*)/.exec(texto)![1]!) as Detalle).nombre).toBe('casa-deye')
+      corte.abort()
+      return tardo
+    }
+    expect(await pedir(2)).toBeLessThan(1600)
+    await manda('/plantas/casa-deye', { velocidad: 600 })
+    expect(await pedir(3)).toBeLessThan(1600)
+    await manda('/plantas/casa-deye', { velocidad: 1 })
   })
 })
 

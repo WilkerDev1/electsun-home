@@ -5,7 +5,7 @@ import { avisosDe, crudo, decodificar } from '../../../../packages/modbus/src/de
 
 export type Parte = 'equipo' | 'funcion' | 'serie' | 'direccion' | 'cantidad' | 'largo' | 'datos' | 'error' | 'sello'
 export const PARTES: Record<Parte, string> = {
-  equipo: 'A qué equipo', funcion: 'Qué se hace', serie: 'Número de serie', direccion: 'Desde qué registro', cantidad: 'Cuántos registros', largo: 'Cuántos bytes vienen', datos: 'Los valores', error: 'Por qué no', sello: 'Sello que prueba que llegó entero',
+  equipo: 'Dirección', funcion: 'Función', serie: 'Serie', direccion: 'Registro', cantidad: 'Cantidad', largo: 'Largo', datos: 'Sin nombre', error: 'Excepción', sello: 'CRC',
 }
 export interface Trozo { parte: Parte; desde: number; hasta: number }
 export interface Lectura {

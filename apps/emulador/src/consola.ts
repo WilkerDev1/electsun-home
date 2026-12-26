@@ -1,13 +1,16 @@
 import { spawn } from 'node:child_process'
-import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs'
-import type { ServerResponse } from 'node:http'
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 
-/** La consola visual (apps/consola) y los edificios de la app, servidos desde donde viven: aquí no se copia nada. */
+/** La consola visual (apps/consola), los edificios de la app y los equipos, servidos desde donde viven: aquí no se copia nada. */
 const APPS = fileURLToPath(new URL('../../', import.meta.url))
 const CONSOLA = join(APPS, 'consola')
-const FUENTES = ['consola/src', 'consola/index.html', 'consola/vite.config.ts', 'app/src/cielo', 'app/src/escena', 'app/src/tema', 'app/src/ui', 'app/src/reloj', 'app/src/formato.ts', 'app/src/pantallas/plano.ts', 'app/src/datos/demo/situacion.ts', '../packages/tokens/src', '../packages/modbus/src/decodificar.ts']
+const RAICES: [string, string][] = [['/escenas/', join(APPS, 'app/public')], ['/equipos/', resolve(APPS, '../packages/escenas/salida')]]
+const FUENTES = ['consola/src', 'consola/fuentes', 'consola/index.html', 'consola/vite.config.ts', 'app/src/cielo', 'app/src/escena', 'app/src/reloj', 'app/src/formato.ts', 'app/src/pantallas/plano.ts', 'app/src/datos/demo/situacion.ts', '../docs/rediseno/tokens.ts', '../packages/tokens/src', '../packages/modbus/src/decodificar.ts']
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
@@ -37,8 +40,22 @@ function montar(): Promise<string | null> {
   }).finally(() => { montando = null })
 }
 
+/**
+ * El texto viaja comprimido: por la red del teléfono son varias veces menos bytes. Se comprime la primera vez que alguien lo pide.
+ * El navegador solo acepta brotli en páginas seguras; por Tailscale la dirección es http, y ahí va gzip.
+ */
+const br = promisify(brotliCompress), gz = promisify(gzip)
+const apretados = new Map<string, { de: number; dato: Promise<Buffer> }>()
+function apretar(archivo: string, de: number, como: 'br' | 'gzip'): Promise<Buffer> {
+  const clave = `${como} ${archivo}`
+  let x = apretados.get(clave)
+  if (x?.de !== de) apretados.set(clave, x = { de, dato: como === 'br' ? br(readFileSync(archivo), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }) : gz(readFileSync(archivo), { level: 9 }) })
+  return x.dato
+}
+export const acepta = (req: IncomingMessage): 'br' | 'gzip' | null => { const a = String(req.headers['accept-encoding'] ?? ''); return /\bbr\b/.test(a) ? 'br' : /\bgzip\b/.test(a) ? 'gzip' : null }
+
 /** Atiende un archivo de la consola. Falso si esa ruta no es suya. */
-export async function servirConsola(ruta: string, res: ServerResponse): Promise<boolean> {
+export async function servirConsola(ruta: string, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   let camino: string
   try { camino = decodeURIComponent(ruta) } catch { return false }
   if (camino.includes('\0')) return false
@@ -51,13 +68,22 @@ export async function servirConsola(ruta: string, res: ServerResponse): Promise<
       return true
     }
   }
-  const raiz = resolve(camino.startsWith('/escenas/') ? join(APPS, 'app/public') : join(CONSOLA, 'dist'))
+  const raiz = resolve(RAICES.find(([r]) => camino.startsWith(r))?.[1] ?? join(CONSOLA, 'dist'))
   const archivo = resolve(raiz, `.${camino}`)
   const tipo = TIPOS[extname(archivo)]
   const s = tipo && archivo.startsWith(raiz + sep) ? statSync(archivo, { throwIfNoEntry: false }) : undefined
   if (!s?.isFile()) return false
   // Lo de /piezas lleva su huella en el nombre; lo demás se vuelve a preguntar.
-  res.writeHead(200, { 'content-type': tipo, 'content-length': s.size, 'cache-control': camino.startsWith('/piezas/') ? 'public, max-age=31536000, immutable' : 'no-cache', ...SEGURIDAD })
+  const etiqueta = `"${s.size.toString(36)}-${Math.trunc(s.mtimeMs).toString(36)}"`
+  const cabeza = { 'content-type': tipo, 'cache-control': camino.startsWith('/piezas/') ? 'public, max-age=31536000, immutable' : 'no-cache', etag: etiqueta, vary: 'accept-encoding', ...SEGURIDAD }
+  if (req.headers['if-none-match'] === etiqueta) { res.writeHead(304, cabeza).end(); return true }
+  const como = /text|javascript|json|svg/.test(tipo!) && s.size > 1000 ? acepta(req) : null
+  if (como) {
+    const dato = await apretar(archivo, s.mtimeMs, como)
+    res.writeHead(200, { ...cabeza, 'content-encoding': como, 'content-length': dato.length }).end(dato)
+    return true
+  }
+  res.writeHead(200, { ...cabeza, 'content-length': s.size })
   createReadStream(archivo).on('error', () => res.destroy()).pipe(res)
   return true
 }

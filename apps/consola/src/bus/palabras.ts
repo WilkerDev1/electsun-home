@@ -1,26 +1,10 @@
-import type { Intercambio } from './cinta'
 import { esEstado, nombreEstado } from '../estado'
+import { dormido, type Intercambio } from './cinta'
+import { GRUPOS, ORDEN } from './grupos'
 import type { Lectura } from './trama'
 
-const TEMAS: [RegExp, string][] = [
-  [/^(crudo\.)?(alarma|falla)\./, 'averías'], [/^(crudo\.)?energia\.hoy|^crudo\.energia\.(ayer)/, 'lo de hoy'], [/^(crudo\.)?energia\./, 'lo acumulado'], [/^(crudo\.)?pv\./, 'paneles'], [/^(crudo\.)?bateria\./, 'batería'],
-  [/^(crudo\.)?red\./, 'calle'], [/^carga\./, 'casa'], [/^(crudo\.)?inversor\./, 'inversor'], [/^respaldo\./, 'respaldo'], [/^(crudo\.)?generador\./, 'generador'], [/^identidad\./, 'quién es'], [/^config\./, 'ajustes'],
-]
-/** Lo que más dice de una pregunta va primero. */
-const ORDEN = ['paneles', 'batería', 'calle', 'casa', 'averías', 'lo de hoy', 'lo acumulado', 'inversor', 'respaldo', 'quién es', 'ajustes', 'generador']
-export const temaDe = (clave: string) => TEMAS.find(([r]) => r.test(clave))?.[1] ?? 'otros'
-
-export const juntar = (x: readonly string[]) => (x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} ${/^h?i(?!e)/i.test(x.at(-1)!) ? 'e' : 'y'} ${x.at(-1)}`)
-
-/** De qué va una pregunta: «Paneles, batería y calle». */
-export function preguntaDe(i: Pick<Intercambio, 'pide'>): string {
-  const { claves, funcion, cantidad, direccion } = i.pide
-  if (funcion === null) return 'Ruido en el cable'
-  if (funcion !== 3 && funcion !== 4) return 'Quiso cambiar algo'
-  const temas = [...new Set(claves.map(temaDe))].sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b)).slice(0, 3)
-  const t = temas.length ? juntar(temas) : `${cantidad} registros desde el ${direccion}`
-  return t[0]!.toUpperCase() + t.slice(1)
-}
+const juntar = (x: readonly string[]) => (x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} ${/^h?i(?!e)/i.test(x.at(-1)!) ? 'e' : 'y'} ${x.at(-1)}`)
+export { juntar }
 
 const miles = (n: number, dec: number) => { const [e, d] = Math.abs(n).toFixed(dec).split('.') as [string, string?]; return `${n < 0 ? '−' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${d ? `.${d}` : ''}` }
 /** El valor de un registro como se lee: con sus decimales justos, su unidad y sus palabras. */
@@ -32,23 +16,27 @@ export function valorDe(l: Lectura): string {
   const dec = l.escala % 1 === 0 ? 0 : Math.min(3, (String(l.escala).split('.')[1] ?? '').length)
   return `${miles(l.valor, dec)}${l.unidad ? (l.unidad === '%' ? '%' : ` ${l.unidad}`) : ''}`
 }
+export const averia = (l: Lectura) => /^(alarma|falla)\./.test(l.clave) && l.significa.length > 0
 
-const averia = (l: Lectura) => /^(alarma|falla)\./.test(l.clave) && l.significa.length > 0
-const PRIMERO = ['inversor.estado', 'pv.potencia', 'pv.1.potencia', 'pv.2.potencia', 'pv.3.potencia', 'bateria.soc', 'carga.potencia', 'red.potencia', 'crudo.red.exportada.potencia', 'crudo.red.importada.potencia', 'red.tension', 'red.1.tension', 'inversor.potencia', 'bateria.potencia', 'energia.hoy.pv', 'energia.hoy.carga', 'energia.total.pv', 'inversor.disipador.temperatura', 'identidad.modelo']
-const CORTO: Record<string, string> = {
-  'pv.potencia': 'paneles', 'pv.1.potencia': 'string 1', 'pv.2.potencia': 'string 2', 'pv.3.potencia': 'string 3', 'bateria.soc': 'batería', 'carga.potencia': 'casa', 'red.potencia': 'calle', 'crudo.red.exportada.potencia': 'a la calle', 'crudo.red.importada.potencia': 'de la calle', 'inversor.potencia': 'inversor', 'bateria.potencia': 'batería', 'energia.hoy.pv': 'hoy', 'energia.hoy.carga': 'gastado hoy', 'energia.total.pv': 'en total', 'inversor.disipador.temperatura': 'radiador',
+/** Qué registros se piden: «100–139». */
+export const tramoDe = (i: Pick<Intercambio, 'pide'>): string => { const { direccion: d, cantidad: n } = i.pide; return d === null || n === null ? '' : n < 2 ? String(d) : `${d}–${d + n - 1}` }
+/** De qué va una pregunta, para quien la oye en vez de verla. */
+export const temaDe = (i: Pick<Intercambio, 'pide' | 'grupos'>): string => {
+  if (i.pide.funcion === null) return 'Ruido'
+  if (i.pide.funcion !== 3 && i.pide.funcion !== 4) return 'Escritura rechazada'
+  return i.grupos.length ? juntar(ORDEN.filter((g) => i.grupos.includes(g)).map((g, k) => (k ? GRUPOS[g].nombre.toLowerCase() : GRUPOS[g].nombre))) : `Registros ${tramoDe(i)}`
 }
-/** La tensión de una sola línea no es la de la calle entera: se dice cuál es. */
-const corto = (l: Lectura) => (/^red\.(1\.)?tension$/.test(l.clave) ? (/\bL1-N\b|fase R/i.test(l.nombre) ? 'línea 1' : 'calle') : CORTO[l.clave])
-/** Lo que contestó: lo que va mal primero; después, lo que más cuenta. Cada parte se entiende sola, por si no caben todas. */
-export function respuestaDe(i: Intercambio, cuantas = 3): { partes: string[]; mal: boolean } {
-  const { pide, responde, lecturas } = i
-  // Dormir de noche no es una avería.
-  if (!responde) return pide.nota === 'el inversor está apagado' ? { partes: ['Dormido, no contesta'], mal: false } : { partes: [pide.nota ? `Silencio: ${pide.nota}` : 'Esperando respuesta'], mal: pide.nota !== null }
-  if (responde.nota) return { partes: [({ 'excepción 01': 'No: aquí solo se lee', 'excepción 02': 'Ese registro no existe', 'excepción 03': 'Son demasiados registros' })[responde.nota] ?? responde.nota], mal: true }
-  const malas = lecturas.filter(averia)
-  if (malas.length) return { partes: malas.map(valorDe).slice(0, 2), mal: true }
-  const buenas = PRIMERO.flatMap((k) => lecturas.filter((l) => l.clave === k && l.valor !== null)).slice(0, cuantas)
-  if (!buenas.length) return { partes: [`${lecturas.length || pide.cantidad} valores`], mal: false }
-  return { partes: buenas.map((l) => [valorDe(l), corto(l)].filter(Boolean).join(' ')), mal: false }
+/** Por qué no sirvió, en dos palabras. */
+export const falloDe = (i: Intercambio): string => {
+  const f = i.fallo
+  if (!f) return ''
+  if (dormido(i)) return 'Dormido'
+  const ex = /excepci[oó]n\s*(?:0x)?0*(\w+)/i.exec(f)
+  return ex ? ({ 1: 'Solo se lee', 2: 'No existe', 3: 'Demasiados' } as Record<string, string>)[ex[1]!] ?? `Error ${ex[1]}` : f.charAt(0).toUpperCase() + f.slice(1)
+}
+
+const PRIMERO = ['inversor.estado', 'pv.potencia', 'pv.1.potencia', 'pv.2.potencia', 'bateria.soc', 'carga.potencia', 'red.potencia', 'crudo.red.exportada.potencia', 'crudo.red.importada.potencia', 'red.tension', 'red.1.tension', 'inversor.potencia', 'bateria.potencia', 'energia.hoy.pv', 'energia.total.pv', 'inversor.disipador.temperatura', 'identidad.modelo']
+/** Lo que más dice de una respuesta: lo que va mal primero. */
+export function loMejor(i: Intercambio): Lectura | null {
+  return i.lecturas.find(averia) ?? PRIMERO.flatMap((k) => i.lecturas.filter((l) => l.clave === k && l.valor !== null))[0] ?? i.lecturas.find((l) => l.valor !== null) ?? null
 }

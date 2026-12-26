@@ -3,12 +3,12 @@ import { Operacion } from '../../emulador/src/operacion.ts'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { elegirPerfil } from '../../emulador/src/emulador.ts'
 import { Imagen } from '../../emulador/src/imagen.ts'
-import { detalle } from '../../emulador/src/detalle.ts'
 import { config } from '../../emulador/test/util.ts'
 import type { Detalle } from '../src/datos'
 import { acercar, corrientesDe, nada } from '../src/sala/corrientes'
 import { planoSala } from '../src/sala/plano'
 import { riosDe, type Rio } from '../src/sala/rios'
+import { verDetalle } from './util'
 
 const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)
 const perfilDe = (n: string) => elegirPerfil(config(n), cargarPerfiles())
@@ -22,7 +22,7 @@ const casos: [string, Detalle][] = ['casa-hibrida', 'casa-inyeccion', 'casa-deye
   return MOMENTOS.map(([que, h, x], i): [string, Detalle] => {
     o.ajustar({ hora: d0 + i * 86400 + h * 3600, pausado: true, nubes: 0.1, redPresente: true, fallas: [] })
     o.ajustar(structuredClone(x) as Parameters<Operacion['ajustar']>[0])
-    return [`${n}, ${que}`, { ...detalle(o, new Imagen(perfilDe(n), o.planta), null), lector: false }]
+    return [`${n}, ${que}`, verDetalle(o, new Imagen(perfilDe(n), o.planta), perfilDe(n))]
   })
 })
 const suma = (x: readonly number[]) => x.reduce((a, b) => a + b, 0)
@@ -53,7 +53,7 @@ describe('plano y ríos', () => {
   it.each(PANTALLAS)('en %i×%i nada se pisa ni se sale', (ancho, alto, tactil, escala) => {
     for (const [strings, bateria] of [[1, false], [2, true], [4, true]] as const) {
       const p = planoSala({ ancho, alto: alto * 0.37, strings, bateria, aparatos: 11, tactil, escala })
-      const cajas = [...p.strings, p.inversor, ...(p.bateria ? [p.bateria] : []), p.calle, ...p.aparatos]
+      const cajas = [...p.strings, p.inversor, ...(p.bateria ? [p.bateria] : []), p.calle, p.link, ...(p.casa ? [p.casa] : []), ...p.aparatos]
       for (const [i, a] of cajas.entries()) {
         expect(a.x).toBeGreaterThanOrEqual(0); expect(a.x + a.ancho).toBeLessThanOrEqual(ancho); expect(a.y).toBeGreaterThanOrEqual(0); expect(a.y + a.alto).toBeLessThanOrEqual(p.alto + 0.5)
         if (tactil) expect(a.alto).toBeGreaterThanOrEqual(44)
@@ -72,9 +72,10 @@ describe('plano y ríos', () => {
         if (x.clase === 'agua') expect(x.w0, x.id).toBeLessThanOrEqual(p.tope * 1.35)
       }
       expect(new Set(r.map((x) => x.id)).size).toBe(r.length)
-      // El nudo: lo que llega a la casa por los dos lados es lo que se reparte.
+      // El nudo: lo que llega a la casa por los dos lados es lo que se reparte. En el teléfono la casa es una sola tarjeta.
       const casa = r.find((x) => x.id === 'casa')
-      if (casa) expect(Math.abs(casa.w0 - w((x) => x.id.startsWith('aparato')))).toBeLessThan(12)
+      if (casa && p.forma === 'ancha') expect(Math.abs(casa.w0 - w((x) => x.id.startsWith('aparato')))).toBeLessThan(12)
+      if (p.forma === 'alta' && c.casa.w > 50) expect(w((x) => x.id === 'casa' || x.id === 'compra')).toBeGreaterThan(0)
       const venta = r.find((x) => x.id === 'calle')!
       expect(Math.sign(venta.paso)).toBe(c.calle.w < -4 ? -1 : c.inversor.w < -4 ? 1 : 0)
     }

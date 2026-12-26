@@ -18,8 +18,10 @@ export interface Trafico {
   claves: string[]
   /** Por qué no se contestó, o con qué excepción. */
   nota: string | null
+  /** Velocidad a la que habló cada uno. */
+  baudios: number
 }
-export interface Cuentas { peticiones: number; respuestas: number; excepciones: number; ilegibles: number; ajenas: number; /** Llegaron sin respetar el ritmo del equipo. */ apuradas: number; escrituras: number; ultimaEscritura: string | null }
+export interface Cuentas { peticiones: number; respuestas: number; excepciones: number; ilegibles: number; ajenas: number; /** Llegaron sin respetar el ritmo del equipo. */ apuradas: number; escrituras: number; ultimaEscritura: string | null; /** Lecturas que salieron bien, y las que se quedaron sin una respuesta sana con el equipo encendido. */ buenas: number; perdidas: number; ultimaBuena: string | null; /** Cada cuánto vuelve quien lee a la misma pregunta. */ vueltaMs: number | null }
 
 export interface OpcionesPuerto {
   ruta: string
@@ -35,13 +37,15 @@ export interface OpcionesPuerto {
   alTrafico?: (t: Trafico) => void
   /** Falso cuando nadie mira: entonces no se arma ningún mensaje. */
   hayQuienMire?: () => boolean
+  /** El cable no llega al inversor: lo que se pregunta se pierde por el camino. */
+  suelto?: boolean
 }
 
 const espera = (ms: number) => new Promise<void>((ok) => { setTimeout(ok, ms) })
 
 /** Terminal virtual creada con socat: el lector abre `ruta` como abriría /dev/ttyUSB0. */
 export class Puerto {
-  readonly cuentas: Cuentas = { peticiones: 0, respuestas: 0, excepciones: 0, ilegibles: 0, ajenas: 0, apuradas: 0, escrituras: 0, ultimaEscritura: null }
+  readonly cuentas: Cuentas = { peticiones: 0, respuestas: 0, excepciones: 0, ilegibles: 0, ajenas: 0, apuradas: 0, escrituras: 0, ultimaEscritura: null, buenas: 0, perdidas: 0, ultimaBuena: null, vueltaMs: null }
   readonly opciones: OpcionesPuerto
   private hijo: ChildProcess | null = null
   private bufer = Buffer.alloc(0)
@@ -49,6 +53,8 @@ export class Puerto {
   private ocupado = false
   private anterior = -Infinity
   private cerrado = false
+  /** Cuándo se hizo cada pregunta por última vez. */
+  private readonly preguntas = new Map<string, number>()
 
   constructor(opciones: OpcionesPuerto) { this.opciones = opciones }
 
@@ -71,6 +77,19 @@ export class Puerto {
     throw new Error(`No se pudo crear ${ruta}: ${error}`)
   }
 
+  /** Otro equipo en el mismo cable: el adaptador se desenchufa y se vuelve a enchufar. Las cuentas siguen. */
+  async cambiar(otras: Partial<OpcionesPuerto>): Promise<void> {
+    for (let i = 0; i < 50 && this.ocupado; i++) await espera(20)
+    await this.cerrar()
+    Object.assign(this.opciones, otras)
+    Object.assign(this.cuentas, { ultimaBuena: null, vueltaMs: null })
+    this.preguntas.clear()
+    this.bufer = Buffer.alloc(0)
+    this.anterior = -Infinity
+    this.cerrado = false
+    await this.abrir()
+  }
+
   async cerrar(): Promise<void> {
     this.cerrado = true
     clearTimeout(this.silencio)
@@ -80,6 +99,7 @@ export class Puerto {
   }
 
   private recibir(d: Buffer): void {
+    if (this.opciones.suelto) { this.cuentas.perdidas++; return this.anotar('rx', d, reconocer(d, this.opciones.esclavo.lux)?.peticion ?? null, 'el cable está suelto') }
     const { eco } = this.opciones.imperfecciones
     if (eco) this.hijo?.stdin?.write(d)
     if (this.ocupado) { this.cuentas.ilegibles++; return } // en un bus de dos hilos, hablar a la vez es chocar
@@ -94,6 +114,7 @@ export class Puerto {
   private descartar(): void {
     if (!this.bufer.length) return
     this.cuentas.ilegibles++
+    this.cuentas.perdidas++
     this.anotar('rx', this.bufer, null, 'ilegible')
     this.bufer = Buffer.alloc(0)
   }
@@ -104,30 +125,48 @@ export class Puerto {
     try {
       const llego = performance.now()
       if (!encendido()) return this.anotar('rx', trama, p, 'el inversor está apagado')
-      if (!await this.velocidadBuena()) { this.cuentas.ilegibles++; return this.anotar('rx', trama, null, 'velocidad equivocada') }
+      const oida = await this.velocidad()
+      if (oida !== baudios) { this.cuentas.ilegibles++; this.cuentas.perdidas++; return this.anotar('rx', trama, null, 'velocidad equivocada', oida) }
       this.cuentas.peticiones++
+      this.medirVuelta(p)
       const r = esclavo.responder(p)
       const pronto = llego - this.anterior < this.opciones.ritmoMs * 0.9 // margen para relojes imprecisos
       this.anotar('rx', trama, p, !r ? `era para el equipo ${p.id}` : pronto ? 'preguntó demasiado pronto' : null)
-      if (!r) { this.cuentas.ajenas++; return }
+      if (!r) { this.cuentas.ajenas++; this.cuentas.perdidas++; return }
       if (r.escritura) this.denunciar(trama, p.funcion)
       this.anterior = llego
-      if (pronto) { this.cuentas.apuradas++; return }
-      if (!r.trama.length || Math.random() < mal.perdidas) return
+      if (pronto) { this.cuentas.apuradas++; this.cuentas.perdidas++; return }
+      if (!r.trama.length || Math.random() < mal.perdidas) { this.cuentas.perdidas++; return }
       // Lo que tardó la petición en el cable, más lo que el inversor se toma en pensar.
       const byteMs = 10_000 / baudios
       await espera(Math.max(0, trama.length * byteMs + 18 + Math.random() * 30 + mal.retrasoMs * (0.5 + Math.random()) - (performance.now() - llego)))
       const salida = Buffer.from(r.trama)
-      if (Math.random() < mal.ruido) { const i = Math.floor(Math.random() * salida.length); salida[i] = salida[i]! ^ (1 << Math.floor(Math.random() * 8)) }
+      const sucia = Math.random() < mal.ruido
+      if (sucia) { const i = Math.floor(Math.random() * salida.length); salida[i] = salida[i]! ^ (1 << Math.floor(Math.random() * 8)) }
       await this.emitir(salida, byteMs)
-      this.contar(r, salida, p)
+      this.contar(r, salida, p, sucia)
     } finally { this.ocupado = false }
   }
 
-  private contar(r: Respuesta, salida: Buffer, p: Parameters<Esclavo['responder']>[0]): void {
+  private contar(r: Respuesta, salida: Buffer, p: Parameters<Esclavo['responder']>[0], sucia: boolean): void {
     this.cuentas.respuestas++
-    if (r.excepcion) this.cuentas.excepciones++
-    this.anotar('tx', salida, p, r.excepcion ? `excepción ${String(r.excepcion).padStart(2, '0')}` : null)
+    if (sucia) this.cuentas.perdidas++
+    else if (r.excepcion) this.cuentas.excepciones++
+    else { this.cuentas.buenas++; this.cuentas.ultimaBuena = new Date().toISOString() }
+    this.anotar('tx', salida, p, sucia ? 'llegó con ruido' : r.excepcion ? `excepción ${String(r.excepcion).padStart(2, '0')}` : null)
+  }
+
+  /** Lo que tarda en repetirse una misma pregunta: la vuelta más corta de las últimas. */
+  private medirVuelta(p: { funcion: number; direccion: number }): void {
+    const ya = Date.now()
+    const clave = `${p.funcion}:${p.direccion}`
+    const antes = this.preguntas.get(clave)
+    this.preguntas.set(clave, ya)
+    if (this.preguntas.size > 200) this.preguntas.delete(this.preguntas.keys().next().value!)
+    if (antes === undefined) return
+    const v = ya - antes, c = this.cuentas.vueltaMs
+    // Lo lento se repite cada minuto: manda la que más vuelve.
+    this.cuentas.vueltaMs = c === null || v < c * 1.5 ? v : v > c * 4 && this.preguntas.size > 1 ? c : v
   }
 
   /** Suelta los bytes al paso de la línea, en trozos como los de un adaptador USB. */
@@ -147,18 +186,18 @@ export class Puerto {
     console.error(`\x1b[41;97m ESCRITURA RECHAZADA \x1b[0m\x1b[31m ${this.opciones.ruta}: función ${funcion.toString(16).padStart(2, '0').toUpperCase()}, trama ${trama.toString('hex')}. Alguien rompió la regla de solo lectura.\x1b[0m`)
   }
 
-  /** El lector fija la velocidad en la terminal; si no es la del equipo, un RS485 real solo vería basura. La paridad no se puede comprobar: un pty la descarta. */
-  private async velocidadBuena(): Promise<boolean> {
+  /** La que fijó el lector en la terminal; si no es la del equipo, un RS485 real solo vería basura. La paridad no se puede comprobar: un pty la descarta. */
+  private async velocidad(): Promise<number> {
     const { ruta, baudios, exigirVelocidad } = this.opciones
-    if (!exigirVelocidad) return true
-    try { return Number((await ejecutar('stty', ['-F', ruta, 'speed'])).stdout) === baudios } catch { return true }
+    if (!exigirVelocidad) return baudios
+    try { return Number((await ejecutar('stty', ['-F', ruta, 'speed'])).stdout) || baudios } catch { return baudios }
   }
 
-  private anotar(sentido: 'rx' | 'tx', b: Buffer, p: { funcion: number; direccion: number; cantidad: number } | null, nota: string | null): void {
+  private anotar(sentido: 'rx' | 'tx', b: Buffer, p: { funcion: number; direccion: number; cantidad: number } | null, nota: string | null, baudios = this.opciones.baudios): void {
     if (this.opciones.hayQuienMire?.() === false) return
     this.opciones.alTrafico?.({
       ts: new Date().toISOString(), sentido, hex: b.toString('hex'), funcion: p?.funcion ?? null, direccion: p?.direccion ?? null, cantidad: p?.cantidad ?? null,
-      claves: p && p.cantidad <= 125 ? this.opciones.esclavo.imagen.claves(p.funcion, p.direccion, p.cantidad) : [], nota,
+      claves: p && p.cantidad <= 125 ? this.opciones.esclavo.imagen.claves(p.funcion, p.direccion, p.cantidad) : [], nota, baudios,
     })
   }
 }

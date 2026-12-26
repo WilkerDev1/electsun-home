@@ -1,10 +1,13 @@
 import type { Api, EstadoInversor } from '@electsun/contratos'
 import { equipo } from '@electsun/catalogo'
+import { energiaGuardada } from './bateria.ts'
 import { encendido, TODOS, type Aparato } from './consumo.ts'
-import type { Imagen } from './imagen.ts'
-import type { Operacion, PuntoDia } from './operacion.ts'
+import type { LinkResumen } from './enlace.ts'
+import type { PuntoDia } from './operacion.ts'
 import type { Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
-import type { Cuentas, Puerto, Trafico } from './puerto.ts'
+import type { Cuentas, Trafico } from './puerto.ts'
+import type { Combinacion, EquiposPuestos, EquipoVisto, Puesto } from './puesto.ts'
+import type { Lugares } from './servidor.ts'
 
 /** Lo que el modelo sabe y el inversor no cuenta. Tipos para la interfaz del emulador; potencias en W, energía en kWh, horas en ISO 8601. */
 export interface Detalle {
@@ -12,6 +15,10 @@ export interface Detalle {
   marca: string
   modelo: string
   perfil: string
+  /** Los equipos puestos, y los que se están poniendo. Sus fichas, en GET /lugares. */
+  combinacion: string
+  cambiandoA: string | null
+  equipos: EquiposPuestos
   /** Siempre emulado: nada de esto sale de un equipo real. */
   origen: 'emulado'
   escena: Api.Escena
@@ -79,7 +86,16 @@ export interface Detalle {
   errorBalance: number
   /** La propia consola está preguntando por el bus. */
   lector: boolean
-  puerto: { ruta: string; baudios: number; paridad: string; idModbus: number; ritmoMs: number; cuentas: Cuentas } | null
+  puerto: {
+    ruta: string; baudios: number; paridad: string; idModbus: number; ritmoMs: number; cuentas: Cuentas
+    /** Las velocidades a las que se puede poner este inversor. */
+    velocidades: number[]
+    ruido: number; perdidas: number; suelto: boolean
+  } | null
+  /** Lo que dice de sí mismo el Electsun Link que lee esta planta. Nulo si no se le puede ver. */
+  link: LinkResumen | null
+  /** Su salida a internet, si pasa por el emulador. */
+  internet: { cortado: boolean; desde: string | null; conectado: boolean; ultimo: string | null } | null
 }
 
 export interface DetalleString {
@@ -132,7 +148,7 @@ export interface DetalleBateria {
 export interface EventosVivo { detalle: Detalle; trafico: Trafico[] }
 /** GET /plantas/:nombre/dia */
 export interface Dia { fecha: string; tramoSegundos: number; puntos: PuntoDia[] }
-export type { Alarma, Aparato, Contadores, Cuentas, Falla, MotivoPerdida, Perdidas, PuntoDia, Trafico }
+export type { Alarma, Aparato, Combinacion, Contadores, Cuentas, EquiposPuestos, EquipoVisto, Falla, LinkResumen, Lugares, MotivoPerdida, Perdidas, PuntoDia, Trafico }
 
 export const APARATOS: Record<Aparato, string> = {
   siempre: 'Siempre encendido', nevera: 'Nevera', aires: 'Aires', bomba: 'Bomba de agua', cocina: 'Cocina', calentador: 'Calentador',
@@ -142,13 +158,13 @@ const iso = (t: number) => new Date(t * 1000).toISOString()
 const r = (x: number, d = 1) => { const n = Number(x.toFixed(d)); return n === 0 ? 0 : n }
 const redondos = (c: Contadores): Contadores => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, typeof x === 'number' ? r(x, 3) : x.map((y) => r(y, 3))])) as unknown as Contadores
 
-export function detalle(o: Operacion, imagen: Imagen, puerto: Puerto | null): Omit<Detalle, 'lector'> {
+export function detalle({ operacion: o, imagen, puerto, perfil, lector, link, salida, cambiandoA, equipos }: Puesto): Detalle {
   const { planta } = o
   const { config: c, foto: f, estado: e, ficha } = planta
   const entra = f.pvW + Math.max(0, f.pila?.p ?? 0) + Math.max(0, -f.inversorW)
   const sale = Math.max(0, f.inversorW) + Math.max(0, -(f.pila?.p ?? 0))
   return {
-    nombre: c.nombre, marca: imagen.perfil.marca, modelo: c.modelo, perfil: imagen.perfil.id, origen: 'emulado', escena: c.escena,
+    nombre: c.nombre, marca: imagen.perfil.marca, modelo: c.modelo, perfil: perfil.id, combinacion: c.combinacion, cambiandoA, equipos, origen: 'emulado', escena: c.escena,
     lugar: { latitud: c.latitud, longitud: c.longitud, zonaHoraria: 'America/Santo_Domingo' },
     hora: iso(e.t), horaReal: o.enHoraReal, velocidad: o.velocidad, pausado: o.pausado,
     sol: { elevacion: r(f.sol.elevacion, 2), azimut: r(f.sol.azimut, 2), global: r(f.irradiancia.ghi), directaNormal: r(f.irradiancia.dni), difusa: r(f.irradiancia.dhi) },
@@ -166,7 +182,7 @@ export function detalle(o: Operacion, imagen: Imagen, puerto: Puerto | null): Om
     bateria: ficha && e.bateria && f.pila && c.bateria ? {
       nombre: equipo(c.bateria.catalogoId)!.displayName, soc: r(e.bateria.soc * 100), soh: r(e.bateria.soh * 100), ciclos: r(e.bateria.ciclos),
       tension: r(f.pila.v, 2), corriente: r(f.pila.i), potencia: r(f.pila.p), temperatura: r(e.bateria.temperatura), calor: r(f.pila.perdida), celdas: ficha.celdas,
-      celdaMax: r(f.pila.celdaMax, 3), celdaMin: r(f.pila.celdaMin, 3), capacidad: r(ficha.kwh * e.bateria.soh, 2), guardado: r(planta.energiaBateria(), 2),
+      celdaMax: r(f.pila.celdaMax, 3), celdaMin: r(f.pila.celdaMin, 3), capacidad: r(ficha.kwh * e.bateria.soh, 2), guardado: r(ficha.kwh * e.bateria.soh * (planta.energiaBateria() / energiaGuardada(ficha, { ...e.bateria, soc: 1 })), 2),
       reserva: c.bateria.reserva * 100, minimo: c.bateria.minimo * 100, limiteCarga: r(f.limites.carga, 0), limiteDescarga: r(f.limites.descarga, 0),
       comunica: !f.alarmas.has('bms_sin_comunicacion'),
     } : null,
@@ -187,6 +203,9 @@ export function detalle(o: Operacion, imagen: Imagen, puerto: Puerto | null): Om
     mandos: { nubes: planta.control.nubes, redCortada: planta.control.redCortada },
     fallas: [...planta.control.fallas], alarmas: [...f.alarmas], alarmasMudas: imagen.mudas(),
     contadores: { hoy: redondos(e.hoy), total: redondos(e.total) }, errorBalance: r(planta.errorBalance(), 5),
-    puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, ritmoMs: puerto.opciones.ritmoMs, cuentas: puerto.cuentas },
+    puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, ritmoMs: puerto.opciones.ritmoMs, cuentas: puerto.cuentas,
+      velocidades: perfil.comunicacion.baudios, ruido: puerto.opciones.imperfecciones.ruido, perdidas: puerto.opciones.imperfecciones.perdidas, suelto: puerto.opciones.suelto ?? false },
+    lector: lector.activo, link: link?.vista ?? null,
+    internet: salida && { cortado: salida.cortada, desde: salida.desde, conectado: salida.conectados > 0, ultimo: salida.ultimo },
   }
 }

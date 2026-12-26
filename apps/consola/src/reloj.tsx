@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
-import { cancelAnimation, Easing, useAnimatedReaction, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
-import { faseDe, type Fase } from '@electsun/tokens'
-import { CtxReloj, type Reloj } from '@/reloj/Reloj'
+import { esOscura, faseDe, tokens, type Fase } from '@electsun/tokens'
+import type { Reloj } from '@/reloj/Reloj'
 import { alturaEn, diaLocal, jornadaDe, SANTO_DOMINGO } from '@/reloj/sol'
-import { mov, TemaRaiz } from '@/tema/Tema'
+import { cancelAnimation, Easing, useAnimatedReaction, useReducedMotion, useSharedValue, withTiming } from './base/animado'
+import { CtxReloj } from './base/reloj'
 import type { Detalle } from './datos'
 
+const mov = tokens.movimiento
 const MIN = 60_000, NADA = () => {}
 const curva = Easing.bezier(...(mov.curvaRegreso as [number, number, number, number]))
 /** Mientras se arrastra el sol, la planta va detrás del dedo: tantas veces por segundo como esto permita. */
@@ -18,7 +19,7 @@ export const pasoReloj = (velocidad: number, ancho = 1440) => Math.min(1000, Mat
  * El reloj de la planta emulada, puesto donde la app tiene el suyo: el cielo, la casa y la curva del día no notan la diferencia.
  * Arrastrar el sol cambia la hora de la planta de verdad, hacia atrás y hacia delante, y al soltarlo ahí se queda.
  */
-export function RelojEmulado({ detalle: d, alMover, children }: PropsWithChildren<{ detalle: Detalle | null; alMover: (iso: string) => void | Promise<void> }>) {
+export function RelojEmulado({ detalle: d, alMover, children }: PropsWithChildren<{ detalle: Pick<Detalle, 'nombre' | 'lugar' | 'hora' | 'velocidad' | 'pausado'> | null; alMover: (iso: string) => void | Promise<void> }>) {
   const quieto = useReducedMotion()
   const { latitud, longitud, zonaHoraria } = d?.lugar ?? SANTO_DOMINGO
   const lugar = useMemo(() => ({ latitud, longitud, zonaHoraria }), [latitud, longitud, zonaHoraria])
@@ -100,7 +101,8 @@ export function RelojEmulado({ detalle: d, alMover, children }: PropsWithChildre
   const [fase, ponerFase] = useState<Fase>(() => faseDe(alturaEn(jornada, inicial, lugar)))
   useAnimatedReaction(() => faseEn[Math.min(288, Math.max(0, Math.round(luz.value / 5)))]!, (f, antes) => { if (f !== antes) ponerFase(f) }, [faseEn])
 
-  const valor = useMemo<Reloj>(() => ({ lugar, jornada, minuto, vista, luz, explorando, modo: 'auto', fase, ahora: () => ref.current.dicho, ponerModo: NADA, ponerLugar: NADA, explorar, soltar }),
+  useEffect(() => { document.documentElement.toggleAttribute('data-noche', esOscura(fase)) }, [fase])
+  const valor = useMemo(() => ({ lugar, jornada, minuto, vista, luz, explorando, modo: 'auto', fase, ahora: () => ref.current.dicho, ponerModo: NADA, ponerLugar: NADA, explorar, soltar }) as unknown as Reloj,
     [lugar, jornada, minuto, vista, luz, explorando, fase, explorar, soltar])
-  return <CtxReloj value={valor}><TemaRaiz fase={fase}>{children}</TemaRaiz></CtxReloj>
+  return <CtxReloj value={valor}>{children}</CtxReloj>
 }

@@ -6,6 +6,8 @@ const Sombra = z.strictObject({ /** Azimut entre el que hay un obstáculo y hast
 
 export const ConfigPlanta = z.strictObject({
   nombre: z.string().regex(/^[a-z0-9-]+$/),
+  /** Los equipos con que está montada, entre los que admite el sitio. */
+  combinacion: z.string().regex(/^[a-z0-9-]+$/).default('base'),
   semilla: z.int(),
   /** Id de perfil, o varios por orden de preferencia: se usa el primero que exista. */
   perfil: z.array(z.string()).min(1),
@@ -23,6 +25,8 @@ export const ConfigPlanta = z.strictObject({
     corrienteMpptA: z.array(z.number()).min(1),
     tensionArranqueV: z.number(),
     consumoPropioW: z.number(),
+    /** Lo más que admite el inversor hacia o desde la batería. Sin él, manda la batería. */
+    corrienteBateriaA: z.number().optional(),
     comprobacionS: z.number().min(60).max(300),
     notas: z.string(),
   }),
@@ -57,7 +61,19 @@ export const ConfigPlanta = z.strictObject({
 })
 export type ConfigPlanta = z.infer<typeof ConfigPlanta>
 
+/** Lo que cambia al poner otros equipos en la misma casa. Sin `mppts`, el mismo techo. */
+const Otra = ConfigPlanta.pick({ perfil: true, modelo: true, serie: true, firmware: true, inversor: true, bateria: true, modbus: true, registros: true })
+  .extend({ combinacion: z.string().regex(/^[a-z0-9-]+$/), mppts: ConfigPlanta.shape.mppts.optional() })
+const Lugar = ConfigPlanta.extend({ otras: z.array(Otra).default([]) })
+
 export const RUTA_PLANTAS = new URL('../plantas.json', import.meta.url)
-export function cargarPlantas(ruta: string | URL = process.env.EMULADOR_PLANTAS ?? RUTA_PLANTAS): ConfigPlanta[] {
-  return z.array(ConfigPlanta).parse(JSON.parse(readFileSync(ruta, 'utf8')))
+/** Cada sitio con todas sus combinaciones de equipos; la primera es la de fábrica. */
+export function cargarLugares(ruta: string | URL = process.env.EMULADOR_PLANTAS ?? RUTA_PLANTAS): ConfigPlanta[][] {
+  return z.array(Lugar).parse(JSON.parse(readFileSync(ruta, 'utf8'))).map(({ otras, ...base }) => {
+    const todas = [base, ...otras.map(({ mppts = base.mppts, ...otra }) => ({ ...base, ...otra, mppts }))]
+    if (new Set(todas.map((c) => c.combinacion)).size < todas.length) throw new Error(`${base.nombre}: hay dos combinaciones con el mismo nombre`)
+    return todas
+  })
 }
+/** Las plantas tal como vienen de fábrica. */
+export const cargarPlantas = (ruta?: string | URL): ConfigPlanta[] => cargarLugares(ruta).map(([c]) => c!)

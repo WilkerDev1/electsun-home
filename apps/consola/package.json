@@ -16,7 +16,6 @@
     "@electsun/tokens": "workspace:*"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.0",
     "@electsun/perfiles": "workspace:*",
     "playwright": "1.66.1",
     "vite": "^8.4.6"

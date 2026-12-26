@@ -20,13 +20,14 @@ export function ocvCelda(soc: number): number {
 export interface FichaBateria { celdas: number; ah: number; kwh: number; iCarga: number; iDescarga: number; ciclosVida: number; r: number }
 
 /** La resistencia no viene en la ficha: 0,25 mΩ por celda de 314 Ah con sus uniones, más 2 mΩ de cables, y crece al bajar la capacidad. */
-export function fichaBateria(e: EquipoCatalogo, cantidad: number): FichaBateria {
+export function fichaBateria(e: EquipoCatalogo, cantidad: number, tope = Infinity): FichaBateria {
   const kwh = (e.capacityKWh ?? 0) * cantidad
   const celdas = Math.round((e.voltageV ?? 51.2) / 3.2)
   if (!kwh) throw new Error(`${e.id}: falta la capacidad en el catálogo`)
   const ah = kwh * 1000 / (celdas * 3.2)
   const iCarga = (e.maxChargeCurrentA ?? ah * 0.5) * cantidad
-  return { celdas, ah, kwh, iCarga, iDescarga: ((e.maxDischargeCurrentA as number | undefined) ?? iCarga / cantidad) * cantidad, ciclosVida: e.cycles ?? 6000, r: celdas * 0.00025 * 314 / ah + 0.002 }
+  const iDescarga = ((e.maxDischargeCurrentA as number | undefined) ?? iCarga / cantidad) * cantidad
+  return { celdas, ah, kwh, iCarga: Math.min(tope, iCarga), iDescarga: Math.min(tope, iDescarga), ciclosVida: e.cycles ?? 6000, r: celdas * 0.00025 * 314 / ah + 0.002 }
 }
 
 export interface EstadoBateria { soc: number; soh: number; ciclos: number; temperatura: number }

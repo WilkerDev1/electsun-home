@@ -120,7 +120,7 @@ export class Planta {
     this.ventanas = config.mppts.map((_, i) => ({ vMin, vMax, iMax: config.inversor.corrienteMpptA[i] ?? config.inversor.corrienteMpptA[0]! }))
     this.paneles = config.mppts.map((m) => panelDe(buscar(m.panel)))
     this.kwp = config.mppts.reduce((s, m) => s + m.enSerie * m.paralelo * (buscar(m.panel).powerW ?? 0), 0) / 1000
-    this.ficha = config.bateria && fichaBateria(buscar(config.bateria.catalogoId), config.bateria.cantidad)
+    this.ficha = config.bateria && fichaBateria(buscar(config.bateria.catalogoId), config.bateria.cantidad, config.inversor.corrienteBateriaA)
     // Pérdidas = nominal·(p0 + k1·x + k2·x²), ajustadas para que el máximo sea el de la ficha.
     const p0 = 0.0025, k2 = 0.01
     this.k = { p0, k2, k1: 100 / (inv.maxEfficiencyPct ?? 97) - 1 - 2 * Math.sqrt(p0 * k2) }

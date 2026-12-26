@@ -1,6 +1,7 @@
 [
   {
     "nombre": "casa-hibrida",
+    "combinacion": "luxpower-hinaess",
     "semilla": 1201,
     "perfil": ["luxpower-lxp"],
     "modelo": "LXP-LB-US 12K",
@@ -10,7 +11,7 @@
     "instalada": "2026-02-10",
     "latitud": 18.486,
     "longitud": -69.931,
-    "inversor": { "catalogoId": "eq-inv-luxpowertek-lxp-lb-us-12k", "corrienteMpptA": [ 25, 15, 15 ], "tensionArranqueV": 140, "consumoPropioW": 65, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y consumo propio supuestos: no están en el catálogo y falta contrastarlos con la ficha. 300 s por UL 1741." },
+    "inversor": { "catalogoId": "eq-inv-luxpowertek-lxp-lb-us-12k", "corrienteMpptA": [ 25, 15, 15 ], "tensionArranqueV": 140, "consumoPropioW": 65, "comprobacionS": 300, "notas": "Corriente por MPPT y tensión de arranque de la ficha (https://luxpowertek.com/wp-content/uploads/2025/09/LXP-LB-US-12K-Datasheet.pdf); el consumo propio es supuesto. 300 s por UL 1741." },
     "mppts": [
       { "panel": "eq-mod-cs-590", "enSerie": 8, "paralelo": 1, "azimut": 180, "inclinacion": 12 },
       { "panel": "eq-mod-cs-590", "enSerie": 6, "paralelo": 1, "azimut": 95, "inclinacion": 12 },
@@ -37,10 +38,49 @@
       "config.funciones": 33281,
       "config.salida.prioridad": 1,
       "config.modoRed": 1
-    }
+    },
+    "otras": [
+      {
+        "combinacion": "luxpower",
+        "perfil": ["luxpower-lxp"],
+        "modelo": "LXP-LB-US 12K",
+        "serie": "DEMO120030",
+        "firmware": "FAAB-2122",
+        "inversor": { "catalogoId": "eq-inv-luxpowertek-lxp-lb-us-12k", "corrienteMpptA": [ 25, 15, 15 ], "tensionArranqueV": 140, "consumoPropioW": 65, "corrienteBateriaA": 250, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha (https://luxpowertek.com/wp-content/uploads/2025/09/LXP-LB-US-12K-Datasheet.pdf); el consumo propio es supuesto. 300 s por UL 1741." },
+        "bateria": { "catalogoId": "eq-bat-luxpower-li-15e", "cantidad": 2, "reserva": 0.25, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1 },
+        "modbus": { "baudios": 9600 },
+        "registros": { "identidad.tipoEquipo": 44, "identidad.firmware.letras": "FAAB", "identidad.firmware.version": 33, "config.carga.potencia": 100, "config.descarga.potencia": 100, "config.funciones": 33281, "config.salida.prioridad": 1, "config.modoRed": 1 }
+      },
+      {
+        "combinacion": "deye",
+        "perfil": ["deye"],
+        "modelo": "SUN-12K-SG05LP2-US-SM3",
+        "serie": "DEMO012016",
+        "firmware": "1.0",
+        "inversor": { "catalogoId": "eq-inv-deye-sun-12k-sg05lp2-us-sm3", "corrienteMpptA": [ 32, 32, 32 ], "tensionArranqueV": 125, "consumoPropioW": 60, "corrienteBateriaA": 220, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha (https://www.deyeinverter.com/deyeinverter/2026/05/05/BDatasheetSUN-5-12K-SG05LP2-US-SM220260424en.pdf); el consumo propio es supuesto. 300 s por UL 1741." },
+        "mppts": [
+          { "panel": "eq-mod-cs-590", "enSerie": 7, "paralelo": 1, "azimut": 180, "inclinacion": 12 },
+          { "panel": "eq-mod-cs-590", "enSerie": 7, "paralelo": 1, "azimut": 95, "inclinacion": 12 },
+          { "panel": "eq-mod-cs-590", "enSerie": 6, "paralelo": 1, "azimut": 265, "inclinacion": 12, "sombras": [ { "desde": 235, "hasta": 300, "elevacion": 16, "perdida": 0.8 } ] }
+        ],
+        "bateria": { "catalogoId": "eq-bat-deye-se-f16", "cantidad": 1, "reserva": 0.3, "minimo": 0.15, "cargaRedW": 0, "respaldada": 1 },
+        "registros": { "identidad.tipoEquipo": 3, "identidad.mppt": 770, "identidad.versionProtocolo": 260, "config.bateria.tipo": 1, "config.bateria.modo": 1, "config.modoTrabajo": 0, "config.prioridadEnergia": 1, "config.potenciaMaximaVenta": 12000, "config.vertidoSolar": 1, "config.bateria.protocoloBms": 0 }
+      },
+      {
+        "combinacion": "weco",
+        "perfil": ["weco-xt"],
+        "modelo": "XTS-12K",
+        "serie": "DEMOXTS012",
+        "firmware": "V1.0",
+        "inversor": { "catalogoId": "eq-inv-weco-xts-12k", "corrienteMpptA": [ 14, 14, 14 ], "tensionArranqueV": 90, "consumoPropioW": 60, "comprobacionS": 300, "notas": "14 A por MPPT, como los XTS-8K y 10K del catálogo: la ficha del 12K no se ha visto. Tensión de arranque y consumo propio supuestos. 300 s por UL 1741." },
+        "bateria": { "catalogoId": "eq-bat-weco-16k0-lv", "cantidad": 1, "reserva": 0.2, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1 },
+        "modbus": { "baudios": 19200 }
+      }
+    ]
   },
   {
     "nombre": "casa-inyeccion",
+    "combinacion": "huawei",
     "semilla": 4407,
     "perfil": ["huawei-sun2000", "solis-s6-gr1p"],
     "modelo": "SUN2000-5KTL-L1",
@@ -57,10 +97,42 @@
     ],
     "bateria": null,
     "casa": { "base": 210, "aires": [ 1700, 1100 ], "neveras": 1, "escala": 1 },
-    "apagonesPorDia": 0.25
+    "apagonesPorDia": 0.25,
+    "otras": [
+      {
+        "combinacion": "luxpower",
+        "perfil": ["luxpower-sna"],
+        "modelo": "SNA-US 6K",
+        "serie": "DEMO006010",
+        "firmware": "CCAA-1A1A",
+        "inversor": { "catalogoId": "eq-inv-luxpower-sna-us-6k", "corrienteMpptA": [ 17, 17 ], "tensionArranqueV": 100, "consumoPropioW": 50, "corrienteBateriaA": 125, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería (la de carga) de la ficha (https://luxpowertek.com/wp-content/uploads/2024/07/SNA-US-6K.pdf); el consumo propio es supuesto. 300 s por UL 1741." },
+        "bateria": { "catalogoId": "eq-bat-luxpower-li-5", "cantidad": 2, "reserva": 0.3, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1 },
+        "registros": { "identidad.tipoEquipo": 38, "identidad.firmware.letras": "CCAA", "identidad.firmware.version": 33, "config.carga.potencia": 100, "config.descarga.potencia": 100, "config.funciones": 33281, "config.salida.prioridad": 1, "config.modoRed": 1 }
+      },
+      {
+        "combinacion": "deye",
+        "perfil": ["deye"],
+        "modelo": "SUN-6K-SG03LP1-EU",
+        "serie": "DEMO006013",
+        "firmware": "1.0",
+        "inversor": { "catalogoId": "eq-inv-deye-sun-6k-sg03lp1-eu", "corrienteMpptA": [ 13, 13 ], "tensionArranqueV": 125, "consumoPropioW": 50, "corrienteBateriaA": 135, "comprobacionS": 60, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha SUN-3.6/5/6K-SG03LP1; el consumo propio es supuesto." },
+        "bateria": { "catalogoId": "eq-bat-deye-se-g5-1-pro-b", "cantidad": 2, "reserva": 0.3, "minimo": 0.15, "cargaRedW": 0, "respaldada": 0.8 },
+        "registros": { "identidad.tipoEquipo": 3, "identidad.mppt": 513, "identidad.versionProtocolo": 260, "config.bateria.tipo": 1, "config.bateria.modo": 1, "config.modoTrabajo": 0, "config.prioridadEnergia": 1, "config.potenciaMaximaVenta": 6000, "config.vertidoSolar": 1, "config.bateria.protocoloBms": 0 }
+      },
+      {
+        "combinacion": "solis",
+        "perfil": ["solis-s6-gr1p"],
+        "modelo": "S6-GR1P5K",
+        "serie": "DEMO000056",
+        "firmware": "V2.0",
+        "inversor": { "catalogoId": "eq-inv-solis-s6-gr1p5k", "corrienteMpptA": [ 14, 14 ], "tensionArranqueV": 120, "consumoPropioW": 10, "comprobacionS": 60, "notas": "Corriente por MPPT y tensión de arranque de la ficha (https://www.solisinverters.com/uploads/file/Solis_datasheet_S6-GR1P%284-5%29K_IND_V1%2C3_2024_04.pdf); el consumo propio es supuesto." },
+        "bateria": null
+      }
+    ]
   },
   {
     "nombre": "casa-deye",
+    "combinacion": "deye-hinaess",
     "semilla": 8815,
     "perfil": ["deye"],
     "modelo": "SUN-8K-SG05LP1",
@@ -98,6 +170,38 @@
       "config.potenciaMaximaVenta": 8000,
       "config.vertidoSolar": 1,
       "config.bateria.protocoloBms": 0
-    }
+    },
+    "otras": [
+      {
+        "combinacion": "deye",
+        "perfil": ["deye"],
+        "modelo": "SUN-8K-SG05LP1",
+        "serie": "DEMO008015",
+        "firmware": "1.0",
+        "inversor": { "catalogoId": "eq-inv-deye-sun-8k-sg05lp1-eu-sm2", "corrienteMpptA": [ 26, 26 ], "tensionArranqueV": 125, "consumoPropioW": 55, "corrienteBateriaA": 190, "comprobacionS": 60, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha SUN-7/7.6/8K-SG05LP1; el consumo propio es supuesto." },
+        "bateria": { "catalogoId": "eq-bat-deye-se-g5-1-pro-b", "cantidad": 3, "reserva": 0.4, "minimo": 0.15, "cargaRedW": 0, "respaldada": 0.7 },
+        "registros": { "identidad.tipoEquipo": 3, "identidad.mppt": 514, "identidad.versionProtocolo": 260, "config.bateria.tipo": 1, "config.bateria.modo": 1, "config.modoTrabajo": 0, "config.prioridadEnergia": 1, "config.potenciaMaximaVenta": 8000, "config.vertidoSolar": 1, "config.bateria.protocoloBms": 0 }
+      },
+      {
+        "combinacion": "luxpower",
+        "perfil": ["luxpower-lxp"],
+        "modelo": "LXP-LB-US 8K",
+        "serie": "DEMO008012",
+        "firmware": "FAAB-1F1F",
+        "inversor": { "catalogoId": "eq-inv-luxpower-8k", "corrienteMpptA": [ 25, 25 ], "tensionArranqueV": 140, "consumoPropioW": 55, "corrienteBateriaA": 167, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha (https://luxpowertek.com/wp-content/uploads/2025/08/LXP-LB-US-5-10K-Datasheet-2.pdf); el consumo propio es supuesto. 300 s por UL 1741." },
+        "bateria": { "catalogoId": "eq-bat-luxpower-li-11-8", "cantidad": 1, "reserva": 0.4, "minimo": 0.12, "cargaRedW": 1500, "respaldada": 0.7 },
+        "modbus": { "baudios": 9600, "id": 2 },
+        "registros": { "identidad.tipoEquipo": 44, "identidad.firmware.letras": "FAAB", "identidad.firmware.version": 33, "config.carga.potencia": 100, "config.descarga.potencia": 100, "config.funciones": 33281, "config.salida.prioridad": 1, "config.modoRed": 1 }
+      },
+      {
+        "combinacion": "weco",
+        "perfil": ["weco-xt"],
+        "modelo": "XT-6K",
+        "serie": "DEMOXT0006",
+        "firmware": "V1.0",
+        "inversor": { "catalogoId": "eq-inv-weco-xt-6k", "corrienteMpptA": [ 14, 14 ], "tensionArranqueV": 120, "consumoPropioW": 50, "corrienteBateriaA": 135, "comprobacionS": 60, "notas": "14 A por MPPT y corriente de batería de la ficha XT-6/8/10K; tensión de arranque y consumo propio supuestos." },
+        "bateria": { "catalogoId": "eq-bat-weco-16k0-lv", "cantidad": 1, "reserva": 0.4, "minimo": 0.1, "cargaRedW": 0, "respaldada": 0.7 }
+      }
+    ]
   }
 ]

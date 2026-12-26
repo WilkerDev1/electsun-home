@@ -18,10 +18,6 @@ precision highp float; in vec4 e; out vec4 sal; uniform vec3 sol, bat, calle, ti
 void main(){
   float s=e.x, d=e.y, h=max(e.z,.01), t=e.w, a=abs(d);
   if(hueco>.5){ float l=smoothstep(1.3,.4,a); float o=smoothstep(0.,nace*2.,s)*smoothstep(1.,.94,t); sal=vec4(mix(vec3(.05,.12,.27),vec3(.75,.84,1.),noche),1.)*l*o*mix(.17,.20,noche); return; }
-  if(clase>.5&&clase<1.5){ // calor: se abre, tiembla y se deshace
-    float n=ru(vec2(d*.045+sin(s*.07-fase*.03)*.7+semilla, (s-fase)*.05)), m=ru(vec2(d*.02+9.,(s-fase*1.3)*.03));
-    float v=exp(-d*d/(h*h*.42))*pow(1.-t,1.6)*smoothstep(0.,.1,t)*(.25+1.1*n*m*1.7);
-    vec3 c=mix(vec3(.95,.52,.20),vec3(1.,.62,.34),noche); float k=v*fuerza*mix(.60,.55,noche); sal=vec4(c*k,k*mix(1.,.55,noche)); return; }
   float x=clamp(d/h,-1.,1.), onda=(ru(vec2((s-fase)*.012+semilla,3.))-.5)*.16, y=(x+1.)*.5+onda;
   // Cada fuente corre por su lado del cauce; donde se tocan, se mezclan un poco.
   float b=.10, k1=smoothstep(mezcla.x-b,mezcla.x+b,y)*step(.004,1.-mezcla.x), k2=smoothstep(mezcla.x+mezcla.y-b,mezcla.x+mezcla.y+b,y)*step(.004,mezcla.z);
@@ -36,7 +32,7 @@ void main(){
   float o=dentro*mix(.93,.95,noche), punta=smoothstep(0.,nace,s)*(muere>0.?smoothstep(0.,muere,s/max(t,.001)-s):1.);
   float luz=exp(-max(0.,a-h)/mix(5.,11.,noche))*(1.-dentro)*mix(.16,.42,noche)*mix(.55,1.,gordo)*smoothstep(33.,8.,a-h)*smoothstep(0.,26.,max(0.,s/max(t,.001)-s));
   float cae=exp(-max(0.,a-h)/7.)*(1.-dentro)*smoothstep(0.,h+3.,d)*(1.-noche)*.22*gordo*smoothstep(33.,8.,a-h)*smoothstep(0.,30.,max(0.,s/max(t,.001)-s-muere));
-  if(clase>1.5){ float v=(1.-smoothstep(.1,1.,t)); o*=v*.42; luz*=v*.5; cae=0.; agua=mix(agua,tierra,.35); }
+  if(clase>.5){ float v=(1.-smoothstep(.1,1.,t)); o*=v*.42; luz*=v*.5; cae=0.; agua=mix(agua,tierra,.35); }
   vec3 r=agua*o+c*luz; float al=o+luz*mix(.9,.45,noche); r+=vec3(.05,.10,.22)*cae; al+=cae; sal=vec4(r,al)*fuerza*punta; }`
 const TIERRA = `#version 300 es
 precision highp float; in vec4 e; out vec4 sal; uniform vec2 tam; uniform vec3 suelo, halo; uniform float noche, solx, brillo;${RUIDO}
@@ -143,7 +139,7 @@ export function abrirAgua(lona: HTMLCanvasElement, quieto: boolean): Agua | null
       fases.set(r.id, f)
       gl.uniform1f(agua.u('fase'), f); gl.uniform1f(agua.u('semilla'), (i * 0.37) % 5); gl.uniform3f(agua.u('mezcla'), ...r.mezcla); gl.uniform1f(agua.u('fuerza'), aparece)
       gl.uniform1f(agua.u('nace'), r.nace); gl.uniform1f(agua.u('muere'), r.muere)
-      gl.uniform1f(agua.u('clase'), r.clase === 'agua' ? 0 : r.clase === 'calor' ? 1 : 2)
+      gl.uniform1f(agua.u('clase'), r.clase === 'agua' ? 0 : 1)
       gl.drawArrays(gl.TRIANGLE_STRIP, tramos[i]!.ini, tramos[i]!.n)
     })
     if (mueve) pedir()

@@ -1,10 +1,14 @@
 /**
- * Los mandos de la consola, tocados de verdad: ratón, dedo y teclado, cada uno en su planta y a la vez.
- * Después, a solas para que la medida valga, lo que gasta la página y lo que gasta el emulador cuando nadie mira.
- *   node herramientas/recorrido.mjs [estado|mandos|gasto]        (sin nada, todo; termina con código 1 si algo falla)
+ * Los mandos de la consola, tocados de verdad: ratón, dedo (con el perfil de un teléfono) y teclado, cada uno en su planta y a la vez.
+ *   node herramientas/recorrido.mjs [mandos [raton|dedo|teclado]|estado [planta]|real|link|peso|gasto]        (sin nada, todo; termina con código 1 si algo falla)
+ * Cada parte levanta lo suyo: con otro PRUEBA_PUERTO se pueden correr dos a la vez. `gasto` va mejor a solas.
  */
+import { spawn } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
-import { detalle, dormir, emulador, mandar, navegador, pagina, preguntar, URL_ } from './comun.mjs'
+import { fileURLToPath } from 'node:url'
+import { detalle, dormir, emulador, mandar, navegador, pagina, preguntar, PUERTO, URL_ } from './comun.mjs'
+import { enlace } from './enlace.mjs'
+import { ventana } from './ventana.mjs'
 
 let mal = 0
 const di = (quien) => (que, ok, extra = '') => { if (!ok) mal++; console.log(`${ok ? '  bien' : '  MAL '} ${quien}: ${que}${extra !== '' ? ` (${extra})` : ''}`) }
@@ -13,13 +17,14 @@ const maniana = new Date(Date.now() + 86_400_000 - 4 * 3_600_000).toISOString().
 const INICIO = { fallas: [], nubes: 0.1, redPresente: true, velocidad: 1, pausado: false }
 const minutoDe = (iso) => { const d = new Date(Date.parse(iso) - 4 * 3_600_000); return d.getUTCHours() * 60 + d.getUTCMinutes() }
 const centro = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+const ficha = (p) => p.locator('dialog.hoja[open]')
 
 async function raton(nav) {
   const planta = 'casa-hibrida', ok = di('ratón')
   await mandar(planta, { ...INICIO, hora: `${maniana}T14:00:00Z` })
   const { p, ctx, malas } = await pagina(nav, 'portatil', planta)
   await dormir(1200)
-  const sol = p.locator('.astro [role=slider]'), antes = minutoDe((await detalle(planta)).hora), [x, y] = await centro(sol)
+  const sol = p.locator('.mando [role=slider]'), antes = minutoDe((await detalle(planta)).hora), [x, y] = await centro(sol)
   await p.mouse.move(x, y); await p.mouse.down()
   for (let i = 1; i <= 12; i++) { await p.mouse.move(x + i * 12, y); await dormir(16) }
   ok('la planta va detrás del sol mientras se arrastra', await hasta(async () => minutoDe((await detalle(planta)).hora) > antes + 60, 1200))
@@ -41,24 +46,43 @@ async function raton(nav) {
   await p.getByRole('button', { name: 'Pausar' }).click()
   ok('pausar', await hasta(async () => (await detalle(planta)).pausado))
   await p.getByRole('button', { name: 'Seguir' }).click()
-  await p.getByRole('radio', { name: 'Real' }).click()
+  await p.getByRole('radio', { name: 'Normal' }).click()
 
   // La falla se provoca con un clic y se lee en el cable, en una trama que pasó por el puerto.
   await mandar(planta, { nubes: 0.1, hora: `${maniana}T16:00:00Z` })
   await p.getByRole('button', { name: 'Provocar' }).click()
-  await p.getByRole('switch', { name: /Fuga a tierra/ }).click()
-  ok('la fuga para el inversor', await hasta(() => p.locator('.inversor').innerText().then((t) => t.includes('En falla') && t.includes('fuga a tierra'))))
-  const enCable = await hasta(async () => (await p.locator('.respuesta[data-mal]').count()) > 0 && !(await p.locator('.respuesta').innerText()).startsWith('Silencio'), 12_000)
-  ok('y el cable lo cuenta', enCable, `${enCable} ms, «${await p.locator('.respuesta').innerText()}»`)
-  await p.getByRole('button', { name: 'Ver cada trama' }).click()
-  await p.locator('.registros tbody tr').nth(2).hover()
-  ok('señalar un registro enciende sus bytes', (await p.locator('.bytes [data-vivo]').count()) >= 2)
-  await p.locator('.bytes [data-parte=datos]').nth(9).hover()
-  ok('señalar un byte enciende su registro', (await p.locator('.registros tr[data-vivo]').count()) === 1)
-  await p.getByRole('button', { name: 'Cerrar el cable' }).click()
-  await p.getByRole('button', { name: 'Dejar todo normal' }).click()
-  ok('dejar todo normal', await hasta(async () => { const d = await detalle(planta); return !d.fallas.length && d.mandos.nubes === null && d.red.presente && d.casa.aparatos.every((a) => a.mano === null) }))
-  await p.getByRole('radio', { name: 'Casa' }).click()
+  await p.getByRole('switch', { name: 'Fuga a tierra' }).click()
+  ok('la fuga para el inversor', await hasta(() => p.locator('.inversor').innerText().then((t) => t.includes('En falla'))))
+  await p.locator('.boton-cable').click()
+  const averia = p.locator('.lecturas li[data-mal]').first()
+  ok('y el cable lo cuenta, lo primero de la lista', await hasta(async () => (await averia.count()) > 0, 12_000), (await averia.innerText().catch(() => '')).replace(/\s+/g, ' '))
+  await averia.hover()
+  ok('señalar una lectura enciende sus bytes', await hasta(async () => (await p.locator('.bytes [data-vivo]').count()) >= 2))
+  await p.locator('.bytes [data-grupo=paneles]').first().hover()
+  ok('señalar un byte enciende su lectura', await hasta(async () => (await p.locator('.lecturas li[data-vivo]').count()) === 1))
+  await p.getByRole('radio', { name: 'Bin' }).click()
+  ok('los bytes se leen en binario', /^[01]{8}$/.test((await p.locator('.bytes code span').first().innerText()).trim()))
+  await p.getByRole('radio', { name: 'Hex' }).click()
+  await p.getByRole('button', { name: 'Congelar' }).click()
+  const quieta = async () => p.locator('.lupa').innerText(), q0 = await quieta(); await dormir(2500)
+  ok('congelada no se mueve', (await quieta()) === q0)
+  await p.locator('.lona [role=slider], .lona').first().focus(); await p.keyboard.press('ArrowLeft'); await dormir(200)
+  ok('y se vuelve atrás de una en una', (await quieta()) !== q0, `${q0.replace(/\s+/g, ' ')} → ${(await quieta()).replace(/\s+/g, ' ')}`)
+  await p.getByRole('button', { name: 'Volver al directo' }).click()
+  const antesA = (await p.locator('.panel-cable').boundingBox()).width, [jx, jy] = await centro(p.locator('.junta'))
+  await p.mouse.move(jx, jy); await p.mouse.down(); await p.mouse.move(jx - 120, jy, { steps: 6 }); await p.mouse.up(); await dormir(200)
+  const ahoraA = (await p.locator('.panel-cable').boundingBox()).width
+  ok('el panel del cable se estira hasta donde cabe la planta', ahoraA > antesA + 60 && p.viewportSize().width - ahoraA >= 899, `de ${antesA} a ${ahoraA}`)
+  await p.locator('.panel-cable').getByRole('button', { name: 'Cerrar' }).click()
+  await p.getByRole('button', { name: 'Provocar' }).click()
+  await p.getByRole('button', { name: 'Todo normal' }).click()
+  ok('todo normal', await hasta(async () => { const d = await detalle(planta); return !d.fallas.length && d.mandos.nubes === null && d.red.presente && d.casa.aparatos.every((a) => a.mano === null) }))
+  await p.keyboard.press('Escape')
+  await p.locator('.sitio').click()
+  await ficha(p).getByRole('radio', { name: /Deye/ }).click()
+  ok('cambiar de marca', await hasta(async () => (await detalle(planta)).combinacion === 'deye', 8000), (await detalle(planta)).modelo)
+  await ficha(p).getByRole('radio', { name: 'Casa' }).click()
+  await ficha(p).getByRole('radio', { name: /Huawei/ }).click()
   ok('cambiar de planta', await hasta(() => p.title().then((t) => t.includes('Casa'))))
   ok('sin errores en la página', !malas.length, malas.join(' | '))
   await ctx.close()
@@ -67,27 +91,72 @@ async function raton(nav) {
 async function dedo(nav) {
   const planta = 'casa-deye', ok = di('dedo')
   await mandar(planta, { ...INICIO, hora: `${maniana}T14:00:00Z` })
-  const { p, ctx, malas } = await pagina(nav, 'movil', planta), cdp = await ctx.newCDPSession(p)
+  const { p, ctx, malas } = await pagina(nav, 'telefono', planta), cdp = await ctx.newCDPSession(p)
   await dormir(1200)
   const toque = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
   const deslizar = async (x, y, dx, dy) => { await toque('touchStart', x, y); for (let i = 1; i <= 10; i++) { await toque('touchMove', x + (dx * i) / 10, y + (dy * i) / 10); await dormir(16) } await toque('touchEnd') }
-  const antes = minutoDe((await detalle(planta)).hora), [x, y] = await centro(p.locator('.astro [role=slider]'))
+  const antes = minutoDe((await detalle(planta)).hora), [x, y] = await centro(p.locator('.mando [role=slider]'))
   await deslizar(x, y, 70, 4); await dormir(900)
   const despues = minutoDe((await detalle(planta)).hora)
   ok('arrastrar el sol mueve la hora', despues > antes + 150, `de ${antes} a ${despues}`)
-  await deslizar(200, 640, 0, -420); await dormir(900)
-  ok('deslizar hacia arriba baja por la sala', (await p.evaluate(() => scrollY)) > 200)
-  const tele = p.locator('.aparato', { hasText: 'Televisión' }), v = await tele.getAttribute('aria-checked')
-  await tele.scrollIntoViewIfNeeded(); await dormir(300)
+
+  const alto = p.viewportSize().height, abajo = await p.evaluate(() => ({ casa: document.querySelector('.casa').getBoundingClientRect().bottom, muelle: document.querySelector('.muelle').getBoundingClientRect().top, todo: document.documentElement.scrollHeight }))
+  ok('toda la energía se ve sin deslizar', abajo.casa <= abajo.muelle + 1, `la casa acaba en ${Math.round(abajo.casa)} y los mandos empiezan en ${Math.round(abajo.muelle)}; ${(abajo.todo / alto).toFixed(2)} pantallas en total`)
+  await deslizar(200, 640, 0, -420); await dormir(1100)
+  ok('deslizar hacia arriba baja por la sala', (await p.evaluate(() => scrollY)) > 150)
+  const tapa = await p.evaluate(() => { const m = document.querySelector('.muelle').getBoundingClientRect(), u = [...document.querySelectorAll('.aparatos button')].at(-1).getBoundingClientRect(); return { ultimo: u.bottom, muelle: m.top } })
+  ok('al final, los mandos no tapan ningún aparato', tapa.ultimo <= tapa.muelle, `${Math.round(tapa.ultimo)} de ${Math.round(tapa.muelle)}`)
+  const tele = p.locator('.aparatos button', { hasText: 'Televisión' }), v = await tele.getAttribute('aria-checked')
   await tele.tap()
-  ok('tocar un aparato lo cambia', await hasta(() => tele.getAttribute('aria-checked').then((a) => a !== v)))
-  await p.locator('[data-pieza=bateria]').scrollIntoViewIfNeeded(); await p.locator('[data-pieza=bateria]').tap()
-  ok('tocar la batería la abre', await hasta(() => p.getByRole('dialog', { name: 'Batería' }).isVisible()))
-  await p.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap()
-  const chicos = await p.evaluate(() => [...document.querySelectorAll('button, [role=button], [role=radio], [role=switch], input')].map((e) => [e.getAttribute('aria-label') || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.height < 43.5 || r.width < 43.5)).map(([n, r]) => `${n} ${Math.round(r.width)}×${Math.round(r.height)}`))
+  ok('un toque cambia un aparato', await hasta(() => tele.getAttribute('aria-checked').then((a) => a !== v)))
+  await mandar(planta, { redPresente: true }); await dormir(500) // a esa hora la planta puede tener su propio apagón
+  await p.locator('.muelle').getByRole('switch', { name: 'Luz de la calle' }).tap()
+  ok('cortar la luz con el pulgar', await hasta(async () => !(await detalle(planta)).red.presente))
+  await p.locator('.muelle').getByRole('switch', { name: 'Luz de la calle' }).tap()
+
+  await p.evaluate(() => scrollTo(0, 0)); await dormir(400)
+  await p.locator('[data-pieza=bateria]').tap()
+  ok('tocar la batería la abre', await hasta(() => ficha(p).isVisible()))
+  await dormir(700)
+  const [hx, hy] = await centro(ficha(p).locator('h2'))
+  await deslizar(hx, hy, 0, 260)
+  ok('y se baja con el dedo', await hasta(async () => !(await ficha(p).count())))
+  await p.locator('.muelle .hora').tap(); await dormir(700)
+  const tira = p.locator('.tira-dia input'), b = await tira.boundingBox(), h0 = minutoDe((await detalle(planta)).hora)
+  await deslizar(b.x + b.width * 0.5, b.y + b.height / 2, b.width * 0.3, 0); await dormir(900)
+  ok('la hora se elige en la tira del día', Math.abs(minutoDe((await detalle(planta)).hora) - 0.8 * 1440) < 60, `de ${h0} a ${minutoDe((await detalle(planta)).hora)}`)
+  await p.keyboard.press('Escape'); await dormir(500)
+
+  await preguntar(planta, true)
+  await p.getByRole('button', { name: 'El cable', exact: true }).tap()
+  ok('el cable llena la pantalla', await hasta(async () => { const c = await ficha(p).boundingBox(); return c && c.width === p.viewportSize().width && c.height >= alto - 1 }))
+  await hasta(async () => (await p.locator('.lectura').count()) > 5, 12_000); await dormir(1500)
+  await p.locator('.lectura').nth(2).tap()
+  ok('tocar una lectura enciende sus bytes', await hasta(async () => (await p.locator('.bytes [data-vivo]').count()) >= 2))
+  await p.locator('.fijar').nth(4).tap()
+  ok('fijar una lectura', await hasta(async () => (await p.locator('.fijar').nth(4).getAttribute('aria-pressed')) === 'true'))
+  await p.getByRole('radio', { name: 'Mapa' }).tap()
+  ok('el mapa enseña las zonas leídas', await hasta(async () => (await p.locator('.mapa li').count()) > 1))
+  await p.getByRole('button', { name: 'Cerrar' }).tap(); await dormir(500)
+  await preguntar(planta, false)
+
+  // Los botones chicos agrandan su zona de toque por fuera de lo que se ve.
+  const chicos = await p.evaluate(() => [...document.querySelectorAll('button, [role=radio], [role=switch], input')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => { const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::before'), m = a.position === 'absolute' && a.content !== 'none' ? -parseFloat(a.top) || 0 : 0; return [e.getAttribute('aria-label') || e.textContent, r.width + m * 2, r.height + m * 2] }).filter(([, w, h]) => h < 43.5 || w < 43.5).map(([n, w, h]) => `${n} ${Math.round(w)}×${Math.round(h)}`))
   ok('todo lo que se toca mide 44 px', !chicos.length, chicos.join(', '))
   ok('nada se sale de ancho', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  ok('sin errores en la página', !malas.length, malas.join(' | '))
+
+  // El teléfono se bloquea un rato y vuelve: la conexión vieja no sirve.
+  const reloj = () => p.locator('.reloj b, .muelle .hora b').first().innerText()
+  await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  await mandar(planta, { hora: `${maniana}T20:30:00Z` }); await dormir(1500)
+  const dormida = await reloj()
+  await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  const tarda = await hasta(async () => (await reloj()) !== dormida && (await reloj()).startsWith('4:3'), 5000)
+  ok('al volver de segundo plano se pone al día sola', tarda, `${tarda} ms`)
+  await ctx.setOffline(true); await dormir(300); await ctx.setOffline(false)
+  ok('y tras perder la red', await hasta(async () => !(await p.locator('.consola[data-cortada]').count()), 9000))
+  const propias = malas.filter((m) => !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK/.test(m))
+  ok('sin errores en la página', !propias.length, propias.join(' | '))
   await ctx.close()
 }
 
@@ -96,65 +165,141 @@ async function teclado(nav) {
   await mandar(planta, { ...INICIO, hora: `${maniana}T15:00:00Z` })
   const { p, ctx, malas } = await pagina(nav, 'portatil', planta, { reducedMotion: 'reduce' })
   await dormir(1000)
-  const foco = () => p.evaluate(() => { const e = document.activeElement; return { cuerpo: e === document.body, n: e.getAttribute('aria-label') || e.textContent, p: e.dataset.pieza ?? null, r: e.getAttribute('role'), marca: getComputedStyle(e).outlineStyle !== 'none' || getComputedStyle(e).boxShadow !== 'none' } })
+  const foco = () => p.evaluate(() => { const e = document.activeElement, c = getComputedStyle(e), t = e.closest('.asa') ? getComputedStyle(e.closest('.asa'), '::before') : null, l = e.closest('.barra'); return { cuerpo: e === document.body, n: e.getAttribute('aria-label') || e.textContent, p: e.dataset.pieza ?? null, r: e.getAttribute('role'), marca: c.outlineStyle !== 'none' || (t && t.opacity !== '0') || (l && getComputedStyle(l).outlineStyle !== 'none') } })
   const vistos = []
-  for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); const f = await foco(); if (f.cuerpo) break; if (vistos.some((v) => v.n === f.n && v.r === f.r)) break; vistos.push(f) }
-  ok('con Tab se llega a todo', ['string0', 'inversor', 'calle'].every((x) => vistos.some((v) => v.p === x)) && vistos.some((v) => v.n === 'Nubes') && vistos.some((v) => v.n === 'Hora de la planta') && vistos.some((v) => v.n === 'Ver cada trama'), `${vistos.length} paradas`)
+  for (let i = 0; i < 44; i++) { await p.keyboard.press('Tab'); await dormir(20); const f = await foco(); if (f.cuerpo) break; if (vistos.some((v) => v.n === f.n && v.r === f.r)) break; vistos.push(f) }
+  ok('con Tab se llega a todo', ['string0', 'inversor', 'calle', 'link'].every((x) => vistos.some((v) => v.p === x)) && ['Nubes', 'Hora de la planta', 'El cable'].every((n) => vistos.some((v) => v.n === n)), `${vistos.length} paradas`)
   ok('y siempre se ve dónde está', vistos.every((v) => v.marca), vistos.filter((v) => !v.marca).map((v) => v.n).join(', '))
-  const sol = p.locator('.astro [role=slider]'), antes = minutoDe((await detalle(planta)).hora)
+  const sol = p.locator('.mando [role=slider]'), antes = minutoDe((await detalle(planta)).hora)
   await sol.focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('PageUp'); await dormir(900)
   const despues = minutoDe((await detalle(planta)).hora)
   ok('las flechas mueven la hora', Math.abs(despues - antes - 90) <= 1, `de ${antes} a ${despues}`)
   const inversor = p.locator('[data-pieza=inversor]')
   await inversor.focus(); await p.keyboard.press('Enter')
-  ok('Intro abre el inversor', await hasta(() => p.getByRole('dialog', { name: 'Inversor' }).isVisible()))
+  ok('Intro abre el inversor', await hasta(() => ficha(p).isVisible()))
   await p.keyboard.press('Escape')
   ok('Esc lo cierra y devuelve el foco', await hasta(async () => (await foco()).p === 'inversor'))
   await p.locator('.cuchilla').focus(); await p.keyboard.press('Space')
   ok('la barra corta la luz', await hasta(async () => !(await detalle(planta)).red.presente))
   await p.keyboard.press('Space')
+  await p.locator('.sitio').focus(); await p.keyboard.press('Enter'); await dormir(300)
+  ok('el selector atrapa el foco', await p.evaluate(() => document.activeElement.closest('dialog') !== null))
+  await p.keyboard.press('Escape')
   // Movimiento reducido: el agua está quieta y por el cable no corre nada.
-  await dormir(1500)
-  const cuadros = await p.evaluate(() => new Promise((ok) => { let n = 0; const f = HTMLCanvasElement.prototype.getContext, gl = document.querySelector('.sala canvas').getContext('webgl2'), d = gl.drawArrays.bind(gl); gl.drawArrays = (...a) => { n++; d(...a) }; setTimeout(() => ok(n), 1500); void f }))
+  await preguntar(planta, true); await dormir(1500)
+  const cuadros = await p.evaluate(() => new Promise((ok) => { let n = 0; const gl = document.querySelector('.sala canvas').getContext('webgl2'), d = gl.drawArrays.bind(gl); gl.drawArrays = (...a) => { n++; d(...a) }; setTimeout(() => ok(n), 1500) }))
   ok('con movimiento reducido el agua no corre', cuadros < 60, `${cuadros} dibujos en 1.5 s`)
-  ok('ni pasan luces por el cable', (await p.locator('.hilo i').count()) === 0)
+  ok('ni pasan luces por el cable', (await p.locator('.hilo-datos circle').count()) === 0)
+  await preguntar(planta, false)
   ok('sin errores en la página', !malas.length, malas.join(' | '))
   await ctx.close()
 }
 
-/** Un solo estado en la tarjeta, la ficha y la trama; nada cortado ni encima de otra cosa, en cada tamaño, de día y de noche. */
+/** Un solo estado en la tarjeta, la ficha y la trama; nada cortado ni fuera de su tarjeta, en cada tamaño, de día y de noche. */
 const cortados = (p) => p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => {
-  if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length || e.closest('[aria-hidden=true], style, script')) return false
+  if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length || e.closest('.solo-voz, .ruedas, .barra-chica, .frase:not([data-tono=aviso], [data-tono=urgente]), .barra, style, script')) return false
   const c = getComputedStyle(e), r = document.createRange(); r.selectNodeContents(e)
-  const letra = r.getBoundingClientRect(), caja = e.closest('.vidrio')?.getBoundingClientRect()
-  return /(…|\.\.\.)$/.test(e.textContent.trim()) || (c.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || letra.right > innerWidth + 1 || (caja && (letra.right > caja.right + 1 || letra.bottom > caja.bottom + 1))
-}).map((e) => e.textContent.trim().slice(0, 40)))
-async function estados(nav) {
+  const letra = r.getBoundingClientRect(), caja = e.closest('.pieza, .aparatos button, .muelle button, .sitio, .bt')?.getBoundingClientRect()
+  return /(…|\.\.\.)$/.test(e.textContent.trim()) || (c.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || letra.right > innerWidth + 1 || (caja && (letra.left < caja.left - 1 || letra.right > caja.right + 1 || letra.bottom > caja.bottom + 1))
+}).map((e) => `${e.textContent.trim().slice(0, 40)} [${e.closest('.pieza, .aparatos button, .muelle button, .sitio, .bt')?.className}]`))
+async function estados(nav, cual) {
   const ok = di('estado')
-  for (const [planta, cuando, x] of [['casa-hibrida', 'de día', '15:20'], ['casa-hibrida', 'en reposo', '08:40'], ['casa-deye', 'de noche', '08:40'], ['casa-inyeccion', 'de día', '16:30'], ['casa-inyeccion', 'dormida', '02:10']]) {
+  for (const [planta, cuando, x] of [['casa-hibrida', 'de día', '15:20'], ['casa-hibrida', 'en reposo', '08:40'], ['casa-deye', 'de noche', '08:40'], ['casa-inyeccion', 'de día', '16:30'], ['casa-inyeccion', 'dormida', '02:10']].filter(([pl]) => !cual || pl === cual)) {
     await mandar(planta, { ...INICIO, hora: `${maniana}T${x}:00Z` }); await preguntar(planta, true)
-    await Promise.all(['portatil', 'tableta', 'movil', 'acostado'].map(async (t) => {
+    await Promise.all(['portatil', 'tableta', 'pie', 'movil', 'chico', 'acostado'].map(async (t) => {
       const { p, ctx, malas } = await pagina(nav, t, planta), donde = `${planta} ${cuando}, ${t}`
       await dormir(1500)
       const malos = await cortados(p)
       ok(`${donde}: nada cortado`, !malos.length, malos.join(' | '))
-      // Si algo se sale, el móvil ensancha la página entera y la barra de abajo queda fuera.
-      const barra = await p.locator('.cable').boundingBox(), v = p.viewportSize()
-      ok(`${donde}: cabe a lo ancho`, barra.x >= 0 && barra.x + barra.width <= v.width && barra.y + barra.height <= v.height && (await p.evaluate(() => innerWidth)) === v.width, `barra hasta ${Math.round(barra.x + barra.width)} de ${v.width}`)
-      const tarjeta = (await p.locator('.inversor [data-estado]').innerText()).trim()
-      await p.locator('[data-pieza=inversor]').click()
-      const ficha = (await p.getByRole('dialog', { name: 'Inversor' }).innerText()).replace(/\s+/g, ' ')
+      ok(`${donde}: cabe a lo ancho`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && (await p.evaluate(() => innerWidth)) === p.viewportSize().width)
+      const tarjeta = (await p.locator('.inversor .palabra, .inversor [data-estado]').first().innerText()).trim()
+      await p.locator('[data-pieza=inversor]').click(); await ficha(p).waitFor(); await dormir(400)
+      let dice = ''
+      await hasta(async () => (dice = (await ficha(p).innerText()).replace(/\s+/g, ' ')).includes(tarjeta), 2500)
       await p.keyboard.press('Escape'); await dormir(400)
-      await p.locator('.abrir').click()
-      const fila = p.locator('.registros tr[data-clave="inversor.estado"] td').last()
+      await p.getByRole('button', { name: 'El cable', exact: true }).click()
+      const fila = p.locator('.lecturas li[data-clave="inversor.estado"] .lectura > b')
       if (tarjeta !== 'Dormido') await fila.waitFor({ timeout: 15_000 }).catch(() => {})
       const cable = (await fila.count()) ? (await fila.innerText()).trim() : 'no salió'
-      ok(`${donde}: un solo estado`, ficha.includes(`Estado ${tarjeta}`) && (cable === tarjeta || (tarjeta === 'Dormido' && cable === 'no salió')), `«${tarjeta}», cable «${cable}»`)
+      ok(`${donde}: un solo estado`, dice.includes(tarjeta) && (cable === tarjeta || (tarjeta === 'Dormido' && cable === 'no salió')), `«${tarjeta}», cable «${cable}», ficha «${dice.slice(0, 60)}»`)
       ok(`${donde}: sin errores`, !malas.length, malas.join(' | '))
       await ctx.close()
     }))
     await preguntar(planta, false)
   }
+}
+
+/** La planta «Real», con una ventana de mentira: cada momento se ve, y no hay nada que toque el inversor. */
+async function real(nav, falsa) {
+  const ok = di('real'), { p, ctx, malas } = await pagina(nav, 'telefono', 'real'), pone = async (f, ms = 500) => { falsa.poner(f); await dormir(ms) }
+  const titulo = () => p.locator('.fase b').innerText()
+  for (const [f, t] of [['sin_adaptador', 'Falta el adaptador'], ['oyendo', 'Oyendo el cable'], ['cable_ocupado', 'Cable ocupado'], ['no_contesta', 'Nadie contesta'], ['desconocido', 'No sé qué equipo es'], ['dormido', 'Dormido hasta que salga el sol']]) { await pone(f); ok(`${f}: se dice y nada se inventa`, (await titulo()) === t && (await p.locator('.pieza:not(.link):not([data-espera])').count()) === 0) }
+  await pone('buscando', 8500)
+  ok('buscando: las velocidades salen de lo que pregunta', (await p.locator('.dial li').allInnerTexts()).join() === '9600,19200,115200')
+  await pone('leyendo', 1500)
+  ok('al reconocerlo aparece su marca y se encienden las tarjetas', (await p.locator('.sitio').innerText()).includes('Luxpower') && !(await p.locator('.pieza[data-espera]').count()) && (await p.locator('.string').count()) === 2)
+  ok('lo que solo está documentado va marcado', (await p.locator('.sala .dudoso').count()) >= 5)
+  ok('no hay ningún mando', !(await p.locator('[role=switch], input, .cuchilla, .provoca, .mando').count()) && (await p.getByText('Solo lectura').isVisible()))
+  await p.locator('.link').tap(); await dormir(500)
+  ok('ni en la ficha del Link', !(await ficha(p).locator('[role=switch], input').count()) && /electsun-rs485/.test(await ficha(p).innerText()) && !(await p.getByText('Leer desde aquí').count()))
+  await p.keyboard.press('Escape')
+  await pone('viejo')
+  ok('lo viejo se ve viejo, con su edad', (await p.locator('.pieza[data-vieja]').count()) >= 5 && (await p.locator('.bateria').innerText()).includes('14 min'))
+  for (const [ruta, o] of [['', { method: 'POST', body: '{"redPresente":false}' }], ['/lector', { method: 'POST', body: '{"activo":true}' }]]) { const r = await fetch(`${URL_}/plantas/real${ruta}`, o); ok(`la API no deja tocarla (POST ${ruta || '/'})`, r.status === 405, r.status) }
+  ok('sin errores en la página', !malas.length, malas.join(' | '))
+  await ctx.close()
+}
+
+/** Un Electsun Link de verdad leyendo la villa: lo que se le hace desde la consola le pasa a él. */
+async function conLink(nav, en) {
+  const planta = 'casa-hibrida', ok = di('link'), visto = async () => (await fetch(`${en.ventana(0)}/estado`)).json()
+  await mandar(planta, { ...INICIO, hora: `${maniana}T15:00:00Z` })
+  const { p, ctx, malas } = await pagina(nav, 'telefono', planta)
+  const tarjeta = () => p.locator('.link').innerText()
+  ok('la tarjeta dice lo que hace', await hasta(async () => (await tarjeta()).includes('Leyendo'), 15_000), (await tarjeta()).trim())
+  await p.locator('.link').tap(); await ficha(p).waitFor()
+  const dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' '), losa = (n) => ficha(p).getByRole('switch', { name: n })
+  ok('la ficha, qué inversor reconoció', await hasta(async () => /Reconocido Luxpower/.test(await dice()) && /Servidor Conectado/.test(await dice())), (await dice()).slice(-260))
+  await losa('Sin internet').tap()
+  ok('sin internet, el Link guarda lo suyo', await hasta(async () => /Servidor Sin conexión/.test(await dice()) && (await visto()).servidor.enCola > 0, 20_000), `${(await visto()).servidor.enCola} en cola`)
+  const antes = en.recibidas.length
+  await losa('Sin internet').tap()
+  ok('y al volver lo manda', await hasta(async () => { const { servidor: s } = await visto(); return s.conectado && s.enCola === 0 && en.recibidas.length > antes }, 25_000), `${en.recibidas.length - antes} mensajes`)
+  await losa('Cable suelto').tap()
+  ok('el cable suelto se dice en la ficha', await hasta(async () => (await dice()).includes('Cable suelto Concepto')))
+  await dormir(3000); await losa('Cable suelto').tap()
+  const { buenas } = (await visto()).vueltas
+  ok('y al enchufarlo vuelve a leer', await hasta(async () => (await visto()).vueltas.buenas > buenas, 25_000))
+  await p.keyboard.press('Escape'); await dormir(500)
+  await p.locator('.sitio').tap(); await ficha(p).getByRole('radio', { name: /Deye/ }).tap()
+  const tarda = await hasta(async () => (await visto()).equipo?.marca === 'Deye', 60_000)
+  ok('al cambiar el inversor, lo reconoce solo', tarda, `${(tarda / 1000).toFixed(0)} s`)
+  ok('sin errores en la página', !malas.length, malas.join(' | '))
+  await ctx.close()
+}
+
+/** Lo que se baja un teléfono la primera vez, por el mismo paso que usa el dueño. */
+async function peso(nav) {
+  const ok = di('peso'), paso = spawn(process.execPath, ['scripts/consola-tailscale.ts', String(PUERTO)], { cwd: fileURLToPath(new URL('../../../', import.meta.url)), env: { ...process.env, EMULADOR_PUERTO: String(PUERTO) }, stdio: ['ignore', 'pipe', 'pipe'] })
+  let dijo = ''
+  for (const s of [paso.stdout, paso.stderr]) s.on('data', (d) => (dijo += d))
+  try {
+    await hasta(() => /https?:\/\/\S+/.test(dijo) || paso.exitCode !== null, 8000)
+    const url = /(https?:\/\/[^\s/]+)/.exec(dijo)?.[1]
+    if (!url) return ok('el paso de Tailscale abre', false, dijo.trim().split('\n').slice(-2).join(' '))
+    const { p, ctx, malas } = await pagina(nav, 'telefono', 'casa-hibrida', { url }), cdp = await ctx.newCDPSession(p)
+    let bajado = 0; const por = {}
+    await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
+    const tipo = new Map()
+    cdp.on('Network.responseReceived', (e) => tipo.set(e.requestId, e.type)); cdp.on('Network.loadingFinished', (e) => { bajado += e.encodedDataLength; const t = tipo.get(e.requestId) ?? '?'; por[t] = (por[t] ?? 0) + e.encodedDataLength })
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 90, downloadThroughput: 4e6 / 8, uploadThroughput: 2e6 / 8 })
+    const t0 = performance.now(); await p.reload(); await p.waitForSelector('.sala'); const sale = performance.now() - t0; await dormir(6000)
+    ok('la consola abre por el paso de Tailscale', await p.locator('.sala').isVisible(), `con 4 Mb/s y 90 ms se ve en ${(sale / 1000).toFixed(1)} s`)
+    ok('primera carga', bajado < 3_000_000, `${(bajado / 1000).toFixed(0)} KB: ${Object.entries(por).map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}`).join(', ')}`)
+    ok('sin página segura también se copia', await p.evaluate(() => !isSecureContext), 'http')
+    ok('sin errores en la página', !malas.length, malas.join(' | '))
+    await ctx.close()
+  } finally { paso.kill('SIGTERM') }
 }
 
 /** Milisegundos de procesador de todos los hilos, con precisión de nanosegundos. */
@@ -183,19 +328,23 @@ async function gasto(nav, e) {
   await ctx.close()
 }
 
-const parte = process.argv[2], toca = (x) => !parte || parte === x, e = await emulador(), nav = await navegador()
+const parte = process.argv[2], toca = (x) => !parte || parte === x, falsa = toca('real') ? await ventana(PUERTO + 2) : null, en = toca('link') ? await enlace() : null
+const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}` }), ...en?.env }), nav = await navegador()
 try {
   await fetch(URL_).then((r) => r.text()) // que esté montada antes de medir nada
-  if (toca('estado')) await estados(nav)
   if (toca('mandos')) {
     await preguntar('casa-hibrida', true)
-    const r = await Promise.allSettled([raton(nav), dedo(nav), teclado(nav)])
+    const r = await Promise.allSettled([raton, dedo, teclado].filter((f) => !process.argv[3] || f.name === process.argv[3]).map((f) => f(nav)))
     for (const x of r) if (x.status === 'rejected') { mal++; console.log(`  MAL  ${x.reason.message.split('\n').slice(0, 4).join(' ')}`) }
     await preguntar('casa-hibrida', false)
   }
+  if (toca('estado')) await estados(nav, process.argv[3])
+  if (toca('real')) await real(nav, falsa)
+  if (en) { const l = await en.link(e, 0); try { await conLink(nav, en) } finally { await l.cerrar() } }
+  if (toca('peso')) await peso(nav)
   if (toca('gasto')) await gasto(nav, e)
   const { memoriaMb, plantas } = await (await fetch(`${URL_}/estado`)).json(), escrituras = Object.values(plantas).reduce((s, c) => s + c.escrituras, 0)
   di('emulador')('nadie ha intentado escribir', escrituras === 0, `${memoriaMb} MB`)
-} catch (x) { mal++; console.error(x) } finally { await nav.close(); await e.cerrar() }
+} catch (x) { mal++; console.error(x) } finally { await nav.close(); await e.cerrar(); en?.cerrar(); falsa?.cerrar() }
 console.log(mal ? `${mal} por arreglar` : 'Todo bien')
 process.exit(mal ? 1 : 0)

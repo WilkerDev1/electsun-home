@@ -1,6 +1,7 @@
 import { type Cifra, potencia } from '@/formato'
-import type { Detalle } from './datos'
+import type { Detalle, Entrada } from './datos'
 import { QUIETO_W } from './estado'
+import type { NombreSigno } from './ui/signos'
 
 type String_ = Detalle['strings'][number]
 type Motivo = String_['perdidas'][number]['motivo']
@@ -36,12 +37,15 @@ export function porque(s: String_, d: Detalle): string {
   return f > 0.82 ? 'Le da de frente' : f > 0.45 ? 'Le da de lado' : f > 0.12 ? 'Casi de canto' : 'El sol está detrás'
 }
 
-export const FALLAS: Record<Falla, { nombre: string; detalle: string }> = {
-  string_caido: { nombre: 'Soltar un string', detalle: 'Como un conector flojo en el techo' },
-  panel_sucio: { nombre: 'Ensuciar los paneles', detalle: 'Un año sin lavarlos' },
-  aislamiento: { nombre: 'Fuga a tierra', detalle: 'El inversor se para por seguridad' },
-  sobretemperatura: { nombre: 'Recalentar el inversor', detalle: 'Al calentarse, da menos' },
-  bms_sin_comunicacion: { nombre: 'Callar la batería', detalle: 'El inversor deja de usarla' },
+/** Lo que le está quitando energía a un string, si es algo más que la hora. */
+export const pega = (s: String_, d: Detalle): string | null => { const p = porque(s, d); return /^(De noche|Luz de nubes|Le da|Casi|El sol)/.test(p) ? null : p }
+
+export const FALLAS: Record<Falla, { nombre: string; detalle: string; signo: NombreSigno }> = {
+  string_caido: { nombre: 'String suelto', detalle: 'Como un conector flojo en el techo', signo: 'suelta' },
+  panel_sucio: { nombre: 'Polvo', detalle: 'Un año sin lavarlos', signo: 'polvo' },
+  aislamiento: { nombre: 'Fuga a tierra', detalle: 'El inversor se para por seguridad', signo: 'fuga' },
+  sobretemperatura: { nombre: 'Calor', detalle: 'Al calentarse, da menos', signo: 'calor' },
+  bms_sin_comunicacion: { nombre: 'Batería muda', detalle: 'El inversor deja de usarla', signo: 'muda' },
 }
 export const ORDEN_FALLAS = Object.keys(FALLAS) as Falla[]
 
@@ -51,5 +55,17 @@ export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? ''
 /** Lo que hace la batería y, si se mueve, cuánto. */
 export const bateriaAhora = (d: Detalle) => { const que = haceBateria(d); return que === 'dando luz' || que === 'cargando' ? `${que}, ${di(vatios(d.bateria!.potencia))}` : que }
 
+/** Lo que se ha provocado a propósito, sin contar el cielo ni los aparatos, que tienen su propio mando. */
+export const averias = (d: Detalle) => d.fallas.length + (d.puerto?.suelto ? 1 : 0) + (d.internet?.cortado ? 1 : 0)
 /** ¿Hay algo que devolver a la normalidad? */
-export const tocada = (d: Detalle) => d.mandos.redCortada || d.mandos.nubes !== null || d.fallas.length > 0 || d.casa.aparatos.some((a) => a.mano !== null)
+export const tocada = (d: Detalle) => d.mandos.redCortada || d.mandos.nubes !== null || d.fallas.length > 0 || d.casa.aparatos.some((a) => a.mano !== null) || !!d.puerto?.suelto || !!d.internet?.cortado
+
+export type { Cifra }
+/** Todo lo puesto a mano vuelve a su costumbre; la hora se queda donde está. */
+export const normalidad = (d: Detalle): Entrada => ({
+  fallas: [], nubes: null, ...(d.mandos.redCortada ? { redPresente: true } : {}), ...(d.internet?.cortado ? { internet: true } : {}),
+  ...(d.puerto && (d.puerto.suelto || d.puerto.ruido > 0 || d.puerto.perdidas > 0) ? { cable: { suelto: false, ruido: 0, perdidas: 0 } } : {}),
+  aparatos: Object.fromEntries(d.casa.aparatos.filter((a) => a.mano !== null).map((a) => [a.clave, null])),
+})
+/** Hace cuánto, en lo que cabe en una tarjeta. */
+export const haceTanto = (iso: string, ahora = Date.now()): string => { const s = Math.max(0, Math.round((ahora - Date.parse(iso)) / 1000)); return s < 2 ? 'ahora' : s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} d` }

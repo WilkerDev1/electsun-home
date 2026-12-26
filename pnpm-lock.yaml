@@ -353,9 +353,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tokens
     devDependencies:
-      '@babel/core':
-        specifier: ^7.29.0
-        version: 7.29.21(supports-color@8.1.1)
       '@electsun/perfiles':
         specifier: workspace:*
         version: link:../../packages/profiles

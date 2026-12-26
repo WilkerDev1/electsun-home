@@ -1,16 +1,19 @@
 # Consola del emulador
 
-La sala de máquinas de las plantas emuladas: arriba la casa y su cielo, debajo la energía corriendo entre paneles, inversor, batería, calle y aparatos, y al fondo el cable con cada trama Modbus. La sirve el propio emulador; cómo se abre está en `apps/emulador/README.md`.
+La sala de máquinas de las plantas emuladas: arriba la casa y su cielo, debajo la energía corriendo entre paneles, inversor, batería, calle y aparatos, y aparte el cable con cada trama. La planta «Real» enseña lo mismo de un inversor de verdad, sin ningún mando. La sirve el propio emulador; cómo se abre está en `apps/emulador/README.md`.
 
-- El cielo, la casa 3D, el tema, los iconos y las piezas son los de `apps/app/src`, importados con `@/`. Aquí no hay copias. `src/reloj.tsx` pone la hora de la planta donde la app tiene su reloj.
+- La casa y su cielo son los de `apps/app/src`, importados con `@/`. Al montar, `vite.config.ts` cambia React Native por las piezas mínimas de `src/base`: la consola pesa la quinta parte y no carga nada que no use. `src/reloj.tsx` pone la hora de la planta donde la app tiene su reloj.
+- Los colores, formas y muelles salen de `docs/rediseno/tokens.ts`; las fotos de los equipos, de `packages/escenas/salida/equipos`, según su manifiesto. Si falta una foto, sale la genérica o un dibujo.
+- `src/planta` son los mandos, el selector y las fichas; `src/equipos`, cada equipo con su luz, su pantalla y su carga; `src/real`, la planta «Real».
 - `src/sala`: `corrientes.ts` reparte lo que mide el modelo, `plano.ts` dice dónde va cada pieza, `rios.ts` traza los cauces y `agua.ts` los dibuja en WebGL. Dentro de un instante, el grosor es proporcional a la potencia.
-- `src/bus`: lee las tramas que pasaron por el puerto con el descifrador del Link (`packages/modbus`) y el perfil del inversor.
+- `src/bus`: lee las tramas que pasaron por el puerto con el descifrador del Link (`packages/modbus`) y el perfil del inversor. Lo que ningún equipo real ha confirmado lleva un subrayado de puntos.
+- Las rutas son relativas y no hace falta una página segura: se usa también desde el teléfono con `scripts/consola-tailscale.ts`.
 - En pausa, oculta o con movimiento reducido no corre ninguna animación.
 
 ```
 pnpm --filter @electsun/consola test
-pnpm --filter @electsun/consola recorrido             # un solo estado en cada tamaño, mandos y gasto; por partes: estado, mandos o gasto
+pnpm --filter @electsun/consola recorrido             # todo; por partes: mandos [raton|dedo|teclado], estado [planta], real, link, peso o gasto
 pnpm --filter @electsun/consola capturas [filtro] [salida]
 ```
 
-Las herramientas arrancan su propio emulador en el 8191 (`PRUEBA_PUERTO`) y no tocan los datos de `pnpm demo`.
+Las herramientas arrancan su propio emulador en el 8191 (`PRUEBA_PUERTO`) y no tocan los datos de `pnpm demo`. `ventana.mjs` finge la ventana del Link para ver cada momento de la planta «Real» sin inversor; `enlace.mjs` conecta el Link de verdad a una planta emulada.

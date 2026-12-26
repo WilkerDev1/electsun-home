@@ -1,55 +1,76 @@
 /**
  * Capturas de la consola con un emulador propio: node herramientas/capturas.mjs [filtro] [salida]
- * Cada caso deja la planta como hace falta por la misma API que usan los mandos.
+ * Cada caso deja la planta como hace falta por la misma API que usan los mandos. La planta «Real» sale de una ventana de mentira.
  */
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dormir, emulador, mandar, navegador, pagina, preguntar } from './comun.mjs'
+import { dormir, emulador, mandar, navegador, pagina, preguntar, PUERTO } from './comun.mjs'
+import { enlace } from './enlace.mjs'
+import { ventana } from './ventana.mjs'
 
 const filtro = new RegExp(process.argv[2] ?? '.'), salida = process.argv[3] ?? `${homedir()}/Proyectos/electsun-home-material/capturas/consola`
-const dia = new Date(Date.now() + 86_400_000 - 4 * 3_600_000).toISOString().slice(0, 10), a = (h) => `${dia}T${h}:00-04:00`.replace(/-04:00$/, '') // mañana, hora de Santo Domingo
-const ts = (h) => new Date(Date.parse(`${a(h)}Z`) + 4 * 3_600_000).toISOString()
-const LIMPIO = { fallas: [], nubes: 0.1, redPresente: true, pausado: false, velocidad: 1, aparatos: Object.fromEntries(['siempre', 'nevera', 'aires', 'bomba', 'cocina', 'calentador', 'plancha', 'lavadora', 'television', 'luces', 'abanicos'].map((k) => [k, null])) }
+const maniana = new Date(Date.now() + 86_400_000 - 4 * 3_600_000).toISOString().slice(0, 10), a = (h) => new Date(Date.parse(`${maniana}T${h}:00Z`) + 4 * 3_600_000).toISOString() // hora de Santo Domingo
+const LIMPIO = { fallas: [], nubes: 0.1, redPresente: true, pausado: false, velocidad: 1, internet: true, cable: { suelto: false }, aparatos: Object.fromEntries(['siempre', 'nevera', 'aires', 'bomba', 'cocina', 'calentador', 'plancha', 'lavadora', 'television', 'luces', 'abanicos'].map((k) => [k, null])) }
+const V = 'casa-hibrida', C = 'casa-inyeccion', F = 'casa-deye'
+/** Momento: planta y lo que se le pide, en orden. */
 const MOMENTOS = {
-  dia: ['casa-hibrida', { hora: ts('11:20') }], tarde: ['casa-hibrida', { hora: ts('17:52') }], noche: ['casa-hibrida', { hora: ts('21:40') }],
-  reposo: ['casa-hibrida', { hora: ts('04:40') }], dormido: ['casa-inyeccion', { hora: ts('22:10') }],
-  apagon: ['casa-hibrida', { hora: ts('20:15') }, { redPresente: false }], falla: ['casa-hibrida', { hora: ts('10:40') }, { fallas: ['string_caido', 'panel_sucio'] }], nublado: ['casa-deye', { hora: ts('14:10'), nubes: 0.85 }],
-  inyeccion: ['casa-inyeccion', { hora: ts('12:30') }], oscuras: ['casa-inyeccion', { hora: ts('13:00') }, { redPresente: false }], fuga: ['casa-deye', { hora: ts('12:00') }, { fallas: ['aislamiento'] }],
+  dia: [V, { hora: a('11:20') }], tarde: [V, { hora: a('17:52') }], noche: [V, { hora: a('21:40') }],
+  apagon: [V, { hora: a('20:15') }, { redPresente: false }], falla: [V, { hora: a('10:40') }, { fallas: ['string_caido', 'panel_sucio'] }],
+  nublado: [F, { hora: a('14:10'), nubes: 0.85 }], fuga: [F, { hora: a('12:00') }, { fallas: ['aislamiento'] }],
+  casa: [C, { hora: a('12:30') }], dormida: [C, { hora: a('22:10') }], suelto: [V, { hora: a('13:10') }, { cable: { suelto: true }, internet: false }],
 }
-const casos = []
-for (const t of ['portatil', 'monitor', 'tableta', 'pie', 'movil', 'acostado']) for (const m of Object.keys(MOMENTOS)) casos.push({ nombre: `${m}-${t}`, t, m })
-const tocar = (s) => async (p) => { await p.locator(s).click(); await dormir(1300) }
-for (const t of ['portatil', 'movil', 'tableta', 'acostado']) {
-  casos.push({ nombre: `ficha-string-${t}`, t, m: 'tarde', antes: tocar('[data-pieza=string2]') }, { nombre: `ficha-string-dia-${t}`, t, m: 'falla', antes: tocar('[data-pieza=string0]') }, { nombre: `ficha-inversor-${t}`, t, m: 'dia', antes: tocar('[data-pieza=inversor]') }, { nombre: `ficha-bateria-${t}`, t, m: 'noche', antes: tocar('[data-pieza=bateria]') },
-    { nombre: `ficha-calle-${t}`, t, m: 'apagon', antes: tocar('[data-pieza=calle]') }, { nombre: `provocar-${t}`, t, m: 'dia', antes: tocar('.redondo.ancho') },
-    { nombre: `cable-${t}`, t, m: 'dia', bus: true, antes: tocar('.abrir') }, { nombre: `cable-noche-${t}`, t, m: 'fuga', bus: true, antes: tocar('.abrir') })
+for (const [planta, marcas] of [[V, ['luxpower', 'deye', 'weco']], [C, ['luxpower', 'deye', 'solis']], [F, ['deye', 'luxpower', 'weco']]]) for (const m of marcas) MOMENTOS[`combo-${planta.slice(5)}-${m}`] = [planta, { combinacion: m }, { hora: a('11:20') }]
+const FABRICA = { [V]: 'luxpower-hinaess', [C]: 'huawei', [F]: 'deye-hinaess' }
+
+const casos = [], caso = (nombre, t, m, o = {}) => casos.push({ nombre, t, m, ...o })
+for (const t of ['movil', 'portatil']) for (const m of Object.keys(MOMENTOS)) caso(`${m}-${t}`, t, m)
+for (const t of ['chico', 'grande', 'acostado', 'pie', 'tableta', 'monitor']) for (const m of ['dia', 'noche']) caso(`${m}-${t}`, t, m)
+const boton = (name) => async (p) => { await p.getByRole('button', { name, exact: true }).click(); await dormir(1300) }, pieza = (x) => async (p) => { await p.locator(`[data-pieza=${x}]`).click(); await dormir(1300) }
+const cable = async (p) => { await boton('El cable')(p); await dormir(6500) }, abajo = (y) => async (p) => { await p.evaluate((y) => scrollTo(0, y), y); await dormir(900) }
+for (const t of ['movil', 'portatil', 'acostado']) {
+  for (const [x, m] of [['string0', 'dia'], ['inversor', 'dia'], ['bateria', 'noche'], ['calle', 'apagon'], ['link', 'dia']]) caso(`ficha-${x}-${t}`, t, m, { antes: pieza(x) })
+  caso(`ficha-bateria-dia-${t}`, t, 'tarde', { antes: pieza('bateria') }); caso(`ficha-link-suelto-${t}`, t, 'suelto', { antes: pieza('link') })
+  caso(`elegir-${t}`, t, 'dia', { antes: async (p) => { await p.locator('.sitio').click(); await dormir(1500) } })
+  caso(`elegir-casa-${t}`, t, 'casa', { antes: async (p) => { await p.locator('.sitio').click(); await dormir(1500) } }); caso(`elegir-finca-${t}`, t, 'fuga', { antes: async (p) => { await p.locator('.sitio').click(); await dormir(1500) } })
+  caso(`ficha-bateria-rack-${t}`, t, 'combo-inyeccion-luxpower', { antes: pieza('bateria') })
+  caso(`provocar-${t}`, t, 'falla', { antes: async (p) => { await p.getByRole('button', { name: /^Provocar/ }).click(); await dormir(1300) } })
+  caso(`cable-${t}`, t, 'dia', { antes: cable }); caso(`cable-noche-${t}`, t, 'noche', { antes: cable })
+  if (t === 'movil') caso(`cable-mapa-${t}`, t, 'dia', { antes: async (p) => { await cable(p); await p.getByRole('radio', { name: 'Mapa' }).click(); await dormir(900) } })
 }
-for (const [t, letra] of [['movil', 130], ['movil', 200], ['portatil', 130], ['portatil', 200], ['chico', 100]]) casos.push({ nombre: `letra-${letra}-${t}`, t, m: 'dia', letra })
-for (const t of ['tableta', 'movil', 'acostado']) for (const m of ['dia', 'reposo']) casos.push({ nombre: `entera-${m}-${t}`, t, m, entera: true })
-casos.push({ nombre: 'sala-movil', t: 'movil', m: 'dia', antes: async (p) => { await p.evaluate(() => scrollTo(0, 420)); await dormir(700) } }, { nombre: 'sala-abajo-movil', t: 'movil', m: 'noche', antes: async (p) => { await p.evaluate(() => scrollTo(0, 9999)); await dormir(700) } })
+for (const m of ['dia', 'noche']) caso(`bajando-${m}-movil`, 'movil', m, { antes: abajo(260) }), caso(`entera-${m}-movil`, 'movil', m, { entera: true })
+caso('hora-movil', 'movil', 'dia', { antes: async (p) => { await p.locator('.muelle .hora').click(); await dormir(1300) } })
+for (const [t, letra] of [['movil', 130], ['movil', 200], ['portatil', 130], ['portatil', 200]]) caso(`letra-${letra}-${t}`, t, 'dia', { letra, entera: true }), caso(`letra-${letra}-ficha-${t}`, t, 'dia', { letra, antes: pieza('inversor') }), caso(`letra-${letra}-cable-${t}`, t, 'dia', { letra, antes: cable })
+const REAL = ['sin_adaptador', 'oyendo', 'cable_ocupado', 'buscando', 'no_contesta', 'desconocido', 'leyendo', 'dormido', 'viejo']
 
 mkdirSync(salida, { recursive: true })
-const e = await emulador(), nav = await navegador()
-// Cada momento se prepara una vez y se mira a la vez en todas las pantallas que lo piden, de cuatro en cuatro.
+const falsa = await ventana(PUERTO + 2), en = await enlace(), e = await emulador({ LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, ...en.env }), nav = await navegador()
+async function foto(c, planta, antes) {
+  const { p, ctx, malas } = await pagina(nav, c.t, planta, { letra: c.letra && c.letra / 100 })
+  await dormir(2600)
+  await antes?.(p).catch((x) => malas.push(x.message.slice(0, 200)))
+  await p.screenshot({ path: `${salida}/${c.nombre}.png`, fullPage: c.entera })
+  console.log(c.nombre, malas.length ? `\n   ${[...new Set(malas)].join('\n   ')}` : 'ok')
+  await ctx.close()
+}
+const link = await en.link(e, 0) // el de verdad, leyendo la villa por su pseudoterminal
+// Cada momento se prepara una vez y se mira a la vez en todas las pantallas que lo piden, de tres en tres.
 try {
-  const pedidos = casos.filter((x) => filtro.test(x.nombre))
-  for (const m of Object.keys(MOMENTOS)) {
-    const [planta, uno, dos] = MOMENTOS[m], suyos = pedidos.filter((c) => c.m === m)
-    for (let i = 0; i < suyos.length; i += 4) {
-      await mandar(planta, { ...LIMPIO, ...uno })
-      if (dos) await mandar(planta, dos)
-      await preguntar(planta, true)
-      await Promise.all(suyos.slice(i, i + 4).map(async (c) => {
-        const { p, ctx, malas } = await pagina(nav, c.t, planta)
-        await p.waitForFunction(() => document.querySelector('.respuesta')?.textContent, null, { timeout: 9000 }).catch(() => {}) // que ya haya algo dicho por el cable
-        await dormir(c.bus ? 5500 : 2200)
-        if (c.letra) { await p.addStyleTag({ content: `html { font-size: ${c.letra}% !important }` }); await dormir(1200) }
-        if (c.antes) await c.antes(p)
-        await p.screenshot({ path: `${salida}/${c.nombre}.png`, fullPage: c.entera })
-        console.log(c.nombre, malas.length ? `\n   ${[...new Set(malas)].join('\n   ')}` : 'ok')
-        await ctx.close()
-      }))
-      await preguntar(planta, false)
-    }
+  for (const [m, [planta, ...pasos]] of Object.entries(MOMENTOS)) {
+    const suyos = casos.filter((c) => c.m === m && filtro.test(c.nombre))
+    if (!suyos.length) continue
+    await mandar(planta, LIMPIO)
+    for (const x of pasos) await mandar(planta, x)
+    if (planta !== V) await preguntar(planta, true) // la villa ya la lee el Link
+    else await dormir(7000)
+    for (let i = 0; i < suyos.length; i += 3) await Promise.all(suyos.slice(i, i + 3).map((c) => foto(c, planta, c.antes)))
+    if (planta !== V) await preguntar(planta, false)
+    if (m.startsWith('combo')) await mandar(planta, { combinacion: FABRICA[planta] })
   }
-} finally { await nav.close(); await e.cerrar() }
+  for (const fase of REAL) for (const t of ['movil', 'portatil']) {
+    const nombre = `real-${fase}-${t}`
+    if (!filtro.test(nombre)) continue
+    if (fase === 'viejo') { falsa.poner('leyendo'); await dormir(300) }
+    falsa.poner(fase)
+    await foto({ nombre, t }, 'real', async () => { if (fase === 'buscando') await dormir(6500) })
+  }
+} finally { await nav.close(); await link.cerrar(); await e.cerrar(); en.cerrar(); falsa.cerrar() }

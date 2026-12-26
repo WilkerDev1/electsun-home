@@ -27,6 +27,8 @@ const DATOS = resolve(RAIZ, process.env.DEMO_DIR || 'datos-locales/demo')
 const PUERTOS = {
   API: Number(process.env.API_PUERTO || 8090), MQTT: Number(process.env.MQTT_PUERTO || 1883), emulador: Number(process.env.EMULADOR_PUERTO || 8091),
 }
+// Uno por casa, seguidos: la ventana de cada Link y su paso a internet, para verlo y cortarlo desde la consola.
+const VENTANAS = Number(process.env.EMULADOR_VENTANAS || 8101), SALIDAS = Number(process.env.EMULADOR_SALIDAS || 8111)
 const API = `http://127.0.0.1:${PUERTOS.API}/api`
 const EMULADOR = `http://127.0.0.1:${PUERTOS.emulador}`
 const CASAS = ['casa-hibrida', 'casa-inyeccion', 'casa-deye'] as const
@@ -191,7 +193,8 @@ interface Estado { claveAlta: string; claveDemo: string; sembrado?: { cuando: st
 // ── Arranque ────────────────────────────────────────────────────────────────
 async function arrancar() {
   await cerrarRestos()
-  for (const [quien, puerto] of Object.entries(PUERTOS)) {
+  const vecinos = CASAS.flatMap((c, i) => [[`ventana de ${c}`, VENTANAS + i], [`salida de ${c}`, SALIDAS + i]] as const)
+  for (const [quien, puerto] of [...Object.entries(PUERTOS), ...vecinos]) {
     if (!(await libre(puerto))) fallar(`El puerto ${puerto} (${quien}) está ocupado. ¿Ya hay una demo, una API o un emulador en marcha? Ciérralo, o cambia el puerto en .env.`)
   }
   if (spawnSync('socat', ['-V'], { stdio: 'ignore' }).status !== 0) fallar('Falta socat, que el emulador usa para crear los puertos serie.')
@@ -210,7 +213,7 @@ async function arrancar() {
   const env: NodeJS.ProcessEnv = {
     ...process.env, DATOS_DIR: DATOS, MODO_DEMO: '1', CLAVE_ALTA: estado.claveAlta, CLAVE_DEMO: estado.claveDemo,
     API_HOST: '127.0.0.1', API_PUERTO: String(PUERTOS.API), MQTT_HOST: '127.0.0.1', MQTT_PUERTO: String(PUERTOS.MQTT),
-    EMULADOR_PUERTO: String(PUERTOS.emulador), EMULADOR_URL: EMULADOR, API_URL: API, MQTT_URL: `mqtt://127.0.0.1:${PUERTOS.MQTT}`,
+    EMULADOR_PUERTO: String(PUERTOS.emulador), EMULADOR_URL: EMULADOR, EMULADOR_VENTANAS: String(VENTANAS), EMULADOR_SALIDAS: String(SALIDAS), API_URL: API, MQTT_URL: `mqtt://127.0.0.1:${PUERTOS.MQTT}`,
     DATABASE_URL: base?.url ?? '', BD_CLAVE: '',
   }
 
@@ -242,11 +245,11 @@ async function arrancar() {
   di('Links…')
   // El Link usa el Node que pnpm le asigna.
   const nodeDelLink = join(RAIZ, 'apps/link/node_modules/.bin/node')
-  for (const casa of CASAS) {
+  for (const [i, casa] of CASAS.entries()) {
     const puerto = plantas.find((p) => p.nombre === casa)?.puerto ?? fallar(`El emulador no tiene la planta ${casa}.`)
     const carpeta = join(DATOS, 'links', casa)
     const link = lanzar(`link-${casa}`, existsSync(nodeDelLink) ? nodeDelLink : process.execPath,
-      ['apps/link/src/index.ts', '--origen', 'emulado', '--puerto', puerto], { ...env, DATOS_DIR: carpeta })
+      ['apps/link/src/index.ts', '--origen', 'emulado', '--puerto', puerto, '--ventana', String(VENTANAS + i)], { ...env, DATOS_DIR: carpeta, MQTT_URL: `mqtt://127.0.0.1:${SALIDAS + i}` })
     const identidad = await hasta<{ linkId: string; codigo: string }>(`el Link de ${casa} no arranca`,
       async () => JSON.parse(readFileSync(join(carpeta, 'link', 'identidad.json'), 'utf8')), 60, link)
     const sistema = idDemo(casa)

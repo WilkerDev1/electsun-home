@@ -2,7 +2,6 @@ import { ESTADOS_INVERSOR } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { detalle } from '../../emulador/src/detalle.ts'
 import { elegirPerfil } from '../../emulador/src/emulador.ts'
 import { crc, Esclavo, reconocer } from '../../emulador/src/esclavo.ts'
 import { Imagen } from '../../emulador/src/imagen.ts'
@@ -16,6 +15,7 @@ import { bateriaAhora } from '../src/palabras'
 import { calorDe, corrientesDe } from '../src/sala/corrientes'
 import { planoSala } from '../src/sala/plano'
 import { riosDe } from '../src/sala/rios'
+import { verDetalle } from './util'
 
 const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10), D0 = Math.floor(Date.now() / 86_400_000) * 86400 + 86400
 const MOMENTOS = [
@@ -33,7 +33,7 @@ const casos = ['casa-hibrida', 'casa-inyeccion', 'casa-deye'].flatMap((n) => {
     const cuerpo = Buffer.from([1, r.funcion, r.direccion >> 8, r.direccion & 255, 0, 1]), s = crc(cuerpo), pide = Buffer.concat([cuerpo, Buffer.from([s & 255, s >> 8])])
     const responde = o.planta.foto.encendido ? esclavo.responder(reconocer(pide, false)!.peticion)!.trama.toString('hex') : null
     const lectura = responde ? lecturasDe({ ...comun, sentido: 'rx', hex: pide.toString('hex') } as Trafico, { ...comun, sentido: 'tx', hex: responde } as Trafico, perfil).find((l) => l.clave === r.clave)! : null
-    return { nombre: `${n}, ${que}`, que, d: { ...detalle(o, imagen, null), lector: false }, lectura }
+    return { nombre: `${n}, ${que}`, que, d: verDetalle(o, imagen, perfil), lectura }
   })
 })
 
@@ -51,8 +51,6 @@ describe('un solo estado del inversor', () => {
       expect(estadoInversor(d).porque).toBe('descansa hasta que salga el sol')
       expect(['En espera', 'Normal', 'Dormido']).toContain(estadoInversor(d).nombre)
       if (d.bateria) expect(bateriaAhora(d)).toBe('en reposo')
-      const r = riosDe(corrientesDe(d), planoSala({ ancho: 1440, alto: 334, strings: d.strings.length, bateria: !!d.bateria, aparatos: 11, tactil: false }))
-      expect(r.some((x) => x.clase === 'calor'), 'sin calor de trabajo').toBe(false)
     }
     for (const { d, que } of casos) if (['mediodía', 'fuga', 'apagón de noche'].includes(que)) expect(descansa(d) && d.red.presente).toBe(false)
   })

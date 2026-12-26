@@ -1,5 +1,4 @@
 import { velocidad } from '@/escena/flujos'
-import { QUIETO_W } from '../estado'
 import { escalaDe, mayorDe, type Corrientes, type Mezcla } from './corrientes'
 import type { PlanoSala } from './plano'
 
@@ -14,8 +13,8 @@ export interface Rio {
   mezcla: Mezcla
   /** Píxeles por segundo; negativa si corre al revés de como se dibujó. */
   paso: number
-  /** `calor` y `perdida` se deshacen por el camino. */
-  clase: 'agua' | 'calor' | 'perdida'
+  /** `perdida` se deshace por el camino. */
+  clase: 'agua' | 'perdida'
   /** Píxeles que tarda en aparecer y en irse: así un cauce sale de otro sin que se vea la junta. */
   nace: number
   muere: number
@@ -75,9 +74,7 @@ export function riosDe(c: Corrientes, p: PlanoSala): Rio[] {
     r.push({ id, puntos, w0, w1: o.w1 ?? w0, mezcla, paso: Math.abs(w) < 4 ? 0 : v(w), clase: o.clase ?? 'agua', nace: o.nace ?? 14, muere: o.muere ?? 0 })
   }
   const enString = c.strings.map((s) => g(s.w)), sumaS = enString.reduce((a, b) => a + b, 0), enAparato = c.aparatos.map(g), sumaA = enAparato.reduce((a, b) => a + b, 0)
-  // En reposo gasta lo suyo, pero no se dibuja como si estuviera trabajando.
-  const trabaja = Math.max(...c.strings.map((s) => s.w), Math.abs(c.bateria.w), Math.abs(c.inversor.w) - c.calor) >= QUIETO_W
-  const calor = Math.min(1, 0.35 + c.calor / 500) * I.ancho * 0.5, gi = g(c.inversor.w)
+  const gi = g(c.inversor.w)
   // La calle tiene dos carriles: el que va a la casa y el que trata con el inversor (vender, o cargar la batería).
   const alInversor = Math.max(0, -c.inversor.w), aLaCasa = Math.max(0, c.calle.w - alInversor), vende = Math.max(0, -c.calle.w)
   const trato = vende > 0 ? -vende : alInversor, gt = g(trato), gd = g(aLaCasa), gCasa = Math.max(sumaA, g(c.casa.w)), mTrato: Mezcla = vende > 0 ? c.calle.mezcla : CALLE
@@ -101,41 +98,20 @@ export function riosDe(c: Corrientes, p: PlanoSala): Rio[] {
     if (gd) pon('compra', unir(codo([xd, pozo], [entra + 14, yd], true), recta([entra + 14, yd], [entra + 44, yd])), aLaCasa, CALLE, { muere: 30 })
     let l = cy + orilla
     c.aparatos.forEach((w, i) => { const q = p.aparatos[i]!, e = enAparato[i]!, yi = e ? l + e / 2 : cy; pon(`aparato${i}`, unir(recta([T.x - 34, yi], [T.x, yi]), ese([T.x, yi], [q.x + 2, q.y + q.alto / 2], 0.56)), w, c.casa.mezcla, { nace: e ? 34 : 60 }); l += e })
-    if (trabaja && c.calor > 12) pon('calor', recta([cx, I.y + 10], [cx, I.y - 38]), c.calor, SOL, { clase: 'calor', w0: calor, w1: calor * 1.15 })
     return r
   }
 
+  // De arriba abajo: los paneles caen al inversor; la batería y la calle le llegan de lado; de él y de la calle baja a la casa.
   let x = cx - sumaS / 2
   c.strings.forEach((s, i) => {
-    const q = p.strings[i]!, w = enString[i]!, ini: P = [q.x + q.ancho / 2, q.y + q.alto - 12], gp = Math.min(p.tope * 0.6, g(s.perdido))
-    pon(`string${i}`, eseV(ini, [w ? x + w / 2 : cx, cy], 0.6), s.w, SOL, { nace: 34 })
-    if (s.perdido > 40) { const xp = ini[0] + w / 2 + gp / 2 + 1; pon(`perdida${i}`, curva([xp, ini[1]], [xp, ini[1] + 26], [xp + 6, ini[1] + 40], [xp + 30, ini[1] + 58]), s.perdido, SOL, { clase: 'perdida', w0: gp, w1: gp * 0.6, nace: 26 }) }
+    const q = p.strings[i]!, w = enString[i]!, ini: P = [q.x + q.ancho / 2, q.y + q.alto - 14]
+    pon(`string${i}`, eseV(ini, [w ? x + w / 2 : cx, I.y + 16], 0.62), s.w, SOL, { nace: 10 })
     x += w
   })
-  const abajo = I.y + I.alto, eje = cx + orilla + gCasa / 2
-  if (B) pon('bateria', eseV([B.x + B.ancho / 2, B.y + 10], [cx - I.ancho * 0.24, abajo - 10], 0.55), c.bateria.w, c.bateria.mezcla)
-  const L = abajo + 50, sale = L - 26, entra = L + 26, cX = C.x + C.ancho / 2, boca = C.y + 10
-  pon('inversor', recta([cx, cy], [cx, gt ? sale : gd ? entra + 24 : T.y]), c.inversor.w, c.inversor.mezcla, { muere: nudo ? 8 : 0 })
-  if (nudo) pon('casa', recta([eje, vende ? sale - 26 : entra - 6], [eje, T.y]), c.casa.w, c.casa.mezcla, { w0: gCasa, nace: 26 })
-  const ducto = (xs: number, yl: number, xl: number, y0: number, y1: number) => unir(recta([xs, boca], [xs, yl + 28]), codo([xs, yl + 28], [xs - 28, yl], true), recta([xs - 28, yl], [xl + 26, yl]), codo([xl + 26, yl], [xl, y0], false), recta([xl, y0], [xl, y1]))
-  pon('calle', ducto(cX + gd / 2, L - gd / 2, cx + gi / 2 - gt / 2, sale, sale - 26), trato, mTrato, { muere: 26 })
-  if (gd) pon('compra', ducto(cX - gt / 2, L + gt / 2, cx + orilla + gCasa - gd / 2, entra, entra + 24), aLaCasa, CALLE, { muere: 24 })
-  const primera = p.aparatos[0]!, dos = p.aparatos.some((a) => a.x !== primera.x), tronco = dos ? cx : primera.x - 13, ramas = primera.y - 30
-  // Cada aparato baja por su carril del tronco: el que se va antes, por fuera.
-  const pesos = c.aparatos.map((_, i) => i), carriles = new Map<number, number>()
-  const izquierda = dos ? pesos.filter((i) => p.aparatos[i]!.x === primera.x) : [], derecha = pesos.filter((i) => !izquierda.includes(i))
-  let l = -sumaA / 2
-  for (const i of [...izquierda, ...derecha.toReversed()]) { carriles.set(i, l + enAparato[i]! / 2); l += enAparato[i]! }
-  c.aparatos.forEach((w, i) => {
-    const q = p.aparatos[i]!, d = enAparato[i] ? carriles.get(i)! : 0, yq = q.y + q.alto / 2, hacia = q.x > tronco ? 1 : -1, giro = 15, xs = Math.max(tronco + d * (dos ? 1 : 0.55), 6), xi = (enAparato[i] ? eje : cx) + d
-    const rama = codo([xs, yq - giro], [hacia > 0 ? q.x + 4 : q.x + q.ancho - 4, yq], true)
-    // Apagados todos comparten tronco: basta con dibujar su rama, y el tronco una vez.
-    const R = p.rodeo, vuelta = 24 + sumaA / 2, baja = R === null
-      ? unir(recta([xi, T.y - 24], [xi, T.y]), eseV([xi, T.y], [xs, ramas], 0.62), recta([xs, ramas], [xs, yq - giro]))
-      // El carril de la izquierda dobla por dentro: arriba al ir de lado, y otra vez a la izquierda al bajar.
-      : unir(recta([xi, T.y - 24], [xi, R - vuelta]), codo([xi, R - vuelta], [xi - vuelta - d, R + d], true), recta([xi - vuelta - d, R + d], [tronco + vuelta, R + d]), codo([tronco + vuelta, R + d], [xs, R + vuelta], false), recta([xs, R + vuelta], [xs, yq - giro]))
-    pon(`aparato${i}`, enAparato[i] || (i === 0 && !sumaA) ? unir(baja, rama) : rama, w, c.casa.mezcla, { nace: enAparato[i] ? 24 : 6 })
-  })
-  if (trabaja && c.calor > 12) pon('calor', recta([cx, I.y + 10], [cx, I.y - 38]), c.calor, SOL, { clase: 'calor', w0: calor, w1: calor * 1.15 })
+  const K = p.casa!, medio = I.y + I.alto / 2, cC = C.x + C.ancho / 2, delInversor = Math.max(0, c.casa.w - aLaCasa), entra: Mezcla = c.inversor.w > 0 ? c.inversor.mezcla : SOL
+  if (B) pon('bateria', recta([B.x + B.ancho - 14, medio], [I.x + 14, medio]), c.bateria.w, c.bateria.mezcla)
+  pon('calle', recta([C.x + 14, medio], [I.x + I.ancho - 14, medio]), trato, mTrato)
+  pon('casa', recta([cx, I.y + I.alto - 14], [cx, K.y + 14]), delInversor, entra)
+  if (gd) pon('compra', recta([cC, C.y + C.alto - 14], [cC, K.y + 14]), aLaCasa, CALLE)
   return r
 }
