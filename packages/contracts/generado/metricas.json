@@ -130,6 +130,26 @@
     "max": 5
   },
   {
+    "clave": "crudo.bateria.celda.temperaturaMax",
+    "grupo": "bateria",
+    "etiqueta": "Celda más caliente",
+    "unidad": "°C",
+    "decimales": 1,
+    "cliente": false,
+    "min": -30,
+    "max": 100
+  },
+  {
+    "clave": "crudo.bateria.celda.temperaturaMin",
+    "grupo": "bateria",
+    "etiqueta": "Celda más fría",
+    "unidad": "°C",
+    "decimales": 1,
+    "cliente": false,
+    "min": -30,
+    "max": 100
+  },
+  {
     "clave": "red.potencia",
     "grupo": "red",
     "etiqueta": "Potencia de red",

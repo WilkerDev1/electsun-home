@@ -244,3 +244,25 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
     origenConsumo: origen ? { solar: origen.solar, bateria: origen.bateria, red: origen.red } : null,
   }
 }
+
+/**
+ * Adónde fue lo producido. Lo que usó la casa sale del reparto del consumo; lo entregado y lo que entró a la batería, de sus
+ * contadores, sin pasar de lo que había: de noche la batería también puede llenarse de la calle, y eso no es sol. Solo
+ * cuentan los días con todo medido.
+ */
+export function destinoDe(dias: DiaGuardado[], hay: { bateria: boolean; calle: boolean }) {
+  const x = { casa: 0, bateria: 0, calle: 0, resto: 0 }
+  let n = 0
+  for (const d of dias) {
+    const calle = hay.calle ? d.exportada : 0, bateria = hay.bateria ? d.cargaBateria : 0
+    if (d.pv === null || d.origenSolar === null || calle === null || bateria === null) continue
+    n++
+    let queda = d.pv
+    const toma = (v: number) => { const y = Math.min(Math.max(v, 0), queda); queda -= y; return y }
+    x.casa += toma(d.origenSolar)
+    x.calle += toma(calle)
+    x.bateria += toma(bateria)
+    x.resto += queda
+  }
+  return n ? { casa: redondear(x.casa), bateria: redondear(x.bateria), calle: redondear(x.calle), resto: redondear(x.resto) } : null
+}

@@ -5,8 +5,9 @@ import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
-import { CUBO_MS, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { CUBO_MS, destinoDe, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
+import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { reservaDe } from './equipos.ts'
 
@@ -293,8 +294,10 @@ function medidasDe(filas: Cubo5[]): Record<string, [number, number, number]> {
 export const diasEntre = (ctx: Ctx, sistemaId: string, desde: string, hasta: string) =>
   ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, sistemaId), between(diarios.dia, desde, hasta))).orderBy(asc(diarios.dia))
 
-export function rango(periodo: Api.Periodo, fecha: string): [string, string] {
+/** `corridos`: los 7 días, los 30 días o los 12 meses que terminan ese día, en vez de los del calendario. */
+export function rango(periodo: Api.Periodo, fecha: string, corridos = false): [string, string] {
   if (periodo === 'dia') return [fecha, fecha]
+  if (corridos && periodo !== 'anio') return [sumarDias(fecha, periodo === 'semana' ? -6 : -29), fecha]
   if (periodo === 'semana') {
     const lunes = sumarDias(fecha, -((new Date(`${fecha}T00:00:00Z`).getUTCDay() + 6) % 7))
     return [lunes, sumarDias(lunes, 6)]
@@ -303,6 +306,7 @@ export function rango(periodo: Api.Periodo, fecha: string): [string, string] {
     const uno = `${fecha.slice(0, 7)}-01`
     return [uno, sumarDias(sumarMeses(uno, 1), -1)]
   }
+  if (corridos) return [sumarMeses(`${fecha.slice(0, 7)}-01`, -11), sumarDias(sumarMeses(`${fecha.slice(0, 7)}-01`, 1), -1)]
   return [`${fecha.slice(0, 4)}-01-01`, `${fecha.slice(0, 4)}-12-31`]
 }
 
@@ -351,11 +355,11 @@ export async function coberturaDe(ctx: Ctx, s: { id: string; zonaHoraria: string
 }
 
 export async function historia(
-  ctx: Ctx, s: { id: string; zonaHoraria: string; tarifaKwh: number | null }, rol: Api.Rol, periodo: Api.Periodo, fecha?: string,
+  ctx: Ctx, s: typeof sistemas.$inferSelect, rol: Api.Rol, periodo: Api.Periodo, fecha?: string, corridos?: boolean,
 ): Promise<Api.Historia> {
   const zona = s.zonaHoraria
   const hoy = diaLocal(ctx.ahora(), zona)
-  const [primero, ultimo] = rango(periodo, fecha ?? hoy)
+  const [primero, ultimo] = rango(periodo, fecha ?? hoy, corridos)
   await consolidar(ctx)
   // Lo de hoy cambia con la hora.
   if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
@@ -395,7 +399,8 @@ export async function historia(
     periodo, desde: desde.toISOString(), hasta: hasta.toISOString(), origen: filas.length || puntos.some((p) => p.pv !== null || p.carga !== null) ? origen : null,
     unidad: periodo === 'dia' ? 'W' : 'kWh', puntos,
     // El técnico no recibe importes: tampoco el ahorro.
-    ...sumarTotales(filas, rol === 'tecnico' ? null : s.tarifaKwh), cobertura,
+    ...sumarTotales(filas, rol === 'tecnico' ? null : tarifaDe(s)),
+    destinoSolar: destinoDe(filas, { bateria: (await datosDe(ctx, s.id)).conBateria, calle: s.tipo !== 'aislado' }), cobertura,
   }
 }
 

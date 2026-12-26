@@ -85,6 +85,8 @@ export const sistemas = pgTable('sistemas', {
   zonaHoraria: text().notNull().default('America/Santo_Domingo'),
   instalado: date(),
   tarifaKwh: doublePrecision(),
+  /** Quién dijo la tarifa, cuándo y de dónde la sacó. Sin esto, la tarifa no se usa para calcular nada. */
+  tarifaFuente: jsonb().$type<Api.FuenteTarifa>(),
   contrato: jsonb().$type<NonNullable<Api.Sistema['contrato']>>(),
   /** Nombre de la planta en el emulador; nulo si no es emulada. */
   plantaEmulada: text(),

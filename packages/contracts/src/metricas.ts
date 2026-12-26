@@ -16,6 +16,8 @@ export interface Metrica {
   /**
    * Si el cliente la ve: todo lo de su sistema, menos la tensión del bus, que solo le dice algo a quien repara.
    * Los registros crudos, la configuración y los códigos sin traducir no son métricas: no le llegan. El técnico las ve todas.
+   * Los `crudo.` de esta lista son la excepción: los publica más de un perfil, sirve mirarlos en el tiempo y siguen siendo
+   * solo del técnico mientras su sentido esté sin confirmar con otra medida.
    */
   cliente: boolean
   /** Rango físico creíble en una vivienda. Fuera de él, la lectura se descarta como error. */
@@ -42,6 +44,8 @@ export const METRICAS: readonly Metrica[] = [
   m('bateria.ciclos', 'bateria', 'Ciclos de batería', 'ciclos', 0, true, 0, 20_000),
   m('bateria.celda.max', 'bateria', 'Celda más alta', 'V', 3, true, 0, 5),
   m('bateria.celda.min', 'bateria', 'Celda más baja', 'V', 3, true, 0, 5),
+  m('crudo.bateria.celda.temperaturaMax', 'bateria', 'Celda más caliente', '°C', 1, false, -30, 100),
+  m('crudo.bateria.celda.temperaturaMin', 'bateria', 'Celda más fría', '°C', 1, false, -30, 100),
 
   m('red.potencia', 'red', 'Potencia de red', 'W', 0, true, -100_000, 100_000),
   m('red.tension', 'red', 'Tensión de red', 'V', 1, true, 0, 600),

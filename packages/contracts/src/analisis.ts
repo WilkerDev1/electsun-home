@@ -6,7 +6,7 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Asunto, Cuota, Escena, EquipoInstalado, ItemLlevar, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, Cuota, Escena, EquipoInstalado, ItemLlevar, Monitoreo, OrigenConsumo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
 import { FaseLink, Origen, ViaInversor } from './mensajes.ts'
 
 const id = z.uuid()
@@ -125,6 +125,8 @@ export const HoraPronostico = z.strictObject({
   real: numero,
 })
 export const DiaPronostico = z.strictObject({ fecha: dia, kwh: Dato, bajo: numero, alto: numero })
+/** Lo que se dijo de un día antes de que pasara y lo que dio. */
+export const DiaPasado = z.strictObject({ fecha: dia, dichoKwh: z.number(), realKwh: z.number() })
 
 export const Pronostico = z.strictObject({
   fuente: FuenteDeClima.nullable(),
@@ -143,6 +145,8 @@ export const Pronostico = z.strictObject({
   horas: z.array(HoraPronostico),
   /** Hoy y los seis siguientes. */
   dias: z.array(DiaPronostico),
+  /** Los últimos 7 días con pronóstico y casi todas sus lecturas, el más viejo primero. */
+  pasados: z.array(DiaPasado).optional(),
   base: z.strictObject({
     kwp: numero,
     /** Lo que este sistema da frente al modelo. 1 es lo normal; sin historia se supone 1 y se dice. */
@@ -210,9 +214,23 @@ export const Balance = z.strictObject({
   co2EvitadoKg: Dato,
   /** RD$ que no se pagaron a la calle. Al técnico le llega nulo. */
   ahorro: Dato.nullable(),
+  /** RD$ de lo comprado a la calle, con la misma tarifa y sin cargos fijos. Sumado al ahorro, lo que se pagaría sin paneles. */
+  costoCalle: Dato.nullable().optional(),
+})
+/** Quién dijo la tarifa, cuándo y de dónde la sacó. */
+export const FuenteTarifa = z.strictObject({ quien: z.enum(['cliente', 'oficina']), nota: z.string().nullable(), anotada: dia })
+/** Cuánto de lo gastado no se compró, y cuánto del sol se quedó en casa, de 0 a 1. */
+export const Propia = z.strictObject({
+  autosuficiencia: Dato,
+  autoconsumo: Dato,
+  /** El primer día que entra en la cuenta y cuántos hay con lecturas. */
+  desde: dia.nullable(),
+  dias: z.int().min(0),
 })
 export const Dinero = z.strictObject({
+  /** Una tarifa guardada sin saber quién la dijo no cuenta: `sin_tarifa`, y con ella todo lo que se calcula. */
   tarifaKwh: Dato,
+  fuenteTarifa: FuenteTarifa.nullable().optional(),
   ahorroAcumulado: Dato,
   /** Desde qué día se acumula. */
   desde: dia.nullable(),
@@ -246,12 +264,16 @@ export const Ahorro = z.strictObject({
     fecha: dia, generacionKwh: Dato, consumoKwh: Dato,
     /** Consumo cubierto sin comprar a la calle: del sol o de la batería. */
     propioKwh: Dato,
+    compradoKwh: Dato.optional(),
+    entregadoKwh: Dato.optional(),
     co2Kg: Dato,
     /** Al técnico le llega nulo. */
     ahorro: Dato.nullable(),
   })),
   /** Al técnico le llega nulo, como todo importe. */
   dinero: Dinero.nullable(),
+  /** Hoy, este mes, este año y desde que hay datos, sin importar el periodo pedido. */
+  propia: z.strictObject({ hoy: Propia, mes: Propia, anio: Propia, siempre: Propia }).optional(),
 })
 
 // ── Batería ────────────────────────────────────────────────────────────────
@@ -275,6 +297,8 @@ export const Bateria = z.strictObject({
     celdaMinV: Dato,
     diferenciaCeldasMv: Dato,
     autonomiaMin: Dato,
+    /** Lo que tiene dentro ahora, con su salud descontada. */
+    guardadoKwh: Dato.optional(),
     /** Lo que se guarda para un apagón, con lo que se calcula lo que dura. `supuesta`: nadie lo anotó y es el valor de siempre. Nula sin batería. */
     reserva: z.strictObject({ pct: z.number(), supuesta: z.boolean() }).nullable().optional(),
     /** A qué hora estaría llena o vacía si sigue como ahora. */
@@ -308,6 +332,11 @@ export const Calle = z.strictObject({
   horasSinLuz: Dato,
   apagones: Dato,
   masLargoMin: Dato,
+  /**
+   * En cuántos de esos cortes la casa siguió con luz. `noSeSabe`: no quedó ninguna medida entera de mientras tanto, o duró
+   * menos de cinco minutos. Nulo sin batería.
+   */
+  cubrio: z.strictObject({ si: z.int(), no: z.int(), noSeSabe: z.int() }).nullable().optional(),
   /** Línea de tiempo, el más reciente primero. */
   cortes: z.array(Corte),
   tensionMinV: Dato,
@@ -396,6 +425,17 @@ export const Calor = z.strictObject({
   maximo: numero,
   /** Cada día trae sus 24 horas locales; nulo es hueco. */
   dias: z.array(z.strictObject({ fecha: dia, horas: z.array(numero) })),
+})
+
+/** Un día corriente de la casa, de media. */
+export const RelojCasa = z.strictObject({
+  desde: dia,
+  hasta: dia,
+  origen: Origen.nullable(),
+  /** Días con alguna lectura del consumo. */
+  dias: z.int().min(0),
+  /** Las 24 horas. `kwh` nulo: esa hora no se ha medido nunca. `origenConsumo` nulo: se midió, pero no de dónde salió. */
+  horas: z.array(z.strictObject({ hora: z.int().min(0).max(23), kwh: numero, origenConsumo: OrigenConsumo.nullable() })),
 })
 
 export const SerieDisponible = z.strictObject({ clave: z.string(), etiqueta: z.string(), unidad: z.string().nullable(), grupo: z.string() })
@@ -644,6 +684,10 @@ export type Pronostico = S<typeof Pronostico>
 export type PuntoRendimiento = S<typeof PuntoRendimiento>
 export type Rendimiento = S<typeof Rendimiento>
 export type Balance = S<typeof Balance>
+export type FuenteTarifa = S<typeof FuenteTarifa>
+export type Propia = S<typeof Propia>
+export type RelojCasa = S<typeof RelojCasa>
+export type DiaPasado = S<typeof DiaPasado>
 export type AjusteMonitoreo = S<typeof AjusteMonitoreo>
 export type DiagnosticoMonitoreo = S<typeof DiagnosticoMonitoreo>
 export type FichaMonitoreo = S<typeof FichaMonitoreo>

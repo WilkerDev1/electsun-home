@@ -16557,6 +16557,14 @@
             }
           },
           {
+            "name": "corridos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "formato",
             "in": "query",
             "required": false,
@@ -16865,6 +16873,37 @@
                             "solar",
                             "bateria",
                             "red"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "destinoSolar": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "casa": {
+                              "type": "number"
+                            },
+                            "bateria": {
+                              "type": "number"
+                            },
+                            "calle": {
+                              "type": "number"
+                            },
+                            "resto": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "casa",
+                            "bateria",
+                            "calle",
+                            "resto"
                           ],
                           "additionalProperties": false
                         },
@@ -54319,6 +54358,31 @@
                         "additionalProperties": false
                       }
                     },
+                    "pasados": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fecha": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "dichoKwh": {
+                            "type": "number"
+                          },
+                          "realKwh": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "fecha",
+                          "dichoKwh",
+                          "realKwh"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "base": {
                       "type": "object",
                       "properties": {
@@ -54565,6 +54629,14 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "corridos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -55145,6 +55217,14 @@
             }
           },
           {
+            "name": "corridos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "formato",
             "in": "query",
             "required": false,
@@ -55634,6 +55714,72 @@
                           ]
                         },
                         "ahorro": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "costoCalle": {
                           "anyOf": [
                             {
                               "anyOf": [
@@ -56224,6 +56370,72 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "costoCalle": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -56639,6 +56851,124 @@
                               }
                             ]
                           },
+                          "compradoKwh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "averiado",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "bateria_llena",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "entregadoKwh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "averiado",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "bateria_llena",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
                           "co2Kg": {
                             "anyOf": [
                               {
@@ -56837,6 +57167,42 @@
                                     "motivo"
                                   ],
                                   "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "fuenteTarifa": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "quien": {
+                                      "type": "string",
+                                      "enum": [
+                                        "cliente",
+                                        "oficina"
+                                      ]
+                                    },
+                                    "nota": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "anotada": {
+                                      "type": "string",
+                                      "format": "date",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "quien",
+                                    "nota",
+                                    "anotada"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
                                 }
                               ]
                             },
@@ -57245,6 +57611,606 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "propia": {
+                      "type": "object",
+                      "properties": {
+                        "hoy": {
+                          "type": "object",
+                          "properties": {
+                            "autosuficiencia": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "autoconsumo": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "desde": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "dias": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "autosuficiencia",
+                            "autoconsumo",
+                            "desde",
+                            "dias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "mes": {
+                          "type": "object",
+                          "properties": {
+                            "autosuficiencia": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "autoconsumo": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "desde": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "dias": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "autosuficiencia",
+                            "autoconsumo",
+                            "desde",
+                            "dias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "anio": {
+                          "type": "object",
+                          "properties": {
+                            "autosuficiencia": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "autoconsumo": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "desde": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "dias": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "autosuficiencia",
+                            "autoconsumo",
+                            "desde",
+                            "dias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "siempre": {
+                          "type": "object",
+                          "properties": {
+                            "autosuficiencia": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "autoconsumo": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "desde": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "dias": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "autosuficiencia",
+                            "autoconsumo",
+                            "desde",
+                            "dias"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "hoy",
+                        "mes",
+                        "anio",
+                        "siempre"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -57345,6 +58311,14 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "corridos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -58137,6 +59111,65 @@
                             }
                           ]
                         },
+                        "guardadoKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_permiso"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
                         "reserva": {
                           "anyOf": [
                             {
@@ -58620,6 +59653,14 @@
             }
           },
           {
+            "name": "corridos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "formato",
             "in": "query",
             "required": false,
@@ -58847,6 +59888,39 @@
                             "motivo"
                           ],
                           "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "cubrio": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "si": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "no": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "noSeSabe": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "si",
+                            "no",
+                            "noSeSabe"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
                         }
                       ]
                     },
@@ -59446,6 +60520,181 @@
                     "origen",
                     "maximo",
                     "dias"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sistemas/{id}/reloj": {
+      "get": {
+        "operationId": "relojCasa",
+        "summary": "Lo que gasta la casa a cada hora, de media, y de dónde sale. Días enteros, hasta ayer",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "desde": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "hasta": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "origen": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "emulado",
+                            "grabado"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dias": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "horas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hora": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 23
+                          },
+                          "kwh": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "origenConsumo": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "solar": {
+                                    "type": "number"
+                                  },
+                                  "bateria": {
+                                    "type": "number"
+                                  },
+                                  "red": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "solar",
+                                  "bateria",
+                                  "red"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "hora",
+                          "kwh",
+                          "origenConsumo"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "desde",
+                    "hasta",
+                    "origen",
+                    "dias",
+                    "horas"
                   ],
                   "additionalProperties": false
                 }
@@ -63420,6 +64669,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "notaTarifa": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 160
                   }
                 },
                 "additionalProperties": false
@@ -63491,6 +64745,42 @@
                             "motivo"
                           ],
                           "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "fuenteTarifa": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string",
+                              "enum": [
+                                "cliente",
+                                "oficina"
+                              ]
+                            },
+                            "nota": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "anotada": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "nota",
+                            "anotada"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
                         }
                       ]
                     },

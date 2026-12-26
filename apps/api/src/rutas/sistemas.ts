@@ -10,6 +10,7 @@ import { CORREO_CON_CUENTA, CORREO_DE_EQUIPO, cuentaNueva, duenoDelCorreo, invit
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
+import { anotarTarifa } from '../dominio/tarifa.ts'
 import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
@@ -198,6 +199,7 @@ export const sistemasRutas: Manejadores<
       if (Object.values(propios).some((v) => v !== undefined) || red !== undefined) {
         await tx.update(sistemas).set({
           ...propios, direccion: propios.direccion === undefined ? undefined : propios.direccion || null,
+          ...(propios.tarifaKwh === undefined ? {} : anotarTarifa(s, u.rol, diaLocal(ctx.ahora(), s.zonaHoraria), propios.tarifaKwh)),
           red: red === undefined ? undefined : red && anotada(red, u, diaLocal(ctx.ahora(), s.zonaHoraria), s.red),
         }).where(eq(sistemas.id, s.id))
       }
@@ -264,7 +266,7 @@ export const sistemasRutas: Manejadores<
     return l && lecturaPara(l, u.rol)
   },
   async historia({ ctx, u, s, consulta }) {
-    return historia(ctx, s, u.rol, consulta.periodo, consulta.fecha)
+    return historia(ctx, s, u.rol, consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async salud({ ctx, u, s }) {
     return calcularSalud(ctx, s, ctx.ahora(), u.rol)

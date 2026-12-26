@@ -347,9 +347,9 @@ describe('la tarifa y el costo', () => {
 })
 
 describe('el cliente ve su sistema a fondo', () => {
-  it('todas las medidas menos la tensión del bus', async () => {
+  it('todas las medidas menos la tensión del bus y las que siguen por confirmar', async () => {
     const vetadas = METRICAS.filter((m) => !m.cliente).map((m) => m.clave)
-    expect(vetadas).toEqual(['inversor.bus.tension'])
+    expect(vetadas).toEqual(['crudo.bateria.celda.temperaturaMax', 'crudo.bateria.celda.temperaturaMin', 'inversor.bus.tension'])
     // Una lectura con todo lo que se sabe medir, y además registros crudos y de configuración.
     const claves = METRICAS.map((m) => m.clave.replace('*', '1'))
     const valores = Object.fromEntries([...claves, 'crudo.0x0100', 'config.modo'].map((c) => [c, [1, e.reloj.t] as [number, number]]))

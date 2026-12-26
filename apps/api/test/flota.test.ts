@@ -58,6 +58,10 @@ describe('la demostración', () => {
   it('trae pronósticos pasados, así que el pronóstico de hoy ya tiene margen', async () => {
     const p = await e.ok<Api.Pronostico>('GET', `/sistemas/${sitio('santiago')}/pronostico`, { token: admin })
     expect(p.base.diasDeError).toBeGreaterThanOrEqual(7)
+    // Lo dicho y lo que fue, día a día: los siete últimos, del más viejo al más nuevo.
+    expect(p.pasados).toHaveLength(7)
+    expect(p.pasados!.map((d) => d.fecha)).toEqual(p.pasados!.map((d) => d.fecha).sort())
+    expect(p.pasados!.every((d) => d.dichoKwh > 0 && d.realKwh > 0 && d.fecha < p.hoy.fecha)).toBe(true)
     expect(p.margen.valor).toBeGreaterThan(0.02)
     expect(p.margen.valor).toBeLessThan(0.4)
     expect(p.dias[1]!.bajo).toBeLessThan(p.dias[1]!.alto!)
@@ -295,7 +299,7 @@ describe('lo que faltaba en el inicio', () => {
 })
 
 describe('las rutas de cada sistema no cruzan clientes ni técnicos', () => {
-  const RUTAS = ['clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series']
+  const RUTAS = ['clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'reloj', 'series']
   it('un cliente o un técnico ajeno reciben 404', async () => {
     const ajeno = sitio('lavega')
     const [equipo] = await e.ctx.bd.select({ id: t.equipos.id }).from(t.equipos).where(eq(t.equipos.sistemaId, ajeno))

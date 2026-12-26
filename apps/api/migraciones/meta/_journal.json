@@ -120,6 +120,13 @@
       "when": 1798321800000,
       "tag": "0017_visita_y_reserva",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798323600000,
+      "tag": "0018_cliente_y_tarifa",
+      "breakpoints": true
     }
   ]
 }

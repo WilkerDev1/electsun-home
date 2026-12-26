@@ -421,3 +421,16 @@ describe('migración 0017', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0018', () => {
+  it('la tarifa que había se conserva, sin inventarle una fuente', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(17))
+    const hacer = (q: string) => x.bd.execute(sql.raw(q))
+    await hacer(`insert into clientes (id, nombre) values ('${id(1)}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud, tarifa_kwh) values ('${id(2)}', '${id(1)}', 'Casa', 'hibrido', 'Naco', 18.47, -69.93, 11.5)`)
+    await x.migrar(todas)
+    expect((await hacer('select tarifa_kwh, tarifa_fuente from sistemas')).rows).toEqual([{ tarifa_kwh: 11.5, tarifa_fuente: null }])
+    await x.cerrar()
+  })
+})

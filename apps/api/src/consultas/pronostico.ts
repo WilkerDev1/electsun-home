@@ -2,7 +2,7 @@
  * El clima del sector y lo que se espera producir con él: el modelo de los paneles bajo las nubes previstas, ajustado
  * por lo que este sistema ha dado de verdad, con un margen que sale de cuánto se falló en días pasados.
  */
-import { and, between, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, between, eq, gte, lt } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { diarios, pronosticos, sistemas } from '../bd/esquema.ts'
 import { diasDe, estadoDePlanta, fechasDesde, fuenteDe, horaApi, lugarDe, type FuenteClima, type Tramo } from '../clima/index.ts'
@@ -73,17 +73,17 @@ async function rendimientoPropio(ctx: Ctx, s: Sistema, fuente: FuenteClima, perf
   return { factor: razones.length >= DIAS_HISTORIA ? Math.min(1.3, Math.max(0.2, cuantil(razones, 0.5))) : null, dias: razones.length }
 }
 
-/** Real entre pronosticado de los días pasados que se anotaron a tiempo. */
-async function errores(ctx: Ctx, s: Sistema, hoy: string): Promise<number[]> {
+/** Lo dicho y lo que dio cada día pasado cuyo pronóstico se anotó a tiempo. */
+async function acertado(ctx: Ctx, s: Sistema, hoy: string): Promise<Api.DiaPasado[]> {
   const desde = sumarDias(hoy, -45), hasta = sumarDias(hoy, -1)
   const origen = await origenActual(ctx, s.id)
   if (origen === null) return []
-  const previstos = await ctx.bd.select().from(pronosticos).where(and(eq(pronosticos.sistemaId, s.id), between(pronosticos.dia, desde, hasta)))
+  const previstos = await ctx.bd.select().from(pronosticos).where(and(eq(pronosticos.sistemaId, s.id), between(pronosticos.dia, desde, hasta))).orderBy(asc(pronosticos.dia))
   const reales = new Map((await ctx.bd.select({ dia: diarios.dia, pv: diarios.pv, cobertura: diarios.cobertura }).from(diarios)
     .where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen), gte(diarios.dia, desde), lt(diarios.dia, hoy)))).map((d) => [d.dia, d]))
   return previstos.flatMap((p) => {
     const r = reales.get(p.dia)
-    return r && r.pv !== null && r.cobertura >= 0.8 && p.kwh > 0.5 ? [r.pv / p.kwh] : []
+    return r && r.pv !== null && r.cobertura >= 0.8 && p.kwh > 0.5 ? [{ fecha: p.dia, dichoKwh: redondo(p.kwh), realKwh: redondo(r.pv) }] : []
   })
 }
 
@@ -116,7 +116,7 @@ export async function pronostico(ctx: Ctx, s: Sistema): Promise<Api.Pronostico> 
 
   const { factor, dias: diasDeHistoria } = await rendimientoPropio(ctx, s, fuente, perfil, paneles, hoy)
   const f = factor ?? 1
-  const fallos = await errores(ctx, s, hoy)
+  const pasados = await acertado(ctx, s, hoy), fallos = pasados.map((d) => d.realKwh / d.dichoKwh)
   const [abajo, arriba] = fallos.length >= DIAS_ERROR ? [Math.min(1, cuantil(fallos, 0.1)), Math.max(1, cuantil(fallos, 0.9))] : [null, null]
   const margen = (x: number | null, m: number | null) => (x === null || m === null ? null : redondo(x * m))
 
@@ -166,7 +166,7 @@ export async function pronostico(ctx: Ctx, s: Sistema): Promise<Api.Pronostico> 
       producidoKwh: medido(producido),
       vsEsperado: llevado === null ? falta('sin_clima') : producido === null ? falta('sin_datos') : llevado < 0.3 ? falta('sin_sol') : calculado(producido / llevado, 'sin_datos', 3),
     },
-    horas, dias,
+    horas, dias, pasados: pasados.slice(-7),
     base: { kwp: perfil.potenciaKwp, rendimiento: estimado(factor, 'sin_historia'), diasDeHistoria, diasDeError: fallos.length },
     margen: estimado(abajo === null ? null : Math.max(1 - abajo, arriba! - 1), 'sin_historia', 3),
   }

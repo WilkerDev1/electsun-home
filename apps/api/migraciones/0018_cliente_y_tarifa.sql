@@ -1,0 +1,1 @@
+ALTER TABLE "sistemas" ADD COLUMN "tarifa_fuente" jsonb;

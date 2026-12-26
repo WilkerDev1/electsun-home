@@ -86,7 +86,7 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
   it('lo que cambia al instante se lee en cada vuelta: nada de corrientes que aparecen y desaparecen', () => {
     const lentas = p.registros.filter((r) => r.ritmo === 'lenta' && metricaDe(r.clave)).map((r) => r.clave)
     // La frecuencia del XTS cuesta una pregunta para ella sola, y por su Bluetooth se cuentan.
-    expect(lentas.filter((k) => !/^energia\.|temperatura$|horas$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual((p.hereda ?? id) === 'senergy' ? ['red.frecuencia'] : [])
+    expect(lentas.filter((k) => !/^energia\.|temperatura(Max|Min)?$|horas$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual((p.hereda ?? id) === 'senergy' ? ['red.frecuencia'] : [])
   })
   it('ninguna lectura toca la clave del Wi-Fi ni la red del módulo de Senergy', () => {
     if ((p.hereda ?? id) !== 'senergy') return

@@ -1,12 +1,12 @@
 /** Cualquier parámetro en el tiempo y el mapa de calor. El servidor elige el intervalo: nunca manda más de lo que se ve. */
-import { and, asc, between, eq, gte, lt, sql } from 'drizzle-orm'
+import { and, asc, between, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { curva, pasoPara, type Muestra } from '../dominio/curva.ts'
 import { redondo } from '../dominio/dato.ts'
-import { CUBO_MS } from '../dominio/energia.ts'
+import { CUBO_MS, repartir } from '../dominio/energia.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias } from '../dominio/tiempo.ts'
 import type { Sistema } from './analisis.ts'
@@ -208,6 +208,37 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
 }
 
 /** Energía de cada hora de cada día. Una hora con menos de tres cuartos de sus tramos es un hueco. */
+/** Un día corriente de la casa: lo que gasta a cada hora, de media, y de dónde sale. Hoy no entra: va a medias. */
+export async function relojCasa(ctx: Ctx, s: Sistema, dias: number): Promise<Api.RelojCasa> {
+  const zona = s.zonaHoraria, hasta = sumarDias(diaLocal(ctx.ahora(), zona), -1), desde = sumarDias(hasta, 1 - dias)
+  const origen = await origenActual(ctx, s.id)
+  const inicios = rangoDias(desde, sumarDias(hasta, 1)).map((d) => inicioDia(d, zona).getTime())
+  const filas = origen === null ? [] : await ctx.bd.select({ ts: cubos.ts, pv: cubos.pv, carga: cubos.carga, red: cubos.red, bateria: cubos.bateria }).from(cubos)
+    .where(and(eq(cubos.sistemaId, s.id), eq(cubos.origen, origen), gte(cubos.ts, new Date(inicios[0]!)), lt(cubos.ts, new Date(inicios.at(-1)!)), isNotNull(cubos.carga))).orderBy(asc(cubos.ts))
+  const horas = Array.from({ length: 24 }, () => ({ n: 0, w: 0, conOrigen: 0, solar: 0, bateria: 0, red: 0 }))
+  const conDatos = new Set<number>()
+  let i = 0
+  for (const c of filas) {
+    while (c.ts.getTime() >= inicios[i + 1]!) i++
+    conDatos.add(i)
+    const x = horas[Math.min(23, Math.floor((c.ts.getTime() - inicios[i]!) / HORA))]!, r = repartir(c)
+    x.n++
+    x.w += Math.max(0, c.carga!)
+    if (!r) continue
+    x.conOrigen++
+    x.solar += r.solar; x.bateria += r.bateria; x.red += r.red
+  }
+  return {
+    desde, hasta, origen: filas.length ? origen : null, dias: conDatos.size,
+    horas: horas.map((x, hora) => {
+      const kwh = x.n ? x.w / x.n / 1000 : null, suma = x.solar + x.bateria + x.red
+      // Las partes se ajustan al total: suman lo que dice `kwh` aunque a algún tramo le falte de dónde salió.
+      const parte = (v: number) => redondo(suma > 0 ? (v / suma) * kwh! : 0, 3)
+      return { hora, kwh: kwh === null ? null : redondo(kwh, 3), origenConsumo: x.conOrigen ? { solar: parte(x.solar), bateria: parte(x.bateria), red: parte(x.red) } : null }
+    }),
+  }
+}
+
 export async function calor(ctx: Ctx, s: Sistema, q: { dato: Api.DatoCalor; desde?: string; hasta?: string }): Promise<Api.Calor> {
   const zona = s.zonaHoraria, hoy = diaLocal(ctx.ahora(), zona)
   const hasta = [q.hasta ?? hoy, hoy].sort()[0]!

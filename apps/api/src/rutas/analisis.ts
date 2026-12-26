@@ -6,11 +6,13 @@ import { fichaEquipo } from '../consultas/ficha.ts'
 import { flota } from '../consultas/flota.ts'
 import { rendimientoFlota } from '../consultas/rendimiento-flota.ts'
 import { clima, pronostico } from '../consultas/pronostico.ts'
-import { calor, detalle, series } from '../consultas/series.ts'
+import { calor, detalle, relojCasa, series } from '../consultas/series.ts'
+import { anotarTarifa } from '../dominio/tarifa.ts'
+import { diaLocal } from '../dominio/tiempo.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const analisisRutas: Manejadores<
-  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'rendimientoFlota' | 'editarDinero'
+  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'relojCasa' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'rendimientoFlota' | 'editarDinero'
 > = {
   async clima({ ctx, s }) {
     return clima(ctx, s)
@@ -19,19 +21,22 @@ export const analisisRutas: Manejadores<
     return pronostico(ctx, s)
   },
   async rendimiento({ ctx, s, consulta }) {
-    return rendimiento(ctx, s, consulta.periodo, consulta.fecha)
+    return rendimiento(ctx, s, consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async ahorro({ ctx, u, s, consulta }) {
-    return ahorro(ctx, s, u.rol, consulta.periodo, consulta.fecha)
+    return ahorro(ctx, s, u.rol, consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async bateria({ ctx, s, consulta }) {
-    return bateria(ctx, s, consulta.periodo, consulta.fecha)
+    return bateria(ctx, s, consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async calle({ ctx, s, consulta }) {
-    return calle(ctx, s, consulta.periodo, consulta.fecha)
+    return calle(ctx, s, consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async calor({ ctx, s, consulta }) {
     return calor(ctx, s, consulta)
+  },
+  async relojCasa({ ctx, s, consulta }) {
+    return relojCasa(ctx, s, consulta.dias)
   },
   async series({ ctx, u, s, consulta }) {
     return series(ctx, s, u.rol, consulta)
@@ -48,8 +53,9 @@ export const analisisRutas: Manejadores<
   async rendimientoFlota({ ctx, u, consulta }) {
     return rendimientoFlota(ctx, u, consulta.dias)
   },
-  async editarDinero({ ctx, s, entrada }) {
-    const [nuevo] = await ctx.bd.update(sistemas).set(entrada).where(eq(sistemas.id, s.id)).returning()
+  async editarDinero({ ctx, u, s, entrada: { tarifaKwh, notaTarifa, costoInstalacion } }) {
+    const tarifa = tarifaKwh === undefined ? {} : anotarTarifa(s, u.rol, diaLocal(ctx.ahora(), s.zonaHoraria), tarifaKwh, notaTarifa)
+    const [nuevo] = await ctx.bd.update(sistemas).set({ ...tarifa, costoInstalacion }).where(eq(sistemas.id, s.id)).returning()
     return dineroActual(ctx, nuevo!)
   },
 }

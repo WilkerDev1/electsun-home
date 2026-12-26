@@ -24,8 +24,10 @@ const precios = ['cliente', 'administrador'] as const
 const admin = ['administrador'] as const
 const nada = z.null()
 const ID = z.strictObject({ id: z.uuid() })
+/** `true`: los 7 días, los 30 días o los 12 meses que terminan en `fecha`, en vez de la semana, el mes o el año del calendario. */
+const corridos = z.stringbool().optional()
 /** El mismo par que la historia: un periodo y un día que caiga dentro. */
-const periodoDe = (porDefecto: a.Periodo) => z.strictObject({ periodo: a.Periodo.default(porDefecto), fecha: z.iso.date().optional(), formato: l.Formato })
+const periodoDe = (porDefecto: a.Periodo) => z.strictObject({ periodo: a.Periodo.default(porDefecto), fecha: z.iso.date().optional(), corridos, formato: l.Formato })
 /** Lo que además se puede descargar como CSV. */
 const conCsv = z.strictObject({ formato: l.Formato })
 /** `tramo` solo elige qué tabla sale en el CSV. */
@@ -61,7 +63,7 @@ export const RUTAS = {
   asignarTecnico: { metodo: 'PUT', ruta: '/sistemas/:id/tecnico', resumen: 'Quién atiende el sistema. Sus visitas sin empezar pasan con él', roles: admin, params: ID, entrada: z.strictObject({ tecnicoId: z.uuid().nullable() }), salida: a.Sistema },
   marcarAveria: { metodo: 'PUT', ruta: '/sistemas/:id/averia', resumen: 'Marcar o quitar «averiado», con motivo', roles: campo, params: ID, entrada: z.strictObject({ averiado: z.boolean(), motivo: z.string().max(500).default('') }), salida: a.SistemaResumen },
   ahora: { metodo: 'GET', ruta: '/sistemas/:id/ahora', resumen: 'Última lectura. El vivo llega por SSE en /sistemas/:id/vivo', roles: todos, params: ID, salida: a.Lectura.nullable() },
-  historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional(), formato: l.Formato }), salida: a.Historia },
+  historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional(), corridos, formato: l.Formato }), salida: a.Historia },
   salud: { metodo: 'GET', ruta: '/sistemas/:id/salud', resumen: 'Salud del sistema, explicada', roles: todos, params: ID, consulta: conCsv, salida: a.Salud },
   alertas: { metodo: 'GET', ruta: '/sistemas/:id/alertas', resumen: 'Alertas activas y pasadas', roles: todos, params: ID, consulta: z.strictObject({ activas: z.stringbool().optional() }), salida: z.array(a.Alerta) },
 
@@ -134,6 +136,7 @@ export const RUTAS = {
   bateria: { metodo: 'GET', ruta: '/sistemas/:id/bateria', resumen: 'La batería: ahora y en el periodo', roles: todos, params: ID, consulta: periodoDe('dia'), salida: n.Bateria },
   calle: { metodo: 'GET', ruta: '/sistemas/:id/calle', resumen: 'La red eléctrica: apagones, tensión y frecuencia', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Calle },
   calor: { metodo: 'GET', ruta: '/sistemas/:id/calor', resumen: 'Mapa de calor: energía por día y hora (30 días si no se dice; 92 como mucho)', roles: todos, params: ID, consulta: z.strictObject({ dato: n.DatoCalor.default('pv'), desde: z.iso.date().optional(), hasta: z.iso.date().optional(), formato: l.Formato }), salida: n.Calor },
+  relojCasa: { metodo: 'GET', ruta: '/sistemas/:id/reloj', resumen: 'Lo que gasta la casa a cada hora, de media, y de dónde sale. Días enteros, hasta ayer', roles: todos, params: ID, consulta: z.strictObject({ dias: z.coerce.number().int().min(1).max(31).default(14) }), salida: n.RelojCasa },
   series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional(), intervalo: z.literal('dia').optional(), formato: l.Formato }), salida: n.Series },
   detalleSeries: { metodo: 'GET', ruta: '/sistemas/:id/series/detalle', resumen: 'Un rato del día de cerca (48 h como mucho), con las lecturas tal como llegaron mientras se guarden. `puntos`: el tope por curva', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().min(1).max(400), desde: instante, hasta: instante.optional(), puntos: z.coerce.number().int().min(20).max(2000).default(400) }), salida: n.DetalleSeries },
   equipo: { metodo: 'GET', ruta: '/equipos/:id', resumen: 'Un equipo: lecturas con su límite de ficha, imagen e historial', roles: todos, params: ID, salida: n.EquipoDetalle },
@@ -196,6 +199,7 @@ export const POR_ADOPTAR = [
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
   'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
+  'relojCasa',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

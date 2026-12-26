@@ -283,6 +283,11 @@ export const Historia = z.strictObject({
   }),
   /** De dónde salió lo consumido, en kWh. Se calcula UNA vez aquí; ninguna pantalla lo recalcula. */
   origenConsumo: OrigenConsumo.nullable(),
+  /**
+   * Adónde fue lo producido, en kWh. `resto`: lo que se perdió al convertirlo o no cuadra entre medidas. Solo cuenta los
+   * días con todo medido; nulo si no hay ninguno.
+   */
+  destinoSolar: z.strictObject({ casa: z.number(), bateria: z.number(), calle: z.number(), resto: z.number() }).nullable().optional(),
   /** Porción del periodo con datos, 0 a 1. Por debajo de 0.9 la app lo avisa. */
   cobertura: z.number().min(0).max(1),
 })
@@ -675,11 +680,16 @@ export const EntradaHallazgo = Hallazgo.pick({ tipo: true, severidad: true, titu
 
 // ── Correcciones ───────────────────────────────────────────────────────────
 /** Solo cambia lo que se manda. `strings` es la lista entera: los que lleven `id` se conservan, los que falten se quitan. */
+/** De dónde salió la tarifa. Quién la puso y cuándo lo anota el servidor. */
+const NotaTarifa = z.string().trim().min(3).max(160)
 /** La tarifa y lo que costó, que puede poner el propio cliente. `null` lo borra: sin él no se estima nada. */
 export const EntradaDinero = z.strictObject({
   tarifaKwh: z.number().positive().max(1000).nullable().optional(),
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
+  /** «Factura de noviembre». Va con la tarifa; mandar otra vez la misma sin nota conserva la que tenía. */
+  notaTarifa: NotaTarifa.optional(),
 }).refine((x) => x.tarifaKwh !== undefined || x.costoInstalacion !== undefined, 'No hay nada que cambiar.')
+  .refine((x) => x.notaTarifa === undefined || typeof x.tarifaKwh === 'number', 'La nota va con su tarifa.')
 export const EditarSistema = z.strictObject({
   nombre: z.string().trim().min(2).max(120).optional(),
   sector: z.string().trim().max(120).optional(),

@@ -349,7 +349,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
       id, clienteId, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia, latitud: s.latitud, longitud: s.longitud,
       // La de sin Link queda sin anotar: aún no la ha mirado nadie.
       red: s.estado === 'sin_link' ? null : s.escena === 'fabrica' || s.escena === 'edificio' ? RED_DEMO.industria : RED_DEMO.casa,
-      instalado, tarifaKwh: s.tarifa, costoInstalacion: s.costo, direccion: `Calle de Ejemplo ${ids.length + 3}, ${s.sector} (dirección ficticia)`,
+      instalado, tarifaKwh: s.tarifa, tarifaFuente: { quien: 'oficina', nota: 'Factura de ejemplo (demo)', anotada: instalado }, costoInstalacion: s.costo, direccion: `Calle de Ejemplo ${ids.length + 3}, ${s.sector} (dirección ficticia)`,
       contrato: s.contrato ? { nombre: s.contrato.nombre, vence: sumarDias(hoy, s.contrato.venceEnDias), cubreMantenimiento: true, visitasIncluidas: 2 } : null,
       reservaPct: s.reserva ?? null,
       averia: s.estado === 'falla' ? { motivo: 'El inversor marca falla de aislamiento', desde: new Date(ahora.getTime() - 26 * HORA).toISOString() } : null,

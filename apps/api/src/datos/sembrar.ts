@@ -202,7 +202,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     await cuenta({ id: idDemo(casa.cliente.correo), nombre: casa.cliente.nombre, correo: casa.cliente.correo, rol: 'cliente', clienteId, claveHash })
     await ctx.bd.insert(t.sistemas).values({
       id: sistemaId, clienteId, nombre: casa.nombre, tipo: casa.tipo, escena: casa.escena, sector: casa.sector,
-      latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5, provincia: 'Distrito Nacional',
+      latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5, tarifaFuente: { quien: 'cliente', nota: 'Factura de ejemplo (demo)', anotada: planta.instalada }, provincia: 'Distrito Nacional',
       costoInstalacion: casa.costo, contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion, red: RED_DEMO.casa, reservaPct: 'reserva' in casa ? casa.reserva : null,
     })
     await ctx.bd.insert(t.asignaciones).values({ sistemaId, tecnicoId: tecnico })
