@@ -5,6 +5,7 @@
  */
 import { azar, dia } from './modelo.ts'
 import { diaFlota, enlace, FLOTA, JORNADA, kmEntre, MANANA, rindeHasta, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
+import { CASO } from './casos.ts'
 import { HOY, nubesDia } from './sistemas.ts'
 import { alrededor, enPunto, MANANA as PORLAMANANA, TARDE, type Tramo } from './dicho.ts'
 
@@ -20,12 +21,14 @@ export const NOMBRE_MES = (k: number) => MES[(120 - k) % 12]!
 
 // ── Técnicos ──
 export interface Tecnico { id: string; nombre: string; ini: string; zona: string; forma: 'galleta9' | 'galleta6' | 'pentagono' | 'gema'; base: { lat: number; lon: number }; provincias: string[] }
-export const TECNICOS: Tecnico[] = [
+const TODOS: Tecnico[] = [
   { id: 't1', nombre: 'Rafael Peña', ini: 'RP', zona: 'Santo Domingo', forma: 'galleta9', base: { lat: 18.486, lon: -69.931 }, provincias: ['Distrito Nacional', 'Santo Domingo', 'San Cristóbal', 'Monte Plata'] },
   { id: 't2', nombre: 'Daniela Cruz', ini: 'DC', zona: 'Cibao', forma: 'galleta6', base: { lat: 19.45, lon: -70.69 }, provincias: ['Santiago', 'La Vega', 'Espaillat', 'Puerto Plata', 'Valverde', 'Monte Cristi', 'Duarte', 'Monseñor Nouel', 'Sánchez Ramírez'] },
   { id: 't3', nombre: 'Yeison Marte', ini: 'YM', zona: 'Este', forma: 'pentagono', base: { lat: 18.615, lon: -68.71 }, provincias: ['La Altagracia', 'La Romana', 'San Pedro de Macorís', 'Hato Mayor', 'Samaná', 'María Trinidad Sánchez'] },
   { id: 't4', nombre: 'Ramona Díaz', ini: 'RD', zona: 'Sur', forma: 'gema', base: { lat: 18.45, lon: -70.73 }, provincias: ['Peravia', 'Azua', 'Barahona', 'San Juan'] },
 ]
+/** En la oficina pequeña de la demo, dos se reparten el país. */
+export const TECNICOS: Tecnico[] = CASO === 'poco' ? TODOS.slice(0, 2).map((t, i) => ({ ...t, provincias: [...t.provincias, ...TODOS[3 - i]!.provincias] })) : TODOS
 export const tecnico = (id: string) => TECNICOS.find((t) => t.id === id)!
 export const itemDe = (id: string) => FLOTA.find((x) => x.id === id)!
 
@@ -45,7 +48,7 @@ const V: [tec: string, dia: number, hora: number, dura: number, sistema: number,
 const deParada = (p: Parada, d: number, i: number): Visita => ({ id: `j${d}${i}`, sistema: p.item.id, tecnico: 't1', dia: d, hora: p.hora, dura: p.dura, tipo: p.tipo, motivo: p.item.asunto ?? MANT, lleva: p.lleva })
 /** A casi todos se les dice solo el día. Estos pidieron algo más. */
 const DICHO: Record<string, Tramo> = { j01: enPunto(13), j02: alrededor(16), j11: PORLAMANANA, v3: TARDE, v8: alrededor(10.5), v14: alrededor(14), v28: PORLAMANANA }
-const VISITAS: Visita[] = [...JORNADA.map((p, i) => deParada(p, 0, i)), ...MANANA.map((p, i) => deParada(p, 1, i)), ...V.map(([tecnico, dia, hora, dura, s, tipo, motivo, c], i) => ({ id: `v${i}`, sistema: `s${s}`, tecnico, dia, hora, dura, tipo, motivo, porConfirmar: !!c || undefined }))].map((v) => (DICHO[v.id] ? { ...v, dicho: DICHO[v.id] } : v))
+const VISITAS: Visita[] = [...JORNADA.map((p, i) => deParada(p, 0, i)), ...MANANA.map((p, i) => deParada(p, 1, i)), ...V.map(([tecnico, dia, hora, dura, s, tipo, motivo, c], i) => ({ id: `v${i}`, sistema: `s${s}`, tecnico, dia, hora, dura, tipo, motivo, porConfirmar: !!c || undefined }))].filter((v) => (CASO === 'sinvisitas' ? v.tecnico !== 't1' || v.dia < 0 : CASO === 'lejos' ? v.tecnico !== 't1' || v.dia < 0 || v.dia > 2 : CASO === 'poco' ? v.tecnico === 't1' || v.tecnico === 't2' : true)).map((v) => (CASO === 'corta' && v.id === 'j00' ? { ...v, sistema: 's0', hora: 9.5, dura: 1 / 6 } : CASO === 'corta' && v.id === 'j01' ? { ...v, sistema: 's6', hora: 9.75, dura: 1 / 6 } : v)).map((v) => (DICHO[v.id] ? { ...v, dicho: DICHO[v.id] } : v))
 export const estadoVisita = (v: Visita, ahora: number): EstadoVisita => (v.cancelada ? 'cancelada' : v.dia < 0 || (v.dia === 0 && v.hora + v.dura <= ahora) ? 'cerrada' : v.dia === 0 && v.hora <= ahora ? 'en_curso' : 'programada')
 export const activas = (L: Visita[]) => L.filter((v) => !v.cancelada)
 export const deTecnico = (L: Visita[], t: string, d: number) => activas(L).filter((v) => v.tecnico === t && v.dia === d).sort((a, b) => a.hora - b.hora)
@@ -127,7 +130,7 @@ const CONTRATOS: Contrato[] = FLOTA.flatMap((x, i) => (SIN_PLAN.includes(i) ? []
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null }
+export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 /** Sin cobrar: [sistema, meses atrás]. */
 const DEBEN: [number, number][] = [[31, 0], [31, 1], [31, 2], [22, 0], [22, 1], [5, 0], [17, 0], [18, 0], [28, 0], [12, 0], [25, 0], [16, 0]]
@@ -140,13 +143,13 @@ const FACTURAS: Factura[] = (() => {
 export const TRAMOS = [{ id: 'nueva', nombre: '30 días o menos', hasta: 30 }, { id: 'mes', nombre: '31 a 60', hasta: 60 }, { id: 'dos', nombre: 'más de 60', hasta: 1e9 }] as const
 export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.hasta)
 /** Lo facturado y lo cobrado de cada uno de los últimos 12 meses. `cobrado` va por el mes en que entró el dinero; `pendiente`, por el mes de la factura. */
-export function mesesDinero(F: Factura[]) { return Array.from({ length: 12 }, (_, i) => { const k = 11 - i, suyas = F.filter((f) => mesesAtras(f.emitida) === k); return { k, mes: NOMBRE_MES(k), facturado: suyas.reduce((a, f) => a + f.total, 0), cobrado: F.filter((f) => f.pagada !== null && mesesAtras(f.pagada) === k).reduce((a, f) => a + f.total, 0), pendiente: suyas.filter((f) => f.pagada === null).reduce((a, f) => a + f.total, 0) } }) }
-export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null)
+export function mesesDinero(F: Factura[]) { return Array.from({ length: 12 }, (_, i) => { const k = 11 - i, suyas = F.filter((f) => !f.anulada && mesesAtras(f.emitida) === k); return { k, mes: NOMBRE_MES(k), facturado: suyas.reduce((a, f) => a + f.total, 0), cobrado: F.filter((f) => f.pagada !== null && mesesAtras(f.pagada) === k).reduce((a, f) => a + f.total, 0), pendiente: suyas.filter((f) => f.pagada === null).reduce((a, f) => a + f.total, 0) } }) }
+export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null && !f.anulada)
 /** Lo que pide hacer algo hoy. Es lo único que cuenta el menú, y en cada pantalla va primero y aparte: el número de fuera es el de dentro. */
 export const pideHoy = {
   solicitud: (q: Solicitud) => q.estado === 'enviada',
   cotizacion: (c: Cotizacion) => c.estado === 'borrador' || (c.estado === 'enviada' && c.vence <= 5),
-  factura: (f: Factura) => f.pagada === null && -f.emitida > 30,
+  factura: (f: Factura) => f.pagada === null && !f.anulada && -f.emitida > 30,
   contrato: (c: Contrato) => c.vence <= 30,
 }
 export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total, 0)
@@ -189,7 +192,7 @@ let n = 0
 export function mover(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
   const v = E.visitas.find((q) => q.id === id); if (!v || estadoVisita(v, ahora) !== 'programada') return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, v.dura, ahora, id); if (h === null || (h === v.hora && a.dia === v.dia && a.tecnico === v.tecnico)) return null
-  return { hora: h, deshacer: cambia({ visitas: en(E.visitas, id, { tecnico: a.tecnico, dia: a.dia, hora: h, dicho: a.dia === v.dia ? v.dicho : undefined, porConfirmar: a.dia !== v.dia || Math.abs(h - v.hora) > 0.01 ? true : v.porConfirmar }) }) }
+  return { hora: h, deshacer: cambia({ visitas: en(E.visitas, id, { tecnico: a.tecnico, dia: a.dia, hora: h, dicho: a.dia === v.dia ? v.dicho : undefined, porConfirmar: a.dia !== v.dia ? true : v.porConfirmar }) }) }
 }
 export function cancelar(id: string, motivo: string, ahora: number) { const v = E.visitas.find((q) => q.id === id); return !v || motivo.trim().length < 3 || estadoVisita(v, ahora) !== 'programada' ? null : cambia({ visitas: en(E.visitas, id, { cancelada: motivo.trim() }) }) }
 export const confirmar = (id: string) => cambia({ visitas: en(E.visitas, id, { porConfirmar: undefined }) })
@@ -214,7 +217,10 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
   return { hora: h, visita: v.id, deshacer: cambia({ visitas: [...E.visitas, v], ...(q.de === 'solicitud' ? { solicitudes: en(E.solicitudes, id, { visita: v.id, estado: 'en_proceso' }) } : q.de === 'cotizacion' ? { cotizaciones: en(E.cotizaciones, id, { visita: v.id }) } : {}) }) }
 }
 export const atender = (id: string, nota: string) => cambia({ solicitudes: en(E.solicitudes, id, { estado: 'cerrada', nota: nota.trim() || undefined }) })
-export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || dia > 0 || dia < f.emitida ? null : cambia({ facturas: en(E.facturas, id, { pagada: dia, forma }) }) }
+/** Solo se anula lo pendiente: un cobro hecho no se borra con un motivo. */
+export const anular = (id: string, motivo: string) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || motivo.trim().length < 3 ? null : cambia({ facturas: en(E.facturas, id, { anulada: { dia: 0, motivo: motivo.trim() } }) }) }
+export const ponerComprobante = (id: string, v: string) => (E.facturas.some((q) => q.id === id) ? cambia({ facturas: en(E.facturas, id, { comprobante: v.trim() || null }) }) : null)
+export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || dia > 0 || dia < f.emitida ? null : cambia({ facturas: en(E.facturas, id, { pagada: dia, forma }) }) }
 /** Renovar suma un año desde que vence, o desde hoy si ya venció. */
 export const renovar = (sistema: string) => cambia({ contratos: E.contratos.map((c) => (c.sistema === sistema ? { ...c, vence: Math.max(0, c.vence) + 365 } : c)) })
 export const enviar = (id: string) => { const c = E.cotizaciones.find((q) => q.id === id); return !c || (c.estado !== 'borrador' && c.estado !== 'vencida') ? null : cambia({ cotizaciones: en(E.cotizaciones, id, { estado: 'enviada', enviada: 0, vence: 15 }) }) }

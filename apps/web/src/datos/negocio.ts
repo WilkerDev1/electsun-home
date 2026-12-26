@@ -97,18 +97,18 @@ export interface Contrato { sistema: string; nombre: string; /** Días hasta que
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda }
+export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 export const TRAMOS = [{ id: 'nueva', nombre: '30 días o menos', hasta: 30 }, { id: 'mes', nombre: '31 a 60', hasta: 60 }, { id: 'dos', nombre: 'más de 60', hasta: 1e9 }] as const
 export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.hasta)
 /** Lo facturado y lo cobrado de cada uno de los últimos 12 meses. `cobrado` va por el mes en que entró el dinero; `pendiente`, por el mes de la factura. */
-export function mesesDinero(F: Factura[]) { return Array.from({ length: 12 }, (_, i) => { const k = 11 - i, suyas = F.filter((f) => mesesAtras(f.emitida) === k); return { k, mes: NOMBRE_MES(k), facturado: suyas.reduce((a, f) => a + f.total, 0), cobrado: F.filter((f) => f.pagada !== null && mesesAtras(f.pagada) === k).reduce((a, f) => a + f.total, 0), pendiente: suyas.filter((f) => f.pagada === null).reduce((a, f) => a + f.total, 0) } }) }
-export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null)
+export function mesesDinero(F: Factura[]) { return Array.from({ length: 12 }, (_, i) => { const k = 11 - i, suyas = F.filter((f) => !f.anulada && mesesAtras(f.emitida) === k); return { k, mes: NOMBRE_MES(k), facturado: suyas.reduce((a, f) => a + f.total, 0), cobrado: F.filter((f) => f.pagada !== null && mesesAtras(f.pagada) === k).reduce((a, f) => a + f.total, 0), pendiente: suyas.filter((f) => f.pagada === null).reduce((a, f) => a + f.total, 0) } }) }
+export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null && !f.anulada)
 /** Lo que pide hacer algo hoy. Es lo único que cuenta el menú, y en cada pantalla va primero y aparte: el número de fuera es el de dentro. */
 export const pideHoy = {
   solicitud: (q: Solicitud) => q.estado === 'enviada',
   cotizacion: (c: Cotizacion) => c.estado === 'borrador' || (c.estado === 'enviada' && c.vence <= 5),
-  factura: (f: Factura) => f.pagada === null && -f.emitida > 30,
+  factura: (f: Factura) => f.pagada === null && !f.anulada && -f.emitida > 30,
   contrato: (c: Contrato) => c.vence <= 30,
 }
 export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total, 0)
@@ -169,9 +169,10 @@ const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizacione
   id: c.id, numero: c.numero, sistema: c.sistemaId, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId) : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
   subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, seguida: c.estado === 'borrador' ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
 }))
-/** Las que cubre el contrato no se cobran: no son dinero. */
-const facturasDe = (): Factura[] => (entera((n) => leer('listaFacturas', LISTA(n), CADA)) ?? []).filter((f) => f.estado !== 'cubierta').map((f) => ({
-  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda,
+/** Las que cubre el contrato no se cobran: no son dinero. Las anuladas vienen en su propia lista. */
+const NULAS = (pagina: number) => ({ consulta: { pagina, porPagina: 200, anuladas: 'true' } })
+const facturasDe = (): Factura[] => [...(entera((n) => leer('listaFacturas', LISTA(n), CADA)) ?? []), ...(entera((n) => leer('listaFacturas', NULAS(n), CADA)) ?? [])].filter((f) => f.estado !== 'cubierta').map((f) => ({
+  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda, comprobante: f.comprobante, anulada: f.anulada ? { dia: dias(f.anulada.ts, f.sistemaId), motivo: f.anulada.motivo } : undefined,
 })).sort((a, b) => a.emitida - b.emitida)
 const MESES = { mes: 1, trimestre: 3, semestre: 6, anio: 12 } as const
 /** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. La cuota se cobra cada período; aquí va lo que toca al mes. */
@@ -246,9 +247,22 @@ export function renovar(sistema: string): () => void {
   pon({ ...antes, ...(antes.desde ? { desde: fechaDe(d) } : {}), vence }); return () => pon(antes)
 }
 export function pagar(id: string, dia: number, forma: Forma): (() => void) | null {
-  const f = E.facturas.find((q) => q.id === id); if (!f || f.pagada !== null || dia > 0 || dia < f.emitida) return null
+  const f = E.facturas.find((q) => q.id === id); if (!f || f.pagada !== null || f.anulada || dia > 0 || dia < f.emitida) return null
   const fecha = fechaDe(hora.dia + dia), marca = [...Array(20).keys()].map((n) => cambiar('listaFacturas', { consulta: { pagina: n + 1, porPagina: 200 } }, (L) => ({ ...L, filas: L.filas.map((q) => (q.id === id ? { ...q, estado: 'pagada' as const, pagada: fecha, formaPago: forma } : q)) })))
   manda(mandar('pagarFactura', { id, entrada: { fecha, forma } }), () => marca.reverse().forEach((g) => g()), () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') }); return fijo
+}
+type FilaF = Api.PaginaFacturas['filas'][number]
+/** Cambia una factura en todas las listas que la tengan. Devuelve cómo dejarla igual que antes. */
+const enFactura = (id: string, f: (q: FilaF) => FilaF) => { const M = [LISTA, NULAS].flatMap((L) => [...Array(20).keys()].map((n) => cambiar('listaFacturas', L(n + 1), (P) => ({ ...P, filas: P.filas.map((q) => (q.id === id ? f(q) : q)) })))); return () => M.reverse().forEach((g) => g()) }
+/** Solo se anula lo pendiente. No tiene vuelta atrás en el servidor: por eso no ofrece «Deshacer». */
+export function anular(id: string, motivo: string): (() => void) | null {
+  const f = E.facturas.find((q) => q.id === id), m = motivo.trim(); if (!f || f.pagada !== null || f.anulada || m.length < 3) return null
+  manda(mandar('anularFactura', { id, entrada: { motivo: m } }), enFactura(id, (q) => ({ ...q, anulada: { ts: new Date(hora.ms).toISOString(), motivo: m } })), () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') }); return fijo
+}
+export function ponerComprobante(id: string, v: string): (() => void) | null {
+  const f = E.facturas.find((q) => q.id === id); if (!f) return null
+  const pon = (comprobante: string | null) => manda(mandar('anotarComprobante', { id, entrada: { comprobante } }), enFactura(id, (q) => ({ ...q, comprobante })), () => { caduca('listaFacturas'); caduca('facturas') }), antes = f.comprobante ?? null
+  pon(v.trim() || null); return () => pon(antes)
 }
 export const enviar = (_id: string): (() => void) | null => null, reinicia = () => {}
 /** Lo que espera fecha: solicitudes y cotizaciones aceptadas que aún no tienen visita. */

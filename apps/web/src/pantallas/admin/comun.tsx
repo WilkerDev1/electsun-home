@@ -3,7 +3,7 @@ import { useSigue } from '../../ui/foco'
 import { type Papel, usar } from '../../contexto'
 import { cuentasMenu, AGENDA, seDeshace } from '../../datos/app.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { agendar, atender, cancelar, confirmar, cosaDe, cuando, enviar, itemDe, lee, mover, oye, pagar, pideHoy, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
+import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, enviar, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
 import { trazo } from '../../formas'
 import { Icono, type NombreIcono } from '../../iconos'
 import { BotonIcono, Carga, Cifra } from '../../ui/base'
@@ -24,6 +24,8 @@ export function useOficina() {
     agendar: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const q = cosaDe(lee(), id)!, r = agendar(id, a, ahora); if (r) avisar(`${itemDe(q.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}, con ${tecnico(a.tecnico).nombre}`, r.deshacer); return r },
     confirmar: (id: string) => avisar('Confirmada con el cliente', seDeshace(confirmar(id))),
     atender: (id: string, nota: string) => avisar('Solicitud atendida', seDeshace(atender(id, nota))),
+    anular: (id: string, motivo: string) => { const f = lee().facturas.find((q) => q.id === id)!, d = anular(id, motivo); if (d) avisar(`${f.numero} anulada`, seDeshace(d)); return d },
+    comprobante: (id: string, v: string) => { const d = ponerComprobante(id, v); if (d) avisar(v.trim() ? 'Comprobante anotado' : 'Comprobante quitado', d); return d },
     pagar: (id: string, dia: number, forma: Forma) => { const f = lee().facturas.find((q) => q.id === id)!, d = pagar(id, dia, forma); if (d) avisar(`${rd(f.total, f.moneda)} cobrados`, seDeshace(d)); return d },
     renovar: (s: string) => avisar(`${itemDe(s).nombre}, renovado por un año`, seDeshace(renovar(s))),
     enviar: (id: string) => { const d = enviar(id); if (d) avisar('Cotización enviada', d) },
@@ -42,7 +44,7 @@ export const mixta = (L: Con[]) => new Set(L.map((q) => q.moneda ?? 'DOP')).size
 /** El total de una lista, uno por moneda. Mientras no llega (`sabe`), no es cero: falta. */
 /** Lo que no tiene importe anotado no se suma; si ninguno lo tiene, no hay total. */
 export const conImporte = <T extends Con>(L: T[]) => { const C = L.filter((q) => Number.isFinite(q.total)); return C.length ? C : L }
-export function Total({ L: T, sabe, className }: { L: Con[]; sabe: boolean; className?: string }) { const L = conImporte(T), m = monedaDe(L), otra = L.filter((q) => (q.moneda ?? 'DOP') !== m); return <><Dinero v={sabe ? sumaDe(enMoneda(L, m)) : null} de={m} className={className} />{otra.length > 0 && <span className="etiqueta tinta2 junto"> y {rd(sumaDe(otra), 'USD')}</span>}</> }
+export function Total({ L: T, sabe, className }: { L: Con[]; sabe: boolean; className?: string }) { const L = conImporte(T), m = monedaDe(L), otra = L.filter((q) => (q.moneda ?? 'DOP') !== m); return <><Dinero v={sabe ? sumaDe(enMoneda(L, m)) : null} de={m} className={className} />{otra.length > 0 && <span className="etiqueta tinta2 junto" style={{ marginLeft: '.4em' }}>y {rd(sumaDe(otra), 'USD')}</span>}</> }
 /** Nada que enseñar o, si aún no ha llegado, que está cargando. */
 export const Vacio = ({ sabe, t }: { sabe: boolean; t: string }) => <span className="b-nada">{sabe ? <><Icono n="hecho" t={26} />{t}</> : <Carga />}</span>
 

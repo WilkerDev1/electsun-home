@@ -10,7 +10,7 @@ import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
 import { diaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
-import { arrancar, hora, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
+import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
 const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const COT = J('admin-cotizaciones') as Parameters<typeof poner<'listaCotizaciones'>>[2], F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
@@ -127,3 +127,10 @@ describe('lo que la oficina ya recibe entero', () => {
   })
 })
 
+describe('las facturas anuladas', () => {
+  it('vienen aparte, con su día, y no son dinero por cobrar', () => {
+    entra('administrador'); const antes = porCobrar(lee().facturas), L = J('admin-facturas') as { filas: { id: string; estado: string; pagada: string | null }[]; totalFilas: number }, f = L.filas.find((q) => q.estado !== 'cubierta')!, ts = new Date(hora.ms - 60_000).toISOString()
+    poner('listaFacturas', { consulta: { pagina: 1, porPagina: 200, anuladas: 'true' } }, { ...L, filas: [{ ...f, id: '00000000-0000-4000-8000-0000000000ff', pagada: null, anulada: { ts, motivo: 'Duplicada' } }], totalFilas: 1 } as never); publicar()
+    expect(lee().facturas.filter((q) => q.anulada).map((q) => q.anulada)).toEqual([{ dia: 0, motivo: 'Duplicada' }]); expect(porCobrar(lee().facturas)).toEqual(antes)
+  })
+})
