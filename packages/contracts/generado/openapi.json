@@ -425,6 +425,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "frase": {
+                        "type": "string"
+                      },
                       "monitoreo": {
                         "anyOf": [
                           {
@@ -504,6 +507,7 @@
                       "potenciaKwp",
                       "salud",
                       "alertasActivas",
+                      "frase",
                       "monitoreo",
                       "cliente"
                     ],
@@ -789,6 +793,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "frase": {
+                          "type": "string"
+                        },
                         "monitoreo": {
                           "anyOf": [
                             {
@@ -948,6 +955,12 @@
                                       "format": "date",
                                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                                     },
+                                    "condiciones": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
                                     "estado": {
                                       "type": "string",
                                       "enum": [
@@ -960,6 +973,7 @@
                                   "required": [
                                     "concepto",
                                     "vence",
+                                    "condiciones",
                                     "estado"
                                   ],
                                   "additionalProperties": false
@@ -1116,6 +1130,7 @@
                         "potenciaKwp",
                         "salud",
                         "alertasActivas",
+                        "frase",
                         "monitoreo",
                         "cliente",
                         "zonaHoraria",
@@ -1522,6 +1537,9 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "frase": {
+                      "type": "string"
+                    },
                     "monitoreo": {
                       "anyOf": [
                         {
@@ -1681,6 +1699,12 @@
                                   "format": "date",
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                                 },
+                                "condiciones": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "estado": {
                                   "type": "string",
                                   "enum": [
@@ -1693,6 +1717,7 @@
                               "required": [
                                 "concepto",
                                 "vence",
+                                "condiciones",
                                 "estado"
                               ],
                               "additionalProperties": false
@@ -1849,6 +1874,7 @@
                     "potenciaKwp",
                     "salud",
                     "alertasActivas",
+                    "frase",
                     "monitoreo",
                     "cliente",
                     "zonaHoraria",
@@ -2187,6 +2213,33 @@
                       ],
                       "additionalProperties": false
                     },
+                    "origenConsumo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "solar": {
+                              "type": "number"
+                            },
+                            "bateria": {
+                              "type": "number"
+                            },
+                            "red": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "solar",
+                            "bateria",
+                            "red"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "cobertura": {
                       "type": "number",
                       "minimum": 0,
@@ -2200,6 +2253,7 @@
                     "unidad",
                     "puntos",
                     "totales",
+                    "origenConsumo",
                     "cobertura"
                   ],
                   "additionalProperties": false
@@ -2272,18 +2326,12 @@
                     "estado": {
                       "type": "string",
                       "enum": [
-                        "perfecto",
+                        "bien",
                         "atencion",
-                        "emergencia",
+                        "revisar",
                         "averiado",
                         "desconocida"
                       ]
-                    },
-                    "parcial": {
-                      "type": "boolean"
-                    },
-                    "concluyente": {
-                      "type": "boolean"
                     },
                     "resumen": {
                       "type": "string"
@@ -2296,15 +2344,17 @@
                           "clave": {
                             "type": "string",
                             "enum": [
-                              "strings",
-                              "pico",
+                              "produccion",
+                              "equipos",
                               "bateria",
-                              "alertas",
                               "mantenimiento"
                             ]
                           },
                           "etiqueta": {
                             "type": "string"
+                          },
+                          "peso": {
+                            "type": "number"
                           },
                           "puntaje": {
                             "type": [
@@ -2319,18 +2369,54 @@
                         "required": [
                           "clave",
                           "etiqueta",
+                          "peso",
                           "puntaje",
                           "explicacion"
                         ],
                         "additionalProperties": false
                       }
                     },
-                    "medida": {
+                    "calculada": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "ultimaVisita": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "type": "object",
+                          "properties": {
+                            "visitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "puntaje": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "parcial": {
+                              "type": "boolean"
+                            },
+                            "concluyente": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "visitaId",
+                            "fecha",
+                            "puntaje",
+                            "parcial",
+                            "concluyente"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -2349,24 +2435,11 @@
                           },
                           "puntaje": {
                             "type": "number"
-                          },
-                          "visitaId": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
                           }
                         },
                         "required": [
                           "fecha",
-                          "puntaje",
-                          "visitaId"
+                          "puntaje"
                         ],
                         "additionalProperties": false
                       }
@@ -2375,11 +2448,10 @@
                   "required": [
                     "puntaje",
                     "estado",
-                    "parcial",
-                    "concluyente",
                     "resumen",
                     "componentes",
-                    "medida",
+                    "calculada",
+                    "ultimaVisita",
                     "historial"
                   ],
                   "additionalProperties": false
@@ -2866,8 +2938,14 @@
                                         "opcion",
                                         "texto",
                                         "foto",
-                                        "medicion_inversor",
-                                        "corriente_strings"
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
                                       ]
                                     },
                                     "unidad": {
@@ -2994,13 +3072,17 @@
                             "type": "boolean"
                           },
                           {
-                            "type": "array",
-                            "items": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"
@@ -3589,8 +3671,14 @@
                                         "opcion",
                                         "texto",
                                         "foto",
-                                        "medicion_inversor",
-                                        "corriente_strings"
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
                                       ]
                                     },
                                     "unidad": {
@@ -3717,13 +3805,17 @@
                             "type": "boolean"
                           },
                           {
-                            "type": "array",
-                            "items": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"
@@ -4042,13 +4134,17 @@
                           "type": "boolean"
                         },
                         {
-                          "type": "array",
-                          "items": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          }
+                          "type": "object",
+                          "properties": {
+                            "noMedido": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "noMedido"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -4215,8 +4311,14 @@
                                         "opcion",
                                         "texto",
                                         "foto",
-                                        "medicion_inversor",
-                                        "corriente_strings"
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
                                       ]
                                     },
                                     "unidad": {
@@ -4343,13 +4445,17 @@
                             "type": "boolean"
                           },
                           {
-                            "type": "array",
-                            "items": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"
@@ -5089,8 +5195,14 @@
                                         "opcion",
                                         "texto",
                                         "foto",
-                                        "medicion_inversor",
-                                        "corriente_strings"
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
                                       ]
                                     },
                                     "unidad": {
@@ -5217,13 +5329,17 @@
                             "type": "boolean"
                           },
                           {
-                            "type": "array",
-                            "items": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"
@@ -5708,8 +5824,14 @@
                                         "opcion",
                                         "texto",
                                         "foto",
-                                        "medicion_inversor",
-                                        "corriente_strings"
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
                                       ]
                                     },
                                     "unidad": {
@@ -5836,13 +5958,17 @@
                             "type": "boolean"
                           },
                           {
-                            "type": "array",
-                            "items": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"

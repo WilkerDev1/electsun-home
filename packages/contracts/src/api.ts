@@ -18,6 +18,8 @@ export const ErrorApi = z.strictObject({ codigo: z.string(), mensaje: z.string()
 export const Garantia = z.strictObject({
   concepto: z.string(),
   vence: dia,
+  /** Lo que el fabricante exige para mantenerla, p. ej. «Mantener conectado a internet». */
+  condiciones: z.string().nullable(),
   /** Calculado por el servidor para que todas las pantallas digan lo mismo. */
   estado: z.enum(['vigente', 'por_vencer', 'vencida']),
 })
@@ -65,6 +67,8 @@ export const SistemaResumen = z.strictObject({
   potenciaKwp: z.number().nullable(),
   salud: z.number().nullable(),
   alertasActivas: z.int(),
+  /** Una frase corta sobre lo que pasa ahora: «Con luz de la calle», «Usando la batería», «Sin conexión desde las 14:10». */
+  frase: z.string(),
   monitoreo: Monitoreo.nullable(),
   /** Solo para técnicos y administradores. */
   cliente: z.string().nullable(),
@@ -133,26 +137,31 @@ export const Historia = z.strictObject({
     autonomia: z.number().nullable(),
     ahorroEstimado: z.number().nullable(),
   }),
+  /** De dónde salió lo consumido, en kWh. Se calcula UNA vez aquí; ninguna pantalla lo recalcula. */
+  origenConsumo: z.strictObject({ solar: z.number(), bateria: z.number(), red: z.number() }).nullable(),
   /** Porción del periodo con datos, 0 a 1. Por debajo de 0.9 la app lo avisa. */
   cobertura: z.number().min(0).max(1),
 })
 
 // ── Salud ──────────────────────────────────────────────────────────────────
 export const Salud = z.strictObject({
-  /** Nulo si no hay con qué calcularla. */
+  /** Nulo si los componentes con dato pesan menos del 60 % de los que aplican. */
   puntaje: z.number().min(0).max(100).nullable(),
-  estado: z.enum(['perfecto', 'atencion', 'emergencia', 'averiado', 'desconocida']),
-  parcial: z.boolean(),
-  concluyente: z.boolean(),
+  estado: z.enum(['bien', 'atencion', 'revisar', 'averiado', 'desconocida']),
   resumen: z.string(),
+  /** Solo los que aplican: un sistema sin batería no tiene ese componente. Pesos: producción 40, equipos 25, batería 15, mantenimiento 20. */
   componentes: z.array(z.strictObject({
-    clave: z.enum(['strings', 'pico', 'bateria', 'alertas', 'mantenimiento']),
+    clave: z.enum(['produccion', 'equipos', 'bateria', 'mantenimiento']),
     etiqueta: z.string(),
+    peso: z.number(),
+    /** Nulo = sin datos para calcularlo. */
     puntaje: z.number().nullable(),
     explicacion: z.string(),
   })),
-  medida: ts.nullable(),
-  historial: z.array(z.strictObject({ fecha: dia, puntaje: z.number(), visitaId: id.nullable() })),
+  calculada: ts,
+  /** Lo que midió el técnico en la última visita (corriente por string y pico). Va aparte: no se mezcla con el índice. */
+  ultimaVisita: z.strictObject({ visitaId: id, fecha: dia, puntaje: z.number().nullable(), parcial: z.boolean(), concluyente: z.boolean() }).nullable(),
+  historial: z.array(z.strictObject({ fecha: dia, puntaje: z.number() })),
 })
 
 // ── Mantenimiento ──────────────────────────────────────────────────────────
@@ -161,7 +170,9 @@ export const Campo = z.strictObject({
   id: z.string(),
   etiqueta: z.string(),
   ayuda: z.string().optional(),
-  tipo: z.enum(['si_no', 'numero', 'opcion', 'texto', 'foto', 'medicion_inversor', 'corriente_strings']),
+  tipo: z.enum(['si_no', 'numero', 'opcion', 'texto', 'foto', 'medicion_inversor']),
+  /** El campo se repite por cada string o batería del sistema. La respuesta se guarda como `campoId#idDelEquipo`. */
+  repetirPor: z.enum(['string', 'bateria']).optional(),
   unidad: z.string().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
@@ -197,7 +208,8 @@ export const Hallazgo = z.strictObject({
   estado: z.enum(['abierto', 'en_cotizacion', 'resuelto', 'descartado']),
   fotos: z.array(Foto),
 })
-export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.array(z.number().nullable()), z.null()])
+/** Un campo obligatorio que no se pudo medir se responde con el motivo; nunca con un valor inventado. */
+export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.strictObject({ noMedido: z.string().min(1) }), z.null()])
 export const EstadoVisita = z.enum(['programada', 'en_curso', 'pendiente_validacion', 'cerrada', 'cancelada'])
 
 export const VisitaResumen = z.strictObject({
