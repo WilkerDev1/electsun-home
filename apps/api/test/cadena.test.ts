@@ -116,11 +116,13 @@ describe('cadena de servicio', () => {
     respuestas.sombras = 'vegetacion'
     respuestas.pico_potencia = 8
     respuestas.sin_danos = false
+    respuestas.recomendacion = 'Poner un protector de sobretensión.'
     expect((await responder(respuestas)).estado).toBe(200)
     // Se mezcla: corregir un campo no borra los demás, y su borrador de hallazgo desaparece.
     const v = (await responder({ sin_danos: true })).cuerpo as Api.Visita
     expect(v.respuestas.sombras).toBe('vegetacion')
-    expect(v.hallazgos.map((h) => h.titulo).sort()).toEqual(['El inversor tiene una falla activa', 'Hay sombras sobre los paneles'])
+    expect(v.hallazgos.map((h) => h.titulo).sort()).toEqual(['El inversor tiene una falla activa', 'Hay sombras sobre los paneles', 'Poner un protector de sobretensión.'])
+    expect(v.hallazgos.find((h) => h.titulo.startsWith('Poner'))).toMatchObject({ tipo: 'mejora', estado: 'abierto' })
 
     for (const { campo, clave } of huecos) {
       if (campo.tipo === 'foto' && clave !== 'antes_paneles') await e.ok('POST', `/visitas/${visita.id}/fotos`, { token: tecnico, cuerpo: formulario(conGps, clave, clave.startsWith('despues') ? 'despues' : 'antes') })
@@ -149,7 +151,8 @@ describe('cadena de servicio', () => {
     await e.ok('POST', `/sistemas/${sistema}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2027-01-05T13:00:00Z', alertaId: alerta } })
     const antes = await salud()
     const r = await cerrar({ resumen: 'Cambiamos el fusible.', salud: visita.salud, motivo: null })
-    expect(r.cuerpo).toMatchObject({ estado: 'cerrada', resumen: 'Cambiamos el fusible.', proxima: '2027-06-26' })
+    // Es una reparación: la próxima visita sigue siendo la que ya había en la agenda.
+    expect(r.cuerpo).toMatchObject({ estado: 'cerrada', resumen: 'Cambiamos el fusible.', proxima: '2027-02-12' })
     expect((await e.ok('GET', `/sistemas/${sistema}/solicitudes`, { token: cliente }))[0].estado).toBe('cerrada')
     const despues = await salud()
     expect(despues.ultimaVisita).toMatchObject({ visitaId: visita.id, puntaje: visita.salud })

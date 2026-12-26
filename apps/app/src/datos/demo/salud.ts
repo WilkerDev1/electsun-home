@@ -41,5 +41,5 @@ export function indice(cs: Componente[], tope: boolean): Pick<Api.Salud, 'puntaj
   const estado = puntaje >= 90 ? 'bien' : puntaje >= 75 ? 'atencion' : 'revisar'
   const bajo = [...conDato].sort((a, b) => a.puntaje! - b.puntaje!)[0]!
   const parcial = conDato.length < cs.length ? ` (con ${conDato.length} de ${cs.length} datos)` : ''
-  return { puntaje, estado, resumen: (estado === 'bien' && bajo.puntaje! >= 90 ? 'Todo en orden.' : bajo.explicacion) + parcial, componentes: cs }
+  return { puntaje, estado, resumen: (estado === 'bien' && bajo.puntaje! >= 90 ? 'Todo en orden' : bajo.explicacion) + parcial, componentes: cs }
 }

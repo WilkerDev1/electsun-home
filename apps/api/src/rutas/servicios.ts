@@ -1,10 +1,12 @@
-import { and, desc, eq, gte, inArray, like, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, like, ne, sql } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
-import { alertas, asignaciones, cotizaciones, facturas, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
+import { alertas, cotizaciones, equipos, facturas, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { aLas, diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { estadoGarantia, perfilDe, type Perfil } from '../consultas/equipos.ts'
-import type { Sistema } from '../consultas/sistemas.ts'
+import { tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
+import { calcularSalud } from '../consultas/salud.ts'
+import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
 import { alertaApi, alertasActivas } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
@@ -18,37 +20,67 @@ const SERVICIOS: Record<Api.Solicitud['tipo'], string> = {
 const GRAVEDAD = { critica: 3, aviso: 2, info: 1 } as const
 
 /** De qué equipo se habla, según la alerta o el tipo de pedido. */
-function equipoDe(p: Perfil, alerta: { codigo: string; clase: string } | undefined, tipo: Api.Solicitud['tipo']) {
+function equipoDe(p: Perfil, alerta: { codigo: string; clase: string; asunto: Api.Asunto } | undefined, tipo: Api.Solicitud['tipo']) {
+  // Del contrato se habla sin equipo.
+  if (alerta?.asunto === 'contrato') return undefined
   const [, garantia] = alerta?.codigo.match(/^garantia\.([^.]+)\./) ?? []
   const buscado = alerta?.clase === 'bateria' ? 'bateria' : tipo === 'expansion' ? 'panel' : 'inversor'
   return p.equipos.find((e) => e.id === garantia) ?? p.equipos.find((e) => e.tipo === buscado) ?? p.equipos[0]
 }
 
-export function solicitudApi(x: typeof solicitudes.$inferSelect): Api.Solicitud {
-  return { id: x.id, tipo: x.tipo, detalle: x.detalle, creada: x.creada.toISOString(), estado: x.estado, alertaId: x.alertaId, equipoId: x.equipoId }
+export function solicitudApi(x: typeof solicitudes.$inferSelect, rol: Api.Rol): Api.Solicitud {
+  return {
+    id: x.id, tipo: x.tipo, detalle: x.detalle, creada: x.creada.toISOString(), estado: x.estado, alertaId: x.alertaId, equipoId: x.equipoId,
+    visitaId: x.visitaId, nota: rol === 'cliente' ? null : x.nota,
+  }
 }
 
-/** El contrato cubre el mantenimiento; la garantía del equipo, sus averías. Mejoras, ampliaciones y golpes se pagan. */
+/**
+ * La garantía es del equipo, sea cual sea el tipo de hallazgo; lo que no tiene, lo cubre el contrato si es mantenimiento.
+ * Mejoras, ampliaciones y golpes se pagan. Sin saber qué equipo es, no se dice que no esté cubierto.
+ */
 export async function cobertura(ctx: Ctx, s: Sistema, h: typeof hallazgos.$inferSelect): Promise<Api.Cobertura> {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+  const vigente = (x: { vence: string }) => estadoGarantia(x.vence, hoy) !== 'vencida'
   if (h.tipo === 'mejora' || h.tipo === 'expansion') return { cubierto: null, explicacion: 'Las mejoras y ampliaciones no las cubre contrato ni garantía.' }
   if (h.tipo === 'danio_fisico') return { cubierto: null, explicacion: 'Un daño físico no lo cubre contrato ni garantía.' }
-  if (h.tipo === 'inversor' || h.tipo === 'bateria') {
-    const p = await perfilDe(ctx, s.id)
-    const e = p.equipos.find((x) => x.tipo === h.tipo)
-    const g = e?.garantias.find((x) => estadoGarantia(x.vence, hoy) !== 'vencida')
-    if (e && g) return { cubierto: 'garantia', explicacion: `${g.concepto} de ${e.marca} ${e.modelo}, vigente hasta el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}. Decide el fabricante.` }
-    return { cubierto: null, explicacion: 'El equipo no tiene garantía vigente registrada.' }
+  const porContrato: Api.Cobertura = s.contrato?.cubreMantenimiento && s.contrato.vence >= hoy
+    ? { cubierto: 'contrato', explicacion: `Cubierto por ${s.contrato.nombre}.` }
+    : { cubierto: null, explicacion: s.contrato ? 'El contrato no cubre este trabajo o está vencido.' : 'No hay contrato de mantenimiento.' }
+  const faltaEquipo: Api.Cobertura = { cubierto: null, explicacion: 'Falta decir qué equipo es para mirar su garantía.', faltaEquipo: true }
+  const sinGarantia: Api.Cobertura = { cubierto: null, explicacion: 'El equipo no tiene garantía vigente registrada.' }
+  const soloGarantia = h.tipo === 'inversor' || h.tipo === 'bateria'
+
+  const p = await perfilDe(ctx, s.id)
+  let equipo: { marca: string; modelo: string; garantias: { concepto: string; vence: string }[] } | undefined
+  if (h.equipoId) [equipo] = await ctx.bd.select().from(equipos).where(eq(equipos.id, h.equipoId))
+  else if (soloGarantia) {
+    const suyos = p.equipos.filter((e) => e.tipo === h.tipo)
+    if (suyos.length > 1) return faltaEquipo
+    equipo = suyos[0]
   }
-  if (s.contrato?.cubreMantenimiento && s.contrato.vence >= hoy) return { cubierto: 'contrato', explicacion: `Cubierto por ${s.contrato.nombre}.` }
-  return { cubierto: null, explicacion: s.contrato ? 'El contrato no cubre este trabajo o está vencido.' : 'No hay contrato de mantenimiento.' }
+  if (equipo) {
+    const g = equipo.garantias.find(vigente)
+    if (g) return { cubierto: 'garantia', explicacion: `${g.concepto} de ${equipo.marca} ${equipo.modelo}, vigente hasta el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}. Decide el fabricante.` }
+    return soloGarantia ? sinGarantia : porContrato
+  }
+  if (soloGarantia) return sinGarantia
+  // Una avería sin equipo puede ser de uno que aún está en garantía.
+  if (h.tipo === 'averia' && !porContrato.cubierto && p.equipos.some((e) => e.garantias.some(vigente))) return faltaEquipo
+  return porContrato
 }
+
+const facturaApi = (f: typeof facturas.$inferSelect): Api.Factura => ({
+  id: f.id, numero: f.numero, sistemaId: f.sistemaId, visitaId: f.visitaId, ...importesApi(f),
+  estado: f.estado, emitida: f.emitida, cotizacionId: f.cotizacionId, pagada: f.pagada, formaPago: f.formaPago,
+})
 
 const importesApi = (x: { moneda: 'DOP' | 'USD'; lineas: Api.Factura['lineas']; subtotal: number; impuesto: number; total: number }) =>
   ({ moneda: x.moneda, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, total: x.total })
 
-export function cotizacionApi(c: typeof cotizaciones.$inferSelect, hoy: string): Api.Cotizacion {
+function cotizacionApi(c: typeof cotizaciones.$inferSelect, hoy: string, visita: Api.Cotizacion['visita'] = null): Api.Cotizacion {
   return {
+    visita,
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, visitaId: c.visitaId, ...importesApi(c), motivo: c.motivo,
     estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence, retornoAnios: c.retornoAnios,
     hallazgoId: c.hallazgoId, cubierto: c.cubierto,
@@ -70,22 +102,43 @@ async function hallazgoDe(ctx: Ctx, id: string) {
   return f
 }
 
-/** Lo aceptado queda en la agenda del técnico: en tres días, a las 9, hasta que alguien lo mueva. */
+/** La visita con la que se hace lo aceptado. */
+async function visitaDe(ctx: Ctx, c: typeof cotizaciones.$inferSelect): Promise<Api.Cotizacion['visita']> {
+  if (c.estado !== 'aceptada' || !c.hallazgoId) return null
+  const [v] = await ctx.bd.select().from(visitas).where(and(eq(visitas.hallazgoId, c.hallazgoId), ne(visitas.estado, 'cancelada')))
+    .orderBy(desc(visitas.programada)).limit(1)
+  return v ? { id: v.id, programada: v.programada.toISOString(), porConfirmar: porConfirmar(ctx, v) } : null
+}
+
+/** Horas a las que se propone una visita. */
+const HORAS = [9, 11, 14, 16]
+
+/** Lo aceptado queda en la agenda del técnico: el primer hueco a partir de tres días, hasta que alguien lo mueva. */
 async function programarReparacion(ctx: Ctx, s: Sistema, c: typeof cotizaciones.$inferSelect): Promise<void> {
-  if (!c.hallazgoId) return
-  const [ya] = await ctx.bd.select({ id: visitas.id }).from(visitas)
-    .where(and(eq(visitas.hallazgoId, c.hallazgoId), inArray(visitas.estado, ['programada', 'en_curso', 'pendiente_validacion'])))
-  if (ya) return
-  const dia = sumarDias(diaLocal(ctx.ahora(), s.zonaHoraria), 3)
-  const [a] = await ctx.bd.select().from(asignaciones).where(eq(asignaciones.sistemaId, s.id)).limit(1)
-  await programarVisita(ctx, s, {
-    tipo: 'correctiva', programada: new Date(inicioDia(dia, s.zonaHoraria).getTime() + 9 * 3_600_000),
-    motivo: c.motivo, hallazgoId: c.hallazgoId, tecnicoId: a?.tecnicoId,
+  const hallazgoId = c.hallazgoId
+  if (!hallazgoId) return
+  await ctx.bd.transaction(async (tx) => {
+    const enTx = { ...ctx, bd: tx }
+    // Dos aceptadas a la vez no toman la misma hora.
+    await tx.execute(sql`select pg_advisory_xact_lock(7002)`)
+    const [ya] = await tx.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.hallazgoId, hallazgoId), inArray(visitas.estado, [...VISITA_ABIERTA])))
+    if (ya) return
+    const tecnicoId = (await tecnicoDe(enTx, s.id))?.id ?? null
+    const ocupadas = await tx.select({ programada: visitas.programada }).from(visitas)
+      .where(and(tecnicoId ? eq(visitas.tecnicoId, tecnicoId) : isNull(visitas.tecnicoId), inArray(visitas.estado, [...VISITA_ABIERTA])))
+    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+    const hueco = (desde: number): Date => {
+      const inicio = inicioDia(sumarDias(hoy, desde), s.zonaHoraria).getTime()
+      const libre = HORAS.map((h) => new Date(inicio + h * 3_600_000)).find((d) => !ocupadas.some((o) => Math.abs(o.programada.getTime() - d.getTime()) < 90 * 60_000))
+      return libre ?? hueco(desde + 1)
+    }
+    await programarVisita(enTx, s, { tipo: 'correctiva', programada: hueco(3), motivo: c.motivo, hallazgoId, tecnicoId })
   })
 }
 
 export const serviciosRutas: Manejadores<
-  'cotizaciones' | 'facturas' | 'coberturaHallazgo' | 'cotizarHallazgo' | 'responderCotizacion' | 'solicitar' | 'solicitudes' | 'soporte'
+  'cotizaciones' | 'facturas' | 'pagarFactura' | 'editarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' | 'responderCotizacion' | 'solicitar' |
+  'solicitudes' | 'atenderSolicitud' | 'soporte'
 > = {
   async soporte({ ctx }) {
     return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null }
@@ -93,14 +146,45 @@ export const serviciosRutas: Manejadores<
   async cotizaciones({ ctx, u, s }) {
     const filas = await ctx.bd.select().from(cotizaciones)
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))
-    return filas.map((c) => cotizacionApi(c, diaLocal(ctx.ahora(), s.zonaHoraria)))
+    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+    return Promise.all(filas.map(async (c) => cotizacionApi(c, hoy, await visitaDe(ctx, c))))
   },
   async facturas({ ctx, s }) {
     const filas = await ctx.bd.select().from(facturas).where(eq(facturas.sistemaId, s.id)).orderBy(desc(facturas.emitida), desc(facturas.numero))
-    return filas.map((f) => ({
-      id: f.id, numero: f.numero, sistemaId: f.sistemaId, visitaId: f.visitaId, ...importesApi(f),
-      estado: f.estado, emitida: f.emitida, cotizacionId: f.cotizacionId,
-    }))
+    return filas.map(facturaApi)
+  },
+  async pagarFactura({ ctx, s, id, entrada }) {
+    if (entrada.fecha > diaLocal(ctx.ahora(), s.zonaHoraria)) throw new ErrorHttp(400, 'fecha_futura', 'No se cobra en una fecha que no ha llegado.')
+    // Solo pasa a pagada la que está pendiente.
+    const [f] = await ctx.bd.update(facturas).set({ estado: 'pagada', pagada: entrada.fecha, formaPago: entrada.forma })
+      .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'))).returning()
+    if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Esta factura no tiene nada que cobrar.')
+    return facturaApi(f)
+  },
+  async editarHallazgo({ ctx, u, s, id, entrada }) {
+    const { hallazgos: h, visitas: v } = await hallazgoDe(ctx, id)
+    const { equipoId, descartar } = entrada
+    if (equipoId === undefined && !descartar) throw new ErrorHttp(400, 'datos_invalidos', 'No hay nada que cambiar.')
+    if (equipoId) {
+      const [e] = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.id, equipoId), eq(equipos.sistemaId, s.id)))
+      if (!e) throw new ErrorHttp(400, 'equipo_ajeno', 'Ese equipo no es de este sistema.')
+    }
+    if (descartar) {
+      if (h.estado === 'resuelto') throw new ErrorHttp(409, 'resuelto', 'Ya está resuelto.')
+      const [vigente] = await ctx.bd.select({ id: cotizaciones.id }).from(cotizaciones).where(and(
+        eq(cotizaciones.hallazgoId, id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, diaLocal(ctx.ahora(), s.zonaHoraria))))
+      if (h.estado === 'en_cotizacion' && vigente) throw new ErrorHttp(409, 'cotizado', 'Tiene una cotización en curso.')
+    }
+    const [nuevo] = await ctx.bd.update(hallazgos)
+      .set({ equipoId, ...(descartar ? { estado: 'descartado' as const, motivoDescarte: descartar.motivo } : {}) })
+      .where(and(eq(hallazgos.id, id), eq(hallazgos.estado, h.estado))).returning()
+    if (!nuevo) throw new ErrorHttp(409, 'cambiado', 'El hallazgo cambió mientras tanto.')
+    // Un hallazgo grave abierto limita la salud.
+    if (descartar && v.estado === 'cerrada') {
+      const [como] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, s.id))
+      await calcularSalud(ctx, como!)
+    }
+    return hallazgoApi(nuevo, await fotosDe(ctx, v.id), u.rol)
   },
   async coberturaHallazgo({ ctx, s, id }) {
     return cobertura(ctx, s, (await hallazgoDe(ctx, id)).hallazgos)
@@ -144,9 +228,9 @@ export const serviciosRutas: Manejadores<
       return x
     })
     if (entrada.acepta) await programarReparacion(ctx, s, nueva)
-    return cotizacionApi(nueva, diaLocal(ctx.ahora(), s.zonaHoraria))
+    return cotizacionApi(nueva, diaLocal(ctx.ahora(), s.zonaHoraria), await visitaDe(ctx, nueva))
   },
-  async solicitar({ ctx, s, entrada }) {
+  async solicitar({ ctx, u, s, entrada }) {
     const p = await perfilDe(ctx, s.id)
     let alerta
     if (entrada.alertaId) {
@@ -159,24 +243,37 @@ export const serviciosRutas: Manejadores<
     }
     if (entrada.equipoId && !p.equipos.some((e) => e.id === entrada.equipoId)) throw new ErrorHttp(400, 'origen_ajeno', 'Ese equipo no es de este sistema.')
     const equipo = entrada.equipoId ? p.equipos.find((e) => e.id === entrada.equipoId) : equipoDe(p, alerta, entrada.tipo)
+    // Si de ese aviso ya hay una visita en marcha, se resuelve con ella.
+    const [abierta] = alerta && entrada.tipo !== 'expansion' && entrada.tipo !== 'otro'
+      ? await ctx.bd.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.alertaId, alerta.id), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1)
+      : []
     const [x] = await ctx.bd.insert(solicitudes).values({
       sistemaId: s.id, tipo: entrada.tipo, detalle: entrada.detalle.trim(), creada: ctx.ahora(), alertaId: alerta?.id ?? null, equipoId: equipo?.id ?? null,
+      visitaId: abierta?.id ?? null, estado: abierta ? 'en_proceso' : 'enviada',
     }).returning()
     const ahora = await momentoDe(ctx, s.id)
     const desde = alerta && `desde el ${fechaCorta(diaLocal(alerta.desde, s.zonaHoraria))} a ${aLas(alerta.desde, s.zonaHoraria)}`
     return {
-      solicitud: solicitudApi(x!),
+      solicitud: solicitudApi(x!, u.rol),
       whatsapp: enlaceWhatsapp(ctx.config.whatsapp, {
-        servicio: SERVICIOS[entrada.tipo], sistema: `${s.nombre} (${s.sector})`,
+        servicio: alerta?.asunto === 'contrato' ? 'Consulta de contrato' : SERVICIOS[entrada.tipo], sistema: `${s.nombre} (${s.sector})`,
         equipo: equipo ? `${equipo.marca} ${equipo.modelo}` : null,
         // Va dirigido a Electsun: la voz que no tutea.
         ahora: ahora.s.fraseCampo,
-        alerta: alerta && !alerta.hasta ? `${alertaApi(alerta, 'cliente', ahora).titulo} (${desde})` : null,
+        alerta: alerta && !alerta.hasta ? `${alertaApi(alerta, 'tecnico', ahora).titulo} (${desde})` : null,
         detalle: entrada.detalle.trim(),
       }),
     }
   },
-  async solicitudes({ ctx, s }) {
-    return (await ctx.bd.select().from(solicitudes).where(eq(solicitudes.sistemaId, s.id)).orderBy(desc(solicitudes.creada))).map(solicitudApi)
+  async solicitudes({ ctx, u, s }) {
+    return (await ctx.bd.select().from(solicitudes).where(eq(solicitudes.sistemaId, s.id)).orderBy(desc(solicitudes.creada))).map((x) => solicitudApi(x, u.rol))
+  },
+  async atenderSolicitud({ ctx, u, id, entrada }) {
+    const [x] = await ctx.bd.select().from(solicitudes).where(eq(solicitudes.id, id))
+    if (x!.estado === 'cerrada') return solicitudApi(x!, u.rol)
+    const [v] = x!.visitaId ? await ctx.bd.select({ estado: visitas.estado }).from(visitas).where(eq(visitas.id, x!.visitaId)) : []
+    if (v && (VISITA_ABIERTA as readonly string[]).includes(v.estado)) throw new ErrorHttp(409, 'con_visita', 'Tiene una visita abierta: se resuelve con ella.')
+    const [nueva] = await ctx.bd.update(solicitudes).set({ estado: 'cerrada', nota: entrada.nota || null }).where(eq(solicitudes.id, id)).returning()
+    return solicitudApi(nueva!, u.rol)
   },
 }

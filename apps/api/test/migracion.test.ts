@@ -1,0 +1,72 @@
+/** La migración 0003 sobre una base con datos del esquema anterior. */
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { PGlite } from '@electric-sql/pglite'
+import { sql } from 'drizzle-orm'
+import { drizzle as enPg } from 'drizzle-orm/node-postgres'
+import { migrate as migrarPg } from 'drizzle-orm/node-postgres/migrator'
+import { drizzle as enPglite } from 'drizzle-orm/pglite'
+import { migrate as migrarPglite } from 'drizzle-orm/pglite/migrator'
+import pg from 'pg'
+import { afterAll, describe, expect, it } from 'vitest'
+import { baseTemporal } from './ayuda.ts'
+
+const todas = fileURLToPath(new URL('../migraciones', import.meta.url))
+const anteriores = mkdtempSync(join(tmpdir(), 'migraciones-'))
+cpSync(todas, anteriores, { recursive: true })
+const diario = JSON.parse(readFileSync(join(anteriores, 'meta/_journal.json'), 'utf8'))
+writeFileSync(join(anteriores, 'meta/_journal.json'), JSON.stringify({ ...diario, entries: diario.entries.slice(0, 3) }))
+afterAll(() => rm(anteriores, { recursive: true, force: true }))
+
+async function abrir() {
+  const base = await baseTemporal()
+  if (base.url) {
+    const pool = new pg.Pool({ connectionString: base.url, max: 1 })
+    const bd = enPg(pool)
+    return { bd, migrar: (carpeta: string) => migrarPg(bd, { migrationsFolder: carpeta }), cerrar: async () => { await pool.end(); await base.borrar() } }
+  }
+  const cliente = await PGlite.create()
+  const bd = enPglite(cliente)
+  return { bd, migrar: (carpeta: string) => migrarPglite(bd, { migrationsFolder: carpeta }), cerrar: () => cliente.close() }
+}
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+describe('migración 0003', () => {
+  it('pasa sobre datos existentes y los completa', async () => {
+    const x = await abrir()
+    await x.migrar(anteriores)
+    const [cliente, usuario, sistema, inversor, a1, a2, cerrada, abierta, empezada, hallazgo, s1, s2, s3, s4] = Array.from({ length: 14 }, (_, n) => id(n + 1))
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash, cliente_id) values ('${usuario}', 'Cliente Ficticio', 'viejo@ejemplo.test', 'cliente', 'x', '${cliente}')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into equipos (id, sistema_id, tipo, marca, modelo, cantidad) values ('${inversor}', '${sistema}', 'inversor', 'M', 'X', 1)`)
+    for (const [n, a] of [a1, a2].entries()) await hacer(`insert into alertas (id, sistema_id, codigo, clase, gravedad, titulo, detalle, desde) values ('${a}', '${sistema}', 'f.${n}', 'equipo', 'aviso', 't', 'd', '2026-01-0${n + 1}')`)
+    const visita = (v: string, estado: string, alerta: string, extra = `'[]'`) =>
+      hacer(`insert into visitas (id, sistema_id, tipo, estado, programada, cerrada, plantilla, alerta_id, cambios) values ('${v}', '${sistema}', 'correctiva', '${estado}', '2026-02-01', ${estado === 'cerrada' ? `'2026-02-02'` : 'null'}, '{}', '${alerta}', ${extra})`)
+    await visita(cerrada!, 'cerrada', a1!)
+    await visita(abierta!, 'programada', a2!)
+    await visita(empezada!, 'en_curso', a1!, `'[{"accion":"agregado","descripcion":"uno"},{"accion":"retirado","descripcion":"dos"}]'`)
+    await hacer(`insert into hallazgos (id, visita_id, tipo, severidad, titulo, descripcion, campo) values ('${hallazgo}', '${empezada}', 'averia', 'media', 't', 'd', 'sin_fallas')`)
+    for (const [s, alerta, tipo] of [[s1, a1, 'problema'], [s2, a2, 'revision'], [s3, a2, 'expansion'], [s4, a1, 'problema']]) {
+      await hacer(`insert into solicitudes (id, sistema_id, tipo, detalle, creada, alerta_id) values ('${s}', '${sistema}', '${tipo}', '', '${s === s4 ? '2026-03-01' : '2026-01-15'}', '${alerta}')`)
+    }
+
+    await x.migrar(todas)
+
+    const filas = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows as Record<string, any>[]
+    expect((await filas('select clave_puesta from usuarios'))[0]!.clave_puesta).not.toBeNull()
+    expect(Object.fromEntries((await filas('select id, trabajada from visitas')).map((v) => [v.id, v.trabajada]))).toEqual({ [cerrada!]: true, [abierta!]: false, [empezada!]: true })
+    const [v] = await filas(`select cambios from visitas where id = '${empezada}'`)
+    expect(v!.cambios.map((c: any) => [c.descripcion, typeof c.id])).toEqual([['uno', 'string'], ['dos', 'string']])
+    const solicitudes = Object.fromEntries((await filas('select id, estado, visita_id from solicitudes')).map((s) => [s.id, [s.estado, s.visita_id]]))
+    // La del aviso ya atendido se cierra; la del que tiene visita puesta se enlaza; lo demás sigue como estaba.
+    expect(solicitudes).toEqual({ [s1!]: ['cerrada', cerrada], [s2!]: ['en_proceso', abierta], [s3!]: ['enviada', null], [s4!]: ['en_proceso', empezada] })
+    expect((await filas('select equipo_id from hallazgos'))[0]!.equipo_id).toBe(inversor)
+    await x.cerrar()
+  })
+})

@@ -72,8 +72,7 @@ describe('I16: el vivo se corta al salir o al perder el acceso', () => {
 
     const tecnico = await e.entrar('tecnico')
     const t2 = await abrir(tecnico, port)
-    await e.ctx.bd.delete(t.asignaciones).where(eq(t.asignaciones.sistemaId, sistema))
-    await e.ctx.vivo.revisar()
+    await e.ok('PUT', `/sistemas/${sistema}/tecnico`, { token: await e.entrar('administrador'), cuerpo: { tecnicoId: null } })
     expect(await hasta(() => t2.cerrado)).toBe(true)
     c.fin()
     t2.fin()

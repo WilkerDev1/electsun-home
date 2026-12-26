@@ -1,11 +1,12 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { fotos, hallazgos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
+import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, type Contexto } from '@electsun/contratos/visita'
-import { perfilDe, type Perfil } from './equipos.ts'
-import { contactoDe } from './sistemas.ts'
+import { armarPerfil, equipoApi, perfilDe, type Perfil } from './equipos.ts'
+import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
 import { lecturaPara } from './vivo.ts'
 
 export type Visita = typeof visitas.$inferSelect
@@ -16,14 +17,29 @@ export const contextoDe = (tipo: Api.TipoSistema, p: Perfil): Contexto => ({
   bateria: p.equipos.filter((e) => e.tipo === 'bateria').map((e) => ({ id: e.id, nombre: `${e.marca} ${e.modelo}` })),
 })
 
+/** Cómo era el sistema en esa visita: lo que guardó al empezar, o lo de hoy si aún no empezó o es anterior. */
+export const perfilVisita = async (ctx: Ctx, v: Visita): Promise<Perfil> => (v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfilDe(ctx, v.sistemaId))
+
+/** La próxima visita es la de la agenda: el mantenimiento periódico que está por hacer. */
+export async function proximoPreventivo(ctx: Ctx, sistemaId: string, salvo?: string): Promise<Visita | undefined> {
+  const [v] = await ctx.bd.select().from(visitas).where(and(
+    eq(visitas.sistemaId, sistemaId), eq(visitas.tipo, 'preventiva'), inArray(visitas.estado, [...VISITA_ABIERTA]), salvo ? ne(visitas.id, salvo) : undefined,
+  )).orderBy(asc(visitas.programada)).limit(1)
+  return v
+}
+
+/** Pasó su hora sin que nadie la empezara: la fecha ya no vale. */
+export const porConfirmar = (ctx: Ctx, v: Pick<Visita, 'estado' | 'programada'>) => v.estado === 'programada' && v.programada < ctx.ahora()
+
 export const fotosDe = (ctx: Ctx, visitaId: string) => ctx.bd.select().from(fotos).where(eq(fotos.visitaId, visitaId)).orderBy(asc(fotos.tomada))
 
 export const fotoApi = (f: typeof fotos.$inferSelect): Api.Foto =>
   ({ id: f.id, url: `/api/fotos/${f.id}`, tipo: f.tipo, rotulo: f.rotulo, tomada: f.tomada.toISOString(), sha256: f.sha256, campo: f.campo ?? (f.hallazgoId && `hallazgo:${f.hallazgoId}`) })
 
-export const hallazgoApi = (h: typeof hallazgos.$inferSelect, suyas: (typeof fotos.$inferSelect)[]): Api.Hallazgo => ({
+export const hallazgoApi = (h: typeof hallazgos.$inferSelect, suyas: (typeof fotos.$inferSelect)[], rol: Api.Rol): Api.Hallazgo => ({
   id: h.id, tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, descripcion: h.descripcion, estado: h.estado,
   fotos: suyas.filter((f) => f.hallazgoId === h.id || (h.campo !== null && f.campo === h.campo)).map(fotoApi),
+  equipoId: h.equipoId, motivoDescarte: rol === 'cliente' ? null : h.motivoDescarte,
 })
 
 /** La salud de la visita con lo que hay contestado. */
@@ -52,6 +68,9 @@ export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: 
   const portada = suyas.find((f) => f.tipo === 'despues') ?? suyas[0]
   return {
     id: v.id, sistemaId: v.sistemaId, sistema: s!.nombre, sector: s!.sector, tipo: v.tipo, estado: v.estado,
+    tecnicoId: rol === 'cliente' ? null : v.tecnicoId,
+    porConfirmar: porConfirmar(ctx, v),
+    cancelada: v.cancelada ? { motivo: v.motivoCancelada ?? '', fecha: v.cancelada.toISOString() } : null,
     programada: v.programada.toISOString(), cerrada: v.cerrada?.toISOString() ?? null, tecnico: t?.n ?? null,
     resumen: v.resumen, salud: v.estado === 'cerrada' ? v.salud : (v.saludCalculada?.puntaje ?? null),
     portada: portada ? fotoApi(portada).url : null,
@@ -59,22 +78,36 @@ export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: 
     motivo: v.motivo, alertaId: v.alertaId, solicitudId: v.solicitudId, hallazgoId: v.hallazgoId,
     avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion'
       ? 1
-      : avance(v.plantilla, contextoDe(s!.tipo, perfil ?? (await perfilDe(ctx, s!.id))), v.respuestas, suyas.map((f) => f.campo)),
+      : avance(v.plantilla, contextoDe(s!.tipo, perfil ?? (await perfilVisita(ctx, v))), v.respuestas, suyas.map((f) => f.campo)),
   }
 }
 
 export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<Api.Visita> {
   const suyas = await fotosDe(ctx, v.id)
   const encontrados = await ctx.bd.select().from(hallazgos).where(eq(hallazgos.visitaId, v.id))
+  const [sis] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, v.sistemaId))
+  const hoy = diaLocal(ctx.ahora(), sis!.zona)
+  const foto = v.sistemaInicial && armarPerfil(v.sistemaInicial)
+  // En el informe, la próxima visita es la que está en la agenda hoy, no la que se anotó al cerrar.
+  let proxima = v.proxima
+  if (v.estado === 'cerrada') {
+    const agenda = await proximoPreventivo(ctx, v.sistemaId)
+    const dia = agenda ? diaLocal(agenda.programada, sis!.zona) : null
+    proxima = dia && (rol !== 'cliente' || dia >= hoy) ? dia : null
+  }
   return {
     ...(await resumenVisita(ctx, v, rol)),
     plantilla: v.plantilla,
     respuestas: v.respuestas,
     fotos: suyas.map(fotoApi),
-    hallazgos: encontrados.map((h) => hallazgoApi(h, suyas)),
+    hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
     cambios: v.cambios,
-    proxima: v.proxima,
-    propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilDe(ctx, v.sistemaId), v),
+    proxima,
+    propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v),
+    sistemaInicial: foto ? {
+      equipos: foto.equipos.map((e) => equipoApi(e, rol, hoy)),
+      strings: foto.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
+    } : null,
   }
 }

@@ -1,5 +1,5 @@
 /** La salud del sistema, calculada en un solo sitio. */
-import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
@@ -83,7 +83,11 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
 
   const [ultima] = await ctx.bd.select().from(visitas)
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
-  const vence = ultima ? (ultima.proxima ?? sumarMeses(diaLocal(ultima.cerrada!, s.zonaHoraria), 6)) : null
+  // El calendario de mantenimiento lo marcan la instalación y las periódicas: una reparación no lo mueve.
+  const [periodica] = await ctx.bd.select().from(visitas)
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), ne(visitas.tipo, 'correctiva'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
+  const cuenta = periodica ?? ultima
+  const vence = cuenta ? (cuenta.proxima ?? sumarMeses(diaLocal(cuenta.cerrada!, s.zonaHoraria), 6)) : null
 
   const componentes = [i.produccion(await diasComparables(ctx, s, p, hoy)), i.equipos(hayDatos, peor)]
   if (p.conBateria) {

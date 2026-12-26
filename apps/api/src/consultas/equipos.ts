@@ -2,21 +2,30 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { equipos, sistemas, strings } from '../bd/esquema.ts'
+import { alertas, equipos, sistemas, strings, type SistemaGuardado } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
 import { diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 
 export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
 
-export async function perfilDe(ctx: Ctx, sistemaId: string) {
-  const filas = await ctx.bd.select().from(equipos).where(and(eq(equipos.sistemaId, sistemaId), isNull(equipos.retirado))).orderBy(asc(equipos.orden))
-  const todos: Equipo[] = filas.map((e) => ({ ...e, ficha: e.catalogoId ? delCatalogo(e.catalogoId) : undefined }))
-  const cadenas = (await ctx.bd.select().from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(asc(strings.mppt), asc(strings.nombre)))
-    .map((s) => {
-      const panel = todos.find((e) => e.id === s.panelId)
-      return { ...s, wp: (panel?.ficha?.powerW ?? 0) * s.enSerie, imp: panel?.ficha?.imp ?? null, vmp: panel?.ficha?.vmp ?? null, catalogoId: panel?.catalogoId ?? null }
-    })
+/** Lo que hay instalado hoy, tal como está en la base. */
+export async function instalado(ctx: Ctx, sistemaId: string): Promise<SistemaGuardado> {
+  return {
+    equipos: await ctx.bd.select().from(equipos).where(and(eq(equipos.sistemaId, sistemaId), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
+    strings: await ctx.bd.select().from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(asc(strings.mppt), asc(strings.nombre)),
+  }
+}
+
+export const perfilDe = async (ctx: Ctx, sistemaId: string) => armarPerfil(await instalado(ctx, sistemaId))
+
+/** El perfil de unas filas: las de hoy, o las que una visita guardó al empezar. */
+export function armarPerfil(filas: SistemaGuardado) {
+  const todos: Equipo[] = filas.equipos.map((e) => ({ ...e, ficha: e.catalogoId ? delCatalogo(e.catalogoId) : undefined }))
+  const cadenas = filas.strings.map((s) => {
+    const panel = todos.find((e) => e.id === s.panelId)
+    return { ...s, wp: (panel?.ficha?.powerW ?? 0) * s.enSerie, imp: panel?.ficha?.imp ?? null, vmp: panel?.ficha?.vmp ?? null, catalogoId: panel?.catalogoId ?? null }
+  })
   const suma = (tipo: Equipo['tipo'], f: (c: EquipoCatalogo) => number | undefined) => {
     const v = todos.filter((e) => e.tipo === tipo && e.ficha && f(e.ficha) !== undefined)
     return v.length ? Math.round(v.reduce((s, e) => s + f(e.ficha!)! * e.cantidad, 0) * 100) / 100 : null
@@ -31,7 +40,7 @@ export async function perfilDe(ctx: Ctx, sistemaId: string) {
     conBateria: todos.some((e) => e.tipo === 'bateria'),
   }
 }
-export type Perfil = Awaited<ReturnType<typeof perfilDe>>
+export type Perfil = ReturnType<typeof armarPerfil>
 
 const DIAS_AVISO = 90
 export function estadoGarantia(vence: string, hoy: string): Api.EquipoInstalado['garantias'][number]['estado'] {
@@ -78,11 +87,18 @@ export async function revisarVencimientos(ctx: Ctx, sistemaId?: string): Promise
       vigente: !e.retirado,
     })))
     if (s.contrato) cosas.push({ codigo: 'contrato', vence: s.contrato.vence, asunto: 'contrato', titulo: 'Tu contrato está por vencer', detalle: `${s.contrato.nombre} vence el ${fechaCorta(s.contrato.vence)} ${s.contrato.vence.slice(0, 4)}.`, vigente: true })
+    // Un contrato que se quitó, o una garantía borrada al corregir, ya no avisa.
+    const abiertas = await ctx.bd.select({ codigo: alertas.codigo }).from(alertas)
+      .where(and(eq(alertas.sistemaId, s.id), eq(alertas.clase, 'garantia'), isNull(alertas.hasta)))
+    for (const a of abiertas) if (!cosas.some((c) => c.codigo === a.codigo)) await cerrarAlerta(ctx, s.id, a.codigo, ctx.ahora())
     for (const c of cosas) {
       if (c.vigente && estadoGarantia(c.vence, hoy) === 'por_vencer') {
         await abrirAlerta(ctx, s.id, {
           codigo: c.codigo, clase: 'garantia', gravedad: 'info', asunto: c.asunto, titulo: c.titulo, detalle: c.detalle, accion: 'contactar', tecnico: null,
         }, inicioDia(sumarDias(c.vence, -DIAS_AVISO), s.zonaHoraria))
+        // La abierta se queda con lo que dice ahora: la fecha o el nombre se pudieron corregir.
+        await ctx.bd.update(alertas).set({ titulo: c.titulo, detalle: c.detalle })
+          .where(and(eq(alertas.sistemaId, s.id), eq(alertas.codigo, c.codigo), isNull(alertas.hasta)))
       } else await cerrarAlerta(ctx, s.id, c.codigo, c.vigente ? inicioDia(c.vence, s.zonaHoraria) : ctx.ahora())
     }
   }

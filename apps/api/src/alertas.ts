@@ -1,7 +1,7 @@
 /** Alertas: eventos del Link y reglas propias. Una abierta por código, con inicio y fin. */
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { Api, MsgEvento } from '@electsun/contratos'
-import { alertas, equipos, sistemas, ultimos } from './bd/esquema.ts'
+import { alertas, equipos, sistemas, strings, ultimos } from './bd/esquema.ts'
 import { porRehacer, type Ctx } from './contexto.ts'
 import { calleSegun, textoAlerta } from './dominio/situacion.ts'
 import { diaLocal } from './dominio/tiempo.ts'
@@ -13,14 +13,23 @@ type Nueva = Pick<Alerta, 'codigo' | 'clase' | 'gravedad' | 'asunto' | 'tecnico'
 /** El instante desde el que se cuenta una alerta: las abiertas hablan de lo que pasa ahora. */
 export interface Momento { s: Api.Situacion; zona: string; momento: Date; escena: Api.Escena }
 
+/** Un calentamiento es un solo aviso, lo diga la temperatura medida o el inversor con sus propios códigos. */
+const CALOR: Partial<Record<Api.Asunto, 'equipo' | 'bateria'>> = { inversor_caliente: 'equipo', bateria_caliente: 'bateria' }
+const PESO = { info: 1, aviso: 2, critica: 3 } as const
+const SIN_CORRIENTE = ' · Sin corriente: '
+
 /** Lo que ve cada rol: el cliente nunca recibe el texto del fabricante. */
 export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
   // Se escribe al leerla, también la pasada: el edificio se puede cambiar después.
   const t = textoAlerta(a, ahora.escena, a.hasta ? undefined : ahora, rol !== 'cliente') ?? a
+  // El del contrato no pasa por los textos de la situación: a Electsun no se le dice «tu contrato».
+  const titulo = a.asunto === 'contrato' && rol !== 'cliente' ? 'Contrato por vencer' : t.titulo
   const hoy = diaLocal(a.desde, ahora.zona) === diaLocal(ahora.momento, ahora.zona)
   const veces = a.veces > 1 ? ` ${a.veces} veces${hoy ? ' hoy' : ''}` : ''
+  // Con un consejo que seguir, no se puede decir además «no tienes que hacer nada».
+  const accion = !(a.asunto in CALOR) ? t.accion : a.gravedad === 'critica' ? 'contactar' : 'esperar'
   return {
-    id: a.id, codigo: a.codigo, asunto: a.asunto, gravedad: a.gravedad, titulo: t.titulo + veces, detalle: t.detalle, accion: t.accion,
+    id: a.id, codigo: a.codigo, asunto: a.asunto, gravedad: a.gravedad, titulo: titulo + veces, detalle: t.detalle, accion,
     tecnico: rol === 'cliente' ? null : a.tecnico,
     desde: a.desde.toISOString(), hasta: a.hasta?.toISOString() ?? null,
   }
@@ -40,8 +49,22 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
     .where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, nueva.codigo))).orderBy(desc(alertas.desde)).limit(1)
   const fuentes = fuente ? [fuente] : []
   if (ultima && !ultima.hasta) {
-    if (fuente && !ultima.fuentes.includes(fuente)) await ctx.bd.update(alertas).set({ fuentes: [...ultima.fuentes, fuente] }).where(eq(alertas.id, ultima.id))
+    const cambios: Partial<Alerta> = {}
+    if (fuente && !ultima.fuentes.includes(fuente)) cambios.fuentes = [...ultima.fuentes, fuente]
+    // Al calentamiento ya abierto se le suma lo que añada el otro que lo cuenta, y manda el más grave.
+    if (ultima.asunto in CALOR && nueva.tecnico && !ultima.tecnico?.includes(nueva.tecnico) && cambios.fuentes) cambios.tecnico = [ultima.tecnico, nueva.tecnico].filter(Boolean).join(' · ')
+    if (ultima.asunto in CALOR && PESO[nueva.gravedad] > PESO[ultima.gravedad]) cambios.gravedad = nueva.gravedad
+    // Qué string es puede saberse una lectura más tarde.
+    if (nueva.tecnico?.includes(SIN_CORRIENTE) && !ultima.tecnico?.includes(SIN_CORRIENTE)) cambios.tecnico = nueva.tecnico
+    if (!Object.keys(cambios).length) return
+    const [a] = await ctx.bd.update(alertas).set(cambios).where(eq(alertas.id, ultima.id)).returning()
+    if (cambios.tecnico || cambios.gravedad) await emitir(ctx, a!)
     return
+  }
+  // Se dio por resuelto y sigue, contado desde la misma hora: es el mismo aviso, que vuelve a estar abierto.
+  if (ultima && nueva.clase !== 'red' && desde.getTime() === ultima.desde.getTime()) {
+    const [a] = await ctx.bd.update(alertas).set({ hasta: null, fuentes }).where(eq(alertas.id, ultima.id)).returning()
+    return emitir(ctx, a!)
   }
   // Los cortes de la red que se repiten en el día se agrupan en una sola alerta.
   if (ultima && nueva.clase === 'red') {
@@ -78,7 +101,7 @@ export async function cerrarComunicacion(ctx: Ctx, sistemaId: string, hasta: Dat
 }
 
 function asuntoDe(e: MsgEvento): Api.Asunto {
-  if (e.asunto === 'apagon' || e.asunto === 'voltaje_calle' || e.asunto === 'bateria_sin_lectura') return e.asunto
+  if (e.asunto !== 'otro') return e.asunto
   if (e.tipo === 'red' || e.clase === 'red') return e.codigo === 'sin_red' ? 'apagon' : 'voltaje_calle'
   if (e.tipo === 'comunicacion' || e.clase === 'comunicacion') return 'sin_conexion'
   return e.gravedad === 'critica' ? 'falla_equipo' : 'aviso_equipo'
@@ -89,6 +112,23 @@ async function habiaCalle(ctx: Ctx, sistemaId: string, ts: Date): Promise<boolea
   const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   const cerca = Object.entries(u?.v ?? {}).filter(([, [, t]]) => Math.abs(t - ts.getTime()) < 60_000)
   return calleSegun(Object.fromEntries(cerca.map(([k, [v]]) => [k, v]))) === true
+}
+
+/** Qué strings no dan corriente mientras otros sí. Con todos a cero es de noche y no se señala a ninguno. */
+async function stringsSinCorriente(ctx: Ctx, sistemaId: string, ts: Date): Promise<string> {
+  const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
+  const corrientes = Object.entries(u?.v ?? {}).flatMap(([clave, [v, t]]) => {
+    const mppt = /^pv\.mppt\.(\d+)\.corriente$/.exec(clave)?.[1]
+    return mppt && typeof v === 'number' && Math.abs(t - ts.getTime()) < 10 * 60_000 ? [{ mppt: Number(mppt), v }] : []
+  })
+  const muertos = corrientes.filter((c) => c.v < 0.1).map((c) => c.mppt)
+  if (!muertos.length || !corrientes.some((c) => c.v >= 1)) return ''
+  const cadenas = await ctx.bd.select({ mppt: strings.mppt, nombre: strings.nombre }).from(strings).where(eq(strings.sistemaId, sistemaId))
+  const nombres = muertos.sort((a, b) => a - b).flatMap((m) => {
+    const suyos = cadenas.filter((c) => c.mppt === m).map((c) => c.nombre)
+    return suyos.length ? suyos : [`MPPT ${m}`]
+  })
+  return SIN_CORRIENTE + nombres.join(', ')
 }
 
 export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promise<void> {
@@ -103,9 +143,16 @@ export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promi
     if (asunto === 'apagon' && (await habiaCalle(ctx, sistemaId, ts))) return
     return abrirAlerta(ctx, sistemaId, { codigo, clase: 'red', gravedad: 'info', asunto, tecnico }, ts, origen)
   }
+  const calor = CALOR[asunto]
+  if (calor) {
+    // Mismo código que la regla de temperatura: se juntan, y solo se cierra cuando ninguno lo sostiene.
+    if (!e.activo) return cerrarAlerta(ctx, sistemaId, asunto, ts, origen)
+    return abrirAlerta(ctx, sistemaId, { codigo: asunto, clase: calor, gravedad: e.gravedad === 'info' ? 'aviso' : e.gravedad, asunto, tecnico }, ts, origen)
+  }
   if (!e.activo) return cerrarAlerta(ctx, sistemaId, origen, ts)
   const clase = asunto === 'sin_conexion' ? 'comunicacion' : e.clase === 'bateria' || asunto === 'bateria_sin_lectura' ? 'bateria' : 'equipo'
-  await abrirAlerta(ctx, sistemaId, { codigo: origen, clase, gravedad: asunto === 'sin_conexion' ? 'aviso' : e.gravedad, asunto, tecnico }, ts)
+  const cual = clase === 'equipo' ? await stringsSinCorriente(ctx, sistemaId, ts) : ''
+  await abrirAlerta(ctx, sistemaId, { codigo: origen, clase, gravedad: asunto === 'sin_conexion' ? 'aviso' : e.gravedad, asunto, tecnico: tecnico + cual }, ts)
 }
 
 /** Las temperaturas, con histéresis: se abren en un umbral y se cierran en otro. */
@@ -145,8 +192,8 @@ export async function evaluarReglas(
   for (const r of REGLAS) {
     const v = valores[r.clave]
     if (typeof v !== 'number') continue
-    if (v >= r.abre) await abrirAlerta(ctx, sistemaId, { codigo: r.codigo, clase: r.clase, gravedad: 'aviso', asunto: r.codigo, tecnico: `${r.clave} = ${v} (umbral ${r.abre})` }, ts)
-    else if (v <= r.cierra) await cerrarAlerta(ctx, sistemaId, r.codigo, ts)
+    if (v >= r.abre) await abrirAlerta(ctx, sistemaId, { codigo: r.codigo, clase: r.clase, gravedad: 'aviso', asunto: r.codigo, tecnico: `${r.clave} = ${v} (umbral ${r.abre})` }, ts, 'lectura')
+    else if (v <= r.cierra) await cerrarAlerta(ctx, sistemaId, r.codigo, ts, 'lectura')
   }
 }
 

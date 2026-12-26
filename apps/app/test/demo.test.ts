@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { RUTAS, type Api, type NombreRuta } from '@electsun/contratos'
+import { POR_ADOPTAR, RUTAS, type Api, type NombreRuta } from '@electsun/contratos'
 import { campos, PLANTILLA } from '@electsun/contratos/visita'
 import { fuenteDemo } from '../src/datos/demo/fuenteDemo.ts'
 import { SEMILLAS, uuid } from '../src/datos/demo/semillas.ts'
@@ -85,5 +85,5 @@ describe('la demostración cumple el contrato', () => {
     expect((await pedir('visita', { id: nueva.id })).contacto?.direccion).toBe(alta.direccion)
     await pedir('salir')
   }, 30_000)
-  it('no queda ninguna ruta sin cubrir', () => { probadas.add('entrar'); expect(Object.keys(RUTAS).filter((r) => !probadas.has(r as NombreRuta))).toEqual([]) })
+  it('no queda ninguna ruta sin cubrir', () => { probadas.add('entrar'); expect(Object.keys(RUTAS).filter((r) => !probadas.has(r as NombreRuta) && !POR_ADOPTAR.some((x) => x === r))).toEqual([]) })
 })

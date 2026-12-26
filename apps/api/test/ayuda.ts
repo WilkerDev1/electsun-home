@@ -17,7 +17,7 @@ export const CLAVE = 'clave-de-prueba-123'
 export const ALTA = 'alta-de-prueba'
 
 /** Con `PRUEBAS_PG` se crea una base por archivo en ese servidor; sin ella, PGlite en memoria. */
-async function baseTemporal() {
+export async function baseTemporal() {
   const admin = process.env.PRUEBAS_PG
   if (!admin) return { url: undefined, borrar: async () => {} }
   const nombre = `prueba_${randomBytes(6).toString('hex')}`

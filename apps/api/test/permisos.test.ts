@@ -1,6 +1,6 @@
 /** Permisos de cada ruta por rol y por pertenencia. La tabla sale de RUTAS: una ruta nueva queda cubierta sola. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Api, RUTAS, type NombreRuta, type Ruta } from '@electsun/contratos'
+import { Api, RUTAS, type NombreApi, type Ruta } from '@electsun/contratos'
 import { eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
 import { cifrar } from '../src/claves.ts'
@@ -9,10 +9,13 @@ import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
 
 let e: Entorno
 const tokens: Record<string, string> = {}
-const ids = {
-  propio: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '', foto: '' },
-  ajeno: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '', foto: '' },
-}
+/** El `:id` de cada ruta, según su primer tramo. */
+const TRAMOS = {
+  sistemas: 'sistema', visitas: 'visita', hallazgos: 'hallazgo', cotizaciones: 'cotizacion', escaneos: 'escaneo', fotos: 'foto',
+  equipos: 'equipo', facturas: 'factura', solicitudes: 'solicitud', cambios: 'cambio',
+} as const
+type Cosa = (typeof TRAMOS)[keyof typeof TRAMOS]
+const ids = { propio: {} as Record<Cosa, string>, ajeno: {} as Record<Cosa, string> }
 const acceder = async (correo: string) => (await e.ok('POST', '/sesion', { cuerpo: { correo, clave: CLAVE } })).token as string
 
 beforeAll(async () => {
@@ -25,7 +28,14 @@ beforeAll(async () => {
       resultado: { id: escaneo, sistemaId: sistema, estado: 'listo', pedido: e.ctx.ahora().toISOString(), duracionMs: 1, error: null, secciones: [], deducido: [] },
     })
     const letra = quien === 'propio' ? 'a' : 'c'
+    const cambio = idDemo(`cambio:${quien}`), solicitud = idDemo(`solicitud:${quien}`)
+    await e.ctx.bd.update(t.visitas).set({ cambios: [{ id: cambio, accion: 'agregado', equipoId: null, catalogoId: null, cantidad: 1, serie: null, nota: null, descripcion: 'Prueba' }] })
+      .where(eq(t.visitas.id, idDemo(`${letra}:preventiva`)))
+    await e.ctx.bd.insert(t.solicitudes).values({ id: solicitud, sistemaId: sistema, tipo: 'otro', detalle: 'Prueba', creada: e.ctx.ahora() })
     ids[quien] = {
+      cambio, solicitud,
+      equipo: (await e.ctx.bd.select({ id: t.equipos.id }).from(t.equipos).where(eq(t.equipos.sistemaId, sistema)))[0]!.id,
+      factura: (await e.ctx.bd.select({ id: t.facturas.id }).from(t.facturas).where(eq(t.facturas.sistemaId, sistema)))[0]!.id,
       sistema, visita: idDemo(`${letra}:preventiva`), hallazgo: idDemo(letra === 'a' ? 'a:mejora' : 'c:aves'),
       cotizacion: idDemo(`cot:${letra}`), escaneo,
       foto: (await e.ctx.bd.select({ id: t.fotos.id }).from(t.fotos).where(eq(t.fotos.visitaId, idDemo(`${letra}:preventiva`))))[0]!.id,
@@ -39,11 +49,10 @@ beforeAll(async () => {
 afterAll(() => e.cerrar())
 
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
-  const tipo = ruta.startsWith('/visitas/:id') ? 'visita' : ruta.startsWith('/hallazgos/') ? 'hallazgo'
-    : ruta.startsWith('/cotizaciones/') ? 'cotizacion' : ruta.startsWith('/escaneos/') ? 'escaneo' : ruta.startsWith('/fotos/') ? 'foto' : 'sistema'
+  const tipo = TRAMOS[ruta.split('/')[1] as keyof typeof TRAMOS]
   return ruta.replace(':id', ids[quien][tipo]) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
-const rutas = Object.entries(RUTAS) as [NombreRuta, Ruta][]
+const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')
 
 async function llamar(r: Ruta, quien: 'propio' | 'ajeno', token: string | undefined) {

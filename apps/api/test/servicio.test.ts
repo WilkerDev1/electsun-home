@@ -23,9 +23,11 @@ beforeAll(async () => {
 })
 afterAll(() => e.cerrar())
 
+/** Hay pruebas que adelantan el reloj: la fecha se cuenta desde él. */
+const manana = () => new Date(e.reloj.t + 86_400_000).toISOString()
 const detalle = (s: string, token = admin) => e.ok<Api.Sistema>('GET', `/sistemas/${s}`, { token })
 const visitar = (s: string, extra: object = {}) =>
-  e.ok<Api.VisitaResumen>('POST', `/sistemas/${s}/visitas`, { token: tecnico, cuerpo: { tipo: 'correctiva', programada: '2026-12-27T13:00:00Z', ...extra } })
+  e.ok<Api.VisitaResumen>('POST', `/sistemas/${s}/visitas`, { token: tecnico, cuerpo: { tipo: 'correctiva', programada: manana(), ...extra } })
 /** La visita completa ya la cubre `cadena.test.ts`: aquí solo interesa lo que pasa al cerrar. */
 async function cerrar(visitaId: string) {
   await e.ctx.bd.update(t.visitas).set({ estado: 'pendiente_validacion' }).where(eq(t.visitas.id, visitaId))
@@ -188,7 +190,7 @@ describe('alta de un cliente con contrato y dirección', () => {
       equipos: [{ catalogoId: 'eq-inv-solis-s6-gr1p3k', cantidad: 1 }], direccion: 'Calle de Ejemplo 9 (ficticia)', contrato,
     } })
     expect((await detalle(sistema.id)).contrato).toEqual(contrato)
-    const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${sistema.id}/visitas`, { token: admin, cuerpo: { tipo: 'preventiva', programada: '2026-12-27T13:00:00Z' } })
+    const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${sistema.id}/visitas`, { token: admin, cuerpo: { tipo: 'preventiva', programada: manana() } })
     expect(v.contacto?.direccion).toBe('Calle de Ejemplo 9 (ficticia)')
   })
 })
@@ -200,7 +202,7 @@ describe('I19: sembrar no borra lo que no creó', () => {
       instalado: '2026-12-01', equipos: [{ catalogoId: 'eq-inv-solis-s6-gr1p3k', cantidad: 1 }],
     }
     const { sistema } = await e.ok('POST', '/sistemas', { token: admin, cuerpo: entrada })
-    const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${sistema.id}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2026-12-27T13:00:00Z' } })
+    const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${sistema.id}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: manana() } })
     // Otro del mismo correo de la demo: tampoco es de la siembra.
     const propio = (await e.ok('POST', '/sistemas', { token: admin, cuerpo: { ...entrada, nombre: 'Anexo', cliente: { ...entrada.cliente, correo: 'cliente@demo.electsun.test' } } })).sistema
     await sembrar(e.ctx, { claveDemo: CLAVE, dias: 2 })

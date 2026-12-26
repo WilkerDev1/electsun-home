@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, eq, gt, lt } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { accesos, sesiones, usuarios } from '../bd/esquema.ts'
+import { accesos, accesosUsados, sesiones, usuarios } from '../bd/esquema.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
@@ -58,7 +58,9 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
         if (!a) throw gastado()
         // Con clave nueva, lo que estuviera abierto se cierra.
         await tx.delete(sesiones).where(eq(sesiones.usuarioId, a.usuarioId))
-        return (await tx.update(usuarios).set({ claveHash }).where(eq(usuarios.id, a.usuarioId)).returning())[0]!
+        const usado = p.ctx.ahora()
+        await tx.insert(accesosUsados).values({ usuarioId: a.usuarioId, creadoPor: a.creadoPor, creado: a.creado, usado })
+        return (await tx.update(usuarios).set({ claveHash, clavePuesta: usado }).where(eq(usuarios.id, a.usuarioId)).returning())[0]!
       })
       porIp.descontar(p.req.ip)
       intentos.limpiar(`${p.req.ip}|${u.correo}`)

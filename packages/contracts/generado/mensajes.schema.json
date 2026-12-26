@@ -283,6 +283,8 @@
             "apagon",
             "voltaje_calle",
             "bateria_sin_lectura",
+            "inversor_caliente",
+            "bateria_caliente",
             "otro"
           ]
         },

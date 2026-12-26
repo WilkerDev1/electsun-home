@@ -1,6 +1,6 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { asignaciones, clientes, sistemas } from '../bd/esquema.ts'
+import { accesosUsados, asignaciones, clientes, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { equipoApi, perfilDe } from './equipos.ts'
@@ -12,12 +12,39 @@ import { alertasActivas } from '../alertas.ts'
 export type Sistema = typeof sistemas.$inferSelect
 export type Quien = { id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string }
 
-/** El cliente ve los suyos; el técnico, los asignados; el administrador, todos. */
+/** Por hacer, en marcha o esperando validación. */
+export const VISITA_ABIERTA = ['programada', 'en_curso', 'pendiente_validacion'] as const
+
+/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque. */
+const deTecnico = (ctx: Ctx, tecnicoId: string) => or(
+  inArray(sistemas.id, ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, tecnicoId))),
+  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(eq(visitas.tecnicoId, tecnicoId), inArray(visitas.estado, [...VISITA_ABIERTA])))),
+)
+
+/** Quién atiende el sistema. */
+export async function tecnicoDe(ctx: Ctx, sistemaId: string): Promise<{ id: string; nombre: string } | null> {
+  const [t] = await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(asignaciones)
+    .innerJoin(usuarios, eq(asignaciones.tecnicoId, usuarios.id)).where(eq(asignaciones.sistemaId, sistemaId)).orderBy(asc(usuarios.nombre)).limit(1)
+  return t ?? null
+}
+
+/** La cuenta con la que entra el cliente y, para el administrador, el último enlace que se usó para ponerle clave. */
+async function cuentaDe(ctx: Ctx, clienteId: string, rol: Api.Rol): Promise<NonNullable<Api.Sistema['cuenta']> | null> {
+  const [u] = await ctx.bd.select().from(usuarios).where(and(eq(usuarios.clienteId, clienteId), eq(usuarios.rol, 'cliente'))).limit(1)
+  if (!u) return null
+  const [a] = rol !== 'administrador' ? [] : await ctx.bd.select().from(accesosUsados).where(eq(accesosUsados.usuarioId, u.id)).orderBy(desc(accesosUsados.usado)).limit(1)
+  const [quien] = a?.creadoPor ? await ctx.bd.select({ nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, a.creadoPor)) : []
+  return {
+    correo: u.correo, clavePuesta: !!u.clavePuesta,
+    enlace: a ? { creadoPor: quien?.nombre ?? null, creado: a.creado?.toISOString() ?? null, usado: a.usado.toISOString() } : null,
+  }
+}
+
+/** El cliente ve los suyos; el técnico, los que atiende; el administrador, todos. */
 export async function sistemasDe(ctx: Ctx, u: Quien): Promise<Sistema[]> {
   if (u.rol === 'administrador') return ctx.bd.select().from(sistemas).orderBy(sistemas.nombre)
   if (u.rol === 'cliente') return u.clienteId ? ctx.bd.select().from(sistemas).where(eq(sistemas.clienteId, u.clienteId)).orderBy(sistemas.nombre) : []
-  const ids = ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, u.id))
-  return ctx.bd.select().from(sistemas).where(inArray(sistemas.id, ids)).orderBy(sistemas.nombre)
+  return ctx.bd.select().from(sistemas).where(deTecnico(ctx, u.id)).orderBy(sistemas.nombre)
 }
 
 export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<Sistema | null> {
@@ -25,8 +52,8 @@ export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<S
   if (!s) return null
   if (u.rol === 'administrador') return s
   if (u.rol === 'cliente') return s.clienteId === u.clienteId ? s : null
-  const [a] = await ctx.bd.select().from(asignaciones).where(and(eq(asignaciones.sistemaId, sistemaId), eq(asignaciones.tecnicoId, u.id)))
-  return a ? s : null
+  const [suyo] = await ctx.bd.select({ id: sistemas.id }).from(sistemas).where(and(eq(sistemas.id, sistemaId), deTecnico(ctx, u.id)))
+  return suyo ? s : null
 }
 
 /** A quién llamar y adónde ir. Solo para quien va a ir: al cliente le llega nulo. */
@@ -66,5 +93,7 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     contacto: await contactoDe(ctx, s, rol),
     tarifaKwh: rol === 'tecnico' ? null : s.tarifaKwh,
     instalado: s.instalado,
+    tecnico: rol === 'cliente' ? null : await tecnicoDe(ctx, s.id),
+    cuenta: rol === 'cliente' ? null : await cuentaDe(ctx, s.clienteId, rol),
   }
 }

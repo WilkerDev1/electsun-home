@@ -330,7 +330,8 @@ describe('m12: un cliente nuevo entra con un enlace de un solo uso', () => {
   it('con clave nueva, las sesiones que hubiera se cierran; una clave corta no vale y no gasta el enlace', async () => {
     const s = await alta('nuevo4@ejemplo.test')
     const vieja = (await usar(codigoDe(await enlace(s.id)))).cuerpo.token
-    const a = await enlace(s.id)
+    // Ya puso su clave: el siguiente enlace lo da la oficina.
+    const a = await enlace(s.id, admin)
     expect((await usar(codigoDe(a), 'corta')).estado).toBe(400)
     expect((await e.pedir('GET', '/yo', { token: vieja })).estado).toBe(200)
     expect((await usar(codigoDe(a), 'otra-clave-larga')).estado).toBe(200)

@@ -48,7 +48,7 @@ const CASAS = [
     planta: 'casa-hibrida', nombre: 'Villa Naco', tipo: 'hibrido', escena: 'villa', sector: 'Naco', rendimiento: 0.98,
     cliente: { nombre: 'Ana Demo Pérez', correo: CORREOS_DEMO.cliente, telefono: '809-555-0101' },
     direccion: 'Calle de Ejemplo 1, Naco (dirección ficticia)',
-    contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-10', cubreMantenimiento: true },
+    contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-28', cubreMantenimiento: true },
     garantias: { inversor: ['Garantía de producto', 60], bateria: ['Garantía de producto', 120], panel: ['Garantía de producto', 144] },
   },
   {
@@ -162,7 +162,9 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
 
   const claveHash = await cifrar(o.claveDemo)
   const tecnicoId = idDemo('tecnico')
-  const cuenta = async (u: typeof t.usuarios.$inferInsert) => {
+  const cuenta = async (datos: typeof t.usuarios.$inferInsert) => {
+    // Las de demostración tienen la clave que se anuncia.
+    const u = { ...datos, clavePuesta: ctx.ahora() }
     const { id: _id, ...cambios } = u
     await ctx.bd.insert(t.usuarios).values(u).onConflictDoUpdate({ target: t.usuarios.correo, set: cambios })
     return (await ctx.bd.select({ id: t.usuarios.id }).from(t.usuarios).where(eq(t.usuarios.correo, u.correo)))[0]!.id

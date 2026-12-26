@@ -5,9 +5,9 @@ import estaticos from '@fastify/static'
 import { eq } from 'drizzle-orm'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
-import { LinkId, RUTAS, type Api, type NombreRuta, type Ruta } from '@electsun/contratos'
+import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
-import { cotizaciones, escaneos, fotos, hallazgos, links, sesiones, usuarios, visitas } from './bd/esquema.ts'
+import { cotizaciones, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, solicitudes, usuarios, visitas } from './bd/esquema.ts'
 import { abrirSinComunicacion, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
@@ -25,7 +25,7 @@ import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { huellaCodigo, monitoreoRutas } from './rutas/monitoreo.ts'
 import { serviciosRutas } from './rutas/servicios.ts'
 import { sistemasRutas } from './rutas/sistemas.ts'
-import { visitasRutas } from './rutas/visitas.ts'
+import { visitaDelCambio, visitasRutas } from './rutas/visitas.ts'
 import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 
@@ -58,7 +58,8 @@ async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
     const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
     return f?.s
   }
-  const tabla = ruta.startsWith('/visitas/') ? visitas : ruta.startsWith('/cotizaciones/') ? cotizaciones : ruta.startsWith('/escaneos/') ? escaneos : null
+  if (ruta.startsWith('/cambios/')) return (await visitaDelCambio(ctx, id))?.sistemaId
+  const tabla = { visitas, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
   if (!tabla) return undefined
   const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
   return f?.s
@@ -105,10 +106,10 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreRuta> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx) }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx) }
 
-  for (const [nombre, r] of Object.entries(RUTAS) as [NombreRuta, Ruta][]) {
-    const manejar = manejadores[nombre] as (p: Peticion<NombreRuta>) => Promise<unknown>
+  for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
+    const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
     app.route({
       method: r.metodo,
       url: `/api${r.ruta}`,

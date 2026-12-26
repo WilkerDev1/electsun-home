@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull, notInArray } from 'drizzle-orm'
+import { and, desc, eq, isNull, notInArray, sql } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
 import { alertas, equipos, escaneos, links } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
@@ -21,7 +21,7 @@ async function cargarEscaneo(ctx: Ctx, id: string) {
 }
 
 export function monitoreoRutas(ctx: Ctx): Manejadores<
-  'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador'
+  'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneos' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador'
 > {
   const intentos = limitador(5, 3_600_000, ctx.ahora)
   const escaneando = new Map<string, Promise<Api.Escaneo>>()
@@ -116,6 +116,11 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         escaneando.set(s.id, pendiente)
       }
       return pendiente
+    },
+    async escaneos({ ctx, s }) {
+      const filas = await ctx.bd.select({ resultado: escaneos.resultado }).from(escaneos).where(eq(escaneos.sistemaId, s.id))
+        .orderBy(desc(sql`${escaneos.resultado}->>'pedido'`)).limit(20)
+      return filas.map((f) => f.resultado)
     },
     async escaneo({ ctx, id }) {
       return (await cargarEscaneo(ctx, id)).resultado

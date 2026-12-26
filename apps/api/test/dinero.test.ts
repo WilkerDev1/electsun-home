@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { RUTAS, type Api, type NombreRuta, type Ruta } from '@electsun/contratos'
+import { RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { crearEntorno, linkDePrueba, type Entorno } from './ayuda.ts'
@@ -38,8 +38,8 @@ afterAll(async () => {
 
 describe('el técnico no recibe importes', () => {
   it('ninguna de sus rutas trae dinero', async () => {
-    const vistas: [NombreRuta, unknown][] = []
-    async function pide<T = any>(nombre: NombreRuta, id = '', x: { cuerpo?: unknown; consulta?: string } = {}): Promise<T> {
+    const vistas: [NombreApi, unknown][] = []
+    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
       const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(':id', id) + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
@@ -52,23 +52,26 @@ describe('el técnico no recibe importes', () => {
     for (const ruta of [`/sistemas/${casa}`, `/sistemas/${casa}/historia?periodo=mes`]) expect(dinero(await e.ok('GET', ruta, { token: cliente }), ruta)).not.toEqual([])
 
     const nuevo = {
-      cliente: { nombre: 'Cliente Ficticio', correo: null, telefono: null }, nombre: 'Sistema de prueba', tipo: 'hibrido', sector: 'Naco',
+      cliente: { nombre: 'Cliente Ficticio', correo: 'ficticio@demo.electsun.test', telefono: null }, nombre: 'Sistema de prueba', tipo: 'hibrido', sector: 'Naco',
       latitud: 18.47, longitud: -69.92, equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }],
     }
     await pide('yo')
     await pide('sistemas')
     await pide('catalogo')
     await pide('revisarSistema', '', { cuerpo: nuevo })
-    await pide('crearSistema', '', { cuerpo: nuevo })
+    const creado = await pide<{ sistema: Api.Sistema }>('crearSistema', '', { cuerpo: nuevo })
     const sistema = await pide<Api.Sistema>('sistema', casa)
     await pide('cambiarEscena', casa, { cuerpo: { escena: 'villa' } })
-    await pide('crearAcceso', casa)
+    // El de una cuenta recién creada: la de la casa ya tiene clave, y ese enlace es cosa de la oficina.
+    await pide('crearAcceso', creado.sistema.id)
     await pide('marcarAveria', casa, { cuerpo: { averiado: true, motivo: 'Prueba' } })
     await pide('marcarAveria', casa, { cuerpo: { averiado: false, motivo: '' } })
     await pide('ahora', casa)
     for (const periodo of ['dia', 'semana', 'mes', 'anio']) await pide('historia', casa, { consulta: `?periodo=${periodo}` })
     await pide('salud', casa)
     await pide('alertas', casa)
+    await pide('editarSistema', casa, { cuerpo: { sector: 'Naco' } })
+    await pide('editarEquipo', sistema.equipos[0]!.id, { cuerpo: { notas: 'Revisado' } })
     await pide('visitas', casa)
     await pide('pendientes')
 
@@ -83,6 +86,12 @@ describe('el técnico no recibe importes', () => {
     const h = await pide<Api.Hallazgo>('anotarHallazgo', v.id, { cuerpo: { tipo: 'aves', severidad: 'baja', titulo: 'Nidos', descripcion: 'Bajo los paneles' } })
     await pide('coberturaHallazgo', h.id)
     await pide('guardarCambios', v.id, { cuerpo: [{ accion: 'agregado', equipoId: null, catalogoId: 'eq-bat-hinaess-16k' }] })
+    const conCambio = await pide<Api.Visita>('agregarCambio', v.id, { cuerpo: { accion: 'agregado', equipoId: null, catalogoId: 'eq-bat-hinaess-16k' } })
+    await pide('quitarCambio', conCambio.cambios.at(-1)!.id!)
+    await pide('editarHallazgo', h.id, { cuerpo: { descartar: { motivo: 'Ya no están' } } })
+    const otraVisita = await pide<Api.VisitaResumen>('crearVisita', casa, { cuerpo: { tipo: 'correctiva', programada: '2026-12-28T13:00:00Z', motivo: 'Prueba' } })
+    await pide('moverVisita', otraVisita.id, { cuerpo: { programada: '2026-12-29T13:00:00Z' } })
+    await pide('cancelarVisita', otraVisita.id, { cuerpo: { motivo: 'Se duplicó' } })
     await pide('visita', v.id)
     // Una visita ya completa de la siembra, reabierta para poder enviarla; y una cerrada, con su informe.
     const completa = idDemo('a:preventiva')
@@ -90,8 +99,9 @@ describe('el técnico no recibe importes', () => {
     await e.ctx.bd.update(t.visitas).set({ estado: 'en_curso' }).where(eq(t.visitas.id, completa))
     await pide('enviarVisita', completa)
 
-    await pide('solicitar', casa, { cuerpo: { tipo: 'problema', detalle: 'Revisar' } })
+    const { solicitud } = await pide<{ solicitud: Api.Solicitud }>('solicitar', casa, { cuerpo: { tipo: 'otro', detalle: 'Revisar' } })
     await pide('solicitudes', casa)
+    await pide('atenderSolicitud', solicitud.id, { cuerpo: {} })
 
     const l = await linkDePrueba(e, 'EL-DINE-0001')
     await l.publicar('estado', { enLinea: true })
@@ -107,6 +117,7 @@ describe('el técnico no recibe importes', () => {
     const escaneo = await pide<Api.Escaneo>('escanear', otra)
     await contestado
     await pide('escaneo', escaneo.id)
+    await pide('escaneos', otra)
     await pide('aplicarEscaneo', escaneo.id, { cuerpo: { campos: ['Serie del inversor'] } })
     await pide('emulador', casa)
     await pide('ajustarEmulador', casa, { cuerpo: { nubes: 0.5 } })

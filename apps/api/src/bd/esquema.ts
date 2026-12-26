@@ -20,6 +20,8 @@ export const usuarios = pgTable('usuarios', {
   rol: text().$type<Api.Rol>().notNull(),
   claveHash: text().notNull(),
   clienteId: uuid().references(() => clientes.id),
+  /** Cuándo puso su clave. Nulo: la cuenta nació con una al azar y nadie la sabe. */
+  clavePuesta: ts(),
 })
 
 export const sesiones = pgTable('sesiones', {
@@ -33,7 +35,18 @@ export const accesos = pgTable('accesos', {
   usuarioId: uuid().primaryKey().references(() => usuarios.id, { onDelete: 'cascade' }),
   huella: text().notNull().unique(),
   vence: ts().notNull(),
+  creadoPor: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  creado: ts(),
 })
+
+/** Cada enlace que se usó: quién lo creó y cuándo. */
+export const accesosUsados = pgTable('accesos_usados', {
+  id: id(),
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  creadoPor: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  creado: ts(),
+  usado: ts().notNull(),
+}, (t) => [index().on(t.usuarioId)])
 
 export const sistemas = pgTable('sistemas', {
   id: id(),
@@ -191,6 +204,8 @@ export const alertas = pgTable('alertas', {
   uniqueIndex('alertas_abierta_unica').on(t.sistemaId, t.codigo).where(sql`hasta is null`),
 ])
 
+export interface SistemaGuardado { equipos: (typeof equipos.$inferSelect)[]; strings: (typeof strings.$inferSelect)[] }
+
 export const visitas = pgTable('visitas', {
   id: id(),
   sistemaId: sistemaRef(),
@@ -215,6 +230,12 @@ export const visitas = pgTable('visitas', {
   hallazgoId: uuid(),
   /** Equipos agregados, reemplazados o retirados; se aplican al cerrar. */
   cambios: jsonb().$type<Api.CambioEquipo[]>().notNull().default([]),
+  /** Ya tiene algo anotado por alguien: no se puede mover. Lo que rellena el monitoreo no cuenta. */
+  trabajada: boolean().notNull().default(false),
+  cancelada: ts(),
+  motivoCancelada: text(),
+  /** Equipos y strings tal como estaban al empezar. */
+  sistemaInicial: jsonb().$type<SistemaGuardado>(),
 }, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
 
 export const fotos = pgTable('fotos', {
@@ -242,6 +263,8 @@ export const hallazgos = pgTable('hallazgos', {
   /** Campo de la plantilla que lo sugirió; evita sugerirlo dos veces. */
   campo: text(),
   clienteId: uuid(),
+  equipoId: uuid().references(() => equipos.id, { onDelete: 'set null' }),
+  motivoDescarte: text(),
 }, (t) => [index().on(t.visitaId), uniqueIndex('hallazgos_reintento').on(t.visitaId, t.clienteId)])
 
 const importes = () => ({
@@ -272,6 +295,8 @@ export const facturas = pgTable('facturas', {
   estado: text().$type<Api.Factura['estado']>().notNull(),
   emitida: date().notNull(),
   cotizacionId: uuid().references(() => cotizaciones.id, { onDelete: 'set null' }),
+  pagada: date(),
+  formaPago: text().$type<NonNullable<Api.Factura['formaPago']>>(),
 }, (t) => [index().on(t.sistemaId)])
 
 export const solicitudes = pgTable('solicitudes', {
@@ -283,6 +308,9 @@ export const solicitudes = pgTable('solicitudes', {
   estado: text().$type<Api.Solicitud['estado']>().notNull().default('enviada'),
   alertaId: uuid().references(() => alertas.id, { onDelete: 'set null' }),
   equipoId: uuid().references(() => equipos.id, { onDelete: 'set null' }),
+  /** La visita con la que se resuelve. */
+  visitaId: uuid().references(() => visitas.id, { onDelete: 'set null' }),
+  nota: text(),
 }, (t) => [index().on(t.sistemaId)])
 
 export const escaneos = pgTable('escaneos', {

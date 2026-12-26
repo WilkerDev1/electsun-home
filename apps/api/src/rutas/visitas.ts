@@ -1,24 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm'
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { campos, error, faltantes, PLANTILLA, sugeridos, type Hueco } from '@electsun/contratos/visita'
+import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
 import { alertas, asignaciones, equipos, fotos, hallazgos, sistemas, solicitudes, strings, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../dominio/tiempo.ts'
-import { perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
+import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
-import { sistemasDe, type Sistema } from '../consultas/sistemas.ts'
+import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe } from '../consultas/vivo.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
-import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
+import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, perfilVisita, propuestaDe, proximoPreventivo, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto } from '../fotos.ts'
-import { filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
+import { exigirTecnico, filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
 
 export async function cargarVisita(ctx: Ctx, id: string): Promise<Visita> {
@@ -35,9 +35,89 @@ function editable(v: Visita, rol: Api.Rol) {
 
 const enCurso = (v: Visita) => (v.estado === 'programada' ? 'en_curso' : v.estado)
 
-/** Nace sabiendo el porqué: de la alerta, la solicitud o el hallazgo que la originó. */
+/** Una fecha de antes de hoy no se agenda. */
+function exigirDia(ctx: Ctx, s: Sistema, cuando: Date): void {
+  if (diaLocal(cuando, s.zonaHoraria) < diaLocal(ctx.ahora(), s.zonaHoraria)) throw new ErrorHttp(400, 'fecha_pasada', 'Esa fecha ya pasó.')
+}
+
+/** Se guarda cómo era el sistema la primera vez que la visita se toca, y siempre antes de aplicar sus cambios. */
+async function asegurarFoto(ctx: Ctx, v: Visita): Promise<Visita> {
+  // De una cerrada sin foto ya no se sabe cómo era: lo de hoy no vale.
+  if (v.sistemaInicial || v.estado === 'cerrada' || v.estado === 'cancelada') return v
+  const sistemaInicial = await instalado(ctx, v.sistemaId)
+  await ctx.bd.update(visitas).set({ sistemaInicial }).where(and(eq(visitas.id, v.id), isNull(visitas.sistemaInicial)))
+  return { ...v, sistemaInicial }
+}
+
+/**
+ * Lo que la visita puede contestar y lo que se le exige. Si alguien corrigió el sistema a media visita, se admite lo de
+ * antes y lo de ahora, y solo se exige lo que está en los dos: nadie se queda sin poder enviar.
+ */
+async function contextos(ctx: Ctx, s: Sistema, v: Visita) {
+  const antes = await perfilVisita(ctx, v), hoy = await perfilDe(ctx, s.id)
+  const a = contextoDe(s.tipo, antes), b = contextoDe(s.tipo, hoy)
+  const junta = <T extends { id: string }>(x: T[], y: T[]) => [...x, ...y.filter((i) => !x.some((j) => j.id === i.id))]
+  const amplio: Contexto = { tipo: s.tipo, string: junta(a.string, b.string), bateria: junta(a.bateria, b.bateria) }
+  const hayHoy = new Set([...b.string, ...b.bateria].map((i) => i.id))
+  return {
+    perfil: antes, exigido: a, amplio,
+    perfiles: { equipos: junta(antes.equipos, hoy.equipos), strings: junta(antes.strings, hoy.strings) },
+    sigue: (clave: string) => { const de = clave.split('#')[1]?.split(':')[0]; return !de || hayHoy.has(de) },
+  }
+}
+
+/** De qué equipo habla lo anotado en un campo: el de la fila repetida, o el inversor en sus pasos. */
+function equipoDelCampo(plantilla: Api.Plantilla, p: Pick<Perfil, 'equipos' | 'strings'>, clave: string, tipo: Api.Hallazgo['tipo']): string | null {
+  if (tipo === 'monitoreo') return null
+  const [campo, de] = clave.split('#')
+  if (de) return p.equipos.find((e) => e.id === de)?.id ?? p.strings.find((x) => x.id === de)?.panelId ?? null
+  if (!plantilla.pasos.find((x) => x.campos.some((c) => c.id === campo))?.id.startsWith('inversor')) return null
+  const inversores = p.equipos.filter((e) => e.tipo === 'inversor')
+  return inversores.length === 1 ? inversores[0]!.id : null
+}
+
+/** La «mejora o expansión propuesta» del cierre es un hallazgo: sin él no se puede cotizar. */
+const RECOMENDACION = 'recomendacion'
+
+/** Los borradores siguen a las respuestas: si una se corrige, su borrador se va. */
+async function ponerBorradores(tx: Ctx, v: Visita, c: Awaited<ReturnType<typeof contextos>>, respuestas: Record<string, Api.Respuesta>, soloAnadir = false): Promise<void> {
+  const piden: ReturnType<typeof sugeridos> = sugeridos(v.plantilla, c.amplio, respuestas)
+  const texto = typeof respuestas[RECOMENDACION] === 'string' ? respuestas[RECOMENDACION].trim() : ''
+  if (texto) {
+    const titulo = texto.length > 80 ? `${texto.slice(0, 79).trimEnd()}…` : texto
+    piden.push({ campo: RECOMENDACION, tipo: 'mejora', severidad: 'baja', titulo, descripcion: texto })
+  }
+  const hay = await tx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, v.id), isNotNull(hallazgos.campo)))
+  for (const h of soloAnadir ? [] : hay) {
+    if (h.estado !== 'abierto') continue
+    const pide = piden.find((p) => p.campo === h.campo)
+    if (!pide) await tx.bd.delete(hallazgos).where(eq(hallazgos.id, h.id))
+    else if (h.campo === RECOMENDACION && h.descripcion !== pide.descripcion) await tx.bd.update(hallazgos).set({ titulo: pide.titulo, descripcion: pide.descripcion }).where(eq(hallazgos.id, h.id))
+  }
+  const nuevos = piden.filter((p) => !hay.some((h) => h.campo === p.campo))
+  if (nuevos.length) await tx.bd.insert(hallazgos).values(nuevos.map((p) => ({ ...p, visitaId: v.id, equipoId: equipoDelCampo(v.plantilla, c.perfiles, p.campo, p.tipo) })))
+}
+
+/** La visita que tiene anotado ese cambio de equipo. */
+export async function visitaDelCambio(ctx: Ctx, cambioId: string): Promise<Visita | undefined> {
+  const [v] = await ctx.bd.select().from(visitas).where(sql`${visitas.cambios} @> ${JSON.stringify([{ id: cambioId }])}::jsonb`).limit(1)
+  return v
+}
+
+/** Las solicitudes que se resuelven con esta visita: la que la pidió y las demás del mismo aviso. */
+async function enlazar(tx: Ctx, v: Visita, alertaId: string | undefined, solicitudId: string | undefined): Promise<void> {
+  const suyas = { estado: 'en_proceso' as const, visitaId: v.id }
+  if (solicitudId) await tx.bd.update(solicitudes).set(suyas).where(eq(solicitudes.id, solicitudId))
+  if (!alertaId) return
+  // Una ampliación o una consulta no se resuelven arreglando el aviso que había al pedirlas.
+  await tx.bd.update(solicitudes).set(suyas).where(and(
+    eq(solicitudes.sistemaId, v.sistemaId), eq(solicitudes.alertaId, alertaId), eq(solicitudes.estado, 'enviada'), notInArray(solicitudes.tipo, ['expansion', 'otro']),
+  ))
+}
+
+/** Nace sabiendo el porqué: de la alerta, la solicitud o el hallazgo que la originó. Un aviso no tiene dos visitas abiertas. */
 export async function programarVisita(
-  ctx: Ctx, s: Sistema, e: { tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string },
+  ctx: Ctx, s: Sistema, e: { tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null },
 ): Promise<Visita> {
   const ajeno = () => new ErrorHttp(400, 'origen_ajeno', 'Ese origen no es de este sistema.')
   let { motivo, alertaId } = e
@@ -64,14 +144,21 @@ export async function programarVisita(
     if (s.averia) motivo = s.averia.motivo
     else if (ahora!.tono === 'urgente' || ahora!.tono === 'aviso') { motivo = ahora!.fraseCampo; alertaId = ahora!.alertaId ?? undefined }
   }
-  const [asignado] = e.tecnicoId ? [] : await ctx.bd.select().from(asignaciones).where(eq(asignaciones.sistemaId, s.id)).limit(1)
+  const tecnicoId = e.tecnicoId !== undefined ? e.tecnicoId : ((await tecnicoDe(ctx, s.id))?.id ?? null)
   return ctx.bd.transaction(async (tx) => {
-    const [v] = await tx.insert(visitas).values({
-      sistemaId: s.id, tipo: e.tipo, estado: 'programada', programada: e.programada, tecnicoId: e.tecnicoId ?? asignado?.tecnicoId ?? null,
+    const enTx = { ...ctx, bd: tx }
+    let v: Visita | undefined
+    if (alertaId) {
+      // La fila del aviso queda tomada: dos a la vez no crean dos visitas.
+      await tx.select({ id: alertas.id }).from(alertas).where(eq(alertas.id, alertaId)).for('update')
+      ;[v] = await tx.select().from(visitas).where(and(eq(visitas.alertaId, alertaId), inArray(visitas.estado, [...VISITA_ABIERTA]))).orderBy(asc(visitas.programada)).limit(1)
+    }
+    v ??= (await tx.insert(visitas).values({
+      sistemaId: s.id, tipo: e.tipo, estado: 'programada', programada: e.programada, tecnicoId,
       plantilla: PLANTILLA, motivo: motivo ?? null, alertaId: alertaId ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null,
-    }).returning()
-    if (e.solicitudId) await tx.update(solicitudes).set({ estado: 'en_proceso' }).where(eq(solicitudes.id, e.solicitudId))
-    return v!
+    }).returning())[0]!
+    await enlazar(enTx, v, alertaId, e.solicitudId)
+    return v
   })
 }
 
@@ -155,19 +242,26 @@ async function cerrarAvisos(tx: Ctx, s: Sistema, v: Visita, sustituidos: Set<str
 }
 
 export const visitasRutas: Manejadores<
-  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'empezarVisita' | 'responder' | 'subirFoto' | 'borrarFoto' | 'anotarHallazgo' | 'guardarCambios' | 'enviarVisita' | 'cerrarVisita'
+  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'responder' | 'subirFoto' | 'borrarFoto' |
+  'anotarHallazgo' | 'agregarCambio' | 'quitarCambio' | 'guardarCambios' | 'enviarVisita' | 'cerrarVisita'
 > = {
   async visitas({ ctx, u, s }) {
     const todas = await ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)).orderBy(asc(visitas.programada))
-    // El cliente ve las cerradas y solo la próxima programada.
-    const proxima = todas.find((v) => v.estado === 'programada')
-    const visibles = u.rol === 'cliente' ? todas.filter((v) => v.estado === 'cerrada' || v === proxima) : todas
+    const visibles = u.rol === 'cliente' ? todas.filter((v) => v.estado !== 'cancelada') : todas
     const lista = []
     for (const v of visibles.reverse()) lista.push(await resumenVisita(ctx, v, u.rol))
+    // De lo que aún no se ha validado, el cliente solo sabe que existe, cuándo y por qué.
     return u.rol === 'cliente' ? lista.map((v) => (v.estado === 'cerrada' ? v : { ...v, salud: null, resumen: null, avance: 0, portada: null })) : lista
   },
   async crearVisita({ ctx, u, s, entrada }) {
-    const v = await programarVisita(ctx, s, { ...entrada, programada: new Date(entrada.programada), tecnicoId: u.rol === 'tecnico' ? u.id : undefined })
+    const programada = new Date(entrada.programada)
+    exigirDia(ctx, s, programada)
+    let { tecnicoId } = entrada
+    if (u.rol === 'tecnico') {
+      if (tecnicoId && tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
+      tecnicoId = u.id
+    } else if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
+    const v = await programarVisita(ctx, s, { ...entrada, programada, tecnicoId })
     return resumenVisita(ctx, v, u.rol)
   },
   async visita({ ctx, u, id }) {
@@ -178,22 +272,62 @@ export const visitasRutas: Manejadores<
   async pendientes({ ctx, u }) {
     const mios = (await sistemasDe(ctx, u)).map((s) => s.id)
     if (!mios.length) return []
-    const estados = u.rol === 'administrador' ? ['programada', 'en_curso', 'pendiente_validacion'] as const : ['programada', 'en_curso'] as const
+    const estados = u.rol === 'administrador' ? VISITA_ABIERTA : (['programada', 'en_curso'] as const)
     const filas = await ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, mios), inArray(visitas.estado, [...estados]))).orderBy(asc(visitas.programada))
+    // Las que no tienen técnico, solo las de sus sistemas asignados.
+    const asignados = new Set((await ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, u.id))).map((a) => a.id))
     const lista = []
-    for (const v of filas) if (u.rol === 'administrador' || !v.tecnicoId || v.tecnicoId === u.id) lista.push(await resumenVisita(ctx, v, u.rol))
+    for (const v of filas) if (u.rol === 'administrador' || v.tecnicoId === u.id || (!v.tecnicoId && asignados.has(v.sistemaId))) lista.push(await resumenVisita(ctx, v, u.rol))
     return lista
   },
-  async empezarVisita({ ctx, u, s, id }) {
+  async moverVisita({ ctx, u, s, id, entrada }) {
+    const v = await cargarVisita(ctx, id)
+    editable(v, 'administrador')
+    const sinTrabajo = () => new ErrorHttp(409, 'ya_empezada', 'La visita ya tiene trabajo anotado: no se mueve. Se puede cancelar.')
+    if (v.estado === 'pendiente_validacion' || (v.estado === 'en_curso' && v.trabajada)) throw sinTrabajo()
+    const { tecnicoId } = entrada
+    if (entrada.programada === undefined && tecnicoId === undefined) throw new ErrorHttp(400, 'datos_invalidos', 'Falta la fecha o el técnico.')
+    if (tecnicoId !== undefined && tecnicoId !== v.tecnicoId) {
+      if (u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina cambia de técnico.')
+      if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
+    }
+    const programada = entrada.programada === undefined ? undefined : new Date(entrada.programada)
+    if (programada) exigirDia(ctx, s, programada)
+    // Vuelve a estar por empezar: lo que rellenó el monitoreo aquel día no vale para otro.
+    const [nueva] = await ctx.bd.update(visitas)
+      .set({ programada, tecnicoId, estado: 'programada', lectura: null, respuestas: {}, sistemaInicial: null })
+      .where(and(eq(visitas.id, id), or(eq(visitas.estado, 'programada'), and(eq(visitas.estado, 'en_curso'), eq(visitas.trabajada, false))))).returning()
+    if (!nueva) throw sinTrabajo()
+    await ctx.vivo.revisar()
+    return resumenVisita(ctx, nueva, u.rol)
+  },
+  async cancelarVisita({ ctx, u, id, entrada }) {
     const v = await cargarVisita(ctx, id)
     editable(v, u.rol)
+    const nueva = await ctx.bd.transaction(async (tx) => {
+      const [x] = await tx.update(visitas).set({ estado: 'cancelada', cancelada: ctx.ahora(), motivoCancelada: entrada.motivo })
+        .where(and(eq(visitas.id, id), eq(visitas.estado, v.estado))).returning()
+      if (!x) throw new ErrorHttp(409, 'bloqueada', 'La visita cambió mientras se cancelaba.')
+      // Lo que la pidió vuelve a estar por atender. El aviso se queda sin visita.
+      await tx.update(solicitudes).set({ estado: 'enviada', visitaId: null }).where(and(
+        or(eq(solicitudes.visitaId, id), x.solicitudId ? eq(solicitudes.id, x.solicitudId) : undefined), eq(solicitudes.estado, 'en_proceso'),
+      ))
+      return x
+    })
+    await ctx.vivo.revisar()
+    return resumenVisita(ctx, nueva, u.rol)
+  },
+  async empezarVisita({ ctx, u, s, id }) {
+    let v = await cargarVisita(ctx, id)
+    editable(v, u.rol)
+    v = await asegurarFoto(ctx, v)
     let { lectura, respuestas } = v
     if (!lectura) {
       const l = await lecturaDe(ctx, s.id)
       if (l && !l.antigua) {
         lectura = l
         respuestas = { ...respuestas }
-        const p = await perfilDe(ctx, s.id)
+        const p = await perfilVisita(ctx, v)
         for (const h of campos(v.plantilla, contextoDe(s.tipo, p))) {
           const x = l.valores[medidaDe(h, p, l.valores) ?? '']
           if (typeof x !== 'number' || respuestas[h.clave] !== undefined) continue
@@ -205,13 +339,12 @@ export const visitasRutas: Manejadores<
     return detalleVisita(ctx, nueva, u.rol)
   },
   async responder({ ctx, u, s, id, entrada }) {
-    const p = await perfilDe(ctx, s.id)
-    const contexto = contextoDe(s.tipo, p)
+    const c = await contextos(ctx, s, await asegurarFoto(ctx, await cargarVisita(ctx, id)))
     // La fila queda tomada mientras se mezcla: el autoguardado manda peticiones seguidas.
     const nueva = await ctx.bd.transaction(async (tx) => {
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
       editable(v!, u.rol)
-      const huecos = new Map(campos(v!.plantilla, contexto).map((h) => [h.clave, h]))
+      const huecos = new Map(campos(v!.plantilla, c.amplio).map((h) => [h.clave, h]))
       const respuestas = { ...v!.respuestas }
       for (const [k, valor] of Object.entries(entrada.respuestas)) {
         const nota = k.endsWith(':nota')
@@ -224,15 +357,11 @@ export const visitasRutas: Manejadores<
         if (valor === null) delete respuestas[k]
         else respuestas[k] = valor
       }
-      const piden = sugeridos(v!.plantilla, contexto, respuestas)
-      const hay = await tx.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), isNotNull(hallazgos.campo)))
-      // Los borradores siguen a las respuestas: si la respuesta se corrige, el borrador se va.
-      for (const h of hay) if (h.estado === 'abierto' && !piden.some((p) => p.campo === h.campo)) await tx.delete(hallazgos).where(eq(hallazgos.id, h.id))
-      const nuevos = piden.filter((p) => !hay.some((h) => h.campo === p.campo))
-      if (nuevos.length) await tx.insert(hallazgos).values(nuevos.map((p) => ({ ...p, visitaId: id })))
+      await ponerBorradores({ ...ctx, bd: tx }, v!, c, respuestas)
       // Si el administrador corrige algo ya enviado, la salud calculada lo sigue.
-      const saludCalculada = v!.estado === 'pendiente_validacion' ? calculoDe(p, respuestas) : v!.saludCalculada
-      return (await tx.update(visitas).set({ respuestas, saludCalculada, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
+      const saludCalculada = v!.estado === 'pendiente_validacion' ? calculoDe(c.perfil, respuestas) : v!.saludCalculada
+      const trabajada = v!.trabajada || Object.keys(entrada.respuestas).length > 0
+      return (await tx.update(visitas).set({ respuestas, saludCalculada, trabajada, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
     })
     return detalleVisita(ctx, nueva, u.rol)
   },
@@ -264,9 +393,10 @@ export const visitasRutas: Manejadores<
       const [h] = de ? await ctx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.id, de))) : []
       if (!h) throw new ErrorHttp(400, 'campo_desconocido', 'Ese hallazgo no es de esta visita.')
       hallazgoId = h.id
-    } else if (campo && !campos(v.plantilla, contextoDe(s.tipo, await perfilDe(ctx, s.id))).some((h) => h.clave === campo)) {
+    } else if (campo && !campos(v.plantilla, (await contextos(ctx, s, v)).amplio).some((h) => h.clave === campo)) {
       throw new ErrorHttp(400, 'campo_desconocido', `La visita no tiene el campo ${campo}.`)
     }
+    await asegurarFoto(ctx, v)
     const guardada = await guardarFoto(ctx.config.datos, datos)
     const [f] = await ctx.bd.insert(fotos).values({
       visitaId: id, campo, hallazgoId, tipo, rotulo: (textos.rotulo ?? '').slice(0, 120), tomada: ctx.ahora(), clienteId, ...guardada,
@@ -276,7 +406,7 @@ export const visitasRutas: Manejadores<
       await rm(join(ctx.config.datos, 'fotos', guardada.archivo), { force: true })
       return fotoApi((await repetida())!)
     }
-    await guardar(ctx, id, { estado: empezada })
+    await guardar(ctx, id, { estado: empezada, trabajada: true })
     return fotoApi(f)
   },
   async borrarFoto({ ctx, id }) {
@@ -288,75 +418,128 @@ export const visitasRutas: Manejadores<
     return null
   },
   async anotarHallazgo({ ctx, u, id, entrada }) {
-    const v = await cargarVisita(ctx, id)
-    const { clienteId } = entrada
+    let v = await cargarVisita(ctx, id)
+    const { clienteId, equipoId } = entrada
     const repetido = async () => (clienteId ? (await ctx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.clienteId, clienteId))))[0] : undefined)
     let h = await repetido()
     if (!h) {
       editable(v, u.rol)
+      if (equipoId && ![...(await perfilVisita(ctx, v)).equipos, ...(await perfilDe(ctx, v.sistemaId)).equipos].some((e) => e.id === equipoId)) {
+        throw new ErrorHttp(400, 'equipo_ajeno', 'Ese equipo no es de este sistema.')
+      }
+      v = await asegurarFoto(ctx, v)
       ;[h] = await ctx.bd.insert(hallazgos).values({ ...entrada, visitaId: id }).onConflictDoNothing().returning()
       h ??= (await repetido())!
+      await guardar(ctx, id, { trabajada: true })
     }
-    return hallazgoApi(h, await fotosDe(ctx, id))
+    return hallazgoApi(h, await fotosDe(ctx, id), u.rol)
+  },
+  async agregarCambio({ ctx, u, s, id, entrada }) {
+    const { clienteId, ...cambio } = entrada
+    const { equipos: hay } = await perfilDe(ctx, s.id)
+    await asegurarFoto(ctx, await cargarVisita(ctx, id))
+    const nueva = await ctx.bd.transaction(async (tx) => {
+      // Con la fila tomada, dos a la vez suman sus cambios en vez de pisarse.
+      const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
+      if (clienteId && v!.cambios.some((c) => c.id === clienteId)) return v!
+      editable(v!, u.rol)
+      const salen = new Map<string, number>()
+      for (const c of v!.cambios) if (c.equipoId) salen.set(c.equipoId, (salen.get(c.equipoId) ?? 0) + c.cantidad)
+      const cambios = [...v!.cambios, { ...describir(cambio, hay, salen), id: clienteId ?? randomUUID() }]
+      return (await tx.update(visitas).set({ cambios, trabajada: true, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
+    })
+    return detalleVisita(ctx, nueva, u.rol)
+  },
+  async quitarCambio({ ctx, u, id }) {
+    const de = await visitaDelCambio(ctx, id)
+    if (!de) throw noExiste()
+    const nueva = await ctx.bd.transaction(async (tx) => {
+      const [v] = await tx.select().from(visitas).where(eq(visitas.id, de.id)).for('update')
+      editable(v!, u.rol)
+      return (await tx.update(visitas).set({ cambios: v!.cambios.filter((c) => c.id !== id) }).where(eq(visitas.id, de.id)).returning())[0]!
+    })
+    return detalleVisita(ctx, nueva, u.rol)
   },
   async guardarCambios({ ctx, u, s, id, entrada }) {
-    const v = await cargarVisita(ctx, id)
+    let v = await cargarVisita(ctx, id)
     editable(v, u.rol)
+    v = await asegurarFoto(ctx, v)
     const { equipos: hay } = await perfilDe(ctx, s.id)
     const salen = new Map<string, number>()
-    const nueva = await guardar(ctx, id, { cambios: entrada.map((c) => describir(c, hay, salen)), estado: empezada })
+    // Lo que no cambió conserva su identificador.
+    const libres = [...v.cambios]
+    const igual = (a: Api.EntradaCambioEquipo) => (b: Api.CambioEquipo) => a.accion === b.accion && a.equipoId === b.equipoId && a.catalogoId === b.catalogoId && a.cantidad === b.cantidad && a.serie === b.serie
+    const cambios = entrada.map((c) => {
+      const nuevo = describir(c, hay, salen)
+      const i = libres.findIndex(igual(nuevo))
+      return { ...nuevo, id: (i < 0 ? undefined : libres.splice(i, 1)[0]!.id) ?? randomUUID() }
+    })
+    const nueva = await guardar(ctx, id, { cambios, estado: empezada, trabajada: v.trabajada || cambios.length > 0 })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async enviarVisita({ ctx, u, s, id }) {
-    const v = await cargarVisita(ctx, id)
+    let v = await cargarVisita(ctx, id)
     editable(v, u.rol)
-    const p = await perfilDe(ctx, s.id)
-    const faltan = faltantes(v.plantilla, contextoDe(s.tipo, p), v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo))
+    v = await asegurarFoto(ctx, v)
+    const c = await contextos(ctx, s, v)
+    const faltan = faltantes(v.plantilla, c.exigido, v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo)).filter((f) => c.sigue(f.campo))
     if (faltan.length) throw new ErrorHttp(422, 'visita_incompleta', `Falta: ${faltan.map((f) => f.texto).join('; ')}`, faltan)
-    const calculo = calculoDe(p, v.respuestas)
-    const nueva = await guardar(ctx, id, { estado: 'pendiente_validacion', saludCalculada: calculo })
+    await ponerBorradores(ctx, v, c, v.respuestas)
+    const nueva = await guardar(ctx, id, { estado: 'pendiente_validacion', trabajada: true, saludCalculada: calculoDe(c.perfil, v.respuestas) })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async cerrarVisita({ ctx, u, s, id, entrada }) {
-    const v = await cargarVisita(ctx, id)
+    let v = await cargarVisita(ctx, id)
     if (v.estado !== 'pendiente_validacion') throw new ErrorHttp(409, 'no_enviada', 'Solo se cierra una visita enviada y sin cerrar.')
-    if (entrada.salud !== propuestaDe(await perfilDe(ctx, s.id), v).salud && !entrada.motivo?.trim()) {
+    v = await asegurarFoto(ctx, v)
+    const c = await contextos(ctx, s, v)
+    if (entrada.salud !== propuestaDe(c.perfil, v).salud && !entrada.motivo?.trim()) {
       throw new ErrorHttp(422, 'falta_motivo', 'Si cambias la salud calculada, explica por qué.')
     }
     const meses = parseInt(String(v.respuestas.proxima_visita ?? ''), 10) || 6
     const cerrada = ctx.ahora()
-    const proxima = sumarMeses(diaLocal(cerrada, s.zonaHoraria), meses)
+    const dia = (d: Date) => diaLocal(d, s.zonaHoraria)
 
     // Cierre, origen resuelto, próxima visita y salud: o todo o nada.
     const nueva = await ctx.bd.transaction(async (tx) => {
+      const enTx = { ...ctx, bd: tx }
       const [x] = await tx.update(visitas)
-        .set({ estado: 'cerrada', cerrada, resumen: entrada.resumen, salud: entrada.salud, motivoAjuste: entrada.motivo, proxima })
+        .set({ estado: 'cerrada', cerrada, resumen: entrada.resumen, salud: entrada.salud, motivoAjuste: entrada.motivo })
         .where(and(eq(visitas.id, id), eq(visitas.estado, 'pendiente_validacion'))).returning()
       if (!x) throw new ErrorHttp(409, 'no_enviada', 'La visita ya se cerró.')
-      if (v.solicitudId) await tx.update(solicitudes).set({ estado: 'cerrada' }).where(eq(solicitudes.id, v.solicitudId))
+      // Las visitas enviadas antes de que la recomendación fuera un hallazgo. Lo que el administrador ya revisó no se toca.
+      await ponerBorradores(enTx, x, c, x.respuestas, true)
+      await tx.update(solicitudes).set({ estado: 'cerrada' }).where(or(eq(solicitudes.visitaId, id), v.solicitudId ? eq(solicitudes.id, v.solicitudId) : undefined))
       if (v.hallazgoId) await tx.update(hallazgos).set({ estado: 'resuelto' }).where(eq(hallazgos.id, v.hallazgoId))
-      const enTx = { ...ctx, bd: tx }
       const sustituidos = new Set<string>()
-      for (const c of x.cambios) {
-        const [sale] = c.equipoId ? await tx.select({ tipo: equipos.tipo }).from(equipos).where(eq(equipos.id, c.equipoId)) : []
+      for (const cambio of x.cambios) {
+        const [sale] = cambio.equipoId ? await tx.select({ tipo: equipos.tipo }).from(equipos).where(eq(equipos.id, cambio.equipoId)) : []
         if (sale) sustituidos.add(sale.tipo)
       }
       await aplicarCambios(enTx, s, x)
       await cerrarAvisos(enTx, s, x, sustituidos)
       // Lo averiado se arregló cambiándolo.
       if (sustituidos.size) await tx.update(sistemas).set({ averia: null }).where(eq(sistemas.id, s.id))
-      const [pendiente] = await tx.select().from(visitas)
-        .where(and(eq(visitas.sistemaId, s.id), eq(visitas.tipo, 'preventiva'), eq(visitas.estado, 'programada'), ne(visitas.id, id))).limit(1)
-      const programada = new Date(inicioDia(proxima, s.zonaHoraria).getTime() + 9 * 3_600_000)
-      if (!pendiente) {
-        await tx.insert(visitas).values({ sistemaId: s.id, tipo: 'preventiva', estado: 'programada', programada, tecnicoId: v.tecnicoId, plantilla: PLANTILLA, motivo: 'Mantenimiento periódico' })
-      } else if (v.tipo === 'preventiva') await tx.update(visitas).set({ programada }).where(eq(visitas.id, pendiente.id))
+      // Una sola próxima visita, la de la agenda. Una reparación no propone otra.
+      const pendiente = await proximoPreventivo(enTx, s.id, id)
+      let proxima = pendiente ? dia(pendiente.programada) : null
+      if (v.tipo !== 'correctiva' && (!pendiente || (v.tipo === 'preventiva' && pendiente.estado === 'programada'))) {
+        proxima = sumarMeses(dia(cerrada), meses)
+        const programada = new Date(inicioDia(proxima, s.zonaHoraria).getTime() + 9 * 3_600_000)
+        if (pendiente) await tx.update(visitas).set({ programada }).where(eq(visitas.id, pendiente.id))
+        else {
+          const tecnicoId = (await tecnicoDe(enTx, s.id))?.id ?? v.tecnicoId
+          await tx.insert(visitas).values({ sistemaId: s.id, tipo: 'preventiva', estado: 'programada', programada, tecnicoId, plantilla: PLANTILLA, motivo: 'Mantenimiento periódico' })
+        }
+      }
+      const [anotada] = await tx.update(visitas).set({ proxima }).where(eq(visitas.id, id)).returning()
       const [como] = await tx.select().from(sistemas).where(eq(sistemas.id, s.id))
       await calcularSalud(enTx, como!)
-      return x
+      return anotada!
     })
     if (nueva.cambios.length) await revisarVencimientos(ctx, s.id)
     await emitirSituacion(ctx, s.id)
+    await ctx.vivo.revisar()
     return detalleVisita(ctx, nueva, u.rol)
   },
 }

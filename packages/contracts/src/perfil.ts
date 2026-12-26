@@ -9,7 +9,7 @@ const funcion = z.union([z.literal(3), z.literal(4)])
 export const ClaseAviso = z.enum(['red', 'equipo', 'bateria', 'comunicacion'])
 
 /** Qué cuenta el aviso, cuando hace falta distinguirlo. Evita que alguien lo adivine leyendo el texto del fabricante. */
-export const AsuntoAviso = z.enum(['apagon', 'voltaje_calle', 'bateria_sin_lectura', 'otro'])
+export const AsuntoAviso = z.enum(['apagon', 'voltaje_calle', 'bateria_sin_lectura', 'inversor_caliente', 'bateria_caliente', 'otro'])
 
 /** De quién es un aviso y qué cuenta. Los de `red` son de la calle: informan, pero no bajan la salud del sistema. */
 const SENTIDO = { clase: ClaseAviso.default('equipo'), asunto: AsuntoAviso.default('otro') }
