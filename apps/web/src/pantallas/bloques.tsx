@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import { muelles } from '../../tokens'
 import { usar, useResumen } from '../contexto'
+import { casaDeducida, loDice, propiaDe } from '../datos/equipo.ts'
 import { duracion, en, num, PONE, reloj, SALE, suma } from '../datos/modelo.ts'
 import { caidoDe, stringsDe, ayerDe, calleDe, historiaDe, HOY, lecturas, linkDe, mesesDe } from '../datos/sistemas.ts'
 import { enPalabras } from '../datos/dicho.ts'
@@ -25,7 +26,7 @@ export function AvisoEstado() {
   const { estado, sistema: s, ahora, avisar } = usar(), { autonomia: a } = useResumen()
   if (estado === 'sinluz') return <div className="bloque aviso-b"><div className="celda mal grande"><Insignia n="sinluz" de="estallido" a="galleta9" t={56} fondo="var(--fallaViva)" tinta="#fff" /><div className="crece"><h2 className="titular">Se fue la luz</h2><p className="etiqueta tinta2">Hace 47 min, a las {reloj(ahora - 0.783)}</p></div></div>
     <div className="celda bat grande"><span className="crece"><span className="cifra-m">{a === null ? '—' : duracion(Math.round(a * 2) / 2)}</span><span className="etiqueta tinta2" style={{ display: 'block' }}>te dura la batería</span></span><button type="button" className="bt chico tono" onClick={() => avisar('Seguirás viendo el apagón en vivo')}>Ver consejos</button></div></div>
-  if (estado === 'falla') return <div className="bloque aviso-b"><div className="celda mal grande"><Insignia n="panel" de="triangulo" a="galleta4" t={56} fondo="var(--fallaViva)" tinta="#fff" icono={26} /><div className="crece"><h2 className="titular">{stringsDe(s).length === 2 ? 'Medio techo' : 'Parte del techo'} sin producir</h2><p className="etiqueta tinta2">El string {caidoDe(s) + 1} se apagó a las 9:40 am</p></div></div>
+  if (estado === 'falla') return <div className="bloque aviso-b"><div className="celda mal grande"><Insignia n={s.averia ? 'inversor' : 'panel'} de="triangulo" a="galleta4" t={56} fondo="var(--fallaViva)" tinta="#fff" icono={26} /><div className="crece"><h2 className="titular">{s.averia ? 'El inversor está parado' : `${stringsDe(s).length === 2 ? 'Medio techo' : 'Parte del techo'} sin producir`}</h2><p className="etiqueta tinta2">{s.averia ? 'Desde las 9:40 am' : `El string ${caidoDe(s) + 1} se apagó a las 9:40 am`}</p></div></div>
     <div className="celda grande"><span className="crece etiqueta">Pide la revisión y va con las lecturas de hoy.</span><button type="button" className="bt chico" onClick={() => avisar('Revisión pedida')}>Pedir revisión</button></div></div>
   if (estado === 'sindatos') return <div className="bloque aviso-b"><div className="celda cal grande"><Insignia n="sindatos" de="gema" a="galleta6" t={56} fondo="var(--calle)" tinta="#fff" /><div className="crece"><h2 className="titular">Tu Link no responde</h2><p className="etiqueta tinta2">Última lectura a las {reloj(ahora - 0.95)}</p></div></div>
     <div className="celda grande"><span className="crece etiqueta">Mira si el wifi de {s.nombre} funciona.</span><button type="button" className="bt chico" onClick={() => avisar('Buscando el Link')}>Reconectar</button></div></div>
@@ -41,7 +42,7 @@ export function CeldaDia({ alto = 200 }: { alto?: number }) {
 }
 export function CeldasHoy() {
   const { dia, sistema: s, ahora } = usar(), { b } = useResumen(), i = Math.round(ahora * 6), p = dia.pv.slice(0, i).reduce<{ v: number; i: number }>((a, v, k) => ((v ?? 0) > a.v ? { v: v ?? 0, i: k } : a), { v: 0, i: 0 })
-  return <><Dato n="casa" nombre="Gastado" v={b.casa} u="kWh" /><Dato n="rayo" nombre={p.v > 0.2 ? `Pico, ${reloj(p.i / 6)}` : 'Pico'} v={p.v > 0.2 ? p.v : null} u="kW" /><Dato n="sol" nombre="Sol pleno" v={b.sol / s.planta.kwp} u="h" /></>
+  return <><Dato n="casa" nombre="Gastado" v={b.casa} u="kWh" aprox={casaDeducida(s)} /><Dato n="rayo" nombre={p.v > 0.2 ? `Pico, ${reloj(p.i / 6)}` : 'Pico'} v={p.v > 0.2 ? p.v : null} u="kW" /><Dato n="sol" nombre="Sol pleno" v={b.sol / s.planta.kwp} u="h" /></>
 }
 /** `libre`: en un panel, la gráfica toma el alto que le deje su tarjeta en vez de `alto`. */
 interface Alto { alto?: number; libre?: boolean }
@@ -65,7 +66,7 @@ export function CeldaCO2() { const { sistema: s } = usar(), kwh = mesesDe(s).at(
 export function CeldaBateria({ compacta }: { compacta?: boolean }) {
   const [ref, { h: alto }] = useAncho<HTMLDivElement>(), { m, dia, ahora, h, mirada, sistema: s, estado } = usar(), { autonomia: a, llena } = useResumen(), pieza = usePieza('bateria'), kw = m.bateria, carga = (kw ?? 0) < -0.05, usa = (kw ?? 0) > 0.05
   return <div className={`celda bat bateria ${pieza ? 'con-foto' : ''}`}><div className="cabeza"><Insignia n="bateria" de="cuadrado" a="galleta4" t={36} /><h2>Batería</h2><span className="pildora">{kw === null ? 'Sin lectura' : carga ? <><Icono n="arriba" t={14} />{num(-kw)} kW</> : usa ? <><Icono n="abajo" t={14} />{num(kw)} kW</> : 'En reposo'}</span></div>
-    <div className="bat-c" ref={ref}>{pieza ? <div className="bat-foto"><FotoEstudio id="bateria" alto={compacta ? Math.min(400, Math.max(170, alto - 14)) : 232} interior carga={m.soc} luz={estado === 'sindatos' ? null : 'bien'} /></div> : <Tanque v={m.soc} kw={kw} w={compacta ? 78 : 104} h={compacta ? 132 : 176} />}<div className="crece bat-d"><span className="cifra-xl"><Cifra v={m.soc} dec={0} u="%" /></span>
+    <div className="bat-c" ref={ref}>{pieza ? <div className="bat-foto"><FotoEstudio id="bateria" alto={compacta ? Math.min(400, Math.max(170, alto - 14)) : 232} interior carga={m.soc} luz={estado === 'sindatos' ? null : 'bien'} /></div> : <Tanque v={m.soc} kw={kw} reserva={s.planta.reserva} w={compacta ? 78 : 104} h={compacta ? 132 : 176} />}<div className="crece bat-d"><span className="cifra-xl"><Cifra v={m.soc} dec={0} u="%" /></span>
       <div className="pares"><div><b className="cifra-s">{a === null ? '—' : a >= 47 ? '+2 días' : duracion(Math.round(a * 6) / 6)}</b><span className="etiqueta tinta2">de respaldo</span></div>{llena && carga ? <div><b className="cifra-s">{reloj(llena)}</b><span className="etiqueta tinta2">llena</span></div> : <div><b className="cifra-s"><Cifra v={m.soc === null ? null : (m.soc / 100) * s.planta.bateriaKwh} u="kWh" /></b><span className="etiqueta tinta2">guardados</span></div>}</div></div></div>
     <div className="bat-g"><Chispa v={dia.soc} esperado={dia.soc.map((x) => x ?? 0)} color="var(--bateriaTrazo)" relleno="var(--bateria)" alto={compacta ? 44 : 56} hasta={Math.round(ahora * 6)} marca={mirada ?? h} /></div></div>
 }
@@ -76,7 +77,7 @@ export function CeldasBateria() {
 /** Carrusel de equipos: la imagen manda, con su lectura viva y los años de garantía. El Link es uno más. */
 export function CarruselEquipos() {
   const c = usar(), { sistema: s, abrir, estado } = c, { b } = useResumen(), k = linkDe(s, estado)
-  return <div className="carrusel" role="list" aria-label="Tus equipos">{s.equipos.map((e) => { const r = resumenEquipo(e, c, b), falla = estado === 'falla' && e.id === 'paneles', muda = e.id === 'link' && !k.enLinea; return (
+  return <div className="carrusel" role="list" aria-label="Tus equipos">{s.equipos.map((e) => { const r = resumenEquipo(e, c, b), falla = estado === 'falla' && e.id === (s.averia ?? 'paneles'), muda = e.id === 'link' && !k.enLinea; return (
     <button type="button" role="listitem" key={e.id} className={`celda eq ${e.id === 'bateria' ? 'bat' : e.id === 'paneles' ? 'sol' : e.id === 'link' ? 'mar' : ''}`} onClick={() => abrir({ tipo: 'equipo', id: e.id })} aria-label={`${e.nombre}, ${e.modelo}`}>
       <ImagenEquipo id={e.id} alto={164} /><span className="ic chico claro abre"><Icono n="diagonal" t={20} /></span>{e.id === 'link' && <i className={`luz-link ${muda ? '' : 'on'}`} />}
       <span className="eq-pie"><span className="subtitulo">{e.cantidad > 1 ? `${e.cantidad} ${e.id === 'paneles' ? 'paneles' : 'baterías'}` : e.nombre}</span><span className="etiqueta tinta2 corta">{e.modelo}</span><span className="fila entre" style={{ marginTop: 8 }}>{e.id === 'link' ? <span className="fila cifra-s">{muda ? 'Sin conexión' : <>{k.via}<Senal n={k.barras} t={20} /></>}</span> : <span className="cifra-s">{falla ? <span className="fila"><Icono n="alerta" t={20} /><Cifra v={r.v} dec={r.dec} u={r.u} /></span> : <Cifra v={r.v} dec={r.dec} u={r.u} />}</span>}<span className="etiqueta tinta2 fila" style={{ gap: 4 }}>{e.id === 'link' ? <><Icono n="reloj" t={16} />{k.hace}</> : <><Icono n="escudo" t={16} />{num(e.garantia, 0)} años</>}</span></span></span>
@@ -96,6 +97,11 @@ export function CeldasClima() {
     <div className="celda dato"><svg width="30" height="30" viewBox="-15 -15 30 30" aria-hidden style={{ margin: '-5px 0' }}><circle r="13" fill="none" stroke="currentColor" strokeWidth="1.500" strokeDasharray="1 3.080" opacity=".5" /><path d="M0-9 5 6 0 3-5 6Z" fill="currentColor" transform={`rotate(${c.rumbo + 180})`} /></svg><span className="cifra-s"><Cifra v={c.viento} dec={0} u="km/h" /></span><span className="etiqueta tinta2">Viento del este</span></div></>
 }
 export function CeldaHoras() { const { clima: c } = useResumen(); return <div className="celda horas-c"><div className="horas">{c.horas.slice(0, 14).map((x) => <div key={x.h}><span className="etiqueta tinta2">{horaEje(x.h).replace(' ', ' ')}</span><Clima c={x.cielo} t={36} /><b className="subtitulo">{num(x.temp, 0)}°</b><span className="lluvia">{x.lluvia}%</span></div>)}</div></div> }
+/** Energía propia: cuánto de la casa no vino de la calle, y cuánto del sol se quedó en casa. Las ocho cifras a la vez. */
+export function CeldaPropia() {
+  const { sistema: s, estado } = usar(), { b } = useResumen(), P = useMemo(() => propiaDe(s, b, estado === 'sindatos'), [s, b, estado]), [ref, visto] = useVisto<HTMLDivElement>()
+  return <div className="celda" ref={ref}><div className="cabeza"><Insignia n="escudo" de="gema" a="galleta9" t={36} fondo="var(--bienCaja)" tinta="var(--sobreBien)" /><h2>Energía propia</h2>{!loDice(s) && <span className="etiqueta tinta2">% ≈</span>}</div><div className="propia">{([['casa', 'Consumo sin la calle'], ['sol', 'Sol que se queda']] as const).map(([k, t]) => <div key={k} className={`p-${k}`}><h3 className="etiqueta tinta2">{t}</h3><div>{P.map((q, i) => <span key={q.t}><b>{q[k] === null ? '—' : <>{num(q[k]! * 100, 0)}<small>%</small></>}</b><i><em style={{ height: visto ? `${(q[k] ?? 0) * 100}%` : 0, transitionDelay: `${i * 45}ms` }} /></i><small className="tinta2">{q.t}</small></span>)}</div></div>)}</div></div>
+}
 /** Siete días: temperatura y lo que se espera producir, con su margen a rayas. */
 export function CeldaSemana() {
   const { clima, previsto } = useResumen(), c = { ...clima, dias: clima.dias.map((d, i) => (i ? d : { ...d, kwh: previsto })) }, top = Math.max(...c.dias.map((d) => d.kwh + d.margen)), [ref, visto] = useVisto<HTMLDivElement>()

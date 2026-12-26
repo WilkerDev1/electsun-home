@@ -65,6 +65,13 @@ try {
   if (!(await p.locator('.vi-chapa, .vi-tira button').count())) await p.locator('.vi-principal').click().catch(() => {})
   await p.locator('.vi-chapa, .vi-tira button').nth(4).waitFor({ timeout: 10_000 }).catch(() => {}); await foto('modo'); const N = await p.locator(puestos).count()
   await paso('la primera respuesta sube sola', async () => { await contesta(); await p.waitForTimeout(1500); const v = await visita(); return v.respuestas.sitio_seguro === true })
+  await paso('lo que no entra se lista entero, se corrige y se descarta', async () => {
+    const malo = 'El servidor no lo acepta: prueba.', ruta = /\/api\/visitas\/[^/]+\/respuestas$/, lista = p.locator('.vi-rech'), rojo = p.locator('.vi-guardado[data-estado=mal]')
+    await p.route(ruta, (r) => (r.request().method() === 'GET' ? r.fallback() : r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ codigo: 'datos_invalidos', mensaje: malo }) })))
+    await p.locator(puestos).first().click(); const n = p.locator('.vi-cuerpo .vi-no').first(), si = p.locator('.vi-cuerpo .vi-ok').first(), abre = async () => { await rojo.waitFor(); await rojo.click(); await lista.first().waitFor(); if (!(await lista.first().innerText()).includes(malo)) throw new Error('falta el mensaje') }
+    await n.click(); if (await p.locator('.vi-capa').count()) await p.keyboard.press('Escape'); await abre(); await foto('no-entro'); await p.locator(puestos).nth(1).evaluate((e) => e.click()); await lista.first().getByRole('button', { name: 'Corregir' }).click(); await lista.first().waitFor({ state: 'detached' }); if (!(await n.count())) throw new Error('no lleva al puesto')
+    await abre(); await lista.first().getByRole('button', { name: 'Descartar' }).click(); await rojo.waitFor({ state: 'detached' }); await p.unroute(ruta); await p.waitForTimeout(300); if ((await si.getAttribute('aria-pressed')) !== 'true') throw new Error('no vuelve lo que ya había');  return (await visita()).respuestas.sitio_seguro === true
+  }, true)
   await paso('el botón Atrás cierra la hoja y la cámara, no la visita', async () => {
     const aqui = p.url(), hoja = p.locator('.vi-capa'); await p.locator('.vi-pie').getByRole('button', { name: /avería/i }).first().click(); await hoja.waitFor(); await p.waitForTimeout(300); await p.goBack(); await hoja.waitFor({ state: 'detached' }); if (p.url() !== aqui || !(await p.locator('.vi-modo').count())) throw new Error('se fue de la visita')
     await p.locator(puestos).nth(1).click(); await p.locator('.vi-cuerpo .vi-fotos button').first().click(); await p.locator('.vi-cam').waitFor(); await p.waitForTimeout(300); await p.goBack(); await p.locator('.vi-cam').waitFor({ state: 'detached' }); return p.url() === aqui
@@ -80,6 +87,8 @@ try {
         await p.locator('.vi-foto-m').click(); await dispara(); await p.locator('.vi-cam-l button').click(); await p.locator('.vi-cam-m .vi-fm-i > .trazos').last().waitFor(); await p.waitForTimeout(200)
         const r = await p.locator('.vi-cam-m').boundingBox(); await p.mouse.move(r.x + r.width * 0.4, r.y + r.height * 0.4); await p.mouse.down(); for (let k = 0; k <= 12; k++) await p.mouse.move(r.x + r.width * (0.5 + 0.1 * Math.cos(k / 2)), r.y + r.height * (0.5 + 0.12 * Math.sin(k / 2))); await p.mouse.up(); await foto('marcar'); await boton('Listo').click(); await contesta()
       } } else await contesta()
+      // Mientras nadie apruebe el orden del corte, no se enseña ni en el dibujo.
+      if (nombre === 'Corte' && /no está revisado/.test(await p.locator('.vi-cuerpo').innerText())) { const L = await p.locator('.m-corte').count(); if (L) throw new Error(`enseña el orden: ${L} marcas`) }
       await foto(nombre.toLowerCase().replace(/\W+/g, '-'))
     })
   }

@@ -5,7 +5,7 @@
 import type { Agenda as AgendaEquipo } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
 import { useMemo, useSyncExternalStore } from 'react'
-import { conPendientes, conMarcas, type Pendiente } from '../fuentes/real/cola.ts'
+import { conPendientes, conMarcas, type Pendiente, type Rechazo as RechazoCola } from '../fuentes/real/cola.ts'
 import { subidas } from '../fuentes/real/entrada.ts'
 import { almacen } from '../fuentes/real/almacen.ts'
 import { TIPO } from '../fuentes/real/adaptar/flota.ts'
@@ -15,7 +15,7 @@ import { traeDibujos } from '../fuentes/real/dibujos.ts'
 import { conNombres, junta, SIN_CAMPO, type Datos } from '../fuentes/real/campo.ts'
 import { anota, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
 import { DE_AQUI } from '../fuentes/real/subidas.ts'
-import { ahoraMs, alPublicar, caduca, hora, leer, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
+import { ahoraMs, alPublicar, caduca, falloDe, hora, leer, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { dDe, type Trazo } from '../lapiz.ts'
 import { alVolver, type Prueba } from './corte.ts'
@@ -23,7 +23,7 @@ import { historialDe } from './ficha.ts'
 import { enlace, itemPor, SIN_ITEM, type Item, type Parada } from './flota.ts'
 import { jornadaDe, tocaDe, type ParadaDia, type VisitaDia } from './jornada.ts'
 import { fichaDe } from './sistemas.ts'
-import { averiaDe, camposDe, contextoDe, deLaLectura, esMala, noMedido, notaDe, nuevo, pasosDe, plantillaDe, visible, type CambioV, type Contexto, type FotoV, type HallazgoV, type Hueco, type PasoV, type Trabajo } from './visita.ts'
+import { aplaza, averiaDe, camposDe, contextoDe, deLaLectura, esMala, noMedido, notaDe, nuevo, pasosDe, plantillaDe, puestosDe, SIN_CORTE, visible, type Aplazado, type CambioV, type Contexto, type FotoV, type HallazgoV, type Hueco, type PasoV, type Trabajo } from './visita.ts'
 
 type Accion = Parameters<typeof subidas.cola.agregar>[0]
 const yo = () => (quien.yo?.rol === 'tecnico' ? quien.yo.id : null)
@@ -54,6 +54,7 @@ subidas.cola.escuchar(cambio)
 const conHecho = (m: Api.MiAgenda, h: Api.EntradaHecho): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, hechos: [...m.agenda.hechos.filter((q) => q.id !== h.id), { ...h, tecnico: yo() ?? h.tecnico ?? '', cuando: Date.parse(h.cuando) }] } })
 subidas.alEnviar((p, r) => {
   const id = p.visitaId, u = yo(), mia = (f: (m: Api.MiAgenda) => Api.MiAgenda) => { retocar('miAgenda', {}, f); caduca('miAgenda') }, suya = (f: (v: Api.Visita) => Api.Visita) => { if (!retocar('visita', { id }, f)) caduca('visita', id) }
+  corregido(p)
   switch (p.tipo) {
     case 'foto': { const f = r as Api.Foto; if (u) anota(u, id, (l) => ({ ...l, nombres: { ...l.nombres, [f.id]: p.foto.clienteId } })); suya((v) => ({ ...v, fotos: [...v.fotos.filter((q) => q.id !== f.id), f] })); break }
     case 'campo': if ((r as Api.GuardadoCampo).atrasadas.length || !retocar('campoVisita', { id }, (c) => junta(c, conNombres(p.datos, alla(id)), p.hecho))) caduca('campoVisita', id); break
@@ -72,16 +73,41 @@ subidas.alEnviar((p, r) => {
 /** Para la demo del prototipo. Aquí no hacen nada: la señal es la que hay y lo anotado no se borra de un toque. */
 export const olvida = () => {}, ponerSenal = (_v: boolean) => {}, prepara = (_id: string, _ahora: number, _punto: string) => {}
 
-export interface Senal { senal: boolean; cola: number; /** Lo que el servidor no aceptó, en palabras. */ mal?: string[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ sinDisco?: boolean; /** Hay algo que sube al enviar la visita, no antes. */ aqui?: boolean }
+/** Lo que el servidor no aceptó: qué era, por qué, y a dónde ir a corregirlo. Se queda aquí hasta que alguien decide. */
+export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string }
+export interface Senal { senal: boolean; cola: number; rechazos: Rechazo[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ lleno: boolean; /** Hay algo que sube al enviar la visita, no antes. */ aqui?: boolean }
 let foto: { de: object; s: Senal } | null = null
 const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', noPuedo: 'Devolver el día' }
 function senalDe(): Senal {
-  if (foto?.de !== V) { const e = subidas.cola.estado(), mal = e.rechazos.map((q) => `${QUE[q.que.tipo]}: ${q.motivo}`); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, mal: mal.length ? mal : undefined, sinDisco: e.sinDisco || libretaSinDisco() || undefined, aqui: Object.values(yo() ? libretasDe(yo()!) : {}).some((l) => !l.enviada && !!(l.hallazgos?.length || l.cambios?.length)) || undefined } } }
+  if (foto?.de !== V) { const e = subidas.cola.estado(); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, rechazos: e.rechazos.map(rechazoDe), lleno: e.sinDisco || libretaSinDisco(), aqui: Object.values(yo() ? libretasDe(yo()!) : {}).some((l) => !l.enviada && !!(l.hallazgos?.length || l.cambios?.length)) || undefined } } }
   return foto.s
 }
 export const useSenal = () => useSyncExternalStore(oye, senalDe)
-/** Da por visto lo que no entró. */
-export const olvidaRechazos = () => void subidas.olvidarRechazos()
+/** Cada rechazo con un nombre fijo mientras está en pantalla. */
+const NOMBRE = new WeakMap<RechazoCola, string>()
+function rechazoDe(r: RechazoCola): Rechazo {
+  const p = r.que, v = p.visitaId, a = v ? abiertaDe(v) : null, k = p.tipo === 'respuestas' ? Object.keys(p.respuestas)[0]?.replace(/:nota$/, '') : p.tipo === 'foto' ? p.foto.campo : p.tipo === 'campo' ? Object.keys(p.datos)[0] : undefined
+  const H = a?.P.flatMap((q) => camposDe(q, a.c)).find((q) => q.clave === k), S = a && H ? puestosDe(a.P, a.c).find((q) => [...q.H, ...q.V, ...q.K].some((z) => z.clave === k)) : undefined, t = Date.parse(r.cuando ?? '')
+  let id = NOMBRE.get(r); if (!id) NOMBRE.set(r, (id = uuid()))
+  return {
+    id, visita: v || undefined, dice: r.motivo, h: Number.isFinite(t) ? local(t, hora.zona).h : null,
+    que: H ? H.etiqueta : p.tipo === 'foto' ? p.foto.rotulo || QUE.foto : p.tipo === 'hallazgo' ? p.hallazgo.titulo : p.tipo === 'cambio' ? p.descripcion : p.tipo === 'campo' && k === 'firma' ? 'La firma' : p.tipo === 'campo' && /^(notas|manos)/.test(k ?? '') ? 'Una nota' : QUE[p.tipo],
+    // Con la visita ya enviada no hay dónde corregir.
+    puesto: !a || ENVIADA(a.v.estado) ? undefined : S?.id ?? (p.tipo === 'campo' && k === 'firma' || p.tipo === 'enviar' ? 'cierre' : p.tipo === 'campo' && /^(notas|manos)\./.test(k ?? '') ? k!.split('.')[1] : undefined),
+  }
+}
+const elRechazo = (id: string) => subidas.cola.estado().rechazos.find((r) => NOMBRE.get(r) === id)
+/** Descarta uno, y ningún otro. */
+export const quitaRechazo = (id: string) => { const r = elRechazo(id); if (r) void subidas.olvidarRechazo(r) }
+/** Deja la visita en el puesto donde se corrige. */
+export const ponPuesto = (visita: string, puesto: string) => void cambia(visita, (t) => ({ ...t, paso: puesto }))
+/** Lo que se volvió a contestar bien ya no está rechazado. */
+const corregido = (p: Pendiente) => { if (p.tipo !== 'respuestas') return; for (const r of subidas.cola.estado().rechazos) if (r.que.tipo === 'respuestas' && r.que.visitaId === p.visitaId && Object.keys(r.que.respuestas).every((k) => k in p.respuestas)) void subidas.olvidarRechazo(r) }
+/** La visita que está en la agenda pero nunca se bajó. Nulo: ya está, o el servidor dijo otra cosa. */
+export function porBajar(id: string): { x: Item; cuando: string } | null {
+  const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id), e = falloDe('visita', { id }); if (!m || !v || abiertaDe(id) || (e && e.estado !== 0)) return null
+  return { x: paradaEn(m, id, v.casa).item, cuando: nombreDe(diaVisita(id)) }
+}
 
 // ── El día ──
 const conPreparado = (m: Api.MiAgenda, id: string, e: Api.EntradaPreparacion): Api.MiAgenda => (e.duracionMin === undefined ? m : { ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.id === id ? { ...v, minutos: e.duracionMin! } : v)) } })
@@ -149,21 +175,21 @@ export const hayAgenda = () => !!agenda()
 enlace.jornada = () => {
   const m = agenda(); if (!m) return null
   let dia = 0, D = diaEn(m, 0), p = tocaDe(D); while (!p && dia < 6) { D = diaEn(m, ++dia); p = tocaDe(D) }
-  if (!p) return { lista: [], k: 0, p: null, manana: false, cuando: 'hoy', enCurso: false, faltan: NaN }
+  if (!p) return { lista: [], k: 0, p: null, manana: false, cuando: 'hoy', enCurso: false, faltan: NaN, nada: true }
   const lista = D.map((q): Parada => ({ item: q.item, hora: q.h, dura: q.dura, tipo: q.tipo, km: q.km, lleva: q.lleva, visita: q.id, id: q.id, real: q.real, estado: q.estado, tarde: q.tarde, dicho: q.dicho })), k = D.indexOf(p), n = nombreDe(dia)
   return { lista, k, p: lista[k]!, manana: dia > 0, cuando: dia < 2 ? n.toLowerCase() : `el ${n[0]!.toLowerCase()}${n.slice(1)}`, enCurso: p.estado === 'sitio', faltan: p.h + dia * 24 - ahora().h }
 }
 enlace.lleva = (visita, id, listo) => (yo() ? (void mete({ tipo: 'preparar', visitaId: visita, entrada: { llevar: { [id]: { listo } } } }), true) : false)
 
 // ── Una visita ──
-export interface Abierta { v: Api.Visita; x: Item; P: PasoV[]; c: Contexto; titulo: string; strings: Api.StringPV[]; equipos: Api.EquipoInstalado[] }
+export interface Abierta { v: Api.Visita; x: Item; P: PasoV[]; /** Lo que toca bornes, para cuando el corte esté revisado. */ aplazado: Aplazado[] | null; c: Contexto; titulo: string; strings: Api.StringPV[]; equipos: Api.EquipoInstalado[] }
 /** La visita con lo que se contestó, haya subido o no. Nula mientras no llega. */
 export function abiertaDe(id: string): Abierta | null {
   let r = abiertas.get(id); if (r !== undefined) return r
   const de = leer('visita', { id }, 5 * 60_000); r = null
   if (de) { const v = conPendientes(de, pendientes(), new Date(ahoraMs()).toISOString()), x = itemDeCasa(v.sistemaId, undefined), s = v.sistemaInicial ?? fichaDe(v.sistemaId)?.sistema ?? null, y = x.nombre === '—' ? { ...x, nombre: v.sistema, sector: v.sector, cliente: v.contacto?.nombre ?? '' } : x
     // Sin la ficha no se sabe cuántos strings hay: con menos preguntas de las que son, parecería lista antes de tiempo.
-    if (s) { const c = contextoDe(y.tipo, s), pl = plantillaDe(v.plantilla, y); r = { v, x: y, c, P: pasosDe(pl, c), titulo: pl.titulo.replace(/ \(demo\)$/, ''), strings: s.strings, equipos: s.equipos } } }
+    if (s) { const c = contextoDe(y.tipo, s), pl = plantillaDe(v.plantilla, y); r = { v, x: y, c, ...aplaza(pasosDe(pl, c), c, v.respuestas as Trabajo['r']), titulo: pl.titulo.replace(/ \(demo\)$/, ''), strings: s.strings, equipos: s.equipos } } }
   abiertas.set(id, r); return r
 }
 const EQ: Record<string, string> = { bateria: 'bateria', inversor: 'inversor', monitoreo: 'link' }
@@ -354,7 +380,7 @@ export async function envia(id: string, o: { resumen: string; resueltos: string[
   enviando.add(id); cambio()
   const equipo = (eq: string) => a.equipos.find((e) => NOMBRE_TIPO[e.tipo]?.[0] === (eq === 'strings' ? 'paneles' : eq))?.id
   try {
-    const notas = notasDe(t); await mete({ tipo: 'respuestas', visitaId: id, respuestas: { resumen_cliente: o.resumen, ...(notas && notas !== t.r[NOTAS] ? { [NOTAS]: notas } : {}) } })
+    const notas = notasDe(t); await mete({ tipo: 'respuestas', visitaId: id, respuestas: { resumen_cliente: o.resumen, ...Object.fromEntries((a.aplazado ?? []).flatMap((q) => q.claves).map((k) => [k, { noMedido: SIN_CORTE }])), ...(notas && notas !== t.r[NOTAS] ? { [NOTAS]: notas } : {}) } })
     const L = libretaDe(u, id)
     for (const h of L.hallazgos ?? []) {
       await mete({ tipo: 'hallazgo', visitaId: id, hallazgo: { tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, descripcion: notaDe(h), clienteId: h.id, equipoId: equipo(h.eq) } })

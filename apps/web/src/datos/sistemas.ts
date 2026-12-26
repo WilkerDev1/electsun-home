@@ -17,6 +17,8 @@ export interface Sistema {
   desde?: number; calor?: number; flojo?: number
   /** Lo que mide el inversor por separado: una fila por entrada, no por string. */
   entradas?: Entrada[]
+  /** Con el estado «falla»: lo que está parado es el inversor, no un string. */
+  averia?: 'inversor'; sinLink?: boolean
 }
 export interface Panel { w: number | null; voc: number | null; isc: number | null; vmp: number | null; imp: number | null }
 export interface Limites { vMax: number | null; mppt: [number, number] | null; aMax: number | null; /** El string más largo, abierto. */ vPanel?: number | null }

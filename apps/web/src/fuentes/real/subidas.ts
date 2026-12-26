@@ -74,6 +74,7 @@ export function crearSubidas(fuente: Fuente) {
       }
     },
     /** Da por vistos los rechazos; las fotos que no entraron ya no se guardan. */
+    async olvidarRechazo(r: Rechazo): Promise<void> { if (await cola.olvidarRechazo(r) && r.que.tipo === 'foto') await almacen.borrar(r.que.foto.clienteId) },
     async olvidarRechazos(): Promise<void> {
       for (const { que } of await cola.olvidarRechazos()) if (que.tipo === 'foto') await almacen.borrar(que.foto.clienteId)
     },

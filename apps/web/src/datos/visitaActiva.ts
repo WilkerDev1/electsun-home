@@ -13,10 +13,12 @@ import { num, reloj } from './modelo.ts'
 import { cuando, mediaRinde, rindeDe } from './negocio.ts'
 import { diasDeEnergia, fichaDe, ultimaDe, type Equipo } from './sistemas.ts'
 import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, quitaCambio, quitaFoto, saleDe, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta } from './trabajos.ts'
-import { avance, borradorDe, camposDe, contesta, corteDePlantilla, corteEn, cuentaDe, propuestasPara, puestosDe, sugiere, type CambioV, type Contexto, type Cuenta, type EstadoCorte, type Falta, type HallazgoV, type PasoV, type PropuestaV, type Puesto, type PuestoId, type Respuesta, type Trabajo } from './visita.ts'
+import { avance, borradorDe, camposDe, contesta, corteDePlantilla, corteEn, cuentaDe, propuestasPara, puestosCon, sugiere, type Aplazado, type CambioV, type Contexto, type Cuenta, type EstadoCorte, type Falta, type HallazgoV, type PasoV, type PropuestaV, type Puesto, type PuestoId, type Respuesta, type Trabajo } from './visita.ts'
 
 /** Todo lo que enseña una visita, en un solo objeto. La pantalla no llama a nadie más. */
 export interface DatosVisita {
+  /** Nadie ha revisado el corte: lo que lo necesita se queda para otra visita, y aquí está qué es. Nulo: revisado, o no hay nada que tocar. */
+  aplazado: Aplazado[] | null
   id: string; item: Item; tipo: string; motivo: string; titulo: string; tecnico: string
   /** Hora de ahora, en decimales. La de verdad: sin señal también corre. */
   ahora: number
@@ -72,13 +74,13 @@ export function esperaDe(id: string): { t: string } | null { if (!id) return { t
 
 export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita } | null {
   const { ahora: cada, avisar } = usar(), T = useTrabajos(), S = useSenal(), [leyendo, lee] = useState(false), a = abiertaDe(id), t = trabajoDe(id), ahora = ahoraMismo().h
-  const fijo = useMemo(() => { if (!a) return null; const { x, P, c, titulo } = a, k = diasDeEnergia(x.id).find((q) => q.k === 0); const L = puestosDe(P, c); return { c, P, L, titulo, caso: casoDe(x, cada), sabe: conPendiente(sabeDe(a, cada), a, L), equipos: sistemaDe(x).equipos, propuestas: propuestasPara(x, { solCalle: k?.entregada ?? null, comprada: k?.comprada ?? null }), antes: anteriores(a), piezas: piezasDe(a) } }, [a, cada])
-  const cuentas = useMemo(() => (fijo && t ? Object.fromEntries(fijo.L.map((q) => [q.id, cuentaDe(q, fijo.P, t)])) : {}), [fijo, t])
+  const fijo = useMemo(() => { if (!a) return null; const { x, P, c, titulo, aplazado } = a, k = diasDeEnergia(x.id).find((q) => q.k === 0); const L = puestosCon(P, c, aplazado); return { c, P, L, titulo, aplazado, caso: casoDe(x, cada), sabe: conPendiente(sabeDe(a, cada), a, L), equipos: sistemaDe(x).equipos, propuestas: propuestasPara(x, { solCalle: k?.entregada ?? null, comprada: k?.comprada ?? null }), antes: anteriores(a), piezas: piezasDe(a) } }, [a, cada])
+  const cuentas = useMemo(() => (fijo && t ? Object.fromEntries(fijo.L.map((q) => [q.id, q.id === 'corte' && fijo.aplazado ? { hecho: 0, de: 1, ojo: false, candado: true, F: [] } : cuentaDe(q, fijo.P, t)])) : {}), [fijo, t])
   const dia = useMemo(() => diaDe(diaVisita(id)), [id, T]) // eslint-disable-line
   if (!a || !t || !fijo) return null
   const { v, x: item } = a, cual = diaVisita(id), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
   const corte = corteDePlantilla(fijo.P), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = !!fichaDe(item.id)?.sistema.monitoreo || t.lecturas.length > 0, tipo = TIPO[v.tipo]
-  const d: DatosVisita = { id, item, tipo, motivo: v.motivo ?? '', ...fijo, tecnico: quien.yo?.nombre ?? '', ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: cual > 0 ? cuando(cual) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: corte ? vivosDe(item, t.abierto, t.cerrado, ahora) : [], cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(fijo.c, t), senal: S.senal, cola: S.cola }
+  const d: DatosVisita = { id, item, tipo, motivo: v.motivo ?? '', ...fijo, tecnico: quien.yo?.nombre ?? '', ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: cual > 0 ? cuando(cual) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: corte ? vivosDe(item, t.abierto, t.cerrado, ahora) : [], cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(fijo.c, t, fijo.aplazado), senal: S.senal, cola: S.cola }
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f), P = fijo.P, rotulo = (campo: string) => P.flatMap((p) => camposDe(p, fijo.c)).find((h) => h.clave === campo)?.etiqueta ?? fijo.L.find((q) => campo.startsWith(`+${q.id}`))?.nombre ?? 'Foto'
   const lectura = async () => { if (d.lee !== 'si' || leyendo) return; lee(true); try { recibir('visita', { id }, await mandar('releerVisita', { id })) } catch (e) { avisar(e instanceof Error ? e.message : 'El inversor no contesta') } finally { lee(false) } }
   const hacer: AccionesVisita = {

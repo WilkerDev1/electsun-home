@@ -130,6 +130,10 @@ describe('I2: una respuesta que el servidor no acepta', () => {
     otra.cola.sesion('ana'); await vi.waitFor(() => expect(otra.cola.estado().rechazos).toMatchObject([{ motivo: 'No vale.' }]))
     expect(await otra.cola.olvidarRechazos()).toHaveLength(1); expect(otra.disco().rechazos).toEqual([])
   })
+  it('descartar uno deja los demás, también en el disco', async () => {
+    const m = montar(); m.cola.sesion('ana'); await m.cola.agregar(hallazgo); await m.cola.agregar(r({ 'no-existe': 1 })); await vi.waitFor(() => expect(m.cola.estado().rechazos).toHaveLength(2))
+    const [a, b] = m.cola.estado().rechazos; expect(Date.parse(a!.cuando!)).not.toBeNaN(); expect(await m.cola.olvidarRechazo(a!)).toBe(true); expect(m.cola.estado().rechazos).toEqual([b]); expect(m.disco().rechazos).toHaveLength(1); expect(await m.cola.olvidarRechazo(a!)).toBe(false); m.cola.cerrar()
+  })
   it('cada fallo, a su sitio', () => {
     expect([0, 408, 429, 500, 503].map((n) => claseDeFallo(new ErrorDatos(n, 'x', 'x')))).toEqual(['red', 'red', 'red', 'red', 'red'])
     expect([401, 400, 403, 404, 409].map((n) => claseDeFallo(new ErrorDatos(n, 'x', 'x')))).toEqual(['sesion', 'invalido', 'rechazo', 'rechazo', 'rechazo'])

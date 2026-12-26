@@ -1,7 +1,7 @@
 import type { Api } from '@electsun/contratos'
 import { ahoraDe } from '../fuentes/real/adaptar/dia.ts'
 import { asuntoDe, bateriaDe, citasDe, cuandoEs, deMedias, estadoFlota, fuenteFlota, jornadaDe, normalDe, semillaDe, serieHoy, TIPO, vence, VIA, viva, type Cita, type EstadoFlota, type Fuente } from '../fuentes/real/adaptar/flota.ts'
-import { estadoConCaso } from '../fuentes/real/adaptar/caso.ts'
+import { estadoConCaso, parado } from '../fuentes/real/adaptar/caso.ts'
 import { llevarDe } from '../fuentes/real/adaptar/llevar.ts'
 import { sistemaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, deTs } from '../fuentes/real/adaptar/tiempo.ts'
@@ -22,18 +22,24 @@ export interface Item {
   garantia: number; proxima: number | null
   /** Tiene foto de su instalación. */
   foto: boolean
+  /** Lo que falla, cuando no es un string: el inversor no convierte nada. */
+  averia?: 'inversor'
+  /** No tiene Electsun Link ni ha leído nunca: no hay lecturas ni las va a haber hasta que se le ponga uno. */
+  sinLink?: boolean
 }
 /** Lo último que dijo `/flota`. */
 export let DATOS: Api.Flota | undefined
 export let FLOTA: Item[] = []
 const FALTA_INVERSOR = '—'
+const sinMonitoreo = (q: Api.SistemaFlota) => q.monitoreo === null && !q.ultimaLectura
 function itemDe(q: Api.SistemaFlota, f: Api.Flota): Item {
   const lista = fichaDada(q.id), p = lista ? lista.puesta : q.puesta, bat = lista?.sistema.almacenamientoKwh ?? q.almacenamientoKwh ?? bateriaDe(q), primera = p?.primeraLectura ? deTs(p.primeraLectura, q.zonaHoraria ?? hora.zona) : null
   return {
     id: q.id, nombre: q.nombre, sector: q.sector, provincia: q.provincia ?? 'Sin provincia', lat: q.latitud, lon: q.longitud, escena: q.escena, tipo: q.tipo, kwp: q.potenciaKwp ?? NaN, cliente: q.cliente ?? 'Sin cliente',
     estado: estadoFlota(q), asunto: asuntoDe(f, q), ...estadoConCaso(estadoFlota(q), lista), inversor: q.inversor?.modelo ?? lista?.sistema.equipos.find((e) => e.tipo === 'inversor')?.modelo ?? FALTA_INVERSOR, salud: q.salud,
     desde: p ? (primera ? primera.h - (hora.dia - primera.dia) * 24 : Infinity) : undefined, garantia: vence(f.vencimientos.garantias, q.id, hora.dia) ?? NaN, proxima: vence(f.vencimientos.mantenimientos, q.id, hora.dia), foto: !!q.foto,
-    planta: { kwp: q.potenciaKwp ?? NaN, inversorKw: lista?.sistema.potenciaInversorKw ?? q.inversor?.potenciaKw ?? NaN, bateriaKwh: bat, tipo: q.tipo, consumo: NaN, semilla: semillaDe(q.id), nubes: q.situacion.nubosidad ?? undefined },
+    planta: { kwp: q.potenciaKwp ?? NaN, inversorKw: lista?.sistema.potenciaInversorKw ?? q.inversor?.potenciaKw ?? NaN, bateriaKwh: bat, tipo: q.tipo, reserva: lista?.sistema.reservaPct ?? undefined, consumo: NaN, semilla: semillaDe(q.id), nubes: q.situacion.nubosidad ?? undefined },
+    ...(sinMonitoreo(q) ? { sinLink: true, asunto: 'Sin Electsun Link' } : {}), averia: lista && parado(lista, hora.ms) ? 'inversor' as const : undefined,
   }
 }
 /** La ficha, solo si ya se había pedido: recorrer la flota no baja la de todos. */
@@ -89,6 +95,8 @@ export function totalFlota(ahora: number) {
   return { pv, esperado, casa, ahora: ya, hoy: r.hoyKwh.valor, gasta, kwp: r.potenciaKwp.valor ?? NaN, almacen: viene ? r.almacenadoKwh?.valor ?? NaN : NaN, capacidad: r.capacidadLeidaKwh ?? NaN }
 }
 export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }
+/** Como se dice en una etiqueta corta: quien no tiene Link no está callado, está sin monitoreo. */
+export const nombreEstado = (x: Item) => (x.sinLink ? 'Sin monitoreo' : NOMBRE_ESTADO[x.estado])
 
 // ── Jornada del técnico ──
 /** `km`: desde la parada anterior; nulo en la primera, que sale de donde esté cada quien. `visita`: la de la API. */
@@ -113,11 +121,11 @@ alPublicar(() => {
 export const kmEntre = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => { const g = Math.PI / 180, x = (b.lon - a.lon) * g * Math.cos(((a.lat + b.lat) / 2) * g), y = (b.lat - a.lat) * g; return Math.max(1, Math.round(Math.hypot(x, y) * 6371 * 1.3)) }
 /** Abre el mapa del teléfono; en escritorio, el de la web. */
 export const comoLlegar = (x: Item) => `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}`
-export interface Agenda { lista: Parada[]; k: number; /** La que toca. Nula: no hay visitas por delante. */ p: Parada | null; /** La que toca no es de hoy. */ manana: boolean; /** «hoy», «mañana», «el lunes»… */ cuando: string; enCurso: boolean; faltan: number }
+export interface Agenda { lista: Parada[]; k: number; /** La que toca. Nula: no hay visitas por delante. */ p: Parada | null; /** La que toca no es de hoy. */ manana: boolean; /** «hoy», «mañana», «el lunes»… */ cuando: string; enCurso: boolean; faltan: number; /** No hay ninguna por delante. */ nada?: boolean }
 /** La visita que toca: la que está en curso, la siguiente de hoy o la primera del próximo día con visitas. */
 export function agendaDe(_ahora: number): Agenda {
   const D = enlace.jornada?.(); if (D) return D
-  const j = jornadaDe(CITAS, hora.dia); if (!j) return { lista: [], k: 0, p: null, manana: false, cuando: 'hoy', enCurso: false, faltan: NaN }
+  const j = jornadaDe(CITAS, hora.dia); if (!j) return { lista: [], k: 0, p: null, manana: false, cuando: 'hoy', enCurso: false, faltan: NaN, nada: true }
   // Qué llevar viene en la agenda. Si el servidor no lo mandó, se pide la visita, y solo las del día que se enseña.
   j.citas.forEach((c) => { if (!enAgenda(c.v)) pedida.add(c.v.id) })
   const lista = j.citas.map(paradaDe), c = j.citas[j.k]!
@@ -154,7 +162,7 @@ export function sistemaDe(x: Item): Sistema {
   if (!s) {
     const f = x.id ? conFicha(x.id) : undefined, nubes = x.estado === 'falla' || x.estado === 'sindatos' ? 0.2 : x.planta.nubes ?? 0.2
     s = f ? sistemaDeFicha(f, hora.dia, x.planta.semilla, nubes) : { ...SIN_SISTEMA, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: { ...x.planta, nubes } }
-    s = { ...s, desde: x.desde }; hechos.set(x.id, s)
+    s = { ...s, desde: x.desde, sinLink: x.sinLink }; hechos.set(x.id, s)
   }
   return s
 }

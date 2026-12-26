@@ -5,6 +5,7 @@ import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/a
 import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, cuandoFue, deTs, diaDe, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
+import { redDe, type Red } from './red.ts'
 import { balance, num, sol, suma, type Curva, type Dia } from './modelo.ts'
 import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
 import { claveDe } from './parametros.ts'
@@ -26,7 +27,7 @@ export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: 
 /** Una medida y lo que debería dar. No es un paso: no dice cómo ni en qué orden. */
 export interface Medir { id: string; que: string; espera: string }
 export interface Caso {
-  titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
+  titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva' | 'inversor' | 'sinlink'; /** Hora de hoy en que empezó; 0 si fue antes. */ desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
   /** Los parámetros que se dibujan cuando `prueba` es `curva`. */
   linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso
 }
@@ -38,15 +39,18 @@ export const cargando = (x: Item) => !fichaDe(x.id)
 
 export function casoDe(x: Item, _ahora: number): Caso | null {
   const f = fichaDe(x.id); if (!f) return null
+  if (x.sinLink && !f.casos.length && !f.puesta) return { titulo: 'Sin monitoreo', desde: '—', hace: '', tono: 'cal', prueba: 'sinlink', datos: [], pasos: [], medir: [], toca: [], lleva: [] }
   const s = sistemaDe(x), i = caidoDe(s), E = s.entradas ?? [], W = E.map(placaDe), n = W.every((w) => w !== null) ? W as number[] : E.map((e) => e.n), tot = n.reduce((a, w) => a + w, 0)
   return casoDeFicha(f, hora.dia, hora.ms, hora.zona, i >= 0 && tot ? n[i]! / tot : null)
 }
 /** Marcado a mano como averiado, y por qué. */
 export const averiaDe = (x: Item) => fichaDe(x.id)?.sistema.averiado ?? null
-export const puestaDe = (x: Item, _ahora: number): PasoPuesta[] => { const f = fichaDe(x.id); return f ? puestaDeFicha(f, hora.dia, hora.ms) : [] }
+/** Lo que nadie ha medido todavía en un sistema sin Electsun Link. Lo que se midió en una visita cuenta como medido. */
+export const porMedirDe = (x: Item, red: Red | null = redDe(x)) => { const V = historialDe(x).filter((q) => q.medidas || q.strings), hay = (r: RegExp) => V.some((q) => q.medidas?.some((m) => r.test(m.t))); return [...(x.tipo === 'aislado' ? [] : [{ t: 'Red de la casa', on: red?.origen === 'anotada', eq: 'medidor' }]), { t: 'Tensión y corriente de cada string', on: V.some((q) => q.strings), eq: 's0' }, { t: 'Aislamiento y tierra', on: hay(/aislamiento/i), eq: 'inversor' }, ...(x.planta.bateriaKwh ? [{ t: 'Batería y respaldo', on: hay(/bater|celda|respaldo/i), eq: 'bateria' }] : [])] }
+export const puestaDe = (x: Item, _ahora: number, _red?: Red | null): PasoPuesta[] => { const f = fichaDe(x.id); return f ? puestaDeFicha(f, hora.dia, hora.ms) : [] }
 
 const ORDEN = { mal: 0, aviso: 1, sin: 2, bien: 3 }
-export function revisionesDe(x: Item, ahora: number): Revision[] {
+export function revisionesDe(x: Item, ahora: number, _red?: Red | null): Revision[] {
   const f = fichaDe(x.id); if (!f?.lectura && !f?.monitoreo.monitoreo) return []
   // Sin una lectura de ahora se enseña la última que llegó, con su hora, y ninguna marca dice que esté bien.
   const u = ultimaDe(x.id), vale = !!u?.vale, tu = u ? deTs(u.l.ts, hora.zona) : null, vieja = vale || !tu ? undefined : cuandoFue(tu, hora.dia)
@@ -55,7 +59,7 @@ export function revisionesDe(x: Item, ahora: number): Revision[] {
   // Lo que el equipo no da no es una revisión pendiente: no hay nada que esperar. Sin ninguna lectura aún no se sabe qué da.
   const da = (k: string) => !u || typeof u.l.valores[k] === 'number'
   const n = (v: number | null, bien: (v: number) => boolean, casi: (v: number) => boolean = () => false): Nota => (v === null ? 'sin' : bien(v) ? 'bien' : casi(v) ? 'aviso' : 'mal'), R: Revision[] = []
-  if (S.length > 1) {
+  if (S.length > 1 && !x.averia) {
     const q = leer('stringsSistema', { id: x.id, consulta: { periodo: 'dia' } }, 10 * 60_000), D = (q?.entradas ?? []).map((z) => z.diferenciaPeriodo.valor), peor = D.reduce<number | null>((a, v) => (v !== null && (a === null || Math.abs(v) > Math.abs(a)) ? v : a), null)
     if (malo >= 0) R.push({ id: 'strings', nombre: `${S[malo]}, contra los demás`, nota: 'mal', v: -100, dec: 0, u: '%', a: -100, b: 20, ok: [-5, 5], eq: `s${malo}` })
     else if (peor !== null) R.push({ id: 'strings', nombre: 'Strings parejos', nota: n(Math.abs(peor) * 100, (v) => v < 5, (v) => v < 15), v: Math.abs(peor) * 100, dec: 1, u: '%', a: 0, b: 20, ok: [0, 5], eq: `s${Math.max(0, D.indexOf(peor))}` })
@@ -65,7 +69,7 @@ export function revisionesDe(x: Item, ahora: number): Revision[] {
   const V = T.strings.map((q) => q.v).filter((v): v is number => v !== null && v > 0), vMin = V.length ? Math.min(...V) : null
   if (!u || s.entradas?.some((q) => q.mppt !== null && da(`pv.${q.mppt}.tension`))) R.push({ id: 'mppt', nombre: 'Tensión de los strings', nota: !lim.mppt ? 'sin' : n(vMin, (v) => v > lim.mppt![0] && v < lim.mppt![1]), v: vMin, dec: 0, u: 'V', a: 0, b: lim.vMax ?? (lim.mppt?.[1] ?? 600) * 1.1, ok: lim.mppt, eq: 's0', pie })
   const tope = (k: string, d2: number) => limiteDe(x.id, k)?.max ?? d2, ti = lee('inversor.temperatura', l.inversorTemp), tb = lee('bateria.temperatura', l.bateriaTemp), mi = tope('inversor.temperatura', 75), mb = tope('bateria.temperatura', 45)
-  if (da('inversor.temperatura')) R.push({ id: 'inversor', nombre: 'Inversor', nota: n(ti, (v) => v < mi - 10, (v) => v < mi), v: ti, dec: 0, u: '°C', a: 0, b: mi + 15, ok: [0, mi - 10], eq: 'inversor', pie: vieja })
+  if (da('inversor.temperatura')) R.push({ id: 'inversor', nombre: x.averia ? 'Inversor parado' : 'Inversor', nota: x.averia ? 'mal' : n(ti, (v) => v < mi - 10, (v) => v < mi), v: ti, dec: 0, u: '°C', a: 0, b: mi + 15, ok: [0, mi - 10], eq: 'inversor', pie: vieja })
   if (s.planta.bateriaKwh) {
     const hi = lee('bateria.celda.max', l.celdaMax), lo = lee('bateria.celda.min', l.celdaMin), mv = hi !== null && lo !== null ? (hi - lo) * 1000 : null
     if (da('bateria.temperatura')) R.push({ id: 'bateria', nombre: 'Batería', nota: n(tb, (v) => v < mb - 5, (v) => v <= mb), v: tb, dec: 0, u: '°C', a: 0, b: mb + 15, ok: [0, mb], eq: 'bateria', pie: vieja })
@@ -122,14 +126,14 @@ export function extremosDe(x: Item, id: string, n: number, _f?: (l: L, d: Dia, h
 }
 
 // ── Equipos ──
-export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; firmware?: string; nota?: string; nuevo?: boolean; /** Los strings del diagrama que llevan este panel. */ cuerdas?: string[] }
+export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; /** Nadie anotó cuánto dura: no es que haya vencido. */ sinGarantia?: boolean; /** Con más de un modelo de panel, los strings que llevan este. */ strings?: number[]; firmware?: string; nota?: string; nuevo?: boolean; /** Los strings del diagrama que llevan este panel. */ cuerdas?: string[] }
 /** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. Dos modelos distintos son dos equipos. */
 export function puestosDe(x: Item): Puesto[] {
   const f = fichaDe(x.id); if (!f) return []
   const s = sistemaDe(x), T = f.sistema.equipos, E = s.entradas ?? []
-  return s.equipos.flatMap((junto) => { const M = new Map<string, typeof T>(); for (const q of T) if (idDe(q.tipo) === junto.id) { const k = `${q.marca}|${q.modelo}`; M.set(k, [...(M.get(k) ?? []), q]) } return [...M.values()].map((G) => ({ G, e: M.size < 2 ? junto : { ...junto, marca: G[0]!.marca, modelo: G[0]!.modelo, cat: G[0]!.catalogoId ?? undefined, cantidad: G.reduce((a, q) => a + q.cantidad, 0), uuid: G[0]!.id } })) }).flatMap(({ G, e }) => {
+  return s.equipos.flatMap((junto) => { const M = new Map<string, typeof T>(); for (const q of T) if (idDe(q.tipo) === junto.id) { const k = `${q.marca}|${q.modelo}`; M.set(k, [...(M.get(k) ?? []), q]) } return [...M.values()].map((G) => ({ G, junto, e: M.size < 2 ? junto : { ...junto, marca: G[0]!.marca, modelo: G[0]!.modelo, cat: G[0]!.catalogoId ?? undefined, cantidad: G.reduce((a, q) => a + q.cantidad, 0), uuid: G[0]!.id } })) }).flatMap(({ G, e, junto }) => {
     const q = G[0]!, g = garantiaDe(q, hora.dia), m = f.equipos[T.indexOf(q)], cuerdas = e.id === 'paneles' ? E.flatMap((z, i) => (z.grupos.some((y) => G.some((p) => p.id === y.id)) ? [`s${i}`] : [])) : undefined
-    return [{ id: e.id, e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado, cuerdas }]
+    return [{ id: e.id, e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, sinGarantia: !Number.isFinite(g?.dias) || undefined, strings: junto.modelo !== e.modelo && cuerdas?.length ? cuerdas.map((c) => +c.slice(1)) : undefined, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado, cuerdas }]
   })
 }
 export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filter((p) => Number.isFinite(p.garantia.dias)).sort((a, b) => a.garantia.dias - b.garantia.dias); return P[0]?.e.id ?? 'inversor' }
@@ -138,7 +142,7 @@ export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filte
 export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
 /** `url`: la que subió el técnico. `lugar`: de qué parte es, para juntar el antes con el después. */
 export interface Foto { t: string; url?: string; lugar?: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
-export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
+export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
 export function historialDe(x: Item): Hecho[] {
   const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60 } }, 5 * 60_000); if (!p) return []
   const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = f?.sistema.equipos ?? []

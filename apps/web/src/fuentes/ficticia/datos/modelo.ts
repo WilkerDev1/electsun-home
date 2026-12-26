@@ -24,7 +24,7 @@ export const irradianciaLimpia = (hora: number, dia = 12) => { const a = sol(hor
 export const azar = (s: number) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 export const ruido = (x: number, s = 0) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return azar(i + s * 57) * (1 - k) + azar(i + 1 + s * 57) * k }
 
-export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number }
+export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number; /** Lo que la batería guarda en un apagón, en %. Sale del ajuste del inversor o de quien instaló. Sin dato no se supone. */ reserva?: number }
 export interface Dia { pv: (number | null)[]; casa: (number | null)[]; bateria: (number | null)[]; calle: (number | null)[]; soc: (number | null)[]; esperado: number[]; margen: number[]; sinLuz: boolean[] }
 export interface Apagon { dia: number; desde: number; hasta: number }
 
@@ -60,7 +60,7 @@ export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: num
     let bat = 0, calle = 0
     if (p.bateriaKwh) {
       const sobra = pv - casa / ETA
-      if (sobra > 0) { bat = -Math.min(sobra, tope, ((1 - soc) * p.bateriaKwh) / dt) } else { const piso = hayRed ? 0.2 : 0.08; bat = Math.min(-sobra, hayRed ? tope : p.inversorKw, Math.max(0, ((soc - piso) * p.bateriaKwh) / dt)) }
+      if (sobra > 0) { bat = -Math.min(sobra, tope, ((1 - soc) * p.bateriaKwh) / dt) } else { const piso = hayRed ? 0.2 : (p.reserva ?? 8) / 100; bat = Math.min(-sobra, hayRed ? tope : p.inversorKw, Math.max(0, ((soc - piso) * p.bateriaKwh) / dt)) }
       soc -= (bat * dt * (bat < 0 ? 0.97 : 1.03)) / p.bateriaKwh
     }
     // Sin calle, lo que sobra no se saca del techo; y si no alcanza, la casa recibe lo que hay.

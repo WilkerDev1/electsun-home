@@ -1,6 +1,7 @@
+import { CASO } from './casos.ts'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { alVolver } from './corte.ts'
-import { enlace, type Parada } from './flota.ts'
+import { enlace, JORNADA, type Parada } from './flota.ts'
 import { jornadaDe, KMH, tocaDe, type Hechos, type ParadaDia, type VisitaDia } from './jornada.ts'
 import { cuando, deTecnico, diaMes, domingo, itemDe, kmHasta, lee as negocio, oye as oyeNegocio, sem, tecnico } from './negocio.ts'
 import { nuevo, type Trabajo } from './visita.ts'
@@ -38,8 +39,13 @@ export function prepara(id: string, ahora: number, punto: Punto) { const v = neg
 
 // ── La señal y lo que espera por ella ──
 let senal = typeof location === 'undefined' || new URLSearchParams(location.search).get('senal') !== 'no', cola = +(typeof localStorage === 'undefined' ? 0 : (localStorage.getItem('cola') ?? 0)), reloj: ReturnType<typeof setTimeout> | undefined
-let foto = { senal, cola }; const oyenS = new Set<() => void>()
-const dice = () => { foto = { senal, cola }; try { localStorage.setItem('cola', String(cola)) } catch { /* sin almacén */ } oyenS.forEach((f) => f()) }
+/** Lo que el servidor no aceptó: qué era, por qué, y a dónde ir a corregirlo. Se queda aquí hasta que alguien decide. */
+export interface Rechazo { id: string; que: string; dice: string; h: number; puesto?: string }
+let rechazos: Rechazo[] = CASO === 'noentro' ? [{ id: 'r1', que: 'Tensión del string 2', dice: '4170 V no es posible en este sistema. El máximo es 600 V.', h: 10.7, puesto: 'strings' }, { id: 'r2', que: 'Cambio de batería', dice: 'La serie •••• 2204 ya está puesta en otro sistema.', h: 10.9, puesto: 'bateria' }] : []
+const lleno = CASO === 'sinespacio'
+export const quitaRechazo = (id: string) => { rechazos = rechazos.filter((r) => r.id !== id); dice() }
+let foto = { senal, cola, rechazos, lleno }; const oyenS = new Set<() => void>()
+const dice = () => { foto = { senal, cola, rechazos, lleno }; try { localStorage.setItem('cola', String(cola)) } catch { /* sin almacén */ } oyenS.forEach((f) => f()) }
 /** Con señal, la cola se vacía de a poco; sin señal, espera. */
 const vacia = () => { clearTimeout(reloj); if (senal && cola) reloj = setTimeout(() => { cola = Math.max(0, cola - Math.max(1, Math.ceil(cola / 4))); dice(); vacia() }, 420) }
 function apunta() { cola++; dice(); vacia() }
@@ -68,9 +74,12 @@ export function trabajoDe(id: string, ahora: number): Trabajo {
 }
 // El inicio, la ruta y el buscador preguntan por el día a `agendaDe`: desde aquí contesta lo que marcó el técnico.
 enlace.jornada = (ahora) => {
-  const hoy = diaDe(0, ahora), a = tocaDe(hoy), D = a ? hoy : diaDe(1, 8), p = a ?? D[0]!, manana = !a
+  // Si hoy no queda nada, el primer día que tenga algo. Si no hay ninguna puesta, se dice.
+  const hoy = diaDe(0, ahora), a = tocaDe(hoy); let D = hoy, d = 0; while (!a && d < 21) { D = diaDe(++d, 8); if (D.length) break }
+  const p = a ?? D[0], manana = !a, nombre = d === 1 ? 'mañana' : cuando(d).toLowerCase()
+  if (!p) return { lista: [], k: 0, p: JORNADA[0]!, manana: true, enCurso: false, faltan: 0, cuando: '', nada: true }
   const lista: Parada[] = D.map((q) => ({ item: q.item, hora: q.h, dura: q.dura, tipo: q.tipo, km: q.km, lleva: q.lleva, id: q.id, real: q.real, estado: q.estado, tarde: q.tarde, dicho: q.dicho })), k = D.indexOf(p)
-  return { lista, k, p: lista[k]!, manana, enCurso: p.estado === 'sitio', faltan: p.h + (manana ? 24 : 0) - ahora }
+  return { lista, k, p: lista[k]!, manana, enCurso: p.estado === 'sitio', faltan: p.h + d * 24 - ahora, cuando: a ? undefined : nombre }
 }
 /** Los próximos días de trabajo, cada uno con su lista en orden. El domingo solo sale si tiene algo. */
 export function useDias(ahora: number, cuantos = 5) {

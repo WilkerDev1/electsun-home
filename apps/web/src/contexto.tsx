@@ -74,7 +74,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const vivo = papel === 'cliente' ? sid : ver.id === 'sistema' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
   useEffect(() => seguir(vivo), [vivo]); useEffect(() => alFallar((t) => ponerAviso({ t })), [])
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
-  const sistema = SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!, est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
+  const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
   const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
   const tema = sol(h).altura < -0.6 ? 'noche' : 'dia'
@@ -84,7 +84,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
 /** Lo que varias piezas necesitan del día, calculado una vez. */
 export function useResumen() {
   const { sistema: s, dia, ahora, h, m, estado, fin: corte } = usar()
-  return useMemo(() => { const i = Math.round(corte * 6), b = balance(dia, i), hay = dia.esperado.some((x) => x !== null), de = (a: number, z?: number) => (hay ? dia.esperado.slice(a, z).reduce<number>((q, x) => q + (x ?? 0), 0) / 6 : null), resta = de(i); return { b, previsto: b.sol === null || resta === null ? null : b.sol + resta, esperado: de(0, i), esperadoDia: de(0), autonomia: m.soc === null ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado, corte]) // eslint-disable-line
+  return useMemo(() => { const i = Math.round(corte * 6), b = balance(dia, i), hay = dia.esperado.some((x) => x !== null), de = (a: number, z?: number) => (hay ? dia.esperado.slice(a, z).reduce<number>((q, x) => q + (x ?? 0), 0) / 6 : null), resta = de(i); return { b, previsto: b.sol === null || resta === null ? null : b.sol + resta, esperado: de(0, i), esperadoDia: de(0), /* Con el inversor parado nadie saca la energía de la batería: no hay respaldo que prometer. */ autonomia: m.soc === null || (s.averia === 'inversor' && estado === 'falla') ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado, corte]) // eslint-disable-line
 }
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */

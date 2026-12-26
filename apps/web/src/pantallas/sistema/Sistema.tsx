@@ -1,3 +1,4 @@
+import { useAtras } from '../../ui/atras.ts'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { muelles } from '../../../tokens'
@@ -96,14 +97,15 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
   return <header ref={marca} className="s-cab" data-noche={noche}><div className="s-pano"><Panorama x={x} alto={184} /></div>
     <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n">{x.nombre}</h1><p>{x.cliente}, {x.sector}</p>
       <div className="s-acc"><Visitar x={x} /><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
-    <div className="bloque s-c"><div className="celda s-sal"><AroSalud v={x.salud} />{P.length ? <ul>{P.map((q) => <li key={q.t} title={`${q.t}: ${q.v}`}><span>{q.t}</span><i><em style={{ width: `${q.v}%`, background: tonoSalud(q.v) }} /></i></li>)}</ul> : <span className="etiqueta tinta2">{saludDesde(x) ? `Salud, el ${saludDesde(x)}` : 'Salud sin calcular'}</span>}</div>
-      <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" /></span><small className="tinta2">{m.pv === null ? (fichaLista(x) === true ? 'sin lectura' : 'cargando') : `de ${num(x.kwp)} kWp`}</small></div>
-      <div className="celda s-k"><span className="cifra-m"><Cifra v={b.sol} dec={(b.sol ?? 0) > 99 ? 0 : 1} u="kWh" /></span><small className="tinta2">hoy</small></div>
-      <div className={`celda s-k s-v ${v.nueva ? 'sol' : ''}`}><span className="s-f">{v.cuando}</span><small className="tinta2 corta">{v.tipo}, {v.quien}</small></div></div></header>
+    <div className="bloque s-c"><div className="celda s-sal"><AroSalud v={x.salud} />{P.length ? <ul>{P.map((q) => <li key={q.t} title={`${q.t}: ${q.v}`}><span>{q.t}</span><i><em style={{ width: `${q.v}%`, background: tonoSalud(q.v) }} /></i></li>)}</ul> : <span className="etiqueta tinta2">{x.sinLink ? 'Salud, sin lecturas' : saludDesde(x) ? `Salud, el ${saludDesde(x)}` : 'Salud sin calcular'}</span>}</div>
+      <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" /></span><small className="tinta2">{m.pv === null ? (fichaLista(x) === true ? `sin lectura, ${num(x.kwp)} kWp` : 'cargando') : `de ${num(x.kwp)} kWp`}</small></div>
+      <div className="celda s-k"><span className="cifra-m"><Cifra v={x.sinLink ? null : b.sol} dec={(b.sol ?? 0) > 99 ? 0 : 1} u="kWh" /></span><small className="tinta2">hoy</small></div>
+      <div className={`celda s-k s-v ${v.nueva ? 'sol' : ''}`}><span className="s-f">{v.cuando.replace(/, .*/, '')}{v.cuando.includes(',') && <small>{v.cuando.replace(/^[^,]*, /, '')}</small>}</span><small className="tinta2 corta">{v.tipo}, {v.quien}</small></div></div></header>
 }
 /** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
 function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>; verHistoria: () => void }) {
   const { avisar } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), { sel, elegir, paso, pisar } = f
+  useAtras(llena, () => transita(() => llenar(false)))
   useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
   useEffect(() => { if (!llena) return; document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !sel && transita(() => llenar(false)); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [llena, sel])
   const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); if (p) f.mando.current?.centra(`marca${n}`); else f.mando.current?.encaja() }
@@ -118,7 +120,7 @@ export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; ch
 function Cuerpo({ x, cab }: { x: Item; cab: RefObject<HTMLElement | null> }) {
   const f = useFicha(x), [O] = usePrimero(FIJABLES), [pide, pedir] = useState<string | null>(null), tocar = (id: string) => { f.elegir(id); irASeccion('diagrama') }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
-    analisis: <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={f.sel} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
+    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={f.sel} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
     servicio: <Servicio x={x} llamar={f.acciones.llamar} />, monitoreo: <Monitoreo x={x} arranca={f.acciones.barrido} />,
   }
   return <div className="sis"><Cabecera x={x} a={f.acciones} marca={cab} />

@@ -1,5 +1,6 @@
 import { azar, balance, claridad, dia, en, N, num, pos, suma, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 import { equipos, HOY, SISTEMAS, stringsDe, type Estado, type Sistema } from './sistemas.ts'
+import { CASO } from './casos.ts'
 import type { Tramo } from './dicho.ts'
 
 export type EstadoFlota = 'bien' | 'aviso' | 'falla' | 'sinluz' | 'sindatos'
@@ -13,6 +14,10 @@ export interface Item {
   garantia: number; proxima: number
   /** Tiene foto de su instalación. En el prototipo la hace una toma cercana de la escena; en la app, `portada` de la última visita. */
   foto: boolean
+  /** Lo que falla, cuando no es un string: el inversor no convierte nada. */
+  averia?: 'inversor'
+  /** No tiene Electsun Link: no hay lecturas ni las va a haber hasta que se le ponga uno. */
+  sinLink?: boolean
 }
 const F: [string, string, string, number, number, EscenaId, Tipo, number, string, string?][] = [
   ['Villa Naco', 'Naco', 'Distrito Nacional', 18.478, -69.932, 'villa', 'hibrido', 11.8, 'Laura Méndez'],
@@ -65,12 +70,16 @@ const MODELOS: Record<Tipo, Modelo[]> = {
 /** En los techos grandes, trifásico. */
 const GRANDES: Modelo[] = [{ marca: 'Huawei', m: 'SUN2000-20KTL-M3', kw: 20, cat: 'eq-inv-huawei-sun2000-20ktl-m3' }, { marca: 'Huawei', m: 'SUN2000-80K-MGL0', kw: 80, cat: 'eq-inv-huawei-sun2000-80k-mgl0' }]
 const modeloDe = (i: number, tipo: Tipo, kwp: number) => { const M = tipo === 'inyeccion' && kwp > 25 ? GRANDES[kwp > 60 ? 1 : 0]! : MODELOS[tipo][i % MODELOS[tipo].length]!; return { M, n: Math.max(1, Math.ceil(kwp / (M.kw * 1.5))), b: M.bat ? Math.max(1, Math.round((kwp * 2.1) / M.bat[2])) : 0 } }
+/** Los casos de la demo cambian el estado de un sistema; lo demás sale solo. */
+const delCaso = (n: string, e?: string): Partial<Item> => (CASO === 'inversor' && n === 'Taller Herrera' ? { averia: 'inversor' } : CASO === 'sinlink' && n === 'Casa Piantini' ? { sinLink: true, salud: null } : {})
+const estadoCaso = (n: string, e?: string) => (CASO === 'inversor' && n === 'Taller Herrera' ? 'falla' : CASO === 'sinlink' && n === 'Casa Piantini' ? 'sindatos' : CASO === 'poco' && e && n !== 'Nave Haina' && n !== 'Casa Gazcue' ? undefined : e)
 export const FLOTA: Item[] = F.map((f, i) => {
-  const [nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, e] = f, grande = kwp > 25, propio = SISTEMAS.find((s) => s.nombre === nombre), { M, n, b } = modeloDe(i, tipo, kwp), nuevo = nombre === 'Villa Cabrera'
+  const [nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, e0] = f, e = estadoCaso(nombre, e0), grande = kwp > 25, propio = SISTEMAS.find((s) => s.nombre === nombre), { M, n, b } = modeloDe(i, tipo, kwp), nuevo = nombre === 'Villa Cabrera'
   return {
-    id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
+    id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: !e ? undefined : CASO === 'inversor' && nombre === 'Taller Herrera' ? 'Inversor parado' : CASO === 'sinlink' && nombre === 'Casa Piantini' ? 'Sin Electsun Link' : ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
     salud: nuevo ? null : e === 'falla' ? 58 : e === 'aviso' ? 74 : e === 'sindatos' ? 81 : 86 + Math.round(azar(i * 5) * 13), garantia: nuevo ? 730 : Math.round(20 + azar(i * 9) * 900), proxima: ((d) => (d % 7 === 5 ? d + 1 : d))(Math.round(13 + azar(i * 3 + 2) * 75)), foto: i % 5 === 1 || i % 7 === 4,
-    planta: propio?.planta ?? { kwp, inversorKw: M.kw * n, bateriaKwh: +(b * (M.bat?.[2] ?? 0)).toFixed(1), tipo, consumo: kwp * (0.085 + 0.05 * azar(i)), semilla: i * 3 + 4, nubes: 0.12 + 0.42 * azar(i * 7 + 1), negocio: grande || escena === 'comercio' },
+    planta: propio?.planta ?? { kwp, inversorKw: M.kw * n, bateriaKwh: +(b * (M.bat?.[2] ?? 0)).toFixed(1), reserva: M.bat && i % 5 ? [10, 15, 20][i % 3] : undefined, tipo, consumo: kwp * (0.085 + 0.05 * azar(i)), semilla: i * 3 + 4, nubes: 0.12 + 0.42 * azar(i * 7 + 1), negocio: grande || escena === 'comercio' },
+    ...delCaso(nombre),
   }
 })
 const memoria = new Map<string, ReturnType<typeof dia>>()
@@ -80,7 +89,9 @@ export function diaFlota(x: Item, ahora: number) {
     const socInicial = x.nombre === 'Finca Jamao' ? 0.55 : 0.36, con = (sinSeries: number) => dia(x.planta, HOY, { previsto, socInicial, sinSeries, apagones: x.estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 1.2, hasta: 24 }] : [] })
     d = con(sistemaDe(x).flojo ?? 0)
     // La falla es de hoy a las 9:40: antes, el sistema daba lo suyo.
-    if (x.estado === 'falla') { const m = con(1 / stringsDe(sistemaDe(x)).length), c = Math.round(9.67 * 6), k = (a: (number | null)[], b: (number | null)[]) => a.map((v, i) => (i < c ? v : b[i]!)); d = { ...d, pv: k(d.pv, m.pv), casa: k(d.casa, m.casa), bateria: k(d.bateria, m.bateria), calle: k(d.calle, m.calle), soc: k(d.soc, m.soc) } }
+    if (x.estado === 'falla') { const m = con(x.averia ? 1 : 1 / stringsDe(sistemaDe(x)).length), c = Math.round(9.67 * 6), k = (a: (number | null)[], b: (number | null)[]) => a.map((v, i) => (i < c ? v : b[i]!)); d = { ...d, pv: k(d.pv, m.pv), casa: k(d.casa, m.casa), bateria: k(d.bateria, m.bateria), calle: k(d.calle, m.calle), soc: k(d.soc, m.soc) } }
+    // Sin Electsun Link nadie ha leído nada: ni hoy ni ayer.
+    if (x.sinLink) { const nada = d.pv.map(() => null); d = { ...d, pv: nada, casa: nada, bateria: nada, calle: nada, soc: nada } }
     if (x.desde) { const c = Math.ceil(x.desde * 6), k = (a: (number | null)[]) => a.map((v, i) => (i < c ? null : v)); d = { ...d, pv: k(d.pv), casa: k(d.casa), bateria: k(d.bateria), calle: k(d.calle), soc: k(d.soc) } }
     if (memoria.size > 130) memoria.clear()
     memoria.set(k, d)
@@ -92,7 +103,7 @@ export interface Vivo { pv: number | null; soc: number | null; casa: number | nu
 export function rindeHasta(x: Item, d: ReturnType<typeof dia>, i = N) { let a = 0, b = 0; for (let k = 0; k < i; k++) { const v = d.pv[k]; if (v === null || v === undefined || (x.tipo === 'aislado' && (d.soc[k] ?? 0) > 95)) continue; a += v; b += d.esperado[k]! } return b > 3 ? a / b : null }
 export function vivoDe(x: Item, ahora: number): Vivo {
   const d = diaFlota(x, ahora), corte = x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora, i = Math.round(corte * 6), hoy = suma(d.pv, i), sin = x.estado === 'sindatos'
-  return { pv: sin ? null : en(d.pv, ahora), soc: sin ? null : en(d.soc, ahora), casa: sin ? null : en(d.casa, ahora), hoy, rinde: rindeHasta(x, d, i), serie: d.pv.map((v, k) => (k <= i ? v : null)), esperado: d.esperado, kwhKwp: hoy / x.kwp }
+  return { pv: sin ? null : en(d.pv, ahora), soc: sin ? null : en(d.soc, ahora), casa: sin ? null : en(d.casa, ahora), hoy: x.sinLink ? null : hoy, rinde: rindeHasta(x, d, i), serie: d.pv.map((v, k) => (k <= i ? v : null)), esperado: d.esperado, kwhKwp: x.sinLink ? null : hoy / x.kwp }
 }
 export function totalFlota(ahora: number) {
   const pv = Array(N).fill(0) as number[], esperado = Array(N).fill(0) as number[], casa = Array(N).fill(0) as number[]
@@ -101,12 +112,14 @@ export function totalFlota(ahora: number) {
   return { pv, esperado, casa, ahora: FLOTA.reduce((a, x) => a + (vivoDe(x, ahora).pv ?? 0), 0), hoy: suma(pv, i), gasta: en(casa, ahora) ?? 0, kwp: FLOTA.reduce((a, x) => a + x.kwp, 0), almacen: FLOTA.reduce((a, x) => a + (x.planta.bateriaKwh * ((x.estado === 'sindatos' ? 0 : en(diaFlota(x, ahora).soc, ahora)) ?? 0)) / 100, 0), capacidad: FLOTA.reduce((a, x) => a + x.planta.bateriaKwh, 0) }
 }
 export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }
+/** Como se dice en una etiqueta corta: quien no tiene Link no está callado, está sin monitoreo. */
+export const nombreEstado = (x: Item) => (x.sinLink ? 'Sin monitoreo' : NOMBRE_ESTADO[x.estado])
 
 // ── Jornada del técnico ──
 export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number; lleva: { id: string; nombre: string; n: number }[]; /** Del día calculado (`jornada.ts`): cuál visita es, si la hora está marcada o estimada y cómo va. */ id?: string; real?: boolean; estado?: 'hecha' | 'camino' | 'sitio' | 'falta' | 'no'; tarde?: number; dicho?: Tramo | null }
 export const JORNADA: Parada[] = [
   { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] },
-  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
+  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }, { id: 'crimpadora', nombre: 'Crimpadora', n: 1 }, { id: 'escalera', nombre: 'Escalera', n: 1 }, { id: 'arnes', nombre: 'Arnés', n: 1 }, { id: 'aislamiento', nombre: 'Medidor de aislamiento', n: 1 }] },
   { item: FLOTA[3]!, hora: 16, dura: 1, tipo: 'Correctiva', km: 0, lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'cepillo', nombre: 'Lavado', n: 1 }] },
 ]
 export const MANANA: Parada[] = [
@@ -121,7 +134,7 @@ for (const L of [JORNADA, MANANA]) L.forEach((p, i) => { p.km = kmEntre(i ? L[i 
 /** Abre el mapa del teléfono; en escritorio, el de la web. En nativo: `geo:` en Android y `maps:` en iOS. */
 export const comoLlegar = (x: Item) => `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}`
 /** La visita que toca: la que está en curso, la siguiente de hoy o la primera de mañana. */
-export function agendaDe(ahora: number): { lista: Parada[]; k: number; p: Parada; manana: boolean; enCurso: boolean; faltan: number } {
+export function agendaDe(ahora: number): { lista: Parada[]; k: number; p: Parada; manana: boolean; enCurso: boolean; faltan: number; /** Qué día es, si no es hoy: «mañana», «viernes 15». */ cuando?: string; /** No hay ninguna puesta: `p` no vale. */ nada?: boolean } {
   const D = enlace.jornada?.(ahora); if (D) return D
   const i = JORNADA.findIndex((p) => ahora < p.hora + p.dura), manana = i < 0, lista = manana ? MANANA : JORNADA, k = manana ? 0 : i, p = lista[k]!
   return { lista, k, p, manana, enCurso: !manana && ahora >= p.hora, faltan: p.hora + (manana ? 24 : 0) - ahora }
@@ -136,7 +149,7 @@ export function fuenteDe(x: Item, h: number): Fuente | null {
 /** El Electsun Link de cada sistema. */
 export interface LinkItem { enLinea: boolean; via: 'Wi-Fi' | 'Ethernet' | 'LTE'; dbm: number | null; llegan: number; hace: string }
 export function linkDeItem(x: Item): LinkItem {
-  const i = +x.id.slice(1), via = x.kwp > 25 ? 'Ethernet' : x.tipo === 'aislado' || i % 9 === 4 ? 'LTE' : 'Wi-Fi', enLinea = x.estado !== 'sindatos'
+  const i = +x.id.slice(1), via = x.kwp > 25 ? 'Ethernet' : x.tipo === 'aislado' || i % 9 === 4 ? 'LTE' : 'Wi-Fi', enLinea = x.estado !== 'sindatos' && !x.sinLink
   const dbm = !enLinea ? null : via === 'Ethernet' ? null : Math.round(via === 'LTE' ? -74 - azar(i * 4 + 1) * 24 : -46 - Math.pow(azar(i * 6 + 2), 1.6) * 38)
   return { enLinea, via, dbm, llegan: !enLinea ? 95.9 : 100 - (dbm !== null && dbm < -80 ? 1.2 + azar(i) * 2.4 : azar(i) * 0.4), hace: enLinea ? `${2 + Math.round(azar(i * 2) * 7)} s` : '44 min' }
 }
@@ -152,7 +165,7 @@ export function sistemaDe(x: Item): Sistema {
     s = propio
     if (!s) {
       const i = +x.id.slice(1), { M, n, b } = modeloDe(i, x.tipo, x.kwp)
-      s = { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, flojo: x.nombre === 'Casa Alma Rosa' ? 0.18 : x.nombre === 'Finca Montecristi' ? 0.15 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
+      s = { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, averia: x.averia, sinLink: x.sinLink, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, flojo: x.nombre === 'Casa Alma Rosa' ? 0.18 : x.nombre === 'Finca Montecristi' ? 0.15 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
         equipos: equipos(Math.round(x.kwp / 0.59), 'CS6.1-72TB-590', [M.marca, M.m, M.cat, n], M.bat ? [M.bat[0], M.bat[1], b, M.bat[3]] : null).filter((e) => e.id !== 'medidor' || x.tipo !== 'aislado').map((e) => (e.id === 'medidor' && x.tipo === 'inyeccion' && x.kwp > 25 ? { ...e, modelo: 'Trifásico 277/480 V' } : e.id === 'link' ? { ...e, modelo: x.kwp > 25 ? 'RS485 y cable de red' : x.tipo === 'aislado' ? 'RS485 y LTE' : 'RS485 y wifi' } : e)) }
     }
     hechos.set(x.id, s)

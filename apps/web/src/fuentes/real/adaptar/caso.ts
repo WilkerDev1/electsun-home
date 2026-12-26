@@ -1,6 +1,6 @@
 /** Lo que hay que atender, con lo que lo prueba, lo que se mide y lo que hay que llevar. Puro. */
 import type { Api } from '@electsun/contratos'
-import { duracion, num, reloj } from '../../../datos/modelo.ts'
+import { duracion, num, reloj, sol } from '../../../datos/modelo.ts'
 import type { Caso, Medir } from '../../../datos/ficha.ts'
 import { corto, type EstadoFlota } from './flota.ts'
 import { llevarDe } from './llevar.ts'
@@ -26,6 +26,11 @@ export function espera(e: { min: number | null; max: number | null }, u: string 
 const lista = (L: string[]) => (L.length < 2 ? L[0] ?? '' : `${L.slice(0, -1).join(', ')} y ${L.at(-1)}`)
 /** El que manda en la pantalla. «Averiado» es una marca de alguien: si además hay una prueba del equipo, manda esa. */
 export const principal = (L: readonly C[]) => (L[0]?.clave === 'averiado' && !L[0].pruebas.length && L[1] ? L[1] : L[0]) ?? null
+/** El inversor no convierte nada: falla del equipo, sin string al que culpar, con sol y con los paneles en cero. Si no se está leyendo, no se sabe. */
+export function parado(f: Api.FichaSistema, ms: number): boolean {
+  const c = principal(f.casos), pv = f.lectura?.valores['pv.potencia'], inv = f.lectura?.valores['inversor.potencia']
+  return c?.clave === 'falla_equipo' && c.gravedad === 'critica' && !c.string && !!f.lectura && !f.lectura.antigua && ms - Date.parse(f.lectura.ts) < 15 * 60_000 && typeof pv === 'number' && pv < 50 && (typeof inv !== 'number' || Math.abs(inv) < 50) && sol(deTs(f.lectura.ts, f.sistema.zonaHoraria ?? 'America/Santo_Domingo').h).altura > 12
+}
 export const motivoAveria = (t: string) => t.replace(/^Marcado como averiado:\s*/, '')
 
 /** `/flota` puede decir «bien» mientras la ficha ya trae un caso sin aviso. Con la ficha delante manda el caso: no se enseñan las dos cosas a la vez. */
@@ -47,7 +52,7 @@ export function casoDeFicha(f: Api.FichaSistema, hoy: number, ms: number, zona: 
   const medir: Medir[] = (c.medir ?? []).map((m) => ({ id: m.id, que: m.que, espera: espera(m.esperado, m.unidad) }))
   return {
     titulo: c.clave === 'averiado' ? motivoAveria(c.titulo) : a ? corto(a) : c.titulo, desde: !t ? '—' : t.dia === hoy ? reloj(t.h).replace('\u00a0', ' ') : corta(t.dia, false), hace: duracion(Math.round(h * 12) / 12),
-    tono: c.clave === 'sin_comunicacion' ? 'cal' : c.gravedad === 'critica' || c.clave === 'sin_red' ? 'mal' : 'sol', prueba: PRUEBA[c.clave], linea: LINEA[c.clave] ?? ['pv', 'casa'], datos: datos.slice(0, 3),
+    tono: c.clave === 'sin_comunicacion' ? 'cal' : c.gravedad === 'critica' || c.clave === 'sin_red' ? 'mal' : 'sol', prueba: parado(f, ms) ? 'inversor' : PRUEBA[c.clave], desdeH: t && t.dia === hoy ? t.h : 0, linea: LINEA[c.clave] ?? ['pv', 'casa'], datos: datos.slice(0, 3),
     antes: antes.length ? `También ${antes.join(' y ')}` : undefined,
     pasos: PASOS_REVISADOS ? [] : [], medir, toca: c.toca, lleva: (c.llevar ?? []).map(llevarDe),
     vecinos: (c.vecinos ?? []).map((v) => ({ id: v.sistemaId, nombre: v.nombre, km: Math.round(v.km), luz: v.calle === 'con_luz' ? true : v.calle === 'sin_luz' ? false : null })), clave: c.clave,

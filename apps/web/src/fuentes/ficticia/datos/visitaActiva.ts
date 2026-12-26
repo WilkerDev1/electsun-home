@@ -1,3 +1,4 @@
+import { CASO } from './casos.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { usar, type Papel } from '../../../contexto'
 import { alAbrir, alCerrar, alPrevio, alProbar, minutosDe, quedaEspera, vivoCerca, vivosDe, type Donde, type Vivo } from './corte.ts'
@@ -21,6 +22,8 @@ export interface DatosVisita {
   /** Si aún no toca, qué día es: «Mañana», «Jueves 14». */
   otroDia: string | null
   caso: Caso | null; equipos: Equipo[]
+  /** Nadie ha revisado el corte de este sistema: lo que lo necesita se queda para otra visita, y aquí está qué es. Nulo, que es lo normal: revisado. */
+  aplazado: { puesto: PuestoId; nombre: string; que: string[] }[] | null
   P: PasoV[]; c: Contexto; t: Trabajo; corte: PasoV | undefined; estadoCorte: EstadoCorte; avance: number
   /** Los cables que tienen tensión con lo que hay abierto ahora mismo, y dónde probar el multímetro. */
   vivos: Vivo[]; cerca: { u: 'CA' | 'CC'; donde: string; v: number }[]
@@ -60,14 +63,16 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   const { ahora, avisar } = usar(), T = useTrabajos(), S = useSenal(), [leyendo, lee] = useState(false)
   const v = negocio().visitas.find((q) => q.id === id), item = v ? itemDe(v.sistema) : undefined
   const t = useMemo(() => trabajoDe(id, ahora), [id, ahora, T]) // eslint-disable-line
-  const fijo = useMemo(() => { if (!v || !item) return null; const c = contextoDe(item), pl = plantillaDe(item, v.tipo, t.llego ?? ahora), P = pasosDe(pl, c); return { c, P, L: puestosDe(P, c, item), titulo: pl.titulo.replace(/ \(demo\)$/, ''), caso: casoDe(item, ahora), sabe: sabeDe(item, ahora), equipos: sistemaDe(item).equipos, propuestas: propuestasPara(item, ahora), antes: Object.fromEntries(P.flatMap((p) => camposDe(p, c)).flatMap((h) => { const a = anteriorDe(item, h.clave); return a ? [[h.clave, a]] : [] })), piezas: P.find((p) => p.id === 'arreglo')?.campos.find((q) => q.id === 'piezas')?.opciones ?? [{ valor: 'mc4', etiqueta: 'Conector MC4' }, { valor: 'fusible', etiqueta: 'Fusible gPV 15 A' }, { valor: 'protector', etiqueta: 'Protector de sobretensión' }] } }, [id, t.llego]) // eslint-disable-line
+  const entero = useMemo(() => { if (!v || !item) return null; const c = contextoDe(item), pl = plantillaDe(item, v.tipo, t.llego ?? ahora), P = pasosDe(pl, c); return { c, P, L: puestosDe(P, c, item), titulo: pl.titulo.replace(/ \(demo\)$/, ''), caso: casoDe(item, ahora), sabe: sabeDe(item, ahora), equipos: sistemaDe(item).equipos, propuestas: propuestasPara(item, ahora), antes: Object.fromEntries(P.flatMap((p) => camposDe(p, c)).flatMap((h) => { const a = anteriorDe(item, h.clave); return a ? [[h.clave, a]] : [] })), piezas: P.find((p) => p.id === 'arreglo')?.campos.find((q) => q.id === 'piezas')?.opciones ?? [{ valor: 'mc4', etiqueta: 'Conector MC4' }, { valor: 'fusible', etiqueta: 'Fusible gPV 15 A' }, { valor: 'protector', etiqueta: 'Protector de sobretensión' }] } }, [id, t.llego]) // eslint-disable-line
+  const aplazado = useMemo(() => (CASO !== 'sinrevisar' || !entero ? null : entero.L.filter((q) => q.id !== 'corte' && q.K.length).map((q) => ({ puesto: q.id, nombre: q.nombre, que: [...new Set(q.K.map((h) => h.campo.etiqueta))] }))), [entero])
+  const fijo = useMemo(() => (entero && aplazado ? { ...entero, L: entero.L.map((q) => (q.id === 'corte' ? { ...q, H: [], V: [], K: [] } : { ...q, K: [] })) } : entero), [entero, aplazado])
   const plan = fijo && corteDePlantilla(fijo.P)?.plan, espera = !!plan && corteEn(corteDePlantilla(fijo!.P), t) === 'espera', [, tic] = useState(0)
   // Se mira la hora de verdad cada segundo: un temporizador largo se para si la tableta se duerme.
   useEffect(() => { if (!espera || !plan) return; const r = setInterval(() => { if (quedaEspera(plan, t, Date.now()) === 0) tic((n) => n + 1) }, 1000); return () => clearInterval(r) }, [espera, plan, t]) // eslint-disable-line
   if (!v || !item || !fijo) return null
   const dia = diaDe(diaVisita(v), ahora), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
-  const corte = corteDePlantilla(fijo.P), cuentas = Object.fromEntries(fijo.L.map((q) => [q.id, cuentaDe(q, fijo.P, t)])), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = item.estado !== 'sindatos' || t.lecturas.length > 0
-  const d: DatosVisita = { id, item, tipo: v.tipo, motivo: v.motivo, ...fijo, tecnico: tecnico(YO).nombre, ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: diaVisita(v) > 0 ? cuando(v.dia) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: vivosDe(item, t.abierto, t.cerrado, ahora), cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(item, t, v.tipo === 'Correctiva' && item.estado !== 'bien'), senal: S.senal, cola: S.cola }
+  const corte = corteDePlantilla(fijo.P), cuentas = Object.fromEntries(fijo.L.map((q) => [q.id, q.id === 'corte' && aplazado ? { hecho: 0, de: 1, ojo: false, candado: true, F: [] } : cuentaDe(q, fijo.P, t)])), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = item.estado !== 'sindatos' || t.lecturas.length > 0
+  const d: DatosVisita = { id, item, tipo: v.tipo, motivo: v.motivo, aplazado, ...fijo, tecnico: tecnico(YO).nombre, ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: diaVisita(v) > 0 ? cuando(v.dia) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: vivosDe(item, t.abierto, t.cerrado, ahora), cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(item, t, v.tipo === 'Correctiva' && item.estado !== 'bien'), senal: S.senal, cola: S.cola }
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f, t), P = fijo.P, c = fijo.c
   /** Volver a leer no pisa lo escrito a mano; en correctivas, la segunda lectura es la del arreglo. */
   const lectura = (arreglado = false) => { const l = leerInversor(item, ahora, arreglado); if (l) pon((q) => conLectura(q, P, c, l)) }

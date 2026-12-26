@@ -100,7 +100,7 @@ function Listo({ p, alta, corte, margen, sel, elegir, lente, modo, marcas, mando
     const caja = (cx: number, cy: number, w: number, h = 26) => ({ x: cx - (w / 2) * z, y: cy - (h / 2) * z, w: w * z, h: h * z }), n1 = L.nivel > 0, n2 = L.nivel > 1
     const ocupa = [...p.nodos.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.alto })), ...p.cuerdas.flatMap((q) => [{ x: q.x, y: q.y, w: q.w, h: q.h }, { x: q.x, y: q.y - 5 - 26 * z, w: (larga ? 134 : 92) * z, h: 26 * z }, ...(n2 ? [{ x: q.x + q.w - 170 * z, y: q.y - 5 - 26 * z, w: 170 * z, h: 26 * z }] : [])]), ...notas.map((q) => ({ x: q.at[0] - q.w / 2, y: q.at[1] - q.h / 2, w: q.w, h: q.h })),
       // Lo que se lee encima de un equipo sale un poco por los lados si es pequeño: también cuenta.
-      ...p.nodos.flatMap((n) => { const d = dentro(n, c, lente, m.soc, limiteBateria(s)); return d ? [caja(d.x ?? n.x + n.w / 2, d.y ?? n.y + n.alto * 0.5, d.t ? largo(d.t) : 66)] : [] })]
+      ...p.nodos.flatMap((n) => { const d = dentro(n, c, lente, m.soc, limiteBateria(s)); return d ? [caja(d.x ?? n.x + n.w / 2, d.y ?? n.y + n.alto * 0.5, d.t ? Math.max(...d.t.split('\n').map(largo)) : 66, d.t?.includes('\n') ? 44 : 26)] : [] })]
     const deCifra = (k: Cable): Rotulo => { const t = deCable(k, c), nom = k.tramo === 'casa' ? (s.tipo === 'hibrido' ? 'Respaldo' : 'Casa') : k.tramo === 'calle' ? 'La calle' : k.tramo === 'inversor' ? 'Salida' : t?.nombre ?? '', et = k.et as P, F = Array.from({ length: 29 }, (_, i) => enPts(k.pts, 0.02 + i * 0.034).q as P).sort((a, b) => Math.hypot(a[0] - et[0], a[1] - et[1]) - Math.hypot(b[0] - et[0], b[1] - et[1])), w = 84 + (n1 ? nom.length * 7.5 + 4 : 0), alLado = F.flatMap(([x, y]): P[] => [[x + (w / 2 + 8) * z, y], [x - (w / 2 + 8) * z, y], [x, y + 22 * z], [x, y - 22 * z], [x + (w / 2 + 8) * z, y + 24 * z], [x - (w / 2 + 8) * z, y + 24 * z], [x + (w / 2 + 8) * z, y - 24 * z], [x - (w / 2 + 8) * z, y - 24 * z]]); return { id: `c-${k.id}`, w: w * z, h: 27 * z, sitios: [et, ...F, ...alLado] } }
     const V = lente === 'c' ? {} : rotula(p.cables.filter((k) => conCifra(k.id)).map(deCifra), ocupa, 3 * z), cifras = Object.entries(V).map(([id, q]) => { const k = p.cables.find((y) => `c-${y.id}` === id)!; return { x: q![0] - deCifra(k).w / 2, y: q![1] - 13.5 * z, w: deCifra(k).w, h: 27 * z } })
     return { V, ocupa, cifras }
@@ -157,11 +157,13 @@ function Listo({ p, alta, corte, margen, sel, elegir, lente, modo, marcas, mando
   )
 }
 const rotulo = (n: Nodo, c: Circuito, casa: string) => ({ inversor: `Inversor ${n.nombre}, ${c.sin ? 'sin lectura' : c.modo ?? ''}`.replace(/, $/, ''), casa: `${casa}, ${num(c.T.casa!.kw)} kW`, link: `Electsun Link, ${c.link.enLinea ? 'en línea' : 'sin conexión'}` }[n.id] ?? n.nombre)
+/** Un modo largo va en dos líneas, partido por el espacio más cercano a la mitad. */
+const dosLineas = (t: string) => { if (t.length < 15) return t; const E = [...t.matchAll(/ /g)].map((q) => q.index); if (!E.length) return t; const k = E.reduce((a, q) => (Math.abs(q - t.length / 2) < Math.abs(a - t.length / 2) ? q : a)); return `${t.slice(0, k)}\n${t.slice(k + 1)}` }
 /** Lo que se lee encima de cada equipo sin acercarse. */
 function dentro(n: Nodo, c: Circuito, l: Lente, soc: number | null, tope: number): { v?: number | null; dec?: number; u?: string; t?: string; n?: NombreIcono; mal?: boolean; x?: number; y?: number } | null {
   const sin = c.sin
   if (n.id.startsWith('bateria')) return l === 'c' ? { v: sin ? null : c.L.bateriaTemp, u: '°C', n: 'termometro', mal: (c.L.bateriaTemp ?? 0) > tope } : { v: soc, u: '%' }
-  if (n.id === 'inversor') return l === 'c' ? { v: sin ? null : c.L.inversorTemp, u: '°C', n: 'termometro', y: n.y + n.alto * 0.72 } : !sin && !c.modo ? null : { t: c.modo ?? (c.duerme ? 'Descansa' : 'Sin lectura'), y: n.y + n.alto * 0.72 }
+  if (n.id === 'inversor') return l === 'c' ? { v: sin ? null : c.L.inversorTemp, u: '°C', n: 'termometro', y: n.y + n.alto * 0.72 } : !sin && !c.modo ? null : { t: dosLineas(c.modo ?? (c.duerme ? 'Descansa' : 'Sin lectura')), y: n.y + n.alto * 0.72 }
   if (n.id === 'link') return c.link.enLinea ? null : { t: c.sinLink ? 'Sin Link' : 'Callado', mal: true }
   return null
 }

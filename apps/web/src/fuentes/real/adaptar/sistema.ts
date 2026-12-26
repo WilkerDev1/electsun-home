@@ -2,6 +2,7 @@
 import type { Api } from '@electsun/contratos'
 import { HAY, type Curva } from '../../../datos/modelo.ts'
 import type { Equipo, L, Limites, Panel, Sistema } from '../../../datos/sistemas.ts'
+import { parado } from './caso.ts'
 import { kw } from './dia.ts'
 import { diaDe } from './tiempo.ts'
 
@@ -77,11 +78,11 @@ export function sistemaDeFicha(f: Api.FichaSistema, hoy: number, semilla: number
   const dato = (k: string) => { const v = f.lectura?.valores[k]; return typeof v === 'number' ? v : NaN }
   return {
     id: s.id, nombre: s.nombre, sector: s.sector, escena: s.escena, tipo: s.tipo, tarifa: NaN, costo: NaN, ahorrado: NaN,
-    planta: { kwp: s.potenciaKwp ?? NaN, inversorKw: s.potenciaInversorKw ?? NaN, bateriaKwh: hay ? s.almacenamientoKwh ?? HAY : 0, tipo: s.tipo, consumo: NaN, semilla, nubes },
+    planta: { kwp: s.potenciaKwp ?? NaN, inversorKw: s.potenciaInversorKw ?? NaN, bateriaKwh: hay ? s.almacenamientoKwh ?? HAY : 0, reserva: s.reservaPct ?? undefined, tipo: s.tipo, consumo: NaN, semilla, nubes },
     salud: { total: f.salud.puntaje ?? NaN, partes: f.salud.componentes.map((c) => ({ id: c.clave, nombre: c.etiqueta, valor: c.puntaje ?? NaN })) },
     ciclos: dato('bateria.ciclos'), soh: dato('bateria.soh'), equipos: orden.flatMap((k) => porId.get(k) ?? []), apagones: [],
     visita: { dia: NaN, mes: '', semana: '', hora: NaN, tecnico: '' }, contrato: { nombre: s.contrato?.nombre ?? '', vence: '', queda: NaN },
-    entradas: entradasDe(s, panelDeFicha(f)),
+    entradas: entradasDe(s, panelDeFicha(f)), averia: parado(f, Date.parse(f.ts)) ? 'inversor' : undefined,
   }
 }
 
@@ -107,7 +108,7 @@ export function clavesDe(E: readonly Entrada[], da: (k: string) => boolean): str
   return Array.from({ length: Math.ceil(K.length / 8) }, (_, i) => K.slice(i * 8, i * 8 + 8))
 }
 /** La tensión nominal que toca comparar con lo que mide el inversor: entre fases o de fase a neutro, la que quede más cerca. Solo con la red anotada: lo deducido de lo medido no puede juzgar lo medido. */
-export function nominalDe(red: Api.Acometida | null | undefined, medida: number | null): number | null {
+export function nominalDe(red: Pick<Api.Acometida, 'origen' | 'tensionFasesV' | 'tensionNeutroV'> | null | undefined, medida: number | null): number | null {
   if (red?.origen !== 'anotada') return null
   const V = [red.tensionFasesV, red.tensionNeutroV].filter((v): v is number => v !== null); return V.length ? V.reduce((a, b) => (medida !== null && medida > 60 && Math.abs(Math.log(medida / b)) < Math.abs(Math.log(medida / a)) ? b : a)) : null
 }

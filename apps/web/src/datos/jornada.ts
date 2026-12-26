@@ -41,3 +41,18 @@ export const tocaDe = (D: ParadaDia[]) => D.find((p) => p.estado === 'sitio') ??
 /** Qué paradas cambian de hora, o dejan de caber, entre un día y otro. Es lo que se enseña antes de aceptar un remedio. */
 export interface Efecto { p: ParadaDia; antes: number; ahora: number | null; rompe: boolean }
 export const efectos = (antes: ParadaDia[], despues: ParadaDia[]): Efecto[] => antes.filter((p) => p.estado === 'falta').flatMap((p): Efecto[] => { const q = despues.find((x) => x.id === p.id); if (!q || q.estado === 'no') return [{ p, antes: p.h, ahora: null, rompe: true }]; return Math.abs(aprox(q.h) - aprox(p.h)) < 0.01 && !q.tarde && !q.noCabe ? [] : [{ p: q, antes: p.h, ahora: q.h, rompe: q.tarde > 0 || q.noCabe }] })
+
+/** Lo que se pisa en la regla del día va lado a lado, cada cosa en su columna: así ninguna tapa a otra ni deja de poder pulsarse. */
+export function enColumnas(L: { h: number; fin: number }[]): { col: number; de: number }[] {
+  const r = L.map(() => ({ col: 0, de: 1 })), orden = L.map((_, i) => i).sort((a, b) => L[a]!.h - L[b]!.h); let grupo: number[] = [], hasta = -Infinity
+  const cierra = () => { const de = Math.max(1, ...grupo.map((i) => r[i]!.col + 1)); for (const i of grupo) r[i]!.de = de; grupo = [] }
+  for (const i of orden) { if (L[i]!.h >= hasta - 1e-6) { cierra(); hasta = -Infinity } let c = 0; while (grupo.some((g) => r[g]!.col === c && L[g]!.fin > L[i]!.h + 1e-6)) c++; r[i]!.col = c; grupo.push(i); hasta = Math.max(hasta, L[i]!.fin) }
+  cierra(); return r
+}
+/** La regla del día: dónde empieza cada tarjeta y en qué columna va. `min` es lo que ocupa la tarjeta más corta, en horas.
+ *  Dos visitas cortas y seguidas no se pisan de verdad: la segunda baja hasta que cabe. Solo si coinciden a la vez van en columnas. */
+export function enRegla(L: { h: number; fin: number }[], min: number): { h: number; col: number; de: number }[] {
+  const C = enColumnas(L), orden = L.map((_, i) => i).sort((a, b) => L[a]!.h - L[b]!.h), r = L.map((q, i) => ({ h: q.h, ...C[i]! })), fondo: number[] = []
+  for (const i of orden) { const x = r[i]!, sobre = x.de > 1 ? fondo[x.col] ?? -Infinity : Math.max(-Infinity, ...fondo.filter((v) => v !== undefined)); x.h = Math.max(x.h, sobre); const abajo = x.h + Math.max(min, L[i]!.fin - L[i]!.h); if (x.de > 1) fondo[x.col] = abajo; else { fondo.length = 0; fondo[0] = abajo } }
+  return r
+}

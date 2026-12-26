@@ -13,8 +13,10 @@ export interface DatosInforme {
   /** Corriente de cada grupo de paneles, para ver si van parejos. */
   strings: number[]; piezas: { t: string; n: number }[]; cambios: { que: string; sale: string; entra: string; serie: string }[]; propuestas: { que: string; por: string }[]; proxima: string | null; firma: Trabajo['firma']
 }
+/** Un grupo de paneles que da menos que esto, contra el mejor, da menos: ni la gráfica ni el resumen del informe lo dan por bueno. */
+export const FLOJO = 0.8
 const DESPUES: Record<string, string> = { antes_paneles: 'despues_paneles', antes_falla: 'despues_falla', antes_inversor: 'despues_equipos' }, NOMBRE_FOTO: Record<string, string> = { antes_paneles: 'Paneles', antes_falla: 'El arreglo', antes_inversor: 'Equipos' }
-export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; equipos: Equipo[]; tipo: string; fecha: string; tecnico: { nombre: string; ini: string }; resumen: string; piezas: { valor: string; etiqueta: string }[]; proxima: (v: string) => string }): DatosInforme {
+export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; equipos: Equipo[]; tipo: string; fecha: string; tecnico: { nombre: string; ini: string }; resumen: string; piezas: { valor: string; etiqueta: string }[]; proxima: (v: string) => string; /** Lo que no se hizo porque nadie ha revisado el corte: queda pendiente, y se dice. */ aplazado?: { puesto: string; nombre: string; que: string[] }[] | null }): DatosInforme {
   const { t, P, c, item } = o, r = t.r, n = (k: string) => (typeof r[k] === 'number' ? (r[k] as number) : null), si = (k: string) => r[k] === true, L = puestosDe(P, c, item), primera = (campo: string) => t.fotos.find((f) => f.campo === campo), str = P.flatMap((p) => camposDe(p, c)).filter((h) => h.campo.id === 'string_corriente').map((h) => n(h.clave)).filter((v): v is number => v !== null)
   const mal = (id: string) => t.hallazgos.filter((h) => { const q = L.find((z) => z.id === id); return h.campo?.startsWith(`+${id}:`) || (h.campo === 'flojo' && id === 'strings') || !!q && [...q.H, ...q.V, ...q.K].some((z) => z.clave === h.campo) }), nota = (id: string): RevisadoI['nota'] => { const M = mal(id); return M.some((h) => h.queda === 'pendiente') ? 'mal' : M.length ? 'aviso' : 'bien' }
   const pon = (id: string, nombre: string, dice: (string | false | null)[]): RevisadoI[] => { const q = L.find((z) => z.id === id), toco = !!q && [...q.H, ...q.V, ...q.K].some((h) => r[h.clave] !== undefined && r[h.clave] !== null || primera(h.clave)); if (!q) return []; const M = mal(id); return [{ id, nombre, nota: toco || M.length ? nota(id) : 'sin', dice: M.length ? (M[0]!.queda === 'pendiente' ? 'Queda pendiente' : 'Arreglado') : dice.filter(Boolean).slice(0, 2).join(', ') || (toco ? 'Revisado' : '') }] }
@@ -26,10 +28,10 @@ export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; 
     ...pon('tablero', 'Protecciones', [si('tierra_ok') && 'Tierra bien', si('reapriete_hecho') && 'conexiones apretadas']),
     ...pon('medidor', 'La calle', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
     ...pon('link', 'Electsun Link', [(si('monitoreo_en_linea') || t.lecturas.length > 0) && 'En línea']),
-  ].filter((q) => q.nota !== 'sin')
+  ].filter((q) => q.nota !== 'sin').map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: `El ${str.indexOf(Math.min(...str)) + 1} da menos` }))
   return {
     titulo: o.tipo === 'Preventiva' ? 'Mantenimiento' : o.tipo === 'Correctiva' ? 'Reparación' : o.tipo, fecha: o.fecha, tecnico: o.tecnico, item, equipos: o.equipos, dura: t.llego !== undefined && t.termino !== undefined ? t.termino - t.llego : null,
-    pendientes: t.hallazgos.filter((h) => h.queda === 'pendiente').length, apagado: t.apagado ?? null, resumen: o.resumen, revisado,
+    pendientes: t.hallazgos.filter((h) => h.queda === 'pendiente').length + (o.aplazado ?? []).reduce((a, q) => a + q.que.length, 0), apagado: t.apagado ?? null, resumen: o.resumen, revisado,
     parejas: Object.entries(DESPUES).flatMap(([a, b]) => { const x = primera(a), y = primera(b); return x && y ? [{ t: NOMBRE_FOTO[a]!, antes: x, despues: y }] : [] }), averias: t.hallazgos.map((h) => ({ ...h, fotos: t.fotos.filter((f) => f.campo === h.campo) })), strings: str,
     piezas: o.piezas.filter((p) => t.piezas[p.valor]).map((p) => ({ t: p.etiqueta, n: t.piezas[p.valor]! })), cambios: t.cambios.map((x) => ({ que: x.que, sale: x.sale, entra: x.entra, serie: x.serie })), propuestas: t.propuestas.map((p) => ({ que: p.que, por: p.por })), proxima: typeof r.proxima_visita === 'string' ? o.proxima(r.proxima_visita) : null, firma: t.firma,
   }

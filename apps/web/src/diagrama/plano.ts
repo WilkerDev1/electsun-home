@@ -46,7 +46,7 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
   const cBat: Nodo[] = []
   if (nB) { if (apila) cBat.push(pon('bateria', 'bateria-apilable', `${E('bateria')!.modelo}`, alta ? 118 : 250, alta ? 500 : 470, alta ? 250 : 400, '4', 'bateria')); else for (let i = 0; i < Math.min(2, nB); i++) cBat.push(pon(`bateria${i || ''}`, pBat, nB > 1 ? (nB > 2 && i ? `Batería 2 y 3` : `Batería ${i + 1}`) : E('bateria')!.modelo, alta ? 100 : i ? 165 : 385, alta ? (i ? 720 : 440) : 505, real(pBat, alta ? 250 : 340, alta ? 0.28 : 0.38), undefined, 'bateria')); nodos.push(...cBat) }
   const der = inv.x + inv.w, bajoInv = inv.y + inv.alto
-  const link = pon('link', 'electsun-link', 'Electsun Link', alta ? 612 : der + 130, alta ? 455 : 404, alta ? 112 : 130, undefined, 'link'); nodos.push(link)
+  const link = pon('link', 'electsun-link', 'Electsun Link', alta ? 612 : der + 130, alta ? 455 : 404, alta ? 112 : 130, undefined, 'link'); if (!s.sinLink) nodos.push(link)
   const tab = pon('tablero', 'tablero', hib ? 'Respaldo' : 'Protecciones', alta ? 330 : iny ? 1010 : 1130, alta ? 920 : 610, alta ? 205 : 240, 'cerrado'); nodos.push(tab)
   // El edificio de este sistema, recortado de su escena y apoyado en el mismo suelo.
   const cajaW = alta ? 290 : 420, prop = ((caja[2]! - caja[0]!) * 1500) / ((caja[3]! - caja[1]!) * 1250), cH = Math.min(cajaW / prop, alta ? 190 : 270), cW = cH * prop, cx = alta ? 640 : 1530, suelo = alta ? 1150 : 940, casa: Nodo = { id: 'casa', pieza: 'casa', nombre: NOMBRE_EDIFICIO[s.escena], x: cx - cW / 2, y: suelo - cH, w: cW, alto: cH, caja, ancla: () => [cx, suelo] }; nodos.push(casa)
@@ -85,6 +85,6 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
     cable(tr, tr, 'inversor', ais ? 'generador' : 'medidor', [...(lateral(p) ? [p, [x2, p[1]]] : [p, [p[0], yb], [x2, yb]]) as P[], [x2, y2], [lejos[0], y2], [lejos[0], ais ? gen!.y + gen!.alto - 10 : lejos[1] - 6]], [(x2 + lejos[0]) / 2, y2], alta ? 9 : 11) }
 
   // RS485
-  const l = link.ancla('inversor'), yl = link.y + link.alto + (alta ? 30 : 36); cable('datos', 'datos', 'link', 'inversor', [l, [l[0], yl], [der - 8, yl]], [(l[0] + der) / 2, yl], alta ? 3 : 4)
+  if (!s.sinLink) { const l = link.ancla('inversor'), yl = link.y + link.alto + (alta ? 30 : 36); cable('datos', 'datos', 'link', 'inversor', [l, [l[0], yl], [der - 8, yl]], [(l[0] + der) / 2, yl], alta ? 3 : 4) }
   return { w, h, nodos, cables, cuerdas }
 }

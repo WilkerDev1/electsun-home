@@ -1,3 +1,4 @@
+import { CASO } from '../../datos/casos.ts'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { CAMARA, useCamara, useEscaner } from '../../datos/camara.ts'
 import { num, reloj } from '../../datos/modelo.ts'
@@ -68,9 +69,16 @@ export function Mano({ puesto, nombre, d, hacer, cerrar }: Vis & { puesto: strin
 export const Escaner = (o: { hecho: (serie: string) => void; cerrar: () => void }) => (CAMARA ? <EscanerReal {...o} /> : <EscanerDemo {...o} />)
 function EscanerReal({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar: () => void }) {
   const { video, estado } = useEscaner(hecho)
-  return <div className="vi-esc" data-leido={estado === 'leida'}>{estado !== 'no' && <><video ref={video} autoPlay muted playsInline style={{ width: '100%', height: 190, objectFit: 'cover', borderRadius: 16 }} /><i /></>}<span role="status">{estado === 'no' ? 'Este aparato no lee códigos' : estado === 'leida' ? 'Leída' : 'Acerca la etiqueta'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirla</button></div>
+  if (estado === 'no') return <SinLector cerrar={cerrar} />
+  return <div className="vi-esc" data-leido={estado === 'leida'}><video ref={video} autoPlay muted playsInline style={{ width: '100%', height: 190, objectFit: 'cover', borderRadius: 16 }} /><i /><span role="status">{estado === 'leida' ? 'Leída' : 'Acerca la etiqueta'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirla</button></div>
 }
 function EscanerDemo({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar: () => void }) {
+  // Sin lector no se abre una cámara que no va a leer nada: se dice dónde está la serie y se escribe.
+  return CASO === 'sinlector' ? <SinLector cerrar={cerrar} /> : <Lector hecho={hecho} cerrar={cerrar} />
+}
+const SinLector = ({ cerrar }: { cerrar: () => void }) => <div className="vi-esc sin"><Etiqueta /><span>Este aparato no lee códigos</span><small>La serie está debajo de las barras, después de S/N</small><button type="button" className="bt en-sol" onClick={cerrar}>Escribirla</button></div>
+const Etiqueta = () => <svg viewBox="0 0 240 110" aria-hidden><rect x="22" y="14" width="196" height="82" rx="8" fill="#F4F6FA" />{Array.from({ length: 46 }, (_, i) => <rect key={i} x={34 + i * 3.7} y="24" width={1 + ((i * 7) % 4) * 0.62} height="46" fill="#0A1B3D" />)}<text x="120" y="87" textAnchor="middle" fontSize="12" fontWeight="600" fill="#0A1B3D">S/N de ejemplo</text></svg>
+function Lector({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar: () => void }) {
   const [v, poner] = useState(false); useEffect(() => { const a = setTimeout(() => poner(true), 1500), b = setTimeout(() => hecho(`DEMO-${num(1000 + ((Date.now() / 1000) % 8999), 0).replace(/\D/g, '')}-27`), 2300); return () => { clearTimeout(a); clearTimeout(b) } }, []) // eslint-disable-line
-  return <div className="vi-esc" data-leido={v}><svg viewBox="0 0 240 110" aria-hidden><rect x="22" y="14" width="196" height="82" rx="8" fill="#F4F6FA" />{Array.from({ length: 46 }, (_, i) => <rect key={i} x={34 + i * 3.700} y="24" width={1 + ((i * 7) % 4) * 0.620} height="46" fill="#0A1B3D" />)}<text x="120" y="87" textAnchor="middle" fontSize="12" fontWeight="600" fill="#0A1B3D">S/N de ejemplo</text></svg><i /><span role="status">{v ? 'Leída' : 'Acerca la etiqueta'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirla</button></div>
+  return <div className="vi-esc" data-leido={v}><Etiqueta /><i /><span role="status">{v ? 'Leída' : 'Acerca la etiqueta'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirla</button></div>
 }

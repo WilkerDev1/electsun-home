@@ -3,9 +3,11 @@ import type { NombreEquipo } from '../../../dibujos/equipos'
 import type { NombreIcono } from '../../../iconos'
 import type { Conductor, Escaneo, Necesidad } from '../../../datos/app.ts'
 import { cambiadosDe, cortesDe, fechaHace, REGISTROS, venceDe } from './ficha.ts'
-import { agendaDe, calladoHace, FLOTA, JORNADA, type Item, type Parada } from './flota.ts'
+import { CASO } from './casos.ts'
+import { escaneoDe as seccionesDe } from './escaneo.ts'
+import { agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, JORNADA, sistemaDe, type Item, type Parada } from './flota.ts'
 import { duracion, en, irradianciaLimpia, num, type Apagon, type Dia } from './modelo.ts'
-import { fecha, lee, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
+import { cuando, fecha, itemDe, lee, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { diaVisita, quedanHoy } from './trabajos.ts'
 import { HOY, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
 
@@ -23,18 +25,22 @@ export const avisosDe = (papel: Papel) => (papel === 'cliente' ? 2 : 5)
 export const SISTEMA_INICIAL = () => new URLSearchParams(location.search).get('sistema') ?? 'villa'
 export const nDe = (x: Item) => +x.id.slice(1)
 
-const ORDEN = ['Nave Haina', 'Colmado La Fe', 'Finca Constanza', 'Casa Gazcue', 'Casa Alma Rosa']
-export const necesitan = () => ORDEN.map((n) => FLOTA.find((x) => x.nombre === n)!)
+type Clase = Necesidad['visual']
+const claseDe = (x: Item): Clase => (x.averia ? 'inversor' : x.sinLink ? 'sinlink' : x.estado === 'falla' ? 'strings' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : sistemaDe(x).calor ? 'calor' : 'dias')
+const GRAVEDAD: Clase[] = ['inversor', 'strings', 'apagon', 'calor', 'mudo', 'dias', 'sinlink'], ICONO: Record<Clase, NombreIcono> = { strings: 'panel', inversor: 'inversor', apagon: 'sinluz', mudo: 'sindatos', sinlink: 'link', calor: 'termometro', dias: 'sol' }
+export const necesitan = () => FLOTA.filter((x) => x.estado !== 'bien').sort((a, b) => GRAVEDAD.indexOf(claseDe(a)) - GRAVEDAD.indexOf(claseDe(b))).slice(0, 5)
 export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
-  return ({
-    'Nave Haina': { visual: 'strings', icono: 'panel', detalle: [mediodia ? 'A las 12 pm' : `Hace ${num(Math.max(1, ahora - 9.67), 0)} h`, '−12 % hoy'] }, 'Colmado La Fe': { visual: 'apagon', icono: 'sinluz', detalle: ['Hace 1 h 12', 'le queda batería'] },
-    'Casa Gazcue': { visual: 'mudo', icono: 'sindatos', detalle: [`Hace ${duracion(Math.round(calladoHace(ahora) * 12) / 12)}`, `${num(calladoHace(ahora) * 360, 0)} en cola`] }, 'Finca Constanza': { visual: 'calor', icono: 'termometro', detalle: ['Límite, 45 °C', 'y subiendo'] }, 'Casa Alma Rosa': { visual: 'dias', icono: 'sol', detalle: ['4 días seguidos', '−18 %'] },
-  } as Record<string, Necesidad>)[x.nombre]!
+  const visual = claseDe(x), D: Record<Clase, [string, string]> = { strings: [mediodia ? 'A las 12 pm' : `Hace ${num(Math.max(1, ahora - 9.67), 0)} h`, '−12 % hoy'], inversor: [`Hace ${duracion(Math.max(0.1, Math.round((ahora - 9.67) * 12) / 12))}`, 'sin producir'], apagon: ['Hace 1 h 12', 'le queda batería'], mudo: [`Hace ${duracion(Math.round(calladoHace(ahora) * 12) / 12)}`, `${num(calladoHace(ahora) * 360, 0)} en cola`], sinlink: ['Sin monitoreo', ''], calor: ['Límite, 45 °C', 'y subiendo'], dias: ['4 días seguidos', '−18 %'] }
+  return { visual, icono: ICONO[visual], detalle: D[visual] }
 }
 export const calorDe = (_x: Item) => ({ v: 44, limite: 45, tope: 60 })
 export function aguanta(x: Item, d: Dia, ahora: number) { const soc = en(d.soc, ahora) ?? 0; let e = ((soc - 8) / 100) * x.planta.bateriaKwh, t = 0; while (e > 0 && t < 24) { e -= (en(d.casa, (ahora + t) % 24) ?? 0.5) / 6; t += 1 / 6 } return t }
 const DONDE = { falla: ['paneles', 'String 3 sin corriente'], sinluz: ['red', 'Sin luz'], sindatos: ['inversor', 'Link callado'], aviso: ['paneles', 'Produce 18 % menos'], bien: null } as const
-export const donde = (x: Item) => DONDE[x.estado]
+export const donde = (x: Item): readonly ['paneles' | 'red' | 'inversor' | 'bateria', string] | null => (x.averia ? ['inversor', 'Inversor parado'] : x.sinLink ? ['inversor', 'Sin Electsun Link'] : DONDE[x.estado])
+export const dabaAntes = (x: Item): number | null => en(diaFlota(x, 12).pv, 9.5)
+/** En la demo todo está bajado, menos en su caso. */
+export const porBajar = (id: string): { x: Item; cuando: string } | null => { if (CASO !== 'sinabrir') return null; const v = lee().visitas.find((q) => q.id === id); const d = v ? diaVisita(v) : 0; return v ? { x: itemDe(v.sistema), cuando: d > 0 ? cuando(v.dia) : 'Hoy' } : null }
+export const ponPuesto = (_visita: string, _puesto: string) => {}
 export const dibujoDe = (l: Parada['lleva'][number]): { d: NombreEquipo } | { i: NombreIcono } => ({ d: l.id as NombreEquipo })
 export const unaBasta = (l: Parada['lleva'][number]) => ['multimetro', 'candado', 'guantes', 'cepillo'].includes(l.id)
 
@@ -43,7 +49,6 @@ export const SUELTA = true
 export const AL_PAUSAR = 'Sigue donde la dejaste, en la tableta o en el teléfono'
 export const fallaEnBateria = (x: Item) => x.nombre === 'Finca Constanza'
 export const hayAgenda = () => true
-export const olvidaRechazos = () => {}
 export const modelosDe = (_eq: string): string[] => []
 export const fechaVisita = (id: string) => fecha(diaVisita(lee().visitas.find((q) => q.id === id)!))
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -95,7 +100,7 @@ export const datosGenerador = (_s: Sistema): [string, string][] => [['Estado', '
 export const averiadoDe = (_x: Item) => false
 export const correctivaDe = (_x: Item): string | null => 'corr'
 export const escribeA = (x: Item): string | null => `Abriendo WhatsApp con ${x.cliente}`
-export const escaneoDe = (x: Item): Escaneo => { const C = cambiadosDe(x, 12); return { va: false, total: REGISTROS, malos: C.map((c) => c.r), distintos: C.map((c) => ({ r: `${c.r}`, t: c.t, a: c.a, b: c.b })), cuando: '9 ene', error: null } }
+export const escaneoDe = (x: Item): Escaneo => { const C = cambiadosDe(x, 12); return { va: false, secciones: seccionesDe(x, sistemaDe(x), diaFlota(x, 12), 12, estadoDe(x)), total: REGISTROS, malos: C.map((c) => c.r), distintos: C.map((c) => ({ r: `${c.r}`, t: c.t, a: c.a, b: c.b })), cuando: '9 ene', error: null } }
 export const escanea = (_x: Item): Promise<string | null> => Promise.resolve(null)
 export const pulsa = () => {}
 export const nombresDe = (s: Sistema) => stringsDe(s).map((_, i) => `String ${i + 1}`)
@@ -128,3 +133,4 @@ export const llego = (_que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicit
 export const lunes = () => -1
 export const PUEDE = { enviar: true, todasLasSolicitudes: true }
 export const SIN_ITEM = FLOTA[0]!
+export const quienAnota = (papel: Papel) => (papel === 'admin' ? 'Oficina' : 'Rafael Peña')

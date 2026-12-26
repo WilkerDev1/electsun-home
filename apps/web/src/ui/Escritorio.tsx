@@ -1,3 +1,4 @@
+import { useSenal } from '../pantallas/visita/almacen.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { usar } from '../contexto'
 import { reloj } from '../datos/modelo.ts'
@@ -31,9 +32,15 @@ export function Escritorio({ titulo, barra, centro, recogida, panel, children }:
       </aside>
       <div className="e-cuerpo">
         <header className="e-barra">{panel?.editando ? <><h1 className="titular">Personalizar</h1><BarraPanel p={panel} /></> : <>{typeof titulo === 'string' ? <h1 className="titular">{titulo}</h1> : titulo}{centro}{centro ? <BotonIcono n="buscar" nombre="Buscar (Ctrl K)" onClick={() => ponerBuscador(true)} /> : <button type="button" className="e-busca" onClick={() => ponerBuscador(true)}><Icono n="buscar" t={20} /><span className="crece">Buscar</span><kbd>Ctrl K</kbd></button>}{barra}{panel && <BotonIcono n="personalizar" nombre="Personalizar" onClick={() => panel.editar(true)} />}
-          <span className={`e-hora ${mirada === null ? '' : 'mirando'}`}><i />{mirada === null ? 'Hoy' : 'Mirando'}, <b>{reloj(h)}</b></span><BotonIcono n="campana" nombre={`Avisos: ${avisosDe(papel)}`} aviso={avisosDe(papel)} onClick={() => { verAvisos(); irA(avisar, 'avisos', 'Avisos') }} /></>}</header>
+          <Hora /><BotonIcono n="campana" nombre={`Avisos: ${avisosDe(papel)}`} aviso={avisosDe(papel)} onClick={() => { verAvisos(); irA(avisar, 'avisos', 'Avisos') }} /></>}</header>
         <main id="tablero" tabIndex={-1}>{children}</main>
       </div>
     </div>
   )
+}
+
+/** La hora de lo que se está viendo. Sin conexión lo dice aquí mismo, con la hora de los últimos datos: nada flotando encima. */
+function Hora() {
+  const { mirada, h } = usar(), { senal } = useSenal()
+  return <span className={`e-hora ${mirada !== null ? 'mirando' : senal ? '' : 'sinred'}`} role="status">{senal || mirada !== null ? <i /> : <Icono n="sindatos" t={16} />}{mirada !== null ? 'Mirando' : senal ? 'Hoy' : 'Sin conexión'}, <b>{reloj(h)}</b></span>
 }

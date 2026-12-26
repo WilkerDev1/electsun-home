@@ -8,7 +8,7 @@ import { efectos } from '../src/datos/jornada.ts'
 import { alAbrir, alCerrar, alProbar, enCero, estadoCorte, planDe, quedaEspera, type PlanCorte } from '../src/datos/corte.ts'
 import { abiertaDe, ahora, cambia, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, notasDe, quitaFoto, soloAqui, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
 import { informeDe } from '../src/datos/informe.ts'
-import { averiaDe, camposDe, contesta, cuentaDe, faltaHueco, notaDe, nuevo, plantillaDe, puestosDe, type HallazgoV } from '../src/datos/visita.ts'
+import { averiaDe, borradorDe, camposDe, contesta, corteDePlantilla, cuentaDe, faltaHueco, notaDe, nuevo, plantillaDe, puestosCon, puestosDe, SIN_CORTE, type HallazgoV } from '../src/datos/visita.ts'
 import { subidas } from '../src/fuentes/real/entrada.ts'
 import { entradaDe, SIN_CAMPO } from '../src/fuentes/real/campo.ts'
 import { anota } from '../src/fuentes/real/libreta.ts'
@@ -75,7 +75,7 @@ describe('al enviar', () => {
   it('sube todo en orden, y lo último es el envío con sus motivos', async () => {
     marcaHecho(ID, 'llegue'); empieza(ID); cambia(ID, (t) => ({ ...t, notas: { paneles: 'Ojo' }, piezas: { mc4: 2 }, propuestas: [{ id: '11111111-1111-4111-8111-111111111111', tipo: 'mejora', que: 'Protector', n: 1, por: '' }], hallazgos: [{ id: '22222222-2222-4222-8222-222222222222', campo: '+paneles:a', tipo: 'averia', severidad: 'media', titulo: 'Soporte suelto', nota: '', eq: 'paneles', queda: 'pendiente' }] }))
     await envia(ID, { ...o, resueltos: motivosDe(ID) }); expect(cola().map((p) => p.tipo)).toEqual(['hecho', 'empezar', 'campo', 'respuestas', 'hallazgo', 'hallazgo', 'enviar']); const e = de('enviar')[0]!.termine; expect(Api.EntradaHecho.safeParse(e).success).toBe(true); expect(e.resueltos).toEqual(MIA.agenda.visitas.find((v) => v.id === ID)!.motivos)
-    expect(de('respuestas')[0]!.respuestas).toEqual({ resumen_cliente: 'Todo bien.' }); for (const h of de('hallazgo')) expect(Api.EntradaHallazgo.safeParse(h.hallazgo).success).toBe(true); expect(trabajoDe(ID)!.fase).toBe('enviada'); expect(diaDe(0).find((p) => p.id === ID)!.estado).toBe('hecha')
+    const N = { noMedido: SIN_CORTE }; expect(de('respuestas')[0]!.respuestas).toEqual({ resumen_cliente: 'Todo bien.', terminales_ok: N, reapriete_hecho: N }); for (const h of de('hallazgo')) expect(Api.EntradaHallazgo.safeParse(h.hallazgo).success).toBe(true); expect(trabajoDe(ID)!.fase).toBe('enviada'); expect(diaDe(0).find((p) => p.id === ID)!.estado).toBe('hecha')
   })
   it('un cambio por un modelo fuera del catálogo se cuenta una sola vez; las notas internas no salen de su sitio', () => { const t = { ...nuevo('x'), notas: { paneles: 'Ojo' }, cambios: [{ id: 'c', eq: 'inversor', que: 'Inversor', sale: 'A', entra: 'B 5000', serie: '01', h: 9 }] }; expect(notasDe(t)).toBe('Cambiado inversor: B 5000, serie 01'); expect(notasDe({ ...t, r: { trabajo_notas: 'Cambiado inversor: B 5000, serie 01' } })).toBe('Cambiado inversor: B 5000, serie 01') })
 })
@@ -99,7 +99,14 @@ describe('el corte', () => {
     const D = Object.assign({}, ...de('campo').map((q) => q.datos)) as Record<string, string>; for (const q of K.abre) expect(Date.parse(D[`corte.abierto.${q.id}`]!)).toBeGreaterThan(Date.parse(ts) + 35e5)
     anota(YO, ID, (l) => ({ ...l, abiertoMs: undefined })); subidasCambian(); expect(quedaEspera(K, trabajoDe(ID)!, Date.now())! / 60e3).toBeCloseTo(5, 1)
   })
-  it('sin revisar por un técnico no sale: se pregunta como siempre, con su aviso', () => { const a = abiertaDe(ID)!, L = puestosDe(a.P, a.c); expect(L.some((q) => q.id === 'corte' || q.K.length)).toBe(false); expect(a.P.flatMap((p) => p.campos).find((c) => c.id === 'terminales_ok')).toMatchObject({ peligro: true }) })
+  it('sin revisar por un técnico no se corta: ni se pregunta, ni hay orden, y se dice que queda', () => {
+    const a = abiertaDe(ID)!, L = puestosCon(a.P, a.c, a.aplazado), claves = a.P.flatMap((p) => p.campos.map((c) => c.id))
+    expect(claves).not.toContain('terminales_ok'); expect(claves).not.toContain('reapriete_hecho'); expect(L.flatMap((q) => q.K)).toEqual([]); expect(corteDePlantilla(a.P)).toBeUndefined()
+    // El puesto sigue a la vista, vacío: lo que enseña es lo que queda.
+    expect(L.find((q) => q.id === 'corte')).toMatchObject({ H: [], V: [], K: [] }); expect(a.aplazado!.flatMap((q) => q.claves)).toEqual(expect.arrayContaining(['terminales_ok', 'reapriete_hecho'])); expect(a.aplazado!.every((q) => q.que.length)).toBe(true); expect(borradorDe(a.c, nuevo('x'), a.aplazado)).toContain('Queda para otra visita')
+    const o = { t: nuevo('x'), P: a.P, c: a.c, item: a.x, equipos: [], tipo: 'Preventiva', fecha: '', tecnico: { nombre: '', ini: '' }, resumen: '', piezas: [], proxima: (v: string) => v }, n = a.aplazado!.reduce((k, q) => k + q.que.length, 0)
+    expect(informeDe({ ...o, aplazado: a.aplazado }).pendientes - informeDe(o).pendientes).toBe(n); expect(JSON.stringify(informeDe({ ...o, aplazado: a.aplazado }).revisado)).toContain('Pendiente')
+  })
   it('con él, lo que toca bornes queda cerrado hasta medir cero', () => { const a = abiertaDe(ID)!, P = plantillaDe(VISITA.plantilla, a.x, true).pasos.filter((p) => p.aplicaA.includes(a.x.tipo)), L = puestosDe(P, a.c), t = nuevo('x'), k = L.find((q) => q.id === 'tablero')!; expect(L.some((q) => q.id === 'corte')).toBe(true); expect(k.K.map((h) => h.clave)).toContain('terminales_ok'); expect(contesta(t, P, 'terminales_ok', true).r).toEqual({}); expect(cuentaDe(k, P, t).F.length).toBeGreaterThan(0) })
 })
 

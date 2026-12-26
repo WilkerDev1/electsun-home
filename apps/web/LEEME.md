@@ -119,6 +119,11 @@ pnpm --filter @electsun/web traer-diseno --a <commit>    # hasta ese commit (por
 Lo último que se trajo es `e3d55b0`, con la visita: 6 choques, todos donde el diseño cambia justo lo que aquí se había conectado o apagado. Dos archivos del
 prototipo cambian de carpeta (`APARTE` en el guion): lo que guarda la visita vive en `datos/`.
 
+También está traído el diseño 8 (`7ac5ab1..0b5c524`), sin pasar por `e020605` (Clientes, dos monedas, administrador en tableta): por eso
+`diseno.json` sigue en `e3d55b0`. Los casos raros se ven en la versión ficticia con `caso=` (`src/fuentes/ficticia/datos/casos.ts`); en la real no
+existen. Mientras el corte no esté revisado, sus tareas se dejan para otra visita (`aplaza` en `src/datos/visita.ts`): no se preguntan, no se
+enseña su orden y el informe las cuenta como pendientes.
+
 Para que siga entrando limpio, en los archivos de las vistas:
 
 - no se mueve ni se renombra nada, y no se pasa formateador;

@@ -1,5 +1,6 @@
 import { azar, balance, dia, en, ETA, horaDe, irradianciaLimpia, N, ruido, sol, suma, type Apagon, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 import { alrededor, TARDE, type Tramo } from './dicho.ts'
+import { CASO } from './casos.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -10,6 +11,8 @@ export interface Sistema {
   equipos: Equipo[]; apagones: Apagon[]; visita: { dia: number; mes: string; semana: string; /** Solo si se le dijo algo además del día. */ dicho?: Tramo; tecnico: string }; contrato: { nombre: string; vence: string; queda: number }
   /** Hora a la que empezó a leerse hoy, si es recién instalado. */
   desde?: number
+  /** Con el estado «falla»: lo que está parado es el inversor, no un string. */
+  averia?: 'inversor'; sinLink?: boolean
   /** Grados de más en la batería, por mala ventilación. */
   calor?: number
   /** Porción que le falta al techo en los últimos tres días, por suciedad. */
@@ -25,8 +28,8 @@ export const equipos = (n: number, panel: string, inv: [string, string, string?,
 ]
 export const SISTEMAS: Sistema[] = [
   {
-    id: 'villa', nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 146_300, ciclos: 214, soh: 98,
-    planta: { kwp: 11.8, inversorKw: 12, bateriaKwh: 28.6, tipo: 'hibrido', consumo: 1.3, semilla: 4, nubes: 0.24 },
+    id: 'villa', averia: CASO === 'inversor' ? 'inversor' : undefined, nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 146_300, ciclos: 214, soh: 98,
+    planta: { kwp: 11.8, inversorKw: 12, bateriaKwh: 28.6, reserva: 10, tipo: 'hibrido', consumo: 1.3, semilla: 4, nubes: 0.24 },
     salud: { total: 94, partes: [{ id: 'produccion', nombre: 'Producción', valor: 96 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 98 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 78 }] },
     equipos: equipos(20, 'CS6.1-72TB-590', ['LuxpowerTek', 'LXP-LB-US 12K', 'eq-inv-luxpowertek-lxp-lb-us-12k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']),
     apagones: [{ dia: 6, desde: 14.2, hasta: 15.9 }, { dia: 8, desde: 9.3, hasta: 9.8 }, { dia: 9, desde: 20.1, hasta: 22.4 }, { dia: 11, desde: 6.4, hasta: 7.2 }],
@@ -42,7 +45,7 @@ export const SISTEMAS: Sistema[] = [
   },
   {
     id: 'finca', nombre: 'Finca Jamao', sector: 'Jamao al Norte', escena: 'finca', tipo: 'aislado', tarifa: 16, costo: 545_000, ahorrado: 248_900, ciclos: 611, soh: 93,
-    planta: { kwp: 7.1, inversorKw: 6, bateriaKwh: 28.6, tipo: 'aislado', consumo: 0.82, semilla: 15, nubes: 0.42 },
+    planta: { kwp: 7.1, inversorKw: 6, bateriaKwh: 28.6, reserva: 15, tipo: 'aislado', consumo: 0.82, semilla: 15, nubes: 0.42 },
     salud: { total: 91, partes: [{ id: 'produccion', nombre: 'Producción', valor: 90 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 93 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 80 }] },
     equipos: equipos(12, 'CS6.1-72TB-590', ['LuxpowerTek', 'SNA-US-6K', 'eq-inv-luxpower-sna-us-6k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']).filter((e) => e.id !== 'medidor'),
     apagones: [], visita: { dia: 14, mes: 'ene', semana: 'jueves', dicho: alrededor(14), tecnico: 'Daniela Cruz' }, contrato: { nombre: 'Plan Cuidado', vence: '22 sep', queda: 253 },
@@ -58,9 +61,9 @@ export function hoyDe(s: Sistema, estado: Estado, ahora: number): Dia {
   if (!d) {
     d = dia(s.planta, HOY, { previsto, socInicial: s.tipo === 'aislado' ? 0.55 : 0.36, apagones: estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [] })
     if (estado === 'falla') {
-      const sano = d, malo = dia(s.planta, HOY, { previsto, socInicial: 0.36, sinSeries: 1 / stringsDe(s).length })
+      const sano = d, malo = dia(s.planta, HOY, { previsto, socInicial: 0.36, sinSeries: s.averia ? 1 : 1 / stringsDe(s).length })
       const c = Math.round(9.67 * 6), mezcla = (a: (number | null)[], b: (number | null)[]) => a.map((x, i) => (i < c ? x : b[i]!))
-      d = { ...sano, pv: mezcla(sano.pv, malo.pv), casa: mezcla(sano.casa, malo.casa), bateria: mezcla(sano.bateria, malo.bateria), calle: mezcla(sano.calle, malo.calle), soc: mezcla(sano.soc, malo.soc), esperado: sano.esperado.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)), margen: sano.margen.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)) }
+      d = { ...sano, pv: mezcla(sano.pv, malo.pv), casa: mezcla(sano.casa, malo.casa), bateria: mezcla(sano.bateria, malo.bateria), calle: mezcla(sano.calle, malo.calle), soc: mezcla(sano.soc, malo.soc), esperado: sano.esperado.map((x, i) => (i >= ahora * 6 - 1 ? x * (s.averia ? 0 : 1 - 1 / stringsDe(s).length) : x)), margen: sano.margen.map((x, i) => (i >= ahora * 6 - 1 ? x * (s.averia ? 0 : 1 - 1 / stringsDe(s).length) : x)) }
     }
     if (memoria.size > 60) memoria.clear()
     memoria.set(k, d)
@@ -78,7 +81,7 @@ export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Mom
 /** Cuánto dura la batería al consumo de los próximos ratos, y cuándo se llena. */
 export function autonomia(s: Sistema, d: Dia, h: number) {
   const soc = en(d.soc, h); if (soc === null) return null
-  let e = ((soc - 8) / 100) * s.planta.bateriaKwh, t = 0
+  let e = ((soc - (s.planta.reserva ?? 8)) / 100) * s.planta.bateriaKwh, t = 0
   while (e > 0 && t < 48) { const c = en(d.casa, (h + t) % 24) ?? 0.5; e -= c / ETA / 6; t += 1 / 6 }
   return t
 }
@@ -117,13 +120,13 @@ export function diaPasado(s: Sistema, k: number): Dia {
 }
 /** El día de ayer, el mismo que cuenta la historia. */
 export const ayerDe = (s: Sistema): Dia => diaPasado(s, 1)
-const MESES = ['feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', 'ene'], sumados = new Map<string, { mes: string; kwh: number; esperado: number; ahorro: number }[]>()
+const MESES = ['feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', 'ene'], sumados = new Map<string, { mes: string; kwh: number; esperado: number; ahorro: number; casa: number; compra: number; venta: number }[]>()
 /** Los doce últimos meses, sumando sus días. Enero va hasta ayer. */
 export const mesesDe = (s: Sistema) => {
   let r = sumados.get(s.id)
   if (!r) {
-    r = MESES.map((mes) => ({ mes, kwh: 0, esperado: 0, ahorro: 0 }))
-    for (let k = 1; k <= 345; k++) { const f = new Date(Date.UTC(2027, 0, HOY - k)), i = 11 - ((2027 - f.getUTCFullYear()) * 12 - f.getUTCMonth()), d = diaPasado(s, k), b = balance(d), q = r[i]!; q.kwh += b.sol; q.esperado += s.tipo === 'aislado' ? b.sol / (0.93 + 0.1 * azar(k)) : suma(d.esperado); q.ahorro += (b.casa - b.calleCasa) * s.tarifa }
+    r = MESES.map((mes) => ({ mes, kwh: 0, esperado: 0, ahorro: 0, casa: 0, compra: 0, venta: 0 }))
+    for (let k = 1; k <= 345; k++) { const f = new Date(Date.UTC(2027, 0, HOY - k)), i = 11 - ((2027 - f.getUTCFullYear()) * 12 - f.getUTCMonth()), d = diaPasado(s, k), b = balance(d), q = r[i]!; q.kwh += b.sol; q.casa += b.casa; q.compra += b.calleCasa; q.venta += b.solCalle; q.esperado += s.tipo === 'aislado' ? b.sol / (0.93 + 0.1 * azar(k)) : suma(d.esperado); q.ahorro += (b.casa - b.calleCasa) * s.tarifa }
     for (const q of r) q.ahorro = Math.round(q.ahorro); sumados.set(s.id, r)
   }
   return r
@@ -167,9 +170,9 @@ export const PANEL = { w: 590, voc: 52.3, isc: 14.23, vmp: 43.9, imp: 13.44, cel
 export interface StringL { nombre: string; n: number; v: number; a: number; kw: number; caido: boolean }
 /** Lo que marca cada equipo a una hora. Todo sale del mismo día simulado. */
 export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado) {
-  const pv = en(d.pv, h) ?? 0, bat = en(d.bateria, h) ?? 0, soc = en(d.soc, h), casa = en(d.casa, h) ?? 0, S = stringsDe(s), malo = estado === 'falla' && h > 9.67 ? caidoDe(s) : -1
+  const pv = en(d.pv, h) ?? 0, bat = en(d.bateria, h) ?? 0, soc = en(d.soc, h), casa = en(d.casa, h) ?? 0, S = stringsDe(s), parado = estado === 'falla' && h > 9.67 && s.averia === 'inversor', malo = estado === 'falla' && h > 9.67 && !parado ? caidoDe(s) : -1, luz = sol(h).altura
   const peso = S.map((n, i) => (i === malo ? 0 : n * (1 + 0.014 * Math.sin(i * 2.7 + 1)))), total = peso.reduce((a, x) => a + x, 0), carga = pv / (s.planta.kwp || 1)
-  const strings: StringL[] = S.map((n, i) => { const kw = (pv * peso[i]!) / total, v = i === malo || pv <= 0.05 ? 0 : n * 43.6 * (0.985 - 0.045 * carga) * (1 - 0.004 * (i % 3)); return { nombre: `String ${i + 1}`, n, kw, v, a: v ? (kw * 1000) / v : 0, caido: i === malo } })
+  const strings: StringL[] = S.map((n, i) => { const kw = (pv * peso[i]!) / total, v = parado ? (luz > 4 ? n * PANEL.voc * (0.955 + 0.02 * Math.min(1, luz / 45)) * (1 - 0.003 * (i % 3)) : 0) : i === malo || pv <= 0.05 ? 0 : n * 43.6 * (0.985 - 0.045 * carga) * (1 - 0.004 * (i % 3)); return { nombre: `String ${i + 1}`, n, kw, v, a: v ? (kw * 1000) / v : 0, caido: i === malo } })
   const sale = ETA * (pv + bat), vb = soc === null ? null : 50.6 + (soc / 100) * 3.1 - bat * 0.09 * Math.min(1, 12 / s.planta.inversorKw)
   return {
     strings, inversorTemp: 33 + 25 * (pv / s.planta.inversorKw) + 9 * Math.min(1, casa / s.planta.inversorKw), disipadorTemp: 36 + 34 * (pv / s.planta.inversorKw) + 11 * Math.min(1, casa / s.planta.inversorKw), inversorKw: Math.max(pv, sale),

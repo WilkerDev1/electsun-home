@@ -173,10 +173,23 @@ export function conCorte(p: Plantilla, x: Item): Plantilla {
   const medio: PasoV[] = [{ id: 'cortar', titulo: 'Cortar', aplicaA: TODOS, campos: [], clase: 'corta', plan }, { id: 'cortado', titulo: 'Con el corte hecho', aplicaA: TODOS, campos: toca }], fin: PasoV = { id: 'encender', titulo: 'Volver a encender', aplicaA: TODOS, campos: [], clase: 'enciende' }
   return { ...p, pasos: [...limpios.slice(0, en), ...medio, fin, ...limpios.slice(en)] }
 }
-/**
- * La plantilla de la visita, con lo que pide cuidado señalado. Mientras el corte no esté revisado por un técnico, lo que toca bornes se pregunta como
- * siempre, con su aviso, y no se dice que nada esté cortado.
- */
+/** Con esto se contesta lo que toca bornes mientras nadie ha revisado el corte: el servidor lo da por sin revisar, y la próxima visita lo ve. */
+export const SIN_CORTE = 'El corte no está revisado'
+export interface Aplazado { puesto: PuestoId; nombre: string; /** Lo que no se hace, con las palabras de la plantilla. */ que: string[]; claves: string[] }
+/** Sin el corte revisado no se abre nada: lo que pide tocar un borne sale de la visita y queda para otra. Lo que ya estaba contestado se queda. */
+export function aplaza(P: PasoV[], c: Contexto, r: Respuestas, revisado = REVISADO !== null): { P: PasoV[]; aplazado: Aplazado[] | null } {
+  if (revisado) return { P, aplazado: null }
+  const H = P.flatMap((p) => camposDe(p, c)), hecho = (k: string) => H.some((h) => h.campo.id === k && !vacia(r[h.clave]) && !(noMedido(r[h.clave]) && (r[h.clave] as { noMedido: string }).noMedido === SIN_CORTE)), fuera = new Set(H.map((h) => h.campo.id).filter((k) => tocaAlgo(k) && !hecho(k)))
+  if (!fuera.size) return { P, aplazado: null }
+  const aplazado = puestosDe(P, c).flatMap((q) => { const K = [...q.H, ...q.V, ...q.K].filter((h) => fuera.has(h.campo.id)); return K.length ? [{ puesto: q.id, nombre: q.nombre, que: [...new Set(K.map((h) => h.campo.etiqueta))], claves: K.map((h) => h.clave) }] : [] })
+  return { P: P.map((p) => ({ ...p, campos: p.campos.filter((q) => !fuera.has(q.id)) })).filter((p) => p.campos.length || p.clase), aplazado }
+}
+/** Los puestos de la visita. Con el corte sin revisar, el suyo se queda a la vista para decirlo, y no lleva nada que hacer. */
+export function puestosCon(P: PasoV[], c: Contexto, aplazado: Aplazado[] | null): Puesto[] {
+  const L = puestosDe(P, c); if (!aplazado || L.some((q) => q.id === 'corte')) return L
+  const i = L.findIndex((q) => q.id === 'cierre'); L.splice(i < 0 ? L.length : i, 0, { id: 'corte', nombre: NOMBRE_PUESTO.corte, H: [], V: [], K: [] }); return L
+}
+/** La plantilla de la visita, con lo que pide cuidado señalado. Mientras el corte no esté revisado por un técnico no trae ni el corte ni su orden (`aplaza`). */
 export function plantillaDe(p: Api.Plantilla, x: Item, corte = REVISADO !== null): Plantilla {
   const q: Plantilla = { id: p.id, titulo: p.titulo, pasos: p.pasos.map((s) => ({ ...s, campos: s.campos.map((c): Campo => ({ ...c, toca: (corte && tocaAlgo(c.id)) || undefined, vivo: (corte && EN_VIVO.has(c.id)) || undefined, peligro: PELIGRO.has(c.id) || undefined })) })) }
   return corte ? conCorte(q, x) : q
@@ -204,12 +217,13 @@ export const FRASES: Record<string, string[]> = {
   averia: ['Flojo', 'Quemado', 'Oxidado', 'Mojado', 'Roto', 'Mal instalado'], sombra: ['Creció una mata', 'Construyeron al lado', 'Antena o tinaco'], danio_fisico: ['Cristal roto', 'Punto caliente', 'Marco doblado'], inversor: ['Ventilador ruidoso', 'Huele a quemado', 'Muy caliente'], bateria: ['Borne flojo', 'Bornes sulfatados', 'Hinchada', 'Golpeada', 'Muy caliente'], monitoreo: ['Sin Wi-Fi', 'Cambiaron la clave', 'Cable suelto'], suciedad: ['Polvo', 'Hojas', 'Polvo químico'], aves: ['Nidos debajo', 'Excremento'], otro: ['Flojo', 'Roto', 'Falta'],
 }
 /** Un borrador en palabras de cliente, hecho solo con lo que se anotó. Quien firma el reporte lo corrige. */
-export function borradorDe(c: Contexto, t: Trabajo): string {
+export function borradorDe(c: Contexto, t: Trabajo, aplazado: Aplazado[] | null = null): string {
   const F: string[] = [], bien = (k: string) => t.r[k] === true
   if (bien('limpieza_hecha')) F.push('Se lavaron los paneles.'); if (bien('reapriete_hecho')) F.push('Se apretaron todas las conexiones.')
   const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0) F.push(Math.min(...s) > Math.max(...s) * 0.9 ? `Los ${s.length} grupos de paneles dan parejo.` : 'Un grupo de paneles da menos que los demás.')
   const A = t.hallazgos.filter((h) => h.queda === 'aqui'); if (A.length) F.push(`Encontramos y arreglamos: ${A.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   const P = t.hallazgos.filter((h) => h.queda === 'pendiente'); if (P.length) F.push(`Queda pendiente: ${P.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
+  if (aplazado) F.push(`Queda para otra visita: ${aplazado.flatMap((q) => q.que).map((q) => q.toLowerCase()).join('; ')}.`)
   if (t.cambios.length) F.push(`Se cambió: ${t.cambios.map((q) => q.que.toLowerCase()).join(', ')}.`)
   F.push(t.apagado ? 'El sistema queda apagado hasta la próxima visita.' : bien('queda_operando') ? 'Tu sistema queda funcionando.' : ''); return F.filter(Boolean).join(' ')
 }

@@ -23,7 +23,7 @@ type Accion =
   | { tipo: 'noPuedo'; visitaId: string; ausencia: Api.EntradaNoPuedo }
 /** Lo que el técnico hizo y todavía no llegó al servidor. `de`: quién lo hizo; solo sale con su sesión. */
 export type Pendiente = Accion & { de?: string; /** No sale antes de esta hora: lo que no tiene vuelta atrás espera a que pase su «Deshacer». */ desde?: number }
-export interface Rechazo { que: Pendiente; motivo: string }
+export interface Rechazo { que: Pendiente; motivo: string; /** Cuándo lo dijo el servidor. */ cuando?: string }
 export interface EnDisco { pendientes: readonly Pendiente[]; rechazos: readonly Rechazo[] }
 export interface EstadoCola {
   /** Lo de quien está usando la app. Lo de otras cuentas se guarda, pero no se enseña ni se manda. */
@@ -112,7 +112,7 @@ export function crearCola(c: Correo) {
           await cambiar(todos.flatMap((p): Pendiente[] => (p !== esta ? [p] : Object.entries(esta.datos).map(([k, v]) => ({ ...esta, datos: { [k]: v } })))))
           continue
         }
-        await cambiar(todos.filter((p) => p !== esta), [...malos, { que: esta, motivo: x instanceof Error ? x.message : 'No se pudo guardar.' }])
+        await cambiar(todos.filter((p) => p !== esta), [...malos, { que: esta, motivo: x instanceof Error ? x.message : 'No se pudo guardar.', cuando: new Date().toISOString() }])
         continue
       }
       espera = 2000
@@ -170,6 +170,12 @@ export function crearCola(c: Correo) {
       const vistos = malos.filter((r) => mio(r.que))
       await cambiar(todos, malos.filter((r) => !mio(r.que)))
       return vistos
+    },
+    /** Descarta un rechazo propio, y ningún otro. Falso: ya no estaba. */
+    async olvidarRechazo(r: Rechazo): Promise<boolean> {
+      await cargar()
+      if (!malos.includes(r) || !mio(r.que)) return false
+      await cambiar(todos, malos.filter((q) => q !== r)); return true
     },
     /** Cuánto hay guardado de alguien, sin decir qué. */
     async porSubirDe(id: string) { await cargar(); return todos.filter((p) => !p.de || p.de === id).length },

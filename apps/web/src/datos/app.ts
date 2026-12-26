@@ -10,7 +10,7 @@ import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
 import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
-import { abiertaDe, diaVisita, hayAgenda, modelosDe, olvidaRechazos, quedanHoy } from './trabajos.ts'
+import { abiertaDe, diaVisita, hayAgenda, modelosDe, ponPuesto, porBajar, quedanHoy } from './trabajos.ts'
 import type { Instancia } from './visita.ts'
 import { duracion, irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
 import { abre, fijo, iniciales, lee, llego, lunes, PUEDE, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
@@ -57,12 +57,14 @@ export const nDe = (x: Item) => x.planta.semilla
 // ── Te necesitan ──
 const GRAVE = { falla: 0, sinluz: 1, sindatos: 3, aviso: 2, bien: 4 }
 export const necesitan = (): Item[] => FLOTA.filter((x) => x.estado !== 'bien').sort((a, b) => GRAVE[a.estado] - GRAVE[b.estado]).slice(0, 5)
-export interface Necesidad { visual: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias'; icono: NombreIcono; detalle: [string, string] }
-const clase = (x: Item, c: Caso | null): Necesidad['visual'] => (x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : c?.prueba === 'strings' && caidoDe(sistemaDe(x)) >= 0 ? 'strings' : calorDe(x) ? 'calor' : 'dias')
+export interface Necesidad { visual: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'sinlink' | 'calor' | 'dias'; icono: NombreIcono; detalle: [string, string] }
+const clase = (x: Item, c: Caso | null): Necesidad['visual'] => (x.averia ? 'inversor' : x.sinLink ? 'sinlink' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : c?.prueba === 'strings' && caidoDe(sistemaDe(x)) >= 0 ? 'strings' : calorDe(x) ? 'calor' : 'dias')
 /** Qué se dibuja en su tarjeta y las dos frases de abajo. Lo que no se sabe va en blanco. */
 export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
   const c = casoDe(x, ahora), v = vivoDe(x, ahora), visual = clase(x, c), a = DATOS && alertaDe(DATOS, x.id), av = averiaDe(x), t = av && x.estado === 'falla' && c?.clave === 'averiado' ? av.desde : a?.desde ?? null, h = t ? (hora.ms - Date.parse(t)) / 36e5 : NaN
   const hace = Number.isFinite(h) ? `Hace ${duracion(Math.max(1 / 12, Math.round(h * 12) / 12))}` : '', d = c?.datos[0], baja = v.pv === 0 && sol(ahora).altura > 12 ? 'sin producir' : v.rinde !== null && v.rinde < 0.97 ? `−${num((1 - v.rinde) * 100, 0)} %` : d ? `${d.v}${d.u ? ` ${d.u}` : ''}` : '', q = calorDe(x)
+  if (visual === 'inversor') return { visual, icono: 'inversor', detalle: [hace, 'sin producir'] }
+  if (visual === 'sinlink') return { visual, icono: 'link', detalle: ['Sin monitoreo', ''] }
   if (visual === 'strings') return { visual, icono: 'panel', detalle: [mediodia ? 'A las 12 pm' : hace, baja] }
   if (visual === 'apagon') return { visual, icono: 'sinluz', detalle: [hace, x.planta.bateriaKwh ? ((v.soc ?? 100) > 10 ? 'le queda batería' : 'batería baja') : 'sin batería'] }
   if (visual === 'mudo') { const s = calladoHace(ahora, x), k = linkDatos(x).cola(ahora); return { visual, icono: 'sindatos', detalle: [Number.isFinite(s) ? `Hace ${duracion(Math.max(1 / 12, Math.round(s * 12) / 12))}` : 'Nunca ha leído', k ? `${num(k, 0)} en cola` : ''] } }
@@ -81,6 +83,7 @@ export function donde(x: Item): ['paneles' | 'red' | 'inversor' | 'bateria', str
   if (x.estado === 'bien') return null
   const c = casoDe(x, hora.h), t = c?.titulo ?? (DATOS && alertaDe(DATOS, x.id) ? corto(alertaDe(DATOS, x.id)!) : x.asunto ?? '')
   if (x.estado === 'sinluz') return ['red', 'Sin luz']
+  if (x.sinLink) return ['inversor', 'Sin Electsun Link']
   if (x.estado === 'sindatos') return ['inversor', 'Link callado']
   const sitio = c?.prueba === 'strings' || c?.prueba === 'dias' ? 'paneles' : c?.clave === 'voltaje_calle' || c?.clave === 'suelto_de_calle' ? 'red' : c?.clave?.startsWith('bateria') && x.planta.bateriaKwh ? 'bateria' : 'inversor'
   return t ? [sitio, t] : null
@@ -162,8 +165,6 @@ export const tension480 = (s: Sistema) => { const r = redDe(s); return r?.origen
 /** Amperios de ahora por conductor, calculados por el servidor con la potencia y la tensión de la misma lectura. Nulo: no los da. */
 export const amperiosDe = (s: Sistema, h: number): { calle: number | null; casa: number | null; inversor: number | null } | null => { const q = ultimaDe(s.id); return q?.vale && Math.abs(h - hora.h) < 0.02 ? q.l.corrientesCalculadas ?? null : null }
 export const nominalTexto = (s: Sistema, _tri: boolean) => { const r = redDe(s), v = r && `${[r.tensionNeutroV, r.tensionFasesV].filter((q) => q !== null).join('/')} V`; return !r ? 'Red sin anotar' : r.origen === 'propuesta' ? `Sin confirmar, ≈ ${v}` : `${r.fases === 3 ? 'Trifásica, ' : ''}${v} nominales` }
-/** El eje y el tramo bueno de la tensión de la calle. */
-export const rangoCalle = (s: Sistema, _tri: boolean): { a: number; b: number; bueno: [number, number] } | undefined => { const q = bandaCalle(calleDe(s, hora.h, false).nominal); return q ? { a: q.a, b: q.b, bueno: q.ok } : undefined }
 /** Tensión nominal del banco, según su ficha. */
 export const nominalBateria = (s: Sistema) => { const f = fichaDe(s.id), v = f && bateriaDeFicha(f)?.tensionV; return v ? `${num(v, v % 1 ? 1 : 0)} V` : null }
 export const limiteBateria = (s: Sistema) => limiteDe(s.id, 'bateria.temperatura')?.max ?? 45
@@ -186,6 +187,8 @@ export const haceDe = (t: string) => (t === '—' ? t : `hace ${t}`)
 export const puertoDe = (x: Item) => linkDatos(x).puerto
 /** Cómo habla el Link con el inversor. Mientras no lo diga, no se supone un cable. */
 export const enlaceDe = (s: Sistema): string => hablaDe(fichaDe(s.id)?.monitoreo.diagnostico) ?? 'Datos'
+/** Lo que daba antes de pararse: el último tramo con sol del día antes del cero. */
+export const dabaAntes = (x: Item): number | null => { const P = diaFlota(x, 0).pv, i = P.findLastIndex((v) => v !== null && v > 0.3); return i < 0 ? null : P[i]! }
 export const datosGenerador = (s: Sistema): [string, string][] => { const g = generadorDe(s); return [['Estado', !g || g.kw === null ? '—' : g.kw > 0.05 ? 'Andando' : 'Parado'], ['Potencia', `${num(g?.kw)} kW`], ['Tensión', `${num(g?.v, 0)} V`]] }
 
 /** ¿Está marcado a mano como averiado? */
@@ -197,7 +200,9 @@ export function escribeA(x: Item): string | null { const t = telefonoDe(x); if (
 
 // ── Escáner ──
 /** `total`: cuántos valores dio la última lectura completa. `distintos`: lo que no coincide con la ficha; `r` es el registro, si se sabe. */
-export interface Escaneo { va: boolean; total: number; malos: number[]; distintos: { r: string; t: string; a: string; b: string }[]; /** Cuándo fue el último; nulo si nunca. */ cuando: string | null; error: string | null }
+export interface FilaE { clave: string; etiqueta: string; /** Nulo: el inversor no contestó ese registro. */ valor: string | null; nivel: 'normal' | 'aviso' | 'critica'; /** Lo que decía el escaneo anterior, si cambió. */ antes?: string }
+export interface SeccionE { titulo: string; filas: FilaE[] }
+export interface Escaneo { va: boolean; /** Lo que contestó, por secciones; lo que cambió, primero. */ secciones: SeccionE[]; total: number; malos: number[]; distintos: { r: string; t: string; a: string; b: string }[]; /** Cuándo fue el último; nulo si nunca. */ cuando: string | null; error: string | null }
 /** El que se acaba de pedir, hasta que salga en la lista. */
 const pedidos = new Map<string, string>()
 export function escaneoDe(x: Item): Escaneo {
@@ -206,7 +211,10 @@ export function escaneoDe(x: Item): Escaneo {
   const e = id ? leer('escaneo', { id }, 1500) ?? L?.find((q) => q.id === id) : undefined, va = !!id && (!e || e.estado === 'pendiente'), u = e && !va ? e : L?.find((q) => q.estado !== 'pendiente'), listo = u?.estado === 'listo' ? u : L?.find((q) => q.estado === 'listo')
   if (id && !va) { pedidos.delete(x.id); if (L?.[0]?.id !== id || L[0].estado === 'pendiente') caduca('escaneos', x.id) }
   const F = (listo?.secciones ?? []).flatMap((s) => s.filas)
-  return { va, total: F.length, malos: F.flatMap((f, i) => (f.nivel === 'normal' ? [] : [i])), distintos: (listo?.deducido ?? []).filter((d) => d.coincide === false).map((d) => ({ r: '', t: d.campo, a: '', b: d.valor })), cuando: listo ? corta(deTs(listo.pedido, hora.zona).dia, false) : null, error: u?.estado === 'error' ? u.error ?? 'El inversor no contestó' : null }
+  // Lo que se mueve solo no es un cambio: solo los ajustes y lo que identifica al equipo. Lo que admite la batería lo dice ella, y cambia con la carga.
+  const cambio = F.filter((f) => /^(config|equipo)\.(?!.*limite\w*Bms$)/.test(f.clave) && f.antes != null && f.antes !== f.valor).map((f): FilaE => ({ clave: f.clave, etiqueta: f.etiqueta, valor: f.valor, antes: f.antes!, nivel: 'aviso' })), noCuadra = (listo?.deducido ?? []).filter((d) => d.coincide === false).map((d): FilaE => ({ clave: `ficha.${d.campo}`, etiqueta: d.campo, valor: d.valor, antes: d.ficha ?? undefined, nivel: 'aviso' }))
+  const secciones: SeccionE[] = [...(cambio.length ? [{ titulo: 'Cambió', filas: cambio }] : []), ...(noCuadra.length ? [{ titulo: 'No es lo de la ficha', filas: noCuadra }] : []), ...(listo?.secciones ?? []).filter((s) => s.filas.length).map((s) => ({ titulo: s.titulo, filas: s.filas.map(({ clave, etiqueta, valor, nivel }) => ({ clave, etiqueta, valor, nivel })) }))]
+  return { va, secciones, total: F.length, malos: F.flatMap((f, i) => (f.nivel === 'normal' ? [] : [i])), distintos: [...cambio, ...noCuadra].map((f) => ({ r: '', t: f.etiqueta, a: f.antes ?? '', b: f.valor ?? '—' })), cuando: listo ? corta(deTs(listo.pedido, hora.zona).dia, false) : null, error: u?.estado === 'error' ? u.error ?? 'El inversor no contestó' : null }
 }
 /** Pide al Link que lea el inversor entero. Solo lectura. Devuelve el motivo si no se pudo. */
 export const escanea = (x: Item): Promise<string | null> => mandar('escanear', { id: x.id }).then((e) => { pedidos.set(x.id, e.id); caduca('escaneos', x.id); return null }, (e: unknown) => (e instanceof Error ? e.message : 'No se pudo escanear.'))
@@ -251,5 +259,8 @@ const escribe = (x: Item, texto: string): string | null => { const t = telefonoD
 /** Abre WhatsApp con el recordatorio escrito. Devuelve lo que hay que decir, si hay algo. */
 export const recuerda = (q: Cotizacion, x: Item) => escribe(x, `Hola, ${x.cliente}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`)
 export const ofrecePlan = (x: Item) => escribe(x, `Hola, ${x.cliente}. Le escribimos de Electsun por el mantenimiento de ${x.nombre}.`)
-export { abre, hayAgenda, llego, lunes, modelosDe, olvidaRechazos, PUEDE }
+export { abre, hayAgenda, llego, lunes, modelosDe, ponPuesto, porBajar, PUEDE }
 export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, textoPaneles, vivaDe }
+
+/** Con qué nombre se ve lo que se acaba de anotar, mientras el servidor contesta. */
+export const quienAnota = (_papel: Papel) => quien.yo?.nombre ?? ''

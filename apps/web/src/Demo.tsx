@@ -4,6 +4,7 @@ import { SISTEMAS } from './datos/sistemas.ts'
 import { reloj } from './datos/modelo.ts'
 import { ponerQuieto, useQuieto } from './movimiento'
 import { Icono } from './iconos'
+import { CASO, CASOS, ponerCaso } from './datos/casos.ts'
 import { RUTAS } from './ui/Navegacion'
 import { Grupo } from './ui/base'
 import { olvida, ponerSenal, prepara, useSenal, useTrabajos } from './pantallas/visita/almacen.ts'
@@ -28,6 +29,7 @@ export function Demo() {
       <label className="fila"><input type="range" min={0.2} max={23.8} step={0.1} value={c.ahora} onChange={(e) => c.ponerAhora(+e.target.value)} aria-label="Hora exacta" /><span className="mini" style={{ width: 62, textAlign: 'right' }}>{reloj(c.ahora)}</span></label>
       {c.papel === 'cliente' && <Grupo bajo nombre="Estado" v={c.estado} poner={c.ponerEstado} de={[['normal', 'Normal'], ['sinluz', 'Sin luz'], ['falla', 'Falla'], ['sindatos', 'Sin datos']]} />}
       {c.papel === 'tecnico' && <DemoVisita />}
+      <label className="fila demo-caso"><span className="etiqueta crece">Caso</span><select value={CASO ?? ''} onChange={(e) => ponerCaso(e.target.value)}>{CASOS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
       <Grupo bajo nombre="Movimiento" v={q ? 'no' : 'si'} poner={(v) => ponerQuieto(v === 'no')} de={[['si', 'Con movimiento'], ['no', 'Reducido']]} />
     </div>}</div>
 }

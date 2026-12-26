@@ -13,18 +13,21 @@ o no sale.
 | Documentos del sistema | | Servicio. Mientras, la lista son los informes |
 | Si la casa la contó el equipo, día por día (en el día ya lo dirá `totales.cargaCalculada`, de la 09) | | Pérdidas: sin esa marca no se enseñan |
 | Cómo lee el Link al inversor (`bluetooth`, `rs485`, `red`), como campo. Hoy se saca de `diagnostico.puerto` | | Monitoreo y diagrama; sin saberlo pone «Datos» |
-| Lo que dice la ficha junto a lo que leyó el escaneo, y los registros por número | | Monitoreo, «Registros» |
+| Los registros del escaneo por número | | Monitoreo, «Registros» |
+| Energía propia de mes, año y total: cuánto de lo que usó la casa puso el sistema | % | Cliente y análisis: solo sale la de hoy |
+| Ajustes del instalador leídos del inversor, con su nombre | | «Ajustes» de la ficha no sale |
+| Estado del BMS en palabras | | Batería, «Otros datos» |
+| Vincular un Link a un sistema que no lo tiene, desde la app | | «Sin Electsun Link»: se dice, sin botón |
 
 **La 08b ya está conectada:** avisos leídos, `llevar` en la agenda, la red anotada, `corrientesCalculadas` y el motivo del rendimiento que falta.
-Queda sin sitio donde hacerlo **anotar o confirmar la red** (`PUT /sistemas/:id` con `red`): falta dibujarlo. Mientras, una red propuesta se
-enseña como «Sin confirmar» y no sirve para decir si la tensión está bien.
+La red de la casa se anota y se confirma en la ficha de «La calle» (diseño 8). Una propuesta sale «Sin confirmar» y no sirve para juzgar la tensión.
 
 **De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer), las visitas sin día, el
 día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuando llegue su diseño.
 
 ## Para la API: la batería
 
-- La reserva (`reservaPct`, API 13) no llega todavía: la barra de la carga va sin franja. Cuando llegue va en `planta.reserva`.
+- La reserva sale de `reservaPct`; sin anotar no hay franja. Falta dónde anotarla y marcar con «≈» lo que usa la supuesta (`ahora.reserva.supuesta`).
 - `crudo.bateria.celda.temperaturaMax/Min` no se guarda en las series: el calor de las celdas solo se ve ahora, no a otra hora.
 
 ## Para la API: la visita
@@ -68,7 +71,7 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
 | `demo: true` en una ruta sin sesión | Entrar | Se abre y se cierra una sesión de cliente |
 
-**Está en la API y no hay dónde hacerlo:** anular un cobro y anotar su comprobante fiscal. Falta dibujarlo.
+**Anular un cobro y anotar su comprobante** ya están conectados (diseño 8). Las anuladas se piden con `anuladas=true` y no cuentan como dinero.
 
 ### Decidido
 
@@ -96,28 +99,11 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **Falta dibujar**
 
-- Entrar, sesión vencida, sin conexión y la cuenta con «Salir». Están hechos aquí con sus piezas (`src/entrada/`). El aviso de sin conexión
-  tapa un poco la línea del día del diagrama.
-- Técnico sin visitas y próxima visita dentro de varios días.
-- «Hoy» en el inicio de escritorio, cuando una visita acaba antes de lo previsto y la siguiente empieza enseguida: la tarjeta no baja de 44 px
-  (unos 49 min en ese alto) y la de después la tapa. Visto con dos visitas de 10 min; la hecha queda sin poder pulsarse.
-- La visita mientras llega, o si nunca se abrió con señal en ese aparato. Aquí, una frase.
-- «No entró» y «Sin espacio», junto a «Guardado». Y dónde leer entero lo que el servidor rechazó.
-- La cabecera de la visita a 800 de ancho, con batería (nueve tramos) y «Sin señal, 6 por subir»: el último tramo pisa la F de «Faltan 28».
-  Con «Subido» cabe.
-- El corte en la app real, mientras no esté revisado: el puesto no sale y «Cierre» queda solo debajo del diagrama.
-- Un aparato que no lee códigos, al cambiar un equipo.
-- Sistema sin Link instalado y ficha recién abierta con todo por medir.
-- Falla del inversor (no de un string) en la casa viva y en «Te necesitan».
+- Dónde anotar la reserva de la batería.
+- La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».
 - Herramientas: destornilladores, escalera, arnés, crimpadora, fusibles, medidor de aislamiento, USB a RS485. Hoy salen con un icono; pinza
   y multímetro comparten dibujo. Y qué hacer cuando son diez o más: en escritorio la lista se desplaza.
-- Sin contrato, historial vacío y garantía sin anotar.
-- Un escaneo que contesta por secciones: no hay dónde ver el valor leído, solo la cuadrícula.
-- Clientes, en la oficina: lista y ficha.
-- Anotar la red de la casa (tensión, fases) o confirmar la que propone el servidor.
-- Dos monedas en la misma pantalla. Aquí, una cifra debajo de otra.
-- La oficina sin nada que enseñar: sin solicitudes, sin cobros, un mes sin facturas. Aquí, una línea en gris.
-- El administrador en tableta. Sale el de escritorio desde 1120 px de ancho y el del teléfono por debajo.
+- Clientes y dos monedas (`e020605`) están dibujados y sin traer. El administrador en tableta, también.
 
 **No va bien**
 
@@ -130,7 +116,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - «Te necesitan» con menos de cinco tarjetas deja media fila vacía.
 - De noche, el dibujo de los conectores MC4 casi no se ve.
 - En la firma del teléfono, un nombre largo empujaba el botón de cerrar fuera de la pantalla. Aquí ya no; falta en el prototipo.
-- El informe dice «Todo queda bien» aunque el resumen diga que un grupo de paneles da menos.
 - «Cuándo se fue la luz»: las fechas chocan con las barras.
 - Un nombre largo («Nave Industrial Haina») se corta en las tarjetas y empuja la ficha de al lado.
 - En tableta, seis fotos de una visita quedan en tiras sin rótulo, y «1 abierto» se come la fecha del hecho.
@@ -153,3 +138,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **El eje de un porcentaje** llegaba a 120 al acercar la gráfica. Corregido aquí en `Traza`, que también admite dos gráficas pegadas con un solo aviso de tramo (`sinTramo`).
 - **Serie, puesto y por quién** no salen en la ficha del equipo si no están anotados.
 - **Sin https** no hay cámara dentro de la app: se dice y se usa la del aparato o se elige una foto (`SinCamara`, `camara.css`). Falta dibujarlo en el prototipo.
+- **Un dibujo que no se bajó** deja su hueco cerrado, nunca el icono de imagen rota (`useSinFoto` en `estudio.tsx`, `data-sin` en `Vista`). Falta en el prototipo.
+- **El aviso con «Deshacer»** sube hasta quedar encima de la fila de acción de la hoja o del lateral (`useSobreElPie` en `App.tsx`). Falta en el prototipo.
+- **En el teléfono, el cobro a media altura** deja el comprobante detrás de «Marcar cobrada» y «Anular»: hay que subir la hoja para verlo.
+- **El número de factura largo** se parte en tres líneas en la tabla de Cobros.
