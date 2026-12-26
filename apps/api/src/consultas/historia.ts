@@ -1,5 +1,5 @@
 /** Consolidación diaria, series por periodo y limpieza de lo viejo. */
-import { and, asc, between, desc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
@@ -60,6 +60,34 @@ export async function origenActual(ctx: Ctx, sistemaId: string): Promise<Api.Lec
   if (c) return c.o
   const [d] = await ctx.bd.select({ o: diarios.origen }).from(diarios).where(eq(diarios.sistemaId, sistemaId)).orderBy(desc(diarios.dia)).limit(1)
   return d?.o ?? null
+}
+
+/** Dos horas largas, en tramos de cinco minutos. */
+const TRAMOS_LLENA = 24
+/**
+ * Los días, por sistema, en que la batería pasó dos horas del mediodía llena sin tener adónde mandar lo que sobra: aislado,
+ * o sin entregar a la calle. Lo que produjeron esos días lo decidió el consumo, no los paneles.
+ */
+export async function diasLlenos(ctx: Ctx, ids: string[], desde: Date, hasta: Date): Promise<Map<string, Set<string>>> {
+  const x = new Map<string, Set<string>>()
+  if (!ids.length) return x
+  const local = sql`(${cubos.ts} at time zone ${sistemas.zonaHoraria})`, dia = sql<string>`to_char(${local}, 'YYYY-MM-DD')`
+  const filas = await ctx.bd.select({ id: cubos.sistemaId, dia }).from(cubos).innerJoin(sistemas, eq(cubos.sistemaId, sistemas.id)).where(and(
+    inArray(cubos.sistemaId, ids), gte(cubos.ts, desde), lt(cubos.ts, hasta), gte(cubos.soc, 98),
+    // Si aun así la batería ayuda a la casa, falta sol: los paneles no están frenados.
+    sql`coalesce(${cubos.bateria}, 0) <= 100`,
+    or(eq(sistemas.tipo, 'aislado'), gte(cubos.red, -50)),
+    sql`extract(hour from ${local}) between 10 and 15`,
+  )).groupBy(cubos.sistemaId, dia).having(sql`count(*) >= ${sql.raw(String(TRAMOS_LLENA))}`)
+  // De los días cuyos tramos ya no se guardan queda lo más alto que llegó: si se llenó y no entregó, no se puede descartar.
+  const elDia = (t: Date) => sql`(${t.toISOString()}::timestamptz at time zone ${sistemas.zonaHoraria})::date`
+  const viejos = await ctx.bd.select({ id: diarios.sistemaId, dia: diarios.dia }).from(diarios).innerJoin(sistemas, eq(diarios.sistemaId, sistemas.id)).where(and(
+    inArray(diarios.sistemaId, ids), sql`${diarios.dia} >= ${elDia(desde)}`, sql`${diarios.dia} < ${elDia(hasta)}`,
+    sql`(${diarios.medidas} -> 'bateria.soc' ->> 2)::float >= 98`, or(eq(sistemas.tipo, 'aislado'), lt(diarios.exportada, 0.2)),
+    sql`${diarios.dia} < coalesce((select (min(c.ts) at time zone ${sistemas.zonaHoraria})::date from ${cubos} c where c.sistema_id = ${diarios.sistemaId}), 'infinity'::date)`,
+  ))
+  for (const f of [...filas, ...viejos]) x.set(f.id, (x.get(f.id) ?? new Set()).add(f.dia))
+  return x
 }
 
 export async function cubosEntre(ctx: Ctx, sistemaId: string, desde: Date, hasta: Date) {

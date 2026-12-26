@@ -69,6 +69,14 @@
           "exclusiveMinimum": 0,
           "maximum": 3600
         },
+        "via": {
+          "type": "string",
+          "enum": [
+            "bluetooth",
+            "rs485",
+            "red"
+          ]
+        },
         "adaptador": {
           "type": "object",
           "properties": {

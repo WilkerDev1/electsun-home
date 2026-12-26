@@ -7,7 +7,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
-import { alertaApi } from '../alertas.ts'
+import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, sistemas, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
@@ -253,7 +253,7 @@ const PESO = { critica: 0, aviso: 1, info: 2 } as const
 
 export async function listaAlertas(ctx: Ctx, u: Quien, c: Api.ConsultaAlertas): Promise<Api.PaginaAlertas> {
   const { porId, ids } = await alcance(ctx, u)
-  const todas = await ctx.bd.select().from(alertas).where(inArray(alertas.sistemaId, ids))
+  const todas = (await ctx.bd.select().from(alertas).where(inArray(alertas.sistemaId, ids))).filter((a) => leToca(a, u.rol))
   const ahora = ctx.ahora()
   // La situación solo cambia el texto de las abiertas. Se calcula de una vez para todos, y solo si hay alguna.
   const situaciones = todas.some((a) => !a.hasta) ? new Map((await flota(ctx, u)).sistemas.map((s) => [s.id, s.situacion])) : new Map<string, Api.Situacion>()

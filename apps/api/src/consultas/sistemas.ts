@@ -7,7 +7,7 @@ import { equipoApi, perfilDe } from './equipos.ts'
 import { saludDelDia } from './salud.ts'
 import { monitoreoDe } from './vivo.ts'
 import { situacionDe } from './situacion.ts'
-import { alertasActivas } from '../alertas.ts'
+import { alertasActivas, leToca } from '../alertas.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
 export type Quien = { id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string }
@@ -85,7 +85,7 @@ export const fotoDeSistema = async (ctx: Ctx, sistemaId: string): Promise<string
 
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)
-  const activas = await alertasActivas(ctx, s.id)
+  const activas = (await alertasActivas(ctx, s.id)).filter((a) => leToca(a, rol))
   const monitoreo = await monitoreoDe(ctx, s.id, detalle)
   const [cliente] = rol === 'cliente' ? [] : await ctx.bd.select({ n: clientes.nombre }).from(clientes).where(eq(clientes.id, s.clienteId))
   return {

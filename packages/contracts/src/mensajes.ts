@@ -36,6 +36,8 @@ export const FaseLink = z.enum([
   /** Contesta, pero no hay perfil para entenderlo. */
   'desconocido',
 ])
+/** Cómo habla el Link con el inversor. `red`: un adaptador Modbus TCP o un inversor en la red local. */
+export const ViaInversor = z.enum(['bluetooth', 'rs485', 'red'])
 /** Por dónde sale a internet. */
 export const SalidaInternet = z.enum(['ethernet', 'wifi', 'movil', 'otra'])
 
@@ -54,6 +56,7 @@ export const MsgEstado = z.strictObject({
   fase: FaseLink.optional(),
   /** Segundos entre lecturas. */
   ritmoS: z.number().positive().max(3600).optional(),
+  via: ViaInversor.optional(),
   /** El puerto por el que habla con el inversor y el chip del adaptador. */
   adaptador: z.strictObject({ puerto: z.string().max(200), chip: z.string().max(100).nullable() }).optional(),
   /** Desde que arrancó. `ilegibles`: llegaron bytes que no se entienden, o de otro equipo. */
@@ -122,6 +125,7 @@ export const MsgRespuesta = z.strictObject({
 
 export type FaseLink = z.infer<typeof FaseLink>
 export type SalidaInternet = z.infer<typeof SalidaInternet>
+export type ViaInversor = z.infer<typeof ViaInversor>
 export type MsgEstado = z.infer<typeof MsgEstado>
 export type MsgEquipo = z.infer<typeof MsgEquipo>
 export type MsgTelemetria = z.infer<typeof MsgTelemetria>

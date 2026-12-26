@@ -86,6 +86,8 @@ describe('diagnóstico', () => {
     const valores = Object.fromEntries(mppts.flatMap((m) => [
       [`pv.${m}.corriente`, m === caido ? 0 : 8], [`pv.${m}.tension`, m === caido ? 0 : 320], [`pv.${m}.potencia`, m === caido ? 0 : 2560],
     ]))
+    // Antes daba: el que nunca ha dado nada no es un string caído.
+    await guardarLectura(e.ctx, casa, new Date(e.reloj.t - 65 * MINUTO), 'emulado', { ...valores, [`pv.${caido}.corriente`]: 8, [`pv.${caido}.tension`]: 320, [`pv.${caido}.potencia`]: 2560 }, [])
     for (let atras = 60; atras >= 0; atras -= 5) await guardarLectura(e.ctx, casa, new Date(e.reloj.t - atras * MINUTO), 'emulado', valores, [])
 
     const [mio, campo] = [(await ficha(cliente)).casos, (await ficha(tecnico)).casos]

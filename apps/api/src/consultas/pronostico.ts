@@ -6,6 +6,7 @@ import { and, between, eq, gte, lt } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { diarios, pronosticos, sistemas } from '../bd/esquema.ts'
 import { diasDe, estadoDePlanta, fechasDesde, fuenteDe, horaApi, lugarDe, type FuenteClima, type Tramo } from '../clima/index.ts'
+import { sinVerDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { cuantil, kwhHora, type Paneles } from '../dominio/modelo.ts'
@@ -61,7 +62,7 @@ const DIAS_ERROR = 7
 
 /** Cuánto da este sistema frente al modelo, con el clima que hubo cada día. */
 async function rendimientoPropio(ctx: Ctx, s: Sistema, fuente: FuenteClima, perfil: Perfil, paneles: Paneles, hoy: string): Promise<{ factor: number | null; dias: number }> {
-  const comparables = await diasComparables(ctx, s, perfil, hoy)
+  const { dias: comparables } = await diasComparables(ctx, s, perfil, hoy)
   if (!comparables.length) return { factor: null, dias: 0 }
   const zona = s.zonaHoraria
   const clima = await fuente.tramos(lugarDe(s), inicioDia(comparables[0]!.dia, zona).getTime(), inicioDia(sumarDias(comparables.at(-1)!.dia, 1), zona).getTime())
@@ -101,7 +102,7 @@ export async function pronostico(ctx: Ctx, s: Sistema): Promise<Api.Pronostico> 
   await consolidar(ctx)
   await consolidarDia(ctx, s.id, hoy)
   const perfil = await perfilDe(ctx, s.id)
-  const paneles = panelesDe(s, perfil)
+  const paneles = panelesDe(s, perfil, await sinVerDe(ctx, s.id))
   const vacio = (motivo: 'sin_clima' | 'sin_potencia'): Api.Pronostico => ({
     fuente: null, obtenido: null, atrasado: false, motivo,
     hoy: { fecha: hoy, esperadoKwh: falta(motivo), esperadoHastaAhoraKwh: falta(motivo), producidoKwh: falta(motivo), vsEsperado: falta(motivo) },

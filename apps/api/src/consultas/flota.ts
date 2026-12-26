@@ -7,19 +7,19 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-o
 import type { Api } from '@electsun/contratos'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
-import { alertaApi } from '../alertas.ts'
+import { alertaApi, leToca, sinVer } from '../alertas.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
-import { esperadoDia } from '../dominio/produccion.ts'
+import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { conHora } from './agenda.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
-import { contarLlegadas } from './historia.ts'
+import { contarLlegadas, diasLlenos } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
 import { proximosMantenimientos } from './motivos.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
@@ -114,6 +114,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const ultimoDe = new Map(filasUltimos.map((x) => [x.sistemaId, x]))
   const clienteDe = new Map(filasClientes.map((c) => [c.id, c]))
   const saludDe = new Map(filasSaludes.map((x) => [x.sistemaId, x.puntaje]))
+  const llenos = await diasLlenos(ctx, lista.filter((s) => (mapaEquipos.get(s.id) ?? []).some((e) => e.tipo === 'bateria')).map((s) => s.id), new Date(medianoche.getTime() - 7 * 86_400_000), ahora)
   const perfiles = new Map<string, Perfil>(lista.map((s) => [s.id, armarPerfil({ equipos: mapaEquipos.get(s.id) ?? [], strings: mapaStrings.get(s.id) ?? [] })]))
 
   const provincias = new Map<string | null, { sistemas: number; kwp: (number | null)[]; hoy: (number | null)[] }>()
@@ -131,9 +132,10 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     const link = linkDe.get(s.id), ultimo = ultimoDe.get(s.id)
     const lectura = ultimo ? lecturaDesde(ultimo, link?.equipo, ahora) : null
     const viva = lectura && !lectura.antigua ? lectura : null
-    const suyas = mapaAlertas.get(s.id) ?? []
+    const todas = mapaAlertas.get(s.id) ?? []
+    const suyas = todas.filter((a) => leToca(a, u.rol))
     const activas = suyas.filter((a) => !a.hasta)
-    const situacion = armarSituacion(ctx, s, p, link, lectura, activas)
+    const situacion = armarSituacion(ctx, s, p, link, lectura, todas.filter((a) => !a.hasta))
     const equipoDistinto = activas.some((a) => a.codigo === EQUIPO_DISTINTO)
     const origen = ultimo?.origen ?? null
     const dias = (mapaDiarios.get(s.id) ?? []).filter((d) => origen === null || d.origen === origen)
@@ -141,9 +143,10 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
 
     const n = (k: string) => (typeof viva?.valores[k] === 'number' ? (viva.valores[k] as number) : null)
     const produccion = n('pv.potencia'), hoyPv = dias.find((d) => d.dia === elHoy)?.pv ?? null
-    const paneles = panelesDe(s, p)
+    const paneles = panelesDe(s, p, sinVer(todas))
     const semana = dias.filter((d) => d.dia < elHoy && d.dia >= sumarDias(elHoy, -7) && d.pv !== null && d.cobertura >= 0.8)
-    const esperado = paneles.grupos.length ? sumar(semana.map((d) => esperadoDia(d.dia, paneles.grupos))) : null
+    const libres = semana.filter((d) => !llenos.get(s.id)?.has(d.dia))
+    const esperado = paneles.grupos.length ? sumar(libres.map((d) => esperadoDia(d.dia, paneles))) : null
     const chispa = new Array<number | null>(24).fill(null)
     for (const h of mapaHoras.get(s.id) ?? []) {
       const i = Number(h.hora) - hace24
@@ -160,7 +163,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       return cubetas.map((x) => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : null))
     }
     const pvKw = porMediaHora('pv'), consumoKw = porMediaHora('carga')
-    const esperadoKw = paneles.grupos.length ? kwNormal(paneles, inicio, puntos, esperadoDia(elHoy, paneles.grupos)) : null
+    const esperadoKw = paneles.grupos.length ? kwNormal(paneles, inicio, puntos, esperadoDia(elHoy, paneles)) : null
     delDia.puntos = puntos
     for (let i = 0; i < puntos; i++) {
       const suma = (lista: number[][], v: number | null | undefined) => { if (v !== null && v !== undefined) (lista[i] ??= []).push(v) }
@@ -218,7 +221,8 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       produccionW: medido(produccion, viva ? 'sin_medida' : 'sin_datos', 0),
       consumoW: medido(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
       hoyKwh: medido(hoyPv),
-      rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && semana.length >= 4 ? sumar(semana.map((d) => d.pv))! / esperado : null, 'sin_historia', 3),
+      rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && libres.length >= 4 ? sumar(libres.map((d) => d.pv))! / esperado : null, semana.length >= 4 && libres.length < 4 ? 'bateria_llena' : 'sin_historia', 3),
+      supuesto: supuestosDe(paneles.grupos),
       chispa,
       ultimaLectura: link?.ultimaLectura?.toISOString() ?? lectura?.ts ?? null,
       tecnico: !esCliente && mapaTecnicos.get(s.id)?.[0] ? { id: mapaTecnicos.get(s.id)![0]!.id, nombre: mapaTecnicos.get(s.id)![0]!.nombre } : null,

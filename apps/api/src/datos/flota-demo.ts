@@ -446,7 +446,7 @@ async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId:
     equipo: { v: 1, ts: visto.toISOString(), origen: 'emulado', ...s.identidad, perfilVersion: perfil?.version ?? null, serie: `DEMO-${s.clave.toUpperCase()}-01`, firmware: null,
       puerto: { baudios: perfil?.comunicacion.baudios[0] ?? 9600, paridad: perfil?.comunicacion.paridad ?? 'N', idModbus: perfil?.comunicacion.ids[0] ?? 1 }, candidatos },
     estado: { v: 1, ts: visto.toISOString(), enLinea: !callado, firmware: '0.1.0', plataforma: 'linux', ip: `192.168.1.${20 + n}`, enCola: 0, inversorDormido: false, ...SALIDA[s.clave]!,
-      fase: 'leyendo', ritmoS: 5, adaptador: { puerto: '/dev/ttyUSB0', chip: 'CH340 · USB Serial' }, arrancado: arrancado.toISOString(),
+      fase: 'leyendo', ritmoS: 5, ...(s.identidad.perfil === 'weco-xts' ? { via: 'bluetooth' as const, adaptador: { puerto: 'bluetooth', chip: null } } : { via: 'rs485' as const, adaptador: { puerto: '/dev/ttyUSB0', chip: 'CH340 · USB Serial' } }), arrancado: arrancado.toISOString(),
       lecturas: { buenas: vueltas - fallidas, fallidas, ilegibles: Math.round(fallidas * 0.2) }, respuestaMs: 140 + Math.round(azar(semilla, 161, n) * 700), otroEquipo: false },
   }).onConflictDoNothing()
 

@@ -251,7 +251,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     } else {
       const desde = inicioDia(sumarDias(diaLocal(ahora, 'America/Santo_Domingo'), -(o.dias ?? 60)), 'America/Santo_Domingo')
       await importarHistoria(ctx, sistemaId, anotando(generar({
-        zona: 'America/Santo_Domingo',
+        zona: 'America/Santo_Domingo', latitud: 18.47, longitud: -69.93,
         strings: perfil.strings.map((s) => ({ kwp: s.wp / 1000, azimut: s.azimut, inclinacion: s.inclinacion })),
         bateriaKwh: perfil.almacenamientoKwh ?? 0, base: planta.casa.base * 2.2, rendimiento: casa.rendimiento, semilla: 1000 + planta.nombre.length,
       }, desde, ahora)))

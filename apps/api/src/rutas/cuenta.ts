@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { accesos, accesosUsados, alertas, avisosLeidos, sesiones, usuarios } from '../bd/esquema.ts'
+import { leToca } from '../alertas.ts'
 import { sistemasDe } from '../consultas/sistemas.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
@@ -80,9 +81,9 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
     async avisosLeidos({ ctx, u, entrada }) {
       const ids = [...new Set(entrada.ids)]
       const suyos = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
-      const filas = await ctx.bd.select({ id: alertas.id, sistemaId: alertas.sistemaId, veces: alertas.veces }).from(alertas).where(inArray(alertas.id, ids))
+      const filas = await ctx.bd.select({ id: alertas.id, sistemaId: alertas.sistemaId, codigo: alertas.codigo, veces: alertas.veces }).from(alertas).where(inArray(alertas.id, ids))
       // Uno ajeno o que no existe y no se marca ninguno.
-      if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId))) throw noExiste()
+      if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId) || !leToca(a, u.rol))) throw noExiste()
       const leido = ctx.ahora()
       await ctx.bd.insert(avisosLeidos).values(filas.map((a) => ({ usuarioId: u.id, alertaId: a.id, veces: a.veces, leido })))
         .onConflictDoUpdate({ target: [avisosLeidos.usuarioId, avisosLeidos.alertaId], set: { veces: sql`excluded.veces`, leido } })

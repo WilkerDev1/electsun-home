@@ -2,11 +2,11 @@
 import { and, asc, desc, eq, gte, inArray, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { cotizaciones, diarios, fotos, hallazgos, links, ultimos, visitas } from '../bd/esquema.ts'
-import { alertaApi, alertasActivas } from '../alertas.ts'
+import { alertaApi, alertasActivas, leToca, sinVer } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { propuesta } from '../dominio/acometida.ts'
 import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
-import { esperadoDia } from '../dominio/produccion.ts'
+import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, sumarDias } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
 import { conHora } from './agenda.ts'
@@ -24,17 +24,18 @@ import { hallazgoApi, resumenVisita } from './visitas.ts'
 
 type Link = typeof links.$inferSelect
 
-async function hoyDe(ctx: Ctx, s: Sistema, perfil: Perfil): Promise<Api.FichaSistema['hoy']> {
+async function hoyDe(ctx: Ctx, s: Sistema, perfil: Perfil, sinVer: string[]): Promise<Api.FichaSistema['hoy']> {
   const fecha = diaLocal(ctx.ahora(), s.zonaHoraria)
   await consolidar(ctx)
   await consolidarDia(ctx, s.id, fecha)
   const origen = await origenActual(ctx, s.id)
   const [d] = await ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.dia, fecha)))
   const fila = d?.origen === origen ? d : undefined
-  const { grupos } = panelesDe(s, perfil)
+  const paneles = panelesDe(s, perfil, sinVer)
   return {
     fecha, pvKwh: calculado(fila?.pv, 'sin_datos', 2), consumoKwh: calculado(fila?.carga, 'sin_datos', 2),
-    esperadoKwh: grupos.length ? estimado(esperadoDia(fecha, grupos), 'sin_potencia', 1) : falta('sin_potencia'),
+    esperadoKwh: paneles.grupos.length ? estimado(esperadoDia(fecha, paneles), 'sin_potencia', 1) : falta('sin_potencia'),
+    supuesto: supuestosDe(paneles.grupos),
   }
 }
 
@@ -105,7 +106,8 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
   const cruda = await lecturaDe(ctx, s.id)
   const lectura = cruda && lecturaPara(cruda, rol)
   const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
-  const activas = await alertasActivas(ctx, s.id)
+  const todas = await alertasActivas(ctx, s.id)
+  const activas = todas.filter((a) => leToca(a, rol))
   const momento = { s: sistema.situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
   const vence = await proximoMantenimiento(ctx, s.id)
   const inversor = perfil.equipos.find((e) => e.tipo === 'inversor')
@@ -124,7 +126,7 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
       lecturas: lecturasDe(e, perfil, lectura, rol),
       tecnica: tecnicaDe(e),
     })),
-    hoy: await hoyDe(ctx, s, perfil),
+    hoy: await hoyDe(ctx, s, perfil, sinVer(todas)),
     generador: generadorDe(link, lectura),
     // Lo anotado de un string que ya no está no se enseña.
     circuito: (s.circuito ?? []).filter((t) => t.stringId === null || perfil.strings.some((x) => x.id === t.stringId)),

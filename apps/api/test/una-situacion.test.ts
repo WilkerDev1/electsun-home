@@ -24,6 +24,8 @@ beforeEach(async () => {
   // Cada prueba, su día: lo de una no se agrupa con lo de la otra.
   e.reloj.t = local('2026-12-27', '09:00').getTime() + dia++ * 24 * 60 * MIN
   await vaciar(e, casa)
+  // Una lectura buena: el que nunca ha dado nada no es un string caído, es otro aviso.
+  await pasan(5, entradas(false))
 })
 let dia = 0
 afterAll(async () => { await l.cerrar(); await e.cerrar() })

@@ -8,7 +8,7 @@ import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
 import { cotizaciones, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, solicitudes, usuarios, visitas } from './bd/esquema.ts'
-import { abrirSinComunicacion, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
+import { abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
@@ -175,7 +175,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const dejar = ctx.vivo.escuchar(s.id, (a) => {
       if (res.raw.writableEnded) return
       if (a.event === 'lectura') enviar(a.event, lecturaPara(a.data, u.rol))
-      else if (a.event === 'alerta') enviar(a.event, u.rol === 'cliente' ? { ...a.data, tecnico: null } : a.data)
+      else if (a.event === 'alerta') { if (leToca(a.data, u.rol)) enviar(a.event, u.rol === 'cliente' ? { ...a.data, tecnico: null } : a.data) }
       else if (a.event === 'situacion') situar(a.data)
       else enviar(a.event, a.data)
     }, revisar)

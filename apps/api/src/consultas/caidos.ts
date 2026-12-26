@@ -1,6 +1,9 @@
 /** Las entradas de paneles que han dejado de dar corriente. Lo usan la regla que abre el aviso y la ficha que lo prueba. */
-import { muertas, corriente } from '../dominio/entradas.ts'
+import { and, eq, isNotNull, lt, sql } from 'drizzle-orm'
+import { diarios, sistemas } from '../bd/esquema.ts'
+import { corriente, CORRIENTE_VIVA, daAlgo, muertas, TENSION_VIVA } from '../dominio/entradas.ts'
 import type { Ctx } from '../contexto.ts'
+import { diaLocal, inicioDia } from '../dominio/tiempo.ts'
 import { cubosEntre, origenActual } from './historia.ts'
 
 const DIA = 86_400_000
@@ -33,4 +36,34 @@ export async function stringsCaidos(ctx: Ctx, sistemaId: string, mppts: number[]
     if (primero < desde) desde = primero
   }
   return caidas.length ? { mppts: caidas, desde, ts: ultimo.ts, medidas: ultimo.medidas as Record<string, number> } : null
+}
+
+/**
+ * Las entradas con strings anotados de las que no ha llegado nada desde la primera lectura, habiendo dado las demás: ni
+ * corriente ni la tensión de unos paneles. Mira todos los días guardados y los tramos recientes. Nulo: ninguna, o aún no
+ * se sabe (hace falta un día entero, o media hora de sol, en que otra sí diera).
+ */
+export async function nuncaVistas(ctx: Ctx, sistemaId: string, mppts: number[], ahora: Date): Promise<{ mppts: number[]; conTension: number[]; desde: Date } | null> {
+  if (mppts.length < 2) return null
+  const [s] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId))
+  const origen = await origenActual(ctx, sistemaId)
+  if (!s || !origen) return null
+  const maximo = (m: number, que: string) => sql`(${diarios.medidas} -> ${`pv.${m}.${que}`} ->> 2)::float`
+  const filas = await ctx.bd.select({
+    primero: sql<string | null>`min(${diarios.dia})::text`,
+    x: sql<Record<string, { a: number | null; v: number | null; n: number }>>`json_build_object(${sql.join(mppts.map((m) => {
+      const otras = sql.join(mppts.filter((o) => o !== m).map((o) => maximo(o, 'corriente')), sql`, `)
+      return sql`${String(m)}::text, json_build_object('a', max(${maximo(m, 'corriente')}), 'v', max(${maximo(m, 'tension')}), 'n', count(*) filter (where ${maximo(m, 'corriente')} is not null and greatest(${otras}) >= 2))`
+    }), sql`, `)})`,
+  }).from(diarios).where(and(eq(diarios.sistemaId, sistemaId), eq(diarios.origen, origen), isNotNull(diarios.medidas), lt(diarios.dia, diaLocal(ahora, s.zona))))
+  const { primero, x } = filas[0]!
+  const cerca = await delOrigen(ctx, sistemaId, new Date(ahora.getTime() - 3 * DIA), new Date(ahora.getTime() + 1))
+  const nunca = mppts.filter((m) => {
+    const d = x[m]!
+    if ((d.a ?? 0) >= CORRIENTE_VIVA || (d.v ?? 0) >= TENSION_VIVA || cerca.some((c) => daAlgo(c.medidas, m))) return false
+    return d.n >= 1 || cerca.filter((c) => corriente(c.medidas, m) !== null && mppts.some((o) => (corriente(c.medidas, o) ?? 0) >= 2)).length >= 6
+  })
+  if (!nunca.length || nunca.length === mppts.length) return null
+  const desde = primero ? inicioDia(primero, s.zona) : cerca[0]!.ts
+  return { mppts: nunca, conTension: nunca.filter((m) => x[m]!.v !== null || cerca.some((c) => typeof c.medidas[`pv.${m}.tension`] === 'number')), desde }
 }

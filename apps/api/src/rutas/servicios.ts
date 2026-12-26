@@ -10,7 +10,7 @@ import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
 import { numerar } from '../consultas/numerar.ts'
-import { alertaApi, alertasActivas } from '../alertas.ts'
+import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
 import type { Manejadores } from './tipos.ts'
 
@@ -217,10 +217,10 @@ export const serviciosRutas: Manejadores<
     let alerta
     if (entrada.alertaId) {
       ;[alerta] = await ctx.bd.select().from(alertas).where(and(eq(alertas.id, entrada.alertaId), eq(alertas.sistemaId, s.id)))
-      if (!alerta) throw new ErrorHttp(400, 'origen_ajeno', 'Esa alerta no es de este sistema.')
+      if (!alerta || !leToca(alerta, u.rol)) throw new ErrorHttp(400, 'origen_ajeno', 'Esa alerta no es de este sistema.')
     } else {
       alerta = (await alertasActivas(ctx, s.id))
-        .filter((a) => a.clase !== 'garantia' || entrada.tipo === 'garantia')
+        .filter((a) => leToca(a, u.rol) && (a.clase !== 'garantia' || entrada.tipo === 'garantia'))
         .sort((a, b) => GRAVEDAD[b.gravedad] - GRAVEDAD[a.gravedad])[0]
     }
     if (entrada.equipoId && !p.equipos.some((e) => e.id === entrada.equipoId)) throw new ErrorHttp(400, 'origen_ajeno', 'Ese equipo no es de este sistema.')

@@ -12,7 +12,7 @@ import type { Ctx } from '../contexto.ts'
 import { enElBreaker } from '../dominio/acometida.ts'
 import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
-import { entradasDe, type Entrada } from '../dominio/entradas.ts'
+import { entradasDe, GRUPO_SIN_VER, type Entrada } from '../dominio/entradas.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal, inicioDia } from '../dominio/tiempo.ts'
 import type { Perfil } from './equipos.ts'
@@ -115,11 +115,13 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
   // ── Los strings que no dan corriente: un caso por cada aviso que los nombra ─
   const deStrings = new Set<string>()
   const caidas = new Set<number>()
-  const conStrings = activas.filter((a) => a.strings?.length).sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])
+  const conStrings = activas.filter((a) => a.strings?.length && a.codigo !== GRUPO_SIN_VER).sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])
   // Solo para enseñar lo último que se pudo comparar: que haya caso lo decide el aviso.
   const comparado = conStrings.length ? await stringsCaidos(ctx, s.id, entradas.map((e) => e.mppt), ahora) : null
   const nombradas = (a: Alerta) => entradas.filter((e) => e.nombre.split(' y ').some((n) => a.strings!.includes(n)))
-  const sanas = entradas.filter((e) => !conStrings.some((a) => nombradas(a).includes(e)))
+  const grupo = activas.find((a) => a.codigo === GRUPO_SIN_VER)
+  const sinVer = grupo ? nombradas(grupo) : []
+  const sanas = entradas.filter((e) => !sinVer.includes(e) && !conStrings.some((a) => nombradas(a).includes(e)))
   for (const a of conStrings) {
     const sinCorriente = nombradas(a).filter((e) => !caidas.has(e.mppt))
     if (!sinCorriente.length) continue
@@ -143,6 +145,18 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       perdidaKwh: await perdidoPorStrings(ctx, s.id, sinCorriente, sanas, a.desde, ahora),
       antes: await antesDe(a.codigo, a.id, (x) => !!x.strings?.length),
       toca: ['continua'], medir: sinCorriente.flatMap(deString), llevar: llevar('falla_equipo'),
+    }))
+  }
+
+  // ── Un grupo anotado que nunca se ha visto: no es una falla del equipo, es algo que comprobar ─
+  if (grupo && sinVer.length) {
+    deStrings.add(grupo.id)
+    casos.push(caso({
+      clave: 'aviso_equipo', alertaId: grupo.id, gravedad: grupo.gravedad, titulo: alertaApi(grupo, u.rol, momento).titulo, desde: grupo.desde.toISOString(),
+      equipoId: sinVer[0]!.panelId, string: { mppt: sinVer[0]!.mppt, ids: sinVer.flatMap((e) => e.ids), nombre: sinVer.map((e) => e.nombre).join(', ') },
+      grupos: { paneles: entradas.reduce((t, e) => t + e.paneles, 0), anotados: entradas.length, vistos: entradas.length - sinVer.length },
+      pruebas: [...sinVer.flatMap((e) => [prueba(`pv.${e.mppt}.corriente`), prueba(`pv.${e.mppt}.tension`)]), ...sanas.slice(0, 6).map((e) => prueba(`pv.${e.mppt}.corriente`))],
+      toca: ['continua'], medir: sinVer.flatMap(deString), llevar: llevar('aviso_equipo'),
     }))
   }
 
@@ -208,8 +222,8 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
 
   // ── Produce menos de lo esperado: la misma cuenta que el componente de salud ──
   const produce = x.salud.componentes.find((c) => c.clave === 'produccion')?.puntaje
-  if (!deStrings.size && !casos.some((c) => c.clave === 'sin_comunicacion') && typeof produce === 'number' && produce < 75) {
-    const dias = await diasComparables(ctx, s, perfil, diaLocal(ahora, s.zonaHoraria))
+  if (!caidas.size && !casos.some((c) => c.clave === 'sin_comunicacion') && typeof produce === 'number' && produce < 75) {
+    const { dias } = await diasComparables(ctx, s, perfil, diaLocal(ahora, s.zonaHoraria))
     if (dias.length) {
       const real = dias.reduce((t, d) => t + d.real, 0), esperado = dias.reduce((t, d) => t + d.esperado, 0)
       const desde = inicioDia(dias[0]!.dia, s.zonaHoraria).toISOString()
@@ -240,7 +254,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
   return casos.sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad] || Number(b.clave === 'averiado') - Number(a.clave === 'averiado') || (b.desde ?? '').localeCompare(a.desde ?? ''))
 }
 
-/** Lo que han dado por panel las sanas (las iguales, si las hay), por los paneles de las caídas. */
+/** Lo que han dado por vatio instalado las sanas (las iguales, si las hay), por los vatios de las caídas: no todas llevan el mismo panel. */
 async function perdidoPorStrings(ctx: Ctx, sistemaId: string, caidas: Entrada[], sanas: Entrada[], desde: Date, ahora: Date): Promise<Api.Dato> {
   const potencia = (m: Medidas, e: Entrada) => {
     const p = m[`pv.${e.mppt}.potencia`], v = m[`pv.${e.mppt}.tension`], a = m[`pv.${e.mppt}.corriente`]
@@ -251,9 +265,9 @@ async function perdidoPorStrings(ctx: Ctx, sistemaId: string, caidas: Entrada[],
   for (const c of cubos) {
     for (const e of caidas) {
       const iguales = sanas.filter((o) => o.grupo === e.grupo)
-      const dadas = (iguales.length ? iguales : sanas).flatMap((o) => { const w = potencia(c.medidas, o); return w === null ? [] : [w / o.paneles] })
+      const dadas = (iguales.length ? iguales : sanas).filter((o) => o.wp).flatMap((o) => { const w = potencia(c.medidas, o); return w === null ? [] : [w / o.wp] })
       if (!dadas.length || (potencia(c.medidas, e) ?? 0) > 20) continue
-      wh += (dadas.reduce((a, b) => a + b, 0) / dadas.length) * e.paneles * (CUBO_MS / 3_600_000)
+      wh += (dadas.reduce((a, b) => a + b, 0) / dadas.length) * e.wp * (CUBO_MS / 3_600_000)
       n++
     }
   }

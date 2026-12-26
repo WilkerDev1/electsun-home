@@ -7,12 +7,12 @@ import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
 import { CUBO_MS, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { kwhDespejado, type Paneles } from '../dominio/modelo.ts'
-import { esperadoDia } from '../dominio/produccion.ts'
+import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
-import { episodiosDe } from '../alertas.ts'
-import { perfilDe, type Perfil } from './equipos.ts'
-import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasEntre, origenActual, rango, sinLuz } from './historia.ts'
+import { episodiosDe, sinVerDe } from '../alertas.ts'
+import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
+import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasEntre, diasLlenos, origenActual, rango, sinLuz } from './historia.ts'
 import { situacionDe } from './situacion.ts'
 import { lecturaDe } from './vivo.ts'
 
@@ -24,12 +24,8 @@ export const FACTOR_CO2 = {
   fuente: 'Ministerio de Energía y Minas de la República Dominicana, Actualización del factor de emisión de CO₂ del SENI (2019–2024), 2025',
 }
 
-export const panelesDe = (s: { latitud: number; longitud: number }, p: Perfil): Paneles => {
-  const grupos = p.strings.length
-    ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
-    : p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
-  return { grupos, kwp: p.potenciaKwp ?? 0, inversorKw: p.inversorKw, zona: { latitud: s.latitud, longitud: s.longitud } }
-}
+export const panelesDe = (s: { latitud: number; longitud: number }, p: Perfil, sinVer: string[]): Paneles =>
+  ({ grupos: gruposDe(p, sinVer), kwp: p.potenciaKwp ?? 0, inversorKw: p.inversorKw, zona: { latitud: s.latitud, longitud: s.longitud } })
 
 /** Los días de un periodo, ya sumados, hasta hoy. */
 async function periodoDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha: string | undefined) {
@@ -52,13 +48,19 @@ const delPunto = <T extends { dia: string }>(periodo: Api.Periodo, filas: T[], c
 export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: string): Promise<Api.Rendimiento> {
   const q = await periodoDe(ctx, s, periodo, fecha)
   const p = await perfilDe(ctx, s.id)
-  const paneles = panelesDe(s, p)
+  const paneles = panelesDe(s, p, await sinVerDe(ctx, s.id))
   const kwp = p.potenciaKwp
   const generacion = sumar(q.filas.map((f) => f.pv))
   // Contra lo normal y contra el cielo despejado solo se comparan días enteros: el de hoy va a medias.
-  const enteros = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
+  const completos = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
+  // Con la batería llena y sin poder entregar, los paneles se frenan: lo que dieron no dice lo que pueden dar.
+  const llenos = (await diasLlenos(ctx, [s.id], inicioDia(q.primero, q.zona), inicioDia(sumarDias(q.ultimo, 1), q.zona))).get(s.id) ?? new Set<string>()
+  const libres = completos.filter((f) => !llenos.has(f.dia))
+  // Los pocos que queden entre tantos llenos tampoco dicen nada: suelen haberse frenado a ratos.
+  const llena = libres.length < completos.length && libres.length < 4
+  const enteros = llena ? [] : libres, sinComparar: Api.Motivo = llena ? 'bateria_llena' : 'sin_historia'
   const real = sumar(enteros.map((f) => f.pv))
-  const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles.grupos))) : null
+  const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles))) : null
   const despejado = paneles.grupos.length ? sumar(enteros.map((f) => kwhDespejado(paneles, inicioDia(f.dia, q.zona).getTime()))) : null
 
   // La irradiación estimada solo de los días que el clima cubre enteros, y solo si cubre casi todos.
@@ -87,9 +89,11 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
     generacionKwh: medido(generacion),
     kwhPorKwp: sinPotencia ? falta('sin_potencia') : calculado(generacion === null ? null : generacion / kwp),
     horasSolPico: estimado(horasSol, conSol.length ? 'sin_clima' : 'sin_datos'),
-    frenteALoEsperado: sinPotencia ? falta('sin_potencia') : estimado(esperado ? real! / esperado : null, 'sin_historia'),
-    frenteADespejado: sinPotencia ? falta('sin_potencia') : estimado(despejado ? real! / despejado : null, 'sin_historia'),
+    frenteALoEsperado: sinPotencia ? falta('sin_potencia') : estimado(esperado ? real! / esperado : null, sinComparar),
+    frenteADespejado: sinPotencia ? falta('sin_potencia') : estimado(despejado ? real! / despejado : null, sinComparar),
     pico: pico && pico.w! > RUIDO_W ? { w: Math.round(pico.w!), ts: pico.ts.toISOString() } : null,
+    supuesto: supuestosDe(paneles.grupos),
+    diasLlenos: q.filas.filter((f) => llenos.has(f.dia)).length,
     record: record && record.pv! > 0 ? { fecha: record.dia, kwh: record.pv! } : null,
     puntos: puntosDe(periodo, q.primero, q.ultimo).map((clave) => {
       const suyas = delPunto(periodo, q.filas, clave)
@@ -99,7 +103,8 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
         fecha: clave,
         kwh: kwh === null ? null : redondo(kwh),
         kwhPorKwp: kwh === null || !kwp ? null : redondo(kwh / kwp),
-        esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles.grupos), 0)) : null,
+        diasLlenos: suyas.filter((f) => llenos.has(f.dia)).length,
+        esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles), 0)) : null,
       }
     }),
   }

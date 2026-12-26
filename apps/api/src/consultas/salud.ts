@@ -1,55 +1,46 @@
 /** La salud del sistema, calculada en un solo sitio. */
 import { and, asc, between, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, cubos, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
-import { episodiosDe } from '../alertas.ts'
+import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
+import { GRUPO_SIN_VER } from '../dominio/entradas.ts'
 import * as i from '../dominio/indice.ts'
-import { esperadoDia } from '../dominio/produccion.ts'
-import { aLas, diaLocal, horaDelDia, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
-import { cubosEntre, diasEntre, origenActual } from './historia.ts'
+import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
+import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
 import { duerme, situacionDe } from './situacion.ts'
 import { fraseDe } from '../dominio/situacion.ts'
-import { perfilDe, type Perfil } from './equipos.ts'
+import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
 
 type Sistema = typeof sistemas.$inferSelect
 
 /** Recién instalado no hay con qué puntuar: ni días de producción ni historia de fallas. */
 export const DIAS_PARA_SALUD = 7
 
-/** Días de los últimos 30 que sirven para juzgar la producción. */
+/** Los días de los últimos 30 que sirven para juzgar la producción, y cuántos no por tener la batería llena. */
 export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
   const desde = sumarDias(hoy, -30), hasta = sumarDias(hoy, -1)
-  const grupos = p.strings.length
-    ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
-    : p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
-  if (!grupos.length) return []
+  const paneles = { grupos: gruposDe(p, await sinVerDe(ctx, s.id)), zona: s }
+  if (!paneles.grupos.length) return { dias: [], llenos: 0, supuesto: [] }
   // Lo emulado no sirve para juzgar lo real.
   const origen = await origenActual(ctx, s.id)
   const filas = (await diasEntre(ctx, s.id, desde, hasta)).filter((d) => d.origen === origen && d.pv !== null && d.cobertura >= 0.8)
 
-  const excluidos = new Set<string>()
   const inicio = inicioDia(desde, s.zonaHoraria), fin = inicioDia(hoy, s.zonaHoraria)
-  if (p.conBateria) {
-    // Batería llena sin exportar: el inversor recorta los paneles y parecería una falla.
-    const recortes = new Map<string, number>()
-    // Solo lo que se mira: un mes de tramos con todas sus medidas pesa diez veces más.
-    const tramos = await ctx.bd.select({ ts: cubos.ts, soc: cubos.soc, red: cubos.red }).from(cubos)
-      .where(and(eq(cubos.sistemaId, s.id), gte(cubos.ts, inicio), lt(cubos.ts, fin))).orderBy(asc(cubos.ts))
-    for (const c of tramos) {
-      if ((c.soc ?? 0) < 99 || c.red === null || c.red < -50) continue
-      const h = horaDelDia(c.ts, s.zonaHoraria)
-      if (h < 10 || h >= 16) continue
-      const d = diaLocal(c.ts, s.zonaHoraria)
-      recortes.set(d, (recortes.get(d) ?? 0) + 1)
-    }
-    for (const [d, n] of recortes) if (n >= 24) excluidos.add(d)
-  } else {
+  let excluidos = new Set<string>()
+  // Batería llena sin poder entregar: el inversor frena los paneles y parecería una falla.
+  if (p.conBateria) excluidos = (await diasLlenos(ctx, [s.id], inicio, fin)).get(s.id) ?? excluidos
+  else {
     // Sin batería, un apagón largo detiene la producción.
     const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.asunto, 'apagon'), between(alertas.desde, inicio, fin)))
     for (const c of cortes.flatMap(episodiosDe)) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
   }
-  return filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, grupos) }))
+  return {
+    dias: filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, paneles) })),
+    llenos: p.conBateria ? filas.filter((d) => excluidos.has(d.dia)).length : 0,
+    supuesto: supuestosDe(paneles.grupos),
+  }
 }
 
 /** El resumen no puede decir «todo en orden» mientras la situación de ahora dice otra cosa. */
@@ -89,7 +80,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
   const activas = await ctx.bd.select().from(alertas).where(and(
     eq(alertas.sistemaId, s.id), lte(alertas.desde, momento), or(isNull(alertas.hasta), gt(alertas.hasta, momento))))
   // La calle, el internet y la poca carga no son averías del equipo.
-  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.clase !== 'red' && a.clase !== 'comunicacion' && a.asunto !== 'bateria_baja')
+  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.clase !== 'red' && a.clase !== 'comunicacion' && a.asunto !== 'bateria_baja' && a.codigo !== GRUPO_SIN_VER)
   const deEquipo = fallas.filter((a) => a.clase !== 'bateria')
   const peor = deEquipo.some((a) => a.gravedad === 'critica') ? 'critica' : deEquipo.length ? 'aviso' : null
 
@@ -102,7 +93,8 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
 
   const { ultima, vence } = await mantenimientoDe(ctx, s, momento)
 
-  const componentes = [i.produccion(await diasComparables(ctx, s, p, hoy)), i.equipos(hayDatos, peor)]
+  const comparables = await diasComparables(ctx, s, p, hoy)
+  const componentes = [i.produccion(comparables.dias, comparables.llenos, comparables.supuesto), i.equipos(hayDatos, peor)]
   if (p.conBateria) {
     const soh = u?.valores['bateria.soh']
     componentes.push(i.bateria(soh && momento.getTime() - soh[1] < 7 * 86_400_000 ? Number(soh[0]) : null, fallas.some((a) => a.clase === 'bateria')))

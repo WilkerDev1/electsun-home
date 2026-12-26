@@ -4,9 +4,10 @@ import type { Api, MsgEvento } from '@electsun/contratos'
 import { alertas, equipos, sistemas, strings, ultimos } from './bd/esquema.ts'
 import { porRehacer, type Ctx } from './contexto.ts'
 import { calleSegun, textoAlerta } from './dominio/situacion.ts'
-import { corriente, muertas } from './dominio/entradas.ts'
+import { corriente, daAlgo, entradasDe, GRUPO_SIN_VER, muertas, textoGrupos } from './dominio/entradas.ts'
 import { diaLocal } from './dominio/tiempo.ts'
-import { stringsCaidos } from './consultas/caidos.ts'
+import { nuncaVistas, stringsCaidos } from './consultas/caidos.ts'
+import { perfilDe } from './consultas/equipos.ts'
 import { momentoDe } from './consultas/situacion.ts'
 
 export type Alerta = typeof alertas.$inferSelect
@@ -43,6 +44,12 @@ export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
     desde: a.desde.toISOString(), hasta: a.hasta?.toISOString() ?? null,
   }
 }
+
+/** Los strings anotados de los que nunca ha llegado nada, según los avisos abiertos. */
+export const sinVer = (activas: Pick<Alerta, 'codigo' | 'hasta' | 'strings'>[]): string[] => activas.filter((a) => a.codigo === GRUPO_SIN_VER && !a.hasta).flatMap((a) => a.strings ?? [])
+export const sinVerDe = async (ctx: Ctx, sistemaId: string): Promise<string[]> => sinVer(await alertasActivas(ctx, sistemaId))
+/** Lo que está por confirmar no se le enseña al cliente. */
+export const leToca = (a: { codigo: string }, rol: Api.Rol): boolean => rol !== 'cliente' || a.codigo !== GRUPO_SIN_VER
 
 export const alertasActivas = (ctx: Ctx, sistemaId: string) =>
   ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), isNull(alertas.hasta))).orderBy(desc(alertas.desde))
@@ -143,7 +150,27 @@ async function stringsSinCorriente(ctx: Ctx, sistemaId: string, ts: Date): Promi
   const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   const cerca = Object.fromEntries(Object.entries(u?.v ?? {}).filter(([, [, t]]) => Math.abs(t - ts.getTime()) < 10 * 60_000).map(([k, [v]]) => [k, v]))
   const cadenas = await cadenasDe(ctx, sistemaId)
-  return nombresDe(cadenas, muertas(cerca, mpptsDe(cadenas)))
+  // Del que nunca se ha visto ya habla su propio aviso: el inversor no se queja de él.
+  const nunca = await sinVerDe(ctx, sistemaId)
+  return nombresDe(cadenas, muertas(cerca, mpptsDe(cadenas))).filter((n) => !nunca.includes(n))
+}
+
+/**
+ * Lo anotado frente a lo que se lee: un grupo de paneles del que no ha llegado nada desde el primer día no se ha caído, o no
+ * está conectado o no existe. Se cierra al corregir lo anotado o cuando aparece. Una entrada libre no es de nadie.
+ */
+export async function revisarGrupos(ctx: Ctx, sistemaId: string, ts = ctx.ahora()): Promise<void> {
+  const entradas = entradasDe(await perfilDe(ctx, sistemaId))
+  const x = await nuncaVistas(ctx, sistemaId, entradas.map((e) => e.mppt), ts)
+  if (!x) return cerrarAlerta(ctx, sistemaId, GRUPO_SIN_VER, ts)
+  const cadenas = await cadenasDe(ctx, sistemaId)
+  const dice = {
+    ...textoGrupos(entradas, x.mppts), strings: nombresDe(cadenas, x.mppts),
+    tecnico: x.mppts.map((m) => `Entrada ${m} con ${x.conTension.includes(m) ? '0 V y ' : ''}0 A`).join(' · '),
+  }
+  await abrirAlerta(ctx, sistemaId, { codigo: GRUPO_SIN_VER, clase: 'equipo', gravedad: 'aviso', asunto: 'aviso_equipo', accion: 'ninguna', ...dice }, x.desde)
+  // Si ya estaba abierto y lo anotado cambió, se pone al día.
+  await ctx.bd.update(alertas).set(dice).where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, GRUPO_SIN_VER), isNull(alertas.hasta)))
 }
 
 /**
@@ -157,6 +184,8 @@ async function vigilarStrings(ctx: Ctx, sistemaId: string, valores: Record<strin
   const mppts = mpptsDe(cadenas)
   const abiertas = (await alertasActivas(ctx, sistemaId)).filter((a) => a.strings?.length)
   const propia = abiertas.find((a) => a.codigo === STRING_CAIDO)
+  const grupo = abiertas.find((a) => a.codigo === GRUPO_SIN_VER)
+  if (grupo?.strings!.some((n) => !cadenas.some((c) => c.nombre === n && !daAlgo(valores, c.mppt)))) await revisarGrupos(ctx, sistemaId, ts)
   const vuelve = (nombre: string) => cadenas.some((c) => c.nombre === nombre && (corriente(valores, c.mppt) ?? 0) >= 0.5)
   // Uno que ya no está en la ficha, por cambiarle el nombre o quitarlo, tampoco lo sostiene.
   const siguen = propia?.strings!.filter((n) => cadenas.some((c) => c.nombre === n) && !vuelve(n)) ?? []
@@ -166,7 +195,10 @@ async function vigilarStrings(ctx: Ctx, sistemaId: string, valores: Record<strin
   const nuevas = muertas(valores, mppts).filter((m) => nombresDe(cadenas, [m]).some((n) => !dicho.has(n)))
   // Mirar la media hora de atrás cuesta: solo cuando hay algo que aún no dice ningún aviso.
   const caidos = nuevas.length ? await stringsCaidos(ctx, sistemaId, mppts, ts) : null
-  const todos = [...new Set([...siguen, ...nombresDe(cadenas, caidos?.mppts.filter((m) => nuevas.includes(m)) ?? [])])]
+  // El que nunca estuvo de pie no se ha caído: tiene su propio aviso.
+  const nunca = caidos ? (await nuncaVistas(ctx, sistemaId, mppts, ts))?.mppts ?? [] : []
+  if (nunca.length) await revisarGrupos(ctx, sistemaId, ts)
+  const todos = [...new Set([...siguen, ...nombresDe(cadenas, caidos?.mppts.filter((m) => nuevas.includes(m) && !nunca.includes(m)) ?? [])])]
   if (!todos.length || (propia && iguales(todos, propia.strings))) return
   let desde = propia?.desde ?? caidos!.desde
   if (!propia) {

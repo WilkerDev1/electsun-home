@@ -88,7 +88,7 @@ describe('I1: la inyección tiene salud', () => {
   it('un mes de sol completo, sin datos de noche, da puntaje de producción', async () => {
     await vaciar(e, inyeccion)
     e.reloj.t = local('2026-12-26', '12:00').getTime()
-    const deDia = [...generar({ zona: 'America/Santo_Domingo', strings: [{ kwp: 6, azimut: 180, inclinacion: 15 }], bateriaKwh: 0, base: 600, rendimiento: 0.95, semilla: 7 },
+    const deDia = [...generar({ zona: 'America/Santo_Domingo', latitud: 18.47, longitud: -69.93, strings: [{ kwp: 6, azimut: 180, inclinacion: 15 }], bateriaKwh: 0, base: 600, rendimiento: 0.95, semilla: 7 },
       local('2026-11-26', '00:00'), local('2026-12-26', '00:00'))].filter((p) => {
       const h = (Date.parse(p.ts) / 3_600_000 - 4) % 24
       return h >= 7 && h < 18

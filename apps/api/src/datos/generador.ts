@@ -8,6 +8,8 @@ import { horaDelDia, diaLocal } from '../dominio/tiempo.ts'
 
 export interface Casa {
   zona: string
+  latitud: number
+  longitud: number
   strings: { kwp: number; azimut: number | null; inclinacion: number | null }[]
   bateriaKwh: number
   /** Consumo de fondo, W. */
@@ -36,7 +38,7 @@ export function* generar(casa: Casa, desde: Date, hasta: Date) {
       hoy = { pv: 0, carga: 0, importada: 0, exportada: 0, cargaBateria: 0, descargaBateria: 0 }
     }
     const h = horaDelDia(ts, casa.zona)
-    const pico = (esperadoDia(d, casa.strings) * 1000) / HORAS_SOL
+    const pico = (esperadoDia(d, { grupos: casa.strings, zona: casa }) * 1000) / HORAS_SOL
     const pv = Math.round(pico * campana(h) * casa.rendimiento * nubes * (0.92 + dado() * 0.16))
     const carga = Math.round(casa.base * (1 + (h > 18 && h < 23 ? 3 : h > 12 && h < 16 ? 1.6 : h < 6 ? 1.2 : 0.4)) * (0.85 + dado() * 0.3))
     let bateria = 0

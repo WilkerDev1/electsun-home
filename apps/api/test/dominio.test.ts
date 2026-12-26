@@ -5,7 +5,7 @@ import { deContadorDiario, deContadorTotal, origenDe, resumirDia, sumarTotales, 
 import * as i from '../src/dominio/indice.ts'
 import { saludVisita, type StringMedido } from '../src/dominio/salud-visita.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../src/dominio/tiempo.ts'
-import { esperadoDia, factorOrientacion } from '../src/dominio/produccion.ts'
+import { esperadoDia, factorPlano, supuestosDe } from '../src/dominio/produccion.ts'
 import { esMala, PLANTILLA } from '@electsun/contratos/visita'
 import { equipo } from '@electsun/catalogo'
 import { enlaceWhatsapp } from '../src/whatsapp.ts'
@@ -37,6 +37,11 @@ describe('índice de salud', () => {
     expect(i.produccion(dias(30, 0.7)).puntaje).toBe(50)
     expect(i.produccion(dias(30, 0.4)).puntaje).toBe(0)
     expect(i.produccion(dias(19, 1)).puntaje).toBeNull()
+    expect(i.produccion(dias(19, 1)).explicacion).toContain('19 de 20')
+  })
+  it('producción: con la batería llena casi a diario no hay puntaje, y dice por qué', () => {
+    expect(i.produccion(dias(6, 0.6), 24)).toMatchObject({ puntaje: null, explicacion: expect.stringContaining('batería se llena') })
+    expect(i.produccion(dias(22, 0.95), 8).puntaje).toBe(100)
   })
   it('equipos, batería y mantenimiento', () => {
     expect([i.equipos(true, null), i.equipos(true, 'aviso'), i.equipos(true, 'critica'), i.equipos(false, null)].map((c) => c.puntaje)).toEqual([100, 60, 0, null])
@@ -128,11 +133,41 @@ describe('días en la zona del sistema', () => {
 })
 
 describe('producción esperada y compatibilidad', () => {
-  it('usa el mes y castiga la mala orientación', () => {
-    const g = [{ kwp: 10, azimut: 180, inclinacion: 18 }]
-    expect(esperadoDia('2026-04-15', g)).toBeGreaterThan(esperadoDia('2026-12-15', g))
-    expect(factorOrientacion(0, 30)).toBeLessThan(factorOrientacion(180, 18))
-    expect(factorOrientacion(null, null)).toBe(1)
+  /*
+   * Referencias públicas, consultadas el 26-12-2026 para un punto genérico de Santo Domingo (18,47 N; 69,93 O). kWh/m²·día, de
+   * enero a diciembre. PVGIS estaba fuera de servicio.
+   *  · PVWatts v8.5 (NREL, NSRDB PSM V3 TMY 2020), `solrad_monthly` con cada inclinación y azimut. Es otro modelo (Perez) y
+   *    otro clima: se compara cuánto cambia al inclinar, no el valor.
+   *  · NASA POWER, climatología 2001–2025: SI_TILTED_AVG_LATITUDE entre SI_TILTED_AVG_HORIZONTAL.
+   */
+  const SUELO = [4.676, 5.296, 6.366, 6.574, 6.273, 6.114, 6.086, 5.638, 5.586, 5.084, 4.572, 4.396]
+  const PVWATTS: [number, number, number[]][] = [
+    [15, 180, [5.588, 5.993, 6.747, 6.523, 5.968, 5.701, 5.754, 5.530, 5.749, 5.588, 5.344, 5.352]],
+    [15, 90, [4.654, 5.256, 6.158, 6.522, 6.055, 6.004, 6.056, 5.702, 5.537, 5.043, 4.619, 4.443]],
+    [15, 270, [4.559, 5.170, 6.367, 6.371, 6.250, 5.998, 5.882, 5.347, 5.415, 4.947, 4.402, 4.246]],
+    [15, 0, [3.578, 4.372, 5.706, 6.337, 6.306, 6.260, 6.168, 5.504, 5.196, 4.367, 3.615, 3.268]],
+    [30, 180, [6.167, 6.341, 6.734, 6.097, 5.349, 5.002, 5.111, 5.119, 5.595, 5.770, 5.805, 5.990]],
+  ]
+  it.each(PVWATTS)('a %i° mirando a %i°, lo que cambia frente al suelo es lo de PVWatts', (inclinacion, azimut, poa) => {
+    const mio = poa.map((_, m) => factorPlano(m + 1, 18.47, azimut, inclinacion)), suyo = poa.map((x, m) => x / SUELO[m]!)
+    for (const [m, f] of mio.entries()) expect(Math.abs(f / suyo[m]! - 1), `mes ${m + 1}: ${f.toFixed(3)} y ${suyo[m]!.toFixed(3)}`).toBeLessThan(0.07)
+    expect(Math.abs(mio.reduce((a, b) => a + b) / suyo.reduce((a, b) => a + b) - 1)).toBeLessThan(0.04)
+  })
+  it('y con la inclinación de la latitud, lo de NASA POWER', () => {
+    const suelo = [4.4923, 5.2322, 5.7262, 5.8658, 5.5769, 5.4725, 5.5582, 5.3969, 5.2853, 4.7825, 4.4537, 4.3054]
+    const inclinado = [5.2392, 5.802, 5.9482, 5.7358, 5.2438, 5.069, 5.1926, 5.2066, 5.3522, 5.1346, 5.1038, 5.1096]
+    for (const [m, x] of inclinado.entries()) expect(Math.abs(factorPlano(m + 1, 18.47, 180, 18.47) / (x / suelo[m]!) - 1)).toBeLessThan(0.02)
+  })
+  it('cada grupo pone lo suyo; sin inclinación se supone horizontal y se dice', () => {
+    const zona = { latitud: 18.47, longitud: -69.93 }
+    const sur = { kwp: 3.3, azimut: 180, inclinacion: 10 }, este = { kwp: 3.57, azimut: 90, inclinacion: 20 }, llano = { kwp: 2, azimut: null, inclinacion: null }
+    const de = (...grupos: { kwp: number; azimut: number | null; inclinacion: number | null }[]) => esperadoDia('2026-12-15', { grupos, zona })
+    expect(de(sur, este)).toBeCloseTo(de(sur) + de(este), 8)
+    expect(de(sur) / 3.3).toBeGreaterThan(de(este) / 3.57)
+    expect(de(llano)).toBeCloseTo(2 * 4.4 * 0.77, 8)
+    expect(supuestosDe([sur, este])).toEqual([])
+    expect(supuestosDe([sur, llano])).toEqual(['inclinacion'])
+    expect(supuestosDe([{ ...sur, azimut: null }])).toEqual(['orientacion'])
   })
   const inversor = equipo('eq-inv-luxpower-sna-us-6k')!, panel = equipo('eq-mod-cs-590')!
   it('avisa de Voc en frío, rango MPPT, DC/AC y strings por MPPT', () => {

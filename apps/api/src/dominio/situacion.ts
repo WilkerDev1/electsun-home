@@ -4,6 +4,7 @@
  */
 import { Api } from '@electsun/contratos'
 import { irradianciaClara, posicionSol } from '@electsun/sol'
+import { GRUPO_SIN_VER } from './entradas.ts'
 import { aLas, diaLocal, fechaCorta, sumarDias } from './tiempo.ts'
 
 /** Por debajo de esto no hay luz de la calle. */
@@ -117,7 +118,9 @@ const AVISOS: Partial<Record<Api.Asunto, (a: AlertaViva, v: Voz) => string>> = {
 }
 const PRIORIDAD: Api.Asunto[] = ['voltaje_calle', 'falla_equipo', 'inversor_caliente', 'bateria_caliente', 'bateria_sin_lectura', 'aviso_equipo', 'sin_conexion']
 
-export function situacion(e: Entrada): Api.Situacion {
+export function situacion(dada: Entrada): Api.Situacion {
+  // Un grupo que nunca se ha visto puede ser solo un dato mal anotado: no cambia lo que se dice del sistema.
+  const e: Entrada = { ...dada, alertas: dada.alertas.filter((a) => a.codigo !== GRUPO_SIN_VER) }
   const l = e.lectura && !e.lectura.antigua ? e.lectura : null
   const n = (k: string): number | null => (l && typeof l.valores[k] === 'number' ? (l.valores[k] as number) : null)
   const pv = n('pv.potencia'), carga = n('carga.potencia'), red = n('red.potencia'), bat = n('bateria.potencia'), soc = n('bateria.soc')
@@ -258,6 +261,8 @@ export function textoAlerta(
   const min = ahora?.s.autonomiaMin ?? null
   const hasta = ahora && min !== null && min > 0 && min <= LEJOS_MIN ? `${campo ? 'Alcanza' : 'Te alcanza'} hasta ${aLas(new Date(Math.round((ahora.momento.getTime() + min * 60_000) / 600_000) * 600_000), ahora.zona)}.` : ''
   const la = a.clase === 'bateria' ? 'la' : 'lo'
+  // Lleva escrito lo suyo: cuántos paneles hay anotados y cuántos grupos se ven.
+  if (a.codigo === GRUPO_SIN_VER) return null
   const caidos = porStrings(a, campo)
   if (caidos) return t(caidos, y('Los demás sí producen.', 'Escríbenos y lo revisamos.'), 'contactar')
   if (a.codigo === 'equipo.distinto') {

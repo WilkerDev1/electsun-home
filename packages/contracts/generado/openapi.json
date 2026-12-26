@@ -7293,6 +7293,7 @@
                                             "sin_clima",
                                             "sin_potencia",
                                             "sin_bateria",
+                                            "bateria_llena",
                                             "sin_capacidad",
                                             "sin_tarifa",
                                             "sin_costo",
@@ -7575,6 +7576,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -7633,6 +7635,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -7691,6 +7694,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -7709,6 +7713,16 @@
                               "additionalProperties": false
                             }
                           ]
+                        },
+                        "supuesto": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "inclinacion",
+                              "orientacion"
+                            ]
+                          }
                         }
                       },
                       "required": [
@@ -7763,6 +7777,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -7821,6 +7836,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -8247,6 +8263,32 @@
                               }
                             ]
                           },
+                          "grupos": {
+                            "type": "object",
+                            "properties": {
+                              "paneles": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "anotados": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "vistos": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "paneles",
+                              "anotados",
+                              "vistos"
+                            ],
+                            "additionalProperties": false
+                          },
                           "pruebas": {
                             "type": "array",
                             "items": {
@@ -8303,6 +8345,7 @@
                                             "sin_clima",
                                             "sin_potencia",
                                             "sin_bateria",
+                                            "bateria_llena",
                                             "sin_capacidad",
                                             "sin_tarifa",
                                             "sin_costo",
@@ -8453,6 +8496,7 @@
                                           "sin_clima",
                                           "sin_potencia",
                                           "sin_bateria",
+                                          "bateria_llena",
                                           "sin_capacidad",
                                           "sin_tarifa",
                                           "sin_costo",
@@ -9269,6 +9313,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -9330,6 +9375,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -9494,6 +9540,21 @@
                                     }
                                   ]
                                 },
+                                "via": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "bluetooth",
+                                        "rs485",
+                                        "red"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "puerto": {
                                   "type": [
                                     "string",
@@ -9613,6 +9674,7 @@
                                                     "sin_clima",
                                                     "sin_potencia",
                                                     "sin_bateria",
+                                                    "bateria_llena",
                                                     "sin_capacidad",
                                                     "sin_tarifa",
                                                     "sin_costo",
@@ -11065,6 +11127,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -13958,6 +14021,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -39437,6 +39501,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -39495,6 +39560,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -39553,6 +39619,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -39611,6 +39678,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -39734,6 +39802,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -39823,6 +39892,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -39900,6 +39970,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -40127,6 +40198,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -40185,6 +40257,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -40243,6 +40316,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -40261,6 +40335,21 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "supuesto": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "inclinacion",
+                          "orientacion"
+                        ]
+                      }
+                    },
+                    "diasLlenos": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "frenteALoEsperado": {
                       "anyOf": [
@@ -40301,6 +40390,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -40359,6 +40449,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -40455,6 +40546,11 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "diasLlenos": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -40688,6 +40784,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -40746,6 +40843,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -40804,6 +40902,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -40862,6 +40961,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -40920,6 +41020,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -40978,6 +41079,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41036,6 +41138,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41096,6 +41199,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -41206,6 +41310,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41264,6 +41369,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41322,6 +41428,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41380,6 +41487,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41438,6 +41546,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41496,6 +41605,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41554,6 +41664,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41614,6 +41725,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -41697,6 +41809,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41755,6 +41868,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41813,6 +41927,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -41911,6 +42026,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -41969,6 +42085,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -42027,6 +42144,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -42085,6 +42203,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -42145,6 +42264,7 @@
                                           "sin_clima",
                                           "sin_potencia",
                                           "sin_bateria",
+                                          "bateria_llena",
                                           "sin_capacidad",
                                           "sin_tarifa",
                                           "sin_costo",
@@ -42225,6 +42345,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42283,6 +42404,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42353,6 +42475,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42411,6 +42534,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42469,6 +42593,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42527,6 +42652,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42582,6 +42708,7 @@
                                         "sin_clima",
                                         "sin_potencia",
                                         "sin_bateria",
+                                        "bateria_llena",
                                         "sin_capacidad",
                                         "sin_tarifa",
                                         "sin_costo",
@@ -42853,6 +42980,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -42924,6 +43052,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -42982,6 +43111,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43040,6 +43170,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43098,6 +43229,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43156,6 +43288,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43214,6 +43347,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43272,6 +43406,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43330,6 +43465,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43388,6 +43524,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43446,6 +43583,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43504,6 +43642,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43563,6 +43702,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43642,6 +43782,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43700,6 +43841,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43758,6 +43900,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -43816,6 +43959,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -44070,6 +44214,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44128,6 +44273,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44186,6 +44332,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44283,6 +44430,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44341,6 +44489,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44399,6 +44548,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44457,6 +44607,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -44515,6 +44666,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -45007,6 +45159,7 @@
                                   "sin_clima",
                                   "sin_potencia",
                                   "sin_bateria",
+                                  "bateria_llena",
                                   "sin_capacidad",
                                   "sin_tarifa",
                                   "sin_costo",
@@ -45242,6 +45395,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -45300,6 +45454,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -45358,6 +45513,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -45416,6 +45572,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -45474,6 +45631,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -45532,6 +45690,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -45590,6 +45749,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -46007,6 +46167,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -46065,6 +46226,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -46123,6 +46285,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -46181,6 +46344,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -46239,6 +46403,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -46257,6 +46422,16 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "supuesto": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "inclinacion",
+                                "orientacion"
+                              ]
+                            }
                           },
                           "chispa": {
                             "type": "array",
@@ -48191,6 +48366,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -48249,6 +48425,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -48319,6 +48496,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -48377,6 +48555,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -48435,6 +48614,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -48493,6 +48673,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -48548,6 +48729,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -49004,6 +49186,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -49062,6 +49245,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -49120,6 +49304,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -49178,6 +49363,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -49236,6 +49422,7 @@
                                       "sin_clima",
                                       "sin_potencia",
                                       "sin_bateria",
+                                      "bateria_llena",
                                       "sin_capacidad",
                                       "sin_tarifa",
                                       "sin_costo",
@@ -49254,6 +49441,16 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "supuesto": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "inclinacion",
+                                "orientacion"
+                              ]
+                            }
                           },
                           "chispa": {
                             "type": "array",
@@ -53057,6 +53254,7 @@
                                 "sin_clima",
                                 "sin_potencia",
                                 "sin_bateria",
+                                "bateria_llena",
                                 "sin_capacidad",
                                 "sin_tarifa",
                                 "sin_costo",
@@ -53118,6 +53316,7 @@
                                     "sin_clima",
                                     "sin_potencia",
                                     "sin_bateria",
+                                    "bateria_llena",
                                     "sin_capacidad",
                                     "sin_tarifa",
                                     "sin_costo",
@@ -53282,6 +53481,21 @@
                                 }
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "puerto": {
                               "type": [
                                 "string",
@@ -53401,6 +53615,7 @@
                                                 "sin_clima",
                                                 "sin_potencia",
                                                 "sin_bateria",
+                                                "bateria_llena",
                                                 "sin_capacidad",
                                                 "sin_tarifa",
                                                 "sin_costo",

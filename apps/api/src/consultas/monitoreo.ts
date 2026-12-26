@@ -36,6 +36,7 @@ export function diagnosticoDe(l: typeof links.$inferSelect): Api.DiagnosticoMoni
   const ya = l.enLinea ? x : null
   return {
     fase: ya?.fase ?? null,
+    via: x?.via ?? null,
     puerto: x?.adaptador?.puerto ?? null,
     chip: x?.adaptador?.chip ?? null,
     baudios: e?.puerto?.baudios ?? null,

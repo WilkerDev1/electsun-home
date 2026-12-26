@@ -4,7 +4,7 @@ import type { Api } from '@electsun/contratos'
 import { cuandoFue } from './agenda.ts'
 import { campos, esMala } from '@electsun/contratos/visita'
 import { alertas, cotizaciones, cubos, fotos, hallazgos, linkCortes, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
-import { alertaApi, episodiosDe } from '../alertas.ts'
+import { alertaApi, episodiosDe, leToca } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { momentoDe } from './situacion.ts'
@@ -90,6 +90,7 @@ export async function historial(
     const avisos = await ctx.bd.select().from(alertas).where(eq(alertas.sistemaId, s.id))
     const momento = await momentoDe(ctx, s.id)
     for (const a of avisos) {
+      if (!leToca(a, rol)) continue
       if (a.asunto === 'apagon') {
         if (!quiere('apagon')) continue
         for (const e of episodiosDe(a)) {

@@ -186,6 +186,7 @@ export class Agente {
       fase: this.#fase, ritmoS: this.#cadaS, arrancado: this.#arrancado, otroEquipo: this.#otroEquipo,
       lecturas: { buenas: v.buenas, fallidas: v.mudas - this.#ruidosas, ilegibles: this.#ruidosas + v.mezcladas },
       ...(this.#ultima && { respuestaMs: Math.round(this.#ultima.ms) }),
+      via: this.#ble ? 'bluetooth' : this.#o.destino && esDeRed(this.#o.destino) ? 'red' : 'rs485',
       ...(puerto && { adaptador: { puerto, chip: adaptadores().find((a) => a.ruta === puerto)?.chip ?? null } }),
     }
   }

@@ -7,7 +7,7 @@
  */
 import { z } from 'zod'
 import { Acometida, Alerta, Cotizacion, Foto, Gravedad, Hallazgo, ItemLlevar, Lectura, Salud, Sistema, Situacion, VisitaResumen } from './api.ts'
-import { Dato, FichaMonitoreo, LecturaEquipo } from './analisis.ts'
+import { Dato, FichaMonitoreo, LecturaEquipo, Supuesto } from './analisis.ts'
 import { Origen } from './mensajes.ts'
 
 const id = z.uuid()
@@ -86,6 +86,8 @@ export const Caso = z.strictObject({
   equipoId: id.nullable(),
   /** La entrada del inversor afectada, con los strings que cuelgan de ella. */
   string: z.strictObject({ mppt: z.int(), ids: z.array(id), nombre: z.string() }).nullable(),
+  /** Lo anotado frente a lo que se lee, si de algún grupo de paneles no ha llegado nada nunca. Solo para técnicos y administradores. */
+  grupos: z.strictObject({ paneles: z.int(), anotados: z.int(), vistos: z.int() }).optional(),
   pruebas: z.array(Prueba),
   /** Lo que conviene dibujar: se pide en `/series`. */
   grafica: z.strictObject({ claves: z.array(z.string()), desde: ts }).nullable(),
@@ -148,7 +150,7 @@ export const FichaSistema = z.strictObject({
     /** Nulo: ni panel, ni inversor, ni batería. */
     tecnica: Tecnica.nullable(),
   })),
-  hoy: z.strictObject({ fecha: dia, pvKwh: Dato, consumoKwh: Dato, /** Un día normal de esta época. */ esperadoKwh: Dato }),
+  hoy: z.strictObject({ fecha: dia, pvKwh: Dato, consumoKwh: Dato, /** Un día normal de esta época. */ esperadoKwh: Dato, /** Lo supuesto en él. */ supuesto: z.array(Supuesto).optional() }),
   /** Nulo: el inversor de este sistema no lee generador. */
   generador: z.strictObject({ potenciaW: Dato, tensionV: Dato }).nullable(),
   circuito: z.array(TramoAnotado),

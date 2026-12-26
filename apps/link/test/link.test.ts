@@ -122,7 +122,7 @@ describe('Link contra un broker real y un inversor por pty', () => {
     agente.arrancar()
     await hasta(() => b.de('estado').some((x) => x.fase === 'leyendo' && x.lecturas.buenas >= 1))
     const ultimo = () => b.de('estado').filter((x) => x.enLinea).at(-1)!
-    expect(ultimo()).toMatchObject({ firmware: expect.any(String), red: 'wifi', senal: -61, ritmoS: 5, otroEquipo: false, adaptador: { puerto: join(dir, 'tty') }, lecturas: { fallidas: 0, ilegibles: 0 } })
+    expect(ultimo()).toMatchObject({ firmware: expect.any(String), red: 'wifi', senal: -61, ritmoS: 5, otroEquipo: false, via: 'rs485', adaptador: { puerto: join(dir, 'tty') }, lecturas: { fallidas: 0, ilegibles: 0 } })
     expect(ultimo().respuestaMs).toBeGreaterThanOrEqual(0)
     const id = randomUUID()
     await b.ordenar(linkId, { id, orden: 'ritmo', segundos: 2 })

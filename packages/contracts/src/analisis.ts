@@ -7,7 +7,7 @@
  */
 import { z } from 'zod'
 import { Alerta, Asunto, Cuota, Escena, EquipoInstalado, ItemLlevar, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
-import { FaseLink, Origen } from './mensajes.ts'
+import { FaseLink, Origen, ViaInversor } from './mensajes.ts'
 
 const id = z.uuid()
 const ts = z.iso.datetime()
@@ -28,6 +28,8 @@ export const Motivo = z.enum([
   /** No se sabe la potencia instalada. */
   'sin_potencia',
   'sin_bateria',
+  /** Llena y sin adónde mandar lo que sobra: los paneles se frenan y lo producido no dice lo que pueden dar. */
+  'bateria_llena',
   'sin_capacidad',
   'sin_tarifa',
   /** No se anotó lo que costó la instalación. */
@@ -42,6 +44,8 @@ export const Motivo = z.enum([
   'incompleto',
   'sin_permiso',
 ])
+/** Lo que falta anotar de los paneles y se supone al calcular lo esperado: horizontales, o mirando al sur. */
+export const Supuesto = z.enum(['inclinacion', 'orientacion'])
 /** `medido`: lo contó un equipo. `calculado`: cuentas con lo medido. `estimado`: depende de un modelo o de un supuesto. */
 export const Dato = z.union([
   z.strictObject({ valor: z.number(), tipo: z.enum(['medido', 'calculado', 'estimado']) }),
@@ -158,6 +162,8 @@ export const PuntoRendimiento = z.strictObject({
   kwhPorKwp: numero,
   /** Lo que da un día normal de esa época: la línea de objetivo. */
   esperadoKwh: numero,
+  /** Días con la batería llena y sin adónde mandar lo que sobra: ahí producir menos no es una falla. */
+  diasLlenos: z.int().min(0).optional(),
 })
 export const Rendimiento = z.strictObject({
   periodo: Periodo,
@@ -171,6 +177,10 @@ export const Rendimiento = z.strictObject({
   kwhPorKwp: Dato,
   /** Horas de sol pico: kWh/m² estimados en horizontal con el clima de esos días. */
   horasSolPico: Dato,
+  /** Lo supuesto en lo esperado, en el periodo entero. Vacío: todo está anotado. */
+  supuesto: z.array(Supuesto).optional(),
+  /** Los días que no entran en `frenteALoEsperado` ni en `frenteADespejado` por tener la batería llena. */
+  diasLlenos: z.int().min(0).optional(),
   /** Producido entre lo normal de la época. */
   frenteALoEsperado: Dato,
   /** Producido entre lo que habría dado sin una sola nube. */
@@ -321,6 +331,8 @@ export const AjusteMonitoreo = z.strictObject({
 /** Lo que mira quien va a arreglarlo. Cada dato es lo último que dijo el Link; nulo es que no lo dijo. */
 export const DiagnosticoMonitoreo = z.strictObject({
   fase: FaseLink.nullable(),
+  /** Nulo: un Link anterior, que no lo dice. No se deduce del puerto. */
+  via: ViaInversor.nullable().optional(),
   /** El puerto del adaptador y su chip. */
   puerto: z.string().nullable(),
   chip: z.string().nullable(),
@@ -462,6 +474,8 @@ export const SistemaFlota = z.strictObject({
   hoyKwh: Dato,
   /** Últimos 7 días completos frente a lo normal de la época. */
   rendimiento: Dato,
+  /** Lo supuesto en lo esperado de `rendimiento` y de `dia`. */
+  supuesto: z.array(Supuesto).optional(),
   /** Potencia solar media de cada una de las últimas 24 horas, la última al final. */
   chispa: z.array(numero),
   ultimaLectura: ts.nullable(),
@@ -552,6 +566,7 @@ export const Flota = z.strictObject({
 
 type S<T extends z.ZodType> = z.infer<T>
 export type Motivo = S<typeof Motivo>
+export type Supuesto = S<typeof Supuesto>
 export type Dato = S<typeof Dato>
 export type Condicion = S<typeof Condicion>
 export type FuenteDeClima = S<typeof FuenteDeClima>

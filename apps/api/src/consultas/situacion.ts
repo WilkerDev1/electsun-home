@@ -4,9 +4,9 @@ import type { Api } from '@electsun/contratos'
 import { posicionSol } from '@electsun/sol'
 import { links, sistemas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import { alertasActivas, type Momento } from '../alertas.ts'
+import { alertasActivas, sinVer, type Momento } from '../alertas.ts'
 import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
-import { perfilDe, type Perfil } from './equipos.ts'
+import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
 import { lecturaDe, perfilDeRegistros } from './vivo.ts'
 
 type Sistema = typeof sistemas.$inferSelect
@@ -40,9 +40,6 @@ export function armarSituacion(
   ctx: Ctx, s: Sistema, p: Perfil, link: typeof links.$inferSelect | undefined, l: Api.Lectura | null, activas: Awaited<ReturnType<typeof alertasActivas>>,
 ): Api.Situacion {
   const soh = l?.valores['bateria.soh'], apagado = l?.valores['config.bateria.socApagado']
-  const grupos = p.strings.length
-    ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
-    : [{ kwp: p.potenciaKwp ?? 0, azimut: null, inclinacion: null }]
   return situacion({
     tipo: s.tipo, escena: s.escena, zona: s.zonaHoraria, ahora: ctx.ahora(),
     bateria: p.conBateria ? { kwh: p.almacenamientoKwh, soh: typeof soh === 'number' ? soh : null } : null,
@@ -51,7 +48,7 @@ export function armarSituacion(
     dormido: duerme(ctx, s, link, p.conBateria),
     alertas: activas,
     averiado: !!s.averia,
-    cielo: { latitud: s.latitud, longitud: s.longitud, paneles: grupos, inversorKw: p.inversorKw },
+    cielo: { latitud: s.latitud, longitud: s.longitud, paneles: gruposDe(p, sinVer(activas)), inversorKw: p.inversorKw },
     socBajo: ctx.config.socBajo,
     // Donde el equipo diga que corta, manda lo suyo.
     socMinimo: typeof apagado === 'number' && apagado >= 5 && apagado <= 50 ? apagado : ctx.config.socMinimo,

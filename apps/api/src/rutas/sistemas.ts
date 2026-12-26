@@ -3,7 +3,7 @@ import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { accesos, alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, visitas, type GarantiaGuardada } from '../bd/esquema.ts'
-import { alertaApi, cerrarAlerta } from '../alertas.ts'
+import { alertaApi, cerrarAlerta, leToca, revisarGrupos } from '../alertas.ts'
 import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consultas/agenda.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { cifrar, huella } from '../claves.ts'
@@ -228,7 +228,10 @@ export const sistemasRutas: Manejadores<
       return cadenas ? editarStrings(enTx, s, cadenas) : []
     })
     const [nuevo] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, s.id))
-    if (cadenas) await calcularSalud(ctx, nuevo!)
+    if (cadenas) {
+      await revisarGrupos(ctx, s.id)
+      await calcularSalud(ctx, nuevo!)
+    }
     await emitirSituacion(ctx, s.id)
     return { sistema: await detalleSistema(ctx, nuevo!, u.rol), avisos }
   },
@@ -297,7 +300,7 @@ export const sistemasRutas: Manejadores<
       .orderBy(desc(alertas.desde)).limit(200)
     // Activas primero; `activas=false` deja solo las pasadas.
     const ahora = await momentoDe(ctx, s.id)
-    return filas.filter((a) => consulta.activas !== false || a.hasta)
+    return filas.filter((a) => leToca(a, u.rol) && (consulta.activas !== false || a.hasta))
       .sort((a, b) => Number(!!a.hasta) - Number(!!b.hasta))
       .map((a) => alertaApi(a, u.rol, ahora))
   },

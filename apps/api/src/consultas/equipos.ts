@@ -5,6 +5,7 @@ import type { Api } from '@electsun/contratos'
 import { alertas, equipos, sistemas, strings, type SistemaGuardado } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
+import type { Grupo } from '../dominio/modelo.ts'
 import { diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 
 export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
@@ -41,6 +42,17 @@ export function armarPerfil(filas: SistemaGuardado) {
   }
 }
 export type Perfil = ReturnType<typeof armarPerfil>
+
+/**
+ * Los grupos de paneles con los que se calcula lo esperado, cada uno con los vatios de su propio panel. `sinVer`: los strings
+ * anotados de los que nunca ha llegado nada; hasta que alguien lo confirme no se le reclaman al sistema.
+ */
+export function gruposDe(p: Perfil, sinVer: string[] = []): Grupo[] {
+  if (!p.strings.length) return p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
+  const cuentan = p.strings.filter((x) => !sinVer.includes(x.nombre))
+  // Si de alguno no se sabe la potencia, la suma de los demás no es la del sistema.
+  return cuentan.some((x) => !x.wp) ? [] : cuentan.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
+}
 
 const DIAS_AVISO = 90
 export function estadoGarantia(vence: string, hoy: string): Api.EquipoInstalado['garantias'][number]['estado'] {
