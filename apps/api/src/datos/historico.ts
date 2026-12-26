@@ -36,7 +36,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
         tension: sql`excluded.tension`, generador: sql`excluded.generador`, contadores: sql`excluded.contadores`, medidas: sql`excluded.medidas`,
       },
     })
-    for (const c of lote) await marcarDia(ctx, sistemaId, c.ts)
+    for (const c of lote) marcarDia(ctx, sistemaId, c.ts)
     lote.length = 0
   }
 

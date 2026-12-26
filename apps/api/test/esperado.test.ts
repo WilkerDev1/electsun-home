@@ -69,8 +69,8 @@ describe('strings de paneles distintos', () => {
 
 describe('la batería llena sin adónde mandar lo que sobra', () => {
   /** Un mes dando el 60 % de lo esperado, con la batería llena de 10 a 16. */
-  function* mes(red: number | null, soc = 100, bateria = 0) {
-    for (let t = local('2026-11-26', '00:00').getTime(); t < e.reloj.t; t += 5 * MIN) {
+  function* mes(red: number | null, soc = 100, bateria = 0, desde = '2026-11-26') {
+    for (let t = local(desde, '00:00').getTime(); t < e.reloj.t; t += 5 * MIN) {
       const h = (t / 3_600_000 - 4 + 24) % 24
       const pv = h > 6.5 && h < 18 ? Math.round(1950 * Math.sin((Math.PI * (h - 6.5)) / 11.5)) : 0
       yield { tipo: 'punto', ts: new Date(t).toISOString(), valores: {
@@ -105,13 +105,14 @@ describe('la batería llena sin adónde mandar lo que sobra', () => {
     const x = await e.ok<Api.Rendimiento>('GET', `/sistemas/${id}/rendimiento?periodo=mes`, { token: admin })
     expect(x).toMatchObject({ diasLlenos: 26, frenteALoEsperado: { valor: null, motivo: 'bateria_llena' } })
   })
-  it('entregando a la calle, sin llenarse o ayudando la batería, sí se juzga', async () => {
-    for (const [nombre, tipo, red, soc, bateria] of [['Vende', 'hibrido', -1500, 100, 0], ['No se llena', 'aislado', null, 90, 0], ['Falta sol', 'aislado', null, 100, 600]] as const) {
-      const r = await de(nombre, tipo, red, soc, bateria)
-      expect(r.casos, nombre).toContain('produccion_baja')
-      expect(r.flota.valor, nombre).toBeLessThan(0.75)
-      expect(r.mes.diasLlenos, nombre).toBe(0)
-    }
+  // Con los veinte días que hacen falta para juzgar basta.
+  it.each([
+    ['Vende', 'hibrido', -1500, 100, 0], ['No se llena', 'aislado', null, 90, 0], ['Falta sol', 'aislado', null, 100, 600],
+  ] as const)('entregando a la calle, sin llenarse o ayudando la batería, sí se juzga: %s', async (nombre, tipo, red, soc, bateria) => {
+    const r = await de(nombre, tipo, red, soc, bateria, '2026-12-05')
+    expect(r.casos).toContain('produccion_baja')
+    expect(r.flota.valor).toBeLessThan(0.75)
+    expect(r.mes.diasLlenos).toBe(0)
   })
 })
 

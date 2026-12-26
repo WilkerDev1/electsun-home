@@ -151,7 +151,7 @@ export async function guardarLectura(
     return { reciente, faltaba: calleSegun(Object.fromEntries(hace.map(([k, [v]]) => [k, v]))) === false }
   })
   if (!antes) return
-  await marcarDia(ctx, sistemaId, inicio)
+  marcarDia(ctx, sistemaId, inicio)
 
   // Lo reenviado desde la cola del Link completa la historia, pero no dispara avisos de «ahora».
   if (antes.reciente && !tarde) {

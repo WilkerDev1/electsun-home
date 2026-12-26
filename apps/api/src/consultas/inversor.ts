@@ -31,7 +31,7 @@ export async function anotarInversor(ctx: Ctx, sistemaId: string, dice: MsgEquip
     const abiertas = await ctx.bd.select({ codigo: alertas.codigo }).from(alertas).where(and(
       eq(alertas.sistemaId, sistemaId), isNull(alertas.hasta), or(like(alertas.codigo, 'alarma.%'), like(alertas.codigo, 'falla.%'), like(alertas.codigo, 'sistema.%'))))
     for (const a of abiertas) await cerrarAlerta(ctx, sistemaId, a.codigo, ts)
-    await marcarDia(ctx, sistemaId, ts)
+    marcarDia(ctx, sistemaId, ts)
   } else {
     const junto = Object.fromEntries(Object.entries(nuevo).map(([k, v]) => [k, v ?? antes?.[k as keyof IdentidadInversor] ?? null])) as unknown as IdentidadInversor
     await ctx.bd.update(sistemas).set({ inversorVisto: junto }).where(eq(sistemas.id, sistemaId))

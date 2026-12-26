@@ -22,17 +22,37 @@ async function datosDe(ctx: Ctx, sistemaId: string) {
 export const zonaDe = async (ctx: Ctx, sistemaId: string) =>
   (await ctx.bd.select({ z: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId)))[0]!.z
 
-/** Días con cubos nuevos que aún no se han vuelto a sumar. */
-const pendientes = new WeakMap<Ctx, Set<string>>()
+/** Los husos van de cuarto en cuarto de hora: dentro de uno, el día no cambia. */
+const CUARTO = 15 * 60_000
+/** Por sistema, los cuartos de hora con cubos nuevos que aún no se han vuelto a sumar. */
+const pendientes = new WeakMap<Ctx, Map<string, Set<number>>>()
+const pendientesDe = (ctx: Ctx, sistemaId: string) => {
+  const todos = pendientes.get(ctx) ?? new Map<string, Set<number>>()
+  pendientes.set(ctx, todos)
+  const suyos = todos.get(sistemaId) ?? new Set<number>()
+  todos.set(sistemaId, suyos)
+  return suyos
+}
 
-export async function marcarDia(ctx: Ctx, sistemaId: string, ts: Date): Promise<void> {
-  const s = pendientes.get(ctx) ?? new Set<string>()
-  pendientes.set(ctx, s)
-  const zona = await zonaDe(ctx, sistemaId)
-  const dia = diaLocal(ts, zona)
-  s.add(`${sistemaId}|${dia}`)
-  // Lo de la mañana termina de cerrar el día anterior: de noche el inversor no contó, pero el medidor sí.
-  if (ts.getTime() - inicioDia(dia, zona).getTime() < 14 * HORA) s.add(`${sistemaId}|${sumarDias(dia, -1)}`)
+/** Se llama con cada lectura: solo anota. De qué día es se mira al sumar, una vez por sistema. */
+export function marcarDia(ctx: Ctx, sistemaId: string, ts: Date): void {
+  pendientesDe(ctx, sistemaId).add(Math.floor(ts.getTime() / CUARTO))
+}
+
+async function consolidarSistema(ctx: Ctx, sistemaId: string, cuartos: Set<number>): Promise<void> {
+  const [s] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId))
+  // Lo borraron con días por sumar.
+  if (!s) return
+  const dias = new Set<string>(), inicios = new Map<string, number>()
+  for (const q of cuartos) {
+    const t = q * CUARTO, dia = diaLocal(new Date(t), s.zona)
+    const inicio = inicios.get(dia) ?? inicioDia(dia, s.zona).getTime()
+    inicios.set(dia, inicio)
+    dias.add(dia)
+    // Lo de la mañana termina de cerrar el día anterior: de noche el inversor no contó, pero el medidor sí.
+    if (t - inicio < 14 * HORA) dias.add(sumarDias(dia, -1))
+  }
+  for (const dia of dias) await consolidarDia(ctx, sistemaId, dia)
 }
 
 const turnos = new WeakMap<Ctx, Promise<void>>()
@@ -40,12 +60,16 @@ const turnos = new WeakMap<Ctx, Promise<void>>()
 /** En fila: quien pide historia no lee a medias lo que otro está sumando. */
 export function consolidar(ctx: Ctx): Promise<void> {
   const tanda = (turnos.get(ctx) ?? Promise.resolve()).then(async () => {
-    const s = pendientes.get(ctx)
-    for (const clave of s ? [...s] : []) {
-      const [sistemaId, dia] = clave.split('|')
-      await consolidarDia(ctx, sistemaId!, dia!)
-      // Solo se olvida cuando salió bien: si la base falla, se rehace.
-      s!.delete(clave)
+    const todos = pendientes.get(ctx)
+    for (const [sistemaId, cuartos] of [...(todos ?? [])]) {
+      // Se retira antes de sumar: lo que llegue mientras tanto queda para la siguiente.
+      todos!.delete(sistemaId)
+      try { await consolidarSistema(ctx, sistemaId, cuartos) } catch (e) {
+        // Si la base falla, se rehace.
+        const suyos = pendientesDe(ctx, sistemaId)
+        for (const q of cuartos) suyos.add(q)
+        throw e
+      }
     }
   })
   turnos.set(ctx, tanda.catch(() => {}))

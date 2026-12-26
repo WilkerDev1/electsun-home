@@ -11,6 +11,8 @@ import { crearEntorno, type Entorno } from './ayuda.ts'
 
 let e: Entorno
 let cliente: string, tecnico: string, admin: string
+/** La casa híbrida como sale de la siembra, antes de que ninguna prueba la toque. */
+let recien: { sistema: Api.Sistema; ficha: Api.FichaSistema }
 const hibrida = idDemo('casa-hibrida'), inyeccion = idDemo('casa-inyeccion')
 
 beforeAll(async () => {
@@ -18,6 +20,7 @@ beforeAll(async () => {
   cliente = await e.entrar('cliente')
   tecnico = await e.entrar('tecnico')
   admin = await e.entrar('administrador')
+  recien = { sistema: await e.ok('GET', `/sistemas/${hibrida}`, { token: admin }), ficha: await e.ok('GET', `/sistemas/${hibrida}/ficha`, { token: admin }) }
 })
 afterAll(() => e.cerrar())
 
@@ -316,16 +319,12 @@ describe('menores', () => {
   })
 
   it('M20: el contrato de la demo cubre su mantenimiento, y el catálogo no mezcla W y kW', async () => {
-    const limpia = await crearEntorno()
-    const token = await limpia.entrar('administrador')
-    const s = await limpia.ok<Api.Sistema>('GET', `/sistemas/${hibrida}`, { token })
-    const { mantenimientoVence } = await limpia.ok<Api.FichaSistema>('GET', `/sistemas/${hibrida}/ficha`, { token })
+    const { sistema: s, ficha: { mantenimientoVence } } = recien
     expect(mantenimientoVence).toMatch(/^\d{4}-/)
     expect(s.contrato!.vence >= mantenimientoVence!).toBe(true)
-    const inversores = await limpia.ok<{ powerW?: number; powerKW?: number }[]>('GET', '/catalogo?tipo=inverter', { token })
+    const inversores = await e.ok<{ powerW?: number; powerKW?: number }[]>('GET', '/catalogo?tipo=inverter', { token: admin })
     expect(inversores.filter((x) => x.powerKW !== undefined && x.powerW !== undefined)).toEqual([])
-    expect((await limpia.ok<{ powerW?: number }[]>('GET', '/catalogo?tipo=panel', { token })).some((x) => x.powerW)).toBe(true)
-    await limpia.cerrar()
+    expect((await e.ok<{ powerW?: number }[]>('GET', '/catalogo?tipo=panel', { token: admin })).some((x) => x.powerW)).toBe(true)
   })
 
   it('el resumen de salud va sin punto final', async () => {

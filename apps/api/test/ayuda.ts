@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { vi } from 'vitest'
 import mqtt, { type MqttClient } from 'mqtt'
 import pg from 'pg'
 import { tema, type Api } from '@electsun/contratos'
@@ -86,6 +87,15 @@ export const local = (dia: string, hora: string) => new Date(`${dia}T${hora.leng
 /** Deja un sistema sin historia ni avisos, para contar desde cero. */
 export async function vaciar(e: Entorno, sistema: string) {
   for (const x of [t.diarios, t.cubos, t.crudo, t.ultimos, t.alertas, t.saludes]) await e.ctx.bd.delete(x).where(eq(x.sistemaId, sistema))
+}
+
+/** Cuántas consultas hace algo. En PostgreSQL cuentan también las de abrir y cerrar cada transacción; en PGlite, no. */
+export async function consultas(e: Entorno, hacer: () => Promise<unknown>): Promise<number> {
+  const espia = vi.spyOn(Object.getPrototypeOf(e.ctx.bd.select().from(t.clientes).prepare('')) as { execute: () => unknown }, 'execute')
+  try {
+    await hacer()
+    return espia.mock.calls.length
+  } finally { espia.mockRestore() }
 }
 
 /** Un Electsun Link de prueba contra el broker real: se da de alta, se conecta y publica. */
