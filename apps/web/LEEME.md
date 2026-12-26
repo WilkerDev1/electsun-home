@@ -66,6 +66,8 @@ el aviso de red salen encima de lo que haya, también de ese modo.
 - **La cifra de ahora es la última lectura.** No respira: se mueve cuando llega otra. Los kWh de hoy son los del contador del equipo.
 - **Una lectura puede no sumar.** Los bloques no se leen en el mismo instante: con nubes, paneles, casa y calle no cuadran. La diferencia no es
   calor ni una falla, y la casa nunca se saca restando.
+- **El panel**, siempre por string (`panelDe(s, i)`, `textoPaneles(s, i)`): un sistema puede llevar varios. No hay «el panel del sistema».
+- **El modo del inversor**, solo si el equipo lo dijo (`config.modoTrabajo`).
 - **Pérdidas**, solo si la casa la contó el equipo (`casaMedida`). Si es una cuenta, restarla da siempre cero.
 - **La tensión de la calle se juzga con la red anotada.** La que se deduce de lo medido no puede decir si lo medido está bien.
 - **Los amperios de alterna** los calcula el servidor y llevan «≈». Si no los da, faltan: aquí no se calculan.

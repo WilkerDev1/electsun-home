@@ -2,7 +2,7 @@ import type { Api } from '@electsun/contratos'
 import { casoDeFicha, puestaDeFicha, type PasoPuesta } from '../fuentes/real/adaptar/caso.ts'
 import { hallazgoDe, hechosDe, TIPOS } from '../fuentes/real/adaptar/historial.ts'
 import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
-import { garantiaDe, hablaDe } from '../fuentes/real/adaptar/sistema.ts'
+import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, cuandoFue, deTs, diaDe, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
 import { balance, num, sol, suma, type Curva, type Dia } from './modelo.ts'
@@ -38,8 +38,8 @@ export const cargando = (x: Item) => !fichaDe(x.id)
 
 export function casoDe(x: Item, _ahora: number): Caso | null {
   const f = fichaDe(x.id); if (!f) return null
-  const s = sistemaDe(x), i = caidoDe(s), n = s.entradas ?? [], tot = n.reduce((a, e) => a + e.n, 0)
-  return casoDeFicha(f, hora.dia, hora.ms, hora.zona, i >= 0 && tot ? n[i]!.n / tot : null)
+  const s = sistemaDe(x), i = caidoDe(s), E = s.entradas ?? [], W = E.map(placaDe), n = W.every((w) => w !== null) ? W as number[] : E.map((e) => e.n), tot = n.reduce((a, w) => a + w, 0)
+  return casoDeFicha(f, hora.dia, hora.ms, hora.zona, i >= 0 && tot ? n[i]! / tot : null)
 }
 /** Marcado a mano como averiado, y por qué. */
 export const averiaDe = (x: Item) => fichaDe(x.id)?.sistema.averiado ?? null
@@ -119,15 +119,14 @@ export function extremosDe(x: Item, id: string, n: number, _f?: (l: L, d: Dia, h
 }
 
 // ── Equipos ──
-export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; firmware?: string; nota?: string; nuevo?: boolean }
-const DE: Record<Equipo['id'], string> = { paneles: 'panel', inversor: 'inversor', bateria: 'bateria', medidor: '', link: 'monitoreo' }
-/** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. */
+export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; firmware?: string; nota?: string; nuevo?: boolean; /** Los strings del diagrama que llevan este panel. */ cuerdas?: string[] }
+/** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. Dos modelos distintos son dos equipos. */
 export function puestosDe(x: Item): Puesto[] {
   const f = fichaDe(x.id); if (!f) return []
-  return sistemaDe(x).equipos.flatMap((e) => {
-    const i = f.sistema.equipos.findIndex((q) => (e.uuid ? q.id === e.uuid : q.tipo === DE[e.id])), q = f.sistema.equipos[i]; if (!q) return []
-    const g = garantiaDe(q, hora.dia), m = f.equipos[i]
-    return [{ id: e.id, e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado }]
+  const s = sistemaDe(x), T = f.sistema.equipos, E = s.entradas ?? []
+  return s.equipos.flatMap((junto) => { const M = new Map<string, typeof T>(); for (const q of T) if (idDe(q.tipo) === junto.id) { const k = `${q.marca}|${q.modelo}`; M.set(k, [...(M.get(k) ?? []), q]) } return [...M.values()].map((G) => ({ G, e: M.size < 2 ? junto : { ...junto, marca: G[0]!.marca, modelo: G[0]!.modelo, cat: G[0]!.catalogoId ?? undefined, cantidad: G.reduce((a, q) => a + q.cantidad, 0), uuid: G[0]!.id } })) }).flatMap(({ G, e }) => {
+    const q = G[0]!, g = garantiaDe(q, hora.dia), m = f.equipos[T.indexOf(q)], cuerdas = e.id === 'paneles' ? E.flatMap((z, i) => (z.grupos.some((y) => G.some((p) => p.id === y.id)) ? [`s${i}`] : [])) : undefined
+    return [{ id: e.id, e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado, cuerdas }]
   })
 }
 export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filter((p) => Number.isFinite(p.garantia.dias)).sort((a, b) => a.garantia.dias - b.garantia.dias); return P[0]?.e.id ?? 'inversor' }
@@ -139,8 +138,8 @@ export interface Foto { t: string; url?: string; lugar?: string; pieza?: string;
 export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
 export function historialDe(x: Item): Hecho[] {
   const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60 } }, 5 * 60_000); if (!p) return []
-  const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = sistemaDe(x).equipos
-  return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => S.find((e) => e.uuid === id)?.id)
+  const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = f?.sistema.equipos ?? []
+  return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => { const e = S.find((q) => q.id === id); return e && idDe(e.tipo) })
 }
 export const abiertosDe = (x: Item) => (fichaDe(x.id)?.hallazgos ?? []).map((h) => ({ ...hallazgoDe(h), hace: hora.dia - diaDe(h.fecha) }))
 

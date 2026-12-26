@@ -6,13 +6,15 @@ import { kw } from './dia.ts'
 import { diaDe } from './tiempo.ts'
 
 /** Lo que mide el inversor: una entrada, con uno o más strings colgando de ella. */
-export interface Entrada { mppt: number | null; nombre: string; ids: string[]; /** Paneles en total y en serie: con dos strings en paralelo no son lo mismo. */ n: number; serie: number }
-export function entradasDe(s: Pick<Api.Sistema, 'strings' | 'equipos'>): Entrada[] {
+export interface Entrada { mppt: number | null; nombre: string; ids: string[]; /** Paneles en total y en serie: con dos strings en paralelo no son lo mismo. */ n: number; serie: number; /** Qué panel lleva cada string, juntando los iguales. No hay «el panel del sistema»: cada string puede llevar otro. */ grupos: Grupo[] }
+export interface Grupo { id: string; n: number; serie: number; panel: Panel | null }
+export function entradasDe(s: Pick<Api.Sistema, 'strings' | 'equipos'>, panel: (id: string) => Panel | null = () => null): Entrada[] {
+  const grupos = (S: { id: string; n: number; serie: number }[]) => { const M = new Map<string, Grupo>(); for (const x of S) { const g = M.get(x.id); if (g) { g.n += x.n; g.serie = Math.max(g.serie, x.serie) } else M.set(x.id, { ...x, panel: panel(x.id) }) } return [...M.values()] }
   const G = new Map<number, Api.StringPV[]>(); for (const x of s.strings) G.set(x.mppt, [...(G.get(x.mppt) ?? []), x])
-  const r = [...G].sort((a, b) => a[0] - b[0]).map(([mppt, S]): Entrada => ({ mppt, ids: S.map((x) => x.id), nombre: juntos(S.map((x) => x.nombre)), n: S.reduce((a, x) => a + x.enSerie, 0), serie: Math.max(...S.map((x) => x.enSerie)) }))
+  const r = [...G].sort((a, b) => a[0] - b[0]).map(([mppt, S]): Entrada => ({ mppt, ids: S.map((x) => x.id), nombre: juntos(S.map((x) => x.nombre)), n: S.reduce((a, x) => a + x.enSerie, 0), serie: Math.max(...S.map((x) => x.enSerie)), grupos: grupos(S.map((x) => ({ id: x.panelId, n: x.enSerie, serie: x.enSerie }))) }))
   // Sin strings anotados se enseña el techo entero, que sí se mide.
-  const n = s.equipos.filter((e) => e.tipo === 'panel').reduce((a, e) => a + e.cantidad, 0)
-  return r.length ? r : [{ mppt: null, ids: [], nombre: 'Paneles', n: Math.max(1, n), serie: 1 }]
+  const P = s.equipos.filter((e) => e.tipo === 'panel'), n = P.reduce((a, e) => a + e.cantidad, 0)
+  return r.length ? r : [{ mppt: null, ids: [], nombre: 'Paneles', n: Math.max(1, n), serie: 1, grupos: grupos(P.map((e) => ({ id: e.id, n: e.cantidad, serie: 1 }))) }]
 }
 /** «String 3» y «String 4» → «Strings 3 y 4». */
 export function juntos(N: string[]) {
@@ -22,6 +24,7 @@ export function juntos(N: string[]) {
 }
 const NOMBRE: Record<string, string> = { panel: 'Paneles', inversor: 'Inversor', bateria: 'Batería', medidor: 'Medidor', monitoreo: 'Electsun Link' }
 const ID: Record<string, Equipo['id'] | undefined> = { panel: 'paneles', inversor: 'inversor', bateria: 'bateria', medidor: 'medidor', monitoreo: 'link' }
+export const idDe = (tipo: string) => ID[tipo]
 export const VIA: Record<string, 'Wi-Fi' | 'Ethernet' | 'LTE' | undefined> = { wifi: 'Wi-Fi', ethernet: 'Ethernet', movil: 'LTE' }
 
 /** Por dónde lee el Link al inversor, según el puerto que anunció. Nulo: no lo ha dicho. */
@@ -39,22 +42,34 @@ export function garantiaDe(e: Api.EquipoInstalado, hoy: number) {
   return dias === undefined ? null : { dias, de: e.instalado ? Math.max(1, Math.round((hoy + dias - diaDe(e.instalado)) / 365)) : NaN }
 }
 const tecnica = <T extends Api.Tecnica['tipo']>(f: Api.FichaSistema, tipo: T) => f.equipos.map((e) => e.tecnica).find((t): t is Extract<Api.Tecnica, { tipo: T }> => t?.tipo === tipo) ?? null
-export function panelDeFicha(f: Api.FichaSistema): Panel | null {
-  const t = tecnica(f, 'panel'); if (!t) return null
-  return { w: t.potenciaW, voc: t.vocV, isc: t.iscA, vmp: t.vmpV, imp: t.impA }
+/** El panel de un string, por su `panelId`. */
+export const panelDeFicha = (f: Api.FichaSistema) => (id: string): Panel | null => {
+  const t = f.equipos[f.sistema.equipos.findIndex((e) => e.id === id)]?.tecnica
+  return t?.tipo === 'panel' ? { w: t.potenciaW, voc: t.vocV, isc: t.iscA, vmp: t.vmpV, imp: t.impA } : null
 }
+const mismo = (a: Panel | null, b: Panel | null) => !!a && !!b && a.w === b.w && a.voc === b.voc && a.isc === b.isc && a.vmp === b.vmp && a.imp === b.imp
+/** El panel de una entrada. Nulo si no se conoce o si cuelgan dos distintos: ahí no hay una curva ni un límite que valga para los dos. */
+export const panelDeEntrada = (e: Entrada | undefined): Panel | null => (e?.grupos.length && e.grupos.every((g) => mismo(g.panel, e.grupos[0]!.panel)) ? e.grupos[0]!.panel : null)
+/** La tensión del string que más alto llega, cada uno con su panel. Nula si de alguno no se sabe. */
+export const tensionMayor = (E: readonly Entrada[], k: 'voc' | 'vmp'): number | null => { const V = E.flatMap((e) => e.grupos).map((g) => (g.panel?.[k] ? g.serie * g.panel[k] : null)); return V.length && V.every((v) => v !== null) ? Math.max(...(V as number[])) : null }
+/** «6 × 595 W»; con dos paneles distintos en la misma entrada, los dos. */
+export const textoPanelesDe = (e: Entrada | undefined) => { if (!e) return ''; const M = new Map<number | null, number>(); for (const g of e.grupos) M.set(g.panel?.w ?? null, (M.get(g.panel?.w ?? null) ?? 0) + g.n); return (M.size ? [...M] : [[null, e.n] as const]).map(([w, n]) => `${n} × ${w ? `${w} W` : 'panel'}`).join(' y ') }
+/** Los vatios de placa de una entrada, o nulo si falta alguno. */
+export const placaDe = (e: Entrada): number | null => (e.grupos.length && e.grupos.every((g) => g.panel?.w) ? e.grupos.reduce((a, g) => a + g.n * g.panel!.w!, 0) : null)
 /** La tensión de batería que da por buena la ficha: del 94 % al 109 % de la nominal. */
 export const bateriaDeFicha = (f: Api.FichaSistema) => tecnica(f, 'bateria')
 export function limitesDeFicha(f: Api.FichaSistema): Limites {
-  const t = tecnica(f, 'inversor'), p = panelDeFicha(f), E = entradasDe(f.sistema)
-  return { vMax: t?.tensionMaxV ?? null, mppt: t && t.mpptMinV !== null && t.mpptMaxV !== null ? [t.mpptMinV, t.mpptMaxV] : null, aMax: t?.corrientePorEntradaA ?? null, vPanel: p?.voc ? Math.max(...E.map((e) => e.serie)) * p.voc : null }
+  const t = tecnica(f, 'inversor'), E = entradasDe(f.sistema, panelDeFicha(f))
+  return { vMax: t?.tensionMaxV ?? null, mppt: t && t.mpptMinV !== null && t.mpptMaxV !== null ? [t.mpptMinV, t.mpptMaxV] : null, aMax: t?.corrientePorEntradaA ?? null, vPanel: tensionMayor(E, 'voc') }
 }
 /** El umbral de una lectura, el de la ficha del equipo o el de seguridad. */
 export const limiteDeFicha = (f: Api.FichaSistema, clave: string) => { for (const e of f.equipos) for (const l of e.lecturas) if (l.clave === clave && l.limite) return l.limite; return null }
 
+/** Dos modelos distintos se dicen los dos; repetidos, una vez. */
+const une = (a: string, b: string, con: string) => (!b || a.split(con).includes(b) ? a : a ? `${a}${con}${b}` : b)
 export function sistemaDeFicha(f: Api.FichaSistema, hoy: number, semilla: number, nubes: number): Sistema {
   const s = f.sistema, via = s.monitoreo?.salida ? VIA[s.monitoreo.salida] : undefined, porId = new Map<string, Equipo>()
-  for (const e of s.equipos) { const q = equipoDe(e, hoy, via, hablaDe(f.monitoreo.diagnostico)); if (!q) continue; const y = porId.get(q.id); if (y) y.cantidad += q.cantidad; else porId.set(q.id, q) }
+  for (const e of s.equipos) { const q = equipoDe(e, hoy, via, hablaDe(f.monitoreo.diagnostico)); if (!q) continue; const y = porId.get(q.id); if (!y) porId.set(q.id, q); else { y.cantidad += q.cantidad; y.modelo = une(y.modelo, q.modelo, ' y '); y.marca = une(y.marca, q.marca, ' y '); if (q.garantia < y.garantia || Number.isNaN(y.garantia)) Object.assign(y, { garantia: q.garantia, de: q.de }) } }
   const orden = ['paneles', 'inversor', 'bateria', 'medidor', 'link'] as const, hay = porId.has('bateria') || f.sistema.situacion.bateria !== 'no_tiene' && s.tipo !== 'inyeccion'
   if (!porId.has('paneles')) porId.set('paneles', { id: 'paneles', nombre: 'Paneles', marca: '', modelo: '', cantidad: NaN, garantia: NaN, de: NaN })
   if (!porId.has('inversor')) porId.set('inversor', { id: 'inversor', nombre: 'Inversor', marca: '', modelo: 'Inversor', cantidad: 1, garantia: NaN, de: NaN })
@@ -66,7 +81,7 @@ export function sistemaDeFicha(f: Api.FichaSistema, hoy: number, semilla: number
     salud: { total: f.salud.puntaje ?? NaN, partes: f.salud.componentes.map((c) => ({ id: c.clave, nombre: c.etiqueta, valor: c.puntaje ?? NaN })) },
     ciclos: dato('bateria.ciclos'), soh: dato('bateria.soh'), equipos: orden.flatMap((k) => porId.get(k) ?? []), apagones: [],
     visita: { dia: NaN, mes: '', semana: '', hora: NaN, tecnico: '' }, contrato: { nombre: s.contrato?.nombre ?? '', vence: '', queda: NaN },
-    entradas: entradasDe(s),
+    entradas: entradasDe(s, panelDeFicha(f)),
   }
 }
 
@@ -77,7 +92,7 @@ const con = (E: readonly Entrada[], lee: Lee, caido: number): L => {
   return {
     strings: E.map((e, i) => {
       const v = e.mppt === null ? null : lee(`pv.${e.mppt}.tension`), a = e.mppt === null ? null : lee(`pv.${e.mppt}.corriente`), p = e.mppt === null ? pv : kw(lee(`pv.${e.mppt}.potencia`)) ?? (v === null || a === null ? null : (v * a) / 1000)
-      return { nombre: e.nombre, n: e.n, serie: e.serie, v, a, kw: p, caido: i === caido }
+      return { nombre: e.nombre, n: e.n, serie: e.serie, placa: placaDe(e), v, a, kw: p, caido: i === caido }
     }),
     inversorTemp: lee('inversor.temperatura'), disipadorTemp: lee('inversor.disipador.temperatura'), inversorKw: pv === null && inv === null ? null : Math.max(pv ?? 0, Math.abs(inv ?? 0)),
     bateriaV: lee('bateria.tension'), bateriaA: lee('bateria.corriente'), bateriaTemp: lee('bateria.temperatura'), celdaMax: lee('bateria.celda.max'), celdaMin: lee('bateria.celda.min'),

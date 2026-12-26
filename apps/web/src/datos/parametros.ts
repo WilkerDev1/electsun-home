@@ -1,6 +1,7 @@
+import { tensionMayor } from '../fuentes/real/adaptar/sistema.ts'
 import { bandaCalle } from './ficha.ts'
 import { ponerViva, vivaDe, type Curva, type Dia } from './modelo.ts'
-import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, lecturasDe, limiteDe, limitesDe, nombresDe, panelDe, type Estado, type L, type Sistema } from './sistemas.ts'
+import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, lecturasDe, limiteDe, limitesDe, nombresDe, type Estado, type L, type Sistema } from './sistemas.ts'
 
 /** Un parámetro que se puede poner en la gráfica. Los de la misma `pista` comparten eje; los demás van en otra, nunca en un segundo eje. */
 export interface Param { id: string; nombre: string; grupo: 'Paneles' | 'Batería' | 'Casa y calle' | 'Inversor'; pista: string; u: string; dec: number; color: string; f: (l: L, d: Dia, h: number, i: number) => number | null; energia?: boolean; punteada?: boolean; fina?: boolean }
@@ -37,7 +38,7 @@ export function claveDe(s: Sistema, id: string): { clave: string; k: number } | 
   return c ? { clave: c, k: 1 } : id === 'uso' && Number.isFinite(s.planta.inversorKw) ? { clave: 'inversor.potencia', k: 1 / (s.planta.inversorKw * 10) } : null
 }
 export function pistaDe(s: Sistema, k: string): Pista {
-  const l = limitesDe(s), P = panelDe(s), n = Math.max(1, ...entradasDeSistema(s).map((e) => e.serie)), nom = P?.vmp ? n * P.vmp : null, calle = bandaCalle(calleDe(s, 24, false).nominal), tb = limiteDe(s.id, 'bateria.temperatura')?.max
+  const l = limitesDe(s), nom = tensionMayor(entradasDeSistema(s), 'vmp'), calle = bandaCalle(calleDe(s, 24, false).nominal), tb = limiteDe(s.id, 'bateria.temperatura')?.max
   return ({
     kW: { nombre: 'Potencia', u: 'kW', dec: 1 }, 'A strings': { nombre: 'Corriente por string', u: 'A', dec: 1, desde: 0 }, 'V strings': { nombre: 'Tensión por string', u: 'V', dec: 0, desde: 0, hasta: nom === null ? undefined : Math.min(l.vMax ?? Infinity, Math.ceil((nom * 1.35) / 100) * 100), banda: l.mppt ?? undefined },
     '%': { nombre: 'Carga y uso', u: '%', dec: 0, desde: 0, hasta: 100 }, 'V batería': { nombre: 'Tensión de la batería', u: 'V', dec: 1, ...bateriaV(s) }, 'A batería': { nombre: 'Corriente de la batería', u: 'A', dec: 0 }, '°C': { nombre: 'Temperatura', u: '°C', dec: 0, desde: 20, limite: s.planta.bateriaKwh && tb ? [{ v: tb, t: 'Límite de la batería' }] : undefined },

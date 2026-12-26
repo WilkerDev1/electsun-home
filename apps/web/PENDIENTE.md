@@ -160,3 +160,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - Sin facturas por cobrar no hay nada elegido en Cobros. Aquí la columna de la derecha se queda con las barras de los meses.
 - «Solicitudes» con una sola pestaña (hoy solo hay las que esperan) deja el selector suelto.
 - El historial con doce medidas pasa a dos filas; strings de distinta orientación no se comparan y no se dice por qué.
+- **La cadena de «Monitoreo»** se rehacía con cada lectura, porque su tramo estaba definido dentro de `Cadena`, y su luz volvía a empezar. Aquí ya está fuera; falta en el prototipo.
+- **La prisa de las gotas** (`Corriente.tsx`) cambia sin reiniciarlas. Falta en el prototipo.
+- **La etiqueta del inversor** es el modo que dice el equipo («Prioridad a la batería»); si no lo dice, no hay etiqueta. Si es larga va en dos líneas.
+- **Dos modelos de panel** son dos tarjetas en «Equipos», y cada una lleva a su string.
+- **WeCo XTS:** aviso y falla encienden la misma luz roja. Hoy se distinguen por el texto; si se anima, los ritmos están en `equipos.json`.

@@ -12,7 +12,7 @@ import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llega
 import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { duracion, irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
 import { abre, fijo, iniciales, lee, llego, lunes, PUEDE, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
-import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
+import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, textoPaneles, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
 // ── La fecha ──
 export const tituloDia = (mes = false) => larga(hora.dia, mes)
@@ -136,6 +136,8 @@ export const generadorDe = (s: Sistema) => { const g = fichaDe(s.id)?.generador;
 /** Lo que se lee en alterna, tal como lo da el inversor. La corriente no la mide ninguno de los que hay: se queda ausente. */
 export const alternaDe = (s: Sistema, tension: number | null): { v: number | null; kw: number | null } | null => { const q = ultimaDe(s.id), u = q?.vale ? q.l.valores['inversor.potencia'] : null; return { v: tension, kw: typeof u === 'number' ? u / 1000 : null } }
 const redDe = (s: Sistema) => fichaDe(s.id)?.red ?? null
+/** El modo en que el equipo dice que trabaja, con sus palabras. Nulo si no se leyó: no se deduce de por dónde va la corriente. `undefined`: que lo diga el dibujo. */
+export const modoDe = (s: Sistema, h: number): string | null | undefined => { const v = Math.abs(h - hora.h) < 0.02 ? (ultimaDe(s.id)?.l.valores['config.modoTrabajo'] ?? fichaDe(s.id)?.lectura?.valores['config.modoTrabajo']) : null; return typeof v === 'string' && v ? v : null }
 /** Tres fases, según lo anotado. */
 export const tension480 = (s: Sistema) => { const r = redDe(s); return r?.origen === 'anotada' && r.fases === 3 }
 /** Amperios de ahora por conductor, calculados por el servidor con la potencia y la tensión de la misma lectura. Nulo: no los da. */
@@ -150,14 +152,14 @@ export const limiteBateria = (s: Sistema) => limiteDe(s.id, 'bateria.temperatura
 export const filasDe = (s: Sistema, i: number) => { const e = entradasDeSistema(s)[i]; return { serie: e?.serie ?? 1, paralelo: Math.max(1, e?.ids.length ?? 1) } }
 /** El sol que está cayendo, en W/m², por lo que da la mediana de los strings; con uno solo, por el cielo despejado. Estimado: no hay sensor. */
 export function solDe(s: Sistema, A: (number | null)[], h: number): number {
-  const imp = panelDe(s)?.imp, L = imp ? A.flatMap((a, i) => (a === null || a <= 0.2 ? [] : [(a / filasDe(s, i).paralelo / imp) * 1000])).sort((a, b) => a - b) : []
+  const L = A.flatMap((a, i) => { const imp = panelDe(s, i)?.imp; return a === null || a <= 0.2 || !imp ? [] : [(a / filasDe(s, i).paralelo / imp) * 1000] }).sort((a, b) => a - b)
   return L.length > 1 ? L[Math.floor(L.length / 2)]! : irradianciaLimpia(h) * (1 - 0.7 * (s.planta.nubes ?? 0.2))
 }
 
 /** El eje y el tramo bueno de una temperatura, con el límite del fabricante. Sin límite conocido no hay tramo que pintar. */
 export function rangoTemp(s: Sistema, k: 'inversor.temperatura' | 'inversor.disipador.temperatura' | 'bateria.temperatura'): { a: number; b: number; bueno: [number, number] } | undefined { const m = limiteDe(s.id, k)?.max; return m == null ? undefined : { a: 0, b: Math.ceil((m + 15) / 10) * 10, bueno: [0, m] } }
-/** Los datos eléctricos del panel, si la ficha técnica los trae todos: sin uno no hay curva que dibujar. */
-export function electricoDe(s: Sistema): { voc: number; isc: number; vmp: number; imp: number } | null { const p = panelDe(s); return p && p.voc && p.isc && p.vmp && p.imp ? { voc: p.voc, isc: p.isc, vmp: p.vmp, imp: p.imp } : null }
+/** Los datos eléctricos del panel de una entrada, si la ficha técnica los trae todos: sin uno no hay curva que dibujar. */
+export function electricoDe(s: Sistema, i: number): { voc: number; isc: number; vmp: number; imp: number } | null { const p = panelDe(s, i); return p && p.voc && p.isc && p.vmp && p.imp ? { voc: p.voc, isc: p.isc, vmp: p.vmp, imp: p.imp } : null }
 /** Lo corto de un string, para un eje: «3» de «String 3», «1 y 2» de «Strings 1 y 2»; si el nombre no lleva número, su orden. */
 export const numeroDe = (nombre: string | undefined, i: number) => { const t = nombre?.replace(/^Strings? /, '') ?? ''; return t && t.length < 6 ? t : `${i + 1}` }
 export const haceDe = (t: string) => (t === '—' ? t : `hace ${t}`)
@@ -231,4 +233,4 @@ const escribe = (x: Item, texto: string): string | null => { const t = telefonoD
 export const recuerda = (q: Cotizacion, x: Item) => escribe(x, `Hola, ${x.cliente}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`)
 export const ofrecePlan = (x: Item) => escribe(x, `Hola, ${x.cliente}. Le escribimos de Electsun por el mantenimiento de ${x.nombre}.`)
 export { abre, llego, lunes, PUEDE }
-export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, vivaDe }
+export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, textoPaneles, vivaDe }

@@ -31,13 +31,15 @@ interface Props { d: string; kw: number | null; color: string; alReves?: boolean
 export function Corriente({ d, kw, color, alReves, r = 7, cada = 92, largo, ancho, alto }: Props) {
   const ref = useRef<HTMLDivElement>(null), v = Math.abs(kw ?? 0), hay = v > 0.05, m = useMemo(() => (typeof document === 'undefined' ? null : recorrer(d)), [d]), n = m ? Math.max(1, Math.round(m.largo / cada)) : 0, vida = viva(), anim = useRef<Animation[]>([])
   // La prisa va por pasos: así un dato que respira no reinicia nada.
-  const prisa = Math.round((46 + 46 * Math.log2(1 + v)) / 23) * 23
+  const prisa = Math.round((46 + 46 * Math.log2(1 + v)) / 23) * 23, ritmo = useRef(1); ritmo.current = prisa / 46
   useEffect(() => {
     if (!hay || !m || !vida || !ref.current || quieto()) return
-    const p = alReves ? [...m.p].reverse() : m.p, dur = (m.largo / prisa) * 1000, caja = ref.current, f = () => p.map(([x, y], i) => { const [a, b] = [p[Math.max(0, i - 1)]!, p[Math.min(p.length - 1, i + 1)]!], t = `translate3d(${((x / ancho) * caja.offsetWidth).toFixed(1)}px, ${((y / alto) * caja.offsetHeight).toFixed(1)}px, 0)`; return { transform: largo ? `${t} rotate(${Math.atan2(b[1] - a[1], b[0] - a[0]).toFixed(2)}rad)` : t, opacity: i === 0 || i === p.length - 1 ? 0 : 1 } })
-    const arma = () => { anim.current.forEach((a) => a.cancel()); const k = f(); anim.current = [...caja.children].map((c, i) => { return c.animate(k, { duration: dur, iterations: Infinity, delay: (-i / n) * dur }) }) }
+    const p = alReves ? [...m.p].reverse() : m.p, dur = (m.largo / 46) * 1000, caja = ref.current, f = () => p.map(([x, y], i) => { const [a, b] = [p[Math.max(0, i - 1)]!, p[Math.min(p.length - 1, i + 1)]!], t = `translate3d(${((x / ancho) * caja.offsetWidth).toFixed(1)}px, ${((y / alto) * caja.offsetHeight).toFixed(1)}px, 0)`; return { transform: largo ? `${t} rotate(${Math.atan2(b[1] - a[1], b[0] - a[0]).toFixed(2)}rad)` : t, opacity: i === 0 || i === p.length - 1 ? 0 : 1 } })
+    const arma = () => { anim.current.forEach((a) => a.cancel()); const k = f(); anim.current = [...caja.children].map((c, i) => { const a = c.animate(k, { duration: dur, iterations: Infinity, delay: (-i / n) * dur }); a.playbackRate = ritmo.current; return a }) }
     arma(); let w = caja.offsetWidth; const o = new ResizeObserver(() => { if (Math.abs(caja.offsetWidth - w) > 2) { w = caja.offsetWidth; arma() } }); o.observe(caja)
     return () => { o.disconnect(); anim.current.forEach((a) => a.cancel()); anim.current = [] }
-  }, [d, hay, alReves, n, prisa, ancho, alto, largo, m, vida]) // eslint-disable-line
+  }, [d, hay, alReves, n, ancho, alto, largo, m, vida]) // eslint-disable-line
+  // Otra prisa no vuelve a empezar: con una lectura cada cinco segundos las gotas darían un salto cada vez.
+  useEffect(() => { anim.current.forEach((a) => a.updatePlaybackRate(prisa / 46)) }, [prisa])
   return hay && vida ? <div ref={ref} className="corriente" aria-hidden>{Array.from({ length: n }, (_, i) => <i key={i} style={{ width: `${((largo ? r * 3 : r * 2) / ancho) * 100}%`, height: `${((r * 2) / alto) * 100}%`, ['--c' as string]: color }} />)}</div> : null
 }

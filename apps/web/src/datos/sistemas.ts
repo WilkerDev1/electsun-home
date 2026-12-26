@@ -1,7 +1,7 @@
 import type { Api } from '@electsun/contratos'
 import { diaDeHistoria, diaVacio, esperadoDe, valor, ahoraDe, aTramos } from '../fuentes/real/adaptar/dia.ts'
 import { serieHoy, viva as deLista } from '../fuentes/real/adaptar/flota.ts'
-import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeFicha, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
+import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeEntrada, textoPanelesDe, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
 import { deTs, diaDe, fechaDe, medianoche, msDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, hora, leer, vivas } from '../fuentes/real/tienda.ts'
 import { en, ETA, horaDe, N, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
@@ -90,7 +90,7 @@ export function autonomia(s: Sistema, _d: Dia, h: number) { const f = fichaDe(s.
 export function llena(d: Dia, h: number): number | null { const o = ORIGEN.get(d), s = o && fichaDe(o.id)?.sistema.almacenamientoKwh, soc = en(d.soc, h), kw = en(d.bateria, h); if (!s || soc === null || kw === null || kw > -0.05) return null; const t = h + (((100 - soc) / 100) * s) / (-kw * ETA); return t < 24 ? t : null }
 
 // ── Lecturas ──
-export interface StringL { nombre: string; n: number; serie?: number; v: number | null; a: number | null; kw: number | null; caido: boolean }
+export interface StringL { nombre: string; n: number; serie?: number; /** Vatios de placa. */ placa?: number | null; v: number | null; a: number | null; kw: number | null; caido: boolean }
 /** Lo que marca cada equipo a una hora. */
 export interface L { strings: StringL[]; inversorTemp: number | null; disipadorTemp: number | null; inversorKw: number | null; bateriaV: number | null; bateriaA: number | null; bateriaTemp: number | null; celdaMax: number | null; celdaMin: number | null; calleV?: number | null; calleHz?: number | null }
 export const entradasDeSistema = (s: Sistema): Entrada[] => s.entradas ?? entradasDe({ strings: [], equipos: [] })
@@ -141,8 +141,9 @@ export const serieDe = (s: Sistema, d: Dia, f: (l: L) => number | null, _estado:
 export function limitesDe(s: Sistema): Limites { const f = fichaDe(s.id); return f ? limitesDeFicha(f) : { vMax: null, mppt: null, aMax: null } }
 /** El umbral de una lectura: el de la ficha del equipo o el de seguridad. */
 export const limiteDe = (id: string, clave: string) => { const f = fichaDe(id); return f ? limiteDeFicha(f, clave) : null }
-/** Ficha del panel puesto, en condiciones de laboratorio. */
-export const panelDe = (s: Sistema): Panel | null => { const f = fichaDe(s.id); return f ? panelDeFicha(f) : null }
+/** Ficha del panel de una entrada, en condiciones de laboratorio. */
+export const panelDe = (s: Sistema, i: number): Panel | null => panelDeEntrada(entradasDeSistema(s)[i])
+export const textoPaneles = (s: Sistema, i: number) => textoPanelesDe(entradasDeSistema(s)[i])
 /** La calle a una hora de hoy: lo que mide el inversor. */
 export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
   const d = diaDeSistema(s.id), l = lecturas(s, d, h, 'normal'), serie = lecturasDe(s, d).map((q) => q.calleV ?? null), V = serie.filter((v): v is number => v !== null && v > 60).sort((a, b) => a - b), tension = sinLuz ? 0 : l.calleV ?? null

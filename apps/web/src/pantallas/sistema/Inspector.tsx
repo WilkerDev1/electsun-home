@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { usar, useResumen } from '../../contexto'
-import { cortesCalle, datosGenerador, electricoDe, enlaceDe, filasDe, haceDe, nominalTexto, numeroDe, panelDe, puertoDe, rangoCalle, rangoTemp, rangoV, solDe } from '../../datos/app.ts'
+import { cortesCalle, datosGenerador, electricoDe, enlaceDe, filasDe, haceDe, nominalTexto, numeroDe, puertoDe, rangoCalle, rangoTemp, rangoV, solDe, textoPaneles } from '../../datos/app.ts'
 import { fechaHace, linkDatos, puestosDe, sucesosDe } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
 import { en, num, reloj, sol } from '../../datos/modelo.ts'
@@ -36,18 +36,19 @@ function CurvaIV({ t, g, PANEL, filas }: { t: Tramo; g: number; PANEL: { voc: nu
 }
 /** Todos los strings a la misma medida: lo que da cada panel. El elegido se marca; el que no da, en rojo. */
 export function Parejos({ S, sel, elegir }: { S: Tramo[]; sel: string | null; elegir: (id: string) => void }) {
-  const pp = S.map((t) => (t.kw === null ? null : (t.kw / t.string!.n) * 1000)), top = Math.max(1, ...pp.map((q) => q ?? 0)), v = pp.filter((q): q is number => q !== null && q > 1).sort((a, b) => a - b), med = v[Math.floor(v.length / 2)] ?? null
-  return <div className="parejos" style={{ ['--n' as string]: S.length }}>{S.map((t, i) => { const q = pp[i]!, dif = q === null || !med ? null : (q / med - 1) * 100; return <button type="button" key={t.id} className={`${t.string!.caido ? 'mal' : ''}`} aria-pressed={sel === t.id} onClick={() => elegir(t.id)} aria-label={`${t.nombre}: ${num(q, 0)} W por panel`}><b>{num(q, 0)}</b><i><em style={{ height: `${((q ?? 0) / top) * 100}%` }} /></i><span>{numeroDe(t.nombre, i)}</span><small>{q === null ? '\u00a0' : dif === null || Math.abs(dif) < 0.5 ? '=' : `${dif > 0 ? '+' : '−'}${num(Math.abs(dif), 0)} %`}</small></button> })}</div>
+  // Con paneles distintos se compara contra la placa de cada uno: 595 W dan más que 550 y no por eso uno falla.
+  const pp = S.map((t) => (t.kw === null ? null : (t.kw / t.string!.n) * 1000)), W = S.every((t) => t.string!.placa) ? S.map((t) => t.string!.placa! / t.string!.n) : S.map(() => 1), rel = pp.map((q, i) => (q === null ? null : q / W[i]!)), top = Math.max(1, ...pp.map((q) => q ?? 0)), v = rel.filter((q, i): q is number => q !== null && pp[i]! > 1).sort((a, b) => a - b), med = v[Math.floor(v.length / 2)] ?? null
+  return <div className="parejos" style={{ ['--n' as string]: S.length }}>{S.map((t, i) => { const q = pp[i]!, dif = q === null || !med ? null : (rel[i]! / med - 1) * 100; return <button type="button" key={t.id} className={`${t.string!.caido ? 'mal' : ''}`} aria-pressed={sel === t.id} onClick={() => elegir(t.id)} aria-label={`${t.nombre}: ${num(q, 0)} W por panel`}><b>{num(q, 0)}</b><i><em style={{ height: `${((q ?? 0) / top) * 100}%` }} /></i><span>{numeroDe(t.nombre, i)}</span><small>{q === null ? '\u00a0' : dif === null || Math.abs(dif) < 0.5 ? '=' : `${dif > 0 ? '+' : '−'}${num(Math.abs(dif), 0)} %`}</small></button> })}</div>
 }
 const Datos = ({ d }: { d: [string, ReactNode][] }) => <div className="bloque"><dl className="celda datos">{d.map(([t, v]) => <div key={t}><dt>{t}</dt><dd>{v}</dd></div>)}</dl></div>
 
 /** La ficha del equipo que se tocó en el diagrama: qué marca, dentro de qué límites, cómo le fue hoy y de quién es la garantía. */
 export function Inspector({ x, id, cerrar, elegir, abrirAnalisis, sinPie }: { x: Item; id: string; cerrar: () => void; elegir: (id: string) => void; abrirAnalisis: (ids: string[]) => void; sinPie?: boolean }) {
-  const c = usar(), { sistema: s, dia, h, estado, m, ahora } = c, { b } = useResumen(), C = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), L = lecturas(s, dia, h, estado), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s), P = puestosDe(x), g = solDe(s, L.strings.map((z) => z.a), h), kw = s.planta.inversorKw, PANEL = electricoDe(s), filas = filasDe(s, +id.slice(1) || 0), W = panelDe(s)?.w
+  const c = usar(), { sistema: s, dia, h, estado, m, ahora } = c, { b } = useResumen(), C = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), L = lecturas(s, dia, h, estado), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s), P = puestosDe(x), g = solDe(s, L.strings.map((z) => z.a), h), kw = s.planta.inversorKw, is = /^s\d/.test(id) ? +id.slice(1) : 0, PANEL = electricoDe(s, is), filas = filasDe(s, is)
   const str = /^s\d/.test(id) ? C.strings[+id.slice(1)] : null, k = str ? 'string' : id.startsWith('bateria') ? 'bateria' : ['medidor', 'poste', 'calle', 'acometida'].includes(id) ? 'calle' : ['link', 'datos'].includes(id) ? 'link' : id === 'tablero' ? 'tablero' : id === 'casa' ? 'casa' : id === 'generador' ? 'generador' : 'inversor'
-  const eq = P.find((p) => p.id === ({ string: 'paneles', bateria: 'bateria', calle: 'medidor', link: 'link', inversor: 'inversor' } as Record<string, string>)[k]), kl = linkDatos(x)
+  const eq = P.find((p) => (k !== 'string' || !p.cuerdas || p.cuerdas.includes(id)) && p.id === ({ string: 'paneles', bateria: 'bateria', calle: 'medidor', link: 'link', inversor: 'inversor' } as Record<string, string>)[k]), kl = linkDatos(x)
   const cara: [string, string, ReactNode, string] = {
-    string: [str?.nombre ?? '', `${str?.string!.n} × ${W ? `${W} W` : 'panel'}`, <FotoEstudio key="f" id="panel-grupo" vista="tres-cuartos" alto={138} />, str?.string!.caido ? 'mal' : 'sol'],
+    string: [str?.nombre ?? '', str ? textoPaneles(s, is) : '', <FotoEstudio key="f" id="panel-grupo" vista="tres-cuartos" alto={138} />, str?.string!.caido ? 'mal' : 'sol'],
     bateria: [eq?.e.modelo ?? '', eq ? `${eq.e.marca}, ${eq.e.cantidad} × ${num(s.planta.bateriaKwh / (eq?.e.cantidad || 1), s.planta.bateriaKwh % 1 ? 1 : 0)} kWh` : '', eq && <FotoEstudio key="f" id={piezaDe(eq.e, s.tipo)} vista="tres-cuartos" alto={146} luz={sin ? null : 'bien'} carga={m.soc} />, 'bat'],
     inversor: [`${(eq?.e.cantidad ?? 1) > 1 ? `${eq!.e.cantidad} × ` : ''}${eq?.e.modelo ?? ''}`, [eq?.e.marca, kw ? `${num(kw, kw % 1 ? 1 : 0)} kW` : ''].filter(Boolean).join(', '), eq && <FotoEstudio key="f" id={piezaDe(eq.e, s.tipo)} vista="tres-cuartos" alto={146} pantalla={!sin} luz={sin ? null : estado === 'falla' ? 'aviso' : 'bien'} />, 'cal'],
     calle: ['La calle', nominalTexto(s, C.tri), <FotoEstudio key="f" id="medidor" vista="tres-cuartos" alto={146} pantalla={!m.sinLuz && !sin} />, m.sinLuz ? 'mal' : 'cal'],

@@ -63,6 +63,8 @@ export const TOCA = { continua: 'Continua', alterna: 'Alterna', bateria: 'Bater�
 export const generadorDe = (_s: Sistema) => ({ kw: 0, v: 0 })
 /** El prototipo la calcula en `circuito.ts`. */
 export const alternaDe = (_s: Sistema, _tension: number | null): { v: number | null; kw: number | null } | null => null
+/** El prototipo lo deduce en `circuito.ts`. */
+export const modoDe = (_s: Sistema, _h: number): string | null | undefined => undefined
 export const tension480 = (s: Sistema) => s.tipo === 'inyeccion' && s.planta.kwp > 25
 export const nominalTexto = (_s: Sistema, tri: boolean) => (tri ? 'Trifásica, 277/480 V' : 'Fase dividida, 120/240 V')
 export const rangoCalle = (_s: Sistema, tri: boolean): { a: number; b: number; bueno: [number, number] } | undefined => (tri ? { a: 400, b: 540, bueno: [432, 508] } : { a: 200, b: 270, bueno: [216, 254] })
@@ -71,7 +73,7 @@ export const limiteBateria = (_s: Sistema) => 45
 export const filasDe = (s: Sistema, i: number) => ({ serie: stringsDe(s)[i] ?? 1, paralelo: 1 })
 export const solDe = (s: Sistema, _a: (number | null)[], h: number) => irradianciaLimpia(h) * (1 - 0.3 * (s.planta.nubes ?? 0.2))
 export const rangoTemp = (_s: Sistema, k: 'inversor.temperatura' | 'inversor.disipador.temperatura' | 'bateria.temperatura'): { a: number; b: number; bueno: [number, number] } | undefined => ({ 'inversor.temperatura': { a: 0, b: 90, bueno: [0, 65] as [number, number] }, 'inversor.disipador.temperatura': { a: 0, b: 100, bueno: [0, 80] as [number, number] }, 'bateria.temperatura': { a: 0, b: 60, bueno: [0, 45] as [number, number] } })[k]
-export const electricoDe = (_s: Sistema): { voc: number; isc: number; vmp: number; imp: number } | null => PANEL
+export const electricoDe = (_s: Sistema, _i: number): { voc: number; isc: number; vmp: number; imp: number } | null => PANEL
 export const numeroDe = (_nombre: string | undefined, i: number) => `${i + 1}`
 export const haceDe = (t: string) => `hace ${t}`
 export const puertoDe = (_x: Item) => '19200, dirección 1'
@@ -84,7 +86,8 @@ export const escaneoDe = (x: Item): Escaneo => { const C = cambiadosDe(x, 12); r
 export const escanea = (_x: Item): Promise<string | null> => Promise.resolve(null)
 export const pulsa = () => {}
 export const nombresDe = (s: Sistema) => stringsDe(s).map((_, i) => `String ${i + 1}`)
-export const panelDe = (_s: Sistema) => PANEL
+export const panelDe = (_s: Sistema, _i: number) => PANEL
+export const textoPaneles = (s: Sistema, i: number) => `${stringsDe(s)[i]} × ${PANEL.w} W`
 export const saludDesde = (_x: Item) => '19 de enero'
 export const ultimoDia = (_x: Item): { d: Dia; fin: number; t: string } | null => null
 export const duerme = (_s: Sistema) => false

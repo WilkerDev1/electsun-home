@@ -90,3 +90,5 @@
 .dg-e .num { min-width: 20px; height: 20px; margin-left: -4px; padding: 0 3px; border-radius: 7px; display: inline-grid; place-items: center; background: color-mix(in srgb, currentColor 13%, transparent); } .dg-e.mal .num { background: var(--fallaViva); color: #1A0300; }
 .paso > .crece { min-width: 0; text-wrap: pretty; } .paso b { flex: none; }
 .s-v .s-f { font-size: 18px; line-height: 24px; white-space: nowrap; letter-spacing: -.01em; }
+/* El modo del inversor, con las palabras del equipo: si es largo va en dos líneas, dentro de su ancho. */
+.dg-e.dato.dos { height: auto; padding: 4px 8px; border-radius: 13px; } .dg-e.dato.dos b { display: block; width: max-content; max-width: 92px; white-space: normal; text-wrap: balance; text-align: center; font-size: 13px; line-height: 15px; }
