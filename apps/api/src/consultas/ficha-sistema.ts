@@ -1,0 +1,123 @@
+/** Todo lo que pinta la ficha de un sistema, de una vez. Cada cosa se calcula donde ya se calculaba; aquí se junta. */
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
+import { cotizaciones, diarios, fotos, hallazgos, links, visitas } from '../bd/esquema.ts'
+import { alertaApi, alertasActivas } from '../alertas.ts'
+import type { Ctx } from '../contexto.ts'
+import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
+import { esperadoDia } from '../dominio/produccion.ts'
+import { diaLocal } from '../dominio/tiempo.ts'
+import { panelesDe } from './analisis.ts'
+import { casosDe } from './casos.ts'
+import { perfilDe, type Perfil } from './equipos.ts'
+import { imagenDe, lecturasDe, tecnicaDe } from './ficha.ts'
+import { consolidar, consolidarDia, origenActual } from './historia.ts'
+import { fichaMonitoreo } from './monitoreo.ts'
+import { puestaDe } from './puesta.ts'
+import { calcularSalud, mantenimientoDe } from './salud.ts'
+import { detalleSistema, type Quien, type Sistema } from './sistemas.ts'
+import { lecturaDe, lecturaPara, perfilDeRegistros } from './vivo.ts'
+import { hallazgoApi, resumenVisita } from './visitas.ts'
+
+type Link = typeof links.$inferSelect
+
+async function hoyDe(ctx: Ctx, s: Sistema, perfil: Perfil): Promise<Api.FichaSistema['hoy']> {
+  const fecha = diaLocal(ctx.ahora(), s.zonaHoraria)
+  await consolidar(ctx)
+  await consolidarDia(ctx, s.id, fecha)
+  const origen = await origenActual(ctx, s.id)
+  const [d] = await ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.dia, fecha)))
+  const fila = d?.origen === origen ? d : undefined
+  const { grupos } = panelesDe(s, perfil)
+  return {
+    fecha, pvKwh: calculado(fila?.pv, 'sin_datos', 2), consumoKwh: calculado(fila?.carga, 'sin_datos', 2),
+    esperadoKwh: grupos.length ? estimado(esperadoDia(fecha, grupos), 'sin_potencia', 1) : falta('sin_potencia'),
+  }
+}
+
+/** Solo si el perfil con el que el Link lee ese inversor tiene registros de generador. */
+function generadorDe(link: Link | undefined, l: Api.Lectura | null): Api.FichaSistema['generador'] {
+  if (!perfilDeRegistros(link?.equipo?.perfil)?.registros.some((r) => r.clave.startsWith('generador.'))) return null
+  const de = (k: string, decimales: number) => {
+    const v = l?.valores[k]
+    return medido(typeof v === 'number' ? v : null, l ? 'sin_medida' : 'sin_datos', decimales)
+  }
+  return { potenciaW: de('generador.potencia', 0), tensionV: de('generador.tension', 1) }
+}
+
+/** La que está en marcha; si no, la primera por venir; si todas pasaron su hora, la más reciente. */
+async function proximaDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.VisitaResumen | null> {
+  const abiertas = await ctx.bd.select().from(visitas)
+    .where(and(eq(visitas.sistemaId, s.id), inArray(visitas.estado, ['programada', 'en_curso']))).orderBy(asc(visitas.programada))
+  const v = abiertas.find((x) => x.estado === 'en_curso') ?? abiertas.find((x) => x.programada >= ctx.ahora()) ?? abiertas.at(-1)
+  if (!v) return null
+  const r = await resumenVisita(ctx, v, rol)
+  // De lo que aún no se ha publicado, el cliente solo sabe que existe, cuándo y por qué.
+  return rol === 'cliente' ? { ...r, salud: null, resumen: null, avance: 0, portada: null } : r
+}
+
+async function hallazgosAbiertos(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.HallazgoAbierto[]> {
+  const filas = await ctx.bd.select({ h: hallazgos, cerrada: visitas.cerrada }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), inArray(hallazgos.estado, ['abierto', 'en_cotizacion'])))
+    .orderBy(desc(visitas.cerrada), asc(hallazgos.titulo))
+  if (!filas.length) return []
+  const suyas = await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, [...new Set(filas.map((f) => f.h.visitaId))]))
+  return filas.map(({ h, cerrada }) => ({
+    ...hallazgoApi(h, suyas.filter((f) => f.visitaId === h.visitaId), rol), visitaId: h.visitaId, fecha: diaLocal(cerrada!, s.zonaHoraria),
+  }))
+}
+
+/** Al técnico, sin importes: sabe qué se cotizó y en qué quedó. */
+async function cotizacionesDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.FichaSistema['cotizaciones']> {
+  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+  const filas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador'))).orderBy(desc(cotizaciones.numero))
+  const sinImportes = rol === 'tecnico'
+  return filas.map((c) => ({
+    id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence,
+    cubierto: c.cubierto, hallazgoId: c.hallazgoId, enviada: c.enviada?.toISOString() ?? null,
+    moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total,
+  }))
+}
+
+export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.FichaSistema> {
+  const rol = u.rol, ahora = ctx.ahora()
+  // Primero la salud: deja guardada la de hoy, que es la que lee el resumen.
+  const salud = await calcularSalud(ctx, s, ahora, rol)
+  const sistema = await detalleSistema(ctx, s, rol)
+  const perfil = await perfilDe(ctx, s.id)
+  const cruda = await lecturaDe(ctx, s.id)
+  const lectura = cruda && lecturaPara(cruda, rol)
+  const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+  const activas = await alertasActivas(ctx, s.id)
+  const momento = { s: sistema.situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
+  const { vence } = await mantenimientoDe(ctx, s, ahora)
+  const inversor = perfil.equipos.find((e) => e.tipo === 'inversor')
+
+  return {
+    ts: ahora.toISOString(),
+    sistema,
+    salud,
+    lectura,
+    equipos: perfil.equipos.map((e) => ({
+      id: e.id,
+      imagen: imagenDe(e),
+      // El Link habla con un inversor: es de él lo que dice.
+      firmware: e === inversor ? link?.equipo?.firmware ?? null : null,
+      cambiado: e.reemplazaA ? e.instalado : null,
+      lecturas: lecturasDe(e, perfil, lectura, rol),
+      tecnica: tecnicaDe(e),
+    })),
+    hoy: await hoyDe(ctx, s, perfil),
+    generador: generadorDe(link, lectura),
+    // Lo anotado de un string que ya no está no se enseña.
+    circuito: (s.circuito ?? []).filter((t) => t.stringId === null || perfil.strings.some((x) => x.id === t.stringId)),
+    alertas: activas.map((a) => alertaApi(a, rol, momento)),
+    casos: await casosDe({ ctx, u, s, perfil, activas, lectura, momento, link, salud }),
+    proximaVisita: await proximaDe(ctx, s, rol),
+    mantenimientoVence: vence,
+    monitoreo: await fichaMonitoreo(ctx, s.id, rol),
+    puesta: await puestaDe(ctx, s, perfil, link),
+    hallazgos: await hallazgosAbiertos(ctx, s, rol),
+    cotizaciones: await cotizacionesDe(ctx, s, rol),
+  }
+}

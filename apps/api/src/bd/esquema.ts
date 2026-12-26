@@ -71,6 +71,8 @@ export const sistemas = pgTable('sistemas', {
   costoInstalacion: doublePrecision(),
   /** El último inversor que dijo ser lo que contesta, para notar que lo cambiaron. */
   inversorVisto: jsonb().$type<IdentidadInversor>(),
+  /** Calibre, conductores y protección de cada tramo, tal como los anotó quien instaló. */
+  circuito: jsonb().$type<Api.TramoAnotado[]>(),
 }, (t) => [index().on(t.clienteId)])
 
 export interface IdentidadInversor { perfil: string | null; marca: string | null; modelo: string | null; serie: string | null }
@@ -97,6 +99,10 @@ export const equipos = pgTable('equipos', {
   orden: integer().notNull().default(0),
   /** Los que se quitaron en una visita se conservan para el historial. */
   retirado: ts(),
+  /** Nombre de quien lo instaló: se conserva aunque la cuenta se borre. */
+  instaladoPor: text(),
+  /** El equipo al que sustituyó. */
+  reemplazaA: uuid(),
 }, (t) => [index().on(t.sistemaId)])
 
 export const strings = pgTable('strings', {
@@ -201,6 +207,8 @@ export const cubos = pgTable('cubos', {
   contadores: jsonb().$type<Record<string, number>>().notNull().default({}),
   /** La media de todo lo demás que se leyó en el tramo, para graficarlo. Se guarda menos tiempo que el cubo. */
   medidas: jsonb().$type<Record<string, number>>().notNull().default({}),
+  /** Todo lo del tramo llegó con atraso, de la cola del Link. Nulo: de antes de anotarlo. */
+  tarde: boolean(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.ts] })])
 
 /** Totales de un día local, en kWh. */
@@ -288,6 +296,9 @@ export const visitas = pgTable('visitas', {
   motivoCancelada: text(),
   /** Equipos y strings tal como estaban al empezar. */
   sistemaInicial: jsonb().$type<SistemaGuardado>(),
+  /** Cuándo se empezó y cuándo se envió, con el reloj del servidor: su diferencia es lo que duró. */
+  empezada: ts(),
+  enviada: ts(),
 }, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
 
 export const fotos = pgTable('fotos', {
@@ -339,6 +350,8 @@ export const cotizaciones = pgTable('cotizaciones', {
   retornoAnios: doublePrecision(),
   hallazgoId: uuid().references(() => hallazgos.id, { onDelete: 'set null' }),
   cubierto: text().$type<NonNullable<Api.Cotizacion['cubierto']>>(),
+  /** La pone el servidor al enviarla. */
+  enviada: ts(),
 }, (t) => [index().on(t.sistemaId)])
 
 export const facturas = pgTable('facturas', {

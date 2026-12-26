@@ -49,7 +49,7 @@ const CASAS = [
     planta: 'casa-hibrida', nombre: 'Villa Naco', tipo: 'hibrido', escena: 'villa', sector: 'Naco', rendimiento: 0.98, costo: 1_180_000,
     cliente: { nombre: 'Ana Demo Pérez', correo: CORREOS_DEMO.cliente, telefono: '809-555-0101' },
     direccion: 'Calle de Ejemplo 1, Naco (dirección ficticia)',
-    contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-28', cubreMantenimiento: true },
+    contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-28', cubreMantenimiento: true, visitasIncluidas: 2 },
     garantias: { inversor: ['Garantía de producto', 60], bateria: ['Garantía de producto', 120], panel: ['Garantía de producto', 144] },
   },
   {
@@ -63,7 +63,7 @@ const CASAS = [
     planta: 'casa-deye', nombre: 'Finca Arroyo Hondo', tipo: 'hibrido', escena: 'finca', sector: 'Arroyo Hondo', rendimiento: 0.95, costo: null,
     cliente: { nombre: 'Carmen Demo Díaz', correo: 'cliente3@demo.electsun.test', telefono: '809-555-0103' },
     direccion: 'Camino de Ejemplo 3, Arroyo Hondo (dirección ficticia)',
-    contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-09-30', cubreMantenimiento: true },
+    contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-09-30', cubreMantenimiento: true, visitasIncluidas: 2 },
     garantias: { inversor: ['Garantía de producto', 60], bateria: ['Garantía de producto', 60], panel: ['Mano de obra', 6] },
   },
 ] as const
@@ -115,6 +115,9 @@ async function contestar(ctx: Ctx, sistemaId: string, tipo: Api.TipoSistema, cam
   return { respuestas: { ...r, ...cambios }, fotos, perfil: p }
 }
 
+/** El técnico de la demostración: instaló las tres casas. */
+const INSTALADOR = 'Rafael Demo'
+
 interface VisitaDemo {
   clave: string
   sistemaId: string
@@ -132,7 +135,9 @@ async function visitaCerrada(ctx: Ctx, v: VisitaDemo) {
   const { respuestas, fotos, perfil } = await contestar(ctx, v.sistemaId, v.tipo, { resumen_cliente: v.resumen, ...v.respuestas })
   const calculo = calculoDe(perfil, respuestas)
   const id = idDemo(v.clave)
+  const minutos = v.clase === 'puesta_en_marcha' ? 250 : 95
   await ctx.bd.insert(t.visitas).values({
+    empezada: new Date(v.cerrada.getTime() - minutos * 60_000), enviada: v.cerrada,
     id, sistemaId: v.sistemaId, tipo: v.clase, estado: 'cerrada', programada: v.cerrada, cerrada: v.cerrada, tecnicoId: v.tecnicoId,
     plantilla: PLANTILLA, respuestas, resumen: v.resumen, saludCalculada: calculo, salud: calculo.puntaje, proxima: v.proxima,
     motivo: v.clase === 'puesta_en_marcha' ? 'Puesta en marcha' : 'Mantenimiento periódico',
@@ -173,7 +178,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     await ctx.bd.insert(t.usuarios).values(u).onConflictDoUpdate({ target: t.usuarios.correo, set: cambios })
     return (await ctx.bd.select({ id: t.usuarios.id }).from(t.usuarios).where(eq(t.usuarios.correo, u.correo)))[0]!.id
   }
-  const tecnico = await cuenta({ id: tecnicoId, nombre: 'Rafael Demo', correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash })
+  const tecnico = await cuenta({ id: tecnicoId, nombre: INSTALADOR, correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash })
   await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash })
   const segundo = flota ? await cuenta({ id: idDemo('tecnico2'), nombre: 'Daniela Demo', correo: 'tecnico2@demo.electsun.test', rol: 'tecnico', claveHash }) : null
 
@@ -204,7 +209,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
       ...(planta.bateria ? [{ catalogoId: planta.bateria.catalogoId, cantidad: planta.bateria.cantidad, serie: null }] : []),
     ]
     const filas = comprados.map((c, i) => {
-      const fila = filaEquipo(sistemaId, { ...c, instalado: planta.instalada }, i)
+      const fila = filaEquipo(sistemaId, { ...c, instalado: planta.instalada, instaladoPor: INSTALADOR }, i)
       const g = (casa.garantias as Record<string, readonly [string, number]>)[fila.tipo]
       if (g) {
         const vence = new Date(`${planta.instalada}T00:00:00Z`)
@@ -214,7 +219,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
       return fila
     })
     await ctx.bd.insert(t.equipos).values([...filas, {
-      sistemaId, tipo: 'monitoreo' as const, marca: 'Electsun', modelo: 'Link', cantidad: 1, instalado: planta.instalada, orden: filas.length,
+      sistemaId, tipo: 'monitoreo' as const, marca: 'Electsun', modelo: 'Link', cantidad: 1, instalado: planta.instalada, instaladoPor: INSTALADOR, orden: filas.length,
     }])
     let n = 0
     for (const [i, m] of planta.mppts.entries()) {
@@ -283,15 +288,28 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
 
   const lineas = [{ concepto: 'Protector de sobretensión AC', cantidad: 1, precio: 6500 }, { concepto: 'Mano de obra', cantidad: 1, precio: 2500 }]
   const malla = [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }]
+  // Lo que se anotó al instalar la casa híbrida: calibres y protecciones inventados, solo para la demostración.
+  const anotado = (tramo: Api.TramoCircuito, calibre: string, tipo: string, conductores: number, proteccionA: number, stringId: string | null = null): Api.TramoAnotado =>
+    ({ tramo, stringId, calibre, tipo, conductores, proteccionA, anotadoPor: INSTALADOR, fecha: '2026-02-12' })
+  await ctx.bd.update(t.sistemas).set({
+    circuito: [
+      ...(await ctx.bd.select({ id: t.strings.id }).from(t.strings).where(eq(t.strings.sistemaId, a)).orderBy(t.strings.nombre)).map((x) => anotado('string', '10 AWG', 'Fotovoltaico 1000 V', 2, 20, x.id)),
+      anotado('bateria', '2/0 AWG', 'Batería, cobre', 2, 200),
+      anotado('calle', '6 AWG', 'THHN, cobre', 3, 50),
+      anotado('salida', '6 AWG', 'THHN, cobre', 3, 50),
+      anotado('casa', '8 AWG', 'THHN, cobre', 3, 40),
+    ],
+  }).where(eq(t.sistemas.id, a))
+
   await ctx.bd.insert(t.cotizaciones).values({
     id: idDemo('cot:a'), numero: 'COT-DEMO-0001', sistemaId: a, visitaId: revisionA, hallazgoId: idDemo('a:mejora'), moneda: 'DOP', lineas, ...importesDe(lineas),
     motivo: 'Protector de sobretensión en el tablero',
-    estado: 'enviada', vence: sumarDias(hoy, 20),
+    estado: 'enviada', enviada: hace(10, 10), vence: sumarDias(hoy, 20),
   })
   await ctx.bd.insert(t.cotizaciones).values({
     id: idDemo('cot:c'), numero: 'COT-DEMO-0002', sistemaId: c, visitaId: revisionC, hallazgoId: idDemo('c:aves'), moneda: 'DOP',
     lineas: malla, ...importesDe(malla),
-    motivo: 'Aves anidando bajo los paneles', estado: 'aceptada', vence: '2026-11-07',
+    motivo: 'Aves anidando bajo los paneles', estado: 'aceptada', enviada: dia('2026-10-08', 16), vence: '2026-11-07',
   })
   await ctx.bd.insert(t.facturas).values([
     { numero: 'FAC-DEMO-0001', sistemaId: a, visitaId: revisionA, moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo (cubierto por contrato)', cantidad: 1, precio: 4500 }], subtotal: 4500, impuesto: 0, total: 0, estado: 'cubierta', emitida: '2026-08-14' },

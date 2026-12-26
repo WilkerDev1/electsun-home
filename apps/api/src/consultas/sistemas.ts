@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import { diaLocal } from '../dominio/tiempo.ts'
+import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
 import { equipoApi, perfilDe } from './equipos.ts'
 import { saludDelDia } from './salud.ts'
 import { monitoreoDe } from './vivo.ts'
@@ -75,10 +75,10 @@ export async function fotoDeSistema(ctx: Ctx, sistemaId: string): Promise<string
   return mejor ? `/api/fotos/${mejor.id}` : null
 }
 
-export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.SistemaResumen> {
+export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)
   const activas = await alertasActivas(ctx, s.id)
-  const monitoreo = await monitoreoDe(ctx, s.id)
+  const monitoreo = await monitoreoDe(ctx, s.id, detalle)
   const [cliente] = rol === 'cliente' ? [] : await ctx.bd.select({ n: clientes.nombre }).from(clientes).where(eq(clientes.id, s.clienteId))
   return {
     id: s.id, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia,
@@ -93,16 +93,27 @@ export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
   }
 }
 
+/** Las que entran en el plan y las preventivas ya hechas en su periodo; sin periodo anotado, el año que termina al vencer. */
+async function visitasDelPlan(ctx: Ctx, s: Sistema): Promise<{ incluidas: number; usadas: number } | null> {
+  const c = s.contrato
+  if (!c || c.visitasIncluidas === null || c.visitasIncluidas === undefined) return null
+  const desde = c.desde ?? sumarMeses(c.vence, -12)
+  const hechas = await ctx.bd.select({ cerrada: visitas.cerrada }).from(visitas)
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(visitas.tipo, 'preventiva')))
+  const usadas = hechas.filter((v) => { const d = diaLocal(v.cerrada!, s.zonaHoraria); return d > desde && d <= c.vence }).length
+  return { incluidas: c.visitasIncluidas, usadas }
+}
+
 export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema> {
   const p = await perfilDe(ctx, s.id)
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   return {
-    ...(await resumenSistema(ctx, s, rol)),
+    ...(await resumenSistema(ctx, s, rol, true)),
     zonaHoraria: s.zonaHoraria, latitud: s.latitud, longitud: s.longitud,
     almacenamientoKwh: p.almacenamientoKwh, potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),
     strings: p.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
-    contrato: s.contrato,
+    contrato: s.contrato && { ...s.contrato, visitas: await visitasDelPlan(ctx, s) },
     contacto: await contactoDe(ctx, s, rol),
     tarifaKwh: rol === 'tecnico' ? null : s.tarifaKwh,
     instalado: s.instalado,

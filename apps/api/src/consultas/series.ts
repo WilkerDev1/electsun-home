@@ -39,7 +39,7 @@ function instante(texto: string, zona: string, fin: boolean): number {
   return texto.length === 10 ? inicioDia(fin ? sumarDias(texto, 1) : texto, zona).getTime() : Date.parse(texto)
 }
 
-export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: string; desde?: string; hasta?: string }): Promise<Api.Series> {
+export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: string; desde?: string; hasta?: string; intervalo?: 'dia' }): Promise<Api.Series> {
   const zona = s.zonaHoraria, ahora = ctx.ahora().getTime()
   const claves = [...new Set((q.claves ?? '').split(',').map((k) => k.trim()).filter(Boolean))]
   if (claves.length > 8) throw new ErrorHttp(400, 'demasiadas_claves', 'Como mucho 8 parámetros a la vez.')
@@ -52,7 +52,8 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
   const pedidas = claves.filter((k) => visible(k, rol))
   // Lo que no tiene columna se guarda de cinco en cinco minutos solo un tiempo: más atrás, por días.
   const detalle = ahora - ctx.config.retencionDetalleDias * DIA
-  const soloDias = desde < ahora - ctx.config.retencionCubosDias * DIA
+  const porDia = q.intervalo === 'dia'
+  const soloDias = porDia || desde < ahora - ctx.config.retencionCubosDias * DIA
     || (desde < detalle && pedidas.some((k) => !(k in COLUMNAS) && !k.startsWith('energia.')))
   const minutos = (hasta - desde) / 60_000
   const intervalo = soloDias ? 1440 : INTERVALOS.find((i) => minutos / i <= MAX_PUNTOS) ?? 1440
@@ -61,6 +62,8 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
   let instantes: number[] = []
   const valores = new Map<string, (number | null)[]>()
   const extremos = new Map<string, { min: number; max: number }>()
+  /** El mínimo y el máximo de cada día, si se piden por días. */
+  const porDias = new Map<string, { minimos: (number | null)[]; maximos: (number | null)[] }>()
   const extremo = (k: string, min: number, max: number) => {
     const e = extremos.get(k)
     extremos.set(k, e ? { min: Math.min(e.min, min), max: Math.max(e.max, max) } : { min, max })
@@ -93,6 +96,7 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
       .where(and(eq(diarios.sistemaId, s.id), between(diarios.dia, dias[0]!, dias.at(-1)!)))).filter((d) => d.origen === origen).map((d) => [d.dia, d]))
     for (const k of pedidas) {
       const energia = energiaDe(k)
+      if (porDia && !energia) porDias.set(k, { minimos: dias.map((d) => filas.get(d)?.medidas?.[k]?.[0] ?? null), maximos: dias.map((d) => filas.get(d)?.medidas?.[k]?.[2] ?? null) })
       valores.set(k, dias.map((d) => {
         const fila = filas.get(d)
         if (energia) {
@@ -125,6 +129,7 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
       return {
         clave: k, etiqueta, unidad, motivo: hay.length ? null : disponibles.some((d) => d.clave === k) ? 'sin_datos' : 'sin_medida', valores: v,
         min: e ? redondo(e.min, 3) : null, max: e ? redondo(e.max, 3) : null, media: hay.length ? redondo(hay.reduce((a, b) => a + b, 0) / hay.length, 3) : null,
+        ...porDias.get(k),
       }
     }),
   }

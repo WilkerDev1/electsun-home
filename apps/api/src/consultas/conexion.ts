@@ -2,9 +2,9 @@
  * Cuándo estuvo conectado cada Link. Se anota en el servidor, con su reloj, al ver que un Link entra o sale: lo que pasó
  * antes de empezar a anotar no se sabe, y no cuenta ni a favor ni en contra.
  */
-import { and, desc, eq, gt, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, gt, gte, isNull, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { linkCortes, links } from '../bd/esquema.ts'
+import { cubos, linkCortes, links } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, falta } from '../dominio/dato.ts'
 
@@ -52,11 +52,23 @@ export async function disponibilidadDe(ctx: Ctx, l: Link): Promise<Pick<Api.Fich
   const filas = await ctx.bd.select().from(linkCortes).where(suyos(l, new Date(desde))).orderBy(desc(linkCortes.desde))
   let fuera = 0
   const cortes: Api.Corte[] = []
+  // Lo medido durante un corte y llegado después dice que el Link siguió encendido y leyendo: faltó internet.
+  const medidos = await ctx.bd.select({ ts: cubos.ts, tarde: cubos.tarde }).from(cubos).where(and(eq(cubos.sistemaId, l.sistemaId), gte(cubos.ts, new Date(desde))))
+  const llegoDespues = (de: number, hasta: number) => {
+    const dentro = medidos.filter((c) => c.ts.getTime() >= de && c.ts.getTime() < hasta)
+    return dentro.some((c) => c.tarde) ? true : dentro.some((c) => c.tarde === null) ? undefined : false
+  }
   for (const c of filas) {
     const inicio = Math.max(c.desde.getTime(), desde), fin = Math.min(c.hasta?.getTime() ?? ahora, ahora)
     if (fin <= inicio) continue
     fuera += fin - inicio
-    if (!c.hasta || fin - c.desde.getTime() >= PARPADEO_MS) cortes.push({ desde: c.desde.toISOString(), hasta: c.hasta?.toISOString() ?? null, minutos: Math.round((fin - c.desde.getTime()) / 60_000) })
+    if (!c.hasta || fin - c.desde.getTime() >= PARPADEO_MS) {
+      cortes.push({
+        desde: c.desde.toISOString(), hasta: c.hasta?.toISOString() ?? null, minutos: Math.round((fin - c.desde.getTime()) / 60_000),
+        // Mientras siga fuera no puede haber llegado nada.
+        llegoDespues: c.hasta ? llegoDespues(c.desde.getTime(), fin) : undefined,
+      })
+    }
   }
   const total = ahora - desde
   return {

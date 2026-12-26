@@ -63,6 +63,7 @@ describe('la ficha del monitoreo', () => {
       expect(await ficha(token)).toEqual({
         sistemaId: casa, monitoreo: null, imagen: 'electsun-link', senalDbm: { valor: null, motivo: 'sin_datos' },
         disponibilidad: { fraccion: { valor: null, motivo: 'sin_historia' }, desde: null, dias: 0 }, cortes: [], totalCortes: 0, diagnostico: null, ajustes: null,
+        llegadas: { intervaloMin: 30, dias: [] },
       })
     }
     for (const r of [await pedirRitmo(admin), await pedirIdentificar(admin)]) {
@@ -129,7 +130,7 @@ describe('la ficha del monitoreo', () => {
     await estado(DE_EL)
     avanzar(30_000)
     const x = await ficha(admin)
-    expect(x.cortes).toEqual([{ desde: new Date(cayo).toISOString(), hasta: new Date(volvio).toISOString(), minutos: 60 }])
+    expect(x.cortes).toEqual([{ desde: new Date(cayo).toISOString(), hasta: new Date(volvio).toISOString(), minutos: 60, llegoDespues: false }])
     const total = e.reloj.t - Date.parse(x.disponibilidad.desde!)
     expect(x.disponibilidad.fraccion.valor).toBeCloseTo(1 - (HORA + 30_000) / total, 3)
     expect(x.disponibilidad.dias).toBe(0.8)

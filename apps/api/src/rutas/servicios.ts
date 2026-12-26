@@ -83,7 +83,7 @@ function cotizacionApi(c: typeof cotizaciones.$inferSelect, hoy: string, visita:
     visita,
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, visitaId: c.visitaId, ...importesApi(c), motivo: c.motivo,
     estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence, retornoAnios: c.retornoAnios,
-    hallazgoId: c.hallazgoId, cubierto: c.cubierto,
+    hallazgoId: c.hallazgoId, cubierto: c.cubierto, enviada: c.enviada?.toISOString() ?? null,
   }
 }
 
@@ -205,7 +205,7 @@ export const serviciosRutas: Manejadores<
       const [c] = await tx.insert(cotizaciones).values({
         numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s.id, visitaId: v.id, hallazgoId: h.id,
         moneda: entrada.moneda, lineas: entrada.lineas, ...importesDe(entrada.lineas, Boolean(cubierto)),
-        motivo: h.titulo, estado: 'enviada', vence: sumarDias(hoy, 30), cubierto,
+        motivo: h.titulo, estado: 'enviada', enviada: ctx.ahora(), vence: sumarDias(hoy, 30), cubierto,
       }).returning()
       return c!
     })

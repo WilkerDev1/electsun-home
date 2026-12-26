@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
-import { alertas, asignaciones, equipos, fotos, hallazgos, sistemas, solicitudes, strings, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, equipos, fotos, hallazgos, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../dominio/tiempo.ts'
 import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
@@ -213,7 +213,7 @@ function describir(c: Api.EntradaCambioEquipo, hay: Equipo[], salen: Map<string,
 }
 
 /** El perfil queda como quedó la casa. Lo que sale se conserva para el historial. */
-async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita): Promise<void> {
+async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita, instaladoPor: string | null): Promise<void> {
   const ahora = tx.ahora()
   let orden = 100
   for (const c of v.cambios) {
@@ -222,7 +222,7 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita): Promise<void> {
     let entra: string | undefined
     if (c.catalogoId) {
       const fila = filaEquipo(s.id, { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: diaLocal(ahora, s.zonaHoraria), garantias: c.garantias }, sale?.orden ?? ++orden)
-      await tx.bd.insert(equipos).values({ ...fila, notas: c.nota })
+      await tx.bd.insert(equipos).values({ ...fila, notas: c.nota, instaladoPor, reemplazaA: c.accion === 'reemplazado' ? sale?.id : null })
       entra = fila.id
     }
     if (!sale) continue
@@ -348,7 +348,7 @@ export const visitasRutas: Manejadores<
         }
       }
     }
-    const nueva = await guardar(ctx, id, { estado: empezada, tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
+    const nueva = await guardar(ctx, id, { estado: empezada, empezada: v.empezada ?? ctx.ahora(), tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async prepararVisita({ ctx, u, id, entrada }) {
@@ -554,7 +554,7 @@ export const visitasRutas: Manejadores<
     const faltan = faltantes(v.plantilla, c.exigido, v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo)).filter((f) => c.sigue(f.campo))
     if (faltan.length) throw new ErrorHttp(422, 'visita_incompleta', `Falta: ${faltan.map((f) => f.texto).join('; ')}`, faltan)
     await ponerBorradores(ctx, v, c, v.respuestas)
-    const nueva = await guardar(ctx, id, { estado: 'pendiente_validacion', trabajada: true, saludCalculada: calculoDe(c.perfil, v.respuestas) })
+    const nueva = await guardar(ctx, id, { estado: 'pendiente_validacion', enviada: ctx.ahora(), trabajada: true, saludCalculada: calculoDe(c.perfil, v.respuestas) })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async cerrarVisita({ ctx, u, s, id, entrada }) {
@@ -585,7 +585,12 @@ export const visitasRutas: Manejadores<
         const [sale] = cambio.equipoId ? await tx.select({ tipo: equipos.tipo }).from(equipos).where(eq(equipos.id, cambio.equipoId)) : []
         if (sale) sustituidos.add(sale.tipo)
       }
-      await aplicarCambios(enTx, s, x)
+      const [hizo] = x.tecnicoId ? await tx.select({ nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, x.tecnicoId)) : []
+      await aplicarCambios(enTx, s, x, hizo?.nombre ?? null)
+      // Quien hizo la puesta en marcha es quien instaló lo que no diga otra cosa.
+      if (x.tipo === 'puesta_en_marcha' && hizo) {
+        await tx.update(equipos).set({ instaladoPor: hizo.nombre }).where(and(eq(equipos.sistemaId, s.id), isNull(equipos.instaladoPor), isNull(equipos.retirado)))
+      }
       await cerrarAvisos(enTx, s, x, sustituidos)
       // Lo averiado se arregló cambiándolo.
       if (sustituidos.size) await tx.update(sistemas).set({ averia: null }).where(eq(sistemas.id, s.id))

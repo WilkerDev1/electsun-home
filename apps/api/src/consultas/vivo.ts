@@ -58,7 +58,8 @@ export function lecturaPara(l: Api.Lectura, rol: Api.Rol): Api.Lectura {
 export const nombreEquipo = (e: { marca: string | null; modelo: string | null } | null | undefined) =>
   [e?.marca, e?.modelo].filter(Boolean).join(' ') || null
 
-export async function monitoreoDe(ctx: Ctx, sistemaId: string): Promise<Api.Monitoreo | null> {
+/** `conLlegaron`: cuesta recorrer un mes de datos, y en una lista nadie lo mira. */
+export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = true): Promise<Api.Monitoreo | null> {
   const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, sistemaId))
   if (!l) return null
   const [u] = await ctx.bd.select({ origen: ultimos.origen }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
@@ -74,6 +75,7 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string): Promise<Api.Moni
     // De un equipo que no contesta no se sabe la señal ni lo que guarda.
     senalDbm: l.enLinea ? l.estado?.senal ?? null : null,
     enCola: l.enLinea ? l.estado?.enCola ?? null : null,
-    llegaron: await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde),
+    ultimaSenal: !l.enLinea && typeof l.estado?.senal === 'number' && l.visto ? { dbm: l.estado.senal, ts: l.visto.toISOString() } : null,
+    llegaron: conLlegaron ? await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde) : undefined,
   }
 }

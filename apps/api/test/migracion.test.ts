@@ -161,3 +161,28 @@ describe('migración 0007', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0008', () => {
+  it('lo que ya había no se inventa quién lo instaló, cuándo se envió, si llegó tarde ni lo que duró', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(8))
+    const [cliente, sistema, visita, equipo, cotizacion] = [id(1), id(2), id(3), id(4), id(5)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into equipos (id, sistema_id, tipo, marca, modelo, cantidad) values ('${equipo}', '${sistema}', 'inversor', 'M', 'X', 1)`)
+    await hacer(`insert into visitas (id, sistema_id, tipo, estado, programada, plantilla) values ('${visita}', '${sistema}', 'preventiva', 'en_curso', '2026-02-01', '{}')`)
+    await hacer(`insert into cubos (sistema_id, ts, pv) values ('${sistema}', '2026-02-01T13:00:00Z', 1200)`)
+    await hacer(`insert into cotizaciones (id, numero, sistema_id, moneda, lineas, subtotal, impuesto, total, motivo, estado, vence) values ('${cotizacion}', 'COT-1', '${sistema}', 'DOP', '[]', 1, 0, 1, 'm', 'enviada', '2026-03-01')`)
+
+    await x.migrar(todas)
+
+    const una = async (consulta: string) => (await x.bd.execute(sql.raw(consulta))).rows[0]
+    expect(await una('select circuito from sistemas')).toEqual({ circuito: null })
+    expect(await una('select instalado_por, reemplaza_a from equipos')).toEqual({ instalado_por: null, reemplaza_a: null })
+    expect(await una('select empezada, enviada from visitas')).toEqual({ empezada: null, enviada: null })
+    expect(await una('select pv, tarde from cubos')).toEqual({ pv: 1200, tarde: null })
+    expect(await una('select enviada from cotizaciones')).toEqual({ enviada: null })
+    await x.cerrar()
+  })
+})

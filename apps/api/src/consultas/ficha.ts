@@ -126,6 +126,33 @@ async function historialDe(ctx: Ctx, s: Sistema, e: Equipo, rol: Api.Rol): Promi
   return filas.sort((a, b) => b.fecha.localeCompare(a.fecha))
 }
 
+/** Lo del fabricante en números, para quien tiene que hacer cuentas con ello. */
+export function tecnicaDe(e: Equipo): Api.Tecnica | null {
+  const f = e.ficha
+  if (e.tipo === 'panel') return { tipo: 'panel', potenciaW: num(f?.powerW), vocV: num(f?.voc), iscA: num(f?.isc), vmpV: num(f?.vmp), impA: num(f?.imp) }
+  if (e.tipo === 'inversor') {
+    const [mpptMinV, mpptMaxV] = rango(f?.voltageMPPT)
+    return { tipo: 'inversor', potenciaKw: num(f?.powerKW), mpptMinV, mpptMaxV, entradas: num(f?.mpptCount), tensionMaxV: num(f?.voc), corrientePorEntradaA: num(f?.maxPvCurrentPerMpptA) }
+  }
+  if (e.tipo === 'bateria') return { tipo: 'bateria', capacidadKwh: num(f?.capacityKWh), tensionV: num(f?.voltageV), corrienteMaxA: num(f?.maxDischargeCurrentA) ?? num(f?.maxChargeCurrentA) }
+  return null
+}
+
+/** Las lecturas de un equipo junto a lo que aguanta. `lectura`: la que esa cuenta puede ver. */
+export function lecturasDe(e: Equipo, p: Perfil, lectura: Api.Lectura | null, rol: Api.Rol): Api.LecturaEquipo[] {
+  return pedidas(e, p).filter((x) => rol !== 'cliente' || metricaDe(x.clave)!.cliente).map((x): Api.LecturaEquipo => {
+    const v = num(lectura?.valores[x.clave])
+    const m = metricaDe(x.clave)!
+    const max = x.limite?.max ?? null
+    return {
+      clave: x.clave, etiqueta: x.etiqueta, unidad: m.unidad, grupo: x.grupo ?? null,
+      valor: medido(v, lectura ? 'sin_medida' : 'sin_datos', m.decimales),
+      limite: x.limite ?? null,
+      uso: v === null || max === null || max <= 0 ? null : redondo(Math.abs(v) / max, 3),
+    }
+  })
+}
+
 export async function fichaEquipo(ctx: Ctx, s: Sistema, id: string, rol: Api.Rol): Promise<Api.EquipoDetalle> {
   const filas = await instalado(ctx, s.id)
   // Un equipo retirado conserva su ficha y su historial, sin lecturas.
@@ -134,24 +161,13 @@ export async function fichaEquipo(ctx: Ctx, s: Sistema, id: string, rol: Api.Rol
   const e = p.equipos.find((x) => x.id === id)!
   const cruda = fuera ? null : await lecturaDe(ctx, s.id)
   const lectura = cruda && lecturaPara(cruda, rol)
-  const visibles = pedidas(e, p).filter((x) => rol !== 'cliente' || metricaDe(x.clave)!.cliente)
   return {
     sistemaId: s.id,
     equipo: equipoApi(e, rol, diaLocal(ctx.ahora(), s.zonaHoraria)),
     imagen: imagenDe(e),
     ts: lectura?.ts ?? null,
     antigua: lectura?.antigua ?? false,
-    lecturas: visibles.map((x): Api.LecturaEquipo => {
-      const v = num(lectura?.valores[x.clave])
-      const m = metricaDe(x.clave)!
-      const max = x.limite?.max ?? null
-      return {
-        clave: x.clave, etiqueta: x.etiqueta, unidad: m.unidad, grupo: x.grupo ?? null,
-        valor: medido(v, lectura ? 'sin_medida' : 'sin_datos', m.decimales),
-        limite: x.limite ?? null,
-        uso: v === null || max === null || max <= 0 ? null : redondo(Math.abs(v) / max, 3),
-      }
-    }),
+    lecturas: lecturasDe(e, p, lectura, rol),
     historial: await historialDe(ctx, s, e, rol),
   }
 }

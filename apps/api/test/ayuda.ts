@@ -96,9 +96,15 @@ export async function linkDePrueba(e: Entorno, linkId: string, o: { codigo?: str
   const conectar = () => mqtt.connectAsync(`mqtt://127.0.0.1:${e.broker.puerto}`, { username: linkId, password: clave, clientId: o.clientId ?? linkId, reconnectPeriod: 0 })
   let c: MqttClient = await conectar()
   let seq = 0
-  const publicar = async (canal: Parameters<typeof tema>[1], cuerpo: object) => {
+  const enVuelo: Promise<void>[] = []
+  const enviar = async (canal: Parameters<typeof tema>[1], cuerpo: object) => {
     await c.publishAsync(tema(linkId, canal), JSON.stringify({ v: 1, ts: new Date(e.reloj.t).toISOString(), ...cuerpo }), { qos: 1 })
     await e.broker.vaciar()
+  }
+  const publicar = (canal: Parameters<typeof tema>[1], cuerpo: object) => {
+    const p = enviar(canal, cuerpo)
+    enVuelo.push(p)
+    return p
   }
   return {
     linkId, codigo,
@@ -109,6 +115,7 @@ export async function linkDePrueba(e: Entorno, linkId: string, o: { codigo?: str
       publicar('evento', { gravedad: 'aviso', texto: x.codigo, ...x }),
     vincular: async (sistema: string) => e.ok('POST', `/sistemas/${sistema}/vinculo`, { token: await e.entrar('administrador'), cuerpo: { linkId, codigo, metodo: 'manual' } }),
     async reconectar() { c.end(true); c = await conectar() },
-    cerrar: () => c.endAsync(true),
+    /** Espera el acuse de lo que se contestó sin esperar: cerrar antes lo rechaza. */
+    async cerrar() { await Promise.allSettled(enVuelo); await c.endAsync(true) },
   }
 }

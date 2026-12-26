@@ -59,6 +59,8 @@ export const EquipoInstalado = z.strictObject({
   /** Solo técnicos y administradores; al cliente le llega enmascarado. */
   serie: z.string().nullable(),
   instalado: dia.nullable(),
+  /** Quién lo instaló: solo el nombre. Nulo: no se anotó. */
+  instaladoPor: z.string().nullable().optional(),
   garantias: z.array(Garantia),
   /** Datos de ficha que interesan: potencia, capacidad, eficiencia… Ya con unidad. */
   ficha: z.array(z.strictObject({ etiqueta: z.string(), valor: z.string() })),
@@ -89,6 +91,8 @@ export const Monitoreo = z.strictObject({
   version: z.string().nullable().optional(),
   /** Señal del Wi-Fi en dBm, si el equipo la da y está conectado. */
   senalDbm: z.number().nullable().optional(),
+  /** Sin conexión: la última señal que dio y de cuándo es. */
+  ultimaSenal: z.strictObject({ dbm: z.number(), ts }).nullable().optional(),
   /** Mensajes que el Link guarda esperando salir. Nulo sin conexión: no se sabe. */
   enCola: z.int().min(0).nullable().optional(),
   /** De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura (0 a 1). */
@@ -143,7 +147,13 @@ export const SistemaResumen = z.strictObject({
 })
 
 /** Contrato de mantenimiento. */
-export const Contrato = z.strictObject({ nombre: z.string().trim().min(2).max(120), vence: dia, cubreMantenimiento: z.boolean() })
+export const Contrato = z.strictObject({
+  nombre: z.string().trim().min(2).max(120), vence: dia, cubreMantenimiento: z.boolean(),
+  /** Desde cuándo rige. Sin él, el año que termina en `vence`. */
+  desde: dia.nullable().optional(),
+  /** Visitas de mantenimiento que entran en el plan. Nulo: no se anotó. */
+  visitasIncluidas: z.int().min(0).max(100).nullable().optional(),
+})
 
 export const Sistema = SistemaResumen.extend({
   zonaHoraria: z.string(),
@@ -153,7 +163,8 @@ export const Sistema = SistemaResumen.extend({
   potenciaInversorKw: z.number().nullable(),
   equipos: z.array(EquipoInstalado),
   strings: z.array(StringPV),
-  contrato: Contrato.nullable(),
+  /** `visitas`: las del plan y las preventivas ya hechas en su periodo. Nulo si no se anotaron las incluidas. */
+  contrato: Contrato.extend({ visitas: z.strictObject({ incluidas: z.int(), usadas: z.int() }).nullable().optional() }).nullable(),
   contacto: Contacto.nullable(),
   /** RD$ por kWh, para estimar ahorro. Al técnico le llega nulo, como todo importe. */
   tarifaKwh: z.number().nullable(),
@@ -421,6 +432,8 @@ export const Cotizacion = z.strictObject({
   hallazgoId: id.nullable(),
   /** Quién paga. Si no es nulo, `total` es 0. */
   cubierto: z.enum(['contrato', 'garantia']).nullable(),
+  /** Cuándo se le envió al cliente. Nulo: es de antes de anotarlo. */
+  enviada: ts.nullable().optional(),
   /** La visita que quedó en la agenda al aceptarla. */
   visita: z.strictObject({ id, programada: ts, porConfirmar: z.boolean() }).nullable().optional(),
 })
@@ -505,6 +518,7 @@ export const LinkCercano = z.strictObject({ linkId: LinkId, metodo: z.enum(['usb
 
 export const EntradaEquipo = z.strictObject({
   catalogoId: z.string(), cantidad: z.int().min(1).max(500), serie: z.string().max(60).nullable().default(null), instalado: dia.nullable().default(null),
+  instaladoPor: z.string().trim().min(2).max(120).nullable().optional(),
   garantias: Garantias.default([]),
 })
 export const EntradaString = z.strictObject({
@@ -569,6 +583,7 @@ export const EditarEquipo = z.strictObject({
   garantias: Garantias.optional(),
   serie: z.string().trim().max(60).nullable().optional(),
   instalado: dia.nullable().optional(),
+  instaladoPor: z.string().trim().min(2).max(120).nullable().optional(),
   notas: z.string().trim().max(500).nullable().optional(),
 })
 export const EditarContrato = z.strictObject({ contrato: Contrato.nullable() })

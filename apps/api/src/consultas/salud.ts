@@ -1,7 +1,7 @@
 /** La salud del sistema, calculada en un solo sitio. */
-import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import { alertas, cubos, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
 import * as i from '../dominio/indice.ts'
@@ -13,6 +13,9 @@ import { fraseDe } from '../dominio/situacion.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
 
 type Sistema = typeof sistemas.$inferSelect
+
+/** Recién instalado no hay con qué puntuar: ni días de producción ni historia de fallas. */
+export const DIAS_PARA_SALUD = 7
 
 /** Días de los últimos 30 que sirven para juzgar la producción. */
 export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
@@ -30,7 +33,10 @@ export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: stri
   if (p.conBateria) {
     // Batería llena sin exportar: el inversor recorta los paneles y parecería una falla.
     const recortes = new Map<string, number>()
-    for (const c of await cubosEntre(ctx, s.id, inicio, fin)) {
+    // Solo lo que se mira: un mes de tramos con todas sus medidas pesa diez veces más.
+    const tramos = await ctx.bd.select({ ts: cubos.ts, soc: cubos.soc, red: cubos.red }).from(cubos)
+      .where(and(eq(cubos.sistemaId, s.id), gte(cubos.ts, inicio), lt(cubos.ts, fin))).orderBy(asc(cubos.ts))
+    for (const c of tramos) {
       if ((c.soc ?? 0) < 99 || c.red === null || c.red < -50) continue
       const h = horaDelDia(c.ts, s.zonaHoraria)
       if (h < 10 || h >= 16) continue
@@ -62,6 +68,18 @@ function segunAhora(
   return t
 }
 
+/** La última visita cerrada y cuándo toca la siguiente, según las periódicas. */
+export async function mantenimientoDe(ctx: Ctx, s: Sistema, momento = ctx.ahora()) {
+  const [ultima] = await ctx.bd.select().from(visitas)
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
+  // El calendario de mantenimiento lo marcan la instalación y las periódicas: una reparación no lo mueve.
+  const [periodica] = await ctx.bd.select().from(visitas)
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), ne(visitas.tipo, 'correctiva'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
+  const cuenta = periodica ?? ultima
+  const vence = cuenta ? (cuenta.proxima ?? sumarMeses(diaLocal(cuenta.cerrada!, s.zonaHoraria), 6)) : null
+  return { ultima, vence }
+}
+
 /** `momento` permite reconstruir la gráfica hacia atrás; `rol`, a quién se le habla en el resumen. */
 export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(), rol: Api.Rol = 'cliente'): Promise<Api.Salud> {
   const p = await perfilDe(ctx, s.id)
@@ -82,13 +100,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
     : (await cubosEntre(ctx, s.id, new Date(momento.getTime() - 86_400_000), momento)).at(-1)?.ts.getTime() ?? 0
   const hayDatos = momento.getTime() - visto <= 86_400_000
 
-  const [ultima] = await ctx.bd.select().from(visitas)
-    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
-  // El calendario de mantenimiento lo marcan la instalación y las periódicas: una reparación no lo mueve.
-  const [periodica] = await ctx.bd.select().from(visitas)
-    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), ne(visitas.tipo, 'correctiva'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
-  const cuenta = periodica ?? ultima
-  const vence = cuenta ? (cuenta.proxima ?? sumarMeses(diaLocal(cuenta.cerrada!, s.zonaHoraria), 6)) : null
+  const { ultima, vence } = await mantenimientoDe(ctx, s, momento)
 
   const componentes = [i.produccion(await diasComparables(ctx, s, p, hoy)), i.equipos(hayDatos, peor)]
   if (p.conBateria) {
@@ -101,6 +113,9 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(hallazgos.severidad, 'alta'), or(eq(hallazgos.estado, 'abierto'), eq(hallazgos.estado, 'en_cotizacion'))))
     .limit(1)
   let total = i.indice(componentes, fallas.some((a) => a.gravedad === 'critica') || graves.length > 0)
+  if (s.instalado && hoy < sumarDias(s.instalado, DIAS_PARA_SALUD)) {
+    total = { ...total, puntaje: null, estado: 'desconocida', resumen: 'Recién instalado: el puntaje sale a los siete días.' }
+  }
   if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), rol, u ?? null)
 
   // La de hoy se guarda aunque sea «sin número»: la lista la lee de aquí.

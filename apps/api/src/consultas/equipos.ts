@@ -68,6 +68,7 @@ export function equipoApi(e: Equipo, rol: Api.Rol, hoy: string): Api.EquipoInsta
     id: e.id, catalogoId: e.catalogoId, tipo: e.tipo, marca: e.marca, modelo: e.modelo, cantidad: e.cantidad,
     serie: rol === 'cliente' ? enmascarar(e.serie) : e.serie,
     instalado: e.instalado,
+    instaladoPor: e.instaladoPor ?? null,
     garantias: e.garantias.map((g) => ({ ...g, estado: estadoGarantia(g.vence, hoy) })),
     ficha: fichaApi(e.ficha),
     notas: e.notas,

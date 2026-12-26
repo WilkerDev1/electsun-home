@@ -2,3 +2,4 @@
 export * from './api.ts'
 export * from './analisis.ts'
 export * from './listas.ts'
+export * from './ficha.ts'

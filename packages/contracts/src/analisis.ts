@@ -281,7 +281,11 @@ export const Bateria = z.strictObject({
 })
 
 // ── La calle ───────────────────────────────────────────────────────────────
-export const Corte = z.strictObject({ desde: ts, hasta: ts.nullable(), minutos: z.int().min(0) })
+export const Corte = z.strictObject({
+  desde: ts, hasta: ts.nullable(), minutos: z.int().min(0),
+  /** En los cortes del Link: lo medido mientras tanto llegó después, o sea que siguió leyendo y solo faltó internet. */
+  llegoDespues: z.boolean().optional(),
+})
 export const Calle = z.strictObject({
   periodo: Periodo,
   desde: dia,
@@ -350,6 +354,14 @@ export const FichaMonitoreo = z.strictObject({
   cortes: z.array(Corte),
   /** Cuántos hubo en esos días, se devuelvan o no. */
   totalCortes: z.int().min(0),
+  /**
+   * Las lecturas de los últimos 14 días, por tramos del día, el más viejo primero. Nulo: no se esperaban (de noche sin
+   * batería, antes de vincular o aún por venir).
+   */
+  llegadas: z.strictObject({
+    intervaloMin: z.int(),
+    dias: z.array(z.strictObject({ fecha: dia, tramos: z.array(z.enum(['llego', 'tarde', 'falta']).nullable()) })),
+  }),
   /** Nulos para el cliente. */
   diagnostico: DiagnosticoMonitoreo.nullable(),
   ajustes: z.array(AjusteMonitoreo).nullable(),
@@ -381,6 +393,9 @@ export const Serie = z.strictObject({
   min: numero,
   max: numero,
   media: numero,
+  /** Con `intervalo=dia`: el mínimo y el máximo de cada día; `valores` es entonces su media, y en `energia.hoy.*`, sus kWh. */
+  minimos: z.array(numero).optional(),
+  maximos: z.array(numero).optional(),
 })
 export const Series = z.strictObject({
   desde: ts,

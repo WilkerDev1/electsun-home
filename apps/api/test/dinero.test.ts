@@ -136,6 +136,13 @@ describe('el técnico no recibe importes', () => {
     await pide('ajustarEmulador', casa, { cuerpo: { nubes: 0.5 } })
     await pide('desvincular', otra)
     await l.cerrar()
+    // La ficha entera, con las cotizaciones que trae, el historial, las fotos y los strings.
+    await pide('editarCircuito', casa, { cuerpo: { tramos: [{ tramo: 'calle', calibre: '6 AWG' }] } })
+    const ficha = await pide<Api.FichaSistema>('fichaSistema', casa)
+    expect(ficha.cotizaciones?.length).toBeGreaterThan(0)
+    await pide('historial', casa, { consulta: '?porPagina=100' })
+    await pide('fotosSistema', casa)
+    await pide('stringsSistema', casa)
     await pide('salir')
 
     const suyas = Object.entries(RUTAS).filter(([, r]) => r.roles !== 'publica' && r.roles.includes('tecnico' as never)).map(([n]) => n)

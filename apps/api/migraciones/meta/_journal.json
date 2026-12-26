@@ -57,6 +57,13 @@
       "when": 1798294992697,
       "tag": "0007_preparar_la_visita",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798299236144,
+      "tag": "0008_ficha_de_sistema",
+      "breakpoints": true
     }
   ]
 }

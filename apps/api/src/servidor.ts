@@ -29,6 +29,7 @@ import { alimentarFlota } from './datos/flota-demo.ts'
 import { analisisRutas } from './rutas/analisis.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { listasRutas } from './rutas/listas.ts'
+import { fichaRutas } from './rutas/ficha.ts'
 import { huellaCodigo, monitoreoRutas } from './rutas/monitoreo.ts'
 import { serviciosRutas } from './rutas/servicios.ts'
 import { sistemasRutas } from './rutas/sistemas.ts'
@@ -113,7 +114,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>

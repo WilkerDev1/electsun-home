@@ -114,6 +114,47 @@ export async function llegadasDesde(ctx: Ctx, sistemaId: string, desde: Date | n
   return { hoy: hoy === null ? null : corto(hoy), dias30: peso ? corto(suma / peso) : null }
 }
 
+const TRAMO_MS = 30 * 60_000
+export const DIAS_DE_TRAMOS = 14
+
+/**
+ * Lo mismo, por medias horas de los últimos catorce días: llegó, llegó tarde (de la cola del Link) o no llegó. Nulo: no se
+ * esperaba nada. Con menos de la mitad de lo esperado, falta; con más de la mitad de lo que hay llegado con atraso, tarde.
+ */
+export async function llegadasPorTramos(ctx: Ctx, sistemaId: string, desde: Date | null): Promise<Api.FichaMonitoreo['llegadas']> {
+  const intervaloMin = TRAMO_MS / 60_000
+  if (!desde) return { intervaloMin, dias: [] }
+  const s = await datosDe(ctx, sistemaId)
+  const lugar = s.conBateria ? null : s
+  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+  const fechas = rangoDias(sumarDias(hoy, 1 - DIAS_DE_TRAMOS), hoy)
+  const hasta = Math.floor(ctx.ahora().getTime() / CUBO_MS) * CUBO_MS
+  const arranca = Math.ceil(desde.getTime() / CUBO_MS) * CUBO_MS
+  const filas = await ctx.bd.select({ ts: cubos.ts, tarde: cubos.tarde }).from(cubos)
+    .where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, inicioDia(fechas[0]!, s.zonaHoraria)), lt(cubos.ts, new Date(hasta))))
+  const llegados = new Map(filas.map((c) => [c.ts.getTime(), c.tarde === true]))
+  return {
+    intervaloMin,
+    dias: fechas.map((fecha) => {
+      const inicio = inicioDia(fecha, s.zonaHoraria).getTime(), fin = inicioDia(sumarDias(fecha, 1), s.zonaHoraria).getTime()
+      const tramos: Api.FichaMonitoreo['llegadas']['dias'][number]['tramos'] = []
+      for (let t = inicio; t < fin; t += TRAMO_MS) {
+        let esperados = 0, hay = 0, tarde = 0
+        for (let c = Math.max(t, arranca); c < Math.min(t + TRAMO_MS, hasta); c += CUBO_MS) {
+          if (!seEsperan(c, lugar)) continue
+          esperados++
+          const atraso = llegados.get(c)
+          if (atraso === undefined) continue
+          hay++
+          if (atraso) tarde++
+        }
+        tramos.push(!esperados ? null : hay * 2 < esperados ? 'falta' : tarde * 2 > hay ? 'tarde' : 'llego')
+      }
+      return { fecha, tramos }
+    }),
+  }
+}
+
 /** Sin cubos no toca el día: puede venir de una importación o ser anterior a la retención. */
 export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): Promise<void> {
   const s = await datosDe(ctx, sistemaId)

@@ -4,6 +4,7 @@ import type { Api, MsgEvento } from '@electsun/contratos'
 import { alertas, equipos, sistemas, strings, ultimos } from './bd/esquema.ts'
 import { porRehacer, type Ctx } from './contexto.ts'
 import { calleSegun, textoAlerta } from './dominio/situacion.ts'
+import { muertas } from './dominio/entradas.ts'
 import { diaLocal } from './dominio/tiempo.ts'
 import { momentoDe } from './consultas/situacion.ts'
 
@@ -20,7 +21,7 @@ export interface Momento { s: Api.Situacion; zona: string; momento: Date; escena
 /** Un calentamiento es un solo aviso, lo diga la temperatura medida o el inversor con sus propios códigos. */
 const CALOR: Partial<Record<Api.Asunto, 'equipo' | 'bateria'>> = { inversor_caliente: 'equipo', bateria_caliente: 'bateria' }
 const PESO = { info: 1, aviso: 2, critica: 3 } as const
-const SIN_CORRIENTE = ' · Sin corriente: '
+export const SIN_CORRIENTE = ' · Sin corriente: '
 
 /** Lo que ve cada rol: el cliente nunca recibe el texto del fabricante. */
 export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
@@ -124,18 +125,12 @@ async function habiaCalle(ctx: Ctx, sistemaId: string, ts: Date): Promise<boolea
 /** Qué strings no dan corriente mientras otros sí. Con todos a cero es de noche y no se señala a ninguno. */
 async function stringsSinCorriente(ctx: Ctx, sistemaId: string, ts: Date): Promise<string> {
   const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
-  const corrientes = Object.entries(u?.v ?? {}).flatMap(([clave, [v, t]]) => {
-    const mppt = /^pv\.mppt\.(\d+)\.corriente$/.exec(clave)?.[1]
-    return mppt && typeof v === 'number' && Math.abs(t - ts.getTime()) < 10 * 60_000 ? [{ mppt: Number(mppt), v }] : []
-  })
-  const muertos = corrientes.filter((c) => c.v < 0.1).map((c) => c.mppt)
-  if (!muertos.length || !corrientes.some((c) => c.v >= 1)) return ''
+  const cerca = Object.fromEntries(Object.entries(u?.v ?? {}).filter(([, [, t]]) => Math.abs(t - ts.getTime()) < 10 * 60_000).map(([k, [v]]) => [k, v]))
   const cadenas = await ctx.bd.select({ mppt: strings.mppt, nombre: strings.nombre }).from(strings).where(eq(strings.sistemaId, sistemaId))
-  const nombres = muertos.sort((a, b) => a - b).flatMap((m) => {
-    const suyos = cadenas.filter((c) => c.mppt === m).map((c) => c.nombre)
-    return suyos.length ? suyos : [`MPPT ${m}`]
-  })
-  return SIN_CORRIENTE + nombres.join(', ')
+  // Solo las entradas con strings: una libre marca cero sin que le pase nada.
+  const sin = muertas(cerca, [...new Set(cadenas.map((c) => c.mppt))].sort((a, b) => a - b))
+  if (!sin.length) return ''
+  return SIN_CORRIENTE + sin.flatMap((m) => cadenas.filter((c) => c.mppt === m).map((c) => c.nombre)).join(', ')
 }
 
 export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promise<void> {

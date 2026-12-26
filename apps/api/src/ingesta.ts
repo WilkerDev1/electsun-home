@@ -113,11 +113,14 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
 }
 
 type Origen = 'real' | 'emulado' | 'grabado'
+/** Más vieja que esto al llegar, salió de la cola del Link: es historia, no lo de ahora. */
+const ATRASO_MS = 10 * 60_000
 
 export async function guardarLectura(
   ctx: Ctx, sistemaId: string, ts: Date, origen: Origen, valores: Record<string, number | string>, fallidas: string[],
 ): Promise<void> {
   const inicio = new Date(Math.floor(ts.getTime() / CUBO_MS) * CUBO_MS)
+  const tarde = ctx.ahora().getTime() - ts.getTime() >= ATRASO_MS
   // Todo o nada: o la lectura queda entera, o el Link no recibe confirmación y la reenvía.
   const antes = await ctx.bd.transaction(async (tx) => {
     const nueva = await tx.insert(crudo).values({ sistemaId, ts, origen, valores, fallidas }).onConflictDoNothing().returning({ ts: crudo.ts })
@@ -142,7 +145,7 @@ export async function guardarLectura(
       valores: acumulado,
     }
     await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
-    await recalcularCubo({ ...ctx, bd: tx }, sistemaId, inicio)
+    await recalcularCubo({ ...ctx, bd: tx }, sistemaId, inicio, tarde)
     // Lo que la lectura de hace un momento decía de la calle.
     const hace = Object.entries(previo?.valores ?? {}).filter(([, [, t]]) => ts.getTime() - t < 120_000)
     return { reciente, faltaba: calleSegun(Object.fromEntries(hace.map(([k, [v]]) => [k, v]))) === false }
@@ -151,7 +154,7 @@ export async function guardarLectura(
   await marcarDia(ctx, sistemaId, inicio)
 
   // Lo reenviado desde la cola del Link completa la historia, pero no dispara avisos de «ahora».
-  if (antes.reciente && ctx.ahora().getTime() - ts.getTime() < 10 * 60_000) {
+  if (antes.reciente && !tarde) {
     if (Object.keys(valores).length) await cerrarComunicacion(ctx, sistemaId, ts)
     await evaluarReglas(ctx, sistemaId, valores, ts, antes.faltaba)
     if (!ctx.vivo.escuchado(sistemaId)) return
@@ -167,7 +170,7 @@ const redondo = (x: number) => Math.round(x * 10) / 10
 /** Lo que ya tiene columna propia en el cubo. */
 const APARTE = new Set<string>([...Object.values(POTENCIAS), 'red.tension'])
 
-async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promise<void> {
+async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date, tarde: boolean): Promise<void> {
   const todas = await ctx.bd.select({ valores: crudo.valores, origen: crudo.origen }).from(crudo)
     .where(and(eq(crudo.sistemaId, sistemaId), gte(crudo.ts, inicio), lt(crudo.ts, new Date(inicio.getTime() + CUBO_MS))))
     .orderBy(asc(crudo.ts))
@@ -189,7 +192,7 @@ async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promis
     if (v.length) medidas[k] = Number((v.reduce((a, b) => a + b, 0) / v.length).toFixed(m.decimales + 1))
   }
   const cubo = {
-    sistemaId, ts: inicio, origen, contadores, medidas,
+    sistemaId, ts: inicio, origen, contadores, medidas, tarde,
     pv: media(POTENCIAS.pv), carga: media(POTENCIAS.carga), red: media(POTENCIAS.red), bateria: media(POTENCIAS.bateria), soc: media(POTENCIAS.soc),
     generador: media(POTENCIAS.generador),
     // La mediana: dice si hubo luz en la mayor parte del tramo, sin valores a medias.
@@ -197,6 +200,10 @@ async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promis
   }
   await ctx.bd.insert(cubos).values(cubo).onConflictDoUpdate({
     target: [cubos.sistemaId, cubos.ts],
-    set: Object.fromEntries((['origen', 'contadores', 'medidas', 'pv', 'carga', 'red', 'bateria', 'soc', 'generador', 'tension'] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
+    set: {
+      ...Object.fromEntries((['origen', 'contadores', 'medidas', 'pv', 'carga', 'red', 'bateria', 'soc', 'generador', 'tension'] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
+      // Basta una lectura a tiempo para que el tramo no llegara tarde.
+      tarde: sql`${cubos.tarde} and excluded.tarde`,
+    },
   })
 }

@@ -338,10 +338,11 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     await ctx.bd.insert(t.sistemas).values({
       id, clienteId, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia, latitud: s.latitud, longitud: s.longitud,
       instalado, tarifaKwh: s.tarifa, costoInstalacion: s.costo, direccion: `Calle de Ejemplo ${ids.length + 3}, ${s.sector} (dirección ficticia)`,
-      contrato: s.contrato ? { nombre: s.contrato.nombre, vence: sumarDias(hoy, s.contrato.venceEnDias), cubreMantenimiento: true } : null,
+      contrato: s.contrato ? { nombre: s.contrato.nombre, vence: sumarDias(hoy, s.contrato.venceEnDias), cubreMantenimiento: true, visitasIncluidas: 2 } : null,
       averia: s.estado === 'falla' ? { motivo: 'El inversor marca falla de aislamiento', desde: new Date(ahora.getTime() - 26 * HORA).toISOString() } : null,
     })
     await ctx.bd.insert(t.asignaciones).values({ sistemaId: id, tecnicoId: o.tecnicos[s.tecnico - 1]! })
+    const [{ nombre: instaladoPor }] = (await ctx.bd.select({ nombre: t.usuarios.nombre }).from(t.usuarios).where(eq(t.usuarios.id, o.tecnicos[s.tecnico - 1]!))) as [{ nombre: string }]
 
     const p = plantaDe(s)
     const filas = equiposDe(s).map((f) => {
@@ -351,7 +352,8 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
         : [{ concepto: 'Garantía de producto', vence: vence(120), condiciones: null }]
       return { ...f, instalado, garantias }
     })
-    await ctx.bd.insert(t.equipos).values([...filas, ...(s.estado === 'sin_link' ? [] : [{ sistemaId: id, tipo: 'monitoreo' as const, marca: 'Electsun', modelo: 'Link', cantidad: 1, instalado, orden: filas.length }])])
+    const suyos = [...filas, ...(s.estado === 'sin_link' ? [] : [{ sistemaId: id, tipo: 'monitoreo' as const, marca: 'Electsun', modelo: 'Link', cantidad: 1, instalado, orden: filas.length }])]
+    await ctx.bd.insert(t.equipos).values(suyos.map((f) => ({ ...f, instaladoPor })))
     for (const [i, [mppt, enSerie, azimut, inclinacion]] of s.strings.entries()) {
       await ctx.bd.insert(t.strings).values({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: id, mppt, nombre: `String ${i + 1}`, panelId: filas[1]!.id!, enSerie, azimut, inclinacion })
     }
@@ -468,6 +470,7 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
     const cerrada = (clave: string, tipo: Api.VisitaResumen['tipo'], hace: number, resumen: string, salud: number, proxima: string) =>
       ctx.bd.insert(t.visitas).values({
         id: idDemo(`flota:${s.clave}:${clave}`), sistemaId, tipo, estado: 'cerrada', programada: a(-hace, 9), cerrada: a(-hace, 12), tecnicoId, plantilla,
+        empezada: a(-hace, 9), enviada: a(-hace, 10.5),
         respuestas: { resumen_cliente: resumen }, resumen, salud, saludCalculada: { puntaje: salud, parcial: false, concluyente: true }, proxima,
         motivo: tipo === 'puesta_en_marcha' ? 'Puesta en marcha' : 'Mantenimiento periódico',
       })
@@ -485,7 +488,7 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
     const subtotal = precio, impuesto = Math.round(precio * 18) / 100
     return ctx.bd.insert(t.cotizaciones).values({
       id: idDemo(`flota:${clave}:cot`), numero, sistemaId: idDemo(`flota:${clave}`), moneda: 'DOP', lineas: [{ concepto, cantidad: 1, precio }],
-      subtotal, impuesto, total: subtotal + impuesto, motivo: concepto, estado, vence: sumarDias(hoy, 18),
+      subtotal, impuesto, total: subtotal + impuesto, motivo: concepto, estado, vence: sumarDias(hoy, 18), enviada: a(-12, 11),
     })
   }
   await cotizar('lavega', 'COT-DEMO-0101', 'Ventilación para el cuarto del inversor', 14_500, 'enviada')

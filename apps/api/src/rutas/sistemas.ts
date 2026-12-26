@@ -106,7 +106,7 @@ async function editarStrings(tx: Ctx, s: Sistema, lista: NonNullable<Api.EditarS
 export const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
 
 /** La fila de un equipo del catálogo; la garantía sale de la ficha y la fecha de instalación. */
-export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null; garantias?: GarantiaGuardada[] }, orden: number) {
+export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null; instaladoPor?: string | null; garantias?: GarantiaGuardada[] }, orden: number) {
   const c = exigir(x.catalogoId)
   const anios = typeof c.warrantyYears === 'number' ? c.warrantyYears : null
   const propias = x.garantias ?? []
@@ -115,7 +115,7 @@ export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad:
   const garantias = [...deFicha.filter((f) => !propias.some((p) => p.concepto.localeCompare(f.concepto, 'es', { sensitivity: 'base' }) === 0)), ...propias]
   return {
     id: randomUUID(), sistemaId, catalogoId: c.id, tipo: TIPO_EQUIPO[c.type], marca: c.brand, modelo: c.modelSeries,
-    cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, orden,
+    cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, instaladoPor: x.instaladoPor ?? null, orden,
     garantias,
   }
 }

@@ -272,8 +272,8 @@ describe('menores', () => {
     const { sistema } = await crear()
     const medir = (dos: number) => e.ctx.bd.insert(t.ultimos).values({
       sistemaId: sistema.id, ts: e.ctx.ahora(), origen: 'emulado', ritmo: 10, fallidas: [],
-      valores: { 'pv.mppt.1.corriente': [9, e.reloj.t], 'pv.mppt.2.corriente': [dos, e.reloj.t] },
-    }).onConflictDoUpdate({ target: t.ultimos.sistemaId, set: { valores: { 'pv.mppt.1.corriente': [9, e.reloj.t], 'pv.mppt.2.corriente': [dos, e.reloj.t] } } })
+      valores: { 'pv.1.corriente': [9, e.reloj.t], 'pv.2.corriente': [dos, e.reloj.t] },
+    }).onConflictDoUpdate({ target: t.ultimos.sistemaId, set: { valores: { 'pv.1.corriente': [9, e.reloj.t], 'pv.2.corriente': [dos, e.reloj.t] } } })
     await medir(8)
     await evento(sistema.id, { codigo: 'PV1', texto: 'Pérdida de string' })
     const texto = async () => (await alertasDe(sistema.id)).find((a) => a.codigo === 'falla.PV1')!.tecnico

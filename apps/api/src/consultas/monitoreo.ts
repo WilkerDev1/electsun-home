@@ -5,6 +5,7 @@ import { links, ordenesLink } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { calculado, falta, medido } from '../dominio/dato.ts'
 import { disponibilidadDe } from './conexion.ts'
+import { llegadasPorTramos } from './historia.ts'
 import { monitoreoDe, perfilDeRegistros } from './vivo.ts'
 
 /** La pieza del juego de imágenes (`packages/escenas/salida/equipos`). */
@@ -63,6 +64,7 @@ export async function fichaMonitoreo(ctx: Ctx, sistemaId: string, rol: Api.Rol):
   if (!l) return {
     sistemaId, monitoreo: null, imagen: IMAGEN, senalDbm: falta('sin_datos'),
     disponibilidad: { fraccion: falta('sin_historia'), desde: null, dias: 0 }, cortes: [], totalCortes: 0, diagnostico: null, ajustes: null,
+    llegadas: { intervaloMin: 30, dias: [] },
   }
   const campo = rol !== 'cliente'
   const senal = l.estado?.senal
@@ -73,6 +75,7 @@ export async function fichaMonitoreo(ctx: Ctx, sistemaId: string, rol: Api.Rol):
     // Una señal de cuando estaba conectado no dice nada de ahora.
     senalDbm: !l.enLinea ? falta('sin_datos') : medido(senal, 'sin_medida', 0),
     ...(await disponibilidadDe(ctx, l)),
+    llegadas: await llegadasPorTramos(ctx, sistemaId, l.vinculado ?? l.registradoDesde),
     diagnostico: campo ? diagnosticoDe(l) : null,
     ajustes: campo ? (await ctx.bd.select().from(ordenesLink).where(eq(ordenesLink.sistemaId, sistemaId)).orderBy(desc(ordenesLink.pedido)).limit(20)).map(ajusteApi) : null,
   }
