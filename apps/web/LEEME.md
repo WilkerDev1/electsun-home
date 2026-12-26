@@ -74,7 +74,7 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
   (Chrome en Android lo trae); donde no está, se escribe.
 
 ```sh
-pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390 ALTO=844; la hace entera sin señal y mira el servidor
+pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390 ALTO=844; la hace entera sin señal y mira el servidor; INSEGURO=1, como sin https
 ```
 
 ## Reglas del modelo

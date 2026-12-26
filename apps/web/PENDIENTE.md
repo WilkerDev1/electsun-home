@@ -152,3 +152,4 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **La batería** tiene ficha propia (`pantallas/sistema/Bateria.tsx`, `bateria.css`): no viene del prototipo. Al cliente se le quitaron tensiones, temperatura, ciclos y diferencia entre celdas; ve carga, kWh, cuánto dura y salud.
 - **El eje de un porcentaje** llegaba a 120 al acercar la gráfica. Corregido aquí en `Traza`, que también admite dos gráficas pegadas con un solo aviso de tramo (`sinTramo`).
 - **Serie, puesto y por quién** no salen en la ficha del equipo si no están anotados.
+- **Sin https** no hay cámara dentro de la app: se dice y se usa la del aparato o se elige una foto (`SinCamara`, `camara.css`). Falta dibujarlo en el prototipo.

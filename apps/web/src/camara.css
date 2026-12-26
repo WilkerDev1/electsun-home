@@ -1,0 +1,2 @@
+/* La cámara cuando el navegador no la deja abrir dentro de la app. No viene del prototipo. */
+.sin-cam { align-content: center; gap: 22px; } .sin-cam p { display: grid; justify-items: center; gap: 14px; font: 600 19px/26px 'Electsun Sans'; text-align: center; text-wrap: balance; } .sin-cam .bt { background: rgba(255, 255, 255, .14); color: #fff; } .sin-cam .vi-cam-m { width: min(100%, (100dvh - 260px) * 4 / 3); }
