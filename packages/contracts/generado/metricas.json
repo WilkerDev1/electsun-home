@@ -235,7 +235,7 @@
     "etiqueta": "Potencia del inversor",
     "unidad": "W",
     "decimales": 0,
-    "cliente": false,
+    "cliente": true,
     "min": -100000,
     "max": 100000
   },

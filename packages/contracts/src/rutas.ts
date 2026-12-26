@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import * as n from './analisis.ts'
+import * as l from './listas.ts'
 import * as a from './api.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
@@ -20,7 +21,11 @@ const admin = ['administrador'] as const
 const nada = z.null()
 const ID = z.strictObject({ id: z.uuid() })
 /** El mismo par que la historia: un periodo y un día que caiga dentro. */
-const periodoDe = (porDefecto: a.Periodo) => z.strictObject({ periodo: a.Periodo.default(porDefecto), fecha: z.iso.date().optional() })
+const periodoDe = (porDefecto: a.Periodo) => z.strictObject({ periodo: a.Periodo.default(porDefecto), fecha: z.iso.date().optional(), formato: l.Formato })
+/** Lo que además se puede descargar como CSV. */
+const conCsv = z.strictObject({ formato: l.Formato })
+/** `tramo` solo elige qué tabla sale en el CSV. */
+const conTramo = z.strictObject({ formato: l.Formato, tramo: z.enum(['horas', 'dias']).default('horas') })
 const instante = z.union([z.iso.datetime(), z.iso.date()])
 
 export const RUTAS = {
@@ -44,8 +49,8 @@ export const RUTAS = {
   asignarTecnico: { metodo: 'PUT', ruta: '/sistemas/:id/tecnico', resumen: 'Quién atiende el sistema. Sus visitas sin empezar pasan con él', roles: admin, params: ID, entrada: z.strictObject({ tecnicoId: z.uuid().nullable() }), salida: a.Sistema },
   marcarAveria: { metodo: 'PUT', ruta: '/sistemas/:id/averia', resumen: 'Marcar o quitar «averiado», con motivo', roles: campo, params: ID, entrada: z.strictObject({ averiado: z.boolean(), motivo: z.string().max(500).default('') }), salida: a.SistemaResumen },
   ahora: { metodo: 'GET', ruta: '/sistemas/:id/ahora', resumen: 'Última lectura. El vivo llega por SSE en /sistemas/:id/vivo', roles: todos, params: ID, salida: a.Lectura.nullable() },
-  historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional() }), salida: a.Historia },
-  salud: { metodo: 'GET', ruta: '/sistemas/:id/salud', resumen: 'Salud del sistema, explicada', roles: todos, params: ID, salida: a.Salud },
+  historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional(), formato: l.Formato }), salida: a.Historia },
+  salud: { metodo: 'GET', ruta: '/sistemas/:id/salud', resumen: 'Salud del sistema, explicada', roles: todos, params: ID, consulta: conCsv, salida: a.Salud },
   alertas: { metodo: 'GET', ruta: '/sistemas/:id/alertas', resumen: 'Alertas activas y pasadas', roles: todos, params: ID, consulta: z.strictObject({ activas: z.stringbool().optional() }), salida: z.array(a.Alerta) },
 
   visitas: { metodo: 'GET', ruta: '/sistemas/:id/visitas', resumen: 'Historial de mantenimiento. El cliente ve las cerradas y, sin su contenido, las que están por hacer o en marcha', roles: todos, params: ID, salida: z.array(a.VisitaResumen) },
@@ -88,16 +93,26 @@ export const RUTAS = {
   escaneo: { metodo: 'GET', ruta: '/escaneos/:id', resumen: 'Resultado del escaneo', roles: campo, params: ID, salida: a.Escaneo },
 
   aplicarEscaneo: { metodo: 'POST', ruta: '/escaneos/:id/aplicar', resumen: 'Confirmar datos detectados para el perfil', roles: campo, params: ID, entrada: z.strictObject({ campos: z.array(z.string()).min(1) }), salida: a.Sistema },
-  clima: { metodo: 'GET', ruta: '/sistemas/:id/clima', resumen: 'Clima del sector: ahora, 48 horas y 7 días', roles: todos, params: ID, salida: n.Clima },
-  pronostico: { metodo: 'GET', ruta: '/sistemas/:id/pronostico', resumen: 'Generación esperada hoy, mañana y la semana', roles: todos, params: ID, salida: n.Pronostico },
+  clima: { metodo: 'GET', ruta: '/sistemas/:id/clima', resumen: 'Clima del sector: ahora, 48 horas y 7 días', roles: todos, params: ID, consulta: conTramo, salida: n.Clima },
+  pronostico: { metodo: 'GET', ruta: '/sistemas/:id/pronostico', resumen: 'Generación esperada hoy, mañana y la semana', roles: todos, params: ID, consulta: conTramo, salida: n.Pronostico },
   rendimiento: { metodo: 'GET', ruta: '/sistemas/:id/rendimiento', resumen: 'Cuánto rinde: kWh por kWp, frente a lo esperado, pico y récord', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Rendimiento },
   ahorro: { metodo: 'GET', ruta: '/sistemas/:id/ahorro', resumen: 'Independencia, ahorro y CO₂, frente al periodo anterior. Al técnico, sin importes', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Ahorro },
   bateria: { metodo: 'GET', ruta: '/sistemas/:id/bateria', resumen: 'La batería: ahora y en el periodo', roles: todos, params: ID, consulta: periodoDe('dia'), salida: n.Bateria },
   calle: { metodo: 'GET', ruta: '/sistemas/:id/calle', resumen: 'La red eléctrica: apagones, tensión y frecuencia', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Calle },
-  calor: { metodo: 'GET', ruta: '/sistemas/:id/calor', resumen: 'Mapa de calor: energía por día y hora (30 días si no se dice; 92 como mucho)', roles: todos, params: ID, consulta: z.strictObject({ dato: n.DatoCalor.default('pv'), desde: z.iso.date().optional(), hasta: z.iso.date().optional() }), salida: n.Calor },
-  series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional() }), salida: n.Series },
+  calor: { metodo: 'GET', ruta: '/sistemas/:id/calor', resumen: 'Mapa de calor: energía por día y hora (30 días si no se dice; 92 como mucho)', roles: todos, params: ID, consulta: z.strictObject({ dato: n.DatoCalor.default('pv'), desde: z.iso.date().optional(), hasta: z.iso.date().optional(), formato: l.Formato }), salida: n.Calor },
+  series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional(), formato: l.Formato }), salida: n.Series },
   equipo: { metodo: 'GET', ruta: '/equipos/:id', resumen: 'Un equipo: lecturas con su límite de ficha, imagen e historial', roles: todos, params: ID, salida: n.EquipoDetalle },
   flota: { metodo: 'GET', ruta: '/flota', resumen: 'Todos los sistemas que atiendo, de un vistazo', roles: campo, salida: n.Flota },
+
+  editarDinero: { metodo: 'PUT', ruta: '/sistemas/:id/dinero', resumen: 'Tarifa de la luz y lo que costó el sistema: lo pone el cliente o la oficina', roles: precios, params: ID, entrada: a.EntradaDinero, salida: n.Dinero },
+  listaSistemas: { metodo: 'GET', ruta: '/listas/sistemas', resumen: 'Tabla de sistemas: filtrar, ordenar, paginar; `formato=csv`', roles: todos, consulta: l.ConsultaSistemas, salida: l.PaginaSistemas },
+  listaClientes: { metodo: 'GET', ruta: '/listas/clientes', resumen: 'Tabla de clientes de lo que se atiende', roles: campo, consulta: l.ConsultaClientes, salida: l.PaginaClientes },
+  listaVisitas: { metodo: 'GET', ruta: '/listas/visitas', resumen: 'Tabla de visitas. El cliente, como en su historial', roles: todos, consulta: l.ConsultaVisitas, salida: l.PaginaVisitas },
+  listaAlertas: { metodo: 'GET', ruta: '/listas/alertas', resumen: 'Tabla de alertas, abiertas y pasadas', roles: todos, consulta: l.ConsultaAlertas, salida: l.PaginaAlertas },
+  listaEquipos: { metodo: 'GET', ruta: '/listas/equipos', resumen: 'Tabla de equipos instalados', roles: todos, consulta: l.ConsultaEquipos, salida: l.PaginaEquipos },
+  listaCotizaciones: { metodo: 'GET', ruta: '/listas/cotizaciones', resumen: 'Tabla de cotizaciones, con lo que suman', roles: precios, consulta: l.ConsultaCotizaciones, salida: l.PaginaCotizaciones },
+  listaFacturas: { metodo: 'GET', ruta: '/listas/facturas', resumen: 'Tabla de facturas, con lo que suman', roles: precios, consulta: l.ConsultaFacturas, salida: l.PaginaFacturas },
+  buscar: { metodo: 'GET', ruta: '/buscar', resumen: 'Buscador global: sistemas, clientes, equipos y visitas que esa cuenta ve', roles: todos, consulta: l.ConsultaBusqueda, salida: l.Busqueda },
 
   emulador: { metodo: 'GET', ruta: '/sistemas/:id/emulador', resumen: 'Estado de la planta emulada. 404 si no es emulada', roles: campo, params: ID, salida: a.EstadoEmulador },
   ajustarEmulador: { metodo: 'POST', ruta: '/sistemas/:id/emulador', resumen: 'Provocar apagón, nubes o fallas en la planta emulada', roles: campo, params: ID, entrada: a.EntradaEmulador, salida: a.EstadoEmulador },
@@ -111,6 +126,7 @@ export const POR_ADOPTAR = [
   'editarSistema', 'editarContrato', 'editarEquipo', 'tecnicos', 'asignarTecnico', 'moverVisita', 'cancelarVisita',
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
   'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'equipo', 'flota',
+  'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

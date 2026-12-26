@@ -13,7 +13,10 @@ export interface Metrica {
   etiqueta: string
   unidad: Unidad
   decimales: number
-  /** Si el cliente la ve: todo lo de su sistema menos lo interno del inversor. El técnico las ve todas. */
+  /**
+   * Si el cliente la ve: todo lo de su sistema, menos la tensión del bus, que solo le dice algo a quien repara.
+   * Los registros crudos, la configuración y los códigos sin traducir no son métricas: no le llegan. El técnico las ve todas.
+   */
   cliente: boolean
   /** Rango físico creíble en una vivienda. Fuera de él, la lectura se descarta como error. */
   min?: number
@@ -54,7 +57,7 @@ export const METRICAS: readonly Metrica[] = [
   m('generador.potencia', 'generador', 'Generador', 'W', 0, true, 0, 100_000),
   m('generador.tension', 'generador', 'Tensión del generador', 'V', 1, true, 0, 600),
 
-  m('inversor.potencia', 'inversor', 'Potencia del inversor', 'W', 0, false, -100_000, 100_000),
+  m('inversor.potencia', 'inversor', 'Potencia del inversor', 'W', 0, true, -100_000, 100_000),
   m('inversor.temperatura', 'inversor', 'Temperatura del inversor', '°C', 1, true, -30, 120),
   m('inversor.disipador.temperatura', 'inversor', 'Temperatura del disipador', '°C', 1, true, -30, 130),
   m('inversor.bus.tension', 'inversor', 'Tensión del bus', 'V', 1, false, 0, 1_100),

@@ -114,8 +114,10 @@ describe('permisos', () => {
     expect((await e.pedir('GET', `/visitas/${programada.id}`, { token: tokens.cliente })).estado).toBe(404)
 
     const ahora = await e.ok('GET', `/sistemas/${ids.propio.sistema}/ahora`, { token: tokens.cliente })
+    // Ve lo mismo que el técnico, menos la tensión del bus.
+    const medidas = (await e.ok('GET', `/sistemas/${ids.propio.sistema}/ahora`, { token: tokens.tecnico })).valores
     expect(Object.keys(ahora.valores)).toContain('pv.potencia')
-    expect(Object.keys(ahora.valores).some((k) => k.startsWith('energia.total.') && k !== 'energia.total.pv')).toBe(false)
+    expect(Object.keys(ahora.valores).sort()).toEqual(Object.keys(medidas).filter((k) => k !== 'inversor.bus.tension').sort())
   })
 
   it('no existe ninguna ruta para escribir en un inversor', () => {

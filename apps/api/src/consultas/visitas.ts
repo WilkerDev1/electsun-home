@@ -5,7 +5,7 @@ import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, type Contexto } from '@electsun/contratos/visita'
-import { armarPerfil, equipoApi, perfilDe, type Perfil } from './equipos.ts'
+import { armarPerfil, enmascarar, equipoApi, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
 import { lecturaPara } from './vivo.ts'
 
@@ -112,7 +112,8 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     fotos: suyas.map(fotoApi),
     hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
-    cambios: v.cambios,
+    // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
+    cambios: rol === 'cliente' ? v.cambios.map((c) => (c.serie ? { ...c, serie: enmascarar(c.serie)! } : c)) : v.cambios,
     proxima,
     propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v),
     sistemaInicial: foto ? {

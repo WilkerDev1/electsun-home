@@ -181,10 +181,10 @@ Errores: `demasiadas_claves`, `rango_invalido`, `rango_largo` (400). Una clave q
 
 ## Clima
 
-- `FuenteClima` con dos versiones (`apps/api/src/clima/`): `emulador` para lo emulado y la demostración (mismas nubes y mismo reloj que la consola) y `met` para lo demás. `CLIMA_FUENTE` lo fuerza.
+- `FuenteClima` con dos versiones (`apps/api/src/clima/`): `emulador` para lo emulado y la demostración (mismas nubes y mismo reloj que la consola) y `met` para lo real. `CLIMA_FUENTE` lo fuerza.
 - A MET Norway solo va la casilla de 0,1° **de las coordenadas del sistema** (no hay tabla de municipios), sin nada del cliente. Respeta `Expires`, `If-Modified-Since`, 3 h entre preguntas y 8 s de espera; si falla sirve lo último con su hora y, sin nada, ausente.
 - La irradiancia la estima el servidor (sol y nubes) y se llama así.
-- **Antes de producción:** MET exige un contacto de la empresa en el `User-Agent`. Falta ponerlo en `CLIMA_AGENTE` (`docs/investigacion/licencias.md`).
+- **MET está apagado** hasta que `CLIMA_AGENTE` lleve un contacto de la empresa: sin él no sale ninguna petición y lo real queda sin clima (ver `docs/api-cambios-04.md`).
 
 ## Demostración
 

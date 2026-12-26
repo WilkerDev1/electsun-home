@@ -11,6 +11,7 @@ import { crearEntorno, type Entorno } from './ayuda.ts'
 
 const HORA = 3_600_000
 const casa = idDemo('casa-hibrida')
+const AGENTE = 'prueba-clima/1.0 (contacto@ejemplo.test)'
 
 describe('MET Norway', () => {
   let e: Entorno
@@ -43,7 +44,7 @@ describe('MET Norway', () => {
 
   beforeAll(async () => {
     await new Promise<void>((ok) => met.listen(0, '127.0.0.1', ok))
-    e = await crearEntorno({ env: { CLIMA_FUENTE: 'met', CLIMA_URL: `http://127.0.0.1:${(met.address() as AddressInfo).port}/complete`, CLIMA_ESPERA_MS: '300' } })
+    e = await crearEntorno({ env: { CLIMA_FUENTE: 'met', CLIMA_AGENTE: AGENTE, CLIMA_URL: `http://127.0.0.1:${(met.address() as AddressInfo).port}/complete`, CLIMA_ESPERA_MS: '300' } })
     cliente = await e.entrar('cliente')
   })
   afterAll(async () => {
@@ -53,14 +54,14 @@ describe('MET Norway', () => {
   })
   beforeEach(() => { modo = 'bien' })
 
-  it('pregunta solo por la casilla, con un nombre neutro y sin nada del cliente', async () => {
+  it('pregunta solo por la casilla, identificado como se configure y sin nada del cliente', async () => {
     const c = await clima()
     expect(pedidos).toHaveLength(1)
     const [{ url, cabeceras }] = pedidos as [(typeof pedidos)[0]]
     expect([...url.searchParams]).toEqual([['lat', '18.5'], ['lon', '-69.9']])
-    expect(cabeceras['user-agent']).toBe('clima-residencial/1.0')
+    expect(cabeceras['user-agent']).toBe(AGENTE)
     expect([cabeceras.authorization, cabeceras.cookie, cabeceras.referer]).toEqual([undefined, undefined, undefined])
-    expect(JSON.stringify([url.href, cabeceras])).not.toMatch(/electsun|demo|naco|villa|18\.48|69\.93/i)
+    expect(JSON.stringify([url.href, { ...cabeceras, 'user-agent': '' }])).not.toMatch(/electsun|demo|naco|villa|18\.48|69\.93/i)
 
     expect(c).toMatchObject({ fuente: 'met', atrasado: false, motivo: null, atribucion: expect.stringContaining('MET Norway'), zona: { latitud: 18.5, longitud: -69.9 } })
     expect(c.ahora).toMatchObject({ condicion: 'poco_nublado', temperaturaC: 29, humedadPct: 70, vientoKmh: 14.4, nubes: 0.25, uvDespejado: 7 })
@@ -129,6 +130,66 @@ describe('MET Norway', () => {
   it('traduce los símbolos a las condiciones propias', () => {
     expect(['clearsky_night', 'partlycloudy_day', 'lightrain', 'heavyrainshowers_day', 'heavyrainandthunder', 'fog', 'algo'].map(condicionMet))
       .toEqual(['despejado', 'parcialmente_nublado', 'llovizna', 'aguaceros', 'tormenta', 'niebla', null])
+  })
+})
+
+describe('sin con qué identificarse', () => {
+  let e: Entorno
+  let admin: string
+  let pedidos = 0
+  const met = createServer((_req, res) => { pedidos++; res.writeHead(500).end() })
+  const deye = idDemo('casa-deye')
+  const config = () => e.config as { modoDemo: boolean; climaFuente?: 'met' | 'emulador' }
+  const ver = async (sistema = casa) => ({
+    clima: await e.ok<Api.Clima>('GET', `/sistemas/${sistema}/clima`, { token: admin }),
+    pronostico: await e.ok<Api.Pronostico>('GET', `/sistemas/${sistema}/pronostico`, { token: admin }),
+    rendimiento: await e.ok<Api.Rendimiento>('GET', `/sistemas/${sistema}/rendimiento?periodo=semana`, { token: admin }),
+  })
+  const sinClima = async (sistema?: string) => {
+    const x = await ver(sistema)
+    expect(x.clima).toMatchObject({ fuente: null, obtenido: null, motivo: 'sin_clima', atribucion: null, ahora: null, horas: [], dias: [] })
+    expect(x.pronostico).toMatchObject({ fuente: null, motivo: 'sin_clima', horas: [], dias: [] })
+    expect(x.pronostico.hoy.esperadoKwh).toEqual({ valor: null, motivo: 'sin_clima' })
+    expect(x.rendimiento.horasSolPico).toEqual({ valor: null, motivo: 'sin_clima' })
+  }
+
+  beforeAll(async () => {
+    await new Promise<void>((ok) => met.listen(0, '127.0.0.1', ok))
+    e = await crearEntorno({ env: { CLIMA_URL: `http://127.0.0.1:${(met.address() as AddressInfo).port}/complete`, CLIMA_AGENTE: '  ' } })
+    admin = await e.entrar('administrador')
+    // Las dos casas dan lecturas de verdad; la de Deye, además, sin planta del emulador detrás.
+    for (const s of [casa, deye]) {
+      for (const tabla of [t.ultimos, t.cubos, t.diarios]) await e.ctx.bd.update(tabla).set({ origen: 'real' }).where(eq(tabla.sistemaId, s))
+    }
+    await e.ctx.bd.update(t.sistemas).set({ plantaEmulada: null }).where(eq(t.sistemas.id, deye))
+  })
+  afterAll(async () => {
+    met.close()
+    await e.cerrar()
+  })
+
+  it('lo real queda sin clima, sin pronóstico y sin irradiación, aunque sea en la demostración; y no sale nada', async () => {
+    await sinClima(casa)
+    await sinClima(deye)
+    config().modoDemo = false
+    await sinClima(deye)
+    // Ni pidiendo MET a las claras.
+    config().climaFuente = 'met'
+    await sinClima(deye)
+    expect(pedidos).toBe(0)
+    config().climaFuente = undefined
+    config().modoDemo = true
+  })
+
+  it('lo emulado sigue con el simulado, y forzado en lo real lo dice', async () => {
+    const emulado = idDemo('casa-inyeccion')
+    expect((await ver(emulado)).clima).toMatchObject({ fuente: 'emulador', motivo: null })
+    config().climaFuente = 'emulador'
+    const forzado = await ver(deye)
+    expect(forzado.clima).toMatchObject({ fuente: 'emulador', motivo: null })
+    expect(forzado.pronostico).toMatchObject({ fuente: 'emulador', motivo: null })
+    config().climaFuente = undefined
+    expect(pedidos).toBe(0)
   })
 })
 

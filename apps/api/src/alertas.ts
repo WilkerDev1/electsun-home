@@ -28,8 +28,8 @@ export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
   const t = textoAlerta(a, ahora.escena, a.hasta ? undefined : ahora, rol !== 'cliente') ?? a
   // El del contrato no pasa por los textos de la situación: a Electsun no se le dice «tu contrato».
   const titulo = a.asunto === 'contrato' && rol !== 'cliente' ? 'Contrato por vencer' : t.titulo
-  const hoy = diaLocal(a.desde, ahora.zona) === diaLocal(ahora.momento, ahora.zona)
-  const veces = a.veces > 1 ? ` ${a.veces} veces${hoy ? ' hoy' : ''}` : ''
+  // Las fechas solo se miran si se repitió: con miles de alertas en una tabla, formatearlas es lo que más pesa.
+  const veces = a.veces > 1 ? ` ${a.veces} veces${diaLocal(a.desde, ahora.zona) === diaLocal(ahora.momento, ahora.zona) ? ' hoy' : ''}` : ''
   // Con un consejo que seguir, no se puede decir además «no tienes que hacer nada».
   const accion = !(a.asunto in CALOR) ? t.accion : a.gravedad === 'critica' ? 'contactar' : 'esperar'
   return {

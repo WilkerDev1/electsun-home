@@ -1,5 +1,7 @@
 /** Días y horas en la zona del sistema. Un día es `AAAA-MM-DD`. */
 const formatos = new Map<string, Intl.DateTimeFormat>()
+/** La de las casas que aún no dicen otra, y la de lo que cruza sistemas: la de la República Dominicana. */
+export const ZONA = 'America/Santo_Domingo'
 
 function partes(t: Date, zona: string) {
   let f = formatos.get(zona)
@@ -13,6 +15,12 @@ function partes(t: Date, zona: string) {
 export function diaLocal(t: Date, zona: string): string {
   const p = partes(t, zona)
   return `${p.year}-${p.month}-${p.day}`
+}
+
+/** «2026-12-26 13:05», en la hora del lugar: para una hoja de cálculo, que así la entiende y la ordena. */
+export function fechaHora(t: Date, zona: string): string {
+  const p = partes(t, zona)
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`
 }
 
 /** «7:53 pm» */

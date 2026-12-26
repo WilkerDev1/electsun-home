@@ -1,5 +1,7 @@
-/** Clima, pronóstico, rendimiento, ahorro, batería, la calle, series, fichas de equipo y la flota. Solo leen. */
-import { ahorro, bateria, calle, rendimiento } from '../consultas/analisis.ts'
+/** Clima, pronóstico, rendimiento, ahorro, batería, la calle, series, fichas de equipo y la flota; y la tarifa y el costo. */
+import { eq } from 'drizzle-orm'
+import { sistemas } from '../bd/esquema.ts'
+import { ahorro, bateria, calle, dineroActual, rendimiento } from '../consultas/analisis.ts'
 import { fichaEquipo } from '../consultas/ficha.ts'
 import { flota } from '../consultas/flota.ts'
 import { clima, pronostico } from '../consultas/pronostico.ts'
@@ -7,7 +9,7 @@ import { calor, series } from '../consultas/series.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const analisisRutas: Manejadores<
-  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'equipo' | 'flota'
+  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'equipo' | 'flota' | 'editarDinero'
 > = {
   async clima({ ctx, s }) {
     return clima(ctx, s)
@@ -38,5 +40,9 @@ export const analisisRutas: Manejadores<
   },
   async flota({ ctx, u }) {
     return flota(ctx, u)
+  },
+  async editarDinero({ ctx, s, entrada }) {
+    const [nuevo] = await ctx.bd.update(sistemas).set(entrada).where(eq(sistemas.id, s.id)).returning()
+    return dineroActual(ctx, nuevo!)
   },
 }

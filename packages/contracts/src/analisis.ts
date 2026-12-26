@@ -209,6 +209,16 @@ export const Dinero = z.strictObject({
   /** Parte del costo ya recuperada, 0 en adelante. */
   retorno: Dato,
   recuperacionAnios: Dato,
+  /**
+   * Cuándo se recupera lo que costó. Con `yaRecuperado`, el día en que se cubrió; si no, el día estimado al ritmo
+   * de lo ahorrado hasta ahora.
+   */
+  recuperacion: z.union([
+    z.strictObject({ fecha: dia, yaRecuperado: z.boolean() }),
+    z.strictObject({ fecha: z.null(), motivo: Motivo }),
+  ]),
+  /** Todos los meses con datos, del primero a hoy, con la tarifa de ahora. Vacío sin tarifa. */
+  porMes: z.array(z.strictObject({ mes: z.string().regex(/^\d{4}-\d{2}$/), ahorro: z.number(), acumulado: z.number() })),
 })
 export const Ahorro = z.strictObject({
   periodo: Periodo,
@@ -219,6 +229,15 @@ export const Ahorro = z.strictObject({
   /** Cambio relativo frente al anterior: 0.1 es un 10 % más. */
   cambio: z.strictObject({ generacion: Dato, consumo: Dato, autosuficiencia: Dato }),
   factorCo2: z.strictObject({ kgPorKwh: z.number(), fuente: z.string(), anio: z.int() }),
+  /** El periodo, día a día (mes a mes en un año). */
+  puntos: z.array(z.strictObject({
+    fecha: dia, generacionKwh: Dato, consumoKwh: Dato,
+    /** Consumo cubierto sin comprar a la calle: del sol o de la batería. */
+    propioKwh: Dato,
+    co2Kg: Dato,
+    /** Al técnico le llega nulo. */
+    ahorro: Dato.nullable(),
+  })),
   /** Al técnico le llega nulo, como todo importe. */
   dinero: Dinero.nullable(),
 })

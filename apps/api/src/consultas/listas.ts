@@ -1,0 +1,425 @@
+/**
+ * Las tablas del escritorio y el buscador global. Cada una parte de lo que la cuenta puede ver (los sistemas de
+ * `sistemasDe`) y recorta por rol igual que la ruta del sistema: lo ajeno no entra ni en las filas, ni en los
+ * desplegables, ni en las cuentas. El buscador de texto corre sobre lo ya recortado: con una serie entera, un cliente
+ * no encuentra lo que solo ve enmascarada.
+ */
+import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
+import { alertaApi } from '../alertas.ts'
+import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, sistemas, strings, usuarios, visitas } from '../bd/esquema.ts'
+import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { redondo } from '../dominio/dato.ts'
+import { diaLocal, ZONA } from '../dominio/tiempo.ts'
+import { ESTADO_SISTEMA, etiqueta, GRAVEDAD } from '../etiquetas.ts'
+import { armarPerfil, enmascarar, estadoGarantia } from './equipos.ts'
+import { imagenDe } from './ficha.ts'
+import { flota } from './flota.ts'
+import { sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
+import { armarResumen } from './visitas.ts'
+
+/** El tope de un CSV: más que cualquier tabla real de este negocio. Por encima no se corta: se pide filtrar. */
+export const TOPE_CSV = 100_000
+
+// ── El motor común ─────────────────────────────────────────────────────────
+export const normal = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/** Todas las palabras, en cualquier orden. */
+export function coincide(q: string | undefined, textos: (string | null | undefined)[]): boolean {
+  if (!q) return true
+  const todo = normal(textos.filter(Boolean).join(' '))
+  return normal(q).split(/\s+/).every((p) => todo.includes(p))
+}
+
+type Orden = string | number | null | undefined
+interface Consulta { q?: string; orden?: string; pagina: number; porPagina: number; formato: 'json' | 'csv' }
+type Opcion = [valor: string, etiqueta: string] | null
+
+interface Tabla<F> {
+  /** Desempata siempre igual: sin esto, una fila podría salir en dos páginas. */
+  clave: (f: F) => string
+  porDefecto: string
+  orden: Record<string, (f: F) => Orden>
+  texto: (f: F) => (string | null | undefined)[]
+  filtros: (((f: F) => boolean) | false)[]
+  opciones: Record<string, (f: F) => Opcion>
+}
+
+const comparar = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
+
+export function paginar<F>(todas: F[], c: Consulta, t: Tabla<F>) {
+  const pedido = c.orden || t.porDefecto
+  const alReves = pedido.startsWith('-')
+  const campo = alReves ? pedido.slice(1) : pedido
+  const valor = Object.hasOwn(t.orden, campo) ? t.orden[campo]! : null
+  if (!valor) throw new ErrorHttp(400, 'orden_invalido', `Se puede ordenar por: ${Object.keys(t.orden).join(', ')}.`)
+
+  const opciones: Record<string, { valor: string; etiqueta: string; n: number }[]> = {}
+  for (const [nombre, de] of Object.entries(t.opciones)) {
+    const cuenta = new Map<string, { valor: string; etiqueta: string; n: number }>()
+    for (const f of todas) {
+      const o = de(f)
+      if (!o) continue
+      const hay = cuenta.get(o[0])
+      if (hay) hay.n++
+      else cuenta.set(o[0], { valor: o[0], etiqueta: o[1], n: 1 })
+    }
+    opciones[nombre] = [...cuenta.values()].sort((a, b) => comparar.compare(a.etiqueta, b.etiqueta))
+  }
+
+  const filtradas = todas.filter((f) => t.filtros.every((pasa) => !pasa || pasa(f)) && (!c.q || coincide(c.q, t.texto(f))))
+  filtradas.sort((a, b) => {
+    const x = valor(a), y = valor(b)
+    const vacioX = x === null || x === undefined || x === '', vacioY = y === null || y === undefined || y === ''
+    // Lo que no se sabe va al final en los dos sentidos: ni primero ni como un cero.
+    const r = vacioX || vacioY ? Number(vacioX) - Number(vacioY)
+      : (typeof x === 'number' && typeof y === 'number' ? x - y : comparar.compare(String(x), String(y))) * (alReves ? -1 : 1)
+    return r || (t.clave(a) < t.clave(b) ? -1 : 1)
+  })
+
+  const csv = c.formato === 'csv'
+  // Un archivo cortado sin avisar pasaría por completo.
+  if (csv && filtradas.length > TOPE_CSV) throw new ErrorHttp(400, 'csv_grande', 'Son demasiadas filas para un archivo: filtra por sistema o por fechas.')
+  const porPagina = csv ? TOPE_CSV : c.porPagina, pagina = csv ? 1 : c.pagina
+  return { filtradas, filas: filtradas.slice((pagina - 1) * porPagina, pagina * porPagina), totalFilas: filtradas.length, pagina, porPagina, opciones }
+}
+
+const igual = <F>(pedido: string | undefined, de: (f: F) => string | null) => pedido !== undefined && ((f: F) => de(f) === pedido)
+const entre = <F>(desde: string | undefined, hasta: string | undefined, dia: (f: F) => string) =>
+  (desde !== undefined || hasta !== undefined) && ((f: F) => (!desde || dia(f) >= desde) && (!hasta || dia(f) <= hasta))
+const siNo = (x: boolean): Opcion => (x ? ['true', 'Sí'] : ['false', 'No'])
+const opcion = (x: string | null): Opcion => (x === null ? null : [x, etiqueta(x)])
+const propia = (x: string | null): Opcion => (x === null ? null : [x, x])
+
+/** Los sistemas de la cuenta, por id, con sus ids listos para un `in`. */
+async function alcance(ctx: Ctx, u: Quien) {
+  const lista = await sistemasDe(ctx, u)
+  const porId = new Map(lista.map((s) => [s.id, s]))
+  return { lista, porId, ids: lista.length ? [...porId.keys()] : ['00000000-0000-0000-0000-000000000000'] }
+}
+/** Los nombres de cliente solo van a quien atiende: al cliente no le hace falta el suyo en cada fila. */
+async function nombresCliente(ctx: Ctx, u: Quien): Promise<Map<string, string>> {
+  if (u.rol === 'cliente') return new Map()
+  return new Map((await ctx.bd.select({ id: clientes.id, nombre: clientes.nombre }).from(clientes)).map((c) => [c.id, c.nombre]))
+}
+
+// ── Sistemas ───────────────────────────────────────────────────────────────
+const GRAVEDAD_ESTADO: Record<Api.EstadoFlota, number> = { falla: 0, aviso: 1, sin_conexion: 2, sin_datos: 3, bien: 4 }
+
+export async function listaSistemas(ctx: Ctx, u: Quien, c: Api.ConsultaSistemas): Promise<Api.PaginaSistemas> {
+  const { lista, porId, ids } = await alcance(ctx, u)
+  const f = await flota(ctx, u)
+  const asignados = c.tecnico && u.rol !== 'cliente'
+    ? new Set((await ctx.bd.select({ s: asignaciones.sistemaId }).from(asignaciones).where(and(eq(asignaciones.tecnicoId, c.tecnico), inArray(asignaciones.sistemaId, ids)))).map((x) => x.s))
+    : new Set<string>()
+  const todas: Api.FilaSistema[] = lista.length ? f.sistemas.map((x) => ({
+    ...x, instalado: porId.get(x.id)!.instalado,
+    ...(u.rol === 'cliente' ? { cliente: null, tecnico: null } : null),
+  })) : []
+  const { filtradas: _, ...p } = paginar(todas, c, {
+    clave: (x) => x.id,
+    porDefecto: 'nombre',
+    orden: {
+      nombre: (x) => x.nombre, cliente: (x) => x.cliente, provincia: (x) => x.provincia, tipo: (x) => x.tipo, estado: (x) => GRAVEDAD_ESTADO[x.estado],
+      potenciaKwp: (x) => x.potenciaKwp, salud: (x) => x.salud, alertas: (x) => x.alertas, socPct: (x) => x.socPct.valor, produccionW: (x) => x.produccionW.valor,
+      consumoW: (x) => x.consumoW.valor, hoyKwh: (x) => x.hoyKwh.valor, rendimiento: (x) => x.rendimiento.valor, ultimaLectura: (x) => x.ultimaLectura, instalado: (x) => x.instalado,
+    },
+    texto: (x) => [x.nombre, x.cliente, x.sector, x.provincia],
+    filtros: [
+      igual(c.estado, (x) => x.estado), igual(c.tipo, (x) => x.tipo), igual(c.provincia, (x) => x.provincia),
+      c.tecnico !== undefined && ((x) => asignados.has(x.id)),
+    ],
+    opciones: {
+      estado: (x) => [x.estado, ESTADO_SISTEMA[x.estado]], tipo: (x) => opcion(x.tipo), provincia: (x) => propia(x.provincia),
+      ...(u.rol === 'cliente' ? null : { tecnico: (x: Api.FilaSistema): Opcion => (x.tecnico ? [x.tecnico.id, x.tecnico.nombre] : null) }),
+    },
+  })
+  return p
+}
+
+// ── Clientes ───────────────────────────────────────────────────────────────
+export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes): Promise<Api.PaginaClientes> {
+  const { lista, ids } = await alcance(ctx, u)
+  const [todos, filasEquipos, abiertas, agenda, cuentas] = await Promise.all([
+    ctx.bd.select().from(clientes),
+    ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, ids), isNull(equipos.retirado))),
+    ctx.bd.select({ s: alertas.sistemaId }).from(alertas).where(and(inArray(alertas.sistemaId, ids), isNull(alertas.hasta))),
+    ctx.bd.select({ s: visitas.sistemaId, programada: visitas.programada }).from(visitas)
+      .where(and(inArray(visitas.sistemaId, ids), inArray(visitas.estado, [...VISITA_ABIERTA]))).orderBy(asc(visitas.programada)),
+    ctx.bd.select({ cliente: usuarios.clienteId }).from(usuarios).where(and(eq(usuarios.rol, 'cliente'), isNotNull(usuarios.clavePuesta))),
+  ])
+  const suyos = new Map<string, Sistema[]>()
+  for (const s of lista) suyos.get(s.clienteId)?.push(s) ?? suyos.set(s.clienteId, [s])
+  const conCuenta = new Set(cuentas.map((x) => x.cliente))
+  const hoy = diaLocal(ctx.ahora(), ZONA)
+
+  const filas: Api.FilaCliente[] = todos
+    // La oficina ve también al que se quedó sin sistema; el técnico, solo a quien atiende.
+    .filter((x) => u.rol === 'administrador' || suyos.has(x.id))
+    .map((x) => {
+      const sus = suyos.get(x.id) ?? []
+      const de = new Set(sus.map((s) => s.id))
+      const kwp = sus.map((s) => armarPerfil({ equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: [] }).potenciaKwp).filter((k) => k !== null)
+      const proxima = agenda.find((v) => de.has(v.s) && diaLocal(v.programada, ZONA) >= hoy)
+      return {
+        id: x.id, nombre: x.nombre, correo: x.correo, telefono: x.telefono,
+        sistemas: sus.map((s) => ({ id: s.id, nombre: s.nombre })),
+        provincias: [...new Set(sus.map((s) => s.provincia).filter((p) => p !== null))],
+        potenciaKwp: kwp.length ? redondo(kwp.reduce((a, b) => a + b, 0)) : null,
+        alertas: abiertas.filter((a) => de.has(a.s)).length,
+        proximaVisita: proxima?.programada.toISOString() ?? null,
+        cuenta: conCuenta.has(x.id),
+      }
+    })
+  const { filtradas: _, ...p } = paginar(filas, c, {
+    clave: (x) => x.id,
+    porDefecto: 'nombre',
+    orden: { nombre: (x) => x.nombre, sistemas: (x) => x.sistemas.length, potenciaKwp: (x) => x.potenciaKwp, alertas: (x) => x.alertas, proximaVisita: (x) => x.proximaVisita },
+    texto: (x) => [x.nombre, x.correo, x.telefono, ...x.sistemas.map((s) => s.nombre), ...x.provincias],
+    filtros: [
+      c.provincia !== undefined && ((x) => x.provincias.includes(c.provincia!)),
+      c.cuenta !== undefined && ((x) => x.cuenta === c.cuenta),
+    ],
+    // Un cliente con sistemas en dos provincias cuenta en la primera: el desplegable filtra por cualquiera.
+    opciones: { provincia: (x) => propia(x.provincias[0] ?? null), cuenta: (x) => siNo(x.cuenta) },
+  })
+  return p
+}
+
+// ── Visitas ────────────────────────────────────────────────────────────────
+export async function listaVisitas(ctx: Ctx, u: Quien, c: Api.ConsultaVisitas): Promise<Api.PaginaVisitas> {
+  const { porId, ids } = await alcance(ctx, u)
+  const [todas, nombres, deTecnicos] = await Promise.all([
+    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), u.rol === 'cliente' ? ne(visitas.estado, 'cancelada') : undefined)),
+    nombresCliente(ctx, u),
+    ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(ne(usuarios.rol, 'cliente')),
+  ])
+  const tecnico = new Map(deTecnicos.map((t) => [t.id, t.nombre]))
+  const filas = todas.map((v) => {
+    const s = porId.get(v.sistemaId)!
+    // Lo que aún no se ha validado, para el cliente solo existe: sin salud ni resumen, tampoco para ordenar o buscar.
+    const velada = u.rol === 'cliente' && v.estado !== 'cerrada'
+    return {
+      v, s, velada, cliente: nombres.get(s.clienteId) ?? null, tecnico: v.tecnicoId ? tecnico.get(v.tecnicoId) ?? null : null,
+      salud: velada ? null : v.estado === 'cerrada' ? v.salud : (v.saludCalculada?.puntaje ?? null),
+      resumen: velada ? null : v.resumen,
+    }
+  })
+  type F = (typeof filas)[number]
+  const p = paginar<F>(filas, c, {
+    clave: (x) => x.v.id,
+    porDefecto: '-programada',
+    orden: {
+      programada: (x) => x.v.programada.getTime(), cerrada: (x) => x.v.cerrada?.getTime(), sistema: (x) => x.s.nombre, cliente: (x) => x.cliente,
+      provincia: (x) => x.s.provincia, tipo: (x) => x.v.tipo, estado: (x) => x.v.estado, tecnico: (x) => x.tecnico, salud: (x) => x.salud,
+    },
+    texto: (x) => [x.s.nombre, x.s.sector, x.s.provincia, x.cliente, x.tecnico, x.v.motivo, x.resumen, x.v.tipo, x.v.estado.replaceAll('_', ' ')],
+    filtros: [
+      igual(c.estado, (x) => x.v.estado), igual(c.tipo, (x) => x.v.tipo), igual(c.sistema, (x) => x.s.id), igual(c.tecnico, (x) => x.v.tecnicoId),
+      igual(c.provincia, (x) => x.s.provincia), entre<F>(c.desde, c.hasta, (x) => diaLocal(x.v.programada, x.s.zonaHoraria)),
+    ],
+    opciones: {
+      estado: (x) => opcion(x.v.estado), tipo: (x) => opcion(x.v.tipo), sistema: (x) => [x.s.id, x.s.nombre], provincia: (x) => propia(x.s.provincia),
+      ...(u.rol === 'cliente' ? null : { tecnico: (x: F): Opcion => (x.v.tecnicoId ? [x.v.tecnicoId, x.tecnico!] : null) }),
+    },
+  })
+
+  // Lo caro (portada, avance, contacto) solo se arma para las filas que se devuelven.
+  const deLaPagina = p.filas.map((x) => x.v.id), sistemasDeLaPagina = [...new Set(p.filas.map((x) => x.s.id))]
+  const [filasFotos, filasEquipos, filasStrings, contactos] = p.filas.length ? await Promise.all([
+    ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, deLaPagina)).orderBy(asc(fotos.tomada)),
+    ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, sistemasDeLaPagina), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
+    ctx.bd.select().from(strings).where(inArray(strings.sistemaId, sistemasDeLaPagina)).orderBy(asc(strings.mppt), asc(strings.nombre)),
+    u.rol === 'cliente' ? [] : ctx.bd.select().from(clientes).where(inArray(clientes.id, p.filas.map((x) => x.s.clienteId))),
+  ]) : [[], [], [], []]
+  const contactoDe = new Map(contactos.map((x) => [x.id, x]))
+  const { filtradas: _, filas: pagina, ...resto } = p
+  return {
+    ...resto,
+    filas: pagina.map(({ v, s, velada, cliente, tecnico }): Api.FilaVisita => {
+      const k = contactoDe.get(s.clienteId)
+      const r = armarResumen(ctx, v, u.rol, {
+        s, tecnico, fotos: filasFotos.filter((f) => f.visitaId === v.id),
+        contacto: k ? { nombre: k.nombre, telefono: k.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud } : null,
+        perfil: armarPerfil(v.sistemaInicial ?? { equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: filasStrings.filter((x) => x.sistemaId === s.id) }),
+      })
+      return { ...r, ...(velada ? { salud: null, resumen: null, avance: 0, portada: null } : null), provincia: s.provincia, cliente }
+    }),
+  }
+}
+
+// ── Alertas ────────────────────────────────────────────────────────────────
+const PESO = { critica: 0, aviso: 1, info: 2 } as const
+
+export async function listaAlertas(ctx: Ctx, u: Quien, c: Api.ConsultaAlertas): Promise<Api.PaginaAlertas> {
+  const { porId, ids } = await alcance(ctx, u)
+  const todas = await ctx.bd.select().from(alertas).where(inArray(alertas.sistemaId, ids))
+  const ahora = ctx.ahora()
+  // La situación solo cambia el texto de las abiertas. Se calcula de una vez para todos, y solo si hay alguna.
+  const situaciones = todas.some((a) => !a.hasta) ? new Map((await flota(ctx, u)).sistemas.map((s) => [s.id, s.situacion])) : new Map<string, Api.Situacion>()
+  const hechas = new Map<string, Api.Alerta>()
+  const texto = (a: (typeof todas)[number]) => {
+    let x = hechas.get(a.id)
+    if (!x) {
+      const s = porId.get(a.sistemaId)!
+      hechas.set(a.id, (x = alertaApi(a, u.rol, { s: situaciones.get(s.id)!, zona: s.zonaHoraria, momento: ahora, escena: s.escena })))
+    }
+    return x
+  }
+  type F = (typeof todas)[number]
+  const de = (a: F) => porId.get(a.sistemaId)!
+  const p = paginar<F>(todas, c, {
+    clave: (a) => a.id,
+    porDefecto: '-desde',
+    orden: {
+      desde: (a) => a.desde.getTime(), hasta: (a) => a.hasta?.getTime(), gravedad: (a) => PESO[a.gravedad], sistema: (a) => de(a).nombre,
+      provincia: (a) => de(a).provincia, asunto: (a) => a.asunto, titulo: (a) => texto(a).titulo,
+    },
+    texto: (a) => [de(a).nombre, de(a).provincia, texto(a).titulo, texto(a).detalle, texto(a).tecnico],
+    filtros: [
+      igual(c.gravedad, (a) => a.gravedad), igual(c.asunto, (a) => a.asunto), igual(c.sistema, (a) => a.sistemaId),
+      c.abierta !== undefined && ((a) => !a.hasta === c.abierta),
+      entre<F>(c.desde, c.hasta, (a) => diaLocal(a.desde, de(a).zonaHoraria)),
+    ],
+    opciones: {
+      gravedad: (a) => [a.gravedad, GRAVEDAD[a.gravedad]], abierta: (a) => siNo(!a.hasta), asunto: (a) => opcion(a.asunto), sistema: (a) => [a.sistemaId, de(a).nombre],
+    },
+  })
+  const { filtradas: _, filas, ...resto } = p
+  return { ...resto, filas: filas.map((a) => ({ sistemaId: a.sistemaId, sistema: de(a).nombre, provincia: de(a).provincia, alerta: texto(a) })) }
+}
+
+// ── Equipos ────────────────────────────────────────────────────────────────
+/** La que antes vence de las vigentes; si no queda ninguna, la última que venció. */
+function garantiaDe(garantias: { vence: string }[], hoy: string) {
+  const vigentes = garantias.map((g) => g.vence).filter((v) => v >= hoy).sort()
+  const vence = vigentes[0] ?? garantias.map((g) => g.vence).sort().at(-1) ?? null
+  return { garantiaVence: vence, garantiaEstado: vence === null ? null : estadoGarantia(vence, hoy) }
+}
+
+async function equiposDe(ctx: Ctx, u: Quien) {
+  const { porId, ids } = await alcance(ctx, u)
+  const filas = await ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, ids), isNull(equipos.retirado))).orderBy(asc(equipos.orden))
+  return armarPerfil({ equipos: filas, strings: [] }).equipos.map((e): Api.FilaEquipo => {
+    const s = porId.get(e.sistemaId)!
+    return {
+      id: e.id, sistemaId: s.id, sistema: s.nombre, tipo: e.tipo, catalogoId: e.catalogoId, marca: e.marca, modelo: e.modelo, cantidad: e.cantidad,
+      serie: u.rol === 'cliente' ? enmascarar(e.serie) : e.serie,
+      instalado: e.instalado, ...garantiaDe(e.garantias, diaLocal(ctx.ahora(), s.zonaHoraria)), imagen: imagenDe(e),
+    }
+  })
+}
+
+export async function listaEquipos(ctx: Ctx, u: Quien, c: Api.ConsultaEquipos): Promise<Api.PaginaEquipos> {
+  const { filtradas: _, ...p } = paginar(await equiposDe(ctx, u), c, {
+    clave: (e) => e.id,
+    porDefecto: 'sistema',
+    orden: {
+      sistema: (e) => e.sistema, tipo: (e) => e.tipo, marca: (e) => e.marca, modelo: (e) => e.modelo, cantidad: (e) => e.cantidad,
+      serie: (e) => e.serie, instalado: (e) => e.instalado, garantiaVence: (e) => e.garantiaVence,
+    },
+    texto: (e) => [e.sistema, e.tipo, e.marca, e.modelo, e.serie],
+    filtros: [
+      igual(c.tipo, (e) => e.tipo), igual(c.marca, (e) => e.marca), igual(c.sistema, (e) => e.sistemaId),
+      igual(c.garantia, (e) => e.garantiaEstado ?? 'sin_garantia'),
+    ],
+    opciones: {
+      tipo: (e) => opcion(e.tipo), marca: (e) => propia(e.marca), sistema: (e) => [e.sistemaId, e.sistema],
+      garantia: (e) => opcion(e.garantiaEstado ?? 'sin_garantia'),
+    },
+  })
+  return p
+}
+
+// ── Cotizaciones y facturas ────────────────────────────────────────────────
+const sumas = (filas: { moneda: 'DOP' | 'USD'; total: number }[]) => (['DOP', 'USD'] as const).flatMap((moneda) => {
+  const de = filas.filter((f) => f.moneda === moneda)
+  return de.length ? [{ moneda, total: redondo(de.reduce((a, f) => a + f.total, 0)), n: de.length }] : []
+})
+
+export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones): Promise<Api.PaginaCotizaciones> {
+  const { porId, ids } = await alcance(ctx, u)
+  const [todas, nombres] = await Promise.all([
+    ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, ids), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)),
+    nombresCliente(ctx, u),
+  ])
+  const filas = todas.map((x): Api.FilaCotizacion => {
+    const s = porId.get(x.sistemaId)!
+    return {
+      id: x.id, numero: x.numero, sistemaId: s.id, sistema: s.nombre, cliente: nombres.get(s.clienteId) ?? null, motivo: x.motivo,
+      estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s.zonaHoraria) ? 'vencida' : x.estado,
+      vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
+    }
+  })
+  const { filtradas, ...p } = paginar(filas, c, {
+    clave: (x) => x.id,
+    porDefecto: '-numero',
+    orden: { numero: (x) => x.numero, sistema: (x) => x.sistema, cliente: (x) => x.cliente, motivo: (x) => x.motivo, estado: (x) => x.estado, vence: (x) => x.vence, total: (x) => x.total },
+    texto: (x) => [x.numero, x.sistema, x.cliente, x.motivo, x.estado],
+    filtros: [igual(c.estado, (x) => x.estado), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaCotizacion) => x.vence)],
+    opciones: { estado: (x) => opcion(x.estado), sistema: (x) => [x.sistemaId, x.sistema] },
+  })
+  return { ...p, sumas: sumas(filtradas) }
+}
+
+export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas): Promise<Api.PaginaFacturas> {
+  const { porId, ids } = await alcance(ctx, u)
+  const [todas, nombres] = await Promise.all([
+    ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, ids)),
+    nombresCliente(ctx, u),
+  ])
+  const filas = todas.map((x): Api.FilaFactura => {
+    const s = porId.get(x.sistemaId)!
+    return {
+      id: x.id, numero: x.numero, sistemaId: s.id, sistema: s.nombre, cliente: nombres.get(s.clienteId) ?? null, estado: x.estado,
+      emitida: x.emitida, moneda: x.moneda, total: x.total, pagada: x.pagada, formaPago: x.formaPago,
+    }
+  })
+  const { filtradas, ...p } = paginar(filas, c, {
+    clave: (x) => x.id,
+    porDefecto: '-emitida',
+    orden: { numero: (x) => x.numero, sistema: (x) => x.sistema, cliente: (x) => x.cliente, estado: (x) => x.estado, emitida: (x) => x.emitida, total: (x) => x.total, pagada: (x) => x.pagada },
+    texto: (x) => [x.numero, x.sistema, x.cliente, x.estado],
+    filtros: [igual(c.estado, (x) => x.estado), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaFactura) => x.emitida)],
+    opciones: { estado: (x) => opcion(x.estado), sistema: (x) => [x.sistemaId, x.sistema] },
+  })
+  return { ...p, sumas: sumas(filtradas) }
+}
+
+// ── Buscador global ────────────────────────────────────────────────────────
+export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promise<Api.Busqueda> {
+  const vacia: Api.Busqueda = { q: c.q, sistemas: [], clientes: [], equipos: [], visitas: [], totales: { sistemas: 0, clientes: 0, equipos: 0, visitas: 0 } }
+  if (normal(c.q).length < 2) return vacia
+  const { lista, porId, ids } = await alcance(ctx, u)
+  const atiende = u.rol !== 'cliente'
+  const [filasClientes, todosEquipos, filasVisitas] = await Promise.all([
+    atiende ? ctx.bd.select().from(clientes) : [],
+    equiposDe(ctx, u),
+    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), atiende ? undefined : ne(visitas.estado, 'cancelada'))),
+  ])
+  const clienteDe = new Map(filasClientes.map((x) => [x.id, x]))
+
+  /** Primero lo que empieza como se escribió; después, por nombre. */
+  const ordenados = <T>(hallados: T[], nombre: (x: T) => string) => {
+    const q = normal(c.q)
+    return hallados.sort((a, b) => Number(!normal(nombre(a)).startsWith(q)) - Number(!normal(nombre(b)).startsWith(q)) || comparar.compare(nombre(a), nombre(b)))
+  }
+  const deSistemas = ordenados(lista.filter((s) => coincide(c.q, [s.nombre, s.sector, s.provincia, s.direccion, clienteDe.get(s.clienteId)?.nombre])), (s) => s.nombre)
+  const conSistema = new Set(lista.map((s) => s.clienteId))
+  const deClientes = ordenados(filasClientes.filter((x) => (u.rol === 'administrador' || conSistema.has(x.id)) && coincide(c.q, [x.nombre, x.correo, x.telefono])), (x) => x.nombre)
+  const deEquipos = ordenados(todosEquipos.filter((e) => coincide(c.q, [e.marca, e.modelo, e.serie, e.tipo])), (e) => `${e.marca} ${e.modelo}`)
+  const deVisitas = filasVisitas
+    .filter((v) => {
+      const s = porId.get(v.sistemaId)!
+      return coincide(c.q, [s.nombre, clienteDe.get(s.clienteId)?.nombre, v.motivo, v.tipo, atiende || v.estado === 'cerrada' ? v.resumen : null])
+    })
+    .sort((a, b) => b.programada.getTime() - a.programada.getTime())
+
+  return {
+    q: c.q,
+    sistemas: deSistemas.slice(0, c.limite).map((s) => ({ id: s.id, nombre: s.nombre, sector: s.sector, provincia: s.provincia, cliente: clienteDe.get(s.clienteId)?.nombre ?? null })),
+    clientes: deClientes.slice(0, c.limite).map((x) => ({ id: x.id, nombre: x.nombre, sistemas: lista.filter((s) => s.clienteId === x.id).map((s) => ({ id: s.id, nombre: s.nombre })) })),
+    equipos: deEquipos.slice(0, c.limite).map((e) => ({ id: e.id, sistemaId: e.sistemaId, sistema: e.sistema, tipo: e.tipo, nombre: `${e.marca} ${e.modelo}`, serie: e.serie })),
+    visitas: deVisitas.slice(0, c.limite).map((v) => ({ id: v.id, sistemaId: v.sistemaId, sistema: porId.get(v.sistemaId)!.nombre, tipo: v.tipo, estado: v.estado, programada: v.programada.toISOString() })),
+    totales: { sistemas: deSistemas.length, clientes: deClientes.length, equipos: deEquipos.length, visitas: deVisitas.length },
+  }
+}

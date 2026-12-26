@@ -21,10 +21,13 @@ import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
 import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
+import { diaLocal, ZONA } from './dominio/tiempo.ts'
+import { EXPORTAR, type Archivo, type Lugar } from './exportar.ts'
 import { MAX_BYTES } from './fotos.ts'
 import { alimentarFlota } from './datos/flota-demo.ts'
 import { analisisRutas } from './rutas/analisis.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
+import { listasRutas } from './rutas/listas.ts'
 import { huellaCodigo, monitoreoRutas } from './rutas/monitoreo.ts'
 import { serviciosRutas } from './rutas/servicios.ts'
 import { sistemasRutas } from './rutas/sistemas.ts'
@@ -109,7 +112,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -122,14 +125,21 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         if (u && r.roles !== 'publica' && !r.roles.includes(u.rol)) throw new ErrorHttp(403, 'sin_permiso', 'Tu cuenta no puede hacer esto.')
         const id = (req.params as { id?: string }).id
         const s = id !== undefined ? await exigirAcceso(ctx, u!, z.uuid().safeParse(id).success ? await sistemaDeId(ctx, r.ruta, id) : undefined) : undefined
+        const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
         const salida = await manejar({
           ctx, u: u!, s: s!, id: id!, req, token: token!,
-          consulta: entrada(r.consulta, req.query) as never,
+          consulta: consulta as never,
           entrada: entrada(r.entrada, req.body) as never,
           ponerCookie: (t) => void res.header('set-cookie', galleta(t)),
         })
         // La salida pasa por el contrato: un campo de más es un error, no una fuga.
-        return res.type('application/json').header('cache-control', 'no-store').send(JSON.stringify(r.salida.parse(salida)))
+        const validada = r.salida.parse(salida)
+        res.header('cache-control', 'no-store')
+        if (consulta?.formato !== 'csv') return res.type('application/json').send(JSON.stringify(validada))
+        const zona = s?.zonaHoraria ?? ZONA
+        const exportar = EXPORTAR[nombre] as (x: unknown, lugar: Lugar, q: unknown) => Archivo
+        const a = exportar(validada, { zona, hoy: diaLocal(ctx.ahora(), zona) }, consulta)
+        return res.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${a.nombre}"`).send(a.texto)
       },
     })
   }

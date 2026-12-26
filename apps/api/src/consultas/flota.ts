@@ -10,7 +10,7 @@ import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
-import { diaLocal, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { diaLocal, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
@@ -36,7 +36,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const ahora = ctx.ahora()
   // Todos en la misma zona horaria de la demostración; el día local se calcula por sistema donde importa.
   const hoyDe = (s: Sistema) => diaLocal(ahora, s.zonaHoraria)
-  const hoy = diaLocal(ahora, lista[0]?.zonaHoraria ?? 'America/Santo_Domingo')
+  const hoy = diaLocal(ahora, lista[0]?.zonaHoraria ?? ZONA)
   const mes = `${hoy.slice(0, 7)}-01`
   const desdeDias = [mes, sumarDias(hoy, -7)].sort()[0]!
   const hace24 = Math.floor(ahora.getTime() / HORA) - 23

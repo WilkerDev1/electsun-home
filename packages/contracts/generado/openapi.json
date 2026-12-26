@@ -8217,6 +8217,19 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
           }
         ],
         "responses": {
@@ -8596,6 +8609,19 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
             }
           }
         ],
@@ -24665,6 +24691,32 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "tramo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "horas",
+              "type": "string",
+              "enum": [
+                "horas",
+                "dias"
+              ]
+            }
           }
         ],
         "responses": {
@@ -25184,6 +25236,32 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "tramo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "horas",
+              "type": "string",
+              "enum": [
+                "horas",
+                "dias"
+              ]
             }
           }
         ],
@@ -25861,6 +25939,19 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
           }
         ],
         "responses": {
@@ -26394,6 +26485,19 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
             }
           }
         ],
@@ -27653,6 +27757,320 @@
                       ],
                       "additionalProperties": false
                     },
+                    "puntos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fecha": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "generacionKwh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "consumoKwh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "propioKwh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "co2Kg": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "ahorro": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "number"
+                                      },
+                                      "tipo": {
+                                        "type": "string",
+                                        "enum": [
+                                          "medido",
+                                          "calculado",
+                                          "estimado"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "tipo"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "null"
+                                      },
+                                      "motivo": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sin_datos",
+                                          "sin_medida",
+                                          "sin_historia",
+                                          "sin_clima",
+                                          "sin_potencia",
+                                          "sin_bateria",
+                                          "sin_capacidad",
+                                          "sin_tarifa",
+                                          "sin_costo",
+                                          "sin_calle",
+                                          "sin_sol",
+                                          "en_reposo",
+                                          "incompleto",
+                                          "sin_permiso"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "motivo"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fecha",
+                          "generacionKwh",
+                          "consumoKwh",
+                          "propioKwh",
+                          "co2Kg",
+                          "ahorro"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "dinero": {
                       "anyOf": [
                         {
@@ -28011,6 +28429,84 @@
                                   "additionalProperties": false
                                 }
                               ]
+                            },
+                            "recuperacion": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fecha": {
+                                      "type": "string",
+                                      "format": "date",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                    },
+                                    "yaRecuperado": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "fecha",
+                                    "yaRecuperado"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fecha": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_permiso"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "fecha",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "porMes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "mes": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}$"
+                                  },
+                                  "ahorro": {
+                                    "type": "number"
+                                  },
+                                  "acumulado": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "mes",
+                                  "ahorro",
+                                  "acumulado"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -28020,7 +28516,9 @@
                             "ahorroAnual",
                             "costo",
                             "retorno",
-                            "recuperacionAnios"
+                            "recuperacionAnios",
+                            "recuperacion",
+                            "porMes"
                           ],
                           "additionalProperties": false
                         },
@@ -28037,6 +28535,7 @@
                     "anterior",
                     "cambio",
                     "factorCo2",
+                    "puntos",
                     "dinero"
                   ],
                   "additionalProperties": false
@@ -28127,6 +28626,19 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
             }
           }
         ],
@@ -29330,6 +29842,19 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
           }
         ],
         "responses": {
@@ -30023,6 +30548,19 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
           }
         ],
         "responses": {
@@ -30223,6 +30761,19 @@
                   "format": "date",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                 }
+              ]
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
               ]
             }
           }
@@ -32170,6 +32721,3818 @@
                     "solicitudes",
                     "actividad",
                     "tecnicos"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sistemas/{id}/dinero": {
+      "put": {
+        "operationId": "editarDinero",
+        "summary": "Tarifa de la luz y lo que costó el sistema: lo pone el cliente o la oficina",
+        "description": "Roles: cliente, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tarifaKwh": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "costoInstalacion": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tarifaKwh": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "number"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "medido",
+                                "calculado",
+                                "estimado"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "tipo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "ahorroAcumulado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "number"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "medido",
+                                "calculado",
+                                "estimado"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "tipo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "desde": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ahorroAnual": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "number"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "medido",
+                                "calculado",
+                                "estimado"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "tipo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "costo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "number"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "medido",
+                                "calculado",
+                                "estimado"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "tipo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "retorno": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "number"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "medido",
+                                "calculado",
+                                "estimado"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "tipo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "recuperacionAnios": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "number"
+                            },
+                            "tipo": {
+                              "type": "string",
+                              "enum": [
+                                "medido",
+                                "calculado",
+                                "estimado"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "tipo"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "recuperacion": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fecha": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "yaRecuperado": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "fecha",
+                            "yaRecuperado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fecha": {
+                              "type": "null"
+                            },
+                            "motivo": {
+                              "type": "string",
+                              "enum": [
+                                "sin_datos",
+                                "sin_medida",
+                                "sin_historia",
+                                "sin_clima",
+                                "sin_potencia",
+                                "sin_bateria",
+                                "sin_capacidad",
+                                "sin_tarifa",
+                                "sin_costo",
+                                "sin_calle",
+                                "sin_sol",
+                                "en_reposo",
+                                "incompleto",
+                                "sin_permiso"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fecha",
+                            "motivo"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "porMes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "mes": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}$"
+                          },
+                          "ahorro": {
+                            "type": "number"
+                          },
+                          "acumulado": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "mes",
+                          "ahorro",
+                          "acumulado"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "tarifaKwh",
+                    "ahorroAcumulado",
+                    "desde",
+                    "ahorroAnual",
+                    "costo",
+                    "retorno",
+                    "recuperacionAnios",
+                    "recuperacion",
+                    "porMes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/sistemas": {
+      "get": {
+        "operationId": "listaSistemas",
+        "summary": "Tabla de sistemas: filtrar, ordenar, paginar; `formato=csv`",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bien",
+                "aviso",
+                "falla",
+                "sin_conexion",
+                "sin_datos"
+              ]
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inyeccion",
+                "hibrido",
+                "aislado"
+              ]
+            }
+          },
+          {
+            "name": "provincia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "tecnico",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "cliente": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sector": {
+                            "type": "string"
+                          },
+                          "provincia": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "latitud": {
+                            "type": "number"
+                          },
+                          "longitud": {
+                            "type": "number"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "inyeccion",
+                              "hibrido",
+                              "aislado"
+                            ]
+                          },
+                          "escena": {
+                            "type": "string",
+                            "enum": [
+                              "casa",
+                              "villa",
+                              "edificio",
+                              "comercio",
+                              "fabrica",
+                              "finca"
+                            ]
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "bien",
+                              "aviso",
+                              "falla",
+                              "sin_conexion",
+                              "sin_datos"
+                            ]
+                          },
+                          "situacion": {
+                            "type": "object",
+                            "properties": {
+                              "frase": {
+                                "type": "string"
+                              },
+                              "fraseCampo": {
+                                "type": "string"
+                              },
+                              "tono": {
+                                "type": "string",
+                                "enum": [
+                                  "bien",
+                                  "descanso",
+                                  "aviso",
+                                  "urgente",
+                                  "sin_datos"
+                                ]
+                              },
+                              "calle": {
+                                "type": "string",
+                                "enum": [
+                                  "con_luz",
+                                  "sin_luz",
+                                  "sin_dato",
+                                  "no_tiene"
+                                ]
+                              },
+                              "casa": {
+                                "type": "string",
+                                "enum": [
+                                  "encendida",
+                                  "apagada",
+                                  "sin_dato"
+                                ]
+                              },
+                              "deducida": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "fuentes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sol",
+                                    "bateria",
+                                    "calle",
+                                    "generador"
+                                  ]
+                                }
+                              },
+                              "bateria": {
+                                "type": "string",
+                                "enum": [
+                                  "cargando",
+                                  "en_uso",
+                                  "en_reposo",
+                                  "sin_dato",
+                                  "no_tiene"
+                                ]
+                              },
+                              "autonomiaMin": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "nubosidad": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "alertaId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "frase",
+                              "fraseCampo",
+                              "tono",
+                              "calle",
+                              "casa",
+                              "fuentes",
+                              "bateria",
+                              "autonomiaMin",
+                              "nubosidad",
+                              "alertaId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "salud": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "alertas": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "equipoDistinto": {
+                            "type": "boolean"
+                          },
+                          "socPct": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "produccionW": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "consumoW": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "hoyKwh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "rendimiento": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "number"
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "medido",
+                                      "calculado",
+                                      "estimado"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "tipo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valor": {
+                                    "type": "null"
+                                  },
+                                  "motivo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "sin_datos",
+                                      "sin_medida",
+                                      "sin_historia",
+                                      "sin_clima",
+                                      "sin_potencia",
+                                      "sin_bateria",
+                                      "sin_capacidad",
+                                      "sin_tarifa",
+                                      "sin_costo",
+                                      "sin_calle",
+                                      "sin_sol",
+                                      "en_reposo",
+                                      "incompleto",
+                                      "sin_permiso"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valor",
+                                  "motivo"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "chispa": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "ultimaLectura": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tecnico": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "nombre": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "nombre"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "instalado": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "cliente",
+                          "sector",
+                          "provincia",
+                          "latitud",
+                          "longitud",
+                          "tipo",
+                          "escena",
+                          "estado",
+                          "situacion",
+                          "potenciaKwp",
+                          "salud",
+                          "alertas",
+                          "equipoDistinto",
+                          "socPct",
+                          "produccionW",
+                          "consumoW",
+                          "hoyKwh",
+                          "rendimiento",
+                          "chispa",
+                          "ultimaLectura",
+                          "tecnico",
+                          "instalado"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/clientes": {
+      "get": {
+        "operationId": "listaClientes",
+        "summary": "Tabla de clientes de lo que se atiende",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "provincia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "cuenta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "correo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "telefono": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sistemas": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "nombre": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "nombre"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "provincias": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "alertas": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "proximaVisita": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "cuenta": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "correo",
+                          "telefono",
+                          "sistemas",
+                          "provincias",
+                          "potenciaKwp",
+                          "alertas",
+                          "proximaVisita",
+                          "cuenta"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/visitas": {
+      "get": {
+        "operationId": "listaVisitas",
+        "summary": "Tabla de visitas. El cliente, como en su historial",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "programada",
+                "en_curso",
+                "pendiente_validacion",
+                "cerrada",
+                "cancelada"
+              ]
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "puesta_en_marcha",
+                "preventiva",
+                "correctiva"
+              ]
+            }
+          },
+          {
+            "name": "sistema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "tecnico",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "provincia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "sector": {
+                            "type": "string"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "puesta_en_marcha",
+                              "preventiva",
+                              "correctiva"
+                            ]
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "programada",
+                              "en_curso",
+                              "pendiente_validacion",
+                              "cerrada",
+                              "cancelada"
+                            ]
+                          },
+                          "programada": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "cerrada": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tecnico": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "resumen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "salud": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "portada": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "contacto": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "nombre": {
+                                    "type": "string"
+                                  },
+                                  "telefono": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "direccion": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "latitud": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "longitud": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "nombre",
+                                  "telefono",
+                                  "direccion",
+                                  "latitud",
+                                  "longitud"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "motivo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alertaId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "solicitudId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hallazgoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "avance": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "tecnicoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "porConfirmar": {
+                            "type": "boolean"
+                          },
+                          "cancelada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "motivo",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "provincia": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cliente": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sistemaId",
+                          "sistema",
+                          "sector",
+                          "tipo",
+                          "estado",
+                          "programada",
+                          "cerrada",
+                          "tecnico",
+                          "resumen",
+                          "salud",
+                          "portada",
+                          "contacto",
+                          "motivo",
+                          "alertaId",
+                          "solicitudId",
+                          "hallazgoId",
+                          "avance",
+                          "provincia",
+                          "cliente"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/alertas": {
+      "get": {
+        "operationId": "listaAlertas",
+        "summary": "Tabla de alertas, abiertas y pasadas",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "gravedad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "info",
+                "aviso",
+                "critica"
+              ]
+            }
+          },
+          {
+            "name": "abierta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asunto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "apagon",
+                "voltaje_calle",
+                "sin_conexion",
+                "bateria_baja",
+                "bateria_caliente",
+                "bateria_sin_lectura",
+                "inversor_caliente",
+                "falla_equipo",
+                "aviso_equipo",
+                "garantia",
+                "contrato"
+              ]
+            }
+          },
+          {
+            "name": "sistema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "provincia": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "alerta": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "codigo": {
+                                "type": "string"
+                              },
+                              "asunto": {
+                                "type": "string",
+                                "enum": [
+                                  "apagon",
+                                  "voltaje_calle",
+                                  "sin_conexion",
+                                  "bateria_baja",
+                                  "bateria_caliente",
+                                  "bateria_sin_lectura",
+                                  "inversor_caliente",
+                                  "falla_equipo",
+                                  "aviso_equipo",
+                                  "garantia",
+                                  "contrato"
+                                ]
+                              },
+                              "gravedad": {
+                                "type": "string",
+                                "enum": [
+                                  "info",
+                                  "aviso",
+                                  "critica"
+                                ]
+                              },
+                              "titulo": {
+                                "type": "string"
+                              },
+                              "detalle": {
+                                "type": "string"
+                              },
+                              "accion": {
+                                "default": "ninguna",
+                                "type": "string",
+                                "enum": [
+                                  "ninguna",
+                                  "contactar",
+                                  "revisar_breaker",
+                                  "esperar"
+                                ]
+                              },
+                              "tecnico": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "desde": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "hasta": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "codigo",
+                              "asunto",
+                              "gravedad",
+                              "titulo",
+                              "detalle",
+                              "accion",
+                              "tecnico",
+                              "desde",
+                              "hasta"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "sistemaId",
+                          "sistema",
+                          "provincia",
+                          "alerta"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/equipos": {
+      "get": {
+        "operationId": "listaEquipos",
+        "summary": "Tabla de equipos instalados",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "panel",
+                "inversor",
+                "bateria",
+                "monitoreo",
+                "otro"
+              ]
+            }
+          },
+          {
+            "name": "marca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "sistema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "garantia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vigente",
+                "por_vencer",
+                "vencida",
+                "sin_garantia"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "monitoreo",
+                              "otro"
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "marca": {
+                            "type": "string"
+                          },
+                          "modelo": {
+                            "type": "string"
+                          },
+                          "cantidad": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "serie": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "instalado": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "garantiaVence": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "garantiaEstado": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "vigente",
+                                  "por_vencer",
+                                  "vencida"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "imagen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sistemaId",
+                          "sistema",
+                          "tipo",
+                          "catalogoId",
+                          "marca",
+                          "modelo",
+                          "cantidad",
+                          "serie",
+                          "instalado",
+                          "garantiaVence",
+                          "garantiaEstado",
+                          "imagen"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/cotizaciones": {
+      "get": {
+        "operationId": "listaCotizaciones",
+        "summary": "Tabla de cotizaciones, con lo que suman",
+        "description": "Roles: cliente, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "borrador",
+                "enviada",
+                "aceptada",
+                "rechazada",
+                "vencida"
+              ]
+            }
+          },
+          {
+            "name": "sistema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "numero": {
+                            "type": "string"
+                          },
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "cliente": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "motivo": {
+                            "type": "string"
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "borrador",
+                              "enviada",
+                              "aceptada",
+                              "rechazada",
+                              "vencida"
+                            ]
+                          },
+                          "vence": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "moneda": {
+                            "type": "string",
+                            "enum": [
+                              "DOP",
+                              "USD"
+                            ]
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "cubierto": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "contrato",
+                                  "garantia"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "numero",
+                          "sistemaId",
+                          "sistema",
+                          "cliente",
+                          "motivo",
+                          "estado",
+                          "vence",
+                          "moneda",
+                          "total",
+                          "cubierto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "sumas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "moneda": {
+                            "type": "string",
+                            "enum": [
+                              "DOP",
+                              "USD"
+                            ]
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "n": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "moneda",
+                          "total",
+                          "n"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones",
+                    "sumas"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listas/facturas": {
+      "get": {
+        "operationId": "listaFacturas",
+        "summary": "Tabla de facturas, con lo que suman",
+        "description": "Roles: cliente, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "porPagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pagada",
+                "pendiente",
+                "cubierta"
+              ]
+            }
+          },
+          {
+            "name": "sistema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "numero": {
+                            "type": "string"
+                          },
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "cliente": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "pagada",
+                              "pendiente",
+                              "cubierta"
+                            ]
+                          },
+                          "emitida": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "moneda": {
+                            "type": "string",
+                            "enum": [
+                              "DOP",
+                              "USD"
+                            ]
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "pagada": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "formaPago": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "efectivo",
+                                  "transferencia",
+                                  "tarjeta",
+                                  "cheque",
+                                  "otro"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "numero",
+                          "sistemaId",
+                          "sistema",
+                          "cliente",
+                          "estado",
+                          "emitida",
+                          "moneda",
+                          "total",
+                          "pagada"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFilas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "porPagina": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "opciones": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "valor": {
+                              "type": "string"
+                            },
+                            "etiqueta": {
+                              "type": "string"
+                            },
+                            "n": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "valor",
+                            "etiqueta",
+                            "n"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "sumas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "moneda": {
+                            "type": "string",
+                            "enum": [
+                              "DOP",
+                              "USD"
+                            ]
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "n": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "moneda",
+                          "total",
+                          "n"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "filas",
+                    "totalFilas",
+                    "pagina",
+                    "porPagina",
+                    "opciones",
+                    "sumas"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/buscar": {
+      "get": {
+        "operationId": "buscar",
+        "summary": "Buscador global: sistemas, clientes, equipos y visitas que esa cuenta ve",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "q": {
+                      "type": "string"
+                    },
+                    "sistemas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "sector": {
+                            "type": "string"
+                          },
+                          "provincia": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cliente": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "sector",
+                          "provincia",
+                          "cliente"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "clientes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "sistemas": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "nombre": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "nombre"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "sistemas"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "equipos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "monitoreo",
+                              "otro"
+                            ]
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "serie": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sistemaId",
+                          "sistema",
+                          "tipo",
+                          "nombre",
+                          "serie"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "visitas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sistema": {
+                            "type": "string"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "puesta_en_marcha",
+                              "preventiva",
+                              "correctiva"
+                            ]
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "programada",
+                              "en_curso",
+                              "pendiente_validacion",
+                              "cerrada",
+                              "cancelada"
+                            ]
+                          },
+                          "programada": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sistemaId",
+                          "sistema",
+                          "tipo",
+                          "estado",
+                          "programada"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totales": {
+                      "type": "object",
+                      "properties": {
+                        "sistemas": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "clientes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "equipos": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "visitas": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sistemas",
+                        "clientes",
+                        "equipos",
+                        "visitas"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "q",
+                    "sistemas",
+                    "clientes",
+                    "equipos",
+                    "visitas",
+                    "totales"
                   ],
                   "additionalProperties": false
                 }

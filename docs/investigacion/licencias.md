@@ -35,7 +35,7 @@ Fuentes: [condiciones del servicio](https://api.met.no/doc/TermsOfService), [lic
 
 Cómo se cumple (`apps/api/src/clima/met.ts`): la consulta sale solo del servidor, por casillas de 0,1° (unos 11 km), sin nada que identifique a un cliente; respeta `Expires`, `If-Modified-Since` y las tres horas; una sola pregunta por casilla a la vez.
 
-**Pendiente antes de producción:** por defecto `CLIMA_AGENTE` es `clima-residencial/1.0`, un nombre neutro sin contacto, para no publicar datos sin permiso. Ese valor respondió 200 en una prueba del 26 de diciembre, pero no cumple la condición de contacto. Hay que poner en `.env` un contacto de la empresa (web o correo): es una decisión de quien lleva Electsun.
+**Desactivado hasta tener con qué identificarse.** `CLIMA_AGENTE` viene vacío y así no sale ninguna petición a MET Norway: la demostración y lo emulado usan el clima simulado, y un sistema real queda sin clima ni pronóstico (`sin_clima`). Decisión de quien lleva Electsun: por ahora el clima es ficticio; más adelante se identificará con la web de la empresa (ponerla en `CLIMA_AGENTE` en `.env`).
 
 No se usa Open-Meteo: su servicio gratuito no es para uso comercial.
 

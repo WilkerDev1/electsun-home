@@ -73,6 +73,8 @@ describe('el técnico no recibe importes', () => {
     for (const n of ['clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series'] as const) await pide(n, casa)
     await pide('equipo', sistema.equipos[0]!.id)
     await pide('flota')
+    for (const n of ['listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos'] as const) await pide(n)
+    await pide('buscar', '', { consulta: '?q=casa' })
     await pide('editarSistema', casa, { cuerpo: { sector: 'Naco' } })
     await pide('editarEquipo', sistema.equipos[0]!.id, { cuerpo: { notas: 'Revisado' } })
     await pide('visitas', casa)

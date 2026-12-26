@@ -64,9 +64,10 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   // La irradiación estimada solo de los días que el clima cubre enteros, y solo si cubre casi todos.
   const conSol = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy).map((f) => f.dia)
   let horasSol: number | null = null
-  if (conSol.length) {
+  const fuente = fuenteDe(ctx, s, q.origen)
+  if (conSol.length && fuente) {
     const lugar = lugarDe(s)
-    const clima = await fuenteDe(ctx, s).tramos(lugar, inicioDia(conSol[0]!, q.zona).getTime(), inicioDia(sumarDias(conSol.at(-1)!, 1), q.zona).getTime())
+    const clima = await fuente.tramos(lugar, inicioDia(conSol[0]!, q.zona).getTime(), inicioDia(sumarDias(conSol.at(-1)!, 1), q.zona).getTime())
     const sol = diasDe(clima.tramos, lugar.zona, q.zona, conSol).filter((d) => d.completo && d.irradiacionEstimadaKwhM2 !== null)
     if (sol.length >= conSol.length * 0.8) horasSol = sol.reduce((a, d) => a + d.irradiacionEstimadaKwhM2!, 0)
   }
@@ -156,27 +157,57 @@ const cambio = (ahora: Api.Dato, antes: Api.Dato): Api.Dato =>
   ahora.valor === null || antes.valor === null || antes.valor === 0 ? falta('sin_historia') : calculado(ahora.valor / antes.valor - 1, 'sin_historia', 3)
 
 async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null): Promise<Api.Dinero> {
-  const [todo] = origen === null ? [] : await ctx.bd.select({
+  const mes = sql<string>`to_char(${diarios.dia}, 'YYYY-MM')`
+  const meses = origen === null ? [] : await ctx.bd.select({
+    mes,
     propio: sql<number | null>`sum(${diarios.origenSolar} + ${diarios.origenBateria})`,
-    dias: sql<number>`count(${diarios.origenSolar})`,
-    desde: sql<string | null>`min(${diarios.dia}) filter (where ${diarios.origenSolar} is not null)`,
-  }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen)))
+    dias: sql<number>`count(${diarios.origenSolar} + ${diarios.origenBateria})`,
+    desde: sql<string | null>`min(${diarios.dia}) filter (where ${diarios.origenSolar} + ${diarios.origenBateria} is not null)`,
+  }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen))).groupBy(mes).orderBy(mes)
+  const conDatos = meses.filter((m) => m.propio !== null)
   const tarifa = s.tarifaKwh, costo = s.costoInstalacion
-  const propio = todo?.propio === null || todo?.propio === undefined ? null : Number(todo.propio)
-  const dias = Number(todo?.dias ?? 0)
+  const propio = sumar(conDatos.map((m) => Number(m.propio)))
+  const dias = conDatos.reduce((a, m) => a + Number(m.dias), 0)
+  const desde = conDatos[0]?.desde ? String(conDatos[0].desde).slice(0, 10) : null
   const acumulado = tarifa === null || propio === null ? null : propio * tarifa
   // Con menos de un mes, proyectar un año sería inventarlo.
   const anual = acumulado === null || dias < 30 ? null : (acumulado / dias) * 365
   const sinAhorro: Api.Motivo = tarifa === null ? 'sin_tarifa' : 'sin_datos'
+  let lleva = 0
+  const porMes = tarifa === null ? [] : conDatos.map((m) => {
+    const ahorrado = Number(m.propio) * tarifa
+    lleva += ahorrado
+    return { mes: m.mes, ahorro: redondo(ahorrado), acumulado: redondo(lleva) }
+  })
   return {
     tarifaKwh: tarifa === null ? falta('sin_tarifa') : medido(tarifa),
     ahorroAcumulado: estimado(acumulado, sinAhorro),
-    desde: todo?.desde ? String(todo.desde).slice(0, 10) : null,
+    desde,
+    porMes,
+    recuperacion: await recuperacionDe(ctx, s, origen, { tarifa, costo, acumulado, anual }),
     ahorroAnual: estimado(anual, tarifa === null ? 'sin_tarifa' : 'sin_historia'),
     costo: costo === null ? falta('sin_costo') : medido(costo),
     retorno: costo === null ? falta('sin_costo') : estimado(acumulado === null ? null : acumulado / costo, sinAhorro, 4),
     recuperacionAnios: costo === null ? falta('sin_costo') : estimado(anual ? costo / anual : null, tarifa === null ? 'sin_tarifa' : 'sin_historia', 1),
   }
+}
+
+/** El día en que lo ahorrado cubrió lo que costó o, si aún no, cuándo lo cubrirá al ritmo que lleva. */
+async function recuperacionDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null, d: { tarifa: number | null; costo: number | null; acumulado: number | null; anual: number | null }): Promise<Api.Dinero['recuperacion']> {
+  if (d.costo === null) return { fecha: null, motivo: 'sin_costo' }
+  if (d.tarifa === null) return { fecha: null, motivo: 'sin_tarifa' }
+  if (d.acumulado !== null && d.acumulado >= d.costo && origen !== null) {
+    const falta = d.costo / d.tarifa
+    const dias = await ctx.bd.select({ dia: diarios.dia, propio: sql<number>`${diarios.origenSolar} + ${diarios.origenBateria}` })
+      .from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen), isNotNull(diarios.origenSolar), isNotNull(diarios.origenBateria))).orderBy(asc(diarios.dia))
+    let lleva = 0
+    for (const x of dias) if ((lleva += Number(x.propio)) >= falta) return { fecha: x.dia, yaRecuperado: true }
+  }
+  if (!d.anual || d.acumulado === null) return { fecha: null, motivo: 'sin_historia' }
+  const resta = Math.ceil((d.costo - d.acumulado) / (d.anual / 365.25))
+  // A más de un siglo no es una fecha: es que así no se recupera.
+  if (resta > 36_525) return { fecha: null, motivo: 'sin_historia' }
+  return { fecha: sumarDias(diaLocal(ctx.ahora(), s.zonaHoraria), Math.max(resta, 0)), yaRecuperado: false }
 }
 
 export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Periodo, fecha?: string): Promise<Api.Ahorro> {
@@ -193,8 +224,27 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
     periodo, origen: q.filas.length ? q.origen : null, actual, anterior,
     cambio: { generacion: c(actual.generacionKwh, anterior.generacionKwh), consumo: c(actual.consumoKwh, anterior.consumoKwh), autosuficiencia: c(actual.autosuficiencia, anterior.autosuficiencia) },
     factorCo2: FACTOR_CO2,
+    puntos: puntosDe(periodo, q.primero, q.ultimo).filter((clave) => clave <= q.hoy).map((clave) => {
+      const { totales: t, origenConsumo: o } = sumarTotales(delPunto(periodo, q.filas, clave), null)
+      const propio = o ? o.solar + o.bateria : null
+      return {
+        fecha: clave,
+        generacionKwh: medido(t.pv),
+        consumoKwh: medido(t.carga),
+        propioKwh: calculado(propio),
+        co2Kg: estimado(t.pv === null ? null : t.pv * FACTOR_CO2.kgPorKwh, 'sin_datos', 1),
+        ahorro: tarifa === 'oculta' ? null : tarifa === null ? falta('sin_tarifa') : estimado(propio === null ? null : propio * tarifa),
+      }
+    }),
     dinero: rol === 'tecnico' ? null : await dineroDe(ctx, s, q.origen),
   }
+}
+
+/** La tarifa y el costo tal como quedaron, con lo que sale de ellos. */
+export async function dineroActual(ctx: Ctx, s: Sistema): Promise<Api.Dinero> {
+  await consolidar(ctx)
+  await consolidarDia(ctx, s.id, diaLocal(ctx.ahora(), s.zonaHoraria))
+  return dineroDe(ctx, s, await origenActual(ctx, s.id))
 }
 
 // ── Batería ────────────────────────────────────────────────────────────────

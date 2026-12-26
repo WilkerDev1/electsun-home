@@ -499,6 +499,11 @@ export const EntradaHallazgo = Hallazgo.pick({ tipo: true, severidad: true, titu
 
 // ── Correcciones ───────────────────────────────────────────────────────────
 /** Solo cambia lo que se manda. `strings` es la lista entera: los que lleven `id` se conservan, los que falten se quitan. */
+/** La tarifa y lo que costó, que puede poner el propio cliente. `null` lo borra: sin él no se estima nada. */
+export const EntradaDinero = z.strictObject({
+  tarifaKwh: z.number().positive().max(1000).nullable().optional(),
+  costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
+}).refine((x) => x.tarifaKwh !== undefined || x.costoInstalacion !== undefined, 'No hay nada que cambiar.')
 export const EditarSistema = z.strictObject({
   nombre: z.string().trim().min(2).max(120).optional(),
   sector: z.string().trim().max(120).optional(),
@@ -611,6 +616,7 @@ export type Escaneo = S<typeof Escaneo>
 export type LinkCercano = S<typeof LinkCercano>
 export type EntradaSistema = S<typeof EntradaSistema>
 export type EditarSistema = S<typeof EditarSistema>
+export type EntradaDinero = S<typeof EntradaDinero>
 export type AvisoCompatibilidad = S<typeof AvisoCompatibilidad>
 export type Cobertura = S<typeof Cobertura>
 export type EstadoEmulador = S<typeof EstadoEmulador>

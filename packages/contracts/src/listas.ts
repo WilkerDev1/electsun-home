@@ -1,0 +1,124 @@
+/**
+ * Las tablas del escritorio, filtradas, ordenadas y paginadas en el servidor, y el buscador global.
+ * Cualquiera se puede pedir como CSV con `formato=csv` (entonces salen todas las filas que pasan el filtro).
+ */
+import { z } from 'zod'
+import { Alerta, Asunto, Cotizacion, EstadoVisita, EquipoInstalado, Factura, Gravedad, TipoSistema, VisitaResumen } from './api.ts'
+import { EstadoFlota, SistemaFlota } from './analisis.ts'
+
+const id = z.uuid()
+const ts = z.iso.datetime()
+const dia = z.iso.date()
+
+export const Formato = z.enum(['json', 'csv']).default('json')
+
+const comun = {
+  /** Texto libre: todas las palabras, sin importar acentos ni mayúsculas. */
+  q: z.string().trim().max(100).optional(),
+  /** Un campo de la fila; con `-` delante, al revés. Los vacíos van al final en los dos sentidos. */
+  orden: z.string().max(40).optional(),
+  pagina: z.coerce.number().int().min(1).max(100_000).default(1),
+  porPagina: z.coerce.number().int().min(1).max(200).default(25),
+  formato: Formato,
+}
+const texto = z.string().max(80).optional()
+
+export const ConsultaSistemas = z.strictObject({ ...comun, estado: EstadoFlota.optional(), tipo: TipoSistema.optional(), provincia: texto, tecnico: id.optional() })
+export const ConsultaClientes = z.strictObject({ ...comun, provincia: texto, cuenta: z.stringbool().optional() })
+export const ConsultaVisitas = z.strictObject({
+  ...comun, estado: EstadoVisita.optional(), tipo: VisitaResumen.shape.tipo.optional(), sistema: id.optional(), tecnico: id.optional(), provincia: texto,
+  desde: dia.optional(), hasta: dia.optional(),
+})
+export const ConsultaAlertas = z.strictObject({
+  ...comun, gravedad: Gravedad.optional(), abierta: z.stringbool().optional(), asunto: Asunto.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
+})
+export const ConsultaEquipos = z.strictObject({
+  ...comun, tipo: EquipoInstalado.shape.tipo.optional(), marca: texto, sistema: id.optional(), garantia: z.enum(['vigente', 'por_vencer', 'vencida', 'sin_garantia']).optional(),
+})
+export const ConsultaCotizaciones = z.strictObject({ ...comun, estado: Cotizacion.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional() })
+export const ConsultaFacturas = z.strictObject({ ...comun, estado: Factura.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional() })
+
+/** Para los desplegables: lo que hay entre todo lo que esa cuenta ve, con cuántas filas tiene cada valor. */
+const Opciones = z.record(z.string(), z.array(z.strictObject({ valor: z.string(), etiqueta: z.string(), n: z.int() })))
+/** `totalFilas`: las que pasan el filtro, no las de esta página. */
+const pagina = <T extends z.ZodType>(fila: T) => z.strictObject({ filas: z.array(fila), totalFilas: z.int(), pagina: z.int(), porPagina: z.int(), opciones: Opciones })
+/** Lo que suman las filas filtradas, por moneda. */
+const Sumas = z.array(z.strictObject({ moneda: z.enum(['DOP', 'USD']), total: z.number(), n: z.int() }))
+
+export const FilaSistema = SistemaFlota.extend({ instalado: dia.nullable() })
+export const FilaCliente = z.strictObject({
+  id, nombre: z.string(), correo: z.string().nullable(), telefono: z.string().nullable(),
+  /** Solo los que esa cuenta atiende. */
+  sistemas: z.array(z.strictObject({ id, nombre: z.string() })),
+  provincias: z.array(z.string()),
+  potenciaKwp: z.number().nullable(),
+  alertas: z.int(),
+  proximaVisita: ts.nullable(),
+  /** Ya puso su clave. */
+  cuenta: z.boolean(),
+})
+export const FilaVisita = VisitaResumen.extend({ provincia: z.string().nullable(), cliente: z.string().nullable() })
+export const FilaAlerta = z.strictObject({ sistemaId: id, sistema: z.string(), provincia: z.string().nullable(), alerta: Alerta })
+export const FilaEquipo = z.strictObject({
+  id, sistemaId: id, sistema: z.string(), tipo: EquipoInstalado.shape.tipo, catalogoId: z.string().nullable(),
+  marca: z.string(), modelo: z.string(), cantidad: z.int(),
+  /** Al cliente, enmascarada. */
+  serie: z.string().nullable(),
+  instalado: dia.nullable(),
+  /** La que antes vence de las que siguen vigentes; si no queda ninguna, la última que venció. */
+  garantiaVence: dia.nullable(),
+  garantiaEstado: z.enum(['vigente', 'por_vencer', 'vencida']).nullable(),
+  imagen: z.string().nullable(),
+})
+export const FilaCotizacion = z.strictObject({
+  id, numero: z.string(), sistemaId: id, sistema: z.string(), cliente: z.string().nullable(), motivo: z.string(),
+  estado: Cotizacion.shape.estado, vence: dia, moneda: z.enum(['DOP', 'USD']), total: z.number(), cubierto: Cotizacion.shape.cubierto,
+})
+export const FilaFactura = z.strictObject({
+  id, numero: z.string(), sistemaId: id, sistema: z.string(), cliente: z.string().nullable(), estado: Factura.shape.estado,
+  emitida: dia, moneda: z.enum(['DOP', 'USD']), total: z.number(), pagada: dia.nullable(), formaPago: Factura.shape.formaPago,
+})
+
+export const PaginaSistemas = pagina(FilaSistema)
+export const PaginaClientes = pagina(FilaCliente)
+export const PaginaVisitas = pagina(FilaVisita)
+export const PaginaAlertas = pagina(FilaAlerta)
+export const PaginaEquipos = pagina(FilaEquipo)
+export const PaginaCotizaciones = pagina(FilaCotizacion).extend({ sumas: Sumas })
+export const PaginaFacturas = pagina(FilaFactura).extend({ sumas: Sumas })
+
+export const ConsultaBusqueda = z.strictObject({ q: z.string().trim().max(100).default(''), limite: z.coerce.number().int().min(1).max(20).default(6) })
+/** Vacío con menos de dos letras. `totales` cuenta también lo que no cupo. */
+export const Busqueda = z.strictObject({
+  q: z.string(),
+  sistemas: z.array(z.strictObject({ id, nombre: z.string(), sector: z.string(), provincia: z.string().nullable(), cliente: z.string().nullable() })),
+  clientes: z.array(z.strictObject({ id, nombre: z.string(), sistemas: z.array(z.strictObject({ id, nombre: z.string() })) })),
+  equipos: z.array(z.strictObject({ id, sistemaId: id, sistema: z.string(), tipo: EquipoInstalado.shape.tipo, nombre: z.string(), serie: z.string().nullable() })),
+  visitas: z.array(z.strictObject({ id, sistemaId: id, sistema: z.string(), tipo: VisitaResumen.shape.tipo, estado: EstadoVisita, programada: ts })),
+  totales: z.strictObject({ sistemas: z.int(), clientes: z.int(), equipos: z.int(), visitas: z.int() }),
+})
+
+type S<T extends z.ZodType> = z.infer<T>
+export type ConsultaSistemas = S<typeof ConsultaSistemas>
+export type ConsultaClientes = S<typeof ConsultaClientes>
+export type ConsultaVisitas = S<typeof ConsultaVisitas>
+export type ConsultaAlertas = S<typeof ConsultaAlertas>
+export type ConsultaEquipos = S<typeof ConsultaEquipos>
+export type ConsultaCotizaciones = S<typeof ConsultaCotizaciones>
+export type ConsultaFacturas = S<typeof ConsultaFacturas>
+export type ConsultaBusqueda = S<typeof ConsultaBusqueda>
+export type FilaSistema = S<typeof FilaSistema>
+export type FilaCliente = S<typeof FilaCliente>
+export type FilaVisita = S<typeof FilaVisita>
+export type FilaAlerta = S<typeof FilaAlerta>
+export type FilaEquipo = S<typeof FilaEquipo>
+export type FilaCotizacion = S<typeof FilaCotizacion>
+export type FilaFactura = S<typeof FilaFactura>
+export type PaginaSistemas = S<typeof PaginaSistemas>
+export type PaginaClientes = S<typeof PaginaClientes>
+export type PaginaVisitas = S<typeof PaginaVisitas>
+export type PaginaAlertas = S<typeof PaginaAlertas>
+export type PaginaEquipos = S<typeof PaginaEquipos>
+export type PaginaCotizaciones = S<typeof PaginaCotizaciones>
+export type PaginaFacturas = S<typeof PaginaFacturas>
+export type Busqueda = S<typeof Busqueda>

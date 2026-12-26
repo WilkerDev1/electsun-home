@@ -295,7 +295,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   })
   await ctx.bd.insert(t.facturas).values([
     { numero: 'FAC-DEMO-0001', sistemaId: a, visitaId: revisionA, moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo (cubierto por contrato)', cantidad: 1, precio: 4500 }], subtotal: 4500, impuesto: 0, total: 0, estado: 'cubierta', emitida: '2026-08-14' },
-    { numero: 'FAC-DEMO-0002', sistemaId: c, visitaId: revisionC, cotizacionId: idDemo('cot:c'), moneda: 'DOP', lineas: malla, ...importesDe(malla), estado: 'pagada', emitida: '2026-10-12' },
+    { numero: 'FAC-DEMO-0002', sistemaId: c, visitaId: revisionC, cotizacionId: idDemo('cot:c'), moneda: 'DOP', lineas: malla, ...importesDe(malla), estado: 'pagada', emitida: '2026-10-12', pagada: '2026-10-16', formaPago: 'transferencia' },
   ])
 
   // Alertas pasadas, por el mismo camino que las de verdad.

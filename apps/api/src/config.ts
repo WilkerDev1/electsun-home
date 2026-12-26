@@ -36,10 +36,10 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     socBajo: n(env.BATERIA_BAJA_PORCIENTO, 20),
     /** Lo que la batería guarda y no entrega: no cuenta para la autonomía. */
     socMinimo: n(env.BATERIA_MINIMO_PORCIENTO, 10),
-    /** `met` o `emulador`. Sin decirlo: el emulador para lo emulado y la demostración, MET Norway para lo demás. */
+    /** `met` o `emulador`. Sin decirlo: el emulador para lo emulado y la demostración, MET Norway para lo real. */
     climaFuente: env.CLIMA_FUENTE === 'met' || env.CLIMA_FUENTE === 'emulador' ? env.CLIMA_FUENTE : undefined,
-    /** Cómo nos presentamos a MET Norway. Sin datos de contacto mientras no se decida cuál dar. */
-    climaAgente: env.CLIMA_AGENTE || 'clima-residencial/1.0',
+    /** Cómo nos presentamos a MET Norway, con un contacto. Vacío: no se le pregunta nada. */
+    climaAgente: env.CLIMA_AGENTE?.trim() || '',
     climaUrl: env.CLIMA_URL || 'https://api.met.no/weatherapi/locationforecast/2.0/complete',
     climaEsperaMs: n(env.CLIMA_ESPERA_MS, 8000),
     /** Cuánto se guarda el detalle de cada cinco minutos de lo que no es potencia principal. */

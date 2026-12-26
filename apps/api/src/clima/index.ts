@@ -1,6 +1,7 @@
 /** Qué fuente le toca a cada sistema y desde dónde se mira. */
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
+import type { Api } from '@electsun/contratos'
 import type { Ctx } from '../contexto.ts'
 import { zonaDe, type FuenteClima, type Lugar } from './comun.ts'
 import { estadoDePlanta, fuenteEmulador } from './emulador.ts'
@@ -29,9 +30,15 @@ export function lugarDe(s: SitioDelSistema): Lugar {
 }
 
 /**
- * Lo emulado y la demostración usan el clima del emulador; lo demás, MET Norway. `CLIMA_FUENTE` lo fuerza.
+ * Lo emulado y la demostración usan el clima simulado; lo real, MET Norway, y solo si hay con qué identificarse
+ * (`CLIMA_AGENTE`). Sin eso un sistema real no tiene clima: uno simulado junto a lecturas de verdad parecería medido.
+ * `CLIMA_FUENTE` lo fuerza; forzado el simulado, la respuesta lo dice en `fuente`.
+ *
+ * `origen` es el de las lecturas del sistema: con lecturas reales es real aunque el servidor esté en demostración.
  */
-export function fuenteDe(ctx: Ctx, s: SitioDelSistema): FuenteClima {
-  const cual = ctx.config.climaFuente ?? (s.plantaEmulada || ctx.config.modoDemo ? 'emulador' : 'met')
-  return cual === 'met' ? fuenteMet(ctx) : fuenteEmulador(ctx)
+export function fuenteDe(ctx: Ctx, s: SitioDelSistema, origen: Api.Lectura['origen'] | null): FuenteClima | null {
+  const emulado = origen === 'emulado' || (origen === null && (!!s.plantaEmulada || ctx.config.modoDemo))
+  const cual = ctx.config.climaFuente ?? (emulado ? 'emulador' : 'met')
+  if (cual === 'emulador') return fuenteEmulador(ctx)
+  return ctx.config.climaAgente ? fuenteMet(ctx) : null
 }

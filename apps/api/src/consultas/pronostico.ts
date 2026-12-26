@@ -5,7 +5,7 @@
 import { and, between, eq, gte, lt } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { diarios, pronosticos, sistemas } from '../bd/esquema.ts'
-import { diasDe, estadoDePlanta, fechasDesde, fuenteDe, horaApi, lugarDe, type Tramo } from '../clima/index.ts'
+import { diasDe, estadoDePlanta, fechasDesde, fuenteDe, horaApi, lugarDe, type FuenteClima, type Tramo } from '../clima/index.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { cuantil, kwhHora, type Paneles } from '../dominio/modelo.ts'
@@ -21,11 +21,12 @@ export async function clima(ctx: Ctx, s: Sistema): Promise<Api.Clima> {
   const lugar = lugarDe(s)
   // Con la consola del emulador puesta a otra hora, «ahora» es la suya.
   const planta = lugar.planta.nombre ? await estadoDePlanta(ctx, lugar.planta.nombre) : null
-  const fuente = fuenteDe(ctx, s)
-  const ahora = fuente.nombre === 'emulador' && planta ? planta.ahora : ctx.ahora().getTime()
+  const fuente = fuenteDe(ctx, s, await origenActual(ctx, s.id))
+  const ahora = fuente?.nombre === 'emulador' && planta ? planta.ahora : ctx.ahora().getTime()
   const fechas = fechasDesde(ahora, s.zonaHoraria, 7)
   const desde = inicioDia(fechas[0]!, s.zonaHoraria).getTime(), hasta = inicioDia(sumarDias(fechas[6]!, 1), s.zonaHoraria).getTime()
-  const d = await fuente.tramos(lugar, desde, hasta)
+  // Sin fuente no hay nada que enseñar, ni de dónde preguntarlo.
+  const d = fuente ? await fuente.tramos(lugar, desde, hasta) : { fuente: null, obtenido: null, atrasado: false, atribucion: null, tramos: [] }
   const cubre = (t: Tramo) => t.ts + t.horas * HORA
   const horas = d.tramos.filter((t) => cubre(t) > ahora && t.ts < ahora + 48 * HORA)
   const actual = horas.find((t) => t.ts <= ahora)
@@ -59,11 +60,11 @@ const DIAS_HISTORIA = 5
 const DIAS_ERROR = 7
 
 /** Cuánto da este sistema frente al modelo, con el clima que hubo cada día. */
-async function rendimientoPropio(ctx: Ctx, s: Sistema, perfil: Perfil, paneles: Paneles, hoy: string): Promise<{ factor: number | null; dias: number }> {
+async function rendimientoPropio(ctx: Ctx, s: Sistema, fuente: FuenteClima, perfil: Perfil, paneles: Paneles, hoy: string): Promise<{ factor: number | null; dias: number }> {
   const comparables = await diasComparables(ctx, s, perfil, hoy)
   if (!comparables.length) return { factor: null, dias: 0 }
   const zona = s.zonaHoraria
-  const clima = await fuenteDe(ctx, s).tramos(lugarDe(s), inicioDia(comparables[0]!.dia, zona).getTime(), inicioDia(sumarDias(comparables.at(-1)!.dia, 1), zona).getTime())
+  const clima = await fuente.tramos(lugarDe(s), inicioDia(comparables[0]!.dia, zona).getTime(), inicioDia(sumarDias(comparables.at(-1)!.dia, 1), zona).getTime())
   const razones = comparables.flatMap((d) => {
     const m = modelo(paneles, clima.tramos, horasDe(inicioDia(d.dia, zona).getTime(), inicioDia(sumarDias(d.dia, 1), zona).getTime()))
     return m && m > 0.5 ? [d.real / m] : []
@@ -107,10 +108,12 @@ export async function pronostico(ctx: Ctx, s: Sistema): Promise<Api.Pronostico> 
     horas: [], dias: [], base: { kwp: perfil.potenciaKwp, rendimiento: falta(motivo), diasDeHistoria: 0, diasDeError: 0 }, margen: falta(motivo),
   })
   if (!perfil.potenciaKwp || !paneles.grupos.length) return vacio('sin_potencia')
-  const d = await fuenteDe(ctx, s).tramos(lugarDe(s), inicio(hoy), inicio(sumarDias(fechas[6]!, 1)))
+  const fuente = fuenteDe(ctx, s, await origenActual(ctx, s.id))
+  if (!fuente) return vacio('sin_clima')
+  const d = await fuente.tramos(lugarDe(s), inicio(hoy), inicio(sumarDias(fechas[6]!, 1)))
   if (!d.tramos.some((t) => t.ts + t.horas * HORA > ahora)) return vacio('sin_clima')
 
-  const { factor, dias: diasDeHistoria } = await rendimientoPropio(ctx, s, perfil, paneles, hoy)
+  const { factor, dias: diasDeHistoria } = await rendimientoPropio(ctx, s, fuente, perfil, paneles, hoy)
   const f = factor ?? 1
   const fallos = await errores(ctx, s, hoy)
   const [abajo, arriba] = fallos.length >= DIAS_ERROR ? [Math.min(1, cuantil(fallos, 0.1)), Math.max(1, cuantil(fallos, 0.9))] : [null, null]
