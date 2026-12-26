@@ -114,6 +114,21 @@ describe('garantías del papel', () => {
   })
 })
 
+describe('visitas de ejemplo', () => {
+  it('un string que da corriente tiene su tensión, y nada sin medir va en cero', async () => {
+    // Solo las sembradas: las que cierran otras pruebas van casi vacías.
+    const demo = ['casa-hibrida', 'casa-inyeccion', 'casa-deye'].map((x) => idDemo(x))
+    const cerradas = (await e.ctx.bd.select().from(t.visitas).where(eq(t.visitas.estado, 'cerrada'))).filter((v) => demo.includes(v.sistemaId))
+    expect(cerradas.length).toBeGreaterThan(2)
+    for (const { respuestas } of cerradas) {
+      const strings = Object.keys(respuestas).filter((k) => k.startsWith('string_corriente#'))
+      expect(strings.length).toBeGreaterThan(0)
+      for (const k of strings) expect(respuestas[k.replace('corriente', 'voltaje')]).toBeGreaterThan(100)
+      expect(Object.entries(respuestas).filter(([, x]) => x === 0)).toEqual([])
+    }
+  })
+})
+
 describe('lecturas del inversor en la visita', () => {
   const cadena = (mppt: number, nombre: string) => ({ mppt, nombre, panelCatalogoId: PANEL, enSerie: 8 })
   const marca = { 'red.tension': 122, 'pv.1.corriente': 9.12, 'pv.1.tension': 330.5, 'pv.2.corriente': 4.2, 'pv.2.tension': 340 }

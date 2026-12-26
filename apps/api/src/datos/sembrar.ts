@@ -103,10 +103,11 @@ async function contestar(ctx: Ctx, sistemaId: string, tipo: Api.TipoSistema, cam
     else if (campo.tipo === 'si_no') r[clave] = true
     else if (campo.tipo === 'opcion') r[clave] = campo.opciones![0]!.valor
     else if (campo.id === 'string_corriente') r[clave] = Math.round((cadena?.imp ?? 13) * 0.82 * 10) / 10
+    else if (campo.id === 'string_voltaje' && cadena?.vmp) r[clave] = Math.round(cadena.vmp * cadena.enSerie * 0.93 * 10) / 10
     else if (campo.id === 'pico_potencia') r[clave] = Math.round(Math.min((p.potenciaKwp ?? 0) * 0.77, p.inversorKw ?? 99) * 100) / 100
     else if (campo.id === 'potencia_fv') r[clave] = Math.round((p.potenciaKwp ?? 0) * 0.71 * 100) / 100
     else if (campo.id === 'irradiancia') r[clave] = 850
-    else if (campo.metrica) r[clave] = MEDIDAS[campo.metrica] ?? 0
+    else if (campo.metrica && campo.metrica in MEDIDAS) r[clave] = MEDIDAS[campo.metrica]!
     else if (campo.id === 'v_l1_l2') r[clave] = 238
     else if (campo.id === 'v_l1_n' || campo.id === 'v_l2_n') r[clave] = 119
   }

@@ -15,7 +15,7 @@ export async function perfilDe(ctx: Ctx, sistemaId: string) {
   const cadenas = (await ctx.bd.select().from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(asc(strings.mppt), asc(strings.nombre)))
     .map((s) => {
       const panel = todos.find((e) => e.id === s.panelId)
-      return { ...s, wp: (panel?.ficha?.powerW ?? 0) * s.enSerie, imp: panel?.ficha?.imp ?? null, catalogoId: panel?.catalogoId ?? null }
+      return { ...s, wp: (panel?.ficha?.powerW ?? 0) * s.enSerie, imp: panel?.ficha?.imp ?? null, vmp: panel?.ficha?.vmp ?? null, catalogoId: panel?.catalogoId ?? null }
     })
   const suma = (tipo: Equipo['tipo'], f: (c: EquipoCatalogo) => number | undefined) => {
     const v = todos.filter((e) => e.tipo === tipo && e.ficha && f(e.ficha) !== undefined)
