@@ -22,81 +22,22 @@ enseña como «Sin confirmar» y no sirve para decir si la tensión está bien.
 **De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer) y las visitas sin día, que
 no se cuentan como puestas. Queda por conectar `miAgenda` y los hechos del técnico (con el modo visita) y la semana de la oficina, cuando llegue su diseño.
 
-## Lo que falta en la API para el administrador (entrega 09)
+## Lo que falta en la API para el administrador
 
-**La 09 ya está en `main`, pero estas pantallas aún no la usan.** Es lo siguiente. La tabla se queda hasta entonces.
+La 09 está conectada: solicitudes en todos sus estados, líneas, envío, visita y duración de cada cotización, concepto de cada cobro y cuota de cada
+plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al mes. Un plan sin cuota anotada no se suma, y se dice: «6 de 7 planes».
 
-Mirado contra la entrega 08 en marcha, con la sesión de `admin@`. Va por orden: sin las cuatro primeras no se puede dar por buena una pantalla
-que el dueño ya aprobó. Fechas y formas, como en el resto del contrato; todo lo nuevo, solo para el administrador si no se dice otra cosa.
+| Dato | Pantalla | Mientras no esté |
+| --- | --- | --- |
+| Contrato de cada sistema en `/flota` o en una lista | Contratos, Inicio | Se pide `/sistemas/:id` de cada uno |
+| Rendimiento de cada sistema por día, `GET /flota/rendimiento?dias=15`, con el motivo del día sin medir (`sin_datos`, `bateria_llena`, `averia`) | Rendimiento, Inicio | Una petición por sistema, guardada por día |
+| Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
+| Enviar un borrador y reenviar una vencida, `POST /cotizaciones/:id/enviar` con `{ "vence": "2027-01-15" }` | Cotizaciones | El botón no sale |
+| Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
+| `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
+| `demo: true` en una ruta sin sesión | Entrar | Se abre y se cierra una sesión de cliente |
 
-| Nº | Dato | Unidad | Pantalla | Mientras no esté |
-| --- | --- | --- | --- | --- |
-| 1 | Todas las solicitudes, no solo las «enviada» | | Solicitudes: «Con visita», «Atendidas»; contador | Solo las que esperan |
-| 2 | Cotizaciones con envío, líneas, visita y duración | moneda, h | Cotizaciones: ficha, «enviada hace 4 días» | Se piden las del sistema al abrir una |
-| 3 | Facturas con su concepto, y lo cobrado por mes | moneda | Cobros: lista, barras de 12 meses; Inicio: «cobrados en enero» | Se bajan todas y se suman aquí; concepto «—» |
-| 4 | Contrato de cada sistema, con su cuota | moneda al mes | Contratos; Inicio: «al mes»; tabla de sistemas | Se pide `/sistemas/:id` de cada uno; cuota «—» |
-| 5 | Rendimiento de cada sistema por día | %, kWh | Rendimiento: matriz de 15 días; Inicio | Una petición por sistema, guardada por día |
-| 6 | Deshacer un cobro, una solicitud atendida y un envío | | «Deshacer» del aviso | Se pregunta antes y no se deshace |
-| 7 | Enviar un borrador y reenviar una vencida | | Cotizaciones | El botón no sale |
-| 8 | Base, provincias, teléfono, jornada y ausencias del técnico | km, h | Técnicos; «el más cerca» al dar una visita | Provincias, las de sus sistemas; lo demás «—» |
-| 9 | Ajustes guardados en la cuenta | | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
-| 10 | Si el servidor es de demostración | | Entrar | Se abre y se cierra una sesión de cliente |
-
-### Formas que vendrían bien
-
-**1. `GET /listas/solicitudes`**, con `estado` y `tipo` como filtros y sus `opciones`, igual que las otras listas:
-
-```json
-{ "id": "…", "sistemaId": "…", "sistema": "Casa Costambar", "sector": "Costambar", "cliente": "…", "tipo": "expansion", "detalle": "…",
-  "creada": "2026-12-25T11:35:59Z", "estado": "en_proceso", "alertaId": null, "equipoId": null, "nota": null,
-  "visita": { "id": "…", "programada": "2026-12-28T13:00:00Z", "tecnico": "…" },
-  "cerrada": { "ts": "2026-12-26T15:00:00Z", "por": "…" } }
-```
-
-**2. En cada fila de `/listas/cotizaciones`**: `enviada`, `lineas`, `subtotal`, `impuesto`, `visita {id, programada}` (ya están en
-`/sistemas/:id/cotizaciones`) y, nuevo, `duracionMin`: lo que ocupa el trabajo, para agendarlo al aceptarse.
-
-**3. En cada fila de `/listas/facturas`**: `concepto` («Plan Cuidado, enero», o el motivo de la cotización) y `cotizacionId`. Aparte, `GET /dinero`:
-
-```json
-{ "monedas": [ { "moneda": "DOP", "porCobrar": 128400, "facturas": 9,
-    "tramos": { "hasta30": 61200, "de31a60": 42000, "masDe60": 25200 },
-    "meses": [ { "mes": "2026-01", "facturado": 98000, "cobrado": 91200 }, "… 12, el último es el que corre" ] } ] }
-```
-
-`cobrado` va por la fecha del pago y `facturado` por la de emisión. Una lista por moneda: pesos y dólares no se suman.
-
-**4. En cada sistema de `/flota`** (nulo para el técnico y sin `cuota` para nadie más que el administrador y el dueño de la casa):
-
-```json
-"contrato": { "nombre": "Plan Cuidado", "desde": "2026-02-28", "vence": "2027-02-28", "cubreMantenimiento": true,
-  "visitas": { "incluidas": 2, "usadas": 1 }, "cuota": { "moneda": "DOP", "total": 4720, "cada": "mes" } }
-```
-
-Hoy `vencimientos.contratos` solo trae los que vencen entre −30 y 60 días, y la pantalla los enseña todos. Para renovar vale `editarContrato`.
-
-**5. `GET /flota/rendimiento?dias=15`**:
-
-```json
-{ "dias": ["2026-12-12", "…"], "sistemas": [ { "sistemaId": "…", "kwh": [41.2, null], "esperadoKwh": [44.0, 43.8], "rinde": [0.94, null], "sinMedir": [null, "sin_datos"] } ] }
-```
-
-Nulo si ese día no hubo lecturas bastantes. `sinMedir` dice por qué: `sin_datos`, `bateria_llena` (un aislado que ya no tiene dónde meter la
-energía no rinde menos) o `averia`. Que lo decida el servidor: es el mismo cálculo que `rendimiento`.
-
-**6. Deshacer**: `DELETE /facturas/:id/pago`, `DELETE /solicitudes/:id/atender` y `DELETE /cotizaciones/:id/enviar`. Con un plazo corto (10
-minutos, por ejemplo) o con 409 si el cliente ya lo vio o contestó. Queda en el historial quién lo hizo.
-
-**7. `POST /cotizaciones/:id/enviar`** con `{ "vence": "2027-01-15" }`, desde `borrador` o `vencida`. Los borradores no se pueden crear por la API:
-el prototipo tampoco lo dibuja, solo los envía.
-
-**8. En `/tecnicos`**: `telefono`, `provincias`, `base {lat, lon}`, `jornadaMin` por semana y `ausencias [{desde, hasta, motivo}]`. Si la agenda trae
-base, jornada y ausencias, mejor que salgan de ahí y no dos veces.
-
-**9. `GET /yo/preferencias`** → `{ "panel-admin": {…} }` y `PUT /yo/preferencias/:clave` con el objeto entero (hasta 8 KB). Es de quien está dentro,
-cualquiera de los tres papeles; el servidor no mira qué hay.
-
-**10. `demo: true`** en una ruta sin sesión (`/soporte`, o `/estado`).
+**Está en la API y no hay dónde hacerlo:** anular un cobro y anotar su comprobante fiscal. Falta dibujarlo.
 
 ### Decidido
 
@@ -106,12 +47,6 @@ cualquiera de los tres papeles; el servidor no mira qué hay.
 - **Clientes:** sin pantalla hasta que la dibuje el diseñador. Hoy se llega a ellos por el buscador y por su sistema.
 - **Agenda de la oficina:** fuera del menú y de las direcciones hasta que llegue la suya (`AGENDA` en `src/datos/app.ts`). Una visita suelta
   se abre, se mueve y se quita en una hoja (`pantallas/admin/Suelta.tsx`).
-
-### Datos de la demostración
-
-El dueño va a probar el panel aquí, y casi no hay con qué: cuatro cotizaciones, tres facturas (una pendiente, una cobrada y una cubierta) y ninguna
-solicitud atendida. Contratos hay cinco, sin cuota. Haría falta la cuota, alguno vencido y dos por vencer, doce meses de facturas del plan con dos o
-tres sin cobrar de más de 30 y de más de 60 días, y cotizaciones y solicitudes en todos sus estados. Todo inventado, como lo demás.
 
 ## Lo que no cuadraba en lo que contesta la API
 
@@ -163,7 +98,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - «Técnicos», en escritorio, reparte el alto entre las tarjetas: con dos, se estiran y quedan casi vacías.
 - «Sábado 26 de diciembre» no cabe en una línea en el teléfono, en el inicio: el título pasa a dos.
 - Sin facturas por cobrar no hay nada elegido en Cobros. Aquí la columna de la derecha se queda con las barras de los meses.
-- «Solicitudes» con una sola pestaña (hoy solo hay las que esperan) deja el selector suelto.
 - El historial con doce medidas pasa a dos filas; strings de distinta orientación no se comparan y no se dice por qué.
 - **La cadena de «Monitoreo»** se rehacía con cada lectura, porque su tramo estaba definido dentro de `Cadena`, y su luz volvía a empezar. Aquí ya está fuera; falta en el prototipo.
 - **La prisa de las gotas** (`Corriente.tsx`) cambia sin reiniciarlas. Falta en el prototipo.

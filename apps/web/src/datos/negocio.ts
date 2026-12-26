@@ -154,33 +154,39 @@ const tramoEn = (t: { desde: number; hasta: number } | null | undefined): Tramo 
 const deApi = (f: Api.Flota): Visita[] => citasDe(visitasDe(f), zonaDe, hora.dia).map((c) => ({ id: c.v.id, sistema: c.v.sistemaId, tecnico: c.v.tecnicoId ?? '', dia: c.dia - hora.dia, hora: c.hora, dura: c.dura ?? DURA, dicho: tramoEn(c.v.dicho), porConfirmar: (c.v.estado === 'programada' && c.v.confirmada === false) || undefined, tipo: TIPO[c.v.tipo], motivo: c.v.motivo ?? (c.v.tipo === 'preventiva' ? MANT : TIPO[c.v.tipo]), estado: c.enCurso ? 'en_curso' : c.hecha ? 'cerrada' : 'programada', nueva: puestas.has(c.v.id) || undefined }))
 let de: unknown[] = []
 const admin = () => quien.yo?.rol === 'administrador', dias = (ts: string, id: string) => deTs(ts, zonaDe(id)).dia - hora.dia, enDia = (d: string) => diaDe(d) - hora.dia
-/** Los sistemas de los que se piden las líneas y los conceptos: los que se han abierto. */
-const abiertos = new Set<string>()
-/** Se está mirando algo de este sistema: hacen falta sus líneas y el teléfono. */
-export const abre = (sistema: string) => { if (admin() && sistema) abiertos.add(sistema) }
+/** Se está mirando algo de este sistema. Las listas ya traen sus líneas y sus conceptos: aquí no hay nada que pedir. */
+export const abre = (_sistema: string) => {}
 /** Una lista entera, página a página. Nulo hasta que llegue la primera. */
 function entera<F>(pagina: (n: number) => { filas: F[]; totalFilas: number } | undefined): F[] | null {
   const a = pagina(1); if (!a) return null
   const L = [...a.filas]; for (let n = 2; n <= Math.min(20, Math.ceil(a.totalFilas / 200)); n++) L.push(...(pagina(n)?.filas ?? [])); return L
 }
 const CADA = 5 * 60_000
-const cotizacionesDe = (): Cotizacion[] => (entera((pagina) => leer('listaCotizaciones', { consulta: { pagina, porPagina: 200 } }, CADA)) ?? []).map((c) => {
-  const d = abiertos.has(c.sistemaId) ? leer('cotizaciones', { id: c.sistemaId }, CADA)?.find((q) => q.id === c.id) : undefined
-  return { id: c.id, numero: c.numero, sistema: c.sistemaId, motivo: c.motivo ?? '', estado: c.estado, enviada: d?.enviada ? dias(d.enviada, c.sistemaId) : null, vence: enDia(c.vence), lineas: d?.lineas ?? [], total: c.total, subtotal: d?.subtotal, impuesto: d?.impuesto, visita: d?.visita?.id, dura: DURA, moneda: c.moneda, entera: !!d, hallazgo: d?.hallazgoId ?? undefined }
-})
+const LISTA = (pagina: number) => ({ consulta: { pagina, porPagina: 200 } })
+const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizaciones', LISTA(n), CADA)) ?? []).map((c) => ({
+  id: c.id, numero: c.numero, sistema: c.sistemaId, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId) : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
+  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined,
+}))
 /** Las que cubre el contrato no se cobran: no son dinero. */
-const facturasDe = (): Factura[] => (entera((pagina) => leer('listaFacturas', { consulta: { pagina, porPagina: 200 } }, CADA)) ?? []).filter((f) => f.estado !== 'cubierta').map((f) => {
-  const d = abiertos.has(f.sistemaId) ? leer('facturas', { id: f.sistemaId }, CADA)?.find((q) => q.id === f.id) : undefined
-  return { id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: !d?.lineas.length ? '' : d.lineas.length === 1 ? d.lineas[0]!.concepto : `${d.lineas[0]!.concepto} y ${d.lineas.length - 1} más`, total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda }
-}).sort((a, b) => a.emitida - b.emitida)
-/** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. */
-const contratosDe = (f: Api.Flota): Contrato[] => f.sistemas.flatMap((s) => { const c = leer('sistema', { id: s.id }, 3_600_000)?.contrato; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: NaN }] : [] })
-const solicitudesDe = (f: Api.Flota): Solicitud[] => (f.solicitudes ?? []).map(({ sistemaId, solicitud: q }) => ({ id: q.id, sistema: sistemaId, tipo: q.tipo, detalle: q.detalle || NOMBRE_SOLICITUD[q.tipo], espera: Math.floor((hora.ms - Date.parse(q.creada)) / 6e4) / 60, estado: q.estado, visita: q.visitaId ?? undefined, nota: q.nota ?? undefined }))
+const facturasDe = (): Factura[] => (entera((n) => leer('listaFacturas', LISTA(n), CADA)) ?? []).filter((f) => f.estado !== 'cubierta').map((f) => ({
+  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda,
+})).sort((a, b) => a.emitida - b.emitida)
+const MESES = { mes: 1, trimestre: 3, semestre: 6, anio: 12 } as const
+/** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. La cuota se cobra cada período; aquí va lo que toca al mes. */
+const contratosDe = (f: Api.Flota): Contrato[] => f.sistemas.flatMap((s) => { const c = leer('sistema', { id: s.id }, 3_600_000)?.contrato, q = c?.cuota; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: q ? Math.round((q.total / MESES[q.cada]) * 100) / 100 : NaN, moneda: q?.moneda }] : [] })
+/** Las que esperan las dice la flota, que llega al momento; las demás, la lista. */
+const solicitudesDe = (f: Api.Flota): Solicitud[] => {
+  const pide = (q: { id: string; tipo: TipoSolicitud; detalle: string; creada: string; estado: Solicitud['estado']; nota?: string | null }, sistema: string, visita?: string | null): Solicitud => ({ id: q.id, sistema, tipo: q.tipo, detalle: q.detalle || NOMBRE_SOLICITUD[q.tipo], espera: Math.floor((hora.ms - Date.parse(q.creada)) / 6e4) / 60, estado: q.estado, visita: visita ?? undefined, nota: q.nota ?? undefined })
+  const esperan = (f.solicitudes ?? []).map(({ sistemaId, solicitud: q }) => pide(q, sistemaId, q.visitaId)), ya = new Set(esperan.map((q) => q.id))
+  return [...esperan, ...(entera((n) => leer('listaSolicitudes', LISTA(n), CADA)) ?? []).filter((q) => q.estado !== 'enviada' && !ya.has(q.id)).map((q) => pide(q, q.sistemaId, q.visita?.id))]
+}
+/** Cambia una solicitud en las listas ya bajadas. */
+const enSolicitud = (id: string, e: Partial<Api.FilaSolicitud>) => { const L = [...Array(20).keys()].map((n) => cambiar('listaSolicitudes', LISTA(n + 1), (P) => ({ ...P, filas: P.filas.map((q) => (q.id === id ? { ...q, ...e } : q)) }))); return () => L.reverse().forEach((g) => g()) }
 /** ¿Llegó ya esta lista? Mientras no, una vacía no quiere decir «ninguna». */
 export const llego = (que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => { const p = { consulta: { pagina: 1, porPagina: 200 } }; return que === 'cotizaciones' ? !!leer('listaCotizaciones', p, CADA) : que === 'facturas' ? !!leer('listaFacturas', p, CADA) : que === 'solicitudes' ? !!DATOS : !!DATOS && DATOS.sistemas.every((s) => leer('sistema', { id: s.id }, 3_600_000)) }
 const mismo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 alPublicar(() => {
-  const f = DATOS, soy = admin(); if (!soy) abiertos.clear()
+  const f = DATOS, soy = admin()
   const gente = soy ? leer('tecnicos', {}, CADA) : undefined
   if (de[0] !== f || de[1] !== hora.dia || de[2] !== gente || de[3] !== quien.yo) {
     de = [f, hora.dia, gente, quien.yo]
@@ -204,7 +210,7 @@ const falla = (e: unknown) => queja(e instanceof Error ? e.message : 'No se pudo
 /** Lo que el servidor aún no sabe deshacer. Quien lo recibe no ofrece «Deshacer». */
 export const fijo = () => {}
 /** Lo que esta entrega de la API sabe hacer. */
-export const PUEDE = { enviar: false, todasLasSolicitudes: false }
+export const PUEDE = { enviar: false, todasLasSolicitudes: true }
 const manda = (p: Promise<unknown>, atras: () => void, listo: () => void) => void p.then(listo, (e: unknown) => { atras(); falla(e); listo() })
 const conVisita = (id: string, f: (v: Api.VisitaResumen) => Api.VisitaResumen | null) => cambiar('flota', {}, (F) => ({ ...F, agenda: F.agenda.flatMap((v) => { if (v.id !== id) return [v]; const n = f(v); return n ? [n] : [] }) }))
 /** Mueve una visita que no ha empezado. Nulo es «no cabe» o «ya no se puede». */
@@ -227,7 +233,8 @@ export function confirmar(id: string): () => void {
   pon(true); return () => pon(false)
 }
 export function atender(id: string, nota: string): () => void {
-  manda(mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} }), cambiar('flota', {}, (F) => ({ ...F, solicitudes: F.solicitudes?.filter((q) => q.solicitud.id !== id) ?? null })), () => { caduca('flota'); caduca('solicitudes') }); return fijo
+  const fuera = cambiar('flota', {}, (F) => ({ ...F, solicitudes: F.solicitudes?.filter((q) => q.solicitud.id !== id) ?? null })), cierra = enSolicitud(id, { estado: 'cerrada', nota: nota.trim() || null })
+  manda(mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} }), () => { cierra(); fuera() }, () => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes') }); return fijo
 }
 /** Un año más desde que vence, o desde hoy si ya venció. */
 export function renovar(sistema: string): () => void {
@@ -263,7 +270,8 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
   const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, zonaDe(q.sistema))).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' && q.de === 'sistema' ? alertaDe(f, q.sistema)?.id : undefined, solicitudId = q.de === 'solicitud' ? id : undefined, hallazgoId = q.de === 'cotizacion' ? E.cotizaciones.find((c) => c.id === id)?.hallazgo : undefined
   const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: solicitudId ?? null, hallazgoId: hallazgoId ?? null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
   puestas.add(provisional)
-  const atras = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v], solicitudes: F.solicitudes?.filter((s) => s.solicitud.id !== solicitudId) ?? null })), al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema) }
+  const enF = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v], solicitudes: F.solicitudes?.filter((s) => s.solicitud.id !== solicitudId) ?? null })), enL = solicitudId ? enSolicitud(solicitudId, { estado: 'en_proceso', visita: { id: provisional, programada, tecnico: v.tecnico } }) : fijo
+  const atras = () => { enL(); enF() }, al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema); if (hallazgoId) caduca('listaCotizaciones'); if (solicitudId) caduca('listaSolicitudes') }
   // Con la cuenta de administrador se elige quién va; un técnico solo se la pone a sí mismo.
   const va = mandar('crearVisita', { id: q.sistema, entrada: { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: quien.yo?.rol === 'administrador' ? a.tecnico || undefined : undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
   return { hora: h, visita: provisional, deshacer: () => { atras(); void va.then((r) => r && mandar('cancelarVisita', { id: r.id, entrada: { motivo: 'Se deshizo al agendarla' } })).catch(falla).finally(al) } }

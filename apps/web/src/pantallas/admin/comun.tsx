@@ -39,7 +39,9 @@ export const monedaDe = (L: Con[]): Moneda => (L.length > 0 && L.every((q) => q.
 export const enMoneda = <T extends Con>(L: T[], m = monedaDe(L)) => L.filter((q) => (q.moneda ?? 'DOP') === m)
 export const mixta = (L: Con[]) => new Set(L.map((q) => q.moneda ?? 'DOP')).size > 1 || monedaDe(L) === 'USD'
 /** El total de una lista, uno por moneda. Mientras no llega (`sabe`), no es cero: falta. */
-export function Total({ L, sabe, className }: { L: Con[]; sabe: boolean; className?: string }) { const m = monedaDe(L), otra = L.filter((q) => (q.moneda ?? 'DOP') !== m); return <><Dinero v={sabe ? sumaDe(enMoneda(L, m)) : null} de={m} className={className} />{otra.length > 0 && <span className="etiqueta tinta2 junto"> y {rd(sumaDe(otra), 'USD')}</span>}</> }
+/** Lo que no tiene importe anotado no se suma; si ninguno lo tiene, no hay total. */
+export const conImporte = <T extends Con>(L: T[]) => { const C = L.filter((q) => Number.isFinite(q.total)); return C.length ? C : L }
+export function Total({ L: T, sabe, className }: { L: Con[]; sabe: boolean; className?: string }) { const L = conImporte(T), m = monedaDe(L), otra = L.filter((q) => (q.moneda ?? 'DOP') !== m); return <><Dinero v={sabe ? sumaDe(enMoneda(L, m)) : null} de={m} className={className} />{otra.length > 0 && <span className="etiqueta tinta2 junto"> y {rd(sumaDe(otra), 'USD')}</span>}</> }
 /** Nada que enseñar o, si aún no ha llegado, que está cargando. */
 export const Vacio = ({ sabe, t }: { sabe: boolean; t: string }) => <span className="b-nada">{sabe ? <><Icono n="hecho" t={26} />{t}</> : <Carga />}</span>
 

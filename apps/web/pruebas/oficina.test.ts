@@ -108,3 +108,18 @@ describe('la agenda decide el día', () => {
     expect(manda().map((p) => [p.n, p.id, p.entrada])).toEqual([['detallarVisita', ID, { confirmada: true }], ['detallarVisita', ID, { confirmada: false }]])
   })
 })
+describe('lo que la oficina ya recibe entero', () => {
+  const LI = { consulta: { pagina: 1, porPagina: 200 } }, lista = (filas: unknown[]) => ({ filas, totalFilas: filas.length, pagina: 1, porPagina: 200, opciones: {} }), TS = '2026-12-20T13:00:00.000Z', U = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
+  const sol = (n: number, estado: string, mas = {}) => ({ id: U(n), sistemaId: NACO, sistema: 'Villa Naco', sector: 'Naco', cliente: null, tipo: 'problema', detalle: 'Algo', creada: TS, estado, alertaId: null, equipoId: null, nota: null, visita: null, cerrada: null, ...mas })
+  it('la cuota va al mes, se cobre cada cuanto se cobre', () => { entra('administrador'); poner('sistema', { id: NACO }, { ...S0, contrato: { ...S0.contrato!, cuota: { moneda: 'USD', total: 135, cada: 'trimestre' } } } as Api.Sistema); ponerAhora(hora.ms + 1000); expect(lee().contratos.find((c) => c.sistema === NACO)).toMatchObject({ cuota: 45, moneda: 'USD' }) })
+  it('las solicitudes atendidas y las que tienen visita salen, y las que esperan no se repiten', () => {
+    entra('administrador'); const espera = lee().solicitudes.length, ya = F0.solicitudes![0]!.solicitud.id
+    poner('listaSolicitudes', LI, lista([sol(1, 'cerrada', { nota: 'Se explicó' }), sol(2, 'en_proceso', { visita: { id: F0.agenda[0]!.id, programada: TS, tecnico: null } }), sol(3, 'enviada'), { ...sol(4, 'enviada'), id: ya }]) as unknown as Api.PaginaSolicitudes); ponerAhora(hora.ms + 1000)
+    const S = lee().solicitudes; expect(S).toHaveLength(espera + 2); expect(S.find((q) => q.id === U(1))).toMatchObject({ estado: 'cerrada', nota: 'Se explicó' }); expect(S.find((q) => q.id === U(2))!.visita).toBe(F0.agenda[0]!.id)
+  })
+  it('al atenderla pasa a atendidas con su nota, y si el servidor no la acepta vuelve', async () => {
+    entra('administrador'); const q = lee().solicitudes[0]!; poner('listaSolicitudes', LI, lista([{ ...sol(1, 'enviada'), id: q.id }]) as unknown as Api.PaginaSolicitudes); ponerAhora(hora.ms + 1000)
+    falla = new ErrorDatos(409, 'cambio', 'Ya no.'); atender(q.id, 'Listo'); expect(lee().solicitudes.find((s) => s.id === q.id)).toMatchObject({ estado: 'cerrada', nota: 'Listo' }); await un(); await un(); expect(lee().solicitudes.find((s) => s.id === q.id)!.estado).toBe('enviada')
+  })
+})
+
