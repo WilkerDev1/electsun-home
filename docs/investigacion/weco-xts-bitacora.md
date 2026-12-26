@@ -188,6 +188,26 @@ Primera vez que se ve la calle en positivo: paneles 1.291 W, casa 1.844 W y call
 - Lo producido hoy (0x1027) no sube de forma continua: se pone al día cada 5 minutos.
 - Seguido, sin soltar la conexión: 47 preguntas y 47 respuestas, unos 90 ms cada una y 1,7 s por vuelta, con −95 dBm. Conectar tarda entre 8,5 y 9,4 s. Mientras está conectado, nadie más puede entrar por Bluetooth.
 
+### Los datos internos de la batería, 26-dic-2026, 3:21 pm
+
+Lectura completa, 19 bloques de 19, con la batería en reposo al 98 % y sol fuerte (4.207 W, vendiendo 3.860 W). Primera vez que se leen estos registros:
+
+| Registro | Valor | Qué es | Con qué cuadra |
+|---|---|---|---|
+| 0x2017 y 0x2019 | 3330 y 3329 | celda más alta y más baja, en mV | 16 × 3,330 = 53,28 V; la batería marca 53,1 V |
+| 0x201B, 0x201C, 0x201E | 27 | temperaturas, en °C | falta saber cuál es cuál |
+| 0x2030 | 584 | tope de carga, 58,4 V | 16 celdas a 3,65 V. La ficha de la batería dice 56,8 V como máximo: sin aclarar |
+| 0x2031 | 475 | corte de descarga, 47,5 V | la ficha admite desde 46,5 V |
+| 0x2035 | 20000 | ¿corriente máxima, 200 A? | supuesto |
+| 0x1360, 32 bits | 1584 | **lo que gastó la casa hoy, 15,84 kWh** | la cuenta da 15,87: 15,806 + 11,37 − 10,34 − 0,97 |
+| 0x1362, 32 bits | 226487 | lo mismo en total, 2.264,87 kWh | no cuadra con la cuenta, 2.966,9. Quizá solo lo que salió por BACKUP |
+| 0x1023, 32 bits | 2679 | horas en marcha, unos 112 días | |
+| 0x104C | 876 | milésimas de lo producido en total: 2.791,876 kWh | a las 2:40 pm eran 2.790, y desde entonces subió 1,248 |
+| 0x139B | 17010 | ¿una fase, 1.701,0 W? | supuesto |
+| 0x202D y 0x202E | 0xAAAA y 0x02AA | 13 parejas de bits iguales | ¿estados del BMS? |
+
+Con esto, el inversor sí cuenta el consumo de la casa: ya no hace falta deducirlo.
+
 ### Qué hay publicado
 
 **Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
@@ -220,3 +240,4 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 2:05 pm. **El Link lo lee en vivo** por Bluetooth, una vuelta por minuto, y se ve en la consola como «Real». Está conectado unos 27 s de cada 60, con la máquina muy cargada.
 - 2:18 pm. Primera lectura comprando de la calle: +553 W.
 - 2:40 pm. **El Link pasa a seguido:** una conexión y una lectura cada 5 s.
+- 3:21 pm. **Lectura completa, 19 de 19**, con la batería en reposo: celdas, temperaturas y límites de la batería, y el consumo de la casa contado por el inversor.
