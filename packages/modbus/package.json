@@ -1,0 +1,10 @@
+{
+  "name": "@electsun/modbus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./pruebas": "./test/esclavo.ts" },
+  "scripts": { "test": "vitest run", "tipos": "tsc -p ." },
+  "dependencies": { "@electsun/contratos": "workspace:*", "serialport": "13.0.0" },
+  "devDependencies": { "@electsun/perfiles": "workspace:*" }
+}

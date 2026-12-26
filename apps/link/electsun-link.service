@@ -1,0 +1,14 @@
+# Ejemplo, sin instalar. Pasos en README.md.
+[Unit]
+Description=Electsun Link (lectura del inversor)
+
+[Service]
+WorkingDirectory=%h/Proyectos/electsun-home
+# Mientras el Link lee, la Legion no se suspende.
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:idle --who=Electsun "--why=Leyendo el inversor" apps/link/node_modules/.bin/node apps/link/src/index.ts --origen real
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

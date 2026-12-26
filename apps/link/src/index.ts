@@ -1,0 +1,76 @@
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { Origen } from '@electsun/contratos'
+import { Grabador } from '@electsun/modbus'
+import { cargarPerfiles } from '@electsun/perfiles'
+import qr from 'qrcode'
+import { Agente } from './agente.ts'
+import { darDeAlta } from './alta.ts'
+import { cargarIdentidad } from './identidad.ts'
+
+const RAIZ = fileURLToPath(new URL('../../../', import.meta.url))
+if (existsSync(RAIZ + '.env')) process.loadEnvFile(RAIZ + '.env')
+
+const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lectura.
+
+  pnpm run link --origen real                          Primer adaptador USB
+  pnpm run link --origen emulado --puerto <ruta>       Emulador
+  --puerto acepta /dev/…, tcp://ip:puerto y modbus-tcp://ip
+  --ritmo 5      Segundos entre lecturas (2 a 300)
+  --grabar DIR   Guarda además cada trama`
+
+const { values: f } = parseArgs({
+  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' } },
+})
+const morir = (t: string): never => { console.error(t); process.exit(1) }
+if (f.ayuda) { console.log(AYUDA); process.exit(0) }
+const origen = Origen.safeParse(f.origen)
+if (!origen.success) morir(`Falta --origen real | emulado | grabado. El Link no lo adivina.\n\n${AYUDA}`)
+const ritmoS = Number(f.ritmo ?? 5)
+if (!Number.isInteger(ritmoS) || ritmoS < 2 || ritmoS > 300) morir('--ritmo: entre 2 y 300 segundos')
+
+const env = (k: string, d: string) => process.env[k] || d
+const web = `http://${env('API_HOST', '127.0.0.1')}:${env('API_PUERTO', '8090')}`
+const api = env('API_URL', `${web}/api`)
+const datos = join(resolve(RAIZ, env('DATOS_DIR', './datos-locales')), 'link')
+const ahora = () => new Date().toLocaleTimeString('es-DO', { hour12: false })
+const aviso = (t: string) => console.log(`${ahora()}  ${t}`)
+
+const identidad = cargarIdentidad(join(datos, 'identidad.json'))
+const enlace = `${env('URL_APP', web)}/vincular?l=${identidad.linkId}&c=${identidad.codigo}`
+console.log(await qr.toString(enlace, { type: 'terminal', small: true }))
+console.log(`Link ${identidad.linkId} · código ${identidad.codigo}\n${enlace}\n`)
+
+const fin = new AbortController()
+const grabador = f.grabar ? new Grabador(join(resolve(process.env.INIT_CWD ?? process.cwd(), f.grabar), `link-${Date.now()}.jsonl`)) : undefined
+const agente = new Agente({
+  identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ritmoS, aviso,
+  mqtt: env('MQTT_URL', `mqtt://${env('MQTT_HOST', '127.0.0.1')}:${env('MQTT_PUERTO', '1883')}`),
+  ...(f.puerto && { destino: f.puerto }), ...(grabador && { grabador }),
+})
+
+/** El alta va en paralelo: leer el inversor no espera al servidor. */
+async function alta() {
+  const clave = process.env.CLAVE_ALTA
+  if (!clave) return aviso('Sin CLAVE_ALTA: doy por hecho que este Link ya está dado de alta.')
+  let dicho = ''
+  for (let espera = 2000; !fin.signal.aborted; espera = Math.min(espera * 2, 60_000)) {
+    const r = await darDeAlta(api, clave, identidad, fin.signal)
+    if (r.ok) return aviso('Dado de alta en el servidor.')
+    if (r.motivo !== dicho) aviso(`Alta pendiente: ${(dicho = r.motivo)}`)
+    if (r.definitivo) return
+    await new Promise<void>((ok) => { const t = setTimeout(ok, espera); fin.signal.addEventListener('abort', () => { clearTimeout(t); ok() }, { once: true }) })
+  }
+}
+
+let saliendo = false
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => {
+  if (saliendo) process.exit(130)
+  saliendo = true
+  fin.abort()
+  void agente.parar().finally(() => { grabador?.cerrar(); process.exit(0) })
+})
+agente.arrancar()
+await alta()

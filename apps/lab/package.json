@@ -1,0 +1,25 @@
+{
+  "name": "@electsun/lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  },
+  "dependencies": {
+    "@electsun/contratos": "workspace:*",
+    "@electsun/modbus": "workspace:*",
+    "@electsun/perfiles": "workspace:*"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.0.0",
+      "onFail": "download"
+    }
+  },
+  "devDependencies": {
+    "serialport": "13.0.0"
+  }
+}

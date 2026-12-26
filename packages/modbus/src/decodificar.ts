@@ -1,0 +1,87 @@
+import { ESTADOS_INVERSOR, metricaDe, type Perfil } from '@electsun/contratos'
+
+type Registro = Perfil['registros'][number]
+export type Valor = number | string
+export type Lectura =
+  | { ok: true; valor: Valor }
+  /** `ausente`: el equipo dice que no hay dato. `invalido`: llegó algo que no puede ser cierto. */
+  | { ok: false; motivo: 'ausente' | 'invalido'; detalle: string }
+
+const redondear = (n: number) => Number(n.toFixed(6))
+const s16 = (n: number) => (n << 16) >> 16
+
+export function textoAscii(palabras: readonly number[], intercambiado = false): string {
+  const b = Buffer.from(palabras.flatMap((p) => (intercambiado ? [p & 0xff, p >> 8] : [p >> 8, p & 0xff])))
+  return b.toString('latin1').replace(/[\0\xff\s]+$/g, '').replace(/^[\0\xff\s]+/g, '')
+}
+
+/** El número tal como viaja, sin escala. */
+export function crudo(r: Registro, w: readonly number[]): number {
+  const [a = 0, b = 0] = w
+  switch (r.tipo) {
+    case 's16': return s16(a)
+    case 'u32le': return b * 0x10000 + a
+    case 'u32be': return a * 0x10000 + b
+    case 's32le': return (b << 16) | a
+    case 's32be': return (a << 16) | b
+    case 'u8': return r.byte === 'alto' ? a >> 8 : a & 0xff
+    case 's8': return ((r.byte === 'alto' ? a >> 8 : a & 0xff) << 24) >> 24
+    default: return a
+  }
+}
+
+export function fueraDeRango(clave: string, v: number): string | null {
+  const m = metricaDe(clave)
+  if (!Number.isFinite(v)) return 'no es un número'
+  if (!m) return null
+  if (m.min !== undefined && v < m.min) return `${v} por debajo de ${m.min}`
+  if (m.max !== undefined && v > m.max) return `${v} por encima de ${m.max}`
+  return null
+}
+
+export function decodificar(r: Registro, w: readonly number[]): Lectura {
+  if (w.length < r.palabras) return { ok: false, motivo: 'invalido', detalle: 'respuesta corta' }
+  if (r.tipo === 'ascii') {
+    const t = textoAscii(w, r.byte === 'intercambiado')
+    if (!t) return { ok: false, motivo: 'ausente', detalle: 'vacío' }
+    return /^[\x20-\x7e]+$/.test(t) ? { ok: true, valor: t } : { ok: false, motivo: 'invalido', detalle: 'no es texto' }
+  }
+  const n = crudo(r, w)
+  // Las hojas de los fabricantes dan el valor «sin dato» unas veces con signo y otras sin él.
+  const sinSigno = r.tipo.endsWith('32le') || r.tipo.endsWith('32be') ? n >>> 0 : r.tipo.endsWith('8') ? n & 0xff : n & 0xffff
+  if (r.ausente.includes(n) || r.ausente.includes(sinSigno)) return { ok: false, motivo: 'ausente', detalle: 'el equipo no tiene el dato' }
+  if (r.tipo === 'bits') return { ok: true, valor: n }
+  if (r.enums) {
+    const t = r.enums[String(n)]
+    if (r.clave === 'inversor.estado') {
+      return t && (ESTADOS_INVERSOR as readonly string[]).includes(t) ? { ok: true, valor: t } : { ok: false, motivo: 'invalido', detalle: `estado desconocido: ${n}` }
+    }
+    return { ok: true, valor: t ?? `Código ${n}` }
+  }
+  const v = redondear(n * r.escala + r.desplazamiento)
+  const mal = fueraDeRango(r.clave, v)
+  return mal ? { ok: false, motivo: 'invalido', detalle: mal } : { ok: true, valor: v }
+}
+
+export interface Aviso { codigo: string; texto: string; gravedad: 'info' | 'aviso' | 'critica'; tipo: 'alarma' | 'falla' }
+
+/** Alarmas y fallas encendidas en un registro, sean bits sueltos o un único código. */
+export function avisosDe(r: Registro, w: readonly number[]): Aviso[] {
+  const tipo = r.clave.startsWith('falla.') ? 'falla' : r.clave.startsWith('alarma.') ? 'alarma' : null
+  if (!tipo) return []
+  const n = crudo(r, w)
+  if (r.bits) {
+    const avisos: Aviso[] = []
+    for (let b = 0; b < 16; b++) if (n & (1 << b)) {
+      const d = r.bits[b]
+      avisos.push(d ? { ...d, tipo } : { codigo: `${r.clave}.b${b}`, texto: `Aviso sin documentar (${r.descripcion}, bit ${b})`, gravedad: 'aviso', tipo })
+    }
+    return avisos
+  }
+  // Algunos equipos ponen el estado normal y las fallas en el mismo registro: esos códigos se marcan «Sin falla».
+  if (r.enums && n !== 0 && r.enums[String(n)] !== 'Sin falla') {
+    const texto = r.enums[String(n)] ?? `Código ${n} sin documentar`
+    return [{ codigo: `${r.clave}.${n}`, texto, gravedad: tipo === 'falla' && !/\bred\b/i.test(texto) ? 'critica' : 'aviso', tipo }]
+  }
+  return []
+}

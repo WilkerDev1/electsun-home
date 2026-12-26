@@ -1,0 +1,29 @@
+{
+  "name": "@electsun/link",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  },
+  "dependencies": {
+    "@electsun/contratos": "workspace:*",
+    "@electsun/modbus": "workspace:*",
+    "@electsun/perfiles": "workspace:*",
+    "mqtt": "^5.18.0",
+    "qrcode": "^1.5.4",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "aedes": "^2.2.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.0.0",
+      "onFail": "download"
+    }
+  }
+}
