@@ -22,6 +22,11 @@ enseña como «Sin confirmar» y no sirve para decir si la tensión está bien.
 **De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer), las visitas sin día, el
 día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuando llegue su diseño.
 
+## Para la API: la batería
+
+- La reserva (`reservaPct`, API 13) no llega todavía: la barra de la carga va sin franja. Cuando llegue va en `planta.reserva`.
+- `crudo.bateria.celda.temperaturaMax/Min` no se guarda en las series: el calor de las celdas solo se ve ahora, no a otra hora.
+
 ## Para la API: la visita
 
 `PUT /visitas/:id/campo` (11b) está conectado: nada de lo anotado depende ya de un solo aparato, salvo las dos primeras filas.
@@ -144,3 +149,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Dos modelos de panel** son dos tarjetas en «Equipos», y cada una lleva a su string.
 - **Mover una visita** no dice que se pierde la confirmación del cliente. El servidor la quita al cambiar el día.
 - **WeCo XTS:** aviso y falla encienden la misma luz roja. Hoy se distinguen por el texto; si se anima, los ritmos están en `equipos.json`.
+- **La batería** tiene ficha propia (`pantallas/sistema/Bateria.tsx`, `bateria.css`): no viene del prototipo. Al cliente se le quitaron tensiones, temperatura, ciclos y diferencia entre celdas; ve carga, kWh, cuánto dura y salud.
+- **El eje de un porcentaje** llegaba a 120 al acercar la gráfica. Corregido aquí en `Traza`, que también admite dos gráficas pegadas con un solo aviso de tramo (`sinTramo`).
+- **Serie, puesto y por quién** no salen en la ficha del equipo si no están anotados.

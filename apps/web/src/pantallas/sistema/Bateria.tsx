@@ -1,0 +1,66 @@
+import { useMemo, useState } from 'react'
+import { usar, useResumen } from '../../contexto'
+import { rangoTemp, rangoV } from '../../datos/app.ts'
+import { bateriaDe } from '../../datos/bateria.ts'
+import type { Item } from '../../datos/flota.ts'
+import { num } from '../../datos/modelo.ts'
+import { lecturasDia, parametrosDe, pistaDe, serie } from '../../datos/parametros.ts'
+import { lecturas } from '../../datos/sistemas.ts'
+import { Leyenda, Traza, type Linea } from '../../graficas/Traza'
+import { useFinas } from '../../graficas/useZoom'
+import { DIA, esDia, type Fina, type Ventana } from '../../graficas/ventana.ts'
+import { Rango } from '../../graficas/Varias'
+import { BotonGrande } from '../../graficas/Zoom'
+import { Icono } from '../../iconos'
+import { Cifra } from '../../ui/base'
+import { Datos, Medidas, type Medida } from './Inspector'
+import { plazos } from './plazos.ts'
+
+const parte = (v: (number | null)[], f: (a: number, b: number) => number) => v.map((q) => (q === null ? null : f(q, 0)))
+/** La potencia en dos: lo que da, hacia arriba, y lo que guarda, hacia abajo. */
+const mitad = (l: { v: Linea['v']; detalle?: Fina }, f: (a: number, b: number) => number) => ({ v: parte(l.v, f), detalle: l.detalle && { ...l.detalle, v: parte(l.detalle.v, f), min: l.detalle.min && parte(l.detalle.min, f), max: l.detalle.max && parte(l.detalle.max, f) } })
+
+/** La batería por dentro, para quien la revisa: cuánto tiene, cómo le fue hoy y si trabaja dentro de sus límites. */
+export function Bateria({ x, abrirAnalisis }: { x: Item; abrirAnalisis: (ids: string[]) => void }) {
+  const { sistema: s, dia, h, estado, m, ahora, mirada } = usar(), { b } = useResumen(), L = lecturas(s, dia, h, estado), B = bateriaDe(s, L, m.soc, dia, ahora), kw = m.bateria, quieta = kw !== null && Math.abs(kw) <= 0.05
+  // Lo que no se leyó a esa hora no ocupa sitio.
+  const M: Medida[] = [
+    ...(L.bateriaV !== null ? [{ n: 'Tensión', v: L.bateriaV, dec: 1, u: 'V', r: B.tension ?? rangoV(L.bateriaV), rd: B.tension ? 1 : 0 }] : []),
+    ...(L.bateriaA !== null && !(quieta && !B.corriente) ? [{ n: 'Corriente', v: L.bateriaA, dec: 0, u: 'A', r: B.corriente }] : []),
+    ...(L.bateriaTemp !== null ? [{ n: 'Temperatura', v: L.bateriaTemp, dec: 0, u: '°C', r: rangoTemp(s, 'bateria.temperatura') }] : []),
+  ], celdas = L.celdaMax !== null && L.celdaMin !== null, /** Los plazos son de ahora: mirando otra hora no se dicen. */ P = mirada === null ? plazos(B) : [], D: [string, string][] = [], G = B.siempre, dos = (hoy: number | null, total: number | null) => [hoy === null ? '' : `${num(hoy)} kWh hoy`, total === null ? '' : `${num(total, total > 99 ? 0 : 1)} en total`].filter(Boolean).join(', ')
+  if (B.salud !== null) D.push(['Salud', `${num(B.salud, 0)} %`])
+  if (B.ciclos) D.push(['Ciclos', `${B.ciclos.cuenta ? '≈ ' : ''}${num(B.ciclos.v, B.ciclos.cuenta && B.ciclos.v < 10 ? 1 : 0)}${B.ciclos.de ? ` de ${num(B.ciclos.de, 0)}` : ''}`])
+  for (const [t, v] of [['Ha guardado', dos(b.solBateria, G.guardado)], ['Ha dado', dos(b.bateriaSale, G.dado)]] as const) if (v) D.push([t, v])
+  if (B.admite.carga !== null) D.push(['Admite de carga', `${num(B.admite.carga, 0)} A`])
+  if (B.admite.descarga !== null) D.push(['Puede dar', `${num(B.admite.descarga, 0)} A`])
+  if (B.calorCeldas) D.push(['Calor de las celdas', `${num(B.calorCeldas[0], 0)} a ${num(B.calorCeldas[1], 0)} °C`])
+  return <>
+    <div className="bloque"><div className="celda bt-f">
+      <div className="fila entre"><span className="cifra-l"><Cifra v={m.soc} dec={0} u="%" /></span>{B.guardada !== null && <span className="bt-k"><b>≈ {num(B.guardada)} <span className="u">kWh</span></b><small className="tinta2">guardados, de {num(B.cabe)}</small></span>}</div>
+      {m.soc !== null && <Rango v={m.soc} a={0} b={100} bueno={s.planta.reserva === undefined ? undefined : [s.planta.reserva, 100]} u="%" />}
+      {(kw !== null || P.length > 0) && <div className="bt-p">{kw !== null && <span><b>{quieta ? 'En reposo' : `${num(Math.abs(kw))} kW`}</b>{!quieta && <small className="tinta2">{kw < 0 ? 'cargando' : 'entregando'}</small>}</span>}{P.map(([v, t]) => <span key={t}><b>{v}</b><small className="tinta2">{t}</small></span>)}</div>}
+    </div></div>
+    <DiaBateria x={x} abrirAnalisis={abrirAnalisis} />
+    {M.length > 0 && <Medidas m={M} />}
+    {celdas && <div className="bloque"><div className="celda pru"><h3 className="etiqueta tinta2">Celdas, de la más baja a la más alta</h3><Celdas a={L.celdaMin} b={L.celdaMax} /></div></div>}
+    {D.length > 0 && <Datos d={D} />}
+  </>
+}
+/** El día de la batería: la carga y, debajo, la potencia hacia los dos lados. Se acercan juntas. */
+function DiaBateria({ x, abrirAnalisis }: { x: Item; abrirAnalisis: (ids: string[]) => void }) {
+  const { sistema: s, dia, ahora, estado, fin, m, mirada } = usar(), [v, acerca] = useState<Ventana>(DIA)
+  const S = useMemo(() => { const P = parametrosDe(s, estado), l = lecturasDia(s, dia, estado, `hoy${ahora}`), de = (id: string) => serie(P.find((p) => p.id === id)!, l, dia); return { soc: de('soc'), bat: de('bat') } }, [s, dia, estado, ahora]), F = useFinas(x.id, S, v, fin)
+  if (![...S.soc, ...S.bat].some((q) => q !== null)) return null
+  const carga: Linea[] = [{ id: 'soc', nombre: 'Carga', v: S.soc, detalle: F.soc, color: 'var(--bateria)', relleno: true }], q = { v: S.bat, detalle: F.bat }, potencia: Linea[] = [{ id: 'da', nombre: 'Da', color: 'var(--bateria)', relleno: true, ...mitad(q, Math.max) }, { id: 'guarda', nombre: 'Guarda', color: 'var(--bien)', relleno: true, ...mitad(q, Math.min) }], t = pistaDe(s, 'kW')
+  // En la leyenda, lo que guarda es una cantidad: el signo ya lo dice el lado de la línea. Sin mirar otra hora dice la lectura de ahora, la misma cifra que arriba.
+  const ya = mirada === null && esDia(v), p = ya ? { v: S.bat.map(() => m.bateria), detalle: undefined } : q, dice = potencia.map((l) => ({ ...l, ...mitad(p, l.id === 'da' ? Math.max : (a) => Math.max(-a, 0)) }))
+  const lc = <Leyenda L={ya ? carga.map((l) => ({ ...l, detalle: undefined, v: S.soc.map(() => m.soc) })) : carga} u="%" vista={v} />, lp = <Leyenda L={dice} u={t.u} dec={t.dec} vista={v} />
+  const dibuja = (alto: number, con = true) => <>{con && lc}<Traza L={carga} {...pistaDe(s, '%')} nombre="Carga de la batería" alto={Math.round(alto * 0.46)} vista={v} acercar={acerca} sinEje />{con && lp}<Traza L={potencia} {...t} nombre="Potencia de la batería" sinTramo alto={Math.round(alto * 0.54)} vista={v} acercar={acerca} /></>
+  return <div className="bloque"><div className="celda pru">{dibuja(230)}<button type="button" className="enlace" onClick={() => abrirAnalisis(['soc', 'bat'])}>Llevar al análisis<Icono n="abajo" t={16} /></button><span className="pru-b pru-pie"><BotonGrande titulo="Batería" lectura={<>{lc}{lp}</>}>{(alto) => dibuja(alto, false)}</BotonGrande></span></div></div>
+}
+/** Las dos celdas que da la batería, más alta y más baja, en su ventana. */
+function Celdas({ a, b }: { a: number | null; b: number | null }) {
+  const lo = Math.min(3.1, (a ?? 9) - 0.05), hi = Math.max(3.6, (b ?? 0) + 0.05), p = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`, mv = a === null || b === null ? null : (b - a) * 1000
+  return <div className="celdas"><span className="celdas-p"><i style={{ left: p(3.2), right: `calc(100% - ${p(3.5)})` }} />{a !== null && b !== null && <b style={{ left: p(a), width: `max(8px, calc(${p(b)} - ${p(a)}))` }} />}</span><div className="fila entre"><span>{num(a, 3)} V</span><b className="cifra-s">{num(mv, 0)}<span className="u">mV</span></b><span>{num(b, 3)} V</span></div></div>
+}

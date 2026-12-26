@@ -30,7 +30,7 @@ export const azar = (s: number) => { const x = Math.sin(s * 127.1 + 311.7) * 437
 export const ruido = (x: number, s = 0) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return azar(i + s * 57) * (1 - k) + azar(i + 1 + s * 57) * k }
 
 /** `NaN`: no se sabe. `HAY` en `bateriaKwh`: tiene batería, pero no se sabe de cuánto. */
-export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number }
+export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number; /** Lo que la batería guarda en un apagón, en %. Sale del ajuste del inversor o de quien instaló. Sin dato no se supone. */ reserva?: number }
 export const HAY = 1e-9
 /** Lo que dicen los contadores del equipo, en kWh. */
 export interface Contador { sol: number | null; casa: number | null; entregada: number | null; comprada: number | null; carga: number | null; descarga: number | null; /** Lo que gastó la casa lo contó el equipo. Si no, sale de los demás totales, y restarla de ellos da cero pérdidas siempre. */ casaMedida?: boolean; /** De dónde salió lo que gastó la casa. */ origen: { solar: number; bateria: number; red: number } | null }

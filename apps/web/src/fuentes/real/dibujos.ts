@@ -1,6 +1,7 @@
 /** Los dibujos que hacen falta donde no hay señal: la casa de cada visita y los equipos. Pedirlos basta: el trabajador de servicio los deja guardados. Unos 5 MB, una vez. */
 const RAIZ = `${import.meta.env.BASE_URL}escenas/`, ya = new Set<string>()
-const nombres = (x: unknown): string[] => (typeof x === 'string' ? (x.endsWith('.webp') ? [x] : []) : x && typeof x === 'object' ? Object.values(x).flatMap(nombres) : [])
+/** Los del giro vienen como patrón, con un hueco para el número: no es un archivo. */
+const nombres = (x: unknown): string[] => (typeof x === 'string' ? (x.endsWith('.webp') && !x.includes('{') ? [x] : []) : x && typeof x === 'object' ? Object.values(x).flatMap(nombres) : [])
 let fila: Promise<void> = Promise.resolve()
 /** De uno en uno y detrás de lo demás, para no quitarle la señal a lo que se está mirando. */
 const trae = (clave: string, lista: () => Promise<string[]>) => {

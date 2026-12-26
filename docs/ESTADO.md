@@ -1,6 +1,6 @@
 # Estado
 
-26 de diciembre de 2026, 3:20 pm.
+26 de diciembre de 2026, 5:40 pm.
 
 | Pieza | Estado |
 | --- | --- |
@@ -13,10 +13,11 @@
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| La app con el diseño nuevo (`apps/web`) | Técnico y administrador con datos en vivo. Falta el cliente, la agenda y lo de `apps/web/PENDIENTE.md` |
-| Agenda | Lógica y servidor hechos (migración 0012, `docs/api-cambios-agenda.md`). Falta conectar sus pantallas |
-| Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). Falta: batería trabajando, BMS y una falla de verdad |
-| En curso | Consola: planta «Real» con la casa viva. App: diseño de la visita y agenda. API: lo esperado en el plano del panel. Perfil por familia de Senergy. Diseño: clientes de la oficina y `docs/instalacion.md` |
+| La app con el diseño nuevo (`apps/web`) | Técnico y administrador con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. Falta el cliente, la semana de la oficina y lo de `apps/web/PENDIENTE.md` |
+| Agenda | Lógica, servidor y pantallas del técnico hechos (`docs/api-cambios-agenda.md`). Falta la semana de la oficina |
+| Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). La batería ya se vio cargar y descargar. El 26-dic, de 5:16 a 5:27 pm, el inversor se soltó de la calle con 130 V presentes (aviso A6, «Red anormal») y volvió solo; no se sabe qué notó. Falta un apagón y una falla de verdad |
+| En curso | App: ficha de la batería, diseño 8 y pantallas del cliente. API: aviso propio para «hay luz, pero el inversor va por su cuenta». Perfil del WeCo con las lecturas de la noche. Diseño: `docs/instalacion.md` |
+| Pruebas completas | En GitHub Actions (`.github/workflows/pruebas.yml`), al empujar a `prueba/**`: 8 grupos, unos 7 minutos. En la Legion, solo lo que se toca |
 
 ## La demo en marcha
 
@@ -29,7 +30,7 @@ En esa base hay una casa real, «Mi casa», y sus datos solo están ahí. La lee
 
 La revisión del técnico (pasos del corte y formulario) está en http://100.70.170.119:8094, servicio `electsun-revision`, fuera de git: `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
 
-El prototipo del diseño nuevo (tercera entrega: ficha de cada sistema, paneles editables y administrador) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-3`. Las anteriores quedan en `prototipo-1` y `prototipo-2`; el dueño aprobó las dos (26-dic): la ficha marca el nivel para el resto de pantallas. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
+El prototipo del diseño (entrega 8) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-8`. Las anteriores quedan al lado, con su número.
 
 - Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
 - Actualizar: en la copia, `git checkout <commit>`, `pnpm install`, `pnpm --filter @electsun/consola montar` y volver a arrancar (`--sembrar` al final de `scripts/demo.ts` rehace los datos de ejemplo):
@@ -41,7 +42,7 @@ systemd-run --user --unit=electsun-demo-tailscale -p Restart=always -p RestartSe
 systemd-run --user --unit=electsun-consola-tailscale -p Restart=always -p RestartSec=5 --setenv=PATH="$PATH" $(command -v node) $D/scripts/consola-tailscale.ts
 ```
 
-- Falta el https (`sudo tailscale serve --bg --https=8443 http://127.0.0.1:8090`), que pide la clave del dueño. Sin él no hay cámara en vivo para el QR.
+- Falta el https: `sudo tailscale serve --bg --https=8443 http://100.70.170.119:8092`, que pide la clave del dueño. El 443 es de otro servicio. Sin https no hay cámara en vivo dentro de la app ni se puede recargar sin señal; la foto se toma con el selector del teléfono.
 
 Si la Legion se reinició a mitad: `git status` muestra el trabajo sin subir de cada agente; mirar si quedó abierta una sesión de Colab (`colab sessions`) y retomar cada hilo delegado.
 

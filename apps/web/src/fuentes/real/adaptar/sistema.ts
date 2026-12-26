@@ -95,7 +95,7 @@ const con = (E: readonly Entrada[], lee: Lee, caido: number): L => {
       return { nombre: e.nombre, n: e.n, serie: e.serie, placa: placaDe(e), v, a, kw: p, caido: i === caido }
     }),
     inversorTemp: lee('inversor.temperatura'), disipadorTemp: lee('inversor.disipador.temperatura'), inversorKw: pv === null && inv === null ? null : Math.max(pv ?? 0, Math.abs(inv ?? 0)),
-    bateriaV: lee('bateria.tension'), bateriaA: lee('bateria.corriente'), bateriaTemp: lee('bateria.temperatura'), celdaMax: lee('bateria.celda.max'), celdaMin: lee('bateria.celda.min'),
+    bateriaV: lee('bateria.tension'), bateriaA: lee('bateria.corriente'), bateriaTemp: lee('bateria.temperatura'), celdaMax: lee('bateria.celda.max'), celdaMin: lee('bateria.celda.min'), celdaFria: lee('crudo.bateria.celda.temperaturaMin'), celdaCaliente: lee('crudo.bateria.celda.temperaturaMax'),
     calleV: lee('red.tension'), calleHz: lee('red.frecuencia'),
   }
 }

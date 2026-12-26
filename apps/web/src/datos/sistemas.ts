@@ -93,7 +93,7 @@ export function llena(d: Dia, h: number): number | null { const o = ORIGEN.get(d
 // ── Lecturas ──
 export interface StringL { nombre: string; n: number; serie?: number; /** Vatios de placa. */ placa?: number | null; v: number | null; a: number | null; kw: number | null; caido: boolean }
 /** Lo que marca cada equipo a una hora. */
-export interface L { strings: StringL[]; inversorTemp: number | null; disipadorTemp: number | null; inversorKw: number | null; bateriaV: number | null; bateriaA: number | null; bateriaTemp: number | null; celdaMax: number | null; celdaMin: number | null; calleV?: number | null; calleHz?: number | null }
+export interface L { strings: StringL[]; inversorTemp: number | null; disipadorTemp: number | null; inversorKw: number | null; bateriaV: number | null; bateriaA: number | null; bateriaTemp: number | null; celdaMax: number | null; celdaMin: number | null; celdaFria?: number | null; celdaCaliente?: number | null; calleV?: number | null; calleHz?: number | null }
 export const entradasDeSistema = (s: Sistema): Entrada[] => s.entradas ?? entradasDe({ strings: [], equipos: [] })
 /** Paneles de cada entrada del inversor. */
 export const stringsDe = (s: Sistema) => entradasDeSistema(s).map((e) => e.n)

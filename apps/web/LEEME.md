@@ -126,6 +126,12 @@ Para que siga entrando limpio, en los archivos de las vistas:
 - un fallo visual no se arregla aquí: se anota y se le pasa al diseñador;
 - lo que es solo nuestro (entrada, rutas, avisos de red) va en archivos propios.
 
+## La batería
+
+`datos/bateria.ts` junta lo que da su equipo y lo que se calcula: lo guardado (carga por capacidad por salud) y, si el equipo no los lleva, los ciclos (lo que ha dado entre lo
+que cabe). Siempre salen con «≈». Cuánto dura y a qué hora se llena o llega al mínimo lo dice `GET /sistemas/:id/bateria`. Lo que un equipo no lee no ocupa sitio, ni en la
+ficha ni en la revisión automática.
+
 ## Los gestos
 
 - **Acercar una gráfica del día** pide las lecturas de ese rato (`src/datos/finas.ts`, `GET /sistemas/:id/series/detalle`), 140 ms después de que

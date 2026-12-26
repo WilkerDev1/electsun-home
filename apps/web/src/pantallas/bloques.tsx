@@ -70,9 +70,8 @@ export function CeldaBateria({ compacta }: { compacta?: boolean }) {
     <div className="bat-g"><Chispa v={dia.soc} esperado={dia.soc.map((x) => x ?? 0)} color="var(--bateriaTrazo)" relleno="var(--bateria)" alto={compacta ? 44 : 56} hasta={Math.round(ahora * 6)} marca={mirada ?? h} /></div></div>
 }
 export function CeldasBateria() {
-  const { sistema: s, dia, h, estado, m } = usar(), { b } = useResumen(), L = lecturas(s, dia, h, estado), sin = m.soc === null
-  return <><Dato n="entrada" nombre="Entró hoy" v={b.solBateria} u="kWh" /><Dato n="salida" nombre="Salió hoy" v={b.bateriaSale} u="kWh" /><Dato n="termometro" nombre="Temperatura" v={sin ? null : L.bateriaTemp} dec={0} u="°C" />
-    <Dato n="corazon" nombre="Salud" v={s.soh} dec={0} u="%" /><Dato n="reloj" nombre="Ciclos" v={s.ciclos} dec={0} /><Dato n="onda" nombre="Entre celdas" v={sin || !L.celdaMax ? null : (L.celdaMax - L.celdaMin!) * 1000} dec={0} u="mV" /></>
+  const { sistema: s } = usar(), { b } = useResumen()
+  return <><Dato n="entrada" nombre="Entró hoy" v={b.solBateria} u="kWh" /><Dato n="salida" nombre="Salió hoy" v={b.bateriaSale} u="kWh" /><Dato n="corazon" nombre="Salud" v={s.soh} dec={0} u="%" /></>
 }
 /** Carrusel de equipos: la imagen manda, con su lectura viva y los años de garantía. El Link es uno más. */
 export function CarruselEquipos() {

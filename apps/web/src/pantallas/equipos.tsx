@@ -1,6 +1,7 @@
 // @ts-nocheck Las fichas de equipo del cliente se conectan con su entrega; de aquí la ficha del técnico solo usa `Senal`.
 import { usar, useResumen } from '../contexto'
 import { panelDe } from '../datos/app.ts'
+import { bateriaDe } from '../datos/bateria.ts'
 import { DibujoEquipo } from '../dibujos/equipos'
 import { fraccionDia, num } from '../datos/modelo.ts'
 import { calleDe, lecturas, limitesDe, linkDe, type Equipo } from '../datos/sistemas.ts'
@@ -10,6 +11,7 @@ import { trazo, type Forma } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
 import { Cifra } from '../ui/base'
 import { FotoEstudio, piezaDe, usePieza } from './estudio'
+import { cuanto } from './sistema/plazos.ts'
 
 export const ICONO: Record<Equipo['id'], NombreIcono> = { paneles: 'panel', inversor: 'inversor', bateria: 'bateria', medidor: 'medidor', link: 'link' }
 const FORMA: Record<Equipo['id'], Forma> = { paneles: 'soleada', inversor: 'galleta4', bateria: 'cuadrado', medidor: 'galleta9', link: 'galleta6' }
@@ -25,13 +27,14 @@ export function ImagenEquipo({ id, alto = 150, dibujo }: { id: Equipo['id']; alt
 }
 export const Senal = ({ n, t = 22 }: { n: number; t?: number }) => <svg width={t} height={t} viewBox="0 0 22 22" role="img" aria-label={`Señal ${n} de 4`}>{[0, 1, 2, 3].map((i) => <rect key={i} x={2 + i * 5} y={15 - i * 4} width="3.600" height={5 + i * 4} rx="1.800" fill="currentColor" opacity={i < n ? 1 : 0.2} />)}</svg>
 
-interface Lectura { nombre: string; v: number | null; dec: number; u: string; rango?: { a: number; b: number; bueno: [number, number]; visto?: [number, number] } }
+interface Lectura { nombre: string; v: number | null; dec: number; u: string; /** Ya escrito, si no es una cifra con su unidad. */ texto?: string; rango?: { a: number; b: number; bueno?: [number, number]; visto?: [number, number] } }
 export function lecturasDe(id: Equipo['id'], c: ReturnType<typeof usar>): Lectura[] {
-  const { sistema: s, dia, h, estado, m } = c, L = lecturas(s, dia, h, estado), red = calleDe(s, h, m.sinLuz), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s)
+  const { sistema: s, dia, h, estado, m, ahora } = c, L = lecturas(s, dia, h, estado), red = calleDe(s, h, m.sinLuz), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s)
   switch (id) {
     case 'paneles': return [...L.strings.flatMap((x, i) => [{ nombre: x.nombre, v: q(x.v), dec: 0, u: 'V', rango: { a: 0, b: lim.vMax, bueno: lim.mppt } }, { nombre: `${x.nombre}, corriente`, v: q(x.a), dec: 1, u: 'A', rango: { a: 0, b: 18, bueno: [0, panelDe(s, i)?.isc ?? 0] as [number, number] } }])]
     case 'inversor': return [{ nombre: 'Potencia', v: q(L.inversorKw), dec: 1, u: 'kW', rango: { a: 0, b: s.planta.inversorKw * 1.15, bueno: [0, s.planta.inversorKw] } }, { nombre: 'Temperatura', v: q(L.inversorTemp), dec: 0, u: '°C', rango: { a: 0, b: 90, bueno: [0, 60] } }, { nombre: 'Disipador', v: q(L.disipadorTemp), dec: 0, u: '°C', rango: { a: 0, b: 100, bueno: [0, 80] } }]
-    case 'bateria': return [{ nombre: 'Tensión', v: q(L.bateriaV), dec: 1, u: 'V', rango: { a: 44, b: 58, bueno: [48, 56] } }, { nombre: 'Corriente', v: q(L.bateriaA), dec: 0, u: 'A', rango: { a: -250, b: 250, bueno: [-200, 200] } }, { nombre: 'Temperatura', v: q(L.bateriaTemp), dec: 0, u: '°C', rango: { a: -10, b: 60, bueno: [0, 45] } }, { nombre: 'Celda más alta', v: q(L.celdaMax), dec: 3, u: 'V', rango: { a: 2.8, b: 3.7, bueno: [3.0, 3.6] } }, { nombre: 'Celda más baja', v: q(L.celdaMin), dec: 3, u: 'V', rango: { a: 2.8, b: 3.7, bueno: [3.0, 3.6] } }]
+    // Al cliente, lo que le dice algo; tensiones, celdas y temperaturas son para quien la revisa.
+    case 'bateria': { const B = bateriaDe(s, L, m.soc, dia, ahora); return [{ nombre: 'Carga', v: m.soc, dec: 0, u: '%', rango: { a: 0, b: 100, bueno: s.planta.reserva === undefined ? undefined : [s.planta.reserva, 100] as [number, number] } }, ...(B.guardada === null ? [] : [{ nombre: 'Guardados', v: B.guardada, dec: 1, u: 'kWh', texto: `≈ ${num(B.guardada)} kWh` }]), ...(B.dura === null ? [] : [{ nombre: 'Dura con este consumo', v: B.dura, dec: 0, u: 'h', texto: `≈ ${cuanto(B.dura)}` }]), ...(B.salud === null ? [] : [{ nombre: 'Salud', v: B.salud, dec: 0, u: '%' }])] }
     case 'medidor': return [{ nombre: 'Tensión', v: q(red.tension), dec: 0, u: 'V', rango: { a: 200, b: 270, bueno: [216, 254], visto: [red.min, red.max] } }, { nombre: 'Frecuencia', v: q(red.frecuencia), dec: 2, u: 'Hz', rango: { a: 58, b: 62, bueno: [59.3, 60.5] } }, { nombre: (m.calle ?? 0) < 0 ? 'Entregando' : 'Comprando', v: m.calle === null ? null : Math.abs(m.calle), dec: 1, u: 'kW' }]
     case 'link': { const k = linkDe(s, estado); return [{ nombre: 'Señal', v: k.dbm, dec: 0, u: 'dBm', rango: { a: -110, b: -30, bueno: [-85, -30] } }, { nombre: 'Lecturas que llegaron hoy', v: (1 - k.perdidas) * 100, dec: 1, u: '%', rango: { a: 80, b: 100, bueno: [97, 100] } }, { nombre: 'Guardadas en el aparato', v: k.cola, dec: 0, u: '' }] }
   }
@@ -48,7 +51,7 @@ export function FichaEquipo({ id }: { id: Equipo['id'] }) {
     <div className="ficha-eq">
       <div className="bloque"><div className={`celda ${id === 'bateria' ? 'bat' : id === 'paneles' ? 'sol' : 'cal'}`} style={{ padding: 0 }}><ImagenEquipo id={id} alto={228} />{id === 'link' && <span className="sello-link"><i className={k.enLinea ? 'on' : ''} />{k.enLinea ? k.via : 'Sin conexión'}<Senal n={k.barras} t={20} /></span>}</div>
         <div className="celda"><p className="titular" style={{ fontSize: 24 }}>{e.cantidad > 1 ? `${e.cantidad} × ` : ''}{e.modelo}</p><p className="tinta2 etiqueta" style={{ marginTop: 2 }}>{e.marca}</p></div></div>
-      <div className="bloque">{lecturasDe(id, c).map((l) => <div className="celda lectura" key={l.nombre}><div className="fila entre"><span className="etiqueta tinta2">{l.nombre}</span><span className="cifra-s"><Cifra v={l.v} dec={l.dec} u={l.u} /></span></div>{l.rango && <Rango v={l.v} {...l.rango} u={l.u} dec={l.dec > 1 ? 1 : 0} />}</div>)}</div>
+      <div className="bloque">{lecturasDe(id, c).map((l) => <div className="celda lectura" key={l.nombre}><div className="fila entre"><span className="etiqueta tinta2">{l.nombre}</span><span className="cifra-s">{l.texto ?? <Cifra v={l.v} dec={l.dec} u={l.u} />}</span></div>{l.rango && <Rango v={l.v} {...l.rango} u={l.u} dec={l.dec > 1 ? 1 : 0} />}</div>)}</div>
       <div className="bloque" style={{ gridTemplateColumns: '1fr 1fr' }}><div className="celda" style={{ gridColumn: '1/-1' }}><div className="fila entre"><span className="etiqueta tinta2 fila"><Icono n="escudo" t={20} />Garantía</span><span className="cifra-s">{num(e.garantia, 0)}<span className="u">de {e.de} años</span></span></div><Onda v={e.garantia / e.de} color="var(--bien)" /></div>
         <div className="celda baja"><span className="etiqueta tinta2">Serie</span><span className="subtitulo">•••• {1000 + ((s.id.length * 977 + id.length * 613) % 8999)}</span></div><div className="celda baja"><span className="etiqueta tinta2">Instalado</span><span className="subtitulo">{id === 'link' ? '9 dic 2025' : '15 dic 2025'}</span></div></div>
     </div>
