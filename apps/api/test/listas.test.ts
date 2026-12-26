@@ -382,7 +382,7 @@ describe('el cliente ve su sistema a fondo', () => {
       if (r.ruta.includes(':id') && !['sistemas', 'equipos', 'visitas'].includes(tipo!)) continue
       const base = ids.map((i) => r.ruta.replace(':id', i))
       for (const ruta of base) {
-        const consultas = nombre === 'historia' ? ['periodo=dia', 'periodo=anio'] : nombre === 'buscar' ? ['q=demo&limite=20', 'q=de&limite=20'] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']
+        const consultas = nombre === 'historia' ? ['periodo=dia', 'periodo=anio'] : nombre === 'buscar' ? ['q=demo&limite=20', 'q=de&limite=20'] : nombre === 'detalleSeries' ? [`claves=pv.potencia,carga.potencia&desde=${new Date(e.ctx.ahora().getTime() - 3_600_000).toISOString()}`] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']
         for (const q of consultas) {
           rutas.push(q ? `${ruta}?${q}` : ruta)
           if (r.consulta && 'formato' in (r.consulta as { shape?: object }).shape!) rutas.push(`${ruta}?${q ? `${q}&` : ''}formato=csv`)

@@ -5,11 +5,11 @@ import { ahorro, bateria, calle, dineroActual, rendimiento } from '../consultas/
 import { fichaEquipo } from '../consultas/ficha.ts'
 import { flota } from '../consultas/flota.ts'
 import { clima, pronostico } from '../consultas/pronostico.ts'
-import { calor, series } from '../consultas/series.ts'
+import { calor, detalle, series } from '../consultas/series.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const analisisRutas: Manejadores<
-  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'equipo' | 'flota' | 'editarDinero'
+  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'editarDinero'
 > = {
   async clima({ ctx, s }) {
     return clima(ctx, s)
@@ -34,6 +34,9 @@ export const analisisRutas: Manejadores<
   },
   async series({ ctx, u, s, consulta }) {
     return series(ctx, s, u.rol, consulta)
+  },
+  async detalleSeries({ ctx, u, s, consulta }) {
+    return detalle(ctx, s, u.rol, consulta)
   },
   async equipo({ ctx, u, s, id }) {
     return fichaEquipo(ctx, s, id, u.rol)

@@ -423,6 +423,50 @@ export const Series = z.strictObject({
   disponibles: z.array(SerieDisponible),
 })
 
+/**
+ * Una curva de cerca. Cada una lleva sus propios instantes, porque no todo se lee al mismo ritmo: une cada punto con el
+ * siguiente y corta donde `valores` sea nulo.
+ */
+export const SerieDetalle = z.strictObject({
+  clave: z.string(),
+  etiqueta: z.string(),
+  unidad: z.string().nullable(),
+  motivo: Motivo.nullable(),
+  /** Segundos entre puntos: los del tramo si va agrupada; si no, los que suelen pasar entre lecturas. Nulo: sin datos. */
+  pasoS: z.number().nullable(),
+  /** Falso: cada punto es un dato guardado, tal cual. */
+  agrupada: z.boolean(),
+  /** Segundos desde `desde`. En una agrupada, el comienzo del tramo, que puede caer un poco antes. */
+  t: z.array(z.number()),
+  /** Agrupada, la media del tramo; en un contador, lo último que marcaba. Nulo: ahí empieza un hueco. */
+  valores: z.array(numero),
+  /** Solo si va agrupada y no es un contador: lo más bajo y lo más alto de cada tramo. */
+  minimos: z.array(numero).optional(),
+  maximos: z.array(numero).optional(),
+  min: numero,
+  max: numero,
+})
+const Guardado = z.strictObject({
+  /** Los días que se conservan antes de borrarse. */
+  dias: z.int(),
+  /** Lo más antiguo que queda de este sistema. Nulo: nada. */
+  desde: ts.nullable(),
+})
+export const DetalleSeries = z.strictObject({
+  desde: ts,
+  /** Nunca pasa de ahora. */
+  hasta: ts,
+  origen: Origen.nullable(),
+  /**
+   * De qué salen los puntos. `lecturas`: lo que mandó el equipo, con sus picos. `tramos`: medias de cinco minutos, porque de
+   * ese rato ya no quedan lecturas; ahí `minimos` y `maximos` son de esas medias, y acercarse más no enseña nada nuevo.
+   */
+  fuente: z.enum(['lecturas', 'tramos']),
+  /** Hasta dónde se puede acercar: antes de `lecturas.desde` solo hay medias de cinco minutos. */
+  guardado: z.strictObject({ lecturas: Guardado, tramos: Guardado }),
+  series: z.array(SerieDetalle),
+})
+
 // ── Ficha de un equipo ─────────────────────────────────────────────────────
 export const LecturaEquipo = z.strictObject({
   clave: z.string(),
@@ -593,6 +637,8 @@ export type Calor = S<typeof Calor>
 export type SerieDisponible = S<typeof SerieDisponible>
 export type Serie = S<typeof Serie>
 export type Series = S<typeof Series>
+export type SerieDetalle = S<typeof SerieDetalle>
+export type DetalleSeries = S<typeof DetalleSeries>
 export type LecturaEquipo = S<typeof LecturaEquipo>
 export type EquipoDetalle = S<typeof EquipoDetalle>
 export type EstadoFlota = S<typeof EstadoFlota>

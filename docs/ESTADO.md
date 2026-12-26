@@ -49,6 +49,7 @@ Lo siguiente, por orden:
 
 1. Tras el reinicio: volver a levantar la demo (arriba) y el Link de la casa.
 2. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
+3. Lo esperado usa la irradiancia de Santo Domingo en todo el país: falta la de cada provincia. PVGIS estaba fuera de servicio el 26-dic (anunciaban hasta el 4 de enero); volver a probarlo entonces y comparar con PVWatts y NASA POWER, siempre con un punto genérico.
 
 ## Visto en la demo, para la segunda auditoría
 

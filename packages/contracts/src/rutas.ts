@@ -115,6 +115,7 @@ export const RUTAS = {
   calle: { metodo: 'GET', ruta: '/sistemas/:id/calle', resumen: 'La red eléctrica: apagones, tensión y frecuencia', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Calle },
   calor: { metodo: 'GET', ruta: '/sistemas/:id/calor', resumen: 'Mapa de calor: energía por día y hora (30 días si no se dice; 92 como mucho)', roles: todos, params: ID, consulta: z.strictObject({ dato: n.DatoCalor.default('pv'), desde: z.iso.date().optional(), hasta: z.iso.date().optional(), formato: l.Formato }), salida: n.Calor },
   series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional(), intervalo: z.literal('dia').optional(), formato: l.Formato }), salida: n.Series },
+  detalleSeries: { metodo: 'GET', ruta: '/sistemas/:id/series/detalle', resumen: 'Un rato del día de cerca (48 h como mucho), con las lecturas tal como llegaron mientras se guarden. `puntos`: el tope por curva', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().min(1).max(400), desde: instante, hasta: instante.optional(), puntos: z.coerce.number().int().min(20).max(2000).default(400) }), salida: n.DetalleSeries },
   equipo: { metodo: 'GET', ruta: '/equipos/:id', resumen: 'Un equipo: lecturas con su límite de ficha, imagen e historial', roles: todos, params: ID, salida: n.EquipoDetalle },
   flota: { metodo: 'GET', ruta: '/flota', resumen: 'El inicio: los sistemas de cada cuenta de un vistazo. El cliente, los suyos; el técnico, sin importes', roles: todos, salida: n.Flota },
 
@@ -163,7 +164,7 @@ export const RUTAS = {
 export const POR_ADOPTAR = [
   'editarSistema', 'editarContrato', 'editarEquipo', 'tecnicos', 'asignarTecnico', 'moverVisita', 'cancelarVisita',
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
-  'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'equipo', 'flota',
+  'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'detalleSeries', 'equipo', 'flota',
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',

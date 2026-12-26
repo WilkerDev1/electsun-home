@@ -1,11 +1,13 @@
 /** Cualquier parámetro en el tiempo y el mapa de calor. El servidor elige el intervalo: nunca manda más de lo que se ve. */
-import { and, asc, between, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, between, eq, gte, lt, sql } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
-import { cubos, diarios, ultimos } from '../bd/esquema.ts'
+import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { ErrorHttp } from '../contexto.ts'
+import { curva, pasoPara, type Muestra } from '../dominio/curva.ts'
 import { redondo } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
+import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias } from '../dominio/tiempo.ts'
 import type { Sistema } from './analisis.ts'
 import { COLUMNAS, consolidar, consolidarDia, cubosEntre, origenActual, valorDe } from './historia.ts'
@@ -131,6 +133,76 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
         min: e ? redondo(e.min, 3) : null, max: e ? redondo(e.max, 3) : null, media: hay.length ? redondo(hay.reduce((a, b) => a + b, 0) / hay.length, 3) : null,
         ...porDias.get(k),
       }
+    }),
+  }
+}
+
+/** Más ancho que esto no es mirar de cerca: para eso está `series`. */
+const MAX_DETALLE = 2 * DIA
+
+/** Lo más antiguo que queda de un sistema, de ese origen. */
+async function masAntiguo(ctx: Ctx, tabla: typeof crudo | typeof cubos, sistemaId: string, origen: Api.Lectura['origen'] | null, dias: number): Promise<number | null> {
+  if (origen === null) return null
+  // Lo que ya toca borrar puede irse en cualquier momento.
+  const [f] = await ctx.bd.select({ ts: tabla.ts }).from(tabla)
+    .where(and(eq(tabla.sistemaId, sistemaId), eq(tabla.origen, origen), gte(tabla.ts, new Date(ctx.ahora().getTime() - dias * DIA)))).orderBy(asc(tabla.ts)).limit(1)
+  return f?.ts.getTime() ?? null
+}
+
+/** Un rato de cerca: las lecturas tal como llegaron y, donde ya no queden, las medias de cinco minutos. */
+export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: string; desde: string; hasta?: string; puntos: number }): Promise<Api.DetalleSeries> {
+  const zona = s.zonaHoraria, ahora = ctx.ahora().getTime()
+  const claves = [...new Set(q.claves.split(',').map((k) => k.trim()).filter(Boolean))]
+  if (!claves.length || claves.length > 8) throw new ErrorHttp(400, 'demasiadas_claves', 'De 1 a 8 parámetros a la vez.')
+  const desde = instante(q.desde, zona, false), hasta = Math.min(q.hasta ? instante(q.hasta, zona, true) : ahora, ahora)
+  if (!(desde < hasta)) throw new ErrorHttp(400, 'rango_invalido', 'El rango termina antes de empezar.')
+  if (hasta - desde > MAX_DETALLE) throw new ErrorHttp(400, 'rango_largo', 'Como mucho 48 horas.')
+
+  const { retencionCrudoDias, retencionCubosDias } = ctx.config
+  const origen = await origenActual(ctx, s.id)
+  const [disponibles, lecturasDesde, tramosDesde, [u]] = await Promise.all([
+    disponiblesDe(ctx, s.id, rol), masAntiguo(ctx, crudo, s.id, origen, retencionCrudoDias), masAntiguo(ctx, cubos, s.id, origen, retencionCubosDias),
+    ctx.bd.select({ ritmo: ultimos.ritmo }).from(ultimos).where(eq(ultimos.sistemaId, s.id)),
+  ])
+  const pedidas = claves.filter((k) => visible(k, rol))
+  const rejilla = inicioDia(diaLocal(new Date(desde), zona), zona).getTime()
+  // Desde donde empieza su primer tramo, para que no salga a medias.
+  const paso = pasoPara(hasta - desde, q.puntos) * 1000
+  const primero = rejilla + Math.floor((desde - rejilla) / paso) * paso
+  // Si de parte del rango ya solo quedan medias, van las medias en todo: mezcladas, el pico de un lado parecería de los dos.
+  const enteras = lecturasDesde !== null && (tramosDesde === null || Math.max(desde, tramosDesde) >= Math.floor(lecturasDesde / CUBO_MS) * CUBO_MS)
+
+  const leidas = new Map<string, Muestra[]>(pedidas.map((k) => [k, []]))
+  if (origen !== null && pedidas.length && enteras) {
+    const filas = await ctx.bd.select({ ts: crudo.ts, v: sql<unknown[]>`jsonb_build_array(${sql.join(pedidas.map((k) => sql`${crudo.valores} -> ${k}::text`), sql`, `)})` }).from(crudo)
+      .where(and(eq(crudo.sistemaId, s.id), eq(crudo.origen, origen), gte(crudo.ts, new Date(primero)), lt(crudo.ts, new Date(hasta)))).orderBy(asc(crudo.ts))
+    for (const f of filas) {
+      pedidas.forEach((k, i) => {
+        const v = f.v[i]
+        // En un apagón no hay tensión que medir. Y lo que esa lectura no trae no es un hueco: hay cosas que se leen más despacio.
+        if (typeof v === 'number') leidas.get(k)!.push({ t: f.ts.getTime(), v: k === 'red.tension' && v < SIN_CALLE_V ? null : v })
+      })
+    }
+  } else if (origen !== null && pedidas.length) {
+    for (const c of await cubosEntre(ctx, s.id, new Date(primero), new Date(hasta))) {
+      if (c.origen !== origen) continue
+      for (const k of pedidas) {
+        const v = valorDe(c, k)
+        if (v !== null || (k === 'red.tension' && c.tension !== null)) leidas.get(k)!.push({ t: c.ts.getTime(), v })
+      }
+    }
+  }
+
+  const fecha = (t: number | null) => (t === null ? null : new Date(t).toISOString())
+  return {
+    desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString(), origen, fuente: enteras || tramosDesde === null ? 'lecturas' : 'tramos',
+    guardado: { lecturas: { dias: retencionCrudoDias, desde: fecha(lecturasDesde) }, tramos: { dias: retencionCubosDias, desde: fecha(tramosDesde) } },
+    series: claves.map((k): Api.SerieDetalle => {
+      const m = metricaDe(k)
+      if (!m || !visible(k, rol)) return { clave: k, etiqueta: m?.etiqueta ?? k, unidad: m?.unidad ?? null, motivo: m ? 'sin_permiso' : 'sin_medida', pasoS: null, agrupada: false, t: [], valores: [], min: null, max: null }
+      const { etiqueta, unidad } = etiquetaDe(k)
+      const c = curva(leidas.get(k)!, { desde, hasta, rejilla, tope: q.puntos, ritmoS: enteras ? u?.ritmo ?? 10 : CUBO_MS / 1000, contador: k.startsWith('energia.') })
+      return { clave: k, etiqueta, unidad, motivo: c.t.length ? null : disponibles.some((d) => d.clave === k) ? 'sin_datos' : 'sin_medida', ...c }
     }),
   }
 }
