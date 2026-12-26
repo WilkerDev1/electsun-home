@@ -72,6 +72,8 @@ export const MsgEvento = z.strictObject({
   clase: ClaseAviso.default('equipo'),
   asunto: AsuntoAviso.default('otro'),
   activo: z.boolean(),
+  /** El Link vuelve a contar algo que sigue activo, con la hora en que empezó. Nunca sale de su cola. */
+  repetido: z.boolean().optional(),
 })
 
 export const MsgOrden = z.discriminatedUnion('orden', [

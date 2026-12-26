@@ -85,8 +85,11 @@ async function programarReparacion(ctx: Ctx, s: Sistema, c: typeof cotizaciones.
 }
 
 export const serviciosRutas: Manejadores<
-  'cotizaciones' | 'facturas' | 'coberturaHallazgo' | 'cotizarHallazgo' | 'responderCotizacion' | 'solicitar' | 'solicitudes'
+  'cotizaciones' | 'facturas' | 'coberturaHallazgo' | 'cotizarHallazgo' | 'responderCotizacion' | 'solicitar' | 'solicitudes' | 'soporte'
 > = {
+  async soporte({ ctx }) {
+    return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null }
+  },
   async cotizaciones({ ctx, u, s }) {
     const filas = await ctx.bd.select().from(cotizaciones)
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))

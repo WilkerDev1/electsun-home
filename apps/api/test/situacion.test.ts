@@ -63,6 +63,13 @@ const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion
   ['apagón con poca batería', { hora: '21:00', v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18, 'pv.potencia': 0 } }, 'Se fue la luz y queda poca batería: te alcanza hasta las 10:40 pm', 'urgente'],
   ['apagón con poca batería pero el sol cargando', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 500, 'bateria.potencia': -2400, 'bateria.soc': 15 } }, 'Se fue la luz. Tu casa sigue con el sol', 'aviso'],
   ['apagón y batería agotada', { hora: '23:00', v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Se fue la luz y no queda batería', 'urgente', { casa: 'apagada', autonomiaMin: null }],
+  // El inversor calla justo cuando la batería iba en las últimas: es que se apagó, no el internet.
+  ['se agotó la batería y ya no contesta', { hora: '23:00', hace: 5, v: { ...sinLuz, 'carga.potencia': 1500, 'bateria.potencia': 1500, 'bateria.soc': 16, 'pv.potencia': 0 }, alertas: [apagon] }, 'Se fue la luz y parece que se acabó la batería', 'urgente', { calle: 'sin_luz', casa: 'apagada', fuentes: [], autonomiaMin: null }],
+  ['se agotó la batería de un aislado', { tipo: 'aislado', hora: '23:00', hace: 5, v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 13, 'pv.potencia': 0 } }, 'Parece que se acabó la batería', 'urgente', { calle: 'no_tiene', casa: 'apagada' }],
+  ['callado en un apagón con batería de sobra: no se deduce nada', { hora: '23:00', hace: 5, v: { ...sinLuz, 'carga.potencia': 900, 'bateria.potencia': 900, 'bateria.soc': 60 }, alertas: [apagon] }, 'Sin datos desde las 10:55 pm', 'sin_datos', { casa: 'sin_dato' }],
+  ['callado con poca batería pero con calle', { hora: '23:00', hace: 5, v: { 'red.tension': 121, 'red.potencia': 900, 'bateria.potencia': 0, 'bateria.soc': 12 } }, 'Sin datos desde las 10:55 pm', 'sin_datos'],
+  ['callado con poca batería, pero el sol la cargaba', { hace: 5, v: { ...sinLuz, 'pv.potencia': 3000, 'bateria.potencia': -2000, 'bateria.soc': 15 }, alertas: [apagon] }, 'Sin datos desde las 11:55 am', 'sin_datos'],
+  ['al día siguiente ya no se deduce', { hora: '23:00', hace: 13 * 60, v: { ...sinLuz, 'bateria.potencia': 900, 'bateria.soc': 14 }, alertas: [apagon] }, 'Sin datos desde las 10:00 am', 'sin_datos'],
   ['apagón con planta eléctrica', { v: { ...sinLuz, 'generador.potencia': 2000, 'carga.potencia': 900, 'bateria.potencia': -900, 'bateria.soc': 40 } }, 'Se fue la luz. Vas con la planta eléctrica', 'aviso'],
   // Aislado: la batería es lo único.
   ['aislado de noche', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 70, 'pv.potencia': 0 } }, 'Tu casa va con la batería hasta las 6:00 am', 'bien', { calle: 'no_tiene' }],
@@ -130,6 +137,17 @@ describe('situación', () => {
     const nave = de({ tipo: 'inyeccion', escena: 'fabrica', v: sinLuz })
     expect(textoAlerta(apagon, 'fabrica', { s: nave, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '12:00') })!.detalle)
       .toBe('Tu fábrica está sin energía hasta que vuelva. No tienes que hacer nada.')
+  })
+
+  it('batería agotada: las tres alertas cuentan lo mismo, y ninguna manda a revisar el internet', () => {
+    const s = de({ hora: '23:00', hace: 5, escena: 'finca', v: { ...sinLuz, 'bateria.potencia': 1500, 'bateria.soc': 16 }, alertas: [apagon] })
+    const ahora = { s, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '23:00') }
+    const sin = alerta('sin_conexion', 'aviso', 'comunicacion', 'sin_comunicacion'), baja = alerta('bateria_baja', 'aviso', 'bateria')
+    const hecho = 'Desde las 10:55 pm no contesta el inversor: tu finca debe de estar sin energía.'
+    expect(textoAlerta(apagon, 'finca', ahora)!.detalle).toBe(`${hecho} Vuelve sola cuando llegue la luz o salga el sol.`)
+    expect(textoAlerta(baja, 'finca', ahora)).toMatchObject({ titulo: 'Parece que se acabó la batería', detalle: `${hecho} Vuelve sola cuando llegue la luz o salga el sol.` })
+    expect(textoAlerta(sin, 'finca', ahora)!.detalle).toBe(`${hecho} Los datos vuelven con la luz.`)
+    expect(textoAlerta(sin, 'finca', ahora, true)!.detalle).toBe('Desde las 10:55 pm no contesta el inversor: la finca debe de estar sin energía.')
   })
 
   it('una falla dice si hay luz y que no se toque; al técnico, solo los hechos', () => {

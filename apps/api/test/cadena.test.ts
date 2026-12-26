@@ -120,7 +120,7 @@ describe('cadena de servicio', () => {
     // Se mezcla: corregir un campo no borra los demás, y su borrador de hallazgo desaparece.
     const v = (await responder({ sin_danos: true })).cuerpo as Api.Visita
     expect(v.respuestas.sombras).toBe('vegetacion')
-    expect(v.hallazgos.map((h) => h.titulo).sort()).toEqual(['Sin fallas activas', 'Sombras'])
+    expect(v.hallazgos.map((h) => h.titulo).sort()).toEqual(['El inversor tiene una falla activa', 'Hay sombras sobre los paneles'])
 
     for (const { campo, clave } of huecos) {
       if (campo.tipo === 'foto' && clave !== 'antes_paneles') await e.ok('POST', `/visitas/${visita.id}/fotos`, { token: tecnico, cuerpo: formulario(conGps, clave, clave.startsWith('despues') ? 'despues' : 'antes') })

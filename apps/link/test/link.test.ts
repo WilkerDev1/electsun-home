@@ -198,7 +198,7 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await hasta(() => eventos('F24').length >= 3)
     const [primero, ...resto] = eventos('F24')
     expect(primero).toMatchObject({ activo: true, clase: 'equipo', asunto: 'otro' })
-    for (const x of resto) expect(x).toEqual(primero)
+    for (const x of resto) expect(x).toEqual({ ...primero, repetido: true })
     const { puerto } = b
     await b.cerrar()
     b = await abrirBroker(puerto)
@@ -208,7 +208,7 @@ describe('Link contra un broker real y un inversor por pty', () => {
     b = await abrirBroker(puerto)
     agente = crear(); agente.arrancar()
     await hasta(() => eventos('F24').length >= 1)
-    expect(eventos('F24')[0]).toEqual(primero)
+    expect(eventos('F24')[0]).toEqual({ ...primero, repetido: true })
     e.o.registros[3]![104] = 0
     await hasta(() => eventos('F24').some((x) => !x.activo))
     const n = eventos('F24').length

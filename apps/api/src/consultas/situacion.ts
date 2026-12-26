@@ -33,7 +33,7 @@ export async function situacionDe(ctx: Ctx, s: Sistema, perfil?: Perfil): Promis
   const p = perfil ?? (await perfilDe(ctx, s.id))
   const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
   const l = await lecturaDe(ctx, s.id)
-  const soh = l?.valores['bateria.soh']
+  const soh = l?.valores['bateria.soh'], apagado = l?.valores['config.bateria.socApagado']
   const grupos = p.strings.length
     ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
     : [{ kwp: p.potenciaKwp ?? 0, azimut: null, inclinacion: null }]
@@ -46,7 +46,9 @@ export async function situacionDe(ctx: Ctx, s: Sistema, perfil?: Perfil): Promis
     alertas: await alertasActivas(ctx, s.id),
     averiado: !!s.averia,
     cielo: { latitud: s.latitud, longitud: s.longitud, paneles: grupos, inversorKw: p.inversorKw },
-    socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo,
+    socBajo: ctx.config.socBajo,
+    // Donde el equipo diga que corta, manda lo suyo.
+    socMinimo: typeof apagado === 'number' && apagado >= 5 && apagado <= 50 ? apagado : ctx.config.socMinimo,
   })
 }
 

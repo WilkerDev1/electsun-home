@@ -120,7 +120,7 @@ export class Agente {
     this.#di(`${e.activo ? 'Empieza' : 'Termina'}: ${e.texto}`)
     await this.#servidor.importante('evento', { v: 1, ts, ...e })
   }
-  #repetir() { for (const { registro: _, ...a } of this.#activos.values()) this.#servidor.repetir('evento', { v: 1, ...a }) }
+  #repetir() { for (const { registro: _, ...a } of this.#activos.values()) this.#servidor.repetir('evento', { v: 1, ...a, repetido: true }) }
 
   async #comunicacion(bien: boolean, texto = 'Sin comunicación con el inversor') {
     const antes = this.#activos.get(SIN_RESPUESTA)

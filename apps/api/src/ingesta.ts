@@ -25,6 +25,11 @@ export function filtrarValores(valores: Record<string, number | string>): Record
   return limpio
 }
 
+/** Cuánto se le perdona al reloj de un Link. */
+const MARGEN_MS = 5 * 60_000
+/** De antes de vincularlo aquí: su cola puede entregar días de atraso, medidos en otra casa. */
+const deAntes = (l: { vinculado: Date | null }, ts: Date) => !!l.vinculado && ts.getTime() < l.vinculado.getTime() - MARGEN_MS
+
 const canales = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
 const relojAvisado = new WeakMap<Ctx, Map<string, number>>()
 
@@ -34,7 +39,7 @@ function avisarDelReloj(ctx: Ctx, linkId: string, ts: Date) {
   relojAvisado.set(ctx, vistos)
   if (ctx.ahora().getTime() - (vistos.get(linkId) ?? 0) < 3_600_000) return
   vistos.set(linkId, ctx.ahora().getTime())
-  console.warn(`${linkId}: su reloj va adelantado (${ts.toISOString()}); se descartan sus lecturas.`)
+  console.warn(`${linkId}: su reloj va adelantado (${ts.toISOString()}); se descarta lo que manda.`)
 }
 
 export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: string): Promise<void> {
@@ -65,6 +70,10 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
   } else if (canal === 'evento') {
     const m = MsgEvento.safeParse(dato)
     if (!m.success) return
+    const ts = new Date(m.data.ts)
+    if (ts.getTime() > ctx.ahora().getTime() + MARGEN_MS) return avisarDelReloj(ctx, linkId, ts)
+    // Lo que sigue activo pasa aunque empezara antes de vincular; lo atrasado, no.
+    if (deAntes(link, ts) && !m.data.repetido) return
     // De noche el inversor duerme: que no conteste no es un aviso.
     if (!sistemaId || (m.data.activo && m.data.tipo === 'comunicacion' && (await duermeAhora(ctx, sistemaId, link)))) return
     await deEvento(ctx, sistemaId, m.data)
@@ -79,11 +88,12 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     const ts = new Date(m.data.ts)
     const ahora = ctx.ahora()
     // Ni del futuro ni más vieja que lo que se conserva en crudo.
-    if (ts.getTime() > ahora.getTime() + 5 * 60_000) return avisarDelReloj(ctx, linkId, ts)
+    if (ts.getTime() > ahora.getTime() + MARGEN_MS) return avisarDelReloj(ctx, linkId, ts)
     if (ts.getTime() < ahora.getTime() - ctx.config.retencionCrudoDias * 86_400_000) return
     const valores = filtrarValores(m.data.valores)
-    await ctx.bd.update(links).set({ enLinea: true, visto: ahora, ...(!link.ultimaLectura || ts > link.ultimaLectura ? { ultimaLectura: ts } : {}) }).where(eq(links.linkId, linkId))
-    if (sistemaId) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas)
+    const ajena = deAntes(link, ts)
+    await ctx.bd.update(links).set({ enLinea: true, visto: ahora, ...(!ajena && (!link.ultimaLectura || ts > link.ultimaLectura) ? { ultimaLectura: ts } : {}) }).where(eq(links.linkId, linkId))
+    if (sistemaId && !ajena) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas)
   }
 }
 

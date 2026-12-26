@@ -13,6 +13,14 @@ export interface Ctx {
   esperas: Map<string, { linkId: string; resolver(r: import('@electsun/contratos').MsgRespuesta): void }>
 }
 
+const viejas = new WeakMap<Vivo, Set<string>>()
+/** Sistemas a los que les cambió algo que pesa en la salud y aún no se les ha rehecho. */
+export function porRehacer(ctx: Ctx): Set<string> {
+  let s = viejas.get(ctx.vivo)
+  if (!s) viejas.set(ctx.vivo, (s = new Set()))
+  return s
+}
+
 export class ErrorHttp extends Error {
   estado: number
   codigo: string

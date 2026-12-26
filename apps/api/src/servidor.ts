@@ -10,11 +10,13 @@ import { abrirBd } from './bd/conexion.ts'
 import { cotizaciones, escaneos, fotos, hallazgos, links, sesiones, usuarios, visitas } from './bd/esquema.ts'
 import { abrirSinComunicacion, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
+import { cabecerasDeSeguridad } from './cabeceras.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
+import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
 import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
@@ -28,6 +30,8 @@ import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 
 const COOKIE = 'sesion'
+/** Cada cuánto se rehace la salud de todos. Un aviso nuevo adelanta la de su sistema. */
+const MINUTOS_SALUD = 10
 
 function tokenDe(req: FastifyRequest): string | null {
   const cabecera = req.headers.authorization
@@ -73,7 +77,11 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   const broker = await abrirBroker(parcial, config.mqttPuerto)
   const ctx: Ctx = Object.assign(parcial, { publicar: broker.publicar })
 
-  const app = Fastify({ logger: o.registro ? { level: 'warn' } : false, bodyLimit: 1024 * 1024, forceCloseConnections: true })
+  // Detrás de un proxy en la misma máquina, la dirección de cada quien es la que él anota. De nadie más se cree.
+  const app = Fastify({ logger: o.registro ? { level: 'warn' } : false, bodyLimit: 1024 * 1024, forceCloseConnections: true, trustProxy: 'loopback' })
+  const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
+  const seguras = cabecerasDeSeguridad(web)
+  app.addHook('onRequest', async (_req, res) => void res.headers(seguras()))
   await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 5 } })
   // Un DELETE o un POST sin cuerpo no es un error.
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, cuerpo, listo) => {
@@ -196,7 +204,6 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     return { linkId: datos.linkId }
   })
 
-  const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
   if (web) await app.register(estaticos, {
     root: web, extensions: ['html'], preCompressed: true,
     // Lo que lleva su huella en el nombre no cambia nunca. El resto se pregunta siempre: así llega la versión nueva.
@@ -216,6 +223,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }
     await consolidar(ctx)
+    await rehacerSaludes(ctx)
   }
   async function mantener() {
     await revisarVencimientos(ctx)
@@ -223,9 +231,14 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const avisar = (e: Error) => console.error('tarea periódica:', e.message)
   const relojes: NodeJS.Timeout[] = []
+  // La salud de todos se rehace aparte y en fila: la lista solo la lee.
+  let ronda = Promise.resolve()
+  const rondaDeSalud = () => { ronda = ronda.then(() => rehacerSaludes(ctx, true)).catch(avisar) }
   if (o.tareas ?? true) {
     await mantener().catch(avisar)
-    relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000))
+    rondaDeSalud()
+    relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000),
+      setInterval(rondaDeSalud, MINUTOS_SALUD * 60_000))
   }
 
   return {
@@ -234,6 +247,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       relojes.forEach(clearInterval)
       await app.close()
       await broker.cerrar()
+      await ronda
       await consolidar(ctx)
       await base.cerrar()
     },

@@ -27,6 +27,12 @@ export const Gravedad = z.enum(['info', 'aviso', 'critica'])
 
 export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(), rol: Rol })
 export const Sesion = z.strictObject({ token: z.string(), vence: ts, usuario: Usuario })
+/** El enlace para que un cliente ponga su clave. Sirve una vez. */
+export const Acceso = z.strictObject({ enlace: z.url(), vence: ts })
+export const EntradaAcceso = z.strictObject({ codigo: z.string().min(1).max(200), clave: z.string().min(8).max(200) })
+const numero = z.string().regex(/^[0-9]+$/).nullable()
+/** A dónde escribir y llamar: solo cifras, con código de país. Nulo si no está configurado. */
+export const Soporte = z.strictObject({ whatsapp: numero, telefono: numero })
 export const ErrorApi = z.strictObject({
   codigo: z.string(), mensaje: z.string(),
   /** En una visita incompleta: qué falta y el campo al que saltar. */
@@ -92,6 +98,8 @@ export const Situacion = z.strictObject({
   calle: z.enum(['con_luz', 'sin_luz', 'sin_dato', 'no_tiene']),
   /** Si la casa tiene energía. En un apagón sin batería está apagada: ni «0 W» ni luces encendidas. */
   casa: z.enum(['encendida', 'apagada', 'sin_dato']),
+  /** Hora de la última lectura, si `calle` y `casa` se deducen de ella: se fue la luz con poca batería y el inversor calló. */
+  deducida: ts.optional(),
   /** De dónde sale la energía, de más a menos. */
   fuentes: z.array(z.enum(['sol', 'bateria', 'calle', 'generador'])),
   bateria: z.enum(['cargando', 'en_uso', 'en_reposo', 'sin_dato', 'no_tiene']),
@@ -465,6 +473,8 @@ export type TipoSistema = S<typeof TipoSistema>
 export type Escena = S<typeof Escena>
 export type Usuario = S<typeof Usuario>
 export type Sesion = S<typeof Sesion>
+export type Soporte = S<typeof Soporte>
+export type Acceso = S<typeof Acceso>
 export type EquipoInstalado = S<typeof EquipoInstalado>
 export type StringPV = S<typeof StringPV>
 export type Monitoreo = S<typeof Monitoreo>

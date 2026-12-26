@@ -62,6 +62,7 @@ describe('el técnico no recibe importes', () => {
     await pide('crearSistema', '', { cuerpo: nuevo })
     const sistema = await pide<Api.Sistema>('sistema', casa)
     await pide('cambiarEscena', casa, { cuerpo: { escena: 'villa' } })
+    await pide('crearAcceso', casa)
     await pide('marcarAveria', casa, { cuerpo: { averiado: true, motivo: 'Prueba' } })
     await pide('marcarAveria', casa, { cuerpo: { averiado: false, motivo: '' } })
     await pide('ahora', casa)

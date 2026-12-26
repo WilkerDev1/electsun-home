@@ -7,6 +7,9 @@ const raiz = fileURLToPath(new URL('../../../', import.meta.url))
 const urlDeCompose = (env: NodeJS.ProcessEnv) =>
   env.BD_CLAVE ? `postgres://electsun:${encodeURIComponent(env.BD_CLAVE)}@127.0.0.1:${env.BD_PUERTO || 5432}/electsun` : undefined
 
+/** Un número con su código de país, sin signos. Vacío = no hay. */
+const cifras = (v: string | undefined) => v?.replace(/\D/g, '') || undefined
+
 export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
   const n = (v: string | undefined, d: number) => (v ? Number(v) : d)
   return {
@@ -14,12 +17,16 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     puerto: n(env.API_PUERTO, 8090),
     /** MQTT solo escucha en local, sin opción. */
     mqttPuerto: n(env.MQTT_PUERTO, 1883),
+    /** Donde se abre la app desde fuera: va en el enlace de acceso y en el QR del Link. */
+    urlApp: (env.URL_APP || `http://${env.API_HOST || '127.0.0.1'}:${n(env.API_PUERTO, 8090)}`).replace(/\/+$/, ''),
     datos: resolve(raiz, env.DATOS_DIR || './datos-locales'),
     databaseUrl: env.DATABASE_URL || urlDeCompose(env),
     webDir: env.WEB_DIR ? resolve(raiz, env.WEB_DIR) : undefined,
     modoDemo: env.MODO_DEMO === '1',
     claveAlta: env.CLAVE_ALTA || undefined,
-    whatsapp: env.WHATSAPP_SOPORTE?.replace(/\D/g, '') || undefined,
+    whatsapp: cifras(env.WHATSAPP_SOPORTE),
+    /** Para llamar. Sin uno propio, el de WhatsApp. */
+    telefono: cifras(env.TELEFONO_SOPORTE) ?? cifras(env.WHATSAPP_SOPORTE),
     emuladorUrl: env.EMULADOR_URL || 'http://127.0.0.1:8091',
     retencionCrudoDias: n(env.RETENCION_CRUDO_DIAS, 3),
     retencionCubosDias: n(env.RETENCION_5MIN_DIAS, 400),

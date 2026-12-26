@@ -1,8 +1,8 @@
 /** La salud del sistema, calculada en un solo sitio. */
-import { and, asc, between, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
-import type { Ctx } from '../contexto.ts'
+import { porRehacer, type Ctx } from '../contexto.ts'
 import * as i from '../dominio/indice.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
 import { aLas, diaLocal, horaDelDia, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
@@ -47,7 +47,7 @@ async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
 
 /** El resumen no puede decir «todo en orden» mientras la situación de ahora dice otra cosa. */
 function segunAhora(
-  t: ReturnType<typeof i.indice>, s: Sistema, ahora: Api.Situacion, rol: Api.Rol, u: { ts: Date; ritmo: number } | null, momento: Date,
+  t: ReturnType<typeof i.indice>, s: Sistema, ahora: Api.Situacion, rol: Api.Rol, u: { ts: Date } | null,
 ): ReturnType<typeof i.indice> {
   if (s.averia) return { ...t, puntaje: t.puntaje === null ? null : Math.min(t.puntaje, 74), estado: 'averiado', resumen: `Marcado como averiado: ${s.averia.motivo || 'sin motivo anotado'}` }
   const critica = ahora.tono === 'urgente'
@@ -55,7 +55,7 @@ function segunAhora(
     const estado = critica ? 'revisar' : t.estado === 'bien' ? 'atencion' : t.estado
     return { ...t, estado, resumen: fraseDe(ahora, rol) }
   }
-  if (u && momento.getTime() - u.ts.getTime() > Math.max(u.ritmo * 3000, 10 * 60_000)) {
+  if (u && ahora.tono === 'sin_datos') {
     return { ...t, estado: 'desconocida', resumen: `Con datos hasta ${aLas(u.ts, s.zonaHoraria)}` }
   }
   return t
@@ -96,14 +96,15 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(hallazgos.severidad, 'alta'), or(eq(hallazgos.estado, 'abierto'), eq(hallazgos.estado, 'en_cotizacion'))))
     .limit(1)
   let total = i.indice(componentes, fallas.some((a) => a.gravedad === 'critica') || graves.length > 0)
-  if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), rol, u && !duerme(ctx, s, link, p.conBateria) ? u : null, momento)
+  if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), rol, u ?? null)
 
-  if (total.puntaje !== null) {
+  // La de hoy se guarda aunque sea «sin número»: la lista la lee de aquí.
+  if (actual || total.puntaje !== null) {
     const fila = { sistemaId: s.id, dia: hoy, puntaje: total.puntaje }
     await ctx.bd.insert(saludes).values(fila).onConflictDoUpdate({ target: [saludes.sistemaId, saludes.dia], set: fila })
   }
-  const historial = (await ctx.bd.select().from(saludes).where(and(eq(saludes.sistemaId, s.id), lte(saludes.dia, hoy))).orderBy(asc(saludes.dia)))
-    .map((f) => ({ fecha: f.dia, puntaje: f.puntaje }))
+  const historial = (await ctx.bd.select().from(saludes).where(and(eq(saludes.sistemaId, s.id), lte(saludes.dia, hoy), isNotNull(saludes.puntaje))).orderBy(asc(saludes.dia)))
+    .map((f) => ({ fecha: f.dia, puntaje: f.puntaje! }))
 
   return {
     ...total,
@@ -115,5 +116,22 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
         }
       : null,
     historial,
+  }
+}
+
+/** La de hoy, ya guardada. Solo si hoy nadie la ha calculado, se calcula ahora. */
+export async function saludDelDia(ctx: Ctx, s: Sistema): Promise<number | null> {
+  const [f] = await ctx.bd.select().from(saludes).where(and(eq(saludes.sistemaId, s.id), eq(saludes.dia, diaLocal(ctx.ahora(), s.zonaHoraria))))
+  return f ? f.puntaje : (await calcularSalud(ctx, s)).puntaje
+}
+
+/** La ronda periódica: todas, o solo las que tuvieron un aviso desde la última. */
+export async function rehacerSaludes(ctx: Ctx, todas = false): Promise<void> {
+  const cola = porRehacer(ctx)
+  if (!todas && !cola.size) return
+  for (const s of await ctx.bd.select().from(sistemas)) {
+    if (!todas && !cola.has(s.id)) continue
+    cola.delete(s.id)
+    await calcularSalud(ctx, s)
   }
 }

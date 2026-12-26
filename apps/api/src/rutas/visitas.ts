@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
@@ -88,7 +89,10 @@ function medidaDe(h: Hueco, p: Perfil, valores: Record<string, number | string>)
   return metrica.replace('*', String(s.mppt))
 }
 
-const guardar = async (ctx: Ctx, id: string, cambios: Partial<typeof visitas.$inferInsert>) =>
+/** Solo avanza lo que aún no había empezado: quien leyó la visita antes de que se enviara no la devuelve atrás. */
+const empezada = sql<Visita['estado']>`case when ${visitas.estado} = 'programada' then 'en_curso' else ${visitas.estado} end`
+
+const guardar = async (ctx: Ctx, id: string, cambios: PgUpdateSetSource<typeof visitas>) =>
   (await ctx.bd.update(visitas).set(cambios).where(eq(visitas.id, id)).returning())[0]!
 
 /** Comprueba un cambio contra lo que hay instalado y lo deja descrito. `salen` suma cuánto se quita de cada equipo. */
@@ -197,7 +201,7 @@ export const visitasRutas: Manejadores<
         }
       }
     }
-    const nueva = await guardar(ctx, id, { estado: enCurso(v), tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas })
+    const nueva = await guardar(ctx, id, { estado: empezada, tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async responder({ ctx, u, s, id, entrada }) {
@@ -212,9 +216,11 @@ export const visitasRutas: Manejadores<
       for (const [k, valor] of Object.entries(entrada.respuestas)) {
         const nota = k.endsWith(':nota')
         const h = huecos.get(nota ? k.slice(0, -5) : k)
-        if (!h) throw new ErrorHttp(400, 'campo_desconocido', `La visita no tiene el campo ${k}.`)
+        // La clave va aparte: la app necesita saber cuál sacar del lote para mandar las demás.
+        const rechazar = (codigo: string, texto: string) => new ErrorHttp(400, codigo, texto, [{ campo: k, texto }])
+        if (!h) throw rechazar('campo_desconocido', `La visita no tiene el campo ${k}.`)
         const mal = nota ? (valor === null || typeof valor === 'string' ? null : 'es un texto') : error(h.campo, valor)
-        if (mal) throw new ErrorHttp(400, 'respuesta_invalida', `${h.etiqueta}: ${mal}.`)
+        if (mal) throw rechazar('respuesta_invalida', `${h.etiqueta}: ${mal}.`)
         if (valor === null) delete respuestas[k]
         else respuestas[k] = valor
       }
@@ -254,7 +260,8 @@ export const visitasRutas: Manejadores<
     const campo = textos.campo || null
     let hallazgoId: string | null = null
     if (campo?.startsWith('hallazgo:')) {
-      const [h] = await ctx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.id, campo.slice(9))))
+      const de = z.uuid().safeParse(campo.slice(9)).data
+      const [h] = de ? await ctx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.id, de))) : []
       if (!h) throw new ErrorHttp(400, 'campo_desconocido', 'Ese hallazgo no es de esta visita.')
       hallazgoId = h.id
     } else if (campo && !campos(v.plantilla, contextoDe(s.tipo, await perfilDe(ctx, s.id))).some((h) => h.clave === campo)) {
@@ -269,7 +276,7 @@ export const visitasRutas: Manejadores<
       await rm(join(ctx.config.datos, 'fotos', guardada.archivo), { force: true })
       return fotoApi((await repetida())!)
     }
-    if (v.estado === 'programada') await guardar(ctx, id, { estado: 'en_curso' })
+    await guardar(ctx, id, { estado: empezada })
     return fotoApi(f)
   },
   async borrarFoto({ ctx, id }) {
@@ -297,7 +304,7 @@ export const visitasRutas: Manejadores<
     editable(v, u.rol)
     const { equipos: hay } = await perfilDe(ctx, s.id)
     const salen = new Map<string, number>()
-    const nueva = await guardar(ctx, id, { cambios: entrada.map((c) => describir(c, hay, salen)), estado: enCurso(v) })
+    const nueva = await guardar(ctx, id, { cambios: entrada.map((c) => describir(c, hay, salen)), estado: empezada })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async enviarVisita({ ctx, u, s, id }) {

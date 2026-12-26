@@ -62,6 +62,43 @@ describe('I7: un apagón no es una avería del inversor', () => {
   })
 })
 
+describe('la batería se agota en un apagón', () => {
+  beforeAll(async () => { for (const s of [finca, hibrida]) await e.pedir('DELETE', `/sistemas/${s}/vinculo`, { token }) })
+  it('ni «todo en orden» ni «revisa el internet»: se dice que parece agotada, y se corrige al volver', async () => {
+    await vaciar(e, finca)
+    e.reloj.t = local('2026-12-26', '23:00').getTime()
+    const l = await linkDePrueba(e, 'EL-AAAA-0012')
+    await l.vincular(finca)
+    await l.telemetria({ 'red.tension': 0, 'red.potencia': 0, 'pv.potencia': 0, 'carga.potencia': 2600, 'bateria.potencia': 2700, 'bateria.soc': 16 })
+    await l.evento({ tipo: 'red', codigo: 'sin_red', activo: true })
+    // El inversor corta a su mínimo y deja de contestar; el Link sigue con el internet de respaldo.
+    adelante(3 * 60_000)
+    await l.evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', activo: true })
+    await e.vigilar()
+    const ver = async () => (await e.ok<Api.Sistema>('GET', `/sistemas/${finca}`, { token })).situacion
+    expect(await ver()).toMatchObject({ frase: 'Se fue la luz y parece que se acabó la batería', tono: 'urgente', casa: 'apagada', calle: 'sin_luz' })
+    expect(await salud(finca)).toMatchObject({ estado: 'revisar' })
+    expect((await salud(finca)).resumen).not.toContain('orden')
+    for (const a of await delLink(finca)) expect(a.detalle).not.toMatch(/internet|No tienes que hacer nada|sigue con energía/)
+    adelante(20 * 60_000)
+    await l.telemetria({ 'red.tension': 121, 'red.potencia': 900, 'pv.potencia': 0, 'carga.potencia': 800, 'bateria.potencia': 0, 'bateria.soc': 15 })
+    await l.evento({ tipo: 'red', codigo: 'sin_red', activo: false })
+    await l.evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', activo: false })
+    expect((await ver()).frase).toBe('Tu finca va con la luz de la calle')
+    await l.cerrar()
+  })
+  it('sin lectura vigente la salud no dice «bien»', async () => {
+    await vaciar(e, hibrida)
+    const l = await linkDePrueba(e, 'EL-AAAA-0013')
+    await l.vincular(hibrida)
+    await l.telemetria({ 'red.tension': 121, 'red.potencia': 900, 'pv.potencia': 0, 'carga.potencia': 800, 'bateria.potencia': 0, 'bateria.soc': 60 })
+    expect((await salud(hibrida)).resumen).not.toContain('Con datos hasta')
+    adelante(2 * 60_000)
+    expect(await salud(hibrida)).toMatchObject({ estado: 'desconocida', resumen: expect.stringContaining('Con datos hasta') })
+    await l.cerrar()
+  })
+})
+
 describe('I8: de noche el inversor de inyección descansa', () => {
   it('ni avería, ni sin conexión, ni «todo bien»: se dice que es de noche', async () => {
     await vaciar(e, inyeccion)

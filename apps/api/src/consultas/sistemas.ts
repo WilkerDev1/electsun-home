@@ -4,7 +4,7 @@ import { asignaciones, clientes, sistemas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { equipoApi, perfilDe } from './equipos.ts'
-import { calcularSalud } from './salud.ts'
+import { saludDelDia } from './salud.ts'
 import { monitoreoDe } from './vivo.ts'
 import { situacionDe } from './situacion.ts'
 import { alertasActivas } from '../alertas.ts'
@@ -44,7 +44,7 @@ export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
   return {
     id: s.id, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector,
     potenciaKwp: perfil.potenciaKwp,
-    salud: (await calcularSalud(ctx, s)).puntaje,
+    salud: await saludDelDia(ctx, s),
     alertasActivas: activas.length,
     situacion: await situacionDe(ctx, s, perfil),
     averiado: s.averia,

@@ -27,6 +27,8 @@ export function limitador(maximo: number, ventanaMs: number, ahora: () => Date) 
       if (marcas.size > 10_000) marcas.clear()
       marcas.set(k, [...recientes(k), ahora().getTime()])
     },
+    /** Quita el último anotado: un intento que resultó bueno no gasta cupo. */
+    descontar: (k: string) => void marcas.set(k, recientes(k).slice(0, -1)),
     limpiar: (k: string) => void marcas.delete(k),
   }
 }

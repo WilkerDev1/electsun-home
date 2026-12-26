@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
@@ -7,6 +7,7 @@ import { migrate as migrarPglite } from 'drizzle-orm/pglite/migrator'
 import { drizzle as enPg } from 'drizzle-orm/node-postgres'
 import { migrate as migrarPg } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
+import { tomarTurno } from './turno.ts'
 
 export type Bd = PgDatabase<PgQueryResultHKT>
 const migrationsFolder = fileURLToPath(new URL('../../migraciones', import.meta.url))
@@ -26,12 +27,24 @@ export async function abrirBd(o: { url?: string; carpeta?: string }): Promise<{ 
     })
     return { bd, cerrar: () => pool.end() }
   }
-  if (o.carpeta) mkdirSync(o.carpeta, { recursive: true })
-  // Ajustes de memoria: la demo cabe de sobra en 8 MB de caché.
-  const cliente = await PGlite.create(o.carpeta, {
-    startParams: [...PGlite.defaultStartParams, '-c', 'shared_buffers=8MB', '-c', 'work_mem=2MB'],
-  })
-  const bd = enPglite(cliente, { casing: 'snake_case' })
-  await migrarPglite(bd, { migrationsFolder })
-  return { bd, cerrar: () => cliente.close() }
+  let soltar = () => {}
+  if (o.carpeta) {
+    mkdirSync(o.carpeta, { recursive: true })
+    // Al lado y no dentro: PGlite solo crea la base en una carpeta vacía.
+    const turno = tomarTurno(`${realpathSync(o.carpeta)}.turno`)
+    if (!turno) throw new Error(`Otro proceso tiene abierta la base de ${o.carpeta}. Ciérralo antes: dos a la vez pierden datos.`)
+    soltar = turno
+  }
+  try {
+    // Ajustes de memoria: la demo cabe de sobra en 8 MB de caché.
+    const cliente = await PGlite.create(o.carpeta, {
+      startParams: [...PGlite.defaultStartParams, '-c', 'shared_buffers=8MB', '-c', 'work_mem=2MB'],
+    })
+    const bd = enPglite(cliente, { casing: 'snake_case' })
+    await migrarPglite(bd, { migrationsFolder })
+    return { bd, cerrar: async () => { await cliente.close(); soltar() } }
+  } catch (e) {
+    soltar()
+    throw e
+  }
 }

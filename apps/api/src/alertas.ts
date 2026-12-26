@@ -2,7 +2,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { Api, MsgEvento } from '@electsun/contratos'
 import { alertas, equipos, sistemas, ultimos } from './bd/esquema.ts'
-import type { Ctx } from './contexto.ts'
+import { porRehacer, type Ctx } from './contexto.ts'
 import { calleSegun, textoAlerta } from './dominio/situacion.ts'
 import { diaLocal } from './dominio/tiempo.ts'
 import { momentoDe } from './consultas/situacion.ts'
@@ -30,6 +30,7 @@ export const alertasActivas = (ctx: Ctx, sistemaId: string) =>
   ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), isNull(alertas.hasta))).orderBy(desc(alertas.desde))
 
 async function emitir(ctx: Ctx, a: Alerta) {
+  porRehacer(ctx).add(a.sistemaId)
   if (ctx.vivo.escuchado(a.sistemaId)) ctx.vivo.emitir(a.sistemaId, { event: 'alerta', data: alertaApi(a, 'tecnico', await momentoDe(ctx, a.sistemaId)) })
 }
 

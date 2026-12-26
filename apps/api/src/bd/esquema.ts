@@ -28,6 +28,13 @@ export const sesiones = pgTable('sesiones', {
   vence: ts().notNull(),
 })
 
+/** El enlace pendiente para que un cliente ponga su clave. Uno por cuenta; de él solo queda la huella. */
+export const accesos = pgTable('accesos', {
+  usuarioId: uuid().primaryKey().references(() => usuarios.id, { onDelete: 'cascade' }),
+  huella: text().notNull().unique(),
+  vence: ts().notNull(),
+})
+
 export const sistemas = pgTable('sistemas', {
   id: id(),
   clienteId: uuid().notNull().references(() => clientes.id),
@@ -94,6 +101,8 @@ export const links = pgTable('links', {
   equipo: jsonb().$type<MsgEquipo>(),
   /** Hora de la última telemetría recibida. */
   ultimaLectura: ts(),
+  /** Desde cuándo está en su sistema actual: lo que midió antes es de otro sitio. */
+  vinculado: ts(),
   /** Hora en que dejó de verse, para la alerta de comunicación. */
   visto: ts(),
 }, (t) => [uniqueIndex().on(t.sistemaId)])
@@ -122,7 +131,8 @@ export const ultimos = pgTable('ultimos', {
 export const saludes = pgTable('saludes', {
   sistemaId: sistemaRef(),
   dia: date().notNull(),
-  puntaje: doublePrecision().notNull(),
+  /** Nulo: calculada, y no había datos para dar un número. */
+  puntaje: doublePrecision(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.dia] })])
 
 /** Cubos de 5 minutos: potencias medias (W), SOC y el último contador de energía visto en el cubo. */

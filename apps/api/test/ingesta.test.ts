@@ -68,7 +68,9 @@ describe('alta y vinculación', () => {
       origen: 'emulado', perfil: 'luxpower-lxp', perfilVersion: '0.1.0', marca: 'LuxpowerTek', modelo: 'LXP-LB-US 12K', serie: 'DEMO999999',
       firmware: 'FAAB', puerto: { baudios: 19200, paridad: 'N', idModbus: 1 }, candidatos: [],
     })
-    const cercanos = await e.ok('GET', '/links/cercanos', { token: cliente })
+    // Los sin vincular solo los ve el equipo de Electsun; el cliente conecta el suyo con el código.
+    expect(await e.ok('GET', '/links/cercanos', { token: cliente })).toEqual([])
+    const cercanos = await e.ok('GET', '/links/cercanos', { token: tecnico })
     expect(cercanos.find((l: any) => l.linkId === A)).toMatchObject({ senal: -55, inversor: 'LuxpowerTek LXP-LB-US 12K', simulado: true })
 
     const vincular = (linkId: string, codigo: string, token = cliente) => e.pedir('POST', `/sistemas/${sistema}/vinculo`, { token, cuerpo: { linkId, codigo, metodo: 'qr' } })
@@ -77,7 +79,7 @@ describe('alta y vinculación', () => {
     expect((await vincular(A, '123456')).cuerpo).toMatchObject({ linkId: A, enLinea: true, origen: 'emulado', metodo: 'qr' })
     e.reloj.t += 3_600_001
     expect((await vincular(B, '654321')).estado).toBe(409)
-    expect((await e.ok('GET', '/links/cercanos', { token: cliente })).map((l: any) => l.linkId)).toEqual([B])
+    expect((await e.ok('GET', '/links/cercanos', { token: tecnico })).map((l: any) => l.linkId)).toEqual([B])
   })
 })
 

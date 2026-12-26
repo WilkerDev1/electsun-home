@@ -288,6 +288,9 @@
         },
         "activo": {
           "type": "boolean"
+        },
+        "repetido": {
+          "type": "boolean"
         }
       },
       "required": [

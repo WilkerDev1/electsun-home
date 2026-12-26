@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, type GarantiaGuardada } from '../bd/esquema.ts'
+import { accesos, alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, type GarantiaGuardada } from '../bd/esquema.ts'
 import { alertaApi } from '../alertas.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
-import { cifrar } from '../claves.ts'
+import { cifrar, huella } from '../claves.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
 import { sumarMeses } from '../dominio/tiempo.ts'
@@ -49,7 +49,7 @@ export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad:
 }
 
 export const sistemasRutas: Manejadores<
-  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
+  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'crearAcceso' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
 > = {
   async sistemas({ ctx, u }) {
     const lista = []
@@ -65,6 +65,12 @@ export const sistemasRutas: Manejadores<
     const sistema = await ctx.bd.transaction(async (tx) => {
       // Mismo correo, mismo cliente.
       let [cliente] = correo ? await tx.select().from(clientes).where(eq(clientes.correo, correo)) : []
+      // Con solo saber un correo, un técnico no se asigna el cliente de otro ni ve sus datos.
+      if (cliente && u.rol === 'tecnico') {
+        const [suyo] = await tx.select({ id: sistemas.id }).from(asignaciones).innerJoin(sistemas, eq(asignaciones.sistemaId, sistemas.id))
+          .where(and(eq(asignaciones.tecnicoId, u.id), eq(sistemas.clienteId, cliente.id))).limit(1)
+        if (!suyo) throw new ErrorHttp(409, 'correo_con_cuenta', 'Ese correo ya tiene cuenta. Pide a la oficina que te lo asigne.')
+      }
       if (!cliente) {
         ;[cliente] = await tx.insert(clientes).values({ nombre: e.cliente.nombre, correo, telefono: e.cliente.telefono }).returning()
         if (correo && !(await tx.select().from(usuarios).where(eq(usuarios.correo, correo))).length) {
@@ -103,10 +109,21 @@ export const sistemasRutas: Manejadores<
     const [nuevo] = await ctx.bd.update(sistemas).set({ escena: entrada.escena }).where(eq(sistemas.id, s.id)).returning()
     return resumenSistema(ctx, nuevo!, u.rol)
   },
+  async crearAcceso({ ctx, s }) {
+    // Solo la cuenta de cliente de este sistema: nunca una de técnico o de oficina que tenga su correo.
+    const [cuenta] = await ctx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.clienteId, s.clienteId), eq(usuarios.rol, 'cliente'))).limit(1)
+    if (!cuenta) throw new ErrorHttp(409, 'sin_cuenta', 'Este cliente no tiene cuenta: le falta un correo propio.')
+    const codigo = randomBytes(24).toString('base64url')
+    const vence = new Date(ctx.ahora().getTime() + 72 * 3_600_000)
+    const fila = { usuarioId: cuenta.id, huella: huella(codigo), vence }
+    await ctx.bd.insert(accesos).values(fila).onConflictDoUpdate({ target: accesos.usuarioId, set: fila })
+    return { enlace: `${ctx.config.urlApp}/acceso?c=${codigo}`, vence: vence.toISOString() }
+  },
   async marcarAveria({ ctx, u, s, entrada }) {
     const averia = entrada.averiado ? { motivo: entrada.motivo.trim(), desde: s.averia?.desde ?? ctx.ahora().toISOString() } : null
     const [nuevo] = await ctx.bd.update(sistemas).set({ averia }).where(eq(sistemas.id, s.id)).returning()
     await emitirSituacion(ctx, s.id)
+    await calcularSalud(ctx, nuevo!)
     return resumenSistema(ctx, nuevo!, u.rol)
   },
   async ahora({ ctx, u, s }) {

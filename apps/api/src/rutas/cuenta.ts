@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { eq, lt } from 'drizzle-orm'
+import { and, eq, gt, lt } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { sesiones, usuarios } from '../bd/esquema.ts'
+import { accesos, sesiones, usuarios } from '../bd/esquema.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
@@ -20,7 +20,7 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
   return { token, vence: vence.toISOString(), usuario: usuarioApi(u) }
 }
 
-export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'salir' | 'yo'> {
+export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcceso' | 'salir' | 'yo'> {
   const intentos = limitador(5, 15 * 60_000, ctx.ahora)
   const porIp = limitador(30, 15 * 60_000, ctx.ahora)
   // Se compara contra algo aunque el correo no exista, para que tarde lo mismo.
@@ -30,19 +30,39 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'salir' 
       const correo = p.entrada.correo.toLowerCase()
       const clave = `${p.req.ip}|${correo}`
       if (intentos.agotado(clave) || porIp.agotado(p.req.ip)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.')
+      // Se anota antes de comprobar: cien a la vez no pueden pasar todos por delante del contador.
+      intentos.anotar(clave)
+      porIp.anotar(p.req.ip)
       const [u] = await p.ctx.bd.select().from(usuarios).where(eq(usuarios.correo, correo))
-      if (!(await comprobar(p.entrada.clave, u?.claveHash ?? (await senuelo))) || !u) {
-        intentos.anotar(clave)
-        porIp.anotar(p.req.ip)
-        throw new ErrorHttp(401, 'credenciales', 'Correo o clave incorrectos.')
-      }
+      if (!(await comprobar(p.entrada.clave, u?.claveHash ?? (await senuelo))) || !u) throw new ErrorHttp(401, 'credenciales', 'Correo o clave incorrectos.')
       intentos.limpiar(clave)
+      porIp.descontar(p.req.ip)
       return abrirSesion(p, u)
     },
     async entrarDemo(p) {
       if (!p.ctx.config.modoDemo) throw new ErrorHttp(403, 'sin_demo', 'La entrada de demostración está apagada.')
       const [u] = await p.ctx.bd.select().from(usuarios).where(eq(usuarios.correo, CORREOS_DEMO[p.entrada.rol]))
       if (!u) throw new ErrorHttp(404, 'sin_datos', 'Faltan los datos de demostración: ejecuta «sembrar».')
+      return abrirSesion(p, u)
+    },
+    async usarAcceso(p) {
+      if (porIp.agotado(p.req.ip)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.')
+      porIp.anotar(p.req.ip)
+      const vale = and(eq(accesos.huella, huella(p.entrada.codigo)), gt(accesos.vence, p.ctx.ahora()))
+      const gastado = () => new ErrorHttp(410, 'enlace_vencido', 'Ese enlace ya no sirve. Pide uno nuevo.')
+      if (!(await p.ctx.bd.select().from(accesos).where(vale)).length) throw gastado()
+      const claveHash = await cifrar(p.entrada.clave)
+      const u = await p.ctx.bd.transaction(async (tx) => {
+        // Quien lo borra es quien lo usa: de dos a la vez con el mismo enlace, pasa uno.
+        const [a] = await tx.delete(accesos).where(vale).returning()
+        if (!a) throw gastado()
+        // Con clave nueva, lo que estuviera abierto se cierra.
+        await tx.delete(sesiones).where(eq(sesiones.usuarioId, a.usuarioId))
+        return (await tx.update(usuarios).set({ claveHash }).where(eq(usuarios.id, a.usuarioId)).returning())[0]!
+      })
+      porIp.descontar(p.req.ip)
+      intentos.limpiar(`${p.req.ip}|${u.correo}`)
+      await p.ctx.vivo.revisar()
       return abrirSesion(p, u)
     },
     async salir(p) {

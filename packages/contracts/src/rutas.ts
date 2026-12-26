@@ -22,6 +22,8 @@ const ID = z.strictObject({ id: z.uuid() })
 export const RUTAS = {
   entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
   entrarDemo: { metodo: 'POST', ruta: '/sesion/demo', resumen: 'Entrar como un rol de demostración. Solo con MODO_DEMO=1', roles: 'publica', entrada: z.strictObject({ rol: a.Rol }), salida: a.Sesion },
+  soporte: { metodo: 'GET', ruta: '/soporte', resumen: 'WhatsApp y teléfono de soporte', roles: 'publica', salida: a.Soporte },
+  usarAcceso: { metodo: 'POST', ruta: '/acceso', resumen: 'Poner la clave con el código del enlace y entrar', roles: 'publica', entrada: a.EntradaAcceso, salida: a.Sesion },
   salir: { metodo: 'DELETE', ruta: '/sesion', resumen: 'Cerrar la sesión', roles: todos, salida: nada },
   yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
 
@@ -30,6 +32,7 @@ export const RUTAS = {
   revisarSistema: { metodo: 'POST', ruta: '/sistemas/revisar', resumen: 'Avisos de compatibilidad sin guardar', roles: campo, entrada: a.EntradaSistema, salida: z.array(a.AvisoCompatibilidad) },
   sistema: { metodo: 'GET', ruta: '/sistemas/:id', resumen: 'Detalle del sistema', roles: todos, params: ID, salida: a.Sistema },
   cambiarEscena: { metodo: 'PUT', ruta: '/sistemas/:id/escena', resumen: 'Elegir el edificio 3D que representa al sistema', roles: todos, params: ID, entrada: z.strictObject({ escena: a.Escena }), salida: a.SistemaResumen },
+  crearAcceso: { metodo: 'POST', ruta: '/sistemas/:id/acceso', resumen: 'Enlace de un solo uso (72 h) para que el cliente ponga su clave. Anula el anterior', roles: campo, params: ID, salida: a.Acceso },
   marcarAveria: { metodo: 'PUT', ruta: '/sistemas/:id/averia', resumen: 'Marcar o quitar «averiado», con motivo', roles: campo, params: ID, entrada: z.strictObject({ averiado: z.boolean(), motivo: z.string().max(500).default('') }), salida: a.SistemaResumen },
   ahora: { metodo: 'GET', ruta: '/sistemas/:id/ahora', resumen: 'Última lectura. El vivo llega por SSE en /sistemas/:id/vivo', roles: todos, params: ID, salida: a.Lectura.nullable() },
   historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional() }), salida: a.Historia },
