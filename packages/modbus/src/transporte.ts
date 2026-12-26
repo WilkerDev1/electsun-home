@@ -5,6 +5,21 @@ import { exigirLectura } from './bloqueo.ts'
 import { type AjustesPuerto, Grabador, type Linea } from './grabacion.ts'
 import { buscarRespuesta, construirRespuesta, type Dialecto, hex, leerPeticion } from './trama.ts'
 
+/** Una trama entera, para enseñarla. El sentido es el del inversor: `rx` le llega, `tx` contesta. */
+export interface TramaVista {
+  ts: string
+  sentido: 'rx' | 'tx'
+  /** Vacío si no llegó nada. */
+  hex: string
+  funcion: number
+  direccion: number
+  cantidad: number
+  /** A qué velocidad se habló. Nulo por red. */
+  baudios: number | null
+  /** Por qué no sirvió: silencio, ruido o la excepción del equipo. */
+  nota: string | null
+}
+
 export interface Transporte {
   readonly nombre: string
   readonly ajustes: AjustesPuerto | null
@@ -17,6 +32,8 @@ export interface Transporte {
   alRecibir(oyente: (trozo: Buffer) => void): () => void
   alCerrar(oyente: (error?: Error) => void): () => void
   cerrar(): Promise<void>
+  /** Quien mira lo que pasa por el cable. No puede cambiarlo ni pararlo. */
+  readonly mirar?: ((t: TramaVista) => void) | undefined
 }
 
 export type Abrir = (ajustes: AjustesPuerto) => Promise<Transporte>
@@ -40,6 +57,7 @@ class Cable implements Transporte {
   readonly nombre: string
   readonly ajustes: AjustesPuerto | null
   readonly dialectos: readonly Dialecto[]
+  readonly mirar: ((t: TramaVista) => void) | undefined
 
   constructor(nombre: string, ajustes: AjustesPuerto | null, dialectos: readonly Dialecto[], flujo: Duplex, o: OpcionesCable) {
     this.nombre = nombre
@@ -48,6 +66,7 @@ class Cable implements Transporte {
     this.#flujo = flujo
     this.#soloEscucha = o.soloEscucha ?? false
     this.#grabador = o.grabador
+    this.mirar = o.mirar
     this.#grabador?.abre(nombre, ajustes)
     flujo.on('data', (t: Buffer) => {
       this.#grabador?.trama('rx', t)
@@ -86,6 +105,7 @@ class Cable implements Transporte {
 
 export interface OpcionesCable {
   grabador?: Grabador
+  mirar?: (t: TramaVista) => void
   /** Solo recibe: cualquier intento de enviar falla, también las lecturas. */
   soloEscucha?: boolean
 }

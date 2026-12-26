@@ -43,6 +43,10 @@ Para que el QR sirva desde un teléfono, `URL_APP` tiene que ser la dirección d
 - El número de serie va en `equipo` y en el escaneo profundo, no en cada lectura.
 - Si contesta un equipo sin perfil, no inventa valores: publica `perfil: null` y deja libre el puerto.
 
+## La ventana
+
+Con `--origen real` abre `http://127.0.0.1:8092` (`--ventana` o `LINK_VENTANA` la cambian; `0` la cierra). Solo contesta GET y solo desde esta máquina: `/estado`, `/perfil` y `/vivo` (SSE con `estado` y `trafico`). Tipos en `src/ventana.ts`. La consola del emulador la usa para enseñar el inversor real como una planta más. No tiene ninguna ruta que cambie algo.
+
 ## Node
 
 `devEngines.runtime` hace que pnpm descargue Node 24 solo para el laboratorio y el Link; después funciona sin internet. Con Node 26, `serialport` 13 retiene respuestas. El arreglo de `packages/modbus/src/transporte.ts` se queda como segunda defensa.

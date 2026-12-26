@@ -3,11 +3,12 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
 import type { MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
-import type { Direccion, Grabador, Vuelta } from '@electsun/modbus'
+import { adaptadores, type Direccion, type Grabador, type TramaVista, type Vuelta } from '@electsun/modbus'
 import { Cola } from './cola.ts'
 import { guardarPrivado, type Identidad } from './identidad.ts'
 import { Alarmas, type Evento, Inversor, oir, puertoUsb, seCerro, VigiaRed } from './inversor.ts'
 import { Servidor } from './servidor.ts'
+import type { Fase, Vista } from './ventana.ts'
 
 export const VERSION = '0.1.0'
 export interface OpcionesAgente {
@@ -32,6 +33,9 @@ export interface OpcionesAgente {
   ahora?: () => Date
   grabador?: Grabador
   aviso?: (t: string) => void
+  /** Algo cambió en lo que devuelve `vista()`. */
+  alCambiar?: () => void
+  mirar?: (t: TramaVista) => void
 }
 
 const sobre = () => ({ v: 1 as const, ts: new Date().toISOString() })
@@ -72,6 +76,14 @@ export class Agente {
   #contesta = false
   #despertar = new AbortController()
   #bucle: Promise<void> | null = null
+  /** Lo que se enseña en la ventana local. Cada valor lleva su hora: al callar el inversor se ve viejo, no inventado. */
+  #fase: Fase = 'arrancando'
+  #desde = new Date().toISOString()
+  #dice: string | null = null
+  #ruta: string | null = null
+  #valores: Vista['valores'] = {}
+  #ultima: Vista['ultima'] = null
+  #vueltas = { buenas: 0, mudas: 0, mezcladas: 0 }
 
   constructor(o: OpcionesAgente) {
     this.#o = o
@@ -84,13 +96,34 @@ export class Agente {
     this.#red = new VigiaRed(this.#activos.has('red.sin_red') ? false : null)
     this.#perfil = o.perfiles.find((p) => p.id === leer<Recordada>(this.#archivo('ultimo-puerto.json'))?.perfil) ?? null
     this.#servidor = new Servidor({
-      url: o.mqtt, identidad: o.identidad, cola: this.#cola, aviso: (t) => this.#di(t), alOrdenar: (x) => void this.#orden(x),
+      url: o.mqtt, identidad: o.identidad, cola: this.#cola, aviso: (t) => o.aviso?.(t), alOrdenar: (x) => void this.#orden(x),
       estado: () => { const ip = ipLocal(); return { ...sobre(), enLinea: true, firmware: VERSION, plataforma: 'linux', ...(ip && { ip }), inversorDormido: this.#dormido, enCola: this.#cola.largo } },
-      alConectar: () => { this.#di('Conectado al servidor.'); this.#anunciarEquipo() },
+      alConectar: () => { o.aviso?.('Conectado al servidor.'); o.alCambiar?.(); this.#anunciarEquipo() },
       alDia: () => this.#repetir(),
     })
   }
-  #di(t: string) { this.#o.aviso?.(t) }
+  #di(t: string) { this.#dice = t; this.#o.aviso?.(t); this.#o.alCambiar?.() }
+  #pasar(f: Fase) {
+    if (f === this.#fase) return
+    this.#fase = f
+    this.#desde = new Date().toISOString()
+    this.#o.alCambiar?.()
+  }
+
+  vista(): Vista {
+    const e = this.#inversor?.equipo
+    return {
+      v: 1, ts: new Date().toISOString(), origen: this.#o.origen, link: this.#o.identidad.linkId, version: VERSION,
+      fase: this.#fase, desde: this.#desde, dice: this.#dice,
+      adaptador: this.#ruta ? { ruta: this.#ruta, chip: adaptadores().find((a) => a.ruta === this.#ruta)?.chip ?? null } : null,
+      equipo: e ? { ...e, serie: e.serie && `…${e.serie.slice(-4)}` } : null,
+      ritmoS: this.#ritmoS, servidor: { conectado: this.#servidor.conectado, enCola: this.#cola.largo },
+      vueltas: { ...this.#vueltas }, ultima: this.#ultima, valores: this.#valores,
+      avisos: [...this.#activos.values()].map(({ registro: _, ...a }) => a),
+    }
+  }
+  /** Con el que se está leyendo, para descifrar las tramas. */
+  get perfil() { return this.#inversor?.perfil ?? null }
   /** Memoria para el próximo arranque. Si el disco falla se pierde el recuerdo, no la lectura. */
   #recordar(archivo: string, datos: unknown) {
     try { guardarPrivado(this.#archivo(archivo), datos) } catch (e) { this.#di(`No puedo guardar ${archivo}: ${(e as Error).message}`) }
@@ -134,6 +167,7 @@ export class Agente {
     const hora = (this.#o.ahora?.() ?? new Date()).getHours()
     const dormido = Boolean(this.#perfil?.comunicacion.duermeSinSol) && (hora >= 17 || hora < 8) && this.#sol < 200 && !this.#activos.has(SIN_RESPUESTA)
     this.#dormir(dormido)
+    this.#pasar(dormido ? 'dormido' : 'no_contesta')
     if (!dormido) await this.#comunicacion(false)
   }
   #dormir(si: boolean) {
@@ -169,29 +203,38 @@ export class Agente {
   async #conectar(): Promise<boolean> {
     const usb = this.#o.destino ? { ruta: this.#o.destino } : puertoUsb()
     const destino = usb.ruta
+    this.#ruta = destino ?? null
     if (!destino) {
+      this.#pasar('sin_adaptador')
       this.#di('dudoso' in usb && usb.dudoso ? `${usb.dudoso} no parece un adaptador RS485 y no lo toco. Si lo es, dímelo con --puerto.` : 'No hay adaptador USB-RS485 enchufado. Espero.')
       await this.#comunicacion(false, 'Adaptador RS485 desconectado')
       return false
     }
     const conocida = leer<Recordada>(this.#archivo('ultimo-puerto.json'))
-    const oido = await oir(destino, conocida, (this.#o.escuchaS ?? (this.#o.origen === 'real' ? 5 : 0)) * 1000, this.#fin.signal)
+    const escuchaS = this.#o.escuchaS ?? (this.#o.origen === 'real' ? 5 : 0)
+    if (escuchaS) this.#pasar('oyendo')
+    const oido = await oir(destino, conocida, escuchaS * 1000, this.#fin.signal)
     if (this.#fin.signal.aborted) return false
     if (oido !== 'silencio' && !this.#o.compartido) {
+      this.#pasar('cable_ocupado')
       const que = oido === 'otro_equipo' ? OTRO_PREGUNTA : 'Hay actividad en el cable que no entiendo'
       this.#di(`${que}. No pregunto para no estorbar. ${oido === 'otro_equipo' ? 'Quita el otro equipo (¿el dongle?)' : 'Revisa A, B y la tierra'}, o usa --compartido.`)
       await this.#comunicacion(false, que)
       return false
     }
+    this.#pasar('buscando')
     this.#di(`Buscando el inversor en ${destino}…`)
-    this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }) })
+    this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), ...(this.#o.mirar && { mirar: this.#o.mirar }) })
     if (!this.#inversor) { this.#di('No contesta ningún inversor. Sigo probando.'); await this.#callado(); return false }
     const e = this.#inversor.equipo
+    // Lo del equipo anterior no se enseña con el nombre del nuevo.
+    if (this.#perfil?.id !== this.#inversor.perfil?.id) this.#valores = {}
     this.#perfil = this.#inversor.perfil
     this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil })
     this.#contesta = true
     this.#di(e.perfil ? `Reconocido: ${e.marca} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
     this.#anunciarEquipo()
+    this.#pasar(e.perfil ? 'leyendo' : 'desconocido')
     if (e.perfil) return true
     // Sin perfil no hay nada que leer; se suelta el puerto para que el laboratorio pueda usarlo.
     await this.#inversor.cerrar()
@@ -207,28 +250,42 @@ export class Agente {
       const t0 = Date.now()
       const tocaLenta = t0 - lenta >= (this.#o.lentaS ?? 60) * 1000
       const v = await inversor.leer('rapida', ...(tocaLenta ? ['lenta' as const] : []))
+      const ms = Date.now() - t0
       this.#contesta = v.huboRespuesta
       // La respuesta buena puede llegar justo detrás de la que se tomó por ella.
       await dormir(60)
       if (inversor.ajenas > ajenas) {
         ajenas = inversor.ajenas
         limpias = 0
+        this.#vueltas.mezcladas++
         if (++mezcladas === 1) this.#di(`${OTRO_PREGUNTA}: descarto esta lectura.`)
         // Se suelta el cable; al volver se oye antes de preguntar.
-        if (mezcladas >= 3 && !this.#o.compartido) return await this.#comunicacion(false, OTRO_PREGUNTA)
+        if (mezcladas >= 3 && !this.#o.compartido) { this.#pasar('cable_ocupado'); return await this.#comunicacion(false, OTRO_PREGUNTA) }
       } else if (v.huboRespuesta) {
         if (++limpias >= 20) mezcladas = 0
         mudas = 0
         if (tocaLenta) lenta = t0
         this.#respondio = true
         this.#dormir(false)
+        this.#anotar(v, ms)
+        this.#pasar('leyendo')
         await this.#comunicacion(true)
         await this.#contar(v, inversor.perfil!)
-      } else if (++mudas === 3) await this.#callado()
+      } else if (this.#vueltas.mudas++, ++mudas === 3) await this.#callado()
       // Mucho rato mudo: quizá cambiaron el equipo o sus ajustes. Se vuelve a empezar.
       else if (mudas >= 20) return
       await this.#pausa(Math.max(100, this.#ritmoS * 1000 - (Date.now() - t0)))
     }
+  }
+
+  #anotar(v: Vuelta, ms: number) {
+    const ts = new Date().toISOString()
+    this.#vueltas.buenas++
+    this.#ultima = { ts, ms, fallidas: v.fallidas, ausentes: v.ausentes }
+    this.#valores = { ...this.#valores, ...Object.fromEntries(Object.entries(sinIdentidad(v.valores)).map(([k, valor]) => [k, { valor, ts }])) }
+    // El equipo dice que ahora no tiene ese dato: el anterior ya no vale.
+    for (const k of v.ausentes) delete this.#valores[k]
+    this.#o.alCambiar?.()
   }
 
   async #contar(v: Vuelta, perfil: Perfil) {

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { chmodSync, closeSync, constants, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
+import { get } from 'node:http'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +20,7 @@ import { darDeAlta } from '../src/alta.ts'
 import { Cola } from '../src/cola.ts'
 import { cargarIdentidad, tomarTurno } from '../src/identidad.ts'
 import { Alarmas, puertoUsb, VigiaRed } from '../src/inversor.ts'
+import { Ventana, type Vista } from '../src/ventana.ts'
 
 const ESQUEMAS = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
 const deye = cargarPerfiles().filter((p) => p.id === 'deye' || p.id === 'solis-s6-gr1p').map((p) => ({ ...p, comunicacion: { ...p.comunicacion, pausaMs: 2, esperaMs: 300 } }))
@@ -214,6 +216,48 @@ describe('Link contra un broker real y un inversor por pty', () => {
     const n = eventos('F24').length
     await new Promise((ok) => setTimeout(ok, 800))
     expect(eventos('F24')).toHaveLength(n)
+  }, 40_000)
+
+  it('la ventana enseña lo que lee, cada trama y lo que pasa, y no deja cambiar nada', async () => {
+    await agente.parar()
+    const ventana: Ventana = new Ventana({ vista: () => agente.vista(), perfil: () => agente.perfil })
+    const url = `http://127.0.0.1:${await ventana.abrir(0)}`
+    const ver = async (): Promise<Vista> => (await fetch(`${url}/estado`)).json() as Promise<Vista>
+    const corte = new AbortController()
+    try {
+      agente = crear({ alCambiar: () => ventana.cambio(), mirar: (t: Parameters<Ventana['trama']>[0]) => ventana.trama(t) })
+      expect((await ver()).fase).toBe('arrancando')
+      expect((await fetch(`${url}/perfil`)).status).toBe(404)
+      const vivo = await fetch(`${url}/vivo`, { signal: corte.signal })
+      let oido = ''
+      void (async () => { for await (const t of vivo.body!) oido += Buffer.from(t as Uint8Array).toString() })().catch(() => {})
+      agente.arrancar()
+      await hasta(() => agente.vista().vueltas.buenas >= 2)
+      const v = await ver()
+      expect(v).toMatchObject({ fase: 'leyendo', origen: 'emulado', equipo: { perfil: 'deye', marca: 'Deye' }, vueltas: { mudas: 0 } })
+      expect(v.equipo!.serie).toMatch(/^….{4}$/)
+      expect(v.valores['bateria.soc']).toMatchObject({ valor: b.de('telemetria').at(-1).valores['bateria.soc'] })
+      expect(Object.keys(v.valores).some((k) => k.startsWith('identidad.'))).toBe(false)
+      expect(((await (await fetch(`${url}/perfil`)).json()) as { id: string }).id).toBe('deye')
+      // Las tramas llegan enteras y en pares, también las de la búsqueda.
+      await hasta(() => (oido.match(/event: trafico/g)?.length ?? 0) >= 2)
+      const tramas = oido.split('\n\n').filter((x) => x.startsWith('event: trafico')).flatMap((x) => JSON.parse(x.split('data: ')[1]!))
+      expect(tramas[0]).toMatchObject({ sentido: 'rx', baudios: 9600 })
+      expect(tramas.filter((t) => t.sentido === 'rx').every((t) => ['03', '04'].includes(t.hex.slice(2, 4)))).toBe(true)
+      const i = tramas.findIndex((t) => t.sentido === 'tx' && !t.nota)
+      expect(tramas[i].hex).toHaveLength((5 + tramas[i].cantidad * 2) * 2)
+      expect(tramas[i - 1]).toMatchObject({ sentido: 'rx', direccion: tramas[i].direccion })
+      // Solo se mira, y solo desde aquí.
+      expect((await fetch(`${url}/estado`, { method: 'POST', body: '{}' })).status).toBe(405)
+      const ajeno = await new Promise<number>((ok, no) => { get(`${url}/estado`, { headers: { host: 'malo.example' } }, (r) => { r.resume(); ok(r.statusCode!) }).on('error', no) })
+      expect(ajeno).toBe(403)
+      // El inversor calla: lo último se queda con su hora, y se dice.
+      await bus.cerrar()
+      await hasta(() => agente.vista().fase !== 'leyendo')
+      const mudo = agente.vista()
+      expect(mudo.valores['bateria.soc']!.ts <= mudo.ts).toBe(true)
+      await hasta(() => ['no_contesta', 'sin_adaptador', 'buscando'].includes(agente.vista().fase))
+    } finally { corte.abort(); await ventana.cerrar() }
   }, 40_000)
 
   it('el de inyección callado de noche está dormido, no averiado; de día sí es un fallo', async () => {

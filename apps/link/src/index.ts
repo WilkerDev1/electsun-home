@@ -9,6 +9,7 @@ import qr from 'qrcode'
 import { Agente } from './agente.ts'
 import { darDeAlta } from './alta.ts'
 import { cargarIdentidad, tomarTurno } from './identidad.ts'
+import { Ventana } from './ventana.ts'
 
 const RAIZ = fileURLToPath(new URL('../../../', import.meta.url))
 if (existsSync(RAIZ + '.env')) process.loadEnvFile(RAIZ + '.env')
@@ -20,10 +21,11 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
   --puerto acepta /dev/… y modbus-tcp://ip
   --ritmo 5      Segundos entre lecturas (2 a 300)
   --grabar DIR   Guarda además cada trama
-  --compartido   Pregunta aunque oiga a otro equipo en el cable`
+  --compartido   Pregunta aunque oiga a otro equipo en el cable
+  --ventana N    Deja mirar lo que lee en http://127.0.0.1:N (8092 con --origen real; 0 = cerrada)`
 
 const { values: f } = parseArgs({
-  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, compartido: { type: 'boolean' }, ayuda: { type: 'boolean', short: 'h' } },
+  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, compartido: { type: 'boolean' }, ventana: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' } },
 })
 const morir = (t: string): never => { console.error(t); process.exit(1) }
 if (f.ayuda) { console.log(AYUDA); process.exit(0) }
@@ -31,6 +33,9 @@ const origen = Origen.safeParse(f.origen)
 if (!origen.success) morir(`Falta --origen real | emulado | grabado. El Link no lo adivina.\n\n${AYUDA}`)
 const ritmoS = Number(f.ritmo ?? 5)
 if (!Number.isInteger(ritmoS) || ritmoS < 2 || ritmoS > 300) morir('--ritmo: entre 2 y 300 segundos')
+
+const puertoVentana = Number(f.ventana ?? (process.env.LINK_VENTANA || (origen.data === 'real' ? 8092 : 0)))
+if (!Number.isInteger(puertoVentana) || puertoVentana < 0 || puertoVentana > 65535) morir('--ventana: un puerto, o 0 para dejarla cerrada')
 
 const env = (k: string, d: string) => process.env[k] || d
 const web = `http://${env('API_HOST', '127.0.0.1')}:${env('API_PUERTO', '8090')}`
@@ -49,11 +54,15 @@ console.log(`Link ${identidad.linkId} · código ${identidad.codigo}\n${enlace}\
 
 const fin = new AbortController()
 const grabador = f.grabar ? new Grabador(join(resolve(process.env.INIT_CWD ?? process.cwd(), f.grabar), `link-${Date.now()}.jsonl`)) : undefined
-const agente = new Agente({
+const ventana = puertoVentana ? new Ventana({ vista: () => agente.vista(), perfil: () => agente.perfil }) : null
+const agente: Agente = new Agente({
   identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ritmoS, aviso,
   mqtt: env('MQTT_URL', `mqtt://${env('MQTT_HOST', '127.0.0.1')}:${env('MQTT_PUERTO', '1883')}`),
   ...(f.puerto && { destino: f.puerto }), ...(grabador && { grabador }), ...(f.compartido && { compartido: true }),
+  ...(ventana && { alCambiar: () => ventana.cambio(), mirar: (t) => ventana.trama(t) }),
 })
+// Mirar es un extra: si el puerto está ocupado, se lee igual.
+await ventana?.abrir(puertoVentana).then((n) => aviso(`Se puede mirar en http://127.0.0.1:${n}`), (e: Error) => aviso(`Sin ventana: ${e.message}`))
 
 /** El alta va en paralelo: leer el inversor no espera al servidor. */
 async function alta() {
@@ -74,7 +83,7 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => {
   if (saliendo) process.exit(130)
   saliendo = true
   fin.abort()
-  void agente.parar().finally(() => { grabador?.cerrar(); process.exit(0) })
+  void Promise.all([agente.parar(), ventana?.cerrar()]).finally(() => { grabador?.cerrar(); process.exit(0) })
 })
 agente.arrancar()
 await alta()

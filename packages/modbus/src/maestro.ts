@@ -102,6 +102,11 @@ export class Maestro {
     }
   }
 
+  /** Enseñar lo que pasa no puede estropear la lectura. */
+  #ver(c: Consulta, sentido: 'rx' | 'tx', t: Uint8Array, nota: string | null = null) {
+    try { this.transporte.mirar?.({ ts: new Date().toISOString(), sentido, hex: hex(t), funcion: c.funcion, direccion: c.direccion, cantidad: c.cantidad, baudios: this.transporte.ajustes?.baudios ?? null, nota }) } catch { /* quien mira tiene su propio problema */ }
+  }
+
   #dormir(ms: number) { return this.transporte.instantaneo || ms <= 0 ? Promise.resolve() : dormir(ms) }
 
   /** Espera a que el bus lleve `ms` callado, con un tope por si alguien no se calla nunca. */
@@ -139,6 +144,7 @@ export class Maestro {
       if (e instanceof EscrituraBloqueada || (this.transporte.abierto && !(e as NodeJS.ErrnoException).code)) throw e
       throw new ErrorModbus('cerrado', 'El puerto se cerró al preguntar')
     }
+    this.#ver(c, 'rx', trama)
     const baudios = this.transporte.ajustes?.baudios ?? 9600
     // Lo que tardan pregunta y respuesta en recorrer el cable no cuenta como espera del equipo.
     const viajeMs = this.transporte.instantaneo ? 0 : ((trama.length * 2 + c.cantidad * 2 + 20) * 11_000) / baudios
@@ -147,6 +153,7 @@ export class Maestro {
     let limite = tope
     for (;;) {
       const r = buscarRespuesta(this.#recibido, p)
+      if (r) this.#ver(c, 'tx', this.#recibido.subarray(r.inicio, r.fin), r.tipo === 'excepcion' ? textoExcepcion(r.codigo) : null)
       if (r?.tipo === 'datos') return r.palabras
       if (r) throw new ErrorModbus('excepcion', textoExcepcion(r.codigo), r.codigo)
       if (!this.transporte.abierto) throw new ErrorModbus('cerrado', 'El puerto se cerró esperando la respuesta')
@@ -158,10 +165,12 @@ export class Maestro {
     }
     this.#pendiente = c
     const b = this.#recibido
-    if (!b.length) throw new ErrorModbus('silencio', 'Sin respuesta')
     const h = hex(b)
-    if (h.replaceAll(hex(trama), '') === '') throw new ErrorModbus('eco', 'Solo volvió el eco de la pregunta', undefined, h)
-    throw new ErrorModbus('ruido', `Llegaron ${b.length} bytes que no forman una respuesta válida`, undefined, h)
+    const e = !b.length ? new ErrorModbus('silencio', 'Sin respuesta')
+      : h.replaceAll(hex(trama), '') === '' ? new ErrorModbus('eco', 'Solo volvió el eco de la pregunta', undefined, h)
+      : new ErrorModbus('ruido', `Llegaron ${b.length} bytes que no forman una respuesta válida`, undefined, h)
+    this.#ver(c, 'tx', b, e.message)
+    throw e
   }
 
   #esperarBytes(ms: number): Promise<void> {
