@@ -76,7 +76,7 @@ describe('I8: de noche el inversor de inyección descansa', () => {
     expect(await delLink(inyeccion)).toEqual([])
     expect(await equipos(inyeccion)).not.toBe(60)
     const [s] = (await e.ok<Api.SistemaResumen[]>('GET', '/sistemas', { token: await e.entrar('administrador') })).filter((x) => x.id === inyeccion)
-    expect(s!.situacion).toMatchObject({ tono: 'sin_datos', casa: 'sin_dato' })
+    expect(s!.situacion).toMatchObject({ tono: 'descanso', casa: 'sin_dato' })
     expect(s!.situacion.frase).toContain('noche')
     await l.cerrar()
   })

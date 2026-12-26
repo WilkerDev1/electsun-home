@@ -525,6 +525,7 @@
                             "type": "string",
                             "enum": [
                               "bien",
+                              "descanso",
                               "aviso",
                               "urgente",
                               "sin_datos"
@@ -1148,6 +1149,7 @@
                               "type": "string",
                               "enum": [
                                 "bien",
+                                "descanso",
                                 "aviso",
                                 "urgente",
                                 "sin_datos"
@@ -2216,6 +2218,7 @@
                           "type": "string",
                           "enum": [
                             "bien",
+                            "descanso",
                             "aviso",
                             "urgente",
                             "sin_datos"
@@ -2897,6 +2900,7 @@
                           "type": "string",
                           "enum": [
                             "bien",
+                            "descanso",
                             "aviso",
                             "urgente",
                             "sin_datos"
@@ -3260,6 +3264,7 @@
                           "type": "string",
                           "enum": [
                             "bien",
+                            "descanso",
                             "aviso",
                             "urgente",
                             "sin_datos"
@@ -3821,6 +3826,7 @@
                                     "type": "string",
                                     "enum": [
                                       "bien",
+                                      "descanso",
                                       "aviso",
                                       "urgente",
                                       "sin_datos"
@@ -13535,6 +13541,7 @@
                           "type": "string",
                           "enum": [
                             "bien",
+                            "descanso",
                             "aviso",
                             "urgente",
                             "sin_datos"

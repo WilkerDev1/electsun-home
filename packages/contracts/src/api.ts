@@ -87,7 +87,8 @@ export const Situacion = z.strictObject({
   frase: z.string(),
   /** Lo mismo para el técnico y el administrador, sin tutear al cliente: «El sol cubre la casa y carga la batería». */
   fraseCampo: z.string(),
-  tono: z.enum(['bien', 'aviso', 'urgente', 'sin_datos']),
+  /** `descanso`: el inversor duerme sin sol. Es lo normal de cada noche, ni aviso ni falta de datos. */
+  tono: z.enum(['bien', 'descanso', 'aviso', 'urgente', 'sin_datos']),
   calle: z.enum(['con_luz', 'sin_luz', 'sin_dato', 'no_tiene']),
   /** Si la casa tiene energía. En un apagón sin batería está apagada: ni «0 W» ni luces encendidas. */
   casa: z.enum(['encendida', 'apagada', 'sin_dato']),

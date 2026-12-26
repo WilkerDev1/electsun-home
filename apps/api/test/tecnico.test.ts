@@ -50,7 +50,7 @@ describe('dos voces', () => {
     const sistema = await detalle(s.id)
     expect(sistema.situacion).toMatchObject({ frase: 'Se fue la luz. Tu fábrica está sin energía', fraseCampo: 'Se fue la luz. La fábrica está sin energía' })
     const [alerta] = await e.ok<Api.Alerta[]>('GET', `/sistemas/${s.id}/alertas?activas=true`, { token: tecnico })
-    expect(alerta!.detalle).toMatch(/^Tu fábrica está sin energía/)
+    expect(alerta!.detalle).toBe('La fábrica está sin energía hasta que vuelva.')
 
     // Donde el contrato trae una sola frase, va la de quien pregunta.
     expect((await e.ok<Api.Salud>('GET', `/sistemas/${s.id}/salud`, { token: tecnico })).resumen).toBe(sistema.situacion.fraseCampo)

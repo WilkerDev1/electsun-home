@@ -16,7 +16,7 @@ export interface Momento { s: Api.Situacion; zona: string; momento: Date; escena
 /** Lo que ve cada rol: el cliente nunca recibe el texto del fabricante. */
 export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
   // Se escribe al leerla, también la pasada: el edificio se puede cambiar después.
-  const t = textoAlerta(a, ahora.escena, a.hasta ? undefined : ahora) ?? a
+  const t = textoAlerta(a, ahora.escena, a.hasta ? undefined : ahora, rol !== 'cliente') ?? a
   const hoy = diaLocal(a.desde, ahora.zona) === diaLocal(ahora.momento, ahora.zona)
   const veces = a.veces > 1 ? ` ${a.veces} veces${hoy ? ' hoy' : ''}` : ''
   return {

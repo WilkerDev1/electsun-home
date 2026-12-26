@@ -50,7 +50,7 @@ const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion
   ['datos de hace rato', { v: sobra, hace: 40 }, 'Sin datos desde las 11:20 am', 'sin_datos', { casa: 'sin_dato', fuentes: [] }],
   ['datos de anoche', { v: sobra, hace: 15 * 60 }, 'Sin datos desde ayer a las 9:00 pm', 'sin_datos'],
   ['datos de hace días', { v: sobra, hace: 3 * 1440 }, 'Sin datos desde el 23 dic', 'sin_datos'],
-  ['inversor dormido de noche', { tipo: 'inyeccion', hora: '21:00', v: sobra, hace: 180, dormido: true }, 'Es de noche. El inversor descansa', 'sin_datos', { casa: 'sin_dato' }],
+  ['inversor dormido de noche', { tipo: 'inyeccion', hora: '21:00', v: sobra, hace: 180, dormido: true }, 'Es de noche. El inversor descansa', 'descanso', { casa: 'sin_dato' }],
   // Apagón sin batería.
   ['apagón de día sin batería', { tipo: 'inyeccion', v: { ...sinLuz, 'pv.potencia': 0 }, alertas: [apagon] }, 'Se fue la luz. Tu casa está sin energía', 'aviso', { casa: 'apagada', fuentes: [], autonomiaMin: null }],
   ['apagón de noche sin batería', { tipo: 'inyeccion', hora: '21:00', v: sinLuz }, 'Se fue la luz. Tu casa está sin energía', 'aviso', { casa: 'apagada' }],
@@ -130,6 +130,16 @@ describe('situación', () => {
     const nave = de({ tipo: 'inyeccion', escena: 'fabrica', v: sinLuz })
     expect(textoAlerta(apagon, 'fabrica', { s: nave, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '12:00') })!.detalle)
       .toBe('Tu fábrica está sin energía hasta que vuelva. No tienes que hacer nada.')
+  })
+
+  it('una falla dice si hay luz y que no se toque; al técnico, solo los hechos', () => {
+    const falla = alerta('falla_equipo', 'critica'), momento = local('2026-12-26', '12:00'), zona = 'America/Santo_Domingo'
+    const con = { s: de({ v: sobra, alertas: [falla] }), zona, momento }, sin = { s: de({ tipo: 'inyeccion', v: sinLuz, alertas: [falla] }), zona, momento }
+    expect(textoAlerta(falla, 'casa', con)!.detalle).toBe('Tu casa sigue con energía. No lo toques: escríbenos y lo revisamos.')
+    expect(textoAlerta(falla, 'comercio', sin)!.detalle).toBe('Tu negocio está sin energía. No lo toques: escríbenos y lo revisamos.')
+    expect(textoAlerta(falla, 'casa', con, true)!.detalle).toBe('La casa sigue con energía.')
+    // Ya terminada, no se habla de ahora.
+    expect(textoAlerta(falla, 'casa')!.detalle).toBe('Si vuelve a pasar, escríbenos.')
   })
 
   it('el aviso de internet nombra el sitio, con «del» donde toca', () => {

@@ -17,7 +17,7 @@ describe.skipIf(!hay)('emulador → Link → API, de noche', () => {
     await puestas.get('casa-inyeccion')!.link.publicar('estado', { enLinea: true, inversorDormido: true })
     e.reloj.t += 15 * 60_000
     await e.vigilar()
-    expect((await resumen('casa-inyeccion')).situacion).toMatchObject({ frase: 'Es de noche. El inversor descansa', tono: 'sin_datos' })
+    expect((await resumen('casa-inyeccion')).situacion).toMatchObject({ frase: 'Es de noche. El inversor descansa', tono: 'descanso' })
     expect(await avisos('casa-inyeccion')).toEqual([])
   }, 60_000)
 })
