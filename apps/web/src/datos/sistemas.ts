@@ -4,6 +4,7 @@ import { serieHoy, viva as deLista } from '../fuentes/real/adaptar/flota.ts'
 import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeEntrada, textoPanelesDe, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
 import { deTs, diaDe, fechaDe, medianoche, msDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, hora, leer, vivas } from '../fuentes/real/tienda.ts'
+import type { Tramo } from './dicho.ts'
 import { en, ETA, horaDe, N, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
@@ -12,7 +13,7 @@ export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | '
 export interface Sistema {
   id: string; nombre: string; sector: string; escena: EscenaId; tipo: Tipo; planta: Planta; tarifa: number; costo: number; ahorrado: number
   salud: { total: number; partes: { id: string; nombre: string; valor: number }[] }; ciclos: number; soh: number
-  equipos: Equipo[]; apagones: Apagon[]; visita: { dia: number; mes: string; semana: string; hora: number; tecnico: string }; contrato: { nombre: string; vence: string; queda: number }
+  equipos: Equipo[]; apagones: Apagon[]; visita: { dia: number; mes: string; semana: string; dicho?: Tramo; hora: number; tecnico: string }; contrato: { nombre: string; vence: string; queda: number }
   desde?: number; calor?: number; flojo?: number
   /** Lo que mide el inversor por separado: una fila por entrada, no por string. */
   entradas?: Entrada[]

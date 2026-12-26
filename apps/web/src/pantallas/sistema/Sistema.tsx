@@ -7,6 +7,7 @@ import { casoDe, partesDe } from '../../datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, NOMBRE_ESTADO, sistemaDe, type Item } from '../../datos/flota.ts'
 import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
 import { cosaDe, cuando, huecosPara, tecnico, visitaAbierta, type Hueco, type Negocio } from '../../datos/negocio.ts'
+import { enPalabras } from '../../datos/dicho.ts'
 import { Diagrama, LENTES, type Lente, type Mando, type Marca } from '../../diagrama/Diagrama'
 import { Tiempo } from '../../diagrama/Tiempo'
 import { guardarImagen } from '../../diagrama/Unifilar'
@@ -37,7 +38,7 @@ export const irASeccion = (id: string) => document.getElementById(`sec-${id}`)?.
 /** La próxima visita de este sistema: la de la agenda; si no hay, el mantenimiento que le toca con quien lleva su provincia. `nueva`: se puso desde aquí. */
 export function visitaDe(x: Item, S: Negocio, ahora: number) {
   const v = visitaAbierta(S, x.id, ahora)
-  return v ? { id: v.id, cuando: `${cuando(v.dia)}, ${reloj(v.hora)}`, quien: tecnico(v.tecnico).nombre, tipo: v.tipo as string, nueva: esNueva(v) } : { id: null, cuando: fechaA(x.proxima), quien: encargadoDe(x), tipo: 'Preventiva', nueva: false }
+  return v ? { id: v.id, cuando: `${cuando(v.dia)}${v.dicho ? `, ${enPalabras(v.dicho)}` : ''}`, quien: tecnico(v.tecnico).nombre, tipo: v.tipo as string, nueva: esNueva(v) } : { id: null, cuando: fechaA(x.proxima), quien: encargadoDe(x), tipo: 'Preventiva', nueva: false }
 }
 export interface Acciones { visita: ReturnType<typeof visitaDe>; agendar: (g: Hueco) => void; averiado: boolean; averiar: (v: boolean) => void; llamar: () => void; escanear: () => void; barrido: number }
 export function useFicha(x: Item) {
@@ -58,8 +59,8 @@ export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto:
 export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; agendar: Acciones['agendar'] }) {
   const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), q = cosaDe(S, x.id)!, H = useMemo(() => huecosPara(S.visitas, x.id, q.dura, ahora, 3, undefined, admin ? undefined : yoId()), [S.visitas, x.id, q.dura, ahora, admin]), abre = (de?: string) => { cerrar(); admin ? ir({ id: 'agenda', de }) : avisar('La agenda completa llega en la próxima entrega') }
   return <div className="agendar"><b className="subtitulo">{x.estado === 'bien' ? 'Visita preventiva' : 'Visita correctiva'}</b>
-    {v && <button type="button" className="ad-ya-va" onClick={() => abre(v.id)}><Avatar id={v.tecnico} t={40} /><span className="crece"><b>Ya tiene visita</b><small className="tinta2">{cuando(v.dia)}, {reloj(v.hora)}, {tecnico(v.tecnico).nombre}</small></span><Icono n="derecha" t={20} /></button>}
-    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, {reloj(g.hora)}</b><small>{admin ? `${tecnico(g.tecnico).nombre}, ` : ''}{g.km === null ? '' : `≈ ${g.km} km`}</small></span><Icono n="mas" t={20} /></button>)}</div>
+    {v && <button type="button" className="ad-ya-va" onClick={() => abre(v.id)}><Avatar id={v.tecnico} t={40} /><span className="crece"><b>Ya tiene visita</b><small className="tinta2">{cuando(v.dia)}{v.dicho ? `, ${enPalabras(v.dicho)}` : ''}, {tecnico(v.tecnico).nombre}</small></span><Icono n="derecha" t={20} /></button>}
+    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, ≈ {reloj(g.hora)}</b><small>{admin ? `${tecnico(g.tecnico).nombre}, ` : ''}{g.km === null ? '' : `≈ ${g.km} km`}</small></span><Icono n="mas" t={20} /></button>)}</div>
     <button type="button" className="bt chico tono" onClick={() => abre(x.id)}><Icono n="calendario" t={18} />Otra fecha</button></div>
 }
 export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {

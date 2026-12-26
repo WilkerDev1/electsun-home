@@ -30,17 +30,17 @@ const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'a
 /** La cuenta se abre encima de lo que haya: la pinta `entrada/Cuenta`. */
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas'], admin: ['sistemas', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
 export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) } else irA(c.avisar, id, nombre) }
-/** El menú de un papel con sus cuentas al día: las de la oficina bajan solas al resolver algo. */
-export function useMenu(papel: Papel) { const o = useCuentas() as Record<string, number>, n = papel === 'admin' ? { ...cuentasMenu(papel), ...o } : cuentasMenu(papel); return NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
+/** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
+export function useMenu(papel: Papel) { const n = useCuentas(papel); return NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
 
 export function Capa({ abierta, cerrar, lado, nombre, children, clase = '' }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string }) {
   const ref = useRef<HTMLDivElement>(null), tira = useDragControls(), fuera = lado === 'izq' ? { x: '-104%' } : lado === 'der' ? { x: '104%' } : { y: '104%' }, eje = lado === 'abajo' ? 'y' : 'x', q = quieto(), cierra = useRef(cerrar); cierra.current = cerrar
   useEffect(() => {
     if (!abierta) return
-    const antes = document.activeElement as HTMLElement | null, tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
+    const antes = document.activeElement as HTMLElement | null, tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
     document.addEventListener('keydown', tecla, true); document.documentElement.style.overflow = 'hidden'; requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
     return () => { document.removeEventListener('keydown', tecla, true); document.documentElement.style.overflow = ''; antes?.focus?.({ preventScroll: true }) }
   }, [abierta]) // solo al abrir y al cerrar: si dependiera de `cerrar`, cada redibujo le quitaría el foco a lo que se está usando

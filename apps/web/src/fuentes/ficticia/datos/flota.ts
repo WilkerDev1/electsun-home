@@ -1,5 +1,6 @@
 import { azar, balance, claridad, dia, en, N, num, pos, suma, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 import { equipos, HOY, SISTEMAS, stringsDe, type Estado, type Sistema } from './sistemas.ts'
+import type { Tramo } from './dicho.ts'
 
 export type EstadoFlota = 'bien' | 'aviso' | 'falla' | 'sinluz' | 'sindatos'
 export interface Item {
@@ -102,16 +103,16 @@ export function totalFlota(ahora: number) {
 export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }
 
 // ── Jornada del técnico ──
-export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number; lleva: { id: string; nombre: string; n: number }[] }
+export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number; lleva: { id: string; nombre: string; n: number }[]; /** Del día calculado (`jornada.ts`): cuál visita es, si la hora está marcada o estimada y cómo va. */ id?: string; real?: boolean; estado?: 'hecha' | 'camino' | 'sitio' | 'falta' | 'no'; tarde?: number; dicho?: Tramo | null }
 export const JORNADA: Parada[] = [
-  { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] },
-  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
+  { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] },
+  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
   { item: FLOTA[3]!, hora: 16, dura: 1, tipo: 'Correctiva', km: 0, lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'cepillo', nombre: 'Lavado', n: 1 }] },
 ]
 export const MANANA: Parada[] = [
-  { item: FLOTA[30]!, hora: 8.5, dura: 1.5, tipo: 'Correctiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 4 }] },
-  { item: FLOTA[5]!, hora: 11, dura: 2, tipo: 'Preventiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }] },
-  { item: FLOTA[31]!, hora: 14.5, dura: 1.5, tipo: 'Preventiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }] },
+  { item: FLOTA[30]!, hora: 8.5, dura: 1.5, tipo: 'Correctiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }] },
+  { item: FLOTA[5]!, hora: 11, dura: 2, tipo: 'Preventiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }] },
+  { item: FLOTA[31]!, hora: 14.5, dura: 1.5, tipo: 'Preventiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }] },
 ]
 /** Sin servicio de rutas: línea recta por 1,3, siempre con «≈» y sin minutos. Se cuenta desde la parada anterior; la primera, desde el taller. */
 const TALLER = { lat: 18.486, lon: -69.931 }, FACTOR = 1.3
@@ -120,7 +121,8 @@ for (const L of [JORNADA, MANANA]) L.forEach((p, i) => { p.km = kmEntre(i ? L[i 
 /** Abre el mapa del teléfono; en escritorio, el de la web. En nativo: `geo:` en Android y `maps:` en iOS. */
 export const comoLlegar = (x: Item) => `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}`
 /** La visita que toca: la que está en curso, la siguiente de hoy o la primera de mañana. */
-export function agendaDe(ahora: number) {
+export function agendaDe(ahora: number): { lista: Parada[]; k: number; p: Parada; manana: boolean; enCurso: boolean; faltan: number } {
+  const D = enlace.jornada?.(ahora); if (D) return D
   const i = JORNADA.findIndex((p) => ahora < p.hora + p.dura), manana = i < 0, lista = manana ? MANANA : JORNADA, k = manana ? 0 : i, p = lista[k]!
   return { lista, k, p, manana, enCurso: !manana && ahora >= p.hora, faltan: p.hora + (manana ? 24 : 0) - ahora }
 }
@@ -168,4 +170,4 @@ export { claridad, num, pos, balance }
 /** Días que faltan para la próxima visita: la de la agenda manda sobre el mantenimiento que toca. */
 export const proximaDe = (x: Item) => enlace.proxima?.(x) ?? (JORNADA.some((p) => p.item.id === x.id) ? 0 : MANANA.some((p) => p.item.id === x.id) ? 1 : x.proxima)
 /** La agenda de la oficina se conecta aquí al cargar (`negocio.ts`), para que la próxima visita sea la misma en todas partes. */
-export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null } = { proxima: null, tipo: null, hecha: null }
+export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null; /** El día con lo que ya marcó el técnico. */ jornada?: ((ahora: number) => ReturnType<typeof agendaDe>) | null } = { proxima: null, tipo: null, hecha: null, jornada: null }

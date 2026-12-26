@@ -6,6 +6,7 @@
 import { azar, dia } from './modelo.ts'
 import { diaFlota, enlace, FLOTA, JORNADA, kmEntre, MANANA, rindeHasta, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { HOY, nubesDia } from './sistemas.ts'
+import { alrededor, enPunto, MANANA as PORLAMANANA, TARDE, type Tramo } from './dicho.ts'
 
 // ── Fechas ──
 const FECHA = (d: number) => new Date(Date.UTC(2027, 0, 12 + d)), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -31,7 +32,7 @@ export const itemDe = (id: string) => FLOTA.find((x) => x.id === id)!
 // ── Visitas ──
 export type TipoVisita = 'Preventiva' | 'Correctiva' | 'Puesta en marcha'
 export type EstadoVisita = 'programada' | 'en_curso' | 'cerrada' | 'cancelada'
-export interface Visita { id: string; sistema: string; tecnico: string; dia: number; hora: number; dura: number; tipo: TipoVisita; motivo: string; /** El cliente aún no ha dicho que sí. */ porConfirmar?: boolean; cancelada?: string; lleva?: Parada['lleva'] }
+export interface Visita { id: string; sistema: string; tecnico: string; dia: number; hora: number; dura: number; tipo: TipoVisita; motivo: string; /** Lo que se le dijo al cliente además del día. Sin nada, que es lo normal: solo el día. */ dicho?: Tramo; /** El cliente aún no ha dicho que sí. */ porConfirmar?: boolean; cancelada?: string; lleva?: Parada['lleva'] }
 export const ABRE = 8, CIERRA = 18, SEMANA_H = 44
 const P: TipoVisita = 'Preventiva', C: TipoVisita = 'Correctiva', M: TipoVisita = 'Puesta en marcha', MANT = 'Mantenimiento periódico'
 const V: [tec: string, dia: number, hora: number, dura: number, sistema: number, tipo: TipoVisita, motivo: string, porConfirmar?: 1][] = [
@@ -42,7 +43,9 @@ const V: [tec: string, dia: number, hora: number, dura: number, sistema: number,
   ['t3', 6, 10, 2, 16, P, MANT], ['t2', 7, 9, 2, 12, C, 'Cambiar un ventilador del inversor'], ['t1', 8, 10, 1.5, 35, C, 'Revisar el breaker de la batería'], ['t4', 9, 11, 1.5, 22, C, 'Ajustar la estructura'],
 ]
 const deParada = (p: Parada, d: number, i: number): Visita => ({ id: `j${d}${i}`, sistema: p.item.id, tecnico: 't1', dia: d, hora: p.hora, dura: p.dura, tipo: p.tipo, motivo: p.item.asunto ?? MANT, lleva: p.lleva })
-const VISITAS: Visita[] = [...JORNADA.map((p, i) => deParada(p, 0, i)), ...MANANA.map((p, i) => deParada(p, 1, i)), ...V.map(([tecnico, dia, hora, dura, s, tipo, motivo, c], i) => ({ id: `v${i}`, sistema: `s${s}`, tecnico, dia, hora, dura, tipo, motivo, porConfirmar: !!c || undefined }))]
+/** A casi todos se les dice solo el día. Estos pidieron algo más. */
+const DICHO: Record<string, Tramo> = { j01: enPunto(13), j02: alrededor(16), j11: PORLAMANANA, v3: TARDE, v8: alrededor(10.5), v14: alrededor(14), v28: PORLAMANANA }
+const VISITAS: Visita[] = [...JORNADA.map((p, i) => deParada(p, 0, i)), ...MANANA.map((p, i) => deParada(p, 1, i)), ...V.map(([tecnico, dia, hora, dura, s, tipo, motivo, c], i) => ({ id: `v${i}`, sistema: `s${s}`, tecnico, dia, hora, dura, tipo, motivo, porConfirmar: !!c || undefined }))].map((v) => (DICHO[v.id] ? { ...v, dicho: DICHO[v.id] } : v))
 export const estadoVisita = (v: Visita, ahora: number): EstadoVisita => (v.cancelada ? 'cancelada' : v.dia < 0 || (v.dia === 0 && v.hora + v.dura <= ahora) ? 'cerrada' : v.dia === 0 && v.hora <= ahora ? 'en_curso' : 'programada')
 export const activas = (L: Visita[]) => L.filter((v) => !v.cancelada)
 export const deTecnico = (L: Visita[], t: string, d: number) => activas(L).filter((v) => v.tecnico === t && v.dia === d).sort((a, b) => a.hora - b.hora)
@@ -139,6 +142,13 @@ export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.h
 /** Lo facturado y lo cobrado de cada uno de los últimos 12 meses. `cobrado` va por el mes en que entró el dinero; `pendiente`, por el mes de la factura. */
 export function mesesDinero(F: Factura[]) { return Array.from({ length: 12 }, (_, i) => { const k = 11 - i, suyas = F.filter((f) => mesesAtras(f.emitida) === k); return { k, mes: NOMBRE_MES(k), facturado: suyas.reduce((a, f) => a + f.total, 0), cobrado: F.filter((f) => f.pagada !== null && mesesAtras(f.pagada) === k).reduce((a, f) => a + f.total, 0), pendiente: suyas.filter((f) => f.pagada === null).reduce((a, f) => a + f.total, 0) } }) }
 export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null)
+/** Lo que pide hacer algo hoy. Es lo único que cuenta el menú, y en cada pantalla va primero y aparte: el número de fuera es el de dentro. */
+export const pideHoy = {
+  solicitud: (q: Solicitud) => q.estado === 'enviada',
+  cotizacion: (c: Cotizacion) => c.estado === 'borrador' || (c.estado === 'enviada' && c.vence <= 5),
+  factura: (f: Factura) => f.pagada === null && -f.emitida > 30,
+  contrato: (c: Contrato) => c.vence <= 30,
+}
 export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total, 0)
 
 // ── Rendimiento de la flota ──
@@ -152,6 +162,8 @@ export function rindeDe(x: Item, ahora: number): (number | null)[] {
   }
   return [...r, vivoDe(x, ahora).rinde]
 }
+/** Media de los últimos siete días: el número que se enseña y el que ordena. Con menos de tres días de lecturas no hay media. */
+export const mediaRinde = (r: (number | null)[]) => { const n = r.slice(-7).filter((v): v is number => v !== null); return n.length > 2 ? n.reduce((a, b) => a + b, 0) / n.length : null }
 /** Sin polvo ni sombra, ¿cuánto habría dado hoy de más? kWh perdidos contra lo esperado, solo donde rinde menos de 95 %. */
 export const perdidoHoy = (x: Item, ahora: number) => { const v = vivoDe(x, ahora); return v.rinde !== null && v.hoy !== null && v.rinde < 0.95 ? v.hoy / v.rinde - v.hoy : 0 }
 
@@ -161,7 +173,7 @@ export const inicial = (): Negocio => ({ visitas: VISITAS, solicitudes: SOLICITU
 let E = inicial(); const oyen = new Set<() => void>()
 export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
-const LLEVA: Parada['lleva'] = [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }]
+const LLEVA: Parada['lleva'] = [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }]
 /** La jornada que ve el técnico sale de aquí: si la oficina le mueve una visita, su inicio cambia. */
 function reparte() { for (const [L, d] of [[JORNADA, 0], [MANANA, 1]] as const) { const N = deTecnico(E.visitas, 't1', d); if (N.length) L.splice(0, L.length, ...N.map((v) => ({ item: itemDe(v.sistema), hora: v.hora, dura: v.dura, tipo: v.tipo, km: kmHasta(E.visitas, v).km, lleva: v.lleva ?? LLEVA }))) } }
 const primeraDe = (x: Item) => activas(E.visitas).filter((q) => q.sistema === x.id && q.dia >= 0).sort((a, b) => a.dia - b.dia)[0]
@@ -177,7 +189,7 @@ let n = 0
 export function mover(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
   const v = E.visitas.find((q) => q.id === id); if (!v || estadoVisita(v, ahora) !== 'programada') return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, v.dura, ahora, id); if (h === null || (h === v.hora && a.dia === v.dia && a.tecnico === v.tecnico)) return null
-  return { hora: h, deshacer: cambia({ visitas: en(E.visitas, id, { tecnico: a.tecnico, dia: a.dia, hora: h, porConfirmar: a.dia !== v.dia || Math.abs(h - v.hora) > 0.01 ? true : v.porConfirmar }) }) }
+  return { hora: h, deshacer: cambia({ visitas: en(E.visitas, id, { tecnico: a.tecnico, dia: a.dia, hora: h, dicho: a.dia === v.dia ? v.dicho : undefined, porConfirmar: a.dia !== v.dia || Math.abs(h - v.hora) > 0.01 ? true : v.porConfirmar }) }) }
 }
 export function cancelar(id: string, motivo: string, ahora: number) { const v = E.visitas.find((q) => q.id === id); return !v || motivo.trim().length < 3 || estadoVisita(v, ahora) !== 'programada' ? null : cambia({ visitas: en(E.visitas, id, { cancelada: motivo.trim() }) }) }
 export const confirmar = (id: string) => cambia({ visitas: en(E.visitas, id, { porConfirmar: undefined }) })

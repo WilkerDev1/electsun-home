@@ -19,7 +19,12 @@ o no sale.
 Queda sin sitio donde hacerlo **anotar o confirmar la red** (`PUT /sistemas/:id` con `red`): falta dibujarlo. Mientras, una red propuesta se
 enseña como «Sin confirmar» y no sirve para decir si la tensión está bien.
 
+**De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer) y las visitas sin día, que
+no se cuentan como puestas. Queda por conectar `miAgenda` y los hechos del técnico (con el modo visita) y la semana de la oficina, cuando llegue su diseño.
+
 ## Lo que falta en la API para el administrador (entrega 09)
+
+**La 09 ya está en `main`, pero estas pantallas aún no la usan.** Es lo siguiente. La tabla se queda hasta entonces.
 
 Mirado contra la entrega 08 en marcha, con la sesión de `admin@`. Va por orden: sin las cuatro primeras no se puede dar por buena una pantalla
 que el dueño ya aprobó. Fechas y formas, como en el resto del contrato; todo lo nuevo, solo para el administrador si no se dice otra cosa.
@@ -164,4 +169,5 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **La prisa de las gotas** (`Corriente.tsx`) cambia sin reiniciarlas. Falta en el prototipo.
 - **La etiqueta del inversor** es el modo que dice el equipo («Prioridad a la batería»); si no lo dice, no hay etiqueta. Si es larga va en dos líneas.
 - **Dos modelos de panel** son dos tarjetas en «Equipos», y cada una lleva a su string.
+- **Mover una visita** no dice que se pierde la confirmación del cliente. El servidor la quita al cambiar el día.
 - **WeCo XTS:** aviso y falla encienden la misma luz roja. Hoy se distinguen por el texto; si se anima, los ritmos están en `equipos.json`.

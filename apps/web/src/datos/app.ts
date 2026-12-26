@@ -9,7 +9,7 @@ import { caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } fr
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
-import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
+import { zonaDe, calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { duracion, irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
 import { abre, fijo, iniciales, lee, llego, lunes, PUEDE, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, textoPaneles, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
@@ -32,9 +32,9 @@ const DE: Record<Papel, string> = { cliente: 'Cliente', tecnico: 'Técnico', adm
 export const cuentaDe = (papel: Papel) => { const u = quien.yo; return { nombre: u?.nombre ?? '', ini: u ? iniciales(u.nombre) : '', de: DE[papel], correo: u?.correo ?? null } }
 export const yoId = () => quien.yo?.id ?? ''
 /** Lo que se cuenta en el menú. Cero no se enseña. */
-export function cuentasMenu(papel: Papel): Record<string, number> {
+export function cuentasMenu(papel: Papel, _ahora: number): Record<string, number> {
   const f = DATOS; if (papel === 'cliente' || !f) return { visitas: 0, cotizaciones: 0 }
-  return { sistemas: f.sistemas.length, agenda: f.agenda.filter((v) => papel === 'admin' || v.tecnicoId === yoId()).length, alertas: new Set(f.alertas.map((a) => a.sistemaId)).size, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 90).length }
+  return { agenda: f.agenda.filter((v) => v.tecnicoId === yoId() && v.dia !== null && deTs(v.programada, zonaDe(v.sistemaId)).dia === hora.dia).length, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 30).length }
 }
 /** Alertas abiertas. La API no lleva la cuenta de las leídas. */
 const sinLeer = () => (DATOS?.alertas ?? []).filter((a) => a.alerta.gravedad !== 'info' && a.leido !== true)

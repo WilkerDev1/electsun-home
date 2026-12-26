@@ -6,6 +6,7 @@
 import type { Api } from '@electsun/contratos'
 import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts'
 import { corta, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import type { Tramo } from './dicho.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, vivoDe, zonaDe, type Item, type Parada } from './flota.ts'
@@ -36,7 +37,7 @@ export const itemDe = (id: string): Item => itemPor(id) ?? { ...SIN_ITEM, id }
 // ── Visitas ──
 export type TipoVisita = 'Preventiva' | 'Correctiva' | 'Puesta en marcha'
 export type EstadoVisita = 'programada' | 'en_curso' | 'cerrada' | 'cancelada'
-export interface Visita { id: string; sistema: string; tecnico: string; dia: number; hora: number; dura: number; tipo: TipoVisita; estado?: EstadoVisita; motivo: string; /** El cliente aún no ha dicho que sí. */ porConfirmar?: boolean; cancelada?: string; /** La puso quien está dentro, desde esta pantalla. */ nueva?: boolean; lleva?: Parada['lleva'] }
+export interface Visita { id: string; sistema: string; tecnico: string; dia: number; hora: number; dura: number; tipo: TipoVisita; estado?: EstadoVisita; motivo: string; /** Lo que se le dijo al cliente además del día. Sin nada, que es lo normal: solo el día. */ dicho?: Tramo; /** El cliente aún no ha dicho que sí. */ porConfirmar?: boolean; cancelada?: string; /** La puso quien está dentro, desde esta pantalla. */ nueva?: boolean; lleva?: Parada['lleva'] }
 export const ABRE = 8, CIERRA = 18, SEMANA_H = 44
 const P: TipoVisita = 'Preventiva', C: TipoVisita = 'Correctiva', MANT = 'Mantenimiento periódico'
 /** Lo que supone el servidor si nadie dijo cuánto dura. */
@@ -103,6 +104,13 @@ export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.h
 /** Lo facturado y lo cobrado de cada uno de los últimos 12 meses. `cobrado` va por el mes en que entró el dinero; `pendiente`, por el mes de la factura. */
 export function mesesDinero(F: Factura[]) { return Array.from({ length: 12 }, (_, i) => { const k = 11 - i, suyas = F.filter((f) => mesesAtras(f.emitida) === k); return { k, mes: NOMBRE_MES(k), facturado: suyas.reduce((a, f) => a + f.total, 0), cobrado: F.filter((f) => f.pagada !== null && mesesAtras(f.pagada) === k).reduce((a, f) => a + f.total, 0), pendiente: suyas.filter((f) => f.pagada === null).reduce((a, f) => a + f.total, 0) } }) }
 export const porCobrar = (F: Factura[]) => F.filter((f) => f.pagada === null)
+/** Lo que pide hacer algo hoy. Es lo único que cuenta el menú, y en cada pantalla va primero y aparte: el número de fuera es el de dentro. */
+export const pideHoy = {
+  solicitud: (q: Solicitud) => q.estado === 'enviada',
+  cotizacion: (c: Cotizacion) => c.estado === 'borrador' || (c.estado === 'enviada' && c.vence <= 5),
+  factura: (f: Factura) => f.pagada === null && -f.emitida > 30,
+  contrato: (c: Contrato) => c.vence <= 30,
+}
 export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total, 0)
 
 // ── Rendimiento de la flota ──
@@ -114,6 +122,8 @@ export function rindeDe(x: Item, _ahora: number): (number | null)[] {
   const falta = new Set(M.filter(({ m, q }) => !q && !falloDe('rendimiento', { id: x.id, consulta: { periodo: 'mes', fecha: `${m}-01` } })).map(({ m }) => m)), P = new Map(M.flatMap(({ q }) => q?.puntos ?? []).map((p) => [p.fecha, p])), r = D.map((d, i) => { if (i === 14) return hoy; if (falta.has(fechaDe(d).slice(0, 7))) return NaN; const p = P.get(fechaDe(d)); return !p || p.kwh === null || !p.esperadoKwh ? null : p.kwh / p.esperadoKwh })
   medido.set(x.id, { clave, r }); return r
 }
+/** Media de los últimos siete días: el número que se enseña y el que ordena. Con menos de tres días de lecturas no hay media. */
+export const mediaRinde = (r: (number | null)[]) => { const n = r.slice(-7).filter((v): v is number => v !== null && !Number.isNaN(v)); return n.length > 2 ? n.reduce((a, b) => a + b, 0) / n.length : null }
 /** Lo de hoy hasta ahora, solo con las medias horas que tienen lectura. A primera hora aún no dice nada. */
 export function rindeHoy(x: Item): number | null {
   const q = DATOS?.sistemas.find((s) => s.id === x.id), D = q?.dia; if (!D || !hayLectura(D)) return null
@@ -139,7 +149,9 @@ export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 /** Las puestas desde aquí, para señalarlas. */
 const puestas = new Set<string>()
-const deApi = (f: Api.Flota): Visita[] => citasDe(visitasDe(f), zonaDe, hora.dia).map((c) => ({ id: c.v.id, sistema: c.v.sistemaId, tecnico: c.v.tecnicoId ?? '', dia: c.dia - hora.dia, hora: c.hora, dura: c.dura ?? DURA, tipo: TIPO[c.v.tipo], motivo: c.v.motivo ?? (c.v.tipo === 'preventiva' ? MANT : TIPO[c.v.tipo]), estado: c.enCurso ? 'en_curso' : c.hecha ? 'cerrada' : 'programada', nueva: puestas.has(c.v.id) || undefined }))
+/** Lo dicho al cliente viene en minutos de ese día. */
+const tramoEn = (t: { desde: number; hasta: number } | null | undefined): Tramo | undefined => (t ? { desde: t.desde / 60, hasta: t.hasta / 60 } : undefined)
+const deApi = (f: Api.Flota): Visita[] => citasDe(visitasDe(f), zonaDe, hora.dia).map((c) => ({ id: c.v.id, sistema: c.v.sistemaId, tecnico: c.v.tecnicoId ?? '', dia: c.dia - hora.dia, hora: c.hora, dura: c.dura ?? DURA, dicho: tramoEn(c.v.dicho), porConfirmar: (c.v.estado === 'programada' && c.v.confirmada === false) || undefined, tipo: TIPO[c.v.tipo], motivo: c.v.motivo ?? (c.v.tipo === 'preventiva' ? MANT : TIPO[c.v.tipo]), estado: c.enCurso ? 'en_curso' : c.hecha ? 'cerrada' : 'programada', nueva: puestas.has(c.v.id) || undefined }))
 let de: unknown[] = []
 const admin = () => quien.yo?.rol === 'administrador', dias = (ts: string, id: string) => deTs(ts, zonaDe(id)).dia - hora.dia, enDia = (d: string) => diaDe(d) - hora.dia
 /** Los sistemas de los que se piden las líneas y los conceptos: los que se han abierto. */
@@ -209,8 +221,11 @@ export function cancelar(id: string, motivo: string, ahora: number): (() => void
   const v = E.visitas.find((q) => q.id === id); if (!v || motivo.trim().length < 3 || estadoVisita(v, ahora) !== 'programada') return null
   manda(mandar('cancelarVisita', { id, entrada: { motivo: motivo.trim() } }), conVisita(id, () => null), () => { caduca('flota'); caduca('fichaSistema', v.sistema) }); return fijo
 }
-/** La API no guarda si el cliente dijo que sí: ninguna visita sale «por confirmar». */
-export const confirmar = (_id: string): (() => void) => fijo
+/** El cliente dijo que sí a ese día. Si luego cambia el día o lo que se le dijo, el servidor quita la confirmación. */
+export function confirmar(id: string): () => void {
+  const pon = (confirmada: boolean) => manda(mandar('detallarVisita', { id, entrada: { confirmada } }), conVisita(id, (v) => ({ ...v, confirmada })), () => caduca('flota'))
+  pon(true); return () => pon(false)
+}
 export function atender(id: string, nota: string): () => void {
   manda(mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} }), cambiar('flota', {}, (F) => ({ ...F, solicitudes: F.solicitudes?.filter((q) => q.solicitud.id !== id) ?? null })), () => { caduca('flota'); caduca('solicitudes') }); return fijo
 }

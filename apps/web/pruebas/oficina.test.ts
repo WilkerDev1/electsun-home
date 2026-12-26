@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
 import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
-import { abre, agendar, alFallar, atender, cancelar, caminoDe, enviar, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { abre, agendar, alFallar, atender, cancelar, caminoDe, confirmar, enviar, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
 import { diaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
@@ -99,3 +99,12 @@ describe('lo que se manda', () => {
   it('enviar una cotización aún no se puede, y no se finge', () => { entra('administrador'); expect(enviar(lee().cotizaciones[0]!.id)).toBeNull(); expect(manda()).toEqual([]) })
 })
 it('la semana empieza el lunes de verdad', () => { entra('administrador'); expect(lunes()).toBe(-5); ponerAhora(Date.parse('2026-12-28T14:00:00Z')); expect(lunes()).toBe(0); ponerAhora(Date.parse('2027-01-03T14:00:00Z')); expect(lunes()).toBe(-6); expect(tecnico('nadie').nombre).toBe('Sin asignar') })
+describe('la agenda decide el día', () => {
+  const con = (e: Record<string, unknown>) => (f: Api.Flota) => ({ ...f, agenda: f.agenda.map((v, i) => (i ? v : { ...v, estado: 'programada' as const, ...e })) }), ID = F0.agenda[0]!.id, v = () => lee().visitas.find((q) => q.id === ID)
+  it('una visita sin día no está en la agenda', () => { entra('administrador', con({ dia: null })); expect(v()).toBeUndefined() })
+  it('dice lo que se le dijo al cliente, y nada si solo se le dio el día', () => { entra('administrador', con({ dicho: { desde: 540, hasta: 660 } })); expect(v()!.dicho).toEqual({ desde: 9, hasta: 11 }); entra('administrador', con({ dicho: null })); expect(v()!.dicho).toBeUndefined() })
+  it('sin confirmar hasta que alguien lo anota, y se deshace', async () => {
+    entra('administrador', con({ confirmada: false })); expect(v()!.porConfirmar).toBe(true); const atras = confirmar(ID); expect(v()!.porConfirmar).toBeUndefined(); await un(); atras(); await un()
+    expect(manda().map((p) => [p.n, p.id, p.entrada])).toEqual([['detallarVisita', ID, { confirmada: true }], ['detallarVisita', ID, { confirmada: false }]])
+  })
+})

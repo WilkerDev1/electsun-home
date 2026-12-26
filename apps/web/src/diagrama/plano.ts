@@ -16,12 +16,10 @@ export function tubo(p: P[], r = 26) {
   for (let i = 1; i < L.length - 1; i++) { const [a, b, c] = [L[i - 1]!, L[i]!, L[i + 1]!], u = Math.hypot(a[0] - b[0], a[1] - b[1]), v = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, u / 2, v / 2); d += `L${(b[0] + ((a[0] - b[0]) / u) * k).toFixed(1)} ${(b[1] + ((a[1] - b[1]) / u) * k).toFixed(1)}Q${b[0].toFixed(1)} ${b[1].toFixed(1)} ${(b[0] + ((c[0] - b[0]) / v) * k).toFixed(1)} ${(b[1] + ((c[1] - b[1]) / v) * k).toFixed(1)}` }
   const z = L.at(-1)!; return d + `L${z[0].toFixed(1)} ${z[1].toFixed(1)}`
 }
-/** Aparta los puntos que quedan a menos de `min`, a partes iguales y en la línea que los une. Los que ya respiran no se mueven. */
-export function separa(L: P[], min: number): P[] {
-  const Q = L.map(([x, y]) => [x, y] as P)
-  for (let v = 0; v < 24; v++) { let toco = false; for (let i = 0; i < Q.length; i++) for (let j = 0; j < i; j++) { const a = Q[j]!, b = Q[i]!, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d >= min - 0.5) continue; toco = true; const u = d < 1 ? [1, 0] : [(b[0] - a[0]) / d, (b[1] - a[1]) / d], m = (min - d) / 2; a[0] -= u[0]! * m; a[1] -= u[1]! * m; b[0] += u[0]! * m; b[1] += u[1]! * m } if (!toco) break }
-  return Q
-}
+/** El punto que está a esa fracción del cable, contando desde el principio. */
+export function enPts(p: P[], k: number): { q: P; i: number } { const L = p.map((a, i) => (i ? Math.hypot(a[0] - p[i - 1]![0], a[1] - p[i - 1]![1]) : 0)); let d = k * L.reduce((a, b) => a + b, 0), i = 1; while (i < p.length - 1 && d > L[i]!) { d -= L[i]!; i++ } const f = d / (L[i] || 1), a = p[i - 1]!, b = p[i]!; return { q: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], i } }
+/** El pedazo de un cable entre dos fracciones: la batería hasta su breaker, la calle hasta el suyo. */
+export const pedazo = (p: P[], a: number, b: number): P[] => { const A = enPts(p, a), B = enPts(p, b); return [A.q, ...p.slice(A.i, B.i), B.q] }
 /** Cómo se llama lo que hay al final del cable. */
 export const NOMBRE_EDIFICIO: Record<Sistema['escena'], string> = { casa: 'Casa', villa: 'Villa', edificio: 'Edificio', comercio: 'Negocio', fabrica: 'Nave', finca: 'Finca' }
 export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean, caja: number[]): Plano | null {

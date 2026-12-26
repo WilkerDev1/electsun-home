@@ -55,9 +55,9 @@ export const TIPO = { preventiva: 'Preventiva', correctiva: 'Correctiva', puesta
 export type TipoVisita = (typeof TIPO)[keyof typeof TIPO]
 /** Lo que dura una visita si nadie lo dijo: lo mismo que supone el servidor. */
 export interface Cita { v: Api.VisitaResumen; dia: number; hora: number; dura: number | null; hecha: boolean; enCurso: boolean }
-/** Las de esa persona, por fecha. Una empezada que quedó abierta sigue siendo de hoy. */
+/** Las de esa persona, por fecha. Una empezada que quedó abierta sigue siendo de hoy; una sin día no está en la agenda: está por agendar. */
 export function citasDe(L: readonly Api.VisitaResumen[], zona: string | ((sistema: string) => string), hoy: number, yo?: string | null): Cita[] {
-  return L.filter((v) => v.estado !== 'cancelada' && (!yo || !v.tecnicoId || v.tecnicoId === yo)).map((v) => { const t = deTs(v.programada, typeof zona === 'string' ? zona : zona(v.sistemaId)), enCurso = v.estado === 'en_curso'; return { v, dia: enCurso ? hoy : t.dia, hora: t.h, dura: v.duracionMin === undefined ? null : v.duracionMin / 60, enCurso, hecha: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' } }).sort((a, b) => a.dia - b.dia || a.hora - b.hora)
+  return L.filter((v) => v.estado !== 'cancelada' && !(v.dia === null && v.estado === 'programada') && (!yo || !v.tecnicoId || v.tecnicoId === yo)).map((v) => { const t = deTs(v.programada, typeof zona === 'string' ? zona : zona(v.sistemaId)), enCurso = v.estado === 'en_curso'; return { v, dia: enCurso ? hoy : t.dia, hora: t.h, dura: v.duracionMin === undefined ? null : v.duracionMin / 60, enCurso, hecha: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' } }).sort((a, b) => a.dia - b.dia || a.hora - b.hora)
 }
 /** El día que toca enseñar: hoy si queda algo por hacer; si no, el siguiente con visitas. */
 export function jornadaDe(C: Cita[], hoy: number): { dia: number; citas: Cita[]; k: number } | null {

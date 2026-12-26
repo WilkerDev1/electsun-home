@@ -1,6 +1,22 @@
 import { RUTAS, type Api, type Ruta } from '@electsun/contratos'
 import { ErrorDatos, type Aviso, type Fuente } from './fuente.ts'
 
+/**
+ * Lo que contesta el servidor, comprobado. Si trae un campo que esta versión de la app no conoce, se quita y se avisa por la consola: el teléfono
+ * puede ir una versión por detrás y no por eso se queda sin nada. Lo que falte o venga mal sí es un error.
+ */
+export function entiende(esquema: Ruta['salida'], cuerpo: unknown, que: string): unknown {
+  let r = esquema.safeParse(cuerpo)
+  for (let i = 0; !r.success && i < 5; i++) {
+    const sobra = r.error.issues.flatMap((q) => (q.code === 'unrecognized_keys' ? q.keys.map((k) => [...q.path, k]) : [])); if (!sobra.length || sobra.length < r.error.issues.length) break
+    console.error(`La API contesta campos que esta versión no conoce (${que}): ${[...new Set(sobra.map((p) => p.filter((k) => typeof k === 'string').join('.')))].slice(0, 6).join(', ')}`)
+    const limpio = structuredClone(cuerpo); for (const p of sobra) { const en = p.slice(0, -1).reduce<unknown>((o, k) => (o as Record<PropertyKey, unknown> | undefined)?.[k], limpio); if (en) delete (en as Record<PropertyKey, unknown>)[p.at(-1)!] }
+    cuerpo = limpio; r = esquema.safeParse(cuerpo)
+  }
+  if (!r.success) throw r.error
+  return r.data
+}
+
 /** Cliente de la API. Las rutas, los métodos y los tipos salen de RUTAS. */
 export function fuenteApi(base: string): Fuente {
   let token: string | null = null, vencio: () => void = () => {}
@@ -34,10 +50,10 @@ export function fuenteApi(base: string): Fuente {
     async pedir(nombre, p = {}) {
       const r: Ruta = RUTAS[nombre]
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
-      const url = `${base}${r.ruta.replace(':id', encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
+      const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
       const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada) }), usado)
-      return r.salida.parse(cuerpo) as never
+      return entiende(r.salida, cuerpo, nombre) as never
     },
     async subirFoto(id, f) {
       // La sesión se toma antes de esperar nada: la foto sale a nombre de quien la mandó.
@@ -47,7 +63,7 @@ export function fuenteApi(base: string): Fuente {
       if (!archivo) throw new ErrorDatos(410, 'foto_perdida', `La foto «${f.rotulo}» ya no está en el teléfono.`)
       d.append('archivo', archivo, 'foto.jpg')
       for (const k of ['tipo', 'rotulo', 'campo', 'clienteId'] as const) d.append(k, f[k])
-      return RUTAS.subirFoto.salida.parse(await leer(() => fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cab, body: d }), usado)) as Api.Foto
+      return entiende(RUTAS.subirFoto.salida, await leer(() => fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cab, body: d }), usado), 'subirFoto') as Api.Foto
     },
     foto(url) {
       // El mismo objeto para la misma foto: en la web, uno nuevo la vuelve a descargar en cada dibujo.

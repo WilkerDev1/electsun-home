@@ -17,7 +17,10 @@ import { Rango } from '../graficas/Varias'
 import { Icono, type NombreIcono } from '../iconos'
 import { useMuelle } from '../movimiento'
 import { BotonIcono, Cifra, Grupo, Insignia, Llena } from '../ui/base'
+import { useNegocio, useOficina } from './admin/comun'
 import { FotoEstudio, usePieza } from './estudio'
+import { Burbuja } from './sistema/piezas'
+import { Agendar } from './sistema/Sistema'
 
 const ICONO_ESTADO: Record<EstadoFlota, NombreIcono> = { bien: 'hecho', aviso: 'alerta', falla: 'alerta', sinluz: 'sinluz', sindatos: 'sindatos' }
 export const PildoraEstado = ({ x, corta }: { x: Item; corta?: boolean }) => <span className={`pildora ${x.estado === 'bien' ? 'bien' : x.estado === 'aviso' ? 'aviso' : x.estado === 'sindatos' ? 'gris' : 'mal'}`}><Icono n={ICONO_ESTADO[x.estado]} t={14} />{corta ? NOMBRE_ESTADO[x.estado] : x.asunto ?? NOMBRE_ESTADO[x.estado]}</span>
@@ -157,6 +160,12 @@ export function Atajos() {
 }
 
 // ── Ficha viva de un sistema ──
+/** La oficina la asigna aquí mismo; el técnico, mientras no llegue el modo visita, va a la ficha. */
+export function Visitar({ x }: { x: Item }) {
+  const { papel, avisar, verSistema } = usar(), O = useOficina(); useNegocio()
+  if (papel !== 'admin') return <button type="button" className="bt chico" onClick={() => (EMPEZAR ? nosVemos(avisar, 'La visita') : verSistema(x.id))}><Icono n="visita" t={18} />Visitar</button>
+  return <Burbuja nombre="Agendar visita" lado="izq" boton={(p) => <button type="button" className="bt chico" aria-expanded={p.abierta} onClick={p.alternar}><Icono n="visita" t={18} />Asignar</button>}>{(c) => <Agendar x={x} cerrar={c} agendar={(g) => void O.agendar(x.id, g)} />}</Burbuja>
+}
 function Dentro({ x, ancha, plegar, escena }: { x: Item; ancha?: boolean; plegar?: () => void; escena?: number }) {
   const c = usar(), { m, sistema: s, dia, h, estado, avisar, ahora } = c, { b } = useResumen(), L = lecturas(s, dia, h, estado), [v, poner] = useState<Serie[]>(['pv', 'casa']), k = linkDeItem(x), sin = m.pv === null, u = vivoDe(x, ahora), q = (n: number | null | undefined) => (sin || n === undefined ? null : n)
   const D: [string, number | null, number, string, { a: number; b: number; bueno: [number, number] }?][] = [
@@ -165,7 +174,7 @@ function Dentro({ x, ancha, plegar, escena }: { x: Item; ancha?: boolean; plegar
   return <div className="fsis">
     <div className="fsis-e" style={{ height: escena ?? (ancha ? 300 : 340) }}><CasaViva modo="ficha" />{plegar && <BotonIcono n="recoger" nombre="Plegar la ficha" chico className="fsis-p" onClick={plegar} />}</div>
     <div className="bloque"><div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 10 }}><div className="crece"><h2 className="titular">{x.nombre}</h2><p className="etiqueta tinta2">{x.cliente}, {x.sector}</p></div><AroSalud v={x.salud} /></div>{x.estado !== 'bien' && <div style={{ marginTop: 10 }}><PildoraEstado x={x} /></div>}
-        <div className="fsis-b"><button type="button" className="bt chico" onClick={() => (EMPEZAR ? nosVemos(avisar, 'La visita') : c.verSistema(x.id))}><Icono n="visita" t={18} />Visitar</button><button type="button" className="bt chico tono" onClick={() => llama(x, avisar)}><Icono n="telefono" t={18} />Llamar</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><button type="button" className="bt en-sol abrir-f" onClick={(e) => c.verSistema(x.id, e.currentTarget.closest('.fsis')?.querySelector('.fsis-e'))}>Abrir la ficha<Icono n="derecha" t={20} /></button></div>
+        <div className="fsis-b"><Visitar x={x} /><button type="button" className="bt chico tono" onClick={() => llama(x, avisar)}><Icono n="telefono" t={18} />Llamar</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><button type="button" className="bt en-sol abrir-f" onClick={(e) => c.verSistema(x.id, e.currentTarget.closest('.fsis')?.querySelector('.fsis-e'))}>Abrir la ficha<Icono n="derecha" t={20} /></button></div>
       <div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={b.sol} dec={(b.sol ?? 0) > 99 ? 0 : 1} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={x.kwp} u="kWp" /></span><span className="etiqueta tinta2">{num(s.equipos[0]!.cantidad, 0)} paneles</span></div><div className="celda dato"><span className="cifra-s corta">{k.enLinea ? (k.via === 'Ethernet' ? 'Cable' : k.via ?? '—') : '—'}</span><span className="etiqueta tinta2">{k.dbm ? `${num(k.dbm, 0)} dBm` : `hace ${k.enLinea ? k.hace : duracion(Math.round(calladoHace(ahora, x) * 12) / 12)}`}</span></div></div></div>
     {x.estado === 'falla' && <div className="bloque"><div className="celda mal"><div className="cabeza"><h2>Corriente por string</h2><span className="etiqueta tinta2">{horaStrings(ahora) === ahora ? 'A' : 'A, a las 12 pm'}</span></div><Strings x={x} /></div></div>}
     <div className="bloque"><div className="celda dia"><FichasDia vistas={v} poner={poner} /><GraficaDia alto={170} vistas={v} /></div></div>

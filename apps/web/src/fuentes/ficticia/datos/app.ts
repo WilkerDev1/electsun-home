@@ -3,7 +3,7 @@ import type { NombreEquipo } from '../../../dibujos/equipos'
 import type { NombreIcono } from '../../../iconos'
 import type { Conductor, Escaneo, Necesidad } from '../../../datos/app.ts'
 import { cambiadosDe, cortesDe, fechaHace, REGISTROS, venceDe } from './ficha.ts'
-import { calladoHace, FLOTA, JORNADA, type Item, type Parada } from './flota.ts'
+import { agendaDe, calladoHace, FLOTA, JORNADA, type Item, type Parada } from './flota.ts'
 import { duracion, en, irradianciaLimpia, num, type Apagon, type Dia } from './modelo.ts'
 import { TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { HOY, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
@@ -17,7 +17,7 @@ export const finDeSistema = (_s: Sistema, estado: Estado, ahora: number) => (est
 type Papel = 'cliente' | 'tecnico' | 'admin'
 export const cuentaDe = (papel: Papel) => ({ cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente', correo: null }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico', correo: null }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora', correo: null } })[papel]
 export const yoId = () => 't1'
-export const cuentasMenu = (papel: Papel): Record<string, number> => (papel === 'cliente' ? { visitas: 1, cotizaciones: 1 } : { sistemas: 36, agenda: 3, alertas: 5, garantias: 6 })
+export const cuentasMenu = (papel: Papel, ahora: number): Record<string, number> => { if (papel === 'cliente') return { visitas: 1, cotizaciones: 1 }; const a = agendaDe(ahora); return { agenda: a.manana ? 0 : a.lista.length - a.k, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: FLOTA.filter((x) => x.garantia <= 30).length } }
 export const avisosDe = (papel: Papel) => (papel === 'cliente' ? 2 : 5)
 export const SISTEMA_INICIAL = () => new URLSearchParams(location.search).get('sistema') ?? 'villa'
 export const nDe = (x: Item) => +x.id.slice(1)
