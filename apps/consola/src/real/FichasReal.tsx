@@ -96,6 +96,7 @@ function FichaLinkReal({ v, m, luzLink, cinta, alCable, alCerrar }: Pick<Props, 
             {v.adaptador ? <><Fila nombre="Puerto">{v.adaptador.ruta.replace(/^\/dev\//, '').split('/').slice(-2).join('/')}</Fila>{v.adaptador.chip ? <Fila nombre="Adaptador">{v.adaptador.chip}</Fila> : null}</> : <Fila nombre="Puerto">Sin adaptador</Fila>}
             {p ? <><Fila nombre="Velocidad">{p.baudios} 8{p.paridad}1</Fila><Fila nombre="Dirección">{p.idModbus}</Fila></> : null}
             {q ? <Fila nombre="Perfil">{q.perfil ?? 'Ninguno'}</Fila> : null}
+            {q && v.fase !== 'leyendo' ? <Fila nombre="Visto por última vez">{haceTanto(q.visto)}</Fila> : null}
             {v.ultima ? <Fila nombre="Última lectura">{haceTanto(v.ultima.ts)}</Fila> : null}
             <Fila nombre="Ritmo">{v.ritmoS} s</Fila><Fila nombre="Lecturas buenas">{v.vueltas.buenas.toLocaleString('en-US')}</Fila><Fila nombre="Sin respuesta">{v.vueltas.mudas.toLocaleString('en-US')}</Fila>
             {v.vueltas.mezcladas ? <Fila nombre="Mezcladas con otro equipo">{v.vueltas.mezcladas}</Fila> : null}

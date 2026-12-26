@@ -15,7 +15,7 @@ export function ventana(puerto) {
   const miran = new Set()
   const vista = () => ({
     v: 1, ts: new Date().toISOString(), origen: 'real', link: '00000000-0000-4000-8000-000000000000', version: '0.1.0', fase, desde: desde.toISOString(), dice: DICE[fase] ?? null,
-    adaptador: fase === 'sin_adaptador' ? null : { ruta: '/dev/electsun-rs485', chip: 'CH340' }, equipo: fase === 'leyendo' || viejo ? EQUIPO : null, ritmoS: 5, servidor: { conectado: true, enCola: 0 }, vueltas: { buenas: leido ? 812 : 0, mudas: 3, mezcladas: 0 },
+    adaptador: fase === 'sin_adaptador' ? null : { ruta: '/dev/electsun-rs485', chip: 'CH340' }, equipo: fase === 'leyendo' || viejo ? { ...EQUIPO, visto: (leido ?? desde).toISOString() } : null, ritmoS: 5, servidor: { conectado: true, enCola: 0 }, vueltas: { buenas: leido ? 812 : 0, mudas: 3, mezcladas: 0 },
     ultima: leido ? { ts: leido.toISOString(), ms: 640, fallidas: [], ausentes: [] } : null, valores: leido ? Object.fromEntries(Object.entries(VALORES).map(([k, valor]) => [k, { valor, ts: leido.toISOString() }])) : {}, avisos: [],
   })
   const da = (evento, x) => { for (const r of miran) r.write(`event: ${evento}\ndata: ${JSON.stringify(x)}\n\n`) }
