@@ -29,6 +29,7 @@ export const Registro = z.strictObject({
   /** Valor real = crudo × escala + desplazamiento. */
   escala: z.number().default(1),
   desplazamiento: z.number().default(0),
+  /** `hora`: hora y minutos en un número, 256 × hora + minutos. */
   unidad: z.string().nullable().default(null),
   descripcion: z.string(),
   /** Lectura: rapida (cada pocos segundos), lenta (minutos), unica (al arrancar), profunda (solo en el escaneo del técnico). */

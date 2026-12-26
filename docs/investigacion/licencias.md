@@ -23,6 +23,8 @@ Mapa del WeCo XTS (`packages/profiles/perfiles/weco-xts.json`): se tomaron los n
 | [iPeel/HA-Skyline](https://github.com/iPeel/HA-Skyline) | CC BY-NC 4.0, **no comercial** | Solo hechos |
 | [evcc](https://github.com/evcc-io/evcc), [Polycab-Senergy](https://github.com/pankajsammal/Polycab-Senergy-Solar-Inverter-Modbus-TCP-Integration-for-Home-Assistant), [HH-Modbus](https://github.com/ZaviiNet/HH-Modbus) | MIT | Solo hechos |
 | [ha-weco-noor](https://github.com/sanfy89/ha-weco-noor) | Sin licencia | Solo consultado |
+| [dfch/BydCanProtocol](https://github.com/dfch/BydCanProtocol) | MIT | Solo hechos: qué es cada bit de las tramas CAN de una batería |
+| Protocolo CAN de batería de baja tensión V1.3 (Pylontech y compatibles) | Con derechos reservados | Solo hechos: los permisos de 0x35C |
 | [ha-solarman](https://github.com/davidrapan/ha-solarman), definición de CHINT | MIT | Solo consultado, para contrastar |
 | Protocolo Modbus de APD V1.2 y el que CHINT dio a un usuario, V4.25 | Sin licencia. El de APD lleva la marca «confidencial», aunque un distribuidor lo publicó | Solo hechos: qué dirección y qué bit es cada falla, con textos propios. No se guardan en el repo ni se reparten |
 | Manuales de Senergy y SunGoldPower | Con derechos reservados | Solo hechos: código y nombre de cada falla |

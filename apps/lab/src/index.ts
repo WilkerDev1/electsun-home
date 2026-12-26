@@ -16,6 +16,7 @@ import { causas, decide, guiado } from './guiado.ts'
 import { mapaDudoso, mostrarValores, resumenLectura } from './lectura.ts'
 import { PRIMER_CONTACTO } from './pasos.ts'
 import { comoDarPermiso, listarPuertos, modemManagerActivo, PARAR_MODEM_MANAGER, porQueNoAparece } from './puertos.ts'
+import { ordenRecorrer } from './recorrer.ts'
 import { sinVedados } from './vedados.ts'
 
 const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en un inversor.
@@ -32,6 +33,8 @@ const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en
   pnpm lab contacto --perfil X      Primera lectura de un equipo nuevo: lo justo, una vez
   pnpm lab leer --puerto ble --perfil weco-xts [--todo]
                                     Lo mismo, por el Bluetooth del inversor
+  pnpm lab recorrer [5000-511F] --puerto ble --perfil weco-xts
+                                    Zonas enteras, sin serie, en menos de 1 min
   pnpm lab mirar                    Qué servicios tiene ese Bluetooth, sin preguntar nada
   pnpm lab adivinar "53.2 V" [volcado] ["52.8 V" volcado2]
                                     Qué registro es ese número de la pantalla
@@ -221,6 +224,8 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
     if (!bluetoothDe(o.puerto) && modemManagerActivo()) throw new Aviso(`ModemManager puede escribir en el puerto. Páralo antes: ${PARAR_MODEM_MANAGER}`)
     return contacto(o, (texto) => decide(o, texto))
   },
+
+  async recorrer(o) { return ordenRecorrer(o, resto, entero(f.segundos, '--segundos', 5, 60) ?? 55, (texto) => decide(o, texto)) },
 
   async mirar(o) {
     const m = await mirarBluetooth({ ...bluetoothDe(o.puerto), senal: o.senal, alPaso: (t) => c.di(`  ${t}…`) })

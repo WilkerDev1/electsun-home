@@ -13,13 +13,16 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
     expect(p.estado).toBe('documentado')
     const reales = p.registros.filter((r) => r.confianza === 'equipo_real')
     expect(reales.map((r) => r.clave).sort()).toEqual(p.id !== 'weco-xts' ? [] : [
-      'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.modoTrabajo', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia', 'crudo.inversor.frecuencia',
-      'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente',
-      'crudo.red.2.potencia', 'crudo.respaldo.1.corriente', 'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension',
-      'energia.hoy.cargaBateria', 'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal',
-      'identidad.firmware.secundario', 'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal',
-      'pv.1.corriente', 'pv.1.potencia', 'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia',
-      'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
+      'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
+      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.energia.hoy.autoconsumo',
+      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autosuficiencia',
+      'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia',
+      'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv',
+      'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.respaldo.1.corriente',
+      'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension', 'energia.hoy.cargaBateria',
+      'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal', 'identidad.firmware.secundario',
+      'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal', 'pv.1.corriente', 'pv.1.potencia',
+      'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia', 'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
     ])
     // Lo que falta por comprobar no se cuela, y el consumo del día no lo da el equipo: lo calcula la API y lo dice.
     if (p.id === 'weco-xts') {
@@ -121,6 +124,18 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     expect(p.registros.filter((r) => r.direccion >= 0x2017 && r.direccion <= 0x2035 && r.ritmo !== 'lenta').map((r) => r.clave)).toEqual([])
     // Lo que sale por BACKUP no es el consumo de la casa: en total le falta un cuarto.
     expect([...p.registros, ...p.derivados].some((r) => r.clave === 'energia.hoy.carga')).toBe(false)
+  })
+  it('los ajustes del inversor se leen, pero solo en el escaneo del técnico', () => {
+    if (id !== 'weco-xts') return
+    const ajustes = p.registros.filter((r) => r.clave.startsWith('config.'))
+    expect(ajustes.length).toBeGreaterThan(70)
+    expect(ajustes.filter((r) => r.ritmo !== 'profunda' || r.direccion < 0x2100 || r.direccion > 0x217f)).toEqual([])
+    // Probados solo los cuatro que dan lo que dice la ficha del XTS-8K, y el modo, que se ve en Noor.
+    expect(ajustes.filter((r) => r.confianza === 'equipo_real').map((r) => r.direccion).sort()).toEqual([0x2100, 0x2118, 0x211a, 0x2120, 0x2121])
+    // Lo que el BMS dice en bruto no enciende avisos: nadie ha visto uno.
+    for (const k of ['crudo.bateria.estadoBms', 'crudo.bateria.avisosBms', 'crudo.bateria.permisos']) { const r = p.registros.find((x) => x.clave === k)!; expect([k, r.bits, r.confianza]).toEqual([k, undefined, 'dudosa']) }
+    // Dos medidas de la misma batería: la que manda sigue siendo la documentada hasta verla trabajar.
+    expect(p.registros.find((r) => r.clave === 'bateria.potencia')!.direccion).toBe(0x2009)
   })
   it('el de inyección declara que sin sol se apaga', () => expect(p.comunicacion.duermeSinSol).toBe(p.tipoSistema === 'inyeccion'))
   it('lo que es de la calle no pone el estado en falla', () => {

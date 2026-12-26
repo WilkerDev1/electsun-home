@@ -48,7 +48,7 @@ export function perfilPorId(id: string): Perfil {
 /** El puerto pedido o el único enchufado, con los permisos comprobados. */
 export function elegirDestino(o: Opciones): string {
   // Por ahí solo se mira y se lee lo justo: el resto de órdenes son del cable.
-  if (bluetoothDe(o.puerto)) throw new Aviso('Por Bluetooth solo se puede: mirar, y leer --perfil weco-xts.')
+  if (bluetoothDe(o.puerto)) throw new Aviso('Por Bluetooth solo se puede: mirar, y leer o recorrer --perfil weco-xts.')
   if (o.puerto) return o.puerto
   const puertos = listarPuertos()
   if (!puertos.length) throw new Aviso(porQueNoAparece() ?? 'No hay ningún adaptador USB-RS485 enchufado.')

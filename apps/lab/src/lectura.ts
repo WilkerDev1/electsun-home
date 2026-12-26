@@ -18,6 +18,7 @@ const SENTIDO: Record<string, [string, string]> = { 'bateria.potencia': ['descar
 export const enTexto = (clave: string, v: number | string, p: Perfil) => {
   if (typeof v !== 'number') return v.replaceAll('_', ' ')
   const unidad = metricaDe(clave)?.unidad ?? p.registros.find((r) => r.clave === clave)?.unidad
+  if (unidad === 'hora') return `${v >> 8}:${String(v & 255).padStart(2, '0')}`
   const sentido = SENTIDO[clave]
   return `${ES.format(sentido ? Math.abs(v) : v)}${unidad ? ` ${unidad}` : ''}${sentido && v ? ` ${sentido[v > 0 ? 0 : 1]}` : ''}`
 }

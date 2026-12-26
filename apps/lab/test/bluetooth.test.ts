@@ -91,11 +91,31 @@ describe.concurrent('leer por Bluetooth', () => {
     const b = await montar()
     try {
       const r = await b.lab([...POR_NOMBRE, '--todo'])
-      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/Lectura completa · 19 lecturas/)])
+      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/Lectura completa · 24 lecturas/)])
       expect(b.preguntas()).toEqual([sonda, ...completa].map((p) => `3:${p.direccion}+${p.cantidad}`))
       for (const p of completa) expect([p.que, p.cantidad <= 40, p.direccion + p.cantidad <= 0x1a10 || p.direccion >= 0x1a18, p.direccion + p.cantidad <= 0x3000]).toEqual([p.que, true, true, true])
       expect(b.sesion()).toMatch(/completa$/)
       expect(b.bz.llamadas.slice(-2)).toEqual(SUELTO)
+    } finally { await b.cerrar() }
+  }, 60_000)
+
+  it('recorrer: zonas enteras en una pasada, solo con la 03, sin serie ni red del módulo, y suelta', async () => {
+    const registros = imitar(XTS)
+    for (let d = 0x5000; d < 0x5040; d++) registros[3]![d] = 7
+    const b = await montar({}, { registros })
+    try {
+      const RECORRER = ['recorrer', '1A00-1A17', '3000-31FF', '5000-507F', '--puerto', 'ble:BLE000000', '--perfil', 'weco-xts']
+      expect([(await b.lab(RECORRER)).codigo, b.bz.llamadas]).toEqual([2, []])
+      const r = await b.lab([...RECORRER, '--preguntar'])
+      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/80 registros con \d+ preguntas[^]*Vacío: 5040-507F/)])
+      expect(b.e.peticiones.filter((p) => p.funcion !== 3 || (p.direccion < 0x1a18 && p.direccion + p.cantidad > 0x1a10) || (p.direccion < 0x3200 && p.direccion + p.cantidad > 0x3000))).toEqual([])
+      expect(b.bz.llamadas.slice(-2)).toEqual(SUELTO)
+      const todo = readdirSync(join(b.carpeta, 'sueltas')).map((x) => readFileSync(join(b.carpeta, 'sueltas', x), 'utf8')).join('')
+      expect(todo).not.toContain('BLE000000')
+      // La segunda vez ya sabe qué está vacío.
+      const antes = b.e.peticiones.length
+      expect((await b.lab([...RECORRER, '--preguntar'])).out).toMatch(/1A00-1A0F  5000-503F/)
+      expect(b.e.peticiones.slice(antes).filter((p) => p.direccion >= 0x5040)).toEqual([])
     } finally { await b.cerrar() }
   }, 60_000)
 

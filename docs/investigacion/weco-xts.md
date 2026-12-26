@@ -88,9 +88,60 @@ Fuentes públicas del mapa, todas de la familia Senergy y ninguna del XTS:
 | Celda más alta y más baja | 0x2017, 0x2019 | mV | 9 | visto: 3.330 y 3.329, con 53,1 V en total |
 | Temperaturas de la batería | 0x201B, 0x201C, 0x201E | °C | 9 | una; las tres daban 27. Se suponen batería, celda más caliente y celda más fría, por el orden |
 | Tensión máxima y mínima que pide la batería | 0x2030, 0x2031 | 0,1 V | 9 | una; el XTS da 58,4 y 47,5 |
-| Corriente máxima de carga y de descarga | 0x2033, 0x2035 | 0,01 A | 9 | una; el XTS da 0 y 200 con la batería al 98 % |
+| Corriente máxima que admite la batería, carga y descarga | 0x2033, 0x2035 | 0,01 A | 9 | una; el XTS da 0 y 200 con la batería al 98 % |
+| Capacidad de la batería | 0x2036 | Ah | — | visto: 314, como la ficha de la batería |
+| Reactiva, pico de hoy y factor de potencia | 0x1039, 0x103B (32 bits), 0x103D | 0,1 var · 0,1 W · 0,001 | 19, 20 | visto el factor: 2.609 W y 130,9 var dan 0,9987 y dice 0,999; el pico, varias |
+| Autoconsumo y autosuficiencia: hoy, mes, año, total | 0x2160 … 0x2167, por parejas | % | 9 | visto hoy (33 y 28) y total (34 y 40): salen de los contadores; mes y año, una |
 | Horas de trabajo | 0x1023 (32 bits) | h | 19, 20 | varias; el XTS da 2.679, sin nada con que contrastarlo. Viene en el bloque de los paneles: no cuesta otra pregunta |
 | Tipo de equipo | 0x1A5A | 3 = híbrido con carga inteligente | 19, 20 | varias; el XTS da 3 |
+
+### Ajustes: solo para verlos
+
+Leídos en el XTS el 26-dic-2026 a las 3:35 pm. **Se leen con la 03 y no se cambian nunca desde aquí.** Son del escaneo del técnico: el Link no los pide en sus vueltas. «Visto» = coincide con la ficha del XTS-8K; lo demás lo documenta el fabricante [19][20] y da valores con sentido, pero **falta compararlo con Noor**.
+
+| Ajuste | Dirección | Certeza |
+|---|---|---|
+| Modo de trabajo | 0x2100 | visto el 3 |
+| Potencia máxima de carga y de descarga, W | 0x2118, 0x211A | visto: 10.000 y 8.000, como la ficha |
+| Corriente máxima de descarga y de carga, 0,01 A | 0x2120, 0x2121 | visto: 180 y 210, como la ficha |
+| Cargar y descargar hasta, % | 0x2119, 0x211B | varias |
+| **Con red, descargar hasta, %** | 0x214A | una [9]; el manual del XTS también habla de dos límites, con red y sin red |
+| Carga desde la red: permitida, W, hasta %, hasta V | 0x2115, 0x2116, 0x2117, 0x2148 | varias |
+| Carga forzada: empieza %, termina %, empieza V, termina V, W | 0x2144 … 0x2147, 0x2150 | varias |
+| Respaldo: activo, V, Hz, % para arrancar, V para arrancar | 0x211C … 0x211F, 0x212F | varias; la última, una |
+| Respaldo: salida mínima y máxima, V de fase a neutro | 0x2132, 0x2133 | una |
+| Red: máximo que toma, W · vender | 0x2125 · 0x2149 | varias |
+| Horarios 1 a 3: se repite, carga desde y hasta, descarga desde y hasta | 0x2101, 0x2106, 0x210B y las cuatro siguientes | varias. Hora en el byte alto, minutos en el bajo |
+| Horarios: potencia (32 bits), % y V de cada tramo | 0x2168 … 0x217F, de cuatro en cuatro | varias |
+| Gobernar la batería por % o por tensión | 0x2124 | una |
+| Puerto GEN: uso, generador, carga inteligente, microinversor | 0x2122, 0x2126 … 0x212E, 0x2130, 0x2131, 0x2134 … 0x213C | una o varias |
+| Tipo de batería | 0x2110 | varias, pero la lista llega al 7: el XTS da 52 y un G3 da 51 |
+| Batería de plomo: Ah, V mínima y máxima | 0x2112 … 0x2114 | varias; con litio no cuentan |
+
+Las tensiones de conexión y desconexión de la red no están aquí: van en 0x5000-0x511F [19][20], sin leer todavía.
+
+### Lo que existe y aún no se entiende
+
+Contestan en el XTS, pero no entran en el perfil o entran como dudosos.
+
+| Dirección | Qué da | Qué se cree |
+|---|---|---|
+| 0x209C · 0x209D · 0x209F (los dos últimos, 32 bits) | 53,2 · −0,30 · −15,9 | **La batería medida con decimales** (probable): V × A = W. 0x2007 y 0x2009 daban 0 a la vez. El signo, sin saber: con 16 W no se distingue si entra o sale |
+| 0x202D-202E y 0x2048-2049 | 0xAAAA 0x02AA | **Alarmas del BMS** (probable): cada dos bits una, 10 = bien, 01 = encendida. Es la primera mitad de la trama CAN 0x35A [21], con sus 13 parejas justas |
+| 0x204A-204B | 0xAAAA 0x06AA | **Avisos del BMS** (probable): la segunda mitad de la misma trama. La pareja de más vale 01: «en línea» (supuesto) |
+| 0x2002 y 0x2046 | 192 | **Permisos** (probable): puede cargar (128) y puede descargar (64), como la trama 0x35C [22] |
+| 0x2080 · 0x2088 | «WECO3507» · «LI» | **Cómo se presenta la batería** (probable): 0x35E, fabricante en 8 letras, y 0x35F, que empieza por el tipo [21] |
+| 0x2091 | 0x88BF | Sin saber. En la 0x35F siguen la versión y los Ah |
+| 0x1380 · 0x1382 (32 bits) | 15,26 · 27,60 en 0,01 kWh | Sin saber. Lo primero se parece a lo producido hoy menos lo cargado, ya en alterna (15,52 × 0,98) |
+| 0x1364 · 0x1366 · 0x1368 (32 bits) | 25,40 · 1.261,53 · 5,51 en 0,01 kWh | Sin saber: hace falta ver cuáles suben, y cuánto |
+| 0x139A · 0x139C (32 bits) | 1.405,0 · 1.312,0 W | L1 y L2 de la calle por otro camino, positivo al vender (probable). 15,0 W más que 0x1300 y 0x1302 en las dos |
+| 0x134F | 4287 | ¿Bus de continua, 428,7 V? (supuesto) |
+| 0x104A · 0x1339 · 0x1026 | 299 · 5994 · 16 | ¿Los paneles en decenas de W? · la frecuencia repetida · sin saber |
+| 0x2180 · 0x2181 · 0x2183 · 0x2186 | 565 · 560 · 120 · 30 | ¿Curva de plomo: absorción 56,5 V, flotación 56,0 V, igualación 120 min cada 30 días? (supuesto) |
+| 0x21B4 · 0x21BD | 100 · 3 | Rendimiento de carga y mV/°C de la batería de plomo [23] (probable) |
+| 0x20B0-0x20BB | 7040, 800, 7040, −800, 2, 3, 1404, 756, 5280, 5280, 2047, −1 | Sin saber. 7040 es el 88 % de 8.000 y 800 el 10 % |
+| 0x214B-0x214F, 0x2152-0x215B | 400, 1, 5, 1… | Sin saber; un G3 da los mismos [9]. No son tensiones de conexión |
+
 
 ### Fallas: qué bit es cada código
 
@@ -119,15 +170,18 @@ Dos documentos del fabricante, de clientes distintos, dan los mismos bits en las
 - **Lo que convierte el inversor** no está en ningún registro: el perfil suma 0x1037 + 0x1353 + 0x1359. Con sol estable da el 98 % de los paneles. Un 0 justo se da por no medido. Al comprar 0x1037 baja de 0; de noche la suma debería quedar cerca de 0, falta verlo.
 - **El consumo de hoy no lo da el equipo.** Noor lo saca por balance: paneles + comprado − vendido − cargado + usado. El perfil lo deja ausente y la API hace esa misma cuenta (`balance` en `apps/api/src/dominio/energia.ts`). Con las lecturas reales da 14,1 kWh, y entre dos de ellas sube a 485 W de media, con la casa a 481 y 434 W.
 - **La energía de hoy cambia a saltos, cada 5 minutos.** Tres seguidos el 26-dic-2026, entre las 2:15 y las 2:26 pm, con lo vendido a la vez: 13,97, 14,098 y 14,276 kWh. Entre salto y salto no está parada.
-- **Lo que sale por BACKUP no es todavía «lo que gastó la casa».** El de hoy, 0x1360, dio 15,84 kWh frente a 15,87 del balance, con toda la casa en BACKUP. Pero el total, 0x1362, da 2.264,87 kWh y el balance de siempre 2.967,7: le falta un 24 %. Sumarle 0x1310 (1.280,81) se pasa: 3.545,7. Probable que algo no se cuente, quizá las horas en bypass, y entonces un día con bypass quedaría corto sin avisar. El consumo del día sigue calculado; 0x1360 sirve para contrastarlo. Si cuadra varios días seguidos, con noche y con apagón, se puede dar por medido.
+- **Lo que sale por BACKUP no es todavía «lo que gastó la casa».** El de hoy, 0x1360, dio 15,84 kWh frente a 15,87 del balance, con toda la casa en BACKUP. Pero el total, 0x1362, da 2.264,87 kWh y el balance de siempre 2.967,7: le falta un 24 %. Sumarle 0x1310 (1.280,81) se pasa: 3.545,7. Probable que algo no se cuente, quizá las horas en bypass, y entonces un día con bypass quedaría corto sin avisar. El consumo del día sigue calculado; 0x1360 sirve para contrastarlo. Si cuadra varios días seguidos, con noche y con apagón, se puede dar por medido. **Pista nueva:** el equipo calcula su autosuficiencia con 0x1360 + 0x1336 hoy y con 0x1362 + 0x1310 en total: 1 − 2.122,78 ÷ 3.545,75 = 40 %, lo que dice 0x2167. Es lo que él llama consumo, aunque de siempre dé un 19 % más que el balance.
 - **PV3 da vatios sin nada conectado.** En 45 minutos y 489 vueltas, 50 veces marcó entre 2 y 1.145 W con 0 V y 0 A. Sale cuando PV1 + PV2 suben (34 de 147 vueltas) y casi nunca cuando bajan (2 de 142): es lo que queda de restar medidas de distinto momento (probable), no potencia. PV1 y PV2 siempre dan V × A. De media inflaba los paneles un 0,7 %. El perfil no cuenta una entrada con 0 V. 0x1048 no sirve para comprobarlo: se lee en otra pregunta y con nubes ya ha cambiado; en el único momento estable dio 1.238 W, con 1.213 de PV1 + PV2 y 23 de PV3, así que quizá también lo lleve dentro.
 - **Lo producido hoy** sale más bajo en Noor: 12 kWh frente a 12,93. Probable que reste 0x1021, que solo cuenta kWh enteros. Por eso su consumo también queda corto (13,1).
 - **La calle.** En las dos lecturas con sol estable, 0x1300 + 0x1302 dio paneles menos respaldo, con 1 W de diferencia y sin pérdidas: probable que el equipo lo calcule en vez de medirlo. 0x1037 más BACKUP sí cuadra con un rendimiento del 98 %, y da unos 100 W menos vendiendo 4,7 kW. Se comprueba con el contador.
-- **Celdas y límites del BMS, 0x2017-0x2035.** Ningún documento del fabricante lo trae; lo que se sabe es del dueño de un G3 [9] y de una lectura del XTS, el 26-dic-2026 a las 3:21 pm con la batería en reposo. Las celdas cuadran: 16 × 3,330 = 53,28 V frente a 53,1. El límite de carga daba 0 al 98 %, y la batería no cargaba con el sol sobrando. Los 200 A de descarga no salen ni de la ficha de la batería (320 A como mucho, 157 A normales) ni de la del inversor (180 A). 0x202D y 0x202E dan 13 parejas de bits iguales a «10»: sin aclarar.
+- **Celdas y límites del BMS, 0x2017-0x2036.** Ningún documento del fabricante lo trae; lo que se sabe es del dueño de un G3 [9] y del XTS, con la batería en reposo. Las celdas cuadran: 16 × 3,330 = 53,28 V frente a 53,1. El límite de carga daba 0 al 98 %, y la batería no cargaba con el sol sobrando. Los 200 A de descarga no salen ni de la ficha de la batería (320 A como mucho, 157 A normales) ni de la del inversor (180 A).
 - **Los bloques no son del mismo instante.** Con nubes, los paneles bajaron 540 W en 3 s dentro de una misma pasada: las potencias de una lectura pueden no cuadrar entre sí.
-- **0x139B:** sin aclarar. En el Dura-i5 es la calle, positiva al comprar [11]; aquí da siempre positivo y cerca de lo que vende L1 sin ser igual: 2.497 W con L1 vendiendo 2.517 · 891 con 1.242 · 316 con 250 · 1.701 con 1.974. Se lee aparte y el sol cambia entre medias. No sale en los documentos del fabricante.
-- **0x2002:** 192 en todas las lecturas. En binario son los dos bits altos, los mismos que en el protocolo CAN de Pylontech dicen «puede cargar» y «puede descargar» (supuesto: ninguna fuente de inversores lo nombra).
+- **0x139B** es la mitad baja de 0x139A, 32 bits: ver la tabla de arriba. En el Dura-i5 es positivo al comprar [11]; aquí, al vender.
 - **Descartado:** el Dura-i5 daba 0x1307 como bus de continua y 0x2010 como temperatura de batería [11]. En el XTS son la mitad baja de «comprado en total» y de «usado de batería hoy».
+
+**Zonas ya recorridas:** 0x1000-10FF, 0x1300-13FF, 0x2000-21FF. Existen 0x1001-105F, 0x1300-133F, 0x134C-13FF, 0x2000-203F, 0x2046-205F, 0x2080-20BF, 0x2100-219F y 0x21B4-21BF. `pnpm lab recorrer --puerto ble --perfil weco-xts` las lee todas en unas 25 preguntas.
+
+**Por recorrer, en este orden:** 1.º las mismas otra vez, con la batería trabajando: resuelve el signo, los contadores sin nombre y las alarmas. 2.º 0x5000-0x511F, las protecciones de red (documentadas [19][20]). 3.º 0x1A00-0x1AFF sin la serie: versiones que faltan. 4.º 0x1400-0x14FF y 0x1600-0x16FF, que el Dura-i5 usa para los paneles [11]. 5.º, a ver qué hay: 0x1100-0x12FF, 0x2200-0x22FF. **Nunca:** 0x3000-0x31FF y 0x6000-0x60FF, donde se enciende y se apaga.
 
 **No leer sin motivo:** 0x3060 y 0x3070 guardan el nombre y la **clave del Wi-Fi en texto claro** [9]. El laboratorio se niega a pedirlas, no las guarda si las oye y las tapa al compartir una grabación. Lo mismo con 0x30C0-0x310F, la red del módulo.
 
@@ -218,5 +272,8 @@ Está dentro, tras la tapa y la cubierta interior: 1 = A, 2 = B (el 3 y el 4 rep
 18. [SolarAssistant, Livoltek Hyper por USB](https://solar-assistant.io/help/inverters/livoltek/HYPER/usb-serial)
 19. [APD, Modbus Protocol V1.2](https://web.archive.org/web/20250514190102/https://sunvec.es/wp-content/uploads/2023/05/Modbus-Protocol-V1.2.pdf), 8-nov-2023, p. 28-30. Lo publicó un distribuidor; hoy solo está en la copia de archive.org. Va marcado «confidencial»
 20. [Modbus Protocol V4.25 para híbridos](https://github.com/user-attachments/files/17295986/Hybrid.Modbus.Protocol.per.inverter.ibridi.pdf), p. 23-25: lo dio el soporte de CHINT a un usuario, que lo adjuntó en GitHub
+21. [dfch/BydCanProtocol](https://github.com/dfch/BydCanProtocol), MIT: las tramas CAN de una batería BYD, byte a byte. Su 0x35A en reposo también es todo 0xAA
+22. [Low Voltage Battery System CANBUS Protocol V1.3](https://akkudoktor.net/uploads/short-url/dwFYBPwjnfia9tSuhUopj9uGX2u.pdf), tabla 5, el que usan Pylontech y compatibles
+23. [Solor_Energy_Backend](https://github.com/Saif-Ul-llah/Solor_Energy_Backend), ISC: servidor para equipos Senergy que da nombre a algunos ajustes. Sin comprobar en un equipo; solo para contrastar
 
 Manual y ficha del XTS (10-jul-2026): fuera de git, en `~/Proyectos/electsun-home-material/weco-xts/`.
