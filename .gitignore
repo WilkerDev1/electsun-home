@@ -13,3 +13,4 @@ __pycache__/
 capturas-rs485/
 datos-locales/
 subidas/
+dist-*/

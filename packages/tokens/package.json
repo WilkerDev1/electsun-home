@@ -1,0 +1,11 @@
+{
+  "name": "@electsun/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./tokens.json": "./src/tokens.json" },
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  }
+}

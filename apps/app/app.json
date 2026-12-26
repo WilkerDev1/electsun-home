@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Electsun Home",
+    "slug": "electsun-home",
+    "scheme": "electsun",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/marca/icono.png",
+    "ios": { "bundleIdentifier": "do.electsun.home", "supportsTablet": true },
+    "android": { "package": "do.electsun.home" },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/marca/icono.png" },
+    "plugins": ["expo-router", "expo-font"],
+    "experiments": { "reactCompiler": false }
+  }
+}

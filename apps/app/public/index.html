@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es-DO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="La energía de tu casa, en vivo." />
+    <title>%WEB_TITLE%</title>
+    <style>html,body,#root{height:100%}body{margin:0}#root{display:flex;flex:1}</style>
+    <script>
+      // Color de arranque según la hora, para que no haya un destello blanco de noche.
+      var h = new Date().getHours(); document.documentElement.style.background = h >= 7 && h < 18 ? '#D3E7F4' : '#0A1329'
+    </script>
+  </head>
+  <body>
+    <noscript>Activa JavaScript para usar Electsun Home.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
