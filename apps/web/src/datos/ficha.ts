@@ -1,0 +1,186 @@
+import type { Api } from '@electsun/contratos'
+import { casoDeFicha, puestaDeFicha, type PasoPuesta } from '../fuentes/real/adaptar/caso.ts'
+import { hallazgoDe, hechosDe, TIPOS } from '../fuentes/real/adaptar/historial.ts'
+import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
+import { garantiaDe } from '../fuentes/real/adaptar/sistema.ts'
+import { corta, deTs, diaDe, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
+import { hora, leer } from '../fuentes/real/tienda.ts'
+import { balance, num, sol, suma, type Curva, type Dia } from './modelo.ts'
+import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
+import { claveDe } from './parametros.ts'
+import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas, limiteDe, limitesDe, nombresDe, ultimaDe, type Equipo, type L, type Sistema } from './sistemas.ts'
+
+/** Todo lo que la ficha de un sistema enseña además de sus lecturas. Lo que no se sabe es nulo, `NaN` o «—». */
+export const fechaHace = (d: number, anio = true) => (Number.isFinite(d) ? corta(hora.dia - Math.round(d), anio) : '—')
+export const haceTexto = (d: number) => (!Number.isFinite(d) ? '—' : d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
+/** Días que lleva instalado. */
+export const edadDe = (x: Item) => { const i = fichaDe(x.id)?.sistema.instalado; return i ? hora.dia - diaDe(i) : NaN }
+
+// ── Diagnóstico ──
+export type Nota = 'bien' | 'aviso' | 'mal' | 'sin'
+/** Una comprobación automática. `a` y `b`: los extremos de la regla. `ok`: el tramo bueno; nulo si no se sabe cuál es. `eq`: a qué equipo lleva. */
+export interface Revision { id: string; nombre: string; nota: Nota; v: number | null; dec: number; u: string; a: number; b: number; ok: [number, number] | null; eq: string; pie?: string }
+export const ENTRA = -1
+export type TipoPaso = 'corta' | 'cero' | 'mide'
+export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
+/** Una medida y lo que debería dar. No es un paso: no dice cómo ni en qué orden. */
+export interface Medir { id: string; que: string; espera: string }
+export interface Caso {
+  titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
+  /** Los parámetros que se dibujan cuando `prueba` es `curva`. */
+  linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso
+}
+/** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
+export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
+/** Última hora con lecturas. */
+export const corteDe = (x: Item, _ahora: number) => finDe(x.id, estadoDe(x))
+export const cargando = (x: Item) => !fichaDe(x.id)
+
+export function casoDe(x: Item, _ahora: number): Caso | null {
+  const f = fichaDe(x.id); if (!f) return null
+  const s = sistemaDe(x), i = caidoDe(s), n = s.entradas ?? [], tot = n.reduce((a, e) => a + e.n, 0)
+  return casoDeFicha(f, hora.dia, hora.ms, hora.zona, i >= 0 && tot ? n[i]!.n / tot : null)
+}
+/** Marcado a mano como averiado, y por qué. */
+export const averiaDe = (x: Item) => fichaDe(x.id)?.sistema.averiado ?? null
+export const puestaDe = (x: Item, _ahora: number): PasoPuesta[] => { const f = fichaDe(x.id); return f ? puestaDeFicha(f, hora.dia, hora.ms) : [] }
+
+const ORDEN = { mal: 0, aviso: 1, sin: 2, bien: 3 }
+export function revisionesDe(x: Item, ahora: number): Revision[] {
+  const f = fichaDe(x.id); if (!f?.lectura && !f?.monitoreo.monitoreo) return []
+  const s = sistemaDe(x), d = diaFlota(x, ahora), e = estadoDe(x), H = corteDe(x, ahora), hoy = H > 0 || e !== 'sindatos', ht = !hoy ? 0 : Math.min(H, sol(H).altura > 8 ? H : 12), l = lecturas(s, d, H, e), T = lecturas(s, d, ht, e), lim = limitesDe(s), S = nombresDe(s), malo = caidoDe(s), noche = ht !== H, u = ultimaDe(x.id)
+  // Sin lecturas de hoy, la última que llegó, con su fecha.
+  const vieja = !hoy && u ? ` el ${corta(deTs(u.l.ts, hora.zona).dia, false)}` : '', lee = (k: string, de: number | null) => (hoy ? de : typeof u?.l.valores[k] === 'number' ? (u.l.valores[k] as number) : null), pie = vieja ? vieja.trim() : noche ? 'a las 12 pm' : undefined
+  const n = (v: number | null, bien: (v: number) => boolean, casi: (v: number) => boolean = () => false): Nota => (v === null ? 'sin' : bien(v) ? 'bien' : casi(v) ? 'aviso' : 'mal'), R: Revision[] = []
+  if (S.length > 1) {
+    const q = leer('stringsSistema', { id: x.id, consulta: { periodo: 'dia' } }, 10 * 60_000), D = (q?.entradas ?? []).map((z) => z.diferenciaPeriodo.valor), peor = D.reduce<number | null>((a, v) => (v !== null && (a === null || Math.abs(v) > Math.abs(a)) ? v : a), null)
+    if (malo >= 0) R.push({ id: 'strings', nombre: `${S[malo]}, contra los demás`, nota: 'mal', v: -100, dec: 0, u: '%', a: -100, b: 20, ok: [-5, 5], eq: `s${malo}` })
+    else if (peor !== null) R.push({ id: 'strings', nombre: 'Strings parejos', nota: n(Math.abs(peor) * 100, (v) => v < 5, (v) => v < 15), v: Math.abs(peor) * 100, dec: 1, u: '%', a: 0, b: 20, ok: [0, 5], eq: `s${Math.max(0, D.indexOf(peor))}` })
+  }
+  const rinde = hoy ? rindeHasta(x, d, Math.round(H * 6)) : null
+  R.push({ id: 'rinde', nombre: 'Contra lo esperado hoy', nota: n(rinde, (v) => v > 0.85, (v) => v > 0.7), v: rinde === null ? null : rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: [85, 115], eq: 'inversor' })
+  const V = T.strings.map((q) => q.v).filter((v): v is number => v !== null && v > 0), vMin = V.length ? Math.min(...V) : null
+  R.push({ id: 'mppt', nombre: 'Tensión de los strings', nota: !lim.mppt ? 'sin' : n(vMin, (v) => v > lim.mppt![0] && v < lim.mppt![1]), v: vMin, dec: 0, u: 'V', a: 0, b: lim.vMax ?? (lim.mppt?.[1] ?? 600) * 1.1, ok: lim.mppt, eq: 's0', pie })
+  const tope = (k: string, d2: number) => limiteDe(x.id, k)?.max ?? d2, ti = lee('inversor.temperatura', l.inversorTemp), tb = lee('bateria.temperatura', l.bateriaTemp), mi = tope('inversor.temperatura', 75), mb = tope('bateria.temperatura', 45)
+  R.push({ id: 'inversor', nombre: 'Inversor', nota: n(ti, (v) => v < mi - 10, (v) => v < mi), v: ti, dec: 0, u: '°C', a: 0, b: mi + 15, ok: [0, mi - 10], eq: 'inversor', pie: vieja.trim() || undefined })
+  if (s.planta.bateriaKwh) {
+    const hi = lee('bateria.celda.max', l.celdaMax), lo = lee('bateria.celda.min', l.celdaMin), mv = hi !== null && lo !== null ? (hi - lo) * 1000 : null
+    R.push({ id: 'bateria', nombre: 'Batería', nota: n(tb, (v) => v < mb - 5, (v) => v <= mb), v: tb, dec: 0, u: '°C', a: 0, b: mb + 15, ok: [0, mb], eq: 'bateria', pie: vieja.trim() || undefined }, { id: 'celdas', nombre: 'Diferencia entre celdas', nota: n(mv, (v) => v < 30, (v) => v < 60), v: mv, dec: 0, u: 'mV', a: 0, b: 60, ok: [0, 30], eq: 'bateria', pie: vieja.trim() || undefined })
+  }
+  if (s.tipo !== 'aislado') {
+    const r = calleDe(s, H, x.estado === 'sinluz'), v = x.estado === 'sinluz' ? 0 : lee('red.tension', r.tension), q = bandaCalle(r.nominal ?? null)
+    R.push({ id: 'calle', nombre: 'Tensión de la calle', nota: !q ? (v === null ? 'sin' : 'bien') : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja.trim() || undefined })
+  }
+  const k = linkDeItem(x); R.push({ id: 'link', nombre: 'Lecturas que llegan', nota: !k.enLinea ? 'mal' : n(k.llegan, (v) => v > 97, () => true), v: k.llegan, dec: 1, u: '%', a: 80, b: 100, ok: [97, 100], eq: 'link' })
+  return R.sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
+}
+/** Lo que se da por bueno en una red de esa tensión: de −10 % a +6 %. */
+export const bandaCalle = (nominal: number | null) => (nominal === null ? null : { a: Math.round((nominal * 0.833) / 5) * 5, b: Math.round((nominal * 1.125) / 5) * 5, ok: [Math.round(nominal * 0.9), Math.round(nominal * 1.0585)] as [number, number], nominal })
+export const aireDe = (_s: Sistema, _h: number): number | null => null
+/** Los de cerca dicen si el apagón es de la calle o de la casa. */
+export const vecinosDe = (x: Item, c?: Caso | null) => (c ?? casoDe(x, hora.h))?.vecinos?.map((v) => ({ x: itemPor(v.id) ?? { ...x, id: v.id, nombre: v.nombre }, km: v.km, luz: v.luz })) ?? []
+
+/** Lo que compone la salud. Lo que no se pudo calcular no sale. */
+export const partesDe = (x: Item): { t: string; v: number }[] => (x.salud === null ? [] : (fichaDe(x.id)?.salud.componentes ?? []).filter((c) => c.puntaje !== null).map((c) => ({ t: c.clave === 'equipos' ? 'Equipos' : c.etiqueta, v: c.puntaje! })))
+/** Desde cuándo habrá salud, en un sistema recién instalado. */
+export const saludDesde = (x: Item) => { const d = fichaDe(x.id)?.puesta?.saludDesde; return d ? corta(diaDe(d), false) : null }
+
+// ── Días ──
+const e6 = (d: Dia, i: number) => (d.esperado.slice(0, i).some((v) => v !== null) ? suma(d.esperado, i) : null)
+/** Los últimos 30 días y hoy: medido contra esperado. */
+export function diasDe(x: Item, ahora: number): { k: number; t: string; v: number | null; e: number | null }[] {
+  const d = diaFlota(x, ahora), k = Math.round(corteDe(x, ahora) * 6), hoy = { k: 0, t: 'Hoy', v: balance(d, k).sol, e: e6(d, k) }
+  return [...energia(x, 30).map((q) => ({ k: q.k, t: fechaHace(q.k, false), v: q.pv, e: q.esperado })), hoy]
+}
+/** Sin los días de antes de instalarlo. */
+const energia = (x: Item, n: number) => { const edad = edadDe(x), L = diasDeEnergia(x.id).slice(-n); return Number.isFinite(edad) ? L.filter((q) => q.k <= edad) : L }
+export interface EnergiaDia { t: string; pv: number | null; e: number | null; casa: number | null; entra: number | null; saca: number | null; sale: number | null; compra: number | null; perdida: number | null }
+export function energiaDe(x: Item, ahora: number, n: number): EnergiaDia[] {
+  const k = Math.round(corteDe(x, ahora) * 6), d = diaFlota(x, ahora), b = balance(d, k)
+  return [...energia(x, n).map((q) => ({ t: fechaHace(q.k, false), pv: q.pv, e: q.esperado, casa: q.casa, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida })), { t: 'Hoy', pv: b.sol, e: e6(d, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.comprada, perdida: b.perdida }]
+}
+/** Cada entrada contra la mediana de sus iguales, día a día. 1 = pareja; nulo si no hay con quién compararla. `luz` es lo bueno que fue el día. */
+export function stringsPorDia(x: Item, ahora: number, n: number): { t: string; luz: number; v: (number | null)[] }[] {
+  const E = energiaDe(x, ahora, n), top = Math.max(0.1, ...E.map((q) => q.pv ?? 0)), q = leer('stringsSistema', { id: x.id, consulta: { periodo: 'mes' } }, 3_600_000), S = nombresDe(sistemaDe(x)), dias = new Map((q?.ts ?? []).map((ts, i) => [hora.dia - deTs(ts, hora.zona).dia, i]))
+  return E.map((d, j) => { const i = dias.get(E.length - 1 - j); return { t: d.t, luz: (d.pv ?? 0) / top, v: S.map((_, k) => { const z = i === undefined ? null : q?.entradas[k]?.diferencia[i] ?? null; return z === null ? null : 1 + z }) } })
+}
+/** Otro día del mismo sistema, para comparar: ayer, o el que más ha producido. */
+export function otroDia(x: Item, cual: 'ayer' | 'mejor'): Dia {
+  if (cual === 'ayer') return diaDeSistema(x.id, hora.dia - 1)
+  const r = leer('rendimiento', { id: x.id, consulta: { periodo: 'mes' } }, 3_600_000)?.record; return r ? diaDeSistema(x.id, diaDe(r.fecha)) : diaDeSistema('')
+}
+/** Extremos por día de un parámetro, en los últimos `n` días. Nulo el día sin lecturas. */
+export function extremosDe(x: Item, id: string, n: number, _f?: (l: L, d: Dia, h: number) => number | null): { t: string; min: number | null; max: number | null; med: number | null }[] {
+  // La media de un string cuenta la noche, que es cero: no dice nada.
+  const s = sistemaDe(x), c = claveDe(s, id), dias = energia(x, n), soloDeDia = /^[av]\d/.test(id)
+  const q = c && leer('series', { id: x.id, consulta: { claves: c.clave, intervalo: 'dia', desde: new Date(medianoche(hora.dia - n, hora.zona)).toISOString(), hasta: new Date(medianoche(hora.dia, hora.zona)).toISOString() } }, 3_600_000), z = q?.series[0], I = new Map((q?.ts ?? []).map((ts, i) => [hora.dia - deTs(ts, hora.zona).dia, i])), g = (v: number | null | undefined) => (v === null || v === undefined || !c ? null : v * c.k)
+  return dias.map((d) => { const i = I.get(d.k); return { t: fechaHace(d.k, false), min: i === undefined ? null : g(z?.minimos?.[i]), max: i === undefined ? null : g(z?.maximos?.[i]), med: i === undefined || soloDeDia ? null : g(z?.valores[i]) } })
+}
+
+// ── Equipos ──
+export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; firmware?: string; nota?: string; nuevo?: boolean }
+const DE: Record<Equipo['id'], string> = { paneles: 'panel', inversor: 'inversor', bateria: 'bateria', medidor: '', link: 'monitoreo' }
+/** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. */
+export function puestosDe(x: Item): Puesto[] {
+  const f = fichaDe(x.id); if (!f) return []
+  return sistemaDe(x).equipos.flatMap((e) => {
+    const i = f.sistema.equipos.findIndex((q) => (e.uuid ? q.id === e.uuid : q.tipo === DE[e.id])), q = f.sistema.equipos[i]; if (!q) return []
+    const g = garantiaDe(q, hora.dia), m = f.equipos[i]
+    return [{ id: e.id, e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado }]
+  })
+}
+export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filter((p) => Number.isFinite(p.garantia.dias)).sort((a, b) => a.garantia.dias - b.garantia.dias); return P[0]?.e.id ?? 'inversor' }
+
+// ── Historial ──
+export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
+/** `url`: la que subió el técnico. `lugar`: de qué parte es, para juntar el antes con el después. */
+export interface Foto { t: string; url?: string; lugar?: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
+export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
+export function historialDe(x: Item): Hecho[] {
+  const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60 } }, 5 * 60_000); if (!p) return []
+  const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = sistemaDe(x).equipos
+  return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => S.find((e) => e.uuid === id)?.id)
+}
+export const abiertosDe = (x: Item) => (fichaDe(x.id)?.hallazgos ?? []).map((h) => ({ ...hallazgoDe(h), hace: hora.dia - diaDe(h.fecha) }))
+
+// ── Servicio ──
+export function servicioDe(x: Item) {
+  const f = fichaDe(x.id), c = f?.sistema.contrato, queda = c ? diaDe(c.vence) - hora.dia : NaN
+  return { plan: c?.nombre ?? null, queda, vence: c ? corta(diaDe(c.vence)) : '—', visitas: c?.visitas?.incluidas ?? null, usadas: c?.visitas?.usadas ?? null,
+    cotizaciones: (f?.cotizaciones ?? []).map((q) => ({ n: q.numero, t: q.motivo, estado: q.estado, hace: q.enviada ? hora.dia - deTs(q.enviada, hora.zona).dia : NaN, monto: q.total })),
+    documentos: historialDe(x).filter((q) => q.que === 'visita' || q.que === 'puesta').map((q) => ({ t: q.que === 'puesta' ? 'Informe de la puesta en marcha' : `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const })) }
+}
+/** A quién llamar por este sistema. */
+export const contactoDe = (x: Item) => fichaDe(x.id)?.sistema.contacto ?? null
+
+// ── Monitoreo ──
+export function linkDatos(x: Item) {
+  const k = linkDeItem(x), f = fichaDe(x.id), m = f?.sistema.monitoreo, g = f?.monitoreo.diagnostico, cola = m?.enCola ?? g?.enCola ?? null
+  return { ...k, version: m?.version ?? '—', barras: barras(k.dbm, k.enLinea, k.via === 'Ethernet'), hay: !!m, puerto: g?.baudios ? `${g.baudios}${g.direccion === null ? '' : `, dirección ${g.direccion}`}` : '—', cola: (_ahora: number) => cola, hace: (_ahora: number) => hace(m?.ultimaLectura ? (hora.ms - Date.parse(ultimaDe(x.id)?.l.ts ?? m.ultimaLectura)) / 1000 : NaN) }
+}
+export interface Corte { dia: number; desde: number; hasta: number; que: 'luz' | 'internet' | 'inversor'; tarde: boolean }
+export function cortesDe(x: Item, _ahora: number): Corte[] { const f = fichaDe(x.id); return f ? cortesDeFicha(f.monitoreo, hora.zona, hora.dia, hora.h) : [] }
+export function llegadasDe(x: Item, _ahora: number): (d: number, i: number) => Llegada { const f = fichaDe(x.id); return f ? llegadas(f.monitoreo, hora.dia) : () => null }
+export const NOMBRE_CORTE = { luz: 'Sin luz', internet: 'Sin lecturas', inversor: 'El inversor no contestó' }
+/** Sucesos de hoy, para marcarlos en la línea de tiempo. */
+export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean }
+export function sucesosDe(x: Item, ahora: number): Suceso[] {
+  const f = fichaDe(x.id), r: Suceso[] = []; if (!f) return r
+  for (const c of f.casos) { if (!c.desde || c.clave === 'averiado' || c.clave === 'sin_red') continue; const t = deTs(c.desde, hora.zona); if (t.dia !== hora.dia) continue; const n = c.clave === 'sin_comunicacion' ? 'sindatos' : c.clave.endsWith('_caliente') ? 'termometro' : 'alerta'; r.push({ h: t.h, hasta: n === 'sindatos' ? 24 : undefined, n, t: n === 'sindatos' ? 'Sin datos' : c.string ? `${c.string.nombre} cae` : c.titulo, mal: true }) }
+  // Los apagones se ven en las lecturas; el que sigue, en la situación.
+  const d = diaFlota(x, ahora), i1 = Math.round(corteDe(x, ahora) * 6), sin = f.casos.find((c) => c.clave === 'sin_red'), ini = sin?.desde ? deTs(sin.desde, hora.zona) : null
+  let a = -1; for (let i = 0; i <= i1; i++) { if (d.sinLuz[i] && a < 0) a = i; if (a >= 0 && (!d.sinLuz[i] || i === i1)) { if (!(ini && i / 6 >= ini.h - 0.2)) r.push({ h: a / 6, hasta: i / 6, n: 'sinluz', t: 'Sin luz', mal: true }); a = -1 } }
+  if (ini) r.push({ h: ini.dia === hora.dia ? ini.h : 0, hasta: 24, n: 'sinluz', t: 'Sin luz', mal: true })
+  if (x.desde !== undefined && x.desde >= 0 && x.desde < 24) r.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
+  return r.filter((q) => q.h <= ahora).sort((p, q) => p.h - q.h)
+}
+/** Las veces que se fue la luz en los últimos siete días. */
+export function apagonesDe(s: Sistema): { dia: number; desde: number; hasta: number }[] {
+  if (!s.id || s.tipo === 'aislado') return []
+  const L = ['mes', ...(new Date(hora.dia * 864e5).getUTCDate() < 8 ? ['antes'] : [])].flatMap((q) => leer('calle', { id: s.id, consulta: { periodo: 'mes', ...(q === 'antes' ? { fecha: new Date((hora.dia - 8) * 864e5).toISOString().slice(0, 10) } : {}) } }, 30 * 60_000)?.cortes ?? [])
+  return L.map((c) => { const t = deTs(c.desde, hora.zona); return { dia: t.dia, desde: t.h, hasta: c.hasta ? t.h + (Date.parse(c.hasta) - Date.parse(c.desde)) / 36e5 : 24 + (hora.dia - t.dia) * 24 } })
+}
+export const REGISTROS = 254
+export const cambiadosDe = (_x: Item, _ahora: number): { r: number; t: string; a: string; b: string }[] => []
+export type { Curva, Llegada, Sistema }
+export { FLOTA }

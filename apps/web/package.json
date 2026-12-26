@@ -1,0 +1,29 @@
+{
+  "name": "@electsun/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:ficticia": "vite --mode ficticia",
+    "build": "vite build",
+    "test": "vitest run",
+    "tipos": "tsc -p .",
+    "traer-diseno": "node herramientas/traer-diseno.mjs",
+    "recorrido": "node herramientas/recorrido.mjs",
+    "grabar": "node herramientas/grabar.mjs"
+  },
+  "dependencies": {
+    "@electsun/contratos": "workspace:*",
+    "@electsun/sol": "workspace:*",
+    "motion": "^12.43.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  }
+}

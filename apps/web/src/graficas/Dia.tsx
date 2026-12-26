@@ -1,0 +1,77 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { muelles } from '../../tokens'
+import { usar } from '../contexto'
+import { horaDe, N, num, PONE, reloj, SALE } from '../datos/modelo.ts'
+import { trazo } from '../formas'
+import { Icono } from '../iconos'
+import { useAncho, useMuelle } from '../movimiento'
+import { area, horaEje, linea, redondo, Trama, useIds } from './comun'
+
+export const SERIES = [
+  { id: 'pv', nombre: 'Sol', color: 'var(--sol)', trazo: 'var(--solTrazo)' }, { id: 'casa', nombre: 'Casa', color: 'var(--casa)', trazo: 'var(--casa)' },
+  { id: 'bateria', nombre: 'Batería', color: 'var(--bateria)', trazo: 'var(--bateriaTrazo)' }, { id: 'calle', nombre: 'La calle', color: 'var(--calle)', trazo: 'var(--calle)' },
+] as const
+export type Serie = (typeof SERIES)[number]['id']
+const GALLETA = trazo('galleta12', 'galleta12', 0, 10)
+
+/** Fichas que son leyenda, interruptor y lectura a la vez: al arrastrar cambian de número en vez de abrir un globo. */
+export function FichasDia({ vistas, poner }: { vistas: Serie[]; poner: (v: Serie[]) => void }) {
+  const { m, sistema, dia } = usar()
+  return <div className="fichas-dia">{SERIES.filter((s) => (s.id !== 'calle' || sistema.tipo !== 'aislado') && (s.id !== 'bateria' || sistema.tipo !== 'inyeccion') && dia[s.id].some((x) => x !== null)).map((s) => { const on = vistas.includes(s.id), v = m[s.id]; return (
+    <button type="button" key={s.id} className="ficha-serie" aria-pressed={on} onClick={() => poner(on ? (vistas.length > 1 ? vistas.filter((x) => x !== s.id) : vistas) : [...vistas, s.id])}>
+      <svg width="16" height="12" aria-hidden>{s.id === 'pv' ? <rect y="1" width="16" height="10" rx="4" fill={s.color} /> : <path d="M2 6h12" stroke={s.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={s.id === 'calle' ? '3 5' : undefined} />}</svg>{s.nombre}<b>{v === null ? '—' : `${m.estimado && s.id === 'pv' ? '≈' : ''}${num(v, 1)}`}</b>
+    </button>) })}</div>
+}
+export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zonaDe, ponerZona: zonaA, ayer }: { alto?: number; vistas: Serie[]; acercar?: boolean; izq?: number; zona?: [number, number]; ponerZona?: (z: [number, number]) => void; ayer?: (number | null)[] | null }) {
+  const { dia, ahora, mirada, mirar, h, m, estado, fin: corte } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(340), id = useIds(), [zonaI, zonaP] = useState<[number, number]>([0, 24]), zona = zonaDe ?? zonaI, ponerZona = zonaA ?? zonaP, [marco, enmarcar] = useState<[number, number] | null>(null), arrastra = useRef(false)
+  const A = useMuelle(zona[0], muelles.efecto.lento), B = useMuelle(zona[1], muelles.efecto.lento), izq = margen ?? (acercar ? 34 : 4), der = 6, arr = 30, aba = 24, W = w - izq - der, H = alto - arr - aba
+  const ic = Math.round(corte * 6), neg = vistas.includes('bateria') || vistas.includes('calle')
+  const tope = redondo(Math.max(...dia.esperado.map((v, i) => (v ?? 0) + (dia.margen[i] ?? 0)), ...dia.casa.map((v) => v ?? 0), ...dia.pv.map((v) => v ?? 0)) * 1.04), piso = neg ? -redondo(Math.max(1, ...dia.bateria.map((v) => -(v ?? 0)), ...(vistas.includes('calle') ? dia.calle.map((v) => -(v ?? 0)) : [0])) * 1.02) : 0
+  const Y0 = useMuelle(piso, muelles.efecto.lento), xh = (q: number) => izq + ((q - A) / (B - A)) * W, x = (i: number) => xh(horaDe(i)), y = (v: number) => arr + (1 - (v - Y0) / (tope - Y0)) * H, cero = y(0)
+  const horaEn = (e: PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); return Math.min(23.9, Math.max(0.05, A + ((e.clientX - r.left - izq) / W) * (B - A))) }
+  const suelta = () => { arrastra.current = false; if (marco && Math.abs(marco[1] - marco[0]) > 0.5) ponerZona([Math.min(...marco), Math.max(...marco)]); enmarcar(null); if (!acercar) mirar(null) }
+  const tecla = (e: KeyboardEvent) => { const p = { ArrowLeft: -1 / 6, ArrowRight: 1 / 6, PageDown: -1, PageUp: 1 }[e.key]; if (p) { e.preventDefault(); mirar(Math.min(23.8, Math.max(0.1, h + p * (e.shiftKey ? 6 : 1)))) } else if (e.key === 'Escape' || e.key === 'Home') { mirar(null); ponerZona([0, 24]) } }
+  const paso = B - A > 14 ? (w < 460 ? 6 : 3) : B - A > 6 ? 2 : 1, horas = Array.from({ length: 25 }, (_, i) => i).filter((q) => q % paso === 0 && q > A + 0.2 && q < B - 0.2), marcas = [...new Set([tope, tope / 2, 0, ...(neg ? [piso] : [])])]
+  const futuro = dia.esperado.map((v, i) => (i >= ic - 1 ? v : null)), xc = xh(h), cx = Math.min(w - der - 34, Math.max(izq + 34, xc)), ve = (k: Serie) => vistas.includes(k), pvAqui = m.pv
+  const apagones: [number, number][] = []; dia.sinLuz.forEach((s, i) => { if (s && i <= ic) { const u = apagones.at(-1); if (u && u[1] === i - 1) u[1] = i; else apagones.push([i, i]) } })
+  return (
+    <div ref={ref} className="gdia" style={{ height: alto }}>
+      <svg width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW, casa ${num(m.casa)} kW, batería ${num(m.bateria)} kW, la calle ${num(m.calle)} kW`} onKeyDown={tecla}
+        style={{ touchAction: 'pan-y', cursor: acercar ? 'crosshair' : 'ew-resize', display: 'block', overflow: 'visible', borderRadius: 12 }}
+        onPointerDown={(e) => { if (e.pointerType !== 'mouse' || !acercar) e.currentTarget.setPointerCapture(e.pointerId); arrastra.current = true; const q = horaEn(e); if (acercar && e.pointerType === 'mouse') enmarcar([q, q]); mirar(q) }}
+        onPointerMove={(e) => { const q = horaEn(e); if (arrastra.current) { if (acercar && e.pointerType === 'mouse') enmarcar((z) => z && [z[0], q]); mirar(q) } else if (acercar && e.pointerType === 'mouse') mirar(q) }}
+        onPointerUp={suelta} onPointerCancel={suelta} onPointerLeave={() => { if (acercar && !arrastra.current) mirar(null); else if (acercar) suelta() }} onDoubleClick={() => ponerZona([0, 24])}>
+        <defs>
+          <linearGradient id={id('s')} x1="0" y1={arr} x2="0" y2={cero} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="var(--sol)" stopOpacity=".95" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".28" /></linearGradient>
+          <linearGradient id={id('b')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--bateria)" stopOpacity=".55" /><stop offset="1" stopColor="var(--bateria)" stopOpacity=".3" /></linearGradient>
+          <Trama id={id('m')} color="var(--sol)" paso={5} grueso={1.4} /><Trama id={id('n')} color="var(--calle)" paso={7} grueso={2.4} />
+          <clipPath id={id('c')}><rect x={izq} y={0} width={W} height={alto} /></clipPath>
+        </defs>
+        {marcas.map((v) => <g key={v}><path d={`M${izq} ${y(v)}H${w - der}`} stroke={v === 0 ? 'var(--linea)' : 'var(--rejilla)'} strokeWidth={v === 0 ? 1.5 : 1} />{acercar ? <text x={izq - 8} y={y(v) + 4} textAnchor="end" className="eje">{num(Math.abs(v), v % 1 ? 1 : 0)}</text> : v === tope && <text x={cx > w - 130 ? izq : w - der} y={y(v) - 5} textAnchor={cx > w - 130 ? 'start' : 'end'} className="eje">{num(v, 0)} kW</text>}</g>)}
+        <g clipPath={`url(#${id('c')})`}>
+          {[[0, SALE], [PONE, 24]].map(([a, b]) => <rect key={a} x={xh(a!)} y={arr} width={Math.max(0, xh(b!) - xh(a!))} height={H} rx="10" fill="var(--casa)" opacity=".055" />)}
+          {ve('calle') && <><path d={area(dia.calle, x, y, 0, ic)} fill={`url(#${id('n')})`} opacity=".55" /><path d={linea(dia.calle, x, y, 0, ic)} fill="none" stroke="var(--calle)" strokeWidth="2" strokeLinejoin="round" /></>}
+          {ve('pv') && <>
+            {dia.esperado.some((v) => v !== null) && <path d={linea(dia.esperado.map((v, i) => (i >= ic - 1 && v !== null ? v + (dia.margen[i] ?? 0) : null)), x, y) + linea([...dia.esperado].map((v, i) => (i >= ic - 1 && v !== null ? Math.max(0, v - (dia.margen[i] ?? 0)) : null)).reverse(), (i) => x(N - 1 - i), y).replace('M', 'L') + 'Z'} fill={`url(#${id('m')})`} opacity=".6" />}
+            <path d={linea(futuro, x, y)} fill="none" stroke="var(--solTrazo)" strokeWidth="2.500" strokeDasharray=".1 6.500" strokeLinecap="round" />
+            <path d={area(dia.pv, x, y, 0, ic)} fill={`url(#${id('s')})`} /><path d={linea(dia.pv, x, y, 0, ic)} fill="none" stroke="var(--solTrazo)" strokeWidth="2" strokeLinejoin="round" />
+          </>}
+          {ve('bateria') && <><path d={area(dia.bateria, x, y, 0, ic)} fill={`url(#${id('b')})`} /><path d={linea(dia.bateria, x, y, 0, ic)} fill="none" stroke="var(--bateriaTrazo)" strokeWidth="2" strokeLinejoin="round" /></>}
+          {ve('casa') && <><path d={linea(dia.casa, x, y, 0, ic)} fill="none" stroke="var(--celda)" strokeWidth="5" strokeLinejoin="round" opacity=".6" /><path d={linea(dia.casa, x, y, 0, ic)} fill="none" stroke="var(--casa)" strokeWidth="2.400" strokeLinejoin="round" /></>}
+          {ayer && <path d={linea(ayer, x, y)} fill="none" stroke="var(--tinta)" strokeWidth="1.500" strokeDasharray="6 4" opacity=".55" />}
+          {apagones.map(([a, b]) => <path key={a} d={`M${x(a) + 3} ${cero}H${Math.max(x(a) + 4, x(b) - 1)}`} stroke="var(--fallaViva)" strokeWidth="7" strokeLinecap="round" />)}
+          {estado === 'sindatos' && <><rect x={xh(corte)} y={arr} width={Math.max(0, xh(ahora) - xh(corte))} height={H} fill="none" stroke="var(--calle)" strokeWidth="1.500" strokeDasharray="4 5" rx="6" /></>}
+        </g>
+        {horas.map((q) => <text key={q} x={xh(q)} y={alto - 6} textAnchor="middle" className="eje">{horaEje(q)}</text>)}
+        <g style={{ pointerEvents: 'none' }}>
+          <path d={`M${xc} ${arr - 4}V${arr + H}`} stroke="var(--tinta)" strokeWidth="1.500" opacity={mirada === null ? 0.28 : 0.8} />
+          {SERIES.filter((s) => ve(s.id) && s.id !== 'pv' && m[s.id] !== null && h <= corte + 0.1).map((s) => <circle key={s.id} cx={xc} cy={y(m[s.id]!)} r="5" fill={s.color} stroke="var(--celda)" strokeWidth="2.500" />)}
+          {ve('pv') && pvAqui !== null && <g transform={`translate(${xc} ${y(pvAqui)}) scale(${mirada === null ? 1 : 1.250})`}><path d={GALLETA} fill="var(--sol)" stroke="var(--celda)" strokeWidth="2.500" className="gira" /></g>}
+          <g transform={`translate(${cx} 11)`}><rect x="-36" y="-11" width="72" height="22" rx="11" fill={mirada === null ? 'var(--celda3)' : 'var(--flotante)'} /><text textAnchor="middle" y="4.500" fontSize="12.500" fontWeight="600" fill={mirada === null ? 'var(--tinta)' : 'var(--sobreFlotante)'}>{reloj(h)}</text></g>
+          {marco && <rect x={Math.min(xh(marco[0]), xh(marco[1]))} y={arr} width={Math.abs(xh(marco[1]) - xh(marco[0]))} height={H} rx="6" fill="var(--bateria)" opacity=".22" />}
+        </g>
+      </svg>
+      {(zona[0] > 0 || zona[1] < 24) && <button type="button" className="bt tono chico alejar" onClick={() => ponerZona([0, 24])}><Icono n="reloj" t={18} />Día entero</button>}
+    </div>
+  )
+}

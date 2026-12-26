@@ -1,0 +1,27 @@
+.puerta { position: relative; min-height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; isolation: isolate; }
+.puerta > .cielo { position: absolute; inset: 0; z-index: -1; }
+.pu-e { position: relative; min-height: 200px; } .pu-e .vista { position: absolute; inset: 0; width: 100%; height: 100%; background: none; border-radius: 0; }
+.pu-b { width: min(440px, 100%); } .puerta > .pu-b { justify-self: center; width: min(440px, calc(100% - 24px)); margin-bottom: max(12px, env(safe-area-inset-bottom)); }
+.pu-t { display: grid; gap: 18px; padding: 28px 24px 24px; border-radius: 32px; } .pu-t > img { justify-self: start; }
+.pu-f { display: grid; gap: 12px; }
+.pu-c { position: relative; display: grid; gap: 6px; } .pu-c > span { font: 600 14px/20px 'Electsun Sans'; color: var(--tinta2); }
+.pu-c input { width: 100%; height: 56px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--celda3); color: var(--tinta); font: 500 17px/24px 'Electsun Sans'; } .pu-c input[aria-invalid=true] { box-shadow: inset 0 0 0 2px var(--fallaViva); }
+.pu-c input:has(+ .ic) { padding-right: 60px; } .pu-c .ic { position: absolute; right: 6px; bottom: 6px; }
+.pu-m { display: flex; align-items: center; gap: 8px; min-height: 22px; font: 500 14.5px/20px 'Electsun Sans'; color: var(--falla); }
+.pu-f .bt:disabled { opacity: .5; }
+.pu-espera { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
+.pu-v { display: grid; place-items: center; padding: 16px; } .pu-v .pu-b { position: relative; z-index: 1; }
+.pu-q { gap: 16px; padding: 14px 4px 20px; } .pu-q small { display: block; font: 500 14px/20px 'Electsun Sans'; overflow-wrap: anywhere; } .pu-i { position: relative; display: grid; place-items: center; color: #2B1700; } .pu-i b { position: absolute; font: 700 18px/20px 'Electsun Cifra'; } .pu-s { width: 100%; }
+.pu-red { position: fixed; z-index: 40; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px 8px 11px; border-radius: 18px; background: var(--flotante); color: var(--sobreFlotante); font: 600 13px/18px 'Electsun Sans'; white-space: nowrap; pointer-events: none; }
+@media (min-width: 1120px) { .pu-red { bottom: 16px; } }
+@media (min-width: 900px) { .puerta { grid-template: 100dvh / minmax(0, 1fr) minmax(420px, 34vw); } .puerta > .pu-b { align-self: center; justify-self: start; margin: 0; } .pu-e { height: 86dvh; align-self: end; } .pu-t { padding: 36px 32px 32px; } }
+/* Fotos que subió el técnico, en el sitio que el prototipo llena con el estudio. */
+.fv > img { width: 100%; height: 100%; object-fit: cover; }
+/* Lo real trae más cosas que el prototipo: diez herramientas, doce medidas. Que quepan sin empujar a lo demás. */
+.lleva-i { min-width: 0; } .lleva-i > span { max-width: 100%; }
+.esc .ag-p .lleva { max-height: 214px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; align-content: start; }
+.med-v { flex-wrap: wrap; row-gap: 12px; } .hist-d { align-content: start; }
+/* «Qué medir»: los renglones de los pasos, sin ser botones. */
+.paso.medir-p:hover, .medir-t .paso:hover { background: none; } .paso.medir-p i { background: var(--celda3); color: var(--tinta); } .medir-t { flex-wrap: wrap; } .medir-t { gap: 6px; padding: 4px 8px 8px; } .medir-t .paso { width: auto; max-width: 100%; min-height: 0; padding: 0; } .medir-t .paso b { flex: 0 1 auto; max-width: none; white-space: normal; text-align: left; }
+.med-s { min-width: 150px; } .fotos figcaption { max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pu-ficha { min-height: 46dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }

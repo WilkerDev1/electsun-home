@@ -1,0 +1,93 @@
+/** El gemelo ficticio de `src/datos/app.ts`: lo que el prototipo escribía dentro de sus vistas, tal cual. */
+import type { NombreEquipo } from '../../../dibujos/equipos'
+import type { NombreIcono } from '../../../iconos'
+import type { Conductor, Escaneo, Necesidad } from '../../../datos/app.ts'
+import { cambiadosDe, cortesDe, fechaHace, REGISTROS, venceDe } from './ficha.ts'
+import { calladoHace, FLOTA, JORNADA, type Item, type Parada } from './flota.ts'
+import { duracion, en, irradianciaLimpia, num, type Apagon, type Dia } from './modelo.ts'
+import { TECNICOS, type Visita } from './negocio.ts'
+import { HOY, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
+
+export const tituloDia = (mes = false) => (mes ? 'Martes 12 de enero' : 'Martes 12')
+export const fechaEn = (d: number | null) => { if (d === null) return '—'; const M: [string, number][] = [['ene', 31], ['feb', 28], ['mar', 31], ['abr', 30]]; let n = 12 + d, i = 0; while (n > M[i]![1]) { n -= M[i]![1]; i++ } return `${n} ${M[i]![0]}` }
+export const anioEn = (d: number) => new Date(Date.UTC(2027, 0, 12 + d)).getUTCFullYear()
+export const mesesPorVenir = () => [{ v: 20, t: 'feb' }, { v: 48, t: 'mar' }, { v: 79, t: 'abr' }]
+export const finDeSistema = (_s: Sistema, estado: Estado, ahora: number) => (estado === 'sindatos' ? ahora - 0.95 : ahora)
+
+type Papel = 'cliente' | 'tecnico' | 'admin'
+export const cuentaDe = (papel: Papel) => ({ cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente', correo: null }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico', correo: null }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora', correo: null } })[papel]
+export const yoId = () => 't1'
+export const cuentasMenu = (papel: Papel): Record<string, number> => (papel === 'cliente' ? { visitas: 1, cotizaciones: 1 } : { sistemas: 36, agenda: 3, alertas: 5, garantias: 6 })
+export const avisosDe = (papel: Papel) => (papel === 'cliente' ? 2 : 5)
+export const SISTEMA_INICIAL = () => new URLSearchParams(location.search).get('sistema') ?? 'villa'
+export const nDe = (x: Item) => +x.id.slice(1)
+
+const ORDEN = ['Nave Haina', 'Colmado La Fe', 'Finca Constanza', 'Casa Gazcue', 'Casa Alma Rosa']
+export const necesitan = () => ORDEN.map((n) => FLOTA.find((x) => x.nombre === n)!)
+export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
+  return ({
+    'Nave Haina': { visual: 'strings', icono: 'panel', detalle: [mediodia ? 'A las 12 pm' : `Hace ${num(Math.max(1, ahora - 9.67), 0)} h`, '−12 % hoy'] }, 'Colmado La Fe': { visual: 'apagon', icono: 'sinluz', detalle: ['Hace 1 h 12', 'le queda batería'] },
+    'Casa Gazcue': { visual: 'mudo', icono: 'sindatos', detalle: [`Hace ${duracion(Math.round(calladoHace(ahora) * 12) / 12)}`, `${num(calladoHace(ahora) * 360, 0)} en cola`] }, 'Finca Constanza': { visual: 'calor', icono: 'termometro', detalle: ['Límite, 45 °C', 'y subiendo'] }, 'Casa Alma Rosa': { visual: 'dias', icono: 'sol', detalle: ['4 días seguidos', '−18 %'] },
+  } as Record<string, Necesidad>)[x.nombre]!
+}
+export const calorDe = (_x: Item) => ({ v: 44, limite: 45, tope: 60 })
+export function aguanta(x: Item, d: Dia, ahora: number) { const soc = en(d.soc, ahora) ?? 0; let e = ((soc - 8) / 100) * x.planta.bateriaKwh, t = 0; while (e > 0 && t < 24) { e -= (en(d.casa, (ahora + t) % 24) ?? 0.5) / 6; t += 1 / 6 } return t }
+const DONDE = { falla: ['paneles', 'String 3 sin corriente'], sinluz: ['red', 'Sin luz'], sindatos: ['inversor', 'Link callado'], aviso: ['paneles', 'Produce 18 % menos'], bien: null } as const
+export const donde = (x: Item) => DONDE[x.estado]
+export const dibujoDe = (l: Parada['lleva'][number]): { d: NombreEquipo } | { i: NombreIcono } => ({ d: l.id as NombreEquipo })
+export const unaBasta = (l: Parada['lleva'][number]) => ['multimetro', 'candado', 'guantes', 'cepillo'].includes(l.id)
+
+export const EMPEZAR = true
+export const sinVisita = (): Parada => JORNADA[0]!
+export const hayFlota = () => true
+export const falloFlota = (): string | null => null
+export const sinRedDe = (): string | null => null
+export const garantiasCerca = () => FLOTA.filter((x) => x.garantia <= 90 || +x.id.slice(1) % 5 === 1).map((x) => ({ x, v: x.garantia <= 90 ? x.garantia : (x.garantia % 84) + 4, que: ({ inversor: 'inversor', bateria: 'batería', medidor: 'medidor' } as Record<string, string>)[venceDe(x)] ?? '' }))
+export const rangoV = (_v: number | null): { a: number; b: number; bueno: [number, number] } | undefined => ({ a: 44, b: 58, bueno: [48, 56] })
+export const marcarLleva = (_visita: string, _id: string, _listo: boolean): Promise<string | null> => Promise.resolve(null)
+
+export const fichaLista = (_x: Item): true | string | null => true
+export const esNueva = (v: Visita) => v.id.startsWith('n')
+export const encargadoDe = (x: Item) => TECNICOS.find((t) => t.provincias.includes(x.provincia))!.nombre
+export const telefonoDe = (_x: Item) => null
+export const marcarAveria = (_x: Item, _averiado: boolean) => Promise.resolve(null)
+export function rejillaDe(x: Item, ahora: number) {
+  const C = cortesDe(x, ahora)
+  return (d: number, i: number) => { const h = i / 2; if ((d === 0 && h > ahora) || (x.desde !== undefined && (d > 0 || h + 0.5 < x.desde))) return null; const c = C.find((q) => q.dia === d && h + 0.25 > q.desde && h + 0.25 < q.hasta); return c ? (c.tarde ? 'tarde' : 'falta') : 'llego' }
+}
+export const cortesCalle = (s: Sistema, estado: Estado, ahora: number): Apagon[] => [...s.apagones, ...(estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 1.2, hasta: 24 }] : [])]
+/** El prototipo los calcula por la potencia: lo hace su `circuito.ts`. */
+export const conductoresDe = (_s: Sistema): ((id: string) => Conductor | null) | null => null
+export const textoConductor = (c: Conductor | null) => (c ? `${c.calibre}, ${c.proteccion} A` : '')
+export const TOCA = { continua: 'Continua', alterna: 'Alterna', bateria: 'Batería' } as const
+export const generadorDe = (_s: Sistema) => ({ kw: 0, v: 0 })
+/** El prototipo la calcula en `circuito.ts`. */
+export const alternaDe = (_s: Sistema, _tension: number | null): { v: number | null; kw: number | null } | null => null
+export const tension480 = (s: Sistema) => s.tipo === 'inyeccion' && s.planta.kwp > 25
+export const nominalTexto = (_s: Sistema, tri: boolean) => (tri ? 'Trifásica, 277/480 V' : 'Fase dividida, 120/240 V')
+export const rangoCalle = (_s: Sistema, tri: boolean): { a: number; b: number; bueno: [number, number] } | undefined => (tri ? { a: 400, b: 540, bueno: [432, 508] } : { a: 200, b: 270, bueno: [216, 254] })
+export const nominalBateria = (_s: Sistema): string | null => '51.2 V'
+export const limiteBateria = (_s: Sistema) => 45
+export const filasDe = (s: Sistema, i: number) => ({ serie: stringsDe(s)[i] ?? 1, paralelo: 1 })
+export const solDe = (s: Sistema, _a: (number | null)[], h: number) => irradianciaLimpia(h) * (1 - 0.3 * (s.planta.nubes ?? 0.2))
+export const rangoTemp = (_s: Sistema, k: 'inversor.temperatura' | 'inversor.disipador.temperatura' | 'bateria.temperatura'): { a: number; b: number; bueno: [number, number] } | undefined => ({ 'inversor.temperatura': { a: 0, b: 90, bueno: [0, 65] as [number, number] }, 'inversor.disipador.temperatura': { a: 0, b: 100, bueno: [0, 80] as [number, number] }, 'bateria.temperatura': { a: 0, b: 60, bueno: [0, 45] as [number, number] } })[k]
+export const electricoDe = (_s: Sistema): { voc: number; isc: number; vmp: number; imp: number } | null => PANEL
+export const numeroDe = (_nombre: string | undefined, i: number) => `${i + 1}`
+export const haceDe = (t: string) => `hace ${t}`
+export const puertoDe = (_x: Item) => '19200, dirección 1'
+export const datosGenerador = (_s: Sistema): [string, string][] => [['Estado', 'Parado'], ['Último arranque', fechaHace(9)], ['Arranca con la batería a', '20 %'], ['Lectura propia', '—']]
+export const averiadoDe = (_x: Item) => false
+export const correctivaDe = (_x: Item): string | null => 'corr'
+export const escribeA = (x: Item): string | null => `Abriendo WhatsApp con ${x.cliente}`
+export const escaneoDe = (x: Item): Escaneo => { const C = cambiadosDe(x, 12); return { va: false, total: REGISTROS, malos: C.map((c) => c.r), distintos: C.map((c) => ({ r: `${c.r}`, t: c.t, a: c.a, b: c.b })), cuando: '9 ene', error: null } }
+export const escanea = (_x: Item): Promise<string | null> => Promise.resolve(null)
+export const pulsa = () => {}
+export const nombresDe = (s: Sistema) => stringsDe(s).map((_, i) => `String ${i + 1}`)
+export const panelDe = (_s: Sistema) => PANEL
+export const saludDesde = (_x: Item) => '19 de enero'
+export const ultimoDia = (_x: Item): { d: Dia; fin: number; t: string } | null => null
+export const duerme = (_s: Sistema) => false
+export const sinLecturas = (_x: Item) => false
+export const estaSinLink = (_s: Sistema) => false
+export const vivaDe = (_c: (number | null)[]): { h: number; v: number | null } | undefined => undefined
+export const SIN_ITEM = FLOTA[0]!

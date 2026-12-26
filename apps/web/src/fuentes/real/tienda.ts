@@ -1,0 +1,117 @@
+/**
+ * Lo que se sabe del servidor, en memoria, y cuándo hay algo nuevo que pintar.
+ *
+ * - Se pide solo lo que una pantalla lee: `leer()` da lo que hay y, si falta o caducó, lo pide. Nunca espera.
+ * - Todo lo que llega se junta en una publicación. En cada una se rehacen los enlaces vivos de `src/datos/` y `hora.h` crece.
+ * - La hora es la del servidor. Sin conexión se queda en la del último contacto: lo que se ve es de entonces.
+ */
+import type { Api, NombreApi as NombreRuta, Salida } from '@electsun/contratos'
+import { local, ZONA } from './adaptar/tiempo.ts'
+import { claseDeFallo } from './cola.ts'
+import { COPIA_DATO, guardarCopia, leerCopiaFechada } from './copias.ts'
+import { ErrorDatos, type Fuente, type Peticion } from './fuente.ts'
+
+interface Casilla { v?: unknown; /** Cuándo llegó. 0: nunca, o hay que repetirla. */ en: number; va: boolean; error: ErrorDatos | null; intentos: number; /** No se repite antes de esto. */ espera: number; vista: number }
+/** El momento que se está pintando. `ms`: hora universal. `h` y `dia`: los de la zona del sistema. */
+export const hora = { ms: 0, h: 0, dia: 0, zona: ZONA, lat: 18.48, lon: -69.93, version: 0 }
+/** Hace cuánto que no se habla con el servidor. Nulo: hay conexión. */
+export const red: { sinDesde: number | null } = { sinDesde: null }
+export const vivas = new Map<string, Api.Lectura>()
+/** Quién está dentro: lo que no puede pedir no se pide. */
+export const quien: { yo: Api.Usuario | null } = { yo: null }
+export const deCampo = () => quien.yo !== null && quien.yo.rol !== 'cliente'
+
+const casillas = new Map<string, Casilla>(), oyentes = new Set<() => void>(), rehacer: (() => void)[] = []
+let fuente: Fuente | null = null, desvio = 0, contacto = 0, enCurso = 0, avisado: ReturnType<typeof setTimeout> | null = null, latido: ReturnType<typeof setInterval> | null = null, dejar: (() => void) | null = null, seguido: string | null = null
+const enFila: (() => void)[] = [], A_LA_VEZ = 4
+/** Lo que se guarda para verlo sin señal. Las curvas largas se vuelven a pedir. */
+const CON_COPIA = new Set<NombreRuta>(['flota', 'fichaSistema', 'historia', 'historial', 'pronostico'])
+
+export const oir = (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } }
+/** `f` corre en cada publicación, en el orden en que se apuntó, antes de que se repinte nada. */
+export const alPublicar = (f: () => void) => { rehacer.push(f); f() }
+export const enLinea = () => red.sinDesde === null
+
+function ponHora() {
+  const ms = red.sinDesde ?? Date.now() + desvio
+  // Nunca se repite ni va hacia atrás: con eso se rehace lo que depende de la hora.
+  hora.ms = Math.max(ms, hora.ms + 1); hora.version++; Object.assign(hora, local(hora.ms, hora.zona))
+}
+export function publicar() { if (avisado) clearTimeout(avisado); avisado = null; ponHora(); for (const f of rehacer) f(); oyentes.forEach((f) => f()) }
+/** Junta lo que llega casi a la vez en un solo repintado. */
+const pronto = () => { avisado ??= setTimeout(publicar, 40) }
+
+/** Hay respuesta del servidor. `suya`: la hora que dice, para no fiarse de la del teléfono. */
+function hayContacto(suya?: string) {
+  contacto = Date.now()
+  if (suya) { const d = Date.parse(suya) - contacto; desvio = Math.abs(d) < 5000 ? 0 : d }
+  if (red.sinDesde !== null) { red.sinDesde = null; for (const c of casillas.values()) c.espera = 0; pronto() }
+}
+/** Al abrir sin señal, lo que se ve es de la última copia y la hora también. */
+function sinContacto(de?: number) { if (red.sinDesde === null) { red.sinDesde = contacto ? contacto + desvio : de ?? Date.now(); pronto() } }
+
+const claveDe = <N extends NombreRuta>(n: N, p: Peticion<N>) => `${n}|${p.id ?? ''}|${p.consulta ? JSON.stringify(p.consulta) : ''}`
+/** Lo último que se sabe. Si falta o tiene más de `caduca` ms, además lo pide. */
+export function leer<N extends NombreRuta>(n: N, p: Peticion<N> = {}, caduca = 60_000): Salida<N> | undefined {
+  const k = claveDe(n, p); let c = casillas.get(k)
+  if (!c) { casillas.set(k, c = { en: 0, va: false, error: null, intentos: 0, espera: 0, vista: 0 }); if (CON_COPIA.has(n)) void deCopia(k, c) }
+  c.vista = Date.now()
+  if (fuente && !c.va && c.vista - c.en >= caduca && c.vista >= c.espera) { c.va = true; queueMicrotask(() => turno(() => pide(n, p, k, c!))) }
+  return c.v as Salida<N> | undefined
+}
+/** Por qué no está, si se pidió y falló. */
+export const falloDe = <N extends NombreRuta>(n: N, p: Peticion<N> = {}) => casillas.get(claveDe(n, p))?.error ?? null
+/** Que se vuelva a pedir la próxima vez que alguien lo lea; lo que había se sigue viendo. */
+export function caduca(n: NombreRuta, id?: string) { for (const [k, c] of casillas) if (k.startsWith(`${n}|${id ?? ''}`)) { c.en = 0; c.espera = 0 } pronto() }
+
+const turno = (f: () => Promise<void>) => { const va = () => { enCurso++; void f().finally(() => { enCurso--; enFila.shift()?.() }) }; enCurso < A_LA_VEZ ? va() : enFila.push(va) }
+async function pide<N extends NombreRuta>(n: N, p: Peticion<N>, k: string, c: Casilla) {
+  const con = fuente; if (!con) { c.va = false; return }
+  try {
+    const v = await con.pedir(n, p); if (con !== fuente) return
+    c.v = v; c.en = Date.now(); c.error = null; c.intentos = 0; hayContacto(n === 'flota' ? (v as Api.Flota).ts : undefined)
+    if (CON_COPIA.has(n)) void guardarCopia(COPIA_DATO + k, v)
+  } catch (e) {
+    if (con !== fuente) return
+    // Una respuesta que no cuadra con el contrato es un fallo nuestro: se ve en la consola y se queda como ausente.
+    const x = e instanceof ErrorDatos ? e : new ErrorDatos(500, 'respuesta', 'El servidor contestó algo que no se entiende.')
+    if (x !== e) console.error(k, e)
+    c.error = x; c.intentos++; c.espera = Date.now() + (claseDeFallo(x) === 'red' ? Math.min(60_000, 3000 * 2 ** (c.intentos - 1)) : 60_000)
+    if (x.estado === 0) sinContacto(); else hayContacto()
+  } finally { c.va = false; if (con === fuente) pronto() }
+}
+async function deCopia(k: string, c: Casilla) { const g = await leerCopiaFechada(COPIA_DATO + k); if (g && c.v === undefined) { c.v = g.dato; if (red.sinDesde !== null && !contacto) red.sinDesde = Math.min(red.sinDesde, g.guardada); pronto() } }
+
+/** Escucha en vivo un sistema, y solo uno: el que está abierto. */
+export function seguir(id: string | null) {
+  if (id === seguido) return
+  seguido = id; dejar?.(); dejar = null
+  if (!id || !fuente) return
+  dejar = fuente.escuchar(id, (a) => {
+    hayContacto()
+    if (a.event === 'lectura') { vivas.set(id, a.data); pronto() } else if (a.event === 'situacion') caduca('flota')
+    else { caduca('fichaSistema', id); caduca('flota') }
+  })
+}
+/** Repite lo que se está viendo, por ejemplo al tirar de la pantalla. */
+export function refrescar() { const hace = Date.now() - 90_000; for (const c of casillas.values()) if (c.vista > hace) { c.en = 0; c.espera = 0 } publicar() }
+
+const CADA = 15_000, alCortar = () => sinContacto()
+const late = () => { if (!document.hidden) { for (const [k, c] of casillas) if (!c.va && c.vista && Date.now() - c.vista > 600_000) casillas.delete(k); publicar() } }
+export function arrancar(f: Fuente, yo: Api.Usuario | null = null) {
+  parar(); fuente = f; quien.yo = yo; publicar()
+  if (typeof document === 'undefined') return
+  latido = setInterval(late, CADA); document.addEventListener('visibilitychange', late); addEventListener('online', refrescar); addEventListener('offline', alCortar)
+}
+/** Al salir: nada de quien estaba dentro se queda en memoria. */
+export function parar() {
+  if (latido) { clearInterval(latido); latido = null; document.removeEventListener('visibilitychange', late); removeEventListener('online', refrescar); removeEventListener('offline', alCortar) }
+  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; contacto = 0; desvio = 0
+}
+/** Para las pruebas: deja una respuesta como si acabara de llegar, y la hora donde se diga. */
+export function poner<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>) { casillas.set(claveDe(n, p), { v, en: Date.now(), va: false, error: null, intentos: 0, espera: 0, vista: 0 }) }
+export function ponerAhora(ms: number) { desvio = ms - Date.now(); hora.ms = 0; publicar() }
+ponHora()
+/** Lo que se cambia desde una pantalla: se ve ya, se manda y, si no entra, se devuelve como estaba. */
+export function cambiar<N extends NombreRuta>(n: N, p: Peticion<N>, f: (v: Salida<N>) => Salida<N>) { const c = casillas.get(claveDe(n, p)); if (!c || c.v === undefined) return () => {}; const antes = c.v; c.v = f(antes as Salida<N>); publicar(); return () => { c.v = antes; publicar() } }
+export async function mandar<N extends NombreRuta>(n: N, p: Peticion<N>): Promise<Salida<N>> { if (!fuente) throw new ErrorDatos(401, 'sin_sesion', 'Hay que entrar.'); const v = await fuente.pedir(n, p); hayContacto(); return v }

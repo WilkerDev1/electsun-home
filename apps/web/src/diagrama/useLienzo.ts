@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { quieto } from '../movimiento'
+
+export interface Margen { t: number; r: number; b: number; l: number }
+/**
+ * Lienzo que se arrastra, se acerca con la rueda, el pellizco, el teclado o el doble toque. Mueve el DOM a mano, sin pasar por React;
+ * React solo se entera cuando cambia el `nivel` de detalle. En nativo: las mismas cuentas en un gesto de Gesture Handler.
+ */
+export function useLienzo(W: number, H: number, m: Margen, cortes: [number, number]) {
+  const caja = useRef<HTMLDivElement>(null), mundo = useRef<HTMLDivElement>(null), visor = useRef<SVGRectElement>(null), e = useRef({ x: 0, y: 0, k: 0.4, min: 0.3, id: 0, tocado: false, quieta: 0 }), [nivel, ponerNivel] = useState(0), [lejos, ponerLejos] = useState(true)
+  const M = useRef(m); M.current = m
+  const pinta = useCallback(() => {
+    const s = e.current, n = mundo.current, c = caja.current; if (!n || !c) return
+    n.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) scale(${s.k})`; n.style.setProperty('--z', String(1 / s.k))
+    n.classList.add('mueve'); clearTimeout(s.quieta); s.quieta = window.setTimeout(() => n.classList.remove('mueve'), 180)
+    const f = s.k / s.min; ponerNivel(f > cortes[1] ? 2 : f > cortes[0] ? 1 : 0); ponerLejos(f < 1.12)
+    if (visor.current) { const v = visor.current, a = Math.max(0, -s.x / s.k), b = Math.max(0, -s.y / s.k); v.setAttribute('x', String(a)); v.setAttribute('y', String(b)); v.setAttribute('width', String(Math.min(W, (c.clientWidth - s.x) / s.k) - a)); v.setAttribute('height', String(Math.min(H, (c.clientHeight - s.y) / s.k) - b)) }
+  }, [W, H, cortes[0], cortes[1]]) // eslint-disable-line
+  const sujeta = (x: number, y: number, k: number) => { const c = caja.current!, q = M.current, w = c.clientWidth, h = c.clientHeight, aw = w - q.l - q.r, ah = h - q.t - q.b, fx = W * k <= aw, fy = H * k <= ah; return { x: fx ? q.l + (aw - W * k) / 2 : Math.min(q.l + 60, Math.max(w - q.r - W * k - 60, x)), y: fy ? q.t + (ah - H * k) / 2 : Math.min(q.t + 60, Math.max(h - q.b - H * k - 60, y)), k } }
+  const va = useCallback((x: number, y: number, k: number, suave = true) => {
+    if (!caja.current) return
+    const s = e.current, z = sujeta(x, y, k); cancelAnimationFrame(s.id); s.id = 0
+    if (!suave || quieto()) { Object.assign(s, z); pinta(); return }
+    // Muelle sin rebote; la escala va en logaritmo para que acercarse se sienta parejo.
+    let v = [0, 0, 0], t0 = performance.now(); const paso = (t: number) => { let dt = Math.min(0.05, (t - t0) / 1000); t0 = t; while (dt > 0) { const h2 = Math.min(dt, 1 / 240), a = [s.x, s.y, Math.log(s.k)], b = [z.x, z.y, Math.log(z.k)]; v = v.map((q, i) => q + (-190 * (a[i]! - b[i]!) - 27.5 * q) * h2); s.x += v[0]! * h2; s.y += v[1]! * h2; s.k = Math.exp(Math.log(s.k) + v[2]! * h2); dt -= h2 } const fin = Math.abs(s.x - z.x) + Math.abs(s.y - z.y) < 0.4 && Math.abs(s.k / z.k - 1) < 0.001; if (fin) Object.assign(s, z); pinta(); s.id = fin ? 0 : requestAnimationFrame(paso) }
+    s.id = requestAnimationFrame(paso)
+  }, [pinta, W, H]) // eslint-disable-line
+  const minimo = () => { const c = caja.current!, q = M.current; return Math.min((c.clientWidth - q.l - q.r) / W, (c.clientHeight - q.t - q.b) / H) }
+  const encaja = useCallback((suave = true) => { if (!caja.current) return; const s = e.current; s.min = minimo(); s.tocado = false; va(0, 0, s.min, suave) }, [va]) // eslint-disable-line
+  const acerca = useCallback((f: number, cx?: number, cy?: number, suave = true) => { if (!caja.current) return; const s = e.current, c = caja.current, q = M.current, X = cx ?? (c.clientWidth - q.r + q.l) / 2, Y = cy ?? (c.clientHeight - q.b + q.t) / 2, k = Math.min(s.min * 7, Math.max(s.min, s.k * f)); s.tocado = k > s.min * 1.01; va(X - ((X - s.x) / s.k) * k, Y - ((Y - s.y) / s.k) * k, k, suave) }, [va])
+  /** Lleva una zona al centro de lo que queda libre. */
+  const centra = useCallback((r: { x: number; y: number; w: number; h: number }, aire = 0.62) => { if (!caja.current) return; const s = e.current, c = caja.current, q = M.current, aw = c.clientWidth - q.l - q.r, ah = c.clientHeight - q.t - q.b, k = Math.min(s.min * 5, Math.max(s.min, Math.min((aw * aire) / r.w, (ah * aire) / r.h))); s.tocado = true; va(q.l + aw / 2 - (r.x + r.w / 2) * k, q.t + ah / 2 - (r.y + r.h / 2) * k, k) }, [va])
+  useEffect(() => { const c = caja.current!; let primero = true; const o = new ResizeObserver(() => { if (!caja.current) return; const s = e.current; s.min = minimo(); if (primero || !s.tocado) encaja(false); else va(s.x, s.y, Math.max(s.k, s.min), false); primero = false }); o.observe(c); return () => { o.disconnect(); cancelAnimationFrame(e.current.id) } }, [encaja]) // eslint-disable-line
+  useEffect(() => { const s = e.current; s.min = minimo(); if (!s.tocado) encaja() }, [m.t, m.r, m.b, m.l]) // eslint-disable-line
+  // Gestos
+  useEffect(() => {
+    const c = caja.current!, D = new Map<number, { x: number; y: number }>(); let movido = 0, ult = { x: 0, y: 0, d: 0 }, vel = { x: 0, y: 0, t: 0 }
+    const lee = () => { const p = [...D.values()], x = p.reduce((a, q) => a + q.x, 0) / p.length, y = p.reduce((a, q) => a + q.y, 0) / p.length; return { x, y, d: p.length > 1 ? Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y) : 0 } }
+    const punto = (v: PointerEvent) => { const r = c.getBoundingClientRect(); return { x: v.clientX - r.left, y: v.clientY - r.top } }
+    const baja = (v: PointerEvent) => { if (v.button || (v.target as Element).closest('.dg-ui')) return; D.set(v.pointerId, punto(v)); if (D.size === 1) movido = 0; ult = lee(); vel = { x: 0, y: 0, t: performance.now() }; cancelAnimationFrame(e.current.id) }
+    const mueve = (v: PointerEvent) => { if (!D.has(v.pointerId)) return; D.set(v.pointerId, punto(v)); const n = lee(), s = e.current, dx = n.x - ult.x, dy = n.y - ult.y; movido += Math.hypot(dx, dy); if (movido > 5 && !c.hasPointerCapture(v.pointerId)) c.setPointerCapture(v.pointerId); if (movido <= 5 && D.size < 2) return
+      const f = D.size > 1 && ult.d > 0 ? n.d / ult.d : 1, k = Math.min(s.min * 7, Math.max(s.min * 0.92, s.k * f)), t = performance.now(); vel = { x: dx / Math.max(1, t - vel.t), y: dy / Math.max(1, t - vel.t), t }; const z = sujeta(n.x - ((n.x - dx - s.x) / s.k) * k, n.y - ((n.y - dy - s.y) / s.k) * k, k); Object.assign(s, z); s.tocado = k > s.min * 1.01; ult = n; pinta() }
+    const sube = (v: PointerEvent) => { if (!D.delete(v.pointerId)) return; if (D.size) { ult = lee(); return } const s = e.current; if (s.k < s.min) encaja(); else if (movido > 5 && performance.now() - vel.t < 60) va(s.x + vel.x * 160, s.y + vel.y * 160, s.k) }
+    const clic = (v: MouseEvent) => { if (movido > 5) { v.stopPropagation(); v.preventDefault() } }
+    const rueda = (v: WheelEvent) => { if ((v.target as Element).closest('.dg-ui')) return; v.preventDefault(); const r = c.getBoundingClientRect(); acerca(Math.exp(-v.deltaY * (v.ctrlKey ? 0.01 : 0.0016)), v.clientX - r.left, v.clientY - r.top, false) }
+    const doble = (v: MouseEvent) => { if ((v.target as Element).closest('.dg-ui, button, [role=button]')) return; const r = c.getBoundingClientRect(), s = e.current; s.k > s.min * 2.4 ? encaja() : acerca(2.1, v.clientX - r.left, v.clientY - r.top) }
+    c.addEventListener('pointerdown', baja); c.addEventListener('pointermove', mueve); c.addEventListener('pointerup', sube); c.addEventListener('pointercancel', sube); c.addEventListener('click', clic, true); c.addEventListener('wheel', rueda, { passive: false }); c.addEventListener('dblclick', doble)
+    return () => { c.removeEventListener('pointerdown', baja); c.removeEventListener('pointermove', mueve); c.removeEventListener('pointerup', sube); c.removeEventListener('pointercancel', sube); c.removeEventListener('click', clic, true); c.removeEventListener('wheel', rueda); c.removeEventListener('dblclick', doble) }
+  }, [acerca, encaja, pinta, va]) // eslint-disable-line
+  const desplaza = (dx: number, dy: number) => { const s = e.current; va(s.x + dx, s.y + dy, s.k) }
+  return { caja, mundo, visor, nivel, lejos, encaja, acerca, centra, desplaza }
+}

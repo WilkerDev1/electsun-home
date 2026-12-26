@@ -14,9 +14,10 @@ No hay dependencias que sean solo GPL o AGPL.
 
 | Qué | Licencia | Dónde |
 | --- | --- | --- |
-| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `docs/rediseno/prototipo/fuentes` y `apps/consola/fuentes`, con el texto de la licencia |
+| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `docs/rediseno/prototipo/fuentes`, `apps/web/fuentes` y `apps/consola/fuentes`, con el texto de la licencia |
 | Formas, muelles y medidas de Material 3 (androidx Compose) y `material-color-utilities` | Apache-2.0 | `docs/rediseno/tokens.ts`; la segunda, solo al generar los colores |
-| React, motion | MIT | Prototipo |
+| React y react-dom 19.3, motion 12.43 | MIT | Prototipo y `apps/web` |
+| Vite 8.4 y `@vitejs/plugin-react` 6.4 | MIT | Solo para construir `apps/web` |
 | Phosphor Icons | MIT | Signos de la consola: `apps/consola/src/ui/signos.ts`, sacados con `herramientas/iconos.mjs` |
 | Provincias de Natural Earth | Dominio público | Mapa del técnico |
 | Iconos, dibujos, edificios y equipos en 3D | Propios | `packages/escenas`, prototipo |

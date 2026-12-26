@@ -1,0 +1,104 @@
+# apps/web
+
+La app de Electsun Home. Las pantallas son las del prototipo aprobado (`docs/rediseno/prototipo`, commit `40cc7d0`): mismo árbol, mismos
+nombres de archivo. Aquí solo cambia de dónde salen los datos.
+
+```
+pnpm --filter @electsun/web dev          # http://127.0.0.1:8141, contra la API de API_URL (por defecto http://127.0.0.1:8150)
+pnpm --filter @electsun/web dev:ficticia # las mismas pantallas con los datos del prototipo
+pnpm --filter @electsun/web build        # dist/, lo que sirve la API con WEB_DIR
+pnpm --filter @electsun/web test         # adaptadores, sesión, cola, frontera y lo que se publica
+pnpm --filter @electsun/web tipos
+CLAVE=… pnpm --filter @electsun/web recorrido http://127.0.0.1:8150 http://127.0.0.1:8151  # de punta a punta, con la demo en marcha
+CLAVE=… pnpm --filter @electsun/web grabar http://127.0.0.1:8150                           # respuestas para las pruebas, solo de la demo
+```
+
+## Las tres capas
+
+**La frontera es la carpeta `src/datos/`.** Las vistas importan de ahí funciones y tipos (`vivoDe`, `casoDe`, `lecturas`, `FLOTA`…) y no
+saben de dónde vienen. Hay dos carpetas con los mismos nombres de archivo y las mismas funciones:
+
+| | Dónde | Qué hace |
+| --- | --- | --- |
+| Modelo de pantalla | `src/datos/*.ts` | Lee lo que ya está calculado en el modelo. No pide nada y no conoce la API. |
+| Fuente real | `src/fuentes/real/` | Pide, escucha el vivo, guarda copia y convierte. `adaptar/` son funciones puras: respuesta de la API → modelo. |
+| Fuente ficticia | `src/fuentes/ficticia/datos/` | Los `datos/` del prototipo, tal cual. |
+
+Dos archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
+
+- `src/fuentes/motor.ts`: la hora, quién está dentro, la red y cuándo hay algo nuevo que pintar.
+- `src/datos/app.ts`: lo que las vistas necesitan y los datos del prototipo no tienen (a quién llamar, cómo va un escaneo, si ya llegó la
+  ficha). Así el resto de `src/datos/` conserva los nombres del prototipo y sus parches entran sin mirar los nuestros.
+
+`src/entrada/` es lo que hay antes y alrededor de las pantallas: entrar, sesión vencida, cuenta, sin conexión, cargar. No existe en el
+prototipo.
+
+- `pnpm dev:ficticia` cambia una carpeta por la otra al resolver las importaciones (`vite.config.ts`). No hay ningún `if` en las vistas.
+- El paquete publicado no puede llevar la ficticia: `pruebas/publicado.test.ts` falla si algún módulo de `dist` viene de ahí.
+- `pruebas/frontera.test.ts` comprueba que todo lo que las vistas importan de `datos/` existe en las dos.
+
+**Cómo se repinta.** `FLOTA`, `JORNADA`, `SALE` y compañía son enlaces vivos (`export let`). El motor los cambia todos a la vez y avisa a
+`contexto.tsx`; `usar()` es el gancho que suscribe a cada vista. `ahora` crece en cada publicación, así que un `useMemo` que dependa de
+`ahora` se rehace solo. Uno que lea `FLOTA` sin depender de `ahora` se queda viejo: es un error.
+
+## Red, sesión y cola
+
+- Cada dato se pide al leerlo y se vuelve a pedir cuando caduca (`tienda.ts`). `leer()` nunca espera: devuelve lo último o nada.
+- El sistema abierto se escucha por `/sistemas/:id/vivo`. Si calla un minuto o vuelve la red, se reconecta.
+- **Sin señal** la app se abre igual (`public/sw.js` guarda la página, el código, la letra y los dibujos vistos) y enseña la última copia
+  con su hora. La flota, las fichas abiertas, la historia y el historial quedan en el teléfono; al salir se borran.
+- Lo que se escribe sin señal espera en `cola.ts`, a nombre de quien lo hizo. Las fotos (`subidas.ts`) y los borradores (`borrador.ts`)
+  están ya, con sus pruebas, pero ninguna pantalla los usa todavía: son para la visita.
+
+## Sitio para un modo a pantalla completa
+
+El mantenimiento irá aparte, en tableta (1280 × 800 y 800 × 1280) y sin la navegación normal. `Puerta` no pone barras: las pone cada
+pantalla (`Escritorio`, `Navegacion`), así que un modo nuevo es otra rama en `App.tsx` con su ruta en `contexto.tsx`. La sesión vencida y
+el aviso de red salen encima de lo que haya, también de ese modo.
+
+## Reglas del modelo
+
+- **Ausente no es cero.** Lo que falta llega `null`. En los pocos campos que el prototipo tipó como número a secas (`kwp`, `inversorKw`,
+  `soh`, `ciclos`), llega `NaN`; `num()` y `<Cifra>` escriben «—» en los dos casos.
+- **Unidades.** La API da W; el modelo, kW. Batería positiva al descargar y calle positiva al comprar, igual en los dos lados.
+- **El día son 144 tramos de 10 min** en la hora del sistema, no la del teléfono. Un hueco es `null` y se dibuja como hueco. Después de
+  ahora solo hay producción esperada; la casa, la batería y la calle de mañana no se inventan.
+- **La cifra de ahora es la última lectura.** No respira: se mueve cuando llega otra. Los kWh de hoy son los del contador del equipo.
+- **La situación la decide el servidor.** Ni el estado, ni el caso, ni la salud se deducen aquí.
+- **El clima simulado** solo se enseña en un sistema también emulado. Con lecturas de verdad, no sale.
+- **Los pasos de «Qué revisar»** no salen: faltan por revisar (`PASOS_REVISADOS` en `src/fuentes/real/adaptar/caso.ts`). Salen la prueba, qué medir con su
+  valor esperado y qué llevar.
+
+## Traer un cambio del diseñador
+
+El diseñador trabaja en `docs/rediseno/prototipo`. Aquí las líneas son largas y las tocamos los dos, así que un `git apply` chocaría en
+cada línea compartida. `herramientas/traer-diseno.mjs` hace una fusión a tres bandas **palabra a palabra**:
+
+```
+pnpm --filter @electsun/web traer-diseno                 # enseña qué entraría; no escribe
+pnpm --filter @electsun/web traer-diseno --escribe       # lo aplica
+pnpm --filter @electsun/web traer-diseno --a <commit>    # hasta ese commit (por defecto, lo que hay en la carpeta)
+```
+
+1. La base es el commit de `diseno.json`: lo último que se trajo. Al escribir se actualiza, salvo que se traiga de una carpeta sin commit.
+2. `src/datos/*` del prototipo entra en `src/fuentes/ficticia/datos/*`. Todo lo demás, en el mismo sitio.
+3. Las diferencias sabidas (la ruta de `tokens` y la de los logos) se igualan antes de comparar.
+4. Lo que choque de verdad queda marcado en el archivo con `<<<<<<<`, y el guion sale con error.
+5. Un archivo que solo cambió el diseñador entra tal cual, y puede volver a estar sin conectar: por ejemplo, una pantalla del administrador.
+6. Después, `pnpm tipos` y `pnpm test`. Si el diseño nuevo usa un dato que la frontera real no tiene, la compilación dice cuál: se escribe
+   en `src/datos/` y su adaptador, y si la API no lo da, se devuelve ausente y se apunta.
+
+Ensayado con el parche de la visita (`031317d`, 45 archivos): 23 nuevos, 13 tal cual, 6 fusionados solos y 6 choques en 3 archivos, todos
+donde el diseño cambia justo lo que aquí se había conectado o apagado.
+
+Para que siga entrando limpio, en los archivos de las vistas:
+
+- no se mueve ni se renombra nada, y no se pasa formateador;
+- se cambia lo mínimo de cada línea, y solo para leer otro dato;
+- un fallo visual no se arregla aquí: se anota y se le pasa al diseñador;
+- lo que es solo nuestro (entrada, rutas, avisos de red) va en archivos propios.
+
+## Lo que falta por conectar
+
+`ClienteEscritorio`, `ClienteMovil`, `bloques`, `equipos` y `Balance` (cliente) y `pantallas/admin/` siguen como en el prototipo. Compilan,
+las primeras con `@ts-nocheck`, y `Puerta` no deja llegar a ellas: `LISTOS` dice qué papeles tienen pantallas de verdad.

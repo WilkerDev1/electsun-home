@@ -1,0 +1,50 @@
+import react from '@vitejs/plugin-react'
+import fs from 'node:fs'
+import path from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
+
+const AQUI = import.meta.dirname, ESCENAS = path.resolve(AQUI, '../../packages/escenas/salida')
+const DATOS = path.join(AQUI, 'src/datos'), FICTICIA = path.join(AQUI, 'src/fuentes/ficticia'), MOTOR = path.join(AQUI, 'src/fuentes/motor.ts')
+
+/** Las escenas y las fotos de los equipos viven en `packages/escenas`: en desarrollo se sirven de ahí y al construir se copian. */
+const escenas = (): Plugin => {
+  let salida = ''
+  return {
+    name: 'escenas',
+    configResolved: (c) => { salida = path.resolve(c.root, c.build.outDir) },
+    configureServer: (s) => {
+      s.middlewares.use((q, r, n) => {
+        const ruta = decodeURIComponent((q.url ?? '').split('?')[0]!)
+        if (!ruta.startsWith('/escenas/')) return n()
+        const f = path.join(ESCENAS, path.normalize(ruta.slice(9)))
+        if (!f.startsWith(ESCENAS) || !fs.statSync(f, { throwIfNoEntry: false })?.isFile()) { r.statusCode = 404; return void r.end() }
+        r.setHeader('content-type', f.endsWith('.json') ? 'application/json' : f.endsWith('.webp') ? 'image/webp' : 'application/octet-stream')
+        r.setHeader('cache-control', 'max-age=600')
+        fs.createReadStream(f).pipe(r)
+      })
+    },
+    writeBundle: () => fs.cpSync(ESCENAS, path.join(salida, 'escenas'), { recursive: true }),
+  }
+}
+/** Cambia la fuente real por la del prototipo, archivo por archivo. Las vistas no se enteran. */
+const fuenteFicticia = (): Plugin => ({
+  name: 'fuente-ficticia',
+  enforce: 'pre',
+  async resolveId(que, quien) {
+    if (!quien || quien.startsWith(FICTICIA)) return null
+    const r = await this.resolve(que, quien, { skipSelf: true })
+    if (!r) return null
+    if (r.id === MOTOR) return path.join(FICTICIA, 'motor.ts')
+    return r.id.startsWith(DATOS + path.sep) ? path.join(FICTICIA, 'datos', path.relative(DATOS, r.id)) : null
+  },
+})
+
+export default defineConfig(({ mode }) => {
+  const api = process.env.API_URL ?? 'http://127.0.0.1:8150'
+  return {
+    plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : []), react(), escenas()],
+    // El CSS va como se escribió: al encogerlo se cambia el orden de `font` y `font-variant-numeric`, y las cifras dejan de alinearse.
+    build: { target: 'es2023', cssMinify: false, chunkSizeWarningLimit: 1200 },
+    server: { host: '127.0.0.1', port: 8141, strictPort: true, proxy: { '/api': { target: api, changeOrigin: false } } },
+  }
+})

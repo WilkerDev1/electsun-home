@@ -1,0 +1,28 @@
+/** El historial de la API, con sus fotos, → los hechos de la ficha. Puro. */
+import type { Api } from '@electsun/contratos'
+import type { Foto, Hallazgo, Hecho } from '../../../datos/ficha.ts'
+import { duracion, num } from '../../../datos/modelo.ts'
+import { deTs, diaDe } from './tiempo.ts'
+
+export const TIPOS = 'visita,cambio,hallazgo,alerta,cotizacion'
+const ESTADO: Record<string, Hallazgo['estado']> = { abierto: 'abierto', en_cotizacion: 'en cotización', resuelto: 'resuelto', descartado: 'resuelto' }
+export const hallazgoDe = (h: Api.FichaSistema['hallazgos'][number]): Hallazgo => ({ titulo: h.titulo, gravedad: h.severidad, estado: ESTADO[h.estado] ?? 'abierto', eq: '' })
+export const fotoDe = (f: Api.PaginaFotos['filas'][number]): Foto => ({ t: f.rotulo.split(': ').at(-1)!.split(' · ')[0]!, url: f.url, antes: f.tipo === 'antes', lugar: f.campo?.replace(/^(antes|despues)_/, '') })
+const conAlgo = <T,>(L: T[]) => (L.length ? L : undefined)
+/** Las dos fotos del mismo sitio, para compararlas. Las demás van en fila. */
+export function hechosDe(filas: readonly Api.PaginaHistorial['filas'][number][], fotos: readonly Api.PaginaFotos['filas'][number][], strings: readonly { id: string }[], zona: string, hoy: number, equipo: (id: string | null) => string | undefined): Hecho[] {
+  const V = new Map<string, Hallazgo[]>(), hace = (ts: string) => Math.max(0, hoy - deTs(ts, zona).dia)
+  const visitas = new Set(filas.filter((q) => q.tipo === 'visita').map((q) => q.visitaId)), dentro = (q: (typeof filas)[number]) => q.tipo === 'hallazgo' && q.visitaId !== null && visitas.has(q.visitaId)
+  for (const q of filas) if (dentro(q)) V.set(q.visitaId!, [...(V.get(q.visitaId!) ?? []), { titulo: q.titulo, gravedad: q.gravedad === 'critica' ? 'alta' : q.gravedad === 'aviso' ? 'media' : 'baja', estado: q.abierto ? 'abierto' : 'resuelto', eq: equipo(q.equipoId) ?? '' }])
+  return filas.filter((q) => !dentro(q)).map((q): Hecho => {
+    const base = { id: q.id, hace: hace(q.ts), titulo: q.titulo, detalle: q.detalle ?? undefined, eq: equipo(q.equipoId), dia: deTs(q.ts, zona).dia }
+    if (q.tipo === 'visita' && q.visita) {
+      const M = q.visita.medidas, S = M.filter((m) => m.campo.startsWith('string_corriente#')), orden = strings.map((s) => S.find((m) => m.campo.endsWith(`#${s.id}`))?.valor), corr = orden.length && orden.every((v): v is number => v !== undefined) ? orden : S.map((m) => m.valor)
+      return { ...base, que: q.visita.tipo === 'puesta_en_marcha' ? 'puesta' : 'visita', quien: q.quien ?? '—', dura: q.visita.duracionMin === null ? undefined : q.visita.duracionMin / 60, salud: q.visita.salud ?? undefined, visita: q.visitaId ?? undefined, medidas: conAlgo(M.filter((m) => !m.campo.includes('#')).map((m) => ({ t: m.etiqueta, v: `${num(m.valor, Number.isInteger(m.valor) ? 0 : m.valor < 100 ? 1 : 0)}${m.unidad ? ` ${m.unidad}` : ''}`, mal: m.malo }))), strings: corr.length ? corr : undefined, fotos: fotos.filter((f) => f.visitaId === q.visitaId).map(fotoDe), hallazgos: V.get(q.visitaId ?? '') ?? [] }
+    }
+    const dura = q.hasta ? `Duró ${duracion((Date.parse(q.hasta) - Date.parse(q.ts)) / 36e5)}` : q.abierto ? 'Sigue abierto' : ''
+    if (q.tipo === 'cambio') { const [de, a] = (q.detalle ?? '').split(/\s*→\s*/); return { ...base, que: 'cambio', quien: q.quien ?? '—', ...(a ? { de, a, detalle: undefined } : {}) } }
+    return { ...base, que: q.tipo === 'cotizacion' ? 'cotizacion' : 'aviso', quien: q.quien ?? dura }
+  }).sort((a, b) => a.hace - b.hace)
+}
+export const vigencia = (vence: string, hoy: number) => diaDe(vence) - hoy
