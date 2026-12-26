@@ -33,10 +33,14 @@ export class Servidor {
       reconnectOnConnackError: true, will: this.#voluntad(),
     })
     this.#cliente.on('connect', () => {
-      this.#cliente.subscribe(tema(linkId, 'orden'), { qos: 1 }, (e) => { if (e) o.aviso(`No pude suscribirme a las órdenes: ${e.message}`) })
-      this.anunciarEstado()
-      o.alConectar()
-      void this.#vaciar().then(() => o.alDia())
+      // Hasta que el servidor acusa la suscripción, una orden se perdería: antes de eso no se dice «en línea».
+      this.#cliente.subscribe(tema(linkId, 'orden'), { qos: 1 }, (e) => {
+        if (!this.#cliente.connected) return
+        if (e) o.aviso(`No pude suscribirme a las órdenes: ${e.message}`)
+        this.anunciarEstado()
+        o.alConectar()
+        void this.#vaciar().then(() => o.alDia())
+      })
     })
     this.#cliente.on('close', () => {
       this.#cliente.options.will = this.#voluntad()
