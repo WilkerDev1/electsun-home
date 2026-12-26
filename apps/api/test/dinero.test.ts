@@ -1,0 +1,122 @@
+/**
+ * El técnico no recibe importes. Se recorren TODAS las rutas que puede llamar, con datos de verdad: una ruta nueva sin
+ * su paso aquí hace fallar la prueba, y una clave de dinero en cualquier respuesta también.
+ */
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { RUTAS, type Api, type NombreRuta, type Ruta } from '@electsun/contratos'
+import * as t from '../src/bd/esquema.ts'
+import { idDemo } from '../src/datos/sembrar.ts'
+import { crearEntorno, linkDePrueba, type Entorno } from './ayuda.ts'
+
+const CLAVE_DE_DINERO = /^(precio|subtotal|impuesto|total|moneda|monto|importe|lineas|saldo|retornoAnios)$|tarifa|ahorro|costo|precio|importe/i
+const IMPORTE = /(RD|US)\$|\b(DOP|USD)\b/
+
+/** Dónde hay dinero en una respuesta. Un campo de dinero vacío no cuenta. */
+function dinero(x: unknown, donde: string): string[] {
+  if (typeof x === 'string') return IMPORTE.test(x) ? [`${donde}: ${x}`] : []
+  if (x === null || typeof x !== 'object') return []
+  return Object.entries(x).flatMap(([k, v]) => (v !== null && CLAVE_DE_DINERO.test(k) ? [`${donde}.${k}`] : dinero(v, `${donde}.${k}`)))
+}
+
+let e: Entorno
+let tecnico: string
+const planta = createServer((_req, res) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(
+  { activo: true, marca: 'Deye', velocidad: 1, pausado: false, horaSimulada: '2026-12-26T16:00:00.000Z', nubes: 0, redPresente: true, fallas: [] })))
+beforeAll(async () => {
+  await new Promise<void>((ok) => planta.listen(0, '127.0.0.1', ok))
+  e = await crearEntorno({ env: { EMULADOR_URL: `http://127.0.0.1:${(planta.address() as AddressInfo).port}` } })
+  tecnico = await e.entrar('tecnico')
+})
+afterAll(async () => {
+  planta.close()
+  await e.cerrar()
+})
+
+describe('el técnico no recibe importes', () => {
+  it('ninguna de sus rutas trae dinero', async () => {
+    const vistas: [NombreRuta, unknown][] = []
+    async function pide<T = any>(nombre: NombreRuta, id = '', x: { cuerpo?: unknown; consulta?: string } = {}): Promise<T> {
+      const r: Ruta = RUTAS[nombre]
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(':id', id) + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      vistas.push([nombre, cuerpo])
+      return cuerpo
+    }
+    const casa = idDemo('casa-hibrida'), otra = idDemo('casa-inyeccion')
+
+    // La prueba vale si hay dinero que encontrar: el cliente de esa casa sí lo ve.
+    const cliente = await e.entrar('cliente')
+    for (const ruta of [`/sistemas/${casa}`, `/sistemas/${casa}/historia?periodo=mes`]) expect(dinero(await e.ok('GET', ruta, { token: cliente }), ruta)).not.toEqual([])
+
+    const nuevo = {
+      cliente: { nombre: 'Cliente Ficticio', correo: null, telefono: null }, nombre: 'Sistema de prueba', tipo: 'hibrido', sector: 'Naco',
+      latitud: 18.47, longitud: -69.92, equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }],
+    }
+    await pide('yo')
+    await pide('sistemas')
+    await pide('catalogo')
+    await pide('revisarSistema', '', { cuerpo: nuevo })
+    await pide('crearSistema', '', { cuerpo: nuevo })
+    const sistema = await pide<Api.Sistema>('sistema', casa)
+    await pide('cambiarEscena', casa, { cuerpo: { escena: 'villa' } })
+    await pide('marcarAveria', casa, { cuerpo: { averiado: true, motivo: 'Prueba' } })
+    await pide('marcarAveria', casa, { cuerpo: { averiado: false, motivo: '' } })
+    await pide('ahora', casa)
+    for (const periodo of ['dia', 'semana', 'mes', 'anio']) await pide('historia', casa, { consulta: `?periodo=${periodo}` })
+    await pide('salud', casa)
+    await pide('alertas', casa)
+    await pide('visitas', casa)
+    await pide('pendientes')
+
+    const v = await pide<Api.VisitaResumen>('crearVisita', casa, { cuerpo: { tipo: 'preventiva', programada: '2026-12-27T13:00:00Z' } })
+    await pide('empezarVisita', v.id)
+    await pide('responder', v.id, { cuerpo: { respuestas: { resumen_cliente: 'Revisado.' } } })
+    const archivo = new FormData()
+    for (const [k, x] of Object.entries({ tipo: 'antes', campo: 'antes_paneles' })) archivo.set(k, x)
+    archivo.set('archivo', new Blob([new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: '#123' } }).jpeg().toBuffer())]), 'foto.jpg')
+    const foto = await pide<Api.Foto>('subirFoto', v.id, { cuerpo: archivo })
+    await pide('borrarFoto', foto.id)
+    const h = await pide<Api.Hallazgo>('anotarHallazgo', v.id, { cuerpo: { tipo: 'aves', severidad: 'baja', titulo: 'Nidos', descripcion: 'Bajo los paneles' } })
+    await pide('coberturaHallazgo', h.id)
+    await pide('guardarCambios', v.id, { cuerpo: [{ accion: 'agregado', equipoId: null, catalogoId: 'eq-bat-hinaess-16k' }] })
+    await pide('visita', v.id)
+    // Una visita ya completa de la siembra, reabierta para poder enviarla; y una cerrada, con su informe.
+    const completa = idDemo('a:preventiva')
+    await pide('visita', completa)
+    await e.ctx.bd.update(t.visitas).set({ estado: 'en_curso' }).where(eq(t.visitas.id, completa))
+    await pide('enviarVisita', completa)
+
+    await pide('solicitar', casa, { cuerpo: { tipo: 'problema', detalle: 'Revisar' } })
+    await pide('solicitudes', casa)
+
+    const l = await linkDePrueba(e, 'EL-DINE-0001')
+    await l.publicar('estado', { enLinea: true })
+    await pide('linksCercanos')
+    await pide('vincular', otra, { cuerpo: { linkId: l.linkId, codigo: l.codigo, metodo: 'manual' } })
+    await l.publicar('estado', { enLinea: true })
+    await l.cliente.subscribeAsync(`electsun/v1/${l.linkId}/orden`, { qos: 1 })
+    let contestado: Promise<void> | undefined
+    l.cliente.on('message', (_tema, carga) => {
+      const orden = JSON.parse(carga.toString()) as { id: string; orden: string }
+      if (orden.orden === 'escaneo_profundo') contestado = l.publicar('respuesta', { id: orden.id, ok: true, valores: { 'identidad.serie': 'DEMO-LEIDA-1', 'pv.potencia': 900 }, fallidas: [] })
+    })
+    const escaneo = await pide<Api.Escaneo>('escanear', otra)
+    await contestado
+    await pide('escaneo', escaneo.id)
+    await pide('aplicarEscaneo', escaneo.id, { cuerpo: { campos: ['Serie del inversor'] } })
+    await pide('emulador', casa)
+    await pide('ajustarEmulador', casa, { cuerpo: { nubes: 0.5 } })
+    await pide('desvincular', otra)
+    await l.cerrar()
+    await pide('salir')
+
+    const suyas = Object.entries(RUTAS).filter(([, r]) => r.roles !== 'publica' && r.roles.includes('tecnico' as never)).map(([n]) => n)
+    expect([...new Set(vistas.map(([n]) => n))].sort()).toEqual(suyas.sort())
+    expect(vistas.flatMap(([n, cuerpo]) => dinero(cuerpo, n))).toEqual([])
+    // Y la casa traía tarifa: se quedó fuera.
+    expect(sistema.tarifaKwh).toBeNull()
+  })
+})

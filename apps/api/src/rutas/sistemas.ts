@@ -34,10 +34,13 @@ function avisosDe(e: Api.EntradaSistema) {
 export const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
 
 /** La fila de un equipo del catálogo; la garantía sale de la ficha y la fecha de instalación. */
-export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null }, orden: number) {
+export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null; garantias?: GarantiaGuardada[] }, orden: number) {
   const c = exigir(x.catalogoId)
   const anios = typeof c.warrantyYears === 'number' ? c.warrantyYears : null
-  const garantias: GarantiaGuardada[] = anios && x.instalado ? [{ concepto: 'Garantía de producto', vence: sumarMeses(x.instalado, anios * 12), condiciones: null }] : []
+  const propias = x.garantias ?? []
+  const deFicha: GarantiaGuardada[] = anios && x.instalado ? [{ concepto: 'Garantía de producto', vence: sumarMeses(x.instalado, anios * 12), condiciones: null }] : []
+  // Lo que dice el papel manda sobre el catálogo en el mismo concepto, con o sin tildes y mayúsculas.
+  const garantias = [...deFicha.filter((f) => !propias.some((p) => p.concepto.localeCompare(f.concepto, 'es', { sensitivity: 'base' }) === 0)), ...propias]
   return {
     id: randomUUID(), sistemaId, catalogoId: c.id, tipo: TIPO_EQUIPO[c.type], marca: c.brand, modelo: c.modelSeries,
     cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, orden,
@@ -110,11 +113,11 @@ export const sistemasRutas: Manejadores<
     const l = await lecturaDe(ctx, s.id)
     return l && lecturaPara(l, u.rol)
   },
-  async historia({ ctx, s, consulta }) {
-    return historia(ctx, s, consulta.periodo, consulta.fecha)
+  async historia({ ctx, u, s, consulta }) {
+    return historia(ctx, s, u.rol, consulta.periodo, consulta.fecha)
   },
-  async salud({ ctx, s }) {
-    return calcularSalud(ctx, s)
+  async salud({ ctx, u, s }) {
+    return calcularSalud(ctx, s, ctx.ahora(), u.rol)
   },
   async alertas({ ctx, u, s, consulta }) {
     const filas = await ctx.bd.select().from(alertas)

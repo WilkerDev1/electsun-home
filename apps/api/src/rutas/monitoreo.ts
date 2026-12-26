@@ -118,7 +118,11 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         if (modelo) {
           const c = enCatalogo(modelo)!
           // Cambia el modelo, pero la instalación (serie, fecha) es la misma.
-          const { id: nuevoId, ...fila } = filaEquipo(s.id, { catalogoId: c.id, cantidad: inversor?.cantidad ?? 1, serie: inversor?.serie ?? null, instalado: inversor?.instalado ?? null }, inversor?.orden ?? 99)
+          const { id: nuevoId, ...fila } = filaEquipo(s.id, {
+            catalogoId: c.id, cantidad: inversor?.cantidad ?? 1, serie: inversor?.serie ?? null, instalado: inversor?.instalado ?? null,
+            // Las garantías anotadas son del aparato que está puesto: corregir el modelo no las borra.
+            garantias: inversor?.garantias,
+          }, inversor?.orden ?? 99)
           if (destino) await tx.update(equipos).set(fila).where(eq(equipos.id, destino))
           else { await tx.insert(equipos).values({ id: nuevoId, ...fila }); destino = nuevoId }
         }

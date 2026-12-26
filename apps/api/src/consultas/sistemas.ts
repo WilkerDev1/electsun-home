@@ -29,6 +29,13 @@ export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<S
   return a ? s : null
 }
 
+/** A quién llamar y adónde ir. Solo para quien va a ir: al cliente le llega nulo. */
+export async function contactoDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema['contacto']> {
+  if (rol === 'cliente') return null
+  const [c] = await ctx.bd.select().from(clientes).where(eq(clientes.id, s.clienteId))
+  return c ? { nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud } : null
+}
+
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)
   const activas = await alertasActivas(ctx, s.id)
@@ -56,7 +63,8 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),
     strings: p.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
     contrato: s.contrato,
-    tarifaKwh: s.tarifaKwh,
+    contacto: await contactoDe(ctx, s, rol),
+    tarifaKwh: rol === 'tecnico' ? null : s.tarifaKwh,
     instalado: s.instalado,
   }
 }

@@ -115,7 +115,7 @@ describe('telemetría', () => {
     const l = await ahora()
     expect(l.valores).toEqual({ 'pv.potencia': 4200, 'carga.potencia': 900, 'red.potencia': -800, 'bateria.soh': 98 })
     expect(l).toMatchObject({ antigua: false, fallidas: ['bateria.potencia'] })
-    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toBe('El sol cubre tu casa y sobra')
+    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toBe('El sol cubre tu villa y sobra')
   })
 
   it('no disfraza el valor anterior; lo de ritmo lento vale unos minutos', async () => {

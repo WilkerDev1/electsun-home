@@ -1,6 +1,6 @@
 /** El juego completo de frases, como tabla: qué se dice en cada situación. */
 import { describe, expect, it } from 'vitest'
-import type { Api } from '@electsun/contratos'
+import { Api } from '@electsun/contratos'
 import { situacion, textoAlerta, type AlertaViva, type Entrada } from '../src/dominio/situacion.ts'
 import { local } from './ayuda.ts'
 
@@ -19,13 +19,14 @@ interface Caso {
   dormido?: boolean
   averiado?: boolean
   monitoreo?: Entrada['monitoreo']
+  escena?: Api.Escena
 }
 
 function de(c: Caso): Api.Situacion {
   const ahora = local('2026-12-26', c.hora ?? '12:00')
   const bateria = c.bateria ?? (c.tipo ?? 'hibrido') !== 'inyeccion'
   return situacion({
-    tipo: c.tipo ?? 'hibrido', zona: 'America/Santo_Domingo', ahora,
+    tipo: c.tipo ?? 'hibrido', escena: c.escena ?? 'casa', zona: 'America/Santo_Domingo', ahora,
     bateria: bateria ? { kwh: 10, soh: 100 } : null,
     monitoreo: c.monitoreo === undefined ? { enLinea: true } : c.monitoreo,
     lectura: c.v === null ? null : { ts: new Date(ahora.getTime() - (c.hace ?? 0) * 60_000), antigua: (c.hace ?? 0) > 1, valores: c.v ?? {} },
@@ -93,18 +94,47 @@ describe('situación', () => {
     expect(de(caso)).toMatchObject({ frase, tono, ...resto })
   })
 
-  it('las frases son cortas, sin punto final y sin «0 W»', () => {
-    for (const [, caso] of TABLA) {
-      const { frase } = de(caso)
-      expect(frase.length).toBeLessThanOrEqual(75)
-      expect(frase).not.toMatch(/\.$|\b0 ?W\b|arrancan solos/)
+  it('las frases son cortas, sin punto final y sin «0 W», en los seis edificios y en las dos voces', () => {
+    for (const escena of Api.Escena.options) {
+      for (const [, caso] of TABLA) {
+        const { frase, fraseCampo } = de({ ...caso, escena })
+        for (const f of [frase, fraseCampo]) {
+          expect(f.length).toBeLessThanOrEqual(75)
+          expect(f).not.toMatch(/\.$|\b0 ?W\b|arrancan solos/)
+          // Solo una casa se llama casa.
+          if (escena !== 'casa') expect(f).not.toMatch(/\bcasa\b/i)
+        }
+        // Al técnico no se le tutea ni se le pide que escriba.
+        expect(fraseCampo).not.toMatch(/\b(tu|tus|te|vas|mandas|tienes)\b|escríbenos|ya lo sabemos/i)
+      }
     }
   })
 
+  it.each<[string, Caso, string, string]>([
+    ['fábrica de sobra', { escena: 'fabrica', v: sobra }, 'El sol cubre tu fábrica y sobra', 'El sol cubre la fábrica y sobra'],
+    ['negocio sin energía', { escena: 'comercio', tipo: 'inyeccion', v: sinLuz }, 'Se fue la luz. Tu negocio está sin energía', 'Se fue la luz. El negocio está sin energía'],
+    ['finca con batería', { escena: 'finca', hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'Se fue la luz. Va con la batería hasta las 2:00 am'],
+    ['edificio a la calle', { escena: 'edificio', v: { ...sobra, 'pv.potencia': 0 } }, 'Le mandas luz a la calle', 'El edificio le manda luz a la calle'],
+    ['falla crítica', { escena: 'villa', v: sobra, alertas: [alerta('falla_equipo', 'critica')] }, 'El inversor reporta una falla. Escríbenos', 'El inversor reporta una falla'],
+    ['averiado', { v: sobra, averiado: true }, 'Tu sistema está averiado. Ya lo sabemos', 'El sistema está averiado'],
+    ['poca batería', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 19, 'pv.potencia': 0 } }, 'Queda poca batería: te alcanza hasta las 9:30 pm', 'Queda poca batería: alcanza hasta las 9:30 pm'],
+  ])('dos voces: %s', (_nombre, caso, frase, fraseCampo) => {
+    expect(de(caso)).toMatchObject({ frase, fraseCampo })
+  })
+
   it('la alerta del apagón dice lo mismo que el titular', () => {
-    const con = (s: Api.Situacion) => textoAlerta(apagon, { s, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '21:00') })!
+    const con = (s: Api.Situacion) => textoAlerta(apagon, 'casa', { s, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '21:00') })!
     expect(con(de({ tipo: 'inyeccion', hora: '21:00', v: sinLuz }))).toMatchObject({ titulo: 'Se fue la luz', detalle: 'Tu casa está sin energía hasta que vuelva. No tienes que hacer nada.' })
     expect(con(de({ hora: '21:00', v: { ...sinLuz, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60, 'pv.potencia': 0 } })).detalle)
       .toBe('Tu casa sigue con energía. Te alcanza hasta las 2:00 am.')
+    const nave = de({ tipo: 'inyeccion', escena: 'fabrica', v: sinLuz })
+    expect(textoAlerta(apagon, 'fabrica', { s: nave, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '12:00') })!.detalle)
+      .toBe('Tu fábrica está sin energía hasta que vuelva. No tienes que hacer nada.')
+  })
+
+  it('el aviso de internet nombra el sitio, con «del» donde toca', () => {
+    const sin = alerta('sin_conexion', 'aviso', 'comunicacion', 'sin_comunicacion')
+    expect(Api.Escena.options.map((escena) => textoAlerta(sin, escena)!.detalle.split('internet ')[1])).toEqual(
+      ['de la casa.', 'de la villa.', 'del edificio.', 'del negocio.', 'de la fábrica.', 'de la finca.'])
   })
 })

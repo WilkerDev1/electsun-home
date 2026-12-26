@@ -8,6 +8,7 @@ import { esperadoDia } from '../dominio/produccion.ts'
 import { aLas, diaLocal, horaDelDia, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { cubosEntre, diasEntre, origenActual } from './historia.ts'
 import { duerme, situacionDe } from './situacion.ts'
+import { fraseDe } from '../dominio/situacion.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
 
 type Sistema = typeof sistemas.$inferSelect
@@ -46,13 +47,13 @@ async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
 
 /** El resumen no puede decir «todo en orden» mientras la situación de ahora dice otra cosa. */
 function segunAhora(
-  t: ReturnType<typeof i.indice>, s: Sistema, ahora: Api.Situacion, u: { ts: Date; ritmo: number } | null, momento: Date,
+  t: ReturnType<typeof i.indice>, s: Sistema, ahora: Api.Situacion, rol: Api.Rol, u: { ts: Date; ritmo: number } | null, momento: Date,
 ): ReturnType<typeof i.indice> {
   if (s.averia) return { ...t, puntaje: t.puntaje === null ? null : Math.min(t.puntaje, 74), estado: 'averiado', resumen: `Marcado como averiado: ${s.averia.motivo || 'sin motivo anotado'}` }
   const critica = ahora.tono === 'urgente'
   if (critica || ahora.tono === 'aviso') {
     const estado = critica ? 'revisar' : t.estado === 'bien' ? 'atencion' : t.estado
-    return { ...t, estado, resumen: ahora.frase }
+    return { ...t, estado, resumen: fraseDe(ahora, rol) }
   }
   if (u && momento.getTime() - u.ts.getTime() > Math.max(u.ritmo * 3000, 10 * 60_000)) {
     return { ...t, estado: 'desconocida', resumen: `Con datos hasta ${aLas(u.ts, s.zonaHoraria)}` }
@@ -60,8 +61,8 @@ function segunAhora(
   return t
 }
 
-/** `momento` permite reconstruir la gráfica hacia atrás. */
-export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora()): Promise<Api.Salud> {
+/** `momento` permite reconstruir la gráfica hacia atrás; `rol`, a quién se le habla en el resumen. */
+export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(), rol: Api.Rol = 'cliente'): Promise<Api.Salud> {
   const p = await perfilDe(ctx, s.id)
   const hoy = diaLocal(momento, s.zonaHoraria)
   const actual = Math.abs(ctx.ahora().getTime() - momento.getTime()) < 60_000
@@ -95,7 +96,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora())
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(hallazgos.severidad, 'alta'), or(eq(hallazgos.estado, 'abierto'), eq(hallazgos.estado, 'en_cotizacion'))))
     .limit(1)
   let total = i.indice(componentes, fallas.some((a) => a.gravedad === 'critica') || graves.length > 0)
-  if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), u && !duerme(ctx, s, link, p.conBateria) ? u : null, momento)
+  if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), rol, u && !duerme(ctx, s, link, p.conBateria) ? u : null, momento)
 
   if (total.puntaje !== null) {
     const fila = { sistemaId: s.id, dia: hoy, puntaje: total.puntaje }

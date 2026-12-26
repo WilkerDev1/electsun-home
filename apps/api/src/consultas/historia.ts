@@ -137,19 +137,19 @@ async function situacionesDe(ctx: Ctx, sistemaId: string, avisos: Aviso[]) {
       'red.tension': c.tension, 'generador.potencia': c.generador,
     }
     const r = situacion({
-      tipo: s.tipo, zona: s.zonaHoraria, ahora: c.ts, monitoreo: { enLinea: true }, dormido: false, cielo: null,
+      tipo: s.tipo, escena: s.escena, zona: s.zonaHoraria, ahora: c.ts, monitoreo: { enLinea: true }, dormido: false, cielo: null,
       bateria: s.conBateria ? { kwh: null, soh: null } : null,
       lectura: { ts: c.ts, antigua: false, valores: Object.fromEntries(Object.entries(medidas).filter((x): x is [string, number] => x[1] !== null)) },
       alertas: avisos.filter((a) => a.desde.getTime() < c.ts.getTime() + CUBO_MS && (!a.hasta || a.hasta > c.ts)),
       averiado: !!s.averia && Date.parse(s.averia.desde) <= c.ts.getTime(),
       socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo,
     })
-    return { frase: r.frase, tono: r.tono, calle: r.calle, casa: r.casa, bateria: r.bateria }
+    return { frase: r.frase, fraseCampo: r.fraseCampo, tono: r.tono, calle: r.calle, casa: r.casa, bateria: r.bateria }
   }
 }
 
 export async function historia(
-  ctx: Ctx, s: { id: string; zonaHoraria: string; tarifaKwh: number | null }, periodo: Api.Periodo, fecha?: string,
+  ctx: Ctx, s: { id: string; zonaHoraria: string; tarifaKwh: number | null }, rol: Api.Rol, periodo: Api.Periodo, fecha?: string,
 ): Promise<Api.Historia> {
   const zona = s.zonaHoraria
   const hoy = diaLocal(ctx.ahora(), zona)
@@ -197,7 +197,9 @@ export async function historia(
   }
   return {
     periodo, desde: desde.toISOString(), hasta: hasta.toISOString(), origen: filas.length || puntos.some((p) => p.pv !== null || p.carga !== null) ? origen : null,
-    unidad: periodo === 'dia' ? 'W' : 'kWh', puntos, ...sumarTotales(filas, s.tarifaKwh), cobertura: Math.round(cobertura * 1000) / 1000,
+    unidad: periodo === 'dia' ? 'W' : 'kWh', puntos,
+    // El técnico no recibe importes: tampoco el ahorro.
+    ...sumarTotales(filas, rol === 'tecnico' ? null : s.tarifaKwh), cobertura: Math.round(cobertura * 1000) / 1000,
   }
 }
 

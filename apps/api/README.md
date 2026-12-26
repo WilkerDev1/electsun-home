@@ -40,6 +40,8 @@ El Link necesita `CLAVE_ALTA` en `.env` y, la primera vez, vincularlo desde la a
 
 La sesión vale como `Authorization: Bearer …` o por la cookie `sesion` (SSE y fotos en el navegador).
 
+Al técnico no le llega ningún importe (`tarifaKwh` y `ahorroEstimado` van nulos); `test/dinero.test.ts` recorre todas sus rutas.
+
 ## Fuera de la tabla `RUTAS`
 
 - `GET /api/sistemas/:id/vivo` — SSE, eventos `lectura`, `situacion`, `alerta`, `monitoreo`; un latido cada 15 s, y se cierra si la sesión o el acceso dejan de valer.
@@ -49,12 +51,14 @@ La sesión vale como `Authorization: Bearer …` o por la cookie `sesion` (SSE y
 ## Respuestas de una visita
 
 - Las reglas y la plantilla viven en `@electsun/contratos/visita`: la app pide lo mismo sin internet.
+- Al empezar, los campos con `metrica` se rellenan con la lectura del inversor. Por string, solo si está produciendo; y la corriente, solo si ese MPPT tiene un único string.
+- `propuesta` es lo que se publica si el administrador no lo cambia: `resumen_cliente` y la salud calculada.
 - Clave `campo` o `campo#idDelStringOBateria`; la nota que exige una respuesta mala va en `campo:nota`.
 - `si_no`: `true`/`false` (o `"si"`/`"no"`). `opcion`: el `valor`. Lectura no tomada: `{"noMedido":"motivo"}`. `null` borra.
 - Foto: `multipart` con `archivo`, `tipo`, `rotulo` y `campo` (la clave del campo, o `hallazgo:<id>`).
 
 ## Dónde está cada cosa
 
-`src/dominio` cálculos puros; `situacion.ts` es lo único que decide qué pasa (calle, casa, fuentes, batería, tono y frase) y lo usan el resumen, el vivo, la historia, las alertas, la salud, WhatsApp y las visitas · `src/consultas` lo que comparten las rutas · `src/rutas` · `src/datos` siembra, importador de `apps/emulador historico` y generador de pruebas · `migraciones` (`pnpm --filter @electsun/api migraciones` tras tocar `src/bd/esquema.ts`).
+`src/dominio` cálculos puros; `situacion.ts` es lo único que decide qué pasa (calle, casa, fuentes, batería, tono y frase, en `frase` para el dueño y `fraseCampo` para el técnico) y lo usan el resumen, el vivo, la historia, las alertas, la salud, WhatsApp y las visitas · `src/consultas` lo que comparten las rutas · `src/rutas` · `src/datos` siembra, importador de `apps/emulador historico` y generador de pruebas · `migraciones` (`pnpm --filter @electsun/api migraciones` tras tocar `src/bd/esquema.ts`).
 
 Irradiancia de la producción esperada: NASA POWER, CC BY 4.0 (`src/dominio/produccion.ts`).

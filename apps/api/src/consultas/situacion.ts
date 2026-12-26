@@ -38,7 +38,7 @@ export async function situacionDe(ctx: Ctx, s: Sistema, perfil?: Perfil): Promis
     ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
     : [{ kwp: p.potenciaKwp ?? 0, azimut: null, inclinacion: null }]
   return situacion({
-    tipo: s.tipo, zona: s.zonaHoraria, ahora: ctx.ahora(),
+    tipo: s.tipo, escena: s.escena, zona: s.zonaHoraria, ahora: ctx.ahora(),
     bateria: p.conBateria ? { kwh: p.almacenamientoKwh, soh: typeof soh === 'number' ? soh : null } : null,
     monitoreo: link ? { enLinea: link.enLinea } : null,
     lectura: l ? { ts: new Date(l.ts), valores: l.valores, antigua: l.antigua } : null,
@@ -54,7 +54,7 @@ const sistemaDe = async (ctx: Ctx, id: string) => (await ctx.bd.select().from(si
 
 export async function momentoDe(ctx: Ctx, sistemaId: string): Promise<Momento> {
   const s = await sistemaDe(ctx, sistemaId)
-  return { s: await situacionDe(ctx, s), zona: s.zonaHoraria, momento: ctx.ahora() }
+  return { s: await situacionDe(ctx, s), zona: s.zonaHoraria, momento: ctx.ahora(), escena: s.escena }
 }
 
 export async function emitirSituacion(ctx: Ctx, sistemaId: string): Promise<void> {

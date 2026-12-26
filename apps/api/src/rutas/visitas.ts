@@ -5,16 +5,17 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { campos, error, faltantes, PLANTILLA, sugeridos } from '@electsun/contratos/visita'
+import { campos, error, faltantes, PLANTILLA, sugeridos, type Hueco } from '@electsun/contratos/visita'
 import { alertas, asignaciones, equipos, fotos, hallazgos, sistemas, solicitudes, strings, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../dominio/tiempo.ts'
-import { perfilDe, revisarVencimientos, type Equipo } from '../consultas/equipos.ts'
+import { perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe } from '../consultas/vivo.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
-import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, resumenVisita, type Visita } from '../consultas/visitas.ts'
+import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
+import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto } from '../fotos.ts'
 import { filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
@@ -60,7 +61,7 @@ export async function programarVisita(
   if (!motivo && !alertaId && e.tipo === 'correctiva') {
     const ahora = s.averia ? null : await situacionDe(ctx, s)
     if (s.averia) motivo = s.averia.motivo
-    else if (ahora!.tono === 'urgente' || ahora!.tono === 'aviso') { motivo = ahora!.frase; alertaId = ahora!.alertaId ?? undefined }
+    else if (ahora!.tono === 'urgente' || ahora!.tono === 'aviso') { motivo = ahora!.fraseCampo; alertaId = ahora!.alertaId ?? undefined }
   }
   const [asignado] = e.tecnicoId ? [] : await ctx.bd.select().from(asignaciones).where(eq(asignaciones.sistemaId, s.id)).limit(1)
   return ctx.bd.transaction(async (tx) => {
@@ -71,6 +72,20 @@ export async function programarVisita(
     if (e.solicitudId) await tx.update(solicitudes).set({ estado: 'en_proceso' }).where(eq(solicitudes.id, e.solicitudId))
     return v!
   })
+}
+
+/** Qué medida del inversor rellena este hueco (`*` es el MPPT del string). Nada si no se sabe de quién sería. */
+function medidaDe(h: Hueco, p: Perfil, valores: Record<string, number | string>): string | null {
+  const { metrica, repetirPor } = h.campo
+  if (!metrica) return null
+  // Con varias baterías una sola lectura no dice cuál es cuál.
+  if (repetirPor === 'bateria') return p.equipos.filter((e) => e.tipo === 'bateria').length > 1 ? null : metrica
+  if (repetirPor !== 'string') return metrica
+  const s = p.strings.find((x) => h.clave.endsWith(`#${x.id}`))
+  // De noche un cero no dice nada del string. Y dos en un MPPT dan una sola corriente; la tensión sí es la de cada uno.
+  if (!s || !(Number(valores['pv.potencia']) > RUIDO_W)) return null
+  if (metrica.endsWith('.corriente') && p.strings.filter((x) => x.mppt === s.mppt).length > 1) return null
+  return metrica.replace('*', String(s.mppt))
 }
 
 const guardar = async (ctx: Ctx, id: string, cambios: Partial<typeof visitas.$inferInsert>) =>
@@ -106,7 +121,7 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita): Promise<void> {
     if (c.equipoId && (!sale || sale.cantidad < c.cantidad)) throw new ErrorHttp(409, 'equipo_cambiado', `El equipo cambió después de anotarlo: ${c.descripcion}`)
     let entra: string | undefined
     if (c.catalogoId) {
-      const fila = filaEquipo(s.id, { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: diaLocal(ahora, s.zonaHoraria) }, sale?.orden ?? ++orden)
+      const fila = filaEquipo(s.id, { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: diaLocal(ahora, s.zonaHoraria), garantias: c.garantias }, sale?.orden ?? ++orden)
       await tx.bd.insert(equipos).values({ ...fila, notas: c.nota })
       entra = fila.id
     }
@@ -175,12 +190,10 @@ export const visitasRutas: Manejadores<
         lectura = l
         respuestas = { ...respuestas }
         const p = await perfilDe(ctx, s.id)
-        const baterias = p.equipos.filter((e) => e.tipo === 'bateria').length
         for (const h of campos(v.plantilla, contextoDe(s.tipo, p))) {
-          // Con varias baterías una sola lectura no dice cuál es cuál.
-          if (h.campo.tipo !== 'medicion_inversor' || !h.campo.metrica || (h.campo.repetirPor && baterias > 1)) continue
-          const x = l.valores[h.campo.metrica]
-          if (typeof x === 'number' && respuestas[h.clave] === undefined) respuestas[h.clave] = h.campo.unidad === 'kW' ? Math.round(x / 10) / 100 : x
+          const x = l.valores[medidaDe(h, p, l.valores) ?? '']
+          if (typeof x !== 'number' || respuestas[h.clave] !== undefined) continue
+          respuestas[h.clave] = h.campo.unidad === 'kW' ? Math.round(x / 10) / 100 : Math.round(x * 100) / 100
         }
       }
     }
@@ -188,7 +201,8 @@ export const visitasRutas: Manejadores<
     return detalleVisita(ctx, nueva, u.rol)
   },
   async responder({ ctx, u, s, id, entrada }) {
-    const contexto = contextoDe(s.tipo, await perfilDe(ctx, s.id))
+    const p = await perfilDe(ctx, s.id)
+    const contexto = contextoDe(s.tipo, p)
     // La fila queda tomada mientras se mezcla: el autoguardado manda peticiones seguidas.
     const nueva = await ctx.bd.transaction(async (tx) => {
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
@@ -210,7 +224,9 @@ export const visitasRutas: Manejadores<
       for (const h of hay) if (h.estado === 'abierto' && !piden.some((p) => p.campo === h.campo)) await tx.delete(hallazgos).where(eq(hallazgos.id, h.id))
       const nuevos = piden.filter((p) => !hay.some((h) => h.campo === p.campo))
       if (nuevos.length) await tx.insert(hallazgos).values(nuevos.map((p) => ({ ...p, visitaId: id })))
-      return (await tx.update(visitas).set({ respuestas, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
+      // Si el administrador corrige algo ya enviado, la salud calculada lo sigue.
+      const saludCalculada = v!.estado === 'pendiente_validacion' ? calculoDe(p, respuestas) : v!.saludCalculada
+      return (await tx.update(visitas).set({ respuestas, saludCalculada, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
     })
     return detalleVisita(ctx, nueva, u.rol)
   },
@@ -297,7 +313,7 @@ export const visitasRutas: Manejadores<
   async cerrarVisita({ ctx, u, s, id, entrada }) {
     const v = await cargarVisita(ctx, id)
     if (v.estado !== 'pendiente_validacion') throw new ErrorHttp(409, 'no_enviada', 'Solo se cierra una visita enviada y sin cerrar.')
-    if (entrada.salud !== (v.saludCalculada?.puntaje ?? null) && !entrada.motivo?.trim()) {
+    if (entrada.salud !== propuestaDe(await perfilDe(ctx, s.id), v).salud && !entrada.motivo?.trim()) {
       throw new ErrorHttp(422, 'falta_motivo', 'Si cambias la salud calculada, explica por qué.')
     }
     const meses = parseInt(String(v.respuestas.proxima_visita ?? ''), 10) || 6

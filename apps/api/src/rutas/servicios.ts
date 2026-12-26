@@ -171,7 +171,8 @@ export const serviciosRutas: Manejadores<
       whatsapp: enlaceWhatsapp(ctx.config.whatsapp, {
         servicio: SERVICIOS[entrada.tipo], sistema: `${s.nombre} (${s.sector})`,
         equipo: equipo ? `${equipo.marca} ${equipo.modelo}` : null,
-        ahora: ahora.s.frase,
+        // Va dirigido a Electsun: la voz que no tutea.
+        ahora: ahora.s.fraseCampo,
         alerta: alerta && !alerta.hasta ? `${alertaApi(alerta, 'cliente', ahora).titulo} (${desde})` : null,
         detalle: entrada.detalle.trim(),
       }),
