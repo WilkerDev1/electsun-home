@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
 import { balance, fraccionDia, sol, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
+import { estadoPropio } from './datos/hogar.ts'
 import { alFallar, dirDe, ponerAhora, ponerEstado, ponerPapel, seguir, useMotor, verDe, type Papel, type Ver } from './fuentes/motor.ts'
 import { afina, useDetalle } from './graficas/detalle.ts'
 import { quieto, regreso } from './movimiento'
@@ -71,10 +72,10 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
   const tocarSistema = (id: string, en?: Element | null) => (!ancha || !document.querySelector('.t-lado') || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
   // Llega en vivo lo del sistema que se está mirando: el de la ficha o el que está al lado.
-  const vivo = papel === 'cliente' ? sid : ver.id === 'sistema' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
+  const vivo = papel === 'cliente' ? (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!).id || null : ver.id === 'sistema' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
   useEffect(() => seguir(vivo), [vivo]); useEffect(() => alFallar((t) => ponerAviso({ t })), [])
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
-  const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
+  const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = estadoPropio(sistema, estado)
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
   const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
   const tema = sol(h).altura < -0.6 ? 'noche' : 'dia'

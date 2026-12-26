@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { usar } from '../contexto'
 import { en, horaDe, num } from '../datos/modelo.ts'
-import { ayerDe, calleDe, lecturas, serieDe } from '../datos/sistemas.ts'
+import { serieCalle } from '../datos/hogar.ts'
+import { ayerDe, lecturas, serieDe } from '../datos/sistemas.ts'
 import { useAncho } from '../movimiento'
 import { BotonIcono, Llena } from '../ui/base'
 import { bajarCsv } from '../ui/csv'
@@ -12,8 +13,8 @@ const IZQ = 118, DER = 6
 interface Pista { id: string; nombre: string; u: string; dec: number; color: string; v: (number | null)[]; min?: number; max?: number; limite?: [number, number] }
 /** Un carril: mismo eje de tiempo y mismo cursor que la gráfica grande. */
 function Carril({ p, zona, alto }: { p: Pista; zona: [number, number]; alto: number }) {
-  const { h, ahora, mirar, estado } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(600), id = useIds(), corte = Math.round((estado === 'sindatos' ? ahora - 0.95 : ahora) * 6), W = w - IZQ - DER
-  const L = p.v.slice(0, corte).filter((x): x is number => x !== null), a = p.min ?? Math.min(...L), b = p.max ?? Math.max(...L), m = (b - a) * 0.12 || 1, xh = (q: number) => IZQ + ((q - zona[0]) / (zona[1] - zona[0])) * W, y = (v: number) => 4 + (1 - (v - a + m) / (b - a + 2 * m)) * (alto - 8), x = (i: number) => xh(horaDe(i)), aqui = h * 6 <= corte + 0.5 ? en(p.v, h) : null
+  const { h, fin, mirar } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(600), id = useIds(), corte = Math.round(fin * 6), W = w - IZQ - DER
+  const L = p.v.slice(0, corte).filter((x): x is number => x !== null), a = p.min ?? (L.length ? Math.min(...L) : 0), b = p.max ?? (L.length ? Math.max(...L) : 1), m = (b - a) * 0.12 || 1, xh = (q: number) => IZQ + ((q - zona[0]) / (zona[1] - zona[0])) * W, y = (v: number) => 4 + (1 - (v - a + m) / (b - a + 2 * m)) * (alto - 8), x = (i: number) => xh(horaDe(i)), aqui = h * 6 <= corte + 0.5 ? en(p.v, h) : null
   return <div ref={ref} className="carril" style={{ height: alto }} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), q = zona[0] + ((e.clientX - r.left - IZQ) / W) * (zona[1] - zona[0]); mirar(q >= zona[0] && q <= zona[1] ? Math.min(23.9, Math.max(0.05, q)) : null) }} onPointerLeave={() => mirar(null)}>
     <svg width={w} height={alto} aria-hidden><defs><linearGradient id={id('g')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={p.color} stopOpacity=".35" /><stop offset="1" stopColor={p.color} stopOpacity=".03" /></linearGradient><clipPath id={id('c')}><rect x={IZQ} y="0" width={W} height={alto} /></clipPath></defs>
       <path d={`M${IZQ} ${alto - 0.5}H${w - DER}`} stroke="var(--rejilla)" /><g clipPath={`url(#${id('c')})`}><path d={area(p.v, x, (v) => (v === 0 && a > 0 ? alto : y(v)), 0, corte)} fill={`url(#${id('g')})`} /><path d={linea(p.v, x, y, 0, corte)} fill="none" stroke={p.color} strokeWidth="2" strokeLinejoin="round" /></g>
@@ -25,11 +26,11 @@ export function Pistas({ alto = 180, libre }: { alto?: number; libre?: boolean }
   const c = usar(), { sistema: s, dia, estado } = c, [v, poner] = useState<Serie[]>(['pv', 'casa']), [zona, ponerZona] = useState<[number, number]>([0, 24]), [conAyer, comparar] = useState(false)
   const ayer = ayerDe(s).pv
   const P = useMemo<Pista[]>(() => {
-    const r = calleDe(s, 23.9, false).serie, L = (f: (l: ReturnType<typeof lecturas>) => number | null) => serieDe(s, dia, f, estado)
+    const L = (f: (l: ReturnType<typeof lecturas>) => number | null) => serieDe(s, dia, f, estado)
     return [
       ...(s.tipo !== 'inyeccion' ? [{ id: 'soc', nombre: 'Batería', u: '%', dec: 0, color: 'var(--bateria)', v: dia.soc, min: 0, max: 100 }] : []),
       { id: 'temp', nombre: 'Inversor', u: '°C', dec: 0, color: 'var(--solTrazo)', v: L((l) => l.inversorTemp) },
-      ...(s.tipo !== 'aislado' ? [{ id: 'red', nombre: 'La calle', u: 'V', dec: 0, color: 'var(--calle)', v: Array.from({ length: 144 }, (_, i) => (dia.sinLuz[i] ? 0 : r[Math.floor(i / 3)]! + ((r[Math.min(47, Math.floor(i / 3) + 1)]! - r[Math.floor(i / 3)]!) * (i % 3)) / 3))}] : [{ id: 'batv', nombre: 'Batería', u: 'V', dec: 1, color: 'var(--bateriaTrazo)', v: L((l) => l.bateriaV) }]),
+      ...(s.tipo !== 'aislado' ? [{ id: 'red', nombre: 'La calle', u: 'V', dec: 0, color: 'var(--calle)', v: serieCalle(s, dia) }] : [{ id: 'batv', nombre: 'Batería', u: 'V', dec: 1, color: 'var(--bateriaTrazo)', v: L((l) => l.bateriaV) }]),
     ]
   }, [s, dia, estado]) // eslint-disable-line
   const cuerpo = (h: number, n: number) => <><GraficaDia alto={h} vistas={v} acercar izq={IZQ} zona={zona} ponerZona={ponerZona} ayer={conAyer ? ayer : null} />{P.slice(0, n).map((p) => <Carril key={p.id} p={p} zona={zona} alto={42} />)}</>

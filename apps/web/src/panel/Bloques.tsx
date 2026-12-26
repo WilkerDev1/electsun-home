@@ -31,7 +31,7 @@ export function Bloques({ L }: { L: readonly BloqueM[] }) {
   const pon = (n: Partial<Guardado>) => { const q = { orden, fuera, ...n }; guarda(q.orden.join() === F.join() && !q.fuera.length ? null : q) }
   const suelta = () => { if (mano) pon({ orden: mano }); llevar(null) }
   const mueve = (id: string, d: 1 | -1) => { const i = orden.indexOf(id), j = i + d; if (j < 0 || j >= orden.length) return; const n = [...orden]; n.splice(i, 1); n.splice(j, 0, id); cual.current = id; sigue(); pon({ orden: n }) }, cual = useRef(''), sigue = useSigue(orden.join(), () => document.querySelector<HTMLElement>(`[data-asa="${cual.current}"]`))
-  return <>{orden.filter((q) => !fuera.includes(q)).map((q) => <Brota key={q}>{M.get(q)!.ve}</Brota>)}
+  return <>{orden.filter((q) => !fuera.includes(q)).map((q) => <Brota key={q}><div data-bloque={q}>{M.get(q)!.ve}</div></Brota>)}
     <button type="button" className="bt tono or-pie" onClick={() => abrir(true)}><Icono n="personalizar" t={20} />Ordenar el inicio</button>
     {/* Fuera del inicio: al tirar para refrescar, él se desplaza y se llevaría la hoja. */}
     {createPortal(<Capa abierta={abierta} cerrar={() => abrir(false)} lado="abajo" nombre="Ordenar el inicio" clase="or"><div className="or-c"><h2 className="titular crece">Tu inicio</h2><button type="button" className="bt chico tono" disabled={!tocado} onClick={() => { const antes = g; guarda(null); avisar('Como venía de fábrica', () => guarda(antes)) }}>Original</button><button type="button" className="bt chico en-sol" onClick={() => abrir(false)}>Listo</button></div>

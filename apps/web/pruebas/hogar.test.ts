@@ -1,0 +1,78 @@
+/** El inicio del cliente con lo que contesta el servidor: que cada tarjeta diga lo suyo y calle lo que no sabe. */
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Api } from '@electsun/contratos'
+import { cuentasMenu } from '../src/datos/app.ts'
+import { propiaDe } from '../src/datos/equipo.ts'
+import { FLOTA } from '../src/datos/flota.ts'
+import { avisoDe, avisosAbiertos, calleSemana, calorDe, citaDe, co2De, estadoPropio, faltaTarifa, haLeido, inversionDe, malo, papelesDe, produccionDe } from '../src/datos/hogar.ts'
+import { balance, N } from '../src/datos/modelo.ts'
+import { autonomia, climaDe, hoyDe, linkDe, mesesDe, SISTEMAS } from '../src/datos/sistemas.ts'
+import type { Fuente } from '../src/fuentes/real/fuente.ts'
+import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
+const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, TS = FICHA.ts, FL = lee('cliente-flota') as Api.Flota
+const muda = { pedir: () => new Promise(() => {}), escuchar: () => () => {} } as unknown as Fuente
+const flota = (mas: object = {}, alertas: object[] = []): Api.Flota => ({ ...FL, ts: TS, alertas: alertas.map((alerta) => ({ sistemaId: ID, sistema: 'Villa Naco', alerta })), sistemas: [{ ...FL.sistemas[0]!, id: ID, ultimaLectura: FICHA.lectura!.ts, estado: 'bien', situacion: FICHA.sistema.situacion, puesta: undefined, ...mas }] }) as unknown as Api.Flota
+const alerta = (q: object) => ({ id: '11111111-1111-4111-8111-111111111111', codigo: 'x', asunto: 'falla_equipo', gravedad: 'critica', titulo: 'El inversor reporta una falla', detalle: 'No lo toques.', accion: 'contactar', tecnico: null, desde: TS, hasta: null, ...q })
+const yo = () => SISTEMAS[0]!
+beforeEach(() => {
+  arrancar(muda, { id: 'c', nombre: 'Persona', correo: 'p@example.com', rol: 'cliente' }); ponerAhora(Date.parse(TS))
+  poner('flota', {}, flota()); poner('fichaSistema', { id: ID }, FICHA); poner('solicitudes', { id: ID }, [])
+  poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, lee('cliente-ahorro')); poner('rendimiento', { id: ID, consulta: { periodo: 'anio', corridos: 'true' } }, lee('cliente-rendimiento')); poner('calor', { id: ID, consulta: { dato: 'pv' } }, lee('cliente-calor'))
+  poner('clima', { id: ID }, lee('cliente-clima')); poner('pronostico', { id: ID }, lee('cliente-pronostico')); poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, lee('cliente-calle'))
+  publicar()
+})
+afterEach(() => parar())
+
+describe('quién ve qué', () => {
+  it('el cliente mira los suyos con su ficha; quien los atiende, la lista', () => { expect(SISTEMAS.map((s) => s.id)).toEqual([ID]); expect(yo().equipos.map((e) => e.id)).toContain('link'); arrancar(muda, { id: 't', nombre: 'Persona', correo: 'p@example.com', rol: 'tecnico' }); poner('flota', {}, flota()); publicar(); expect(FLOTA).toHaveLength(1); expect(SISTEMAS[0]!.id).toBe('') })
+  it('el Link no enseña de qué cable cuelga si el servidor no se lo dice', () => { const l = yo().equipos.find((e) => e.id === 'link')!; expect(l.modelo).toBe('Electsun Link'); expect(linkDe(yo(), 'normal')).toMatchObject({ enLinea: true, via: 'Wi-Fi', barras: 4, llegan: null }) })
+})
+describe('el dinero', () => {
+  it('con tarifa y costo: doce meses, lo recuperado y sin nada que pedir', () => { const M = mesesDe(yo()); expect(M).toHaveLength(12); expect(M.at(-1)!.mes).toBe('dic'); expect(M[0]).toMatchObject({ mes: 'ene', kwh: null, ahorro: null, esperado: null }); expect(M.at(-1)!.ahorro).toBeGreaterThan(1000); expect(faltaTarifa(yo())).toBeNull(); expect(inversionDe(yo())).toMatchObject({ falta: null, parte: 0.0755 }) })
+  it('sin tarifa con fuente no hay pesos: se ofrece anotarla, con la vieja si la había', () => {
+    const a = lee('cliente-ahorro') as Api.Ahorro, no = { valor: null, motivo: 'sin_tarifa' } as const
+    poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...a, dinero: { ...a.dinero!, tarifaKwh: no, fuenteTarifa: null, ahorroAcumulado: no, ahorroAnual: no, retorno: no, recuperacionAnios: no, porMes: [] } }); publicar()
+    expect(faltaTarifa(yo())).not.toBeNull(); expect(mesesDe(yo()).every((m) => m.ahorro === null)).toBe(true); expect(inversionDe(yo())).toEqual({ parte: null, anios: null, falta: 'tarifa' })
+  })
+  it('sin lo que costó, se pide eso y no la tarifa', () => { const a = lee('cliente-ahorro') as Api.Ahorro, no = { valor: null, motivo: 'sin_costo' } as const; poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...a, dinero: { ...a.dinero!, costo: no, retorno: no, recuperacionAnios: no } }); publicar(); expect(inversionDe(yo()).falta).toBe('costo') })
+  it('mientras no llega, ni pide ni inventa', () => { parar(); arrancar(muda, { id: 'c', nombre: 'P', correo: 'p@example.com', rol: 'cliente' }); poner('flota', {}, flota()); poner('fichaSistema', { id: ID }, FICHA); publicar(); expect(faltaTarifa(yo())).toBeNull(); expect(inversionDe(yo())).toEqual({ parte: null, anios: null, falta: null }); expect(co2De(yo())).toBeNull() })
+})
+describe('la energía', () => {
+  it('propia: hoy de lo medido y el resto del servidor', () => { const P = propiaDe(yo(), balance(hoyDe(yo(), 'normal', hora.h), N)); expect(P.map((p) => p.t)).toEqual(['Hoy', 'Mes', 'Año', 'Total']); expect(P[1]).toMatchObject({ casa: 0.703, sol: 0.517 }) })
+  it('antes de la primera lectura no se esperaba nada', () => { const q = produccionDe(yo(), 'anio', { v: null, e: null }); expect(q.d[0]).toMatchObject({ v: null, e: null }); expect(q.parte).toBe(1.02); const nada = produccionDe(yo(), 'sem', { v: null, e: 20 }); expect(nada.total).toBeNull(); expect(nada.parte).toBeNull(); expect(nada.d.every((x) => x.e === null)).toBe(true); expect(produccionDe(yo(), 'sem', { v: 10, e: 20 })).toMatchObject({ total: 10, parte: 0.5 }) })
+  it('la rejilla acaba hoy, y un día sin servidor queda en blanco, no en cero', () => { const F = calorDe(yo(), 14); expect(F).toHaveLength(14); expect(F.at(-1)!.t).toBe('26'); expect(F.at(-1)!.horas).toHaveLength(24); poner('calor', { id: ID, consulta: { dato: 'pv' } }, { ...(lee('cliente-calor') as Api.Calor), dias: [] }); expect(calorDe(yo(), 14)[0]!.horas.every((v) => v === null)).toBe(true) })
+  it('el respaldo sale de la situación o, si no lo dice, de la batería', () => { const s = yo(); expect(autonomia(s, hoyDe(s, 'normal', hora.h), hora.h)).toBeNull(); poner('bateria', { id: ID, consulta: { periodo: 'dia' } }, { ahora: { autonomiaMin: { valor: 960, tipo: 'estimado' } } } as never); expect(autonomia(s, hoyDe(s, 'normal', hora.h), hora.h)).toBe(16) })
+})
+describe('la calle', () => {
+  it('una noche sin luz que cruza la medianoche va en dos filas y es un solo apagón', () => {
+    const c = lee('cliente-calle') as Api.Calle; poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...c, cortes: [{ desde: '2026-12-24T02:00:00.000Z', hasta: '2026-12-24T06:00:00.000Z', minutos: 240 }] as never })
+    const q = calleSemana(yo(), 'normal', hora.h); expect(q.cortes).toHaveLength(2); expect(q.veces).toBe(1); expect(q.horas).toBeCloseTo(4); expect(q.cubrio).toBe('Lo cubrió')
+  })
+  it('no dice que los cubrió todos si uno no se sabe', () => { const c = lee('cliente-calle') as Api.Calle; poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...c, cubrio: { si: 2, no: 0, noSeSabe: 1 } }); expect(calleSemana(yo(), 'normal', hora.h)).toMatchObject({ todos: false, cubrio: 'Cubrió 2 de 3' }) })
+  it('el que sigue cuenta desde que empezó', () => { poner('flota', {}, flota({ estado: 'aviso', situacion: { ...FICHA.sistema.situacion, calle: 'sin_luz' } }, [alerta({ asunto: 'apagon', titulo: 'Se fue la luz', desde: new Date(Date.parse(TS) - 30 * 60_000).toISOString() })])); publicar(); expect(estadoPropio(yo(), 'normal')).toBe('sinluz'); expect(avisoDe(yo(), 'sinluz', hora.h)).toMatchObject({ titulo: 'Se fue la luz', lado: 'dura' }); expect(avisoDe(yo(), 'sinluz', hora.h)!.detalle).toMatch(/^Hace 30 min, a las /); expect(calleSemana(yo(), 'sinluz', hora.h).cortes.at(-1)).toMatchObject({ dia: hora.dia, hasta: 24 }) })
+})
+describe('qué pasa', () => {
+  it('una falla que no es de un string ni para el inversor no culpa a los paneles', () => { poner('flota', {}, flota({ estado: 'falla' }, [alerta({})])); publicar(); expect(estadoPropio(yo(), 'normal')).toBe('falla'); expect(malo(yo(), 'falla')).toBeNull(); expect(avisoDe(yo(), 'falla', hora.h)).toMatchObject({ tono: 'mal', titulo: 'El inversor reporta una falla', lado: { hace: 'pedir' } }) })
+  it('si ya se pidió la revisión, no se ofrece otra vez', () => { poner('flota', {}, flota({ estado: 'falla' }, [alerta({})])); poner('solicitudes', { id: ID }, [{ tipo: 'problema', estado: 'enviada' }] as never); publicar(); expect(avisoDe(yo(), 'falla', hora.h)!.lado).toBeNull() })
+  it('con el Link en línea no se manda a mirar el wifi', () => { const a = alerta({ asunto: 'sin_conexion', gravedad: 'aviso', titulo: 'No podemos leer el inversor', accion: 'esperar' }); poner('flota', {}, flota({ estado: 'sin_conexion' }, [a])); publicar(); expect(avisoDe(yo(), 'sindatos', hora.h)).toMatchObject({ titulo: 'No podemos leer el inversor', lado: null }) })
+  it('en la lista, una garantía por vencer no pide revisión', () => { poner('flota', {}, flota({}, [alerta({}), alerta({ id: '22222222-2222-4222-8222-222222222222', asunto: 'garantia', gravedad: 'info', titulo: 'Garantía por vencer' })])); publicar(); expect(avisosAbiertos().map((a) => [a.titulo, a.pedir])).toEqual([['El inversor reporta una falla', true], ['Garantía por vencer', false]]) })
+  it('sin nada abierto no hay aviso; un contrato por vencer tampoco lo es', () => { expect(avisoDe(yo(), 'normal', hora.h)).toBeNull(); poner('flota', {}, flota({}, [alerta({ asunto: 'contrato', gravedad: 'aviso' })])); publicar(); expect(avisoDe(yo(), 'normal', hora.h)).toBeNull() })
+  it('una casa que nunca ha leído lo dice y esconde lo que no tendría cifra', () => { expect(haLeido(yo())).toBe(true); poner('fichaSistema', { id: ID }, { ...FICHA, lectura: null, sistema: { ...FICHA.sistema, monitoreo: null } }); poner('flota', {}, flota({ estado: 'sin_datos', ultimaLectura: null, monitoreo: null })); publicar(); expect(haLeido(yo())).toBe(false); expect(avisoDe(yo(), 'sindatos', hora.h)).toMatchObject({ titulo: 'Aún sin Electsun Link', lado: null }) })
+})
+describe('el clima', () => {
+  it('sale del sector, con lo que se espera del techo y su margen', () => { const c = climaDe(yo(), hora.h); expect(c).toMatchObject({ temp: 27, humedad: 75, nubes: 15, rumbo: 105 }); expect(c.cielo).toBe('noche'); expect(c.dias).toHaveLength(7); expect(c.dias[0]).toMatchObject({ nombre: 'Hoy' }); expect(c.dias[1]!.kwh! + c.dias[1]!.mas).toBeGreaterThan(c.dias[1]!.kwh!); expect(c.horas[0]!.h).toBe(Math.floor(hora.h) + 1) })
+  it('sin pronóstico, todo ausente', () => { poner('clima', { id: ID }, { ...(lee('cliente-clima') as Api.Clima), motivo: 'sin_clima', ahora: null, horas: [], dias: [] } as never); expect(climaDe(yo(), hora.h)).toMatchObject({ temp: null, nubes: null, horas: [], dias: [] }) })
+})
+describe('servicio y papeles', () => {
+  it('primero lo que espera respuesta, y el menú lo cuenta', () => { for (const [r, f] of [['cotizaciones', 'cotizaciones'], ['facturas', 'facturas'], ['documentos', 'documentos'], ['visitas', 'visitas']] as const) poner(r, { id: ID }, lee(`cliente-${f}`)); const P = papelesDe(yo())!; expect(P[0]).toMatchObject({ t: 'Cotización', e: 'Espera tu respuesta', i: 'RD$ 10,620' }); expect(P.find((p) => p.t === 'Factura')).toMatchObject({ e: 'Pagada' }); expect(P.some((p) => p.t === 'Informe')).toBe(true); expect(cuentasMenu('cliente', hora.h)).toMatchObject({ cotizaciones: 1 }) })
+  it('la visita dice día y tramo; sin ella, cuándo toca; sin nada, nada', () => {
+    expect(citaDe(yo())).toBeNull(); poner('proximaVisita', { id: ID }, { visita: null, toca: '2027-02-12' }); expect(citaDe(yo())).toMatchObject({ mes: 'feb', dia: '12', titulo: 'Toca mantenimiento' })
+    const v = { id: ID, dia: '2026-12-28', dicho: { desde: 720, hasta: 1440 }, estado: 'puesta', tecnico: 'Persona', con: [], motivos: ['Mantenimiento'], confirmada: false, llega: null } as never
+    poner('proximaVisita', { id: ID }, { visita: v, toca: null }); expect(citaDe(yo())).toEqual({ mes: 'dic', dia: '28', titulo: 'Lunes, por la tarde', detalle: 'Mantenimiento, con Persona' })
+  })
+})

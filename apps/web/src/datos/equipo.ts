@@ -1,4 +1,5 @@
 // Lo que el inversor sabe además de sus kilovatios. Todo es de solo lectura, y lo que el equipo no da se queda en nulo.
+import { leer } from '../fuentes/real/tienda.ts'
 import { enMarcha } from './bateria.ts'
 import { en, type balance, type Dia } from './modelo.ts'
 import { lecturas, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
@@ -9,10 +10,11 @@ export const loDice = (_s: Sistema) => false
 export const casaDeducida = (s: Sistema) => { const V = ultimaDe(s.id)?.l.valores; return !!V && !('energia.hoy.carga' in V) }
 
 export interface Parte { t: string; /** De lo que gastó la casa, lo que no vino de la calle. */ casa: number | null; /** De lo que dieron los paneles, lo que no se fue a la calle. */ sol: number | null }
-/** Autosuficiencia y autoconsumo de hoy. El mes, el año y desde siempre no los da la API todavía: ausentes. */
-export function propiaDe(_s: Sistema, b: ReturnType<typeof balance>, sinHoy = false): Parte[] {
+/** Autosuficiencia y autoconsumo de hoy, el mes, el año y desde que hay lecturas. */
+export function propiaDe(s: Sistema, b: ReturnType<typeof balance>, sinHoy = false): Parte[] {
   const casa = !sinHoy && b.casa && b.calleCasa !== null ? 1 - b.calleCasa / b.casa : null, sol = !sinHoy && b.sol && b.solCalle !== null ? 1 - b.solCalle / b.sol : null, tope = (v: number | null) => (v === null ? null : Math.min(1, Math.max(0, v)))
-  return [{ t: 'Hoy', casa: tope(casa), sol: tope(sol) }, ...['Mes', 'Año', 'Total'].map((t) => ({ t, casa: null, sol: null }))]
+  const P = s.id ? leer('ahorro', { id: s.id, consulta: { periodo: 'mes' } }, 30 * 60_000)?.propia : undefined, de = (t: string, k: 'mes' | 'anio' | 'siempre') => ({ t, casa: P?.[k].autosuficiencia.valor ?? null, sol: P?.[k].autoconsumo.valor ?? null })
+  return [{ t: 'Hoy', casa: tope(casa), sol: tope(sol) }, de('Mes', 'mes'), de('Año', 'anio'), de('Total', 'siempre')]
 }
 
 export interface Extra { horas: number | null; pico: { kw: number; h: number } | null; celdaT: [number, number] | null; bms: { v: [number, number]; carga: number; descarga: number } | null; /** El pico y las horas los da el equipo, no una cuenta. */ dice: { horas: boolean; pico: boolean } }

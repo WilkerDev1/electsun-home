@@ -28,8 +28,8 @@ export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
   ],
 }
 const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }]
-/** La cuenta se abre encima de lo que haya: la pinta `entrada/Cuenta`. */
-export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
+/** La cuenta se abre encima de lo que haya: la pinta `entrada/Cuenta`. Lo demás lo atiende quien oiga `ir` (`cliente/Capas`); si nadie, aún no está hecho. */
+export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else if (id !== 'inicio' && dispatchEvent(new CustomEvent('ir', { detail: id, cancelable: true }))) avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
 export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */

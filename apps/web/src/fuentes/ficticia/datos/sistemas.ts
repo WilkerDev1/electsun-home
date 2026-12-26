@@ -134,19 +134,19 @@ export const mesesDe = (s: Sistema) => {
 
 // ── Clima del sector (estimado, no medido) ──
 export type Cielo = 'despejado' | 'parcial' | 'nublado' | 'lluvia' | 'tormenta' | 'noche'
-export interface Hora { h: number; temp: number; lluvia: number; cielo: Cielo }
-export interface DiaClima { nombre: string; min: number; max: number; lluvia: number; cielo: Cielo; kwh: number; margen: number }
+export interface Hora { h: number; temp: number; /** Ya escrita. */ lluvia: string; cielo: Cielo }
+export interface DiaClima { nombre: string; min: number; max: number; lluvia: number; cielo: Cielo; kwh: number; mas: number; menos: number }
 export function climaDe(s: Sistema, h: number) {
   const n = s.planta.nubes ?? 0.25, hh = ((h % 24) + 24) % 24
   const temp = 25.6 + 4.1 * Math.cos(((hh - 14.2) / 24) * 2 * Math.PI) - n
   const altura = sol(hh).altura
   const irr = Math.round(irradianciaLimpia(hh) * (1 - 0.3 * n))
   const cieloA = (x: number): Cielo => { const y = ((x % 24) + 24) % 24, r = ruido(x * 0.4, s.planta.semilla); return r > 0.82 ? 'lluvia' : sol(y).altura < -1 ? 'noche' : r > 0.62 ? 'nublado' : r > 0.34 ? 'parcial' : 'despejado' }
-  const horas: Hora[] = Array.from({ length: 24 }, (_, i) => { const x = Math.floor(h) + 1 + i, y = x % 24, c = cieloA(x); return { h: y, temp: 25.6 + 4.1 * Math.cos(((y - 14.2) / 24) * 2 * Math.PI) - n, lluvia: c === 'lluvia' ? 60 + Math.round(20 * azar(x)) : c === 'nublado' ? 30 : Math.round(12 * azar(x)), cielo: c } })
+  const horas: Hora[] = Array.from({ length: 24 }, (_, i) => { const x = Math.floor(h) + 1 + i, y = x % 24, c = cieloA(x); return { h: y, temp: 25.6 + 4.1 * Math.cos(((y - 14.2) / 24) * 2 * Math.PI) - n, lluvia: `${c === 'lluvia' ? 60 + Math.round(20 * azar(x)) : c === 'nublado' ? 30 : Math.round(12 * azar(x))}%`, cielo: c } })
   const cielos: Cielo[] = ['parcial', 'despejado', 'lluvia', 'nublado', 'despejado', 'despejado', 'parcial']
   const factor: Record<Cielo, number> = { despejado: 0.95, parcial: 0.82, nublado: 0.55, lluvia: 0.42, tormenta: 0.3, noche: 0 }
   const pleno = suma(dia({ ...s.planta, nubes: 0 }, HOY).pv)
-  const dias: DiaClima[] = ['Hoy', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom', 'Lun'].map((nombre, i) => { const c = i ? cielos[(i + (s.planta.semilla % 2 ? 1 : 0)) % 7]! : ('parcial' as Cielo), kwh = i ? pleno * factor[c] : suma(dia(s.planta, HOY).esperado); return { nombre, cielo: c, min: 21 + Math.round(azar(i + 3) * 2), max: 28 + Math.round(azar(i + 9) * 3), lluvia: c === 'lluvia' ? 78 : c === 'nublado' ? 40 : c === 'parcial' ? 15 : 5, kwh, margen: kwh * (0.06 + 0.025 * i) } })
+  const dias: DiaClima[] = ['Hoy', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom', 'Lun'].map((nombre, i) => { const c = i ? cielos[(i + (s.planta.semilla % 2 ? 1 : 0)) % 7]! : ('parcial' as Cielo), kwh = i ? pleno * factor[c] : suma(dia(s.planta, HOY).esperado); return { nombre, cielo: c, min: 21 + Math.round(azar(i + 3) * 2), max: 28 + Math.round(azar(i + 9) * 3), lluvia: c === 'lluvia' ? 78 : c === 'nublado' ? 40 : c === 'parcial' ? 15 : 5, kwh, mas: kwh * (0.06 + 0.025 * i), menos: kwh * (0.06 + 0.025 * i) } })
   return { temp, sensacion: temp + 2.4, humedad: Math.round(78 - (temp - 22) * 2.4), viento: +(9 + 7 * ruido(hh / 3, 5)).toFixed(0), rumbo: 78, nubes: Math.round(n * 110 + 12 * ruido(hh, 3)), uv: Math.max(0, Math.round((9.4 * irr) / 900)), irradiancia: irr, cielo: altura < -1 ? ('noche' as Cielo) : n > 0.38 ? ('nublado' as Cielo) : ('parcial' as Cielo), horas, dias }
 }
 /** La calle hoy: tensión por minutos y sus extremos. */
@@ -183,5 +183,5 @@ export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado) {
 export const serieDe = (s: Sistema, d: Dia, f: (l: ReturnType<typeof lecturas>) => number | null, estado: Estado) => Array.from({ length: N }, (_, i) => f(lecturas(s, d, horaDe(i), estado)))
 /** El Electsun Link: el aparato que lee el inversor. Señal en dBm; `perdidas` es la porción de lecturas que no llegó hoy. */
 export const linkDe = (s: Sistema, estado: Estado) => estado === 'sindatos'
-  ? { enLinea: false, via: 'Wi-Fi', dbm: null, barras: 0, hace: '57 min', cola: 342, perdidas: 0.041, ritmo: 10, puerto: 'RS485', baudios: 19200, direccion: 1, perfil: 'Luxpower híbrido' }
-  : { enLinea: true, via: s.tipo === 'aislado' ? 'LTE' : 'Wi-Fi', dbm: s.tipo === 'aislado' ? -89 : -58, barras: s.tipo === 'aislado' ? 2 : 4, hace: '4 s', cola: 0, perdidas: 0.002, ritmo: 10, puerto: 'RS485', baudios: 19200, direccion: 1, perfil: 'Luxpower híbrido' }
+  ? { enLinea: false, via: 'Wi-Fi', dbm: null, barras: 0, hace: '57 min', cola: 342, perdidas: 0.041, llegan: 95.9, ritmo: 10, puerto: 'RS485', baudios: 19200, direccion: 1, perfil: 'Luxpower híbrido' }
+  : { enLinea: true, via: s.tipo === 'aislado' ? 'LTE' : 'Wi-Fi', dbm: s.tipo === 'aislado' ? -89 : -58, barras: s.tipo === 'aislado' ? 2 : 4, hace: '4 s', cola: 0, perdidas: 0.002, llegan: 99.8, ritmo: 10, puerto: 'RS485', baudios: 19200, direccion: 1, perfil: 'Luxpower híbrido' }

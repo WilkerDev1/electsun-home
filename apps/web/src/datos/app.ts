@@ -35,7 +35,8 @@ export const cuentaDe = (papel: Papel) => { const u = quien.yo; return { nombre:
 export const yoId = () => quien.yo?.id ?? ''
 /** Lo que se cuenta en el menú. Cero no se enseña. */
 export function cuentasMenu(papel: Papel, _ahora: number): Record<string, number> {
-  const f = DATOS; if (papel === 'cliente' || !f) return { visitas: 0, cotizaciones: 0 }
+  const f = DATOS; if (papel === 'cliente') return { visitas: 0, cotizaciones: SISTEMAS.reduce((n, s) => n + (s.id ? leer('cotizaciones', { id: s.id }, 30 * 60_000) ?? [] : []).filter((c) => c.estado === 'enviada').length, 0) }
+  if (!f) return { visitas: 0, cotizaciones: 0 }
   return { agenda: papel === 'tecnico' ? quedanHoy() : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 30).length }
 }
 /** Alertas abiertas. La API no lleva la cuenta de las leídas. */

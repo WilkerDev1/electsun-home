@@ -4,7 +4,7 @@ import { HAY, type Curva } from '../../../datos/modelo.ts'
 import type { Equipo, L, Limites, Panel, Sistema } from '../../../datos/sistemas.ts'
 import { parado } from './caso.ts'
 import { kw } from './dia.ts'
-import { diaDe } from './tiempo.ts'
+import { corta, diaDe } from './tiempo.ts'
 
 /** Lo que mide el inversor: una entrada, con uno o más strings colgando de ella. */
 export interface Entrada { mppt: number | null; nombre: string; ids: string[]; /** Paneles en total y en serie: con dos strings en paralelo no son lo mismo. */ n: number; serie: number; /** Qué panel lleva cada string, juntando los iguales. No hay «el panel del sistema»: cada string puede llevar otro. */ grupos: Grupo[] }
@@ -35,7 +35,7 @@ export const hablaDe = (g?: Pick<Api.DiagnosticoMonitoreo, 'puerto' | 'baudios'>
 export function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string, habla?: string | null): Equipo | null {
   const id = ID[e.tipo]; if (!id) return null
   const g = garantiaDe(e, hoy)
-  return { id, cat: e.catalogoId ?? undefined, nombre: NOMBRE[e.tipo]!, marca: e.marca, modelo: id === 'link' ? [habla, via === 'Ethernet' ? 'cable de red' : via === 'Wi-Fi' ? 'wifi' : via].filter(Boolean).join(' y ') : e.modelo, cantidad: e.cantidad, garantia: g ? g.dias / 365 : NaN, de: g ? g.de : NaN, uuid: e.id }
+  return { id, cat: e.catalogoId ?? undefined, nombre: NOMBRE[e.tipo]!, marca: e.marca, modelo: id === 'link' ? (habla ? [habla, via === 'Ethernet' ? 'cable de red' : via === 'Wi-Fi' ? 'wifi' : via].filter(Boolean).join(' y ') : NOMBRE.monitoreo!) : e.modelo, cantidad: e.cantidad, garantia: g ? g.dias / 365 : NaN, de: g ? g.de : NaN, uuid: e.id }
 }
 /** La que antes vence de las que siguen vigentes; si no queda ninguna, la última que venció. Nula si no tiene. */
 export function garantiaDe(e: Api.EquipoInstalado, hoy: number) {
@@ -81,7 +81,7 @@ export function sistemaDeFicha(f: Api.FichaSistema, hoy: number, semilla: number
     planta: { kwp: s.potenciaKwp ?? NaN, inversorKw: s.potenciaInversorKw ?? NaN, bateriaKwh: hay ? s.almacenamientoKwh ?? HAY : 0, reserva: s.reservaPct ?? undefined, tipo: s.tipo, consumo: NaN, semilla, nubes },
     salud: { total: f.salud.puntaje ?? NaN, partes: f.salud.componentes.map((c) => ({ id: c.clave, nombre: c.etiqueta, valor: c.puntaje ?? NaN })) },
     ciclos: dato('bateria.ciclos'), soh: dato('bateria.soh'), equipos: orden.flatMap((k) => porId.get(k) ?? []), apagones: [],
-    visita: { dia: NaN, mes: '', semana: '', hora: NaN, tecnico: '' }, contrato: { nombre: s.contrato?.nombre ?? '', vence: '', queda: NaN },
+    visita: { dia: NaN, mes: '', semana: '', hora: NaN, tecnico: '' }, contrato: { nombre: s.contrato?.nombre ?? '', vence: s.contrato ? corta(diaDe(s.contrato.vence), false) : '', queda: s.contrato ? diaDe(s.contrato.vence) - hoy : NaN },
     entradas: entradasDe(s, panelDeFicha(f)), averia: parado(f, Date.parse(f.ts)) ? 'inversor' : undefined,
   }
 }

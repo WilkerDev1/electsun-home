@@ -18,8 +18,6 @@ import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { Capa } from '../ui/Navegacion'
 import './entrada.css'
 
-/** Papeles con pantallas conectadas a los datos de verdad. Los demás llegan en las siguientes entregas. */
-const LISTOS: Papel[] = ['tecnico', 'admin']
 const PAPELES: [Papel, string][] = [['cliente', 'Cliente'], ['tecnico', 'Técnico'], ['admin', 'Administración']]
 let abierta = false
 
@@ -64,7 +62,6 @@ function useEnlace(listo: boolean) {
 function Dentro({ children }: { children: ReactNode }) {
   const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota(), sin = sinRedDe()
   useEnlace(hay)
-  if (!demo && !LISTOS.includes(papel)) return <Portal><h1 className="titular">Tus pantallas llegan en una próxima entrega</h1><button type="button" className="bt tono" onClick={() => void salir()}>Salir</button></Portal>
   if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><p>{mal}</p><button type="button" className="bt tono" onClick={refrescar}>Probar otra vez</button></> : <Carga t={64} />}</main>
   return <><Red>{children}</Red><Cuenta papel={papel} />{sin && <p className="pu-red" role="status"><Icono n="sindatos" t={16} />Sin conexión, datos de {sin}</p>}</>
 }

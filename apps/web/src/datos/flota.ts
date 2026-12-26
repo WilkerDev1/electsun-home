@@ -8,7 +8,7 @@ import { corta, deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, cambiar, deCampo, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { balance, HAY, N, num, ponerViva, pos, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 import type { Tramo } from './dicho.ts'
-import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
+import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ponerSistemas, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
 export type { EstadoFlota, Fuente }
 export interface Item {
@@ -47,9 +47,11 @@ const pedidas = new Set<string>()
 const fichaDada = (id: string) => (pedidas.has(id) ? fichaDe(id) : undefined)
 const conFicha = (id: string) => { pedidas.add(id); return fichaDe(id) }
 alPublicar(() => {
-  if (!deCampo()) { DATOS = undefined; FLOTA = []; pedidas.clear(); return }
+  if (!quien.yo) { DATOS = undefined; FLOTA = []; pedidas.clear(); ponerSistemas([]); return }
   DATOS = leer('flota', {}, 60_000); const f = DATOS
   FLOTA = f ? f.sistemas.map((q) => itemDe(q, f)) : []
+  // El cliente mira los suyos enteros; quien los atiende, la lista.
+  ponerSistemas(deCampo() ? [] : FLOTA.map(sistemaDe))
 })
 /** La hora de cada sistema es la suya. */
 export const zonaDe = (id: string) => crudo(id)?.zonaHoraria ?? hora.zona

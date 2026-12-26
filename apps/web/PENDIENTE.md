@@ -14,7 +14,6 @@ o no sale.
 | Si la casa la contó el equipo, día por día (en el día ya lo dirá `totales.cargaCalculada`, de la 09) | | Pérdidas: sin esa marca no se enseñan |
 | Cómo lee el Link al inversor (`bluetooth`, `rs485`, `red`), como campo. Hoy se saca de `diagnostico.puerto` | | Monitoreo y diagrama; sin saberlo pone «Datos» |
 | Los registros del escaneo por número | | Monitoreo, «Registros» |
-| Energía propia de mes, año y total: cuánto de lo que usó la casa puso el sistema | % | Cliente y análisis: solo sale la de hoy |
 | Ajustes del instalador leídos del inversor, con su nombre | | «Ajustes» de la ficha no sale |
 | Estado del BMS en palabras | | Batería, «Otros datos» |
 | Vincular un Link a un sistema que no lo tiene, desde la app | | «Sin Electsun Link»: se dice, sin botón |
@@ -99,6 +98,10 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **Falta dibujar**
 
+- **Del cliente**, además del inicio: Energía, La calle, Clima, Ahorro, y los papeles por dentro (visita, cotización, factura). Mientras, el menú baja
+  hasta la tarjeta del inicio que habla de eso. «Pedir servicio», «Garantías» y «Documentos» sueltos, tampoco.
+- **Avisos** del cliente y **anotar la tarifa o el costo** (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
+- «Ver consejos» en un apagón: el prototipo solo enseña un aviso. En la app el botón no sale.
 - Dónde anotar la reserva de la batería.
 - La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».
 - Herramientas: destornilladores, escalera, arnés, crimpadora, fusibles, medidor de aislamiento, USB a RS485. Hoy salen con un icono; pinza
@@ -107,6 +110,12 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **No va bien**
 
+- **Inicio del cliente, a 1440:** «Tu plan», «Sin la calle» y «Clima» dejan huecos en la rejilla. Es igual en el prototipo.
+- **La tarjeta del clima** era de día si llovía de noche. Corregido aquí: manda la hora, no el cielo.
+- **«Dentro de su límite»** salía lleno si la lectura estaba por debajo del tramo, y la batería al 100 %, en ámbar. Corregido en `TablaEquipos`.
+- **Sin datos**, los equipos decían «Bien». Aquí dicen «Sin lectura».
+- **Lluvia por horas:** la fuente da milímetros, no probabilidad. Aquí «0.3 mm», y nada si no llueve; el prototipo pone «%».
+- **Una casa que nunca ha leído** esconde las tarjetas de energía y se queda con la casa, los equipos, el clima y el servicio.
 - El eje de las gráficas redondea sus marcas: con pasos de 1,5 o 2,5 escribe «0, 2, 3, 5» en 0, 1,5, 3 y 4,5. Corregido aquí en `Traza`.
 - Con el Link callado, el tramo RS485 de «Monitoreo» sigue en verde, y en realidad no se sabe.
 - La pestaña «Monitoreo» nunca se marca: la última sección es corta y gana «Servicio».
@@ -142,3 +151,4 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **El aviso con «Deshacer»** sube hasta quedar encima de la fila de acción de la hoja o del lateral (`useSobreElPie` en `App.tsx`). Falta en el prototipo.
 - **En el teléfono, el cobro a media altura** deja el comprobante detrás de «Marcar cobrada» y «Anular»: hay que subir la hoja para verlo.
 - **El número de factura largo** se parte en tres líneas en la tabla de Cobros.
+- **Una hoja que se cierra mientras aún sube** se quedaba puesta y sin poder cerrarse: el muelle de subir ganaba a la despedida. Corregido aquí en `src/ui/Hoja.tsx`; falta en el prototipo.
