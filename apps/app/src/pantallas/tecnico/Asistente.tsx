@@ -8,17 +8,18 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Platform, View, type ScrollView } from 'react-native'
 import type { Api } from '@electsun/contratos'
 import { campos, faltantes, sugeridos, visible, type Hueco } from '@electsun/contratos/visita'
-import { useSistemaGuardado, useCatalogo, useEnLinea, useEnviar } from '@/datos/tecnico'
+import { deLaLectura } from '@/datos/lectura'
+import { useSistemaGuardado, useCatalogo, useEnLinea, useEnviar, useLecturaVisita } from '@/datos/tecnico'
 import { ErrorDatos } from '@/datos/fuente'
 import type { useVisitaActiva } from '@/datos/visita'
 import { e, radio, useTema } from '@/tema/Tema'
 import {
-  AccionesFijas, AntesDespues, Boton, BotonIcono, CambiosEquipo, CamposPaso, delInversor, EditorCambio, EditorHallazgo, EstadoGuardado, Faltantes, Fila, FilaHallazgo, Hoja, Icono,
+  AccionesFijas, AntesDespues, Boton, BotonIcono, CambiosEquipo, CamposPaso, EditorCambio, EditorHallazgo, EstadoGuardado, Faltantes, Fila, FilaHallazgo, Hoja, Icono,
   LecturaTomada, LETRA_GRANDE, Lista, Pasos, Texto, Titulo, Tocable, tituloFoto, useAviso, useCorte,
 } from '@/ui'
 import { Panel, Seccion } from '@/ui/maestro'
 import { Carga, SinSenal } from './comunes'
-import { delString, mpptCompartidos } from './logica'
+import { mpptCompartidos } from './logica'
 
 type Activa = ReturnType<typeof useVisitaActiva> & { visita: Api.Visita }
 const REVISAR = 'revisar'
@@ -63,8 +64,9 @@ function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Siste
   const marcadas = useMemo(() => new Set(intento || paso < visto ? faltan.map((f) => f.campo.replace(/:nota$/, '')) : []), [intento, paso, visto, faltan])
 
   // ── Lo que el inversor ya sabe: lo escribe el servidor al empezar; aquí solo se señala ──
-  const lectura = v.lecturaInversor
-  const delLectura = (h: Hueco) => delString(h, s.strings, lectura) ?? (h.campo.tipo === 'medicion_inversor' && !(h.campo.repetirPor && contexto.bateria.length > 1) ? delInversor(h.campo, lectura) : null)
+  const { lectura, releer, releyendo } = useLecturaVisita(v, s, huecos, responder)
+  const delLectura = (h: Hueco) => deLaLectura(h, { strings: s.strings, baterias: contexto.bateria.length }, lectura)
+  const otraLectura = () => void releer().catch((x) => avisar({ texto: x instanceof ErrorDatos ? x.message : 'No se pudo leer el inversor.', tono: 'critico' }))
   const leido = (h: Hueco) => typeof v.respuestas[h.clave] === 'number' && v.respuestas[h.clave] === delLectura(h)
 
   // ── Ir a un campo ──
@@ -154,7 +156,8 @@ function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Siste
           {actual ? (
             <Seccion suelta>
               {actual.ayuda ? <Texto color="tinta2">{actual.ayuda}</Texto> : null}
-              {suyos.some((h) => h.campo.tipo === 'medicion_inversor' && !h.campo.repetirPor) ? <Seccion><LecturaTomada lectura={lectura} /></Seccion> : null}
+              {/* Con monitoreo, en todo paso que el inversor contesta: se puede volver a leer. */}
+              {suyos.some((h) => (h.campo.tipo === 'medicion_inversor' && !h.campo.repetirPor) || (s.monitoreo && (h.campo.tipo === 'medicion_inversor' || h.campo.metrica))) ? <Seccion><LecturaTomada lectura={lectura} alTomar={enLinea && s.monitoreo ? otraLectura : undefined} ocupado={releyendo} /></Seccion> : null}
               {s.monitoreo && suyos.some((h) => h.campo.metrica?.endsWith('.corriente')) ? mpptCompartidos(s.strings).map((c) => (
                 <Fila key={c.mppt} role="note" style={{ gap: e[2], alignItems: 'flex-start' }}>
                   <Icono n="info" tamano={18} color="tinta2" />

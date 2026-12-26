@@ -54,12 +54,20 @@ export function fuenteApi(base: string): Fuente {
       return f
     },
     escuchar(id, alLlegar) {
-      const corte = new AbortController(), usado = token
+      const corte = new AbortController()
       void (async () => {
         for (let espera = 1000; !corte.signal.aborted; espera = Math.min(30_000, espera * 2)) {
+          const usado = token
           try {
             const res = await fetch(`${base}/sistemas/${id}/vivo`, { headers: cabeceras({ accept: 'text/event-stream' }), signal: corte.signal })
-            if (res.status === 401 || res.status === 403 || res.status === 404) return caducada(res.status, usado)
+            if (res.status === 403 || res.status === 404) return
+            if (res.status === 401) {
+              caducada(401, usado)
+              // Sin sesión no hay nada que oír; en cuanto entre de nuevo, se vuelve.
+              while (token === usado && !corte.signal.aborted) await new Promise((r) => setTimeout(r, 1000))
+              espera = 500
+              continue
+            }
             if (!res.ok || !res.body) throw new Error(String(res.status))
             espera = 1000
             const lector = res.body.getReader(), texto = new TextDecoder()

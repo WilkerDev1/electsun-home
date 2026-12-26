@@ -5,6 +5,7 @@ import type { Api } from '@electsun/contratos'
 import { error as errorDe, esMala, visible, type Hueco, type Respuestas } from '@electsun/contratos/visita'
 import type { EstadoCola } from '@/datos/cola'
 import { fuente } from '@/datos/consultas'
+import { delInversor } from '@/datos/lectura'
 import { AUSENTE, horaEn } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
 import { e, letra, radio, rem, useTema } from '@/tema/Tema'
@@ -16,11 +17,7 @@ import { SiONo, VisorFotos } from './tecnico'
 
 const noMedido = (v: Api.Respuesta | undefined): v is { noMedido: string } => typeof v === 'object' && v !== null
 export const tipoFoto = (campo: string): Api.Foto['tipo'] => (campo.startsWith('antes') ? 'antes' : campo.startsWith('despues') ? 'despues' : campo.startsWith('foto') ? 'otro' : 'danio')
-/** Lo que marca el inversor ahora, en la unidad del campo. */
-export function delInversor(c: Api.Campo, l: Api.Lectura | null): number | null {
-  const v = c.metrica ? l?.valores[c.metrica] : null
-  return typeof v !== 'number' ? null : c.unidad === 'kW' ? Math.round(v / 10) / 100 : Math.round(v * 100) / 100
-}
+export { delInversor }
 /** «13.2» o «13,2» → 13.2. Vacío → nulo. Lo que no es número → indefinido. */
 export const aNumero = (x: string): number | null | undefined => { const s = x.trim().replace(',', '.'); return s === '' ? null : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : undefined }
 
@@ -118,7 +115,7 @@ function Medida({ campo: c, nombre, valor: v, lectura, mala, alCambiar }: { camp
   const inv = delInversor(c, lectura), n = typeof v === 'number' ? v : null, sin = noMedido(v), mal = n === null ? null : errorDe(c, n)
   const [explica, setExplica] = useState(false)
   // Sin motivo no cuenta como contestada: el servidor la seguiría pidiendo y aquí también.
-  if (sin || explica) return <View style={{ gap: 6 }}><Entrada autoFocus={explica} etiqueta="Por qué no se pudo medir" defaultValue={sin ? v.noMedido : ''} onChangeText={(x) => alCambiar(x.trim() ? { noMedido: x.trim() } : null)} /><Boton tono="texto" onPress={() => { setExplica(false); alCambiar(null) }} style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 0 }}>Sí se pudo medir</Boton></View>
+  if (sin || explica) return <SinMedir motivo={sin ? v.noMedido : ''} enfocar={explica} alEscribir={(x) => { setExplica(true); alCambiar(x) }} alVolver={() => { setExplica(false); alCambiar(null) }} />
   return (
     <View style={{ gap: 4 }}>
       <Numero valor={n} unidad={c.unidad} etiqueta={nombre} mal={mala || !!mal} alCambiar={alCambiar} />
@@ -127,6 +124,32 @@ function Medida({ campo: c, nombre, valor: v, lectura, mala, alCambiar }: { camp
         {n === null ? <Tocable onPress={() => setExplica(true)} style={{ minHeight: 44, justifyContent: 'center' }}><Texto tipo="nota" color="tinta2">No se pudo medir</Texto></Tocable> : null}
         {mal ? <Texto tipo="nota" color="atencion">{`${mal.charAt(0).toUpperCase()}${mal.slice(1)}`}</Texto> : mala ? <Texto tipo="nota" color="atencion">{`Fuera de lo normal (${[c.min, c.max].filter((x) => x !== undefined).join(' a ')} ${c.unidad ?? ''})`}</Texto> : null}
       </Fila>
+    </View>
+  )
+}
+
+/** Por qué no se tomó una medida. Sin motivo no cuenta como contestada, y nunca vale cero. */
+function SinMedir({ motivo, enfocar, alEscribir, alVolver }: { motivo: string; enfocar: boolean; alEscribir: (v: Api.Respuesta) => void; alVolver: () => void }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Entrada autoFocus={enfocar} etiqueta="Por qué no se pudo medir" defaultValue={motivo} onChangeText={(x) => alEscribir(x.trim() ? { noMedido: x.trim() } : null)} />
+      <Boton tono="texto" onPress={alVolver} style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 0 }}>Sí se pudo medir</Boton>
+    </View>
+  )
+}
+
+/** Una casilla de la rejilla. Las obligatorias ofrecen decir que no se pudo medir: si no, solo quedaría escribir un cero. */
+function Casilla({ hueco: h, valor: v, falta, delEquipo, alResponder }: { hueco: Hueco; valor: Api.Respuesta | undefined; falta?: boolean; delEquipo?: boolean; alResponder: (clave: string, v: Api.Respuesta) => void }) {
+  const [explica, setExplica] = useState(false), sin = noMedido(v), aparte = sin || explica, nombre = h.etiqueta.replace(' · ', ', ')
+  return (
+    <View nativeID={`campo-${h.clave}`} style={{ flexGrow: 1, flexBasis: aparte ? '100%' : 128, gap: 3 }}>
+      <Fila style={{ gap: 4 }}><Texto tipo="minima" color={falta ? 'atencion' : 'tinta2'} numberOfLines={2} style={{ flexShrink: 1 }}>{h.campo.etiqueta}</Texto>{delEquipo ? <View aria-label="Leído del inversor" role="img"><Icono n="inversor" tamano={13} color="tinta2" /></View> : null}{falta ? <Icono n="aviso" tamano={13} color="atencion" /> : null}</Fila>
+      {aparte ? <SinMedir motivo={sin ? v.noMedido : ''} enfocar={explica} alEscribir={(x) => { setExplica(true); alResponder(h.clave, x) }} alVolver={() => { setExplica(false); alResponder(h.clave, null) }} /> : (
+        <>
+          <Numero chico valor={typeof v === 'number' ? v : null} unidad={h.campo.unidad} etiqueta={nombre} mal={esMala(h.campo, v)} alCambiar={(n) => alResponder(h.clave, n)} />
+          {h.campo.obligatorio && typeof v !== 'number' ? <Tocable aria-label={`No se pudo medir: ${nombre}`} onPress={() => setExplica(true)} style={{ minHeight: 44, justifyContent: 'center' }}><Texto tipo="minima" color="tinta2">No se pudo medir</Texto></Tocable> : null}
+        </>
+      )}
     </View>
   )
 }
@@ -142,7 +165,7 @@ export function MedidasRepetidas({ huecos, respuestas: r, faltan, alResponder, l
         <View key={q.nombre + i} style={{ gap: e[2] }}>
           <Fila style={{ gap: e[3] }}><Texto tipo="textoFuerte" style={{ minWidth: 72 }}>{q.nombre}</Texto><View aria-hidden style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: t.hundido }}>{lleva[i] ? <View style={{ width: `${(lleva[i] / tope) * 100}%`, height: 6, borderRadius: 3, backgroundColor: lleva[i] < tope * 0.85 ? t.atencion : t.tinta2 }} /> : null}</View></Fila>
           <Fila style={{ flexWrap: 'wrap', gap: e[2] }}>
-            {q.hs.map((h) => { const v = r[h.clave], falta = faltan?.has(h.clave); return <View key={h.clave} nativeID={`campo-${h.clave}`} style={{ flexGrow: 1, flexBasis: 128, gap: 3 }}><Fila style={{ gap: 4 }}><Texto tipo="minima" color={falta ? 'atencion' : 'tinta2'} numberOfLines={2} style={{ flexShrink: 1 }}>{h.campo.etiqueta}</Texto>{leido?.(h) ? <View aria-label="Leído del inversor" role="img"><Icono n="inversor" tamano={13} color="tinta2" /></View> : null}{falta ? <Icono n="aviso" tamano={13} color="atencion" /> : null}</Fila><Numero chico valor={typeof v === 'number' ? v : null} unidad={h.campo.unidad} etiqueta={h.etiqueta.replace(' · ', ', ')} mal={esMala(h.campo, v)} alCambiar={(n) => alResponder(h.clave, n)} /></View> })}
+            {q.hs.map((h) => <Casilla key={h.clave} hueco={h} valor={r[h.clave]} falta={faltan?.has(h.clave)} delEquipo={leido?.(h)} alResponder={alResponder} />)}
           </Fila>
         </View>
       ))}

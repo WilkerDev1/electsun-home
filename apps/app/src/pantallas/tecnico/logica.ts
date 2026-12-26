@@ -4,7 +4,6 @@
  */
 import type { Api } from '@electsun/contratos'
 import type { Hueco } from '@electsun/contratos/visita'
-import { RUIDO_W } from '../../formato.ts'
 import { garantiaAMedias, garantiasDe, type GarantiaEscrita } from '../../garantias.ts'
 
 // ── Visitas ────────────────────────────────────────────────────────────────
@@ -67,17 +66,7 @@ export function mpptCompartidos(strings: readonly Api.StringPV[]): { mppt: numbe
     return suyos.length > 1 ? [{ mppt, nombres: suyos.map((q) => q.nombre) }] : []
   })
 }
-/**
- * Lo que el servidor escribe en una medida por string al empezar la visita, para marcarlo como leído. La misma regla que él:
- * solo con los paneles produciendo (de noche un cero no dice nada) y, con dos strings en un MPPT, la tensión sí y la
- * corriente no, porque es la de los dos.
- */
-export function delString(h: Hueco, strings: readonly Api.StringPV[], lectura: Api.Lectura | null | undefined): number | null {
-  const clave = h.campo.metrica, s = strings.find((x) => x.id === h.clave.split('#')[1])
-  if (!clave?.includes('*') || !s || !lectura || !(Number(lectura.valores['pv.potencia']) > RUIDO_W) || (clave.endsWith('.corriente') && strings.filter((x) => x.mppt === s.mppt).length > 1)) return null
-  const v = lectura.valores[clave.replace('*', String(s.mppt))]
-  return typeof v === 'number' ? Math.round(v * 100) / 100 : null
-}
+export { delString } from '../../datos/lectura.ts'
 
 // ── Preguntas de sí o no ───────────────────────────────────────────────────
 /**

@@ -3,7 +3,8 @@
  *
  * - Salir borra las copias de clientes, sistemas y visitas. Lo pendiente se queda para su dueño.
  * - Salir sin señal deja apuntado el cierre en el servidor, que se hace al volver la red.
- * - Una sesión vencida con cosas por subir no echa a nadie: se sigue trabajando y nada sale hasta entrar de nuevo.
+ * - Una sesión vencida no echa a nadie: se pide la clave sobre la misma pantalla y nada sale hasta darla. Si al abrir la
+ *   app no queda nada por subir, además no se enseña nada antes de darla.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { Api } from '@electsun/contratos'
@@ -69,8 +70,15 @@ async function limpiar(cola: Partes['cola']): Promise<void> {
   await almacen.vaciar(await cola.fotosEnEspera()).catch(() => {})
 }
 
-/** Al abrir la app. */
-export async function recuperarSesion({ fuente, cola }: Partes): Promise<{ usuario: Api.Usuario | null; vencida: boolean }> {
+/** Con la sesión vencida: la misma persona da su clave y todo sigue donde estaba. */
+export async function reentrar(partes: Partes, correo: string, clave: string): Promise<Api.Usuario> {
+  const s = await partes.fuente.pedir('entrar', { entrada: { correo, clave } })
+  await abrirSesion(partes, s)
+  return s.usuario
+}
+
+/** Al abrir la app. `bloqueada`: vencida y sin nada por subir, así que primero la clave. */
+export async function recuperarSesion({ fuente, cola }: Partes): Promise<{ usuario: Api.Usuario | null; vencida: boolean; bloqueada?: boolean }> {
   const token = await AsyncStorage.getItem(SESION).catch(() => null)
   if (!token) return { usuario: null, vencida: false }
   fuente.ponerToken(token)
@@ -82,7 +90,11 @@ export async function recuperarSesion({ fuente, cola }: Partes): Promise<{ usuar
     const quien = await quienEra(), clase = claseDeFallo(e)
     // Sin señal no se echa a nadie: el técnico abre la app en azoteas. Solo cierra la sesión el servidor.
     if (quien && clase === 'red') { cola.sesion(duenoDe(quien)); return { usuario: quien, vencida: false } }
-    if (quien && clase === 'sesion' && duenoDe(quien) && (await cola.porSubirDe(quien.id))) { cola.sesion(quien.id); cola.vencer(); return { usuario: quien, vencida: true } }
+    if (quien && clase === 'sesion') {
+      const porSubir = duenoDe(quien) ? await cola.porSubirDe(quien.id) : 0
+      cola.sesion(duenoDe(quien)); cola.vencer()
+      return { usuario: quien, vencida: true, bloqueada: !porSubir }
+    }
     fuente.ponerToken(null)
     return { usuario: null, vencida: false }
   }

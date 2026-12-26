@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import type { Api, Entrada } from '@electsun/contratos'
+import type { Hueco } from '@electsun/contratos/visita'
 import { useVisitasEnteras } from './cliente'
 import { almacen } from './almacen'
 import { useSesion } from './consultas'
 import { COPIA_DATO, COPIA_VISITA, guardarCopia, leerCopia } from './copias'
 import { correoAjeno, ErrorDatos } from './fuente'
+import { deNuevaLectura } from './lectura'
 import { fuente } from './origen'
 import { guardarCopiaVisita, valeLaCopia } from './visita'
 
@@ -95,6 +97,31 @@ export function useEmpezar(id: string) {
   const qc = useQueryClient()
   return useMutation({ networkMode: 'always', mutationFn: () => fuente.pedir('empezarVisita', { id }), onSuccess: (v) => ponerVisita(qc, v) })
 }
+/**
+ * La lectura del inversor en una visita, y volver a tomarla mientras dura. Sin una guardada, la toma el servidor y queda en
+ * el informe. Con una, el servidor no la cambia: la nueva solo escribe las medidas (sin pisar lo hecho a mano).
+ */
+export function useLecturaVisita(v: Api.Visita, s: Api.Sistema, huecos: readonly Hueco[], responder: (clave: string, valor: number) => unknown) {
+  const qc = useQueryClient(), [otra, setOtra] = useState<Api.Lectura | null>(null)
+  const releer = useMutation({
+    mutationFn: async () => {
+      const muda = () => new ErrorDatos(0, 'sin_lectura', 'El inversor no contesta.')
+      if (!v.lecturaInversor) {
+        const n = await fuente.pedir('empezarVisita', { id: v.id })
+        ponerVisita(qc, n)
+        if (!n.lecturaInversor) throw muda()
+        return
+      }
+      const nueva = await fuente.pedir('ahora', { id: s.id })
+      if (!nueva || nueva.antigua) throw muda()
+      const equipos = { strings: s.strings, baterias: s.equipos.filter((x) => x.tipo === 'bateria').length }
+      for (const [clave, valor] of Object.entries(deNuevaLectura(huecos, v.respuestas, [v.lecturaInversor, otra], nueva, equipos))) await responder(clave, valor)
+      setOtra(nueva)
+    },
+  })
+  return { lectura: otra ?? v.lecturaInversor, releer: releer.mutateAsync, releyendo: releer.isPending }
+}
+
 export function useEnviar(id: string) {
   const qc = useQueryClient()
   // Ya está en el servidor: las copias de sus fotos dejan de hacer falta.

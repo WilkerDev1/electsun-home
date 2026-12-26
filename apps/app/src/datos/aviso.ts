@@ -12,10 +12,10 @@ export interface AvisoGuardado {
 }
 
 export function useAvisoGuardado(): AvisoGuardado | null {
-  const { vencida, volverAEntrar } = useSesion(), cola = useCola(), enLinea = useEnLinea()
+  const { vencida, pedirClave } = useSesion(), cola = useCola(), enLinea = useEnLinea()
   if (vencida) {
     // Sin señal no se puede entrar: no se ofrece, para no dejar a nadie fuera a mitad del trabajo.
-    return { tipo: 'vencida', texto: cola.pendientes.length ? 'Tu sesión venció. Entra de nuevo para subir lo pendiente.' : 'Tu sesión venció. Entra de nuevo.', accion: enLinea ? { nombre: 'Entrar', hacer: () => void volverAEntrar() } : undefined }
+    return { tipo: 'vencida', texto: cola.pendientes.length ? 'Tu sesión venció. Entra de nuevo para subir lo pendiente.' : 'Tu sesión venció. Entra de nuevo.', accion: enLinea ? { nombre: 'Entrar', hacer: pedirClave } : undefined }
   }
   if (cola.sinDisco) return { tipo: 'sinDisco', texto: 'El teléfono no pudo guardar. No cierres la app.' }
   const r = cola.rechazos.at(-1)

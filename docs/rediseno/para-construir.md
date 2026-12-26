@@ -3,10 +3,13 @@
 Para quien construya el diseño nuevo en `apps/app`. Está probado (red cortada, sesión vencida, otra cuenta en el mismo teléfono): se conserva y se usa, no se reescribe.
 
 ## Sesión y trabajo sin señal (`src/datos/`)
-- `useSesion()`: `usuario`, `vencida`, `entrar`, `entrarDemo`, `salir`, `volverAEntrar`. Se sale siempre con `salir()`: borra las copias del teléfono y deja pendiente el cierre en el servidor si no hay red.
+- `useSesion()`: `usuario`, `vencida`, `bloqueada`, `pideClave`, `pedirClave`, `ahoraNo`, `reentrar(clave)`, `entrar`, `entrarDemo`, `salir`, `volverAEntrar` (otra cuenta). Se sale siempre con `salir()`: borra las copias del teléfono y deja pendiente el cierre en el servidor si no hay red.
 - `useCola()`: `pendientes`, `rechazos`, `enviando`, `sinInternet`, `vencida`, `sinDisco`, y `olvidarRechazos()`. `useVisitaActiva(id).guardado` da lo mismo para una visita.
 - `useAvisoGuardado()`: el aviso ya redactado, con su acción. Tiene que verse en algún sitio de todas las pantallas del técnico.
 - Antes de salir con `pendientes`, avisar de que se quedan en el teléfono hasta que esa persona vuelva a entrar.
+- Con la sesión vencida se pide la clave sobre la misma pantalla (`src/ui/PedirClave.tsx` es lo mínimo). Con `bloqueada` no se enseña nada detrás.
+- `useLecturaVisita(visita, sistema, huecos, responder)`: `lectura`, `releer`, `releyendo`. Las reglas están en `src/datos/lectura.ts`.
+- Toda medida obligatoria, también las repetidas, ofrece «No se pudo medir» (`{ noMedido: motivo }`). Nunca se pide escribir un 0.
 - `correoAjeno(error)`: el mensaje para el campo del correo. `borradorDe('alta', usuario.id)`: `leer`, `guardar`, `borrar`.
 
 ## Otras piezas sin aspecto propio

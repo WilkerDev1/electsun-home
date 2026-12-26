@@ -8,7 +8,7 @@ import { borrarCopias, escribir, guardarCopia, leerCopia, purgarCopias } from '.
 import { fuenteDemo } from '../src/datos/demo/fuenteDemo.ts'
 import { uuid } from '../src/datos/demo/semillas.ts'
 import { correoAjeno, ErrorDatos, type Fuente } from '../src/datos/fuente.ts'
-import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, soltarSesion, type Partes } from '../src/datos/sesion.ts'
+import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, reentrar, soltarSesion, type Partes } from '../src/datos/sesion.ts'
 
 // El almacenamiento del teléfono, con un tope como el de verdad.
 const tel = vi.hoisted(() => ({ m: new Map<string, string>(), tope: Infinity }))
@@ -38,19 +38,32 @@ const sinRed = () => new ErrorDatos(0, 'sin_internet', 'No hay conexión a inter
 
 function telefono() {
   let token: string | null = null, red = true
-  const muertas = new Set<string>(), cerradas: string[] = [], quienes = new Map([ana, beto].map((s) => [s.token, s.usuario]))
+  const muertas = new Set<string>(), cerradas: string[] = [], enviadas: string[] = [], quienes = new Map([ana, beto].map((s) => [s.token, s.usuario]))
   const fuente = {
     ponerToken: (t: string | null) => { token = t }, alVencer() {},
     cerrarSesion: async (t: string) => { if (!red) throw sinRed(); cerradas.push(t) },
-    pedir: async () => { if (!red) throw sinRed(); if (!token || muertas.has(token)) throw new ErrorDatos(401, 'sin_sesion', 'Inicia sesión.'); return quienes.get(token) },
+    pedir: async (nombre: string, p: { entrada?: { correo: string; clave: string } } = {}) => {
+      if (!red) throw sinRed()
+      if (nombre === 'entrar') {
+        const s = [ana, beto].find((x) => x.usuario.correo === p.entrada!.correo)
+        if (!s || p.entrada!.clave !== 'buena') throw new ErrorDatos(401, 'credenciales', 'Correo o clave incorrectos.')
+        return { ...s, token: `${s.token}-nueva` }
+      }
+      if (!token || muertas.has(token)) throw new ErrorDatos(401, 'sin_sesion', 'Inicia sesión.')
+      return quienes.get(token)
+    },
   } as unknown as Fuente
   const nuevaCola = () => crearCola({
-    enviar: async () => { if (!red) throw sinRed() },
+    enviar: async (x) => {
+      if (!red) throw sinRed()
+      if (!token || muertas.has(token)) throw new ErrorDatos(401, 'sin_sesion', 'Inicia sesión.')
+      enviadas.push(`${x.tipo} ${token}`)
+    },
     guardar: async ({ pendientes, rechazos }) => { await escribir('electsun.cola', JSON.stringify(pendientes)); await escribir('electsun.rechazos', JSON.stringify(rechazos)) },
     leer: async () => ({ pendientes: JSON.parse(tel.m.get('electsun.cola') ?? '[]'), rechazos: JSON.parse(tel.m.get('electsun.rechazos') ?? '[]') as Rechazo[] }),
   })
   const partes: Partes = { fuente, cola: nuevaCola() }
-  return { partes, nuevaCola, cerradas, red: (x: boolean) => { red = x }, matar: (t: string) => muertas.add(t), token: () => token }
+  return { partes, nuevaCola, cerradas, enviadas, red: (x: boolean) => { red = x }, matar: (t: string) => muertas.add(t), token: () => token }
 }
 const responder = (p: Partes) => p.cola.agregar({ tipo: 'respuestas', visitaId: 'v', respuestas: { a: 1 } })
 const copiar = async () => { await guardarCopia('electsun.visita.v', { contacto: 'Cliente Ejemplo' }); await guardarCopia('electsun.copia.sistema.s', { direccion: 'Calle de ejemplo' }) }
@@ -99,9 +112,9 @@ describe('C1: abrir la app con la sesión vencida', () => {
     await otra.cola.vaciar()
     expect(otra.cola.estado().pendientes).toHaveLength(1); m.partes.cola.cerrar(); otra.cola.cerrar()
   })
-  it('sin nada pendiente, a la entrada', async () => {
+  it('sin nada pendiente tampoco se echa a nadie: pide la clave antes de enseñar nada', async () => {
     const m = telefono(); await abrirSesion(m.partes, ana); m.matar('t-1')
-    expect(await recuperarSesion({ ...m.partes, cola: m.nuevaCola() })).toEqual({ usuario: null, vencida: false })
+    expect(await recuperarSesion({ ...m.partes, cola: m.nuevaCola() })).toMatchObject({ usuario: { id: ana.usuario.id }, vencida: true, bloqueada: true })
   })
   it('sin señal no se echa a nadie', async () => {
     const m = telefono(); await abrirSesion(m.partes, ana); m.red(false)
@@ -122,6 +135,48 @@ describe('C1: abrir la app con la sesión vencida', () => {
     const f = fuenteApi('/api'); f.ponerToken('t-2')
     await expect(f.cerrarSesion('t-1')).rejects.toMatchObject({ estado: 401 })
     expect(http.pedidos[0]).toMatchObject({ url: '/api/sesion', init: { method: 'DELETE', credentials: 'omit', headers: { authorization: 'Bearer t-1' } } })
+  })
+})
+
+describe('I17: con la clave se sigue donde se estaba', () => {
+  const foto = (p: Partes) => p.cola.agregar({ tipo: 'foto', visitaId: 'v', foto: { uri: 'blob:1', tipo: 'antes', rotulo: 'Paneles', campo: 'a', clienteId: uuid(9) } })
+
+  it('sesión cerrada en el servidor con fotos y respuestas: la clave mala no toca nada y con la buena llega todo', async () => {
+    const m = telefono(); await abrirSesion(m.partes, ana); await copiar(); m.red(false)
+    await responder(m.partes); await foto(m.partes)
+    m.red(true); m.matar('t-1'); await m.partes.cola.vaciar()
+    expect(m.partes.cola.estado()).toMatchObject({ vencida: true })
+    await expect(reentrar(m.partes, ana.usuario.correo, 'mala')).rejects.toMatchObject({ estado: 401 })
+    expect(m.partes.cola.estado().pendientes).toHaveLength(2)
+    await reentrar(m.partes, ana.usuario.correo, 'buena')
+    // Entrar ya pone la cola en marcha.
+    await vi.waitFor(() => expect(m.enviadas).toEqual(['respuestas t-1-nueva', 'foto t-1-nueva']))
+    expect(hayCopias()).toBe(2)
+    m.partes.cola.cerrar()
+  })
+  it('«Salir» con fotos pendientes: al volver a entrar llegan todas', async () => {
+    const m = telefono(); await abrirSesion(m.partes, ana); m.red(false)
+    await responder(m.partes); await foto(m.partes)
+    await dejarSesion(m.partes)
+    expect(await m.partes.cola.fotosEnEspera()).toEqual(new Set([uuid(9)]))
+    m.red(true); await m.partes.cola.vaciar()
+    expect(m.enviadas).toEqual([])
+    await abrirSesion(m.partes, ana)
+    await vi.waitFor(() => expect(m.enviadas).toEqual(['respuestas t-1', 'foto t-1']))
+    m.partes.cola.cerrar()
+  })
+  it('el vivo vuelve a oír cuando se entra de nuevo', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = fuenteApi('/api'), vencio = vi.fn()
+      f.alVencer(vencio); f.ponerToken('t-1')
+      const cortar = f.escuchar('s', () => {})
+      await vi.advanceTimersByTimeAsync(5000)
+      expect([http.pedidos.length, vencio.mock.calls.length]).toEqual([1, 1])
+      f.ponerToken('t-2'); await vi.advanceTimersByTimeAsync(2500)
+      expect(http.pedidos.at(-1)!.init.headers).toMatchObject({ authorization: 'Bearer t-2' })
+      cortar()
+    } finally { vi.useRealTimers() }
   })
 })
 

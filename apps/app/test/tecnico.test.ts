@@ -5,6 +5,7 @@ import { crearCola, type Pendiente } from '../src/datos/cola.ts'
 import { fuenteDemo } from '../src/datos/demo/fuenteDemo.ts'
 import { SEMILLAS, uuid } from '../src/datos/demo/semillas.ts'
 import type { Fuente, Peticion } from '../src/datos/fuente.ts'
+import { deNuevaLectura } from '../src/datos/lectura.ts'
 import { garantiaAMedias, garantiasDe } from '../src/garantias.ts'
 import { agendar, aMonto, BORRADOR_VACIO, coordenadas, delString, entradaDe, faltaEnBorrador, mpptCompartidos, paraLlevar, paraRevisar, pideMotivo, repartir, visitaDe, type Borrador } from '../src/pantallas/tecnico/logica.ts'
 import { lecturas } from '../src/pantallas/tecnico/lecturas.ts'
@@ -225,5 +226,29 @@ describe('lo que la API hace sola, la demostración también', () => {
     await g.pedir('guardarCambios', { id: v.id, entrada: [{ accion: 'agregado', equipoId: null, catalogoId: bateria.id, cantidad: 1, serie: null, nota: null, garantias: [{ concepto: 'Producto', vence: '2036-01-01', condiciones: null }] }] })
     await g.pedir('cerrarVisita', { id: v.id, entrada: { resumen: 'Se agregó una batería.', salud: 90, motivo: 'Prueba' } })
     expect((await g.pedir('sistema', { id: v.sistemaId })).equipos.at(-1)!.garantias).toEqual([{ concepto: 'Producto', vence: '2036-01-01', condiciones: null, estado: 'vigente' }])
+  })
+})
+
+describe('volver a leer el inversor durante la visita', () => {
+  const s = SEMILLAS[0]!.sistema, uno = s.strings[0]!.id
+  const huecos = campos(PLANTILLA, { tipo: s.tipo, string: s.strings.map((q) => ({ id: q.id, nombre: q.nombre })), bateria: [{ id: uuid(9), nombre: 'Batería' }] })
+  const lectura = (valores: Api.Lectura['valores']): Api.Lectura => ({ ts: new Date().toISOString(), origen: 'emulado', valores, fallidas: [], antigua: false })
+  const deNoche = lectura({ 'pv.potencia': 0, 'pv.1.corriente': 0, 'bateria.soc': 40 })
+  const deDia = lectura({ 'pv.potencia': 3000, 'pv.1.corriente': 8, 'bateria.soc': 90 })
+  const cambia = (r: Record<string, Api.Respuesta>, nueva = deDia, baterias = 1) => deNuevaLectura(huecos, r, [deNoche], nueva, { strings: s.strings, baterias })
+  const corriente = `string_corriente#${uno}`, carga = `soc#${uuid(9)}`
+
+  it('escribe lo que faltaba y lo que se dijo que no se pudo medir', () => {
+    expect(cambia({})).toMatchObject({ [corriente]: 8, [carga]: 90 })
+    expect(cambia({ [corriente]: { noMedido: 'Era de noche' } })).toMatchObject({ [corriente]: 8 })
+  })
+  it('actualiza lo que puso la lectura anterior y no pisa lo medido a mano', () => {
+    expect(cambia({ [carga]: 40 })).toMatchObject({ [carga]: 90 })
+    const a = cambia({ [carga]: 55, [corriente]: 7.4 })
+    expect(a).not.toHaveProperty([carga]); expect(a).not.toHaveProperty([corriente])
+  })
+  it('de noche no escribe ceros en los strings, ni con varias baterías dice cuál es cuál', () => {
+    expect(cambia({}, deNoche)).not.toHaveProperty([corriente])
+    expect(cambia({}, deDia, 2)).not.toHaveProperty([carga])
   })
 })
