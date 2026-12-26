@@ -12,7 +12,7 @@ const tokens: Record<string, string> = {}
 /** El `:id` de cada ruta, según su primer tramo. */
 const TRAMOS = {
   sistemas: 'sistema', visitas: 'visita', hallazgos: 'hallazgo', cotizaciones: 'cotizacion', escaneos: 'escaneo', fotos: 'foto',
-  equipos: 'equipo', facturas: 'factura', solicitudes: 'solicitud', cambios: 'cambio', clientes: 'cliente',
+  equipos: 'equipo', facturas: 'factura', solicitudes: 'solicitud', cambios: 'cambio', clientes: 'cliente', documentos: 'documento',
 } as const
 type Cosa = (typeof TRAMOS)[keyof typeof TRAMOS]
 const ids = { propio: {} as Record<Cosa, string>, ajeno: {} as Record<Cosa, string> }
@@ -30,12 +30,13 @@ beforeAll(async () => {
       resultado: { id: escaneo, sistemaId: sistema, estado: 'listo', pedido: e.ctx.ahora().toISOString(), duracionMs: 1, error: null, secciones: [], deducido: [] },
     })
     const letra = quien === 'propio' ? 'a' : 'c'
+    const documento = idDemo(`documento:${quien}`)
     const cambio = idDemo(`cambio:${quien}`), solicitud = idDemo(`solicitud:${quien}`)
     await e.ctx.bd.update(t.visitas).set({ cambios: [{ id: cambio, accion: 'agregado', equipoId: null, catalogoId: null, cantidad: 1, serie: null, nota: null, descripcion: 'Prueba' }] })
       .where(eq(t.visitas.id, idDemo(`${letra}:preventiva`)))
     await e.ctx.bd.insert(t.solicitudes).values({ id: solicitud, sistemaId: sistema, tipo: 'otro', detalle: 'Prueba', creada: e.ctx.ahora() })
     ids[quien] = {
-      cambio, solicitud,
+      cambio, solicitud, documento,
       equipo: (await e.ctx.bd.select({ id: t.equipos.id }).from(t.equipos).where(eq(t.equipos.sistemaId, sistema)))[0]!.id,
       factura: (await e.ctx.bd.select({ id: t.facturas.id }).from(t.facturas).where(eq(t.facturas.sistemaId, sistema)))[0]!.id,
       sistema, cliente: (await e.ctx.bd.select({ id: t.sistemas.clienteId }).from(t.sistemas).where(eq(t.sistemas.id, sistema)))[0]!.id,
@@ -52,6 +53,10 @@ beforeAll(async () => {
 })
 afterAll(() => e.cerrar())
 
+/** Un documento en cada casa. La prueba de quitarlo se lo lleva. */
+const papeles = () => e.ctx.bd.insert(t.documentos).values((['propio', 'ajeno'] as const).map((quien) => ({
+  id: ids[quien].documento, sistemaId: ids[quien].sistema, nombre: 'Prueba', tipo: 'otro' as const, ve: 'todos' as const, formato: 'pdf' as const, bytes: 1, sha256: '', archivo: `${quien}.pdf`, subido: e.ctx.ahora(), subidoPor: idDemo('tecnico'),
+}))).onConflictDoNothing()
 /** Lo que marcó el técnico de la demo. Las pruebas de cada ruta lo desmarcan. */
 const marcado = () => e.ctx.bd.insert(t.hechosVisita).values({ id: otros[':hecho']!, visitaId: idDemo('a:preventiva'), tecnicoId: otros[':tecnico']!, que: 'salgo', cuando: e.ctx.ahora(), recibido: e.ctx.ahora() }).onConflictDoNothing()
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
@@ -74,6 +79,7 @@ describe('permisos', () => {
   const casos = privadas.flatMap(([n, r]) => Api.Rol.options.map((rol) => [n, rol, r] as const)).filter(([n]) => n !== 'salir')
   it.each(casos)('%s como %s', async (_n, rol, r) => {
     const permitido = (r.roles as readonly string[]).includes(rol)
+    await papeles()
     const propio = await llamar(r, 'propio', tokens[rol])
     if (!permitido) return expect(propio).toBe(403)
     expect([401, 403, 404]).not.toContain(propio)
@@ -84,6 +90,7 @@ describe('permisos', () => {
   it.each(deUnSistema)('%s: lo ajeno no existe', async (_n, r) => {
     const roles = r.roles as readonly string[]
     await marcado()
+    await papeles()
     if (roles.includes('cliente')) expect(await llamar(r, 'ajeno', tokens.cliente)).toBe(404)
     if (roles.includes('tecnico')) expect(await llamar(r, 'propio', tokens.sinAsignar)).toBe(404)
   })

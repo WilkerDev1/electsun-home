@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, notInArray, sql } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
-import { alertas, equipos, escaneos, linkCortes, links, ordenesLink } from '../bd/esquema.ts'
+import { alertas, equipos, escaneos, linkCortes, links, ordenesLink, relevos } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, porRehacer, type Ctx } from '../contexto.ts'
 import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { limitesDe } from '../consultas/ficha.ts'
 import { detalleSistema, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { emitirSituacion } from '../consultas/situacion.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
@@ -67,6 +68,15 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     return ajusteApi(hecha!)
   }
 
+  /** El último escaneo bueno del mismo inversor: si lo cambiaron entretanto, compararlos no dice nada. */
+  async function anterior(sistemaId: string): Promise<Api.Escaneo | null> {
+    const [e] = await ctx.bd.select({ r: escaneos.resultado }).from(escaneos).where(and(eq(escaneos.sistemaId, sistemaId), sql`${escaneos.resultado}->>'estado' = 'listo'`))
+      .orderBy(desc(sql`${escaneos.resultado}->>'pedido'`)).limit(1)
+    if (!e) return null
+    const [cambio] = await ctx.bd.select({ ts: relevos.ts }).from(relevos).where(and(eq(relevos.sistemaId, sistemaId), gt(relevos.ts, new Date(e.r.pedido)))).limit(1)
+    return cambio ? null : e.r
+  }
+
   async function explorar(s: Sistema): Promise<Api.Escaneo> {
     const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
     if (!l) throw new ErrorHttp(409, 'sin_link', 'El sistema no tiene monitoreo.')
@@ -82,14 +92,15 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       respuesta = await espera
       ctx.esperas.delete(id)
     }
-    const perfil = perfilDeRegistros(l.equipo?.perfil)
+    const perfil = perfilDeRegistros(l.equipo?.perfil), instalado = await perfilDe(ctx, s.id), previo = respuesta?.ok ? await anterior(s.id) : null
     const resultado: Api.Escaneo = {
       id, sistemaId: s.id, pedido: pedido.toISOString(),
       estado: respuesta?.ok ? 'listo' : 'error',
       duracionMs: respuesta ? (respuesta.duracionMs ?? ctx.ahora().getTime() - pedido.getTime()) : null,
       error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
-      secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo) : [],
-      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, await perfilDe(ctx, s.id), perfil) : [],
+      secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo, { previo, limites: limitesDe(instalado) }) : [],
+      ...(respuesta?.ok ? { comparado: previo && { id: previo.id, pedido: previo.pedido } } : {}),
+      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil) : [],
     }
     await ctx.bd.insert(escaneos).values({ id, sistemaId: s.id, resultado })
     return resultado

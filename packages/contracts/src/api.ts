@@ -78,8 +78,12 @@ export const StringPV = z.strictObject({
   nombre: z.string(),
   panelId: id,
   enSerie: z.int().min(1),
+  /** Hacia dónde mira, en grados desde el norte hacia el este: 90 es el este y 180 el sur. Nulo: sin anotar. */
   azimut: z.number().nullable(),
+  /** Grados sobre la horizontal: 0 es tumbado. Nulo: sin anotar. */
   inclinacion: z.number().nullable(),
+  /** El panel que lleva. `potenciaW`, de uno solo; nula si no está en el catálogo. */
+  panel: z.strictObject({ marca: z.string(), modelo: z.string(), potenciaW: z.number().nullable() }).nullable().optional(),
 })
 
 export const Monitoreo = z.strictObject({
@@ -205,7 +209,40 @@ export const Sistema = SistemaResumen.extend({
     enlace: z.strictObject({ creadoPor: z.string().nullable(), creado: ts.nullable(), usado: ts }).nullable(),
   }).nullable().optional(),
 })
-export const Tecnico = z.strictObject({ id, nombre: z.string(), correo: z.email(), /** Cuántos sistemas atiende. */ sistemas: z.int() })
+export const Tecnico = z.strictObject({
+  id, nombre: z.string(), correo: z.email(),
+  /** Cuántos sistemas atiende. */
+  sistemas: z.int(),
+  telefono: z.string().nullable().optional(),
+  /** Las que cubre, si se anotaron. Vacía: no se ha dicho, que no es lo mismo que ninguna. */
+  provincias: z.array(z.string()).optional(),
+})
+/** Solo cambia lo que se manda. */
+export const EditarTecnico = z.strictObject({
+  telefono: z.string().trim().min(7).max(40).nullable().optional(),
+  provincias: z.array(z.string().trim().min(2).max(60)).max(32).optional(),
+}).refine((x) => x.telefono !== undefined || x.provincias !== undefined, 'No hay nada que cambiar.')
+
+// ── Documentos ─────────────────────────────────────────────────────────────
+export const TipoDocumento = z.enum(['plano', 'manual', 'garantia', 'contrato', 'permiso', 'factura', 'otro'])
+/**
+ * `todos`: el cliente, su técnico y la oficina. `equipo`: el técnico y la oficina. `con_importes`: el cliente y la oficina,
+ * que al técnico no le llegan precios. `oficina`: solo ella.
+ */
+export const QuienVe = z.enum(['todos', 'equipo', 'con_importes', 'oficina'])
+export const Documento = z.strictObject({
+  id, nombre: z.string(), tipo: TipoDocumento, ve: QuienVe,
+  formato: z.enum(['pdf', 'imagen']), bytes: z.int().min(1),
+  subido: ts,
+  /** Nulo: ya no tiene cuenta. */
+  subidoPor: z.string().nullable(),
+  /** Si quien pregunta puede cambiarlo o quitarlo. */
+  editable: z.boolean(),
+  /** `/api/documentos/:id`. Baja con su nombre; con `?ver=1`, se abre en el navegador. */
+  url: z.string(),
+})
+export const EditarDocumento = z.strictObject({ nombre: z.string().trim().min(1).max(120).optional(), tipo: TipoDocumento.optional(), ve: QuienVe.optional() })
+  .refine((x) => Object.values(x).some((v) => v !== undefined), 'No hay nada que cambiar.')
 
 // ── Datos en vivo e historia ───────────────────────────────────────────────
 export const Lectura = z.strictObject({
@@ -257,6 +294,8 @@ export const Punto = z.strictObject({
   /** Neto: positivo = más descargado que cargado. */
   bateria: z.number().nullable(),
   soc: z.number().nullable(),
+  /** Menos en `dia`: `carga` no la contó el equipo, sale de los demás totales. Nulo: no hay `carga`. */
+  cargaCalculada: z.boolean().nullable().optional(),
   /** De dónde salió `carga`, en su misma unidad. Nulo = no se sabe. */
   origen: OrigenConsumo.nullable(),
   /** Minutos sin luz de la calle dentro del punto. Nulo = sin datos. */
@@ -556,11 +595,19 @@ export const Escaneo = z.strictObject({
   error: z.string().nullable(),
   secciones: z.array(z.strictObject({
     titulo: z.string(),
-    filas: z.array(z.strictObject({ clave: z.string(), etiqueta: z.string(), valor: z.string().nullable(), nivel: z.enum(['normal', 'aviso', 'critica']) })),
+    filas: z.array(z.strictObject({ clave: z.string(), etiqueta: z.string(), valor: z.string().nullable(), nivel: z.enum(['normal', 'aviso', 'critica']),
+      /** Lo que decía en `comparado`, escrito igual que `valor`. Nulo: entonces no se leyó. Sin él, no hay con qué comparar. */
+      antes: z.string().nullable().optional(),
+      /** Lo que aguanta según la ficha del equipo, o el umbral con el que se avisa. */
+      limite: z.strictObject({ min: z.number().nullable(), max: z.number().nullable(), de: z.enum(['ficha', 'seguridad']) }).nullable().optional() })),
   })),
+  /** El escaneo bueno anterior del mismo inversor. Nulo: es el primero. */
+  comparado: z.strictObject({ id, pedido: ts }).nullable().optional(),
   /** Lo que se deduce del escaneo: equipo, batería, strings activos… para completar el perfil. */
   deducido: z.array(z.strictObject({
     campo: z.string(), valor: z.string(), coincide: z.boolean().nullable(),
+    /** Lo que hay anotado de eso mismo. Nulo: nada. */
+    ficha: z.string().nullable().optional(),
     /** Si el técnico puede confirmarlo para que pase al perfil. */
     aplicable: z.boolean(),
   })),
@@ -818,6 +865,11 @@ export type LinkCercano = S<typeof LinkCercano>
 export type EntradaSistema = S<typeof EntradaSistema>
 export type EditarSistema = S<typeof EditarSistema>
 export type EntradaDinero = S<typeof EntradaDinero>
+export type EditarTecnico = S<typeof EditarTecnico>
+export type TipoDocumento = S<typeof TipoDocumento>
+export type QuienVe = S<typeof QuienVe>
+export type Documento = S<typeof Documento>
+export type EditarDocumento = S<typeof EditarDocumento>
 export type AvisoCompatibilidad = S<typeof AvisoCompatibilidad>
 export type Cobertura = S<typeof Cobertura>
 export type EstadoEmulador = S<typeof EstadoEmulador>

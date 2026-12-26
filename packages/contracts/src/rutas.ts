@@ -54,12 +54,17 @@ export const RUTAS = {
   historial: { metodo: 'GET', ruta: '/sistemas/:id/historial', resumen: 'Visitas, cambios, hallazgos, avisos, apagones y cortes del Link en una sola línea de tiempo, por páginas', roles: todos, params: ID, consulta: f.ConsultaHistorial, salida: f.PaginaHistorial },
   fotosSistema: { metodo: 'GET', ruta: '/sistemas/:id/fotos', resumen: 'Las fotos de sus visitas, por páginas. El cliente, las de las publicadas', roles: todos, params: ID, consulta: f.ConsultaFotosSistema, salida: f.PaginaFotos },
   stringsSistema: { metodo: 'GET', ruta: '/sistemas/:id/strings', resumen: 'Cada entrada del inversor por hora o por día, frente a la mediana de las iguales', roles: todos, params: ID, consulta: f.ConsultaStrings, salida: f.StringsSistema },
+  documentos: { metodo: 'GET', ruta: '/sistemas/:id/documentos', resumen: 'Los documentos que esa cuenta puede ver, el último primero. Se bajan en GET /documentos/:id', roles: todos, params: ID, salida: z.array(a.Documento) },
+  subirDocumento: { metodo: 'POST', ruta: '/sistemas/:id/documentos', resumen: 'Subir un PDF o una imagen de hasta 15 MB (multipart: archivo, nombre, tipo, ve, clienteId). Repetir el mismo clienteId devuelve el ya guardado', roles: campo, params: ID, salida: a.Documento },
+  editarDocumento: { metodo: 'PUT', ruta: '/documentos/:id', resumen: 'Nombre, tipo y quién lo ve. El técnico, solo los que subió él', roles: campo, params: ID, entrada: a.EditarDocumento, salida: a.Documento },
+  quitarDocumento: { metodo: 'DELETE', ruta: '/documentos/:id', resumen: 'Quitarlo del todo. El técnico, solo los que subió él', roles: campo, params: ID, salida: nada },
   editarCircuito: { metodo: 'PUT', ruta: '/sistemas/:id/circuito', resumen: 'Anotar calibre, conductores y protección de cada tramo, tal como se instaló', roles: campo, params: ID, entrada: f.EntradaCircuito, salida: z.array(f.TramoAnotado) },
   crearAcceso: { metodo: 'POST', ruta: '/sistemas/:id/acceso', resumen: 'Enlace de un solo uso (72 h) para que el cliente ponga su clave. Anula el anterior', roles: campo, params: ID, salida: a.Acceso },
   editarSistema: { metodo: 'PUT', ruta: '/sistemas/:id', resumen: 'Corregir nombre, dirección, sector, strings, escena o datos del cliente', roles: campo, params: ID, entrada: a.EditarSistema, salida: z.strictObject({ sistema: a.Sistema, avisos: z.array(a.AvisoCompatibilidad) }) },
   editarContrato: { metodo: 'PUT', ruta: '/sistemas/:id/contrato', resumen: 'Poner, renovar o quitar el contrato de mantenimiento', roles: admin, params: ID, entrada: a.EditarContrato, salida: a.Sistema },
   editarEquipo: { metodo: 'PUT', ruta: '/equipos/:id', resumen: 'Garantías, serie, fecha de instalación y notas de un equipo', roles: campo, params: ID, entrada: a.EditarEquipo, salida: a.Sistema },
   tecnicos: { metodo: 'GET', ruta: '/tecnicos', resumen: 'Técnicos a quienes asignar', roles: admin, salida: z.array(a.Tecnico) },
+  editarTecnico: { metodo: 'PUT', ruta: '/tecnicos/:tecnico', resumen: 'Teléfono y provincias que cubre un técnico', roles: admin, entrada: a.EditarTecnico, salida: a.Tecnico },
   asignarTecnico: { metodo: 'PUT', ruta: '/sistemas/:id/tecnico', resumen: 'Quién atiende el sistema. Sus visitas sin empezar pasan con él', roles: admin, params: ID, entrada: z.strictObject({ tecnicoId: z.uuid().nullable() }), salida: a.Sistema },
   marcarAveria: { metodo: 'PUT', ruta: '/sistemas/:id/averia', resumen: 'Marcar o quitar «averiado», con motivo', roles: campo, params: ID, entrada: z.strictObject({ averiado: z.boolean(), motivo: z.string().max(500).default('') }), salida: a.SistemaResumen },
   ahora: { metodo: 'GET', ruta: '/sistemas/:id/ahora', resumen: 'Última lectura. El vivo llega por SSE en /sistemas/:id/vivo', roles: todos, params: ID, salida: a.Lectura.nullable() },
@@ -199,7 +204,7 @@ export const POR_ADOPTAR = [
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
   'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
-  'relojCasa',
+  'relojCasa', 'documentos', 'subirDocumento', 'editarDocumento', 'quitarDocumento', 'editarTecnico',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

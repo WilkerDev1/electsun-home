@@ -3,7 +3,7 @@ import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/
 import { metricaDe, type Api, type MsgEquipo, type MsgRespuesta, type Perfil as PerfilRegistros } from '@electsun/contratos'
 import { equiposPosibles } from '@electsun/perfiles'
 import { REGLAS } from '../alertas.ts'
-import type { Perfil } from './equipos.ts'
+import { nombreDe, type Perfil } from './equipos.ts'
 import { nombreEquipo } from './vivo.ts'
 
 const SECCIONES: [string, (clave: string) => boolean][] = [
@@ -35,10 +35,17 @@ function fila(clave: string, v: number | string | undefined, perfil: PerfilRegis
   return { clave, etiqueta, valor, nivel }
 }
 
-export function secciones(r: MsgRespuesta, perfil: PerfilRegistros | undefined, socBajo: number): Api.Escaneo['secciones'] {
+type Filas = Api.Escaneo['secciones'][number]['filas']
+/** `previo`: el escaneo con el que se compara. `limites`: lo que aguanta cada medida. */
+export function secciones(
+  r: MsgRespuesta, perfil: PerfilRegistros | undefined, socBajo: number, o: { previo?: Api.Escaneo | null; limites?: Map<string, NonNullable<Filas[number]['limite']>> } = {},
+): Api.Escaneo['secciones'] {
+  const antes = o.previo && new Map(o.previo.secciones.flatMap((s) => s.filas).map((f) => [f.clave, f.valor]))
+  const completa = (f: Filas[number]): Filas[number] => ({ ...f, ...(antes ? { antes: antes.get(f.clave) ?? null } : {}), limite: o.limites?.get(f.clave) ?? null })
+
   const valores = r.valores ?? {}
   const claves = [...new Set([...Object.keys(valores), ...(r.fallidas ?? [])])].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
-  return SECCIONES.map(([titulo, es]) => ({ titulo, filas: claves.filter(es).map((k) => fila(k, valores[k], perfil, socBajo)) })).filter((s) => s.filas.length)
+  return SECCIONES.map(([titulo, es]) => ({ titulo, filas: claves.filter(es).map((k) => completa(fila(k, valores[k], perfil, socBajo))) })).filter((s) => s.filas.length)
 }
 
 const plano = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -80,20 +87,20 @@ export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, pe
     const coincide = inversor ? esElInstalado(equipo!, inversor, candidatos) : null
     // Solo se propone cuando no hay duda de cuál es; entonces se nombra como en el catálogo.
     const c = candidatos.length === 1 && coincide !== true ? delCatalogo(candidatos[0]!) : undefined
-    deducido.push({ campo: CAMPO_MODELO, valor: c ? `${c.brand} ${c.modelSeries}` : detectado, coincide, aplicable: !!c })
+    deducido.push({ campo: CAMPO_MODELO, valor: c ? `${c.brand} ${c.modelSeries}` : detectado, coincide, ficha: inversor ? nombreDe(inversor) : null, aplicable: !!c })
   }
   const serie = equipo?.serie ?? (typeof valores['identidad.serie'] === 'string' ? valores['identidad.serie'] : null)
   if (serie) {
     const coincide = inversor?.serie ? inversor.serie === serie : null
-    deducido.push({ campo: CAMPO_SERIE, valor: serie, coincide, aplicable: !!inversor && coincide !== true })
+    deducido.push({ campo: CAMPO_SERIE, valor: serie, coincide, ficha: inversor?.serie ?? null, aplicable: !!inversor && coincide !== true })
   }
   const tension = valores['bateria.tension']
   if (typeof tension === 'number') {
     const hay = tension > 10
-    deducido.push({ campo: 'Batería', valor: hay ? `Detectada (${tension.toFixed(1)} V)` : 'No detectada', coincide: hay === p.conBateria, aplicable: false })
+    deducido.push({ campo: 'Batería', valor: hay ? `Detectada (${tension.toFixed(1)} V)` : 'No detectada', coincide: hay === p.conBateria, ficha: p.equipos.filter((e) => e.tipo === 'bateria').map((e) => `${e.cantidad > 1 ? `${e.cantidad} × ` : ''}${nombreDe(e)}`).join(', ') || null, aplicable: false })
   }
   const activos = Object.entries(valores).filter(([k, v]) => /^pv\.\d+\.tension$/.test(k) && typeof v === 'number' && v > 50).length
   // De noche no hay tensión en los paneles: no se puede contar.
-  if (activos) deducido.push({ campo: 'Strings con tensión', valor: String(activos), coincide: activos === p.strings.length, aplicable: false })
+  if (activos) deducido.push({ campo: 'Strings con tensión', valor: String(activos), coincide: activos === p.strings.length, ficha: p.strings.length ? String(p.strings.length) : null, aplicable: false })
   return deducido
 }

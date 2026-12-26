@@ -389,7 +389,7 @@ export async function historia(
       const { totales: t, origenConsumo } = sumarTotales(suyas, null)
       const inicio = inicioDia(d, zona), fin = inicioDia(periodo === 'anio' ? sumarMeses(d, 1) : sumarDias(d, 1), zona)
       return {
-        ts: inicio.toISOString(), pv: t.pv, carga: t.carga,
+        ts: inicio.toISOString(), pv: t.pv, carga: t.carga, cargaCalculada: t.cargaCalculada,
         red: neto(t.importada, t.exportada), bateria: neto(t.descargaBateria, t.cargaBateria), soc: null,
         origen: origenConsumo, sinLuzMin: suyas.length ? sinLuz(avisos, inicio, fin, ctx.ahora()) : null,
       }

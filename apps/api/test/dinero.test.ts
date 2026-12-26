@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
+import { pdfDeEjemplo } from '../src/datos/documentos-demo.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { guardarLectura } from '../src/ingesta.ts'
 import { crearEntorno, linkDePrueba, type Entorno } from './ayuda.ts'
@@ -163,6 +164,14 @@ describe('el técnico no recibe importes', () => {
     await pide('historial', casa, { consulta: '?porPagina=100' })
     await pide('fotosSistema', casa)
     await pide('stringsSistema', casa)
+    // Los documentos: el de los importes ni se nombra.
+    expect((await pide<Api.Documento[]>('documentos', casa)).map((d) => d.nombre)).not.toContain('Plan Cuidado')
+    const papel = new FormData()
+    for (const [k, v] of [['nombre', 'Plano'], ['ve', 'equipo']] as const) papel.append(k, v)
+    papel.append('archivo', new Blob([new Uint8Array(pdfDeEjemplo(['Prueba']))]), 'x.pdf')
+    const { id: subido } = await pide<Api.Documento>('subirDocumento', casa, { cuerpo: papel })
+    await pide('editarDocumento', subido, { cuerpo: { nombre: 'Plano nuevo' } })
+    await pide('quitarDocumento', subido)
     await pide('salir')
 
     const suyas = Object.entries(RUTAS).filter(([, r]) => r.roles !== 'publica' && r.roles.includes('tecnico' as never)).map(([n]) => n)

@@ -28,7 +28,7 @@ const SIN_CORRIENTE = ' · Sin corriente: '
 /** El aviso que sale de las lecturas, sin esperar a que el equipo diga nada. */
 export const STRING_CAIDO = 'string_sin_corriente'
 /** El inversor va por su cuenta habiendo calle. */
-const SUELTO = 'red.suelto'
+export const SUELTO = 'red.suelto'
 /** Lo que el inversor dice de la calle sin decir de qué se trata: no se le pone nombre. */
 const DE_LA_CALLE = 'red.aviso'
 /** Después de cada apagón el inversor espera unos cinco minutos antes de volver: hasta aquí es lo normal. */

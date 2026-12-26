@@ -434,3 +434,25 @@ describe('migración 0018', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0019', () => {
+  it('los técnicos quedan sin teléfono ni provincias, y la tabla de documentos, vacía', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(18))
+    const hacer = (q: string) => x.bd.execute(sql.raw(q))
+    await hacer(`insert into clientes (id, nombre) values ('${id(1)}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${id(2)}', '${id(1)}', 'Casa', 'hibrido', 'Naco', 18.47, -69.93)`)
+    await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash) values ('${id(3)}', 'Técnico Ficticio', 'ficticio@ejemplo.test', 'tecnico', 'x')`)
+    await x.migrar(todas)
+    expect((await hacer('select telefono, provincias from usuarios')).rows).toEqual([{ telefono: null, provincias: [] }])
+    const poner = () => hacer(`insert into documentos (sistema_id, nombre, tipo, ve, formato, bytes, sha256, archivo, subido, subido_por, cliente_id) values ('${id(2)}', 'Plano', 'plano', 'todos', 'pdf', 1, 'x', 'x.pdf', now(), '${id(3)}', '${id(4)}')`)
+    await poner()
+    await expect(poner()).rejects.toThrow()
+    // Se va quien lo subió y el documento se queda; se va el sistema y se va con él.
+    await hacer(`delete from usuarios`)
+    expect((await hacer('select subido_por from documentos')).rows).toEqual([{ subido_por: null }])
+    await hacer(`delete from sistemas`)
+    expect((await hacer('select * from documentos')).rows).toEqual([])
+    await x.cerrar()
+  })
+})

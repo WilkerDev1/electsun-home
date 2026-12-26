@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
 import { cifrar } from '../src/claves.ts'
-import { alimentarFlota, idSitio, SITIOS } from '../src/datos/flota-demo.ts'
+import { acumuladoNuevo, alimentarFlota, idSitio, muestra, plantaDe, SITIOS } from '../src/datos/flota-demo.ts'
 import { idDemo, sembrar } from '../src/datos/sembrar.ts'
-import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
+import { CLAVE, crearEntorno, local, type Entorno } from './ayuda.ts'
 
 let e: Entorno
 let admin: string, rafael: string, daniela: string, sinNada: string, cliente: string
@@ -81,6 +81,17 @@ describe('la demostración', () => {
     cliente = await e.entrar('cliente')
   }, 120_000)
 
+  it('la que va suelta de la calle pasa la noche con su batería: nunca se queda sin luz', () => {
+    const s = SITIOS.find((x) => x.estado === 'suelto')!, p = plantaDe(s), a = acumuladoNuevo(80)
+    let minimo = 100
+    for (let ts = local('2027-01-01', '00:00').getTime(), i = 0; i < 30 * 288; i++, ts += 300_000) {
+      const v = muestra(p, ts, 5, a, { suelto: true })
+      minimo = Math.min(minimo, v['bateria.soc'] as number)
+      expect(v['red.potencia']).toBe(0)
+    }
+    expect(minimo).toBeGreaterThan(20)
+  })
+
   it('mantiene al día las lecturas de la flota, menos la del que está sin conexión', async () => {
     e.reloj.t += 20 * 60_000
     await alimentarFlota(e.ctx)
@@ -91,6 +102,13 @@ describe('la demostración', () => {
     expect(de('bavaro').estado).toBe('sin_conexion')
     expect(de('bavaro').produccionW).toEqual({ valor: null, motivo: expect.any(String) })
     expect(de('haina').estado).toBe('falla')
+    // Hay luz en la calle y el inversor no la toma: sigue así, un solo aviso, sin contarlo como apagón.
+    expect(de('puertoplata')).toMatchObject({ estado: 'aviso', situacion: { calle: 'con_luz', casa: 'encendida' } })
+    const suyas = await e.ok<Api.Alerta[]>('GET', `/sistemas/${sitio('puertoplata')}/alertas?activas=true`, { token: admin })
+    expect(suyas.map((a) => a.asunto)).toEqual(['suelto_de_calle'])
+    const v = (await e.ok<Api.Lectura>('GET', `/sistemas/${sitio('puertoplata')}/ahora`, { token: admin })).valores
+    expect(v).toMatchObject({ 'inversor.estado': 'respaldo', 'red.potencia': 0 })
+    expect(v['red.tension']).toBeGreaterThan(110)
   })
 })
 

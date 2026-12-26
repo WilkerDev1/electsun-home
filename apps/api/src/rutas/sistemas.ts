@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { z } from 'zod'
 import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, visitas, type GarantiaGuardada } from '../bd/esquema.ts'
@@ -7,7 +8,7 @@ import { alertaApi, cerrarAlerta, leToca, revisarGrupos } from '../alertas.ts'
 import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consultas/agenda.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { CORREO_CON_CUENTA, CORREO_DE_EQUIPO, cuentaNueva, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
-import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
 import { anotarTarifa } from '../dominio/tarifa.ts'
@@ -108,9 +109,17 @@ export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad:
   }
 }
 
+async function tecnicosDe(ctx: Ctx, id?: string): Promise<Api.Tecnico[]> {
+  const filas = await ctx.bd.select({
+    id: usuarios.id, nombre: usuarios.nombre, correo: usuarios.correo, telefono: usuarios.telefono, provincias: usuarios.provincias, sistemas: count(asignaciones.sistemaId),
+  }).from(usuarios).leftJoin(asignaciones, eq(asignaciones.tecnicoId, usuarios.id))
+    .where(and(eq(usuarios.rol, 'tecnico'), id ? eq(usuarios.id, id) : undefined)).groupBy(usuarios.id).orderBy(usuarios.nombre)
+  return filas.map((t) => ({ ...t, sistemas: Number(t.sistemas) }))
+}
+
 export const sistemasRutas: Manejadores<
   'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'crearAcceso' | 'editarSistema' | 'editarContrato' | 'editarEquipo' |
-  'tecnicos' | 'asignarTecnico' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
+  'tecnicos' | 'editarTecnico' | 'asignarTecnico' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
 > = {
   async sistemas({ ctx, u }) {
     const lista = []
@@ -236,9 +245,15 @@ export const sistemasRutas: Manejadores<
     return detalleSistema(ctx, s, u.rol)
   },
   async tecnicos({ ctx }) {
-    const filas = await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre, correo: usuarios.correo, sistemas: count(asignaciones.sistemaId) }).from(usuarios)
-      .leftJoin(asignaciones, eq(asignaciones.tecnicoId, usuarios.id)).where(eq(usuarios.rol, 'tecnico')).groupBy(usuarios.id).orderBy(usuarios.nombre)
-    return filas.map((t) => ({ ...t, sistemas: Number(t.sistemas) }))
+    return tecnicosDe(ctx)
+  },
+  async editarTecnico({ ctx, req, entrada: { telefono, provincias } }) {
+    const id = z.uuid().safeParse((req.params as { tecnico: string }).tecnico).data
+    if (!id) throw noExiste()
+    const [t] = await ctx.bd.update(usuarios).set({ telefono, provincias: provincias && [...new Set(provincias)] })
+      .where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'))).returning({ id: usuarios.id })
+    if (!t) throw noExiste()
+    return (await tecnicosDe(ctx, id))[0]!
   },
   async asignarTecnico({ ctx, u, s, entrada }) {
     const { tecnicoId } = entrada

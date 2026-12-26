@@ -22,7 +22,7 @@ import { darPorResueltos, deTipo, mesesDe } from '../consultas/motivos.ts'
 import { campoDe, mezclarCampo } from '../consultas/campo.ts'
 import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
-import { guardarFoto } from '../fotos.ts'
+import { guardarFoto, leerSubida } from '../fotos.ts'
 import { exigirTecnico, filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
 
@@ -497,16 +497,7 @@ export const visitasRutas: Manejadores<
   },
   async subirFoto({ ctx, u, s, id, req }) {
     const v = await cargarVisita(ctx, id)
-    if (!req.isMultipart()) throw new ErrorHttp(400, 'sin_archivo', 'Se espera multipart con un archivo.')
-    const textos: Record<string, string> = {}
-    let datos: Buffer | undefined
-    for await (const parte of req.parts()) {
-      if (parte.type === 'file') {
-        if (datos) throw new ErrorHttp(400, 'un_archivo', 'Una foto por petición.')
-        datos = await parte.toBuffer()
-      } else textos[parte.fieldname] = String(parte.value)
-    }
-    if (!datos) throw new ErrorHttp(400, 'sin_archivo', 'Falta el archivo.')
+    const { datos, textos } = await leerSubida(req)
     const clienteId = textos.clienteId ? z.uuid().safeParse(textos.clienteId).data : null
     if (clienteId === undefined) throw new ErrorHttp(400, 'datos_invalidos', 'clienteId: se espera un UUID.')
     const repetida = async () => (clienteId ? (await ctx.bd.select().from(fotos).where(and(eq(fotos.visitaId, id), eq(fotos.clienteId, clienteId))))[0] : undefined)

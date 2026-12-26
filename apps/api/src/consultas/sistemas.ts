@@ -135,7 +135,13 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     zonaHoraria: s.zonaHoraria, latitud: s.latitud, longitud: s.longitud,
     almacenamientoKwh: p.almacenamientoKwh, reservaPct: s.reservaPct, potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),
-    strings: p.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
+    strings: p.strings.map((x) => {
+      const e = p.equipos.find((y) => y.id === x.panelId)
+      return {
+        id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion,
+        panel: e ? { marca: e.marca, modelo: e.modelo, potenciaW: e.ficha?.powerW ?? null } : null,
+      }
+    }),
     contrato: s.contrato && {
       ...s.contrato, cuota: rol === 'tecnico' ? null : s.contrato.cuota ?? null,
       visitas: visitasDelPlan(s, await ctx.bd.select({ tipo: visitas.tipo, estado: visitas.estado, cerrada: visitas.cerrada }).from(visitas).where(eq(visitas.sistemaId, s.id))),

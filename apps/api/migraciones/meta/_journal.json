@@ -127,6 +127,13 @@
       "when": 1798323600000,
       "tag": "0018_cliente_y_tarifa",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798325400000,
+      "tag": "0019_documentos_y_tecnicos",
+      "breakpoints": true
     }
   ]
 }

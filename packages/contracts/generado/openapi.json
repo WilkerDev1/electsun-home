@@ -2518,6 +2518,36 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "panel": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "marca": {
+                                        "type": "string"
+                                      },
+                                      "modelo": {
+                                        "type": "string"
+                                      },
+                                      "potenciaW": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "marca",
+                                      "modelo",
+                                      "potenciaW"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -4130,6 +4160,36 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "panel": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "marca": {
+                                    "type": "string"
+                                  },
+                                  "modelo": {
+                                    "type": "string"
+                                  },
+                                  "potenciaW": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "marca",
+                                  "modelo",
+                                  "potenciaW"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -5405,6 +5465,36 @@
                                 "type": [
                                   "number",
                                   "null"
+                                ]
+                              },
+                              "panel": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "marca": {
+                                        "type": "string"
+                                      },
+                                      "modelo": {
+                                        "type": "string"
+                                      },
+                                      "potenciaW": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "marca",
+                                      "modelo",
+                                      "potenciaW"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ]
                               }
                             },
@@ -6972,6 +7062,36 @@
                                 "type": [
                                   "number",
                                   "null"
+                                ]
+                              },
+                              "panel": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "marca": {
+                                        "type": "string"
+                                      },
+                                      "modelo": {
+                                        "type": "string"
+                                      },
+                                      "potenciaW": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "marca",
+                                      "modelo",
+                                      "potenciaW"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ]
                               }
                             },
@@ -11697,6 +11817,551 @@
         }
       }
     },
+    "/sistemas/{id}/documentos": {
+      "get": {
+        "operationId": "documentos",
+        "summary": "Los documentos que esa cuenta puede ver, el último primero. Se bajan en GET /documentos/:id",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "nombre": {
+                        "type": "string"
+                      },
+                      "tipo": {
+                        "type": "string",
+                        "enum": [
+                          "plano",
+                          "manual",
+                          "garantia",
+                          "contrato",
+                          "permiso",
+                          "factura",
+                          "otro"
+                        ]
+                      },
+                      "ve": {
+                        "type": "string",
+                        "enum": [
+                          "todos",
+                          "equipo",
+                          "con_importes",
+                          "oficina"
+                        ]
+                      },
+                      "formato": {
+                        "type": "string",
+                        "enum": [
+                          "pdf",
+                          "imagen"
+                        ]
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "subido": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "subidoPor": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "editable": {
+                        "type": "boolean"
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "nombre",
+                      "tipo",
+                      "ve",
+                      "formato",
+                      "bytes",
+                      "subido",
+                      "subidoPor",
+                      "editable",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "subirDocumento",
+        "summary": "Subir un PDF o una imagen de hasta 15 MB (multipart: archivo, nombre, tipo, ve, clienteId). Repetir el mismo clienteId devuelve el ya guardado",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "plano",
+                        "manual",
+                        "garantia",
+                        "contrato",
+                        "permiso",
+                        "factura",
+                        "otro"
+                      ]
+                    },
+                    "ve": {
+                      "type": "string",
+                      "enum": [
+                        "todos",
+                        "equipo",
+                        "con_importes",
+                        "oficina"
+                      ]
+                    },
+                    "formato": {
+                      "type": "string",
+                      "enum": [
+                        "pdf",
+                        "imagen"
+                      ]
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "subido": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "subidoPor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "editable": {
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre",
+                    "tipo",
+                    "ve",
+                    "formato",
+                    "bytes",
+                    "subido",
+                    "subidoPor",
+                    "editable",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documentos/{id}": {
+      "put": {
+        "operationId": "editarDocumento",
+        "summary": "Nombre, tipo y quién lo ve. El técnico, solo los que subió él",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "plano",
+                      "manual",
+                      "garantia",
+                      "contrato",
+                      "permiso",
+                      "factura",
+                      "otro"
+                    ]
+                  },
+                  "ve": {
+                    "type": "string",
+                    "enum": [
+                      "todos",
+                      "equipo",
+                      "con_importes",
+                      "oficina"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "plano",
+                        "manual",
+                        "garantia",
+                        "contrato",
+                        "permiso",
+                        "factura",
+                        "otro"
+                      ]
+                    },
+                    "ve": {
+                      "type": "string",
+                      "enum": [
+                        "todos",
+                        "equipo",
+                        "con_importes",
+                        "oficina"
+                      ]
+                    },
+                    "formato": {
+                      "type": "string",
+                      "enum": [
+                        "pdf",
+                        "imagen"
+                      ]
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "subido": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "subidoPor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "editable": {
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre",
+                    "tipo",
+                    "ve",
+                    "formato",
+                    "bytes",
+                    "subido",
+                    "subidoPor",
+                    "editable",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "quitarDocumento",
+        "summary": "Quitarlo del todo. El técnico, solo los que subió él",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/sistemas/{id}/circuito": {
       "put": {
         "operationId": "editarCircuito",
@@ -12807,6 +13472,36 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "panel": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "marca": {
+                                    "type": "string"
+                                  },
+                                  "modelo": {
+                                    "type": "string"
+                                  },
+                                  "potenciaW": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "marca",
+                                  "modelo",
+                                  "potenciaW"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -13913,6 +14608,36 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "panel": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "marca": {
+                                    "type": "string"
+                                  },
+                                  "modelo": {
+                                    "type": "string"
+                                  },
+                                  "potenciaW": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "marca",
+                                  "modelo",
+                                  "potenciaW"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -14757,6 +15482,18 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "telefono": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "provincias": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       }
                     },
                     "required": [
@@ -14767,6 +15504,151 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tecnicos/{tecnico}": {
+      "put": {
+        "operationId": "editarTecnico",
+        "summary": "Teléfono y provincias que cubre un técnico",
+        "description": "Roles: administrador",
+        "parameters": [
+          {
+            "name": "tecnico",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "telefono": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 7,
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "provincias": {
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "correo": {
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    },
+                    "sistemas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "telefono": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provincias": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre",
+                    "correo",
+                    "sistemas"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -15470,6 +16352,36 @@
                             "type": [
                               "number",
                               "null"
+                            ]
+                          },
+                          "panel": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "marca": {
+                                    "type": "string"
+                                  },
+                                  "modelo": {
+                                    "type": "string"
+                                  },
+                                  "potenciaW": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "marca",
+                                  "modelo",
+                                  "potenciaW"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           }
                         },
@@ -16664,6 +17576,12 @@
                           "soc": {
                             "type": [
                               "number",
+                              "null"
+                            ]
+                          },
+                          "cargaCalculada": {
+                            "type": [
+                              "boolean",
                               "null"
                             ]
                           },
@@ -19680,6 +20598,36 @@
                                       "number",
                                       "null"
                                     ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -22521,6 +23469,36 @@
                                       "number",
                                       "null"
                                     ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -24166,6 +25144,36 @@
                                       "number",
                                       "null"
                                     ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -25725,6 +26733,36 @@
                                     "type": [
                                       "number",
                                       "null"
+                                    ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   }
                                 },
@@ -27336,6 +28374,36 @@
                                     "type": [
                                       "number",
                                       "null"
+                                    ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   }
                                 },
@@ -30470,6 +31538,36 @@
                                       "number",
                                       "null"
                                     ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -32178,6 +33276,36 @@
                                       "number",
                                       "null"
                                     ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -33882,6 +35010,36 @@
                                       "number",
                                       "null"
                                     ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -35441,6 +36599,36 @@
                                     "type": [
                                       "number",
                                       "null"
+                                    ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   }
                                 },
@@ -37048,6 +38236,36 @@
                                     "type": [
                                       "number",
                                       "null"
+                                    ]
+                                  },
+                                  "panel": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "marca": {
+                                            "type": "string"
+                                          },
+                                          "modelo": {
+                                            "type": "string"
+                                          },
+                                          "potenciaW": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "marca",
+                                          "modelo",
+                                          "potenciaW"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   }
                                 },
@@ -51770,6 +52988,49 @@
                                     "aviso",
                                     "critica"
                                   ]
+                                },
+                                "antes": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "limite": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "min": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "max": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "de": {
+                                          "type": "string",
+                                          "enum": [
+                                            "ficha",
+                                            "seguridad"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "min",
+                                        "max",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -51789,6 +53050,33 @@
                         "additionalProperties": false
                       }
                     },
+                    "comparado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "pedido": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "pedido"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "deducido": {
                       "type": "array",
                       "items": {
@@ -51803,6 +53091,12 @@
                           "coincide": {
                             "type": [
                               "boolean",
+                              "null"
+                            ]
+                          },
+                          "ficha": {
+                            "type": [
+                              "string",
                               "null"
                             ]
                           },
@@ -51977,6 +53271,49 @@
                                       "aviso",
                                       "critica"
                                     ]
+                                  },
+                                  "antes": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "limite": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "min": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          },
+                                          "max": {
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          },
+                                          "de": {
+                                            "type": "string",
+                                            "enum": [
+                                              "ficha",
+                                              "seguridad"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "min",
+                                          "max",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -51996,6 +53333,33 @@
                           "additionalProperties": false
                         }
                       },
+                      "comparado": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "pedido": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "pedido"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "deducido": {
                         "type": "array",
                         "items": {
@@ -52010,6 +53374,12 @@
                             "coincide": {
                               "type": [
                                 "boolean",
+                                "null"
+                              ]
+                            },
+                            "ficha": {
+                              "type": [
+                                "string",
                                 "null"
                               ]
                             },
@@ -52185,6 +53555,49 @@
                                     "aviso",
                                     "critica"
                                   ]
+                                },
+                                "antes": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "limite": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "min": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "max": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "de": {
+                                          "type": "string",
+                                          "enum": [
+                                            "ficha",
+                                            "seguridad"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "min",
+                                        "max",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -52204,6 +53617,33 @@
                         "additionalProperties": false
                       }
                     },
+                    "comparado": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "pedido": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "pedido"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "deducido": {
                       "type": "array",
                       "items": {
@@ -52218,6 +53658,12 @@
                           "coincide": {
                             "type": [
                               "boolean",
+                              "null"
+                            ]
+                          },
+                          "ficha": {
+                            "type": [
+                              "string",
                               "null"
                             ]
                           },
@@ -52944,6 +54390,36 @@
                             "type": [
                               "number",
                               "null"
+                            ]
+                          },
+                          "panel": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "marca": {
+                                    "type": "string"
+                                  },
+                                  "modelo": {
+                                    "type": "string"
+                                  },
+                                  "potenciaW": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "marca",
+                                  "modelo",
+                                  "potenciaW"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           }
                         },

@@ -11,7 +11,7 @@ import type { Api, MsgEvento } from '@electsun/contratos'
 import { azar } from '../../../emulador/src/azar.ts'
 import { clima } from '../../../emulador/src/clima.ts'
 import * as t from '../bd/esquema.ts'
-import { deEvento, evaluarReglas } from '../alertas.ts'
+import { abrirAlerta, deEvento, evaluarReglas, SUELTO } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { lugarDe } from '../clima/index.ts'
 import { RED_DEMO } from '../dominio/acometida.ts'
@@ -24,13 +24,14 @@ import { perfilDeRegistros } from '../consultas/vivo.ts'
 import { guardarLectura } from '../ingesta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
 import { programarVisita } from '../rutas/visitas.ts'
+import { archivosDe } from './documentos-demo.ts'
 import { fijarUltimo, importarHistoria } from './historico.ts'
 import { idDemo } from './id-demo.ts'
 
 const ZONA = 'America/Santo_Domingo'
 const HORA = 3_600_000
 
-type Estado = 'bien' | 'caliente' | 'voltaje' | 'falla' | 'sin_conexion' | 'sin_link'
+type Estado = 'bien' | 'suelto' | 'caliente' | 'voltaje' | 'falla' | 'sin_conexion' | 'sin_link'
 
 export interface Sitio {
   clave: string
@@ -87,8 +88,8 @@ export const SITIOS: Sitio[] = [
     strings: [[1, 8, 180, 12], [2, 8, 250, 12], [3, 6, 110, 12]], bateria: ['eq-bat-deye-se-f16', 2], consumo: 55, factor: 0.96, tarifa: 12.8, costo: 1_380_000, meses: 9,
     contrato: { nombre: 'Plan Cuidado (demo)', venceEnDias: 95 }, estado: 'sin_conexion', tecnico: 1 },
   { clave: 'puertoplata', nombre: 'Casa Costambar', cliente: 'Héctor Demo Santos', tipo: 'hibrido', escena: 'casa', sector: 'Costambar', provincia: 'Puerto Plata', latitud: 19.803, longitud: -70.712,
-    inversor: 'eq-inv-luxpower-sna-us-6k', identidad: LUXPOWER_6, panel: PANEL,
-    strings: [[1, 6, 180, 15], [2, 4, 180, 15]], bateria: ['eq-bat-luxpower-li-11-8', 1], consumo: 19, factor: 0.99, tarifa: 11.5, costo: 520_000, meses: 30, estado: 'bien', tecnico: 2 },
+    inversor: 'eq-inv-luxpower-8k', identidad: { perfil: 'luxpower-lxp', marca: 'LuxpowerTek', modelo: 'LXP-LB-US 8K' }, panel: PANEL,
+    strings: [[1, 6, 180, 15], [2, 4, 180, 15]], bateria: ['eq-bat-luxpower-li-11-8', 2], consumo: 19, factor: 0.99, tarifa: 11.5, costo: 690_000, meses: 30, estado: 'suelto', tecnico: 2 },
   { clave: 'sanjuan', nombre: 'Oficinas del Valle', cliente: 'Contadores Ficticios SRL', tipo: 'inyeccion', escena: 'comercio', sector: 'Centro de San Juan', provincia: 'San Juan', latitud: 18.806, longitud: -71.229,
     inversor: 'eq-inv-solis-s6-gr1p6k', identidad: { perfil: 'solis-s6-gr1p', marca: 'Solis', modelo: 'S6-GR1P6K' }, panel: PANEL,
     strings: [[1, 6, 180, 16], [2, 5, 180, 16]], consumo: 30, factor: 0.84, tarifa: 13.4, costo: null, meses: 26, estado: 'voltaje', tecnico: 2 },
@@ -119,7 +120,7 @@ export function corteDe(s: Sitio, dia: string): [number, number] | null {
 
 interface Planta { sitio: Sitio; paneles: Paneles; grupos: { mppt: number; enSerie: number; panel: { kwp: number; azimut: number; inclinacion: number } }[]; capacidad: number; inversorKw: number }
 
-function plantaDe(s: Sitio): Planta {
+export function plantaDe(s: Sitio): Planta {
   const filas = equiposDe(s)
   const p = armarPerfil({
     equipos: filas.map((f) => ({ ...f, retirado: null }) as typeof t.equipos.$inferSelect),
@@ -147,9 +148,9 @@ export const acumuladoNuevo = (soc = 55): Acumulado => ({ dia: '', soc, pv: 0, c
 
 /**
  * Lo que mide el sitio en el tramo de `minutos` que empieza en `ts`, y lo que lleva de día. `parado`: el inversor no
- * entrega nada aunque haya sol; las entradas siguen con tensión.
+ * entrega nada aunque haya sol; las entradas siguen con tensión. `suelto`: hay luz en la calle y el inversor no la toma.
  */
-export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, parado = false): Record<string, number> {
+export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, { parado = false, suelto = false } = {}): Record<string, number | string> {
   const s = p.sitio, medio = ts + (minutos * 60_000) / 2
   const dia = diaLocal(new Date(ts), ZONA), hora = horaDelDia(new Date(medio), ZONA)
   if (a.dia !== dia) Object.assign(a, { ...acumuladoNuevo(a.soc), dia })
@@ -177,7 +178,7 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, pa
   }
   if (sinLuz && !p.capacidad) { pv = 0; carga = 0 }
   let red = carga - pv - bateria
-  if (s.tipo === 'aislado' || sinLuz) {
+  if (s.tipo === 'aislado' || sinLuz || suelto) {
     // Lo que no se puede dar no se consume, y lo que sobra no se produce.
     if (red > 0) carga -= red
     else pv += red
@@ -193,7 +194,7 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, pa
 
   const r3 = (x: number) => Math.round(x * 1000) / 1000
   const rizo = (n: number) => azar(semilla, n, tramo) - 0.5
-  const valores: Record<string, number> = {
+  const valores: Record<string, number | string> = {
     'pv.potencia': pv, 'carga.potencia': carga,
     'inversor.temperatura': Math.round((cielo.temperatura + 9 + 26 * Math.min(1, pv / (p.inversorKw * 1000)) + 2 * rizo(142)) * 10) / 10,
     'energia.hoy.pv': r3(a.pv), 'energia.hoy.carga': r3(a.carga),
@@ -216,6 +217,7 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, pa
       'energia.hoy.cargaBateria': r3(a.cargaBateria), 'energia.hoy.descargaBateria': r3(a.descargaBateria),
     })
   }
+  if (suelto) valores['inversor.estado'] = 'respaldo'
   const entradas = new Map<number, { kw: number; serie: number }>()
   for (const g of p.grupos) {
     const x = entradas.get(g.mppt) ?? { kw: 0, serie: g.enSerie }
@@ -230,8 +232,12 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, pa
   return valores
 }
 
+type Valores = Record<string, number | string>
+/** Cuánto lleva suelto al sembrar. Desde entonces sigue así. */
+const SUELTO_MS = 3 * HORA
+
 /** Lo que cambia a la muestra según cómo está ese sitio. */
-function segunEstado(s: Sitio, valores: Record<string, number>, ahora: boolean): Record<string, number> {
+function segunEstado(s: Sitio, valores: Valores, ahora: boolean): Valores {
   if (s.estado === 'falla' && ahora) return Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, /^pv\.(\d+\.)?(potencia|corriente)$/.test(k) ? 0 : k === 'red.potencia' ? valores['carga.potencia']! : v]))
   if (s.estado === 'caliente' && ahora) return { ...valores, 'inversor.temperatura': 78.5 }
   if (s.estado === 'voltaje' && ahora) return { ...valores, 'red.tension': 101.5 }
@@ -256,7 +262,8 @@ async function totalesDiarios(ctx: Ctx, p: Planta, sistemaId: string, fechas: st
     const origen = { solar: 0, bateria: 0, red: 0 }
     const rangos = new Map<string, number[]>()
     for (let ts = inicio; ts < inicio + 86_400_000; ts += 30 * 60_000) {
-      const v = muestra(p, ts, 30, acumulado)
+      // Ni averiado ni suelto, todo son números.
+      const v = muestra(p, ts, 30, acumulado) as Record<string, number>
       const x = repartir({ pv: v['pv.potencia']!, carga: v['carga.potencia']!, red: v['red.potencia'] ?? 0, bateria: v['bateria.potencia'] ?? 0 })!
       origen.solar += x.solar / 2000
       origen.bateria += x.bateria / 2000
@@ -381,11 +388,11 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     await totalesDiarios(ctx, p, id, rangoDias(primero, sumarDias(hoy, -detalle - 1)), acumulado)
 
     // Los últimos días, de cinco en cinco minutos.
-    const lineas: { ts: string; valores: Record<string, number> }[] = []
-    let ultima: Record<string, number> | undefined, cuando = 0
+    const lineas: { ts: string; valores: Valores }[] = []
+    let ultima: Valores | undefined, cuando = 0
     for (let ts = Math.max(desdeDetalle, inicioDia(primero, ZONA).getTime()); ts + CUBO_MS <= fin; ts += CUBO_MS) {
       const averiado = s.estado === 'falla' && ts > fin - 26 * HORA
-      const v = segunEstado(s, muestra(p, ts, 5, acumulado, averiado), averiado)
+      const v = segunEstado(s, muestra(p, ts, 5, acumulado, { parado: averiado, suelto: s.estado === 'suelto' && ts >= fin - SUELTO_MS }), averiado)
       if (sinContador(s)) delete v['energia.hoy.carga']
       lineas.push({ ts: new Date(ts).toISOString(), valores: v })
       ultima = v
@@ -412,6 +419,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
       deEvento(ctx, id, { v: 1, ts: new Date(ahora.getTime() - hace).toISOString(), activo: true, ...x })
     if (s.estado === 'falla') await evento(26 * HORA, { tipo: 'falla', codigo: 'aislamiento', texto: 'Resistencia de aislamiento baja', gravedad: 'critica', clase: 'equipo', asunto: 'otro' })
     if (s.estado === 'voltaje') await evento(3 * HORA, { tipo: 'red', codigo: 'tension_baja', texto: 'Tensión de red baja', gravedad: 'aviso', clase: 'red', asunto: 'voltaje_calle' })
+    if (s.estado === 'suelto') await abrirAlerta(ctx, id, { codigo: SUELTO, clase: 'red', gravedad: 'aviso', asunto: 'suelto_de_calle', tecnico: `inversor.estado = respaldo, red.tension = ${ultima?.['red.tension']}` }, new Date(ahora.getTime() - SUELTO_MS), 'lectura')
     if (s.estado === 'caliente') await evaluarReglas(ctx, id, { 'inversor.temperatura': 78.5 }, new Date(ahora.getTime() - HORA))
     if (callado) await ctx.bd.insert(t.alertas).values({
       sistemaId: id, codigo: 'sin_comunicacion', clase: 'comunicacion', gravedad: 'aviso', asunto: 'sin_conexion', titulo: 'Sin conexión con tu sistema',
@@ -534,9 +542,10 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
 
 /** Lo que `sembrarFlota` creó, y nada más. */
 export async function borrarFlota(ctx: Ctx) {
-  const ids = SITIOS.map(idSitio)
+  const ids = SITIOS.map(idSitio), limpiar = await archivosDe(ctx, ids)
   await ctx.bd.delete(t.links).where(inArray(t.links.sistemaId, ids))
   await ctx.bd.delete(t.sistemas).where(inArray(t.sistemas.id, ids))
+  await limpiar()
 }
 
 const vivos = new WeakMap<Ctx, Map<string, Acumulado>>()
@@ -553,16 +562,16 @@ export async function alimentarFlota(ctx: Ctx): Promise<void> {
     const link = filas.find((f) => f.sistemaId === id)
     // El callado sigue callado. Los demás, solo mientras conserven su Link ficticio.
     if (s.estado === 'sin_conexion' || !link?.linkId.startsWith('EL-DEMO-')) continue
-    const p = plantaDe(s)
+    const p = plantaDe(s), modo = { parado: s.estado === 'falla', suelto: s.estado === 'suelto' }
     let a = estados.get(id)
     if (!a || a.dia !== diaLocal(ahora, ZONA)) {
       // Se rehace lo que lleva de día, para que los contadores sigan donde iban.
       a = acumuladoNuevo(a?.soc)
-      for (let ts = inicioDia(diaLocal(ahora, ZONA), ZONA).getTime(); ts + CUBO_MS <= ahora.getTime(); ts += CUBO_MS) muestra(p, ts, 5, a, s.estado === 'falla')
+      for (let ts = inicioDia(diaLocal(ahora, ZONA), ZONA).getTime(); ts + CUBO_MS <= ahora.getTime(); ts += CUBO_MS) muestra(p, ts, 5, a, modo)
       estados.set(id, a)
     }
     // La lectura de ahora no avanza el día: mediría el mismo tramo muchas veces.
-    const v = segunEstado(s, muestra(p, ahora.getTime() - 30_000, 0.5, a, s.estado === 'falla'), true)
+    const v = segunEstado(s, muestra(p, ahora.getTime() - 30_000, 0.5, a, modo), true)
     await guardarLectura(ctx, id, ahora, 'emulado', v, [])
     // Si se había dado por fuera (un servidor apagado un rato), su corte se cierra.
     if (!link.enLinea) await anotarConexion(ctx, link, true, ahora)

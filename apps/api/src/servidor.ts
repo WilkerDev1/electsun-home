@@ -7,7 +7,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
-import { cotizaciones, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, solicitudes, usuarios, visitas } from './bd/esquema.ts'
+import { cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, solicitudes, usuarios, visitas } from './bd/esquema.ts'
 import { abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
@@ -33,6 +33,7 @@ import { clientesRutas } from './rutas/clientes.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { listasRutas } from './rutas/listas.ts'
 import { fichaRutas } from './rutas/ficha.ts'
+import { documentosRutas, loVe } from './rutas/documentos.ts'
 import { huellaCodigo, monitoreoRutas } from './rutas/monitoreo.ts'
 import { serviciosRutas } from './rutas/servicios.ts'
 import { sistemasRutas } from './rutas/sistemas.ts'
@@ -76,7 +77,7 @@ async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
     return f?.s
   }
   if (ruta.startsWith('/cambios/')) return (await visitaDelCambio(ctx, id))?.sistemaId
-  const tabla = { visitas, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
+  const tabla = { documentos, visitas, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
   if (!tabla) return undefined
   const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
   return f?.s ?? undefined
@@ -121,7 +122,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
 
   app.setErrorHandler((e: Error & { statusCode?: number; code?: string }, req, res) => {
     if (e instanceof ErrorHttp) return res.code(e.estado).send({ codigo: e.codigo, mensaje: e.message, ...(e.faltan ? { faltan: e.faltan } : {}) })
-    if (e.code === 'FST_REQ_FILE_TOO_LARGE') return res.code(413).send({ codigo: 'foto_grande', mensaje: 'La foto pasa de 15 MB.' })
+    if (e.code === 'FST_REQ_FILE_TOO_LARGE') return res.code(413).send({ codigo: 'foto_grande', mensaje: 'El archivo pasa de 15 MB.' })
     if (e.statusCode && e.statusCode < 500) return res.code(e.statusCode).send({ codigo: 'peticion_invalida', mensaje: 'Petición inválida.' })
     console.error(`${req.method} ${req.url}:`, e)
     return res.code(500).send({ codigo: 'error', mensaje: 'Algo falló en el servidor.' })
@@ -136,7 +137,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -222,6 +223,21 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     await exigirAcceso(ctx, u, f.visitas.sistemaId)
     return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')
       .send(createReadStream(join(config.datos, 'fotos', f.fotos.archivo)))
+  })
+
+  app.get('/api/documentos/:id', async (req, res) => {
+    const u = await quien(ctx, tokenDe(req))
+    const id = (req.params as { id: string }).id
+    const [d] = z.uuid().safeParse(id).success ? await ctx.bd.select().from(documentos).where(eq(documentos.id, id)) : []
+    if (!d || !loVe(u.rol, d)) throw noExiste()
+    await exigirAcceso(ctx, u, d.sistemaId)
+    const extension = d.formato === 'pdf' ? 'pdf' : 'jpg', nombre = `${d.nombre.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/\.(pdf|jpe?g|png|webp)$/i, '').trim() || 'documento'}.${extension}`
+    const modo = (req.query as { ver?: string }).ver === '1' ? 'inline' : 'attachment'
+    // Sin guardarlo en el camino: quitarle el permiso a alguien vale desde ya.
+    return res.type(d.formato === 'pdf' ? 'application/pdf' : 'image/jpeg').header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff')
+      .header('content-length', d.bytes)
+      .header('content-disposition', `${modo}; filename="documento.${extension}"; filename*=UTF-8''${encodeURIComponent(nombre).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
+      .send(createReadStream(join(config.datos, 'documentos', d.archivo)))
   })
 
   // Registro de un Link nuevo: quien conoce CLAVE_ALTA puede dar de alta equipos.

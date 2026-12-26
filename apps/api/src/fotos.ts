@@ -1,7 +1,8 @@
-/** Guarda una foto ya limpia: tipo real comprobado, sin metadatos (ni ubicación) y con su huella. */
+/** Guarda fotos y documentos: tipo real comprobado, las imágenes sin metadatos (ni ubicación), y con su huella. */
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { FastifyRequest } from 'fastify'
 import { ErrorHttp } from './contexto.ts'
 
 /** sharp se carga con la primera foto: ocupa memoria que una demo sin subidas no necesita. */
@@ -14,20 +15,53 @@ const cargar = () => (libreria ??= import('sharp').then(({ default: sharp }) => 
 
 export const MAX_BYTES = 15 * 1024 * 1024
 
-export async function guardarFoto(carpetaDatos: string, datos: Buffer): Promise<{ archivo: string; sha256: string }> {
-  let limpia: Buffer
+/** El archivo y los textos de una subida. Uno por petición. */
+export async function leerSubida(req: FastifyRequest): Promise<{ datos: Buffer; textos: Record<string, string> }> {
+  if (!req.isMultipart()) throw new ErrorHttp(400, 'sin_archivo', 'Se espera multipart con un archivo.')
+  const textos: Record<string, string> = {}
+  let datos: Buffer | undefined
+  for await (const parte of req.parts()) {
+    if (parte.type === 'file') {
+      if (datos) throw new ErrorHttp(400, 'un_archivo', 'Un archivo por petición.')
+      datos = await parte.toBuffer()
+    } else textos[parte.fieldname] = String(parte.value)
+  }
+  if (!datos) throw new ErrorHttp(400, 'sin_archivo', 'Falta el archivo.')
+  return { datos, textos }
+}
+
+type Carpeta = 'fotos' | 'documentos'
+async function escribir(carpetaDatos: string, carpeta: Carpeta, extension: string, datos: Buffer) {
+  const archivo = `${randomUUID()}.${extension}`
+  await mkdir(join(carpetaDatos, carpeta), { recursive: true })
+  await writeFile(join(carpetaDatos, carpeta, archivo), datos)
+  return { archivo, sha256: createHash('sha256').update(datos).digest('hex'), bytes: datos.length }
+}
+
+/** Un PDF empieza y termina como tal: cortado a medias no abre, y con otra cosa detrás no es lo que dice ser. */
+const esPdf = (d: Buffer) => d.subarray(0, 5).toString('latin1') === '%PDF-' && d.subarray(-1024).includes('%%EOF')
+
+/** Un PDF, tal cual; una imagen, limpia como las fotos. */
+export async function guardarDocumento(carpetaDatos: string, datos: Buffer) {
+  if (esPdf(datos)) return { formato: 'pdf' as const, ...(await escribir(carpetaDatos, 'documentos', 'pdf', datos)) }
+  const limpia = await limpiar(datos).catch(() => { throw new ErrorHttp(415, 'formato_desconocido', 'Se admite PDF, JPEG, PNG o WebP.') })
+  return { formato: 'imagen' as const, ...(await escribir(carpetaDatos, 'documentos', 'jpg', limpia)) }
+}
+
+async function limpiar(datos: Buffer): Promise<Buffer> {
   const sharp = await cargar()
   try {
     const imagen = sharp(datos, { limitInputPixels: 60_000_000 })
     const { format } = await imagen.metadata()
     if (!['jpeg', 'png', 'webp'].includes(format ?? '')) throw new Error('formato')
     // `rotate` aplica la orientación antes de tirar los metadatos; sharp no los copia.
-    limpia = await imagen.rotate().resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
+    return await imagen.rotate().resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
   } catch {
     throw new ErrorHttp(415, 'no_es_foto', 'El archivo no es una foto JPEG, PNG o WebP.')
   }
-  const archivo = `${randomUUID()}.jpg`
-  await mkdir(join(carpetaDatos, 'fotos'), { recursive: true })
-  await writeFile(join(carpetaDatos, 'fotos', archivo), limpia)
-  return { archivo, sha256: createHash('sha256').update(limpia).digest('hex') }
+}
+
+export async function guardarFoto(carpetaDatos: string, datos: Buffer): Promise<{ archivo: string; sha256: string }> {
+  const { archivo, sha256 } = await escribir(carpetaDatos, 'fotos', 'jpg', await limpiar(datos))
+  return { archivo, sha256 }
 }

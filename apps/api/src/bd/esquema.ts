@@ -47,6 +47,9 @@ export const usuarios = pgTable('usuarios', {
   baseLatitud: doublePrecision(),
   baseLongitud: doublePrecision(),
   semana: jsonb().$type<Semana>(),
+  /** De un técnico: su teléfono y las provincias que cubre. */
+  telefono: text(),
+  provincias: jsonb().$type<string[]>().notNull().default([]),
 })
 
 export const sesiones = pgTable('sesiones', {
@@ -426,6 +429,23 @@ export const fotos = pgTable('fotos', {
   /** Lo pone la app: un reintento devuelve la misma foto. */
   clienteId: uuid(),
 }, (t) => [index().on(t.visitaId), uniqueIndex('fotos_reintento').on(t.visitaId, t.clienteId)])
+
+/** Papeles de un sistema: planos, garantías, manuales. El archivo está en la carpeta `documentos`. */
+export const documentos = pgTable('documentos', {
+  id: id(),
+  sistemaId: sistemaRef(),
+  nombre: text().notNull(),
+  tipo: text().$type<Api.TipoDocumento>().notNull(),
+  ve: text().$type<Api.QuienVe>().notNull(),
+  formato: text().$type<Api.Documento['formato']>().notNull(),
+  bytes: integer().notNull(),
+  sha256: text().notNull(),
+  archivo: text().notNull(),
+  subido: ts().notNull(),
+  subidoPor: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  /** Lo pone la app: un reintento devuelve el mismo documento. */
+  clienteId: uuid(),
+}, (t) => [index().on(t.sistemaId), uniqueIndex('documentos_reintento').on(t.sistemaId, t.clienteId)])
 
 export const hallazgos = pgTable('hallazgos', {
   id: id(),

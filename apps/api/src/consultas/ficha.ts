@@ -92,6 +92,16 @@ function pedidas(e: Equipo, p: Perfil): Pedida[] {
   return []
 }
 
+/** Lo que aguanta cada medida del sistema. Si dos equipos lo dicen (una entrada y sus paneles), manda el inversor. */
+export function limitesDe(p: Perfil): Map<string, NonNullable<Limite>> {
+  const x = new Map<string, NonNullable<Limite>>()
+  const orden = ['inversor', 'bateria', 'panel']
+  for (const e of p.equipos.filter((y) => orden.includes(y.tipo)).sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo))) {
+    for (const { clave, limite } of pedidas(e, p)) if (limite && !x.has(clave)) x.set(clave, limite)
+  }
+  return x
+}
+
 /** La pieza del juego de imágenes que le toca. */
 /** El mapa de catálogo a imagen que acompaña al juego de equipos. Si aún no está, se cae a la genérica de su tipo. */
 let manifiesto: Record<string, { pieza?: string }> | undefined

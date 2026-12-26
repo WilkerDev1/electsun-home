@@ -1,6 +1,6 @@
-# API 15: lo del cliente
+# API 15: lo del cliente y lo que faltaba para el diseño 8
 
-Migración `0018` (una columna: `sistemas.tarifa_fuente`). No escribe nada en ningún equipo.
+Migraciones `0018` (`sistemas.tarifa_fuente`) y `0019` (tabla `documentos`, y `telefono` y `provincias` en `usuarios`). No escribe nada en ningún equipo.
 
 ## La tarifa necesita fuente
 
@@ -56,6 +56,7 @@ Rutas bajo `/sistemas/:id`. **N**: nuevo en esta versión. Si algo no se sabe, l
 | Próxima visita | Día, hora aproximada y quién va | `/visita` |
 | Tu plan | Días que quedan | `/sistemas/:id` → `contrato.vence` |
 | Servicio y papeles | Visitas, cotizaciones, facturas | `/visitas`, `/cotizaciones`, `/facturas` |
+| | Documentos | `/documentos` **N** |
 | El reloj de la casa | Gasto medio por hora y quién lo da | `/reloj?dias=14` **N** |
 
 ## Lo nuevo, con sus bordes
@@ -75,3 +76,45 @@ Rutas bajo `/sistemas/:id`. **N**: nuevo en esta versión. Si algo no se sabe, l
 ## Temperatura de las celdas
 
 `crudo.bateria.celda.temperaturaMax` y `temperaturaMin` ya salen en `/series` y `/series/detalle`, solo para el técnico y la oficina: en los dos perfiles que las traen están marcadas como dudosas. En `/series` hay historia desde que se instale esta versión; en `/series/detalle`, además, lo que quede guardado en crudo.
+
+## Documentos
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /sistemas/:id/documentos` | Los que esa cuenta ve, el último primero |
+| `POST /sistemas/:id/documentos` | Subir (multipart: `archivo`, `nombre`, `ve`, y si se quiere `tipo` y `clienteId`) |
+| `GET /documentos/:id` | Bajarlo con su nombre; con `?ver=1`, abrirlo |
+| `PUT` y `DELETE /documentos/:id` | Cambiarlo o quitarlo |
+
+| `ve` | Cliente | Técnico | Oficina |
+|---|---|---|---|
+| `todos` | sí | sí | sí |
+| `equipo` | | sí | sí |
+| `con_importes` | sí | | sí |
+| `oficina` | | | sí |
+
+- `ve` es obligatorio al subir. El que una cuenta no ve contesta 404, también al bajarlo.
+- PDF, JPEG, PNG o WebP, hasta 15 MB y 200 por sistema. El tipo se comprueba por el contenido. A las imágenes se les quita la ubicación, como a las fotos; **un PDF se guarda tal cual, con sus metadatos**.
+- El técnico cambia y quita los que subió él; la oficina, todos (`editable` lo dice). El cliente no sube.
+- Repetir el mismo `clienteId` devuelve el ya guardado.
+- Los archivos van en la carpeta `documentos` de `DATOS_DIR`: que entre en la copia de seguridad, junto a `fotos`.
+
+## Strings
+
+`Sistema.strings[].panel` trae `{ marca, modelo, potenciaW }`. `azimut` (180 es el sur) e `inclinacion` ya estaban, también en `/sistemas/:id/ficha`, y se anotan con `PUT /sistemas/:id`.
+
+## Escaneo
+
+- Cada fila trae `antes`, lo que decía el escaneo bueno anterior, escrito igual que `valor`: si son distintos, cambió. `comparado` dice cuál es. No se compara si entretanto cambió el inversor.
+- Cada fila trae `limite`: lo que aguanta según la ficha, o el umbral de aviso. Cada deducido trae `ficha`, lo anotado.
+- Los contadores de energía cambian siempre: conviene no marcarlos como un cambio.
+- Los escaneos ya guardados no llevan nada de esto.
+
+## Técnicos y consumo
+
+- `GET /tecnicos` trae `telefono` y `provincias`; se cambian con `PUT /tecnicos/:tecnico`, solo la oficina. El teléfono no se le da al cliente. `provincias` no cambia a quién propone la agenda.
+- `historia.puntos[].cargaCalculada` en semana, mes y año: `true` si el consumo de ese punto salió de una cuenta.
+
+## Demo
+
+**Casa Costambar** (Puerto Plata) va suelta de la calle. Pasa a llevar un LXP-LB-US 8K, cuyo perfil distingue el modo, y dos baterías, para que aguante la noche.

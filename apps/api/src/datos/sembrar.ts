@@ -35,6 +35,7 @@ import { sembrarClientes } from './clientes-demo.ts'
 import { sembrarDinero } from './dinero-demo.ts'
 import { borrarFlota, rellenarCasa, sembrarFlota, type OpcionesFlota } from './flota-demo.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
+import { archivosDe, sembrarDocumentos } from './documentos-demo.ts'
 import { idDemo } from './id-demo.ts'
 
 export { idDemo }
@@ -171,8 +172,10 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   const demo = CASAS.map((c) => idDemo(c.planta))
   const vinculos = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId, metodo: t.links.metodo }).from(t.links).where(inArray(t.links.sistemaId, demo))
   const viejas = await ctx.bd.select({ archivo: t.fotos.archivo }).from(t.fotos).innerJoin(t.visitas, eq(t.fotos.visitaId, t.visitas.id)).where(inArray(t.visitas.sistemaId, demo))
+  const limpiar = await archivosDe(ctx, demo)
   // Lo que cuelga de cada sistema se va con él.
   await ctx.bd.delete(t.sistemas).where(inArray(t.sistemas.id, demo))
+  await limpiar()
   for (const f of viejas) await rm(join(ctx.config.datos, 'fotos', f.archivo), { force: true })
 
   const claveHash = await cifrar(o.claveDemo)
@@ -184,9 +187,9 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     await ctx.bd.insert(t.usuarios).values(u).onConflictDoUpdate({ target: t.usuarios.correo, set: cambios })
     return (await ctx.bd.select({ id: t.usuarios.id }).from(t.usuarios).where(eq(t.usuarios.correo, u.correo)))[0]!.id
   }
-  const tecnico = await cuenta({ id: tecnicoId, nombre: INSTALADOR, correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash })
-  await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash })
-  const segundo = flota ? await cuenta({ id: idDemo('tecnico2'), nombre: 'Daniela Demo', correo: 'tecnico2@demo.electsun.test', rol: 'tecnico', claveHash }) : null
+  const tecnico = await cuenta({ id: tecnicoId, nombre: INSTALADOR, correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash, telefono: '809-555-0190', provincias: ['Distrito Nacional', 'Santo Domingo', 'San Cristóbal'] })
+  const oficina = await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash })
+  const segundo = flota ? await cuenta({ id: idDemo('tecnico2'), nombre: 'Daniela Demo', correo: 'tecnico2@demo.electsun.test', rol: 'tecnico', claveHash, telefono: '809-555-0191', provincias: ['Santiago', 'La Vega', 'Puerto Plata'] }) : null
 
   const plantas = z.array(Planta).parse(JSON.parse(readFileSync(new URL('../../../emulador/plantas.json', import.meta.url), 'utf8')))
   const ahora = ctx.ahora()
@@ -269,6 +272,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   const hoy = diaLocal(ahora, 'America/Santo_Domingo')
   const hace = (dias: number, hora: number) => dia(sumarDias(hoy, -dias), hora)
   const a = ids['casa-hibrida']!, b = ids['casa-inyeccion']!, c = ids['casa-deye']!
+  await sembrarDocumentos(ctx, a, tecnico, oficina)
 
   await visitaCerrada(ctx, { clave: 'a:alta', sistemaId: a, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-02-12'), proxima: '2026-08-12', tecnicoId: tecnico, resumen: 'Instalación terminada y probada. Todo funciona, incluido el respaldo.' })
   const revisionA = await visitaCerrada(ctx, {
