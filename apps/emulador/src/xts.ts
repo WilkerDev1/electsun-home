@@ -76,6 +76,28 @@ export function comoXts(p: Planta, pon: (clave: string, x: number | undefined) =
   }
 }
 
+type Balance = Pick<Contadores, 'pv' | 'exportada' | 'carga' | 'importada'>
+/** Autoconsumo y autosuficiencia, en %: sin decimales, que el equipo los quita. Sin sol, o sin gastar, un 0 (supuesto). */
+export function aprovechado({ pv, exportada, carga, importada }: Balance): [number, number] {
+  const parte = (fuera: number, de: number) => (de > 0 ? Math.floor(100 * Math.max(0, Math.min(1, 1 - fuera / de))) : 0)
+  return [parte(exportada, pv), parte(importada, carga)]
+}
+const menos = (a: Balance, b: Balance | undefined): Balance => (b ? { pv: a.pv - b.pv, exportada: a.exportada - b.exportada, carga: a.carga - b.carga, importada: a.importada - b.importada } : a)
+
+/** Protecciones de la calle, tal como las tenía el real: IEEE 1547, de fase a neutro. Solo se leen; la planta no se gobierna con ellas. */
+const PROTECCIONES: readonly (readonly [number, number])[] = [
+  [0x5101, 18], [0x510e, 1], [0x5104, 110], [0x5019, 20], [0x5029, 20],
+  [0x5004, 1404], [0x5008, 13000], [0x5025, 0], [0x500c, 1440], [0x5010, 160],
+  [0x5005, 756], [0x5009, 21000], [0x5026, 0], [0x500d, 600], [0x5011, 2000],
+  [0x5021, 6020], [0x5022, 6270], [0x5081, 5980], [0x5082, 5730],
+  [0x511d, 0], [0x501e, 1308], [0x5063, 1056], [0x5064, 1320], [0x5065, 0],
+  [0x5030, 1], [0x5031, 1000], [0x5033, 5], [0x501b, 100], [0x5106, 0], [0x5107, 1800],
+]
+/** Lo que contestó en los que nadie sabe leer todavía. Las mismas palabras, sin darles sentido: de aquí no se saca nada. */
+const SIN_INTERPRETAR: readonly (readonly [number, number])[] = [
+  [0x211b, 20], [0x214a, 90], [0x5002, 7000], [0x5003, 4000], [0x5006, 160], [0x5007, 160], [0x5117, 0], [0x5118, 0],
+]
+
 const dos = (d: number, x: number): [number, number][] => { const n = Math.max(0, Math.round(x)); return [[d, (n >>> 16) & 0xffff], [d + 1, n & 0xffff]] }
 /**
  * Lo que contestó el 26-dic-2026 a las 3:21 pm, palabra por palabra. Va por dirección y no por clave: así está aunque el perfil aún no lo
@@ -87,6 +109,14 @@ export function palabrasXts(p: Planta): Map<number, number> {
     ...dos(0x1023, Math.floor((e.t - deFecha(p.config.instalada)) / 3600)), [0x104c, Math.floor(total.pv * 1000) % 1000], [0x1a5a, 3],
     // Todo lo que sale por BACKUP, que aquí es la casa entera.
     ...dos(0x1360, hoy.carga * 100), ...dos(0x1362, total.carga * 100),
+    // Lo producido que no se vendió, y qué parte es.
+    ...dos(0x1368, Math.max(0, hoy.pv - hoy.exportada) * 100),
+    ...[hoy, menos(total, e.alEmpezar?.mes), menos(total, e.alEmpezar?.anio), total].flatMap((x, i) => aprovechado(x).map((n, j): [number, number] => [0x2160 + 2 * i + j, n])),
+    // Repetidos: la calle medida otra vez del lado de las cargas, y las dos frecuencias.
+    [0x1323, Math.round(f.red.l1 * 10)], [0x1324, Math.round(f.red.l2 * 10)], [0x1339, f.red.presente ? Math.round(f.red.frecuencia * 100) : 0],
+    [0x100a, f.respaldoV > 0 || (f.red.presente && e.conectado) ? Math.round((f.red.presente && e.conectado ? f.red.frecuencia : 60) * 100) : 0], [0x1a45, 6000],
+    ...(p.config.inversor.corrienteMpptA ?? []).slice(0, 3).map((a, i): [number, number] => [0x1a3e + i, Math.round(a * 100)]),
+    [0x5000, p.config.inversor.comprobacionS], [0x5001, p.config.inversor.comprobacionS], ...PROTECCIONES, ...SIN_INTERPRETAR,
   ])
   if (!ficha || !f.pila || !e.bateria || f.bateriaMuda) return m
   const c = Math.abs(f.pila.i) / ficha.ah, t = e.bateria.temperatura, grados = (x: number) => Math.round(x) & 0xffff

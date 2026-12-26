@@ -10,11 +10,13 @@ import { useReloj } from '../base/reloj'
 import type { Cinta } from '../bus/cinta'
 import { Instrumento } from '../bus/Instrumento'
 import type { Detalle, Dia, Entrada, Lugares } from '../datos'
+import { paraLaFrase } from '../equipos/BateriaPorDentro'
 import type { Manifiesto } from '../equipos/Equipo'
 import { averias, normalidad, tocada, vatios } from '../palabras'
 import { planoSala } from '../sala/plano'
 import { Aparatos, Latidos, Sala, type Pieza } from '../sala/Sala'
-import { Boton, Cifra, Hoja, Simulada } from '../ui/piezas'
+import { Hoja } from '../ui/Hoja'
+import { Boton, Cifra, Simulada } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 import { Elegir } from './Elegir'
 import { FichaDe } from './Fichas'
@@ -87,7 +89,8 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
   useEffect(() => { if ((pieza || panel) && r.forma === 'movil' && scrollY > 0) scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }) }, [pieza, panel])
 
   const pv = d.strings.reduce((s, x) => s + x.potencia, 0)
-  const sit = situar({ pv, carga: d.casa.recibe, red: d.red.potencia, bateria: d.bateria?.potencia ?? null, soc: d.bateria?.soc ?? null }, { tipo: d.bateria ? 'hibrido' : 'inyeccion', sinLuz: !d.red.presente, bateriaKwh: d.bateria?.capacidad ?? 0, nube: null, minuto, escena: d.escena, falla: d.inversor.estado === 'falla' })
+  const guarda = d.bateria ? paraLaFrase(d.bateria.soc, d.bateria.capacidad, d.bateria.minimo) : { soc: null, bateriaKwh: 0 }
+  const sit = situar({ pv, carga: d.casa.recibe, red: d.red.potencia, bateria: d.bateria?.potencia ?? null, soc: guarda.soc }, { tipo: d.bateria ? 'hibrido' : 'inyeccion', sinLuz: !d.red.presente, bateriaKwh: guarda.bateriaKwh, nube: null, minuto, escena: d.escena, falla: d.inversor.estado === 'falla' })
   const foco: Tramo | null = pieza?.startsWith('string') ? 'paneles' : pieza === 'calle' ? 'calle' : pieza === 'bateria' || pieza === 'inversor' || pieza === 'link' || cerca ? 'bateria' : null
   const radio = !!d.radio?.activa, hora = horaDe(minuto), ed = EDIFICIOS[d.escena], noche = esOscura(fase), manda = useCallback((e: Entrada) => void mandar(e), [mandar])
 

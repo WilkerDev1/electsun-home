@@ -68,6 +68,7 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | `LINK_REAL_URL` | Ventana del Link que lee el inversor real (`http://127.0.0.1:8092`). `0` esconde la planta «Real» |
 | `LINK_REAL_NOMBRE` | Cómo se llama en la consola. Sin él, «Inversor real». Va en `.env`, nunca en el código |
 | `LINK_REAL_BATERIA_KWH` | Lo que le cabe a su batería. El inversor no lo dice: sin este dato la consola no enseña lo guardado en kWh, cuánto dura ni los ciclos |
+| `LINK_REAL_BATERIA_RESERVA` | Hasta qué % baja su batería en un apagón: `10`. Se descuenta de cuánto dura. Vacío es que no se sabe, y entonces no se dice cuánto dura |
 | `LINK_REAL_ESCENA` | El edificio con que se dibuja: `casa` si no se dice |
 
 **El emulador no abre nunca el puerto del adaptador real.** El único que habla con ese inversor es el Link; aquí solo se mira por su ventana.
@@ -87,6 +88,8 @@ El de la Villa se comporta como uno de verdad leído en vivo. Lo medido está en
 - Calle, casa y salida van por fase, a unos 130 V. La tercera entrada está libre y a ratos deja restos de vatios.
 - Sale con «Prioridad a la batería»: carga con el sol y con la calle, y solo la usa si no hay otra cosa. El horario del modo por horario es supuesto (carga de 12 a 6 am y descarga de 6 a 10 pm). Los otros dos modos del registro no salen en el manual y no se ofrecen.
 - Responde lo que cuenta su BMS (0x2017 a 0x2035): celdas, temperaturas, límites y estado.
+- Autoconsumo y autosuficiencia (0x2160 a 0x2167, y 0x1368 en kWh) salen de sus contadores, sin decimales. Las protecciones de la calle, 0x5000 a 0x511F, son las que tenía el real: se leen, pero la planta no se gobierna con ellas.
+- 0x211B, 0x214A, 0x5002, 0x5003, 0x5006, 0x5007, 0x5117 y 0x5118 contestan las mismas palabras que el real. Van sin interpretar: no se saca nada de ellas.
 - Cada aviso enciende su bit en 0x101E, 0x101F, 0x1020 o 0x2013. Lo que le hace a la planta es supuesto, por su clase y su gravedad: una falla del equipo lo para.
 - Por Bluetooth lo lee un Link simulado dentro de este proceso (`src/radio.ts`), con sus tiempos: unos 9 s en conectar y 90 ms por pregunta. A menos de −95 dBm empieza a fallar y a −98 se corta. No toca el Bluetooth de la máquina ni se anuncia a nadie.
 

@@ -61,7 +61,7 @@ try {
     const suyos = Object.keys(tam).flatMap((t) => ['', 'link', 'casa', 'calle', 'string0', 'inversor', 'mudo', 'elegir', 'entera'].map((x) => ({ nombre: `casa-real-${x && `${x}-`}${luz}-${t}`, t: tam[t][0], o: { ...tam[t][1], reloj }, x, entera: x === 'entera' }))).filter((c) => filtro.test(c.nombre))
     if (!suyos.length) continue
     falsa.poner('radio leyendo', { a: reloj })
-    const suyo = await emulador({ EMULADOR_PUERTO: String(PUERTO + 30), LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba', LINK_REAL_BATERIA_KWH: '16' }, (d) => writeFileSync(`${d}/inversor-real.json`, diaInventado(reloj)), PUERTO + 30)
+    const suyo = await emulador({ EMULADOR_PUERTO: String(PUERTO + 30), LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba', LINK_REAL_BATERIA_KWH: '16', LINK_REAL_BATERIA_RESERVA: '10' }, (d) => writeFileSync(`${d}/inversor-real.json`, diaInventado(reloj)), PUERTO + 30)
     try {
       const saca = (c) => foto({ ...c, o: { ...c.o, url: `http://127.0.0.1:${PUERTO + 30}` } }, 'real', !c.x || /mudo|entera/.test(c.x) ? undefined : c.x === 'elegir' ? async (p) => { await p.locator('.sitio').click(); await dormir(1300) } : pieza(c.x))
       for (const callado of [false, true]) {

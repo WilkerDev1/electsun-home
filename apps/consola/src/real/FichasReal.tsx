@@ -7,23 +7,24 @@ import type { Vista } from '../datos'
 import { capasMedidor, Marca, piezaDe, vistaDe, type Manifiesto } from '../equipos/Equipo'
 import { FASES, type LuzLink } from '../equipos/estado'
 import { Avisos } from '../equipos/Avisos'
-import { BateriaPorDentro, ciclosDe, type Cosa } from '../equipos/BateriaPorDentro'
+import { BateriaPorDentro, ciclosDe, reservaDe, type Cosa } from '../equipos/BateriaPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
 import { Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { energia } from '@/formato'
 import { di, hace, haceTanto } from '../palabras'
 import type { Pieza } from '../sala/Sala'
-import { Dato as Fila, DeVerdad, Hoja } from '../ui/piezas'
+import { Hoja } from '../ui/Hoja'
+import { Dato as Fila, DeVerdad } from '../ui/piezas'
 import { dicho, lineas, nombreDe, type Dato, type Entrada, type Hoy, type Leido, type Linea } from './leido'
 
-interface Props { mudo: boolean; /** kWh que le caben a su batería, si alguien lo dijo: no se lee. */ capacidad: number | null; /** La curva del día, si no cabe fuera. */ curva?: ReactNode; hoy: Hoy; radio: boolean; perfil: Perfil | null; pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
+interface Props { mudo: boolean; /** kWh que le caben a su batería, si alguien lo dijo: no se lee. */ capacidad: number | null; /** Hasta qué % baja en un apagón, si alguien lo dijo: tampoco se lee. */ reserva: number | null; /** La curva del día, si no cabe fuera. */ curva?: ReactNode; hoy: Hoy; radio: boolean; perfil: Perfil | null; pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
 const BARRAS: [Exclude<keyof Hoy, 'deducido'>, string, string][] = [['producido', 'Producido', 'sol'], ['gastado', 'Gastado', 'casa'], ['comprado', 'Comprado', 'calle'], ['vendido', 'Vendido', 'calle'], ['cargado', 'Cargado en la batería', 'bateria'], ['usado', 'Usado de la batería', 'bateria']]
 
 /** Todo lo que el inversor ha dicho de una pieza, con la hora de lo que ya no es de ahora. */
 /** Lo que la ficha de la batería enseña a su manera, para no decirlo dos veces. */
 const EN_LA_BATERIA = /^bateria\.(soc|soh|ciclos|tension|temperatura|celda\..*)$|^energia\.total\..*Bateria$/
 
-export function FichaReal({ capacidad, mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, foto, luz, luzLink, cinta, alCable, alCerrar }: Props) {
+export function FichaReal({ capacidad, reserva, mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, foto, luz, luzLink, cinta, alCable, alCerrar }: Props) {
   const edad = (d: Dato) => (d.viejo ? <small className="edad">{haceTanto(new Date(d.ts).toISOString(), l.ahora)}</small> : null)
   const valor = (d: Dato): ReactNode => <><Dudoso si={!d.verificado}>{dicho(d, true)}</Dudoso>{edad(d)}</>
   const filas = (si: (k: string) => boolean) => { const x = l.todos.filter((d) => metricaDe(d.clave) && si(d.clave)); return x.length ? <dl className="datos">{x.map((d) => <Fila key={d.clave} nombre={nombreDe(d.clave)}>{valor(d)}</Fila>)}</dl> : null }
@@ -55,7 +56,7 @@ export function FichaReal({ capacidad, mudo, curva, hoy, radio, perfil, pieza, v
         <div className="cuerpo">
           {soc !== null ? <Retrato m={m} pieza={id} {...(vistaDe(m, id, 'abierta') && { estado: 'abierta' })} capas={['luz-bien']} nivel={soc / 100} llamadas={[...llama('bateria.soc', 'pantalla', 'izq', 'Carga', [0.3, 0.2]), ...llama('bateria.celda.max', 'celdas', 'izq', 'Celda más alta', [0.35, 0.6]), ...llama('bateria.tension', 'comunicacion', 'der', 'Tensión'), ...llama('bateria.potencia', 'inversor', 'der', 'Potencia')]} /> : null}
           <BateriaPorDentro b={{
-            guardado: s && cabe ? { n: (cabe.n * s.n * (salud?.n ?? 100)) / 10_000, cuenta: true, edad: s.edad } : null, capacidad: cabe, gasta: casa && !casa.viejo && !mudo ? x('carga.potencia') : null,
+            guardado: s && cabe ? { n: (cabe.n * s.n * (salud?.n ?? 100)) / 10_000, cuenta: true, edad: s.edad } : null, capacidad: cabe, reserva: reservaDe(cabe && (cabe.n * (salud?.n ?? 100)) / 100, reserva), gasta: casa && !casa.viejo && !mudo ? x('carga.potencia') : null,
             tension: x('bateria.tension'), corte: x('crudo.bateria.tensionMinima'), tope: x('crudo.bateria.tensionMaxima'), celdaMax: x('bateria.celda.max'), celdaMin: x('bateria.celda.min'),
             temperatura: x('bateria.temperatura'), temperaturaMax: x('crudo.bateria.celda.temperaturaMax'), temperaturaMin: x('crudo.bateria.celda.temperaturaMin'), salud, ciclos: ciclosDe(x('bateria.ciclos'), usado, cabe),
             cargado: x('energia.total.cargaBateria'), usado, admite: amperios('crudo.bateria.limiteCarga'), da: amperios('crudo.bateria.limiteDescarga'), horas: x('inversor.horas'),

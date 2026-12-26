@@ -3,7 +3,7 @@ import type { Cinta } from '../bus/cinta'
 import type { Detalle, Entrada, Vista } from '../datos'
 import { capasMedidor, estadoDe, huecosDe, Marca, modulosDe, piezaDe, Rosa, vistaDe, type Manifiesto } from '../equipos/Equipo'
 import { Avisos } from '../equipos/Avisos'
-import { BateriaPorDentro } from '../equipos/BateriaPorDentro'
+import { BateriaPorDentro, reservaDe } from '../equipos/BateriaPorDentro'
 import { diceDe, dichoLink, luzBateria, luzDe, luzLink } from '../equipos/estado'
 import { calidad, Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
@@ -12,7 +12,8 @@ import { bateriaAhora, DENTRO, di, FALLAS, haceTanto, MODOS, ORDEN_ACHAQUES, PER
 import { corrientesDe, perdidasDe } from '../sala/corrientes'
 import { Mezclado, type Pieza } from '../sala/Sala'
 import { LosaBateria } from './Mandos'
-import { Barra, Boton, Cascada, Dato, Grupo, Hoja, Losa, Simulada } from '../ui/piezas'
+import { Hoja } from '../ui/Hoja'
+import { Barra, Boton, Cascada, Dato, Grupo, Losa, Simulada } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 
 type Falla = Detalle['fallas'][number]
@@ -57,7 +58,7 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
             { ancla: 'comunicacion', lado: 'der', nombre: 'Habla', valor: b.comunica ? 'Sí' : 'No' }, { ancla: 'inversor', lado: 'der', nombre: `${b.tension.toFixed(1)} V`, valor: `${Math.abs(b.corriente).toFixed(0)} A`, vivo: Math.abs(b.potencia) > 50 },
           ]} />
           <BateriaPorDentro b={{
-            guardado: { n: b.guardado }, capacidad: { n: b.capacidad }, piso: (b.capacidad * b.minimo) / 100, gasta: { n: d.casa.recibe }, tension: { n: b.tension }, corte: { n: b.tensionCorte }, tope: { n: b.tensionTope }, celdaMax: { n: b.celdaMax }, celdaMin: { n: b.celdaMin }, celdas: b.celdas,
+            guardado: { n: b.guardado }, capacidad: { n: b.capacidad }, reserva: reservaDe(b.capacidad, b.minimo), gasta: { n: d.casa.recibe }, tension: { n: b.tension }, corte: { n: b.tensionCorte }, tope: { n: b.tensionTope }, celdaMax: { n: b.celdaMax }, celdaMin: { n: b.celdaMin }, celdas: b.celdas,
             temperatura: { n: b.temperatura }, temperaturaMax: { n: b.temperaturaMax }, temperaturaMin: { n: b.temperaturaMin }, salud: { n: b.soh }, ciclos: { n: b.ciclos }, cargado: { n: d.contadores.total.cargaBateria }, usado: { n: d.contadores.total.descargaBateria },
             admite: { n: di(vatios(b.limiteCarga)) }, da: b.limiteDescarga > 0 ? { n: di(vatios(b.limiteDescarga)) } : null, horas: { n: d.inversor.horas },
           }} />

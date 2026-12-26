@@ -50,6 +50,8 @@ export interface Estado {
   /** Producción de periodos anteriores (kWh) y pico de hoy (W): algunos inversores los llevan. `mes` y `anio` no incluyen hoy. */
   pvPasada: { ayer: number; mes: number; mesAnterior: number; anio: number; anioAnterior: number }
   picoHoy: number
+  /** Lo que llevaban los contadores de siempre al empezar el mes y el año. Falta si aún no ha visto empezar uno. */
+  alEmpezar?: { mes?: Contadores; anio?: Contadores }
   /** kWh perdidos hoy y guardados en la batería a medianoche, para comprobar el balance. */
   perdidas: number
   guardado: number
@@ -196,8 +198,8 @@ export class Planta {
       h.ayer = e.hoy.pv
       h.mes += h.ayer
       h.anio += h.ayer
-      if (antes.slice(0, 7) !== ahora.slice(0, 7)) { h.mesAnterior = h.mes; h.mes = 0 }
-      if (antes.slice(0, 4) !== ahora.slice(0, 4)) { h.anioAnterior = h.anio; h.anio = 0 }
+      if (antes.slice(0, 7) !== ahora.slice(0, 7)) { h.mesAnterior = h.mes; h.mes = 0; e.alEmpezar = { ...e.alEmpezar, mes: structuredClone(e.total) } }
+      if (antes.slice(0, 4) !== ahora.slice(0, 4)) { h.anioAnterior = h.anio; h.anio = 0; e.alEmpezar = { ...e.alEmpezar, anio: structuredClone(e.total) } }
       e.picoHoy = 0
       e.dia = dia
       e.hoy = enCero(c.mppts.length)

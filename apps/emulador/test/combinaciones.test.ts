@@ -124,7 +124,7 @@ describe('por la consola', () => {
 
   it('enseña los equipos de cada sitio con lo que dice su ficha', async () => {
     const { lugares, real } = await lee<Lugares>('/lugares')
-    expect(real).toEqual({ nombre: 'Casa de prueba', escena: 'finca', bateriaKwh: null, leyendo: true })
+    expect(real).toEqual({ nombre: 'Casa de prueba', escena: 'finca', bateriaKwh: null, bateriaReserva: null, leyendo: true })
     expect(lugares[0]).toMatchObject({ nombre: 'casa-hibrida', escena: 'villa', elegida: 'luxpower-hinaess' })
     expect(lugares[0]!.combinaciones.map((c) => [c.id, c.marca, c.bateria?.marca])).toEqual([['luxpower-hinaess', 'Luxpower', 'HinaESS'], ['luxpower', 'Luxpower', 'Luxpower'], ['deye', 'Deye', 'Deye'], ['weco', 'WeCo', 'WeCo']])
     expect(lugares[0]!.combinaciones[1]!.bateria).toMatchObject({ cantidad: 2, kwh: 30 })

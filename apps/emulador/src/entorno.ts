@@ -2,6 +2,7 @@ import { Api } from '@electsun/contratos'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { reservaDe } from './enlace.ts'
 
 const raiz = fileURLToPath(new URL('../../../', import.meta.url))
 if (existsSync(`${raiz}.env`)) process.loadEnvFile(`${raiz}.env`)
@@ -20,4 +21,6 @@ export const REAL = process.env.LINK_REAL_URL === '0' ? null : process.env.LINK_
 export const REAL_NOMBRE = process.env.LINK_REAL_NOMBRE?.trim() || null
 /** Lo que le cabe a su batería, en kWh. No se lee del inversor: sin este dato la consola no dice cuánto queda guardado ni cuánto dura. */
 export const REAL_BATERIA_KWH = Number(process.env.LINK_REAL_BATERIA_KWH) || null
+/** Hasta qué % baja su batería en un apagón. Tampoco se lee: sin este dato, vacío, no se dice cuánto dura. Un 0 es que la gasta entera. */
+export const REAL_BATERIA_RESERVA = reservaDe(process.env.LINK_REAL_BATERIA_RESERVA)
 export const REAL_ESCENA = Api.Escena.catch('casa').parse(process.env.LINK_REAL_ESCENA)

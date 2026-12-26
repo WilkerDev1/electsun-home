@@ -118,9 +118,25 @@ async function dedo(nav) {
   await p.locator('[data-pieza=bateria]').tap()
   ok('tocar la batería la abre', await hasta(() => ficha(p).isVisible()))
   await dormir(700)
+  const techo = async () => (await ficha(p).boundingBox())?.y ?? alto, altura = () => ficha(p).getAttribute('data-altura'), quieta = async () => { let y = await techo(); return hasta(async () => { const z = y; await dormir(60); y = await techo(); return Math.abs(z - y) < 0.5 }) }
+  await quieta(); const y0 = await techo()
+  ok('sale a media altura, con la casa a la vista', (await altura()) === 'media' && y0 > alto * 0.4, `empieza en ${Math.round(y0)} de ${alto}`)
+  await deslizar(200, y0 + 260, 0, -260); await quieta()
+  const y1 = await techo(), baja = () => p.evaluate(() => document.querySelector('.hoja .cuerpo').scrollTop)
+  ok('tirando de lo que lleva dentro, se abre entera sin desplazarlo', (await altura()) === 'entera' && y1 < alto * 0.1 && (await baja()) < 2, `empieza en ${Math.round(y1)}`)
+  await deslizar(200, 600, 0, -240); await dormir(700)
+  const corrido = await baja(); await deslizar(200, 400, 0, 60); await dormir(700)
+  ok('entera, el dedo desplaza lo que lleva', corrido > 120 && (await baja()) < corrido && Math.abs((await techo()) - y1) < 2, `${Math.round(corrido)} px`)
+  await p.locator('.tirador').tap(); await quieta()
+  ok('el asa la baja a media altura', (await altura()) === 'media' && Math.abs((await techo()) - y0) < 4)
   const [hx, hy] = await centro(ficha(p).locator('h2'))
   await deslizar(hx, hy, 0, 260)
   ok('y se baja con el dedo', await hasta(async () => !(await ficha(p).count())))
+  const donde = () => p.evaluate(() => [location.href, !!history.state?.['electsun-hoja']].join())
+  await hasta(async () => (await donde()).endsWith('false')); const sitio = await donde()
+  await p.locator('[data-pieza=inversor]').tap(); await hasta(async () => (await donde()).endsWith('true')); await dormir(400)
+  await p.evaluate(() => history.back())
+  ok('el botón Atrás la cierra y no se va de la consola', (await hasta(async () => !(await ficha(p).count()))) && (await donde()) === sitio)
   await p.locator('.muelle .hora').tap(); await dormir(700)
   const tira = p.locator('.tira-dia input'), b = await tira.boundingBox(), h0 = minutoDe((await detalle(planta)).hora)
   await deslizar(b.x + b.width * 0.5, b.y + b.height / 2, b.width * 0.3, 0); await dormir(900)
@@ -256,6 +272,26 @@ async function porCable(nav, falsa) {
   ok('sin errores en la página', !malas.length, malas.join(' | '))
   await ctx.close()
 }
+/** La curva del día con el dedo: los mismos gestos que en la app. */
+async function curvaConElDedo(p, ctx, ok) {
+  const cdp = await ctx.newCDPSession(p), toca = (type, ...x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x.map(([x, y], id) => ({ x, y, id })) })
+  const centra = async () => { await p.locator('.toca').evaluate((e) => e.scrollIntoView({ block: 'center' })); await dormir(500) }; await centra()
+  const b = await p.locator('.toca').boundingBox(), y = b.y + b.height / 2, en = (u) => b.x + b.width * u, entera = async () => !(await p.locator('.tramo').count()), dicho = async () => (await p.locator('.tramo').getAttribute('aria-label')).replace(/\. .*/, '')
+  // El día inventado empieza a las 7:42 am: según la hora a la que se pruebe, abre entero o ya acercado.
+  if (!(await entera())) { await p.locator('.tramo').tap(); await hasta(entera) }
+  const horas = () => p.locator('.horas-dia small').allInnerTexts().then((x) => x.join()), dia = await horas(), arriba = () => p.evaluate(() => scrollY)
+  await toca('touchStart', [en(0.4), y], [en(0.55), y]); for (let i = 1; i <= 8; i++) { await toca('touchMove', [en(0.4 - 0.03 * i), y], [en(0.55 + 0.03 * i), y]); await dormir(16) } await toca('touchEnd'); await dormir(300)
+  const uno = await dicho()
+  ok('dos dedos la acercan', !(await entera()) && (await horas()) !== dia, uno)
+  await toca('touchStart', [en(0.7), y]); for (let i = 1; i <= 8; i++) { await toca('touchMove', [en(0.7 - 0.05 * i), y]); await dormir(16) } await dormir(120); await toca('touchEnd'); await dormir(300)
+  ok('acercada, un dedo la corre', (await dicho()) !== uno && !(await entera()), await dicho())
+  await toca('touchStart', [en(0.5), y]); await dormir(420); ok('y quieto, lee la hora', await p.locator('.hora-dia').isVisible()); await toca('touchEnd')
+  const s0 = await arriba(); await toca('touchStart', [en(0.5), y]); for (let i = 1; i <= 10; i++) { await toca('touchMove', [en(0.5), y + 14 * i]); await dormir(16) } await toca('touchEnd'); await dormir(500)
+  ok('de arriba abajo se sigue moviendo la página', (await arriba()) < s0 - 60, `${Math.round(s0 - (await arriba()))} px`)
+  await centra(); const c = await p.locator('.toca').boundingBox(), cy = c.y + c.height / 2; for (let i = 0; i < 2; i++) { await toca('touchStart', [en(0.5), cy]); await dormir(40); await toca('touchEnd'); await dormir(90) }
+  ok('el doble toque vuelve al día entero', await hasta(entera))
+  await p.evaluate(() => scrollTo(0, 0)); await dormir(300)
+}
 /** Un Link por Bluetooth que cuenta su enlace, como el de la casa. */
 async function porRadio(nav, falsa) {
   const ok = di('real, por Bluetooth')
@@ -273,6 +309,7 @@ async function porRadio(nav, falsa) {
   const larga = await curva(); await p.reload(); await p.waitForSelector('.hoy-movil svg path', { state: 'attached' })
   ok('recargar no borra la curva', larga > 60 && await hasta(async () => (await curva()) >= larga * 0.9), larga)
 
+  await curvaConElDedo(p, ctx, ok)
   await p.locator('[data-pieza=link]').tap(); await ficha(p).waitFor()
   const dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' ').replaceAll(' , sin verificar', ''), barras = () => p.locator('.tira-vueltas i').last().getAttribute('style')
   ok('la señal, con palabras', /Buena.*−67/.test(await dice()))
@@ -293,7 +330,7 @@ async function porRadio(nav, falsa) {
   ok('al descargar se dice en el inversor y en la batería', await hasta(async () => /Usando la batería/.test(await p.locator('.inversor').innerText()) && /[1-9]/.test(await p.locator('.bateria .dicho > small').innerText()), 6000), (await p.locator('.bateria').innerText()).replace(/\s+/g, ' '))
   const s0 = await soc(); ok('y el porcentaje baja', await hasta(async () => (await soc()) < s0, 12_000), `${s0} → ${await soc()}`)
   await p.locator('[data-pieza=bateria]').tap(); await ficha(p).waitFor()
-  ok('la batería por dentro: guardado, celdas, límites y siempre', /≈ [\d.]+ ?kWh.*≈ \d+ (h|min).*Corte 47\.5 V.*Tope 58\.4 V.*11 mV.*30 a 33 °C.*Ciclos completos ≈ 81.*4,321 h/.test(await dice()), (await dice()).slice(0, 300))
+  ok('la batería por dentro: guardado, celdas, límites y siempre', /≈ [\d.]+ ?kWh.*≈ \d+ (h|min) con los .* de la casa, hasta el 10%.*Corte 47\.5 V.*Tope 58\.4 V.*11 mV.*30 a 33 °C.*Ciclos completos ≈ 81.*4,321 h/.test(await dice()), (await dice()).slice(0, 300))
   await p.keyboard.press('Escape'); falsa.poner('radio leyendo apagon')
   ok('un apagón, con su triángulo', await hasta(async () => /Sin luz/.test(await p.locator('.calle').innerText()) && await p.locator('.inversor .chapa[data-tono=aviso]').count() === 1, 6000))
   falsa.poner('radio leyendo falla')
@@ -326,7 +363,7 @@ async function xts(nav) {
   await mandar(planta, { ...INICIO, hora: `${maniana}T15:00:00Z`, combinacion: 'weco' }); await hasta(async () => (await detalle(planta)).combinacion === 'weco', 15_000)
   await mandar(planta, { ...INICIO, hora: `${maniana}T15:00:00Z` })
   const { p, ctx, malas } = await pagina(nav, 'telefono', planta), dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' '), sw = (name) => ficha(p).getByRole('switch', { name }), chapa = (t) => p.locator(`.inversor .chapa[data-tono=${t}]`).count(), luz = (l) => p.locator(`.inversor [data-capa=${l}]`)
-  const abre = async (x) => { await p.keyboard.press('Escape'); await dormir(300); await p.locator(`[data-pieza=${x}]`).tap(); await ficha(p).waitFor(); await dormir(300) }, provoca = async () => { await p.keyboard.press('Escape'); await dormir(300); await p.getByRole('button', { name: /^Provocar/ }).tap(); await ficha(p).waitFor() }
+  const abre = async (x) => { await p.keyboard.press('Escape'); await dormir(300); await p.locator(`[data-pieza=${x}]`).tap(); await ficha(p).waitFor(); await dormir(500); const asa = p.getByRole('button', { name: 'Ver entera' }); if (await asa.count()) { await asa.tap(); await dormir(500) } }, provoca = async () => { await p.keyboard.press('Escape'); await dormir(300); await p.getByRole('button', { name: /^Provocar/ }).tap(); await ficha(p).waitFor() }
   ok('trabajando, verde y sin marca', await hasta(async () => await luz('luz-bien').count() === 1) && !(await p.locator('.inversor .chapa').count()))
   await provoca(); await ficha(p).getByRole('button', { name: 'Por código' }).tap()
   await sw('Ventilador anormal, aviso C8').tap()
@@ -436,7 +473,7 @@ async function gasto(nav, e) {
 }
 
 const parte = process.argv[2], toca = (x) => !parte || parte === x, falsa = toca('real') ? await ventana(PUERTO + 2) : null, en = toca('link') ? await enlace() : null
-const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba', LINK_REAL_BATERIA_KWH: '16' }), ...en?.env }, falsa ? (datos) => writeFileSync(`${datos}/inversor-real.json`, diaInventado(Date.now())) : undefined), nav = await navegador()
+const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba', LINK_REAL_BATERIA_KWH: '16', LINK_REAL_BATERIA_RESERVA: '10' }), ...en?.env }, falsa ? (datos) => writeFileSync(`${datos}/inversor-real.json`, diaInventado(Date.now())) : undefined), nav = await navegador()
 try {
   await fetch(URL_).then((r) => r.text()) // que esté montada antes de medir nada
   if (toca('mandos')) {

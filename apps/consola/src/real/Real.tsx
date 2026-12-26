@@ -13,6 +13,7 @@ import { dormido, type Cinta } from '../bus/cinta'
 import { Instrumento } from '../bus/Instrumento'
 import { Astro } from '../cielo/Mando'
 import { copiar, REAL, useDiaReal, useReal, type Lugares, type Vista } from '../datos'
+import { paraLaFrase } from '../equipos/BateriaPorDentro'
 import type { Manifiesto } from '../equipos/Equipo'
 import { FASES, gravedadDe, luzDe, luzLink, TONO_LUZ, type LuzLink } from '../equipos/estado'
 import { esEstado } from '../estado'
@@ -24,7 +25,8 @@ import { etapaDe, repartir, useApartado, useMedidas } from '../planta/Planta'
 import { RelojEmulado } from '../reloj'
 import { planoSala, type PlanoSala } from '../sala/plano'
 import { Latidos, type Pieza } from '../sala/Sala'
-import { Cifra, DeVerdad, Hoja } from '../ui/piezas'
+import { Hoja } from '../ui/Hoja'
+import { Cifra, DeVerdad } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 import { Banco, Dial, medirBanco, type Paso } from './Banco'
 import { DiaLeido, Totales } from './Dia'
@@ -112,8 +114,9 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   const pv = ya('pv.potencia'), carga = ya('carga.potencia'), red = ya('red.potencia'), bateria = ya('bateria.potencia'), soc = ya('bateria.soc'), volt = ya('red.tension') ?? ya('red.1.tension'), sinLuz = volt !== null && volt < 50
   const mayor = Math.max(3000, (dia?.mayor ?? 0) * 1.05, pv ?? 0), etapa = useMemo(() => etapaDe(r, alto, plano.alto, k), [r, alto, plano.alto, k]), cielo = useCielo({ escena, kwp: 1, puntos: enElCielo }, etapa) // el sol va a su hora; lo que dan los paneles lo dice la curva
   const tipo = hayBateria ? 'hibrido' as const : 'inyeccion' as const, ed = EDIFICIOS[escena]
-  // Cuánto le cabe a la batería no se lee: sin el dato del `.env`, no se dice cuánto durará.
-  const sit = situar({ pv, carga, red, bateria, soc }, { tipo, sinLuz, bateriaKwh: hayBateria ? suyo?.bateriaKwh ?? Number.MIN_VALUE : 0, nube: null, minuto, escena, falla: estado?.valor === 'falla' })
+  // Cuánto le cabe a la batería y hasta dónde baja no se leen: sin los dos datos del `.env`, no se dice cuánto durará.
+  const salud = l.n('bateria.soh') ?? 100, guarda = paraLaFrase(soc, suyo?.bateriaKwh ? (suyo.bateriaKwh * salud) / 100 : null, suyo?.bateriaReserva ?? null)
+  const sit = situar({ pv, carga, red, bateria, soc: guarda.soc }, { tipo, sinLuz, bateriaKwh: hayBateria ? guarda.bateriaKwh : 0, nube: null, minuto, escena, falla: estado?.valor === 'falla' })
 
   // Sin una sola lectura no hay casa que dibujar: se ve qué está haciendo el Link.
   const H = etapa.alto, W = etapa.ancho, x0 = etapa.dos ? etapa.x : 0, pisa = H - (ancha ? 54 : r.forma === 'acostado' ? 176 : 112), sitioBanco = { x: x0, ancho: W - x0, alto: pisa - (ancha ? 40 : 62), suelo: pisa }, cajas = hay ? null : medirBanco({ m, pieza: foto, ...sitioBanco })
@@ -185,7 +188,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
           </nav>
         </>
       )}
-      {pieza ? <FichaReal key={pieza} {...p} capacidad={capacidad} perfil={perfil} pieza={pieza} foto={foto} curva={ancha && !conCurva ? curva(140) : null} alCable={() => { abrirPieza(null); abrirBus(true) }} alCerrar={() => abrirPieza(null)} /> : null}
+      {pieza ? <FichaReal key={pieza} {...p} capacidad={capacidad} reserva={suyo?.bateriaReserva ?? null} perfil={perfil} pieza={pieza} foto={foto} curva={ancha && !conCurva ? curva(140) : null} alCable={() => { abrirPieza(null); abrirBus(true) }} alCerrar={() => abrirPieza(null)} /> : null}
       {bus ? ancha ? <PanelCable titulo={hilo} sitio={sitio} alCerrar={() => abrirBus(false)}>{instrumento(sitio.donde === 'lado' ? 'pila' : 'columnas')}</PanelCable>
         : <Hoja titulo={<>{hilo}<small>{equipo?.modelo ?? equipo?.marca ?? TITULO[paso]}</small></>} cabecera={<DeVerdad />} clase="cable" entera alCerrar={() => abrirBus(false)}>{instrumento(r.forma === 'acostado' ? 'columnas' : 'pila')}</Hoja> : null}
       {eligiendo ? <Elegir lugares={lugares} planta={REAL} combinacion={null} cambiandoA={null} noche={noche} m={m} alElegir={alIr} alCerrar={() => elegir(false)} /> : null}

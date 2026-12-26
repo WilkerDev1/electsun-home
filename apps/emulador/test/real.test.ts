@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Vista } from '../../link/src/ventana.ts'
-import { Diario } from '../src/enlace.ts'
+import { Diario, reservaDe } from '../src/enlace.ts'
 
 const carpeta = mkdtempSync(join(tmpdir(), 'real-'))
 afterAll(() => rmSync(carpeta, { recursive: true }))
@@ -46,4 +46,9 @@ describe('el día del inversor real', () => {
     expect(otra.dia(a('09:42'))).toMatchObject({ mayor: 50, puntos: [{ pv: 50 }] })
     expect(new Diario(join(carpeta, 'no-esta.json')).dia(a('09:42')).puntos).toEqual([])
   })
+})
+
+it('la reserva del `.env`: vacía no es cero', () => {
+  expect([undefined, '', ' ', 'diez', '-5', '100'].map(reservaDe)).toEqual([null, null, null, null, null, null])
+  expect(['10', '0', ' 12.5 '].map(reservaDe)).toEqual([10, 0, 12.5])
 })

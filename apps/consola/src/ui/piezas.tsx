@@ -1,5 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type PropsWithChildren, type ReactNode } from 'react'
-import { quietud } from '../base/animado'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PropsWithChildren, type ReactNode } from 'react'
 import type { Cifra as C } from '../palabras'
 import { Signo, type NombreSigno } from './Signo'
 
@@ -90,33 +89,4 @@ export function useCaja<T extends HTMLElement>() {
     return () => o.disconnect()
   }, [])
   return [ref, caja] as const
-}
-
-/**
- * Una hoja. En el teléfono sube desde abajo y se baja con el dedo; en pantalla ancha es un panel al lado. La ficha de un equipo no
- * bloquea lo demás, para ver cómo responde la planta; las que llenan la pantalla (`entera`) sí.
- */
-export function Hoja({ titulo, voz, clase = '', entera = false, cabecera, alCerrar, children }: PropsWithChildren<{ titulo: ReactNode; voz?: string; clase?: string; entera?: boolean; cabecera?: ReactNode; alCerrar: () => void }>) {
-  const caja = useRef<HTMLDialogElement>(null), asa = useRef<{ y: number; t: number } | null>(null), id = useId(), cierra = useRef(alCerrar)
-  cierra.current = alCerrar
-  useEffect(() => {
-    const e = caja.current!, antes = document.activeElement as HTMLElement | null
-    if (entera) e.showModal(); else e.show()
-    e.focus({ preventScroll: true })
-    return () => { e.close(); if (antes?.isConnected) antes.focus({ preventScroll: true }) }
-  }, [entera])
-  const mover = (y: number, suave = false) => { const e = caja.current!; e.style.transition = suave ? 'translate var(--espacioRapido)' : 'none'; e.style.translate = `0 ${Math.max(0, y)}px` }
-  const irse = () => { if (quietud() || !matchMedia('(max-width: 719px)').matches) return cierra.current(); const e = caja.current!; mover(e.offsetHeight + 40, true); setTimeout(() => cierra.current(), 180) }
-  const arrastre = {
-    onPointerDown: (e: PointerEvent<HTMLElement>) => { if ((e.target as Element).closest('button, input, [role=radio]')) return; asa.current = { y: e.clientY, t: e.timeStamp }; e.currentTarget.setPointerCapture(e.pointerId) },
-    onPointerMove: (e: PointerEvent) => { if (asa.current) mover(e.clientY - asa.current.y) },
-    onPointerUp: (e: PointerEvent) => { const a = asa.current; asa.current = null; if (!a) return; const dy = e.clientY - a.y; if (dy > 110 || (dy > 24 && dy / (e.timeStamp - a.t) > 0.6)) irse(); else mover(0, true) },
-    onPointerCancel: () => { asa.current = null; mover(0, true) },
-  }
-  return (
-    <dialog ref={caja} className={`hoja ${clase}`} data-entera={entera || undefined} tabIndex={-1} aria-label={voz} aria-labelledby={voz ? undefined : id} onCancel={(e) => { e.preventDefault(); irse() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); irse() } }}>
-      <header {...arrastre}><i className="tirador" aria-hidden /><h2 id={id}>{titulo}</h2>{cabecera}<Boton n="cerrar" etiqueta="Cerrar" clase="claro" alTocar={irse} /></header>
-      {children}
-    </dialog>
-  )
 }

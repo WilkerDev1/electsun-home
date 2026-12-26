@@ -7,6 +7,7 @@ import { Imagen } from '../src/imagen.ts'
 import type { Ajustes } from '../src/operacion.ts'
 import type { Planta } from '../src/planta.ts'
 import { perdido, plantaEn, XTS } from './util.ts'
+import { aprovechado } from '../src/xts.ts'
 
 const PERFIL = cargarPerfiles().find((p) => p.id === 'weco-xts')!
 const DIA = '2026-03-15'
@@ -132,6 +133,52 @@ describe('los contadores', () => {
     p.avanzar(p.estado.t + 900)
     expect(s32(img, 0x1027)).toBe(0)
     expect(s32(img, 0x1360)).toBeLessThan(30)
+  })
+})
+
+describe('lo que se aprovecha', () => {
+  const cuenta = (x: { pv: number; exportada: number; carga: number; importada: number }) => [Math.floor(100 * (1 - x.exportada / x.pv)), Math.floor(100 * Math.max(0, 1 - x.importada / x.carga))]
+  it('autoconsumo y autosuficiencia salen de los contadores publicados, sin decimales', () => {
+    const { p, img } = xts(18, con({ modo: 'auto' })), { hoy, total } = p.estado.publicado!
+    expect([u16(img, 0x2160), u16(img, 0x2161)]).toEqual(cuenta(hoy))
+    expect([u16(img, 0x2166), u16(img, 0x2167)]).toEqual(cuenta(total))
+    expect(u16(img, 0x2160)).toBeGreaterThan(5); expect(u16(img, 0x2160)).toBeLessThan(100)
+    expect(s32(img, 0x1368) / 100).toBeCloseTo(hoy.pv - hoy.exportada, 1)
+  })
+  it('sin sol todavía no se divide entre cero, y comprar para la batería no baja de 0', () => {
+    expect(aprovechado({ pv: 0, exportada: 0, carga: 0, importada: 0 })).toEqual([0, 0])
+    expect(aprovechado({ pv: 10, exportada: 6.67, carga: 5, importada: 9 })).toEqual([33, 0])
+  })
+  it('el mes empieza de nuevo; el año y lo de siempre siguen', () => {
+    const p = plantaEn('casa-hibrida', '2026-03-31', 20, { ...XTS, ...con({ modo: 'auto' }), apagonesPorDia: 0 }), img = new Imagen(PERFIL, p)
+    expect(u16(img, 0x2162)).toBe(u16(img, 0x2166))
+    p.avanzar(p.estado.t + 5 * 3600)
+    expect(p.estado.alEmpezar?.mes?.pv).toBeCloseTo(p.estado.total.pv - p.estado.hoy.pv, 6)
+    expect(p.estado.alEmpezar?.anio).toBeUndefined()
+    // De madrugada aún no ha producido nada este mes.
+    expect([u16(img, 0x2162), u16(img, 0x2164)]).toEqual([0, u16(img, 0x2166)])
+    expect(u16(img, 0x2166)).toBeGreaterThan(0)
+  })
+})
+
+describe('las protecciones de la calle', () => {
+  /** Lo leído, como lo dice el perfil. */
+  const dice = (img: Imagen, clave: string) => { const r = PERFIL.registros.find((x) => x.clave === clave)!; return Number((u16(img, r.direccion) * r.escala).toFixed(3)) }
+  it('las de IEEE 1547, y la espera es la que hace la planta', () => {
+    const { p, img } = xts(12), t = 'config.red.tension.', f = 'config.red.frecuencia.'
+    expect([dice(img, `${t}alta.1`), dice(img, `${t}baja.1`), dice(img, `${t}alta.2`), dice(img, `${t}baja.2`)]).toEqual([140.4, 75.6, 144, 60])
+    expect([dice(img, `${f}alta.bajaDesde`), dice(img, `${f}alta.bajaHasta`), dice(img, `${f}baja.subeDesde`), dice(img, `${f}baja.subeHasta`)]).toEqual([60.2, 62.7, 59.8, 57.3])
+    expect([dice(img, 'config.red.primeraConexion.espera'), dice(img, 'config.red.reconexion.espera')]).toEqual([p.config.inversor.comprobacionS, 300])
+    expect([u16(img, 0x5101), u16(img, 0x510e)]).toEqual([18, 1])
+  })
+  it('lo que va sin interpretar contesta lo mismo que el real, y el perfil tampoco le da sentido', () => {
+    const { img } = xts(12), palabras = { 0x211b: 20, 0x214a: 90, 0x5002: 7000, 0x5003: 4000, 0x5006: 160, 0x5007: 160, 0x5117: 0, 0x5118: 0 }
+    for (const [d, x] of Object.entries(palabras)) { expect(u16(img, Number(d))).toBe(x); expect(PERFIL.registros.find((r) => r.direccion === Number(d))!.descripcion).toMatch(/sin interpretar/) }
+  })
+  it('todas las del perfil tienen valor, y fuera de la zona no contesta', () => {
+    const { img } = xts(12), enCero = PERFIL.registros.filter((r) => r.direccion >= 0x5000 && u16(img, r.direccion) === 0).map((r) => r.direccion)
+    expect(enCero.sort((a, b) => a - b)).toEqual([0x5025, 0x5026, 0x5065, 0x5106, 0x5117, 0x5118, 0x511d])
+    expect(img.leer(3, 0x50a0, 1)).toBeNull()
   })
 })
 

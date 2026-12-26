@@ -10,7 +10,7 @@ import { Imagen } from '../../emulador/src/imagen.ts'
 import { Operacion } from '../../emulador/src/operacion.ts'
 import { config, XTS } from '../../emulador/test/util.ts'
 import type { Vista } from '../src/datos'
-import { BateriaPorDentro, ciclosDe, duraMin, masOMenos, type Bateria } from '../src/equipos/BateriaPorDentro'
+import { BateriaPorDentro, ciclosDe, duraMin, masOMenos, paraLaFrase, reservaDe, type Bateria } from '../src/equipos/BateriaPorDentro'
 import type { Manifiesto } from '../src/equipos/Equipo'
 import { diceDe, gravedadDe, luzDe } from '../src/equipos/estado'
 import { averias, normalidad, tocada } from '../src/palabras'
@@ -61,7 +61,7 @@ describe('las luces del equipo', () => {
 })
 
 describe('la batería por dentro', () => {
-  const NADA: Bateria = { guardado: null, capacidad: null, gasta: null, tension: null, corte: null, tope: null, celdaMax: null, celdaMin: null, temperatura: null, temperaturaMax: null, temperaturaMin: null, salud: null, ciclos: null, cargado: null, usado: null, admite: null, da: null, horas: null }
+  const NADA: Bateria = { guardado: null, capacidad: null, reserva: null, gasta: null, tension: null, corte: null, tope: null, celdaMax: null, celdaMin: null, temperatura: null, temperaturaMax: null, temperaturaMin: null, salud: null, ciclos: null, cargado: null, usado: null, admite: null, da: null, horas: null }
   const dice = (b: Partial<Bateria>) => renderToStaticMarkup(createElement(BateriaPorDentro, { b: { ...NADA, ...b } })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
   it('lo que no se ha leído no se pinta', () => {
     expect(renderToStaticMarkup(createElement(BateriaPorDentro, { b: NADA }))).toBe('')
@@ -71,9 +71,25 @@ describe('la batería por dentro', () => {
     expect(dice({ gasta: { n: 900 }, usado: { n: 500 } })).toBe('Usado en total 500 kWh')
   })
   it('cuánto dura, con lo que gasta ahora y sin contar lo que no se usa', () => {
-    expect(duraMin({ guardado: { n: 10 }, gasta: { n: 1000 }, piso: 1 })).toBe(540)
-    expect([duraMin({ guardado: { n: 10 }, gasta: { n: 5 } }), duraMin({ guardado: null, gasta: { n: 900 } }), duraMin({ guardado: { n: 10 }, gasta: null }), duraMin({ guardado: { n: 1 }, gasta: { n: 900 }, piso: 1.6 })]).toEqual([null, null, null, 0])
+    const reserva = reservaDe(10, 10)
+    expect(duraMin({ guardado: { n: 10 }, gasta: { n: 1000 }, reserva })).toBe(540)
+    expect([duraMin({ guardado: { n: 10 }, gasta: { n: 5 }, reserva }), duraMin({ guardado: null, gasta: { n: 900 }, reserva }), duraMin({ guardado: { n: 10 }, gasta: null, reserva }), duraMin({ guardado: { n: 1 }, gasta: { n: 900 }, reserva: reservaDe(16, 10) })]).toEqual([null, null, null, 0])
+    // 16 kWh al 98 %, con 261 W y hasta el 10 %: no las 60 h de vaciarla entera.
+    expect(masOMenos(duraMin({ guardado: { n: 15.7 }, gasta: { n: 261 }, reserva: reservaDe(16, 10) })!)).toBe('54 h')
     expect([masOMenos(42), masOMenos(540), masOMenos(6 * 1440)]).toEqual(['40 min', '9 h', '6 días'])
+  })
+  it('sin saber hasta dónde baja, no dice cuánto dura; y un 0 es que se gasta entera', () => {
+    expect(reservaDe(16, null)).toBeNull()
+    expect(dice({ guardado: { n: 15.7, cuenta: true }, capacidad: { n: 16 }, gasta: { n: 261 } })).toBe('≈ 15.7 kWh guardados, de 16.0 kWh')
+    expect(dice({ guardado: { n: 15.7 }, capacidad: { n: 16 }, gasta: { n: 261 }, reserva: reservaDe(16, 10) })).toContain('≈ 54 h con los 261 W de la casa, hasta el 10%')
+    expect(duraMin({ guardado: { n: 8 }, gasta: { n: 1000 }, reserva: reservaDe(16, 0) })).toBe(480)
+  })
+  it('la frase cuenta con la misma reserva', () => {
+    const frase = (soc: number, kwh: number | null, reserva: number | null) => { const g = paraLaFrase(soc, kwh, reserva); return situar({ pv: 0, carga: 1000, red: 0, bateria: 1000, soc: g.soc }, { tipo: 'hibrido', sinLuz: true, bateriaKwh: g.bateriaKwh, nube: null, minuto: 1200, escena: 'casa' }) }
+    expect(paraLaFrase(60, 16, 10)).toEqual({ soc: 60, bateriaKwh: 16 })
+    expect([frase(60, 10, 10).autonomiaMin, frase(60, 10, 30).autonomiaMin, frase(60, 10, 0).autonomiaMin]).toEqual([300, 180, 360])
+    expect(frase(30, 10, 30).fraseCampo).toBe('Se fue la luz y no queda batería')
+    expect(frase(60, 10, null).fraseCampo).toBe('Se fue la luz. Va con la batería')
   })
   it('los ciclos que salen de una cuenta llevan «≈»; los que dice la batería, no', () => {
     expect(ciclosDe(null, { n: 1280 }, { n: 16 })).toMatchObject({ n: 80, cuenta: true })

@@ -8,9 +8,12 @@ import type { NombreSigno } from '../ui/signos'
 /** Un dato de la batería. `cuenta`: no lo dice nadie, se deduce, y lleva «≈». */
 export interface Cosa { n: number; dudoso?: boolean; edad?: ReactNode; cuenta?: boolean }
 type Q = Cosa | null
+export interface Reserva { soc: number; kwh: number }
 export interface Bateria {
-  /** kWh. `piso`: lo que no se gasta, para no prometerlo. */
-  guardado: Q; capacidad: Q; piso?: number
+  /** kWh. */
+  guardado: Q; capacidad: Q
+  /** Hasta dónde baja en un apagón, y los kWh que se quedan ahí. Nula, no se sabe: entonces no se dice cuánto dura. */
+  reserva: Reserva | null
   /** Lo que gasta la casa ahora, en W. */
   gasta: Q
   tension: Q; corte: Q; tope: Q; celdaMax: Q; celdaMin: Q; /** Cuántas lleva en serie; si no se sabe, las que caben en el tope. */ celdas?: number
@@ -28,10 +31,21 @@ export interface Bateria {
 export const SEPARADAS_MV = 50, CALIENTE_C = 50
 const miles = (n: number, dec = 0) => n.toLocaleString('en-US', { maximumFractionDigits: dec })
 
-/** Cuánto daría luz a la casa con lo que gasta ahora mismo, en minutos. */
-export function duraMin(b: Pick<Bateria, 'guardado' | 'gasta' | 'piso'>): number | null {
-  if (!b.guardado || !b.gasta || b.gasta.n < 20) return null
-  return Math.max(0, Math.round(((b.guardado.n - (b.piso ?? 0)) * 60_000) / b.gasta.n))
+/** `capacidad`: los kWh que le caben hoy, ya con su salud. */
+export const reservaDe = (capacidad: number | null, soc: number | null): Reserva | null => (capacidad === null || soc === null ? null : { soc, kwh: (capacidad * soc) / 100 })
+/** Lo que guarda siempre la frase de la app, en %. */
+const DE_LA_APP = 10
+/** Lo que se le cuenta a la frase de la app para que su «hasta las…» respete la reserva de esta batería. Sin saberla, no pone hora. */
+export function paraLaFrase(soc: number | null, capacidad: number | null, reserva: number | null): { soc: number | null; bateriaKwh: number } {
+  if (capacidad === null || reserva === null) return { soc, bateriaKwh: Number.MIN_VALUE }
+  const k = (100 - reserva) / (100 - DE_LA_APP)
+  return { soc: soc === null ? null : Math.max(0, DE_LA_APP + (soc - reserva) / k), bateriaKwh: capacidad * k }
+}
+
+/** Cuánto daría luz a la casa con lo que gasta ahora mismo, en minutos: hasta la reserva, que esa no la suelta. */
+export function duraMin(b: Pick<Bateria, 'guardado' | 'gasta' | 'reserva'>): number | null {
+  if (!b.guardado || !b.gasta || !b.reserva || b.gasta.n < 20) return null
+  return Math.max(0, Math.round(((b.guardado.n - b.reserva.kwh) * 60_000) / b.gasta.n))
 }
 /** Ciclos completos: los que diga la batería o, si no, cuántas veces se ha usado entera. */
 export const ciclosDe = (dichos: Q, usado: Q, capacidad: Q): Q => dichos ?? (usado && capacidad && capacidad.n > 0 ? { n: usado.n / capacidad.n, cuenta: true, dudoso: usado.dudoso } : null)
@@ -87,7 +101,7 @@ export function BateriaPorDentro({ b }: { b: Bateria }) {
       {g || dura !== null ? (
         <section className="guardada" aria-label="Lo que queda">
           {g ? <span><b><Va x={g}>{energia(g.n).valor}<i>kWh</i></Va></b><small>{c ? `guardados, de ${di(energia(c.n))}` : 'guardados'}</small></span> : null}
-          {dura !== null ? <span><b>≈ {masOMenos(dura)}</b><small>con los {di(vatios(b.gasta!.n))} de la casa</small></span> : null}
+          {dura !== null ? <span><b>≈ {masOMenos(dura)}</b><small>con los {di(vatios(b.gasta!.n))} de la casa, hasta el {b.reserva!.soc}%</small></span> : null}
         </section>
       ) : null}
       <Regla b={b} />

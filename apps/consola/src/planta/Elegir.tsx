@@ -2,7 +2,8 @@ import { EDIFICIOS } from '@/escena/catalogo'
 import { useState } from 'react'
 import { REAL, type Lugares } from '../datos'
 import { Equipo, estadoDe, huecosDe, modulosDe, piezaDe, vistaDe, type Manifiesto } from '../equipos/Equipo'
-import { DeVerdad, Hoja, Simulada } from '../ui/piezas'
+import { Hoja } from '../ui/Hoja'
+import { DeVerdad, Simulada } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 
 type Combinacion = Lugares['lugares'][number]['combinaciones'][number]
