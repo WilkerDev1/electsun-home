@@ -2,17 +2,17 @@ import type { Perfil } from '@electsun/contratos'
 import { type Consulta, Maestro, type OpcionesMaestro, type Rango, type Transporte } from '@electsun/modbus'
 import { Aviso } from './consola.ts'
 
-export interface Vedado { funcion: number; desde: number; hasta: number; que: string; perfil?: string }
+export interface Vedado { funcion: number; desde: number; hasta: number; que: string; familia?: string }
 /**
  * Lo que no se pregunta nunca, ni a mano: en los Senergy (WeCo XTS) aquí están la clave del Wi-Fi en texto claro y la red del módulo.
- * Desde 0x3100 solo cuenta para el XTS: ahí mismo tiene un Megarevo sus datos de siempre.
+ * Desde 0x3100 solo cuenta para esa familia: ahí mismo tiene un Megarevo sus datos de siempre.
  */
 export const VEDADOS: readonly Vedado[] = [
   { funcion: 3, desde: 0x3060, hasta: 0x307f, que: 'el nombre y la clave del Wi-Fi' },
   { funcion: 3, desde: 0x30c0, hasta: 0x30ff, que: 'la red del módulo Wi-Fi' },
-  { funcion: 3, desde: 0x3100, hasta: 0x310f, que: 'la red del módulo Wi-Fi', perfil: 'weco-xts' },
+  { funcion: 3, desde: 0x3100, hasta: 0x310f, que: 'la red del módulo Wi-Fi', familia: 'senergy' },
 ]
-const deEste = (perfil: Perfil | null, mas: readonly Vedado[]) => [...VEDADOS, ...mas].filter((x) => !x.perfil || x.perfil === perfil?.id)
+const deEste = (perfil: Perfil | null, mas: readonly Vedado[]) => [...VEDADOS, ...mas].filter((x) => !x.familia || x.familia === (perfil?.hereda ?? perfil?.id))
 
 export const vedado = (funcion: number, direccion: number, cantidad: number, perfil: Perfil | null, mas: readonly Vedado[] = []): Vedado | undefined =>
   deEste(perfil, mas).find((x) => x.funcion === funcion && direccion <= x.hasta && direccion + cantidad > x.desde)

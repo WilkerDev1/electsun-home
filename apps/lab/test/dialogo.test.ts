@@ -73,7 +73,8 @@ it('lo reconoce solo por lo que repite: el modelo y la serie quizá solo pasen a
   for (const [i, desde] of [0x1000, 0x1300, 0x2000].entries()) { d.oir(pregunta(desde, 64), i * 100); d.oir(respuesta(Array.from({ length: 64 }, (_, k) => mapa[desde + k] ?? 0)), i * 100 + 50) }
   const o = d.registros()!
   const m = new Maestro(await abridorVolcado({ ...o, dialecto: 'rtu' })(AJUSTES))
-  expect((await reconocer(m, { ajustes: AJUSTES, id: 1, dialecto: 'rtu' }, cargarPerfiles())).perfil?.id).toBe('weco-xts')
+  // Nadie ha dicho su nombre: se sabe la familia y no cuál es.
+  expect((await reconocer(m, { ajustes: AJUSTES, id: 1, dialecto: 'rtu' }, cargarPerfiles())).perfil?.id).toBe('senergy')
 })
 
 describe('la orden escuchar', () => {

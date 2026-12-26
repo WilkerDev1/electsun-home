@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
 import type { FaseLink, MsgEstado, MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
 import { adaptadores, bluetoothDe, type Direccion, esDeRed, type Grabador, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
+import { type Modelo, presentar } from '@electsun/perfiles'
 import type { AjustesBluetooth, InversorBluetooth } from './bluetooth.ts'
 import { Cola } from './cola.ts'
 import { Enlace } from './enlace.ts'
@@ -204,12 +205,17 @@ export class Agente {
       v: 1, ts: new Date().toISOString(), origen: this.#o.origen, link: this.#o.identidad.linkId, version: VERSION,
       fase: this.#fase, desde: this.#desde, dice: this.#dice,
       adaptador: this.#ruta ? { ruta: this.#ruta, chip: adaptadores().find((a) => a.ruta === this.#ruta)?.chip ?? null } : null,
-      equipo: this.#equipo, busqueda: this.#busqueda,
+      equipo: this.#equipo, ...this.#modelo(), busqueda: this.#busqueda,
       ritmoS: this.#cadaS, servidor: { conectado: this.#servidor.conectado, enCola: this.#cola.largo },
       vueltas: { ...this.#vueltas }, ultima: this.#ultima, valores: this.#valores,
       avisos: [...this.#activos.values()].map(({ registro: _, ...a }) => a),
       enlace: this.#enlace.vista(), ...(this.#maquina && { maquina: this.#maquina }),
     }
+  }
+  /** Cuál de su familia es. `null`: no consta, y no se dice ninguno. */
+  #modelo(): Pick<Vista, 'modelo'> {
+    const m = this.#inversor?.modelo ?? (this.#porBluetooth?.equipo ? this.#porBluetooth.modelo : null)
+    return m?.deFamilia ? { modelo: { exacto: m.modelo, texto: presentar(m, this.#equipo?.modelo) } } : {}
   }
   /** Con el que se está leyendo, para descifrar las tramas. */
   get perfil() { return this.#inversor?.perfil ?? (this.#porBluetooth?.equipo ? this.#porBluetooth.perfil : null) }
@@ -367,7 +373,7 @@ export class Agente {
     }
   }
   async #buena(v: Vuelta, ms: number, inversor: InversorBluetooth, nuevo: boolean) {
-    if (nuevo) this.#presentar(inversor.equipo!)
+    if (nuevo) this.#presentar(inversor.equipo!, inversor.modelo)
     this.#respondio = this.#contesta = true
     this.#anotar(v, ms)
     this.#pasar('leyendo')
@@ -445,9 +451,9 @@ export class Agente {
     }
     return 0
   }
-  #presentar(e: Inversor['equipo']) {
+  #presentar(e: Inversor['equipo'], m: Modelo) {
     this.#equipo = { ...e, serie: e.serie && `…${e.serie.slice(-4)}`, visto: new Date().toISOString() }
-    this.#di(`Reconocido: ${e.marca} (${e.perfil})`)
+    this.#di(`Reconocido: ${presentar(m, e.modelo)} (${e.perfil})`)
     this.#anunciarEquipo()
   }
 
@@ -494,7 +500,7 @@ export class Agente {
     this.#perfil = this.#inversor.perfil
     this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil })
     this.#contesta = true
-    this.#di(e.perfil ? `Reconocido: ${e.marca} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
+    this.#di(this.#inversor.modelo ? `Reconocido: ${presentar(this.#inversor.modelo, e.modelo)} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
     this.#anunciarEquipo()
     this.#pasar(e.perfil ? 'leyendo' : 'desconocido')
     if (e.perfil) return true

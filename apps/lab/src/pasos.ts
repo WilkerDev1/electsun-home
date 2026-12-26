@@ -46,3 +46,5 @@ export const PRIMER_CONTACTO: Record<string, { sonda: Paso; identidad: Paso[]; d
     ],
   },
 }
+// Los demás de su familia contestan en las mismas direcciones: se les pregunta lo mismo.
+PRIMER_CONTACTO.senergy = PRIMER_CONTACTO['weco-xts']!

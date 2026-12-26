@@ -28,6 +28,8 @@ export interface Vista {
    * La serie, solo con sus cuatro últimas cifras.
    */
   equipo: (EquipoLeido & { visto: string }) | null
+  /** Solo en familias que comparten mapa: el modelo exacto, o `null` si no consta, y cómo contarlo («WeCo, modelo sin confirmar»). */
+  modelo?: { exacto: string | null; texto: string }
   /** Mientras busca: lo que va a probar, por orden, y por cuál va (`lista[van]`). `id` null: la trama de Luxpower, que no necesita dirección. */
   busqueda?: { van: number; lista: { baudios: number; id: number | null }[] } | null
   ritmoS: number

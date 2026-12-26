@@ -1,10 +1,11 @@
 import type { Perfil } from '@electsun/contratos'
 import { type Consulta, ErrorModbus, type Grabador, LectorPerfil, Maestro, type TramaVista, type Transporte, type Vuelta } from '@electsun/modbus'
 import { conBluetooth, ErrorBluetooth } from '@electsun/modbus/bluetooth'
+import { deModelo, type Modelo } from '@electsun/perfiles'
 import type { EquipoLeido } from './inversor.ts'
 
-/** Los únicos que se sabe que hablan por su Bluetooth, y solo por donde se ha visto. */
-const PERFIL = 'weco-xts'
+/** La única familia que se sabe que habla por su Bluetooth, y solo por donde se ha visto. Cuál es de ella, lo dice él al conectar. */
+const FAMILIA = 'senergy'
 const MODO = 'config.modoTrabajo'
 /** Lo que se espera cada respuesta. En el equipo real tarda menos de una décima. */
 const ESPERA_MS = 3000
@@ -71,9 +72,9 @@ export function claseDe(e: unknown): 'calla' | 'corte' | 'sin enlace' {
  * medias) o seguido (`seguir`: una conexión y muchas vueltas). Quién es se pregunta una vez. Después basta el nombre, que acaba como su serie.
  */
 export class InversorBluetooth {
-  readonly perfil: Perfil
-  /** El modo de trabajo se lee cada minuto y él solo, que es como ha contestado el equipo real; los demás ajustes, no. */
-  readonly #seguido: Perfil
+  readonly #perfiles: readonly Perfil[]
+  /** Hasta que dice quién es, la base de su familia. */
+  modelo: Modelo
   equipo: EquipoLeido | null = null
   readonly #o: AjustesBluetooth
   #nombre: string | undefined
@@ -83,20 +84,27 @@ export class InversorBluetooth {
   esperaMs = 0
 
   constructor(perfiles: readonly Perfil[], o: AjustesBluetooth) {
-    const p = perfiles.find((x) => x.id === PERFIL)
-    if (!p) throw new Error(`Falta el perfil ${PERFIL}`)
-    this.perfil = p
-    this.#seguido = {
-      ...p, bloques: p.bloques.filter((b) => !p.registros.some((r) => r.clave === MODO && r.direccion >= b.direccion && r.direccion < b.direccion + b.cantidad)),
-      registros: p.registros.map((r) => (r.clave === MODO ? { ...r, ritmo: 'lenta' } : r)),
-    }
+    const base = perfiles.find((x) => x.id === FAMILIA)
+    if (!base) throw new Error(`Falta el perfil ${FAMILIA}`)
+    this.#perfiles = perfiles
+    this.modelo = { perfil: base, modelo: null, deFamilia: true }
     this.#o = o
     this.#nombre = o.nombre
   }
 
+  get perfil() { return this.modelo.perfil }
+  /** El modo de trabajo se lee cada minuto y él solo, que es como ha contestado el equipo real; los demás ajustes, no. */
+  get #seguido(): Perfil {
+    const p = this.perfil
+    return {
+      ...p, bloques: p.bloques.filter((b) => !p.registros.some((r) => r.clave === MODO && r.direccion >= b.direccion && r.direccion < b.direccion + b.cantidad)),
+      registros: p.registros.map((r) => (r.clave === MODO ? { ...r, ritmo: 'lenta' } : r)),
+    }
+  }
+
   ronda(senal: AbortSignal, o: Mirar = {}): Promise<Ronda> {
     const alMedir = (ms: number, espera: number) => { this.esperaMs = espera; this.conectado.push(ms); if (this.conectado.length > 60) this.conectado.shift() }
-    return this.#hablar(this.perfil, senal, { ...o, alMedir }, (t) => new Maestro(t, { reintentos: 0 }), async (lector, m) => {
+    return this.#hablar(() => this.perfil, senal, { ...o, alMedir }, (t) => new Maestro(t, { reintentos: 0 }), async (lector, m) => {
       const t0 = Date.now()
       // Los totales van en los mismos bloques que lo demás: leerlos no cuesta ninguna pregunta.
       const vuelta = await lector.leer('rapida', 'lenta')
@@ -106,7 +114,7 @@ export class InversorBluetooth {
 
   /** Conecta una vez y da vueltas hasta que `tras` diga que no, se caiga el enlace o se pare. Al salir ya está suelto. */
   seguir(senal: AbortSignal, o: Seguir): Promise<void> {
-    return this.#hablar(this.#seguido, senal, o, (t) => new MaestroPrudente(t, { reintentos: 0 }), async (lector, m, t) => {
+    return this.#hablar(() => this.#seguido, senal, o, (t) => new MaestroPrudente(t, { reintentos: 0 }), async (lector, m, t) => {
       m.pausaMs = o.aireMs
       const corte = new AbortController(), quitar = t.alCerrar(() => corte.abort())
       let lenta = -Infinity, ajenas = 0
@@ -126,7 +134,7 @@ export class InversorBluetooth {
     })
   }
 
-  #hablar<M extends Maestro, T>(perfil: Perfil, senal: AbortSignal, o: Mirar & { alMedir?: (ms: number, espera: number) => void }, maestro: (t: Transporte) => M, usar: (l: LectorPerfil, m: M, t: Transporte) => Promise<T>): Promise<T> {
+  #hablar<M extends Maestro, T>(perfil: () => Perfil, senal: AbortSignal, o: Mirar & { alMedir?: (ms: number, espera: number) => void }, maestro: (t: Transporte) => M, usar: (l: LectorPerfil, m: M, t: Transporte) => Promise<T>): Promise<T> {
     const { esperaMs = ESPERA_MS, ...ajustes } = this.#o
     let conSerie = false
     return conBluetooth({
@@ -135,16 +143,19 @@ export class InversorBluetooth {
       // Las tramas que llevan la serie no se enseñan.
       mirar: (t) => { o.contar?.(t, !conSerie); if (!conSerie) o.mirar?.(t) },
     }, async (t, nombre) => {
-      const m = maestro(t), lector = new LectorPerfil(m, perfil, this.perfil.comunicacion.ids[0]!)
+      const m = maestro(t), lector = () => new LectorPerfil(m, perfil(), this.perfil.comunicacion.ids[0]!)
       m.esperaMs = esperaMs
       if (!this.equipo) {
         conSerie = true
-        const { valores: v, huboRespuesta } = await lector.leer('unica')
+        const { valores: v, huboRespuesta } = await lector().leer('unica')
         conSerie = false
         const serie = v['identidad.serie'], modelo = v['identidad.modelo']
         if (huboRespuesta) {
           if (typeof serie !== 'string' || !serie.endsWith(nombre.slice(-6))) throw new ErrorBluetooth('La serie no es la que anuncia', 'servicios')
           const firmware = Object.keys(v).filter((k) => k.startsWith('identidad.firmware')).sort().map((k) => v[k]).join(' ')
+          // Los de solo red comparten el Bluetooth y no el mapa: darían una batería al 0 %.
+          if (v['crudo.inversor.tipo'] === 'De solo red') throw new ErrorBluetooth('Es de solo red: no hay mapa para él', 'servicios')
+          this.modelo = deModelo(this.#perfiles, this.perfil, v)
           this.equipo = {
             perfil: this.perfil.id, perfilVersion: this.perfil.version, marca: this.perfil.marca, modelo: typeof modelo === 'string' ? modelo : null,
             serie: null, firmware: firmware || null, puerto: null, candidatos: [],
@@ -152,7 +163,7 @@ export class InversorBluetooth {
           this.#nombre = nombre
         }
       }
-      return usar(lector, m, t)
+      return usar(lector(), m, t)
     })
   }
 }

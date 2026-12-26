@@ -271,7 +271,8 @@ EG4 8kEXP y Vestwoods SK-8LNA-A también son de esa familia.
 
 - **XT 12/14/16K:** se parece al Megarevo R12-R16KLNA-P6 (4 MPPT, ~260-280 A), pero las cifras no coinciden del todo. **Sin confirmar.**
 - **XTS 8/10/12K:** otra plataforma, **de Senergy**, con otro mapa. Todo en [weco-xts.md](weco-xts.md): lo de esta sección no le vale.
-- **XTE** (europeo): sin mapa confirmado.
+- **XTE, ESY y H-ESY:** la misma lista de fallas que el XT, así que probablemente de la misma casa. Sin mapa confirmado.
+- **XTR, ESX y STK** son de Senergy: ver [weco-xts.md](weco-xts.md), apartado 6.
 
 ### 3.2 Puerto físico (lo más incierto)
 

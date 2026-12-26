@@ -1,29 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { ESTADOS_INVERSOR, metricaDe } from '@electsun/contratos'
 import { describe, expect, it } from 'vitest'
-import { cargarPerfiles } from '../src/index.ts'
+import { cargarPerfiles, deModelo, heredar, presentar } from '../src/index.ts'
 
 const perfiles = cargarPerfiles()
 it('están las marcas que pide el proyecto', () => {
-  expect(perfiles.map((p) => p.id)).toEqual(expect.arrayContaining(['deye', 'huawei-sun2000', 'luxpower-lxp', 'luxpower-sna', 'solis-s6-gr1p', 'weco-xt', 'weco-xts']))
+  expect(perfiles.map((p) => p.id)).toEqual(expect.arrayContaining(['deye', 'huawei-sun2000', 'luxpower-lxp', 'luxpower-sna', 'senergy', 'solis-s6-gr1p', 'weco-xt', 'weco-xts']))
 })
 
 describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
-  it('no presume de haberse probado con un equipo real: solo lo que está en su bitácora', () => {
+  it('no presume de haberse probado con un equipo real: eso solo se dice de un modelo', () => {
     expect(p.estado).toBe('documentado')
-    const reales = p.registros.filter((r) => r.confianza === 'equipo_real')
-    expect(reales.map((r) => r.clave).sort()).toEqual(p.id !== 'weco-xts' ? [] : [
-      'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
-      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.energia.hoy.autoconsumo',
-      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autosuficiencia',
-      'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia',
-      'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv',
-      'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.respaldo.1.corriente',
-      'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension', 'energia.hoy.cargaBateria',
-      'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal', 'identidad.firmware.secundario',
-      'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal', 'pv.1.corriente', 'pv.1.potencia',
-      'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia', 'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
-    ])
+    expect(p.registros.filter((r) => r.confianza === 'equipo_real')).toEqual([])
     // Lo que falta por comprobar no se cuela, y el consumo del día no lo da el equipo: lo calcula la API y lo dice.
     if (p.id === 'weco-xts') {
       for (const k of ['bateria.potencia', 'bateria.corriente', 'energia.hoy.descargaBateria']) expect(p.registros.find((r) => r.clave === k)!.notas).toMatch(/solo se ha visto a 0/)
@@ -33,12 +21,13 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
     if (p.id === 'weco-xts') {
       expect(p.registros.filter((r) => r.direccion === 0x1037).map((r) => r.clave)).toEqual(['crudo.inversor.calle.potencia'])
       expect(p.registros.some((r) => r.clave === 'inversor.potencia')).toBe(false)
-      const d = p.derivados.find((x) => x.clave === 'inversor.potencia')!
+      const suma = (k: string) => { const d = p.derivados.find((x) => x.clave === k)!; return [d.ceroSinMedir, d.terminos.map((t) => [p.registros.find((r) => r.clave === t.clave)!.direccion, t.factor])] }
       // Paneles, inversor, casa y calle se preguntan seguidos.
       expect(p.bloques.slice(0, 5).map((b) => b.direccion)).toEqual([0x1001, 0x1037, 0x1350, 0x1300, 0x2000])
-      expect([d.ceroSinMedir, d.terminos.map((t) => [p.registros.find((r) => r.clave === t.clave)!.direccion, t.factor])]).toEqual([true, [[0x1037, 1], [0x1353, 1], [0x1359, 1]]])
+      expect(suma('inversor.potencia')).toEqual([true, [[0x1037, 1], [0x1353, 1], [0x1359, 1]]])
+      // Del lado de la calle también hay dos líneas: contar solo la primera dejaba fuera media casa.
+      expect(suma('carga.potencia')).toEqual([true, [[0x130a, 1], [0x130c, 1], [0x1353, 1], [0x1359, 1]]])
     }
-    for (const r of reales) expect(r.fuentes[0]).toMatch(/^docs\/investigacion\/.*bitacora\.md$/)
   })
   it('«byte» solo acompaña a los tipos que lo usan', () => {
     for (const r of p.registros) {
@@ -74,7 +63,7 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
 /** Cada aviso documentado, venga de un bit o de un código, con su texto y lo que el perfil declara de él. */
 const avisos = (p: (typeof perfiles)[number]) => p.registros.filter((r) => /^(alarma|falla)\./.test(r.clave)).flatMap((r) => [
   ...Object.values(r.bits ?? {}),
-  ...Object.entries(r.porCodigo ?? {}).map(([codigo, s]) => ({ codigo, texto: r.enums![codigo]!, ...s })),
+  ...Object.entries(r.porCodigo ?? {}).map(([codigo, s]) => ({ codigo, texto: r.enums![codigo]!, gravedad: null, ...s })),
 ])
 
 describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (id, p) => {
@@ -97,16 +86,16 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
   it('lo que cambia al instante se lee en cada vuelta: nada de corrientes que aparecen y desaparecen', () => {
     const lentas = p.registros.filter((r) => r.ritmo === 'lenta' && metricaDe(r.clave)).map((r) => r.clave)
     // La frecuencia del XTS cuesta una pregunta para ella sola, y por su Bluetooth se cuentan.
-    expect(lentas.filter((k) => !/^energia\.|temperatura$|horas$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual(id === 'weco-xts' ? ['red.frecuencia'] : [])
+    expect(lentas.filter((k) => !/^energia\.|temperatura$|horas$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual((p.hereda ?? id) === 'senergy' ? ['red.frecuencia'] : [])
   })
   it('ninguna lectura toca la clave del Wi-Fi ni la red del módulo de Senergy', () => {
-    if (id !== 'weco-xts') return
+    if ((p.hereda ?? id) !== 'senergy') return
     const lecturas = [...p.registros.map((r) => [r.direccion, r.palabras]), ...p.bloques.map((b) => [b.direccion, b.cantidad]), ...p.identificacion.pruebas.map((x) => [x.direccion, x.cantidad])] as [number, number][]
     for (const [d, n] of lecturas) expect([d, d + n - 1 < 0x3060 || d > 0x310f]).toEqual([d, true])
     expect(p.comunicacion.funciones).toEqual([3])
   })
-  it('fallas del XTS: el código del manual en su bit, y lo que no coincide entre documentos se queda sin nombre', () => {
-    if (id !== 'weco-xts') return
+  it('fallas de Senergy: el código del manual en su bit, y lo que no coincide entre documentos se queda sin nombre', () => {
+    if ((p.hereda ?? id) !== 'senergy') return
     const donde = Object.fromEntries(p.registros.filter((r) => r.bits).flatMap((r) => Object.entries(r.bits!).map(([b, a]) => [a.codigo, [r.direccion, Number(b)]])))
     expect(donde).toMatchObject({ A2: [0x101f, 2], B1: [0x101f, 6], C5: [0x101e, 3], CD: [0x101e, 12], CJ: [0x1020, 6], D1: [0x2013, 0], D8: [0x2013, 8], DC: [0x2013, 14] })
     expect(Object.keys(donde)).toHaveLength(avisos(p).length)
@@ -115,11 +104,11 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     // Con poco sol salen cada día: informan, no son una avería.
     const bits = p.registros.flatMap((r) => Object.values(r.bits ?? {}))
     for (const c of ['B4', 'B5']) expect(bits.find((a) => a.codigo === c)!.gravedad).toBe('info')
-    // Nadie las ha visto encendidas en un XTS.
+    // Nadie las ha visto encendidas.
     for (const r of p.registros.filter((x) => x.bits)) expect([r.confianza, r.notas]).toEqual(['varias', expect.stringMatching(/ninguno se ha visto encendido/)])
   })
   it('en los Senergy una entrada sin tensión no cuenta, y lo de la batería por dentro no va en la vuelta rápida', () => {
-    if (id !== 'weco-xts') return
+    if ((p.hereda ?? id) !== 'senergy') return
     expect([1, 2, 3].map((i) => p.registros.find((r) => r.clave === `pv.${i}.potencia`)!.soloCon)).toEqual([1, 2, 3].map((i) => `pv.${i}.tension`))
     expect(p.registros.filter((r) => r.direccion >= 0x2017 && r.direccion <= 0x2035 && r.ritmo !== 'lenta').map((r) => r.clave)).toEqual([])
     // Lo que sale por BACKUP no es el consumo de la casa: en total le falta un cuarto.
@@ -131,7 +120,8 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     expect(ajustes.length).toBeGreaterThan(70)
     expect(ajustes.filter((r) => r.ritmo !== 'profunda' || r.direccion < 0x2100 || r.direccion > 0x217f)).toEqual([])
     // Probados solo los cuatro que dan lo que dice la ficha del XTS-8K, y el modo, que se ve en Noor.
-    expect(ajustes.filter((r) => r.confianza === 'equipo_real').map((r) => r.direccion).sort()).toEqual([0x2100, 0x2118, 0x211a, 0x2120, 0x2121])
+    const ocho = deModelo(perfiles, p, { 'identidad.modelo': 'XTS-8K' }).perfil
+    expect(ocho.registros.filter((r) => r.clave.startsWith('config.') && r.confianza === 'equipo_real').map((r) => r.direccion).sort()).toEqual([0x2100, 0x2118, 0x211a, 0x2120, 0x2121])
     // Lo que el BMS dice en bruto no enciende avisos: nadie ha visto uno.
     for (const k of ['crudo.bateria.estadoBms', 'crudo.bateria.avisosBms', 'crudo.bateria.permisos']) { const r = p.registros.find((x) => x.clave === k)!; expect([k, r.bits, r.confianza]).toEqual([k, undefined, 'dudosa']) }
     // Dos medidas de la misma batería: la que manda sigue siendo la documentada hasta verla trabajar.
@@ -152,7 +142,8 @@ describe('catálogo', () => {
 
   it('todo enlace existe y es un inversor', () => {
     for (const e of enlazados) expect(catalogo.find((c) => c.id === e.id)?.type, e.id).toBe('inverter')
-    expect(perfiles.filter((p) => !p.catalogo.length).map((p) => p.id)).toEqual([])
+    // La base de una familia no es ningún equipo: es lo que comparten.
+    expect(perfiles.filter((p) => !p.catalogo.length).map((p) => p.id)).toEqual(['senergy'])
   })
   it('todo inversor del catálogo con perfil está enlazado', () => {
     const marcas = ['Deye', 'Huawei', 'LuxpowerTek', 'Ion Energy', 'Solis', 'WeCo']
@@ -162,5 +153,71 @@ describe('catálogo', () => {
   })
   it('los tipos citados son de los que el perfil sabe leer', () => {
     for (const e of enlazados) if (e.tipo) expect(Object.values(e.perfil.registros.find((r) => r.clave === 'identidad.tipoEquipo')?.enums ?? {}), e.id).toContain(e.tipo)
+  })
+})
+
+describe('una familia y sus modelos', () => {
+  const xts = perfiles.find((p) => p.id === 'weco-xts')!, base = perfiles.find((p) => p.id === 'senergy')!
+  const vistas = (p: (typeof perfiles)[number]) => p.registros.filter((r) => r.confianza === 'equipo_real')
+  const OCHO = { 'identidad.modelo': 'XTS-8K', 'identidad.potenciaNominal': 8000, 'identidad.fases': 2, 'identidad.mppt': 3 }
+  const de = (l: Record<string, string | number>, desde = base) => { const m = deModelo(perfiles, desde, l); return [m.perfil.id, m.modelo, m.perfil.catalogo.map((c) => c.id), vistas(m.perfil).length > 0, presentar(m, l['identidad.modelo'])] }
+
+  it('solo el XTS-8K tiene registros vistos en un equipo real, los de su bitácora', () => {
+    const { perfil } = deModelo(perfiles, base, OCHO)
+    expect(vistas(perfil).map((r) => r.clave).sort()).toEqual([
+      'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
+      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.energia.hoy.autoconsumo',
+      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autosuficiencia',
+      'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia',
+      'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv',
+      'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.respaldo.1.corriente',
+      'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension', 'energia.hoy.cargaBateria',
+      'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal', 'identidad.firmware.secundario',
+      'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal', 'pv.1.corriente', 'pv.1.potencia',
+      'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia', 'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
+    ])
+    for (const r of vistas(perfil)) expect(r.fuentes[0]).toMatch(/^docs\/investigacion\/.*bitacora\.md$/)
+    // Es el mismo mapa: lo único que cambia es de cuánto se fía uno.
+    const sin = (p: typeof perfil) => p.registros.map(({ confianza: _, fuentes: _f, ...r }) => r)
+    expect([sin(perfil), perfil.bloques, perfil.derivados]).toEqual([sin(xts), xts.bloques, xts.derivados])
+  })
+  it('elige el modelo por lo que dice de sí mismo', () => {
+    expect(de(OCHO)).toEqual(['weco-xts', 'XTS-8K', ['eq-inv-weco-xts-8k'], true, 'WeCo XTS-8K'])
+    expect(de(OCHO, xts)).toEqual(de(OCHO))
+    // Los otros tamaños no heredan la confianza.
+    expect(de({ ...OCHO, 'identidad.modelo': 'XTS-10K', 'identidad.potenciaNominal': 10000 })).toEqual(['weco-xts', 'XTS-10K', ['eq-inv-weco-xts-10k'], false, 'WeCo XTS-10K'])
+    // Con el nombre escrito de otra forma basta la potencia; sin potencia, el nombre.
+    expect(de({ 'identidad.modelo': 'XTS 12KW LA', 'identidad.potenciaNominal': 12000 })[1]).toBe('XTS-12K')
+    expect(de({ 'identidad.modelo': 'XTS-12K' })[1]).toBe('XTS-12K')
+  })
+  it.each([
+    ['un tamaño que no conozco', { ...OCHO, 'identidad.modelo': 'XTS-15K', 'identidad.potenciaNominal': 15000 }, 'weco-xts', 'WeCo, modelo sin confirmar (dice «XTS-15K»)'],
+    ['el nombre dice una cosa y la potencia otra', { ...OCHO, 'identidad.modelo': 'XTS-10K' }, 'weco-xts', 'WeCo, modelo sin confirmar (dice «XTS-10K»)'],
+    ['es trifásico', { ...OCHO, 'identidad.fases': 3 }, 'weco-xts', 'WeCo, modelo sin confirmar (dice «XTS-8K»)'],
+    ['solo dice la serie de modelos', { 'identidad.modelo': 'XTS' }, 'weco-xts', 'WeCo, modelo sin confirmar (dice «XTS»)'],
+    ['un gemelo de otra marca, aunque tenga la misma potencia', { ...OCHO, 'identidad.modelo': 'SE 8KHB' }, 'senergy', 'familia Senergy, modelo sin confirmar (dice «SE 8KHB»)'],
+    ['no dice su nombre', { 'identidad.potenciaNominal': 8000 }, 'senergy', 'familia Senergy, modelo sin confirmar'],
+    ['no dice nada', {}, 'senergy', 'familia Senergy, modelo sin confirmar'],
+  ] as [string, Record<string, string | number>, string, string][])('si no consta, no se inventa ni se da nada por visto: %s', (_, l, id, texto) => {
+    const m = deModelo(perfiles, base, l)
+    expect([m.perfil.id, m.modelo, vistas(m.perfil), presentar(m, l['identidad.modelo'])]).toEqual([id, null, [], texto])
+  })
+  it('los que no son de una familia se quedan como estaban', () => {
+    for (const p of perfiles.filter((x) => (x.hereda ?? x.id) !== 'senergy')) expect([deModelo(perfiles, p, OCHO), presentar(deModelo(perfiles, p, OCHO))]).toEqual([{ perfil: p, modelo: null, deFamilia: false }, p.marca])
+  })
+  it('el archivo del modelo solo dice lo suyo: ni repite registros ni se atribuye nada visto', () => {
+    const crudo = (id: string) => JSON.parse(readFileSync(new URL(`../perfiles/${id}.json`, import.meta.url), 'utf8')) as { registros: object[]; bloques?: unknown; derivados?: unknown }
+    for (const p of perfiles) expect([p.id, JSON.stringify(crudo(p.id)).includes('equipo_real')]).toEqual([p.id, false])
+    expect([crudo('weco-xts').bloques, crudo('weco-xts').derivados]).toEqual([undefined, undefined])
+    for (const r of crudo('weco-xts').registros) expect(Object.keys(r)).toEqual(['clave', 'notas'])
+  })
+  it('la tercera fase es de la familia y no del XTS: sale de los registros, de las sumas y de las preguntas', () => {
+    const tres = (p: typeof base) => p.registros.filter((r) => /\.3\./.test(r.clave) && !/^(pv|config)\./.test(r.clave)).length
+    const fases = (p: typeof base, k: string) => p.derivados.find((d) => d.clave === k)!.terminos.length
+    expect([tres(base), fases(base, 'red.potencia'), fases(base, 'carga.potencia'), base.bloques.some((b) => b.direccion === 0x135b)]).toEqual([6, 3, 6, true])
+    expect([tres(xts), fases(xts, 'red.potencia'), fases(xts, 'carga.potencia'), xts.bloques.some((b) => b.direccion === 0x135b)]).toEqual([0, 2, 4, false])
+  })
+  it('heredar algo que no existe se nota al cargar', () => {
+    expect(() => heredar({ registros: [] }, { sin: ['pv.9.potencia'] })).toThrow(/quita pv\.9\.potencia/)
   })
 })

@@ -1,9 +1,9 @@
 /** Lo que falta por anotar, lo que se puede decir sin monitoreo, y que todo encaje con los contratos y los perfiles. */
 import { Api, claveValida } from '@electsun/contratos'
 import { CATALOGO } from '@electsun/catalogo'
-import { readdirSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { cargarPerfiles } from '@electsun/perfiles'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ahora, dato, deberian, faltas, gasto, limites, MANUALES, PORQUES, SUPUESTOS } from '../src/index.ts'
 import { cable, cadena, casa, con, corto, DEYE, equipos, LXP, servicio, TARDE } from './ayuda.ts'
@@ -89,10 +89,7 @@ describe('encaja con lo que ya hay', () => {
     expect(Object.keys(MANUALES).filter((x) => !ids.has(x))).toEqual([])
   })
   it('los perfiles que dan las fases usan las claves que aquí se leen', () => {
-    const dir = join(dirname(createRequire(import.meta.url).resolve('@electsun/perfiles')), '../perfiles'), claves = readdirSync(dir).filter((f) => f.endsWith('.json')).flatMap((f) => {
-      const p = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { registros: { clave?: string }[]; catalogo?: string[] }
-      return p.registros.map((r) => r.clave ?? '').filter((k) => /^crudo\.(red|carga|respaldo)\.\d\.(potencia|corriente)$/.test(k)).map((k) => `${f}: ${k}`)
-    })
+    const claves = cargarPerfiles().flatMap((p) => p.registros.map((r) => r.clave).filter((k) => /^crudo\.(red|carga|respaldo)\.\d\.(potencia|corriente)$/.test(k)).map((k) => `${p.id}.json: ${k}`))
     expect(claves).toEqual(expect.arrayContaining(['weco-xt.json: crudo.red.1.potencia', 'weco-xt.json: crudo.carga.1.potencia', 'weco-xts.json: crudo.red.1.potencia', 'weco-xts.json: crudo.respaldo.1.potencia', 'weco-xts.json: crudo.red.1.corriente']))
   })
 })

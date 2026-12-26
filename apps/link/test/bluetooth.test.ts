@@ -21,7 +21,8 @@ import { cargarIdentidad } from '../src/identidad.ts'
 const NINGUNO = process.env.DBUS_SYSTEM_BUS_ADDRESS = 'unix:path=/dev/null/ninguno'
 const NODE = fileURLToPath(new URL('../node_modules/.bin/node', import.meta.url)), LINK = fileURLToPath(new URL('../src/index.ts', import.meta.url))
 const ESQUEMAS = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
-const perfiles = cargarPerfiles().filter((p) => p.id === 'weco-xts').map((p) => ({ ...p, comunicacion: { ...p.comunicacion, pausaMs: 5 } }))
+const perfiles = cargarPerfiles().filter((p) => p.id === 'weco-xts' || p.id === 'senergy').map((p) => ({ ...p, comunicacion: { ...p.comunicacion, pausaMs: 5 } }))
+const XTS = perfiles.find((p) => p.id === 'weco-xts')!
 /** El inversor inventado: su nombre acaba como su serie, igual que el de verdad. */
 const NOMBRE = 'BLE000001', SERIE = 'WX00000000000001'
 const hasta = (f: () => unknown, ms = 15_000) => vi.waitFor(() => { if (!f()) throw new Error('aún no') }, { timeout: ms, interval: 20 })
@@ -51,7 +52,7 @@ describe('Link por Bluetooth', () => {
     expect([raras, quedan]).toEqual([[], bz.ajeno ? 1 : 0])
   })
   async function arrancar(aparato: Partial<AparatoFalso> = {}, esclavo: Partial<OpcionesEsclavo> = {}, extra: Partial<OpcionesAgente> = {}) {
-    e = new Esclavo({ registros: imitar(perfiles[0]!), funciones: [3], huecos: 'cero', ...esclavo })
+    e = new Esclavo({ registros: imitar(XTS), funciones: [3], huecos: 'cero', ...esclavo })
     bz = await BluezFalso.montar([{ nombre: 'WN00000000', rssi: -40, servicios: REAL }, { nombre: NOMBRE, rssi: -61, servicios: REAL, inversor: e, ...aparato }])
     process.env.DBUS_SYSTEM_BUS_ADDRESS = bz.direccion
     agente = new Agente({
@@ -70,14 +71,16 @@ describe('Link por Bluetooth', () => {
     await hasta(() => de('telemetria').length >= 3)
     expect(de('telemetria')[0]).toMatchObject({ fallidas: [], valores: { 'carga.potencia': 460, 'inversor.potencia': 460, 'bateria.soc': 78, 'red.potencia': 60, 'energia.hoy.pv': 7.4, 'inversor.estado': 'en_red' } })
     expect(de('equipo')[0]).toMatchObject({ perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS-8K', serie: null, puerto: null })
-    // 4 de identidad y 10 de datos la primera vez; después, solo las 10.
-    expect([primera, (e.peticiones.length - primera) / (veces('Connect') - 1)]).toEqual([14, 10])
+    // 5 de identidad y 10 de datos la primera vez; después, solo las 10.
+    expect([primera, (e.peticiones.length - primera) / (veces('Connect') - 1)]).toEqual([15, 10])
     expect(e.peticiones.every((p) => p.funcion === 3 && p.cantidad <= 40)).toBe(true)
     // Entre una vuelta y la siguiente el inversor queda libre, y pasan los segundos pedidos.
     const t = msgs.filter((x) => x.canal === 'telemetria').map((x) => x.t)
     for (let i = 1; i < t.length; i++) expect(t[i]! - t[i - 1]!).toBeGreaterThan(1500)
     expect(veces('Disconnect')).toBeGreaterThanOrEqual(veces('Connect') - 1)
-    expect(a.vista()).toMatchObject({ fase: 'leyendo', adaptador: { ruta: 'bluetooth' }, equipo: { modelo: 'XTS-8K', serie: null } })
+    expect(a.vista()).toMatchObject({ fase: 'leyendo', adaptador: { ruta: 'bluetooth' }, equipo: { modelo: 'XTS-8K', serie: null }, modelo: { exacto: 'XTS-8K', texto: 'WeCo XTS-8K' } })
+    // Lo visto en un equipo real solo se da por bueno al saber que es ese modelo.
+    expect(a.perfil!.registros.find((r) => r.clave === 'red.tension')!.confianza).toBe('equipo_real')
     expect(dicho.join('\n')).toMatch(/Vuelta 1: [\d.]+ s conectado .*; tardó [\d.]+ s en conectar/)
     // Ni entera, ni sus últimas cifras, ni dentro de una trama en hexadecimal.
     for (const x of [SERIE, NOMBRE, SERIE.slice(-6)]) expect([x, JSON.stringify([msgs, dicho, a.vista()]).includes(x)]).toEqual([x, false])
@@ -127,12 +130,27 @@ describe('Link por Bluetooth', () => {
   }, 20_000)
 
   it('un aparato cuya serie no acaba como su nombre no se da por bueno', async () => {
-    const registros = imitar(perfiles[0]!)
+    const registros = imitar(XTS)
     registros[3]![0x1a17] = 0x3939
     await arrancar({}, { registros })
     await hasta(() => dicho.some((x) => /no es como se esperaba/.test(x)))
     expect([de('telemetria'), de('equipo')]).toEqual([[], []])
   }, 20_000)
+
+  it('uno de la familia que no conozco se lee con lo común, y se dice que no consta cuál es', async () => {
+    const poner = (d: number, t: string) => Object.fromEntries(Array.from({ length: 8 }, (_, i) => [d + i, ((t.charCodeAt(i * 2) || 0) << 8) | (t.charCodeAt(i * 2 + 1) || 0)]))
+    const a = await arrancar({}, { registros: { 3: { ...imitar(XTS)[3]!, ...poner(0x1a00, 'XTS-15K'), 0x1a46: 15000 } } })
+    await hasta(() => de('telemetria').length >= 1)
+    expect(de('equipo')[0]).toMatchObject({ perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS-15K' })
+    expect(a.vista().modelo).toEqual({ exacto: null, texto: 'WeCo, modelo sin confirmar (dice «XTS-15K»)' })
+    expect(a.perfil!.registros.filter((r) => r.confianza === 'equipo_real')).toEqual([])
+    expect(dicho.join('\n')).toContain('Reconocido: WeCo, modelo sin confirmar')
+  })
+  it('con uno de solo red no sigue: su mapa es otro', async () => {
+    await arrancar({}, { registros: { 3: { ...imitar(XTS)[3]!, 0x1a5a: 0 } } })
+    await hasta(() => dicho.some((x) => /no es como se esperaba/.test(x)))
+    expect(de('telemetria')).toEqual([])
+  })
 
   it('nunca va más rápido que el mínimo, se le pida como se le pida; y las órdenes no abren conexiones', async () => {
     const a = await arrancar({}, {}, { ritmoS: 5, bluetooth: { buscarMs: 300, conectarMs: 800, reposoMs: 20 } })
@@ -151,7 +169,7 @@ describe('Link por Bluetooth', () => {
   }, 30_000)
 
   describe('seguido', () => {
-    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x209c, 0x2100], TODO = MOVIDO.length + LENTO.length, TRES = TODO + 2 * MOVIDO.length, QUIEN = 4
+    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x209c, 0x2100], TODO = MOVIDO.length + LENTO.length, TRES = TODO + 2 * MOVIDO.length, QUIEN = 5
     /** El espacio va de principio a principio de vuelta, y la primera pregunta puede esperar a que pase el aire de la anterior. */
     const AIRE = 320
     const ajustes = { minimoS: 1, buscarMs: 300, conectarMs: 800, reposoMs: 20, esperaMs: 400, espaciosS: [2.2, 3, 4, 5] }
@@ -193,7 +211,7 @@ describe('Link por Bluetooth', () => {
 
     it('de fábrica, cada 5 s: ni una orden ni un ajuste lo bajan de ahí', async () => {
       const { espaciosS: _, ...deFabrica } = ajustes
-      e = new Esclavo({ registros: imitar(perfiles[0]!), funciones: [3], huecos: 'cero' })
+      e = new Esclavo({ registros: imitar(XTS), funciones: [3], huecos: 'cero' })
       const a = await arrancar({}, {}, { seguido: true, ritmoS: 60, bluetooth: deFabrica })
       expect(a.vista().ritmoS).toBe(60)
       await hasta(() => de('telemetria').length >= 1)
@@ -289,7 +307,7 @@ describe('Link por Bluetooth', () => {
     }, 30_000)
 
     it.each(['SIGINT', 'SIGTERM'] as const)('el programa entero, entre dos vueltas: con %s suelta antes de salir', async (s) => {
-      e = new Esclavo({ registros: imitar(perfiles[0]!), funciones: [3], huecos: 'cero' })
+      e = new Esclavo({ registros: imitar(XTS), funciones: [3], huecos: 'cero' })
       bz = await BluezFalso.montar([{ nombre: NOMBRE, rssi: -61, servicios: REAL, inversor: e }])
       const p = spawn(NODE, [LINK, '--origen', 'emulado', '--puerto', 'ble', '--seguido', '--ventana', '0'], {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -315,7 +333,7 @@ describe('Link por Bluetooth', () => {
   })
 
   it('el programa entero: con Ctrl-C a mitad, aunque se insista, suelta antes de salir', async () => {
-    e = new Esclavo({ registros: imitar(perfiles[0]!), funciones: [3], huecos: 'cero' })
+    e = new Esclavo({ registros: imitar(XTS), funciones: [3], huecos: 'cero' })
     bz = await BluezFalso.montar([{ nombre: NOMBRE, rssi: -61, servicios: REAL, inversor: e }])
     const p = spawn(NODE, [LINK, '--origen', 'emulado', '--puerto', 'ble', '--ventana', '0'], {
       stdio: ['ignore', 'pipe', 'pipe'],

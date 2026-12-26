@@ -16,7 +16,7 @@ No hay dependencias que sean solo GPL o AGPL.
 | --- | --- | --- |
 | `@jellybrick/dbus-next` 0.11.4, con `fast-xml-parser` y `fast-xml-builder` | MIT | `packages/modbus/src/bluetooth.ts`: Bluetooth por BlueZ. Lo cargan el laboratorio y, solo con `--puerto ble`, el Link |
 
-Mapa del WeCo XTS (`packages/profiles/perfiles/weco-xts.json`): se tomaron los números de registro, que son hechos; ni código ni tablas copiadas. Enlaces y certeza, en [weco-xts.md](weco-xts.md).
+Mapa de Senergy y del WeCo XTS (`packages/profiles/perfiles/senergy.json` y `weco-xts.json`): se tomaron los números de registro, que son hechos; ni código ni tablas copiadas. Enlaces y certeza, en [weco-xts.md](weco-xts.md).
 
 | Consultado | Licencia | Uso |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Mapa del WeCo XTS (`packages/profiles/perfiles/weco-xts.json`): se tomaron los n
 | Protocolo CAN de batería de baja tensión V1.3 (Pylontech y compatibles) | Con derechos reservados | Solo hechos: los permisos de 0x35C |
 | [ha-solarman](https://github.com/davidrapan/ha-solarman), definición de CHINT | MIT | Solo consultado, para contrastar |
 | Protocolo Modbus de APD V1.2 y el que CHINT dio a un usuario, V4.25 | Sin licencia. El de APD lleva la marca «confidencial», aunque un distribuidor lo publicó | Solo hechos: qué dirección y qué bit es cada falla, con textos propios. No se guardan en el repo ni se reparten |
-| Manuales de Senergy y SunGoldPower | Con derechos reservados | Solo hechos: código y nombre de cada falla |
+| Manuales y fichas de WeCo, Senergy y SunGoldPower | Con derechos reservados | Solo hechos: medidas, corrientes, y código y nombre de cada falla |
 | Foro de Home Assistant y ayuda de SolarAssistant | Sin licencia de reutilización | Solo hechos, citados |
 
 ## Material del diseño nuevo

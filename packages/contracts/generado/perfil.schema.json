@@ -27,6 +27,70 @@
         "type": "string"
       }
     },
+    "hereda": {
+      "type": "string"
+    },
+    "variantes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "modelo": {
+            "type": "string"
+          },
+          "catalogo": {
+            "type": "string"
+          },
+          "potenciaW": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "fases": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "mppt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sin": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "vistos": {
+            "type": "object",
+            "properties": {
+              "bitacora": {
+                "type": "string"
+              },
+              "claves": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "bitacora",
+              "claves"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "modelo",
+          "catalogo",
+          "potenciaW"
+        ],
+        "additionalProperties": false
+      }
+    },
     "catalogo": {
       "default": [],
       "type": "array",

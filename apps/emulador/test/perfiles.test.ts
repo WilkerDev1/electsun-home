@@ -56,7 +56,8 @@ describe.each(PERFILES.map((p) => [p.id, p] as const))('perfil %s', (_, p) => {
     }, 0)
     const propio = puntos(p)
     expect(propio).toBeGreaterThanOrEqual(p.identificacion.umbral)
-    for (const q of PERFILES) if (q.id !== p.id) expect(puntos(q), q.id).toBeLessThan(Math.max(propio, q.identificacion.umbral))
+    // Los de una familia comparten las pruebas: cuál de ellos es lo dice luego su nombre, y esta planta lleva otro.
+    for (const q of PERFILES) if ((q.hereda ?? q.id) !== (p.hereda ?? p.id)) expect(puntos(q), q.id).toBeLessThan(Math.max(propio, q.identificacion.umbral))
   })
 
   it('el estado leído es el de la planta o su equivalente en ese equipo', () => {

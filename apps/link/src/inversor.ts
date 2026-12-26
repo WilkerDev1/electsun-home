@@ -1,5 +1,6 @@
 import type { MsgEquipo, MsgEvento, Perfil } from '@electsun/contratos'
 import { abridor, type Actividad, adaptadores, AJUSTES, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, oirCable, type OpcionesBusqueda, type OpcionesCable, sigueSiendo, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
+import { deModelo, type Modelo } from '@electsun/perfiles'
 
 export type Evento = Omit<MsgEvento, 'v' | 'ts'>
 export type EquipoLeido = Omit<MsgEquipo, 'v' | 'ts' | 'origen'>
@@ -26,6 +27,7 @@ export async function oir(destino: string, conocida: Direccion | null, ms: numbe
 export class Inversor {
   readonly equipo: EquipoLeido
   readonly perfil: Perfil | null
+  readonly modelo: Modelo | null
   readonly direccion: Direccion
   readonly #lector: LectorPerfil | null
   readonly #maestro: Maestro
@@ -35,23 +37,25 @@ export class Inversor {
   /** Lo que solo se lee una vez al conectar. */
   readonly fijos: Vuelta | null
 
-  private constructor(h: Hallazgo, maestro: Maestro, lector: LectorPerfil | null, fijos: Vuelta | null) {
+  private constructor(h: Hallazgo, maestro: Maestro, lector: LectorPerfil | null, fijos: Vuelta | null, modelo: Modelo | null) {
     this.#t = h.transporte
     this.#maestro = maestro
     this.#lector = lector
     this.#serie = h.serie
-    this.perfil = h.perfil
+    this.modelo = modelo
+    const perfil = this.perfil = modelo?.perfil ?? null
     this.fijos = fijos
     this.direccion = { ajustes: h.ajustes, id: h.id, dialecto: h.dialecto }
     const v = fijos?.valores ?? {}
     const firmware = Object.keys(v).filter((k) => k.startsWith('identidad.firmware')).sort().map((k) => v[k]).join(' ')
     // Un código de tipo que el perfil no conoce no es un nombre de modelo.
-    const tipos = Object.values(h.perfil?.registros.find((r) => r.clave === 'identidad.tipoEquipo')?.enums ?? {})
+    const tipos = Object.values(perfil?.registros.find((r) => r.clave === 'identidad.tipoEquipo')?.enums ?? {})
     this.equipo = {
-      perfil: h.perfil?.id ?? null, perfilVersion: h.perfil?.version ?? null, marca: h.perfil?.marca ?? null,
+      perfil: perfil?.id ?? null, perfilVersion: perfil?.version ?? null, marca: perfil?.marca ?? null,
       modelo: texto(v['identidad.modelo']) ?? tipos.find((t) => t === v['identidad.tipoEquipo']) ?? null, serie: texto(v['identidad.serie']) ?? h.serie, firmware: firmware || null,
       puerto: { baudios: h.ajustes.baudios, paridad: h.ajustes.paridad, idModbus: h.id },
-      candidatos: h.puntajes.map((p) => ({ perfil: p.perfil.id, puntos: p.puntos })),
+      // Los de su familia comparten pruebas: no son una alternativa.
+      candidatos: h.puntajes.filter((p) => p.perfil.id === perfil?.id || !perfil || (p.perfil.hereda ?? p.perfil.id) !== (perfil.hereda ?? perfil.id)).map((p) => ({ perfil: p.perfil.id, puntos: p.puntos })),
     }
   }
 
@@ -61,8 +65,9 @@ export class Inversor {
     try {
       const c = h.perfil?.comunicacion
       const m = new Maestro(h.transporte, { dialecto: h.dialecto, ...(c && { pausaMs: c.pausaMs, esperaMs: c.esperaMs }) })
-      const lector = h.perfil ? new LectorPerfil(m, h.perfil, h.id) : null
-      return new Inversor(h, m, lector, lector ? await lector.leer('unica') : null)
+      if (!h.perfil) return new Inversor(h, m, null, null, null)
+      const fijos = await new LectorPerfil(m, h.perfil, h.id).leer('unica'), modelo = deModelo(perfiles, h.perfil, fijos.valores)
+      return new Inversor(h, m, new LectorPerfil(m, modelo.perfil, h.id), fijos, modelo)
     } catch (e) { await h.transporte.cerrar(); throw e }
   }
 

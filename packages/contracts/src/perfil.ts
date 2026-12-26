@@ -82,6 +82,21 @@ export const PruebaIdentidad = z.strictObject({
   descripcion: z.string(),
 })
 
+/** Un modelo concreto de un perfil: cómo se sabe que es él y qué se ha visto en él. Lo visto en uno no vale para los demás. */
+const Variante = z.strictObject({
+  modelo: z.string(),
+  /** Id en el catálogo. */
+  catalogo: z.string(),
+  /** Lo que tiene que decir de sí mismo. Lo que no diga no cuenta; lo que diga distinto lo descarta. */
+  potenciaW: z.int(),
+  fases: z.int().optional(),
+  mppt: z.int().optional(),
+  /** Claves del perfil que este modelo no tiene. */
+  sin: z.array(z.string()).optional(),
+  /** Claves leídas y cuadradas en un equipo real de este modelo, y dónde está escrito. */
+  vistos: z.strictObject({ bitacora: z.string(), claves: z.array(z.string()).min(1) }).optional(),
+})
+
 export const Perfil = z.strictObject({
   esquema: z.literal(1),
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -89,6 +104,9 @@ export const Perfil = z.strictObject({
   marca: z.string(),
   familia: z.string(),
   modelos: z.array(z.string()).min(1),
+  /** Id del perfil de su familia. En el archivo solo va lo que cambia; al cargarlo ya viene completo. */
+  hereda: z.string().optional(),
+  variantes: z.array(Variante).optional(),
   /** Equipos del catálogo que pueden ser este inversor, con lo que el propio equipo dice cuando es cada uno. */
   catalogo: z.array(z.strictObject({ id: z.string(), tipo: z.string().optional(), potenciaW: z.int().optional() })).default([]),
   tipoSistema: z.enum(['hibrido', 'inyeccion']),
@@ -122,6 +140,11 @@ export const Perfil = z.strictObject({
   for (const r of [...p.registros, ...p.derivados]) {
     if (vistas.has(r.clave)) ctx.addIssue({ code: 'custom', message: `Clave repetida: ${r.clave}` })
     vistas.add(r.clave)
+  }
+  // Lo que se vio en un modelo no se puede dar por visto en otro.
+  if (p.modelos.length > 1) for (const r of p.registros) if (r.confianza === 'equipo_real') ctx.addIssue({ code: 'custom', message: `${r.clave}: «equipo_real» solo vale para un modelo, va en su variante` })
+  for (const v of p.variantes ?? []) for (const k of [...(v.sin ?? []), ...(v.vistos?.claves ?? [])]) {
+    if (!p.registros.some((r) => r.clave === k)) ctx.addIssue({ code: 'custom', message: `${v.modelo}: no existe ${k}` })
   }
   for (const r of p.registros) {
     const largo = r.tipo.includes('32') ? 2 : r.tipo === 'ascii' ? r.palabras : 1

@@ -15,7 +15,7 @@ describe.concurrent.each(perfiles.map((p) => [p.id, p] as const))('un %s de ment
     const e = new Esclavo({ registros: imitar(p, v), huecos, funciones: huecos === 'cero' ? [3, 4] : p.comunicacion.funciones })
     const { hallazgo } = await buscar(e.abridor(), { perfiles, esperaMs: 40 })
     expect([hallazgo?.perfil?.id, hallazgo?.explicacion]).toEqual([id, expect.any(String)])
-    const segundo = hallazgo!.puntajes.find((x) => x.perfil.marca !== p.marca)!
+    const segundo = hallazgo!.puntajes.find((x) => x.perfil.marca !== p.marca && (x.perfil.hereda ?? x.perfil.id) !== (p.hereda ?? id))!
     expect(segundo.puntos).toBeLessThan(segundo.perfil.identificacion.umbral)
     await hallazgo!.transporte.cerrar()
   }, 40_000)
@@ -43,6 +43,23 @@ describe.concurrent.each(perfiles.map((p) => [p.id, p] as const))('un %s de ment
     if (p.tipoSistema === 'hibrido') expect(v.valores).toMatchObject({ 'bateria.soc': 78, 'bateria.tension': expect.closeTo(53.2, 1) })
     expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
   })
+})
+
+describe('la familia de Senergy', () => {
+  const xts = perfiles.find((x) => x.id === 'weco-xts')!
+  const quien = async (extra: Record<number, number>) => {
+    const e = new Esclavo({ registros: { 3: { ...imitar(xts)[3]!, ...extra } }, funciones: [3] })
+    const { hallazgo } = await buscar(e.abridor(), { perfiles, esperaMs: 40, baudios: [9600] })
+    await hallazgo!.transporte.cerrar()
+    return hallazgo!.perfil?.id ?? null
+  }
+  it('si no dice ser un XTS, vale la base y no el primero que empate', async () => {
+    expect(await quien({})).toBe('weco-xts')
+    expect(await quien({ 0x1a00: 0x5345, 0x1a01: 0x2038 })).toBe('senergy')
+  }, 40_000)
+  it('uno de solo red no se lee con el mapa de los híbridos: daría una batería al 0 %', async () => {
+    expect(await quien({ 0x1a00: 0x5345, 0x1a5a: 0, 0x2000: 0, 0x2006: 0 })).toBeNull()
+  }, 40_000)
 })
 
 describe('una entrada sin nada conectado', () => {

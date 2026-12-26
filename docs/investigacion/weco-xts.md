@@ -7,7 +7,7 @@ Certeza: **visto** (leído en ese XTS y cuadra) · **confirmado** (lo dice un do
 ## En corto
 
 - **Lo fabrica Senergy** (Shenzhen Senergy Technology, del grupo APD). Confirmado por documentos; WeCo no lo declara.
-- **Hay mapa Modbus público** de la familia Senergy, y **vale para el XTS**: paneles, calle, respaldo, energía de hoy y carga de la batería cuadran en el equipo real, y lo que enseña Noor coincide. Falta ver la batería trabajando. Está en `packages/profiles/perfiles/weco-xts.json`.
+- **Hay mapa Modbus público** de la familia Senergy, y **vale para el XTS**: paneles, calle, respaldo, energía de hoy y carga de la batería cuadran en el equipo real, y lo que enseña Noor coincide. Falta ver la batería trabajando. Lo común de la familia está en `packages/profiles/perfiles/senergy.json`, y lo del XTS en `weco-xts.json`, que lo hereda.
 - **Dos vías:** el Bluetooth del propio inversor, sin abrir nada (**probada**), y el borne RS485 de dentro, cableado por un técnico: [cable-weco-xts.md](../cable-weco-xts.md). Las órdenes, en la [guía](../guia-prueba-inversor.md).
 - **El puerto 502 del módulo Wi-Fi está cerrado** en el equipo visto.
 - **COM1 no es un USB** aunque lo parezca: lleva 5 V. No enchufar ahí nada.
@@ -29,7 +29,7 @@ Certeza: **visto** (leído en ese XTS y cuadra) · **confirmado** (lo dice un do
 
 **Lo que no coincide:** la caja (450×846×280 mm frente a 420×790×255) y la pantalla (Senergy LA lleva una táctil; el XTS, luces y app, como la versión UL de Senergy). El módulo Wi-Fi también es distinto: ver el apartado 3.
 
-**XTR** (trifásica): mismo COM1 y misma terminología; probable Senergy SE 6-20KHB 3P/LV. No se ha seguido. **XT** no es de esta familia: sigue pareciendo un Megarevo.
+Los demás WeCo, uno por uno, en el [apartado 6](#6-la-familia-qué-otros-weco-son-de-senergy).
 
 ## 2. El mapa
 
@@ -166,7 +166,7 @@ Dos documentos del fabricante, de clientes distintos, dan los mismos bits en las
 - **Estado.** 0 inicio, 1 espera, 3 en red, 4 aislado, 5 falla, 9 apagado [9][19][20]. En el XTS solo se ha visto el 3. Los de solo red usan otros: 2 en red, 3 falla [8]. No hay número para bypass: el manual le da la misma luz que a la espera, azul fija, así que podría leer 1 (supuesto).
 - **Luces del XTS** (manual): azul fija, espera o bypass · verde fija, en red · verde lenta, aislado · roja parpadeando, alarma · roja fija, falla · azul rápida, actualizando.
 - **Signo de la batería: + al descargar.** Lo comprobó en marcha el dueño de un G3 [9] y lo usan igual [6] y [11]. Los documentos del fabricante no lo dicen, y en uno la potencia sale sin signo. En el XTS falta verlo: cargando, 0x2009 debería ser negativo.
-- **Casa.** 0x130A y 0x1336 solo cuentan lo que cuelga del lado de la calle, y sin su pinza leen 0. En la instalación vista la casa va por BACKUP. El perfil enseña como consumo 0x130A + 0x1353 + 0x1359, y si suma 0 justo lo da por no medido: con la casa en bypass los tres leerían 0 (supuesto). 0x1310 es, según los documentos, el total de ese mismo lado [19][20]; tampoco cuadra (ver los totales).
+- **Casa.** 0x130A (L1), 0x130C (L2) y 0x1336 solo cuentan lo que cuelga del lado de la calle, y sin su pinza leen 0. En la instalación vista la casa va por BACKUP. El perfil enseña como consumo 0x130A + 0x130C + 0x1353 + 0x1359, y si suma 0 justo lo da por no medido: con la casa en bypass todos leerían 0 (supuesto). 0x1310 es, según los documentos, el total de ese mismo lado [19][20]; tampoco cuadra (ver los totales).
 - **Lo que convierte el inversor** no está en ningún registro: el perfil suma 0x1037 + 0x1353 + 0x1359. Con sol estable da el 98 % de los paneles. Un 0 justo se da por no medido. Al comprar 0x1037 baja de 0; de noche la suma debería quedar cerca de 0, falta verlo.
 - **El consumo de hoy no lo da el equipo.** Noor lo saca por balance: paneles + comprado − vendido − cargado + usado. El perfil lo deja ausente y la API hace esa misma cuenta (`balance` en `apps/api/src/dominio/energia.ts`). Con las lecturas reales da 14,1 kWh, y entre dos de ellas sube a 485 W de media, con la casa a 481 y 434 W.
 - **La energía de hoy cambia a saltos, cada 5 minutos.** Tres seguidos el 26-dic-2026, entre las 2:15 y las 2:26 pm, con lo vendido a la vez: 13,97, 14,098 y 14,276 kWh. Entre salto y salto no está parada.
@@ -250,6 +250,59 @@ Está dentro, tras la tapa y la cubierta interior: 1 = A, 2 = B (el 3 y el 4 rep
 5. A qué hora pone a cero el equipo los contadores del día. El reloj de Noor va una hora atrás; si el del inversor también, sería a la 1:00.
 6. Quién hace el módulo.
 
+## 6. La familia: qué otros WeCo son de Senergy
+
+WeCo no lo declara de ninguno. Se comparan la ficha y la lista de fallas de cada manual con el catálogo de Senergy [24].
+
+| WeCo | Senergy | En qué se ve | Certeza |
+|---|---|---|---|
+| **XTS** 8/10/12K, fase partida | SE 8/10/12KHB-T2 | apartado 1, y leído en un XTS-8K | visto |
+| **XTR-3 LV** 6/8/10/12/15/20K, trifásico de 48 V | SE 6/8KHB-D3/LV y 10/12/15/20KHB-T3/LV | 460×742×266 mm, 380 A, 4.300 y 8.500 W por fase, paso de 45 A, 20 A por MPPT; mismas fallas [25] | confirmado que coinciden; que hable igual, probable |
+| **ESX** 3/3.6/4.6/5/6K, monofásico de 48 V | SE 3-6KHB-D1/LV | 377×452×206 mm, 20 kg, 75/110/135 A, 18 A por MPPT; mismas fallas, incluidas las de paralelo [26] | confirmado que coinciden; que hable igual, probable |
+| **STK** 10/15/20 y 30/40/50, trifásico **sin batería** | SE 10/15/20KTL-D3/G2 y 30/40/50KTL-T3/Q3/G2 | 398×460×190 mm con 18,7 y 20,1 kg; 635×530×224 mm; corrientes iguales [27] | confirmado que coinciden; su mapa es el de solo red, no este |
+| **XT** 6-16K, **XTE** 6-10K, **ESY** 3-10K, **H-ESY** 6-15K | ninguno | otra lista de fallas y otras medidas. La lista empieza igual en los cuatro (0, descarga excesiva; 1, sobrecarga; 2, batería desconectada), y «PV Isolate low» es la 38 en XT, ESY y H-ESY | confirmado que no son de esta familia; XT, probable Megarevo; los demás, probable |
+| **TK** 4-50K | ninguno | una tercera lista de fallas | confirmado que no comparte lista; quién lo hace, sin saber |
+| **EK** 75-125K | ninguno en el catálogo | solo se ha mirado la ficha | sin saber |
+| **HYBO** | | sin mirar | sin saber |
+
+De otras marcas, con el mapa leído por sus dueños: Duracell Dura-i y Dura-i G3 [6][9], SunGoldPower SGN-KHB [10], CYG Skyline [6].
+
+**Preguntas para WeCo o su distribuidor:** quién fabrica TK, EK y HYBO · qué nombre da por Modbus un XTS-10K, un XTS-12K, un XTR y un ESX (0x1A00) · si XTR y ESX tienen Bluetooth propio como el XTS.
+
+### Cómo están los perfiles
+
+- `senergy.json`: lo común, tres fases y tres entradas. Sirve para leer uno que no se conoce.
+- `weco-xts.json`: hereda, quita la tercera fase y dice en qué se reconoce cada tamaño. **Lo visto en un equipo real va en la variante XTS-8K** (`vistos`), con su bitácora: ni el 10K, ni el 12K, ni los gemelos lo heredan, y hay prueba.
+- El modelo sale de lo que el equipo dice al conectar: nombre, potencia, fases y entradas. Si algo se contradice o no consta, se lee con lo común y se dice «WeCo, modelo sin confirmar». Sin su nombre no se sabe ni la marca: «familia Senergy, modelo sin confirmar».
+- Uno de solo red (0x1A5A = 0) se rechaza: con este mapa daría una batería al 0 %.
+- XTR y ESX no tienen perfil propio: no se ha leído ninguno. Entrarían por la base.
+- Al cambiar `senergy.json`, sube también la versión de los que lo heredan.
+
+## 7. Leer otro inversor de esta familia
+
+**Solo equipos cuyo dueño lo haya autorizado, y siempre solo lectura.**
+
+1. **Antes:** permiso del dueño y foto de la etiqueta. La serie no va al repo ni a los mensajes.
+2. **Buscarlo:** `pnpm lab mirar`. Tiene que salir `BLE` y 6 caracteres; `WN…` es el módulo Wi-Fi y `WB…` la batería. Nadie más conectado por Bluetooth.
+3. **Una pasada y nada más:** `pnpm lab leer --puerto ble --perfil weco-xts --todo`, o `--perfil senergy` si no es un XTS. Por cable, la [guía](../guia-prueba-inversor.md).
+4. **A la vez, capturas de su app.** Sin ellas no se puede dar nada por visto.
+
+**Comprobar la primera vez**
+
+| Qué | Dónde | Bien si |
+|---|---|---|
+| Quién es | 0x1A00, 0x1A46, 0x1A48, 0x1A3B | nombre, potencia, fases (1, 2 o 3) y entradas son los de la etiqueta |
+| Que es híbrido | 0x1A5A | 2 o 3 |
+| Calle | 0x131A y 0x1338 | tensión de fase a neutro y 60 Hz |
+| Paneles | V × A de cada entrada | da sus W |
+| Batería | 0x2006 y 0x2000 | tensión y carga de su app; en los de alta tensión, cientos de voltios |
+| Signos | 0x1300 y 0x2009 | calle + al comprar, batería + al descargar |
+| Consumo | suma de respaldo y lado de la calle | se parece al de su app |
+
+**Anotar** en una bitácora nueva, `docs/investigacion/<modelo>-bitacora.md`: modelo y versiones de programa, fecha y hora, qué daba la app en ese momento, qué cuadró y qué no, y qué no contestó. Sin serie, nombre ni dirección.
+
+**Después:** una variante (o un perfil que herede de `senergy`) con su nombre, potencia, fases y entradas, `sin` para lo que no tenga y `vistos` solo con lo que cuadró en ese modelo.
+
 ## Fuentes
 
 1. [ha-weco-noor](https://github.com/sanfy89/ha-weco-noor), análisis de la app oficial 1.3.0. Sin licencia: solo consultado.
@@ -275,5 +328,9 @@ Está dentro, tras la tapa y la cubierta interior: 1 = A, 2 = B (el 3 y el 4 rep
 21. [dfch/BydCanProtocol](https://github.com/dfch/BydCanProtocol), MIT: las tramas CAN de una batería BYD, byte a byte. Su 0x35A en reposo también es todo 0xAA
 22. [Low Voltage Battery System CANBUS Protocol V1.3](https://akkudoktor.net/uploads/short-url/dwFYBPwjnfia9tSuhUopj9uGX2u.pdf), tabla 5, el que usan Pylontech y compatibles
 23. [Solor_Energy_Backend](https://github.com/Saif-Ul-llah/Solor_Energy_Backend), ISC: servidor para equipos Senergy que da nombre a algunos ajustes. Sin comprobar en un equipo; solo para contrastar
+24. [Catálogo Senergy 2026](https://www.senergytec.com/wp-content/uploads/2026/09/2026-Senergy-Catalogue-EN-V2%EF%BC%88%E6%B8%85%E6%99%B0%E7%89%88%EF%BC%89.pdf), versión inglesa V2, p. 10-30
+25. [WeCo XTR-3 LV](https://wecobatteries.com/product/xtr-3-lv/): ficha y manual V1.2, apartado de alarmas
+26. [WeCo ESX](https://wecobatteries.com/product/esx/): manual
+27. [STK 10-20 kW](https://wecobatteries.com/product/stk-series-10-15-kw/) y [STK 30-50 kW](https://wecobatteries.com/product/stk-series-30-50-kw/): fichas. Lo demás de WeCo, en su [página de productos](https://wecobatteries.com/products/): manuales de XT, XTE, ESY, H-ESY y TK, y ficha de EK
 
 Manual y ficha del XTS (10-jul-2026): fuera de git, en `~/Proyectos/electsun-home-material/weco-xts/`.

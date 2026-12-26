@@ -218,7 +218,10 @@ export async function reconocer(m: Maestro, d: Direccion, perfiles: readonly Per
   const empatados = a ? validos.filter((x) => x.puntos === a.puntos) : []
   // Dos familias de la misma marca comparten casi todo el mapa: con la marca segura vale más leer que no leer.
   const mismaMarca = empatados.every((x) => x.perfil.marca === a!.perfil.marca)
-  const perfil = a && (empatados.length === 1 || mismaMarca) ? a.perfil : null
+  // Si empatan los de una familia, ninguno ha dicho ser él: vale lo que tienen en común, que es la base.
+  const base = empatados.find((x) => !x.perfil.hereda)?.perfil
+  const familia = empatados.every((x) => (x.perfil.hereda ?? x.perfil.id) === base?.id) ? base : undefined
+  const perfil = familia ?? (a && (empatados.length === 1 || mismaMarca) ? a.perfil : null)
   const serie = perfil ? await leerSerie(m, d.id, perfil) : null
   return { ...d, transporte: m.transporte, serie, perfil, puntajes, explicacion: explicar(puntajes, perfil, empatados) }
 }

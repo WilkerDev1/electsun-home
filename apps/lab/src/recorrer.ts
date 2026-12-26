@@ -26,6 +26,9 @@ export const VISTO: Record<string, { vivas: string[]; huecos: string[] }> = {
   },
 }
 
+// En un pariente que no se ha recorrido, por el mismo sitio, pero sin dar ningún hueco por sabido.
+VISTO.senergy = { vivas: VISTO['weco-xts']!.vivas, huecos: [] }
+
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(4, '0')
 const texto = (r: Pick<Rango, 'desde' | 'hasta'>) => `${hex(r.desde)}-${hex(r.hasta)}`
 export function leerZona(t: string): Rango {
