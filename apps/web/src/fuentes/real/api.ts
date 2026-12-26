@@ -26,7 +26,7 @@ export function fuenteApi(base: string): Fuente {
   const caducada = (estado: number, usado: string | null) => { if (estado === 401 && usado && usado === token) vencio() }
   const leer = async (hacer: () => ReturnType<typeof fetch>, usado: string | null = null) => {
     let res: Awaited<ReturnType<typeof fetch>>
-    try { res = await hacer() } catch { throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
+    try { res = await hacer() } catch (e) { if ((e as Error)?.name === 'AbortError') throw e; throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
     const cuerpo = res.status === 204 ? null : await res.json().catch(() => null)
     caducada(res.status, usado)
     if (!res.ok) throw new ErrorDatos(res.status, cuerpo?.codigo ?? 'error', cuerpo?.mensaje ?? 'Algo falló en el servidor.', cuerpo?.faltan)
@@ -52,7 +52,7 @@ export function fuenteApi(base: string): Fuente {
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
       const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
-      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada) }), usado)
+      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal }), usado)
       return entiende(r.salida, cuerpo, nombre) as never
     },
     async subirFoto(id, f) {

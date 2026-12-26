@@ -4,7 +4,9 @@ import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, typ
 import { balance, fraccionDia, sol, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
 import { alFallar, dirDe, ponerAhora, ponerEstado, ponerPapel, seguir, useMotor, verDe, type Papel, type Ver } from './fuentes/motor.ts'
+import { afina, useDetalle } from './graficas/detalle.ts'
 import { quieto, regreso } from './movimiento'
+import { alNavegar, eraDeEncima } from './ui/atras.ts'
 
 export type { Papel, Ver }
 export type Foco = 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'casa' | 'red' | null
@@ -60,10 +62,10 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const [mirada, mirar] = useState<number | null>(null), [foco, enfocar] = useState<Foco>(null), [panel, abrir] = useState<Panel>(null)
   const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => ponerAviso(t ? { t, deshacer } : null)
   const [ver, ponerVer] = useState<Ver>(() => verDe(location))
-  useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { regreso.ya = true; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
+  useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { if (eraDeEncima()) return; regreso.ya = true; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
   const verAhora = useRef(ver); verAhora.current = ver
-  const ir = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = dirDe(v); if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
+  const ir = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = dirDe(v); if (alNavegar()) history.replaceState(null, '', p); else if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
   /** La ficha de un sistema de la flota. `de` es la miniatura que se convierte en la cabecera. */
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
@@ -74,7 +76,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
   const sistema = SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!, est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
-  const m = useMemo(() => momentoDe(dia, h, ahora, est), [dia, h, ahora, est]), fin = finDeSistema(sistema, est, ahora)
+  const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
   const tema = sol(h).altura < -0.6 ? 'noche' : 'dia'
   useEffect(() => { document.documentElement.dataset.tema = tema }, [tema])
   return <C value={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora, estado: est, ponerEstado, mirada, mirar, fin, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha }}>{children}</C>
@@ -87,7 +89,7 @@ export function useResumen() {
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */
 export function ConSistema({ sistema, dia, estado, foco: conFoco, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; children: ReactNode }) {
-  const c = usar(), [foco, enfocar] = useState<Foco>(null), m = useMemo(() => momentoDe(dia, c.h, c.ahora, estado), [dia, c.h, c.ahora, estado])
+  const c = usar(), [foco, enfocar] = useState<Foco>(null), fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, c.h, c.ahora, estado), dia, fino, c.h, c.mirada !== null), [dia, c.h, c.ahora, estado, fino, c.mirada === null])
   useEffect(() => enfocar(null), [sistema.id])
   return <C value={{ ...c, sistema, dia, estado, m, fin: finDeSistema(sistema, estado, c.ahora), ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
 }

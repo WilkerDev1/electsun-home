@@ -89,7 +89,7 @@ export const nombresDe = (s: Sistema) => stringsDe(s).map((_, i) => `String ${i 
 export const panelDe = (_s: Sistema, _i: number) => PANEL
 export const textoPaneles = (s: Sistema, i: number) => `${stringsDe(s)[i]} × ${PANEL.w} W`
 export const saludDesde = (_x: Item) => '19 de enero'
-export const ultimoDia = (_x: Item): { d: Dia; fin: number; t: string } | null => null
+export const ultimoDia = (_x: Item): { d: Dia; fin: number; t: string; n: number } | null => null
 export const duerme = (_s: Sistema) => false
 export const sinAhora = (_x: Item): { t: string; d: string; n: NombreIcono } | null => null
 export const sinLecturas = (_x: Item) => false

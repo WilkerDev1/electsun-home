@@ -2,7 +2,7 @@ import type { Api, NombreApi as NombreRuta, RUTAS, Salida } from '@electsun/cont
 
 type R<N extends NombreRuta> = (typeof RUTAS)[N]
 type De<N extends NombreRuta, K extends string> = R<N> extends Record<K, { _zod: { input: infer I } }> ? I : undefined
-export interface Peticion<N extends NombreRuta> { id?: string; consulta?: De<N, 'consulta'>; entrada?: De<N, 'entrada'> }
+export interface Peticion<N extends NombreRuta> { id?: string; consulta?: De<N, 'consulta'>; entrada?: De<N, 'entrada'>; /** Para dejar de esperarla. */ senal?: AbortSignal }
 
 export type Aviso =
   | { event: 'lectura'; data: Api.Lectura }

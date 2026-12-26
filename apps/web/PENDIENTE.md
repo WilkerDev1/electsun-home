@@ -97,6 +97,9 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - «El equipo», en el inicio de la oficina, está dibujado para cinco técnicos: con dos queda media tarjeta vacía.
 - «Técnicos», en escritorio, reparte el alto entre las tarjetas: con dos, se estiran y quedan casi vacías.
 - «Sábado 26 de diciembre» no cabe en una línea en el teléfono, en el inicio: el título pasa a dos.
+- El prototipo no cierra las hojas con el botón Atrás de Android. Aquí sí (`src/ui/atras.ts`): se puede llevar tal cual.
+- `GraficaDia` se acercaba sin pedir más lecturas y sin franja. Aquí las tiene, y las fichas leen el mismo detalle que la línea.
+- En `GraficaDia` acercada, la pastilla con el tramo tapa el principio de la curva cuando la hora que se lee queda a la derecha.
 - Sin facturas por cobrar no hay nada elegido en Cobros. Aquí la columna de la derecha se queda con las barras de los meses.
 - El historial con doce medidas pasa a dos filas; strings de distinta orientación no se comparan y no se dice por qué.
 - **La cadena de «Monitoreo»** se rehacía con cada lectura, porque su tramo estaba definido dentro de `Cadena`, y su luz volvía a empezar. Aquí ya está fuera; falta en el prototipo.

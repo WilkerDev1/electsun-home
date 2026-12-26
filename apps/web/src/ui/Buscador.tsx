@@ -10,12 +10,14 @@ import { Icono, type NombreIcono } from '../iconos'
 import { quieto } from '../movimiento'
 import { bajarCsv } from './csv'
 import { NAV, navega, RUTAS } from './Navegacion'
+import { useAtras } from './atras.ts'
 
 interface Hallado { id: string; grupo: string; n: NombreIcono; t: string; d?: string; mal?: boolean; vista?: React.ReactNode; al: () => void; busca: string }
 const llano = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 /** Buscador global: sistemas, clientes, equipos, visitas, pantallas y acciones. Ctrl K o /. Todo con el teclado. */
 export function Buscador() {
   const c = usar(), { buscador, ponerBuscador, papel } = c, [q, poner] = useState(''), [i, elegir] = useState(0), lista = useRef<HTMLDivElement>(null), vez = useRef(0), abierto = useRef(false), antes = useRef<Element | null>(null)
+  useAtras(buscador, () => ponerBuscador(false))
   // Cada apertura es una pieza nueva: si se reabre mientras la anterior aún se va, entra limpia y con el foco.
   if (buscador !== abierto.current) { abierto.current = buscador; if (buscador) { vez.current++; antes.current = document.activeElement } }
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ponerBuscador(true) } else if (e.key === '/' && !(e.target as Element).matches('input,textarea')) { e.preventDefault(); ponerBuscador(true) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [ponerBuscador])

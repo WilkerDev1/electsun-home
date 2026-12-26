@@ -105,6 +105,26 @@ Para que siga entrando limpio, en los archivos de las vistas:
 - un fallo visual no se arregla aquí: se anota y se le pasa al diseñador;
 - lo que es solo nuestro (entrada, rutas, avisos de red) va en archivos propios.
 
+## Los gestos
+
+- **Acercar una gráfica del día** pide las lecturas de ese rato (`src/datos/finas.ts`, `GET /sistemas/:id/series/detalle`), 140 ms después de que
+  el dedo pare. Al seguir moviéndolo se cancela la petición anterior; mientras llega la nueva se ve lo que había.
+- Cada curva lleva sus horas. Un nulo empieza un hueco: ni se une ni se lee. Si el punto junta varias lecturas, detrás va la franja entre la
+  menor y la mayor.
+- Con lecturas se llega al cuarto de hora. Donde solo quedan medias de cinco minutos, a una hora (`minimoDe`). Si el rato tiene de las dos, cada
+  parte sale con lo mejor que queda.
+- La suma de la flota y lo que se calcula de varias métricas no tienen detalle: se quedan con la línea del día.
+- **La hora que se mira dice lo mismo en todas partes.** `src/graficas/detalle.ts` pasa el detalle a `usar().m`: la línea, las fichas y la casa.
+- **El botón Atrás del teléfono** cierra la hoja, el lateral, el buscador, el diagrama o la gráfica a pantalla completa antes de salir de la
+  pantalla (`src/ui/atras.ts`). Lo que use `Capa` o `useAtrapa` ya lo tiene; lo demás llama a `useAtras(abierta, cerrar)`.
+- Los datos de demostración del diseño están solo en `src/fuentes/ficticia/datos/finas.ts`.
+
+```sh
+pnpm --filter @electsun/web recorrido:gestos http://127.0.0.1:8150 ficha          # o tableta, atras. ANCHO=360
+SISTEMA='…' pnpm --filter @electsun/web recorrido:gestos <dirección> casa          # un sistema de verdad, solo mirando
+pnpm --filter @electsun/web recorrido:gestos http://127.0.0.1:8141 inicio         # o avisos: el cliente, con `dev:ficticia`
+```
+
 ## La oficina
 
 - Lo que solo ve la administración (cotizaciones, facturas, contratos, técnicos) se pide únicamente con ese papel. Quien manda es el servidor:

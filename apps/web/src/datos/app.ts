@@ -194,7 +194,7 @@ export const escanea = (x: Item): Promise<string | null> => mandar('escanear', {
 /** Vuelve a mirar ya, sin esperar al latido: mientras se escanea. */
 export const pulsa = () => publicar()
 /** Si lo último que llegó no es de hoy: ese día, hasta qué hora y cuál es. */
-export function ultimoDia(x: Item): { d: Dia; fin: number; t: string } | null { const u = ultimaDe(x.id); if (!u) return null; const t = deTs(u.l.ts, hora.zona); return t.dia === hora.dia ? null : { d: diaDeSistema(x.id, t.dia), fin: t.h, t: corta(t.dia, false) } }
+export function ultimoDia(x: Item): { d: Dia; fin: number; t: string; /** Número del día. */ n: number } | null { const u = ultimaDe(x.id); if (!u) return null; const t = deTs(u.l.ts, hora.zona); return t.dia === hora.dia ? null : { d: diaDeSistema(x.id, t.dia), fin: t.h, t: corta(t.dia, false), n: t.dia } }
 /** Muchos inversores de inyección se apagan al ponerse el sol: no contestar es lo normal, y el servidor lo dice. */
 export const duerme = (s: Sistema) => fichaDe(s.id)?.sistema.situacion.tono === 'descanso' && !ultimaDe(s.id)?.vale
 /** Sin una lectura de ahora no se puede decir que todo esté bien: qué se dice en su lugar. Nulo: hay lectura. */

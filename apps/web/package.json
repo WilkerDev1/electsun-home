@@ -12,6 +12,7 @@
     "traer-diseno": "node herramientas/traer-diseno.mjs",
     "recorrido": "node herramientas/recorrido.mjs",
     "recorrido:oficina": "node herramientas/recorrido-oficina.mjs",
+    "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",
     "grabar": "node herramientas/grabar.mjs"
   },
   "dependencies": {
