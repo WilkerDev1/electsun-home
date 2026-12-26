@@ -405,6 +405,17 @@
                           "aislado"
                         ]
                       },
+                      "escena": {
+                        "type": "string",
+                        "enum": [
+                          "casa",
+                          "villa",
+                          "edificio",
+                          "comercio",
+                          "fabrica",
+                          "finca"
+                        ]
+                      },
                       "sector": {
                         "type": "string"
                       },
@@ -503,6 +514,7 @@
                       "id",
                       "nombre",
                       "tipo",
+                      "escena",
                       "sector",
                       "potenciaKwp",
                       "salud",
@@ -597,6 +609,18 @@
                       "inyeccion",
                       "hibrido",
                       "aislado"
+                    ]
+                  },
+                  "escena": {
+                    "default": "casa",
+                    "type": "string",
+                    "enum": [
+                      "casa",
+                      "villa",
+                      "edificio",
+                      "comercio",
+                      "fabrica",
+                      "finca"
                     ]
                   },
                   "sector": {
@@ -771,6 +795,17 @@
                             "inyeccion",
                             "hibrido",
                             "aislado"
+                          ]
+                        },
+                        "escena": {
+                          "type": "string",
+                          "enum": [
+                            "casa",
+                            "villa",
+                            "edificio",
+                            "comercio",
+                            "fabrica",
+                            "finca"
                           ]
                         },
                         "sector": {
@@ -1126,6 +1161,7 @@
                         "id",
                         "nombre",
                         "tipo",
+                        "escena",
                         "sector",
                         "potenciaKwp",
                         "salud",
@@ -1266,6 +1302,18 @@
                       "inyeccion",
                       "hibrido",
                       "aislado"
+                    ]
+                  },
+                  "escena": {
+                    "default": "casa",
+                    "type": "string",
+                    "enum": [
+                      "casa",
+                      "villa",
+                      "edificio",
+                      "comercio",
+                      "fabrica",
+                      "finca"
                     ]
                   },
                   "sector": {
@@ -1515,6 +1563,17 @@
                         "inyeccion",
                         "hibrido",
                         "aislado"
+                      ]
+                    },
+                    "escena": {
+                      "type": "string",
+                      "enum": [
+                        "casa",
+                        "villa",
+                        "edificio",
+                        "comercio",
+                        "fabrica",
+                        "finca"
                       ]
                     },
                     "sector": {
@@ -1870,6 +1929,7 @@
                     "id",
                     "nombre",
                     "tipo",
+                    "escena",
                     "sector",
                     "potenciaKwp",
                     "salud",
@@ -1887,6 +1947,222 @@
                     "contrato",
                     "tarifaKwh",
                     "instalado"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sistemas/{id}/escena": {
+      "put": {
+        "operationId": "cambiarEscena",
+        "summary": "Elegir el edificio 3D que representa al sistema",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "escena": {
+                    "type": "string",
+                    "enum": [
+                      "casa",
+                      "villa",
+                      "edificio",
+                      "comercio",
+                      "fabrica",
+                      "finca"
+                    ]
+                  }
+                },
+                "required": [
+                  "escena"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "inyeccion",
+                        "hibrido",
+                        "aislado"
+                      ]
+                    },
+                    "escena": {
+                      "type": "string",
+                      "enum": [
+                        "casa",
+                        "villa",
+                        "edificio",
+                        "comercio",
+                        "fabrica",
+                        "finca"
+                      ]
+                    },
+                    "sector": {
+                      "type": "string"
+                    },
+                    "potenciaKwp": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "salud": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "alertasActivas": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "frase": {
+                      "type": "string"
+                    },
+                    "monitoreo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "linkId": {
+                              "type": "string",
+                              "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                            },
+                            "enLinea": {
+                              "type": "boolean"
+                            },
+                            "origen": {
+                              "type": "string",
+                              "enum": [
+                                "real",
+                                "emulado",
+                                "grabado"
+                              ]
+                            },
+                            "metodo": {
+                              "type": "string",
+                              "enum": [
+                                "qr",
+                                "usb",
+                                "wifi",
+                                "bluetooth",
+                                "manual"
+                              ]
+                            },
+                            "inversorDetectado": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "ultimaLectura": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "linkId",
+                            "enLinea",
+                            "origen",
+                            "metodo",
+                            "inversorDetectado",
+                            "ultimaLectura"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre",
+                    "tipo",
+                    "escena",
+                    "sector",
+                    "potenciaKwp",
+                    "salud",
+                    "alertasActivas",
+                    "frase",
+                    "monitoreo",
+                    "cliente"
                   ],
                   "additionalProperties": false
                 }

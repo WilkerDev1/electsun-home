@@ -21,6 +21,8 @@ Portal y app de Electsun que gira en torno al sistema solar instalado de cada cl
 | Dónde se trabaja | Todo en la Legion Go, también el servidor de la demo, por Tailscale. pve01 está disponible para después |
 | Lenguaje | TypeScript en todo lo que corre en PC, servidor y app: API, emulador, Electsun Link para Linux y laboratorio RS485. Solo el chip ESP32 usará otro lenguaje, más adelante, con los mismos perfiles |
 | Tecnología de la app | React Native para la demo (web y móvil); al dejar la demo, nativo al 100 % |
+| Edificios 3D | Seis para elegir según el cliente: casa, villa, edificio, comercio, fábrica y finca, hechos en Blender con Opus 5.6 high |
+| Otros puertos | Si un inversor ofrece otra vía de lectura (Ethernet, Wi-Fi local, puerto del dongle, bus de la batería), se tiene en cuenta como alternativa al RS485 |
 | Modelos | Diseño y tareas difíciles (emulador, firmware): Opus 5.6 high. Grueso del trabajo: Sonnet 5.6 high o xhigh. Los subagentes que hagan falta |
 | Autonomía | No molestarlo hasta tener algo decente |
 | Diseño | Lucirse. No parecerse a LuxCloud ni a Noor; de ellas solo interesa cómo gestionan datos, reportes e información |

@@ -8,6 +8,8 @@ const dia = z.iso.date()
 
 export const Rol = z.enum(['cliente', 'tecnico', 'administrador'])
 export const TipoSistema = z.enum(['inyeccion', 'hibrido', 'aislado'])
+/** Qué edificio 3D representa al cliente. Es solo apariencia: no cambia datos ni cálculos. */
+export const Escena = z.enum(['casa', 'villa', 'edificio', 'comercio', 'fabrica', 'finca'])
 export const Gravedad = z.enum(['info', 'aviso', 'critica'])
 
 export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(), rol: Rol })
@@ -63,6 +65,7 @@ export const SistemaResumen = z.strictObject({
   id,
   nombre: z.string(),
   tipo: TipoSistema,
+  escena: Escena,
   sector: z.string(),
   potenciaKwp: z.number().nullable(),
   salud: z.number().nullable(),
@@ -289,6 +292,7 @@ export const EntradaSistema = z.strictObject({
   cliente: z.strictObject({ nombre: z.string().min(2), correo: z.email().nullable(), telefono: z.string().nullable() }),
   nombre: z.string().min(2),
   tipo: TipoSistema,
+  escena: Escena.default('casa'),
   sector: z.string(),
   latitud: z.number().min(-90).max(90),
   longitud: z.number().min(-180).max(180),
@@ -323,6 +327,7 @@ export const EntradaEmulador = z.strictObject({
 type S<T extends z.ZodType> = z.infer<T>
 export type Rol = S<typeof Rol>
 export type TipoSistema = S<typeof TipoSistema>
+export type Escena = S<typeof Escena>
 export type Usuario = S<typeof Usuario>
 export type Sesion = S<typeof Sesion>
 export type EquipoInstalado = S<typeof EquipoInstalado>

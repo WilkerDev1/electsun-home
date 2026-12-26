@@ -29,6 +29,7 @@ export const RUTAS = {
   crearSistema: { metodo: 'POST', ruta: '/sistemas', resumen: 'Crear el perfil de un cliente a mano', roles: campo, entrada: a.EntradaSistema, salida: z.strictObject({ sistema: a.Sistema, avisos: z.array(a.AvisoCompatibilidad) }) },
   revisarSistema: { metodo: 'POST', ruta: '/sistemas/revisar', resumen: 'Avisos de compatibilidad sin guardar', roles: campo, entrada: a.EntradaSistema, salida: z.array(a.AvisoCompatibilidad) },
   sistema: { metodo: 'GET', ruta: '/sistemas/:id', resumen: 'Detalle del sistema', roles: todos, params: ID, salida: a.Sistema },
+  cambiarEscena: { metodo: 'PUT', ruta: '/sistemas/:id/escena', resumen: 'Elegir el edificio 3D que representa al sistema', roles: todos, params: ID, entrada: z.strictObject({ escena: a.Escena }), salida: a.SistemaResumen },
   ahora: { metodo: 'GET', ruta: '/sistemas/:id/ahora', resumen: 'Última lectura. El vivo llega por SSE en /sistemas/:id/vivo', roles: todos, params: ID, salida: a.Lectura.nullable() },
   historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional() }), salida: a.Historia },
   salud: { metodo: 'GET', ruta: '/sistemas/:id/salud', resumen: 'Salud del sistema, explicada', roles: todos, params: ID, salida: a.Salud },
