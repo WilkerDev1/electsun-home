@@ -17,7 +17,7 @@ Para quien construya el diseño nuevo en `apps/app`. Está probado (red cortada,
 - `useSoporte()` (`src/pantallas/cliente/Soporte.tsx`): `/soporte`, luego lo guardado, luego `EXPO_PUBLIC_WHATSAPP`.
 - `ui/renglon.ts` (qué se dice en cada situación), `pantallas/comun/sol.ts` (a dónde fue el sol), `pantallas/comun/informe.ts`, `formato.ts`.
 - `escena/lienzo.ts` y `escena/paquete.ts`: la casa 3D; el detalle de los equipos se carga al acercarse.
-- `herramientas/recorrido.mjs`: teclado, foco, toque de 44 px, movimiento reducido y nada dibujándose en reposo. Guiones sin señal: `~/Proyectos/electsun-home-material/pruebas-sin-senal/LEEME.md`.
+- `herramientas/recorrido.mjs`: teclado, foco, toque de 44 px, movimiento reducido y nada dibujándose en reposo. Con el diseño nuevo, los flujos de la casa sí pueden moverse siempre, si se paran fuera de pantalla, con la pestaña oculta, sin potencia y con movimiento reducido: hay que cambiar esa comprobación. Guiones sin señal: `~/Proyectos/electsun-home-material/pruebas-sin-senal/LEEME.md`.
 
 ## Pendiente de la demostración en memoria, al cerrar la tanda de la API
 - `test/demo.test.ts` debe excluir las rutas de `PorAdoptar`.

@@ -1,0 +1,50 @@
+import { AnimatePresence, motion, useDragControls } from 'motion/react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { muelles } from '../../../tokens'
+import { usar } from '../contexto'
+import { SISTEMAS } from '../datos/sistemas.ts'
+import { Vista } from '../escena/Escena'
+import { Icono, type NombreIcono } from '../iconos'
+import { quieto } from '../movimiento'
+import { BotonIcono, Insignia } from './base'
+import { Logo } from './Marca'
+
+export type Destino = { id: string; n: NombreIcono; nombre: string; cuenta?: number; mal?: boolean }
+export const NAV: Record<'cliente' | 'tecnico', { grupo: string; de: Destino[] }[]> = {
+  cliente: [
+    { grupo: 'Tu energía', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'energia', n: 'grafica', nombre: 'Energía' }, { id: 'equipos', n: 'equipos', nombre: 'Equipos' }, { id: 'calle', n: 'poste', nombre: 'La calle' }, { id: 'clima', n: 'sol', nombre: 'Clima' }, { id: 'dinero', n: 'hoja', nombre: 'Ahorro' }] },
+    { grupo: 'Servicio', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas e informes', cuenta: 1 }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones', cuenta: 1 }, { id: 'facturas', n: 'billete', nombre: 'Facturas' }, { id: 'garantias', n: 'escudo', nombre: 'Garantías' }, { id: 'documentos', n: 'documento', nombre: 'Documentos' }] },
+  ],
+  tecnico: [
+    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas', cuenta: 36 }, { id: 'agenda', n: 'calendario', nombre: 'Agenda', cuenta: 3 }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', cuenta: 5, mal: true }, { id: 'diagnostico', n: 'pulso', nombre: 'Diagnóstico' }, { id: 'links', n: 'link', nombre: 'Electsun Link' }] },
+    { grupo: 'Trabajo', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas' }, { id: 'garantias', n: 'escudo', nombre: 'Por vencer', cuenta: 6 }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
+  ],
+}
+const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }]
+export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' } }
+export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id !== 'inicio') avisar(`${nombre} llega en la segunda entrega`) }
+
+export function Capa({ abierta, cerrar, lado, nombre, children, clase = '' }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string }) {
+  const ref = useRef<HTMLDivElement>(null), tira = useDragControls(), fuera = lado === 'izq' ? { x: '-104%' } : lado === 'der' ? { x: '104%' } : { y: '104%' }, eje = lado === 'abajo' ? 'y' : 'x', q = quieto()
+  useEffect(() => {
+    if (!abierta) return
+    const antes = document.activeElement as HTMLElement | null, tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
+    document.addEventListener('keydown', tecla, true); document.documentElement.style.overflow = 'hidden'; requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
+    return () => { document.removeEventListener('keydown', tecla, true); document.documentElement.style.overflow = ''; antes?.focus?.({ preventScroll: true }) }
+  }, [abierta, cerrar])
+  return <AnimatePresence>{abierta && <div className="sobre"><motion.div className="velo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: q ? 0 : 0.2 }} onClick={cerrar} />
+    <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={nombre} tabIndex={-1} className={`capa-${lado} ${clase}`} initial={q ? { opacity: 0 } : fuera} animate={q ? { opacity: 1 } : { x: 0, y: 0 }} exit={q ? { opacity: 0 } : { ...fuera, transition: { type: 'spring', ...muelles.efecto.lento } }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+      drag={q ? false : eje} dragListener={false} dragControls={tira} dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }} dragElastic={lado === 'izq' ? { left: 0.9, right: 0.05 } : lado === 'der' ? { right: 0.9, left: 0.05 } : { bottom: 0.9, top: 0.05 }} onDragEnd={(_, i) => { const v = lado === 'izq' ? -i.offset.x : lado === 'der' ? i.offset.x : i.offset.y; if (v > 90) cerrar() }}>
+      {lado === 'abajo' && <div className="asa" onPointerDown={(e) => tira.start(e)}><i /></div>}{children}</motion.div></div>}</AnimatePresence>
+}
+/** Menú lateral del móvil: sistemas con su vista viva, secciones y cuenta. */
+export function MenuMovil() {
+  const { menu, ponerMenu, papel, sistema, ponerSistema, avisar, ahora } = usar(), u = CUENTA[papel], cierra = () => ponerMenu(false)
+  return <Capa abierta={menu} cerrar={cierra} lado="izq" nombre="Menú"><div className="menu"><div className="fila entre" style={{ padding: '4px 4px 14px 8px' }}><Logo alto={38} /><BotonIcono n="cerrar" nombre="Cerrar el menú" onClick={cierra} /></div>
+    {papel === 'cliente' && <div className="menu-sis" role="group" aria-label="Tus sistemas">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); cierra() }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.25} /><span>{s.nombre}</span></button>)}</div>}
+    {NAV[papel].map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g">{g.grupo}</p>{g.de.filter((d) => d.id !== 'calle' || sistema.tipo !== 'aislado').map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === 'inicio' ? 'page' : undefined} onClick={() => { cierra(); irA(avisar, d.id, d.nombre) }}><Icono n={d.n} /><span className="crece">{d.nombre}</span>{d.cuenta && <b className={d.mal ? 'mal' : ''}>{d.cuenta}</b>}</button>)}</nav>)}
+    <nav aria-label="Más" className="menu-fin">{OTROS.map((d) => <button type="button" key={d.id} className="menu-i" onClick={() => { cierra(); irA(avisar, d.id, d.nombre) }}><Icono n={d.n} /><span>{d.nombre}</span></button>)}</nav>
+    <button type="button" className="menu-c" onClick={() => { cierra(); irA(avisar, 'cuenta', 'Tu cuenta') }}><Insignia de="galleta9" a="flor" t={48} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span><Icono n="derecha" t={20} /></button>
+  </div></Capa>
+}
+export { OTROS }

@@ -1,0 +1,14 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { color, curvas, tipografia } from '../../tokens'
+import { App } from './App'
+import './estilos.css'
+
+/** tokens.ts manda: de aquí salen las variables CSS de los dos temas, las curvas y los estilos de texto. */
+const vars = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';')
+const guion = (s: string) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
+const hoja = document.createElement('style')
+hoja.textContent = `:root,[data-tema=dia]{${vars(color.dia)};color-scheme:light}[data-tema=noche]{${vars(color.noche)};color-scheme:dark}:root{${vars(curvas)}}`
+  + Object.entries(tipografia).map(([k, t]) => `.${guion(k)}{font:${t.peso} ${t.tamano}px/${t.linea}px 'Electsun ${t.familia === 'Cifra' ? 'Cifra' : 'Sans'}',system-ui,sans-serif;letter-spacing:${t.tracking}px}`).join('')
+document.head.prepend(hoja)
+createRoot(document.getElementById('raiz')!).render(<StrictMode><App /></StrictMode>)

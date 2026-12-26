@@ -10,6 +10,16 @@ Revisado el 26 de diciembre de 2026 sobre `pnpm-lock.yaml`. Se repite con `pnpm 
 
 No hay dependencias que sean solo GPL o AGPL.
 
+## Material del diseño nuevo
+
+| Qué | Licencia | Dónde |
+| --- | --- | --- |
+| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `docs/rediseno/prototipo/fuentes`, con el texto de la licencia |
+| Formas, muelles y medidas de Material 3 (androidx Compose) y `material-color-utilities` | Apache-2.0 | `docs/rediseno/tokens.ts`; la segunda, solo al generar los colores |
+| React, motion | MIT | Prototipo |
+| Provincias de Natural Earth | Dominio público | Mapa del técnico |
+| Iconos, dibujos, edificios y equipos en 3D | Propios | `packages/escenas`, prototipo |
+
 ## Avisos de seguridad abiertos
 
 | Paquete | Gravedad | Por dónde entra | Alcance aquí |
