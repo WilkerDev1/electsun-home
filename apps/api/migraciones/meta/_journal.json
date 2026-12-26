@@ -141,6 +141,13 @@
       "when": 1798327200000,
       "tag": "0020_visita_de_cada_quien",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798329000000,
+      "tag": "0021_instalacion",
+      "breakpoints": true
     }
   ]
 }

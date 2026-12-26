@@ -5,14 +5,14 @@ import { alertas, equipos, escaneos, linkCortes, links, ordenesLink, relevos } f
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, porRehacer, type Ctx } from '../contexto.ts'
 import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
-import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { limitesDe } from '../consultas/ficha.ts'
 import { detalleSistema, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { emitirSituacion } from '../consultas/situacion.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
 import { ajusteApi, fichaMonitoreo, linkDe } from '../consultas/monitoreo.ts'
-import { filaEquipo } from './sistemas.ts'
+import { apuntarHecho } from '../consultas/instalacion.ts'
 import type { Manejadores } from './tipos.ts'
 
 /** Los identificadores de los Link de la flota de demostración: no hay nadie detrás. */
@@ -197,6 +197,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
           else { await tx.insert(equipos).values({ id: nuevoId, ...fila }); destino = nuevoId }
         }
         if (serie && destino) await tx.update(equipos).set({ serie }).where(eq(equipos.id, destino))
+        if (destino) await apuntarHecho({ ...ctx, bd: tx }, s.id, u, [{ que: 'equipo', equipo: destino, datos: { ...(modelo && { es: { catalogoId: enCatalogo(modelo)!.id } }), ...(serie && { serie }) } }])
       })
       await revisarVencimientos(ctx, s.id)
       await revisarEquipoDetectado(ctx, s.id)

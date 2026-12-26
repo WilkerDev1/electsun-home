@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Hecho, Semana } from '@electsun/agenda'
 import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
 
@@ -107,6 +107,10 @@ export const sistemas = pgTable('sistemas', {
   red: jsonb().$type<Api.Acometida>(),
   /** Hasta qué carga baja la batería en un apagón, anotada por alguien. No se lee del inversor. */
   reservaPct: doublePrecision(),
+  /** Cuándo se anotó `red`. Nulo en lo de antes: solo se sabe su día. */
+  redPuesta: ts(),
+  /** Quién dio de alta el sistema: si repite el alta sin señal, es el mismo. */
+  creadoPor: uuid().references((): AnyPgColumn => usuarios.id, { onDelete: 'set null' }),
 }, (t) => [index().on(t.clienteId)])
 
 export interface IdentidadInversor { perfil: string | null; marca: string | null; modelo: string | null; serie: string | null }
@@ -149,6 +153,56 @@ export const strings = pgTable('strings', {
   azimut: doublePrecision(),
   inclinacion: doublePrecision(),
 }, (t) => [index().on(t.sistemaId)])
+
+/**
+ * Todo lo que alguien anotó, añadió o quitó en la instalación. Solo se añade: la instalación se rehace con esto sobre lo que
+ * sale de la ficha, así que no importa en qué orden llegue (`dominio/instalacion.ts`).
+ */
+export const cambiosInstalacion = pgTable('cambios_instalacion', {
+  /** Lo pone el aparato. */
+  id: uuid().primaryKey(),
+  sistemaId: sistemaRef(),
+  /** Tal como se mandó, sin `id` ni `cuando`. */
+  cambio: jsonb().$type<CambioGuardado>().notNull(),
+  /** Con el reloj del aparato, y nunca después de recibirlo. */
+  cuando: ts().notNull(),
+  recibido: ts().notNull(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  /** Se conserva aunque la cuenta se borre. */
+  quien: text().notNull(),
+  /** De los que cambian la ficha: si ya se hizo. Falso: espera a otro que aún no llega. Nulo: no toca la ficha. */
+  aplicado: boolean(),
+  /** Qué le falta para hacerse, la última vez que se miró. */
+  espera: text(),
+}, (t) => [index().on(t.sistemaId, t.cuando)])
+type SinSuyo<T> = T extends unknown ? Omit<T, 'id' | 'cuando'> : never
+export type CambioGuardado = SinSuyo<Api.CambioInstalacion> | { que: 'foto_quitada'; foto: Api.FotoPieza; clienteId: string | null } | { que: 'entera' }
+
+/** Dónde va cada pieza en el dibujo. Sin usuario, la del sistema; con él, la que movió ese cliente para sí. */
+export const dibujos = pgTable('dibujos', {
+  sistemaId: sistemaRef(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'cascade' }),
+  forma: text().$type<Api.FormaDibujo>().notNull(),
+  /** Nulo: se quitó. La fila queda para que algo más viejo no la devuelva. */
+  sitios: jsonb().$type<Api.Disposicion>(),
+  cuando: ts().notNull(),
+}, (t) => [unique('dibujos_uno').on(t.sistemaId, t.usuarioId, t.forma).nullsNotDistinct()])
+
+/** Lo que marcaba el medidor de la calle. No se corrige una: se añade otra. */
+export const lecturasMedidor = pgTable('lecturas_medidor', {
+  /** Lo pone el aparato. */
+  id: uuid().primaryKey(),
+  sistemaId: sistemaRef(),
+  ts: ts().notNull(),
+  kwh: doublePrecision().notNull(),
+  /** La otra cifra, si enseña lo entregado. */
+  entregado: doublePrecision(),
+  /** La que se escribió mal y esta sustituye. Puede llegar antes que ella. */
+  enLugarDe: uuid(),
+  recibido: ts().notNull(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  quien: text().notNull(),
+}, (t) => [index().on(t.sistemaId, t.ts)])
 
 export const links = pgTable('links', {
   linkId: text().primaryKey(),
@@ -361,6 +415,8 @@ export const visitas = pgTable('visitas', {
   /** Los que había al decidirla. */
   motivos: jsonb().$type<string[]>().notNull().default([]),
   sigue: uuid(),
+  /** Se cerró sin resolver aquello por lo que iba, y no nació de nada más: sigue por agendar. */
+  sinResolver: boolean().notNull().default(false),
   acompanan: jsonb().$type<string[]>(),
   deja: jsonb().$type<string[]>(),
   /** Quién la tuvo antes: lo que marcó sin señal se sigue aceptando. */
@@ -428,7 +484,14 @@ export const descartes = pgTable('descartes', {
 
 export const fotos = pgTable('fotos', {
   id: id(),
-  visitaId: uuid().notNull().references(() => visitas.id, { onDelete: 'cascade' }),
+  /** O es de una visita, o de una pieza de un sistema (`sistemaId`). */
+  visitaId: uuid().references(() => visitas.id, { onDelete: 'cascade' }),
+  sistemaId: uuid().references(() => sistemas.id, { onDelete: 'cascade' }),
+  /** De una pieza: cuál, qué enseña, y la lectura del medidor si es de una. La pieza puede no haber llegado todavía. */
+  pieza: text(),
+  que: text().$type<Api.QueFoto>(),
+  lecturaId: uuid(),
+  quien: text(),
   hallazgoId: uuid(),
   campo: text(),
   tipo: text().$type<Api.Foto['tipo']>().notNull(),
@@ -441,7 +504,8 @@ export const fotos = pgTable('fotos', {
   archivo: text().notNull(),
   /** Lo pone la app: un reintento devuelve la misma foto. */
   clienteId: uuid(),
-}, (t) => [index().on(t.visitaId), uniqueIndex('fotos_reintento').on(t.visitaId, t.clienteId)])
+}, (t) => [index().on(t.visitaId), index().on(t.sistemaId), uniqueIndex('fotos_reintento').on(t.visitaId, t.clienteId), uniqueIndex('fotos_pieza_reintento').on(t.sistemaId, t.clienteId),
+  check('fotos_de_quien', sql`(${t.visitaId} is null) <> (${t.sistemaId} is null)`), check('fotos_de_pieza', sql`(${t.sistemaId} is null) = (${t.pieza} is null)`)])
 
 /** Papeles de un sistema: planos, garantías, manuales. El archivo está en la carpeta `documentos`. */
 export const documentos = pgTable('documentos', {

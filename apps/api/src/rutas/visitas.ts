@@ -10,7 +10,7 @@ import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hue
 import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
-import { instalado, nombreDe, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
+import { filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQUIPO, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
@@ -24,7 +24,9 @@ import { campoDe, mezclarCampo } from '../consultas/campo.ts'
 import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto, leerSubida } from '../fotos.ts'
-import { exigirTecnico, filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
+import { apuntarHecho } from '../consultas/instalacion.ts'
+import { quitarFotoPieza } from './instalacion.ts'
+import { exigirTecnico } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
 
 /** Cerrada no se toca. Enviada, solo el administrador mientras la valida. */
@@ -245,12 +247,16 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita, instaladoPor: stri
     if (!sale) continue
     if (c.cantidad < sale.cantidad) {
       await tx.bd.update(equipos).set({ cantidad: sale.cantidad - c.cantidad }).where(eq(equipos.id, sale.id))
+      await apuntarHecho(tx, s.id, null, [{ que: 'equipo', equipo: sale.id, datos: { cantidad: sale.cantidad - c.cantidad } }])
       await tx.bd.insert(equipos).values({ ...sale, id: randomUUID(), cantidad: c.cantidad, serie: null, retirado: ahora, notas: c.nota })
     } else {
       await tx.bd.update(equipos).set({ retirado: ahora, notas: c.nota ?? sale.notas }).where(eq(equipos.id, sale.id))
       // Los strings pasan al panel nuevo; sin relevo, se quitan.
-      if (entra) await tx.bd.update(strings).set({ panelId: entra }).where(eq(strings.panelId, sale.id))
-      else await tx.bd.delete(strings).where(eq(strings.panelId, sale.id))
+      if (entra) {
+        const pasan = await tx.bd.update(strings).set({ panelId: entra }).where(eq(strings.panelId, sale.id)).returning({ id: strings.id })
+        await apuntarHecho(tx, s.id, null, pasan.map((x) => ({ que: 'string', string: x.id, datos: { panelId: entra } })))
+      }
+      else await apuntarHecho(tx, s.id, null, (await tx.bd.delete(strings).where(eq(strings.panelId, sale.id)).returning({ id: strings.id })).map((x) => ({ que: 'quitar_string', string: x.id })))
     }
   }
 }
@@ -539,6 +545,7 @@ export const visitasRutas: Manejadores<
     return fotoApi(f)
   },
   async borrarFoto({ ctx, u, id }) {
+    if (await quitarFotoPieza(ctx, u, id)) return null
     const [f] = await ctx.bd.select().from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
     // Repetido: ya no estaba. El acceso ya se comprobó con la visita que la tuvo.
     if (!f) return null
@@ -663,7 +670,11 @@ export const visitasRutas: Manejadores<
       const tx = enTx.bd
       const resueltos = await terminar(enTx, v, v.enviada ?? cerrada, entrada.resueltos)
       const [x] = await tx.update(visitas)
-        .set({ estado: 'cerrada', cerrada, resumen: entrada.resumen, salud: entrada.salud, motivoAjuste: entrada.motivo })
+        .set({
+          estado: 'cerrada', cerrada, resumen: entrada.resumen, salud: entrada.salud, motivoAjuste: entrada.motivo,
+          // Si iba por sí misma y no quedó resuelta, sigue por agendar: no hay solicitud ni aviso que lo recuerde.
+          sinResolver: v.motivos.includes(`visita:${id}`) && !resueltos.includes(`visita:${id}`),
+        })
         .where(and(eq(visitas.id, id), eq(visitas.estado, 'pendiente_validacion'))).returning()
       if (!x) throw new ErrorHttp(409, 'no_enviada', 'La visita ya se cerró.')
       // Las visitas enviadas antes de que la recomendación fuera un hallazgo. Lo que el administrador ya revisó no se toca.

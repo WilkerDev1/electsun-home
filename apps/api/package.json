@@ -19,6 +19,7 @@
     "@electsun/agenda": "workspace:*",
     "@electsun/catalogo": "workspace:*",
     "@electsun/contratos": "workspace:*",
+    "@electsun/instalacion": "workspace:*",
     "@electsun/perfiles": "workspace:*",
     "@electsun/sol": "workspace:*",
     "@fastify/multipart": "^10.1.10",

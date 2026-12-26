@@ -490,3 +490,32 @@ describe('migración 0020', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0021', () => {
+  it('las fotos de una visita siguen siendo suyas, y ninguna visita cerrada vuelve a la agenda', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(20))
+    const [cliente, sistema, visita, foto] = [id(1), id(2), id(3), id(4)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud, red) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69, '{"fases":1}')`)
+    await hacer(`insert into visitas (id, sistema_id, tipo, estado, dia, motivos, plantilla) values ('${visita}', '${sistema}', 'correctiva', 'cerrada', '2026-02-01', '["visita:${visita}"]', '{}')`)
+    await hacer(`insert into fotos (id, visita_id, tipo, rotulo, tomada, sha256, archivo) values ('${foto}', '${visita}', 'antes', 'r', '2026-02-01', 'x', 'a.jpg')`)
+
+    await x.migrar(todas)
+
+    const una = async (consulta: string) => (await x.bd.execute(sql.raw(consulta))).rows[0]
+    expect(await una('select visita_id, sistema_id, pieza from fotos')).toEqual({ visita_id: visita, sistema_id: null, pieza: null })
+    expect(await una('select sin_resolver from visitas')).toEqual({ sin_resolver: false })
+    expect(await una('select red_puesta, creado_por, red from sistemas')).toEqual({ red_puesta: null, creado_por: null, red: { fases: 1 } })
+    // O es de una visita o de una pieza: ni de las dos ni de ninguna.
+    for (const [v, s, p] of [['null', 'null', 'null'], [`'${visita}'`, `'${sistema}'`, `'salida'`], ['null', `'${sistema}'`, 'null']]) {
+      await expect(hacer(`insert into fotos (visita_id, sistema_id, pieza, tipo, rotulo, tomada, sha256, archivo) values (${v}, ${s}, ${p}, 'otro', '', now(), 'x', 'b.jpg')`)).rejects.toThrow()
+    }
+    // La del sistema es una sola por forma, aunque no tenga usuario.
+    const dibuja = () => hacer(`insert into dibujos (sistema_id, forma, cuando) values ('${sistema}', 'alta', now())`)
+    await dibuja()
+    await expect(dibuja()).rejects.toThrow()
+    await x.cerrar()
+  })
+})

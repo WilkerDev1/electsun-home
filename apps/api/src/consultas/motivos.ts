@@ -59,7 +59,7 @@ export async function proximosMantenimientos(ctx: Ctx, sistemas: string[]): Prom
 }
 
 /** Una visita a la que nadie le puso otro motivo: ella misma. */
-export interface VisitaSuelta { id: string; sistemaId: string; tipo: Api.VisitaResumen['tipo']; estado: Api.VisitaResumen['estado']; motivo: string | null; programada: Date | null; dia: string | null }
+export interface VisitaSuelta { id: string; sistemaId: string; tipo: Api.VisitaResumen['tipo']; estado: Api.VisitaResumen['estado']; motivo: string | null; programada: Date | null; dia: string | null; sinResolver: boolean }
 
 /** Los que siguen sin resolver y los que nombra alguna visita (`nombrados`), que se mandan aunque ya no hagan falta. */
 export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'escena'>[], sueltas: VisitaSuelta[], nombrados: Set<string>, descartados: Descarte[]): Promise<Motivo[]> {
@@ -124,7 +124,7 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
   }
 
   for (const v of sueltas) {
-    pon(`visita:${v.id}`, v.sistemaId, 'otro', v.motivo || NOMBRE[v.tipo], v.programada ?? (v.dia ? inicioDia(v.dia, ZONA) : ahora), { minutos: DURACION_MIN[v.tipo], techo: v.tipo === 'preventiva', resuelto: v.estado === 'cerrada' })
+    pon(`visita:${v.id}`, v.sistemaId, 'otro', v.motivo || NOMBRE[v.tipo], v.programada ?? (v.dia ? inicioDia(v.dia, ZONA) : ahora), { minutos: DURACION_MIN[v.tipo], techo: v.tipo === 'preventiva', resuelto: v.estado === 'cerrada' && !v.sinResolver })
   }
   return M
 }
@@ -148,6 +148,9 @@ export async function volverAAbrir(tx: Ctx, visitaId: string, motivos: string[])
   await en('solicitud', (ids) => tx.bd.update(solicitudes).set({ estado: 'enviada', visitaId: null }).where(and(inArray(solicitudes.id, ids), eq(solicitudes.visitaId, visitaId), eq(solicitudes.estado, 'cerrada'))))
   await en('hallazgo', (ids) => tx.bd.update(hallazgos).set({ estado: 'abierto' }).where(and(inArray(hallazgos.id, ids), eq(hallazgos.estado, 'resuelto'))))
   await en('cotizacion', (ids) => tx.bd.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.estado, 'resuelto'), inArray(hallazgos.id, tx.bd.select({ id: cotizaciones.hallazgoId }).from(cotizaciones).where(inArray(cotizaciones.id, ids))))))
+  await en('visita', async (ids) => {
+    for (const id of ids) await tx.bd.update(visitas).set({ ...(id !== visitaId && { motivos: [`visita:${id}`] }), sinResolver: sql`${visitas.estado} = 'cerrada'` }).where(eq(visitas.id, id))
+  })
   await en('mantenimiento', () => tx.bd.update(visitas).set({ tipo: 'correctiva', proxima: null }).where(and(eq(visitas.id, visitaId), eq(visitas.tipo, 'preventiva'))))
 }
 
@@ -159,6 +162,6 @@ export async function darPorResueltos(tx: Ctx, { id: visitaId, sistemaId }: { id
   await en('solicitud', (ids) => tx.bd.update(solicitudes).set({ estado: 'cerrada', visitaId }).where(inArray(solicitudes.id, ids)))
   await en('hallazgo', (ids) => tx.bd.update(hallazgos).set({ estado: 'resuelto' }).where(inArray(hallazgos.id, ids)))
   await en('cotizacion', (ids) => tx.bd.update(hallazgos).set({ estado: 'resuelto' }).where(inArray(hallazgos.id, tx.bd.select({ id: cotizaciones.hallazgoId }).from(cotizaciones).where(inArray(cotizaciones.id, ids)))))
-  // Una cancelada que solo esperaba por sí misma ya no espera nada.
-  await en('visita', (ids) => tx.bd.update(visitas).set({ motivos: [] }).where(and(inArray(visitas.id, ids), ne(visitas.id, visitaId))))
+  // Una cancelada, o cerrada sin resolverlo, que solo esperaba por sí misma ya no espera nada.
+  await en('visita', (ids) => tx.bd.update(visitas).set({ motivos: [], sinResolver: false }).where(and(inArray(visitas.id, ids), ne(visitas.id, visitaId))))
 }

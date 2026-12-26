@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { propuesta } from '../src/dominio/acometida.ts'
 import { revisar } from '../src/dominio/compatibilidad.ts'
-import { deContadorDiario, deContadorTotal, origenDe, resumirDia, sumarTotales, type Cubo } from '../src/dominio/energia.ts'
+import { deContadorDiario, deContadorTotal, origenDe, resumirDia, SOL_A_CASA, sumarTotales, type Cubo } from '../src/dominio/energia.ts'
 import * as i from '../src/dominio/indice.ts'
 import { saludVisita, type StringMedido } from '../src/dominio/salud-visita.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../src/dominio/tiempo.ts'
@@ -100,6 +100,18 @@ describe('balance del día', () => {
       ({ ...d, cargaCalculada, dia: '2026-06-01', origenSolar: d.origen!.solar, origenBateria: d.origen!.bateria, origenRed: d.origen!.red })
     const suma = (...x: ReturnType<typeof dia>[]) => sumarTotales(x, null).totales.cargaCalculada
     expect([suma(dia(contado)), suma(dia(contado), dia(calculado)), suma(dia(contado, null)), suma()]).toEqual([false, true, true, null])
+  })
+  it('lo que el equipo cuenta de los paneles a la casa manda sobre lo deducido, sin pasar de lo que hubo', () => {
+    const con = (directo: number, mas: Record<string, number> = {}) => resumirDia(cubos.map((c) => ({ ...c, contadores: { [SOL_A_CASA]: directo, ...mas } })), inicio, 3).origen!
+    // Se consumieron 0,3 · se compraron 0,1 · la batería dio 0,1.
+    expect(con(0.15)).toEqual({ solar: 0.15, bateria: 0.075, red: 0.075 })
+    expect(con(0.3)).toEqual({ solar: 0.3, bateria: 0, red: 0 })
+    // Menos de lo que la calle y la batería dejan sin explicar, o más de lo consumido: no puede ser.
+    expect(con(0.02)).toEqual({ solar: 0.1, bateria: 0.1, red: 0.1 })
+    expect(con(9)).toEqual({ solar: 0.3, bateria: 0, red: 0 })
+    // El de siempre no entra en ninguna cuenta.
+    const total = resumirDia(cubos.map((c, i) => ({ ...c, contadores: { 'crudo.energia.total.autoconsumoKwh': 900 + i } })), inicio, 3)
+    expect(total.origen).toEqual({ red: 0.1, bateria: 0.1, solar: 0.1 })
   })
   it('sin consumo medido no hay balance ni ceros inventados', () => {
     const d = resumirDia([cubo(0, { pv: 1000 })], inicio, 1)

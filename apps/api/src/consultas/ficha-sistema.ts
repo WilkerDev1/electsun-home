@@ -14,6 +14,7 @@ import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
 import { imagenDe, lecturasDe, tecnicaDe } from './ficha.ts'
+import { circuitoDe, leerInstalacion } from './instalacion.ts'
 import { consolidar, consolidarDia, origenActual } from './historia.ts'
 import { fichaMonitoreo } from './monitoreo.ts'
 import { proximoMantenimiento } from './motivos.ts'
@@ -130,8 +131,7 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
     })),
     hoy: await hoyDe(ctx, s, perfil, sinVer(todas)),
     generador: generadorDe(link, lectura),
-    // Lo anotado de un string que ya no está no se enseña.
-    circuito: (s.circuito ?? []).filter((t) => t.stringId === null || perfil.strings.some((x) => x.id === t.stringId)),
+    circuito: circuitoDe(s, await leerInstalacion(ctx, s)),
     red: await redDe(ctx, s, rol),
     alertas: activas.map((a) => alertaApi(a, rol, momento)),
     casos: await casosDe({ ctx, u, s, perfil, activas, lectura, momento, link, salud }),

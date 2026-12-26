@@ -26,7 +26,7 @@ const COLUMNAS = {
   dia: visitas.dia, orden: visitas.orden, dichoDesde: visitas.dichoDesde, dichoHasta: visitas.dichoHasta, confirmada: visitas.confirmada, confirmadaPor: visitas.confirmadaPor,
   motivos: visitas.motivos, sigue: visitas.sigue, acompanan: visitas.acompanan, deja: visitas.deja, tuvieron: visitas.tuvieron,
   cancelada: visitas.cancelada, motivoCancelada: visitas.motivoCancelada, soltada: visitas.soltada, trabajada: visitas.trabajada, empezada: visitas.empezada, enviada: visitas.enviada, programada: visitas.programada,
-  llego: visitas.llego, aparteDe: visitas.aparteDe,
+  llego: visitas.llego, aparteDe: visitas.aparteDe, sinResolver: visitas.sinResolver,
 }
 export type FilaVisita = Pick<typeof visitas.$inferSelect, keyof typeof COLUMNAS>
 
@@ -71,6 +71,8 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
     inArray(visitas.estado, ['programada', 'en_curso', 'pendiente_validacion']), inArray(visitas.id, recientes), gte(visitas.cancelada, desde),
     // Cancelada, pero lo que la pidió solo está en ella: sigue esperando hasta que alguien vaya o lo descarte.
     and(eq(visitas.estado, 'cancelada'), sql`${visitas.motivos} ? ('visita:' || ${visitas.id})`),
+    // Y una que se hizo y no lo resolvió.
+    eq(visitas.sinResolver, true),
   ))
   const marcados = leidas.length ? await bd.select().from(hechosVisita).where(inArray(hechosVisita.visitaId, leidas.map((v) => v.id))) : []
   const conHechos = new Set(marcados.map((h) => h.visitaId))

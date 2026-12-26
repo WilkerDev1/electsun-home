@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto'
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
+import { CATALOGO } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, visitas, type GarantiaGuardada } from '../bd/esquema.ts'
+import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios } from '../bd/esquema.ts'
 import { alertaApi, cerrarAlerta, leToca, revisarGrupos } from '../alertas.ts'
 import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consultas/agenda.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
@@ -12,22 +11,18 @@ import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
 import { anotarTarifa } from '../dominio/tarifa.ts'
-import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
+import { diaLocal } from '../dominio/tiempo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
-import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { exigir, filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
+import { apuntar, apuntarHecho } from '../consultas/instalacion.ts'
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { cargarCuotas, conCuota } from '../consultas/cuotas.ts'
-import { detalleSistema, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
+import { detalleSistema, puedeVer, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
+import { trasCambiarLaFicha } from './instalacion.ts'
 import type { Manejadores } from './tipos.ts'
-
-function exigir(catalogoId: string, tipo?: EquipoCatalogo['type']) {
-  const c = delCatalogo(catalogoId)
-  if (!c || (tipo && c.type !== tipo)) throw new ErrorHttp(400, 'equipo_desconocido', `No está en el catálogo${tipo ? ' como panel' : ''}: ${catalogoId}`)
-  return c
-}
 
 function avisosDe(e: Api.EntradaSistema) {
   const lista = e.equipos.map((x) => ({ equipo: exigir(x.catalogoId), cantidad: x.cantidad }))
@@ -67,7 +62,7 @@ async function editarCliente(tx: Ctx, u: Quien, s: Sistema, d: Datos, unir: bool
 }
 
 /** La lista entera de strings: los que llevan `id` siguen siendo los mismos, para que lo medido no se pierda. */
-async function editarStrings(tx: Ctx, s: Sistema, lista: NonNullable<Api.EditarSistema['strings']>): Promise<Api.AvisoCompatibilidad[]> {
+async function editarStrings(tx: Ctx, u: Quien, s: Sistema, lista: NonNullable<Api.EditarSistema['strings']>): Promise<Api.AvisoCompatibilidad[]> {
   const perfil = await perfilDe(tx, s.id)
   const paneles = new Map(perfil.equipos.filter((e) => e.tipo === 'panel').map((e) => [e.id, e]))
   const antes = new Set(perfil.strings.map((x) => x.id))
@@ -82,6 +77,13 @@ async function editarStrings(tx: Ctx, s: Sistema, lista: NonNullable<Api.EditarS
     if (id) await tx.bd.update(strings).set(x).where(eq(strings.id, id))
     else await tx.bd.insert(strings).values({ ...x, sistemaId: s.id })
   }
+  await apuntarHecho(tx, s.id, u, [
+    ...fuera.map((string) => ({ que: 'quitar_string' as const, string })),
+    ...lista.flatMap(({ id, ...x }) => {
+      const antes = perfil.strings.find((y) => y.id === id), datos = Object.fromEntries(Object.entries(x).filter(([k, v]) => antes?.[k as keyof typeof antes] !== v))
+      return id && Object.keys(datos).length ? [{ que: 'string' as const, string: id, datos }] : []
+    }),
+  ])
   return revisar({
     inversores: perfil.equipos.filter((e) => e.tipo === 'inversor' && e.ficha).map((e) => ({ equipo: e.ficha!, cantidad: e.cantidad })),
     paneles: [...paneles.values()].filter((e) => e.ficha).map((e) => ({ equipo: e.ficha!, cantidad: e.cantidad })),
@@ -90,23 +92,6 @@ async function editarStrings(tx: Ctx, s: Sistema, lista: NonNullable<Api.EditarS
       return panel ? [{ nombre: x.nombre, mppt: x.mppt, enSerie: x.enSerie, panel }] : []
     }),
   })
-}
-
-export const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
-
-/** La fila de un equipo del catálogo; la garantía sale de la ficha y la fecha de instalación. */
-export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null; instaladoPor?: string | null; garantias?: GarantiaGuardada[] }, orden: number) {
-  const c = exigir(x.catalogoId)
-  const anios = typeof c.warrantyYears === 'number' ? c.warrantyYears : null
-  const propias = x.garantias ?? []
-  const deFicha: GarantiaGuardada[] = anios && x.instalado ? [{ concepto: 'Garantía de producto', vence: sumarMeses(x.instalado, anios * 12), condiciones: null }] : []
-  // Lo que dice el papel manda sobre el catálogo en el mismo concepto, con o sin tildes y mayúsculas.
-  const garantias = [...deFicha.filter((f) => !propias.some((p) => p.concepto.localeCompare(f.concepto, 'es', { sensitivity: 'base' }) === 0)), ...propias]
-  return {
-    id: randomUUID(), sistemaId, catalogoId: c.id, tipo: TIPO_EQUIPO[c.type], marca: c.brand, modelo: c.modelSeries,
-    cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, instaladoPor: x.instaladoPor ?? null, orden,
-    garantias,
-  }
 }
 
 async function tecnicosDe(ctx: Ctx, id?: string): Promise<Api.Tecnico[]> {
@@ -140,7 +125,17 @@ export const sistemasRutas: Manejadores<
     if (e.contrato?.cuota && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La cuota la anota la oficina.')
     const hoy = diaLocal(ctx.ahora(), 'America/Santo_Domingo')
     const contrato = e.contrato && conCuota(e.contrato, null, hoy)
+    let ficha = false
     const sistema = await ctx.bd.transaction(async (tx) => {
+      if (e.id) {
+        // Dos envíos del mismo alta a la vez: el segundo espera y se lleva el que hizo el primero.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${e.id}, 0))`)
+        const [ya] = await tx.select().from(sistemas).where(eq(sistemas.id, e.id))
+        if (ya && await puedeVer({ ...ctx, bd: tx }, u, ya.id)) return ya
+        // Lo creó y después se le dio a otro: su alta entró, pero ya no lo ve.
+        if (ya?.creadoPor === u.id) throw new ErrorHttp(409, 'ya_creado', 'Ese sistema ya está creado y ahora lo atiende otro.')
+        if (ya) throw new ErrorHttp(409, 'ya_existe', 'Ese identificador ya es de otro sistema.')
+      }
       // Sin esto, el cliente se quedaría sin cuenta y sin que nadie lo sepa.
       const [ocupado] = correo ? await tx.select({ rol: usuarios.rol }).from(usuarios).where(eq(usuarios.correo, correo)) : []
       if (ocupado && ocupado.rol !== 'cliente') throw CORREO_DE_EQUIPO()
@@ -161,28 +156,37 @@ export const sistemasRutas: Manejadores<
         if (correo && !ocupado) await cuentaNueva({ ...ctx, bd: tx }, e.cliente.nombre, correo, cliente!.id)
       }
       const [s] = await tx.insert(sistemas).values({
-        clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
+        id: e.id, creadoPor: u.id, redPuesta: e.red ? ctx.ahora() : null, clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
         latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
         direccion: e.direccion || null, contrato, provincia: e.provincia || null, reservaPct: e.reservaPct ?? null,
         red: e.red ? anotada(e.red, u, diaLocal(ctx.ahora(), 'America/Santo_Domingo'), null) : null,
       }).returning()
-      const filas = e.equipos.map((x, n) => filaEquipo(s!.id, x, n))
+      const suyos = [...e.equipos, ...e.strings].flatMap((x) => x.id ?? [])
+      const [ajeno] = !suyos.length ? [] : [...await tx.select({ id: equipos.id }).from(equipos).where(inArray(equipos.id, suyos)), ...await tx.select({ id: strings.id }).from(strings).where(inArray(strings.id, suyos))]
+      if (ajeno || new Set(suyos).size !== suyos.length) throw new ErrorHttp(409, 'ya_existe', 'Un equipo o un string trae un identificador que ya se usó.')
+      const filas = e.equipos.map((x, n) => ({ ...filaEquipo(s!.id, x, n), ...(x.id && { id: x.id }) }))
       // Un panel que solo aparece en un string también es un equipo del sistema.
       for (const c of new Set(e.strings.map((x) => x.panelCatalogoId))) {
         if (filas.some((f) => f.catalogoId === c)) continue
         const cantidad = e.strings.filter((x) => x.panelCatalogoId === c).reduce((n, x) => n + x.enSerie, 0)
         filas.push(filaEquipo(s!.id, { catalogoId: c, cantidad, serie: null, instalado: e.instalado }, filas.length))
       }
-      await tx.insert(equipos).values(filas)
+      if (filas.length) await tx.insert(equipos).values(filas)
       if (e.strings.length) {
         await tx.insert(strings).values(e.strings.map(({ panelCatalogoId, ...x }) => ({
           ...x, sistemaId: s!.id, panelId: filas.find((f) => f.catalogoId === panelCatalogoId)!.id,
         })))
       }
       if (tecnicoId) await tx.insert(asignaciones).values({ sistemaId: s!.id, tecnicoId })
-      return s!
+      if (e.cambios?.length) {
+        const r = await apuntar({ ...ctx, bd: tx }, s!, u, e.cambios)
+        ficha = r.ficha
+        for (const x of r.rechazados) avisos.push({ codigo: x.codigo, gravedad: 'aviso', texto: x.mensaje })
+      }
+      return ficha ? (await tx.select().from(sistemas).where(eq(sistemas.id, s!.id)))[0]! : s!
     })
-    await revisarVencimientos(ctx, sistema.id)
+    if (ficha) await trasCambiarLaFicha(ctx, sistema.id)
+    else await revisarVencimientos(ctx, sistema.id)
     await cargarCuotas(ctx, sistema.id)
     return { sistema: await detalleSistema(ctx, sistema, u.rol), avisos }
   },
@@ -209,10 +213,10 @@ export const sistemasRutas: Manejadores<
         await tx.update(sistemas).set({
           ...propios, direccion: propios.direccion === undefined ? undefined : propios.direccion || null,
           ...(propios.tarifaKwh === undefined ? {} : anotarTarifa(s, u.rol, diaLocal(ctx.ahora(), s.zonaHoraria), propios.tarifaKwh)),
-          red: red === undefined ? undefined : red && anotada(red, u, diaLocal(ctx.ahora(), s.zonaHoraria), s.red),
+          ...(red !== undefined && { red: red && anotada(red, u, diaLocal(ctx.ahora(), s.zonaHoraria), s.red), redPuesta: ctx.ahora() }),
         }).where(eq(sistemas.id, s.id))
       }
-      return cadenas ? editarStrings(enTx, s, cadenas) : []
+      return cadenas ? editarStrings(enTx, u, s, cadenas) : []
     })
     const [nuevo] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, s.id))
     if (cadenas) {
@@ -238,7 +242,11 @@ export const sistemasRutas: Manejadores<
   async editarEquipo({ ctx, u, s, id, entrada }) {
     const [e] = await ctx.bd.select().from(equipos).where(eq(equipos.id, id))
     if (e!.retirado) throw new ErrorHttp(409, 'retirado', 'Ese equipo ya no está instalado.')
-    if (Object.values(entrada).some((v) => v !== undefined)) await ctx.bd.update(equipos).set(entrada).where(eq(equipos.id, id))
+    const { serie, instalado, instaladoPor } = entrada, datos = Object.fromEntries(Object.entries({ serie, instalado, instaladoPor }).filter(([, v]) => v !== undefined))
+    await ctx.bd.transaction(async (bd) => {
+      if (Object.values(entrada).some((v) => v !== undefined)) await bd.update(equipos).set(entrada).where(eq(equipos.id, id))
+      if (Object.keys(datos).length) await apuntarHecho({ ...ctx, bd }, s.id, u, [{ que: 'equipo', equipo: id, datos }])
+    })
     await revisarVencimientos(ctx, s.id)
     await revisarEquipoDetectado(ctx, s.id)
     await emitirSituacion(ctx, s.id)

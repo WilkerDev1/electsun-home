@@ -6,6 +6,7 @@ import * as f from './ficha.ts'
 import * as g from './agenda.ts'
 import * as k from './campo.ts'
 import * as a from './api.ts'
+import * as i from './instalacion.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
 export interface Ruta {
@@ -59,6 +60,13 @@ export const RUTAS = {
   editarDocumento: { metodo: 'PUT', ruta: '/documentos/:id', resumen: 'Nombre, tipo y quién lo ve. El técnico, solo los que subió él', roles: campo, params: ID, entrada: a.EditarDocumento, salida: a.Documento },
   quitarDocumento: { metodo: 'DELETE', ruta: '/documentos/:id', resumen: 'Quitarlo del todo. El técnico, solo los que subió él', roles: campo, params: ID, salida: nada },
   editarCircuito: { metodo: 'PUT', ruta: '/sistemas/:id/circuito', resumen: 'Anotar calibre, conductores y protección de cada tramo, tal como se instaló', roles: campo, params: ID, entrada: f.EntradaCircuito, salida: z.array(f.TramoAnotado) },
+  instalacion: { metodo: 'GET', ruta: '/sistemas/:id/instalacion', resumen: 'Las piezas y los cables, quién anotó cada cosa, el dibujo, las lecturas del medidor y qué falta', roles: todos, params: ID, salida: i.InstalacionSistema },
+  guardarInstalacion: { metodo: 'PUT', ruta: '/sistemas/:id/instalacion', resumen: 'La instalación entera. 409 si cambió desde la `version` que se manda', roles: campo, params: ID, entrada: i.EntradaInstalacion, salida: i.InstalacionSistema },
+  cambiarInstalacion: { metodo: 'POST', ruta: '/sistemas/:id/instalacion/cambios', resumen: 'Anotar, añadir o quitar piezas, cables, equipos y strings, de uno en uno. Se pueden mandar tarde, repetidos y en cualquier orden', roles: campo, params: ID, entrada: i.EntradaCambios, salida: i.RespuestaCambios },
+  cambiosInstalacion: { metodo: 'GET', ruta: '/sistemas/:id/instalacion/cambios', resumen: 'Quién cambió qué y qué decía antes, el último primero', roles: campo, params: ID, salida: z.array(i.CambioAnotado) },
+  guardarDibujo: { metodo: 'PUT', ruta: '/sistemas/:id/instalacion/dibujo', resumen: 'Dónde va cada pieza. Lo que mueve el cliente es solo suyo', roles: todos, params: ID, entrada: i.EntradaDibujo, salida: i.Dibujo },
+  subirFotoPieza: { metodo: 'POST', ruta: '/sistemas/:id/instalacion/fotos', resumen: 'Foto de una pieza, sin visita (multipart: pieza, que, rotulo, tomada, lecturaId, clienteId y al final archivo). Repetir el mismo clienteId devuelve la ya guardada. Se quita en DELETE /fotos/:id', roles: campo, params: ID, salida: i.FotoPieza },
+  anotarLectura: { metodo: 'POST', ruta: '/sistemas/:id/instalacion/lecturas', resumen: 'Lo que marca el medidor de la calle. Repetir el mismo id no la apunta dos veces', roles: campo, params: ID, entrada: i.EntradaLecturaMedidor, salida: i.Medidor },
   crearAcceso: { metodo: 'POST', ruta: '/sistemas/:id/acceso', resumen: 'Enlace de un solo uso (72 h) para que el cliente ponga su clave. Anula el anterior', roles: campo, params: ID, salida: a.Acceso },
   editarSistema: { metodo: 'PUT', ruta: '/sistemas/:id', resumen: 'Corregir nombre, dirección, sector, strings, escena o datos del cliente', roles: campo, params: ID, entrada: a.EditarSistema, salida: z.strictObject({ sistema: a.Sistema, avisos: z.array(a.AvisoCompatibilidad) }) },
   editarContrato: { metodo: 'PUT', ruta: '/sistemas/:id/contrato', resumen: 'Poner, renovar o quitar el contrato de mantenimiento', roles: admin, params: ID, entrada: a.EditarContrato, salida: a.Sistema },
@@ -85,7 +93,7 @@ export const RUTAS = {
   campoVisita: { metodo: 'GET', ruta: '/visitas/:id/campo', resumen: 'Lo anotado fuera de la hoja: corte, notas, trazos, piezas, propuestas, firma y paso. El cliente, solo de una publicada y sin las notas ni el corte', roles: todos, params: ID, salida: k.CampoVisita },
   guardarCampo: { metodo: 'PUT', ruta: '/visitas/:id/campo', resumen: 'Guardar solo lo que cambia: se mezcla por clave y gana lo más nuevo. Repetirlo no cambia nada. Solo quien va a la visita o la oficina', roles: campo, params: ID, entrada: k.EntradaCampoVisita, salida: k.GuardadoCampo },
   subirFoto: { metodo: 'POST', ruta: '/visitas/:id/fotos', resumen: 'Subir foto (multipart: archivo, tipo, rotulo, campo, clienteId, tomada). Repetir el mismo clienteId devuelve la foto ya guardada. Se borra la ubicación', roles: campo, params: ID, salida: a.Foto },
-  borrarFoto: { metodo: 'DELETE', ruta: '/fotos/:id', resumen: 'Quitar una foto de una visita en curso', roles: campo, params: ID, salida: nada },
+  borrarFoto: { metodo: 'DELETE', ruta: '/fotos/:id', resumen: 'Quitar una foto de una visita en curso, o de una pieza', roles: campo, params: ID, salida: nada },
   anotarHallazgo: { metodo: 'POST', ruta: '/visitas/:id/hallazgos', resumen: 'Avería, mejora o expansión', roles: campo, params: ID, entrada: a.EntradaHallazgo, salida: a.Hallazgo },
   enviarVisita: { metodo: 'POST', ruta: '/visitas/:id/enviar', resumen: 'Enviar para validar, con lo que quedó resuelto. 422 con lo que falta', roles: campo, params: ID, entrada: g.EntradaEnviar.optional(), salida: a.Visita },
   agregarCambio: { metodo: 'POST', ruta: '/visitas/:id/cambios', resumen: 'Anotar un equipo agregado, reemplazado o retirado. Se aplica al cerrar', roles: campo, params: ID, entrada: a.EntradaCambio, salida: a.Visita },
@@ -205,6 +213,7 @@ export const POR_ADOPTAR = [
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
   'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
   'relojCasa', 'documentos', 'subirDocumento', 'editarDocumento', 'quitarDocumento', 'editarTecnico',
+  'instalacion', 'guardarInstalacion', 'cambiarInstalacion', 'cambiosInstalacion', 'guardarDibujo', 'subirFotoPieza', 'anotarLectura',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

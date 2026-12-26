@@ -8,7 +8,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
-import { cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
+import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
 import { abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
@@ -20,6 +20,7 @@ import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
 import { anotarConexion } from './consultas/conexion.ts'
+import { estuvo } from './consultas/instalacion.ts'
 import { laLlevo } from './consultas/quien-va.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
@@ -33,6 +34,7 @@ import { agendaRutas } from './rutas/agenda.ts'
 import { analisisRutas } from './rutas/analisis.ts'
 import { clientesRutas } from './rutas/clientes.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
+import { instalacionRutas } from './rutas/instalacion.ts'
 import { listasRutas } from './rutas/listas.ts'
 import { fichaRutas } from './rutas/ficha.ts'
 import { documentosRutas, loVe } from './rutas/documentos.ts'
@@ -81,6 +83,8 @@ async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
   if (ruta.startsWith('/sistemas/')) return id
   const visita = await visitaDeId(ctx, ruta, id)
   if (visita) return (await ctx.bd.select({ s: visitas.sistemaId }).from(visitas).where(eq(visitas.id, visita)))[0]?.s
+  // La de una pieza no cuelga de una visita. La que se quitó sigue siendo de su casa.
+  if (ruta.startsWith('/fotos/')) return (await ctx.bd.select({ s: fotos.sistemaId }).from(fotos).where(eq(fotos.id, id)))[0]?.s ?? (await ctx.bd.select({ s: cambiosInstalacion.sistemaId }).from(cambiosInstalacion).where(and(eq(cambiosInstalacion.id, id), sql`${cambiosInstalacion.cambio} ->> 'que' = 'foto_quitada'`)))[0]?.s
   const tabla = { documentos, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
   if (!tabla) return undefined
   const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
@@ -105,7 +109,10 @@ const DE_LA_VISITA: readonly NombreApi[] = [
   'empezarVisita', 'releerVisita', 'prepararVisita', 'responder', 'guardarCampo', 'subirFoto', 'borrarFoto', 'anotarHallazgo', 'editarHallazgo', 'quitarHallazgo',
   'agregarCambio', 'quitarCambio', 'guardarCambios', 'enviarVisita',
 ]
+/** Lo que se anota en una casa sin ser de la visita: quien estuvo esta semana entra con lo de aquel día. */
+const DE_LA_CASA: readonly NombreApi[] = ['cambiarInstalacion', 'subirFotoPieza', 'anotarLectura']
 async function porHaberla(ctx: Ctx, u: Quien, nombre: NombreApi, ruta: string, id: string): Promise<Sistema | undefined> {
+  if (DE_LA_CASA.includes(nombre)) return (await estuvo(ctx, u, id)) ? (await ctx.bd.select().from(sistemas).where(eq(sistemas.id, id)))[0] : undefined
   if (u.rol !== 'tecnico' || !DE_LA_VISITA.includes(nombre)) return undefined
   const visita = await visitaDeId(ctx, ruta, id), [v] = visita ? await ctx.bd.select().from(visitas).where(eq(visitas.id, visita)) : []
   return v && laLlevo(v, u.id) ? (await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId)))[0] : undefined
@@ -152,7 +159,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -238,10 +245,11 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const u = await quien(ctx, tokenDe(req))
     const id = (req.params as { id: string }).id
     const [f] = z.uuid().safeParse(id).success
-      ? await ctx.bd.select().from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
+      ? await ctx.bd.select().from(fotos).leftJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
       : []
-    if (!f || (u.rol === 'cliente' && f.visitas.estado !== 'cerrada')) throw noExiste()
-    await exigirAcceso(ctx, u, f.visitas.sistemaId)
+    // El cliente no ve las de una visita sin publicar, ni las de una placa: enseñan la serie.
+    if (!f || (u.rol === 'cliente' && (f.visitas ? f.visitas.estado !== 'cerrada' : f.fotos.que === 'placa'))) throw noExiste()
+    await exigirAcceso(ctx, u, f.visitas?.sistemaId ?? f.fotos.sistemaId!)
     const archivo = await elArchivo('fotos', f.fotos.archivo)
     return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')
       .send(createReadStream(archivo))

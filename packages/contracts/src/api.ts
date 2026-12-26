@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CambioInstalacion } from './instalacion.ts'
 import { LinkId, Origen, SalidaInternet, Valor, ViaInversor } from './mensajes.ts'
 
 /** Objetos que la API entrega a la app. Fechas en ISO 8601 UTC; días en AAAA-MM-DD de la zona horaria del sistema. */
@@ -677,6 +678,8 @@ export const EntradaVinculo = z.strictObject({
 export const LinkCercano = z.strictObject({ linkId: LinkId, metodo: z.enum(['usb', 'wifi', 'bluetooth']), senal: z.number().nullable(), inversor: z.string().nullable(), simulado: z.boolean() })
 
 export const EntradaEquipo = z.strictObject({
+  /** Lo pone el aparato: así ya se puede anotar de él sin señal. */
+  id: id.optional(),
   catalogoId: z.string(), cantidad: z.int().min(1).max(500), serie: z.string().max(60).nullable().default(null), instalado: dia.nullable().default(null),
   instaladoPor: z.string().trim().min(2).max(120).nullable().optional(),
   garantias: Garantias.default([]),
@@ -707,12 +710,16 @@ export const EntradaAcometida = z.strictObject({ ...SERVICIO, frecuenciaHz: Frec
 export type Acometida = z.infer<typeof Acometida>
 export type EntradaAcometida = z.infer<typeof EntradaAcometida>
 export const EntradaString = z.strictObject({
+  id: id.optional(),
   mppt: z.int().min(1).max(12), nombre: z.string().max(40), panelCatalogoId: z.string(), enSerie: z.int().min(1).max(30),
   azimut: z.number().min(0).max(360).nullable().default(null), inclinacion: z.number().min(0).max(90).nullable().default(null),
 })
 /** Hasta qué carga baja la batería en un apagón: lo que se guarda. La anota quien la programó o la vio; no se lee del inversor. */
 const ReservaPct = z.number().min(0).max(95)
+/** Con lo que se sepa: el cliente, dónde está y de qué tipo es. Lo demás va en `cambios`, ahora o después. */
 export const EntradaSistema = z.strictObject({
+  /** Lo pone el aparato: si repite el alta sin saber si llegó, se le devuelve el que ya hay. */
+  id: id.optional(),
   cliente: z.strictObject({ nombre: z.string().min(2), correo: z.email().nullable(), telefono: z.string().nullable() }),
   /** El sistema es de este cliente, que ya existe: entonces de `cliente` no se usa nada. Solo el administrador. */
   clienteId: id.optional(),
@@ -723,7 +730,8 @@ export const EntradaSistema = z.strictObject({
   latitud: z.number().min(-90).max(90),
   longitud: z.number().min(-180).max(180),
   instalado: dia.nullable().default(null),
-  equipos: z.array(EntradaEquipo).min(1),
+  /** Los que se sepan del catálogo; puede ir vacía. */
+  equipos: z.array(EntradaEquipo).max(50),
   strings: z.array(EntradaString).default([]),
   /** Para llegar y para la visita: calle, número y referencia. */
   direccion: z.string().trim().max(300).nullable().default(null),
@@ -733,6 +741,8 @@ export const EntradaSistema = z.strictObject({
   tecnicoId: id.optional(),
   provincia: z.string().trim().max(60).nullable().optional(),
   reservaPct: ReservaPct.nullable().optional(),
+  /** Lo ya anotado de la instalación, también equipos que no están en el catálogo. */
+  cambios: z.array(CambioInstalacion).max(300).optional(),
 })
 /** Aviso de compatibilidad al armar el perfil. Nunca bloquea. */
 export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })
@@ -774,7 +784,7 @@ export const EditarSistema = z.strictObject({
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
   red: EntradaAcometida.nullable().optional(),
   reservaPct: ReservaPct.nullable().optional(),
-  strings: z.array(EntradaString.omit({ panelCatalogoId: true }).extend({ id: id.optional(), panelId: id })).max(36).optional(),
+  strings: z.array(EntradaString.omit({ panelCatalogoId: true }).extend({ panelId: id })).max(36).optional(),
   /** El correo lo cambia el administrador; el técnico, solo si no tenía. */
   cliente: z.strictObject({
     nombre: z.string().trim().min(2).max(120).optional(), telefono: z.string().trim().max(40).nullable().optional(), correo: z.email().optional(),

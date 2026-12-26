@@ -1,12 +1,13 @@
 /** El perfil del sistema leído una sola vez: equipos con su ficha del catálogo, strings, potencias y garantías. */
+import { randomUUID } from 'node:crypto'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { alertas, equipos, sistemas, strings, type SistemaGuardado } from '../bd/esquema.ts'
-import type { Ctx } from '../contexto.ts'
+import { alertas, equipos, sistemas, strings, type GarantiaGuardada, type SistemaGuardado } from '../bd/esquema.ts'
+import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
 import type { Grupo } from '../dominio/modelo.ts'
-import { diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
+import { diaLocal, fechaCorta, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 
 export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
 
@@ -92,6 +93,30 @@ export function equipoApi(e: Equipo, rol: Api.Rol, hoy: string): Api.EquipoInsta
     ficha: fichaApi(e.ficha),
     // Puede ser lo que el técnico anotó al cambiarlo: es interno.
     notas: rol === 'cliente' ? null : e.notas,
+  }
+}
+
+/** El del catálogo, o el error de que no está. */
+export function exigir(catalogoId: string, tipo?: EquipoCatalogo['type']) {
+  const c = delCatalogo(catalogoId)
+  if (!c || (tipo && c.type !== tipo)) throw new ErrorHttp(400, 'equipo_desconocido', `No está en el catálogo${tipo ? ' como panel' : ''}: ${catalogoId}`)
+  return c
+}
+
+export const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
+
+/** La fila de un equipo del catálogo; la garantía sale de la ficha y la fecha de instalación. */
+export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null; instaladoPor?: string | null; garantias?: GarantiaGuardada[] }, orden: number) {
+  const c = exigir(x.catalogoId)
+  const anios = typeof c.warrantyYears === 'number' ? c.warrantyYears : null
+  const propias = x.garantias ?? []
+  const deFicha: GarantiaGuardada[] = anios && x.instalado ? [{ concepto: 'Garantía de producto', vence: sumarMeses(x.instalado, anios * 12), condiciones: null }] : []
+  // Lo que dice el papel manda sobre el catálogo en el mismo concepto, con o sin tildes y mayúsculas.
+  const garantias = [...deFicha.filter((f) => !propias.some((p) => p.concepto.localeCompare(f.concepto, 'es', { sensitivity: 'base' }) === 0)), ...propias]
+  return {
+    id: randomUUID(), sistemaId, catalogoId: c.id, tipo: TIPO_EQUIPO[c.type], marca: c.brand, modelo: c.modelSeries,
+    cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, instaladoPor: x.instaladoPor ?? null, orden,
+    garantias,
   }
 }
 

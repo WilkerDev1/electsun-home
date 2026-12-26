@@ -22,16 +22,16 @@ import type { Ctx } from '../contexto.ts'
 import { campos, PLANTILLA } from '@electsun/contratos/visita'
 import { RED_DEMO } from '../dominio/acometida.ts'
 import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
-import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { calculoDe, contextoDe } from '../consultas/visitas.ts'
 import { guardarFoto } from '../fotos.ts'
 import { CORREOS_DEMO } from '../rutas/cuenta.ts'
-import { filaEquipo } from '../rutas/sistemas.ts'
 import { programarVisita } from '../rutas/visitas.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
 import { sembrarClientes } from './clientes-demo.ts'
+import { sembrarInstalacion } from './instalacion-demo.ts'
 import { sembrarDinero } from './dinero-demo.ts'
 import { borrarFlota, rellenarCasa, sembrarFlota, type OpcionesFlota } from './flota-demo.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
@@ -315,6 +315,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
       anotado('casa', '8 AWG', 'THHN, cobre', 3, 40),
     ],
   }).where(eq(t.sistemas.id, a))
+  await sembrarInstalacion(ctx, { sistemaId: a, tecnicoId: tecnico, quien: INSTALADOR, anotada: dia('2026-08-14', 10) })
 
   await ctx.bd.insert(t.cotizaciones).values({
     id: idDemo('cot:a'), numero: 'COT-DEMO-0001', sistemaId: a, visitaId: revisionA, hallazgoId: idDemo('a:mejora'), moneda: 'DOP', lineas, ...importesDe(lineas),

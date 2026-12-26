@@ -4,7 +4,7 @@ import { claveValida, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, 
 import { crudo, cubos, links, ordenesLink, ultimos } from './bd/esquema.ts'
 import type { Ctx } from './contexto.ts'
 import { cerrarComunicacion, deEvento, evaluarReglas } from './alertas.ts'
-import { CUBO_MS } from './dominio/energia.ts'
+import { CUBO_MS, SOL_A_CASA } from './dominio/energia.ts'
 import { calleSegun } from './dominio/situacion.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { lecturaDe, monitoreoDe } from './consultas/vivo.ts'
@@ -181,7 +181,7 @@ async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date, tarde: 
   const media = (k: string) => { const v = de(k); return v.length ? redondo(v.reduce((a, b) => a + b, 0) / v.length) : null }
   const contadores: Record<string, number> = {}
   for (const { valores } of filas) {
-    for (const [k, v] of Object.entries(valores)) if (k.startsWith('energia.') && typeof v === 'number') contadores[k] = v
+    for (const [k, v] of Object.entries(valores)) if ((k.startsWith('energia.') || k === SOL_A_CASA) && typeof v === 'number') contadores[k] = v
   }
   const tensiones = de('red.tension').sort((a, b) => a - b)
   const medidas: Record<string, number> = {}

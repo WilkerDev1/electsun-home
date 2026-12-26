@@ -209,6 +209,9 @@ importers:
       '@electsun/contratos':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@electsun/instalacion':
+        specifier: workspace:*
+        version: link:../../packages/instalacion
       '@electsun/perfiles':
         specifier: workspace:*
         version: link:../../packages/profiles

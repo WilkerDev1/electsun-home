@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { sistemas, strings } from '../bd/esquema.ts'
+import { sistemas } from '../bd/esquema.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { cadenas } from '../consultas/cadenas.ts'
 import { fichaSistema } from '../consultas/ficha-sistema.ts'
 import { fotosDelSistema, historial } from '../consultas/hechos.ts'
+import { apuntar, circuitoDe, leerInstalacion, tomarSistema } from '../consultas/instalacion.ts'
+import { sitioDe } from '../dominio/instalacion.ts'
 import type { Manejadores } from './tipos.ts'
 
 const DATOS = ['calibre', 'tipo', 'conductores', 'proteccionA'] as const
@@ -24,13 +27,12 @@ export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistem
     return cadenas(ctx, s, consulta.periodo, consulta.fecha)
   },
   async editarCircuito({ ctx, u, s, entrada }) {
-    return ctx.bd.transaction(async (tx) => {
+    return ctx.bd.transaction(async (bd) => {
       // Con la fila tomada: dos anotando a la vez se suman en vez de pisarse.
-      const [fila] = await tx.select({ circuito: sistemas.circuito }).from(sistemas).where(eq(sistemas.id, s.id)).for('update')
-      const suyos = new Set((await tx.select({ id: strings.id }).from(strings).where(eq(strings.sistemaId, s.id))).map((x) => x.id))
-      const clave = (t: { tramo: string; stringId?: string | null }) => `${t.tramo}|${t.stringId ?? ''}`
-      const tramos = new Map((fila!.circuito ?? []).filter((t) => t.stringId === null || suyos.has(t.stringId)).map((t) => [clave(t), t]))
-      const fecha = diaLocal(ctx.ahora(), s.zonaHoraria)
+      const tx = { ...ctx, bd }, como = await tomarSistema(tx, s.id), r = await leerInstalacion(tx, como), suyos = new Set(r.inst.strings.map((x) => x.id))
+      const clave = (t: { tramo: string; stringId?: string | null }) => `${t.tramo}|${t.stringId ?? ''}`, ahora = ctx.ahora()
+      const tramos = new Map(circuitoDe(como, r).map((t) => [clave(t), t])), cambios: Api.CambioInstalacion[] = []
+      const fecha = diaLocal(ahora, s.zonaHoraria), apunta = (c: Pick<Api.CambioInstalacion, 'que'> & object) => cambios.push({ ...c, id: randomUUID(), cuando: ahora.toISOString() } as Api.CambioInstalacion)
       for (const t of entrada.tramos) {
         if (t.stringId && !suyos.has(t.stringId)) throw new ErrorHttp(400, 'string_ajeno', 'Ese string no es de este sistema.')
         const antes = tramos.get(clave(t))
@@ -39,12 +41,18 @@ export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistem
           ...Object.fromEntries(DATOS.filter((k) => t[k] !== undefined).map((k) => [k, t[k]])),
           anotadoPor: u.nombre, fecha,
         }
-        if (antes && DATOS.every((k) => antes[k] === nuevo[k])) continue
+        const cambia = DATOS.filter((k) => (antes?.[k] ?? null) !== nuevo[k]), sitio = sitioDe(r.base, nuevo)
+        if (!cambia.length) continue
         if (DATOS.every((k) => nuevo[k] === null)) tramos.delete(clave(t))
         else tramos.set(clave(t), nuevo)
+        // Es el mismo cable y el mismo breaker del dibujo.
+        const delCable = Object.fromEntries((['calibre', 'tipo'] as const).filter((k) => cambia.includes(k)).map((k) => [k, nuevo[k]]))
+        if (sitio && Object.keys(delCable).length) apunta({ que: 'cable', cable: sitio.cable, datos: delCable } as never)
+        if (sitio?.protege && cambia.includes('proteccionA')) apunta({ que: 'pieza', pieza: sitio.protege, datos: { amperios: nuevo.proteccionA } } as never)
       }
       const lista = [...tramos.values()]
-      await tx.update(sistemas).set({ circuito: lista.length ? lista : null }).where(eq(sistemas.id, s.id))
+      await bd.update(sistemas).set({ circuito: lista.length ? lista : null }).where(eq(sistemas.id, s.id))
+      if (cambios.length) await apuntar(tx, como, u, cambios)
       return lista
     })
   },
