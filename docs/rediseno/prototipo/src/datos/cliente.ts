@@ -72,7 +72,7 @@ export function calleCliente(s: Sistema, hoy: Dia, ahora: number, estado: Estado
   const cortes: CorteC[] = [...cortesCalle(s).filter((a) => HOY - a.dia < dias).map((a) => ({ k: HOY - a.dia, desde: a.desde, hasta: a.hasta })), ...(estado === 'sinluz' ? [{ k: 0, desde: ahora - 0.783, hasta: ahora, abierto: true }] : [])], horas = cortes.reduce((a, c) => a + c.hasta - c.desde, 0)
   const porHora = Array.from({ length: 24 }, (_, h) => cortes.filter((c) => c.desde < h + 1 && c.hasta > h).length)
   let peor: DatosCalle['peor'] = null, mas = 0; for (let h = 0; h < 22; h++) { const v = porHora[h]! + porHora[h + 1]! + porHora[h + 2]!; if (v > mas) { mas = v; peor = { desde: h, hasta: h + 3 } } }
-  const sinLuz = estado === 'sinluz', r = calleDe(s, ahora, sinLuz), i = Math.floor(ahora * 2), compra = Array.from({ length: dias }, (_, j) => { const k = dias - 1 - j, b = k ? balance(diaPasado(s, k)) : balance(hoy, Math.round(ahora * 6)); return { k, de: b.calleCasa, a: b.solCalle } })
+  const sinLuz = estado === 'sinluz', r = calleDe(s, ahora, sinLuz, !!s.suelto && estado === 'normal'), i = Math.floor(ahora * 2), compra = Array.from({ length: dias }, (_, j) => { const k = dias - 1 - j, b = k ? balance(diaPasado(s, k)) : balance(hoy, Math.round(ahora * 6)); return { k, de: b.calleCasa, a: b.solCalle } })
   return { dias, cortes, horas, conLuz: 1 - horas / ((dias - 1) * 24 + ahora), cubre: s.planta.bateriaKwh > 0, porHora, peor: mas > 1 ? peor : null, tension: { serie: r.serie.slice(0, i + 1), ahora: estado === 'sindatos' ? null : r.tension, min: r.min, max: r.max, bueno: [216, 254] }, frecuencia: estado === 'sindatos' ? null : r.frecuencia, compra, comprado: compra.reduce((a, x) => a + x.de, 0), entregado: compra.reduce((a, x) => a + x.a, 0), tarifa }
 }
 

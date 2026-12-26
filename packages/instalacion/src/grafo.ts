@@ -79,7 +79,18 @@ export class Grafo {
   cuadra(u: string): boolean {
     const p = this.pieza(u), C = this.en(u)
     if (p.clase !== 'tablero') return !NO_CUADRAN.has(p.clase) && C.length > 1
-    return !!p.completo || C.some((c) => this.piezas.get(this.otra(c, p.id))!.resto)
+    return !!p.completo || C.some((c) => this.#alResto(p.id, c))
+  }
+  /** Si por ese cable se llega a «lo demás de la casa», aunque lleve en medio un breaker, una pinza o algo que solo deja pasar. */
+  #alResto(p: Id, c: Cable): boolean {
+    for (let k = 0; k < this.cables.length; k++) {
+      p = this.otra(c, p)
+      const x = this.piezas.get(p)!, C = this.en(this.union(p, c)), sigue = C.find((y) => y !== c)
+      if (x.resto) return true
+      if (!sigue || C.length !== 2 || x.clase === 'tablero' || NO_CUADRAN.has(x.clase) || ELIGEN.has(x.clase)) return false
+      c = sigue
+    }
+    return false
   }
   /** Un tablero de la casa donde puede haber circuitos que nadie anotó. */
   abierto = (p: Id): boolean => this.piezas.get(p)!.clase === 'tablero' && this.en(p).length > 0 && !this.cuadra(p)

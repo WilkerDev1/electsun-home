@@ -42,7 +42,7 @@ export function ClienteMovil() {
         <h1 className="oculto">{s.nombre}, inicio</h1>
         <section className="m-heroe" aria-label="Tu casa ahora"><CasaViva modo="movil" /><Cerca /></section>
         <div className="m-cuerpo">
-          {estado !== 'normal' && <Brota><AvisoEstado /></Brota>}
+          {(estado !== 'normal' || s.suelto) && <Brota><AvisoEstado /></Brota>}
           <Bloques L={[
             { id: 'hoy', nombre: 'Hoy', n: 'grafica', ve: <section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div></section> },
             { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance /><CeldaPropia /><div className="dos-ancho"><CeldaRetorno /><CeldaCO2 /></div></section> },

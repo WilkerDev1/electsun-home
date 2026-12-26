@@ -45,6 +45,12 @@ export interface Mundo {
 }
 
 const PASO = ['breaker', 'fusible', 'pinza', 'seccionador']
+/** Si de ese tablero cuelga «lo demás de la casa», aunque lleve algo en medio: entonces no hay nada sin anotar. */
+export function tieneResto(i: Instalacion, tablero: string): boolean {
+  const C = i.cables.filter((c) => c.puerto !== 'datos' && !['protector', 'tierra'].includes(i.piezas.find((p) => p.id === c.a)!.clase)), P = (id: string) => i.piezas.find((p) => p.id === id)!
+  const sigue = (c: Cable): boolean => { const x = P(c.a), S = C.filter((y) => y.de === c.a); return !!x.resto || (PASO.includes(x.clase) && C.filter((y) => y.a === c.a).length === 1 && S.length === 1 && sigue(S[0]!)) }
+  return C.filter((c) => c.de === tablero).some(sigue)
+}
 const nodo = (P: Map<string, Pieza>, p: string, c: Cable) => (['inversor', 'seccionador'].includes(P.get(p)!.clase) ? `${p}|${c.puerto ?? ''}` : p)
 const suma = (a: Fases, b: Fases, s = 1): Fases => a.map((x, k) => x + s * (b[k] ?? 0))
 
@@ -142,7 +148,7 @@ export function mundo(z: Azar): Mundo {
   for (const p of inst.piezas) if (p.clase === 'carga') { const c = C.find((x) => x.a === p.id)!; iny.set(p.id, reparte(vivo(c) ? -z.uno([0, z.entre(20, 400), z.entre(400, 9000)]) : 0, v.get(c.id)!.fn, polos.get(c.id) ?? fases)) }
   const cuelgaEn = (p: string) => { const c = C.find((x) => x.a === p || x.de === p)!; if (!vivo(c)) return; const x = reparte(-z.entre(100, 5000), v.get(c.id)!.fn); ocultas.push({ en: p, w: x.map((y) => -y) }); iny.set(p, x) }
   if (cuelga) cuelgaEn(z.uno(fila.filter((p) => M.get(p)!.clase !== 'pinza')))
-  for (const p of inst.piezas) if (p.clase === 'tablero' && !p.completo && !C.some((c) => c.de === p.id && M.get(c.a)!.resto) && z.si(0.8)) cuelgaEn(p.id)
+  for (const p of inst.piezas) if (p.clase === 'tablero' && !p.completo && !tieneResto(inst, p.id) && z.si(0.8)) cuelgaEn(p.id)
   const reparto = z.si(0.4)
   const cadaBateria = z.entre(-2500, 2500)
   for (const p of inst.piezas) if (p.clase === 'panel') iny.set(p.id, [z.uno([0, z.entre(50, 5500)])]); else if (p.clase === 'bateria') iny.set(p.id, [reparto ? cadaBateria : z.entre(-3000, 3000)])

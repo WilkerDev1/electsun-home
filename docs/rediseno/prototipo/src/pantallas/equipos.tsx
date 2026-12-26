@@ -25,7 +25,7 @@ export const Senal = ({ n, t = 22 }: { n: number; t?: number }) => <svg width={t
 
 interface Lectura { nombre: string; v: number | null; dec: number; u: string; rango?: { a: number; b: number; bueno: [number, number]; visto?: [number, number] } }
 export function lecturasDe(id: Equipo['id'], c: ReturnType<typeof usar>): Lectura[] {
-  const { sistema: s, dia, h, estado, m } = c, L = lecturas(s, dia, h, estado), red = calleDe(s, h, m.sinLuz), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s)
+  const { sistema: s, dia, h, estado, m } = c, L = lecturas(s, dia, h, estado), red = calleDe(s, h, m.sinLuz, m.suelto), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s)
   switch (id) {
     case 'paneles': return [...L.strings.flatMap((x) => [{ nombre: x.nombre, v: q(x.v), dec: 0, u: 'V', rango: { a: 0, b: lim.vMax, bueno: lim.mppt } }, { nombre: `${x.nombre}, corriente`, v: q(x.a), dec: 1, u: 'A', rango: { a: 0, b: 18, bueno: [0, PANEL.isc] as [number, number] } }])]
     case 'inversor': return [{ nombre: 'Potencia', v: q(L.inversorKw), dec: 1, u: 'kW', rango: { a: 0, b: s.planta.inversorKw * 1.15, bueno: [0, s.planta.inversorKw] } }, { nombre: 'Temperatura', v: q(L.inversorTemp), dec: 0, u: '°C', rango: { a: 0, b: 90, bueno: [0, 60] } }, { nombre: 'Disipador', v: q(L.disipadorTemp), dec: 0, u: '°C', rango: { a: 0, b: 100, bueno: [0, 80] } }]

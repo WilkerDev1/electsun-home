@@ -1,5 +1,5 @@
 import { azar, balance, claridad, dia, en, N, num, pos, suma, type EscenaId, type Planta, type Tipo } from './modelo.ts'
-import { equipos, HOY, SISTEMAS, stringsDe, type Estado, type Sistema } from './sistemas.ts'
+import { equipos, HOY, SISTEMAS, stringsDe, sueltoHoy, type Estado, type Sistema } from './sistemas.ts'
 import { CASO } from './casos.ts'
 import type { Tramo } from './dicho.ts'
 
@@ -74,12 +74,12 @@ const GRANDES: Modelo[] = [{ marca: 'Huawei', m: 'SUN2000-20KTL-M3', kw: 20, cat
 const modeloDe = (i: number, tipo: Tipo, kwp: number) => { const M = tipo === 'inyeccion' && kwp > 25 ? GRANDES[kwp > 60 ? 1 : 0]! : MODELOS[tipo][i % MODELOS[tipo].length]!; return { M, n: Math.max(1, Math.ceil(kwp / (M.kw * 1.5))), b: M.bat ? Math.max(1, Math.round((kwp * 2.1) / M.bat[2])) : 0 } }
 /** Los casos de la demo cambian el estado de un sistema; lo demás sale solo. */
 const delCaso = (n: string, e?: string): Partial<Item> => (CASO === 'inversor' && n === 'Taller Herrera' ? { averia: 'inversor' } : CASO === 'sinlink' && n === 'Casa Piantini' ? { sinLink: true, salud: null } : {})
-const estadoCaso = (n: string, e?: string) => (CASO === 'inversor' && n === 'Taller Herrera' ? 'falla' : CASO === 'sinlink' && n === 'Casa Piantini' ? 'sindatos' : CASO === 'poco' && e && n !== 'Nave Haina' && n !== 'Casa Gazcue' ? undefined : e)
+const estadoCaso = (n: string, e?: string) => (CASO === 'inversor' && n === 'Taller Herrera' ? 'falla' : CASO === 'sinlink' && n === 'Casa Piantini' ? 'sindatos' : CASO === 'suelto' && n === 'Villa Naco' ? 'aviso' : CASO === 'poco' && e && n !== 'Nave Haina' && n !== 'Casa Gazcue' ? undefined : e)
 export const FLOTA: Item[] = F.map((f, i) => {
   const [nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, e0] = f, e = estadoCaso(nombre, e0), grande = kwp > 25, propio = SISTEMAS.find((s) => s.nombre === nombre), { M, n, b } = modeloDe(i, tipo, kwp), nuevo = nombre === 'Villa Cabrera'
   return {
-    id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: !e ? undefined : CASO === 'inversor' && nombre === 'Taller Herrera' ? 'Inversor parado' : CASO === 'sinlink' && nombre === 'Casa Piantini' ? 'Sin Electsun Link' : ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
-    salud: nuevo ? null : e === 'falla' ? 58 : e === 'aviso' ? 74 : e === 'sindatos' ? 81 : 86 + Math.round(azar(i * 5) * 13), garantia: nuevo ? 730 : Math.round(20 + azar(i * 9) * 900), proxima: ((d) => (d % 7 === 5 ? d + 1 : d))(Math.round(13 + azar(i * 3 + 2) * 75)), foto: i % 5 === 1 || i % 7 === 4,
+    id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: !e ? undefined : CASO === 'inversor' && nombre === 'Taller Herrera' ? 'Inversor parado' : CASO === 'sinlink' && nombre === 'Casa Piantini' ? 'Sin Electsun Link' : CASO === 'suelto' && nombre === 'Villa Naco' ? 'Suelto de la calle' : ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
+    salud: nuevo ? null : e === 'falla' ? 58 : e === 'aviso' && !propio ? 74 : e === 'sindatos' ? 81 : 86 + Math.round(azar(i * 5) * 13), garantia: nuevo ? 730 : Math.round(20 + azar(i * 9) * 900), proxima: ((d) => (d % 7 === 5 ? d + 1 : d))(Math.round(13 + azar(i * 3 + 2) * 75)), foto: i % 5 === 1 || i % 7 === 4,
     planta: propio?.planta ?? { kwp, inversorKw: M.kw * n, bateriaKwh: +(b * (M.bat?.[2] ?? 0)).toFixed(1), reserva: M.bat && i % 5 ? [10, 15, 20][i % 3] : undefined, tipo, consumo: kwp * (0.085 + 0.05 * azar(i)), semilla: i * 3 + 4, nubes: 0.12 + 0.42 * azar(i * 7 + 1), negocio: grande || escena === 'comercio' },
     ...delCaso(nombre),
   }
@@ -90,7 +90,7 @@ const memoria = new Map<string, ReturnType<typeof dia>>()
 export function diaFlota(x: Item, ahora: number) {
   const k = x.id + ahora.toFixed(2), previsto = ahora + 0.09; let d = memoria.get(k)
   if (!d) {
-    const socInicial = x.nombre === 'Finca Jamao' ? 0.55 : 0.36, con = (sinSeries: number) => dia(x.planta, HOY, { previsto, socInicial, sinSeries, apagones: x.estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 1.2, hasta: 24 }] : [] })
+    const socInicial = x.nombre === 'Finca Jamao' ? 0.55 : 0.36, con = (sinSeries: number) => dia(x.planta, HOY, { previsto, socInicial, sinSeries, apagones: x.estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 1.2, hasta: 24 }] : sueltoHoy(sistemaDe(x), ahora) })
     d = con(sistemaDe(x).flojo ?? 0)
     // La falla es de hoy a las 9:40: antes, el sistema daba lo suyo.
     if (x.estado === 'falla') { const m = con(x.averia ? 1 : 1 / stringsDe(sistemaDe(x)).length), c = Math.round(9.67 * 6), k = (a: (number | null)[], b: (number | null)[]) => a.map((v, i) => (i < c ? v : b[i]!)); d = { ...d, pv: k(d.pv, m.pv), casa: k(d.casa, m.casa), bateria: k(d.bateria, m.bateria), calle: k(d.calle, m.calle), soc: k(d.soc, m.soc) } }
@@ -168,7 +168,7 @@ export function sistemaDe(x: Item): Sistema {
     const propio = SISTEMAS.find((q) => q.nombre === x.nombre), base = SISTEMAS.find((q) => q.tipo === x.tipo) ?? SISTEMAS[0]!
     s = propio
     if (!s) {
-      const i = +x.id.slice(1), { M, n, b } = modeloDe(i, x.tipo, x.kwp)
+      const i = x.porInstalar ? 0 : +x.id.slice(1), { M, n, b } = modeloDe(i, x.tipo, x.kwp)
       s = { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, averia: x.averia, sinLink: x.sinLink, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, flojo: x.nombre === 'Casa Alma Rosa' ? 0.18 : x.nombre === 'Finca Montecristi' ? 0.15 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
         equipos: equipos(Math.round(x.kwp / 0.59), 'CS6.1-72TB-590', [M.marca, M.m, M.cat, n], M.bat ? [M.bat[0], M.bat[1], b, M.bat[3]] : null).filter((e) => e.id !== 'medidor' || x.tipo !== 'aislado').map((e) => (e.id === 'medidor' && x.tipo === 'inyeccion' && x.kwp > 25 ? { ...e, modelo: 'Trifásico 277/480 V' } : e.id === 'link' ? { ...e, modelo: x.kwp > 25 ? 'RS485 y cable de red' : x.tipo === 'aislado' ? 'RS485 y LTE' : 'RS485 y wifi' } : e)) }
     }
@@ -176,9 +176,15 @@ export function sistemaDe(x: Item): Sistema {
   }
   return s
 }
+/** Un sistema creado o corregido en la oficina: sus equipos son los que se anotaron, y lo calculado con lo de antes se tira. */
+export function ponSistema(x: Item, equiposSuyos: Sistema['equipos'], reparto?: number[]) {
+  const base = SISTEMAS.find((q) => q.tipo === x.tipo) ?? SISTEMAS[0]!
+  hechos.set(x.id, { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, sinLink: x.sinLink, averia: undefined, suelto: undefined, calor: undefined, flojo: undefined, soh: 100, ciclos: 0, apagones: [], salud: { ...base.salud, total: x.salud ?? 0 }, equipos: equiposSuyos, reparto })
+  for (const k of memoria.keys()) if (k.startsWith(x.id) && /^\d/.test(k.slice(x.id.length))) memoria.delete(k)
+}
 /** Lo último que pasó. Las horas son del día; el apagón va con la hora de la demo, igual que en su sistema. */
 export const actividadDe = (ahora: number) => [
-  { h: ahora - 1.2, que: 'sinluz', quien: 'Colmado La Fe', texto: 'Se fue la luz' }, { h: 10.87, que: 'sindatos', quien: 'Casa Gazcue', texto: 'El Link dejó de responder' }, { h: 9.67, que: 'falla', quien: 'Nave Haina', texto: 'String 3 sin corriente' },
+  { h: ahora - 1.2, que: 'sinluz', quien: 'Colmado La Fe', texto: 'Se fue la luz' }, ...(CASO === 'suelto' ? [{ h: ahora - 0.185, que: 'suelto', quien: 'Villa Naco', texto: 'Se soltó de la calle' }] : []), { h: 10.87, que: 'sindatos', quien: 'Casa Gazcue', texto: 'El Link dejó de responder' }, { h: 9.67, que: 'falla', quien: 'Nave Haina', texto: 'String 3 sin corriente' },
   { h: 9.1, que: 'vinculo', quien: 'Villa Cabrera', texto: 'Link vinculado' }, { h: 8.6, que: 'cotizacion', quien: 'Clínica Duarte', texto: 'Cotización aceptada' }, { h: 8.2, que: 'visita', quien: 'Casa Moca', texto: 'Informe validado' },
 ].map((a) => ({ ...a, ayer: a.h < 0 || a.h > ahora, h: (a.h + 24) % 24 })).sort((x, y) => +x.ayer - +y.ayer || y.h - x.h)
 /** Cuánto lleva callado un Link, en horas. */

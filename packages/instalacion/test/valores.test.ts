@@ -1,7 +1,8 @@
 /** Lo que pasa por cada pieza, contado a mano. En corto: `4300` medido, `=4300` calculado, `≈4300` estimado, y si falta, por qué. */
 import { describe, expect, it } from 'vitest'
-import { ahora, type Valores } from '../src/index.ts'
-import { cable, cadena, casa, con, corto, equipos, servicio, SOLIS, supone, TARDE, ver, XTS } from './ayuda.ts'
+import { Grafo } from '../src/grafo.ts'
+import { ahora, type Instalacion, type Pieza, type Valores } from '../src/index.ts'
+import { cable, cadena, casa, con, corto, equipos, insertar, servicio, SOLIS, supone, TARDE, ver, XTS } from './ayuda.ts'
 
 const sin = (v: Valores, ...k: string[]): Valores => Object.fromEntries(Object.entries(v).filter(([x]) => !k.includes(x)))
 
@@ -274,6 +275,26 @@ describe('cuando dos cosas se contradicen', () => {
     // Con el generador dando 4000, esos 900 no son la casa: son lo del inversor.
     expect(ver(i, { 'inversor:inv': L, generador: { potencia: 4000 } }, 'casa')).toBe('≈4900')
     expect(ver({ ...i, piezas: i.piezas.map((p) => (p.id === 'casa' ? { ...p, resto: false } : p)) }, { 'inversor:inv': L, generador: { potencia: 4000 } }, 'casa')).toBe('no_lo_ve')
+  })
+})
+
+describe('«lo demás de la casa» con algo en medio', () => {
+  const medio = (i: Instalacion, clase: Pieza['clase'], id = 'nuevo', en = 'tablero-casa>carga') => insertar(i, en, { id, clase, nombre: 'En medio' }, `${id}>`)
+  it('un breaker, una pinza o los dos seguidos no quitan nada de lo que se sabía', () => {
+    const base = casa(), b = medio(base, 'breaker')
+    for (const i of [b, medio(base, 'pinza'), medio(b, 'seccionador', 'otro', 'nuevo>')]) {
+      expect(ver(i, TARDE, 'carga')).toBe(ver(base, TARDE, 'carga'))
+      expect(ver(i, TARDE, 'nuevo').split(' · ').slice(0, 3)).toEqual(ver(base, TARDE, 'carga').split(' · ').slice(0, 3))
+    }
+  })
+  it('si lo que hay en medio va a una carga cualquiera, el tablero sigue abierto', () => {
+    const i = medio(casa(), 'breaker'), suelta = { ...i, piezas: i.piezas.map((p) => (p.id === 'carga' ? { ...p, resto: false } : p)) }
+    expect(ver(suelta, TARDE, 'nuevo')).toBe(ver({ ...casa(), piezas: casa().piezas.map((p) => (p.id === 'carga' ? { ...p, resto: false } : p)) }, TARDE, 'carga').replace(/ · [^·]*$/, ' · falta_amperios'))
+  })
+  it('lo demás de otro tablero no cierra el principal', () => {
+    const i = casa({ casa: 'respaldo', pinza: 'entrada' }), j = { ...i, piezas: i.piezas.filter((p) => p.id !== 'casa'), cables: i.cables.filter((c) => c.a !== 'casa') }
+    expect(new Grafo(j).cuadra('tablero')).toBe(false)
+    expect(new Grafo(medio(i, 'breaker', 'nuevo', 'tablero>casa')).cuadra('tablero')).toBe(true)
   })
 })
 

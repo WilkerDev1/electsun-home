@@ -5,7 +5,7 @@ import type { Circuito } from './circuito'
 import { tubo, type Cable, type Plano } from './plano'
 
 /** Símbolos de esquema eléctrico (IEC 60617), en una caja de 100 × 100 centrada en 0. */
-const SIM: Record<string, ReactNode> = {
+export const SIM: Record<string, ReactNode> = {
   inversor: <><rect x="-46" y="-46" width="92" height="92" rx="6" className="sf" /><path d="M-46 46 46-46" /><path d="M-32-24h26M-32-14h26" /><path d="M6 24c5-11 10-11 14 0s9 11 14 0" /></>,
   bateria: <><path d="M0-50v26M0 24v26" /><path d="M-32-24h64M-32 8h64" strokeWidth="3" /><path d="M-16-8h32M-16 24h32" strokeWidth="7" /><path d="M24-40h12m-6-6v12" /></>,
   tablero: <><rect x="-46" y="-46" width="92" height="92" rx="6" strokeDasharray="8 6" className="sf" /><path d="M-20-46v24l16 26M-20 8v38" /><path d="m-26-28 12 12m0-12-12 12" /><path d="M22-46v18" /><rect x="13" y="-28" width="18" height="34" className="sf" /><path d="M22 6v14M10 20h24M14 26h16M18 32h8" /></>,

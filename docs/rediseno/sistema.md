@@ -126,20 +126,66 @@ Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos s
 
 El circuito va al centro y todo lo demás cuelga de él.
 
-- **Diagrama.** Cada equipo con la foto de su modelo (`porCatalogo`), a escala entre sí. La energía corre por el cable con el color de su origen. Tocar un equipo abre su ficha al lado (móvil: en una hoja) sin perder el diagrama de vista. Rueda, pellizco, doble toque, arrastre, flechas, `+`, `−` y `0`. El plano es el mismo circuito en símbolos, y se guarda como imagen.
-- **La falla se señala donde ocurre.** Los números rojos del diagrama son los pasos de «Qué revisar», en el orden en que conviene hacerlos. Cada paso dice qué valor esperar.
+- **Diagrama.** Se dibuja solo a partir de lo que hay instalado; lo cuenta la sección siguiente. Tocar un equipo abre su ficha al lado (móvil: en una hoja) sin perder el dibujo de vista.
+- **La falla se señala donde ocurre.** El paso de «Qué revisar» que se está mirando pone su número en la pieza o el cable del dibujo. Los demás están en la lista, en el orden en que conviene hacerlos. Cada paso dice qué valor esperar.
 - **Primero cortar, después tocar.** El orden es siempre el mismo: mirar y medir sin abrir nada, cortar con candado (cuadro oscuro con el interruptor abierto), comprobar 0 V donde se va a tocar (cuadro blanco con un 0) y solo entonces abrir. Cortar y comprobar no llevan número. Lo que se mide con tensión va antes del corte o dicho aparte. Donde el valor esperado puede matar va un triángulo ámbar y se dice en la fila. Una prueba (`pruebas/seguridad.test.ts`) no deja pasar un caso que se salte ese orden.
-- **Nada tapa una pieza, una cifra ni un texto.** Cada marca busca el hueco más cercano a lo que señala y, si queda lejos, un hilo la une con su punto (`diagrama/coloca.ts`, puro). Vale para los pasos de la ficha y para el corte de la visita. Las cifras se corren por su propio cable y los nombres van abajo, arriba o al lado; un nombre que no cabe espera a que uno se acerque, una cifra siempre sale. Primero se colocan las cifras, luego los pasos y al final los nombres. `herramientas/marcas.mjs`, `gestos.mjs plano` y `visita.mjs cajas1 cajas2` lo miden.
+- **Nada tapa una pieza, una cifra ni un texto.** En las tarjetas sale por construcción: el nombre y la cifra son parte de ellas y los cables las rodean. En el montaje, cada pastilla, símbolo y paso busca un sitio libre. Lo mide `herramientas/cajas.mjs`. En el mapa de la visita, que todavía usa el dibujo anterior, cada marca busca el hueco más cercano (`diagrama/coloca.ts`) y lo mide `visita.mjs cajas1 cajas2`.
 - **La cuenta cuadra.** `casa = 0,975 × (paneles + batería) + calle`: la pérdida del inversor se resta una vez y en el mismo sitio, así que el diagrama, el análisis y el inicio dan lo mismo. La batería es positiva cuando entrega.
 - **Diagnóstico.** Qué falla, desde cuándo, la gráfica que lo prueba, si ya pasó antes, qué revisar y qué llevar. Si no falla nada, la revisión automática enseña cada medida dentro de su rango.
 - **Análisis.** Una gráfica por unidad, nunca dos ejes. Los sucesos cruzan todas las gráficas en su hora. En varios días, los strings van en un mapa contra la mediana de todos: el que falla se queda solo en rojo. Hoy va siempre incluido, hasta la hora que es.
-- **Cada estado.** Sin luz: la calle en rojo a trazos y la batería alimentando. Sin datos: todo en gris con «—». Recién instalado: la lista de puesta en marcha en vez de la salud, que necesita siete días.
+- **Cada estado.** Suelto de la calle: hay luz, pero el inversor no la usa. No es un corte ni una falla: va en ámbar, con lo que marca la calle, el cable abierto en el inversor y nada que cortar. Sin luz: la calle en rojo a trazos y la batería alimentando. Sin datos: todo en gris con «—». Recién instalado: la lista de puesta en marcha en vez de la salud, que necesita siete días.
 - **Pleno sol** (móvil): blanco y negro puros, filos y letra más gruesa. Se recuerda en el teléfono.
 - **Entrar y volver.** La casa pequeña crece hasta la cabecera. Al volver, la lista está igual: orden, filtro, altura y fila elegida.
 
 - **Qué ver primero.** La chincheta de cada sección la sube justo debajo del diagrama, en todos los sistemas, y su pestaña cambia de sitio con ella. El diagrama y el diagnóstico no se mueven.
 
 Quien la construya: lo que cambia al desplazar (barra, secciones, acciones) vive aparte del diagrama y las gráficas. Junto, cada cambio de sección volvía a dibujarlo todo y daba tirones de 200 ms.
+
+### El dibujo de la instalación
+
+Sale de `Instalacion` (`packages/instalacion`): piezas, cables y equipos. El código está en `src/instalacion/` y es puro salvo la vista, así que vale en nativo.
+
+| Archivo | Qué hace |
+|---|---|
+| `grupos.ts` | Junta lo repetido (strings, inversores en paralelo, baterías) y mete en el cable lo que solo lo protege |
+| `orden.ts` | Da sitio a cada tarjeta y lleva los cables rodeándolas, en una rejilla de 8. Lleva también los cables del montaje, que terminan en una borna y no en un borde |
+| `montaje.ts` | El reparto con los equipos grandes: tamaños, bornas sacadas de las anclas de cada foto, strings con su cable y el hueco que se reserva para lo que baja al inversor |
+| `pintura.ts` | La cifra de cada equipo según el lente, el color y el sentido de cada cable, y qué falta anotar |
+| `perfil.ts` | Lo anotado, lo añadido, lo movido, y su deshacer y rehacer |
+| `useInstalacion.tsx` | Un solo objeto con todo eso para la pantalla. En la app lo arma quien habla con el servidor |
+| `Montaje.tsx` | Los equipos, sus cables y lo que se lee encima: pastillas, nombres, calibres y pasos |
+| `Dibujo.tsx`, `Pantalla.tsx`, `FichaPieza.tsx`, `Plano.tsx` | La vista, la pantalla con sus mandos, la hoja de una pieza o un cable, y el plano que se guarda como imagen |
+
+Hay tres formas, y cada una guarda sus propias posiciones (`disp.alta`, `disp.ancha`, `disp.montaje`):
+
+| Forma | Dónde | Cómo |
+|---|---|---|
+| `montaje` | De 900 px en adelante, apaisado | Equipos grandes con su sombra, sin tarjeta. 944 de ancho; un bypass, un segundo tablero o un generador piden su columna |
+| `alta` | Teléfono, y tableta de pie a pantalla completa | Tarjetas, 344 de ancho |
+| `ancha` | De 720 a 900 px, y el plano en pantalla o descargado | Tarjetas, 688 de ancho |
+
+**El montaje**
+
+- **El inversor y la batería mandan.** Miden 240 y 192 de alto, algo menos si el equipo de verdad es pequeño. El inversor nunca baja del 30 % del alto del lienzo a 1440.
+- **El cable llega a su borna.** Sale de las anclas de la foto (`paneles`, `red`, `respaldo`, `bateria`…). Cada string lleva el suyo: entran por detrás del inversor y suben a sus bornas de abajo. Varias baterías se juntan en un cable.
+- **La cifra va en su pastilla sobre el cable.** Si no cabe, al lado, sin pisar un cable ajeno. Lo que es del equipo va encima de él: carga de la batería, lo que hace el inversor, temperatura. Lo que marca el medidor va junto al medidor.
+- **Breakers, seccionadores y pinzas** van en el cable. Se tocan.
+- **Sin zonas muertas.** Lo que sobra a la izquierda se le quita al lienzo y todo crece.
+- **Al acercarse** salen los nombres; más cerca, el calibre de cada cable y las otras medidas de cada string. La letra no crece con el zoom. Un mapa pequeño dice dónde se está.
+- **«Qué revisar»** pone todos sus pasos a la vez, cada uno en su sitio. En el teléfono solo sale el que se está mirando.
+- Lo que no tiene foto (bypass, transferencia, otra carga) va en tarjeta.
+
+**Las tarjetas**
+
+- **Una tarjeta por pieza:** foto o símbolo, nombre y una cifra, la del lente elegido (kW, V, A, °C). Hasta cuatro strings van uno por fila; con más, una barra por string.
+- **El cable es la energía:** color de su origen, puntos en su sentido. Lo que lleva en medio es un símbolo de 26; se toca y se ve el cable estirado, con cada calibre y cada protección en orden.
+- **Letra:** 13 en el dibujo. Nunca baja de 12 en pantalla: en el teléfono, si no cabe a lo alto, se desplaza; en el montaje la letra se mantiene y los equipos se separan.
+- **«≈» y «—»** se tocan y dicen qué se supuso o por qué falta. Que el medidor y el inversor cuenten igual no pone «≈» a la potencia de la calle: solo a lo que debería marcar el contador.
+- **Sin monitoreo** las cifras son lo que aguanta cada pieza, con «de» delante. Nada se mueve.
+- **A trazos** lo que falta por anotar, con lo que se gana al anotarlo. Un calibre o un breaker nunca se deducen de la potencia. Si el manual del inversor dice cuál lleva dentro, se propone con su fuente y alguien lo confirma.
+- **El plano** va siempre en tarjetas. Guardado, numera cada cable y dice debajo lo que lleva.
+
+**Editar.** Arrastrar con dedo, ratón o lápiz, o flechas con la pieza elegida; un hueco marca dónde cae y el borde rojo avisa que ahí no cabe. Deshacer, Rehacer, «Ordenar solo» y Añadir. Al añadir una pieza de cable las tarjetas se apagan y los cables se encienden. Moverla guarda el sitio de todas en esa forma, para que ninguna se corra después; añadir o quitar bypass, generador o tablero de respaldo vuelve a ordenar. El cliente todavía no tiene este dibujo; cuando lo tenga, lo que mueva cambiará solo el suyo y no podrá anotar.
 
 ### La red de la casa
 
@@ -156,7 +202,7 @@ Qué tensión llega de la calle (120/240, 120/208, 277/480 o 120) y con cuántas
 - **Reserva:** lo que la batería guarda en un apagón (`planta.reserva`, en %). La franja buena de «Carga» empieza ahí. Sin ese dato no hay franja ni números: no se supone un 20.
 - **Batería:** la aguja es la temperatura del paquete y el tramo oscuro va de la celda más fría a la más caliente. Los límites del BMS van abajo, con los datos fijos.
 - **Inversor:** pico de hoy y horas de trabajo entre los datos. Los ajustes del instalador van en su propia hoja (`sistema/Ajustes.tsx`), con «Solo lectura»: el horario en 24 horas, la batería en un riel de 0 a 100 % y las protecciones de red en una escala de voltios.
-- **La etiqueta del inversor** en el diagrama es el modo que dice el equipo. Si no lo dice, no hay etiqueta. Si pasa de 15 letras, va en dos líneas.
+- **El modo del inversor** va en su ficha («Modo ahora»), tal como lo dice el equipo. Si no lo dice, «—».
 - «≈» lleva lo que se calcula. Si el equipo da la cifra (WeCo da autoconsumo, pico y horas), va sin él (`loDice`).
 
 ### Cuando falta algo

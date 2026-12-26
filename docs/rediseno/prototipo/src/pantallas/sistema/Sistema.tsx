@@ -8,7 +8,12 @@ import { diaFlota, estadoDe, FLOTA, NOMBRE_ESTADO, sistemaDe, type Item } from '
 import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
 import { cosaDe, cuando, huecosPara, TECNICOS, tecnico, visitaAbierta, type Hueco, type Negocio } from '../../datos/negocio.ts'
 import { enPalabras } from '../../datos/dicho.ts'
-import { Diagrama, LENTES, type Lente, type Mando, type Marca } from '../../diagrama/Diagrama'
+import { Dibujo, type Mando } from '../../instalacion/Dibujo'
+import { FichaPieza } from '../../instalacion/FichaPieza'
+import { LENTES, marcasDe, useMesa } from '../../instalacion/Pantalla'
+import { monta } from '../../instalacion/montaje.ts'
+import { ordena } from '../../instalacion/orden.ts'
+import { PlanoSvg } from '../../instalacion/Plano'
 import { Tiempo } from '../../diagrama/Tiempo'
 import { guardarImagen } from '../../diagrama/Unifilar'
 import { Cielo } from '../../escena/Cielo'
@@ -48,9 +53,8 @@ export function useFicha(x: Item) {
   useEffect(() => { ponerSel(null); pisar(null); averiar(false); barrer(0) }, [x.id])
   const elegir = (id: string | null) => { ponerSel(id); pisar((n) => (id && caso?.pasos.find((p) => p.n === n)?.en.replace('!', '') === id ? n : null)) }
   const acciones: Acciones = { visita: visitaDe(x, S, c.ahora), averiado, barrido, agendar: (g) => void O.agendar(x.id, g), averiar: (v) => { averiar(v); c.avisar(v ? 'Marcado como averiado' : 'Ya no está averiado') }, llamar: () => c.avisar(`Llamando a ${x.cliente}`), escanear: () => { irASeccion('monitoreo'); barrer((n) => n + 1) } }
-  const marcas: Marca[] | undefined = caso?.pasos.map(({ n, rot, tipo, peligro, en, k, j }) => ({ n, rot, tipo, peligro, en, k, j, on: paso === n }))
   const tramo = useMemo(() => nuevoTramo(inicial(c.dia.pv, corteDe(x, c.ahora))), [x.id]) // eslint-disable-line
-  return { sel, elegir, paso, pisar, ve, elegirVe, acciones, caso, marcas, mando, tramo }
+  return { sel, elegir, paso, pisar, ve, elegirVe, acciones, caso, mando, tramo }
 }
 /** Cielo de esta hora con la casa del sistema: la misma escena que en la lista, en ancho. El sol pasa por encima a su hora. */
 export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto: number; ancho?: number; techo?: number }) {
@@ -103,16 +107,22 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
 }
 /** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
 function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>; verHistoria: () => void }) {
-  const { avisar } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), { sel, elegir, paso, pisar } = f
-  useAtras(llena, () => transita(() => llenar(false)))
+  const { avisar } = usar(), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), { sel, elegir, paso, pisar } = f
+  useAtras(llena || edita, () => (pone ? Q.poner(null) : edita ? Q.termina() : transita(() => llenar(false))))
   useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
-  useEffect(() => { if (!llena) return; document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !sel && transita(() => llenar(false)); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [llena, sel])
-  const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); if (p) f.mando.current?.centra(`marca${n}`); else f.mando.current?.encaja() }
+  useEffect(() => { if (!llena) return; document.documentElement.style.overflow = 'hidden'; return () => { document.documentElement.style.overflow = '' } }, [llena])
+  useEffect(() => { const t = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented || Q.anade) return; if (sel) elegir(null); else if (pone) Q.poner(null); else if (edita) Q.termina(); else if (llena) transita(() => llenar(false)) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [llena, sel, edita, pone, Q.anade]) // eslint-disable-line
+  const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); const en = p && enDibujo(D.inst, D.e, p.en); if (en) f.mando.current?.centra(en.startsWith('string:') ? 'panel' : en); else f.mando.current?.encaja() }
   const alAnalisis = (ids: string[]) => { f.elegirVe(ids); irASeccion('analisis') }
-  return <div className={`cabina ${llena ? 'llena' : ''}`}><div className="esc-d"><Diagrama alta={false} margen={{ t: 74, r: 22, b: 92, l: 22 }} sel={sel} elegir={elegir} lente={lente} modo={modo} marcas={f.marcas} mando={(m) => { f.mando.current = m }} svg={(n) => { svg.current = n }}>
-      <div className="dg-ui dg-bar"><Grupo bajo nombre="Qué leer" v={lente} poner={mirarCon} de={LENTES} /><Grupo bajo nombre="Dibujo" v={modo} poner={ponerModo} de={[['real', 'Equipos'], ['plano', 'Plano']]} /><span className="crece" /><div className="dg-z"><BotonIcono n="menos" nombre="Alejar (−)" chico claro onClick={() => f.mando.current?.acerca(1 / 1.5)} /><BotonIcono n="encajar" nombre="Verlo entero (0)" chico claro onClick={() => f.mando.current?.encaja()} /><BotonIcono n="mas" nombre="Acercar (+)" chico claro onClick={() => f.mando.current?.acerca(1.5)} /></div>{modo === 'plano' && <BotonIcono n="descargar" nombre="Guardar el plano como imagen" chico claro onClick={() => { if (svg.current) { void guardarImagen(svg.current, `${x.nombre}, plano.png`, getComputedStyle(document.documentElement).getPropertyValue('--celda')); avisar('Plano descargado') } }} />}<BotonIcono n={llena ? 'cerrar' : 'ampliar'} nombre={llena ? 'Salir de pantalla completa' : 'Pantalla completa'} chico claro onClick={() => transita(() => llenar(!llena))} /></div>
-      <Tiempo /></Diagrama></div>
-    <aside ref={lado} className="cab-l" aria-label={sel ? 'Equipo elegido' : 'Diagnóstico'}><AnimatePresence initial={false} mode="popLayout"><motion.div key={sel ? 'equipo' : 'diagnostico'} initial={quieto() ? { opacity: 0 } : { opacity: 0, x: sel ? 36 : -36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}>{sel ? <Inspector x={x} id={sel} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={alAnalisis} /> : <Diagnostico x={x} sel={sel} elegir={elegir} paso={paso} pisar={pisa} verHistoria={verHistoria} agendar={() => { document.querySelector<HTMLButtonElement>('.s-acc .burbuja button')?.click(); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }} />}</motion.div></AnimatePresence></aside></div>
+  // La cabina crece si el dibujo no cabe a su tamaño: la página se desplaza y nada queda debajo de los mandos.
+  const real = Q.forma === 'montaje', alto = useMemo(() => { if (!real) return ordena(D.inst, 'ancha', D.disp, D.e).h; const o = monta(D.inst, D.disp, D.geos, 1, D.e); return o.h * 0.97 * Math.min(1.1, 944 / o.w) }, [D.inst, D.disp, D.e, D.geos, real]), marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
+  return <div className={`cabina ${llena ? 'llena' : ''}`} style={llena ? undefined : { minHeight: alto + (real ? 160 : 184) }}><div className="esc-d" data-edita={edita}><Dibujo key={Q.forma} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={real ? { t: 62, r: 10, b: 98, l: 10 } : { t: 78, r: 20, b: edita ? 96 : 92, l: 20 }} mando={(m) => { f.mando.current = m }} falta={Q.puede} mira={Q.mira} editar={Q.mano} pide={Q.pide}>
+      <div className="dg-ui dg-bar">{edita ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><span className="crece" /></> : <><Grupo bajo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><Grupo bajo nombre="Dibujo" v={modo} poner={Q.ponerModo} de={[['real', 'Equipos'], ['plano', 'Plano']]} /><span className="crece" /></>}
+        <div className="dg-z"><BotonIcono n="menos" nombre="Alejar (−)" chico claro onClick={() => f.mando.current?.acerca(1 / 1.5)} /><BotonIcono n="encajar" nombre="Verlo entero (0)" chico claro onClick={() => f.mando.current?.encaja()} /><BotonIcono n="mas" nombre="Acercar (+)" chico claro onClick={() => f.mando.current?.acerca(1.5)} /></div>
+        {!edita && modo === 'plano' && <BotonIcono n="descargar" nombre="Guardar el plano como imagen" chico claro onClick={() => { if (svg.current) { void guardarImagen(svg.current, `${x.nombre}, plano.png`, getComputedStyle(document.documentElement).getPropertyValue('--celda')); avisar('Plano descargado') } }} />}
+        {!edita && Q.puede && <BotonIcono n="mover" nombre="Mover y añadir piezas" chico claro onClick={Q.editar} />}<BotonIcono n={llena ? 'cerrar' : 'ampliar'} nombre={llena ? 'Salir de pantalla completa' : 'Pantalla completa'} chico claro onClick={() => transita(() => llenar(!llena))} />{edita && <button type="button" className="bt chico en-sol" onClick={() => (pone ? Q.poner(null) : Q.termina())}>{pone ? 'Cancelar' : 'Listo'}</button>}</div>
+      {edita ? <div className="dg-ui">{Q.herramientas}</div> : <Tiempo />}</Dibujo>{modo === 'plano' && <PlanoSvg D={D} titulo={x.nombre} refer={(n) => { svg.current = n }} />}{Q.anadir('der')}</div>
+    <aside ref={lado} className="cab-l" aria-label={sel ? 'Equipo elegido' : 'Diagnóstico'}><AnimatePresence initial={false} mode="popLayout"><motion.div key={sel ? 'equipo' : 'diagnostico'} initial={quieto() ? { opacity: 0 } : { opacity: 0, x: sel ? 36 : -36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}>{sel && vieja && !edita ? <Inspector x={x} id={vieja} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={alAnalisis} /> : sel && id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={() => elegir(null)} /> : <Diagnostico x={x} sel={sel} elegir={elegir} paso={paso} pisar={pisa} verHistoria={verHistoria} agendar={() => { document.querySelector<HTMLButtonElement>('.s-acc .burbuja button')?.click(); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }} />}</motion.div></AnimatePresence></aside></div>
 }
 export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; children: ReactNode }) => <section id={`sec-${id}`} className="sec" aria-label={SECCIONES.find((s) => s[0] === id)![1]}>{titulo && <div className="sec-c"><h2 className="titular sec-t">{titulo}</h2><Chincheta id={id} nombre={titulo} /></div>}{children}</section>
 
@@ -129,6 +139,7 @@ function Cuerpo({ x, cab }: { x: Item; cab: RefObject<HTMLElement | null> }) {
 import { MapaStrings } from './Analisis'
 import { Parejos } from './Inspector'
 import { circuito } from '../../diagrama/circuito'
+import { enDibujo } from '../../instalacion/useInstalacion'
 import { otroDia } from '../../datos/ficha.ts'
 /** Los strings entre sí: cada hora del día y lo que da cada panel ahora. */
 export function Strings({ x, f, tocar }: { x: Item; f: ReturnType<typeof useFicha>; tocar: (id: string) => void }) {

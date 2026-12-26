@@ -24,8 +24,9 @@ El botón «Demo» del borde derecho cambia papel, sistema, hora, estado y movim
 | `ver=…` con `papel=admin` | `clientes`, `cliente`, `agenda`, `tecnicos`, `solicitudes`, `cotizaciones`, `cobros`, `contratos`, `rendimiento`; `de=` abre uno concreto |
 | `ver=agenda` con `papel=tecnico` | Los días del técnico |
 | `ver=visita&de=v3` con `papel=tecnico` | La visita. `en=` la pone en `llegada`, `medias`, `cortado`, `firma` o `enviada`; `puesto=` abre un equipo (`paneles`, `strings`, `inversor`, `link`, `bateria`, `tablero`, `medidor`, `corte`, `cierre`); `senal=no`, sin señal |
-| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar` |
+| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `suelto` (Villa Naco, `s0` y el cliente: hay luz y el inversor se soltó de ella), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar` |
 | `todo=1`, `pleno=1` | En la ficha del móvil: diagrama a pantalla completa y «Pleno sol» |
+| `editar=1` | El diagrama nace en modo edición (en el móvil, con `todo=1`) |
 | `oficina=vacia` | La oficina sin un papel: ni visitas, ni cotizaciones, ni facturas, ni contratos |
 | `demo=0` | Esconde el mando |
 | `quieto=1` | Movimiento reducido |
@@ -48,7 +49,8 @@ node herramientas/fotos.mjs <carpeta> nombre:1440:900:papel=tecnico&hora=noche
 node herramientas/revisa.mjs 390:844: 1440:900:papel=tecnico   # contraste, blancos táctiles, desbordes, frases
 node herramientas/prueba.mjs <carpeta> buscar tabla cursor tab movil tecnico fluidez
 node herramientas/ficha.mjs <carpeta> lista mapa diagrama analisis resto movil   # la ficha de un sistema, de principio a fin
-node herramientas/marcas.mjs                                                       # que ningún paso de «Qué revisar» tape a otro, ni una pieza o una cifra
+node herramientas/cajas.mjs 360,390,412,1024,1200,1440,1920 [s0,s5]               # que en el dibujo nada tape nada, que cada cable llegue a su equipo y que el lienzo se llene: todos los sistemas y lentes
+node herramientas/edicion.mjs <carpeta> 390                                       # el modo edición con dedos de verdad; con 1440, con ratón
 node herramientas/gestos.mjs <carpeta> hojas|zoom|grande|raton|plano 360           # toques y pellizco de verdad: hojas, gráficas y diagrama en el teléfono (DE=s0,s1 para plano)
 node herramientas/atras.mjs 390                                                   # el Atrás de Android: cierra lo de encima, no la pantalla
 node herramientas/errores.mjs "390:844:papel=cliente&caso=inversor" …              # consola, desborde y pantallas que salen en blanco
@@ -82,7 +84,8 @@ Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user
 | `src/pantallas/admin` | Lo del administrador: clientes, agenda, técnicos, solicitudes, cotizaciones, cobros, contratos y rendimiento |
 | `src/panel` | «Personalizar», ordenar el inicio en el móvil y fijar secciones. `rejilla.ts` son solo cuentas y vale tal cual en nativo |
 | `src/pantallas/sistema` | La ficha de un sistema: diagnóstico, equipos, análisis, historial, servicio y monitoreo |
-| `src/diagrama` | El circuito: cuentas, plano, lienzo que se arrastra y acerca, y el unifilar. `coloca.ts` busca sitio a las marcas |
+| `src/instalacion` | El dibujo de lo que hay instalado, su modo edición y la ficha de cada pieza y cable. Ver `sistema.md` |
+| `src/diagrama` | Las cuentas del circuito, el lienzo que se arrastra y acerca, y el dibujo anterior, que solo queda en el mapa de la visita. `coloca.ts` busca sitio a sus marcas |
 | `src/lapiz.ts` | El lápiz, la palma, los trazos y el encuadre de las fotos marcadas |
 | `pruebas` | Las de `npm run pruebas` |
 | `src/ui` | Piezas comunes, navegación, buscador y armazón de escritorio |

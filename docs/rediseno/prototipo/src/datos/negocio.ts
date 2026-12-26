@@ -215,6 +215,7 @@ export const porAgendar = (S: Negocio): PorAgendar[] => [
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' }) | null {
   const q = porAgendar(S).find((x) => x.id === id); if (q) return q
+  const nuevo = POR_INSTALAR.find((y) => y.id === id); if (nuevo) return { id, de: 'sistema', sistema: id, motivo: 'Puesta en marcha', dura: 3, tipo: 'Puesta en marcha' }
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
 /** La próxima visita sin cerrar de un sistema. */

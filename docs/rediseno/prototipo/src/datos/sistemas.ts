@@ -13,6 +13,10 @@ export interface Sistema {
   desde?: number
   /** Con el estado «falla»: lo que está parado es el inversor, no un string. */
   averia?: 'inversor'; sinLink?: boolean
+  /** Hay luz en la calle, pero el inversor se soltó de ella hace estas horas. */
+  suelto?: number
+  /** Cuántos paneles van en cada string, si alguien lo anotó. */
+  reparto?: number[]
   /** Grados de más en la batería, por mala ventilación. */
   calor?: number
   /** Porción que le falta al techo en los últimos tres días, por suciedad. */
@@ -28,7 +32,7 @@ export const equipos = (n: number, panel: string, inv: [string, string, string?,
 ]
 export const SISTEMAS: Sistema[] = [
   {
-    id: 'villa', averia: CASO === 'inversor' ? 'inversor' : undefined, nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 146_300, ciclos: 214, soh: 98,
+    id: 'villa', averia: CASO === 'inversor' ? 'inversor' : undefined, suelto: CASO === 'suelto' ? 0.185 : undefined, nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 146_300, ciclos: 214, soh: 98,
     planta: { kwp: 11.8, inversorKw: 12, bateriaKwh: 28.6, reserva: 10, tipo: 'hibrido', consumo: 1.3, semilla: 4, nubes: 0.24 },
     salud: { total: 94, partes: [{ id: 'produccion', nombre: 'Producción', valor: 96 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 98 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 78 }] },
     equipos: equipos(20, 'CS6.1-72TB-590', ['LuxpowerTek', 'LXP-LB-US 12K', 'eq-inv-luxpowertek-lxp-lb-us-12k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']),
@@ -52,14 +56,16 @@ export const SISTEMAS: Sistema[] = [
   },
 ]
 
-export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean }
+export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean; /** Hay luz y el inversor está suelto de ella. */ suelto?: boolean }
 const memoria = new Map<string, Dia>()
+/** Desde cuándo está suelto de la calle, como tramo del día. */
+export const sueltoHoy = (s: Sistema, ahora: number): Apagon[] => (s.suelto ? [{ dia: HOY, desde: ahora - s.suelto, hasta: 24, suelto: true }] : [])
 /** El día de hoy según el estado que se enseña: el apagón empieza 47 min antes de `ahora`; la falla es un string caído desde las 9:40. */
 export function hoyDe(s: Sistema, estado: Estado, ahora: number): Dia {
   const k = `${s.id}|${estado}|${ahora.toFixed(2)}`, previsto = ahora + 0.09
   let d = memoria.get(k)
   if (!d) {
-    d = dia(s.planta, HOY, { previsto, socInicial: s.tipo === 'aislado' ? 0.55 : 0.36, apagones: estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [] })
+    d = dia(s.planta, HOY, { previsto, socInicial: s.tipo === 'aislado' ? 0.55 : 0.36, apagones: estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : sueltoHoy(s, ahora) })
     if (estado === 'falla') {
       const sano = d, malo = dia(s.planta, HOY, { previsto, socInicial: 0.36, sinSeries: s.averia ? 1 : 1 / stringsDe(s).length })
       const c = Math.round(9.67 * 6), mezcla = (a: (number | null)[], b: (number | null)[]) => a.map((x, i) => (i < c ? x : b[i]!))
@@ -75,7 +81,7 @@ export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Mom
   const ultima = estado === 'sindatos' ? ahora - CORTE_DATOS : ahora
   if (estado === 'sindatos' && h > ultima) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: false }
   const futuro = h > ahora + 0.09
-  return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: futuro, sinLuz: !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))] }
+  return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: futuro, sinLuz: !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))], suelto: !!d.suelto?.[Math.min(N - 1, Math.round(h * 6))] }
 }
 
 /** Cuánto dura la batería al consumo de los próximos ratos, y cuándo se llena. */
@@ -150,7 +156,8 @@ export function climaDe(s: Sistema, h: number) {
   return { temp, sensacion: temp + 2.4, humedad: Math.round(78 - (temp - 22) * 2.4), viento: +(9 + 7 * ruido(hh / 3, 5)).toFixed(0), rumbo: 78, nubes: Math.round(n * 110 + 12 * ruido(hh, 3)), uv: Math.max(0, Math.round((9.4 * irr) / 900)), irradiancia: irr, cielo: altura < -1 ? ('noche' as Cielo) : n > 0.38 ? ('nublado' as Cielo) : ('parcial' as Cielo), horas, dias }
 }
 /** La calle hoy: tensión por minutos y sus extremos. */
-export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
+export function calleDe(s: Sistema, h: number, sinLuz: boolean, suelto = false): { tension: number; min: number; max: number; frecuencia: number; serie: number[] } {
+  if (suelto) { const r = calleDe(s, h, false), v = 259 + 2.6 * ruido(h * 9, 5); return { ...r, tension: v, max: Math.max(r.max, v), frecuencia: 60.02 + 0.05 * ruido(h * 7, 3) } }
   const v = Array.from({ length: 48 }, (_, i) => 236 + 9 * (ruido(i / 5, s.planta.semilla + 2) - 0.5) * 2 - (i > 36 ? 6 : 0))
   const q = Math.min(47, h * 2), i = Math.floor(q), hasta = v.slice(0, Math.max(2, i + 1))
   return { tension: sinLuz ? 0 : v[i]! + (v[Math.min(47, i + 1)]! - v[i]!) * (q - i), min: Math.min(...hasta), max: Math.max(...hasta), frecuencia: sinLuz ? 0 : 59.97 + 0.06 * ruido(h * 5, 8), serie: v }
@@ -158,6 +165,7 @@ export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
 
 /** Cuántos strings tiene el techo y cuántos paneles lleva cada uno: los que admite la entrada del inversor. */
 export function stringsDe(s: Sistema) {
+  if (s.reparto?.length) return s.reparto
   const n = s.equipos[0]!.cantidad, k = Math.max(2, Math.ceil(n / (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? 18 : 11)))
   return Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0))
 }

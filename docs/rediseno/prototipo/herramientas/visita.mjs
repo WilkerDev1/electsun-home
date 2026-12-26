@@ -108,6 +108,11 @@ const P = {
   },
   /** En el diagrama, lo del corte no tapa piezas, cifras ni otra marca, en cada tipo de sistema y tamaño. `cajas1` y `cajas2` se reparten los sistemas. */
   cajas1: () => cajas(['v3', 'j01', 'v31']), cajas2: () => cajas(['v26', 'j00', 'j02', 'v2']),
+  /** Con el corte sin aprobar, el diagrama no enseña ningún orden. */
+  async sinrevisar() {
+    const n = async (q) => { const p = await abre(1280, 800, `ver=visita&de=v3&en=medias&puesto=corte${q}`), L = await p.locator('.vi-mapa [role=img][aria-label$=": sin abrir"]').allInnerTexts(), t = await p.locator('.vi-der').innerText(); await p.screenshot({ path: `${dir}/sinrevisar${q ? '' : '-no'}.png` }); return [L.filter((x) => /^\d$/.test(x.trim())).length, t] }
+    const [si] = await n(''), [no, t] = await n('&caso=sinrevisar'); di('aprobado, el diagrama numera el orden', si === 4, si); di('sin aprobar, ni un número', no === 0, no); di('y no hay nada que abrir', !/Cortar|Abrir/.test(t))
+  },
   /** Sale un equipo y entra otro, con la serie leída por la cámara. */
   async cambio() { const p = await abre(1280, 800, 'ver=visita&de=v3&en=medias&puesto=bateria'); await p.getByRole('button', { name: /^Cambiar/ }).first().tap(); await pausa(p, 300); const g = p.locator('.vi-hoja .en-sol'); di('sin serie no se guarda', await g.isDisabled()); await p.getByRole('button', { name: 'Leer', exact: true }).tap(); await p.waitForTimeout(900); await p.screenshot({ path: `${dir}/cambio-1.png` }); await p.waitForTimeout(1800); const s = await p.getByLabel('Serie del equipo nuevo').inputValue(); di('la cámara lee la serie', /^DEMO-/.test(s), s); await p.screenshot({ path: `${dir}/cambio-2.png` }); await g.tap(); await pausa(p, 300); di('queda en su equipo', (await p.locator('.vi-der').innerText()).includes(s)); await p.screenshot({ path: `${dir}/cambio-3.png` }); di('consola limpia', !p.mal.length, p.mal.join(' | ')); await p.context().close() },
   /** Una visita de otro día dice cuál; si se adelanta, pasa a ser de hoy, y deshacer la devuelve. */

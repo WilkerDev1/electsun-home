@@ -3,7 +3,7 @@ import {
   ahora, avisos, comparar, conTension, debeMarcar, faltas, insertar, preguntas, queAbrir, vista,
   type Ahora, type Cable, type Instalacion, type LecturaMedidor, type Llaves, type Pieza, type Supuesto, type Tramo, type Valor,
 } from '../src/index.ts'
-import { azar, mundo, total, type Azar, type Mundo } from './mundo.ts'
+import { azar, mundo, tieneResto, total, type Azar, type Mundo } from './mundo.ts'
 
 /** Cuántas veces salió cada cosa: una prueba que nunca llega a su caso no prueba nada. */
 export type Veces = Map<string, number>
@@ -80,7 +80,7 @@ function contraLaVerdad(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
 function cuadra(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
   for (const p of m.inst.piezas) {
     const C = m.inst.cables.filter((c) => m.w.has(c.id) && (c.de === p.id || c.a === p.id))
-    const cerrada = p.clase === 'tablero' ? p.completo || C.some((c) => m.inst.piezas.find((x) => x.id === c.a)!.resto) : ['breaker', 'fusible', 'pinza', 'bypass', 'transferencia'].includes(p.clase)
+    const cerrada = p.clase === 'tablero' ? p.completo || tieneResto(m.inst, p.id) : ['breaker', 'fusible', 'pinza', 'bypass', 'transferencia'].includes(p.clase)
     // Donde quizá cuelga algo, que dos aparatos no digan lo mismo es justo lo que se busca.
     if (!cerrada || C.length < 2 || (m.fila.includes(p.id) && !m.inst.piezas.find((x) => x.clase === 'medidor')!.directo)) continue
     const W = C.map((c) => a.cables[c.id]!.potencia.valor)

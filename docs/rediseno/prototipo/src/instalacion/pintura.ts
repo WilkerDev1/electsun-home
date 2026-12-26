@@ -1,0 +1,89 @@
+/**
+ * Lo que se pinta en cada tarjeta y en cada cable. Puro: la instalación y lo leído adentro; cifras, colores y avisos afuera.
+ * Una cifra por pieza, la del lente elegido. Lo que no se sabe va nulo, con su porqué; nunca en cero.
+ */
+import type { Ahora, Clase, Id, Instalacion, Pieza, Porque, Supuesto, Valor } from './motor.ts'
+import { dondeEsta, type Esquema, type Grupo, type Hilo } from './grupos.ts'
+import { limites } from './motor.ts'
+import type { Falta } from './motor.ts'
+
+export type Lente = 'kw' | 'v' | 'a' | 'c'
+export interface Cifra { v: number | null; dec: number; u: string; /** Hubo que suponer algo. */ aprox?: boolean; supone?: Supuesto[]; porque?: Porque; /** En vez de un número: «Sin luz», «En línea». */ texto?: string; /** Lo que aguanta, cuando no hay nada que lea. */ tope?: boolean; mal?: boolean }
+export interface Fila extends Cifra { id: Id; n: number; paneles: number; /** Voltios, amperios y vatios, para cuando se mira de cerca. */ todo?: Cifra[] }
+export interface PinturaT { nombre: string; cifra: Cifra | null; /** Lo que va junto al nombre: el 51 % de la batería. */ junto?: string; flecha?: 'sube' | 'baja'; filas?: Fila[]; mal?: boolean; falta?: boolean; /** Lo que el inversor dice que está haciendo. */ modo?: string }
+export interface PinturaH { kw: number | null; color: 'sol' | 'bateria' | 'calle' | 'nada'; alReves: boolean; cortado?: boolean; /** Con tensión y abierto en el inversor. */ abierto?: boolean; calla?: boolean; falta?: boolean; /** Parte de lo que aguanta la pieza más cargada. */ uso: number | null; mal?: boolean; clase: Clase | null; cuantas: number; /** Lo que pasa por él, en la lente elegida. */ cifra: Cifra | null; /** Con qué cable y qué breaker. */ conductor?: string }
+export interface Pintura { t: Record<Id, PinturaT>; h: Record<Id, PinturaH> }
+/** Lo que se sabe del sistema y no pasa por un cable. */
+export interface Aparte { soc: number | null; tempInversor: number | null; tempBateria: number | null; sinLuz: boolean; /** Hay luz en la calle y el inversor está suelto de ella: lo que marca. */ suelto?: { v: number | null; hz: number | null } | null; parado: boolean; /** Lo que el equipo dice de sí mismo. */ modo?: string | null; /** Nombres de los strings que no dan. */ caidos: Id[]; link: { enLinea: boolean; hace: string } | null; /** Lo que debería marcar el medidor. */ marca: Valor | null; /** kW que dicen dar los inversores, por si no se puede sacar de sus cables. */ dan: number | null }
+
+const CORTO: Record<string, string> = { 'Tablero de respaldo': 'Respaldo', 'Tablero principal': 'Principal', 'Lo demás de la casa': 'Lo demás', 'Lo de respaldo': 'La casa', Monitoreo: 'Link' }
+export const nombreDe = (g: Grupo) => { const n = g.piezas.length, p = g.piezas[0]!; return g.clase === 'panel' ? (n > 1 ? `${n} strings` : p.nombre) : g.clase === 'inversor' ? (n > 1 ? `${n} inversores` : 'Inversor') : g.clase === 'bateria' ? (n > 1 ? `${n} baterías` : 'Batería') : n > 1 ? `${n} ${p.nombre.toLowerCase()}` : CORTO[p.nombre] ?? p.nombre }
+/** Que el inversor y el medidor cuenten igual no hace dudosa la potencia que entra: solo la cifra del contador. */
+const dudas = (S?: Supuesto[]) => (S ?? []).filter((x) => x !== 'cuentan_igual')
+const de = (v: Valor | undefined, u: string, dec: number, k = 1): Cifra => (!v || v.valor === null ? { v: null, dec, u, porque: v?.porque } : { v: v.valor * k, dec, u, aprox: dudas(v.supone).length > 0, supone: dudas(v.supone) })
+const suma = (X: Cifra[]): Cifra => (X.length === 1 || !X.length ? X[0] ?? { v: null, dec: 1, u: '' } : X.some((x) => x.v === null) ? { ...X[0]!, v: null } : { ...X[0]!, v: X.reduce((a, x) => a + x.v!, 0), aprox: X.some((x) => x.aprox), supone: [...new Set(X.flatMap((x) => x.supone ?? []))] })
+/** Entre todas las baterías ya no se supone que se reparten igual. */
+const entera = (c: Cifra): Cifra => { const S = (c.supone ?? []).filter((x) => x !== 'baterias_iguales'); return { ...c, supone: S, aprox: S.length > 0 } }
+const LENTE = { kw: ['potencia', 'kW', 0.001], v: ['tension', 'V', 1], a: ['corriente', 'A', 1] } as const
+
+export function pinta(inst: Instalacion, e: Esquema, a: Ahora, x: Aparte, l: Lente, F: Falta[] = []): Pintura {
+  const T: Pintura['t'] = {}, H: Pintura['h'] = {}, faltan = new Set(F.map((f) => (f.donde === 'servicio' ? 'calle' : dondeEsta(e, f.donde))).filter((q) => q !== null)), lee = !!x.link, tope = lee ? {} : limites(inst)
+  const dec = (v: number | null, c: Lente) => (c === 'kw' ? (Math.abs(v ?? 0) >= 100 ? 0 : 1) : c === 'v' ? (Math.abs(v ?? 200) < 100 ? 1 : 0) : Math.abs(v ?? 0) >= 100 ? 0 : 1)
+  const cifra = (p: Pieza): Cifra => { if (l === 'c') return { v: null, dec: 0, u: '°C' }; const [k, u, f] = LENTE[l], c = de(a.piezas[p.id]?.[k], u, 1, f); return { ...c, v: c.v === null ? null : Math.abs(c.v), dec: dec(c.v, l) } }
+  const deTope = (g: Grupo): Cifra | null => { const q = { kw: 'potencia', v: 'voltaje', a: 'corriente', c: '' }[l], X = g.piezas.map((p) => (tope[p.id] ?? []).find((z) => z.que === q)); if (!q || !X.length || X.some((z) => !z)) return null; const v = (l === 'v' ? X[0]!.valor : X.reduce((s, z) => s + z!.valor, 0)) * (l === 'kw' ? 0.001 : 1); return { v, dec: dec(v, l), u: LENTE[l as 'kw'][1], tope: true } }
+  const flujo = (h: Hilo): Valor | null => { const g = e.grupos.find((q) => q.id === h.de)!, C = h.cables.filter((c) => g.piezas.some((p) => p.id === c.de)); const V = C.map((c) => a.cables[c.id]?.potencia); return V.length && V.every((v) => v && v.valor !== null) ? { valor: V.reduce((s, v) => s + (v!.valor ?? 0), 0), tipo: 'calculado' } : null }
+
+  /** Lo que pasa por un cable. Los que van en paralelo se suman; la tensión es la misma en todos. */
+  const pasa = (h: Hilo): Cifra => { const [k, u, f] = LENTE[l as 'kw'], g = e.grupos.find((q) => q.id === h.de)!, C = h.cables.filter((c) => g.piezas.some((p) => p.id === c.de)).map((c) => de(a.cables[c.id]?.[k], u, 1, f)), c = l === 'v' ? C.find((q) => q.v !== null) ?? C[0]! : g.clase === 'bateria' ? entera(suma(C)) : suma(C), v = c.v === null ? null : Math.abs(c.v); return { ...c, u, v, dec: dec(v, l) } }
+
+  for (const g of e.grupos) {
+    if (g.union) continue
+    const p = g.piezas[0]!, t: PinturaT = { nombre: nombreDe(g), cifra: null, falta: faltan.has(g.id) }, bruto = a.piezas[p.id]?.potencia.valor ?? 0
+    if (l === 'c') { const v = !lee ? null : g.clase === 'inversor' ? x.tempInversor : g.clase === 'bateria' ? x.tempBateria : null; if (g.clase === 'inversor' || g.clase === 'bateria') t.cifra = { v, dec: 0, u: '°C' } }
+    else if (g.clase === 'inversor') {
+      // Lo que sale de él hacia la casa o hacia la calle: es su trabajo, lo mismo que dice su ficha.
+      if (x.parado) t.cifra = { v: null, dec: 0, u: '', texto: 'Parado', mal: true }
+      else { const s = salida(inst, a, g, l); t.cifra = !lee ? deTope(g) : s.v === null && l === 'kw' && x.dan !== null ? { v: x.dan, dec: dec(x.dan, l), u: 'kW' } : s }
+    }
+    else if (!lee && g.clase !== 'monitoreo' && g.clase !== 'bypass') t.cifra = deTope(g)
+    else if (g.clase === 'panel') t.cifra = l === 'v' ? { ...cifra(p), dec: 0 } : suma(g.piezas.map(cifra))
+    else if (g.clase === 'bateria') t.cifra = l === 'v' ? cifra(p) : entera(suma(g.piezas.map(cifra)))
+    else if (g.clase === 'medidor' && l === 'kw') t.cifra = x.marca ? { ...de(x.marca, 'kWh', 0), ...(x.marca.valor !== null && { aprox: true, supone: x.marca.supone }) } : { v: null, dec: 0, u: 'kWh', porque: 'falta_lectura' }
+    else if (g.clase === 'monitoreo') t.cifra = null
+    else if (g.clase === 'generador' && lee && bruto === 0) t.cifra = { v: null, dec: 0, u: '', texto: 'Parado' }
+    else if (g.clase === 'carga') t.cifra = l === 'v' ? cifra(p) : suma(g.piezas.map(cifra))
+    else if (g.clase !== 'bypass') t.cifra = cifra(p)
+
+    if (g.clase === 'panel') t.filas = g.piezas.map((q, i): Fila => { const mal = x.caidos.includes(q.string ?? ''); return { ...(l === 'c' ? { v: null, dec: 0, u: '' } : lee ? cifra(q) : deTope({ ...g, piezas: [q] }) ?? { v: null, dec: 1, u: '' }), id: q.id, n: i + 1, paneles: inst.strings.find((s) => s.id === q.string)?.enSerie ?? 0, mal, ...(lee && { todo: (['v', 'a', 'kw'] as const).map((k) => { const c = de(a.piezas[q.id]?.[LENTE[k][0]], LENTE[k][1], 1, LENTE[k][2]), v = c.v === null ? null : Math.abs(c.v); return { ...c, v, dec: dec(v, k) } }) }) } })
+    if (g.clase === 'panel' && t.filas!.some((f) => f.mal)) { t.mal = true; if (g.piezas.length > 1) t.junto = t.filas!.filter((f) => f.mal).length > 1 ? `${t.filas!.filter((f) => f.mal).length} no dan` : '1 no da' }
+    if (g.clase === 'bateria' && lee && x.soc !== null) { t.junto = `${Math.round(x.soc)} %`; if (Math.abs(bruto) > 40) t.flecha = bruto < 0 ? 'sube' : 'baja' }
+    if (g.clase === 'calle' && lee && l !== 'c') { if (x.sinLuz) { t.cifra = { v: null, dec: 0, u: '', texto: 'Sin luz', mal: true }; t.mal = true } else if (x.suelto) { if (l === 'kw') t.cifra = { v: x.suelto.v, dec: 0, u: 'V' }; t.nombre = 'Calle'; t.junto = x.suelto.hz === null ? undefined : `${Math.round(x.suelto.hz)} Hz` } else if (Math.abs(bruto) > 40 && l === 'kw') t.nombre = bruto < 0 ? 'Entrega' : 'Compra' }
+    if (g.clase === 'monitoreo') t.cifra = x.link ? { v: null, dec: 0, u: '', texto: x.link.enLinea ? 'En línea' : `hace ${x.link.hace}`, mal: !x.link.enLinea } : { v: null, dec: 0, u: '', texto: 'Conectar' }
+    if (g.clase === 'monitoreo' && !x.link) t.falta = true
+    if (g.clase === 'bypass') t.cifra = { v: null, dec: 0, u: '', texto: p.puesto === true ? 'Puesto' : p.puesto === false ? 'Sin poner' : undefined, mal: p.puesto === true }
+    if (g.clase === 'inversor' && x.parado) t.mal = true
+    if (g.clase === 'inversor' && lee && x.modo) t.modo = x.modo
+    T[g.id] = t
+  }
+
+  const w = (id: Id) => a.piezas[id]?.potencia.valor ?? 0, tipoDe = (id: Id) => e.grupos.find((g) => g.id === id)!.clase, pv = e.grupos.find((g) => g.clase === 'panel')?.piezas.reduce((s, p) => s + w(p.id), 0) ?? 0, bat = e.grupos.find((g) => g.clase === 'bateria')?.piezas.reduce((s, p) => s + w(p.id), 0) ?? 0, calle = w('calle')
+  /** Lo que alimenta la casa ahora: manda lo que más pone. */
+  const fuente = bat > Math.max(pv, calle, 0) ? 'bateria' : calle > Math.max(pv, 0) ? 'calle' : 'sol'
+  const deCalle = new Set<Id>(); { const cola = e.grupos.filter((g) => g.clase === 'calle' || g.clase === 'generador').map((g) => g.id); for (let q = cola.pop(); q; q = cola.pop()) { deCalle.add(q); for (const h of e.hilos) if (h.de === q && !deCalle.has(h.a) && tipoDe(h.a) !== 'inversor' && (tipoDe(h.a) !== 'bypass' || inst.piezas.some((p) => p.id === h.a && p.puesto))) cola.push(h.a) } }
+  for (const h of e.hilos) {
+    const v = lee ? flujo(h) : null, kw = v === null || v.valor === null ? null : v.valor / 1000, d = tipoDe(h.de), S = h.pasa.filter((g) => !g.union), U = [...S.flatMap((g) => g.piezas), ...h.cables].map((q) => (a.piezas[q.id] ?? a.cables[q.id])?.uso.valor).filter((q): q is number => typeof q === 'number'), uso = U.length ? Math.max(...U) : null
+    const datos = d === 'monitoreo', color = datos ? 'nada' : d === 'panel' ? 'sol' : d === 'bateria' ? 'bateria' : (kw ?? 0) < 0 ? 'sol' : deCalle.has(h.de) && !(d === 'tablero' && tipoDe(h.a) === 'carga' && fuente !== 'calle' && !(lee && calle > 0.05 * 1000)) ? 'calle' : d === 'inversor' && tipoDe(h.a) === 'tablero' && deCalle.has(h.a) ? 'sol' : fuente
+    const M: Clase[] = ['breaker', 'fusible', 'seccionador', 'pinza'], clase = S.length ? M.find((c) => S.some((g) => g.clase === c)) ?? S[0]!.clase : h.ramas[0]?.clase ?? null
+    const cable = h.cables.find((c) => c.calibre), amp = S.find((q) => q.clase === 'breaker')?.piezas[0]?.amperios
+    H[h.id] = { cifra: datos || l === 'c' || !lee ? null : pasa(h), conductor: [cable && `${(cable.porPolo ?? 1) > 1 ? `${cable.porPolo} × ` : ''}${cable.calibre}`, amp && `${amp} A`].filter(Boolean).join(', ') || undefined, kw: datos ? null : kw, color, alReves: (kw ?? 0) < 0, uso, clase, cuantas: S.length + h.ramas.length, falta: faltan.has(h.id) || (datos && !x.link), mal: uso !== null && uso > 1, ...(x.sinLuz && lee && ['calle', 'medidor'].includes(d) && { cortado: true }), ...(x.suelto && lee && (d === 'inversor' || tipoDe(h.a) === 'inversor') && deCalle.has(d === 'inversor' ? h.a : h.de) && { abierto: true }), ...(datos && x.link && !x.link.enLinea && { calla: true }) }
+  }
+  return { t: T, h: H }
+}
+/** Lo que sale de los inversores en alterna. */
+function salida(inst: Instalacion, a: Ahora, g: Grupo, l: Lente): Cifra {
+  const [k, u, f] = LENTE[l as 'kw'], C = inst.cables.filter((c) => g.piezas.some((p) => p.id === c.de || p.id === c.a) && (c.puerto === 'respaldo' || c.puerto === 'red'))
+  if (l === 'v') { const V = C.map((c) => a.cables[c.id]?.tension).filter((v) => v && v.valor !== null && v.valor > 50); return de(V.find((v) => v!.valor !== null && v!.tipo !== 'estimado') ?? V[0], u, 0, f) }
+  // Con signo: lo que va hacia fuera suma y lo que entra de la calle resta.
+  const V = C.map((c) => { const v = de(a.cables[c.id]?.[k], u, 1, f), W = a.cables[c.id]?.potencia.valor ?? 0; return { ...v, v: v.v === null ? null : (l === 'a' ? Math.abs(v.v) * Math.sign(W || 1) : v.v) * (g.piezas.some((p) => p.id === c.de) ? 1 : -1) } }), s = suma(V)
+  return { ...s, u, v: s.v === null ? null : Math.max(0, s.v), dec: Math.abs(s.v ?? 0) >= 100 ? 0 : 1 }
+}

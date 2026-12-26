@@ -13,7 +13,7 @@ import { estadoVisita, fecha, itemDe, mesesDinero, NOMBRE_SOLICITUD, pideHoy, po
 export interface Contacto { id: string; nombre: string; que: string; telefono: string | null; correo: string | null; sistema?: string }
 /** Si ya entra a la app. `hace`: horas desde que entró, o días desde que se le mandó el enlace. */
 export type Acceso = { estado: 'entra' | 'invitado'; hace: number } | { estado: 'sin' }
-export interface Cliente { id: string; nombre: string; empresa: boolean; contactos: Contacto[]; sistemas: string[]; /** Cotizado y sin montar. */ lotes: string[]; acceso: Acceso; /** Días que hace que es cliente. */ desde: number }
+export interface Cliente { id: string; nombre: string; empresa: boolean; contactos: Contacto[]; sistemas: string[]; /** Cotizado y sin montar. */ lotes: string[]; acceso: Acceso; /** Días que hace que es cliente. */ desde: number; /** Anotado hoy en la oficina. */ nuevo?: boolean }
 
 const EMPRESA = /^(Plásticos|Condominio|Bahía|Agro|Grupo|Empaques|Costa|Farmacia|Plátanos|Hostal|Banano|Clínica|Metales|Hacienda|Café)/
 const GENTE = ['Dilenia Mota', 'Ramón Febles', 'Yudelka Sosa', 'Ángel Brito', 'Carmen Lora', 'Wilson Peguero', 'Noemí Santana', 'Julio Almánzar', 'Altagracia Feliz', 'Edwin Cabral', 'Milagros Tapia', 'Starlin Rosado']
@@ -34,6 +34,8 @@ export const CLIENTES: Cliente[] = (() => {
   const N = [...new Set([...FLOTA, ...POR_INSTALAR].map((x) => x.cliente)), 'Café La Loma']
   return N.map((nombre, i) => { const L = FLOTA.filter((x) => x.cliente === nombre), a = azar(i * 17 + 5); return { id: `k${i}`, nombre, empresa: EMPRESA.test(nombre), contactos: deContactos(nombre, L, i), sistemas: L.map((x) => x.id), lotes: POR_INSTALAR.filter((x) => x.cliente === nombre).map((x) => x.id), acceso: ACCESO[nombre] ?? (a < 0.62 ? { estado: 'entra', hace: 1 + Math.round(azar(i * 5) * 400) } : a < 0.78 ? { estado: 'invitado', hace: 1 + Math.round(azar(i * 9) * 12) } : { estado: 'sin' }), desde: L.length ? Math.max(...L.map(edadDe)) : nombre === 'Rosario Almonte' ? 8 : 0 } })
 })()
+/** Quien aún no estaba: nombre y teléfono, y lo demás cuando se sepa. */
+export function clienteNuevo(nombre: string, telefono: string, empresa: boolean, id = `k${CLIENTES.length}`): Cliente { const c: Cliente = { id, nombre, empresa, contactos: [{ id: 'c', nombre, que: empresa ? 'Administración' : 'Titular', telefono: telefono || null, correo: null }], sistemas: [], lotes: [], acceso: { estado: 'sin' }, desde: 0, nuevo: true }; CLIENTES.push(c); return c }
 export const clienteDe = (x: Item) => CLIENTES.find((c) => c.nombre === x.cliente)!
 
 // ── Lo suyo ──
