@@ -298,8 +298,9 @@ describe('Link por Bluetooth', () => {
     it('de vez en cuando suelta un rato, por si otro quiere entrar', async () => {
       await seguir({}, {}, {}, { sesionS: 2, sueltoS: 1.5 })
       await hasta(() => veces('Disconnect') === 1)
+      // Lo dice cuando el equipo ya está suelto: un instante después de pedirlo.
+      await hasta(() => /por si otro quiere entrar/.test(dicho.at(-1)!))
       const t0 = Date.now()
-      expect(dicho.at(-1)).toMatch(/por si otro quiere entrar/)
       await hasta(() => veces('Connect') === 2)
       expect(Date.now() - t0).toBeGreaterThanOrEqual(1400)
       await hasta(() => de('telemetria').length >= 3)
