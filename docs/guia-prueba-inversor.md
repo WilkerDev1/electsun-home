@@ -76,7 +76,7 @@ Abre Noor a la vez y **haz una captura en ese momento**.
 pnpm run link --origen real --puerto ble
 ```
 
-Mientras está en marcha no uses `leer`. Se para con Ctrl-C.
+Con `--seguido`, cada 5 s; pero entonces ningún teléfono puede conectarse. Mientras está en marcha no uses `leer`. Se para con Ctrl-C.
 
 ### Por el cable
 

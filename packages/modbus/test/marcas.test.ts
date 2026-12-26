@@ -45,6 +45,25 @@ describe.concurrent.each(perfiles.map((p) => [p.id, p] as const))('un %s de ment
   })
 })
 
+describe('lo que convierte el WeCo XTS', () => {
+  const p = perfiles.find((x) => x.id === 'weco-xts')!
+  const leer = async (calle: number, l1: number, l2: number) => {
+    const h = imitar(p)[3]!, poner = (d: number, w: number) => { const x = (w * 10) >>> 0; h[d] = x >>> 16; h[d + 1] = x & 0xffff }
+    poner(0x1037, calle); poner(0x1353, l1); poner(0x1359, l2)
+    const t = await new Esclavo({ registros: { 3: h }, funciones: [3], maxRegistros: 40 }).abridor()({ baudios: 9600, paridad: 'N', bitsParada: 1 })
+    return new LectorPerfil(new Maestro(t), p, 1).leer('rapida')
+  }
+  it('es lo que va a la calle más lo que sale por BACKUP; 0x1037 solo se queda en crudo', async () => {
+    expect((await leer(4600, 240, 260)).valores).toMatchObject({ 'inversor.potencia': 5100, 'crudo.inversor.calle.potencia': 4600, 'respaldo.potencia': 500 })
+    expect((await leer(160, 900, 700)).valores).toMatchObject({ 'inversor.potencia': 1760, 'crudo.inversor.calle.potencia': 160 })
+  })
+  it('con la casa en bypass los tres dan 0, y ese 0 no pasa por medida', async () => {
+    const v = await leer(0, 0, 0)
+    expect(v.valores).not.toHaveProperty(['inversor.potencia'])
+    expect([v.ausentes.includes('inversor.potencia'), v.fallidas, v.motivos['inversor.potencia']]).toEqual([true, [], 'da 0: no se está midiendo'])
+  })
+})
+
 it('un Luxpower que solo entiende su variante también aparece', async () => {
   const e = new Esclavo({ registros: imitar(perfiles.find((p) => p.id === 'luxpower-lxp')!), dialecto: 'lux', serie: 'AB12345678', ajustes: { baudios: 19200, paridad: 'N', bitsParada: 1 } })
   const { hallazgo } = await buscar(e.abridor(), { perfiles, esperaMs: 40 })

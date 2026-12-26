@@ -103,8 +103,8 @@ export class Maestro {
   }
 
   /** Enseñar lo que pasa no puede estropear la lectura. */
-  #ver(c: Consulta, sentido: 'rx' | 'tx', t: Uint8Array, nota: string | null = null) {
-    try { this.transporte.mirar?.({ ts: new Date().toISOString(), sentido, hex: hex(t), funcion: c.funcion, direccion: c.direccion, cantidad: c.cantidad, baudios: this.transporte.ajustes?.baudios ?? null, nota }) } catch { /* quien mira tiene su propio problema */ }
+  #ver(c: Consulta, sentido: 'rx' | 'tx', t: Uint8Array, nota: string | null = null, ms?: number) {
+    try { this.transporte.mirar?.({ ts: new Date().toISOString(), sentido, hex: hex(t), funcion: c.funcion, direccion: c.direccion, cantidad: c.cantidad, baudios: this.transporte.ajustes?.baudios ?? null, nota, ...(ms !== undefined && { ms }) }) } catch { /* quien mira tiene su propio problema */ }
   }
 
   #dormir(ms: number) { return this.transporte.instantaneo || ms <= 0 ? Promise.resolve() : dormir(ms) }
@@ -153,7 +153,7 @@ export class Maestro {
     let limite = tope
     for (;;) {
       const r = buscarRespuesta(this.#recibido, p)
-      if (r) this.#ver(c, 'tx', this.#recibido.subarray(r.inicio, r.fin), r.tipo === 'excepcion' ? textoExcepcion(r.codigo) : null)
+      if (r) this.#ver(c, 'tx', this.#recibido.subarray(r.inicio, r.fin), r.tipo === 'excepcion' ? textoExcepcion(r.codigo) : null, Date.now() - this.#ultimoEnvio)
       if (r?.tipo === 'datos') return r.palabras
       if (r) throw new ErrorModbus('excepcion', textoExcepcion(r.codigo), r.codigo)
       if (!this.transporte.abierto) throw new ErrorModbus('cerrado', 'El puerto se cerró esperando la respuesta')

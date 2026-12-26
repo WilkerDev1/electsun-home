@@ -17,6 +17,8 @@ export interface AparatoFalso {
   /** Corta la conexión al recibir la pregunta número N. */
   cortaEn?: number
   yaConectado?: boolean
+  /** Lo que tarda en conectar y en soltar, como el de verdad. */
+  tarda?: { conectar: number; soltar: number }
   /** Bytes por aviso. */
   trozo?: number
   /** Cambia lo que contesta. */
@@ -40,22 +42,27 @@ export class BluezFalso {
   /** Cada llamada que recibe, por orden: `Connect BLE000000`, `WriteValue BLE000000 FF10/FF11 0103…`. */
   llamadas: string[] = []
   encendido = true
+  /**
+   * Cada pregunta, como la ve el inversor: cuándo llega, cuánto hace de su última respuesta (`null` si aún no ha dado ninguna en esta
+   * conexión) y si la anterior seguía sin contestar.
+   */
+  preguntas: { t: number; aire: number | null; pisa: boolean }[] = []
   /** La conexión que hay no es nuestra: tiene que seguir ahí. */
   ajeno = false
   readonly #demonio: ChildProcess
   readonly #bus: MessageBus
-  readonly #aparatos: (AparatoFalso & { ruta: string; conectado: boolean; resuelto: boolean; avisa: boolean; escritas: number; entrada: ((b: Buffer) => void) | null })[]
+  readonly #aparatos: (AparatoFalso & { ruta: string; conectado: boolean; resuelto: boolean; avisa: boolean; escritas: number; hablo: number | null; debe: boolean; entrada: ((b: Buffer) => void) | null })[]
   buscando = false
 
   private constructor(direccion: string, demonio: ChildProcess, bus: MessageBus, aparatos: AparatoFalso[]) {
     this.direccion = direccion; this.#demonio = demonio; this.#bus = bus
-    this.#aparatos = aparatos.map((a, i) => ({ ...a, ruta: `${HCI}/dev_00_00_00_00_00_0${i}`, conectado: a.yaConectado ?? false, resuelto: false, avisa: false, escritas: 0, entrada: null }))
+    this.#aparatos = aparatos.map((a, i) => ({ ...a, ruta: `${HCI}/dev_00_00_00_00_00_0${i}`, conectado: a.yaConectado ?? false, resuelto: false, avisa: false, escritas: 0, hablo: null, debe: false, entrada: null }))
     for (const a of this.#aparatos) if (a.inversor) {
       const [aqui, alli] = duplexPair()
       a.inversor.atender(alli)
       a.entrada = (b) => { aqui.write(b) }
       // Un aviso lleva como mucho 20 bytes con el tamaño de fábrica: las respuestas llegan a trozos.
-      aqui.on('data', (x: Buffer) => { const d = a.estropea?.(x) ?? x; for (let i = 0; i < d.length; i += a.trozo ?? 20) if (a.avisa) this.#cambia(this.#ruta(a, 'FF12'), 'org.bluez.GattCharacteristic1', { Value: new Variant('ay', d.subarray(i, i + (a.trozo ?? 20))) }) })
+      aqui.on('data', (x: Buffer) => { a.hablo = Date.now(); a.debe = false; const d = a.estropea?.(x) ?? x; for (let i = 0; i < d.length; i += a.trozo ?? 20) if (a.avisa) this.#cambia(this.#ruta(a, 'FF12'), 'org.bluez.GattCharacteristic1', { Value: new Variant('ay', d.subarray(i, i + (a.trozo ?? 20))) }) })
     }
     bus.addMethodHandler((m: Message) => this.#atender(m))
   }
@@ -71,6 +78,8 @@ export class BluezFalso {
   async desmontar() { this.#bus.disconnect(); this.#demonio.kill(); await once(this.#demonio, 'exit') }
   /** Se aleja, o lo tiene ocupado un teléfono: deja de anunciarse. Con un número, vuelve. */
   senal(nombre: string, rssi?: number) { const a = this.#aparatos.find((x) => x.nombre === nombre)!; if (rssi === undefined) delete a.rssi; else a.rssi = rssi }
+  /** Se cae el enlace, sin que nadie lo haya soltado. */
+  cae(nombre: string) { this.#cortar(this.#aparatos.find((x) => x.nombre === nombre)!) }
   comoSiEstuvieraConectado() { this.#aparatos.forEach((a) => { a.resuelto = true }); return this.#objetos() }
   conectados() { return this.#aparatos.filter((a) => a.conectado).length }
 
@@ -118,21 +127,28 @@ export class BluezFalso {
         if (a!.falla === 'cuelga') return true
         if (a!.falla === 'conectar') return mal('le-connection-abort-by-local')
         if (a!.falla === 'una vez') { delete a!.falla; return mal('le-connection-abort-by-local') }
-        a!.conectado = true
-        if (a!.falla !== 'servicios') setTimeout(() => { a!.resuelto = a!.conectado }, 100)
-        return bien()
-      case 'Disconnect': this.#cortar(a!); return bien()
+        setTimeout(() => {
+          a!.conectado = true
+          this.#cambia(a!.ruta, 'org.bluez.Device1', { Connected: new Variant('b', true) })
+          if (a!.falla !== 'servicios') setTimeout(() => { a!.resuelto = a!.conectado }, 100)
+          bien()
+        }, a!.tarda?.conectar ?? 0)
+        return true
+      case 'Disconnect': setTimeout(() => { this.#cortar(a!); bien() }, a!.tarda?.soltar ?? 0); return true
       case 'StartNotify': a!.avisa = true; return bien()
       case 'StopNotify': a!.avisa = false; return bien()
       case 'WriteValue':
+        this.preguntas.push({ t: Date.now(), aire: a!.hablo === null ? null : Date.now() - a!.hablo, pisa: a!.debe })
+        a!.debe = true
         if (++a!.escritas === a!.cortaEn) { this.#cortar(a!); return mal('Not connected') }
         a!.entrada?.(Buffer.from(m.body[0] as Uint8Array))
         return bien()
       default: return mal(`no sé ${m.member}`)
     }
   }
-  #cortar(a: { ruta: string; conectado: boolean; resuelto: boolean; avisa: boolean }) {
-    a.conectado = a.resuelto = a.avisa = false
+  #cortar(a: { ruta: string; conectado: boolean; resuelto: boolean; avisa: boolean; debe: boolean; hablo: number | null }) {
+    a.conectado = a.resuelto = a.avisa = a.debe = false
+    a.hablo = null
     this.#cambia(a.ruta, 'org.bluez.Device1', { Connected: new Variant('b', false) })
   }
 }

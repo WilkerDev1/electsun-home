@@ -18,6 +18,8 @@ export interface TramaVista {
   baudios: number | null
   /** Por qué no sirvió: silencio, ruido o la excepción del equipo. */
   nota: string | null
+  /** Solo en una respuesta entera, aunque sea un rechazo: lo que tardó desde que se empezó a preguntar. */
+  ms?: number
 }
 
 export interface Transporte {

@@ -118,6 +118,23 @@ describe('preguntar', () => {
     expect(c.llamadas.filter((x) => x.startsWith('WriteValue'))).toHaveLength(1)
     expect(c.conectados()).toBe(0)
   })
+  it('cuenta como ocupado solo lo que estuvo conectado, no lo que tardó en conectar', async () => {
+    const cuentas: number[][] = [], alSoltar = (...x: number[]) => { cuentas.push(x) }
+    await con(xts({ tarda: { conectar: 900, soltar: 300 } }))
+    const t0 = Date.now()
+    await conBluetooth({ ...rapido, alSoltar }, async () => {})
+    const [[conectado, espera]] = cuentas as [[number, number]]
+    expect(espera).toBeGreaterThanOrEqual(890)
+    expect(conectado).toBeGreaterThanOrEqual(400)
+    expect(conectado + espera).toBeLessThanOrEqual(Date.now() - t0)
+    expect(conectado).toBeLessThan(Date.now() - t0 - 890)
+  })
+  it('si no llega a conectar, no cuenta nada', async () => {
+    const cuentas: number[] = []
+    await con(xts({ falla: 'conectar' }))
+    await expect(conBluetooth({ ...rapido, alSoltar: (x) => { cuentas.push(x) } }, async () => {})).rejects.toThrow()
+    expect(cuentas).toEqual([])
+  })
   it('si se corta a mitad, falla pronto y suelta', async () => {
     const b = await con(xts({ inversor: new Esclavo({ registros }), cortaEn: 2 }))
     const t0 = Date.now()

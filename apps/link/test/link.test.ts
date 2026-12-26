@@ -350,6 +350,11 @@ describe('Link contra un broker real y un inversor por pty', () => {
       const v = await ver()
       expect(v).toMatchObject({ fase: 'leyendo', origen: 'emulado', equipo: { perfil: 'deye', marca: 'Deye' }, vueltas: { mudas: 0 } })
       expect(v.equipo!.serie).toMatch(/^….{4}$/)
+      // Lo de buscar no cuenta: es de cómo se habla con el que se encontró. Por cable no hay señal que medir.
+      expect(v.enlace).toMatchObject({ via: 'cable', desde: expect.any(String), cortes: 0, senal: null, preguntas: { ilegibles: 0 }, msPregunta: { ultimo: expect.any(Number) } })
+      expect(v.enlace!.reciente.length).toBeGreaterThanOrEqual(2)
+      for (const x of v.enlace!.reciente) expect([x.hechas > 0, x.contestadas]).toEqual([true, x.hechas])
+      expect(v.maquina).toMatchObject({ arranque: expect.any(String) })
       expect(v.valores['bateria.soc']).toMatchObject({ valor: b.de('telemetria').at(-1).valores['bateria.soc'] })
       expect(Object.keys(v.valores).some((k) => k.startsWith('identidad.'))).toBe(false)
       expect(((await (await fetch(`${url}/perfil`)).json()) as { id: string }).id).toBe('deye')
@@ -370,6 +375,8 @@ describe('Link contra un broker real y un inversor por pty', () => {
       await hasta(() => agente.vista().fase !== 'leyendo')
       const mudo = agente.vista()
       expect(mudo.valores['bateria.soc']!.ts <= mudo.ts).toBe(true)
+      await hasta(() => agente.vista().enlace!.desde === null)
+      expect(agente.vista().enlace!.cortes).toBe(1)
       await hasta(() => ['no_contesta', 'sin_adaptador', 'buscando'].includes(agente.vista().fase))
     } finally { corte.abort(); await ventana.cerrar() }
   }, 40_000)

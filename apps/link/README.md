@@ -48,11 +48,16 @@ Para que el QR sirva desde un teléfono, `URL_APP` tiene que ser la dirección d
 
 `--puerto ble` lee un WeCo XTS por su propio Bluetooth, sin cable ni emparejar. Si se oye más de uno, `--puerto ble:NOMBRE`.
 
-- **A ratos:** cada 60 s como mínimo busca, conecta, hace 7 preguntas y suelta. Entre medias cualquiera puede conectarse. `--ritmo` y la orden `ritmo` no bajan de ahí, y `identificar` y `escaneo_profundo` no abren conexiones.
+- **A ratos:** cada 60 s como mínimo busca, conecta, hace 7 preguntas y suelta: unos 9 s ocupado, 2 de ellos soltando (BlueZ no lo hace antes). Conectar puede tardar otros 12, con el inversor todavía libre. Entre medias cualquiera puede conectarse. `--ritmo` y la orden `ritmo` no bajan de ahí, y `identificar` y `escaneo_profundo` no abren conexiones.
 - **Solo lee:** función 03, escribiendo solo en `FF11` dentro de `FF10` (`packages/modbus/src/bluetooth.ts`).
+- **Seguido (`--seguido`):** no suelta. Cada 5 s pregunta lo que se mueve (5 preguntas: paneles, inversor, casa, calle y batería) y cada 60 s también lo demás (8). Una pregunta a la vez y 0,3 s de aire después de cada respuesta. `--ritmo` y la orden `ritmo` no bajan de 5 s.
+  - **Nadie más puede conectarse mientras tanto.** Suelta 15 s antes de cada media hora.
+  - Si el inversor calla, deja esa vuelta y se espacia: 10, 30 y 60 s. También se espacia si tarda. Con 6 vueltas buenas seguidas vuelve a apretar un paso.
+  - Con tres fallos seguidos, o tres cortes en 10 minutos, suelta y vuelve a la vuelta por minuto. Lo intenta otra vez cuando 10 de esas salen bien, o una si lo que pasaba es que no se le oía.
+  - Al servidor va cada vuelta, como por cable: unos 23 MB al día, que se borran a los 3 días. Sin servidor, la cola guarda 2,9 días.
 - **Si no lo oye** (lejos, apagado, o con un teléfono conectado) no publica nada y prueba al minuto, a los 2 y cada 5. A la tercera lo cuenta como falta de comunicación. El hueco se queda como hueco.
 - **Si se corta a mitad**, tira la vuelta entera.
-- **Los 7 bloques no son del mismo instante:** entre el primero y el último pasan unos 4 s, y con nubes las potencias pueden no cuadrar.
+- **Los bloques no son del mismo instante:** paneles, inversor, casa y calle se preguntan seguidos, en unos 2 s (1,2 en seguido). Con nubes o al encenderse algo grande pueden no cuadrar.
 - **Si otro programa de esta máquina ya está conectado**, ni lo usa ni lo corta.
 - La serie se lee una vez para comprobar que es la del nombre. No se manda, no se guarda en el registro y sus tramas no salen en la ventana. Con `--grabar` sí queda en el archivo.
 - Para pararlo, Ctrl-C una vez: tarda unos segundos en soltar. Con `kill -9` la conexión se queda abierta; `bluetoothctl disconnect` la cierra.
@@ -61,7 +66,7 @@ Pide un Linux con BlueZ, encendido y cerca. Sirve para ver el equipo en vivo, no
 
 ## La ventana
 
-Con `--origen real` abre `http://127.0.0.1:8092` (`--ventana` o `LINK_VENTANA` la cambian; `0` la cierra). Solo contesta GET y solo desde esta máquina: `/estado`, `/perfil` y `/vivo` (SSE con `estado` y `trafico`). Tipos en `src/ventana.ts`. La consola del emulador la usa para enseñar el inversor real como una planta más. No tiene ninguna ruta que cambie algo.
+Con `--origen real` abre `http://127.0.0.1:8092` (`--ventana` o `LINK_VENTANA` la cambian; `0` la cierra). Solo contesta GET y solo desde esta máquina: `/estado`, `/perfil` y `/vivo` (SSE con `estado` y `trafico`). Tipos en `src/ventana.ts`. Además de lo que lee, dice cómo va la conversación (`enlace`: cortes, señal, tiempos) y cómo está la máquina (`maquina`, cada 15 s), sin nada que la identifique; eso no va al servidor. La consola del emulador la usa para enseñar el inversor real como una planta más. No tiene ninguna ruta que cambie algo.
 
 ## Node
 

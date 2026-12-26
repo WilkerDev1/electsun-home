@@ -70,7 +70,7 @@ Fuentes públicas del mapa, todas de la familia Senergy y ninguna del XTS:
 | Red L1 y L2: W | 0x1300, 0x1302 (32 bits) | 0,1, **+ compra** | L1: 6, 7, 9 · L2: 7, 8 | visto, signo incluido |
 | Red: V de L1 y L2, Hz | 0x131A, 0x131B · 0x1338 | 0,1 · 0,01 | 6, 9 · un usuario por Bluetooth [11] | visto, de fase a neutro |
 | Red: A de L1 y L2 | 0x131D, 0x131F (32 bits) | 0,01, mismo signo | 6, 7, 9 | visto |
-| Lo que entrega el inversor a la calle | 0x1037 (32 bits) | 0,1, + entrega | 8 | visto |
+| Lo que entrega el inversor a la calle, sin BACKUP | 0x1037 (32 bits) | 0,1, + entrega, − compra | 8 | visto, signo incluido |
 | Cargas del lado de la calle: W | 0x130A (32 bits) | 0,1 | 6, 8, 9 | da 0 con la casa encendida: ver abajo |
 | Salida de respaldo L1: V, A, W | 0x1350, 0x1351, 0x1353 | 0,1 · 0,01 · 0,1 | 6, 9 (solo W) | visto |
 | Salida de respaldo L2: V, A, W | 0x1356, 0x1357, 0x1359 | igual | 6, 9 (solo W) | visto |
@@ -88,9 +88,11 @@ Fuentes públicas del mapa, todas de la familia Senergy y ninguna del XTS:
 
 - **Estado.** Para el híbrido G3: 0 inicio, 1 espera, 3 en red, 4 aislado, 5 falla, 9 apagado [9]; su dueño solo ha visto el 3. Para los de solo red: 2 en red, 3 falla [8]. El perfil usa la del híbrido.
 - **Casa.** 0x130A y 0x1336 solo cuentan lo que cuelga del lado de la calle, y sin su pinza leen 0. En la instalación vista la casa va por BACKUP. El perfil enseña como consumo 0x130A + 0x1353 + 0x1359, y si suma 0 justo lo da por no medido: con la casa en bypass los tres leerían 0 (supuesto). 0x1310, el total, no cuadra con los demás.
+- **Lo que convierte el inversor** no está en ningún registro: el perfil suma 0x1037 + 0x1353 + 0x1359. Con sol estable da el 98 % de los paneles. Un 0 justo se da por no medido. Al comprar 0x1037 baja de 0; de noche la suma debería quedar cerca de 0, falta verlo.
 - **El consumo de hoy no lo da el equipo.** Noor lo saca por balance: paneles + comprado − vendido − cargado + usado. El perfil lo deja ausente y la API hace esa misma cuenta (`balance` en `apps/api/src/dominio/energia.ts`). Con las lecturas reales da 14,1 kWh, y entre dos de ellas sube a 485 W de media, con la casa a 481 y 434 W.
+- **La energía de hoy cambia a saltos, cada 5 minutos.** Tres seguidos el 26-dic-2026, entre las 2:15 y las 2:26 pm, con lo vendido a la vez: 13,97, 14,098 y 14,276 kWh. Entre salto y salto no está parada.
 - **Lo producido hoy** sale más bajo en Noor: 12 kWh frente a 12,93. Probable que reste 0x1021, que solo cuenta kWh enteros. Por eso su consumo también queda corto (13,1).
-- **La calle.** En las dos lecturas con sol estable, 0x1300 + 0x1302 dio paneles menos respaldo, con 1 W de diferencia y sin pérdidas: probable que el equipo lo calcule en vez de medirlo. 0x1037 sí cuadra con un rendimiento del 98 % y da unos 100 W menos vendiendo 4,7 kW. Se comprueba con el contador.
+- **La calle.** En las dos lecturas con sol estable, 0x1300 + 0x1302 dio paneles menos respaldo, con 1 W de diferencia y sin pérdidas: probable que el equipo lo calcule en vez de medirlo. 0x1037 más BACKUP sí cuadra con un rendimiento del 98 %, y da unos 100 W menos vendiendo 4,7 kW. Se comprueba con el contador.
 - **Fallas.** Los códigos con letra (A2 = sin red, B1 = aislamiento, D8 = sin comunicación con la batería…) están en el manual, pero nadie publica qué bit es cada uno. El perfil lee los bits en crudo y no les pone nombre.
 - **Celdas y límites del BMS.** Hay un bloque sin documentar en 0x2017-0x2035. Fuera del perfil.
 - **Los bloques no son del mismo instante.** Con nubes, los paneles bajaron 540 W en 3 s dentro de una misma pasada: las potencias de una lectura pueden no cuadrar entre sí.

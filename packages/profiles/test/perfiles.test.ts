@@ -13,18 +13,27 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
     expect(p.estado).toBe('documentado')
     const reales = p.registros.filter((r) => r.confianza === 'equipo_real')
     expect(reales.map((r) => r.clave).sort()).toEqual(p.id !== 'weco-xts' ? [] : [
-      'bateria.soc', 'bateria.soh', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.frecuencia',
+      'bateria.soc', 'bateria.soh', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia', 'crudo.inversor.frecuencia',
       'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente',
       'crudo.red.2.potencia', 'crudo.respaldo.1.corriente', 'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension',
       'energia.hoy.cargaBateria', 'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal',
       'identidad.firmware.secundario', 'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal',
-      'inversor.potencia', 'pv.1.corriente', 'pv.1.potencia', 'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia',
+      'pv.1.corriente', 'pv.1.potencia', 'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia',
       'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
     ])
     // Lo que falta por comprobar no se cuela, y el consumo del día no lo da el equipo: lo calcula la API y lo dice.
     if (p.id === 'weco-xts') {
       for (const k of ['bateria.potencia', 'bateria.corriente', 'energia.hoy.descargaBateria']) expect(p.registros.find((r) => r.clave === k)!.notas).toMatch(/solo se ha visto a 0/)
       expect([...p.registros, ...p.derivados].filter((r) => /^energia\.(hoy|total)\.carga$/.test(r.clave))).toEqual([])
+    }
+    // 0x1037 es solo lo que va a la calle: con ese nombre se leía «161 W» con la casa gastando 1,6 kW. La potencia del inversor es la suma, y un 0 justo no es una medida.
+    if (p.id === 'weco-xts') {
+      expect(p.registros.filter((r) => r.direccion === 0x1037).map((r) => r.clave)).toEqual(['crudo.inversor.calle.potencia'])
+      expect(p.registros.some((r) => r.clave === 'inversor.potencia')).toBe(false)
+      const d = p.derivados.find((x) => x.clave === 'inversor.potencia')!
+      // Paneles, inversor, casa y calle se preguntan seguidos.
+      expect(p.bloques.slice(0, 5).map((b) => b.direccion)).toEqual([0x1001, 0x1037, 0x1350, 0x1300, 0x2000])
+      expect([d.ceroSinMedir, d.terminos.map((t) => [p.registros.find((r) => r.clave === t.clave)!.direccion, t.factor])]).toEqual([true, [[0x1037, 1], [0x1353, 1], [0x1359, 1]]])
     }
     for (const r of reales) expect(r.fuentes[0]).toMatch(/^docs\/investigacion\/.*bitacora\.md$/)
   })
@@ -84,7 +93,8 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
   })
   it('lo que cambia al instante se lee en cada vuelta: nada de corrientes que aparecen y desaparecen', () => {
     const lentas = p.registros.filter((r) => r.ritmo === 'lenta' && metricaDe(r.clave)).map((r) => r.clave)
-    expect(lentas.filter((k) => !/^energia\.|temperatura$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual([])
+    // La frecuencia del XTS cuesta una pregunta para ella sola, y por su Bluetooth se cuentan.
+    expect(lentas.filter((k) => !/^energia\.|temperatura$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual(id === 'weco-xts' ? ['red.frecuencia'] : [])
   })
   it('ninguna lectura toca la clave del Wi-Fi ni la red del módulo de Senergy', () => {
     if (id !== 'weco-xts') return

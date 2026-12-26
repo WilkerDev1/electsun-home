@@ -59,8 +59,12 @@ export interface OpcionesBluetooth {
   /** Lo que se le deja respirar tras conectar. */
   reposoMs?: number
   alPaso?: (t: string) => void
-  /** Ya está suelto: cuánto ha estado conectado. */
-  alSoltar?: (ms: number) => void
+  /** Se le ha oído, con esta señal. BlueZ solo la da de los anuncios: una vez conectado no hay otra. */
+  alOir?: (dbm: number) => void
+  /** Desde este momento está ocupado. */
+  alConectar?: () => void
+  /** Ya está suelto: cuánto ha estado conectado y cuánto se esperó antes, con el inversor todavía libre. Si no llegó a conectar, no se llama. */
+  alSoltar?: (conectadoMs: number, esperaMs: number) => void
 }
 
 /** Todo lo que se le pide a BlueZ pasa por aquí. Cada llamada tiene su plazo: ninguna se queda esperando para siempre. */
@@ -156,7 +160,8 @@ async function conConexion<T>(o: OpcionesBluetooth, hacer: (x: Conectado) => Pro
   const b = new Bluez()
   try {
     o.alPaso?.('Buscando el inversor por Bluetooth')
-    const { ruta, nombre } = elegir(await cercanos(b, o), o.nombre)
+    const { ruta, nombre, rssi } = elegir(await cercanos(b, o), o.nombre)
+    o.alOir?.(rssi)
     if (await b.leer(ruta, APARATO, 'Connected')) throw new ErrorBluetooth('Ya hay una conexión con él desde esta máquina. Ciérrala y repite: solo una a la vez.', 'ocupado')
     const emparejado = await b.leer(ruta, APARATO, 'Paired')
     o.senal?.throwIfAborted()
@@ -164,10 +169,15 @@ async function conConexion<T>(o: OpcionesBluetooth, hacer: (x: Conectado) => Pro
       await b.pedir(ruta, APARATO, 'Disconnect').catch(() => {})
       if (!(await esperarA(5000, undefined, async () => !(await b.leer(ruta, APARATO, 'Connected').catch(() => false))))) throw new ErrorBluetooth('No se pudo cerrar la conexión. Apaga y enciende el Bluetooth de esta máquina.')
     }
+    // Desde que se pide conectar hasta que conecta pueden pasar muchos segundos, y en ellos el inversor sigue libre: no cuentan como ocupado.
     const t0 = Date.now()
+    let desde = 0, conectado = 0, espera = 0
+    const sube = () => { if (!desde) { desde = Date.now(); espera = desde - t0 - conectado; o.alConectar?.() } }
+    const baja = () => { if (desde) { conectado += Date.now() - desde; desde = 0 } }
+    const quitar = await b.oirCambios(ruta, (interfaz, p, de) => { if (de === ruta && interfaz === APARATO && p.Connected) (p.Connected.value ? sube : baja)() })
     try {
       o.alPaso?.('Conectando')
-      const conectar = () => b.pedir(ruta, APARATO, 'Connect', '', [], o.conectarMs ?? 20_000)
+      const conectar = () => b.pedir(ruta, APARATO, 'Connect', '', [], o.conectarMs ?? 20_000).then(sube)
       await conectar().catch(async (e: Error) => {
         // Un segundo intento y ya: a veces el primero se cancela solo.
         await b.pedir(ruta, APARATO, 'Disconnect').catch(() => {})
@@ -182,7 +192,9 @@ async function conConexion<T>(o: OpcionesBluetooth, hacer: (x: Conectado) => Pro
     } finally {
       const ahora = await b.leer(ruta, APARATO, 'Paired').catch(() => emparejado)
       await soltar()
-      o.alSoltar?.(Date.now() - t0)
+      baja()
+      quitar()
+      if (conectado) o.alSoltar?.(conectado, espera)
       if (ahora && !emparejado) o.alPaso?.('OJO: el inversor pidió emparejarse y esta máquina lo aceptó.')
     }
   } finally { b.cerrar() }

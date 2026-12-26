@@ -5,7 +5,9 @@
 import type { FaseLink, MsgEvento, MsgTelemetria, Perfil } from '@electsun/contratos'
 import type { TramaVista } from '@electsun/modbus'
 import { createServer, type Server, type ServerResponse } from 'node:http'
+import type { VistaEnlace } from './enlace.ts'
 import type { EquipoLeido } from './inversor.ts'
+import type { VistaMaquina } from './maquina.ts'
 
 export type Fase = FaseLink
 
@@ -37,6 +39,10 @@ export interface Vista {
   valores: Record<string, { valor: MsgTelemetria['valores'][string]; ts: string }>
   /** Lo que sigue activo. */
   avisos: Omit<MsgEvento, 'v'>[]
+  /** Cómo va la conversación con el inversor. */
+  enlace?: VistaEnlace
+  /** La máquina donde corre el Link. */
+  maquina?: VistaMaquina
 }
 
 const LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]'])
