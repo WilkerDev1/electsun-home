@@ -12,10 +12,13 @@ Lo que la app exige en una visita antes de dejar marcar algo que toca bornes, co
 | Orden para encender: batería, paneles, carga y, al final, la red | El mismo, 4.4.1 |
 | Más de 5 minutos con todo apagado antes de desarmar | El mismo, 5.4 |
 | Cortar por separado alterna y continua, y esperar 5 minutos antes de trabajar | [Deye SUN-7.6-12K-SG02LP1, manual 2025-08-12](https://www.deyeinverter.com/deyeinverter/2025/08/12/[b]manual_sun-7.6-12k-sg02lp1-eu-am3-p_20250812_en.pdf), página 3 |
+| **Esperar 15 minutos** antes de trabajar dentro, y comprobar con voltímetro que todos los bornes están a 0 V | [WeCo XTS-8K/10K/12K, manual para Latinoamérica 2026-07-10](https://wecobatteries.com/wp-content/uploads/weco-docs/4323/5a2ee239f396f9fd66436a4b19884560.pdf), 1.6, 1.7 y 6.1 |
+| Orden de WeCo para apagar: primero la orden desde la app, después la red, los paneles y la batería. Sin esa orden, al quitar la red se queda dando corriente a la casa | El mismo, 6.2 |
+| Orden de WeCo para encender: batería, red, paneles | El mismo, 6.3 |
 | Comprobar con un instrumento que no hay tensión **en las partes que se van a tocar** | [OSHA 1910.333(b)(2)(iv)(B)](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.333) |
 | Por encima de 600 V, comprobar el instrumento justo antes y justo después | La misma norma |
 
-De WECO no hay fuente todavía. La norma de OSHA es de Estados Unidos: vale como buena práctica, no como la ley dominicana.
+**Ni la espera ni el orden son iguales en todas las marcas**: son datos de cada modelo. La norma de OSHA es de Estados Unidos: vale como buena práctica, no como la ley dominicana.
 
 ## Qué significa para la app
 
@@ -24,7 +27,7 @@ De WECO no hay fuente todavía. La norma de OSHA es de Estados Unidos: vale como
 - **Hay partes que nunca se apagan:** los cables de los paneles hasta el seccionador mientras haya luz, la batería hasta su breaker y la calle hasta el suyo. Nunca se dice «todo cortado»: se enseña qué sigue vivo.
 - **La corriente se mide para una sola cosa:** antes de separar un conector de paneles o abrir un portafusibles, que no se hace con carga.
 - **El instrumento se prueba** en algo vivo antes de medir y otra vez después.
-- **La espera** es un dato del equipo, con su fuente. Si no se sabe, se pide leerla en la etiqueta, no se inventa.
+- **La espera y el orden** son datos del equipo, con su fuente: 5 minutos en esos Luxpower y Deye, 15 en el WeCo XTS. Si no se sabe, se pide leerla en la etiqueta, no se inventa.
 - Si la visita se pausa o se cierra con el corte hecho, al volver se mide otra vez.
 
 ## Para el técnico que lo revise
