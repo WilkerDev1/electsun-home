@@ -15,6 +15,8 @@ import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
 import { SistemaMovil } from './pantallas/sistema/SistemaMovil'
+import { Dias } from './pantallas/visita/Dias'
+import { Visita } from './pantallas/visita/Visita'
 import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
@@ -22,9 +24,10 @@ const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnico
 
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar()
-  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel !== 'cliente' && RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : OFICINA[ver.id]) : undefined
+  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel !== 'cliente' && RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
+  const visita = ver.id === 'visita' && papel === 'tecnico'
   return <>
-    {ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
+    {visita ? <Visita key={ver.de} /> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
     <div className="avisos" role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>Deshacer</button>}</motion.div>}</AnimatePresence></div>
     {demo && <Demo />}
   </>

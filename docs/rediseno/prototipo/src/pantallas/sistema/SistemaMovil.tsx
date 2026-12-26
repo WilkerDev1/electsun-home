@@ -18,6 +18,7 @@ import { Analisis, Parametros } from './Analisis'
 import { Diagnostico } from './Diagnostico'
 import { Inspector } from './Inspector'
 import { Equipos, Historial, Monitoreo, Servicio } from './Secciones'
+import { visitaHoy } from '../visita/datos.ts'
 import { Agendar, Averiar, ConItem, irASeccion, Panorama, Sec, FIJABLES, nombreSec, Strings, useFicha, useSeccion, useVecinos } from './Sistema'
 
 /** Contraste máximo para leer al sol: blanco puro, negro puro, sin sombras y con filos. Se recuerda en el teléfono. */
@@ -63,7 +64,7 @@ function Muelle({ children }: { children: ReactNode }) {
   return <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Acciones">{children}</nav>
 }
 function Cuerpo({ x }: { x: Item }) {
-  const c = usar(), { m, estado, papel, dia, sistema: s, ahora } = c, { b } = useResumen(), f = useFicha(x), a = f.acciones, v = a.visita, tableta = useMedia('(min-width: 720px)'), [todo, abrirTodo] = useState(() => new URLSearchParams(location.search).get('todo') === '1'), [hoja, abrir] = useState<'visita' | 'mas' | 'params' | 'averia' | null>(null), [pide, pedir] = useState<string | null>(null), [pleno, ponerPleno] = usePleno()
+  const c = usar(), { m, estado, papel, dia, sistema: s, ahora } = c, { b } = useResumen(), f = useFicha(x), a = f.acciones, v = a.visita, hoy = visitaHoy(papel, x.id, ahora), tableta = useMedia('(min-width: 720px)'), [todo, abrirTodo] = useState(() => new URLSearchParams(location.search).get('todo') === '1'), [hoja, abrir] = useState<'visita' | 'mas' | 'params' | 'averia' | null>(null), [pide, pedir] = useState<string | null>(null), [pleno, ponerPleno] = usePleno()
   const [O] = usePrimero(FIJABLES), tocar = (id: string) => { f.elegir(id); transita(() => abrirTodo(true)) }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
     analisis: <><Analisis x={x} ve={f.ve} poner={f.elegirVe} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
@@ -81,7 +82,7 @@ function Cuerpo({ x }: { x: Item }) {
       <section id="sec-diagrama" className="sec" aria-label="Diagrama"><div className="bloque"><div className="celda mini-d" style={{ height: tableta ? 470 : 560 }}><div inert><Diagrama alta={!tableta} margen={{ t: 40, r: 8, b: 22, l: 8 }} sel={null} elegir={() => {}} lente="kw" modo="real" marcas={f.marcas} mini quieto={todo} /></div><button type="button" className="mini-b" aria-label="Abrir el diagrama a pantalla completa" onClick={() => transita(() => abrirTodo(true))}><span className="mini-a"><Icono n="ampliar" t={20} /></span></button></div><div className="celda" style={{ padding: 10 }}><Tiempo compacto /></div></div></section>
       <section id="sec-diagnostico" className="sec" aria-label="Qué pasa"><Diagnostico x={x} sel={f.sel} elegir={tocar} paso={f.paso} pisar={(n) => { const p = f.caso?.pasos.find((q) => q.n === n); if (p) { tocar(p.en.replace('!', '')); f.pisar(n) } }} agendar={() => abrir('visita')} verHistoria={() => { pedir('corr'); irASeccion('historial') }} ancha={tableta} /></section>
       {O.map((id) => <Sec key={id} id={id} titulo={nombreSec(id)}>{S[id]}</Sec>)}</div>
-    <Muelle><div className="flota-b acc"><button type="button" onClick={() => abrir('visita')} aria-current="true"><Icono n="visita" /><span>{papel === 'admin' ? 'Asignar' : 'Visitar'}</span></button><button type="button" aria-label="Llamar" onClick={a.llamar}><Icono n="telefono" /></button><a aria-label="Cómo llegar, en el mapa" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" /></a><button type="button" aria-label="Escanear" onClick={a.escanear}><Icono n="escanear" /></button></div></Muelle>
+    <Muelle><div className="flota-b acc"><button type="button" onClick={() => (hoy ? c.ir({ id: 'visita', de: hoy }) : abrir('visita'))} aria-current="true"><Icono n="visita" /><span>{papel === 'admin' ? 'Asignar' : 'Visitar'}</span></button><button type="button" aria-label="Llamar" onClick={a.llamar}><Icono n="telefono" /></button><a aria-label="Cómo llegar, en el mapa" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" /></a><button type="button" aria-label="Escanear" onClick={a.escanear}><Icono n="escanear" /></button></div></Muelle>
     <AnimatePresence>{todo && <motion.div key="todo" initial={quieto() ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.normal }} style={{ position: 'fixed', inset: 0, zIndex: 50 }}><PantallaDiagrama x={x} f={f} alta={!tableta} cerrar={() => { f.elegir(null); abrirTodo(false) }} /></motion.div>}</AnimatePresence>
     <Capa abierta={!!hoja} cerrar={() => abrir(null)} lado="abajo" nombre={hoja === 'params' ? 'Parámetros' : hoja === 'visita' ? 'Agendar' : 'Más'}><div className="hoja-m">
       {hoja === 'visita' && <Agendar x={x} cerrar={() => abrir(null)} agendar={a.agendar} />}{hoja === 'averia' && <Averiar a={a} cerrar={() => abrir(null)} />}

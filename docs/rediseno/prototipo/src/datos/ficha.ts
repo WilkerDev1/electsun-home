@@ -9,7 +9,7 @@ export const fechaHace = (d: number, anio = true) => { const f = new Date(Date.U
 export const haceTexto = (d: number) => (d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
 const nDe = (x: Item) => +x.id.slice(1)
 /** Días que lleva instalado. */
-export const edadDe = (x: Item) => (x.desde ? 0 : x.nombre === 'Villa Naco' ? 393 : x.nombre === 'Nave Haina' ? 742 : 130 + Math.round(azar(nDe(x) * 37 + 3) * 900))
+export const edadDe = (x: Item) => (x.desde ? 0 : x.nombre === 'Villa Naco' ? 393 : x.nombre === 'Colmado La Fe' ? 612 : x.nombre === 'Finca Jamao' ? 749 : x.nombre === 'Nave Haina' ? 742 : 130 + Math.round(azar(nDe(x) * 37 + 3) * 900))
 /** Quién atendió: casi siempre el técnico de su provincia; a veces cubre Rafael. */
 const quien = (x: Item, k: number) => (azar(k) > 0.8 ? TECNICOS[0]! : TECNICOS.find((t) => t.provincias.includes(x.provincia))!).nombre
 

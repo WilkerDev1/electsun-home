@@ -3,6 +3,7 @@ import { muelles } from '../../../tokens'
 import { usar, useResumen } from '../contexto'
 import { duracion, en, num, PONE, reloj, SALE, suma } from '../datos/modelo.ts'
 import { caidoDe, stringsDe, ayerDe, calleDe, historiaDe, HOY, lecturas, linkDe, mesesDe } from '../datos/sistemas.ts'
+import { enPalabras } from '../datos/dicho.ts'
 import { Clima } from '../dibujos/clima'
 import { trazo } from '../formas'
 import { Balance } from '../graficas/Balance'
@@ -121,6 +122,6 @@ export function CeldaSalud({ aro = 124 }: { aro?: number }) {
 }
 export function CeldaVisita() {
   const { sistema: s, avisar } = usar(), v = s.visita
-  return <button type="button" className="celda visita" onClick={() => avisar('El informe y las visitas llegan en la próxima entrega')}><span className="hoja"><i>{v.mes}</i><b>{v.dia}</b></span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{v.semana[0]!.toUpperCase() + v.semana.slice(1)}, {reloj(v.hora, false)}</span><span className="etiqueta tinta2" style={{ display: 'block' }}>Mantenimiento con {v.tecnico}</span></span><span className="ic chico claro abre"><Icono n="diagonal" t={20} /></span></button>
+  return <button type="button" className="celda visita" onClick={() => avisar('El informe y las visitas llegan en la próxima entrega')}><span className="hoja"><i>{v.mes}</i><b>{v.dia}</b></span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{v.semana[0]!.toUpperCase() + v.semana.slice(1)}{v.dicho ? `, ${enPalabras(v.dicho)}` : ''}</span><span className="etiqueta tinta2" style={{ display: 'block' }}>Mantenimiento con {v.tecnico}</span></span><span className="ic chico claro abre"><Icono n="diagonal" t={20} /></span></button>
 }
 export function CeldaContrato() { const { sistema: s } = usar(), c = s.contrato, poco = c.queda < 45; return <div className={`celda dato ${poco ? 'sol' : ''}`}><Icono n="documento" t={20} /><span className="cifra-s">{c.queda} días</span><span className="etiqueta tinta2">le quedan a tu {c.nombre}</span>{poco && <i className="medio" style={{ ['--v' as string]: c.queda / 365, ['--c' as string]: 'var(--sol)' }} />}</div> }

@@ -6,6 +6,7 @@ import { casoDe, partesDe } from '../../datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, NOMBRE_ESTADO, sistemaDe, type Item } from '../../datos/flota.ts'
 import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
 import { cosaDe, cuando, huecosPara, TECNICOS, tecnico, visitaAbierta, type Hueco, type Negocio } from '../../datos/negocio.ts'
+import { enPalabras } from '../../datos/dicho.ts'
 import { Diagrama, LENTES, type Lente, type Mando, type Marca } from '../../diagrama/Diagrama'
 import { Tiempo } from '../../diagrama/Tiempo'
 import { guardarImagen } from '../../diagrama/Unifilar'
@@ -18,7 +19,7 @@ import { BotonIcono, Cifra, Grupo } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
 import { Avatar, useNegocio, useOficina } from '../admin/comun'
 import { Chincheta, usePrimero } from '../../panel/primero'
-import { AroSalud, fechaA, PildoraEstado, tonoSalud, VistaItem } from '../tecnico'
+import { AroSalud, fechaA, PildoraEstado, tonoSalud, Visitar, VistaItem } from '../tecnico'
 import { Analisis, INICIAL } from './Analisis'
 import { Diagnostico } from './Diagnostico'
 import { Inspector } from './Inspector'
@@ -36,7 +37,7 @@ export const irASeccion = (id: string) => document.getElementById(`sec-${id}`)?.
 /** La próxima visita de este sistema: la de la agenda; si no hay, el mantenimiento que le toca con quien lleva su provincia. `nueva`: se puso desde aquí. */
 export function visitaDe(x: Item, S: Negocio, ahora: number) {
   const v = visitaAbierta(S, x.id, ahora)
-  return v ? { id: v.id, cuando: `${cuando(v.dia)}, ${reloj(v.hora)}`, quien: tecnico(v.tecnico).nombre, tipo: v.tipo as string, nueva: v.id.startsWith('n') } : { id: null, cuando: fechaA(x.proxima), quien: TECNICOS.find((t) => t.provincias.includes(x.provincia))!.nombre, tipo: 'Preventiva', nueva: false }
+  return v ? { id: v.id, cuando: `${cuando(v.dia)}${v.dicho ? `, ${enPalabras(v.dicho)}` : ''}`, quien: tecnico(v.tecnico).nombre, tipo: v.tipo as string, nueva: v.id.startsWith('n') } : { id: null, cuando: fechaA(x.proxima), quien: TECNICOS.find((t) => t.provincias.includes(x.provincia))!.nombre, tipo: 'Preventiva', nueva: false }
 }
 export interface Acciones { visita: ReturnType<typeof visitaDe>; agendar: (g: Hueco) => void; averiado: boolean; averiar: (v: boolean) => void; llamar: () => void; escanear: () => void; barrido: number }
 export function useFicha(x: Item) {
@@ -55,10 +56,10 @@ export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto:
 }
 /** Los huecos libres de la agenda, para poner la visita sin salir de aquí. */
 export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; agendar: Acciones['agendar'] }) {
-  const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), q = cosaDe(S, x.id)!, H = useMemo(() => huecosPara(S.visitas, x.id, q.dura, ahora, 3, undefined, admin ? undefined : 't1'), [S.visitas, x.id, q.dura, ahora, admin]), abre = (de?: string) => { cerrar(); admin ? ir({ id: 'agenda', de }) : avisar('La agenda completa llega en la próxima entrega') }
+  const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), q = cosaDe(S, x.id)!, H = useMemo(() => huecosPara(S.visitas, x.id, q.dura, ahora, 3, undefined, admin ? undefined : 't1'), [S.visitas, x.id, q.dura, ahora, admin]), abre = (de?: string) => { cerrar(); ir({ id: 'agenda', de: admin ? de : undefined }) }
   return <div className="agendar"><b className="subtitulo">{x.estado === 'bien' ? 'Visita preventiva' : 'Visita correctiva'}</b>
-    {v && <button type="button" className="ad-ya-va" onClick={() => abre(v.id)}><Avatar id={v.tecnico} t={40} /><span className="crece"><b>Ya tiene visita</b><small className="tinta2">{cuando(v.dia)}, {reloj(v.hora)}, {tecnico(v.tecnico).nombre}</small></span><Icono n="derecha" t={20} /></button>}
-    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, {reloj(g.hora)}</b><small>{admin ? `${tecnico(g.tecnico).nombre}, ` : ''}≈ {g.km} km</small></span><Icono n="mas" t={20} /></button>)}</div>
+    {v && <button type="button" className="ad-ya-va" onClick={() => abre(v.id)}><Avatar id={v.tecnico} t={40} /><span className="crece"><b>Ya tiene visita</b><small className="tinta2">{cuando(v.dia)}{v.dicho ? `, ${enPalabras(v.dicho)}` : ''}, {tecnico(v.tecnico).nombre}</small></span><Icono n="derecha" t={20} /></button>}
+    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, ≈ {reloj(g.hora)}</b><small>{admin ? `${tecnico(g.tecnico).nombre}, ` : ''}≈ {g.km} km</small></span><Icono n="mas" t={20} /></button>)}</div>
     <button type="button" className="bt chico tono" onClick={() => abre(x.id)}><Icono n="calendario" t={18} />Otra fecha</button></div>
 }
 export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {
@@ -80,7 +81,7 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
   const { m, h, estado, papel } = usar(), { b } = useResumen(), v = a.visita, P = partesDe(x), noche = sol(h).altura < -0.6
   return <header ref={marca} className="s-cab" data-noche={noche}><div className="s-pano"><Panorama x={x} alto={184} /></div>
     <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n">{x.nombre}</h1><p>{x.cliente}, {x.sector}</p>
-      <div className="s-acc"><Burbuja nombre="Agendar visita" lado="izq" boton={(p) => <button type="button" className="bt chico" aria-expanded={p.abierta} onClick={p.alternar}><Icono n="visita" t={18} />{papel === 'admin' ? 'Asignar' : 'Visitar'}</button>}>{(c) => <Agendar x={x} cerrar={c} agendar={a.agendar} />}</Burbuja><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
+      <div className="s-acc"><Visitar x={x} /><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
     <div className="bloque s-c"><div className="celda s-sal"><AroSalud v={x.salud} />{P.length ? <ul>{P.map((q) => <li key={q.t} title={`${q.t}: ${q.v}`}><span>{q.t}</span><i><em style={{ width: `${q.v}%`, background: tonoSalud(q.v) }} /></i></li>)}</ul> : <span className="etiqueta tinta2">Salud, el 19 de enero</span>}</div>
       <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" /></span><small className="tinta2">{estado === 'sindatos' ? 'sin lectura' : `de ${num(x.kwp)} kWp`}</small></div>
       <div className="celda s-k"><span className="cifra-m"><Cifra v={b.sol} dec={b.sol > 99 ? 0 : 1} u="kWh" /></span><small className="tinta2">hoy</small></div>

@@ -1,4 +1,5 @@
 import { azar, balance, dia, en, ETA, horaDe, irradianciaLimpia, N, ruido, sol, suma, type Apagon, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import { alrededor, TARDE, type Tramo } from './dicho.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -6,7 +7,7 @@ export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | '
 export interface Sistema {
   id: string; nombre: string; sector: string; escena: EscenaId; tipo: Tipo; planta: Planta; tarifa: number; costo: number; ahorrado: number
   salud: { total: number; partes: { id: string; nombre: string; valor: number }[] }; ciclos: number; soh: number
-  equipos: Equipo[]; apagones: Apagon[]; visita: { dia: number; mes: string; semana: string; hora: number; tecnico: string }; contrato: { nombre: string; vence: string; queda: number }
+  equipos: Equipo[]; apagones: Apagon[]; visita: { dia: number; mes: string; semana: string; /** Solo si se le dijo algo además del día. */ dicho?: Tramo; tecnico: string }; contrato: { nombre: string; vence: string; queda: number }
   /** Hora a la que empezó a leerse hoy, si es recién instalado. */
   desde?: number
   /** Grados de más en la batería, por mala ventilación. */
@@ -24,12 +25,12 @@ export const equipos = (n: number, panel: string, inv: [string, string, string?,
 ]
 export const SISTEMAS: Sistema[] = [
   {
-    id: 'villa', nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 214_300, ciclos: 214, soh: 98,
+    id: 'villa', nombre: 'Villa Naco', sector: 'Naco', escena: 'villa', tipo: 'hibrido', tarifa: 11.5, costo: 792_000, ahorrado: 146_300, ciclos: 214, soh: 98,
     planta: { kwp: 11.8, inversorKw: 12, bateriaKwh: 28.6, tipo: 'hibrido', consumo: 1.3, semilla: 4, nubes: 0.24 },
     salud: { total: 94, partes: [{ id: 'produccion', nombre: 'Producción', valor: 96 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 98 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 78 }] },
     equipos: equipos(20, 'CS6.1-72TB-590', ['LuxpowerTek', 'LXP-LB-US 12K', 'eq-inv-luxpowertek-lxp-lb-us-12k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']),
     apagones: [{ dia: 6, desde: 14.2, hasta: 15.9 }, { dia: 8, desde: 9.3, hasta: 9.8 }, { dia: 9, desde: 20.1, hasta: 22.4 }, { dia: 11, desde: 6.4, hasta: 7.2 }],
-    visita: { dia: 28, mes: 'ene', semana: 'jueves', hora: 9, tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Cuidado', vence: '10 feb', queda: 29 },
+    visita: { dia: 28, mes: 'ene', semana: 'jueves', tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Cuidado', vence: '10 feb', queda: 29 },
   },
   {
     id: 'colmado', nombre: 'Colmado La Fe', sector: 'Villa Mella', escena: 'comercio', tipo: 'hibrido', tarifa: 13.2, costo: 1_164_000, ahorrado: 508_900, ciclos: 402, soh: 95,
@@ -37,14 +38,14 @@ export const SISTEMAS: Sistema[] = [
     salud: { total: 88, partes: [{ id: 'produccion', nombre: 'Producción', valor: 86 }, { id: 'equipos', nombre: 'Equipos', valor: 92 }, { id: 'bateria', nombre: 'Batería', valor: 95 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 82 }] },
     equipos: equipos(30, 'CS6.1-72TB-590', ['LuxpowerTek', 'GEN-LB-US 16K', 'eq-inv-luxpowertek-gen-lb-us-16k'], ['HinaESS', '16K', 2, 'eq-bat-hinaess-16k']),
     apagones: [{ dia: 6, desde: 10.2, hasta: 12.4 }, { dia: 7, desde: 18.5, hasta: 20 }, { dia: 9, desde: 13, hasta: 16.2 }, { dia: 10, desde: 19.6, hasta: 21 }, { dia: 11, desde: 8.1, hasta: 8.8 }],
-    visita: { dia: 19, mes: 'ene', semana: 'martes', hora: 14.5, tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Negocio', vence: '3 ago', queda: 203 },
+    visita: { dia: 19, mes: 'ene', semana: 'martes', dicho: TARDE, tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Negocio', vence: '3 ago', queda: 203 },
   },
   {
-    id: 'finca', nombre: 'Finca Jamao', sector: 'Jamao al Norte', escena: 'finca', tipo: 'aislado', tarifa: 16, costo: 545_000, ahorrado: 171_200, ciclos: 611, soh: 93,
+    id: 'finca', nombre: 'Finca Jamao', sector: 'Jamao al Norte', escena: 'finca', tipo: 'aislado', tarifa: 16, costo: 545_000, ahorrado: 248_900, ciclos: 611, soh: 93,
     planta: { kwp: 7.1, inversorKw: 6, bateriaKwh: 28.6, tipo: 'aislado', consumo: 0.82, semilla: 15, nubes: 0.42 },
     salud: { total: 91, partes: [{ id: 'produccion', nombre: 'Producción', valor: 90 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 93 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 80 }] },
     equipos: equipos(12, 'CS6.1-72TB-590', ['LuxpowerTek', 'SNA-US-6K', 'eq-inv-luxpower-sna-us-6k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']).filter((e) => e.id !== 'medidor'),
-    apagones: [], visita: { dia: 4, mes: 'feb', semana: 'jueves', hora: 10, tecnico: 'Yudelka Marte' }, contrato: { nombre: 'Plan Cuidado', vence: '22 sep', queda: 253 },
+    apagones: [], visita: { dia: 14, mes: 'ene', semana: 'jueves', dicho: alrededor(14), tecnico: 'Daniela Cruz' }, contrato: { nombre: 'Plan Cuidado', vence: '22 sep', queda: 253 },
   },
 ]
 
@@ -91,7 +92,7 @@ export function historiaDe(s: Sistema) {
   if (!r) {
     const dias = [], calor: number[][] = []
     for (let k = 30; k >= 1; k--) {
-      const p = { ...s.planta, nubes: nubesDia(s, k) }, d = dia(p, HOY - k, { socInicial: 0.4, apagones: s.apagones, sinSeries: k < 4 ? s.flojo : 0 }), b = balance(d)
+      const d = diaPasado(s, k), b = balance(d)
       dias.push({ k, pv: suma(d.pv), esperado: suma(dia({ ...s.planta, nubes: 0.3 }, HOY - k).esperado), casa: b.casa, comprada: b.calleCasa, cargada: b.solBateria, sacada: b.bateriaSale, perdida: b.perdida, entregada: b.solCalle })
       if (k <= 14) calor.push(Array.from({ length: 24 }, (_, h) => suma(d.pv.slice(h * 6, h * 6 + 6))))
     }
@@ -99,16 +100,34 @@ export function historiaDe(s: Sistema) {
   }
   return r
 }
-const deAyer = new Map<string, Dia>()
+/** Cortes de la calle antes de la última semana, que es la que viene escrita en cada sistema. Casi todos caen por la tarde y la noche. */
+const antiguos = new Map<string, Apagon[]>()
+export function cortesCalle(s: Sistema): Apagon[] {
+  if (s.tipo === 'aislado') return []
+  let L = antiguos.get(s.id)
+  if (!L) { L = []; for (let k = 345; k > 6; k--) { const r = s.planta.semilla * 31 + k * 5.3; if (azar(r) > 0.36) continue; const desde = azar(r + 1) > 0.42 ? 17.5 + azar(r + 2) * 4.5 : 6 + azar(r + 2) * 10; L.push({ dia: HOY - k, desde: +desde.toFixed(2), hasta: +Math.min(23.7, desde + 0.35 + Math.pow(azar(r + 3), 2) * 4.2).toFixed(2) }) } L.push(...s.apagones); antiguos.set(s.id, L) }
+  return L
+}
+const pasados = new Map<string, Dia>()
+/** Un día de atrás, siempre el mismo: `k` son los días que hace. De aquí salen la historia, los meses y lo que se mira en cada pantalla. */
+export function diaPasado(s: Sistema, k: number): Dia {
+  const c = `${s.id}|${k}`; let d = pasados.get(c)
+  if (!d) { d = dia({ ...s.planta, nubes: nubesDia(s, k) }, HOY - k, { socInicial: 0.4, apagones: cortesCalle(s).filter((a) => a.dia === HOY - k), sinSeries: k < 4 ? s.flojo : 0 }); if (pasados.size > 1400) pasados.clear(); pasados.set(c, d) }
+  return d
+}
 /** El día de ayer, el mismo que cuenta la historia. */
-export const ayerDe = (s: Sistema): Dia => deAyer.get(s.id) ?? (deAyer.set(s.id, dia({ ...s.planta, nubes: nubesDia(s, 1) }, HOY - 1, { socInicial: 0.4, apagones: s.apagones, sinSeries: s.flojo })), deAyer.get(s.id)!)
-const MESES = ['feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', 'ene']
-export const mesesDe = (s: Sistema) => MESES.map((m, i) => {
-  const pico = [1.0, 1.12, 1.16, 1.1, 1.13, 1.17, 1.14, 1.04, 0.98, 0.9, 0.86, 0.9][i]!, dias = i === 11 ? 11.5 : 30
-  const kwh = s.planta.kwp * 4.1 * pico * dias * (0.93 + 0.1 * azar(s.planta.semilla + i))
-  const calor = [0.86, 0.9, 0.95, 1.04, 1.12, 1.17, 1.18, 1.12, 1.02, 0.94, 0.9, 0.84][i]!
-  return { mes: m, kwh, esperado: s.planta.kwp * 4.1 * pico * dias, ahorro: Math.round(s.planta.consumo * 20.6 * dias * calor * (0.9 + 0.07 * azar(s.planta.semilla * 3 + i)) * s.tarifa) }
-})
+export const ayerDe = (s: Sistema): Dia => diaPasado(s, 1)
+const MESES = ['feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', 'ene'], sumados = new Map<string, { mes: string; kwh: number; esperado: number; ahorro: number }[]>()
+/** Los doce últimos meses, sumando sus días. Enero va hasta ayer. */
+export const mesesDe = (s: Sistema) => {
+  let r = sumados.get(s.id)
+  if (!r) {
+    r = MESES.map((mes) => ({ mes, kwh: 0, esperado: 0, ahorro: 0 }))
+    for (let k = 1; k <= 345; k++) { const f = new Date(Date.UTC(2027, 0, HOY - k)), i = 11 - ((2027 - f.getUTCFullYear()) * 12 - f.getUTCMonth()), d = diaPasado(s, k), b = balance(d), q = r[i]!; q.kwh += b.sol; q.esperado += s.tipo === 'aislado' ? b.sol / (0.93 + 0.1 * azar(k)) : suma(d.esperado); q.ahorro += (b.casa - b.calleCasa) * s.tarifa }
+    for (const q of r) q.ahorro = Math.round(q.ahorro); sumados.set(s.id, r)
+  }
+  return r
+}
 
 // ── Clima del sector (estimado, no medido) ──
 export type Cielo = 'despejado' | 'parcial' | 'nublado' | 'lluvia' | 'tormenta' | 'noche'

@@ -1,0 +1,35 @@
+# Cortar antes de tocar bornes
+
+Lo que la app exige en una visita antes de dejar marcar algo que toca bornes, conectores, fusibles o batería. Consultado el 26-dic-2026.
+
+**Falta que lo revise un técnico de Electsun.** Hasta entonces es una propuesta con fuentes, no un procedimiento de la empresa.
+
+## Qué dicen las fuentes
+
+| Qué | Dónde |
+|---|---|
+| Orden para apagar: breaker de la red, breaker de la carga, el de los paneles, el de la batería, y esperar a que se apague la pantalla. Nunca desconectar batería, paneles ni corriente alterna con carga | [Luxpower LXP-LB-US 12K, manual 2025.10.11](https://luxpowertek.com/wp-content/uploads/2025/10/LXP-LB-US-12K说明书-2025.10.11.pdf), 4.4.2 |
+| Orden para encender: batería, paneles, carga y, al final, la red | El mismo, 4.4.1 |
+| Más de 5 minutos con todo apagado antes de desarmar | El mismo, 5.4 |
+| Cortar por separado alterna y continua, y esperar 5 minutos antes de trabajar | [Deye SUN-7.6-12K-SG02LP1, manual 2025-08-12](https://www.deyeinverter.com/deyeinverter/2025/08/12/[b]manual_sun-7.6-12k-sg02lp1-eu-am3-p_20250812_en.pdf), página 3 |
+| Comprobar con un instrumento que no hay tensión **en las partes que se van a tocar** | [OSHA 1910.333(b)(2)(iv)(B)](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.333) |
+| Por encima de 600 V, comprobar el instrumento justo antes y justo después | La misma norma |
+
+De WECO no hay fuente todavía. La norma de OSHA es de Estados Unidos: vale como buena práctica, no como la ley dominicana.
+
+## Qué significa para la app
+
+- **Cero amperios no es cero voltios.** Con un breaker abierto la corriente es cero siempre, haya tensión o no. Lo que abre el candado es la **tensión**, medida en el sitio que se va a tocar.
+- **Cada sitio, su medida.** El cero de la salida no dice nada de la batería.
+- **Hay partes que nunca se apagan:** los cables de los paneles hasta el seccionador mientras haya luz, la batería hasta su breaker y la calle hasta el suyo. Nunca se dice «todo cortado»: se enseña qué sigue vivo.
+- **La corriente se mide para una sola cosa:** antes de separar un conector de paneles o abrir un portafusibles, que no se hace con carga.
+- **El instrumento se prueba** en algo vivo antes de medir y otra vez después.
+- **La espera** es un dato del equipo, con su fuente. Si no se sabe, se pide leerla en la etiqueta, no se inventa.
+- Si la visita se pausa o se cierra con el corte hecho, al volver se mide otra vez.
+
+## Para el técnico que lo revise
+
+1. ¿Es este el orden que usan, en híbridos, de solo red y aislados?
+2. ¿Qué lectura dan por cero en el multímetro?
+3. ¿Los bornes de la batería se reaprietan con la batería puesta? ¿Con qué herramienta?
+4. ¿Qué hacen si un breaker no admite candado?

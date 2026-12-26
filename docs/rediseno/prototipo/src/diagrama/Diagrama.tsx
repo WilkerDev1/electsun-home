@@ -17,7 +17,7 @@ export const LENTES: [Lente, string][] = [['kw', 'kW'], ['v', 'V'], ['a', 'A'], 
 /** Punto que hay que medir, con su número. `en` es el equipo o cable; el diagrama lo pinta donde toca. */
 export interface Marca { n: number; rot: string; tipo: TipoPaso; peligro?: boolean; en: string; k?: number; j?: number; on?: boolean }
 export interface Mando { encaja: () => void; acerca: (f: number) => void; centra: (id: string) => void }
-interface Props { alta: boolean; margen: Margen; sel: string | null; elegir: (id: string | null) => void; lente: Lente; modo: 'real' | 'plano'; marcas?: Marca[]; mando?: (m: Mando) => void; svg?: (n: SVGSVGElement | null) => void; children?: ReactNode; mini?: boolean; quieto?: boolean }
+interface Props { alta: boolean; margen: Margen; sel: string | null; elegir: (id: string | null) => void; lente: Lente; modo: 'real' | 'plano'; marcas?: Marca[]; mando?: (m: Mando) => void; svg?: (n: SVGSVGElement | null) => void; children?: ReactNode; mini?: boolean; quieto?: boolean; /** Lo que se pone encima de cada equipo sin cambiar de tamaño al acercar: en la visita, lo que le falta. */ chapas?: { id: string; en: string; k?: number; j?: number; ve: ReactNode }[]; /** Elegir un equipo no mueve el plano. */ fijo?: boolean }
 
 const COLOR = { sol: '#F7A230', bateria: '#31B6EF', calle: '#9AA8BE' }
 /** Color y sentido de cada cable: lo que lleva dentro manda. */
@@ -45,14 +45,14 @@ export function Diagrama(q: Props) {
   const { sistema: s } = usar(), piezas = usePiezas(), caja = usePaquete(s.escena)?.caja, p = useMemo(() => caja && planoDe(s, piezas, q.alta, caja), [s, piezas, q.alta, caja])
   return p ? <Listo key={`${s.id}${q.alta}`} {...q} p={p} /> : <div className="dg" />
 }
-function Listo({ p, alta, margen, sel, elegir, lente, modo, marcas, mando, svg, children, mini, quieto: fijo }: Props & { p: Plano }) {
+function Listo({ p, alta, margen, sel, elegir, lente, modo, marcas, mando, svg, children, mini, quieto: fijo, chapas, fijo: suelto }: Props & { p: Plano }) {
   const { sistema: s, dia, h, estado, m, tema } = usar(), c = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), [vis, viva] = useVida<HTMLDivElement>()
   const W = p.w, H = p.h, L = useLienzo(W, H, margen, [1.55, 2.7]), sin = m.pv === null, g = Math.max(0, Math.min(1, sol(h).altura / 30)), noche = tema === 'noche'
-  const zona = (id: string) => { const q = /^s\d/.test(id) ? p.cuerdas[+id.slice(1)] : null; if (q) return { x: q.x, y: q.y - 30, w: q.w, h: q.h + 60 }; const n = p.nodos.find((x) => x.id === id || (id === 'bateria' && x.id === 'bateria')); if (n) return { x: n.x, y: n.y, w: n.w, h: n.alto }; const k = p.cables.find((x) => x.id === id || x.tramo === id); return k ? { x: k.et[0] - 160, y: k.et[1] - 120, w: 320, h: 240 } : null }
+  const zona = (id: string) => { if (id === 'paneles') { const X = p.cuerdas, x = Math.min(...X.map((q) => q.x)), y = Math.min(...X.map((q) => q.y)); return { x, y, w: Math.max(...X.map((q) => q.x + q.w)) - x, h: Math.max(...X.map((q) => q.y + q.h)) - y } } const q = /^s\d/.test(id) ? p.cuerdas[+id.slice(1)] : null; if (q) return { x: q.x, y: q.y - 30, w: q.w, h: q.h + 60 }; const n = p.nodos.find((x) => x.id === id || (id === 'bateria' && x.id === 'bateria')); if (n) return { x: n.x, y: n.y, w: n.w, h: n.alto }; const k = p.cables.find((x) => x.id === id || x.tramo === id); return k ? { x: k.et[0] - 160, y: k.et[1] - 120, w: 320, h: 240 } : null }
   useEffect(() => { mando?.({ encaja: () => L.encaja(), acerca: (f) => L.acerca(f), centra: (id) => { const n = /^marca(\d)/.exec(id), q = n && marcas?.find((k) => k.n === +n[1]!), P = q && marca(q), z = P ? { x: P[0]! - 170, y: P[1]! - 120, w: 340, h: 240 } : zona(id); if (z) L.centra(z, alta ? 0.5 : 0.4) } }) }, [p, L.encaja, alta]) // eslint-disable-line
   const antes = useRef<string | null>(null)
   // En el móvil el equipo elegido se acerca solo; en el escritorio ya se ve y no se mueve el plano bajo el ratón.
-  useEffect(() => { if (alta && !mini && sel && sel !== antes.current) { const z = zona(sel); if (z) L.centra(z, 0.5) } if (alta && !sel && antes.current) L.encaja(); antes.current = sel }, [sel, p]) // eslint-disable-line
+  useEffect(() => { if (alta && !mini && !suelto && sel && sel !== antes.current) { const z = zona(sel); if (z) L.centra(z, 0.5) } if (alta && !suelto && !sel && antes.current) L.encaja(); antes.current = sel }, [sel, p]) // eslint-disable-line
   // Con el foco en un equipo, las flechas van al más cercano en esa dirección.
   const tecla = (e: KeyboardEvent) => {
     if (e.key === '+' || e.key === '=') return L.acerca(1.35); if (e.key === '-') return L.acerca(1 / 1.35); if (e.key === '0') return L.encaja()
@@ -91,6 +91,7 @@ function Listo({ p, alta, margen, sel, elegir, lente, modo, marcas, mando, svg, 
         <div className="dg-plano" aria-hidden={real} inert={real}><Unifilar p={p} s={s} c={c} sel={sel} alta={alta} refer={(n) => svg?.(n)} />
           {!real && [...p.nodos.map((n) => ({ id: n.id, nombre: n.nombre, x: n.x + n.w / 2 - 70, y: n.y + n.alto / 2 - 70, w: 140, h: 140 })), ...p.cuerdas.map((q) => ({ id: `s${q.i}`, nombre: `String ${q.i + 1}`, x: q.x, y: q.y, w: q.w, h: q.h }))].map((n) => <button type="button" key={n.id} data-id={n.id} className="dg-n" aria-label={n.nombre} aria-pressed={sel === n.id} style={{ left: n.x, top: n.y, width: n.w, height: n.h }} onClick={() => elegir(n.id)} />)}</div>
         {marcas?.map((q) => { const [x, y] = marca(q); return <button type="button" key={q.n} data-id={`marca${q.n}`} className={`dg-e c marca es-${q.tipo}`} style={{ left: x, top: y } as CSSProperties} aria-label={q.tipo === 'mide' ? `Paso ${q.rot}${q.peligro ? ', tensión peligrosa' : ''}` : q.tipo === 'corta' ? 'Cortar aquí' : 'Comprobar que no hay corriente'} data-on={q.on} onClick={() => elegir(q.en.replace('!', ''))}>{q.tipo === 'corta' ? <Icono n="corte" t={20} /> : q.rot}{q.peligro && <i className="m-pel"><Icono n="peligro" t={16} /></i>}</button> })}
+        {chapas?.map((q) => { const [x, y] = sitio({ en: q.en, k: q.k, j: q.j } as Marca); return <span key={q.id} className="dg-e c chapa" style={{ left: x, top: y } as CSSProperties}>{q.ve}</span> })}
       </div>
       {!mini && !L.lejos && <svg className="dg-mapa dg-ui" viewBox={`0 0 ${W} ${H}`} aria-hidden>{p.cables.map((k) => <path key={k.id} d={k.d} fill="none" stroke="currentColor" strokeOpacity=".4" strokeWidth="10" />)}{p.cuerdas.map((q) => <rect key={q.i} x={q.x} y={q.y} width={q.w} height={q.h} rx="8" fill="currentColor" opacity=".5" />)}{p.nodos.map((n) => <rect key={n.id} x={n.x} y={n.y} width={n.w} height={n.alto} rx="20" fill="currentColor" opacity=".5" />)}<rect ref={L.visor} rx="20" fill="var(--sol)" fillOpacity=".16" stroke="var(--sol)" strokeWidth="14" /></svg>}
       {children}

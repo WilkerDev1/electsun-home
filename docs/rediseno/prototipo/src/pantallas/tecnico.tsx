@@ -5,6 +5,13 @@ import { actividadDe, agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, comoLleg
 import { azar, duracion, en, num, PONE, reloj, SALE, sol } from '../datos/modelo.ts'
 import { lecturas, SISTEMAS } from '../datos/sistemas.ts'
 import { venceDe } from '../datos/ficha.ts'
+import { horaParada } from '../datos/jornada.ts'
+import { enPalabras } from '../datos/dicho.ts'
+import { BotonVisita } from './visita/Boton'
+import { visitaHoy } from './visita/datos.ts'
+import { Agendar } from './sistema/Sistema'
+import { Burbuja } from './sistema/piezas'
+import { useNegocio, useOficina } from './admin/comun'
 import { DibujoEquipo, type NombreEquipo } from '../dibujos/equipos'
 import { CasaViva } from '../escena/CasaViva'
 import { Vista } from '../escena/Escena'
@@ -43,23 +50,20 @@ function Herramienta({ n, on }: { n: NombreEquipo; on: boolean }) {
   const k = useMuelle(on ? 1 : 0, muelles.espacio.rapido)
   return <span className="lleva-d"><svg viewBox="-50 -50 100 100" aria-hidden><path d={trazo('cuadrado', 'galleta9', k, 50, k * 0.35)} fill={on ? 'var(--bienCaja)' : 'color-mix(in srgb, currentColor 9%, transparent)'} /></svg><DibujoEquipo n={n} t={46} /><i style={{ scale: String(Math.max(0, k)) }}><Icono n="hecho" t={14} /></i></span>
 }
-/** Botón partido de M3: ir y empezar. Al empezar, el reloj de la visita corre dentro del propio botón. */
-export function Empezar({ p }: { p: Parada }) {
-  const { avisar } = usar(), [ini, poner] = useState<number | null>(null), [, latir] = useState(0)
-  useEffect(() => poner(null), [p.item.id])
-  useEffect(() => { if (!ini) return; const x = setInterval(() => latir((n) => n + 1), 1000); return () => clearInterval(x) }, [ini])
-  const s = ini ? Math.floor((Date.now() - ini) / 1000) : 0
-  return <div className={`partido ${ini ? 'va' : ''}`}><button type="button" className="bt en-sol" onClick={() => { if (ini) { poner(null); avisar(`Visita cerrada a los ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`) } else poner(Date.now()) }}><Icono n={ini ? 'reloj' : 'llave'} t={22} />{ini ? <><span className="cr">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>Terminar</> : 'Empezar visita'}</button><a className="bt en-sol dos-b" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(p.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={24} /></a></div>
+/** El botón de la visita que toca: salgo, llegué o seguir, según lo que ya marcó. */
+export function Empezar({ p, mapa }: { p: Parada; mapa?: boolean }) {
+  const { ahora } = usar(), manana = agendaDe(ahora).manana
+  return p.id ? <BotonVisita id={p.id} manana={manana} mapa={mapa} /> : null
 }
 export function CeldasVisita({ p, faltan, enCurso, manana, sola }: { p: Parada; faltan: number; enCurso: boolean; manana: boolean; sola?: boolean }) {
-  return <><div className="celda vis-c"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><h2 className="titular">{p.item.nombre}</h2><p className="tinta2 etiqueta">{p.item.sector}, {p.item.cliente}</p></div><span className="vis-h"><b>{reloj(p.hora)}</b><small className="tinta2">{enCurso ? 'en curso' : manana ? 'mañana' : sola ? `en ${duracion(Math.round(faltan * 12) / 12)}` : 'hoy'}</small></span></div>{sola && <div className="fila" style={{ marginTop: 10 }}><PildoraEstado x={p.item} /></div>}</div>
+  return <><div className="celda vis-c"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><h2 className="titular">{p.item.nombre}</h2><p className="tinta2 etiqueta">{p.item.sector}, {p.item.cliente}</p></div><span className="vis-h"><b>{horaParada(p.hora, p.real)}</b><small className="tinta2">{enCurso ? 'llegaste' : p.estado === 'camino' ? 'llegas' : manana ? 'mañana' : sola ? `en ${duracion(Math.round(faltan * 12) / 12)}` : 'hoy'}</small></span></div>{(sola || !!p.tarde) && <div className="fila" style={{ marginTop: 10 }}>{sola && <PildoraEstado x={p.item} />}{!!p.tarde && <span className="pildora mal"><Icono n="reloj" t={14} />Se le dijo {enPalabras(p.dicho!)}</span>}</div>}</div>
     <div className="dos"><a className="celda dato toca" href={comoLlegar(p.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /><span className="cifra-s junto">≈<Cifra v={p.km} dec={0} u="km" /></span><span className="etiqueta tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={20} /><span className="cifra-s">{duracion(p.dura)}</span><span className="etiqueta tinta2">{p.tipo}</span></div></div></>
 }
 /** La ruta del día: carretera de puntos, con lo hecho, lo que toca y lo que falta. */
 export function Ruta({ compacta }: { compacta?: boolean }) {
-  const { ahora, tocarSistema } = usar(), { lista, k, manana, enCurso } = agendaDe(ahora)
+  const { ahora, tocarSistema, ancha, papel, ir } = usar(), { lista, k, manana, enCurso } = agendaDe(ahora)
   return <ol className={`ruta ${compacta ? 'compacta' : ''}`}>{lista.map((p, i) => { const hecho = !manana && i < k, toca = i === k; return <li key={p.item.id} className={hecho ? 'hecho' : toca ? 'toca' : ''}><span className="ruta-km etiqueta tinta2">≈ {p.km} km</span>
-    <button type="button" onClick={(e) => tocarSistema(p.item.id, e.currentTarget)}><span className="ruta-n"><Insignia n={hecho ? 'hecho' : toca && enCurso ? 'llave' : undefined} de={hecho ? 'circulo' : toca ? 'galleta9' : 'circulo'} a="galleta9" t={toca ? 34 : 28} icono={17} fondo={hecho ? 'var(--bien)' : toca ? 'var(--sol)' : 'var(--celda4)'} tinta={hecho ? 'var(--celda)' : '#2B1700'} />{!hecho && !(toca && enCurso) && <b>{i + 1}</b>}</span><span className="ruta-v" data-escena={p.item.id}><VistaItem x={p.item} zoom={1.35} ancho={360} /></span><span className="crece corta"><b className="subtitulo">{p.item.nombre}</b><small className="tinta2 corta">{p.item.sector}</small></span><span className="ruta-h">{reloj(p.hora, false)}</span></button></li> })}</ol>
+    <button type="button" onClick={(e) => (!ancha && papel === 'tecnico' && p.id ? ir({ id: 'visita', de: p.id }) : tocarSistema(p.item.id, e.currentTarget))}><span className="ruta-n"><Insignia n={p.estado === 'no' ? 'cerrar' : hecho ? 'hecho' : toca && enCurso ? 'llave' : undefined} de={hecho ? 'circulo' : toca ? 'galleta9' : 'circulo'} a="galleta9" t={toca ? 34 : 28} icono={17} fondo={p.estado === 'no' ? 'var(--celda4)' : hecho ? 'var(--bien)' : toca ? 'var(--sol)' : 'var(--celda4)'} tinta={hecho ? 'var(--celda)' : '#2B1700'} />{!hecho && !(toca && enCurso) && <b>{i + 1}</b>}</span><span className="ruta-v" data-escena={p.item.id}><VistaItem x={p.item} zoom={1.35} ancho={360} /></span><span className="crece corta"><b className="subtitulo">{p.item.nombre}</b><small className="tinta2 corta">{p.estado === 'no' ? 'No se hizo' : p.item.sector}</small></span><span className="ruta-h">{p.estado === 'no' ? '' : horaParada(p.hora, p.real, false)}</span></button></li> })}</ol>
 }
 
 // ── Te necesitan: cada problema con su propio dibujo ──
@@ -158,6 +162,12 @@ export function Atajos() {
 }
 
 // ── Ficha viva de un sistema ──
+/** Si hoy le toca, abre la visita; si no, busca un hueco. */
+export function Visitar({ x }: { x: Item }) {
+  const { papel, ahora, ir } = usar(), O = useOficina(), v = visitaHoy(papel, x.id, ahora); useNegocio()
+  if (v) return <button type="button" className="bt chico" onClick={() => ir({ id: 'visita', de: v })}><Icono n="visita" t={18} />Visitar</button>
+  return <Burbuja nombre="Agendar visita" lado="izq" boton={(p) => <button type="button" className="bt chico" aria-expanded={p.abierta} onClick={p.alternar}><Icono n="visita" t={18} />{papel === 'admin' ? 'Asignar' : 'Visitar'}</button>}>{(c) => <Agendar x={x} cerrar={c} agendar={(g) => void O.agendar(x.id, g)} />}</Burbuja>
+}
 function Dentro({ x, ancha, plegar, escena }: { x: Item; ancha?: boolean; plegar?: () => void; escena?: number }) {
   const c = usar(), { m, sistema: s, dia, h, estado, avisar, ahora } = c, { b } = useResumen(), L = lecturas(s, dia, h, estado), [v, poner] = useState<Serie[]>(['pv', 'casa']), k = linkDeItem(x), sin = m.pv === null, u = vivoDe(x, ahora), q = (n: number | null | undefined) => (sin || n === undefined ? null : n)
   const D: [string, number | null, number, string, { a: number; b: number; bueno: [number, number] }?][] = [
@@ -166,7 +176,7 @@ function Dentro({ x, ancha, plegar, escena }: { x: Item; ancha?: boolean; plegar
   return <div className="fsis">
     <div className="fsis-e" style={{ height: escena ?? (ancha ? 300 : 340) }}><CasaViva modo="ficha" />{plegar && <BotonIcono n="recoger" nombre="Plegar la ficha" chico className="fsis-p" onClick={plegar} />}</div>
     <div className="bloque"><div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 10 }}><div className="crece"><h2 className="titular">{x.nombre}</h2><p className="etiqueta tinta2">{x.cliente}, {x.sector}</p></div><AroSalud v={x.salud} /></div>{x.estado !== 'bien' && <div style={{ marginTop: 10 }}><PildoraEstado x={x} /></div>}
-        <div className="fsis-b"><button type="button" className="bt chico" onClick={() => nosVemos(avisar, 'La visita')}><Icono n="visita" t={18} />Visitar</button><button type="button" className="bt chico tono" onClick={() => avisar(`Llamando a ${x.cliente}`)}><Icono n="telefono" t={18} />Llamar</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><button type="button" className="bt en-sol abrir-f" onClick={(e) => c.verSistema(x.id, e.currentTarget.closest('.fsis')?.querySelector('.fsis-e'))}>Abrir la ficha<Icono n="derecha" t={20} /></button></div>
+        <div className="fsis-b"><Visitar x={x} /><button type="button" className="bt chico tono" onClick={() => avisar(`Llamando a ${x.cliente}`)}><Icono n="telefono" t={18} />Llamar</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><button type="button" className="bt en-sol abrir-f" onClick={(e) => c.verSistema(x.id, e.currentTarget.closest('.fsis')?.querySelector('.fsis-e'))}>Abrir la ficha<Icono n="derecha" t={20} /></button></div>
       <div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={b.sol} dec={b.sol > 99 ? 0 : 1} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={x.kwp} u="kWp" /></span><span className="etiqueta tinta2">{s.equipos[0]!.cantidad} paneles</span></div><div className="celda dato"><span className="cifra-s corta">{k.enLinea ? (k.via === 'Ethernet' ? 'Cable' : k.via) : '—'}</span><span className="etiqueta tinta2">{k.dbm ? `${num(k.dbm, 0)} dBm` : `hace ${k.enLinea ? k.hace : duracion(Math.round(calladoHace(ahora) * 12) / 12)}`}</span></div></div></div>
     {x.estado === 'falla' && <div className="bloque"><div className="celda mal"><div className="cabeza"><h2>Corriente por string</h2><span className="etiqueta tinta2">{horaStrings(ahora) === ahora ? 'A' : 'A, a las 12 pm'}</span></div><Strings x={x} /></div></div>}
     <div className="bloque"><div className="celda dia"><FichasDia vistas={v} poner={poner} /><GraficaDia alto={170} vistas={v} /></div></div>
@@ -198,5 +208,5 @@ export function ArcoJornada({ w, alto, x0 = 26 }: { w: number; alto: number; x0?
   const giro = useMuelle(ahora * 0.7, muelles.espacio.lento)
   return <div className="arco-j" style={{ width: w, height: alto }}><svg width={w} height={alto} aria-hidden><path d={tr(a, b)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray=".1 9" opacity=".45" />{hoy !== null && hoy > a && <path d={tr(a, Math.min(b, hoy))} fill="none" stroke="currentColor" strokeWidth="3.500" strokeLinecap="round" opacity=".85" />}
       {!noche && <g transform={`translate(${sx} ${sy})`}><circle r="30" fill="#FFE2A8" opacity=".55" className="late-suave" /><path d={trazo('galleta12', 'galleta12', 0, 19, giro)} fill="#F7A230" stroke="#fff" strokeWidth="2.500" /></g>}</svg>
-    {lista.map((p, i) => { const hecho = !manana && i < k, toca = i === k, bajo = Math.abs(p.hora - (hoy ?? -9)) < 0.9 && !noche; return <button type="button" key={p.item.id} className={`parada ${hecho ? 'hecho' : toca ? 'toca' : ''}`} style={{ left: X(p.hora), top: Y(p.hora) + (bajo && !toca ? 0 : 0) }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)} aria-label={`${p.item.nombre}, ${reloj(p.hora)}${hecho ? ', hecha' : ''}`}><Insignia n={hecho ? 'hecho' : undefined} de={hecho ? 'circulo' : 'galleta9'} a="galleta4" t={toca ? 40 : 30} icono={18} fondo={hecho ? '#0F2C64' : '#fff'} tinta={hecho ? '#fff' : '#0A1B3D'} />{!hecho && <b>{i + 1}</b>}<span>{reloj(p.hora, false)}</span></button> })}</div>
+    {lista.map((p, i) => { const hecho = !manana && i < k, toca = i === k, bajo = Math.abs(p.hora - (hoy ?? -9)) < 0.9 && !noche; return <button type="button" key={p.item.id} className={`parada ${hecho ? 'hecho' : toca ? 'toca' : ''}`} style={{ left: X(p.hora), top: Y(p.hora) + (bajo && !toca ? 0 : 0) }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)} aria-label={`${p.item.nombre}, ${reloj(p.hora)}${hecho ? ', hecha' : ''}`}><Insignia n={hecho ? 'hecho' : undefined} de={hecho ? 'circulo' : 'galleta9'} a="galleta4" t={toca ? 40 : 30} icono={18} fondo={hecho ? '#0F2C64' : '#fff'} tinta={hecho ? '#fff' : '#0A1B3D'} />{!hecho && <b>{i + 1}</b>}<span>{p.id ? horaParada(p.hora, p.real, false) : reloj(p.hora, false)}</span></button> })}</div>
 }

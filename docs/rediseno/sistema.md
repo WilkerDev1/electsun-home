@@ -80,7 +80,7 @@ Muelles «expressive» de `androidx.compose.material3` (`ExpressiveMotionTokens`
 | Pieza | Medida y estados |
 |---|---|
 | Botón | 56 (44 en celdas). Normal, encima +8 %, pulsado +14 % y esquina de 12, foco con anillo de 3 |
-| Botón partido | Junta de 2. «Empezar visita» cambia a reloj en marcha |
+| Botón partido | Junta de 2. El de la visita cambia con el momento: Salgo, Llegué, Seguir (con lo que falta) y Ver el informe |
 | Botón de icono | 48, o 40 con zona táctil de 48 |
 | Grupo conectado | Esquinas de 22 por fuera y 8 por dentro; el elegido, redondo |
 | Ficha de serie | Leyenda, interruptor y lectura a la vez |
@@ -119,6 +119,30 @@ El circuito va al centro y todo lo demás cuelga de él.
 - **Qué ver primero.** La chincheta de cada sección la sube justo debajo del diagrama, en todos los sistemas, y su pestaña cambia de sitio con ella. El diagrama y el diagnóstico no se mueven.
 
 Quien la construya: lo que cambia al desplazar (barra, secciones, acciones) vive aparte del diagrama y las gráficas. Junto, cada cambio de sección volvía a dibujarlo todo y daba tirones de 200 ms.
+
+## La visita
+
+Un modo aparte: al llegar desaparece la navegación y solo existe esa casa. Se diseñó para la tableta y el teléfono es la versión compacta.
+
+| Forma | Reparto |
+|---|---|
+| Acostada (desde 900 de ancho) | Diagrama a la izquierda y trabajo a la derecha, mitad y mitad. «Trabajo a la izquierda» lo invierte |
+| De pie (desde 600) | Diagrama arriba, 38 % del alto; trabajo debajo, al alcance del pulgar |
+| Teléfono | Sin diagrama: una tira de equipos con lo que falta en cada uno, y el diagrama a un toque |
+
+- **Blancos de 56 o más**, 60 en los botones y 64 en el teclado: se usa con guantes. Solo los dos de la cabecera del teléfono bajan a 52.
+- **Cuánto falta.** Una barra con una celda por equipo, del ancho de su trabajo. La medalla de cada equipo lleva el número que falta y un aro que se llena; al terminar, un visto. Con avería, una punta roja.
+- **Un solo botón manda.** En azul lleva al hueco exacto que falta y lo hace latir una vez; en naranja pasa al siguiente equipo o envía. El orden lo elige el técnico.
+- **Primero cortar.** Lo que toca bornes o conectores está con candado hasta abrir los breakers en su orden y escribir el cero de la pinza. Si la pinza marca algo, avisa y sigue cerrado. Mientras está cortado hay una cinta fija arriba con «Encender».
+- **Medidas.** Las que da el inversor ya vienen puestas, con su hora. Las demás, con un teclado propio que se queda abierto y pasa solo a la siguiente. Cada una enseña su rango y la de la visita anterior. Fuera de rango pide una nota. «No se pudo» guarda el porqué, nunca un cero.
+- **Fotos.** La cámara va de una a otra sin cerrarse. Encima se marca con el dedo. Antes y después salen juntas en el informe.
+- **Guardado.** Siempre a la vista, con señal o sin ella: «Guardado» y cuánto falta por subir. Estar sin señal no se pinta de error.
+- **Tengo un problema.** Cuatro casos. Antes de aceptar se ve a quién se le mueve la hora y si sale de lo que se le dijo. Se deshace.
+- **El informe se escribe solo** con lo anotado, y se corrige a mano. Es la misma pieza en la firma, al enviar y donde lo lea el cliente (`Informe`).
+
+**La hora.** Lo marcado va tal cual; lo calculado, con «≈» y de cinco en cinco minutos. Al cliente se le dice el día y, si acaso, un tramo: «≈ 10 am» es de 9 a 11, «por la mañana», «por la tarde» o la hora que exigió. Debajo de la hora estimada va lo que se le dijo; si la estimación se sale, en rojo. Una visita de otro día dice cuál es y su botón es «Ir hoy»: al tocarlo pasa a ser de hoy y lo demás se corre.
+
+**Datos.** Todo sale de un objeto (`DatosVisita`) y vuelve por otro (`hacer`). Solo `pantallas/visita/datos.ts` y `almacen.ts` saben de dónde vienen.
 
 ## Tablero propio
 
