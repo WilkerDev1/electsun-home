@@ -1,0 +1,13 @@
+{
+  "name": "@electsun/contratos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p .",
+    "generar": "node src/generar.ts"
+  },
+  "dependencies": { "zod": "^4.6.0" }
+}

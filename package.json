@@ -1,0 +1,17 @@
+{
+  "name": "electsun-home",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "test": "pnpm -r --if-present test",
+    "tipos": "pnpm -r --if-present tipos",
+    "contratos": "pnpm --filter @electsun/contratos generar"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "typescript": "^7.1.0",
+    "vitest": "^5.1.0"
+  }
+}

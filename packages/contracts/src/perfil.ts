@@ -1,0 +1,115 @@
+import { z } from 'zod'
+import { claveValida } from './metricas.ts'
+
+/** Un perfil describe CÓMO leer un equipo. Son datos: lo usan el Link (Rust), el emulador y el laboratorio (Python). */
+
+export const FUNCIONES_LECTURA = [3, 4] as const
+const funcion = z.union([z.literal(3), z.literal(4)])
+
+export const TipoDato = z.enum(['u16', 's16', 'u32le', 'u32be', 's32le', 's32be', 'u8', 's8', 'ascii', 'bits'])
+
+export const Registro = z.strictObject({
+  clave: z.string().refine(claveValida, 'La clave no está en el diccionario de métricas'),
+  funcion,
+  /** Base 0, tal como viaja en la trama. */
+  direccion: z.int().min(0).max(65535),
+  palabras: z.int().min(1).max(64).default(1),
+  /** En los de 32 bits, `le` = la palabra baja va primero. Dentro de cada palabra siempre big-endian, salvo `ascii` con `byte: "intercambiado"`. */
+  tipo: TipoDato,
+  /** Para u8, s8 y ascii: qué byte de la palabra se usa, o si van intercambiados. */
+  byte: z.enum(['alto', 'bajo', 'intercambiado']).nullable().default(null),
+  /** Valor real = crudo × escala + desplazamiento. */
+  escala: z.number().default(1),
+  desplazamiento: z.number().default(0),
+  unidad: z.string().nullable().default(null),
+  descripcion: z.string(),
+  /** Lectura: rapida (cada pocos segundos), lenta (minutos), unica (al arrancar), profunda (solo en el escaneo del técnico). */
+  ritmo: z.enum(['rapida', 'lenta', 'unica', 'profunda']).default('rapida'),
+  /** Valores crudos que significan «no disponible». */
+  ausente: z.array(z.int()).default([]),
+  /** Códigos → texto. En `inversor.estado` el texto es uno de ESTADOS_INVERSOR. */
+  enums: z.record(z.string(), z.string()).optional(),
+  /** Bit (0 = menos significativo) → qué significa. */
+  bits: z.record(z.string(), z.strictObject({
+    codigo: z.string(),
+    texto: z.string(),
+    gravedad: z.enum(['info', 'aviso', 'critica']),
+  })).optional(),
+  fuentes: z.array(z.string()).min(1),
+  confianza: z.enum(['equipo_real', 'varias', 'una', 'dudosa']),
+  notas: z.string().optional(),
+})
+
+/** Suma ponderada de otras claves. Si falta un término, el resultado queda ausente. */
+export const Derivado = z.strictObject({
+  clave: z.string().refine(claveValida),
+  terminos: z.array(z.strictObject({ clave: z.string(), factor: z.number() })).min(1),
+  descripcion: z.string(),
+})
+
+export const Regla = z.discriminatedUnion('tipo', [
+  z.strictObject({ tipo: z.literal('responde') }),
+  z.strictObject({ tipo: z.literal('excepcion') }),
+  z.strictObject({ tipo: z.literal('igual'), valores: z.array(z.int()).min(1) }),
+  z.strictObject({ tipo: z.literal('rango'), min: z.int(), max: z.int() }),
+  z.strictObject({ tipo: z.literal('ascii'), patron: z.string(), intercambiado: z.boolean().default(false) }),
+])
+
+export const PruebaIdentidad = z.strictObject({
+  funcion,
+  direccion: z.int().min(0).max(65535),
+  cantidad: z.int().min(1).max(64),
+  /** `igual` y `rango` se aplican a la primera palabra leída. */
+  regla: Regla,
+  /** Puntos que suma si se cumple. Negativo para descartar. */
+  puntos: z.int(),
+  descripcion: z.string(),
+})
+
+export const Perfil = z.strictObject({
+  esquema: z.literal(1),
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  marca: z.string(),
+  familia: z.string(),
+  modelos: z.array(z.string()).min(1),
+  tipoSistema: z.enum(['hibrido', 'inyeccion']),
+  /** `documentado`: solo papeles. `verificado`: leído de un equipo real y comparado con su pantalla. */
+  estado: z.enum(['documentado', 'verificado']),
+  comunicacion: z.strictObject({
+    baudios: z.array(z.int()).min(1),
+    paridad: z.enum(['N', 'E', 'O']).default('N'),
+    bitsParada: z.union([z.literal(1), z.literal(2)]).default(1),
+    /** Primero el valor por defecto. */
+    ids: z.array(z.int().min(0).max(247)).min(1),
+    funciones: z.array(funcion).min(1),
+    maxRegistros: z.int().min(1).max(125),
+    /** Silencio mínimo entre una respuesta y la siguiente petición. */
+    pausaMs: z.int().min(0),
+    esperaMs: z.int().min(50),
+  }),
+  /** Se da por reconocido al llegar a `umbral` puntos; gana el perfil con más. */
+  identificacion: z.strictObject({ umbral: z.int().min(1), pruebas: z.array(PruebaIdentidad).min(1) }),
+  /** Bloques contiguos que el equipo acepta leer de una vez. Si se omite, el lector agrupa solo. */
+  bloques: z.array(z.strictObject({ funcion, direccion: z.int(), cantidad: z.int().min(1).max(125) })).default([]),
+  registros: z.array(Registro).min(1),
+  derivados: z.array(Derivado).default([]),
+  notas: z.array(z.string()).default([]),
+}).superRefine((p, ctx) => {
+  const vistas = new Set<string>()
+  for (const r of [...p.registros, ...p.derivados]) {
+    if (vistas.has(r.clave)) ctx.addIssue({ code: 'custom', message: `Clave repetida: ${r.clave}` })
+    vistas.add(r.clave)
+  }
+  for (const r of p.registros) {
+    const largo = r.tipo.includes('32') ? 2 : r.tipo === 'ascii' ? r.palabras : 1
+    if (r.palabras !== largo) ctx.addIssue({ code: 'custom', message: `${r.clave}: ${r.tipo} no puede ocupar ${r.palabras} palabras` })
+    if (!p.comunicacion.funciones.includes(r.funcion)) ctx.addIssue({ code: 'custom', message: `${r.clave}: función ${r.funcion} no declarada` })
+  }
+  for (const d of p.derivados) for (const t of d.terminos) {
+    if (!p.registros.some((r) => r.clave === t.clave)) ctx.addIssue({ code: 'custom', message: `${d.clave}: no existe ${t.clave}` })
+  }
+})
+
+export type Perfil = z.infer<typeof Perfil>
+export type Registro = z.infer<typeof Registro>

@@ -1,0 +1,69 @@
+import { z } from 'zod'
+import * as a from './api.ts'
+
+/** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
+export interface Ruta {
+  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  ruta: string
+  resumen: string
+  roles: readonly a.Rol[] | 'publica'
+  params?: z.ZodType
+  consulta?: z.ZodType
+  entrada?: z.ZodType
+  salida: z.ZodType
+}
+const todos = ['cliente', 'tecnico', 'administrador'] as const
+const campo = ['tecnico', 'administrador'] as const
+const precios = ['cliente', 'administrador'] as const
+const admin = ['administrador'] as const
+const nada = z.null()
+const ID = z.strictObject({ id: z.uuid() })
+
+export const RUTAS = {
+  entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
+  entrarDemo: { metodo: 'POST', ruta: '/sesion/demo', resumen: 'Entrar como un rol de demostración. Solo con MODO_DEMO=1', roles: 'publica', entrada: z.strictObject({ rol: a.Rol }), salida: a.Sesion },
+  salir: { metodo: 'DELETE', ruta: '/sesion', resumen: 'Cerrar la sesión', roles: todos, salida: nada },
+  yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
+
+  sistemas: { metodo: 'GET', ruta: '/sistemas', resumen: 'Sistemas que puedo ver', roles: todos, salida: z.array(a.SistemaResumen) },
+  crearSistema: { metodo: 'POST', ruta: '/sistemas', resumen: 'Crear el perfil de un cliente a mano', roles: campo, entrada: a.EntradaSistema, salida: z.strictObject({ sistema: a.Sistema, avisos: z.array(a.AvisoCompatibilidad) }) },
+  revisarSistema: { metodo: 'POST', ruta: '/sistemas/revisar', resumen: 'Avisos de compatibilidad sin guardar', roles: campo, entrada: a.EntradaSistema, salida: z.array(a.AvisoCompatibilidad) },
+  sistema: { metodo: 'GET', ruta: '/sistemas/:id', resumen: 'Detalle del sistema', roles: todos, params: ID, salida: a.Sistema },
+  ahora: { metodo: 'GET', ruta: '/sistemas/:id/ahora', resumen: 'Última lectura. El vivo llega por SSE en /sistemas/:id/vivo', roles: todos, params: ID, salida: a.Lectura.nullable() },
+  historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional() }), salida: a.Historia },
+  salud: { metodo: 'GET', ruta: '/sistemas/:id/salud', resumen: 'Salud del sistema, explicada', roles: todos, params: ID, salida: a.Salud },
+  alertas: { metodo: 'GET', ruta: '/sistemas/:id/alertas', resumen: 'Alertas activas y pasadas', roles: todos, params: ID, consulta: z.strictObject({ activas: z.stringbool().optional() }), salida: z.array(a.Alerta) },
+
+  visitas: { metodo: 'GET', ruta: '/sistemas/:id/visitas', resumen: 'Historial de mantenimiento. El cliente solo ve las cerradas y la próxima', roles: todos, params: ID, salida: z.array(a.VisitaResumen) },
+  visita: { metodo: 'GET', ruta: '/visitas/:id', resumen: 'Visita o informe completo', roles: todos, params: ID, salida: a.Visita },
+  pendientes: { metodo: 'GET', ruta: '/visitas/pendientes', resumen: 'Mis visitas por hacer', roles: campo, salida: z.array(a.VisitaResumen) },
+  empezarVisita: { metodo: 'POST', ruta: '/visitas/:id/empezar', resumen: 'Empezar o retomar', roles: campo, params: ID, salida: a.Visita },
+  responder: { metodo: 'PUT', ruta: '/visitas/:id/respuestas', resumen: 'Guardar borrador (se mezcla con lo anterior)', roles: campo, params: ID, entrada: a.EntradaRespuestas, salida: a.Visita },
+  subirFoto: { metodo: 'POST', ruta: '/visitas/:id/fotos', resumen: 'Subir foto (multipart: archivo, tipo, rotulo, campo). Se borra la ubicación', roles: campo, params: ID, salida: a.Foto },
+  anotarHallazgo: { metodo: 'POST', ruta: '/visitas/:id/hallazgos', resumen: 'Avería, mejora o expansión', roles: campo, params: ID, entrada: a.EntradaHallazgo, salida: a.Hallazgo },
+  enviarVisita: { metodo: 'POST', ruta: '/visitas/:id/enviar', resumen: 'Enviar para validar. 422 con lo que falta', roles: campo, params: ID, salida: a.Visita },
+  cerrarVisita: { metodo: 'POST', ruta: '/visitas/:id/cerrar', resumen: 'Validar y publicar al cliente', roles: admin, params: ID, entrada: z.strictObject({ resumen: z.string().min(1), salud: z.number().min(0).max(100).nullable(), motivo: z.string().nullable() }), salida: a.Visita },
+
+  cotizaciones: { metodo: 'GET', ruta: '/sistemas/:id/cotizaciones', resumen: 'Cotizaciones de reparación', roles: precios, params: ID, salida: z.array(a.Cotizacion) },
+  facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
+  responderCotizacion: { metodo: 'POST', ruta: '/cotizaciones/:id/respuesta', resumen: 'Aceptar o rechazar', roles: ['cliente'], params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: a.Cotizacion },
+
+  solicitar: { metodo: 'POST', ruta: '/sistemas/:id/solicitudes', resumen: 'Pedir un servicio y abrir WhatsApp', roles: todos, params: ID, entrada: a.EntradaSolicitud, salida: a.SolicitudCreada },
+  solicitudes: { metodo: 'GET', ruta: '/sistemas/:id/solicitudes', resumen: 'Mis solicitudes', roles: todos, params: ID, salida: z.array(a.Solicitud) },
+
+  catalogo: { metodo: 'GET', ruta: '/catalogo', resumen: 'Catálogo de equipos, sin precios', roles: campo, consulta: z.strictObject({ tipo: z.enum(['panel', 'inverter', 'battery']).optional(), q: z.string().optional() }), salida: z.array(z.looseObject({ id: z.string(), type: z.string(), brand: z.string(), displayName: z.string() })) },
+
+  linksCercanos: { metodo: 'GET', ruta: '/links/cercanos', resumen: 'Links por vincular a la vista del servidor', roles: todos, salida: z.array(a.LinkCercano) },
+  vincular: { metodo: 'POST', ruta: '/sistemas/:id/vinculo', resumen: 'Vincular un Link', roles: todos, params: ID, entrada: a.EntradaVinculo, salida: a.Monitoreo },
+  desvincular: { metodo: 'DELETE', ruta: '/sistemas/:id/vinculo', resumen: 'Quitar el Link', roles: campo, params: ID, salida: nada },
+  escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, salida: a.Escaneo },
+  escaneo: { metodo: 'GET', ruta: '/escaneos/:id', resumen: 'Resultado del escaneo', roles: campo, params: ID, salida: a.Escaneo },
+
+  emulador: { metodo: 'GET', ruta: '/sistemas/:id/emulador', resumen: 'Estado de la planta emulada. 404 si no es emulada', roles: campo, params: ID, salida: a.EstadoEmulador },
+  ajustarEmulador: { metodo: 'POST', ruta: '/sistemas/:id/emulador', resumen: 'Provocar apagón, nubes o fallas en la planta emulada', roles: campo, params: ID, entrada: a.EntradaEmulador, salida: a.EstadoEmulador },
+} as const satisfies Record<string, Ruta>
+
+export type NombreRuta = keyof typeof RUTAS
+type R<N extends NombreRuta> = (typeof RUTAS)[N]
+export type Salida<N extends NombreRuta> = z.output<R<N>['salida']>
+export type Entrada<N extends NombreRuta> = R<N> extends { entrada: infer E extends z.ZodType } ? z.input<E> : undefined

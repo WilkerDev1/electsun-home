@@ -1,0 +1,342 @@
+import { z } from 'zod'
+import { LinkId, Origen, Valor } from './mensajes.ts'
+
+/** Objetos que la API entrega a la app. Fechas en ISO 8601 UTC; días en AAAA-MM-DD de la zona horaria del sistema. */
+const id = z.uuid()
+const ts = z.iso.datetime()
+const dia = z.iso.date()
+
+export const Rol = z.enum(['cliente', 'tecnico', 'administrador'])
+export const TipoSistema = z.enum(['inyeccion', 'hibrido', 'aislado'])
+export const Gravedad = z.enum(['info', 'aviso', 'critica'])
+
+export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(), rol: Rol })
+export const Sesion = z.strictObject({ token: z.string(), vence: ts, usuario: Usuario })
+export const ErrorApi = z.strictObject({ codigo: z.string(), mensaje: z.string() })
+
+// ── Sistema ────────────────────────────────────────────────────────────────
+export const Garantia = z.strictObject({
+  concepto: z.string(),
+  vence: dia,
+  /** Calculado por el servidor para que todas las pantallas digan lo mismo. */
+  estado: z.enum(['vigente', 'por_vencer', 'vencida']),
+})
+
+export const EquipoInstalado = z.strictObject({
+  id,
+  catalogoId: z.string().nullable(),
+  tipo: z.enum(['panel', 'inversor', 'bateria', 'monitoreo', 'otro']),
+  marca: z.string(),
+  modelo: z.string(),
+  cantidad: z.int().min(1),
+  /** Solo técnicos y administradores; al cliente le llega enmascarado. */
+  serie: z.string().nullable(),
+  instalado: dia.nullable(),
+  garantias: z.array(Garantia),
+  /** Datos de ficha que interesan: potencia, capacidad, eficiencia… Ya con unidad. */
+  ficha: z.array(z.strictObject({ etiqueta: z.string(), valor: z.string() })),
+  notas: z.string().nullable(),
+})
+
+export const StringPV = z.strictObject({
+  id,
+  mppt: z.int().min(1),
+  nombre: z.string(),
+  panelId: id,
+  enSerie: z.int().min(1),
+  azimut: z.number().nullable(),
+  inclinacion: z.number().nullable(),
+})
+
+export const Monitoreo = z.strictObject({
+  linkId: LinkId,
+  enLinea: z.boolean(),
+  origen: Origen,
+  metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),
+  inversorDetectado: z.string().nullable(),
+  ultimaLectura: ts.nullable(),
+})
+
+export const SistemaResumen = z.strictObject({
+  id,
+  nombre: z.string(),
+  tipo: TipoSistema,
+  sector: z.string(),
+  potenciaKwp: z.number().nullable(),
+  salud: z.number().nullable(),
+  alertasActivas: z.int(),
+  monitoreo: Monitoreo.nullable(),
+  /** Solo para técnicos y administradores. */
+  cliente: z.string().nullable(),
+})
+
+export const Sistema = SistemaResumen.extend({
+  zonaHoraria: z.string(),
+  latitud: z.number(),
+  longitud: z.number(),
+  almacenamientoKwh: z.number().nullable(),
+  potenciaInversorKw: z.number().nullable(),
+  equipos: z.array(EquipoInstalado),
+  strings: z.array(StringPV),
+  contrato: z.strictObject({ nombre: z.string(), vence: dia, cubreMantenimiento: z.boolean() }).nullable(),
+  /** RD$ por kWh, para estimar ahorro. */
+  tarifaKwh: z.number().nullable(),
+  instalado: dia.nullable(),
+})
+
+// ── Datos en vivo e historia ───────────────────────────────────────────────
+export const Lectura = z.strictObject({
+  ts,
+  origen: Origen,
+  valores: z.record(z.string(), Valor),
+  fallidas: z.array(z.string()),
+  /** Pasó más tiempo del esperado desde la última lectura: la app la muestra como antigua. */
+  antigua: z.boolean(),
+})
+
+/** Lo que llega por SSE en `/sistemas/:id/vivo`: `event: lectura | alerta | monitoreo`. */
+export const Alerta = z.strictObject({
+  id,
+  codigo: z.string(),
+  gravedad: Gravedad,
+  /** Lenguaje claro para el cliente. */
+  titulo: z.string(),
+  detalle: z.string(),
+  /** Qué hacer. Nulo si no hay nada que hacer. */
+  accion: z.enum(['ninguna', 'contactar', 'revisar_breaker', 'esperar']).default('ninguna'),
+  /** Solo técnicos: código y texto del fabricante. */
+  tecnico: z.string().nullable(),
+  desde: ts,
+  hasta: ts.nullable(),
+})
+
+export const Periodo = z.enum(['dia', 'semana', 'mes', 'anio'])
+export const Punto = z.strictObject({
+  ts,
+  /** Nulo = sin datos. Se dibuja como hueco. `dia`: W medios. El resto: kWh. */
+  pv: z.number().nullable(),
+  carga: z.number().nullable(),
+  red: z.number().nullable(),
+  bateria: z.number().nullable(),
+  soc: z.number().nullable(),
+})
+export const Historia = z.strictObject({
+  periodo: Periodo,
+  desde: ts,
+  hasta: ts,
+  unidad: z.enum(['W', 'kWh']),
+  puntos: z.array(Punto),
+  totales: z.strictObject({
+    pv: z.number().nullable(), carga: z.number().nullable(), importada: z.number().nullable(), exportada: z.number().nullable(),
+    cargaBateria: z.number().nullable(), descargaBateria: z.number().nullable(),
+    /** Porción del consumo cubierta sin comprar a la red, 0 a 1. */
+    autonomia: z.number().nullable(),
+    ahorroEstimado: z.number().nullable(),
+  }),
+  /** Porción del periodo con datos, 0 a 1. Por debajo de 0.9 la app lo avisa. */
+  cobertura: z.number().min(0).max(1),
+})
+
+// ── Salud ──────────────────────────────────────────────────────────────────
+export const Salud = z.strictObject({
+  /** Nulo si no hay con qué calcularla. */
+  puntaje: z.number().min(0).max(100).nullable(),
+  estado: z.enum(['perfecto', 'atencion', 'emergencia', 'averiado', 'desconocida']),
+  parcial: z.boolean(),
+  concluyente: z.boolean(),
+  resumen: z.string(),
+  componentes: z.array(z.strictObject({
+    clave: z.enum(['strings', 'pico', 'bateria', 'alertas', 'mantenimiento']),
+    etiqueta: z.string(),
+    puntaje: z.number().nullable(),
+    explicacion: z.string(),
+  })),
+  medida: ts.nullable(),
+  historial: z.array(z.strictObject({ fecha: dia, puntaje: z.number(), visitaId: id.nullable() })),
+})
+
+// ── Mantenimiento ──────────────────────────────────────────────────────────
+/** Los pasos son DATOS: cuando llegue la hoja real de requisitos se publica otra versión de la plantilla, sin tocar pantallas. */
+export const Campo = z.strictObject({
+  id: z.string(),
+  etiqueta: z.string(),
+  ayuda: z.string().optional(),
+  tipo: z.enum(['si_no', 'numero', 'opcion', 'texto', 'foto', 'medicion_inversor', 'corriente_strings']),
+  unidad: z.string().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  opciones: z.array(z.strictObject({ valor: z.string(), etiqueta: z.string() })).optional(),
+  /** Fotos mínimas en los campos de tipo `foto`. */
+  minimo: z.int().optional(),
+  /** Clave de métrica que rellena sola un campo `medicion_inversor`. */
+  metrica: z.string().optional(),
+  obligatorio: z.boolean().default(false),
+  /** Qué exige una respuesta mala o fuera de rango. */
+  siFalla: z.array(z.enum(['hallazgo', 'foto', 'nota'])).default([]),
+  /** El valor que cuenta como malo en `si_no` y `opcion`. */
+  fallaCon: z.array(z.string()).optional(),
+  /** Solo aparece si otro campo tiene uno de estos valores. */
+  siCampo: z.strictObject({ campo: z.string(), valores: z.array(z.string()) }).optional(),
+})
+export const Paso = z.strictObject({
+  id: z.string(),
+  titulo: z.string(),
+  ayuda: z.string().optional(),
+  aplicaA: z.array(TipoSistema).min(1),
+  campos: z.array(Campo),
+})
+export const Plantilla = z.strictObject({ id: z.string(), version: z.int(), titulo: z.string(), pasos: z.array(Paso) })
+
+export const Foto = z.strictObject({ id, url: z.string(), tipo: z.enum(['antes', 'despues', 'danio', 'otro']), rotulo: z.string(), tomada: ts, sha256: z.string() })
+export const Hallazgo = z.strictObject({
+  id,
+  tipo: z.enum(['averia', 'suciedad', 'sombra', 'aves', 'danio_fisico', 'monitoreo', 'inversor', 'bateria', 'mejora', 'expansion', 'otro']),
+  severidad: z.enum(['baja', 'media', 'alta']),
+  titulo: z.string(),
+  descripcion: z.string(),
+  estado: z.enum(['abierto', 'en_cotizacion', 'resuelto', 'descartado']),
+  fotos: z.array(Foto),
+})
+export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.array(z.number().nullable()), z.null()])
+export const EstadoVisita = z.enum(['programada', 'en_curso', 'pendiente_validacion', 'cerrada', 'cancelada'])
+
+export const VisitaResumen = z.strictObject({
+  id,
+  sistemaId: id,
+  sistema: z.string(),
+  sector: z.string(),
+  tipo: z.enum(['puesta_en_marcha', 'preventiva', 'correctiva']),
+  estado: EstadoVisita,
+  programada: ts,
+  cerrada: ts.nullable(),
+  tecnico: z.string().nullable(),
+  resumen: z.string().nullable(),
+  salud: z.number().nullable(),
+  portada: z.string().nullable(),
+  /** 0 a 1, para retomar un borrador. */
+  avance: z.number().min(0).max(1),
+})
+export const Visita = VisitaResumen.extend({
+  plantilla: Plantilla,
+  respuestas: z.record(z.string(), Respuesta),
+  fotos: z.array(Foto),
+  hallazgos: z.array(Hallazgo),
+  lecturaInversor: Lectura.nullable(),
+  proxima: dia.nullable(),
+})
+
+/** Precios: solo cliente dueño y administrador. A un técnico la API le responde 403. */
+export const Linea = z.strictObject({ concepto: z.string(), cantidad: z.number(), precio: z.number() })
+const importes = { moneda: z.enum(['DOP', 'USD']), lineas: z.array(Linea), subtotal: z.number(), impuesto: z.number(), total: z.number() }
+export const Cotizacion = z.strictObject({
+  id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
+  motivo: z.string(), estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
+  /** Siempre rotulado como estimación. */
+  retornoAnios: z.number().nullable(),
+})
+export const Factura = z.strictObject({
+  id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
+  estado: z.enum(['pagada', 'pendiente', 'cubierta']), emitida: dia,
+})
+
+// ── Servicios ──────────────────────────────────────────────────────────────
+export const TipoSolicitud = z.enum(['problema', 'revision', 'mantenimiento', 'expansion', 'garantia', 'otro'])
+export const Solicitud = z.strictObject({ id, tipo: TipoSolicitud, detalle: z.string(), creada: ts, estado: z.enum(['enviada', 'en_proceso', 'cerrada']) })
+export const SolicitudCreada = z.strictObject({ solicitud: Solicitud, /** Nulo si no hay número configurado. */ whatsapp: z.url().nullable() })
+
+// ── Escaneo profundo del técnico ───────────────────────────────────────────
+export const Escaneo = z.strictObject({
+  id, sistemaId: id, estado: z.enum(['pendiente', 'listo', 'error']), pedido: ts, duracionMs: z.int().nullable(),
+  error: z.string().nullable(),
+  secciones: z.array(z.strictObject({
+    titulo: z.string(),
+    filas: z.array(z.strictObject({ clave: z.string(), etiqueta: z.string(), valor: z.string().nullable(), nivel: z.enum(['normal', 'aviso', 'critica']) })),
+  })),
+  /** Lo que se deduce del escaneo: equipo, batería, strings activos… para completar el perfil. */
+  deducido: z.array(z.strictObject({ campo: z.string(), valor: z.string(), coincide: z.boolean().nullable() })),
+})
+
+// ── Entradas ───────────────────────────────────────────────────────────────
+export const EntradaSesion = z.strictObject({ correo: z.email(), clave: z.string().min(1) })
+export const EntradaSolicitud = z.strictObject({ tipo: TipoSolicitud, detalle: z.string().max(1000).default('') })
+export const EntradaVinculo = z.strictObject({
+  linkId: LinkId,
+  codigo: z.string().regex(/^[0-9]{6}$/),
+  metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),
+})
+export const LinkCercano = z.strictObject({ linkId: LinkId, metodo: z.enum(['usb', 'wifi', 'bluetooth']), senal: z.number().nullable(), inversor: z.string().nullable(), simulado: z.boolean() })
+
+export const EntradaEquipo = z.strictObject({
+  catalogoId: z.string(), cantidad: z.int().min(1).max(500), serie: z.string().max(60).nullable().default(null), instalado: dia.nullable().default(null),
+})
+export const EntradaString = z.strictObject({
+  mppt: z.int().min(1).max(12), nombre: z.string().max(40), panelCatalogoId: z.string(), enSerie: z.int().min(1).max(30),
+  azimut: z.number().min(0).max(360).nullable().default(null), inclinacion: z.number().min(0).max(90).nullable().default(null),
+})
+export const EntradaSistema = z.strictObject({
+  cliente: z.strictObject({ nombre: z.string().min(2), correo: z.email().nullable(), telefono: z.string().nullable() }),
+  nombre: z.string().min(2),
+  tipo: TipoSistema,
+  sector: z.string(),
+  latitud: z.number().min(-90).max(90),
+  longitud: z.number().min(-180).max(180),
+  instalado: dia.nullable().default(null),
+  equipos: z.array(EntradaEquipo).min(1),
+  strings: z.array(EntradaString).default([]),
+})
+/** Aviso de compatibilidad al armar el perfil. Nunca bloquea. */
+export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })
+
+export const EntradaRespuestas = z.strictObject({ respuestas: z.record(z.string(), Respuesta) })
+export const EntradaHallazgo = Hallazgo.pick({ tipo: true, severidad: true, titulo: true, descripcion: true })
+
+// ── Emulador (solo en la demo) ─────────────────────────────────────────────
+export const EstadoEmulador = z.strictObject({
+  activo: z.boolean(),
+  marca: z.string(),
+  /** Segundos simulados por segundo real. */
+  velocidad: z.number(),
+  horaSimulada: ts,
+  nubes: z.number().min(0).max(1),
+  redPresente: z.boolean(),
+  fallas: z.array(z.string()),
+})
+export const EntradaEmulador = z.strictObject({
+  velocidad: z.number().min(1).max(3600).optional(),
+  nubes: z.number().min(0).max(1).optional(),
+  redPresente: z.boolean().optional(),
+  fallas: z.array(z.enum(['string_caido', 'aislamiento', 'sobretemperatura', 'bms_sin_comunicacion', 'panel_sucio'])).optional(),
+})
+
+type S<T extends z.ZodType> = z.infer<T>
+export type Rol = S<typeof Rol>
+export type TipoSistema = S<typeof TipoSistema>
+export type Usuario = S<typeof Usuario>
+export type Sesion = S<typeof Sesion>
+export type EquipoInstalado = S<typeof EquipoInstalado>
+export type StringPV = S<typeof StringPV>
+export type Monitoreo = S<typeof Monitoreo>
+export type SistemaResumen = S<typeof SistemaResumen>
+export type Sistema = S<typeof Sistema>
+export type Lectura = S<typeof Lectura>
+export type Alerta = S<typeof Alerta>
+export type Periodo = S<typeof Periodo>
+export type Punto = S<typeof Punto>
+export type Historia = S<typeof Historia>
+export type Salud = S<typeof Salud>
+export type Campo = S<typeof Campo>
+export type Paso = S<typeof Paso>
+export type Plantilla = S<typeof Plantilla>
+export type Foto = S<typeof Foto>
+export type Hallazgo = S<typeof Hallazgo>
+export type Respuesta = S<typeof Respuesta>
+export type VisitaResumen = S<typeof VisitaResumen>
+export type Visita = S<typeof Visita>
+export type Cotizacion = S<typeof Cotizacion>
+export type Factura = S<typeof Factura>
+export type Solicitud = S<typeof Solicitud>
+export type Escaneo = S<typeof Escaneo>
+export type LinkCercano = S<typeof LinkCercano>
+export type EntradaSistema = S<typeof EntradaSistema>
+export type AvisoCompatibilidad = S<typeof AvisoCompatibilidad>
+export type EstadoEmulador = S<typeof EstadoEmulador>

@@ -19,10 +19,12 @@ Portal y app de Electsun que gira en torno al sistema solar instalado de cada cl
 | Estilo | «Cambia con el sol»: casa e interfaz claras de día y oscuras de noche según la hora real del sistema |
 | Inversor de mañana | Aún no se sabe. Preparar Luxpower, WeCo y Deye por igual, con escáner que detecte marca, velocidad e ID |
 | Dónde se trabaja | Todo en la Legion Go, también el servidor de la demo, por Tailscale. pve01 está disponible para después |
+| Lenguaje | TypeScript en todo lo que corre en PC, servidor y app: API, emulador, Electsun Link para Linux y laboratorio RS485. Solo el chip ESP32 usará otro lenguaje, más adelante, con los mismos perfiles |
 | Tecnología de la app | React Native para la demo (web y móvil); al dejar la demo, nativo al 100 % |
 | Modelos | Diseño y tareas difíciles (emulador, firmware): Opus 5.6 high. Grueso del trabajo: Sonnet 5.6 high o xhigh. Los subagentes que hagan falta |
 | Autonomía | No molestarlo hasta tener algo decente |
 | Diseño | Lucirse. No parecerse a LuxCloud ni a Noor; de ellas solo interesa cómo gestionan datos, reportes e información |
+| Creatividad | «Sé creativo y sorpréndeme, no te estanques en los diseños de ejemplo que te mandé». Las referencias fijan el nivel de acabado, no la composición |
 | Referencias | Estudiar proyectos importantes y comunitarios; adaptar lo bueno y arreglar lo malo antes que reinventar |
 
 ## 3. Arquitectura propuesta
@@ -33,10 +35,12 @@ electsun-home/
   apps/api          Node + TypeScript + Fastify, contrato OpenAPI, PostgreSQL, tiempo real por SSE o WebSocket
   packages/profiles Mapas de registros por marca y modelo, como DATOS (fuente única de verdad)
   packages/catalog  Catálogo de equipos exportado de SolarSim (88 equipos, sin precios)
+  packages/contracts Contratos en Zod: métricas, perfiles, mensajes MQTT y API. Genera OpenAPI y JSON Schema
+  packages/modbus   Modbus RTU de solo lectura: tramas, puerto serie, identificación y lectura por perfil
   packages/tokens   Colores, tipografía y espacios en JSON, para generar RN hoy y SwiftUI/Compose mañana
-  link/             Firmware Electsun Link en Rust: núcleo común, binario para Linux (Legion) y ESP32 después
-  emulator/         Emulador de planta fotovoltaica con puerto Modbus virtual
-  tools/rs485-lab   Consola de laboratorio en Python para la prueba con inversor real
+  apps/link         Electsun Link para Linux (la Legion): lee el inversor y publica por MQTT
+  apps/emulador     Emulador de planta fotovoltaica con puerto Modbus virtual
+  apps/lab          Consola de laboratorio para la prueba con inversor real
 ```
 
 Flujo: inversor real o emulado → RS485/Modbus → Electsun Link → MQTT → API → base de datos y tiempo real → app.
@@ -44,10 +48,10 @@ Flujo: inversor real o emulado → RS485/Modbus → Electsun Link → MQTT → A
 Razones:
 
 1. **Los protocolos son datos, no código.** Un perfil describe registros, escala, signo, unidad y cómo reconocer el modelo. Lo leen el firmware, el emulador y el laboratorio. Lo que descifremos mañana se corrige en un archivo, sin recompilar.
-2. **El mismo núcleo de firmware corre en la Legion y en el ESP32.** Por eso Rust y no un script. Confirmar el soporte de ESP-IDF antes de comprometerse; si falla, C++ con ESP-IDF.
+2. **Laboratorio, Link y emulador comparten el paquete `modbus`.** Lo que lea bien mañana el laboratorio lo leerá igual el Link. El firmware del ESP32 vendrá después y se comprobará con las mismas capturas grabadas y los mismos perfiles.
 3. **Contrato OpenAPI y tokens en JSON** para que el paso a nativo reutilice API, modelo de datos y diseño.
 4. **MQTT** porque aguanta cortes y LTE.
-5. La Legion no tiene Docker. PostgreSQL embebido (sin sudo) y un broker MQTT dentro de la API para la demo; `compose.yaml` para pve01.
+5. La Legion no tiene Docker. PGlite (PostgreSQL dentro del proceso, mismo SQL) y un broker MQTT dentro de la API para la demo; `compose.yaml` con PostgreSQL para pve01.
 
 ## 4. Emulador de planta
 
@@ -111,7 +115,7 @@ El cliente ve salud, último reporte, historial, alertas, cotización de reparac
 
 ## 9. Reglas del equipo Legion Go
 
-- 16 GB de RAM compartidos con el navegador del dueño y otros hilos. Mirar la memoria antes de lanzar algo pesado; un solo render de Blender o emulador de Android a la vez; de 3 a 4 agentes simultáneos.
+- 16 GB de RAM compartidos con la GPU, el navegador del dueño y otros hilos. Linux reparte la memoria entre CPU y GPU según haga falta, así que cuenta la columna «disponible» de `free -h`, no la «libre». Un solo render de Blender o emulador de Android a la vez; de 4 a 6 agentes simultáneos.
 - No matar procesos ajenos. Hay otro hilo que a veces usa la máquina (proyecto Cuadra).
 - Blender: `~/render/opt/blender/blender`. Modelos de la casa: `~/render/teaser/escenas/casa*.py` y `~/Proyectos/electsun-home-material/3d/casa.blend`. No borrar los originales.
 - Los servicios escuchan solo en local y Tailscale, nunca abiertos a internet.
@@ -124,6 +128,5 @@ Las capturas de LuxCloud y Noor contienen nombres de clientes y números de seri
 
 ## 11. Pendiente del dueño
 
-- Número de WhatsApp de soporte (la demo lo lee de una variable de entorno).
 - Hoja de requisitos de mantenimiento de los jefes.
 - Marca y modelo del inversor de mañana, en cuanto se sepa.

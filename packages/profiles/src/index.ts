@@ -1,0 +1,15 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { Perfil } from '@electsun/contratos'
+
+const carpeta = fileURLToPath(new URL('../perfiles/', import.meta.url))
+
+/** Lee y valida todos los perfiles. Un perfil mal escrito detiene el arranque con el nombre del archivo. */
+export function cargarPerfiles(): Perfil[] {
+  return readdirSync(carpeta).filter((f) => f.endsWith('.json')).sort().map((archivo) => {
+    const r = Perfil.safeParse(JSON.parse(readFileSync(carpeta + archivo, 'utf8')))
+    if (!r.success) throw new Error(`${archivo}: ${r.error.message}`)
+    if (r.data.id !== archivo.replace(/\.json$/, '')) throw new Error(`${archivo}: el id del perfil debe ser el nombre del archivo`)
+    return r.data
+  })
+}
