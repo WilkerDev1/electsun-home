@@ -6,7 +6,7 @@ import { caduca, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { DATOS, estadoDe, itemPor } from './flota.ts'
 import { bandaCalle, fechaHace } from './ficha.ts'
 import { duracion, N, num, reloj, type Apagon, type Dia } from './modelo.ts'
-import { caidoDe, calleDe, diasDeEnergia, fichaDe, limiteDe, mesesDe, panelDe, stringsDe, ultimaDe, type Equipo, type Estado, type Sistema } from './sistemas.ts'
+import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, limiteDe, mesesDe, panelDe, stringsDe, ultimaDe, type Equipo, type Estado, type Sistema } from './sistemas.ts'
 
 const SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], RATO = 30 * 60_000
 const vale = (d: Api.Dato | undefined) => d?.valor ?? null
@@ -110,14 +110,24 @@ export function calorDe(s: Sistema, dias: number): { t: string; horas: (number |
 }
 
 // ── La calle ──
-export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; /** Los tapó la batería; nulo si no hubo o no se sabe. */ cubrio: string | null; todos: boolean; dias: { n: number; t: string; /** Falso: ese día no se leyó, y no se sabe si hubo luz. */ leido: boolean }[]; /** De cuántos de los siete días sale. */ leidos: number; hoy: number }
+export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; /** Los tapó la batería; nulo si no hubo o no se sabe. */ cubrio: string | null; todos: boolean; dias: { n: number; t: string; /** Falso: ese día no se leyó, y no se sabe si hubo luz. */ leido: boolean; /** Las horas de ese día en que hubo lecturas. */ tramos: [number, number][] }[]; /** De cuántos de los siete días sale. */ leidos: number; hoy: number }
+/** Las horas de hoy con lecturas. Un rato suelto sin ellas no es un hueco. */
+function tramosDeHoy(s: Sistema, ahora: number): [number, number][] {
+  const d = diaDeSistema(s.id), T: [number, number][] = [], n = Math.min(N - 1, Math.floor(ahora * 6))
+  for (let i = 0; i <= n; i++) if ([d.pv, d.casa, d.calle, d.bateria, d.soc].some((c) => c[i] != null)) { const u = T.at(-1), h = i / 6; if (u && h - u[1] <= 0.5) u[1] = h; else T.push([h, h]) }
+  for (const t of T) { if (t[0] < 0.5) t[0] = 0; if (ahora - t[1] < 0.5) t[1] = 24 }
+  return T
+}
 export function calleSemana(s: Sistema, estado: Estado, ahora: number): SemanaCalle {
   const q = s.id && s.tipo !== 'aislado' ? leer('calle', { id: s.id, consulta: { periodo: 'semana', corridos: 'true' } }, estado === 'sinluz' ? 60_000 : RATO) : undefined, cortes: Apagon[] = []
   for (const c of q?.cortes ?? []) { const a = deTs(c.desde, hora.zona), b = c.hasta ? deTs(c.hasta, hora.zona) : { dia: hora.dia, h: 24 }; for (let d = a.dia; d <= b.dia; d++) cortes.push({ dia: d, desde: d === a.dia ? a.h : 0, hasta: d === b.dia ? b.h : 24 }) }
   const ini = estado === 'sinluz' && !q?.cortes.some((c) => !c.hasta) ? abiertas(s.id).find((a) => a.asunto === 'apagon')?.desde : undefined, t = ini ? deTs(ini, hora.zona) : null
   if (t) cortes.push({ dia: hora.dia, desde: t.dia === hora.dia ? t.h : 0, hasta: 24 })
   const L = new Set((q?.puntos ?? []).filter((p) => p.minutosSinLuz !== null).map((p) => diaDe(p.fecha))); for (const x of cortes) L.add(x.dia)
-  const dias = Array.from({ length: 7 }, (_, i) => ({ n: hora.dia - 6 + i, t: i === 6 ? 'Hoy' : diaAtras(6 - i).sem, leido: L.has(hora.dia - 6 + i) })), leidos = dias.filter((x) => x.leido).length
+  // El inversor de solo inyección duerme de noche: su silencio no dice nada de la luz.
+  const p = s.id ? fichaDe(s.id)?.puesta?.primeraLectura : undefined, primera = p ? deTs(p, hora.zona) : null, deHoy = s.id && s.tipo !== 'inyeccion' ? tramosDeHoy(s, ahora) : []
+  const leidas = (n: number): [number, number][] => { const de = primera?.dia === n ? primera.h : 0; return (n === hora.dia && deHoy.length ? deHoy : [[0, 24] as [number, number]]).flatMap(([a, b]): [number, number][] => (b > de ? [[Math.max(a, de), b]] : [])) }
+  const dias = Array.from({ length: 7 }, (_, i) => ({ n: hora.dia - 6 + i, t: i === 6 ? 'Hoy' : diaAtras(6 - i).sem, leido: L.has(hora.dia - 6 + i), tramos: leidas(hora.dia - 6 + i) })), leidos = dias.filter((x) => x.leido).length
   const c = q?.cubrio, n = c ? c.si + c.no + c.noSeSabe : 0, todos = !!c && c.si > 0 && !c.no && !c.noSeSabe
   return { cortes, horas: q && leidos ? cortes.reduce((a, x) => a + (x.dia === hora.dia ? Math.min(ahora, x.hasta) : x.hasta) - x.desde, 0) : null, veces: q && leidos ? q.cortes.length + (t ? 1 : 0) : null, cubrio: todos ? (n === 1 ? 'Lo cubrió' : 'Los cubrió todos') : c && c.si ? `Cubrió ${c.si} de ${n}` : null, todos, dias, leidos, hoy: hora.dia }
 }

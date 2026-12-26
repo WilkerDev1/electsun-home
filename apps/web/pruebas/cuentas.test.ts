@@ -35,6 +35,14 @@ describe('las pérdidas del día', () => {
   it('en la tabla por día no hay marca todavía: faltan', () => { const { x } = abre(); expect(energiaDe(x, 7, hora.h).slice(0, -1).every((q) => q.perdida === null)).toBe(true) })
   it('la marca sale de la historia', () => { expect(contadorDe(HISTORIA).casaMedida).toBe(false) })
 })
+describe('de dónde y adónde', () => {
+  // La calle dio 10: 8 a la casa y 2 a la batería, que cargó 5. El resto, del sol.
+  const de = (carga: number, solABateria: number | null, comprada = 10) => balance({ ...abre().d, hasta: 0, contador: { sol: 20, casa: 15, entregada: 10, comprada, carga, descarga: 0, casaMedida: false, independencia: 0.467, solABateria, origen: { solar: 7, bateria: 0, red: 8 } } })
+  it('si las dos cuentas del servidor coinciden, cada tramo es el suyo', () => { expect(de(5, 3)).toMatchObject({ comprada: 10, solABateria: 3, calleABateria: 2 }) })
+  it('si no coinciden, no se dice quién cargó la batería', () => { for (const b of [de(5, 5), de(5, null)]) expect(b).toMatchObject({ comprada: 10, solABateria: null, calleABateria: null }) })
+  it('sin nada de la calle a la batería, todo lo que cargó es del sol', () => { expect(de(5, null, 8)).toMatchObject({ solABateria: 5, calleABateria: 0 }) })
+  it('la parte sin la calle es la del servidor, no lo comprado entre lo gastado', () => { expect(de(5, 3).independencia).toBe(0.467); expect(contadorDe(HISTORIA).independencia).toBe(HISTORIA.totales.autonomia) })
+})
 describe('una lectura que no suma', () => {
   // Con nubes los paneles cayeron 540 W entre un bloque y otro: entran 1.460 y salen 2.000.
   const nube = con({ 'pv.potencia': 1460, 'carga.potencia': 480, 'red.potencia': -1520, 'bateria.potencia': 0, 'inversor.potencia': 1960 })

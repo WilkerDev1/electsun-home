@@ -45,10 +45,10 @@ export function produccionDe(s: Sistema, p: 'sem' | 'mes' | 'anio', hoy: { v: nu
 }
 export const calorDe = (s: Sistema, dias: number): { t: string; horas: (number | null)[] }[] => historiaDe(s).calor.slice(-dias).map((horas, j) => ({ t: String(diaAtras(dias - j).n), horas }))
 
-export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; cubrio: string | null; todos: boolean; dias: { n: number; t: string; leido: boolean }[]; leidos: number; hoy: number }
+export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; cubrio: string | null; todos: boolean; dias: { n: number; t: string; leido: boolean; tramos: [number, number][] }[]; leidos: number; hoy: number }
 export function calleSemana(s: Sistema, estado: Estado, ahora: number): SemanaCalle {
   const cortes = [...s.apagones, ...(estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [])], todos = s.planta.bateriaKwh > 0
-  return { cortes, horas: cortes.reduce((a, x) => a + (x.dia === HOY ? ahora : x.hasta) - x.desde, 0), veces: cortes.length, cubrio: todos && cortes.length ? 'Los cubrió todos' : null, todos, dias: Array.from({ length: 7 }, (_, i) => ({ n: HOY - 6 + i, t: i === 6 ? 'Hoy' : SEM[semanaDe(6 - i)]!, leido: true })), leidos: 7, hoy: HOY }
+  return { cortes, horas: cortes.reduce((a, x) => a + (x.dia === HOY ? ahora : x.hasta) - x.desde, 0), veces: cortes.length, cubrio: todos && cortes.length ? 'Los cubrió todos' : null, todos, dias: Array.from({ length: 7 }, (_, i) => ({ n: HOY - 6 + i, t: i === 6 ? 'Hoy' : SEM[semanaDe(6 - i)]!, leido: true, tramos: [[0, 24]] })), leidos: 7, hoy: HOY }
 }
 export const rangoRed = (_s: Sistema, _h = 0): { a?: number; b?: number; bueno?: [number, number] } => ({})
 export const serieCalle = (s: Sistema, d: Dia): (number | null)[] => { const r = calleDe(s, 23.9, false).serie; return Array.from({ length: 144 }, (_, i) => (d.sinLuz[i] ? 0 : r[Math.floor(i / 3)]! + ((r[Math.min(47, Math.floor(i / 3) + 1)]! - r[Math.floor(i / 3)]!) * (i % 3)) / 3)) }

@@ -24,6 +24,13 @@ La red de la casa se anota y se confirma en la ficha de «La calle» (diseño 8)
 **De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer), las visitas sin día, el
 día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuando llegue su diseño.
 
+## Para la API: el inicio del cliente
+
+- **«De dónde y adónde»** necesita el reparto completo (API 17): qué cargó la batería, sol o calle. Mientras, sale de `destinoSolar` y de lo
+  comprado que no gastó la casa; si no coinciden, la batería se queda sin tramo.
+- **«La calle, 7 días»** sabe las horas leídas de hoy (la curva) y la primera lectura (`puesta`). Los huecos de los otros días no: haría falta
+  que cada punto de `/calle` dijera sus tramos leídos. Hoy un día con un hueco sale entero con luz.
+
 ## Para la API: la batería
 
 - La reserva sale de `reservaPct`; sin anotar no hay franja. Falta dónde anotarla y marcar con «≈» lo que usa la supuesta (`ahora.reserva.supuesta`).

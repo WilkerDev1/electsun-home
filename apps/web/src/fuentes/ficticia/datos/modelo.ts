@@ -89,7 +89,7 @@ export function balance(d: Dia, hasta = N) {
   }
   const k = PASO / 60; for (const c of Object.keys(f) as (keyof typeof f)[]) f[c] *= k
   const casa = f.solCasa + f.bateriaCasa + f.calleCasa, util = f.solCasa + f.solBateria + f.solCalle
-  return { ...f, casa, independencia: casa ? 1 - f.calleCasa / casa : null, autoconsumo: util ? 1 - f.solCalle / util : null }
+  return { ...f, casa, comprada: f.calleCasa, solABateria: f.solBateria, calleABateria: 0, independencia: casa ? 1 - f.calleCasa / casa : null, autoconsumo: util ? 1 - f.solCalle / util : null }
 }
 
 // ── Formato dominicano ──

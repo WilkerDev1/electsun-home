@@ -59,11 +59,18 @@ describe('una casa con un solo día leído', () => {
     poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...a, propia: { hoy: uno, mes: uno, anio: uno, siempre: uno } }); publicar()
   })
   it('la calle: los seis días sin leer van vacíos, y la cifra dice de cuántos sale', () => { const q = calleSemana(yo(), 'normal', hora.h); expect(q.dias.map((d) => d.leido)).toEqual([false, false, false, false, false, false, true]); expect(q).toMatchObject({ leidos: 1, veces: 0, horas: 0 }) })
+  it('la calle: hoy, antes de la primera lectura no se dice que hubo luz', () => {
+    const p = [{ ts: '2026-12-26T18:35:00.000Z' }, { ts: '2026-12-26T18:40:00.000Z' }, { ts: '2026-12-26T18:45:00.000Z' }].map((x) => ({ ...x, pv: 900, carga: 400, red: 200, bateria: 0, soc: 50, sinLuzMin: 0 }))
+    ponerAhora(Date.parse('2026-12-26T18:50:00.000Z')); poner('historia', { id: ID, consulta: { periodo: 'dia', fecha: HOY } }, { ...(lee('naco-historia') as Api.Historia), puntos: p } as never); publicar()
+    const hoy = calleSemana(yo(), 'normal', hora.h).dias.at(-1)!; expect(hoy.tramos).toHaveLength(1); expect(hoy.tramos[0]![0]).toBeGreaterThan(14.4); expect(hoy.tramos[0]![1]).toBe(24)
+    poner('fichaSistema', { id: ID }, { ...FICHA, puesta: { instalado: HOY, primeraLectura: '2026-12-25T18:35:00.000Z', saludDesde: null, pasos: [] } }); publicar(); const ayer = calleSemana(yo(), 'normal', hora.h).dias.at(-2)!; expect(ayer.tramos[0]![0]).toBeCloseTo(14.58)
+  })
   it('sin leer nada, ni cero apagones ni cero minutos; un apagón de ahora mismo sí cuenta', () => {
     const c = lee('cliente-calle') as Api.Calle; poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...c, cortes: [], puntos: c.puntos.map((p) => ({ ...p, minutosSinLuz: null, cortes: null })) }); expect(calleSemana(yo(), 'normal', hora.h)).toMatchObject({ leidos: 0, veces: null, horas: null })
     poner('flota', {}, flota({}, [alerta({ asunto: 'apagon', desde: new Date(Date.parse(TS) - 30 * 60_000).toISOString() })])); publicar(); expect(calleSemana(yo(), 'sinluz', hora.h)).toMatchObject({ leidos: 1, veces: 1 })
   })
   it('hoy a medias no se compara: sin la cuenta del servidor no hay porcentaje, en ningún periodo', () => { for (const p of ['sem', 'mes', 'anio'] as const) { const q = produccionDe(yo(), p, { v: 18.2, e: 12 }); expect(q.total).not.toBeNull(); expect(q.parte).toBeNull(); expect(q.d.every((x) => x.rinde === null)).toBe(true) } })
+  it('lo de hoy es la misma cifra que el arco: la del servidor', () => { const b = balance({ ...hoyDe(yo(), 'normal', hora.h), hasta: 0, contador: { sol: 20, casa: 15, entregada: 10, comprada: 10, carga: 5, descarga: 0, independencia: 0.35, origen: { solar: 5, bateria: 0, red: 8 } } }); expect(b.independencia).toBe(0.35); expect(propiaDe(yo(), b)[0]!.casa).toBe(0.35) })
   it('energía propia: solo hoy, sin repetirlo en el mes, el año y el total', () => { const b = balance(hoyDe(yo(), 'normal', hora.h), N); expect(propiaDe(yo(), b).map((p) => p.t)).toEqual(['Hoy']); expect(propiaDe(yo(), b, true).map((p) => p.t)).toEqual(['Hoy', 'Mes']) })
 })
 describe('la producción', () => {
