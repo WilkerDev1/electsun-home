@@ -12,6 +12,8 @@ import { drizzle as enPglite } from 'drizzle-orm/pglite'
 import { migrate as migrarPglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
 import { afterAll, describe, expect, it } from 'vitest'
+import type { Api } from '@electsun/contratos'
+import { PLANTILLA } from '@electsun/contratos/visita'
 import { baseTemporal } from './ayuda.ts'
 
 const todas = fileURLToPath(new URL('../migraciones', import.meta.url))
@@ -304,6 +306,33 @@ describe('migración 0012', () => {
       [enCurso, 'llegue', tecnico, null, true],
       [enviada, 'llegue', tecnico, null, true], [enviada, 'termine', tecnico, [`cotizacion:${aceptada}`], true],
     ])
+    await x.cerrar()
+  })
+})
+
+describe('migración 0013', () => {
+  it('las visitas sin enviar admiten «no revisado»; las enviadas y cerradas quedan como estaban', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(12))
+    const [cliente, casa] = [id(1), id(2)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${casa}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    // La hoja de entonces: la de hoy, sin la marca.
+    const vieja = structuredClone(PLANTILLA) as Api.Plantilla
+    vieja.version = 1
+    for (const p of vieja.pasos) for (const c of p.campos) delete c.noRevisado
+    const hojas: Record<string, unknown> = { programada: vieja, en_curso: vieja, pendiente_validacion: vieja, cerrada: vieja, otra: { ...vieja, id: 'otra-hoja' }, vacia: {}, sinPasos: { ...vieja, pasos: [] } }
+    for (const [n, [clave, hoja]] of Object.entries(hojas).entries()) {
+      await x.bd.execute(sql`insert into visitas (id, sistema_id, tipo, estado, plantilla, respuestas) values (${id(100 + n)}, ${casa}, 'preventiva', ${clave in { programada: 1, en_curso: 1, pendiente_validacion: 1, cerrada: 1 } ? clave : 'programada'}, ${JSON.stringify(hoja)}::jsonb, '{"bornes_ok": true}'::jsonb)`)
+    }
+    await x.migrar(todas)
+    const filas = (await x.bd.execute(sql.raw('select plantilla, respuestas from visitas order by id'))).rows as { plantilla: unknown; respuestas: unknown }[]
+    const [programada, enCurso, ...resto] = filas.map((f) => f.plantilla)
+    expect(programada).toEqual(PLANTILLA)
+    expect(enCurso).toEqual(PLANTILLA)
+    expect(resto).toEqual(Object.values(hojas).slice(2))
+    expect(filas.every((f) => (f.respuestas as { bornes_ok: boolean }).bornes_ok === true)).toBe(true)
     await x.cerrar()
   })
 })

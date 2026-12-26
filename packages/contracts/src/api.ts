@@ -292,7 +292,11 @@ export const Salud = z.strictObject({
   })),
   calculada: ts,
   /** Lo que midió el técnico en la última visita (corriente por string y pico). Va aparte: no se mezcla con el índice. */
-  ultimaVisita: z.strictObject({ visitaId: id, fecha: dia, puntaje: z.number().nullable(), parcial: z.boolean(), concluyente: z.boolean() }).nullable(),
+  ultimaVisita: z.strictObject({
+    visitaId: id, fecha: dia, puntaje: z.number().nullable(), parcial: z.boolean(), concluyente: z.boolean(),
+    /** Lo que en esa visita no se pudo revisar ni medir: ni bien ni mal. */
+    sinRevisar: z.array(z.string()).optional(),
+  }).nullable(),
   historial: z.array(z.strictObject({ fecha: dia, puntaje: z.number() })),
 })
 
@@ -325,6 +329,8 @@ export const Campo = z.strictObject({
   fallaCon: z.array(z.string()).optional(),
   /** Solo aparece si otro campo tiene uno de estos valores. */
   siCampo: z.strictObject({ campo: z.string(), valores: z.array(z.string()) }).optional(),
+  /** Hay casos en que no se puede mirar (sin cortar la corriente, sin subir al techo): admite `{ noMedido: motivo }`, como los números. */
+  noRevisado: z.boolean().optional(),
 })
 export const Paso = z.strictObject({
   id: z.string(),
@@ -353,7 +359,7 @@ export const Hallazgo = z.strictObject({
   /** Por qué se descartó. Al cliente no le llega. */
   motivoDescarte: z.string().nullable().optional(),
 })
-/** Un campo obligatorio que no se pudo medir se responde con el motivo; nunca con un valor inventado. */
+/** Lo que no se pudo medir o revisar se responde con el motivo; nunca con un valor inventado. No cuenta como bien ni como mal. */
 export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.strictObject({ noMedido: z.string().min(1) }), z.null()])
 /** Las garantías que trae el papel de un equipo. Se suman a las del catálogo; si coinciden en concepto, mandan estas. */
 const Garantias = z.array(z.strictObject({ concepto: z.string().trim().min(2).max(80), vence: dia, condiciones: z.string().trim().max(300).nullable().default(null) })).max(6)
@@ -451,6 +457,8 @@ export const Visita = VisitaResumen.extend({
    * Nulo en las visitas sin empezar y en las anteriores a esto.
    */
   sistemaInicial: z.strictObject({ equipos: z.array(EquipoInstalado), strings: z.array(StringPV) }).nullable().optional(),
+  /** Lo que las visitas anteriores dejaron sin revisar o sin medir y nadie ha mirado desde entonces. Nulo en las cerradas y para el cliente. */
+  porRevisar: z.array(z.strictObject({ clave: z.string(), campo: z.string(), paso: z.string(), motivo: z.string(), fecha: dia, visitaId: id })).nullable().optional(),
 })
 
 /** Precios: solo cliente dueño y administrador. A un técnico la API le responde 403. */

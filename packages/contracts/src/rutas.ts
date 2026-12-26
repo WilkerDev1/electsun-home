@@ -3,6 +3,7 @@ import * as n from './analisis.ts'
 import * as l from './listas.ts'
 import * as f from './ficha.ts'
 import * as g from './agenda.ts'
+import * as k from './campo.ts'
 import * as a from './api.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
@@ -71,6 +72,8 @@ export const RUTAS = {
   prepararVisita: { metodo: 'PUT', ruta: '/visitas/:id/preparacion', resumen: 'Duración prevista y qué llevar: se mezcla, para poder mandarlo al volver la señal', roles: campo, params: ID, entrada: a.EntradaPreparacion, salida: a.Visita },
   releerVisita: { metodo: 'POST', ruta: '/visitas/:id/lectura', resumen: 'Volver a leer el inversor: no pisa lo anotado a mano ni borra la lectura anterior', roles: campo, params: ID, salida: a.Visita },
   responder: { metodo: 'PUT', ruta: '/visitas/:id/respuestas', resumen: 'Guardar borrador (se mezcla con lo anterior)', roles: campo, params: ID, entrada: a.EntradaRespuestas, salida: a.Visita },
+  campoVisita: { metodo: 'GET', ruta: '/visitas/:id/campo', resumen: 'Lo anotado fuera de la hoja: corte, notas, trazos, piezas, propuestas, firma y paso. El cliente, solo de una publicada y sin las notas ni el corte', roles: todos, params: ID, salida: k.CampoVisita },
+  guardarCampo: { metodo: 'PUT', ruta: '/visitas/:id/campo', resumen: 'Guardar solo lo que cambia: se mezcla por clave y gana lo más nuevo. Repetirlo no cambia nada. Solo quien va a la visita o la oficina', roles: campo, params: ID, entrada: k.EntradaCampoVisita, salida: k.GuardadoCampo },
   subirFoto: { metodo: 'POST', ruta: '/visitas/:id/fotos', resumen: 'Subir foto (multipart: archivo, tipo, rotulo, campo, clienteId). Repetir el mismo clienteId devuelve la foto ya guardada. Se borra la ubicación', roles: campo, params: ID, salida: a.Foto },
   borrarFoto: { metodo: 'DELETE', ruta: '/fotos/:id', resumen: 'Quitar una foto de una visita en curso', roles: campo, params: ID, salida: nada },
   anotarHallazgo: { metodo: 'POST', ruta: '/visitas/:id/hallazgos', resumen: 'Avería, mejora o expansión', roles: campo, params: ID, entrada: a.EntradaHallazgo, salida: a.Hallazgo },
@@ -166,7 +169,7 @@ export const POR_ADOPTAR = [
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
   'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'detalleSeries', 'equipo', 'flota',
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
-  'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita',
+  'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita', 'campoVisita', 'guardarCampo',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',

@@ -1,6 +1,6 @@
 {
   "id": "preventivo-residencial",
-  "version": 1,
+  "version": 2,
   "titulo": "Mantenimiento preventivo residencial (demo)",
   "pasos": [
     {
@@ -77,7 +77,8 @@
           "etiqueta": "Paneles",
           "tipo": "foto",
           "obligatorio": true,
-          "minimo": 1
+          "minimo": 1,
+          "noRevisado": true
         },
         {
           "id": "antes_inversor",
@@ -91,7 +92,8 @@
           "etiqueta": "Protecciones",
           "tipo": "foto",
           "obligatorio": true,
-          "minimo": 1
+          "minimo": 1,
+          "noRevisado": true
         }
       ]
     },
@@ -110,7 +112,8 @@
           "etiqueta": "Pantalla",
           "tipo": "foto",
           "obligatorio": true,
-          "minimo": 1
+          "minimo": 1,
+          "noRevisado": true
         },
         {
           "id": "potencia_fv",
@@ -166,7 +169,8 @@
             "titulo": "El inversor tiene una falla activa",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "codigos",
@@ -184,7 +188,8 @@
           ],
           "fallaCon": [
             "no"
-          ]
+          ],
+          "noRevisado": true
         }
       ]
     },
@@ -228,7 +233,8 @@
             "polvo",
             "excremento_de_aves",
             "polvo_quimico"
-          ]
+          ],
+          "noRevisado": true
         },
         {
           "id": "sombras",
@@ -260,7 +266,8 @@
             "titulo": "Hay sombras sobre los paneles",
             "tipo": "sombra",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "sin_danos",
@@ -277,7 +284,8 @@
             "titulo": "Hay paneles dañados",
             "tipo": "danio_fisico",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "estructura_firme",
@@ -294,7 +302,8 @@
             "titulo": "La estructura está floja u oxidada",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "techo_sellado",
@@ -311,7 +320,8 @@
             "titulo": "Hay filtraciones en el techo",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "cables_ok",
@@ -328,7 +338,8 @@
             "titulo": "Cables o conectores en mal estado",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         }
       ]
     },
@@ -418,7 +429,8 @@
             "titulo": "Breakers o fusibles en mal estado",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "sobretension_ok",
@@ -435,7 +447,8 @@
             "titulo": "El protector de sobretensión falta o está dañado",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "tierra_ok",
@@ -452,7 +465,8 @@
             "titulo": "La tierra no está conectada",
             "tipo": "averia",
             "severidad": "alta"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "sin_puntos_calientes",
@@ -469,7 +483,8 @@
             "titulo": "Hay calentamiento o marcas de quemado",
             "tipo": "averia",
             "severidad": "alta"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "terminales_ok",
@@ -481,7 +496,8 @@
           ],
           "fallaCon": [
             "no"
-          ]
+          ],
+          "noRevisado": true
         },
         {
           "id": "rotulado_ok",
@@ -493,7 +509,8 @@
           ],
           "fallaCon": [
             "no"
-          ]
+          ],
+          "noRevisado": true
         }
       ]
     },
@@ -517,7 +534,8 @@
           ],
           "fallaCon": [
             "no"
-          ]
+          ],
+          "noRevisado": true
         },
         {
           "id": "sin_ruido_olor",
@@ -534,7 +552,8 @@
             "titulo": "El inversor hace ruidos u olores raros",
             "tipo": "inversor",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "temp_inversor",
@@ -569,7 +588,8 @@
             "titulo": "El monitoreo no está en línea",
             "tipo": "monitoreo",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         }
       ]
     },
@@ -651,7 +671,8 @@
             "titulo": "Al abrir la red, sigue exportando",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         }
       ]
     },
@@ -670,7 +691,8 @@
           "tipo": "foto",
           "obligatorio": true,
           "repetirPor": "bateria",
-          "minimo": 1
+          "minimo": 1,
+          "noRevisado": true
         },
         {
           "id": "soc",
@@ -759,7 +781,8 @@
             "titulo": "El inversor no lee la batería",
             "tipo": "bateria",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "bornes_ok",
@@ -776,7 +799,8 @@
             "titulo": "Bornes de la batería sucios o flojos",
             "tipo": "bateria",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "sin_deformacion",
@@ -793,7 +817,8 @@
             "titulo": "La batería tiene golpes, hinchazón o fugas",
             "tipo": "bateria",
             "severidad": "alta"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "ambiente_ok",
@@ -805,7 +830,8 @@
           ],
           "fallaCon": [
             "no"
-          ]
+          ],
+          "noRevisado": true
         }
       ]
     },
@@ -845,7 +871,8 @@
             "titulo": "Las cargas se apagaron al faltar la calle",
             "tipo": "averia",
             "severidad": "media"
-          }
+          },
+          "noRevisado": true
         },
         {
           "id": "v_respaldo",
@@ -892,7 +919,8 @@
           "id": "reapriete_hecho",
           "etiqueta": "Reapriete de conexiones",
           "tipo": "si_no",
-          "obligatorio": true
+          "obligatorio": true,
+          "noRevisado": true
         },
         {
           "id": "trabajo_notas",
@@ -905,7 +933,8 @@
           "etiqueta": "Paneles",
           "tipo": "foto",
           "obligatorio": true,
-          "minimo": 1
+          "minimo": 1,
+          "noRevisado": true
         },
         {
           "id": "despues_equipos",

@@ -94,6 +94,8 @@ describe('el técnico no recibe importes', () => {
     for (const [k, x] of Object.entries({ tipo: 'antes', campo: 'antes_paneles' })) archivo.set(k, x)
     archivo.set('archivo', new Blob([new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: '#123' } }).jpeg().toBuffer())]), 'foto.jpg')
     const foto = await pide<Api.Foto>('subirFoto', v.id, { cuerpo: archivo })
+    await pide('guardarCampo', v.id, { cuerpo: { hecho: '2026-12-26T12:00:00Z', piezas: { mc4: 2 }, propuestas: { a1: { tipo: 'mejora', que: 'Protector', n: 1, por: 'No tiene' } } } })
+    await pide('campoVisita', v.id)
     await pide('borrarFoto', foto.id)
     const h = await pide<Api.Hallazgo>('anotarHallazgo', v.id, { cuerpo: { tipo: 'aves', severidad: 'baja', titulo: 'Nidos', descripcion: 'Bajo los paneles' } })
     await pide('coberturaHallazgo', h.id)

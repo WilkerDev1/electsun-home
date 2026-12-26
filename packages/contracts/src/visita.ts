@@ -26,7 +26,7 @@ export const visible = (h: Hueco, r: Respuestas): boolean =>
   !h.campo.siCampo || h.campo.siCampo.valores.includes(normal(r[h.campo.siCampo.campo] ?? null))
 const normal = (v: Api.Respuesta) => (v === true ? 'si' : v === false ? 'no' : String(v))
 const vacia = (v: Api.Respuesta | undefined) => v === undefined || v === null || v === ''
-const noMedido = (v: Api.Respuesta | undefined) => typeof v === 'object' && v !== null
+const noMedido = (v: Api.Respuesta | undefined): v is { noMedido: string } => typeof v === 'object' && v !== null
 
 /** ¿La respuesta es mala o está fuera del rango aceptable? */
 export function esMala(campo: Api.Campo, v: Api.Respuesta | undefined): boolean {
@@ -38,7 +38,10 @@ export function esMala(campo: Api.Campo, v: Api.Respuesta | undefined): boolean 
 /** Por qué no se puede guardar esta respuesta; nulo si vale. */
 export function error(campo: Api.Campo, v: Api.Respuesta): string | null {
   if (v === null) return null
-  if (noMedido(v)) return campo.tipo === 'numero' || campo.tipo === 'medicion_inversor' ? null : 'no admite «no medido»'
+  if (noMedido(v)) {
+    if (campo.tipo !== 'numero' && campo.tipo !== 'medicion_inversor' && !campo.noRevisado) return 'no admite «no revisado»'
+    return !v.noMedido.trim() ? 'falta por qué no se pudo' : v.noMedido.length > 300 ? 'motivo de hasta 300 letras' : null
+  }
   switch (campo.tipo) {
     case 'si_no': return typeof v === 'boolean' || v === 'si' || v === 'no' ? null : 'se contesta sí o no'
     case 'opcion': return campo.opciones?.some((o) => o.valor === v) ? null : 'opción desconocida'
@@ -53,7 +56,17 @@ export function error(campo: Api.Campo, v: Api.Respuesta): string | null {
 }
 
 const contestado = (h: Hueco, r: Respuestas, fotos: (string | null)[]) =>
-  h.campo.tipo === 'foto' ? fotos.filter((f) => f === h.clave).length >= (h.campo.minimo ?? 1) : !vacia(r[h.clave])
+  h.campo.tipo === 'foto' ? noMedido(r[h.clave]) || fotos.filter((f) => f === h.clave).length >= (h.campo.minimo ?? 1) : !vacia(r[h.clave])
+
+/** Este motivo no deja nada pendiente: ahí no hay qué mirar. */
+export const NO_APLICA = 'No aplica'
+/** Lo que se dejó sin revisar o sin medir, y por qué. Las fotos no cuentan: la próxima visita hace las suyas. */
+export function sinRevisar(p: Api.Plantilla, c: Contexto, r: Respuestas): { clave: string; campo: string; paso: string; motivo: string }[] {
+  return campos(p, c).flatMap((h) => {
+    const v = r[h.clave]
+    return h.campo.tipo !== 'foto' && noMedido(v) && v.noMedido.trim() !== NO_APLICA ? [{ clave: h.clave, campo: h.etiqueta, paso: h.paso.titulo, motivo: v.noMedido }] : []
+  })
+}
 
 /** Lo que impide enviar: obligatorios sin contestar y lo que exige una respuesta mala. */
 export function faltantes(p: Api.Plantilla, c: Contexto, r: Respuestas, fotos: (string | null)[]): { campo: string; texto: string }[] {

@@ -11,7 +11,9 @@ import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tie
 import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
 import { duerme, situacionDe } from './situacion.ts'
 import { fraseDe } from '../dominio/situacion.ts'
-import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
+import { armarPerfil, gruposDe, perfilDe, type Perfil } from './equipos.ts'
+import { contextoDe } from './visitas.ts'
+import { sinRevisar } from '@electsun/contratos/visita'
 
 type Sistema = typeof sistemas.$inferSelect
 
@@ -125,6 +127,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
       ? {
           visitaId: ultima.id, fecha: diaLocal(ultima.cerrada!, s.zonaHoraria), puntaje: ultima.salud,
           parcial: ultima.saludCalculada?.parcial ?? true, concluyente: ultima.saludCalculada?.concluyente ?? false,
+          sinRevisar: sinRevisar(ultima.plantilla, contextoDe(s.tipo, ultima.sistemaInicial ? armarPerfil(ultima.sistemaInicial) : p), ultima.respuestas).map((q) => q.campo),
         }
       : null,
     historial,

@@ -273,7 +273,14 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     resumen: 'Sistema en buen estado. Limpiamos los paneles y reapretamos conexiones. Recomendamos un protector de sobretensión adicional.',
     hallazgos: [{ clave: 'a:mejora', tipo: 'mejora', severidad: 'baja', titulo: 'Protector de sobretensión en el tablero', descripcion: 'Añadir protección en la salida de respaldo.', estado: 'en_cotizacion' }],
   })
-  await visitaCerrada(ctx, { clave: 'b:alta', sistemaId: b, tipo: 'inyeccion', clase: 'puesta_en_marcha', cerrada: dia('2026-01-17'), proxima: '2026-07-17', tecnicoId: tecnico, resumen: 'Instalación terminada. El sistema quedó produciendo.' })
+  const firmada = dia('2026-08-14', 9)
+  await ctx.bd.insert(t.campoVisita).values(Object.entries({
+    firma: { trazos: ['M20 55Q30 10 44 40Q52 62 60 38Q70 20 82 44Q96 66 112 36L150 40'], nombre: 'Ana Demo Pérez', cuando: firmada.toISOString() },
+    'notas.tablero': 'Queda sitio en el tablero para un protector más.', 'piezas.mc4': 2,
+  }).map(([clave, valor]) => ({ visitaId: revisionA, clave, valor, cuando: firmada, usuarioId: tecnico, ocupa: Buffer.byteLength(JSON.stringify(valor)) })))
+  await visitaCerrada(ctx, { clave: 'b:alta', sistemaId: b, tipo: 'inyeccion', clase: 'puesta_en_marcha', cerrada: dia('2026-01-17'), proxima: '2026-07-17', tecnicoId: tecnico, resumen: 'Instalación terminada. El sistema quedó produciendo.',
+    // Queda pendiente para la visita que tiene puesta.
+    respuestas: { terminales_ok: { noMedido: 'La casa no podía quedarse sin luz' } } })
   await visitaCerrada(ctx, { clave: 'c:alta', sistemaId: c, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-04-03'), proxima: '2026-10-03', tecnicoId: tecnico, resumen: 'Instalación terminada y respaldo probado.' })
   const revisionC = await visitaCerrada(ctx, {
     clave: 'c:preventiva', sistemaId: c, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-10-08'), proxima: '2027-04-08', tecnicoId: tecnico,

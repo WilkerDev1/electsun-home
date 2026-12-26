@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./visita": "./src/visita.ts",
+    "./campo": "./src/campo.ts",
     "./sol": "./src/sol.ts"
   },
   "scripts": {

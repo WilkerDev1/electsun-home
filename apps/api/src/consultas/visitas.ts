@@ -1,11 +1,11 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, fotos, hallazgos, links, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
-import { avance, type Contexto } from '@electsun/contratos/visita'
+import { avance, sinRevisar, type Contexto } from '@electsun/contratos/visita'
 import { armarPerfil, enmascarar, equipoApi, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
 import { conHora, puestasDe, cargar, type ConHora } from './agenda.ts'
@@ -116,6 +116,26 @@ export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
   }
 }
 
+/**
+ * Lo que quedó sin revisar en las visitas ya hechas de ese sistema y nadie ha contestado después. De cada pregunta manda la
+ * última visita que la respondió.
+ */
+async function porRevisarDe(ctx: Ctx, v: Visita): Promise<NonNullable<Api.Visita['porRevisar']>> {
+  const hecha = sql<Date>`coalesce(${visitas.enviada}, ${visitas.cerrada})`
+  const ultimas = ctx.bd.selectDistinctOn([sql`r.clave`], { clave: sql<string>`r.clave`.as('clave'), valor: sql`r.valor`.as('valor'), visitaId: visitas.id })
+    .from(visitas).innerJoin(sql`lateral jsonb_each(${visitas.respuestas}) as r(clave, valor)`, sql`true`)
+    .where(and(eq(visitas.sistemaId, v.sistemaId), ne(visitas.id, v.id), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']), v.enviada ? lt(hecha, v.enviada) : undefined))
+    .orderBy(sql`r.clave`, sql`${hecha} desc`).as('ultimas')
+  const quedan = await ctx.bd.select({ clave: ultimas.clave, visitaId: ultimas.visitaId }).from(ultimas).where(sql`jsonb_typeof(${ultimas.valor}) = 'object'`)
+  if (!quedan.length) return []
+  const de = await ctx.bd.select().from(visitas).where(inArray(visitas.id, [...new Set(quedan.map((q) => q.visitaId))]))
+  const [s] = await ctx.bd.select({ tipo: sistemas.tipo, zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, v.sistemaId))
+  // Con lo que hay hoy: lo de una batería que ya no está se va con ella.
+  const hoy = contextoDe(s!.tipo, await perfilVisita(ctx, v))
+  return de.flatMap((x) => sinRevisar(x.plantilla, hoy, x.respuestas).filter((q) => quedan.some((k) => k.clave === q.clave && k.visitaId === x.id))
+    .map((q) => ({ ...q, fecha: diaLocal((x.enviada ?? x.cerrada)!, s!.zona), visitaId: x.id })))
+}
+
 export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<Api.Visita> {
   const suyas = await fotosDe(ctx, v.id)
   const encontrados = await ctx.bd.select().from(hallazgos).where(eq(hallazgos.visitaId, v.id))
@@ -140,6 +160,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
     cambios: rol === 'cliente' ? v.cambios.map((c) => (c.serie ? { ...c, serie: enmascarar(c.serie)! } : c)) : v.cambios,
     proxima,
+    porRevisar: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : await porRevisarDe(ctx, v),
     propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v),
     sistemaInicial: foto ? {
       equipos: foto.equipos.map((e) => equipoApi(e, rol, hoy)),

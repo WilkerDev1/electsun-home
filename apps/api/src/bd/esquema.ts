@@ -340,6 +340,18 @@ export const visitas = pgTable('visitas', {
   tuvieron: jsonb().$type<string[]>().notNull().default([]),
 }, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
 
+/** Lo que se anota en la visita fuera de la hoja, un dato por fila (`notas.tablero`, `corte.abierto.b1`, `firma`). Aparte porque pesa: las listas no lo leen. */
+export const campoVisita = pgTable('campo_visita', {
+  visitaId: uuid().notNull().references(() => visitas.id, { onDelete: 'cascade' }),
+  clave: text().notNull(),
+  /** Nulo: se quitó. La fila queda para que algo más viejo no lo devuelva. */
+  valor: jsonb(),
+  /** Cuándo se anotó, con el reloj del aparato. */
+  cuando: ts().notNull(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  ocupa: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.visitaId, t.clave] })])
+
 /** Lo que marca el técnico, con la hora de su teléfono. No se cambia: se añade, o se borra un toque equivocado. */
 export const hechosVisita = pgTable('hechos_visita', {
   /** Lo pone el teléfono: repetirlo no cuenta dos veces. */

@@ -85,6 +85,13 @@
       "when": 1798312800000,
       "tag": "0012_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798314600000,
+      "tag": "0013_campo_de_la_visita",
+      "breakpoints": true
     }
   ]
 }

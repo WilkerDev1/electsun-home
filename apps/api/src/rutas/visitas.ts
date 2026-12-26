@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
-import { alertas, asignaciones, cotizaciones, equipos, fotos, hallazgos, hechosVisita, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
+import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
@@ -18,6 +18,7 @@ import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
 import { anotarHecho, cargar, conHora, enAgenda, enlazarSolicitudes, escribirVisita, porLosQueIba, puestasDe, SIN_DESHACER, SIN_EMPEZAR, vanA, visitaDe } from '../consultas/agenda.ts'
 import { darPorResueltos, deTipo, mesesDe } from '../consultas/motivos.ts'
+import { campoDe, mezclarCampo } from '../consultas/campo.ts'
 import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto } from '../fotos.ts'
@@ -262,7 +263,7 @@ async function terminar(tx: Ctx, v: Visita, cuando: Date, resueltos?: string[]):
 }
 
 export const visitasRutas: Manejadores<
-  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'releerVisita' | 'prepararVisita' | 'responder' | 'subirFoto' | 'borrarFoto' |
+  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'releerVisita' | 'prepararVisita' | 'responder' | 'campoVisita' | 'guardarCampo' | 'subirFoto' | 'borrarFoto' |
   'anotarHallazgo' | 'agregarCambio' | 'quitarCambio' | 'guardarCambios' | 'enviarVisita' | 'cerrarVisita'
 > = {
   async visitas({ ctx, u, s }) {
@@ -458,6 +459,30 @@ export const visitasRutas: Manejadores<
     })
     return detalleVisita(ctx, nueva, u.rol)
   },
+  async campoVisita({ ctx, u, id }) {
+    const v = await cargarVisita(ctx, id)
+    if (u.rol === 'cliente' && v.estado !== 'cerrada') throw noExiste()
+    return campoDe(ctx, v, u.rol)
+  },
+  async guardarCampo({ ctx, u, id, entrada }) {
+    const suya = (v: Visita) => {
+      const van = vanA(v)
+      if (u.rol !== 'administrador' && van.length && !van.includes(u.id)) throw new ErrorHttp(403, 'no_es_tu_visita', 'Solo anota en ella quien va a la visita.')
+    }
+    const vista = await cargarVisita(ctx, id)
+    suya(vista)
+    await asegurarFoto(ctx, vista)
+    return ctx.bd.transaction(async (tx) => {
+      const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
+      suya(v!)
+      let bloqueo: ErrorHttp | null = null
+      try { editable(v!, u.rol) } catch (e) { bloqueo = e as ErrorHttp }
+      const { respuesta, escritas } = await mezclarCampo({ ...ctx, bd: tx }, id, u.id, entrada, bloqueo)
+      // Mirar un paso no es haber hecho nada.
+      if (escritas.some((k) => k !== 'paso')) await tx.update(visitas).set({ trabajada: true, ...enCurso(ctx, v!) }).where(eq(visitas.id, id))
+      return respuesta
+    })
+  },
   async subirFoto({ ctx, u, s, id, req }) {
     const v = await cargarVisita(ctx, id)
     if (!req.isMultipart()) throw new ErrorHttp(400, 'sin_archivo', 'Se espera multipart con un archivo.')
@@ -507,6 +532,7 @@ export const visitasRutas: Manejadores<
     if (!f) throw noExiste()
     if (f.visitas.estado !== 'programada' && f.visitas.estado !== 'en_curso') throw new ErrorHttp(409, 'enviada', 'Solo se quita una foto con la visita en curso.')
     await ctx.bd.delete(fotos).where(eq(fotos.id, id))
+    await ctx.bd.delete(campoVisita).where(and(eq(campoVisita.visitaId, f.visitas.id), eq(campoVisita.clave, `marcas.${id}`)))
     await rm(join(ctx.config.datos, 'fotos', f.fotos.archivo), { force: true })
     return null
   },
