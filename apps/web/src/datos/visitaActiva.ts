@@ -12,7 +12,7 @@ import { efectos, tocaDe, type CasoProblema, type Efecto, type ParadaDia } from 
 import { num, reloj } from './modelo.ts'
 import { cuando, mediaRinde, rindeDe } from './negocio.ts'
 import { diasDeEnergia, fichaDe, ultimaDe, type Equipo } from './sistemas.ts'
-import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, porQueVa, quitaCambio, quitaFoto, saleDe, SIN, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta } from './trabajos.ts'
+import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, porQueVa, quitaCambio, quitaFoto, saleDe, SIN, suelta, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta } from './trabajos.ts'
 import { avance, borradorDe, camposDe, contesta, corteDePlantilla, corteEn, cuentaDe, propuestasPara, puestosCon, sugiere, type Aplazado, type CambioV, type Contexto, type Cuenta, type EstadoCorte, type Falta, type HallazgoV, type PasoV, type PropuestaV, type Puesto, type PuestoId, type Respuesta, type Trabajo } from './visita.ts'
 
 /** Todo lo que enseña una visita, en un solo objeto. La pantalla no llama a nadie más. */
@@ -121,12 +121,12 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
     lleva: (k) => { pon((q) => ({ ...q, lleva: q.lleva.includes(k) ? q.lleva.filter((z) => z !== k) : [...q.lleva, k] })) },
     resumen: (x) => { pon((q) => ({ ...q, resumen: x })) },
     firma: (f) => { pon((q) => ({ ...q, firma: f })) },
-    prevee: (caso, o = {}) => efectos(dia, caso === 'tiempo' ? supon(id, { minutos: ((yo?.dura ?? 2) + (o.extra ?? 0)) * 60 }) : caso === 'no_puedo' ? supon(id, { deja: true }) : suponDejada(id, caso === 'nadie' ? 'nadie' : 'termine')),
+    prevee: (caso, o = {}) => efectos(dia, caso === 'tiempo' ? supon(id, { minutos: ((yo?.dura ?? 2) + (o.extra ?? 0)) * 60, sin: o.suelta }) : caso === 'no_puedo' ? supon(id, { deja: true }) : suponDejada(id, caso === 'nadie' ? 'nadie' : 'termine')),
     problema: (caso, detalle, o = {}) => {
       const U: (() => void)[] = []
-      if (caso === 'tiempo') { const antes = (yo?.dura ?? 2) * 60; dura(id, antes + (o.extra ?? 0) * 60); U.push(() => dura(id, antes)) }
-      else { if (caso === 'nadie') U.push(marcaHecho(id, 'nadie', { nota: detalle })); else if (caso === 'pieza' || t.llego !== undefined) U.push(marcaHecho(id, 'termine', { resueltos: [], nota: detalle || 'No pudo seguir' })); if (caso === 'no_puedo') U.push(noPuedo(id)) }
-      avisar(caso === 'tiempo' ? 'La oficina ya lo ve' : 'La visita vuelve a la oficina', () => [...U].reverse().forEach((f) => f()))
+      if (caso === 'tiempo') { const antes = (yo?.dura ?? 2) * 60; dura(id, antes + (o.extra ?? 0) * 60); U.push(() => dura(id, antes)); for (const s of o.suelta ?? []) { const f = suelta(s, `Se alarga la visita a ${item.nombre}`); if (f) U.push(f) } }
+      else { if (caso === 'nadie') U.push(marcaHecho(id, 'nadie', { nota: detalle })); else if (caso === 'pieza' || t.llego !== undefined) U.push(marcaHecho(id, 'termine', { resueltos: [], nota: detalle || 'No pudo seguir' })); if (caso === 'no_puedo') U.push(noPuedo(id, detalle)) }
+      avisar(caso === 'tiempo' ? (o.suelta?.length ? (o.suelta.length === 1 ? 'Una visita vuelve a la oficina' : `${o.suelta.length} visitas vuelven a la oficina`) : 'La oficina ya lo ve') : 'La visita vuelve a la oficina', () => [...U].reverse().forEach((f) => f()))
     },
     rellena: () => {},
   }

@@ -44,8 +44,6 @@ resolver.
 | Dato | Forma que serviría | Mientras no esté |
 | --- | --- | --- |
 | Qué respuestas puso el inversor | `delInversor` en la visita | Se compara con la última lectura |
-| Soltar otra visita del día porque esta se alarga | `POST /visitas/:id/soltar` para quien la lleva | «Soltarla» no sale; la oficina ve el retraso |
-| Por qué no puede seguir hoy | `nota` en `EntradaNoPuedo` | Solo llega si ya estaba en el sitio |
 
 **Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`.
 
@@ -113,6 +111,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
   Un cliente sin sistema no tiene dónde recibirlo hasta que llegue la pantalla de Clientes; la API ya lo da (`POST /clientes/:id/acceso`).
 - **Validar una visita**, en la oficina: hecho aquí con piezas del sistema, como pestaña de Solicitudes y fila en el inicio. Con tres pestañas o más,
   la última queda cortada a 1440.
+- **Una visita sin día** (la soltó su técnico, no pudo seguir o no había nadie), en la oficina: hecho aquí como fila en «Solicitudes» y en su
+  tarjeta del inicio, con quién y por qué; al tocarla se le busca hueco (`AvisoSinDia`). Su sitio será la agenda de la oficina.
 - **Qué quedó sin resolver**, en el Cierre del técnico: por cada motivo, «Resuelto» o «Sin resolver» y qué faltó (`.vi-motivo`).
 - **«No entró»** con Reintentar, Corregir y Descartar, y el aviso de visita cancelada o reasignada (`pantallas/visita/Guardado.tsx`).
 - La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».

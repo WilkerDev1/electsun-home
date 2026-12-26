@@ -25,6 +25,7 @@ type Accion =
   | { tipo: 'preparar'; visitaId: string; entrada: Api.EntradaPreparacion }
   /** La visita entera, para validar. `termine`: a qué hora acabó de verdad, que puede ser mucho antes de que haya señal. */
   | { tipo: 'enviar'; visitaId: string; termine: Api.EntradaHecho }
+  | { tipo: 'soltar'; visitaId: string; soltada: Api.EntradaSoltar }
   | { tipo: 'noPuedo'; visitaId: string; ausencia: Api.EntradaNoPuedo }
 /** Lo que el técnico hizo y todavía no llegó al servidor. `de`: quién lo hizo; solo sale con su sesión. */
 export type Pendiente = Accion & {

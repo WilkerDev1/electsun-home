@@ -6,7 +6,7 @@ import { Api } from '@electsun/contratos'
 import { agendaDe, marcarLleva } from '../src/datos/flota.ts'
 import { efectos } from '../src/datos/jornada.ts'
 import { alAbrir, alCerrar, alProbar, enCero, estadoCorte, planDe, quedaEspera, type PlanCorte } from '../src/datos/corte.ts'
-import { abiertaDe, ahora, cambia, cambiaEquipo, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, porQueVa, quitaCambio, quitaFoto, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
+import { abiertaDe, ahora, cambia, cambiaEquipo, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, porQueVa, quitaCambio, quitaFoto, suelta, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
 import { informeDe } from '../src/datos/informe.ts'
 import { averiaDe, borradorDe, camposDe, contesta, corteDePlantilla, cuentaDe, faltaHueco, notaDe, nuevo, plantillaDe, puestosCon, puestosDe, SIN_CORTE, type HallazgoV } from '../src/datos/visita.ts'
 import { subidas } from '../src/fuentes/real/entrada.ts'
@@ -38,6 +38,12 @@ describe('su día', () => {
   it('lo que sale lleva la forma que pide la API', async () => { marcaHecho(ID, 'nadie', { nota: 'No había nadie' }); noPuedo(ID); await un(); for (const p of de('hecho')) expect(Api.EntradaHecho.safeParse(p.hecho).success).toBe(true); for (const p of de('noPuedo')) expect(Api.EntradaNoPuedo.safeParse(p.ausencia).success).toBe(true); expect(cola()).toHaveLength(2) })
   it('sin nadie en casa, la visita se tacha y la siguiente se adelanta', () => { son(8.5); const antes = diaDe(0).find((p) => p.id === OTRA)!.h; marcaHecho(ID, 'llegue'); marcaHecho(ID, 'nadie', { nota: 'No había nadie' }); const D = diaDe(0); expect(D.find((p) => p.id === ID)!.estado).toBe('no'); expect(D.find((p) => p.id === OTRA)!.h).toBeLessThan(antes); expect(agendaDe(0).p!.id).toBe(OTRA) })
   it('no puede seguir: lo que queda vuelve a la oficina, y no sale hasta que pasa el «Deshacer»', async () => { const atras = noPuedo(ID); expect(diaDe(0)).toHaveLength(0); await un(); expect(de('noPuedo')[0]!.desde).toBeGreaterThan(Date.now() + 5000); atras(); await un(5); expect(diaDe(0)).toHaveLength(2) })
+  it('por qué no puede seguir llega a la oficina', async () => { noPuedo(ID, 'Se dañó el vehículo'); await un(); expect(de('noPuedo')[0]!.ausencia.nota).toBe('Se dañó el vehículo') })
+  it('soltar una deja las demás, dice el día que veía y se puede deshacer', async () => {
+    const atras = suelta(OTRA, 'Se alarga la visita a Casa')!; expect(diaDe(0).map((p) => p.id)).toEqual([ID]); await un(); const [p] = de('soltar'); expect(p).toMatchObject({ visitaId: OTRA, soltada: { dia: '2026-12-28', motivo: 'Se alarga la visita a Casa' } }); expect(p!.desde).toBeGreaterThan(Date.now() + 5000); expect(Api.EntradaSoltar.safeParse(p!.soltada).success).toBe(true)
+    atras(); await un(5); expect(diaDe(0)).toHaveLength(2); expect(cola()).toHaveLength(0); expect(suelta('00000000-0000-4000-8000-0000000000ff', 'x y z')).toBeNull()
+  })
+  it('antes de soltarla se ve que vuelve a la oficina', () => { const D = diaDe(0), L = efectos(D, supon(ID, { minutos: 600, sin: [OTRA] })); expect(L).toHaveLength(1); expect(L[0]!.ahora).toBeNull(); expect(cola()).toHaveLength(0) })
   it('alargarla enseña antes a quién mueve', () => { const D = diaDe(0), L = efectos(D, supon(ID, { minutos: D[0]!.dura * 60 + 120 })); expect(L).toHaveLength(1); expect(L[0]).toMatchObject({ p: { id: OTRA } }); expect(L[0]!.ahora! - L[0]!.antes).toBeCloseTo(2, 1); expect(suponDejada(ID, 'nadie').find((p) => p.id === ID)!.estado).toBe('no'); expect(cola()).toHaveLength(0) })
   it('qué llevar se marca sin señal, y también lo ve la visita', async () => { const l = agendaDe(0).p!.lleva[0]!; expect(await marcarLleva(ID, l.id, true)).toBeNull(); expect(agendaDe(0).p!.lleva[0]!.listo).toBe(true); expect(trabajoDe(ID)!.lleva).toContain(l.id) })
 })

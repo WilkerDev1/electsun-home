@@ -66,6 +66,8 @@ export function crearSubidas(fuente: Fuente) {
         case 'empezar': r = await fuente.pedir('empezarVisita', { id, senal, entrada: { cuando: p.cuando } }); break
         // Qué llevar a una visita que ya es de otro no es trabajo hecho: no hay nada que guardar.
         case 'preparar': r = await fuente.pedir('prepararVisita', { id, senal, entrada: p.entrada }).catch(siDice('no_es_tu_visita')); break
+        // Si la oficina ya le cambió el día o se la dio a otro, no hay nada que soltar.
+        case 'soltar': await fuente.pedir('soltarVisita', { id, senal, entrada: p.soltada }).catch(siDice('cambio', 'no_es_tu_visita', 404)); break
         case 'noPuedo': await fuente.pedir('noPuedo', { senal, entrada: p.ausencia }); break
         // La hora y lo que quedó sin resolver son los del técnico, no los de cuando hubo señal. Si ya estaba enviada, se dice aparte.
         case 'enviar': r = await fuente.pedir('enviarVisita', { id, senal, entrada: { termine: p.termine } }).catch(yaEnviada); if (!r) await fuente.pedir('marcar', { senal, entrada: p.termine }); break

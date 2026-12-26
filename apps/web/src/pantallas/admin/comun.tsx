@@ -15,14 +15,14 @@ import { useTrabajos } from '../visita/almacen.ts'
 
 export const useNegocio = (): Negocio => useSyncExternalStore(oye, lee)
 /** Lo que pide hacer algo hoy. Alimenta los contadores del menú: bajan solos al resolver. El técnico cuenta lo suyo; la oficina, lo de todos. */
-export function useCuentas(papel: Papel): Partial<Record<string, number>> { const S = useNegocio(), { ahora } = usar(); useTrabajos(); const n = cuentasMenu(papel, ahora); return papel !== 'admin' ? n : { ...n, agenda: porAgendar(S).length, solicitudes: S.solicitudes.filter(pideHoy.solicitud).length + porValidar().length, cotizaciones: S.cotizaciones.filter(pideHoy.cotizacion).length, cobros: S.facturas.filter(pideHoy.factura).length, contratos: S.contratos.filter(pideHoy.contrato).length } }
+export function useCuentas(papel: Papel): Partial<Record<string, number>> { const S = useNegocio(), { ahora } = usar(); useTrabajos(); const n = cuentasMenu(papel, ahora); return papel !== 'admin' ? n : { ...n, agenda: porAgendar(S).length, solicitudes: S.solicitudes.filter(pideHoy.solicitud).length + porValidar().length + S.sinDia.length, cotizaciones: S.cotizaciones.filter(pideHoy.cotizacion).length, cobros: S.facturas.filter(pideHoy.factura).length, contratos: S.contratos.filter(pideHoy.contrato).length } }
 /** Las acciones de la oficina, cada una con su aviso y su «Deshacer». */
 export function useOficina() {
   const { ahora, avisar } = usar()
   return useMemo(() => ({
     mover: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const v = lee().visitas.find((q) => q.id === id)!, r = mover(id, a, ahora); if (r) avisar(`${itemDe(v.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}${a.tecnico !== v.tecnico ? `, con ${tecnico(a.tecnico).nombre}` : ''}`, r.deshacer); return r },
     cancelar: (id: string, motivo: string) => { const v = lee().visitas.find((q) => q.id === id)!, d = cancelar(id, motivo, ahora); if (d) avisar(`Visita a ${itemDe(v.sistema).nombre}, cancelada`, seDeshace(d)); return d },
-    agendar: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const q = cosaDe(lee(), id)!, r = agendar(id, a, ahora); if (r) avisar(`${itemDe(q.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}, con ${tecnico(a.tecnico).nombre}`, r.deshacer); return r },
+    agendar: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const q = cosaDe(lee(), id)!, r = agendar(id, a, ahora); if (r) avisar(`${itemDe(q.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}, con ${tecnico(a.tecnico).nombre}`, seDeshace(r.deshacer)); return r },
     confirmar: (id: string) => avisar('Confirmada con el cliente', seDeshace(confirmar(id))),
     atender: (id: string, nota: string) => avisar('Solicitud atendida', seDeshace(atender(id, nota))),
     anular: (id: string, motivo: string) => { const f = lee().facturas.find((q) => q.id === id)!, d = anular(id, motivo); if (d) avisar(`${f.numero} anulada`, seDeshace(d)); return d },

@@ -141,8 +141,10 @@ export function sinRinde(x: Item, i: number, v: number | null | undefined): stri
 export const perdidoHoy = (_x: Item, _ahora: number) => 0
 
 // ── Estado y lo que se puede hacer ──
-export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[] }
-export const inicial = (): Negocio => ({ visitas: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] })
+/** Una que perdió el día: la soltó su técnico, no pudo seguir o no había nadie. `nota`: quién y por qué, si se sabe. */
+export interface SinDia { id: string; sistema: string; motivo: string; dura: number; tipo: TipoVisita; nota: string | null }
+export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[]; /** Visitas que se quedaron sin día. */ sinDia: SinDia[] }
+export const inicial = (): Negocio => ({ sinDia: [], visitas: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] })
 let E = inicial(); const oyen = new Set<() => void>()
 export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
@@ -151,6 +153,7 @@ const puestas = new Set<string>()
 /** Lo dicho al cliente viene en minutos de ese día. */
 const tramoEn = (t: { desde: number; hasta: number } | null | undefined): Tramo | undefined => (t ? { desde: t.desde / 60, hasta: t.hasta / 60 } : undefined)
 const deApi = (f: Api.Flota): Visita[] => citasDe(visitasDe(f), zonaDe, hora.dia).map((c) => ({ id: c.v.id, sistema: c.v.sistemaId, tecnico: c.v.tecnicoId ?? '', dia: c.dia - hora.dia, hora: c.hora, dura: c.dura ?? DURA, dicho: tramoEn(c.v.dicho), porConfirmar: (c.v.estado === 'programada' && c.v.confirmada === false) || undefined, tipo: TIPO[c.v.tipo], motivo: c.v.motivo ?? (c.v.tipo === 'preventiva' ? MANT : TIPO[c.v.tipo]), estado: c.enCurso ? 'en_curso' : c.hecha ? 'cerrada' : 'programada', nueva: puestas.has(c.v.id) || undefined }))
+const sinDiaDe = (f: Api.Flota): SinDia[] => f.agenda.filter((v) => v.estado === 'programada' && v.dia === null).map((v) => ({ id: v.id, sistema: v.sistemaId, motivo: v.motivo ?? TIPO[v.tipo], dura: v.duracionMin ? v.duracionMin / 60 : DURA, tipo: TIPO[v.tipo], nota: v.soltada ? `${v.soltada.quien}: ${v.soltada.motivo}` : null }))
 let de: unknown[] = []
 const admin = () => quien.yo?.rol === 'administrador', dias = (ts: string, id: string) => deTs(ts, zonaDe(id)).dia - hora.dia, enDia = (d: string) => diaDe(d) - hora.dia
 /** Se está mirando algo de este sistema. Las listas ya traen sus líneas y sus conceptos: aquí no hay nada que pedir. */
@@ -198,7 +201,7 @@ alPublicar(() => {
       const provincias = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([p]) => p); return { id, nombre, ini: iniciales(nombre), zona: provincias.slice(0, 2).join(' y '), forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias }
     })
   }
-  const N: Negocio = { visitas: f ? deApi(f) : [], ...(f && soy ? { solicitudes: solicitudesDe(f), cotizaciones: cotizacionesDe(), facturas: facturasDe(), contratos: contratosDe(f) } : { solicitudes: [], cotizaciones: [], facturas: [], contratos: [] }) }
+  const N: Negocio = { visitas: f ? deApi(f) : [], ...(f && soy ? { solicitudes: solicitudesDe(f), cotizaciones: cotizacionesDe(), facturas: facturasDe(), contratos: contratosDe(f), sinDia: sinDiaDe(f) } : { sinDia: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] }) }
   // Lo que no cambió conserva su identidad: así no se repinta todo en cada latido.
   let cambio = false; const n = { ...E }; for (const k of Object.keys(N) as (keyof Negocio)[]) if (!mismo(N[k], E[k])) { (n as Record<string, unknown>)[k] = N[k]; cambio = true }
   if (cambio) { E = n; oyen.forEach((g) => g()) }
@@ -271,17 +274,24 @@ export const porAgendar = (S: Negocio): PorAgendar[] => [
   ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, motivo: NOMBRE_SOLICITUD[q.tipo], dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
 ]
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
-export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' }) | null {
-  const q = porAgendar(S).find((x) => x.id === id); if (q) return q
+export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' | 'visita'; /** Por qué se quedó sin día. */ nota?: string | null }) | null {
+  const q = porAgendar(S).find((x) => x.id === id) ?? S.sinDia.map((x) => ({ ...x, de: 'visita' as const })).find((x) => x.id === id); if (q) return q
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
 /** La próxima visita sin cerrar de un sistema; una que se pasó de fecha, si no hay otra. */
 export const visitaAbierta = (S: Negocio, sistema: string, ahora: number) => activas(S.visitas).filter((v) => v.sistema === sistema && estadoVisita(v, ahora) !== 'cerrada').sort((a, b) => +(a.dia < 0) - +(b.dia < 0) || a.dia - b.dia || a.hora - b.hora)[0] ?? null
 const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id === id && !v.cancelada)
+/** Le da día y técnico a la que se quedó sin ellos. No se deshace: soltarla otra vez es cosa de su técnico; se mueve o se cancela. */
+function ponDia(id: string, sistema: string, a: { tecnico: string; dia: number; hora: number }) {
+  const cuando = hora.dia + a.dia, programada = new Date(msDe(cuando, a.hora, zonaDe(sistema))).toISOString()
+  manda(mandar('moverVisita', { id, entrada: { programada, tecnicoId: a.tecnico || null } }), conVisita(id, (v) => ({ ...v, programada, dia: fechaDe(cuando), tecnicoId: a.tecnico || null, tecnico: a.tecnico ? tecnico(a.tecnico).nombre : null, soltada: null })), () => { caduca('flota'); caduca('fichaSistema', sistema) })
+  return { hora: a.hora, visita: id, deshacer: fijo }
+}
 /** Pone la visita. Se ve ya en la agenda; si el servidor no la acepta, se quita y se dice por qué. */
 export function agendar(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
   const q = cosaDe(E, id), f = DATOS; if (!q || !f) return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
+  if (q.de === 'visita') return ponDia(id, q.sistema, { ...a, hora: h })
   const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, zonaDe(q.sistema))).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' && q.de === 'sistema' ? alertaDe(f, q.sistema)?.id : undefined, solicitudId = q.de === 'solicitud' ? id : undefined, hallazgoId = q.de === 'cotizacion' ? E.cotizaciones.find((c) => c.id === id)?.hallazgo : undefined
   const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: solicitudId ?? null, hallazgoId: hallazgoId ?? null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
   puestas.add(provisional)

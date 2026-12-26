@@ -171,8 +171,9 @@ export const mediaRinde = (r: (number | null)[]) => { const n = r.slice(-7).filt
 export const perdidoHoy = (x: Item, ahora: number) => { const v = vivoDe(x, ahora); return v.rinde !== null && v.hoy !== null && v.rinde < 0.95 ? v.hoy / v.rinde - v.hoy : 0 }
 
 // ── Estado y lo que se puede hacer ──
-export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[] }
-export const inicial = (): Negocio => ({ visitas: VISITAS, solicitudes: SOLICITUDES, cotizaciones: COTIZACIONES, facturas: FACTURAS, contratos: CONTRATOS })
+export interface SinDia { id: string; sistema: string; motivo: string; dura: number; tipo: TipoVisita; nota: string | null }
+export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[]; sinDia: SinDia[] }
+export const inicial = (): Negocio => ({ visitas: VISITAS, solicitudes: SOLICITUDES, cotizaciones: COTIZACIONES, facturas: FACTURAS, contratos: CONTRATOS, sinDia: [] })
 let E = inicial(); const oyen = new Set<() => void>()
 export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }

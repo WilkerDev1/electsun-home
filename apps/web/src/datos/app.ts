@@ -98,8 +98,8 @@ export const unaBasta = (l: Parada['lleva'][number]) => !l.pieza
 // ── La visita ──
 /** El número de un string o una batería en su lista, desde 1. */
 export const ordenDe = (i: Instancia) => i.n
-/** Una visita que ya no cabe la mueve la oficina: el técnico no puede soltar una sola. */
-export const SUELTA = false
+/** El técnico puede soltar una visita que ya no le cabe: vuelve a la oficina. */
+export const SUELTA = true
 /** Qué se dice al dejarla en pausa. */
 export const AL_PAUSAR = 'Sigue donde la dejaste, en este aparato'
 /** El día de la visita, para el informe. */

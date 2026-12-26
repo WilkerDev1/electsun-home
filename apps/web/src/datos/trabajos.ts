@@ -43,7 +43,7 @@ const enHoras = (ms: number) => { const t = local(ms, hora.zona); return t.h + (
 /** Lo que se acaba de tocar: se ve antes de que termine de guardarse. */
 let recien: Pendiente[] = []
 const pendientes = (): readonly Pendiente[] => (recien.length ? [...subidas.cola.estado().pendientes, ...recien] : subidas.cola.estado().pendientes)
-const DEL_DIA = new Set<Pendiente['tipo']>(['hecho', 'desmarcar', 'preparar', 'enviar', 'noPuedo'])
+const DEL_DIA = new Set<Pendiente['tipo']>(['hecho', 'desmarcar', 'preparar', 'enviar', 'soltar', 'noPuedo'])
 function mete(a: Accion) {
   recien = [...recien, a]; DEL_DIA.has(a.tipo) ? publicar() : cambio()
   return subidas.cola.agregar(a).catch(() => {}).finally(() => { recien = recien.filter((x) => x !== a); cambio() })
@@ -63,6 +63,7 @@ subidas.alEnviar((p, r) => {
     case 'quitarHallazgo': suya((v) => ({ ...v, hallazgos: v.hallazgos.filter((h) => h.id !== p.id) })); break
     case 'hecho': mia((m) => conHecho(m, p.hecho)); caduca('flota'); break
     case 'desmarcar': mia((m) => ({ ...m, agenda: { ...m.agenda, hechos: m.agenda.hechos.filter((h) => h.id !== p.id) } })); caduca('flota'); break
+    case 'soltar': mia((m) => sinEsas(m, [id])); caduca('flota'); break
     case 'noPuedo': mia((m) => dejadoElDia(m, p.ausencia)); caduca('flota'); break
     default: {
       if (r) recibir('visita', { id }, r as Api.Visita); else caduca('visita', id)
@@ -91,7 +92,7 @@ export const olvida = () => {}, ponerSenal = (_v: boolean) => {}, prepara = (_id
 export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string; /** Lo que se va con ella y no se puede rehacer de un toque: se pregunta antes de descartarlo. */ pierde?: string; /** La foto que no entró. */ foto?: string }
 export interface Senal { senal: boolean; cola: number; rechazos: Rechazo[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ lleno: boolean; /** La oficina la canceló o se la dio a otro mientras se hacía, y lo hecho ya está guardado. */ llego?: { id: string; que: string; dice: string }[] }
 let foto: { de: object; s: Senal } | null = null
-const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', noPuedo: 'Devolver el día' }
+const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', soltar: 'Soltar la visita', noPuedo: 'Devolver el día' }
 function senalDe(): Senal {
   if (foto?.de !== V) { const e = subidas.cola.estado(); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, rechazos: e.rechazos.map(rechazoDe), lleno: e.sinDisco || libretaSinDisco(), llego: llegosDe() } } }
   return foto.s
@@ -142,6 +143,8 @@ export function porBajar(id: string): { x: Item; cuando: string } | null {
 const conPreparado = (m: Api.MiAgenda, id: string, e: Api.EntradaPreparacion): Api.MiAgenda => (e.duracionMin === undefined ? m : { ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.id === id ? { ...v, minutos: e.duracionMin! } : v)) } })
 /** Lo que no ha empezado de esos días vuelve a la oficina. */
 const dejadoElDia = (m: Api.MiAgenda, x: Api.EntradaNoPuedo): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.dia && v.dia >= x.desde && v.dia <= x.hasta && !m.agenda.hechos.some((h) => h.visita === v.id && h.que !== 'salgo') ? { ...v, dia: null, tecnico: null } : v)) } })
+/** Solo esas vuelven a la oficina. */
+const sinEsas = (m: Api.MiAgenda, ids: readonly string[]): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (ids.includes(v.id) ? { ...v, dia: null, tecnico: null } : v)) } })
 /** Mi agenda con lo que marqué, haya subido o no, y a la hora de ahora. */
 function mia(): Api.MiAgenda | null {
   if (!yo()) return null
@@ -150,7 +153,7 @@ function mia(): Api.MiAgenda | null {
   const N = new Map(Object.entries(libretasDe(yo()!)).flatMap(([id, l]) => (l.alla ? [[l.alla, id] as const] : []))), de = (id: string) => N.get(id) ?? id
   if (N.size) m = { ...m, visitas: m.visitas.map((v) => ({ ...v, id: de(v.id) })), agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => ({ ...v, id: de(v.id) })), hechos: m.agenda.hechos.map((h) => ({ ...h, visita: de(h.visita) })) } }
   const P = pendientes(), fuera = new Set(P.flatMap((p) => (p.tipo === 'desmarcar' ? [p.id] : [])))
-  for (const p of P) m = p.tipo === 'hecho' ? conHecho(m, p.hecho) : p.tipo === 'enviar' ? conHecho(m, p.termine) : p.tipo === 'preparar' ? conPreparado(m, p.visitaId, p.entrada) : p.tipo === 'noPuedo' ? dejadoElDia(m, p.ausencia) : m
+  for (const p of P) m = p.tipo === 'hecho' ? conHecho(m, p.hecho) : p.tipo === 'enviar' ? conHecho(m, p.termine) : p.tipo === 'preparar' ? conPreparado(m, p.visitaId, p.entrada) : p.tipo === 'soltar' ? sinEsas(m, [p.visitaId]) : p.tipo === 'noPuedo' ? dejadoElDia(m, p.ausencia) : m
   return { ...m, visitas: m.visitas.map((v) => ({ ...v, llevar: conMarcas(v.llevar, P, v.id) })), agenda: { ...m.agenda, ahora: ahoraMs(), hechos: m.agenda.hechos.filter((h) => !fuera.has(h.id)) } }
 }
 let deV: { de: object; m: Api.MiAgenda | null } | null = null
@@ -228,7 +231,7 @@ export function abiertaDe(id: string): Abierta | null {
 }
 const EQ: Record<string, string> = { bateria: 'bateria', inversor: 'inversor', monitoreo: 'link' }
 /** La avería anotada fuera de una pregunta: cuelga de un puesto, no de la plantilla. */
-const suelta = (h: Pick<HallazgoV, 'campo'>) => !h.campo || h.campo.startsWith('+') || h.campo === 'flojo'
+const aparte = (h: Pick<HallazgoV, 'campo'>) => !h.campo || h.campo.startsWith('+') || h.campo === 'flojo'
 const DE_TIPO: Partial<Record<Api.Hallazgo['tipo'], string>> = { inversor: 'inversor', bateria: 'bateria', monitoreo: 'link' }
 /** De qué puesto cuelga. Lo recuerda el aparato donde se anotó; en otro se saca del equipo del que habla. */
 function puestoDeH(h: Api.Hallazgo, a: Pick<Abierta, 'equipos'>, L: Libreta): { eq: string; campo: string } {
@@ -334,14 +337,14 @@ function reparte(id: string, a: Trabajo, b: Trabajo) {
   const r: Record<string, Api.Respuesta> = {}
   for (const k of new Set([...Object.keys(a.r), ...Object.keys(b.r)])) if (!igual(a.r[k], b.r[k])) r[k] = b.r[k] ?? null
   if (a.resumen !== b.resumen) r.resumen_cliente = b.resumen || null
-  for (const h of b.hallazgos) if (!suelta(h) && !igual(h, a.hallazgos.find((q) => q.id === h.id))) r[`${h.campo}:nota`] = notaDe(h)
-  for (const h of a.hallazgos) if (!suelta(h) && !b.hallazgos.some((q) => q.campo === h.campo)) r[`${h.campo}:nota`] = null
+  for (const h of b.hallazgos) if (!aparte(h) && !igual(h, a.hallazgos.find((q) => q.id === h.id))) r[`${h.campo}:nota`] = notaDe(h)
+  for (const h of a.hallazgos) if (!aparte(h) && !b.hallazgos.some((q) => q.campo === h.campo)) r[`${h.campo}:nota`] = null
   const l: Partial<Libreta> = {}, D = anotado(id, a, b); if (a.paso !== b.paso) l.paso = b.paso; if (a.abiertoMs !== b.abiertoMs) l.abiertoMs = b.abiertoMs
   for (const f of b.fotos) if (!igual(f.marcas, a.fotos.find((q) => q.id === f.id)?.marcas)) D[`marcas.${f.id}`] = f.marcas ?? null
   if (Object.keys(l).length) anota(u, id, (q) => ({ ...q, ...l }))
   const lleva: Record<string, { listo: boolean }> = {}; for (const k of new Set([...a.lleva, ...b.lleva])) if (a.lleva.includes(k) !== b.lleva.includes(k)) lleva[k] = { listo: b.lleva.includes(k) }
   if (Object.keys(r).length) contestaAhora(id, r)
-  repartePor(id, a.hallazgos.filter(suelta), b.hallazgos.filter(suelta))
+  repartePor(id, a.hallazgos.filter(aparte), b.hallazgos.filter(aparte))
   if (Object.keys(lleva).length) void mete({ tipo: 'preparar', visitaId: id, entrada: { llevar: lleva } })
   if (Object.keys(D).length && a.fase !== 'enviada') apuntaCampo(id, D)
   cambio()
@@ -360,14 +363,21 @@ export function marcaHecho(id: string, que: Api.EntradaHecho['que'], o: Pick<Api
 export const empieza = (id: string) => void mete({ tipo: 'empezar', visitaId: id, cuando: new Date(ahoraMs()).toISOString() })
 export const dura = (id: string, min: number) => void mete({ tipo: 'preparar', visitaId: id, entrada: { duracionMin: Math.min(720, Math.max(15, Math.round(min))) } })
 /** Hoy no puede seguir. Lo que no ha empezado vuelve a la oficina; hasta que pasa el «Deshacer» no sale. */
-export function noPuedo(id: string): () => void {
-  const f = fechaDe(ahora().dia), a = { tipo: 'noPuedo' as const, visitaId: id, ausencia: { id: uuid(), desde: f, hasta: f }, desde: Date.now() + LUEGO }; void mete(a)
+export function noPuedo(id: string, por = ''): () => void {
+  const f = fechaDe(ahora().dia), nota = por.trim().slice(0, 500), a = { tipo: 'noPuedo' as const, visitaId: id, ausencia: { id: uuid(), desde: f, hasta: f, ...(nota ? { nota } : {}) }, desde: Date.now() + LUEGO }; void mete(a)
   return () => void subidas.cola.retirar((p) => p.tipo === 'noPuedo' && p.ausencia.id === a.ausencia.id).then(publicar)
 }
+/** No llega a esa: vuelve a la oficina con su porqué, y el resto del día sigue igual. Nulo si no está en su agenda. */
+export function suelta(id: string, motivo: string): (() => void) | null {
+  const dia = agenda()?.agenda.visitas.find((v) => v.id === id)?.dia; if (!dia) return null
+  const a = { tipo: 'soltar' as const, visitaId: id, soltada: { id: uuid(), dia, motivo: motivo.trim().slice(0, 500) }, desde: Date.now() + LUEGO }; void mete(a)
+  return () => void subidas.cola.retirar((p) => p.tipo === 'soltar' && p.soltada.id === a.soltada.id).then(publicar)
+}
 /** Cómo quedaría hoy si… Sin guardar nada. */
-export function supon(id: string, o: { minutos?: number; deja?: boolean }): ParadaDia[] {
+export function supon(id: string, o: { minutos?: number; deja?: boolean; /** Las que se soltarían. */ sin?: readonly string[] }): ParadaDia[] {
   let m = agenda(); if (!m) return []
   if (o.minutos) m = conPreparado(m, id, { duracionMin: o.minutos })
+  if (o.sin?.length) m = sinEsas(m, o.sin)
   if (o.deja) { const f = fechaDe(ahora().dia); m = dejadoElDia(m, { id: '', desde: f, hasta: f }) }
   return diaEn(m, 0)
 }

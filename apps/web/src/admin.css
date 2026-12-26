@@ -96,6 +96,7 @@
 .ad-cz { container-type: inline-size; } @container (max-width: 270px) { .cabeza:has(.dinero) .insignia, .cabeza:has(.dinero) > svg { display: none; } }
 @media (max-width: 1279px) { .ad-sem-c > span { padding-inline: 7px; } .ad-sem-c b { white-space: nowrap; letter-spacing: -.01em; } .ad-sem-c .fila { margin: 0 -4px 0 -2px; } }
 @media (min-width: 1120px) and (max-width: 1279px) { .adm .ad-r3 .celda { padding: 14px; } .adm .ad-r3 .cifra-l { font-size: 31px; } .ad-r3 .ad-sin-l { gap: 3px; } .ad-r3 .ad-sin-l .fil-v { width: 27px; height: 30px; border-radius: 9px; } }
+.ad-sol-c > .ad-ya-va { padding: 10px 12px 10px 14px; } .ad-sol-c > .cabeza + .ad-ya-va { margin-top: 12px; } .ad-pils + .ad-h-n { margin-top: 10px; }
 .agendar .ad-ya-va { margin: 0; } .agendar .ad-mej button { min-height: 54px; }
 /* El naranja de aviso en letra: más hondo de día para que se lea; de noche, el del sol. */
 :root { --solTexto: #935400; } [data-tema=noche] { --solTexto: var(--solTrazo); } .dinero .rd { font-size: max(.5em, 11px); } .ad-capa .ad-chips button { min-height: 44px; }
