@@ -15,7 +15,7 @@ import { nombreVisita } from './piezas'
 export function Buscador({ valor, alCambiar, etiqueta }: { valor: string; alCambiar: (v: string) => void; etiqueta: string }) {
   const t = useTema()
   return (
-    <Fila {...({ role: 'search' } as object)} style={{ gap: e[2], minHeight: 52, borderRadius: radio.control, backgroundColor: t.hundido, paddingLeft: e[4], paddingRight: 4 }}>
+    <Fila {...({ role: 'search', dataSet: { caja: '' } } as object)} style={{ gap: e[2], minHeight: 52, borderRadius: radio.control, backgroundColor: t.hundido, paddingLeft: e[4], paddingRight: 4 }}>
       <Icono n="buscar" color="tinta2" />
       <TextInput value={valor} onChangeText={alCambiar} aria-label={etiqueta} placeholder={etiqueta} placeholderTextColor={t.tinta2} inputMode="search" autoCorrect={false} autoCapitalize="none" style={[letra('texto'), { flex: 1, minWidth: 0, minHeight: 52, color: t.tinta, borderRadius: 8 }]} />
       {valor ? <BotonIcono plano n="cerrar" etiqueta="Limpiar" onPress={() => alCambiar('')} /> : null}
@@ -48,13 +48,15 @@ export function estadoSistema(s: Api.SistemaResumen): { texto: string; tono: Ton
 /** Lo más grave primero; a igualdad, la salud más baja. */
 export const porGravedad = (a: Api.SistemaResumen, b: Api.SistemaResumen) => estadoSistema(a).orden - estadoSistema(b).orden || (a.salud ?? 101) - (b.salud ?? 101)
 export function FilaCliente({ sistema: s, alAbrir, estrecha }: { sistema: Api.SistemaResumen; alAbrir: () => void; /** En una columna angosta, aunque la ventana sea ancha. */ estrecha?: boolean }) {
-  const x = estadoSistema(s), { corte, escala } = useCorte(), grande = escala >= LETRA_GRANDE, ancho = !estrecha && corte !== 'movil' && !grande, dice = s.averiado?.motivo ?? s.situacion.frase, rotulo = <Etiqueta tono={x.tono} icono={x.icono}>{x.texto}</Etiqueta>
+  const x = estadoSistema(s), { corte, escala } = useCorte(), grande = escala >= LETRA_GRANDE, ancho = !estrecha && corte !== 'movil' && !grande, dice = s.averiado?.motivo ?? s.situacion.fraseCampo, rotulo = <Etiqueta tono={x.tono} icono={x.icono}>{x.texto}</Etiqueta>
+  // El nombre del sitio y su sector: un mismo cliente puede tener varios.
+  const titulo = s.nombre.includes(s.sector) ? s.nombre : `${s.nombre}, ${s.sector}`
   return (
-    <Tocable role="link" onPress={alAbrir} aria-label={`${s.cliente ?? s.nombre}, ${s.sector}. ${x.texto}: ${dice}. Salud ${s.salud ?? 'sin calcular'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 68, paddingVertical: e[2] }}>
+    <Tocable role="link" onPress={alAbrir} aria-label={`${titulo}${s.cliente ? `, de ${s.cliente}` : ''}. ${x.texto}: ${dice}. Salud ${s.salud ?? 'sin calcular'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 68, paddingVertical: e[2] }}>
       <View style={{ width: rem(40), alignItems: 'center' }}><Texto tipo="cifraChica" tabular color={s.salud === null ? 'tinta2' : 'tinta'}>{s.salud === null ? AUSENTE : Math.round(s.salud)}</Texto><Texto tipo="minima" color="tinta2">salud</Texto></View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={ancho ? 1 : 2} style={{ flexShrink: 1 }}>{s.cliente ?? s.nombre}</Texto>{ancho ? null : rotulo}</Fila>
-        <Texto tipo="nota" color="tinta2" numberOfLines={grande ? 3 : 1}>{`${s.sector}, ${TIPO[s.tipo].toLowerCase()}${s.potenciaKwp ? ` de ${s.potenciaKwp} kWp` : ''}`}</Texto>
+        <Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={ancho ? 1 : 2} style={{ flexShrink: 1 }}>{titulo}</Texto>{ancho ? null : rotulo}</Fila>
+        <Texto tipo="nota" color="tinta2" numberOfLines={grande ? 3 : ancho ? 1 : 2}>{[s.cliente, `${TIPO[s.tipo].toLowerCase()}${s.potenciaKwp ? ` de ${s.potenciaKwp}\u00a0kWp` : ''}`].filter(Boolean).join(', ')}</Texto>
         {ancho ? null : x.orden < 4 ? <Texto tipo="nota" numberOfLines={grande ? 4 : 2}>{dice}</Texto> : null}
       </View>
       {ancho ? <Texto tipo="nota" color="tinta2" numberOfLines={1} style={{ flex: 1 }}>{dice}</Texto> : null}
@@ -80,7 +82,7 @@ export function VisitaDelDia({ visita: v, alEmpezar, destacada }: { visita: Api.
   const cabeza = (
     <Fila style={{ gap: grande ? e[1] : e[3], flexDirection: grande ? 'column' : 'row', alignItems: grande ? 'stretch' : 'flex-start' }}>
       <View style={{ width: grande ? undefined : rem(80), paddingTop: 1 }}><Texto tipo="textoFuerte" tabular numberOfLines={1}>{hora}</Texto></View>
-      <View style={{ flex: grande ? undefined : 1, minWidth: 0 }}><Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={2} style={{ flexShrink: 1 }}>{v.contacto?.nombre ?? v.sistema}</Texto>{rotulo}</Fila><Texto tipo="nota" color="tinta2">{`${v.contacto?.direccion ?? v.sector}`}</Texto><Texto tipo="nota" style={{ marginTop: 2 }}>{v.motivo ?? nombreVisita(v.tipo)}</Texto></View>
+      <View style={{ flex: grande ? undefined : 1, minWidth: 0 }}><Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={2} style={{ flexShrink: 1 }}>{v.sistema}</Texto>{rotulo}</Fila><Texto tipo="nota" color="tinta2">{[v.contacto?.nombre, v.contacto?.direccion ?? v.sector].filter(Boolean).join(', ')}</Texto><Texto tipo="nota" style={{ marginTop: 2 }}>{v.motivo ?? nombreVisita(v.tipo)}</Texto></View>
     </Fila>
   )
   if (!destacada) return <Tocable role="link" onPress={alEmpezar} style={{ minHeight: 64, paddingVertical: e[3] }}>{cabeza}</Tocable>

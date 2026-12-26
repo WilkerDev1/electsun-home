@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { TextInput, View } from 'react-native'
+import { Platform, TextInput, View } from 'react-native'
 import { Image } from 'expo-image'
 import type { Api } from '@electsun/contratos'
 import { error as errorDe, esMala, visible, type Hueco, type Respuestas } from '@electsun/contratos/visita'
@@ -19,19 +19,30 @@ export const tipoFoto = (campo: string): Api.Foto['tipo'] => (campo.startsWith('
 /** Lo que marca el inversor ahora, en la unidad del campo. */
 export function delInversor(c: Api.Campo, l: Api.Lectura | null): number | null {
   const v = c.metrica ? l?.valores[c.metrica] : null
-  return typeof v !== 'number' ? null : c.unidad === 'kW' ? Math.round(v / 10) / 100 : Math.round(v * 10) / 10
+  return typeof v !== 'number' ? null : c.unidad === 'kW' ? Math.round(v / 10) / 100 : Math.round(v * 100) / 100
 }
 /** «13.2» o «13,2» → 13.2. Vacío → nulo. Lo que no es número → indefinido. */
 export const aNumero = (x: string): number | null | undefined => { const s = x.trim().replace(',', '.'); return s === '' ? null : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : undefined }
 
+/** Mientras se escribe, recargar, cerrar o pasar a otra app guarda lo que haya en el campo. */
+function useAlIrse(activo: boolean, guarda: () => void) {
+  useEffect(() => {
+    if (!activo || Platform.OS !== 'web') return
+    const si = () => { if (document.visibilityState === 'hidden') guarda() }
+    addEventListener('pagehide', guarda)
+    document.addEventListener('visibilitychange', si)
+    return () => { removeEventListener('pagehide', guarda); document.removeEventListener('visibilitychange', si) }
+  })
+}
 /** Un número que se escribe con guantes y al sol: grande, teclado decimal y se guarda al salir o al parar de escribir. */
 function Numero({ valor, unidad, etiqueta, alCambiar, mal, chico }: { valor: number | null; unidad?: string; etiqueta: string; alCambiar: (n: number | null) => void; mal?: boolean; chico?: boolean }) {
   const t = useTema(), [x, setX] = useState(valor === null ? '' : String(valor)), [dentro, setDentro] = useState(false)
   useEffect(() => { if (!dentro) setX(valor === null ? '' : String(valor)) }, [valor, dentro])
   const n = aNumero(x), guarda = () => { if (n !== undefined && n !== valor) alCambiar(n) }
   useEffect(() => { if (!dentro) return; const r = setTimeout(guarda, 600); return () => clearTimeout(r) })
+  useAlIrse(dentro, guarda)
   return (
-    <Fila style={{ minHeight: chico ? 48 : 56, borderRadius: radio.control, backgroundColor: t.hundido, paddingHorizontal: chico ? 10 : e[4], boxShadow: mal || n === undefined ? `inset 0px 0px 0px 1.5px ${t.atencion}` : undefined }}>
+    <Fila {...({ dataSet: { caja: '' } } as object)} style={{ minHeight: chico ? 48 : 56, borderRadius: radio.control, backgroundColor: t.hundido, paddingHorizontal: chico ? 10 : e[4], boxShadow: mal || n === undefined ? `inset 0px 0px 0px 1.5px ${t.atencion}` : undefined }}>
       <TextInput value={x} onChangeText={setX} onFocus={() => setDentro(true)} onBlur={() => { guarda(); setDentro(false) }} inputMode="decimal" aria-label={`${etiqueta}${unidad ? ` en ${unidad}` : ''}`} selectTextOnFocus style={[letra(chico ? 'cifraChica' : 'cifra'), { flex: 1, minWidth: 0, alignSelf: 'stretch', color: t.tinta, fontVariant: ['tabular-nums'], borderRadius: 8 }]} />
       {unidad ? <Texto tipo="nota" color="tinta2">{unidad}</Texto> : null}
     </Fila>
@@ -99,6 +110,7 @@ function Parrafo({ valor, alCambiar, etiqueta }: { valor: string; alCambiar: (v:
   useEffect(() => { if (!dentro) setX(valor) }, [valor, dentro])
   const guarda = () => { if (x.trim() !== valor) alCambiar(x.trim()) }
   useEffect(() => { if (!dentro) return; const r = setTimeout(guarda, 900); return () => clearTimeout(r) })
+  useAlIrse(dentro, guarda)
   return <TextInput multiline aria-label={etiqueta} value={x} onChangeText={setX} onFocus={() => setDentro(true)} onBlur={() => { guarda(); setDentro(false) }} maxLength={2000} style={[letra('texto'), { minHeight: 88, padding: e[3], paddingHorizontal: e[4], borderRadius: radio.control, backgroundColor: t.hundido, color: t.tinta, textAlignVertical: 'top' }]} />
 }
 /** Un número medido a mano o tomado del inversor. Si no se pudo medir, se dice por qué; nunca se inventa. */
@@ -125,12 +137,12 @@ export function MedidasRepetidas({ huecos, respuestas: r, faltan, alResponder, l
   const lleva = equipos.map((q) => { const v = r[q.hs[0]!.clave]; return typeof v === 'number' ? v : null }), tope = Math.max(...lleva.map((v) => v ?? 0), 1e-9)
   return (
     <View style={{ gap: e[4] }}>
-      {leido && huecos.some(leido) ? <Fila style={{ gap: 6 }}><Icono n="inversor" tamano={16} color="tinta2" /><Texto tipo="minima" color="tinta2" style={{ flex: 1 }}>Leído del inversor. Si tu pinza marca otra cosa, escríbela.</Texto></Fila> : null}
+      {leido && huecos.some(leido) ? <Fila style={{ gap: 6 }}><Icono n="inversor" tamano={16} color="tinta2" /><Texto tipo="minima" color="tinta2" style={{ flex: 1 }}>Leído del inversor. Si mides otra cosa, escríbela.</Texto></Fila> : null}
       {equipos.map((q, i) => (
         <View key={q.nombre + i} style={{ gap: e[2] }}>
           <Fila style={{ gap: e[3] }}><Texto tipo="textoFuerte" style={{ minWidth: 72 }}>{q.nombre}</Texto><View aria-hidden style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: t.hundido }}>{lleva[i] ? <View style={{ width: `${(lleva[i] / tope) * 100}%`, height: 6, borderRadius: 3, backgroundColor: lleva[i] < tope * 0.85 ? t.atencion : t.tinta2 }} /> : null}</View></Fila>
           <Fila style={{ flexWrap: 'wrap', gap: e[2] }}>
-            {q.hs.map((h) => { const v = r[h.clave], falta = faltan?.has(h.clave); return <View key={h.clave} nativeID={`campo-${h.clave}`} style={{ flexGrow: 1, flexBasis: 128, gap: 3 }}><Fila style={{ gap: 4 }}><Texto tipo="minima" color={falta ? 'atencion' : 'tinta2'} numberOfLines={1} style={{ flexShrink: 1 }}>{h.campo.etiqueta}</Texto>{leido?.(h) ? <View aria-label="Leído del inversor" role="img"><Icono n="inversor" tamano={13} color="tinta2" /></View> : null}{falta ? <Icono n="aviso" tamano={13} color="atencion" /> : null}</Fila><Numero chico valor={typeof v === 'number' ? v : null} unidad={h.campo.unidad} etiqueta={h.etiqueta.replace(' · ', ', ')} mal={esMala(h.campo, v)} alCambiar={(n) => alResponder(h.clave, n)} /></View> })}
+            {q.hs.map((h) => { const v = r[h.clave], falta = faltan?.has(h.clave); return <View key={h.clave} nativeID={`campo-${h.clave}`} style={{ flexGrow: 1, flexBasis: 128, gap: 3 }}><Fila style={{ gap: 4 }}><Texto tipo="minima" color={falta ? 'atencion' : 'tinta2'} numberOfLines={2} style={{ flexShrink: 1 }}>{h.campo.etiqueta}</Texto>{leido?.(h) ? <View aria-label="Leído del inversor" role="img"><Icono n="inversor" tamano={13} color="tinta2" /></View> : null}{falta ? <Icono n="aviso" tamano={13} color="atencion" /> : null}</Fila><Numero chico valor={typeof v === 'number' ? v : null} unidad={h.campo.unidad} etiqueta={h.etiqueta.replace(' · ', ', ')} mal={esMala(h.campo, v)} alCambiar={(n) => alResponder(h.clave, n)} /></View> })}
           </Fila>
         </View>
       ))}

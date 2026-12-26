@@ -1,11 +1,15 @@
 import { Redirect, Slot, usePathname, type Href } from 'expo-router'
+import { useEffect } from 'react'
 import { useSesion } from '@/datos/consultas'
+import { abrirCola } from '@/datos/visita'
 import { useRecordarSistema } from '@/pantallas/cliente/comun'
 import { DESTINOS, Estructura } from '@/ui'
 
 /** Todo lo de dentro exige sesión. Las rutas de otro rol llevan a su inicio. */
 export default function Dentro() {
   const { usuario } = useSesion(), ruta = usePathname()
+  // Lo que quedó por subir sale en cuanto se abre la app, sin tener que entrar a la visita.
+  useEffect(() => { if (usuario && usuario.rol !== 'cliente') abrirCola() }, [usuario])
   if (usuario === undefined) return null
   if (!usuario) return <Redirect href={'/entrar' as Href} />
   const mias = DESTINOS[usuario.rol].map((d) => d.href), ajena = Object.values(DESTINOS).flat().some((d) => d.href === ruta) && !mias.includes(ruta)

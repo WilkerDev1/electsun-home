@@ -14,7 +14,7 @@ const oyeEnvio = new Set<(p: Pendiente) => void>()
 const cola = crearCola({
   async enviar(p) {
     if (p.tipo === 'respuestas') await fuente.pedir('responder', { id: p.visitaId, entrada: { respuestas: p.respuestas } })
-    else if (p.tipo === 'foto') { await fuente.subirFoto(p.visitaId, p.foto); await almacen.borrar(p.foto.clienteId) }
+    else if (p.tipo === 'foto') { const f = await fuente.subirFoto(p.visitaId, p.foto); await almacen.pasar(p.foto.clienteId, f.id) }
     else if (p.tipo === 'quitarFoto') await fuente.pedir('borrarFoto', { id: p.id })
     else if (p.tipo === 'cambios') await fuente.pedir('guardarCambios', { id: p.visitaId, entrada: p.cambios.map(({ descripcion: _d, ...c }) => c) })
     else await fuente.pedir('anotarHallazgo', { id: p.visitaId, entrada: p.hallazgo })
@@ -25,20 +25,21 @@ const cola = crearCola({
   esRed: (e) => !(e instanceof ErrorDatos) || e.estado === 0 || e.estado >= 500,
 })
 let abierta = false
-function abrir() {
+/** Recupera lo que quedó sin subir y lo intenta. Se puede llamar las veces que sea. */
+export function abrirCola() {
   if (abierta) return
   abierta = true; void cola.abrir()
   if (Platform.OS === 'web') addEventListener('online', () => void cola.vaciar())
   AppState.addEventListener('change', (s) => { if (s === 'active') void cola.vaciar() })
 }
-export const useCola = () => { useEffect(abrir, []); return useSyncExternalStore(cola.escuchar, cola.estado, cola.estado) }
+export const useCola = () => { useEffect(abrirCola, []); return useSyncExternalStore(cola.escuchar, cola.estado, cola.estado) }
 const uuid = () => globalThis.crypto?.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (Math.random() * 16 >> (+c / 4))).toString(16))
 
 /** La visita del servidor, guardada en el teléfono; sin señal, la copia. */
 export async function pedirVisita(id: string): Promise<Api.Visita> {
   try { const v = await fuente.pedir('visita', { id }); void AsyncStorage.setItem(COPIA + id, JSON.stringify(v)).catch(() => {}); return v } catch (e) {
     const c = e instanceof ErrorDatos && e.estado === 0 ? await AsyncStorage.getItem(COPIA + id) : null
-    if (c) return JSON.parse(c) as Api.Visita
+    if (c) { const v = JSON.parse(c) as Api.Visita; return { ...v, fotos: await Promise.all(v.fotos.map(async (f) => ({ ...f, url: await almacen.leer(f.id, f.url) }))) } }
     throw e
   }
 }

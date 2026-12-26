@@ -2,9 +2,11 @@ import { useMemo, useState, type PropsWithChildren } from 'react'
 import { ScrollView, View } from 'react-native'
 import type { Api } from '@electsun/contratos'
 import { fechaCorta } from '@/formato'
+import { garantiaAMedias, garantiasDe, type GarantiaEscrita } from '@/garantias'
 import { e, radio, useTema } from '@/tema/Tema'
 import { Boton, Fila, Icono, Texto, Tocable, transicion, type NombreIcono } from './base'
 import { Contador, Entrada, Segmentos } from './campos'
+import { EditorGarantias } from './garantias'
 import { Hoja } from './hoja'
 import { Esqueleto, Vacio } from './estados'
 import { Buscador } from './tecnico'
@@ -77,7 +79,7 @@ export function CambiosEquipo({ cambios, alQuitar, alAgregar }: { cambios: reado
       {cambios.map((c, i) => (
         <Fila key={i} style={{ gap: e[3], minHeight: 52 }}>
           <Icono n={ACCION[c.accion].icono} />
-          <View style={{ flex: 1 }}><Texto tipo="textoFuerte">{`${c.descripcion}${c.cantidad > 1 ? ` (${c.cantidad})` : ''}`}</Texto>{c.serie || c.nota ? <Texto tipo="nota" color="tinta2">{[c.serie ? `Serie ${c.serie}` : null, c.nota].filter(Boolean).join('. ')}</Texto> : null}</View>
+          <View style={{ flex: 1 }}><Texto tipo="textoFuerte">{`${c.descripcion}${c.cantidad > 1 ? ` (${c.cantidad})` : ''}`}</Texto>{c.serie || c.nota || c.garantias?.length ? <Texto tipo="nota" color="tinta2">{[c.serie ? `Serie ${c.serie}` : null, ...(c.garantias ?? []).map((g) => `Garantía de ${g.concepto.toLowerCase()} hasta el ${fechaCorta(g.vence)}`), c.nota].filter(Boolean).join('. ')}</Texto> : null}</View>
           {alQuitar ? <Tocable aria-label={`Quitar: ${c.descripcion}`} onPress={() => alQuitar(i)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icono n="basura" color="tinta2" /></Tocable> : null}
         </Fila>
       ))}
@@ -90,7 +92,8 @@ export function CambiosEquipo({ cambios, alQuitar, alAgregar }: { cambios: reado
 export function EditorCambio({ abierta, alCerrar, instalados, catalogo, cargando, alGuardar }: { abierta: boolean; alCerrar: () => void; instalados: readonly Api.EquipoInstalado[]; catalogo: readonly Equipo[]; cargando?: boolean; alGuardar: (c: Api.EntradaCambioEquipo) => void }) {
   const t = useTema(), [accion, setAccion] = useState<Api.EntradaCambioEquipo['accion']>('reemplazado'), [sale, setSale] = useState<string | null>(null), [entra, setEntra] = useState<Equipo | null>(null)
   const [tipo, setTipo] = useState<TipoCatalogo>('inverter'), [cantidad, setCantidad] = useState(1), [serie, setSerie] = useState(''), [nota, setNota] = useState('')
-  const listo = (accion === 'agregado' || !!sale) && (accion === 'retirado' || !!entra)
+  const [garantias, setGarantias] = useState<GarantiaEscrita[]>([]), [intento, setIntento] = useState(false)
+  const listo = (accion === 'agregado' || !!sale) && (accion === 'retirado' || !!entra), entraAlgo = accion !== 'retirado' && !!entra
   const elegirSale = (q: Api.EquipoInstalado) => { setSale(q.id); if (q.tipo === 'panel' || q.tipo === 'inversor' || q.tipo === 'bateria') setTipo(({ panel: 'panel', inversor: 'inverter', bateria: 'battery' } as const)[q.tipo]) }
   return (
     <Hoja abierta={abierta} alCerrar={alCerrar} titulo="Cambio de equipo">
@@ -99,9 +102,15 @@ export function EditorCambio({ abierta, alCerrar, instalados, catalogo, cargando
       {accion !== 'retirado' ? <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">Entra</Texto>
         {entra ? <Fila style={{ gap: e[2], minHeight: 52 }}><View style={{ flex: 1 }}><Texto tipo="textoFuerte">{entra.displayName}</Texto><Texto tipo="minima" color="tinta2">{entra.brand}</Texto></View><Boton tono="texto" onPress={() => setEntra(null)}>Cambiar</Boton></Fila>
           : <SelectorCatalogo equipos={catalogo} cargando={cargando} tipo={tipo} alTipo={accion === 'agregado' || !sale ? setTipo : undefined} alElegir={setEntra} alto={240} />}</View> : null}
-      {accion !== 'retirado' && entra ? <><Contador etiqueta="Cantidad" valor={cantidad} alCambiar={setCantidad} /><Entrada etiqueta="Número de serie" opcional value={serie} onChangeText={setSerie} autoCapitalize="characters" maxLength={60} /></> : null}
+      {accion !== 'retirado' && entra ? <><Contador etiqueta="Cantidad" valor={cantidad} alCambiar={setCantidad} /><Entrada etiqueta="Número de serie" opcional value={serie} onChangeText={setSerie} autoCapitalize="characters" maxLength={60} /><EditorGarantias de={entra.displayName} valor={garantias} alCambiar={setGarantias} error={intento} /></> : null}
       <Entrada etiqueta="Por qué" opcional value={nota} onChangeText={setNota} maxLength={500} />
-      <Boton disabled={!listo} onPress={() => { alGuardar({ accion, equipoId: accion === 'agregado' ? null : sale, catalogoId: accion === 'retirado' ? null : entra!.id, cantidad, serie: serie.trim() || null, nota: nota.trim() || null }); alCerrar() }}>Guardar el cambio</Boton>
+      {intento && entraAlgo && garantiaAMedias(garantias) ? <Texto role="alert" tipo="nota" color="critico">Termina la garantía o quítala.</Texto> : null}
+      <Boton disabled={!listo} onPress={() => {
+        if (entraAlgo && garantiaAMedias(garantias)) return setIntento(true)
+        const suyas = entraAlgo ? garantiasDe(garantias) : []
+        alGuardar({ accion, equipoId: accion === 'agregado' ? null : sale, catalogoId: accion === 'retirado' ? null : entra!.id, cantidad, serie: serie.trim() || null, nota: nota.trim() || null, ...(suyas.length ? { garantias: suyas } : {}) })
+        alCerrar()
+      }}>Guardar el cambio</Boton>
     </Hoja>
   )
 }

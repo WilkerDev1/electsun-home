@@ -34,7 +34,7 @@ export function ListaSistemas({ elegido }: { elegido?: string }) {
           const ver = buscados(sistemas, texto, filtro)
           return (
             <View style={{ gap: e[3] }}>
-              <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar cliente o sector" />
+              <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar sistema, cliente o sector" />
               <Filtros etiqueta="Qué sistemas" valor={filtro} alCambiar={setFiltro} opciones={[
                 { valor: 'todos', etiqueta: 'Todos', cuantos: sistemas.length },
                 { valor: 'atencion', etiqueta: 'Con atención', cuantos: atender },

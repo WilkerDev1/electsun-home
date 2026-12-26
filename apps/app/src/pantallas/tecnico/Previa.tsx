@@ -37,7 +37,7 @@ export function Previa({ v, alEmpezar, ocupado, aviso }: { v: Api.Visita; alEmpe
             <Icono n={o.alerta ? ICONO_ASUNTO[o.alerta.asunto] : v.solicitudId ? 'whatsapp' : v.hallazgoId ? 'llave' : 'calendario'} />
             <View style={{ flex: 1, gap: 2 }}>
               <Titulo nivel={2} tipo="subtitulo">{v.motivo ?? nombreVisita(v.tipo)}</Titulo>
-              {o.alerta ? <Texto tipo="nota" color="tinta2">{`${o.alerta.detalle} Empezó ${hace(ahora() - Date.parse(o.alerta.desde))}.`}</Texto> : null}
+              {o.alerta ? <Texto tipo="nota" color="tinta2">{[o.alerta.accion === 'contactar' ? null : o.alerta.detalle, `Empezó ${hace(ahora() - Date.parse(o.alerta.desde))}.`].filter(Boolean).join(' ')}</Texto> : null}
               {o.alerta?.tecnico ? <Texto tipo="nota">{o.alerta.tecnico}</Texto> : null}
               {o.solicitud ? <Texto tipo="nota" color="tinta2">{`${SOLICITUD[o.solicitud.tipo].nombre}${o.solicitud.detalle ? `: «${o.solicitud.detalle}»` : ''}`}</Texto> : null}
               {o.hallazgo ? <Texto tipo="nota" color="tinta2">{o.hallazgo.hallazgo.descripcion}</Texto> : null}

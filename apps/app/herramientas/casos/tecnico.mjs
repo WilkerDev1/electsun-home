@@ -36,5 +36,20 @@ export default (caso, { H }) => {
   todas('ficha-error', `/clientes/${id(101)}?estado=error`, {}, ['1200'], ['movil'])
   todas('escaneo', `/clientes/${id(107)}/escaneo`, { antes: leer })
   todas('alta', '/clientes/nuevo')
+  // Las garantías se escriben a mano: al crear el perfil y al cambiar un equipo en la visita.
+  const borradorAlta = { paso: 2, cliente: { nombre: 'Cliente Ejemplo', correo: '', telefono: '' }, nombre: 'Casa de prueba', tipo: 'hibrido', sector: 'Naco', direccion: '', ubicacion: '18.47, -69.93', instalado: null, escena: 'casa', panel: null, inversor: null, bateria: null, strings: [], contrato: null }
+  todas('alta-garantia', '/clientes/nuevo', { antes: async (p) => {
+    await p.evaluate((b) => localStorage.setItem('electsun.alta', JSON.stringify(b)), borradorAlta); await p.reload(); await p.waitForTimeout(1200)
+    await boton(p, 'Elegir el panel'); await p.waitForTimeout(600)
+    await p.getByRole('radiogroup', { name: 'Paneles' }).getByRole('radio').first().click(); await p.waitForTimeout(400)
+    await boton(p, /^Añadir garantía:/); await p.getByRole('textbox', { name: 'Qué cubre' }).fill('Producto'); await p.getByRole('textbox', { name: 'Vence el' }).fill('14032036')
+    await p.getByRole('textbox', { name: 'Condiciones' }).scrollIntoViewIfNeeded()
+  } }, ['1200'], ['corto', 'tabletaH'])
+  todas('cambio', `/visitas/${id(591)}`, { antes: async (p) => {
+    await p.getByRole('button', { name: /: aquí$/ }).first().click({ timeout: 3000 }).catch(() => {}); await p.getByRole('button', { name: /^Trabajo y fotos/ }).last().click(); await p.waitForTimeout(500)
+    await boton(p, 'Anotar un cambio de equipo'); await p.getByRole('radio', { name: 'Se agregó' }).click(); await p.getByRole('radio', { name: 'Baterías' }).click()
+    await p.getByRole('radiogroup', { name: 'Baterías' }).getByRole('radio').first().click(); await boton(p, /^Añadir garantía:/)
+    await p.getByRole('textbox', { name: 'Qué cubre' }).fill('Producto'); await p.getByRole('textbox', { name: 'Vence el' }).fill('14032036'); await p.getByRole('textbox', { name: 'Condiciones' }).scrollIntoViewIfNeeded()
+  } }, ['1200'], ['corto', 'tabletaH'])
   for (const [n, ruta, o] of [['visitas', '/visitas'], ['previa', `/visitas/${id(590)}`], ['reporte', `/visitas/${id(591)}`, { antes: siguiente(3) }], ['sistemas', '/clientes'], ['ficha', `/clientes/${id(107)}`]]) todas(`letra-200-${n}`, ruta, { letra: 200, ...o }, ['1200'], ['movil'])
 }

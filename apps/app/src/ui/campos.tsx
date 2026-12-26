@@ -20,7 +20,7 @@ export function Entrada({ etiqueta, ayuda, error, opcional, unidad, clave, multi
   const t = useTema(), id = useId(), [ver, setVer] = useState(false)
   return (
     <Marco {...{ etiqueta, ayuda, error, opcional, id }}>
-      <Fila style={{ minHeight: 52, borderRadius: radio.control, backgroundColor: t.hundido, paddingLeft: e[4], paddingRight: clave ? 4 : e[4], boxShadow: error ? `inset 0px 0px 0px 1.5px ${t.critico}` : undefined }}>
+      <Fila {...({ dataSet: { caja: '' } } as object)} style={{ minHeight: 52, borderRadius: radio.control, backgroundColor: t.hundido, paddingLeft: e[4], paddingRight: clave ? 4 : e[4], boxShadow: error ? `inset 0px 0px 0px 1.5px ${t.critico}` : undefined }}>
         <TextInput {...p} multiline={multiline} secureTextEntry={clave && !ver} aria-labelledby={`${id}-e`} {...({ 'aria-describedby': error || ayuda ? `${id}-a` : undefined, 'aria-invalid': !!error } as object)}
           style={[letra('texto'), { flex: 1, minWidth: 0, color: t.tinta, alignSelf: 'stretch', paddingVertical: multiline ? 13 : 0, minHeight: multiline ? 104 : 52, textAlignVertical: multiline ? 'top' : 'center' }, unidad ? { fontVariant: ['tabular-nums'] } : null, { borderRadius: 8 }]} />
         {unidad ? <Texto color="tinta2">{unidad}</Texto> : null}

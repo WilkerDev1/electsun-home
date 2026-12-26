@@ -4,7 +4,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { flujosDe, medidasDe } from '@/escena/flujos'
-import { AUSENTE, haciendo, BATERIA, potencia, porciento, RUIDO_W } from '@/formato'
+import { AUSENTE, haciendo, BATERIA, potencia, porciento, RUIDO_W, sitio } from '@/formato'
 
 export type Parte = 'strings' | 'inversor' | 'bateria' | 'casa' | 'calle' | 'generador'
 export interface Nodo {
@@ -33,7 +33,7 @@ const num = (l: Api.Lectura | null | undefined, k: string) => { const v = l?.val
 const con = (v: number | null, u: string, dec = 0) => (v === null ? `${AUSENTE} ${u}` : `${v.toFixed(dec)} ${u}`)
 const cifra = (w: number | null) => { const c = potencia(w); return c.valor === AUSENTE ? AUSENTE : `${c.valor} ${c.unidad}` }
 
-export function unifilar(s: Pick<Api.Sistema, 'tipo' | 'strings' | 'equipos'>, l: Api.Lectura | null | undefined, alertas: readonly Api.Alerta[]): Unifilar {
+export function unifilar(s: Pick<Api.Sistema, 'tipo' | 'strings' | 'equipos'> & { escena?: Api.Escena }, l: Api.Lectura | null | undefined, alertas: readonly Api.Alerta[]): Unifilar {
   const m = medidasDe(l), f = flujosDe(m, s.tipo)
   const panel = (id: string) => s.equipos.find((q) => q.id === id)
   const mppts = [...new Set(s.strings.map((q) => q.mppt))].sort((a, b) => a - b)
@@ -70,15 +70,18 @@ export function unifilar(s: Pick<Api.Sistema, 'tipo' | 'strings' | 'equipos'>, l
     })
   }
   const casa = haciendo('casa', m.carga)
-  abajo.push({ clave: 'casa', parte: 'casa', titulo: 'Casa', principal: cifra(m.carga), datos: [l?.antigua ? casa.antes : casa.ahora], alerta: null, flujo: f.casa })
+  abajo.push({ clave: 'casa', parte: 'casa', titulo: sitio(s.escena).nombre, principal: cifra(m.carga), datos: [l?.antigua ? casa.antes : casa.ahora], alerta: null, flujo: f.casa })
   if (s.tipo !== 'aislado') {
     const h = haciendo('calle', m.red), v = num(l, 'red.tension'), hz = num(l, 'red.frecuencia')
-    abajo.push({ clave: 'red', parte: 'calle', titulo: 'La calle', principal: cifra(m.red), datos: [l?.antigua ? h.antes : h.ahora, `${con(v, 'V')} · ${con(hz, 'Hz', 1)}`], alerta: alertaDe('calle', alertas), flujo: f.calle })
+    abajo.push({ clave: 'red', parte: 'calle', titulo: 'La calle', principal: cifra(m.red), datos: [l?.antigua ? PASADO[h.antes] ?? h.antes : h.ahora, `${con(v, 'V')} · ${con(hz, 'Hz', 1)}`], alerta: alertaDe('calle', alertas), flujo: f.calle })
   }
   const gen = num(l, 'generador.potencia')
   if (gen !== null) abajo.push({ clave: 'gen', parte: 'generador', titulo: 'Generador', principal: cifra(gen), datos: [con(num(l, 'generador.tension'), 'V')], alerta: null, flujo: -gen })
   return { arriba, inversor, abajo }
 }
+
+/** La lectura vieja se cuenta en tercera persona: quien revisa no es quien compra la luz. */
+const PASADO: Record<string, string> = { comprabas: 'compraba', mandabas: 'mandaba' }
 
 /** Los estados normalizados del inversor, dichos en corto. */
 export const ESTADO: Record<string, string> = {

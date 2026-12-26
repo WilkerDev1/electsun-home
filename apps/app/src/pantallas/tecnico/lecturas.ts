@@ -3,7 +3,7 @@
  * ausente; los códigos del inversor se señalan por su prefijo. Ningún umbral se inventa aquí.
  */
 import { METRICAS, type Api, type Grupo } from '@electsun/contratos'
-import { potencia } from '@/formato'
+import { mayuscula, potencia, sitio } from '@/formato'
 import { ESTADO, type Parte } from './unifilarDatos'
 
 type Seccion = Api.Escaneo['secciones'][number]
@@ -32,7 +32,7 @@ function texto(v: number | string | undefined | null, unidad: string | null, dec
   return `${v.toFixed(decimales)}${unidad ? `${unidad === '%' ? '' : ' '}${unidad}` : ''}`
 }
 
-export function lecturas(s: Pick<Api.Sistema, 'tipo' | 'strings'>, l: Api.Lectura | null | undefined): Bloque[] {
+export function lecturas(s: Pick<Api.Sistema, 'tipo' | 'strings'> & { escena?: Api.Escena }, l: Api.Lectura | null | undefined): Bloque[] {
   const v = l?.valores ?? {}
   const mppts = [...new Set(s.strings.map((q) => q.mppt))].sort((a, b) => a - b)
   const bloques: Bloque[] = ORDEN.map((grupo) => {
@@ -50,7 +50,8 @@ export function lecturas(s: Pick<Api.Sistema, 'tipo' | 'strings'>, l: Api.Lectur
     }
     if (grupo === 'pv') filas.sort((a, b) => (a.clave.split('.').length > 2 ? Number(a.clave.split('.')[1]) : 0) - (b.clave.split('.').length > 2 ? Number(b.clave.split('.')[1]) : 0))
     if (grupo === 'inversor') filas.unshift({ clave: 'inversor.estado', etiqueta: 'Estado', valor: ESTADO[String(v['inversor.estado'])] ?? null, nivel: v['inversor.estado'] === 'falla' ? 'critica' : 'normal' })
-    return { ...TITULO[grupo], filas }
+    // El sitio se llama como su edificio: una fábrica no es «la casa».
+    return { ...TITULO[grupo], ...(grupo === 'carga' ? { titulo: mayuscula(sitio(s.escena).del) } : {}), filas }
   }).filter((b) => b.filas.length)
 
   const codigos: Fila[] = Object.entries(v).flatMap(([k, x]) => {

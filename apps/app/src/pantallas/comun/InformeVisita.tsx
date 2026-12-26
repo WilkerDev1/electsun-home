@@ -31,7 +31,7 @@ const ESTADO_HALLAZGO: Record<Api.Hallazgo['estado'], string | null> = { abierto
 const COTIZACION: Record<Api.Cotizacion['estado'], string> = { borrador: 'En preparación', enviada: 'Espera tu respuesta', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida' }
 
 export function InformeVisita({ id, borrador }: { id: string; borrador?: { resumen: string | null; salud: number | null } }) {
-  const q = useVisita(id), v = q.data && borrador ? { ...q.data, ...borrador } : q.data, router = useRouter(), dia = useDia(), { jornada } = useReloj(), { usuario } = useSesion()
+  const q = useVisita(id), v = q.data ? { ...q.data, ...q.data.propuesta, ...borrador } : undefined, router = useRouter(), dia = useDia(), { jornada } = useReloj(), { usuario } = useSesion()
   const sistema = useSistema(v?.sistemaId), cotizaciones = useCotizaciones(v?.sistemaId, usuario?.rol !== 'tecnico')
   const [ancho, setAncho] = useState(0), ancha = ancho >= 820
   if (q.error && !v) return <ErrorCarga error={q.error} reintentar={() => void q.refetch()} />
@@ -74,7 +74,7 @@ export function InformeVisita({ id, borrador }: { id: string; borrador?: { resum
           </View>
         </Fila>
         {fotos.length ? <Fotos fotos={fotos.map(tituloFoto)} lado={76} /> : null}
-        {c ? <FilaEnlace icono="recibo" titulo={c.cubierto ? 'Cubierto, sin costo' : `Cotización por ${dinero(c.total, c.moneda)}`} detalle={COTIZACION[c.estado]} alPulsar={() => router.push(`/sistema/cotizacion/${c.id}?sistema=${v.sistemaId}` as Href)} /> : null}
+        {c ? <FilaEnlace icono="recibo" titulo={c.cubierto ? 'Cubierto, sin costo' : `Cotización por ${dinero(c.total, c.moneda)}`} detalle={usuario?.rol !== 'cliente' && c.estado === 'enviada' ? 'Espera al cliente' : COTIZACION[c.estado]} alPulsar={() => router.push((usuario?.rol === 'cliente' ? `/sistema/cotizacion/${c.id}?sistema=${v.sistemaId}` : `/clientes/${v.sistemaId}`) as Href)} /> : null}
       </View>
     )
   }

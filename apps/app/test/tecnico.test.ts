@@ -5,7 +5,8 @@ import { crearCola, type Pendiente } from '../src/datos/cola.ts'
 import { fuenteDemo } from '../src/datos/demo/fuenteDemo.ts'
 import { SEMILLAS, uuid } from '../src/datos/demo/semillas.ts'
 import type { Fuente, Peticion } from '../src/datos/fuente.ts'
-import { agendar, aMonto, BORRADOR_VACIO, coordenadas, entradaDe, faltaEnBorrador, paraLlevar, paraRevisar, pideMotivo, rellenables, repartir, visitaDe, type Borrador } from '../src/pantallas/tecnico/logica.ts'
+import { garantiaAMedias, garantiasDe } from '../src/garantias.ts'
+import { agendar, aMonto, BORRADOR_VACIO, coordenadas, delString, entradaDe, faltaEnBorrador, mpptCompartidos, paraLlevar, paraRevisar, pideMotivo, repartir, visitaDe, type Borrador } from '../src/pantallas/tecnico/logica.ts'
 import { lecturas } from '../src/pantallas/tecnico/lecturas.ts'
 import { unifilar } from '../src/pantallas/tecnico/unifilarDatos.ts'
 
@@ -45,18 +46,18 @@ describe('lo que el inversor ya sabe', () => {
   const s = SEMILLAS[0]!.sistema
   const huecos = campos(PLANTILLA, { tipo: s.tipo, string: s.strings.map((q) => ({ id: q.id, nombre: q.nombre })), bateria: [] })
   const lectura = (valores: Api.Lectura['valores'], antigua = false): Api.Lectura => ({ ts: new Date().toISOString(), origen: 'emulado', valores, fallidas: [], antigua })
-  it('rellena corriente y voltaje de cada string desde su MPPT, y nada que no se haya leído', () => {
-    const x = rellenables(huecos, {}, s.strings, lectura({ 'pv.1.corriente': 8.125, 'pv.1.tension': 312.44 }))
-    expect(Object.entries(x).map(([k, v]) => [k.split('#')[0]!.split('.').at(-1), v])).toEqual([['string_corriente', 8.13], ['string_voltaje', 312.4]])
+  const marcas = (strings: typeof s.strings, l: Api.Lectura) => huecos.flatMap((h) => { const v = delString(h, strings, l); return v === null ? [] : [[h.campo.id, v]] })
+  it('marca como leídas la corriente y la tensión de cada string desde su MPPT, y nada que no haya llegado', () => {
+    expect(marcas(s.strings, lectura({ 'pv.potencia': 3000, 'pv.1.corriente': 8.125, 'pv.1.tension': 312.44 }))).toEqual([['string_corriente', 8.13], ['string_voltaje', 312.44]])
   })
-  it('no pisa lo contestado y no usa una lectura vieja', () => {
-    const l = lectura({ 'pv.1.corriente': 8 }), clave = Object.keys(rellenables(huecos, {}, s.strings, l))[0]!
-    expect(rellenables(huecos, { [clave]: null }, s.strings, l)).toEqual({})
-    expect(rellenables(huecos, {}, s.strings, lectura({ 'pv.1.corriente': 8 }, true))).toEqual({})
+  it('de noche un cero no dice nada del string', () => {
+    expect(marcas(s.strings, lectura({ 'pv.potencia': 0, 'pv.1.corriente': 0, 'pv.1.tension': 0 }))).toEqual([])
   })
-  it('con dos strings en un MPPT la lectura no dice cuál es cuál', () => {
+  it('con dos strings en un MPPT se sabe la tensión de cada uno, pero no su corriente', () => {
     const dos = s.strings.map((q) => ({ ...q, mppt: 1 }))
-    expect(rellenables(huecos, {}, dos, lectura({ 'pv.1.corriente': 8 }))).toEqual({})
+    expect(new Set(marcas(dos, lectura({ 'pv.potencia': 3000, 'pv.1.corriente': 8, 'pv.1.tension': 300 })).map(([id]) => id))).toEqual(new Set(['string_voltaje']))
+    expect(mpptCompartidos(dos)).toEqual([{ mppt: 1, nombres: dos.map((q) => q.nombre) }])
+    expect(mpptCompartidos(s.strings)).toEqual([])
   })
 })
 
@@ -112,6 +113,15 @@ describe('el perfil de un cliente nuevo', () => {
     expect(x.equipos.map((q) => q.catalogoId)).toEqual(['p', 'i'])
     expect(x.equipos[1]!.serie).toBeNull()
     expect(x.cliente.correo).toBeNull()
+  })
+})
+
+describe('las garantías escritas a mano', () => {
+  const g = { id: '1', concepto: ' Producto ', vence: '2031-03-14', condiciones: ' ' }, vacia = { id: '2', concepto: '', vence: null, condiciones: '' }
+  it('no son obligatorias, una fila vacía no viaja y una a medias se termina o se quita', () => {
+    expect(garantiasDe([g, vacia])).toEqual([{ concepto: 'Producto', vence: '2031-03-14', condiciones: null }])
+    expect(garantiaAMedias([g, vacia])).toBe(false)
+    expect(garantiaAMedias([{ ...g, vence: null }])).toBe(true)
   })
 })
 
@@ -189,5 +199,30 @@ describe('lo que la API hace sola, la demostración también', () => {
     expect(agenda.filter((v) => v.hallazgoId === uuid(515))).toEqual([expect.objectContaining({ tipo: 'correctiva', estado: 'programada', motivo: si.motivo })])
     expect(agenda.some((v) => v.hallazgoId === uuid(525))).toBe(false)
     expect((await g.pedir('visita', { id: no.visitaId! })).hallazgos.find((h) => h.id === uuid(525))?.estado).toBe('abierto')
+  })
+  it('al empezar escribe lo que el inversor sabe, sin ceros de noche', async () => {
+    const g = await nueva('tecnico')
+    const agenda = await g.pedir('pendientes'), programada = agenda.find((v) => v.estado === 'programada')!
+    const v = await g.pedir('empezarVisita', { id: programada.id })
+    const porString = Object.entries(v.respuestas).filter(([k]) => k.includes('string_'))
+    if (Number(v.lecturaInversor?.valores['pv.potencia']) > 50) expect(porString.every(([, n]) => Number(n) > 0)).toBe(true)
+    else expect(porString).toEqual([])
+  })
+  it('lo enviado lo corrige solo el administrador, y la propuesta lo sigue', async () => {
+    const g = await nueva('administrador'), id = uuid(593)
+    const antes = await g.pedir('visita', { id })
+    expect(antes.propuesta?.salud).toBe(antes.salud)
+    const despues = await g.pedir('responder', { id, entrada: { respuestas: { resumen_cliente: 'Texto corregido.' } } })
+    expect(despues.estado).toBe('pendiente_validacion')
+    expect(despues.propuesta?.resumen).toBe('Texto corregido.')
+    await g.pedir('entrarDemo', { entrada: { rol: 'tecnico' } })
+    await expect(g.pedir('responder', { id, entrada: { respuestas: { resumen_cliente: 'Otro' } } })).rejects.toThrow()
+  })
+  it('las garantías de lo que entra quedan en la ficha al cerrar', async () => {
+    const g = await nueva('administrador'), v = await g.pedir('visita', { id: uuid(591) })
+    const catalogo = await g.pedir('catalogo'), bateria = catalogo.find((x) => x.type === 'battery')!
+    await g.pedir('guardarCambios', { id: v.id, entrada: [{ accion: 'agregado', equipoId: null, catalogoId: bateria.id, cantidad: 1, serie: null, nota: null, garantias: [{ concepto: 'Producto', vence: '2036-01-01', condiciones: null }] }] })
+    await g.pedir('cerrarVisita', { id: v.id, entrada: { resumen: 'Se agregó una batería.', salud: 90, motivo: 'Prueba' } })
+    expect((await g.pedir('sistema', { id: v.sistemaId })).equipos.at(-1)!.garantias).toEqual([{ concepto: 'Producto', vence: '2036-01-01', condiciones: null, estado: 'vigente' }])
   })
 })

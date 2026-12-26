@@ -1,5 +1,5 @@
 /** Validar y cerrar: el informe tal como lo verá el cliente, con el resumen y la salud que se publican. */
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useRef, useState, type ComponentRef } from 'react'
 import { View, type TextInput } from 'react-native'
 import type { Api } from '@electsun/contratos'
 import { ErrorDatos } from '@/datos/fuente'
@@ -16,15 +16,16 @@ import { PorCotizar } from './Visita'
 
 export function Validar({ v }: { v: Api.Visita }) {
   const cerrar = useCerrar(v.id), avisar = useAviso(), enLinea = useEnLinea(), dia = useDia()
-  const escrito = typeof v.respuestas.resumen_cliente === 'string' ? v.respuestas.resumen_cliente : ''
-  const [resumen, setResumen] = useState(escrito), [salud, setSalud] = useState(v.salud === null ? '' : String(Math.round(v.salud))), [motivo, setMotivo] = useState('')
+  // Lo que el servidor publicaría tal cual: lo escrito por el técnico y la salud calculada.
+  const escrito = v.propuesta?.resumen ?? '', calculada = v.propuesta?.salud == null ? null : Math.round(v.propuesta.salud)
+  // Nulo = lo que diga la propuesta: si se corrige la visita, la salud se recalcula y aquí cambia sola.
+  const [suResumen, setResumen] = useState<string | null>(null), [suSalud, setSalud] = useState<string | null>(null), [motivo, setMotivo] = useState('')
+  const resumen = suResumen ?? escrito, salud = suSalud ?? (calculada === null ? '' : String(calculada))
   const [duda, setDuda] = useState(false), [intento, setIntento] = useState(false), [ancho, setAncho] = useState(0), ancha = ancho >= 720
   const cResumen = useRef<ComponentRef<typeof TextInput>>(null), cMotivo = useRef<ComponentRef<typeof TextInput>>(null)
-  const calculada = v.salud === null ? null : Math.round(v.salud)
   const elegida = salud.trim() === '' ? null : Math.min(100, Math.max(0, Math.round(Number(salud.replace(',', '.')))))
   const cambiada = pideMotivo(calculada, elegida === null || Number.isNaN(elegida) ? null : elegida)
   const faltaResumen = !resumen.trim(), faltaMotivo = cambiada && !motivo.trim(), mala = elegida !== null && Number.isNaN(elegida)
-  useEffect(() => { setResumen((x) => x || escrito) }, [escrito])
   const publicar = () => {
     setIntento(true)
     if (faltaResumen) return cResumen.current?.focus()
@@ -38,6 +39,9 @@ export function Validar({ v }: { v: Api.Visita }) {
   })
   const vista = { resumen: resumen.trim() || null, salud: elegida !== null && !Number.isNaN(elegida) ? elegida : null }
 
+  const falta = cambiada && !motivo.trim() ? 'Cambiaste la salud: falta el motivo' : null
+  const publicarBoton = <Boton icono="listo" ocupado={cerrar.isPending} onPress={publicar} style={ancha ? { alignSelf: 'stretch' } : { flex: 1 }}>Publicar al cliente</Boton>
+
   const decidir = (
     <View style={{ gap: e[4] }}>
       <Seccion titulo="Lo que se publica">
@@ -48,10 +52,11 @@ export function Validar({ v }: { v: Api.Visita }) {
             <Fila style={{ gap: e[2], minHeight: 28, flexWrap: 'wrap' }}>
               <Icono n="regla" tamano={17} color="tinta2" />
               <Texto tipo="nota" color="tinta2">{calculada === null ? 'No se pudo calcular con lo medido' : `Calculada con lo medido: ${calculada}`}</Texto>
-              {cambiada && calculada !== null ? <Boton tono="texto" onPress={() => setSalud(String(calculada))} style={{ minHeight: 40 }}>Usar esa</Boton> : null}
+              {cambiada && calculada !== null ? <Boton tono="texto" onPress={() => setSalud(null)} style={{ minHeight: 40 }}>Usar esa</Boton> : null}
             </Fila>
           </View>
           {cambiada ? <Entrada ref={cMotivo} etiqueta="Por qué la cambias" value={motivo} onChangeText={setMotivo} maxLength={500} error={intento && faltaMotivo ? 'Explica el cambio: queda anotado.' : mala ? 'Un número de 0 a 100.' : undefined} /> : null}
+          {ancha ? <View style={{ gap: e[2] }}>{falta ? <Texto tipo="nota" color="tinta2">{falta}</Texto> : null}{publicarBoton}</View> : null}
         </View>
       </Seccion>
       {v.hallazgos.length ? (
@@ -71,10 +76,10 @@ export function Validar({ v }: { v: Api.Visita }) {
   return (
     <>
       <Panel titulo={v.sistema} detalle={`Por validar. ${v.tecnico ? `De ${v.tecnico}, ` : ''}${fechaCorta(dia(v.programada))}`} volver="/visitas" sinBarra tope={1080}
-        pie={<AccionesFijas aviso={cambiada && !motivo.trim() ? 'Cambiaste la salud: falta el motivo' : null}><Boton icono="listo" ocupado={cerrar.isPending} onPress={publicar} style={{ flex: 1 }}>Publicar al cliente</Boton></AccionesFijas>}>
+        pie={ancha ? undefined : <AccionesFijas aviso={falta}>{publicarBoton}</AccionesFijas>}>
         <SinSenal />
         <HiloVisita v={v} />
-        <View onLayout={(ev) => setAncho(ev.nativeEvent.layout.width)} style={{ flexDirection: ancha ? 'row-reverse' : 'column', gap: e[5], alignItems: 'flex-start' }}>
+        <View onLayout={(ev) => setAncho(ev.nativeEvent.layout.width)} style={{ flexDirection: ancha ? 'row-reverse' : 'column', gap: e[5], alignItems: 'flex-start', paddingBottom: ancha ? e[8] : 0 }}>
           <View style={{ width: ancha ? 340 : '100%' }}>{decidir}</View>
           <View style={{ flex: ancha ? 1 : undefined, alignSelf: 'stretch', minWidth: 0 }}>{informe}</View>
         </View>

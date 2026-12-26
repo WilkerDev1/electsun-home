@@ -18,7 +18,7 @@ import {
 } from '@/ui'
 import { Panel, Seccion } from '@/ui/maestro'
 import { Carga, SinSenal } from './comunes'
-import { delString, rellenables } from './logica'
+import { delString, mpptCompartidos } from './logica'
 
 type Activa = ReturnType<typeof useVisitaActiva> & { visita: Api.Visita }
 const REVISAR = 'revisar'
@@ -62,24 +62,10 @@ function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Siste
   const [intento, setIntento] = useState(false)
   const marcadas = useMemo(() => new Set(intento || paso < visto ? faltan.map((f) => f.campo.replace(/:nota$/, '')) : []), [intento, paso, visto, faltan])
 
-  // ── Lo que el inversor ya sabe ──
+  // ── Lo que el inversor ya sabe: lo escribe el servidor al empezar; aquí solo se señala ──
   const lectura = v.lecturaInversor
   const delLectura = (h: Hueco) => delString(h, s.strings, lectura) ?? (h.campo.tipo === 'medicion_inversor' && !(h.campo.repetirPor && contexto.bateria.length > 1) ? delInversor(h.campo, lectura) : null)
   const leido = (h: Hueco) => typeof v.respuestas[h.clave] === 'number' && v.respuestas[h.clave] === delLectura(h)
-  useEffect(() => {
-    if (!lectura || lectura.antigua) return
-    const clave = `electsun.leido.${v.id}`
-    let vivo = true
-    // Una sola vez: si el técnico borra un valor, no vuelve a aparecer solo.
-    void AsyncStorage.getItem(clave).then((ya) => {
-      if (ya || !vivo) return
-      void AsyncStorage.setItem(clave, '1')
-      const x: Record<string, number> = rellenables(huecos, v.respuestas, s.strings, lectura)
-      for (const h of huecos) if (v.respuestas[h.clave] === undefined && x[h.clave] === undefined) { const n = delLectura(h); if (n !== null) x[h.clave] = n }
-      for (const [k, n] of Object.entries(x)) void responder(k, n)
-    }).catch(() => {})
-    return () => { vivo = false }
-  }, [lectura?.ts, v.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Ir a un campo ──
   const destino = useRef<string | null>(null)
@@ -146,7 +132,7 @@ function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Siste
       <View style={{ flex: 1, minWidth: 0 }}>
         <Panel rollo={rollo} titulo={v.sistema} detalle={v.contacto?.nombre ?? v.sector} volver="/visitas" sinBarra tope={660}
           accion={<BotonIcono plano n="panel" etiqueta="Ver el sistema" onPress={() => router.push(`/clientes/${v.sistemaId}` as Href)} />}
-          fijo={ancha ? <Titulo nivel={2} tipo="subtitulo">{titulo}</Titulo> : <Pasos pasos={barra} actual={paso} alIr={() => setIndice(true)} />}
+          fijo={ancha ? <View style={{ paddingTop: e[3] }}><Titulo nivel={2} tipo="subtitulo">{titulo}</Titulo></View> : <Pasos pasos={barra} actual={paso} alIr={() => setIndice(true)} />}
           pie={
             <AccionesFijas arriba={estado}>
               {paso > 0 ? <BotonIcono n="izquierda" etiqueta="Paso anterior" onPress={() => ponerPaso(paso - 1)} style={{ width: 52, height: 50, borderRadius: radio.control, backgroundColor: t.hundido, boxShadow: undefined }} /> : null}
@@ -167,12 +153,18 @@ function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Siste
             <Seccion suelta>
               {actual.ayuda ? <Texto color="tinta2">{actual.ayuda}</Texto> : null}
               {suyos.some((h) => h.campo.tipo === 'medicion_inversor' && !h.campo.repetirPor) ? <Seccion><LecturaTomada lectura={lectura} /></Seccion> : null}
+              {s.monitoreo && suyos.some((h) => h.campo.metrica?.endsWith('.corriente')) ? mpptCompartidos(s.strings).map((c) => (
+                <Fila key={c.mppt} role="note" style={{ gap: e[2], alignItems: 'flex-start' }}>
+                  <Icono n="info" tamano={18} color="tinta2" />
+                  <Texto tipo="nota" style={{ flex: 1 }}>{`${c.nombres.join(' y ')} comparten el MPPT ${c.mppt}: el inversor los mide juntos. Mide cada corriente con la pinza.`}</Texto>
+                </Fila>
+              )) : null}
               <View style={{ backgroundColor: t.superficie, borderRadius: radio.superficie, padding: e[4] }}>
                 <CamposPaso key={actual.id} huecos={suyos} respuestas={v.respuestas} fotos={v.fotos} lectura={lectura} faltan={marcadas} leido={leido}
                   responder={(k, x) => void responder(k, x)} fotografiar={fotografiar} quitarFoto={(id) => void quitarFoto(id)} />
                 {!suyos.some((h) => visible(h, v.respuestas)) ? <Texto color="tinta2">Nada que anotar en este paso.</Texto> : null}
               </View>
-              {actual.id === 'trabajo' ? <Seccion titulo="Cambios de equipo" accion={v.cambios.length ? <Texto tipo="minima" color="tinta2">Pasan a la ficha al publicar</Texto> : null}><CambiosEquipo cambios={v.cambios} alQuitar={(i) => void cambiarEquipos(v.cambios.filter((_, k) => k !== i))} alAgregar={() => setCambio(true)} /></Seccion> : null}
+              {actual.id === 'trabajo' ? <Seccion titulo="Cambios de equipo"><CambiosEquipo cambios={v.cambios} alQuitar={(i) => void cambiarEquipos(v.cambios.filter((_, k) => k !== i))} alAgregar={() => setCambio(true)} /></Seccion> : null}
             </Seccion>
           ) : (
             <Revision v={v} faltan={rechazo ?? faltan} irA={irA} piden={piden} alHallazgo={() => setEditando(true)} alCambio={() => setCambio(true)} alQuitarCambio={(i) => void cambiarEquipos(v.cambios.filter((_, k) => k !== i))} alResumen={() => irA('resumen_cliente')} />
@@ -231,7 +223,7 @@ function Revision({ v, faltan, irA, piden, alHallazgo, alCambio, alQuitarCambio,
         ) : <Texto color="tinta2" style={{ paddingVertical: e[1] }}>Sin hallazgos</Texto>}
         <Boton tono="suave" icono="mas" onPress={alHallazgo} style={{ marginTop: e[2] }}>Anotar un hallazgo</Boton>
       </Seccion>
-      <Seccion titulo="Cambios de equipo" accion={v.cambios.length ? <Texto tipo="minima" color="tinta2">Pasan a la ficha al publicar</Texto> : null}><CambiosEquipo cambios={v.cambios} alQuitar={alQuitarCambio} alAgregar={alCambio} /></Seccion>
+      <Seccion titulo="Cambios de equipo"><CambiosEquipo cambios={v.cambios} alQuitar={alQuitarCambio} alAgregar={alCambio} /></Seccion>
       {antes && despues ? <Seccion titulo="Antes y después" suelta><View style={{ maxWidth: corte === 'movil' ? undefined : 460 }}><AntesDespues antes={tituloFoto(antes)} despues={tituloFoto(despues)} /></View></Seccion> : null}
     </View>
   )

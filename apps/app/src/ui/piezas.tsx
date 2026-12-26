@@ -15,11 +15,11 @@ import { Boton, Cifra, Fila, Icono, Separador, Superficie, Texto, Titulo, Tocabl
 export const useDia = () => { const { lugar } = useReloj(); return (iso: string) => diaLocal(Date.parse(iso), lugar.zonaHoraria) }
 
 /** Renglón que lleva a otra parte. */
-export function FilaEnlace({ icono, titulo, detalle, color = 'tinta2', valor, alPulsar }: { icono: NombreIcono; titulo: string; detalle?: string; color?: ColorTema; valor?: ReactNode; alPulsar?: () => void }) {
+export function FilaEnlace({ icono, titulo, detalle, color = 'tinta2', valor, nota, alPulsar }: { icono: NombreIcono; titulo: string; detalle?: string; color?: ColorTema; valor?: ReactNode; /** Debajo del detalle: lo que a un lado dejaría al nombre sin sitio. */ nota?: ReactNode; alPulsar?: () => void }) {
   const dentro = (
     <>
       <Icono n={icono} color={color === 'tinta2' ? 'tinta' : color} />
-      <View style={{ flex: 1, minWidth: 0 }}><Texto tipo="textoFuerte">{titulo}</Texto>{detalle ? <Texto tipo="nota" color="tinta2" numberOfLines={3}>{detalle}</Texto> : null}</View>
+      <View style={{ flex: 1, minWidth: 0 }}><Texto tipo="textoFuerte">{titulo}</Texto>{detalle ? <Texto tipo="nota" color="tinta2" numberOfLines={3}>{detalle}</Texto> : null}{nota}</View>
       {valor}
       {alPulsar ? <Icono n="derecha" tamano={16} color="tinta2" /> : null}
     </>
@@ -99,7 +99,8 @@ export function AlertaFicha({ alerta: a, ahora, alPedir, tecnico }: { alerta: Ap
       <View style={{ paddingTop: 1 }}><Icono n={fin ? 'listo' : g.icono} color={fin ? 'tinta2' : g.color} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Texto tipo="textoFuerte" color={fin ? 'tinta2' : 'tinta'}>{a.titulo}</Texto>
-        <Texto tipo="nota" color="tinta2">{a.detalle}</Texto>
+        {/* «Escríbenos» le habla al cliente: a quien revisa no se le pide que escriba. */}
+        {tecnico && a.accion === 'contactar' ? null : <Texto tipo="nota" color="tinta2">{a.detalle}</Texto>}
         {cuando ? <Texto tipo="minima" color="tinta2">{cuando}</Texto> : null}
         {tecnico && a.tecnico ? <Texto tipo="minima" color="tinta2">{a.tecnico}</Texto> : null}
         {!fin && a.accion === 'contactar' && alPedir ? <Boton tono="suave" icono="whatsapp" onPress={alPedir} style={{ alignSelf: 'flex-start', marginTop: e[2] }}>Escribir a Electsun</Boton> : null}
@@ -114,7 +115,7 @@ const TIPO_EQUIPO: Record<Api.EquipoInstalado['tipo'], { nombre: string; icono: 
 const GARANTIA: Record<Api.EquipoInstalado['garantias'][number]['estado'], { texto: string; color: ColorTema }> = { vigente: { texto: 'Vigente', color: 'bien' }, por_vencer: { texto: 'Por vencer', color: 'atencion' }, vencida: { texto: 'Vencida', color: 'atencion' } }
 export function FilaEquipo({ equipo: q, alPulsar }: { equipo: Api.EquipoInstalado; alPulsar?: () => void }) {
   const m = TIPO_EQUIPO[q.tipo], peor = q.garantias.find((g) => g.estado === 'vencida') ?? q.garantias.find((g) => g.estado === 'por_vencer')
-  return <FilaEnlace icono={m.icono} titulo={q.cantidad > 1 ? `${q.cantidad} ${m.nombre.toLowerCase()}` : m.nombre} detalle={`${q.marca} ${q.modelo}`} alPulsar={alPulsar} valor={peor ? <Fila style={{ gap: 5 }}><Icono n="aviso" tamano={16} color={GARANTIA[peor.estado].color} /><Texto tipo="minima" color={GARANTIA[peor.estado].color}>{peor.estado === 'vencida' ? 'Garantía vencida' : 'Garantía por vencer'}</Texto></Fila> : undefined} />
+  return <FilaEnlace icono={m.icono} titulo={q.cantidad > 1 ? `${q.cantidad} ${m.nombre.toLowerCase()}` : m.nombre} detalle={`${q.marca} ${q.modelo}`} alPulsar={alPulsar} nota={peor ? <Fila style={{ gap: 5 }}><Icono n="aviso" tamano={16} color={GARANTIA[peor.estado].color} /><Texto tipo="minima" color={GARANTIA[peor.estado].color}>{peor.estado === 'vencida' ? 'Garantía vencida' : 'Garantía por vencer'}</Texto></Fila> : undefined} />
 }
 export const Dato = ({ etiqueta, valor }: { etiqueta: string; valor: string | null }) => (
   <Fila style={{ justifyContent: 'space-between', gap: e[4], paddingVertical: e[2] }}><Texto tipo="nota" color="tinta2">{etiqueta}</Texto><Texto tipo="nota" color={valor === null ? 'tinta2' : 'tinta'} style={{ flexShrink: 1, textAlign: 'right' }}>{valor ?? AUSENTE}</Texto></Fila>

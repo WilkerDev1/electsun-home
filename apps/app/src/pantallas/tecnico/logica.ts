@@ -3,7 +3,9 @@
  * faltantes ni compatibilidad: eso viene del servidor o de @electsun/contratos.
  */
 import type { Api } from '@electsun/contratos'
-import type { Hueco, Respuestas } from '@electsun/contratos/visita'
+import type { Hueco } from '@electsun/contratos/visita'
+import { RUIDO_W } from '../../formato.ts'
+import { garantiaAMedias, garantiasDe, type GarantiaEscrita } from '../../garantias.ts'
 
 // ── Visitas ────────────────────────────────────────────────────────────────
 export interface Agenda {
@@ -39,25 +41,23 @@ export const visitaDe = (visitas: readonly Api.VisitaResumen[], origen: { alerta
   visitas.find((v) => v.estado !== 'cancelada' && ((origen.alertaId && v.alertaId === origen.alertaId) || (origen.solicitudId && v.solicitudId === origen.solicitudId) || (origen.hallazgoId && v.hallazgoId === origen.hallazgoId)))
 
 // ── Lectura del inversor en el formulario ──────────────────────────────────
-const DEL_STRING: Record<string, { metrica: 'corriente' | 'tension'; decimales: number }> = { string_corriente: { metrica: 'corriente', decimales: 2 }, string_voltaje: { metrica: 'tension', decimales: 1 } }
+/** Los MPPT que llevan más de un string: el inversor los mide juntos. */
+export function mpptCompartidos(strings: readonly Api.StringPV[]): { mppt: number; nombres: string[] }[] {
+  return [...new Set(strings.map((q) => q.mppt))].sort((a, b) => a - b).flatMap((mppt) => {
+    const suyos = strings.filter((q) => q.mppt === mppt)
+    return suyos.length > 1 ? [{ mppt, nombres: suyos.map((q) => q.nombre) }] : []
+  })
+}
 /**
- * Qué marca el inversor para una medida por string. Solo si ese MPPT lleva un único string: con dos en paralelo la lectura
- * no dice cuál es cuál. Voc y aislamiento no se leen en marcha.
+ * Lo que el servidor escribe en una medida por string al empezar la visita, para marcarlo como leído. La misma regla que él:
+ * solo con los paneles produciendo (de noche un cero no dice nada) y, con dos strings en un MPPT, la tensión sí y la
+ * corriente no, porque es la de los dos.
  */
 export function delString(h: Hueco, strings: readonly Api.StringPV[], lectura: Api.Lectura | null | undefined): number | null {
-  const que = DEL_STRING[h.campo.id], s = strings.find((x) => x.id === h.clave.split('#')[1])
-  if (!que || !s || !lectura || lectura.antigua || strings.filter((x) => x.mppt === s.mppt).length > 1) return null
-  const v = lectura.valores[`pv.${s.mppt}.${que.metrica}`]
-  return typeof v === 'number' ? Number(v.toFixed(que.decimales)) : null
-}
-/** Lo que se puede rellenar solo: huecos sin contestar con un valor leído. Lo contestado (aunque esté vacío) no se toca. */
-export function rellenables(huecos: readonly Hueco[], r: Respuestas, strings: readonly Api.StringPV[], lectura: Api.Lectura | null | undefined): Record<string, number> {
-  const x: Record<string, number> = {}
-  for (const h of huecos) {
-    const v = delString(h, strings, lectura)
-    if (v !== null && r[h.clave] === undefined) x[h.clave] = v
-  }
-  return x
+  const clave = h.campo.metrica, s = strings.find((x) => x.id === h.clave.split('#')[1])
+  if (!clave?.includes('*') || !s || !lectura || !(Number(lectura.valores['pv.potencia']) > RUIDO_W) || (clave.endsWith('.corriente') && strings.filter((x) => x.mppt === s.mppt).length > 1)) return null
+  const v = lectura.valores[clave.replace('*', String(s.mppt))]
+  return typeof v === 'number' ? Math.round(v * 100) / 100 : null
 }
 
 // ── Perfil de un cliente nuevo ─────────────────────────────────────────────
@@ -72,9 +72,9 @@ export interface Borrador {
   ubicacion: string
   instalado: string | null
   escena: Api.Escena
-  panel: { catalogoId: string; cantidad: number } | null
-  inversor: { catalogoId: string; cantidad: number; serie: string } | null
-  bateria: { catalogoId: string; cantidad: number; serie: string } | null
+  panel: { catalogoId: string; cantidad: number; garantias?: GarantiaEscrita[] } | null
+  inversor: { catalogoId: string; cantidad: number; serie: string; garantias?: GarantiaEscrita[] } | null
+  bateria: { catalogoId: string; cantidad: number; serie: string; garantias?: GarantiaEscrita[] } | null
   strings: { mppt: number; enSerie: number; azimut: number | null; inclinacion: number | null }[]
   /** De mantenimiento; nulo si no tiene. */
   contrato: { nombre: string; vence: string | null; cubreMantenimiento: boolean } | null
@@ -103,9 +103,10 @@ export function faltaEnBorrador(b: Borrador): { paso: number; campo: string; tex
   if (!b.inversor) falta(2, 'inversor', 'El inversor')
   if (!b.panel) falta(2, 'panel', 'Los paneles')
   if (b.contrato && (b.contrato.nombre.trim().length < 2 || !b.contrato.vence)) falta(1, 'contrato', 'El nombre y la fecha del contrato')
+  if ([b.panel, b.inversor, b.tipo === 'inyeccion' ? null : b.bateria].some((x) => garantiaAMedias(x?.garantias))) falta(2, 'garantia', 'Terminar una garantía, o quitarla')
   return f
 }
-const equipoDe = (x: { catalogoId: string; cantidad: number; serie?: string }, instalado: string | null) => ({ catalogoId: x.catalogoId, cantidad: x.cantidad, serie: x.serie?.trim() || null, instalado, garantias: [] })
+const equipoDe = (x: { catalogoId: string; cantidad: number; serie?: string; garantias?: GarantiaEscrita[] }, instalado: string | null) => ({ catalogoId: x.catalogoId, cantidad: x.cantidad, serie: x.serie?.trim() || null, instalado, garantias: garantiasDe(x.garantias) })
 function armar(b: Borrador, cliente: Api.EntradaSistema['cliente'], nombre: string, sector: string, lugar: { latitud: number; longitud: number }): Api.EntradaSistema | null {
   const tipo = b.tipo ?? 'hibrido', bateria = tipo === 'inyeccion' ? null : b.bateria
   const equipos = [b.panel, b.inversor, bateria].flatMap((x) => (x ? [equipoDe(x, b.instalado)] : []))

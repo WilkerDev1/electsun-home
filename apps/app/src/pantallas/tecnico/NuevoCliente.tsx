@@ -13,11 +13,12 @@ import { fechaCorta } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
 import { e, radio, useTema } from '@/tema/Tema'
 import {
-  AccionesFijas, Boton, BotonIcono, CampoSegmentos, Casilla, Confirmar, Contador, Dato, Entrada, EntradaFecha, EsqueletoTarjeta, Fila, Hoja, Icono, Lista, Opciones, Pasos, SelectorCatalogo, SelectorEdificio,
+  AccionesFijas, Boton, BotonIcono, CampoSegmentos, Casilla, Confirmar, Contador, Dato, EditorGarantias, Entrada, EntradaFecha, EsqueletoTarjeta, Fila, Hoja, Icono, Lista, Opciones, Pasos, SelectorCatalogo, SelectorEdificio,
   Superficie, Texto, Titulo, useAviso, type NombreIcono, type TipoCatalogo,
 } from '@/ui'
 import { Panel, Seccion } from '@/ui/maestro'
 import { SinSenal } from './comunes'
+import { garantiasDe, type GarantiaEscrita } from '@/garantias'
 import { BORRADOR_VACIO, coordenadas, entradaDe, faltaEnBorrador, paraRevisar, repartir, type Borrador } from './logica'
 
 const CLAVE = 'electsun.alta'
@@ -80,8 +81,8 @@ export function NuevoCliente() {
       onError: (x) => avisar({ texto: x instanceof ErrorDatos ? x.message : 'No se pudo crear.', tono: 'critico' }),
     })
   }
-  const ponerEquipo = (ranura: Ranura, x: { catalogoId: string; cantidad: number; serie?: string } | null) => {
-    const nuevo: Partial<Borrador> = { [ranura]: x && (ranura === 'panel' ? { catalogoId: x.catalogoId, cantidad: x.cantidad } : { catalogoId: x.catalogoId, cantidad: x.cantidad, serie: x.serie ?? '' }) }
+  const ponerEquipo = (ranura: Ranura, x: { catalogoId: string; cantidad: number; serie?: string; garantias?: GarantiaEscrita[] } | null) => {
+    const nuevo: Partial<Borrador> = { [ranura]: x && { catalogoId: x.catalogoId, cantidad: x.cantidad, garantias: x.garantias, ...(ranura === 'panel' ? {} : { serie: x.serie ?? '' }) } }
     // Si cambian los paneles o el inversor, se vuelven a repartir.
     const panel = ranura === 'panel' ? x : b.panel
     if (ranura === 'panel' || ranura === 'inversor') nuevo.strings = panel ? repartir(panel.cantidad, Number(de(ranura === 'inversor' ? x?.catalogoId : b.inversor?.catalogoId)?.mpptCount) || 2) : []
@@ -146,12 +147,14 @@ export function NuevoCliente() {
                       <Contador etiqueta={r === 'panel' ? 'Cuántos paneles' : 'Cantidad'} valor={puesto.cantidad} alCambiar={(cantidad) => ponerEquipo(r, { ...puesto, cantidad })} />
                       {r === 'panel' && typeof x?.powerW === 'number' ? <Texto tipo="nota" color="tinta2" tabular>{`${((x.powerW * puesto.cantidad) / 1000).toFixed(1)} kWp en total`}</Texto> : null}
                       {r !== 'panel' ? <Entrada etiqueta="Número de serie" opcional value={(puesto as { serie: string }).serie} onChangeText={(serie) => cambiar({ [r]: { ...puesto, serie } } as Partial<Borrador>)} autoCapitalize="characters" autoCorrect={false} maxLength={60} /> : null}
+                      <EditorGarantias de={m.nombre.toLowerCase()} valor={puesto.garantias ?? []} alCambiar={(garantias) => cambiar({ [r]: { ...puesto, garantias } } as Partial<Borrador>)} error={!!falta('garantia')} />
                     </View>
                   ) : <Boton tono="suave" icono={m.icono} onPress={() => setElegir(r)} style={{ marginVertical: e[1] }}>{m.elegir}</Boton>}
                 </Seccion>
               )
             })}
             {falta('panel') || falta('inversor') ? <Texto role="alert" tipo="nota" color="critico">Faltan los paneles y el inversor.</Texto> : null}
+            {falta('garantia') ? <Texto role="alert" tipo="nota" color="critico">Termina la garantía o quítala.</Texto> : null}
             <Avisos avisos={avisos} />
           </View>
         ) : null}
@@ -207,7 +210,7 @@ export function NuevoCliente() {
                 <Dato etiqueta="Instalado" valor={b.instalado ? fechaCorta(b.instalado) : null} />
                 {(['panel', 'inversor', 'bateria'] as const).filter((r) => r !== 'bateria' || b.tipo !== 'inyeccion').map((r) => <Dato key={r} etiqueta={RANURA[r].nombre} valor={b[r] ? `${b[r]!.cantidad} × ${de(b[r]!.catalogoId)?.displayName ?? b[r]!.catalogoId}` : null} />)}
                 <Dato etiqueta="Strings" valor={b.strings.length ? b.strings.map((s) => s.enSerie).join(' + ') + ' paneles' : null} />
-                <Dato etiqueta="Garantías" valor="Sin registrar" />
+                <Dato etiqueta="Garantías" valor={(['panel', 'inversor', 'bateria'] as const).filter((r) => r !== 'bateria' || b.tipo !== 'inyeccion').flatMap((r) => garantiasDe(b[r]?.garantias).map((g) => `${RANURA[r].nombre}: ${g.concepto.toLowerCase()} hasta el ${fechaCorta(g.vence)}`)).join('. ') || 'Sin registrar'} />
               </Lista>
             </Seccion>
             <Avisos avisos={avisos} todoBien={!!revision.data} />

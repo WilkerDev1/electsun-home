@@ -2,6 +2,7 @@ import type { Api } from '@electsun/contratos'
 import { avance, campos, faltantes, PLANTILLA, type Contexto } from '@electsun/contratos/visita'
 import { ErrorDatos, type FotoNueva } from '../fuente'
 import { fotoDemo } from './fotos'
+import { RUIDO_W } from '../../formato.ts'
 import type { Manejo, Mundo } from './fuenteDemo'
 import { contactoDe, SEMILLAS, uuid, type Semilla } from './semillas'
 
@@ -62,14 +63,39 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   /** Lo que se publicaría tal cual: el comentario del técnico y la nota calculada. Solo antes de cerrar, y nunca al cliente. */
   const propuesta = (v: Guardada): Api.Visita['propuesta'] => {
     if (m.usuario()?.rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada') return null
-    const nota = campos(v.plantilla, ctx(sistemaDe(v))).find((h) => h.campo.tipo === 'texto' && h.campo.obligatorio), dicho = nota ? v.respuestas[nota.clave] : null
-    return { resumen: v.resumen ?? (typeof dicho === 'string' && dicho ? dicho : null), salud: v.estado === 'programada' ? null : (v.salud ?? saludDemo(v)) }
+    const dicho = v.respuestas.resumen_cliente
+    return { resumen: (typeof dicho === 'string' && dicho.trim()) || null, salud: v.estado === 'programada' ? null : (v.salud ?? saludDemo(v)) }
+  }
+  /** Como el servidor al empezar: se escribe lo que el inversor sabe de cada hueco, una sola vez. */
+  const rellenarDelInversor = (v: Guardada) => {
+    if (v.lecturaInversor) return
+    const s = sistemaDe(v), l = m.lectura(s)
+    if (!l || l.antigua) return
+    v.lecturaInversor = l
+    const strings = s.sistema.strings, baterias = s.sistema.equipos.filter((q) => q.tipo === 'bateria').length, hayLuz = Number(l.valores['pv.potencia']) > RUIDO_W
+    for (const h of campos(v.plantilla, ctx(s))) {
+      const { metrica, repetirPor, unidad } = h.campo, str = strings.find((q) => h.clave.endsWith(`#${q.id}`))
+      if (!metrica || v.respuestas[h.clave] !== undefined || (repetirPor === 'bateria' && baterias > 1)) continue
+      // De noche un cero no dice nada del string. Y dos en un MPPT dan una sola corriente; la tensión sí es la de cada uno.
+      if (repetirPor === 'string' && (!str || !hayLuz || (metrica.endsWith('.corriente') && strings.filter((q) => q.mppt === str.mppt).length > 1))) continue
+      const x = l.valores[str ? metrica.replace('*', String(str.mppt)) : metrica]
+      if (typeof x === 'number') v.respuestas[h.clave] = unidad === 'kW' ? Math.round(x / 10) / 100 : Math.round(x * 100) / 100
+    }
   }
   // Las que ya vienen empezadas traen su lectura del inversor, como las que se empiezan.
-  const entera = (v: Guardada): Api.Visita => ({ ...v, lecturaInversor: v.estado === 'en_curso' ? (v.lecturaInversor ??= m.lectura(sistemaDe(v))) : v.lecturaInversor, contacto: m.usuario()?.rol === 'cliente' ? null : contactoDe(sistemaDe(v)), propuesta: propuesta(v), avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1 : avance(v.plantilla, ctx(sistemaDe(v)), v.respuestas, v.fotos.map((f) => f.campo)) })
+  const entera = (v: Guardada): Api.Visita => {
+    if (v.estado === 'en_curso') rellenarDelInversor(v)
+    return { ...v, contacto: m.usuario()?.rol === 'cliente' ? null : contactoDe(sistemaDe(v)), propuesta: propuesta(v), avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1 : avance(v.plantilla, ctx(sistemaDe(v)), v.respuestas, v.fotos.map((f) => f.campo))  }
+  }
   const resumida = (v: Guardada): Api.VisitaResumen => { const { plantilla: _p, respuestas: _r, fotos: _f, hallazgos: _h, lecturaInversor: _l, cambios: _c, proxima: _x, propuesta: _y, ...r } = entera(v); return r }
   const una = (id?: string) => visitas.get(id ?? '') ?? no('no_existe', 'No existe.', 404)
   const borrador = (id?: string) => { const v = una(id); return v.estado === 'en_curso' ? v : no('no_en_curso', 'Esta visita no está en curso.') }
+  /** Como el servidor: lo cerrado no cambia, y lo enviado solo lo corrige el administrador. */
+  const editable = (id?: string) => {
+    const v = una(id)
+    if (v.estado === 'cerrada' || v.estado === 'cancelada') return no('bloqueada', 'La visita ya está cerrada y no admite cambios.')
+    return v.estado === 'pendiente_validacion' && m.usuario()?.rol !== 'administrador' ? no('enviada', 'Ya se envió: espera la validación.') : v
+  }
   const recientes = (a: { programada: string }, b: { programada: string }) => b.programada.localeCompare(a.programada)
 
   const precio = (lineas: Api.Cotizacion['lineas'], cubierto: boolean) => { const subtotal = lineas.reduce((a, l) => a + l.cantidad * l.precio, 0), impuesto = cubierto ? 0 : Math.round(subtotal * ITBIS); return { moneda: 'DOP' as const, lineas, subtotal, impuesto, total: cubierto ? 0 : subtotal + impuesto } }
@@ -98,15 +124,21 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   ]
   const catalogo = async () => (await import('@electsun/catalogo')).CATALOGO
 
-  const equipoDe = (c: Awaited<ReturnType<typeof catalogo>>[number] | undefined, q: Pick<Api.EquipoInstalado, 'catalogoId' | 'cantidad' | 'serie' | 'instalado'>): Api.EquipoInstalado =>
-    ({ id: nuevo(), ...q, tipo: c?.type === 'panel' ? 'panel' : c?.type === 'battery' ? 'bateria' : 'inversor', marca: c?.brand ?? '', modelo: c?.modelSeries ?? q.catalogoId ?? '', garantias: [], ficha: [], notas: null })
+  type GarantiasEscritas = readonly { concepto: string; vence: string; condiciones?: string | null }[] | undefined
+  /** El estado de cada garantía lo calcula el servidor; aquí, igual. */
+  const conEstado = (l: GarantiasEscritas): Api.EquipoInstalado['garantias'] => {
+    const hoy = dia(m.ahora()), pronto = dia(m.ahora() + 90 * DIA)
+    return (l ?? []).map((g) => ({ concepto: g.concepto, vence: g.vence, condiciones: g.condiciones ?? null, estado: g.vence < hoy ? 'vencida' : g.vence <= pronto ? 'por_vencer' : 'vigente' }))
+  }
+  const equipoDe = (c: Awaited<ReturnType<typeof catalogo>>[number] | undefined, q: Pick<Api.EquipoInstalado, 'catalogoId' | 'cantidad' | 'serie' | 'instalado'>, garantias?: GarantiasEscritas): Api.EquipoInstalado =>
+    ({ id: nuevo(), ...q, tipo: c?.type === 'panel' ? 'panel' : c?.type === 'battery' ? 'bateria' : 'inversor', marca: c?.brand ?? '', modelo: c?.modelSeries ?? q.catalogoId ?? '', garantias: conEstado(garantias), ficha: [], notas: null })
   /** Como el servidor: lo cambiado pasa a la ficha al cerrar la visita, no antes. */
   const aplicarCambios = async (v: Guardada) => {
     const s = sistemaDe(v), sis = s.sistema, cat = await catalogo()
     let salio = false
     for (const c of v.cambios) {
       const sale = sis.equipos.find((q) => q.id === c.equipoId)
-      const entra = c.catalogoId ? equipoDe(cat.find((q) => q.id === c.catalogoId), { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: dia(m.ahora(s)) }) : null
+      const entra = c.catalogoId ? equipoDe(cat.find((q) => q.id === c.catalogoId), { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: dia(m.ahora(s)) }, c.garantias) : null
       if (!sale) { if (entra) sis.equipos = [...sis.equipos, entra]; continue }
       salio = true
       const queda = sale.cantidad - c.cantidad
@@ -120,9 +152,7 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
     crearSistema: async (p) => {
       const e = p.entrada!, cat = await catalogo(), id = nuevo()
       // Las garantías que trae el papel del equipo, con la misma regla de aviso que el servidor (90 días).
-      const hoy = dia(m.ahora()), pronto = dia(m.ahora() + 90 * DIA)
-      const equipos: Api.EquipoInstalado[] = e.equipos.map((q) => ({ ...equipoDe(cat.find((x) => x.id === q.catalogoId), { catalogoId: q.catalogoId, cantidad: q.cantidad, serie: q.serie ?? null, instalado: q.instalado ?? null }),
-        garantias: (q.garantias ?? []).map((g) => ({ concepto: g.concepto, vence: g.vence, condiciones: g.condiciones ?? null, estado: g.vence < hoy ? ('vencida' as const) : g.vence <= pronto ? ('por_vencer' as const) : ('vigente' as const) })) }))
+      const equipos: Api.EquipoInstalado[] = e.equipos.map((q) => equipoDe(cat.find((x) => x.id === q.catalogoId), { catalogoId: q.catalogoId, cantidad: q.cantidad, serie: q.serie ?? null, instalado: q.instalado ?? null }, q.garantias))
       const de = (t: string) => e.equipos.map((q) => ({ q, c: cat.find((x) => x.id === q.catalogoId && x.type === t) })).filter((x) => x.c), kwp = Math.round(de('panel').reduce((a, x) => a + (x.c!.powerW ?? 0) * x.q.cantidad, 0) / 100) / 10, kwh = de('battery').reduce((a, x) => a + (x.c!.capacityKWh ?? 0) * x.q.cantidad, 0), kw = de('inverter')[0]?.c?.powerKW ?? 5
       const s: Semilla = { cliente: e.cliente.nombre, direccion: e.direccion, suyo: false, salud: 100, planta: { tipo: e.tipo, kwp, inversorKw: kw, bateriaKwh: kwh, base: 350, aires: 900, semilla: cuenta % 97 }, sistema: { id, nombre: e.nombre, tipo: e.tipo, escena: e.escena ?? 'casa', sector: e.sector, potenciaKwp: kwp || null, cliente: null, zonaHoraria: 'America/Santo_Domingo', latitud: e.latitud, longitud: e.longitud, almacenamientoKwh: kwh || null, potenciaInversorKw: kw, equipos, strings: (e.strings ?? []).map((q) => ({ id: nuevo(), mppt: q.mppt, nombre: q.nombre, panelId: equipos.find((x) => x.catalogoId === q.panelCatalogoId)?.id ?? equipos[0]!.id, enSerie: q.enSerie, azimut: q.azimut ?? null, inclinacion: q.inclinacion ?? null })), contrato: e.contrato ?? null, tarifaKwh: 11.5, instalado: e.instalado ?? null } }
       m.nuevas.unshift(s)
@@ -140,12 +170,18 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
     },
     visita: (p) => entera(una(p.id)),
     pendientes: () => [...visitas.values()].filter((v) => v.estado !== 'cerrada' && v.estado !== 'cancelada').sort((a, b) => -recientes(a, b)).map(resumida),
-    empezarVisita: (p) => { const v = una(p.id); if (v.estado === 'programada') v.estado = 'en_curso'; v.lecturaInversor ??= m.lectura(sistemaDe(v)); return entera(v) },
-    responder: (p) => { const v = borrador(p.id); Object.assign(v.respuestas, p.entrada!.respuestas); return entera(v) },
+    empezarVisita: (p) => { const v = editable(p.id); if (v.estado === 'programada') v.estado = 'en_curso'; rellenarDelInversor(v); return entera(v) },
+    responder: (p) => {
+      const v = editable(p.id); Object.assign(v.respuestas, p.entrada!.respuestas)
+      if (v.estado === 'programada') v.estado = 'en_curso'
+      // Si el administrador corrige algo ya enviado, la salud calculada lo sigue.
+      if (v.estado === 'pendiente_validacion') v.salud = saludDemo(v)
+      return entera(v)
+    },
     subirFoto: () => no('multipart', 'Esta ruta no va en JSON.', 400),
     borrarFoto: (p) => { for (const v of visitas.values()) { const i = v.fotos.findIndex((f) => f.id === p.id); if (i >= 0) v.fotos.splice(i, 1) } return null },
     anotarHallazgo: (p) => {
-      const v = borrador(p.id), { clienteId, ...e } = p.entrada!, ya = clienteId ? enviados.get(clienteId) : undefined
+      const v = editable(p.id), { clienteId, ...e } = p.entrada!, ya = clienteId ? enviados.get(clienteId) : undefined
       if (ya) return ya as Api.Hallazgo
       const h: Api.Hallazgo = { id: nuevo(), ...e, estado: 'abierto', fotos: [] }
       v.hallazgos.push(h); if (clienteId) enviados.set(clienteId, h)
@@ -158,8 +194,8 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
       return entera(v)
     },
     guardarCambios: async (p) => {
-      const v = borrador(p.id), eq = sistemaDe(v).sistema.equipos, cat = await catalogo()
-      v.cambios = p.entrada!.map((c) => { const sale = eq.find((q) => q.id === c.equipoId), entra = cat.find((q) => q.id === c.catalogoId)?.displayName; const nombre = sale ? `${sale.marca} ${sale.modelo}` : ''; return { accion: c.accion, equipoId: c.equipoId, catalogoId: c.catalogoId, cantidad: c.cantidad ?? 1, serie: c.serie ?? null, nota: c.nota ?? null, descripcion: c.accion === 'agregado' ? `Entra ${entra}` : c.accion === 'retirado' ? `Sale ${nombre}` : `Sale ${nombre}, entra ${entra}` } })
+      const v = editable(p.id), eq = sistemaDe(v).sistema.equipos, cat = await catalogo()
+      v.cambios = p.entrada!.map((c) => { const sale = eq.find((q) => q.id === c.equipoId), entra = cat.find((q) => q.id === c.catalogoId)?.displayName; const nombre = sale ? `${sale.marca} ${sale.modelo}` : ''; return { accion: c.accion, equipoId: c.equipoId, catalogoId: c.catalogoId, cantidad: c.cantidad ?? 1, serie: c.serie ?? null, nota: c.nota ?? null, ...(c.garantias ? { garantias: c.garantias.map((g) => ({ ...g, condiciones: g.condiciones ?? null })) } : {}), descripcion: c.accion === 'agregado' ? `Entra ${entra}` : c.accion === 'retirado' ? `Sale ${nombre}` : `Sale ${nombre}, entra ${entra}` } })
       return entera(v)
     },
     cerrarVisita: async (p) => {

@@ -45,11 +45,13 @@ html,body,#root{height:100%}
 body{margin:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 *:focus{outline:none}
 *:focus-visible{outline:2.5px solid var(--foco)!important;outline-offset:3px}
+[data-caja]:has(input:focus-visible,textarea:focus-visible){outline:2.5px solid var(--foco);outline-offset:2px}
+[data-caja] :is(input,textarea):focus-visible{outline:none!important}
 input,textarea{caret-color:var(--tinta)}
 input::placeholder,textarea::placeholder{color:var(--tinta2);opacity:1}
 ::selection{background:rgba(247,162,48,.35)}
 @media (prefers-reduced-motion:reduce){:root{transition:none}}
-@media (forced-colors:active){*:focus-visible{outline-color:CanvasText!important}}`
+@media (forced-colors:active){*:focus-visible,[data-caja]:has(input:focus-visible,textarea:focus-visible){outline-color:CanvasText!important}}`
 }
 if (web && typeof document !== 'undefined' && !document.getElementById('tema')) {
   const s = document.createElement('style')

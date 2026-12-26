@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import type { Api, Entrada } from '@electsun/contratos'
 import { useVisitasEnteras } from './cliente'
+import { almacen } from './almacen'
 import { fuente, useSesion } from './consultas'
 import { ErrorDatos } from './fuente'
 import { guardarCopiaVisita } from './visita'
@@ -94,7 +95,8 @@ export function useEmpezar(id: string) {
 }
 export function useEnviar(id: string) {
   const qc = useQueryClient()
-  return useMutation({ networkMode: 'always', mutationFn: () => fuente.pedir('enviarVisita', { id }), onSuccess: (v) => ponerVisita(qc, v) })
+  // Ya está en el servidor: las copias de sus fotos dejan de hacer falta.
+  return useMutation({ networkMode: 'always', mutationFn: () => fuente.pedir('enviarVisita', { id }), onSuccess: (v) => { ponerVisita(qc, v); v.fotos.forEach((f) => void almacen.borrar(f.id)) } })
 }
 export function useCerrar(id: string) {
   const qc = useQueryClient()

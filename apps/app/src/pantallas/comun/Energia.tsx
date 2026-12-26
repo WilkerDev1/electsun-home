@@ -232,7 +232,7 @@ function LecturaHora({ minuto, punto, tipo, nombre, campo }: { minuto: number; p
 const vozPunto = (minuto: number, p: Api.Punto | null, nombre: string, campo: boolean, tipo?: Api.TipoSistema) => {
   if (!p) return `${horaDe(minuto)}: sin datos`
   const [pv, carga] = potencias([p.pv, p.carga]) as [CifraT, CifraT]
-  return `${horaDe(minuto)}.${!campo && p.situacion?.frase ? ` ${p.situacion.frase}.` : ''} Paneles ${enTexto(pv)}, ${nombre.toLowerCase()} ${enTexto(carga)}${tipo === 'inyeccion' ? '' : `, batería ${enTexto(porciento(p.soc))}`}`
+  return `${horaDe(minuto)}.${p.situacion?.frase ? ` ${campo ? p.situacion.fraseCampo : p.situacion.frase}.` : ''} Paneles ${enTexto(pv)}, ${nombre.toLowerCase()} ${enTexto(carga)}${tipo === 'inyeccion' ? '' : `, batería ${enTexto(porciento(p.soc))}`}`
 }
 
 function LecturaColumna({ c, alAbrir, abrir }: { c: Columna & { nombre: string }; alAbrir?: () => void; abrir: string }) {

@@ -16,9 +16,10 @@ import { useReloj } from '@/reloj/Reloj'
 import { diaLocal } from '@/reloj/sol'
 import { e, radio, useTema } from '@/tema/Tema'
 import {
-  AlertaFicha, AvisoDemo, AvisoVieja, Boton, Contacto, Entrada, ErrorCarga, EsqueletoTarjeta, Etiqueta, EvolucionSalud, FichaEquipo, Fila, FilaEnlace, FilaEquipo, Hoja, Icono, LineaVisitas,
+  AlertaFicha, AvisoDemo, AvisoVieja, Boton, BotonIcono, Contacto, Entrada, ErrorCarga, EsqueletoTarjeta, Etiqueta, EvolucionSalud, FichaEquipo, Fila, FilaEnlace, FilaEquipo, Hoja, Icono, LineaVisitas,
   Lista, METODO, nombreVisita, Seguimiento, SOLICITUD, Superficie, TablaLecturas, TarjetaCotizacion, TarjetaSalud, Texto, Titulo, Tocable, useAviso, Vacio,
 } from '@/ui'
+import { LETRA_GRANDE, useCorte } from '@/ui/base'
 import { Panel, Seccion } from '@/ui/maestro'
 import { Unifilar } from '@/ui/unifilar'
 import { SinSenal } from './comunes'
@@ -50,14 +51,16 @@ function Dentro({ s }: { s: Api.Sistema }) {
   const router = useRouter(), t = useTema(), { usuario } = useSesion(), admin = usuario?.rol === 'administrador', { jornada, ahora: reloj, ponerLugar } = useReloj(), enLinea = useEnLinea(), ahora = reloj()
   const vivo = useAhora(s.monitoreo ? s.id : undefined), l = vivo.data, alertas = useAlertas(s.id), visitas = useVisitas(s.id), solicitudes = useSolicitudes(s.id), salud = useSalud(s.id)
   const hallazgos = useHallazgosDe(visitas.data), cotizaciones = useCotizaciones(s.id, admin)
-  const [ancho, setAncho] = useState(0), ancha = ancho >= 720
+  const [ancho, setAncho] = useState(0), ancha = ancho >= 720, pantalla = useCorte()
+  // En un teléfono estrecho el botón con palabra parte el nombre del sistema en dos.
+  const soloIcono = pantalla.ancho < 400 && pantalla.escala < LETRA_GRANDE
   const [nueva, setNueva] = useState<Origen | null>(null), [parte, setParte] = useState<Parte | null>(null), [equipo, setEquipo] = useState<Api.EquipoInstalado | null>(null)
   const [cotizacion, setCotizacion] = useState<Api.Cotizacion | null>(null), [averia, setAveria] = useState(false), [viejas, setViejas] = useState(false), [todas, setTodas] = useState(false)
   useEffect(() => { ponerLugar({ latitud: s.latitud, longitud: s.longitud, zonaHoraria: s.zonaHoraria }) }, [s.latitud, s.longitud, s.zonaHoraria, ponerLugar])
 
   const activas = (alertas.data ?? []).filter((a) => !a.hasta).sort((a, b) => ({ critica: 0, aviso: 1, info: 2 })[a.gravedad] - ({ critica: 0, aviso: 1, info: 2 })[b.gravedad])
   const pasadas = (alertas.data ?? []).filter((a) => a.hasta)
-  const lista = visitas.data ?? [], contacto = lista.find((v) => v.contacto)?.contacto
+  const lista = visitas.data ?? [], contacto = s.contacto
   const pedidos = (solicitudes.data ?? []).filter((x) => x.estado !== 'cerrada')
   const porAtender = hallazgos.datos.filter((x) => x.hallazgo.estado === 'abierto' || x.hallazgo.estado === 'en_cotizacion')
   const bloques = lecturas(s, l), codigos = bloques.find((b) => b.parte === 'codigos')
@@ -76,8 +79,8 @@ function Dentro({ s }: { s: Api.Sistema }) {
         <Etiqueta>{`${TIPO[s.tipo]}${s.potenciaKwp ? `, ${s.potenciaKwp} kWp` : ''}${s.almacenamientoKwh && s.tipo !== 'inyeccion' ? `, ${s.almacenamientoKwh} kWh` : ''}`}</Etiqueta>
         {s.averiado ? <Etiqueta tono="critico" icono="critica">Averiado</Etiqueta> : null}
       </Fila>
-      {s.averiado?.motivo || s.monitoreo ? <Titulo nivel={2} tipo="titulo">{s.averiado?.motivo || s.situacion.frase}</Titulo> : null}
-      {s.averiado ? <Texto tipo="nota" color="tinta2">{`Marcado ${hace(ahora - Date.parse(s.averiado.desde))}. ${s.situacion.frase}`}</Texto> : null}
+      {s.averiado?.motivo || s.monitoreo ? <Titulo nivel={2} tipo="titulo">{s.averiado?.motivo || s.situacion.fraseCampo}</Titulo> : null}
+      {s.averiado ? <Texto tipo="nota" color="tinta2">{`Marcado ${hace(ahora - Date.parse(s.averiado.desde))}. ${s.situacion.fraseCampo}`}</Texto> : null}
       <View style={{ alignSelf: 'flex-start' }}><AvisoDemo origen={s.monitoreo?.origen} corto /></View>
       {l?.antigua ? <AvisoVieja desde={hace(ahora - Date.parse(l.ts))} /> : null}
     </View>
@@ -190,8 +193,9 @@ function Dentro({ s }: { s: Api.Sistema }) {
 
   return (
     <>
-      <Panel titulo={s.cliente ?? s.nombre} detalle={s.cliente ? (s.nombre.includes(s.sector) ? s.nombre : `${s.nombre}, ${s.sector}`) : s.sector} volver="/clientes" tope={1120}
-        accion={<Boton tono="suave" icono="calendario" aria-label="Programar una visita" onPress={() => setNueva({ tipo: 'preventiva' })} style={{ minHeight: 44 }}>Visita</Boton>}>
+      <Panel titulo={s.nombre} detalle={[s.cliente, s.nombre.includes(s.sector) ? null : s.sector].filter(Boolean).join(', ') || s.sector} volver="/clientes" tope={1120}
+        accion={soloIcono ? <BotonIcono n="calendario" etiqueta="Programar una visita" onPress={() => setNueva({ tipo: 'preventiva' })} />
+          : <Boton tono="suave" icono="calendario" aria-label="Programar una visita" onPress={() => setNueva({ tipo: 'preventiva' })} style={{ minHeight: 44 }}>Visita</Boton>}>
         <SinSenal />
         {estado}
         <View onLayout={(ev) => setAncho(Math.round(ev.nativeEvent.layout.width))} style={{ flexDirection: ancha ? 'row' : 'column', gap: e[5], alignItems: 'flex-start' }}>
@@ -200,7 +204,7 @@ function Dentro({ s }: { s: Api.Sistema }) {
               {columna(<>{conexion}{energia}{comoEsta}</>, 1.35)}
               {columna(<>{contactar}{avisos}{atender}{precios}{historial}{instalado}{monitoreo}{simulacion}</>, 1)}
             </>
-          ) : columna(<>{contactar}{avisos}{conexion}{atender}{precios}{historial}{instalado}{comoEsta}{energia}{monitoreo}{simulacion}</>, undefined)}
+          ) : columna(<>{contactar}{activas.length ? avisos : null}{conexion}{activas.length ? null : avisos}{atender}{precios}{historial}{instalado}{comoEsta}{energia}{monitoreo}{simulacion}</>, undefined)}
         </View>
       </Panel>
 
