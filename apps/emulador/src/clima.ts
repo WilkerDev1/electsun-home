@@ -25,8 +25,8 @@ function delDia(semilla: number, dia: number): number {
   return diaDeLluvia(semilla, dia) ? 0.5 + 0.42 * r : 0.03 + 0.42 * r ** 1.5
 }
 
-/** `forzadas`: nubosidad pedida a mano; nulo deja la natural. */
-export function clima(semilla: number, t: number, forzadas: number | null = null): Clima {
+/** `forzadas`: nubosidad pedida a mano; nulo deja la natural. `bordes`: nubes de borde deshilachado, que en 3 s quitan 500 W, como las medidas el 26-dic-2026. */
+export function clima(semilla: number, t: number, forzadas: number | null = null, bordes = false): Clima {
   const dia = diaLocal(t)
   const hora = horaLocal(t)
   const mes = mesDecimal(t)
@@ -38,7 +38,7 @@ export function clima(semilla: number, t: number, forzadas: number | null = null
     nubes = acotar(media + tarde + 0.14 * ruido(semilla, 102, t, 9000), 0, 1)
   }
   // El sol se ve cuando el ruido supera la nubosidad; cada nube tapa entre medio minuto y varios minutos.
-  const n = 0.6 * ruido(semilla, 103, t, 1300) + 0.5 * ruido(semilla, 104, t, 420) + 0.28 * ruido(semilla, 105, t, 130)
+  const n = 0.6 * ruido(semilla, 103, t, 1300) + 0.5 * ruido(semilla, 104, t, 420) + 0.28 * ruido(semilla, 105, t, 130) + (bordes ? 0.05 * ruido(semilla, 112, t, 11) : 0)
   const u = 1 / (1 + Math.exp(-n / 0.255))
   const visible = nubes <= 0.01 ? 1 : nubes >= 0.99 ? 0 : suave((u - nubes) / 0.2 + 0.5)
   // Unas nubes son un velo y otras tapan del todo.

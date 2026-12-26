@@ -2,14 +2,18 @@ import { energia, horaEn, porciento } from '@/formato'
 import type { Cinta } from '../bus/cinta'
 import type { Detalle, Entrada, Vista } from '../datos'
 import { capasMedidor, estadoDe, huecosDe, Marca, modulosDe, piezaDe, Rosa, vistaDe, type Manifiesto } from '../equipos/Equipo'
-import { dichoLink, luzBateria, luzInversor, luzLink } from '../equipos/estado'
-import { Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
+import { Avisos } from '../equipos/Avisos'
+import { BateriaPorDentro } from '../equipos/BateriaPorDentro'
+import { diceDe, dichoLink, luzBateria, luzDe, luzLink } from '../equipos/estado'
+import { calidad, Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
 import { estadoInversor } from '../estado'
-import { bateriaAhora, DENTRO, di, FALLAS, haceTanto, PERDIDAS, rumbo, sinDestino, vatios } from '../palabras'
+import { bateriaAhora, DENTRO, di, FALLAS, haceTanto, MODOS, ORDEN_ACHAQUES, PERDIDAS, rumbo, sinDestino, vatios } from '../palabras'
 import { corrientesDe, perdidasDe } from '../sala/corrientes'
 import { Mezclado, type Pieza } from '../sala/Sala'
+import { LosaBateria } from './Mandos'
 import { Barra, Boton, Cascada, Dato, Grupo, Hoja, Losa, Simulada } from '../ui/piezas'
+import { Signo } from '../ui/Signo'
 
 type Falla = Detalle['fallas'][number]
 interface Props { pieza: Pieza; d: Detalle; m: Manifiesto | null; cinta: Cinta; mandar: (e: Entrada) => void; preguntar: (si: boolean) => void; alCable: () => void; alCerrar: () => void }
@@ -25,11 +29,13 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
     return (
       <Hoja titulo={<>{q.inversor.marca}<small>{q.inversor.nombre}</small></>} alCerrar={alCerrar}>
         <div className="cuerpo">
-          <Retrato m={m} pieza={piezaDe(m, q.inversor)} capas={[i.estado !== null && 'pantalla', luzInversor(d)]} llamadas={[
+          <Retrato m={m} pieza={piezaDe(m, q.inversor)} capas={[i.estado !== null && 'pantalla', luzDe(m, piezaDe(m, q.inversor), diceDe(d))]} llamadas={[
             { ancla: 'luz', lado: 'izq', nombre: 'Estado', valor: estadoInversor(d).nombre }, { ancla: 'paneles', lado: 'izq', nombre: 'Paneles', valor: v(pv), vivo: pv > 50 },
             ...(d.bateria ? [{ ancla: 'bateria', lado: 'izq', nombre: 'Batería', valor: v(d.bateria.potencia), vivo: Math.abs(d.bateria.potencia) > 50 } as Llamada] : []),
             { ancla: 'disipador', si_no: [0.93, 0.2], lado: 'der', nombre: 'Radiador', valor: `${i.disipador.toFixed(0)} °C` }, { ancla: 'casa', lado: 'der', nombre: 'Casa', valor: v(d.casa.recibe), vivo: d.casa.recibe > 50 }, { ancla: 'calle', lado: 'der', nombre: 'Calle', valor: d.red.presente ? v(d.red.potencia) : 'Sin luz', vivo: Math.abs(d.red.potencia) > 50 },
           ]} />
+          <Avisos lista={d.codigos} />
+          {d.modo ? <div className="ajuste apilado"><span>Modo de trabajo</span><Grupo nombre="Modo de trabajo" opciones={(Object.keys(MODOS) as (keyof typeof MODOS)[]).map((valor) => ({ valor, texto: MODOS[valor] }))} valor={d.modo.puesto} alElegir={(modo) => mandar({ modo })} clase="bajo" /></div> : null}
           {entra > 5 ? <Cascada de={{ nombre: 'Entra', w: entra, texto: v(entra) }} pasos={pasos} a={{ nombre: 'Sale', w: Math.max(0, entra - pierde), texto: v(Math.max(0, entra - pierde)) }} /> : null}
           <dl className="datos">
             {i.comprobando !== null ? <Dato nombre="Espera a la red">{i.comprobando} s</Dato> : null}
@@ -50,11 +56,13 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
             { ancla: 'pantalla', si_no: [0.3, 0.2], lado: 'izq', nombre: 'Carga', valor: di(porciento(b.soc)) }, { ancla: 'celdas', si_no: modulo ? [(modulo[0][0] + modulo[2][0]) / 2, (modulo[0][1] + modulo[2][1]) / 2] : [0.35, 0.6], lado: 'izq', nombre: baja === alta ? 'Celdas' : 'Celdas, V', valor: baja === alta ? `${baja} V` : `${baja}–${alta}` },
             { ancla: 'comunicacion', lado: 'der', nombre: 'Habla', valor: b.comunica ? 'Sí' : 'No' }, { ancla: 'inversor', lado: 'der', nombre: `${b.tension.toFixed(1)} V`, valor: `${Math.abs(b.corriente).toFixed(0)} A`, vivo: Math.abs(b.potencia) > 50 },
           ]} />
-          <dl className="datos">
-            <Dato nombre="Ahora">{bateriaAhora(d)}</Dato><Dato nombre="Guardado">{di(energia(b.guardado))} de {di(energia(b.capacidad))}</Dato><Dato nombre="Para apagones">{b.reserva}%</Dato><Dato nombre="Admite">{di(vatios(b.limiteCarga))}</Dato>
-            <Dato nombre="Temperatura">{b.temperatura.toFixed(0)} °C</Dato><Dato nombre="Salud">{b.soh.toFixed(0)}%</Dato><Dato nombre="Ciclos">{b.ciclos.toFixed(0)}</Dato>
-          </dl>
-          <div className="losas">{falla('bms_sin_comunicacion')}</div>
+          <BateriaPorDentro b={{
+            guardado: { n: b.guardado }, capacidad: { n: b.capacidad }, piso: (b.capacidad * b.minimo) / 100, gasta: { n: d.casa.recibe }, tension: { n: b.tension }, corte: { n: b.tensionCorte }, tope: { n: b.tensionTope }, celdaMax: { n: b.celdaMax }, celdaMin: { n: b.celdaMin }, celdas: b.celdas,
+            temperatura: { n: b.temperatura }, temperaturaMax: { n: b.temperaturaMax }, temperaturaMin: { n: b.temperaturaMin }, salud: { n: b.soh }, ciclos: { n: b.ciclos }, cargado: { n: d.contadores.total.cargaBateria }, usado: { n: d.contadores.total.descargaBateria },
+            admite: { n: di(vatios(b.limiteCarga)) }, da: b.limiteDescarga > 0 ? { n: di(vatios(b.limiteDescarga)) } : null, horas: { n: d.inversor.horas },
+          }} />
+          <dl className="datos"><Dato nombre="Ahora">{bateriaAhora(d)}</Dato><Dato nombre="Para apagones">{b.reserva}%</Dato></dl>
+          <div className="losas">{ORDEN_ACHAQUES.map((a) => <LosaBateria key={a} a={a} d={d} mandar={mandar} />)}{falla('bms_sin_comunicacion')}</div>
         </div>
       </Hoja>
     )
@@ -106,13 +114,20 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
 }
 
 function FichaLink({ d, m, cinta, mandar, preguntar, alCable, alCerrar }: Omit<Props, 'pieza'>) {
-  const { link: l, puerto: p, internet: r } = d, luz = luzLink(l), z = l as (typeof l & Pick<Vista, 'enlace' | 'maquina'>) | null, e = l?.equipo
+  const { link: l, internet: r, radio: rd } = d, porRadio = !!rd?.activa, p = porRadio ? null : d.puerto, luz = luzLink(l), z = l as (typeof l & Pick<Vista, 'enlace' | 'maquina'>) | null, e = l?.equipo
   return (
     <Hoja titulo={<>Electsun Link<small>{dichoLink(d)}</small></>} cabecera={<Simulada dicho="Simulado" />} alCerrar={alCerrar}>
       <div className="cuerpo">
+        {rd ? <Grupo nombre="Cómo se lee" opciones={[{ valor: 'cable', texto: <><Signo n="cable" t={18} />Cable</>, voz: 'Cable' }, { valor: 'bluetooth', texto: <><Signo n="bluetooth" t={18} />Bluetooth</>, voz: 'Bluetooth' }]} valor={porRadio ? 'bluetooth' : 'cable'} alElegir={(v) => mandar({ radio: { activa: v === 'bluetooth' } })} clase="con-signo" /> : null}
         {z?.enlace ? <Senal e={z.enlace} ahora={Date.now()} /> : null}
-        <PulsoLink enlace={z?.enlace} cinta={cinta} voz="Ver el cable" alAbrir={alCable} />
+        <PulsoLink enlace={z?.enlace} cinta={cinta} voz={porRadio ? 'Ver el Bluetooth' : 'Ver el cable'} alAbrir={alCable} />
         {!l && !d.lector ? <Boton n="oir" alTocar={() => preguntar(true)}>Leer desde aquí</Boton> : !l ? <Boton n="pausa" clase="tono" alTocar={() => preguntar(false)}>Dejar de leer</Boton> : null}
+        {rd && porRadio ? (
+          <section className="ajustes" aria-label="El Bluetooth">
+            <Barra nombre="Señal del Bluetooth" valor={rd.senal} min={rd.peor} max={rd.mejor} voz={`menos ${-rd.senal} decibelios, ${calidad('bluetooth', rd.senal).dicho.toLowerCase()}`} antes="Señal" despues={`−${-rd.senal} dBm`} alCambiar={(senal) => mandar({ radio: { senal } })} />
+            <Boton n="suelta" clase="tono" disabled={!rd.conectada} alTocar={() => mandar({ radio: { cortar: true } })}>Cortar la conexión</Boton>
+          </section>
+        ) : null}
         {p ? (
           <section className="ajustes" aria-label="El cable">
             <div className="ajuste"><span>Velocidad</span>{p.velocidades.length > 1 ? <Grupo nombre="Velocidad del cable" opciones={p.velocidades.map((b) => ({ valor: b, texto: String(b) }))} valor={p.baudios} alElegir={(baudios) => mandar({ cable: { baudios } })} clase="bajo" /> : <b>{p.baudios}</b>}</div>
@@ -128,7 +143,7 @@ function FichaLink({ d, m, cinta, mandar, preguntar, alCable, alCerrar }: Omit<P
           {l ? <Dato nombre="Ritmo">{l.ritmoS} s</Dato> : p?.cuentas.vueltaMs ? <Dato nombre="Ritmo">{(p.cuentas.vueltaMs / 1000).toFixed(1)} s</Dato> : null}
           {p ? <Dato nombre="Lecturas buenas">{p.cuentas.buenas.toLocaleString('en-US')}</Dato> : null}{p ? <Dato nombre="Perdidas">{p.cuentas.perdidas.toLocaleString('en-US')}</Dato> : null}
           {p?.cuentas.escrituras ? <Dato nombre="Escrituras rechazadas">{p.cuentas.escrituras}</Dato> : null}
-          {l ? <><Dato nombre="Sale por">{r ? (r.cortado ? 'Cortado' : 'Router de la casa') : 'Red de esta máquina'}</Dato><Dato nombre="Servidor">{l.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Dato><Dato nombre="En cola">{l.servidor.enCola}</Dato><Dato nombre="Versión">{l.version}</Dato></> : null}
+          {l && !porRadio ? <><Dato nombre="Sale por">{r ? (r.cortado ? 'Cortado' : 'Router de la casa') : 'Red de esta máquina'}</Dato><Dato nombre="Servidor">{l.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Dato><Dato nombre="En cola">{l.servidor.enCola}</Dato><Dato nombre="Versión">{l.version}</Dato></> : null}
           {p ? <Dato nombre="Puerto">{p.ruta.split('/').slice(-2).join('/')}</Dato> : null}
           {z?.enlace ? <DatosEnlace e={z.enlace} /> : null}
         </dl>

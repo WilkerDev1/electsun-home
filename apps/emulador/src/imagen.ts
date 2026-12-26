@@ -1,6 +1,7 @@
 import type { EstadoInversor, Perfil, Registro } from '@electsun/contratos'
 import type { Alarma, Planta } from './planta.ts'
 import { estadoHuawei, estadoLux, estadoWeco, TEXTO_ALARMA, valores, type Valores } from './valores.ts'
+import { palabrasXts } from './xts.ts'
 
 /** Cuando el perfil no distingue un estado, el más parecido que un equipo así mostraría. */
 const PARECIDOS: Record<string, string[]> = {
@@ -65,14 +66,19 @@ export class Imagen {
   constructor(perfil: Perfil, planta: Planta) {
     this.perfil = perfil
     this.planta = planta
+    this.propias = planta.config.inversor.gemelo === 'weco-xts' ? () => palabrasXts(planta) : null
     // Existen los registros del perfil, sus bloques y los huecos cortos entre ellos, que un equipo devuelve en cero.
     for (const f of [3, 4]) {
       const usadas = [...new Set(perfil.registros.filter((r) => r.funcion === f).flatMap((r) => Array.from({ length: r.palabras }, (_, i) => r.direccion + i)))].sort((a, b) => a - b)
       usadas.forEach((d, i) => { const sig = usadas[i + 1]; for (let x = d; x <= (sig !== undefined && sig - d <= 16 ? sig : d); x++) this.validas.add(f * 65536 + x) })
     }
+    if (this.propias) for (const d of this.propias().keys()) this.validas.add(3 * 65536 + d)
     for (const b of perfil.bloques) for (let i = 0; i < b.cantidad; i++) this.validas.add(b.funcion * 65536 + b.direccion + i)
     for (const p of perfil.identificacion.pruebas) if (p.puntos > 0 && p.regla.tipo !== 'excepcion') for (let i = 0; i < p.cantidad; i++) this.validas.add(p.funcion * 65536 + p.direccion + i)
   }
+
+  /** Las que se saben de un equipo de verdad, diga lo que diga el perfil. */
+  private readonly propias: (() => Map<number, number>) | null
 
   /** Palabras pedidas, o nulo si alguna dirección no existe. */
   leer(funcion: number, direccion: number, cantidad: number): number[] | null {
@@ -122,6 +128,7 @@ export class Imagen {
       if (regla.tipo === 'igual' && !regla.valores.includes(this.memoria.get(k) ?? -1)) this.memoria.set(k, regla.valores[0]!)
       if (regla.tipo === 'rango' && !this.claves(x.funcion, x.direccion, 1).length) this.memoria.set(k, Math.round((regla.min + regla.max) / 2))
     }
+    for (const [d, x] of this.propias?.() ?? []) this.memoria.set(3 * 65536 + d, x)
   }
 
   /** El registro mide algo o lo fija la configuración: la identificación no debe pisarlo. */
@@ -167,7 +174,7 @@ export class Imagen {
   }
 
   private avisos(r: Registro): number {
-    if (r.bits) return Object.entries(r.bits).reduce((n, [b, d]) => (this.suena(d) ? n + 2 ** Number(b) : n), 0)
+    if (r.bits) return Object.entries(r.bits).reduce((n, [b, d]) => (this.suena(d) || this.planta.control.codigos.has(d.codigo) ? n + 2 ** Number(b) : n), 0)
     return Number(Object.entries(r.enums ?? {}).find(([c, texto]) => c !== '0' && this.suena({ texto, asunto: r.porCodigo?.[c]?.asunto }))?.[0] ?? 0)
   }
 
@@ -175,6 +182,15 @@ export class Imagen {
   private suena(d: { texto: string; asunto?: string | undefined }, activas: Iterable<Alarma> = this.planta.foto.alarmas): boolean {
     // El apagón lo declara el perfil; un equipo sin ese aviso (WeCo) se queja de la tensión baja.
     return [...activas].some((a) => a !== 'red_ausente' ? TEXTO_ALARMA[a].test(d.texto) : this.avisaApagon ? d.asunto === 'apagon' : /tensión de red baja/i.test(d.texto))
+  }
+
+  /** Los códigos del fabricante que se leen ahora mismo, bit a bit. */
+  encendidos(): { codigo: string; texto: string; gravedad: string; clase: string }[] {
+    if (!this.planta.foto.encendido) return []
+    return this.perfil.registros.filter((r) => r.bits && /^(alarma|falla)\./.test(r.clave)).flatMap((r) => {
+      const n = this.leer(r.funcion, r.direccion, 1)?.[0] ?? 0
+      return Object.entries(r.bits!).filter(([b]) => n & (1 << Number(b))).map(([, { codigo, texto, gravedad, clase }]) => ({ codigo, texto, gravedad, clase }))
+    })
   }
 
   private get todos() {

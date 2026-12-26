@@ -1,11 +1,11 @@
 import type { Perfil } from '@electsun/contratos'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Detalle, Dia, DiaReal, EquipoVisto, Lugares, PuntoReal, RealVisto, Trafico } from '../../emulador/src/detalle.ts'
+import type { Achaque, Detalle, Dia, DiaReal, EquipoVisto, Lugares, Modo, PuntoReal, RealVisto, Trafico } from '../../emulador/src/detalle.ts'
 import type { Entrada } from '../../emulador/src/servidor.ts'
 import type { Vista as VistaDelLink } from '../../link/src/ventana.ts'
 import { anotar, CINTA_VACIA, type Cinta, type Trama } from './bus/cinta'
 
-export type { Detalle, Dia, DiaReal, Entrada, EquipoVisto, Lugares, PuntoReal, RealVisto, Trafico }
+export type { Achaque, Detalle, Dia, DiaReal, Entrada, EquipoVisto, Lugares, Modo, PuntoReal, RealVisto, Trafico }
 /** Cómo se lleva el Link con su inversor. Un Link de antes no lo cuenta. */
 export interface Enlace {
   via: 'bluetooth' | 'cable' | 'red'; desde: string | null; cortes: number; senal: { dbm: number; ts: string } | null

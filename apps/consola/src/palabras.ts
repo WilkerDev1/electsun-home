@@ -1,5 +1,5 @@
 import { type Cifra, potencia } from '@/formato'
-import type { Detalle, Entrada } from './datos'
+import type { Achaque, Detalle, Entrada, Modo } from './datos'
 import { QUIETO_W } from './estado'
 import type { NombreSigno } from './ui/signos'
 
@@ -20,7 +20,7 @@ export const PERDIDAS: Record<Motivo, string> = {
 export const DENTRO: Record<keyof Detalle['inversor']['perdidas'], string> = { conversion: 'Al convertir', seguidor: 'Al ajustar los paneles', propio: 'Lo que gasta él', bateria: 'En la batería' }
 
 /** La energía que podría salir y no sale: porque sobra, o porque el inversor no tiene a dónde mandarla. */
-export const sinDestino = (d: Detalle) => (d.inversor.comprobando !== null ? 'Espera a la red' : !d.red.presente && !d.bateria ? 'Parado sin la calle' : 'Nadie necesita más')
+export const sinDestino = (d: Detalle) => (d.inversor.estado === 'falla' ? 'Parado por la falla' : d.inversor.comprobando !== null ? 'Espera a la red' : !d.red.presente && !d.bateria ? 'Parado sin la calle' : 'Nadie necesita más')
 
 /** Por qué da lo que da un string, en dos o tres palabras. */
 export function porque(s: String_, d: Detalle): string {
@@ -48,6 +48,9 @@ export const FALLAS: Record<Falla, { nombre: string; detalle: string; signo: Nom
   bms_sin_comunicacion: { nombre: 'Batería muda', detalle: 'El inversor deja de usarla', signo: 'muda' },
 }
 export const ORDEN_FALLAS = Object.keys(FALLAS) as Falla[]
+export const ACHAQUES: Record<Achaque, { nombre: string; signo: NombreSigno }> = { celda_floja: { nombre: 'Celda floja', signo: 'floja' }, caliente: { nombre: 'Batería caliente', signo: 'caliente' }, corte: { nombre: 'En el corte', signo: 'vacia' } }
+export const ORDEN_ACHAQUES = Object.keys(ACHAQUES) as Achaque[]
+export const MODOS: Record<Modo, string> = { auto: 'Automático', horario: 'Por horario', bateria: 'Batería primero' }
 
 export const haceCalle = (d: Detalle) => (!d.red.presente ? 'se fue la luz' : d.red.potencia >= 5 ? 'comprando' : d.red.potencia <= -5 ? 'mandando' : 'sin uso')
 export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? '' : !b.comunica ? 'no contesta' : b.potencia >= QUIETO_W ? 'dando luz' : b.potencia <= -QUIETO_W ? 'cargando' : 'en reposo' }
@@ -56,15 +59,16 @@ export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? ''
 export const bateriaAhora = (d: Detalle) => { const que = haceBateria(d); return que === 'dando luz' || que === 'cargando' ? `${que}, ${di(vatios(d.bateria!.potencia))}` : que }
 
 /** Lo que se ha provocado a propósito, sin contar el cielo ni los aparatos, que tienen su propio mando. */
-export const averias = (d: Detalle) => d.fallas.length + (d.puerto?.suelto ? 1 : 0) + (d.internet?.cortado ? 1 : 0)
+export const averias = (d: Detalle) => d.fallas.length + (d.bateria?.achaques.length ?? 0) + (d.provocados?.length ?? 0) + (d.puerto?.suelto ? 1 : 0) + (d.internet?.cortado ? 1 : 0)
 /** ¿Hay algo que devolver a la normalidad? */
-export const tocada = (d: Detalle) => d.mandos.redCortada || d.mandos.nubes !== null || d.fallas.length > 0 || d.casa.aparatos.some((a) => a.mano !== null) || !!d.puerto?.suelto || !!d.internet?.cortado
+export const tocada = (d: Detalle) => d.mandos.redCortada || d.mandos.nubes !== null || averias(d) > 0 || (!!d.modo && d.modo.puesto !== d.modo.deFabrica) || d.casa.aparatos.some((a) => a.mano !== null)
 
 export type { Cifra }
 /** Todo lo puesto a mano vuelve a su costumbre; la hora se queda donde está. */
 export const normalidad = (d: Detalle): Entrada => ({
   fallas: [], nubes: null, ...(d.mandos.redCortada ? { redPresente: true } : {}), ...(d.internet?.cortado ? { internet: true } : {}),
   ...(d.puerto && (d.puerto.suelto || d.puerto.ruido > 0 || d.puerto.perdidas > 0) ? { cable: { suelto: false, ruido: 0, perdidas: 0 } } : {}),
+  ...(d.bateria?.achaques.length ? { bateria: [] } : {}), ...(d.provocados?.length ? { codigos: Object.fromEntries(d.provocados.map((c) => [c, false])) } : {}), ...(d.modo && d.modo.puesto !== d.modo.deFabrica ? { modo: null } : {}),
   aparatos: Object.fromEntries(d.casa.aparatos.filter((a) => a.mano !== null).map((a) => [a.clave, null])),
 })
 /** «ahora», «hace 4 s». */

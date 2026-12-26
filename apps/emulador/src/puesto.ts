@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { equipo } from '@electsun/catalogo'
 import type { Perfil } from '@electsun/contratos'
+import { porCodigo } from './averias.ts'
 import type { ConfigPlanta } from './config.ts'
 import type { LinkVisto, Salida } from './enlace.ts'
 import { Esclavo } from './esclavo.ts'
@@ -9,6 +10,7 @@ import { Imagen } from './imagen.ts'
 import { Lector } from './lector.ts'
 import { Operacion } from './operacion.ts'
 import { Puerto, type Trafico } from './puerto.ts'
+import { Radio, SENAL } from './radio.ts'
 import { sembrar } from './sembrar.ts'
 
 export function elegirPerfil(c: ConfigPlanta, perfiles: Perfil[]): Perfil {
@@ -19,6 +21,8 @@ export function elegirPerfil(c: ConfigPlanta, perfiles: Perfil[]): Perfil {
 
 /** Lo que se puede tocar del cable. `baudios` e `id` son ajustes del inversor; lo demás le pasa al cable. */
 export interface AjustesCable { baudios?: number | undefined; id?: number | undefined; ruido?: number | undefined; perdidas?: number | undefined; suelto?: boolean | undefined }
+/** `senal`, en dBm. `cortar`: se cae ahora, y el Link lo vuelve a buscar. */
+export interface AjustesRadio { activa?: boolean | undefined; senal?: number | undefined; cortar?: true | undefined }
 /** `tipo` y `categoria`, los del catálogo: dicen qué imagen le toca. */
 export interface EquipoVisto { id: string; tipo: 'panel' | 'inverter' | 'battery'; categoria: string; marca: string; nombre: string; datos: Record<string, number | string> }
 export interface EquiposPuestos { inversor: EquipoVisto; bateria: (EquipoVisto & { cantidad: number }) | null; /** El de cada string. */ paneles: EquipoVisto[] }
@@ -50,6 +54,8 @@ export class Puesto {
   readonly link: LinkVisto | null
   readonly salida: Salida | null
   cambiandoA: string | null = null
+  /** El Bluetooth del inversor, si es de los que lo tienen. Nadie pregunta por él hasta que se enciende. */
+  radio: Radio | null = null
   private readonly o: OpcionesPuesto
   private readonly vividas = new Map<string, Operacion>()
   private readonly sembradas = new Map<string, Promise<void>>()
@@ -86,10 +92,12 @@ export class Puesto {
     const { ruido, perdidas, retrasoMs, eco } = this.config.modbus.imperfecciones
     this.puerto = new Puerto({
       ...this.enchufe(), ruta: resolve(this.o.datos, 'puertos', this.nombre), imperfecciones: { ruido, perdidas, retrasoMs, eco },
-      encendido: () => this.operacion.planta.foto.encendido, alTrafico: (t) => { for (const f of this.trafico) f(t) }, hayQuienMire: () => this.trafico.size > 0,
+      encendido: () => this.operacion.planta.foto.encendido, alTrafico: (t) => { if (!this.radio?.activa) this.contar(t) }, hayQuienMire: () => this.trafico.size > 0,
     })
     await this.puerto.abrir()
   }
+
+  private contar = (t: Trafico) => { for (const f of this.trafico) f(t) }
 
   private vestir(c: ConfigPlanta): void {
     let o = this.vividas.get(c.combinacion)
@@ -97,6 +105,27 @@ export class Puesto {
     this.operacion = o
     this.perfil = elegirPerfil(c, this.o.perfiles)
     this.imagen = new Imagen(this.perfil, o.planta)
+    this.radio = c.inversor.gemelo === 'weco-xts' ? new Radio({
+      perfil: this.perfil, encendido: () => this.operacion.planta.foto.encendido, alTrafico: (t) => { if (this.trafico.size) this.contar(t) },
+      esclavo: () => new Esclavo(this.ajustes.get(c.combinacion)?.id ?? c.modbus.id ?? this.perfil.comunicacion.ids[0]!, this.imagen, c.serie), alCambiar: () => this.alCambiar?.(),
+    }) : null
+  }
+  /** Algo cambió sin que nadie lo pidiera: que lo vea quien esté mirando. */
+  alCambiar: (() => void) | null = null
+
+  /** Conecta, suelta, aleja o corta el Bluetooth simulado. */
+  async ajustarRadio({ activa, senal, cortar }: AjustesRadio): Promise<void> {
+    const r = this.radio
+    if (!r) throw new RangeError('A este inversor no se le puede hablar por Bluetooth')
+    if (senal !== undefined) r.senal = Math.min(SENAL.mejor, Math.max(SENAL.peor, senal))
+    if (activa) { await this.lector.parar(); r.encender() } else if (activa === false) await r.apagar()
+    if (cortar) await r.cortar()
+  }
+
+  /** Enciende o apaga avisos por el código del fabricante: `{"C8": true}`. */
+  provocar(pedidos: Record<string, boolean>): void {
+    if (!this.config.inversor.gemelo) throw new RangeError('A este inversor no se le provocan los avisos por código')
+    this.operacion.ajustar(porCodigo(this.perfil, this.operacion.planta, pedidos))
   }
 
   /** Cómo habla por el cable el inversor que está puesto. */
@@ -119,6 +148,7 @@ export class Puesto {
         if (this.fin.signal.aborted) return
         const preguntaba = this.lector.activo
         await this.lector.parar()
+        await this.radio?.apagar()
         const antes = this.operacion
         antes.guardar()
         const momento = antes.momento
@@ -135,7 +165,7 @@ export class Puesto {
   }
 
   /** Nulo si quedó alguien preguntando; si no, por qué no pudo. */
-  async preguntar(): Promise<string | null> { return this.puerto ? this.lector.empezar(this.puerto, this.perfil.id) : 'Esta planta no tiene puerto' }
+  async preguntar(): Promise<string | null> { await this.radio?.apagar(); return this.puerto ? this.lector.empezar(this.puerto, this.perfil.id) : 'Esta planta no tiene puerto' }
 
   async ajustarCable({ baudios, id, ruido, perdidas, suelto }: AjustesCable): Promise<void> {
     const p = this.puerto
@@ -179,6 +209,7 @@ export class Puesto {
     this.fin.abort()
     await this.turno
     await this.lector.parar()
+    await this.radio?.apagar()
     this.operacion?.guardar()
     await this.puerto?.cerrar()
     await this.salida?.cerrar()

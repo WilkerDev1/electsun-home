@@ -55,6 +55,8 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 - `nubes` y `aparatos` (`{"bomba": true}`) mandan hasta la medianoche simulada y viajan con la hora si se mueve; `null` los devuelve a su costumbre. `redPresente: false` corta la luz hasta que se devuelva; `true` termina también un apagón natural.
 - Una planta en otra hora no se guarda al parar: al arrancar vuelve a la hora real.
 
+- `bateria: ["celda_floja", "caliente", "corte"]` es la lista entera de lo que le pasa a la batería: una celda que se separa, que se calienta, o que está en el corte de descarga.
+- Solo en el WeCo XTS: `codigos` enciende y apaga avisos por su código (`{"C8": true, "A2": false}`), `modo` cambia el modo de trabajo (`auto`, `horario`, `bateria`; `null`, el de fábrica) y `radio` maneja el Bluetooth simulado (`{"activa": true, "senal": -91}`, `{"cortar": true}`). En otro inversor dan 400.
 - `cable` toca la línea: `baudios`, `id`, `ruido`, `perdidas` y `suelto`. `{"internet": false}` corta la salida del Link; hace falta `EMULADOR_SALIDAS`.
 
 ## Con el Electsun Link
@@ -65,6 +67,7 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | `EMULADOR_SALIDAS` | Primer puerto de un paso TCP hacia el broker, uno por planta. El Link lo usa en `MQTT_URL` y desde la consola se le puede cortar |
 | `LINK_REAL_URL` | Ventana del Link que lee el inversor real (`http://127.0.0.1:8092`). `0` esconde la planta «Real» |
 | `LINK_REAL_NOMBRE` | Cómo se llama en la consola. Sin él, «Inversor real». Va en `.env`, nunca en el código |
+| `LINK_REAL_BATERIA_KWH` | Lo que le cabe a su batería. El inversor no lo dice: sin este dato la consola no enseña lo guardado en kWh, cuánto dura ni los ciclos |
 | `LINK_REAL_ESCENA` | El edificio con que se dibuja: `casa` si no se dice |
 
 **El emulador no abre nunca el puerto del adaptador real.** El único que habla con ese inversor es el Link; aquí solo se mira por su ventana.
@@ -76,11 +79,22 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 - Una función de escritura se rechaza con la excepción 01, se anuncia en rojo y se cuenta.
 - `modbus.imperfecciones` en `plantas.json` añade ruido, respuestas perdidas, retrasos y eco.
 
+## El WeCo XTS
+
+El de la Villa se comporta como uno de verdad leído en vivo. Lo medido está en `docs/investigacion/weco-xts-bitacora.md`; lo que allí no está, en `src/xts.ts` y `src/averias.ts` como supuesto.
+
+- Los valores no son del mismo instante: con nubes, paneles, casa y calle no suman. Los contadores de energía suben a saltos de cinco minutos.
+- Calle, casa y salida van por fase, a unos 130 V. La tercera entrada está libre y a ratos deja restos de vatios.
+- Sale con «Prioridad a la batería»: carga con el sol y con la calle, y solo la usa si no hay otra cosa. El horario del modo por horario es supuesto (carga de 12 a 6 am y descarga de 6 a 10 pm). Los otros dos modos del registro no salen en el manual y no se ofrecen.
+- Responde lo que cuenta su BMS (0x2017 a 0x2035): celdas, temperaturas, límites y estado.
+- Cada aviso enciende su bit en 0x101E, 0x101F, 0x1020 o 0x2013. Lo que le hace a la planta es supuesto, por su clase y su gravedad: una falla del equipo lo para.
+- Por Bluetooth lo lee un Link simulado dentro de este proceso (`src/radio.ts`), con sus tiempos: unos 9 s en conectar y 90 ms por pregunta. A menos de −95 dBm empieza a fallar y a −98 se corta. No toca el Bluetooth de la máquina ni se anuncia a nadie.
+
 ## Simplificaciones
 
 - Consumo, nubes y apagones son funciones de la semilla y la hora, ajustadas a mano a lo habitual en el país, no a mediciones.
 - Las sombras restan luz al string entero; no se modelan los diodos de paso.
 - El salto a respaldo es instantáneo y no hay arranques de motor que sobrecarguen el inversor.
 - El consumo propio de los inversores es supuesto, y en Luxpower y Huawei también la corriente por MPPT y la tensión de arranque: está anotado en `plantas.json`.
-- `panel_sucio` no tiene alarma en ningún perfil, y `string_caido` solo en Huawei: se notan en las medidas.
+- `panel_sucio` no tiene alarma en ningún perfil, y `string_caido` solo en Huawei y en el WeCo XTS: se notan en las medidas.
 - El histórico y la puesta al día usan pasos de un minuto; en vivo son de un segundo, y de diez o más al acelerar.

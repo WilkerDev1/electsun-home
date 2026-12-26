@@ -5,7 +5,8 @@ import { useReducedMotion, type SharedValue } from '../base/animado'
 import { dormido, type Cinta } from '../bus/cinta'
 import type { Detalle, Entrada } from '../datos'
 import { Equipo, estadoDe, Medidor, modulosDe, piezaDe, Rosa, type Manifiesto } from '../equipos/Equipo'
-import { dichoLink, luzBateria, luzInversor, luzLink, TONO_LUZ } from '../equipos/estado'
+import { Marcado } from '../equipos/Avisos'
+import { diceDe, dichoLink, gravedadDe, luzBateria, luzDe, luzLink, TONO_LUZ } from '../equipos/estado'
 import { estadoInversor } from '../estado'
 import { di, haceBateria, haceCalle, pega, rumbo, vatios } from '../palabras'
 import { Cifra } from '../ui/piezas'
@@ -54,11 +55,11 @@ export const Mezclado = ({ m }: { m: Mezcla }) => <span className="mezclado" ari
 export function Sala({ d, m, cinta, plano: p, astros, abierta, alAbrir, mandar }: { d: Detalle; m: Manifiesto | null; cinta: Cinta; plano: PlanoSala; astros: SharedValue<Astros>; abierta: Pieza | null; alAbrir: (p: Pieza) => void; mandar: (e: Entrada) => void }) {
   const b = d.bateria, corta = !d.red.presente, estado = estadoInversor(d), c = corrientesDe(d), sinLuz = d.casa.pide > 5 && d.casa.recibe < 1, ancha = p.forma === 'ancha', q = d.equipos, pb = q.bateria && piezaDe(m, q.bateria), eb = estadoDe(m, pb, q.bateria?.cantidad ?? 0)
   const boton = (k: Pieza, clase: string, caja: Caja, voz: string) => ({ type: 'button' as const, className: `pieza ${clase}`, 'data-pieza': k, 'aria-expanded': abierta === k, 'aria-label': voz, onClick: () => alAbrir(k), style: en(caja) })
-  const luz = luzLink(d.link), suelto = d.puerto?.suelto ?? false, I = p.inversor, L = p.link, alLado = L.y + L.alto / 2 > I.y && L.y < I.y + I.alto / 2
+  const luz = luzLink(d.link), radio = !!d.radio?.activa, suelto = !radio && (d.puerto?.suelto ?? false), I = p.inversor, L = p.link, alLado = L.y + L.alto / 2 > I.y && L.y < I.y + I.alto / 2
   return (
     <section className="sala" aria-label="La sala de máquinas" data-forma={p.forma} style={{ height: p.alto }}>
       <Rios c={c} plano={p} astros={astros} nubes={d.clima.nubes} corre={!d.pausado} />
-      <HiloDatos cinta={cinta} suelto={suelto} de={alLado ? [I.x + 8, I.y + 22] : ancha ? [I.x + I.ancho * 0.86, I.y + I.alto - 6] : [I.x + 16, I.y + I.alto - 4]} a={alLado ? [L.x + L.ancho - 8, L.y + 22] : ancha ? [L.x + L.ancho * 0.36, L.y + 6] : [L.x + L.ancho * 0.7, L.y + 4]} />
+      <HiloDatos radio={radio} cinta={cinta} suelto={suelto} de={alLado ? [I.x + 8, I.y + 22] : ancha ? [I.x + I.ancho * 0.86, I.y + I.alto - 6] : [I.x + 16, I.y + I.alto - 4]} a={alLado ? [L.x + L.ancho - 8, L.y + 22] : ancha ? [L.x + L.ancho * 0.36, L.y + 6] : [L.x + L.ancho * 0.7, L.y + 4]} />
 
       {d.strings.map((s, k) => {
         const le = d.sol.directaNormal > 20 ? Math.min(1, s.directa / d.sol.directaNormal) : 0, mal = pega(s, d), caido = s.perdidas.some((x) => x.motivo === 'string_caido')
@@ -72,8 +73,9 @@ export function Sala({ d, m, cinta, plano: p, astros, abierta, alAbrir, mandar }
       })}
 
       <button {...boton('inversor', 'inversor', I, `Inversor: ${estado.nombre}, ${di(vatios(d.inversor.potencia))}`)} data-mal={d.inversor.estado === 'falla' || undefined}>
-        <Equipo marco m={m} pieza={piezaDe(m, q.inversor)} capas={[d.inversor.estado !== null && 'pantalla', luzInversor(d)]} />
+        <Equipo marco m={m} pieza={piezaDe(m, q.inversor)} capas={[d.inversor.estado !== null && 'pantalla', luzDe(m, piezaDe(m, q.inversor), diceDe(d))]} />
         <span className="dicho">{ancha ? <small>{q.inversor.marca}</small> : null}{d.inversor.estado === null ? <b className="palabra">{estado.nombre}</b> : <><Cifra c={vatios(d.inversor.potencia)} /><small data-estado>{estado.nombre}</small></>}</span>
+        <Marcado g={gravedadDe(diceDe(d))} />
       </button>
 
       {b && p.bateria ? (
@@ -90,7 +92,7 @@ export function Sala({ d, m, cinta, plano: p, astros, abierta, alAbrir, mandar }
 
       <button {...boton('link', 'link', L, `Electsun Link: ${dichoLink(d)}`)} style={{ ...en(L), '--tono': luz ? TONO_LUZ[luz] : 'var(--calle)' } as CSSProperties} data-alto={L.alto > 100 || undefined}>
         <Equipo marco m={m} pieza="electsun-link" capas={[luz]} />
-        <span className="dicho"><small><span>{!d.link && d.lector ? 'Consola' : dichoLink(d)}</span><Signo n={d.link ? (d.link.servidor.conectado ? 'internet' : 'sinInternet') : 'cable'} t={14} /></small><Latidos cinta={cinta} cuantos={ancha ? 16 : 10} /></span>
+        <span className="dicho"><small><span>{!d.link && d.lector ? 'Consola' : dichoLink(d)}</span><Signo n={radio ? 'bluetooth' : d.link ? (d.link.servidor.conectado ? 'internet' : 'sinInternet') : 'cable'} t={14} /></small><Latidos cinta={cinta} cuantos={ancha ? 16 : 10} /></span>
         {suelto ? <span className="chapa" data-tono="mal"><Signo n="sueltoCable" t={14} /></span> : null}
       </button>
 

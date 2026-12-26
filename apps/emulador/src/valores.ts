@@ -1,4 +1,5 @@
 import type { Alarma, Foto, Planta } from './planta.ts'
+import { comoXts } from './xts.ts'
 
 export type Valores = Map<string, number | string | undefined>
 
@@ -8,7 +9,8 @@ export function valores(p: Planta): Valores {
   const v: Valores = new Map()
   const pon = (clave: string, x: number | string | undefined) => v.set(clave, x)
   const isla = f.respaldoW > 0 && !e.conectado
-  const calla = f.alarmas.has('bms_sin_comunicacion')
+  const calla = f.bateriaMuda
+  const { hoy, total } = e.publicado ?? e
   const delBms = <T>(x: T) => (calla ? undefined : x)
 
   pon('pv.potencia', f.pvW)
@@ -36,6 +38,7 @@ export function valores(p: Planta): Valores {
     pon('crudo.bateria.bms.temperatura', delBms(b.temperatura))
     pon('crudo.bateria.celda.temperaturaMax', delBms(b.temperatura + 1))
     pon('crudo.bateria.celda.temperaturaMin', delBms(b.temperatura - 1))
+    if (calla && !f.alarmas.has('bms_sin_comunicacion')) pon('bateria.tension', 0) // no está conectada
     pon('config.bateria.capacidad', Math.round(ficha.ah))
     pon('config.bateria.paralelo', c.bateria!.cantidad)
     pon('config.bateria.limiteCargaBms', delBms(f.limites.carga / f.pila.v))
@@ -76,8 +79,8 @@ export function valores(p: Planta): Valores {
   pon('inversor.bus.tension', f.inversorW !== 0 || f.pvW > 20 ? Math.max(385, f.red.tension * 1.57, ...f.pv.map((s) => s.v + 8)) : f.red.tension * 1.41)
   for (const x of ['pv', 'carga', 'importada', 'exportada', 'cargaBateria', 'descargaBateria'] as const) {
     if (!ficha && x.endsWith('Bateria')) continue
-    pon(`energia.hoy.${x}`, e.hoy[x])
-    pon(`energia.total.${x}`, e.total[x])
+    pon(`energia.hoy.${x}`, hoy[x])
+    pon(`energia.total.${x}`, total[x])
   }
   pon('crudo.energia.hoy.inversor', e.hoy.inversor)
   pon('crudo.energia.hoy.cargaAC', e.hoy.cargaRed)
@@ -115,17 +118,20 @@ export function valores(p: Planta): Valores {
   pon('identidad.cadenas', c.mppts.length)
   pon('identidad.mppt', c.mppts.length)
   pon('identidad.entradasCc', c.mppts.length)
+  if (c.inversor.gemelo === 'weco-xts') comoXts(p, pon)
   for (const [clave, x] of Object.entries(c.registros)) pon(clave, x)
   return v
 }
 
 /** Cómo reconocer cada alarma en los textos de un perfil. El apagón no está: lo declara el propio perfil (`asunto`). */
 export const TEXTO_ALARMA: Record<Exclude<Alarma, 'red_ausente'>, RegExp> = {
-  string_caido: /p[ée]rdida de string|string (perdido|desconectado)/i,
+  string_caido: /p[ée]rdida de string|string (perdido|desconectado|anormal)/i,
   aislamiento: /aislamiento/i,
   sobretemperatura: /sobretemperatura|temperatura del (disipador|radiador)|(disipador|igbt|inversor) (demasiado )?caliente/i,
   bms_sin_comunicacion: /comunicaci[oó]n con (el |la )?(bms|bater[ií]a)/i,
   panel_sucio: /panel(es)? suci/i,
+  bateria_caliente: /bater[ií]a demasiado caliente|sobretemperatura de (la )?bater/i,
+  celda_floja: /celdas? (desequilibrad|desbalancead|floja)|desequilibrio (de|entre) (las )?celdas/i,
   bateria_baja: /baja tensi[oó]n de bater|bater[ií]a con baja|(capacidad de )?bater[ií]a baja/i,
   sobrecarga: /^sobrecarga$|sobrecarga (de|en) (la )?(salida|respaldo)/i,
 }

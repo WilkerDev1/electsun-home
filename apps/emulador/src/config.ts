@@ -4,6 +4,10 @@ import { Api } from '@electsun/contratos'
 
 const Sombra = z.strictObject({ /** Azimut entre el que hay un obstáculo y hasta qué elevación tapa el sol. */ desde: z.number(), hasta: z.number(), elevacion: z.number(), /** Parte de la directa que quita. */ perdida: z.number().min(0).max(1) })
 
+/** Cómo reparte el híbrido la energía, según el manual: lo de siempre (paneles, batería y calle), por horario o con la batería primero. */
+export const MODOS = ['auto', 'horario', 'bateria'] as const
+export type Modo = (typeof MODOS)[number]
+
 export const ConfigPlanta = z.strictObject({
   nombre: z.string().regex(/^[a-z0-9-]+$/),
   /** Los equipos con que está montada, entre los que admite el sitio. */
@@ -19,6 +23,8 @@ export const ConfigPlanta = z.strictObject({
   instalada: z.iso.date(),
   latitud: z.number(),
   longitud: z.number(),
+  /** Entre líneas, a media mañana. En cada barrio es distinta. */
+  tensionCalleV: z.number().optional(),
   inversor: z.strictObject({
     catalogoId: z.string(),
     /** Lo que el catálogo no trae. Fuente en `notas`. */
@@ -28,6 +34,8 @@ export const ConfigPlanta = z.strictObject({
     /** Lo más que admite el inversor hacia o desde la batería. Sin él, manda la batería. */
     corrienteBateriaA: z.number().optional(),
     comprobacionS: z.number().min(60).max(300),
+    /** Se comporta como el equipo real que se midió, y no solo como su ficha: `src/xts.ts`. */
+    gemelo: z.literal('weco-xts').optional(),
     notas: z.string(),
   }),
   mppts: z.array(z.strictObject({
@@ -41,6 +49,10 @@ export const ConfigPlanta = z.strictObject({
     cargaRedW: z.number(),
     /** Parte de la casa que cuelga de la salida de respaldo. */
     respaldada: z.number().min(0).max(1),
+    /** Cómo viene puesto. Sin él, `auto`. */
+    modo: z.enum(MODOS).optional(),
+    /** Solo `horario`: horas locales entre las que carga y entre las que descarga. */
+    horario: z.strictObject({ carga: z.tuple([z.number(), z.number()]), descarga: z.tuple([z.number(), z.number()]) }).optional(),
   }).nullable(),
   casa: z.strictObject({ base: z.number(), aires: z.array(z.number()), neveras: z.int(), escala: z.number() }),
   /** Solo inyección: sin sol, el inversor se apaga y deja de contestar. */
@@ -63,7 +75,7 @@ export type ConfigPlanta = z.infer<typeof ConfigPlanta>
 
 /** Lo que cambia al poner otros equipos en la misma casa. Sin `mppts`, el mismo techo. */
 const Otra = ConfigPlanta.pick({ perfil: true, modelo: true, serie: true, firmware: true, inversor: true, bateria: true, modbus: true, registros: true })
-  .extend({ combinacion: z.string().regex(/^[a-z0-9-]+$/), mppts: ConfigPlanta.shape.mppts.optional() })
+  .extend({ combinacion: z.string().regex(/^[a-z0-9-]+$/), mppts: ConfigPlanta.shape.mppts.optional(), tensionCalleV: ConfigPlanta.shape.tensionCalleV })
 const Lugar = ConfigPlanta.extend({ otras: z.array(Otra).default([]) })
 
 export const RUTA_PLANTAS = new URL('../plantas.json', import.meta.url)

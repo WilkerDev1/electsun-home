@@ -4,9 +4,11 @@ import { Api } from '@electsun/contratos'
 import { z } from 'zod'
 import { canal } from './canal.ts'
 import { acepta, servirConsola } from './consola.ts'
+import { MODOS } from './config.ts'
 import { TODOS } from './consumo.ts'
 import { detalle, type Detalle, type Dia } from './detalle.ts'
 import type { Real, RealVisto } from './enlace.ts'
+import { ACHAQUES } from './planta.ts'
 import { TRAMO } from './operacion.ts'
 import type { Trafico } from './puerto.ts'
 import type { Combinacion, Puesto } from './puesto.ts'
@@ -32,6 +34,14 @@ const Entrada = Api.EntradaEmulador.extend({
   aparatos: z.partialRecord(z.enum(TODOS), z.boolean().nullable()).optional(),
   /** Deja al Electsun Link sin salida, si sale por el emulador. */
   internet: z.boolean().optional(),
+  /** Avisos del inversor por el código del fabricante, los del XTS: `{"C8": true}`. Lo que no se nombra queda como estaba. */
+  codigos: z.record(z.string().max(12), z.boolean()).optional(),
+  /** Lo que le pasa a la batería, todo junto: `[]` la cura. */
+  bateria: z.array(z.enum(ACHAQUES)).optional(),
+  /** Cómo reparte la energía un híbrido; nulo, como viene puesto. */
+  modo: z.enum(MODOS).nullable().optional(),
+  /** El Bluetooth simulado. `senal` en dBm; `cortar` lo tira ahora mismo. */
+  radio: z.strictObject({ activa: z.boolean().optional(), senal: z.number().min(-120).max(0).optional(), cortar: z.literal(true).optional() }).optional(),
 })
 export type Entrada = z.infer<typeof Entrada>
 const Preguntar = z.strictObject({ activo: z.boolean() })
@@ -82,7 +92,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
     if (!vista && req.method === 'POST') {
       const entrada = Entrada.safeParse(await cuerpo(req))
       if (!entrada.success) return json(res, 400, { codigo: 'entrada', mensaje: entrada.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') })
-      const { hora, combinacion, cable, internet, ...ajustes } = entrada.data
+      const { hora, combinacion, cable, internet, codigos, radio, ...ajustes } = entrada.data
       if (internet !== undefined && !p.salida) return json(res, 409, { codigo: 'sin_salida', mensaje: 'El Link de esta planta no sale a internet por el emulador' })
       try {
         if (combinacion !== undefined) {
@@ -92,6 +102,9 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
           void cambio.then(() => avisar(p), () => avisar(p))
         }
         if (cable) await p.ajustarCable(cable)
+        if (codigos) p.provocar(codigos)
+        if (radio) await p.ajustarRadio(radio)
+        if (ajustes.modo && !p.config.inversor.gemelo) throw new RangeError('A este inversor no se le cambia el modo')
         if (internet !== undefined) p.salida!.cortar(!internet)
         p.operacion.ajustar({ ...ajustes, ...(hora === undefined ? {} : { hora: hora === null ? null : Date.parse(hora) / 1000 }) })
       } catch (e) { if (e instanceof RangeError) return json(res, 400, { codigo: 'entrada', mensaje: e.message }); throw e }
@@ -145,6 +158,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
     let grupo = miradas.get(p)
     if (!grupo) miradas.set(p, grupo = new Set())
     grupo.add(mandar)
+    p.alCambiar = () => avisar(p)
     mandar()
     // A velocidad normal casi nada cambia de un segundo al siguiente.
     const reloj = setInterval(() => { if (p.operacion.velocidad > 60 || Date.now() - dicho > 950) mandar() }, 500)

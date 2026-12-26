@@ -57,8 +57,16 @@ export function limites(f: FichaBateria, b: EstadoBateria, piso: number, dt: num
 
 export interface Pila { v: number; i: number; p: number; celdaMax: number; celdaMin: number; perdida: number }
 
+/** Lo que le pasa por dentro. `pareja`: celdas tan iguales como las del equipo medido (1 mV en reposo). */
+export interface Dentro { pareja?: boolean; celdaFloja?: boolean; caliente?: boolean }
+/** SOC con el que una LFP en reposo está en 2,97 V por celda: los 47,5 V a los que corta la batería medida. */
+export const SOC_CORTE = 0.017
+/** Lo que pide el BMS medido, por celda: 58,4 y 47,5 V en una de 16. */
+export const CELDA_TOPE = 3.65, CELDA_CORTE = 47.5 / 16
+export const CALIENTE_C = 50
+
 /** Mueve `p` W en bornes (positivo descarga) durante `dt` s y actualiza la batería. */
-export function mover(f: FichaBateria, b: EstadoBateria, p: number, dt: number, ambiente: number): Pila {
+export function mover(f: FichaBateria, b: EstadoBateria, p: number, dt: number, ambiente: number, dentro: Dentro = {}): Pila {
   const cap = capacidad(f, b)
   // Dos vueltas: la segunda usa la tensión a mitad de paso, para que la energía cuadre aun en el codo de la curva.
   let medio = b.soc
@@ -76,11 +84,16 @@ export function mover(f: FichaBateria, b: EstadoBateria, p: number, dt: number, 
   // 80 % de salud al agotar los ciclos de la ficha, más 1 % al año por calendario; el calor lo acelera.
   const calor = 2 ** ((b.temperatura - 27) / 12)
   b.soh = Math.max(0.5, b.soh - (0.2 / f.ciclosVida * ah / (2 * f.ah) + 0.01 * dt / 31_557_600) * calor)
-  const meta = ambiente + perdida * 0.09
-  b.temperatura += (meta - b.temperatura) * (1 - Math.exp(-dt / 10800))
+  const meta = dentro.caliente ? 58 : ambiente + perdida * 0.09
+  // Una avería la calienta en minutos; y muy por encima de lo que toca, también suelta el calor antes.
+  b.temperatura += (meta - b.temperatura) * (1 - Math.exp(-dt / (dentro.caliente ? 60 : b.temperatura > meta + 12 ? 1200 : 10800)))
   const v = ocv - i * f.r
   // Las celdas apenas se separan en la meseta y se abren en los extremos.
-  const desbalance = 0.003 + 0.028 * acotar((b.soc - 0.93) / 0.07, 0, 1) ** 2 + 0.04 * acotar((0.12 - b.soc) / 0.12, 0, 1) + Math.abs(i) / f.ah * 0.008 + 0.01 * (1 - b.soh)
+  const c = Math.abs(i) / f.ah
+  const desbalance = dentro.pareja ? 0.001 + 0.03 * c + (i < 0 ? 0.012 * acotar((b.soc - 0.97) / 0.03, 0, 1) : 0) : 0.003 + 0.028 * acotar((b.soc - 0.93) / 0.07, 0, 1) ** 2 + 0.04 * acotar((0.12 - b.soc) / 0.12, 0, 1) + Math.abs(i) / f.ah * 0.008 + 0.01 * (1 - b.soh)
   const media = v / f.celdas
-  return { v, i, p, celdaMax: media + desbalance * 0.45, celdaMin: media - desbalance * 0.55, perdida }
+  let celdaMax = media + desbalance * 0.45, celdaMin = media - desbalance * 0.55
+  // Una celda con menos capacidad y más resistencia: se queda atrás al descargar y se adelanta al cargar. Cuánto, supuesto.
+  if (dentro.celdaFloja) { if (i < 0) celdaMax += 0.03 + 0.25 * c; else celdaMin -= 0.045 + 0.35 * c + 0.15 * acotar((0.3 - b.soc) / 0.3, 0, 1) }
+  return { v, i, p, celdaMax, celdaMin, perdida }
 }

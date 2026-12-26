@@ -18,4 +18,6 @@ export const DESTINO_MQTT = { host: broker?.hostname || '127.0.0.1', port: Numbe
 export const REAL = process.env.LINK_REAL_URL === '0' ? null : process.env.LINK_REAL_URL || 'http://127.0.0.1:8092'
 /** Cómo se llama en la consola y qué edificio la dibuja. El nombre solo vive en el `.env`. */
 export const REAL_NOMBRE = process.env.LINK_REAL_NOMBRE?.trim() || null
+/** Lo que le cabe a su batería, en kWh. No se lee del inversor: sin este dato la consola no dice cuánto queda guardado ni cuánto dura. */
+export const REAL_BATERIA_KWH = Number(process.env.LINK_REAL_BATERIA_KWH) || null
 export const REAL_ESCENA = Api.Escena.catch('casa').parse(process.env.LINK_REAL_ESCENA)

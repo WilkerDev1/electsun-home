@@ -89,7 +89,7 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
   const pv = d.strings.reduce((s, x) => s + x.potencia, 0)
   const sit = situar({ pv, carga: d.casa.recibe, red: d.red.potencia, bateria: d.bateria?.potencia ?? null, soc: d.bateria?.soc ?? null }, { tipo: d.bateria ? 'hibrido' : 'inyeccion', sinLuz: !d.red.presente, bateriaKwh: d.bateria?.capacidad ?? 0, nube: null, minuto, escena: d.escena, falla: d.inversor.estado === 'falla' })
   const foco: Tramo | null = pieza?.startsWith('string') ? 'paneles' : pieza === 'calle' ? 'calle' : pieza === 'bateria' || pieza === 'inversor' || pieza === 'link' || cerca ? 'bateria' : null
-  const hora = horaDe(minuto), ed = EDIFICIOS[d.escena], noche = esOscura(fase), manda = useCallback((e: Entrada) => void mandar(e), [mandar])
+  const radio = !!d.radio?.activa, hora = horaDe(minuto), ed = EDIFICIOS[d.escena], noche = esOscura(fase), manda = useCallback((e: Entrada) => void mandar(e), [mandar])
 
   // La barra: aparece cuando el cielo se ha ido.
   const heroe = useRef<HTMLDivElement>(null), [ido, irse] = useState(false)
@@ -116,7 +116,7 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
           <div className="mandos">
             <Nubes d={d} mandar={manda} />
             <Boton n="travesura" alTocar={() => abrir.panel(panel === 'provocar' ? null : 'provocar')} aria-expanded={panel === 'provocar'} data-tono={averias(d) || d.mandos.redCortada ? 'mal' : undefined}>Provocar</Boton>
-            <button type="button" className="bt boton-cable" aria-expanded={bus} aria-label="El cable" onClick={() => abrir.bus(!bus)}><Signo n="cable" t={20} /><Latidos cinta={cinta} cuantos={14} /></button>
+            <button type="button" className="bt boton-cable" aria-expanded={bus} aria-label={radio ? 'El Bluetooth' : 'El cable'} onClick={() => abrir.bus(!bus)}><Signo n={radio ? 'bluetooth' : 'cable'} t={20} /><Latidos cinta={cinta} cuantos={14} /></button>
           </div>
         </>
       ) : (
@@ -138,13 +138,13 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
           <button type="button" className="barra-chica" data-si={(ido && r.forma === 'movil') || undefined} tabIndex={ido ? 0 : -1} aria-hidden={!ido} aria-label="Volver arriba" onClick={() => scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' })}>
             <img src={String(noche ? ed.noche : ed.dia)} alt="" /><span className="donde"><b className="hora">{hora}</b><Simulada /></span><span data-de="sol"><Signo n="sol" t={16} /><Cifra c={vatios(pv)} /></span><span data-de="casa"><Signo n="casa" t={16} /><Cifra c={vatios(d.casa.recibe)} /></span>{d.bateria ? <span data-de="bateria"><Signo n="bateria" t={16} /><Cifra c={porciento(d.bateria.soc)} /></span> : null}
           </button>
-          <Muelle d={d} dia={dia} panel={panel} alAbrir={abrir.panel} mandar={manda} alCable={() => abrir.bus(true)} />
+          <Muelle d={d} perfil={perfil} dia={dia} panel={panel} alAbrir={abrir.panel} mandar={manda} alCable={() => abrir.bus(true)} />
         </>
       )}
-      {ancha && panel === 'provocar' ? <Hoja titulo="Provocar" clase="esquina" alCerrar={() => abrirPanel(null)}><div className="cuerpo"><Provocar d={d} mandar={manda} /></div></Hoja> : null}
+      {ancha && panel === 'provocar' ? <Hoja titulo="Provocar" clase="esquina" alCerrar={() => abrirPanel(null)}><div className="cuerpo"><Provocar d={d} perfil={perfil} mandar={manda} /></div></Hoja> : null}
       {pieza ? <FichaDe key={pieza} pieza={pieza} d={d} m={m} cinta={cinta} mandar={manda} preguntar={(si) => void preguntar(si)} alCable={() => abrir.bus(true)} alCerrar={() => abrirPieza(null)} /> : null}
-      {bus ? ancha ? <PanelCable sitio={sitio} alCerrar={() => abrirBus(false)} extra={d.lector ? <Boton clase="chico tono" alTocar={() => void preguntar(false)}>Dejar de leer</Boton> : null}>{instrumento(sitio.donde === 'lado' ? 'pila' : 'columnas')}</PanelCable>
-        : <Hoja titulo={<>Cable<small>{d.equipos.inversor.nombre}</small></>} clase="cable" entera alCerrar={() => abrirBus(false)} cabecera={<><Simulada />{d.lector ? <Boton n="pausa" etiqueta="Dejar de leer" clase="claro" alTocar={() => void preguntar(false)} /> : null}</>}>{instrumento(r.forma === 'acostado' ? 'columnas' : 'pila')}</Hoja> : null}
+      {bus ? ancha ? <PanelCable {...(radio && { titulo: 'Bluetooth' })} sitio={sitio} alCerrar={() => abrirBus(false)} extra={d.lector ? <Boton clase="chico tono" alTocar={() => void preguntar(false)}>Dejar de leer</Boton> : null}>{instrumento(sitio.donde === 'lado' ? 'pila' : 'columnas')}</PanelCable>
+        : <Hoja titulo={<>{radio ? 'Bluetooth' : 'Cable'}<small>{d.equipos.inversor.nombre}</small></>} clase="cable" entera alCerrar={() => abrirBus(false)} cabecera={<><Simulada />{d.lector ? <Boton n="pausa" etiqueta="Dejar de leer" clase="claro" alTocar={() => void preguntar(false)} /> : null}</>}>{instrumento(r.forma === 'acostado' ? 'columnas' : 'pila')}</Hoja> : null}
       {eligiendo ? <Elegir lugares={lugares} planta={d.nombre} combinacion={d.combinacion} cambiandoA={d.cambiandoA} noche={noche} m={m} alElegir={alIr} alCerrar={() => elegir(false)} /> : null}
       {cortada || aviso ? <div className="aviso" role="status"><Signo n="aviso" t={18} />{cortada ? 'Sin conexión con el emulador' : aviso}{cortada || !tocada(d) ? null : <Boton clase="chico claro" alTocar={() => manda(normalidad(d))}>Todo normal</Boton>}</div> : null}
     </main>

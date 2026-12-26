@@ -44,7 +44,7 @@ export function Paisaje({ e, cielo, escena, tipo, flujos, luces, nubes, foco, so
     <>
       <Cielo ancho={e.ancho} alto={e.alto} horizonte={p.marco.base} astros={astros as never} nubes={nubes} />
       {sinArco ? null : <Arco marco={p.marco} curvas={curvas} />}
-      <Astro astros={astros} tamano={e.sol} sol={sol} luna={luna} tapa={tapa} />
+      <Astro astros={astros} tamano={e.sol} tapa={tapa} />
       <div className="tierra"><div className="casa-3d" style={{ left: p.casa.x, top: p.casa.y }}><Escena escena={escena} tipo={tipo} ancho={p.casa.ancho} flujos={flujos} luces={luces} nubes={nubes} camara={camara} resaltado={foco} {...(apagada && { apagada })} etiqueta={etiqueta} /></div></div>
       <CifraDelante astros={astros} tamano={e.sol} sol={sol} luna={luna} />
     </>

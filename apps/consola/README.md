@@ -5,6 +5,7 @@ La sala de máquinas de las plantas emuladas: arriba la casa y su cielo, debajo 
 - La casa y su cielo son los de `apps/app/src`, importados con `@/`. Al montar, `vite.config.ts` cambia React Native por las piezas mínimas de `src/base`: la consola pesa la quinta parte y no carga nada que no use. `src/reloj.tsx` pone la hora de la planta donde la app tiene su reloj.
 - Los colores, formas y muelles salen de `docs/rediseno/tokens.ts`; las fotos de los equipos, de `packages/escenas/salida/equipos`, según su manifiesto. Si falta una foto, sale la genérica o un dibujo.
 - `src/planta` son los mandos, el selector y las fichas; `src/equipos`, cada equipo con su luz, su pantalla y su carga; `src/real`, la planta «Real».
+- La luz de cada equipo sale de una sola tabla (`src/equipos/estado.ts`), y siempre va con una forma: triángulo si es un aviso, círculo tachado si es una falla. `BateriaPorDentro.tsx` pinta la batería, la real y la simulada; lo que no se sabe no sale, y lo que sale de una cuenta lleva «≈».
 - `src/sala`: `corrientes.ts` reparte lo que mide el modelo, `plano.ts` dice dónde va cada pieza, `rios.ts` traza los cauces y `agua.ts` los dibuja en WebGL. Dentro de un instante, el grosor es proporcional a la potencia.
 - `src/bus`: lee las tramas que pasaron por el puerto con el descifrador del Link (`packages/modbus`) y el perfil del inversor. Lo que ningún equipo real ha confirmado lleva un subrayado de puntos.
 - Las rutas son relativas y no hace falta una página segura: se usa también desde el teléfono con `scripts/consola-tailscale.ts`.
@@ -12,7 +13,7 @@ La sala de máquinas de las plantas emuladas: arriba la casa y su cielo, debajo 
 
 ```
 pnpm --filter @electsun/consola test
-pnpm --filter @electsun/consola recorrido             # todo; por partes: mandos [raton|dedo|teclado], estado [planta], real, link, peso o gasto
+pnpm --filter @electsun/consola recorrido             # todo; por partes: mandos [raton|dedo|teclado], estado [planta], xts, real, link, peso o gasto
 pnpm --filter @electsun/consola capturas [filtro] [salida]
 ```
 

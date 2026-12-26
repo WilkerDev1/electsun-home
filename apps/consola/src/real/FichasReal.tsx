@@ -6,20 +6,24 @@ import { Dudoso } from '../bus/Lecturas'
 import type { Vista } from '../datos'
 import { capasMedidor, Marca, piezaDe, vistaDe, type Manifiesto } from '../equipos/Equipo'
 import { FASES, type LuzLink } from '../equipos/estado'
+import { Avisos } from '../equipos/Avisos'
+import { BateriaPorDentro, ciclosDe, type Cosa } from '../equipos/BateriaPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
 import { Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { energia } from '@/formato'
 import { di, hace, haceTanto } from '../palabras'
 import type { Pieza } from '../sala/Sala'
 import { Dato as Fila, DeVerdad, Hoja } from '../ui/piezas'
-import { Signo } from '../ui/Signo'
 import { dicho, lineas, nombreDe, type Dato, type Entrada, type Hoy, type Leido, type Linea } from './leido'
 
-interface Props { mudo: boolean; /** La curva del día, si no cabe fuera. */ curva?: ReactNode; hoy: Hoy; radio: boolean; perfil: Perfil | null; pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
+interface Props { mudo: boolean; /** kWh que le caben a su batería, si alguien lo dijo: no se lee. */ capacidad: number | null; /** La curva del día, si no cabe fuera. */ curva?: ReactNode; hoy: Hoy; radio: boolean; perfil: Perfil | null; pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
 const BARRAS: [Exclude<keyof Hoy, 'deducido'>, string, string][] = [['producido', 'Producido', 'sol'], ['gastado', 'Gastado', 'casa'], ['comprado', 'Comprado', 'calle'], ['vendido', 'Vendido', 'calle'], ['cargado', 'Cargado en la batería', 'bateria'], ['usado', 'Usado de la batería', 'bateria']]
 
 /** Todo lo que el inversor ha dicho de una pieza, con la hora de lo que ya no es de ahora. */
-export function FichaReal({ mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, foto, luz, luzLink, cinta, alCable, alCerrar }: Props) {
+/** Lo que la ficha de la batería enseña a su manera, para no decirlo dos veces. */
+const EN_LA_BATERIA = /^bateria\.(soc|soh|ciclos|tension|temperatura|celda\..*)$|^energia\.total\..*Bateria$/
+
+export function FichaReal({ capacidad, mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, foto, luz, luzLink, cinta, alCable, alCerrar }: Props) {
   const edad = (d: Dato) => (d.viejo ? <small className="edad">{haceTanto(new Date(d.ts).toISOString(), l.ahora)}</small> : null)
   const valor = (d: Dato): ReactNode => <><Dudoso si={!d.verificado}>{dicho(d, true)}</Dudoso>{edad(d)}</>
   const filas = (si: (k: string) => boolean) => { const x = l.todos.filter((d) => metricaDe(d.clave) && si(d.clave)); return x.length ? <dl className="datos">{x.map((d) => <Fila key={d.clave} nombre={nombreDe(d.clave)}>{valor(d)}</Fila>)}</dl> : null }
@@ -35,7 +39,7 @@ export function FichaReal({ mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, 
       <Hoja titulo={<>{q?.marca ?? 'Inversor'}<small>{q?.modelo ?? 'Sin reconocer'}</small></>} alCerrar={alCerrar}>
         <div className="cuerpo">
           {foto ? <Retrato m={m} pieza={foto} capas={v?.fase === 'leyendo' && !mudo ? ['pantalla', luz] : []} llamadas={[...llama('inversor.estado', 'luz', 'izq', 'Estado'), ...llama('pv.potencia', 'paneles', 'izq', 'Paneles'), ...llama('bateria.potencia', 'bateria', 'izq', 'Batería'), ...llama(l.de('inversor.disipador.temperatura') ? 'inversor.disipador.temperatura' : 'inversor.temperatura', 'disipador', 'der', 'Radiador', [0.93, 0.2]), ...llama('carga.potencia', 'casa', 'der', 'Casa'), ...llama('red.potencia', 'calle', 'der', 'Calle')]} /> : null}
-          {avisos.length ? <ul className="avisos">{avisos.map((a) => <li key={a.codigo} data-gravedad={a.gravedad}><Signo n="aviso" t={18} />{a.texto}</li>)}</ul> : null}
+          <Avisos lista={avisos} />
           {filas((k) => /^(inversor|respaldo|generador)\./.test(k)) ?? nadaAun}
           {q ? <dl className="datos">{modo ? <Fila nombre="Modo de trabajo">{valor(modo)}</Fila> : null}{q.serie ? <Fila nombre="Serie">{q.serie}</Fila> : null}{q.firmware ? <Fila nombre="Firmware">{q.firmware}</Fila> : null}</dl> : null}
         </div>
@@ -44,11 +48,19 @@ export function FichaReal({ mudo, curva, hoy, radio, perfil, pieza, v, l, e, m, 
   }
   if (pieza === 'bateria') {
     const soc = l.n('bateria.soc'), id = piezaDe(m, { tipo: 'battery' })
+    const x = (k: string): Cosa | null => { const d = l.de(k); return d && typeof d.valor === 'number' ? { n: d.valor, dudoso: !d.verificado, edad: edad(d) } : null }, amperios = (k: string) => { const y = x(k); return y && { n: `${y.n.toFixed(0)} A`, dudoso: !!y.dudoso } }
+    const s = x('bateria.soc'), salud = x('bateria.soh'), casa = l.de('carga.potencia'), cabe: Cosa | null = capacidad ? { n: capacidad } : null, usado = x('energia.total.descargaBateria')
     return (
       <Hoja titulo="Batería" alCerrar={alCerrar}>
         <div className="cuerpo">
           {soc !== null ? <Retrato m={m} pieza={id} {...(vistaDe(m, id, 'abierta') && { estado: 'abierta' })} capas={['luz-bien']} nivel={soc / 100} llamadas={[...llama('bateria.soc', 'pantalla', 'izq', 'Carga', [0.3, 0.2]), ...llama('bateria.celda.max', 'celdas', 'izq', 'Celda más alta', [0.35, 0.6]), ...llama('bateria.tension', 'comunicacion', 'der', 'Tensión'), ...llama('bateria.potencia', 'inversor', 'der', 'Potencia')]} /> : null}
-          {filas((k) => k.startsWith('bateria.') || /^energia\..*Bateria$/.test(k)) ?? nadaAun}
+          <BateriaPorDentro b={{
+            guardado: s && cabe ? { n: (cabe.n * s.n * (salud?.n ?? 100)) / 10_000, cuenta: true, edad: s.edad } : null, capacidad: cabe, gasta: casa && !casa.viejo && !mudo ? x('carga.potencia') : null,
+            tension: x('bateria.tension'), corte: x('crudo.bateria.tensionMinima'), tope: x('crudo.bateria.tensionMaxima'), celdaMax: x('bateria.celda.max'), celdaMin: x('bateria.celda.min'),
+            temperatura: x('bateria.temperatura'), temperaturaMax: x('crudo.bateria.celda.temperaturaMax'), temperaturaMin: x('crudo.bateria.celda.temperaturaMin'), salud, ciclos: ciclosDe(x('bateria.ciclos'), usado, cabe),
+            cargado: x('energia.total.cargaBateria'), usado, admite: amperios('crudo.bateria.limiteCarga'), da: amperios('crudo.bateria.limiteDescarga'), horas: x('inversor.horas'),
+          }} />
+          {filas((k) => (k.startsWith('bateria.') || /^energia\..*Bateria$/.test(k)) && !EN_LA_BATERIA.test(k)) ?? (soc === null ? nadaAun : null)}
         </div>
       </Hoja>
     )

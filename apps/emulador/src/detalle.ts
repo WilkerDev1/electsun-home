@@ -1,13 +1,16 @@
 import type { Api, EstadoInversor } from '@electsun/contratos'
 import { equipo } from '@electsun/catalogo'
-import { energiaGuardada } from './bateria.ts'
+import { CELDA_CORTE, CELDA_TOPE, energiaGuardada } from './bateria.ts'
 import { encendido, TODOS, type Aparato } from './consumo.ts'
+import type { Modo } from './config.ts'
 import type { DiaReal, LinkResumen, PuntoReal, RealVisto } from './enlace.ts'
 import type { PuntoDia } from './operacion.ts'
-import type { Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
+import type { Achaque, Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
 import type { Cuentas, Trafico } from './puerto.ts'
+import { SENAL } from './radio.ts'
 import type { Combinacion, EquiposPuestos, EquipoVisto, Puesto } from './puesto.ts'
 import type { Lugares } from './servidor.ts'
+import { deFecha } from './tiempo.ts'
 
 /** Lo que el modelo sabe y el inversor no cuenta. Tipos para la interfaz del emulador; potencias en W, energía en kWh, horas en ISO 8601. */
 export interface Detalle {
@@ -73,12 +76,20 @@ export interface Detalle {
     perdidas: Perdidas
     temperatura: number
     disipador: number
+    /** Horas en marcha desde que se instaló. */
+    horas: number
     respaldo: { potencia: number; tension: number }
   }
   /** Lo que alguien cambió a mano. `nubes` nulo: las del día. */
   mandos: { nubes: number | null; redCortada: boolean }
   fallas: Falla[]
   alarmas: Alarma[]
+  /** Los avisos que se leen ahora mismo en sus registros, bit a bit y con el código del fabricante. */
+  codigos: { codigo: string; texto: string; gravedad: string; clase: string }[]
+  /** De esos, los que se provocaron por su código. Nulo: a este inversor no se le provocan así. */
+  provocados: string[] | null
+  /** Cómo reparte la energía. Nulo: no se le cambia. */
+  modo: { puesto: Modo; deFabrica: Modo } | null
   /** Alarmas activas que este modelo de inversor no sabe informar. */
   alarmasMudas: Alarma[]
   contadores: { hoy: Contadores; total: Contadores }
@@ -92,7 +103,9 @@ export interface Detalle {
     velocidades: number[]
     ruido: number; perdidas: number; suelto: boolean
   } | null
-  /** Lo que dice de sí mismo el Electsun Link que lee esta planta. Nulo si no se le puede ver. */
+  /** El Bluetooth simulado. Nulo: a este inversor no se le habla así. `senal`, a la que está puesto, en dBm. */
+  radio: { activa: boolean; conectada: boolean; senal: number; mejor: number; peor: number } | null
+  /** Lo que dice de sí mismo el Electsun Link que lee esta planta, o el simulado si va por Bluetooth. Nulo si no se le puede ver. */
   link: LinkResumen | null
   /** Su salida a internet, si pasa por el emulador. */
   internet: { cortado: boolean; desde: string | null; conectado: boolean; ultimo: string | null } | null
@@ -136,6 +149,14 @@ export interface DetalleBateria {
   celdaMin: number
   capacidad: number
   guardado: number
+  /** Entre qué tensiones la deja trabajar el BMS. */
+  tensionCorte: number
+  tensionTope: number
+  /** La celda más caliente y la más fría. */
+  temperaturaMax: number
+  temperaturaMin: number
+  /** Lo que se le ha provocado. */
+  achaques: Achaque[]
   /** SOC al que deja de descargar con red y sin red. */
   reserva: number
   minimo: number
@@ -148,7 +169,7 @@ export interface DetalleBateria {
 export interface EventosVivo { detalle: Detalle; trafico: Trafico[] }
 /** GET /plantas/:nombre/dia */
 export interface Dia { fecha: string; tramoSegundos: number; puntos: PuntoDia[] }
-export type { Alarma, Aparato, Combinacion, Contadores, Cuentas, DiaReal, EquiposPuestos, EquipoVisto, Falla, LinkResumen, Lugares, MotivoPerdida, Perdidas, PuntoDia, PuntoReal, RealVisto, Trafico }
+export type { Achaque, Alarma, Aparato, Modo, Combinacion, Contadores, Cuentas, DiaReal, EquiposPuestos, EquipoVisto, Falla, LinkResumen, Lugares, MotivoPerdida, Perdidas, PuntoDia, PuntoReal, RealVisto, Trafico }
 
 export const APARATOS: Record<Aparato, string> = {
   siempre: 'Siempre encendido', nevera: 'Nevera', aires: 'Aires', bomba: 'Bomba de agua', cocina: 'Cocina', calentador: 'Calentador',
@@ -158,7 +179,7 @@ const iso = (t: number) => new Date(t * 1000).toISOString()
 const r = (x: number, d = 1) => { const n = Number(x.toFixed(d)); return n === 0 ? 0 : n }
 const redondos = (c: Contadores): Contadores => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, typeof x === 'number' ? r(x, 3) : x.map((y) => r(y, 3))])) as unknown as Contadores
 
-export function detalle({ operacion: o, imagen, puerto, perfil, lector, link, salida, cambiandoA, equipos }: Puesto): Detalle {
+export function detalle({ operacion: o, imagen, puerto, perfil, lector, link, radio, salida, cambiandoA, equipos }: Puesto): Detalle {
   const { planta } = o
   const { config: c, foto: f, estado: e, ficha } = planta
   const entra = f.pvW + Math.max(0, f.pila?.p ?? 0) + Math.max(0, -f.inversorW)
@@ -183,8 +204,10 @@ export function detalle({ operacion: o, imagen, puerto, perfil, lector, link, sa
       nombre: equipo(c.bateria.catalogoId)!.displayName, soc: r(e.bateria.soc * 100), soh: r(e.bateria.soh * 100), ciclos: r(e.bateria.ciclos),
       tension: r(f.pila.v, 2), corriente: r(f.pila.i), potencia: r(f.pila.p), temperatura: r(e.bateria.temperatura), calor: r(f.pila.perdida), celdas: ficha.celdas,
       celdaMax: r(f.pila.celdaMax, 3), celdaMin: r(f.pila.celdaMin, 3), capacidad: r(ficha.kwh * e.bateria.soh, 2), guardado: r(ficha.kwh * e.bateria.soh * (planta.energiaBateria() / energiaGuardada(ficha, { ...e.bateria, soc: 1 })), 2),
+      tensionCorte: r(CELDA_CORTE * ficha.celdas), tensionTope: r(CELDA_TOPE * ficha.celdas), achaques: [...planta.control.bateria],
+      temperaturaMax: r(e.bateria.temperatura + 5 * Math.abs(f.pila.i) / ficha.ah), temperaturaMin: r(e.bateria.temperatura - 2 * Math.abs(f.pila.i) / ficha.ah),
       reserva: c.bateria.reserva * 100, minimo: c.bateria.minimo * 100, limiteCarga: r(f.limites.carga, 0), limiteDescarga: r(f.limites.descarga, 0),
-      comunica: !f.alarmas.has('bms_sin_comunicacion'),
+      comunica: !f.bateriaMuda,
     } : null,
     casa: {
       pide: r(f.demandaW), recibe: r(f.cargaW),
@@ -198,14 +221,15 @@ export function detalle({ operacion: o, imagen, puerto, perfil, lector, link, sa
       estado: imagen.publicado(), encendido: f.encendido, conectado: e.conectado, comprobando: f.estado === 'comprobando' ? Math.round(e.comprobado) : null,
       potencia: r(f.inversorW), nominal: planta.nominal, limite: r(f.topeW, 0), rendimiento: entra > 100 && sale > 0 ? r(sale / entra, 4) : null,
       perdidas: { seguidor: r(f.perdidas.seguidor), conversion: r(f.perdidas.conversion), propio: r(f.perdidas.propio), bateria: r(f.perdidas.bateria) },
-      temperatura: r(e.interior), disipador: r(e.disipador), respaldo: { potencia: r(f.respaldoW), tension: r(f.respaldoV) },
+      temperatura: r(e.interior), disipador: r(e.disipador), horas: Math.floor((e.t - deFecha(c.instalada)) / 3600), respaldo: { potencia: r(f.respaldoW), tension: r(f.respaldoV) },
     },
     mandos: { nubes: planta.control.nubes, redCortada: planta.control.redCortada },
+    codigos: imagen.encendidos(), provocados: c.inversor.gemelo ? [...planta.control.codigos.keys()] : null, modo: c.inversor.gemelo ? { puesto: f.modo, deFabrica: c.bateria?.modo ?? 'auto' } : null,
     fallas: [...planta.control.fallas], alarmas: [...f.alarmas], alarmasMudas: imagen.mudas(),
     contadores: { hoy: redondos(e.hoy), total: redondos(e.total) }, errorBalance: r(planta.errorBalance(), 5),
     puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, ritmoMs: puerto.opciones.ritmoMs, cuentas: puerto.cuentas,
       velocidades: perfil.comunicacion.baudios, ruido: puerto.opciones.imperfecciones.ruido, perdidas: puerto.opciones.imperfecciones.perdidas, suelto: puerto.opciones.suelto ?? false },
-    lector: lector.activo, link: link?.vista ?? null,
+    lector: lector.activo, radio: radio && { activa: radio.activa, conectada: radio.conectada, senal: radio.senal, mejor: SENAL.mejor, peor: SENAL.peor }, link: radio?.activa ? radio.vista() : link?.vista ?? null,
     internet: salida && { cortado: salida.cortada, desde: salida.desde, conectado: salida.conectados > 0, ultimo: salida.ultimo },
   }
 }

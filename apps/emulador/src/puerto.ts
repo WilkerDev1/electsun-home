@@ -18,7 +18,7 @@ export interface Trafico {
   claves: string[]
   /** Por qué no se contestó, o con qué excepción. */
   nota: string | null
-  /** Velocidad a la que habló cada uno. */
+  /** Velocidad a la que habló cada uno. 0 por Bluetooth, que no tiene. */
   baudios: number
 }
 export interface Cuentas { peticiones: number; respuestas: number; excepciones: number; ilegibles: number; ajenas: number; /** Llegaron sin respetar el ritmo del equipo. */ apuradas: number; escrituras: number; ultimaEscritura: string | null; /** Lecturas que salieron bien, y las que se quedaron sin una respuesta sana con el equipo encendido. */ buenas: number; perdidas: number; ultimaBuena: string | null; /** Cada cuánto vuelve quien lee a la misma pregunta. */ vueltaMs: number | null }

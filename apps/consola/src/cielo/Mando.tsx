@@ -10,30 +10,30 @@ const DIA = 1440
 /** Un sol de rayos redondos, como los del rediseño. */
 const RAYOS = (() => { let d = ''; for (let i = 0; i <= 160; i++) { const a = (i / 160) * 2 * Math.PI, r = 45 + 3.4 * Math.cos(a * 12); d += `${i ? 'L' : 'M'}${(50 + r * Math.sin(a)).toFixed(2)} ${(50 - r * Math.cos(a)).toFixed(2)}` } return `${d}Z` })()
 
-/** El astro, detrás de la casa: el sol dice lo que dan los paneles y la luna lo que queda en la batería. */
-export function Astro({ astros, tamano: t, sol, luna, tapa }: { astros: SharedValue<Astros>; tamano: number; sol: Cifra | null; luna: Cifra | null; /** Lo más alto que hay pintado delante entre dos puntos. */ tapa?: (desde: number, hasta: number) => number }) {
+/** El astro, detrás de la casa. Lo que dice va aparte, en `CifraDelante`: así no hay hoja que lo tape. */
+export function Astro({ astros, tamano: t, tapa }: { astros: SharedValue<Astros>; tamano: number; /** Lo más alto que hay pintado delante entre dos puntos. */ tapa?: (desde: number, hasta: number) => number }) {
   const s = useRef<HTMLDivElement>(null), l = useRef<HTMLDivElement>(null)
   useAnimatedReaction(() => astros.value, (a) => {
     for (const [e, y, o] of [[s.current, a.ySol, a.sol], [l.current, a.yLuna, a.luna]] as const) if (e) { e.style.transform = `translate(${a.x - t / 2}px,${y - t / 2}px)`; e.style.opacity = String(o) }
     // Rueda según avanza; quieto no gasta nada.
     if (s.current) (s.current.firstElementChild as SVGElement).style.rotate = `${((a.x / t) * 60).toFixed(1)}deg`
-    // Si una palma tapa la cifra, sale por delante.
+    // Donde asoma algo de la casa o de una palma, la cifra lleva su propio fondo para leerse.
     const y = a.sol > 0.5 ? a.ySol : a.luna > 0.5 ? a.yLuna : -Infinity
-    s.current?.parentElement?.toggleAttribute('data-tapado', !!tapa && y + t * 0.2 > tapa(a.x - t * 0.24, a.x + t * 0.24))
+    s.current?.parentElement?.toggleAttribute('data-tapado', !!tapa && y + t * 0.34 > tapa(a.x - t * 0.5, a.x + t * 0.5))
   }, [astros, t, tapa])
   return (
     <>
-      <div ref={s} className="astro-sol" style={{ width: t, height: t }} aria-hidden><svg viewBox="0 0 100 100"><path d={RAYOS} fill="var(--astro)" /></svg>{sol ? <><b>{sol.valor}</b><i>{sol.unidad}</i></> : null}</div>
-      <div ref={l} className="astro-luna" style={{ width: t, height: t }} aria-hidden>{luna ? <><b>{luna.valor}</b><i>{luna.unidad}</i></> : null}</div>
+      <div ref={s} className="astro-sol" style={{ width: t, height: t }} aria-hidden><svg viewBox="0 0 100 100"><path d={RAYOS} fill="var(--astro)" /></svg></div>
+      <div ref={l} className="astro-luna" style={{ width: t, height: t }} aria-hidden />
     </>
   )
 }
 
-/** La cifra del sol o de la luna, por delante de la casa, para cuando una palma se la tapa. */
+/** Lo que dan los paneles, en el sol, y lo que queda en la batería, en la luna. Siempre por delante de la casa y de las palmas. */
 export function CifraDelante({ astros, tamano: t, sol, luna }: { astros: SharedValue<Astros>; tamano: number; sol: Cifra | null; luna: Cifra | null }) {
   const e = useRef<HTMLSpanElement>(null)
-  useAnimatedReaction(() => astros.value, (a) => { if (!e.current) return; const noche = a.luna > a.sol; e.current.style.transform = `translate(${a.x}px,${noche ? a.yLuna : a.ySol}px)`; e.current.toggleAttribute('data-luna', noche) }, [astros, t])
-  return <span ref={e} className="delante" aria-hidden>{sol ? <b>{sol.valor} {sol.unidad}</b> : null}{luna ? <b className="de-luna">{luna.valor}{luna.unidad}</b> : null}</span>
+  useAnimatedReaction(() => astros.value, (a) => { if (!e.current) return; const noche = a.luna > a.sol; e.current.style.transform = `translate(${a.x}px,${noche ? a.yLuna : a.ySol}px)`; e.current.style.opacity = String(noche ? a.luna : a.sol); e.current.toggleAttribute('data-luna', noche) }, [astros, t])
+  return <span ref={e} className="delante" aria-hidden>{sol ? <b>{sol.valor}<i>{sol.unidad}</i></b> : null}{luna ? <b className="de-luna">{luna.valor}<i>{luna.unidad}</i></b> : null}</span>
 }
 
 /**

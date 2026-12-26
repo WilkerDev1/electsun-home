@@ -28,12 +28,13 @@ export function apagonEn(semilla: number, porDia: number, t: number): number | n
   return fin
 }
 
-/** Red de 120/240 V a 60 Hz: baja en la hora pico de la noche y algo a mediodía. */
-export function red(semilla: number, t: number, presente: boolean): Red {
+/** Red de 120/240 V a 60 Hz: baja en la hora pico de la noche y algo a mediodía. `base`, la de media mañana. */
+export function red(semilla: number, t: number, presente: boolean, base = 243): Red {
   if (!presente) return { presente, tension: 0, l1: 0, l2: 0, frecuencia: 0 }
   const h = horaLocal(t)
   const pico = Math.exp(-(((h - 20.6) / 1.9) ** 2)) * (9 + 6 * azar(semilla, 550, diaLocal(t))) + Math.exp(-(((h - 13.5) / 2.5) ** 2)) * 4
-  const tension = 243 - pico + 2.6 * ruido(semilla, 551, t, 9000) + 1.4 * ruido(semilla, 552, t, 400) + 0.5 * ruido(semilla, 553, t, 9)
+  const libre = base - pico + 2.6 * ruido(semilla, 551, t, 9000) + 1.4 * ruido(semilla, 552, t, 400) + 0.5 * ruido(semilla, 553, t, 9)
+  const tension = libre > 261 ? 261 + (libre - 261) * 0.3 : libre // donde ya es alta, el transformador la frena antes de que el inversor se suelte
   const desnivel = 1.1 * ruido(semilla, 554, t, 1500)
   const frecuencia = 60 + 0.05 * ruido(semilla, 555, t, 700) + 0.035 * ruido(semilla, 556, t, 60) + 0.012 * ruido(semilla, 557, t, 5)
   return { presente, tension, l1: tension / 2 + desnivel, l2: tension / 2 - desnivel, frecuencia }

@@ -1,6 +1,6 @@
 /**
  * Los mandos de la consola, tocados de verdad: ratón, dedo (con el perfil de un teléfono) y teclado, cada uno en su planta y a la vez.
- *   node herramientas/recorrido.mjs [mandos [raton|dedo|teclado]|estado [planta]|real|link|peso|gasto]        (sin nada, todo; termina con código 1 si algo falla)
+ *   node herramientas/recorrido.mjs [mandos [raton|dedo|teclado]|estado [planta]|xts|real|link|peso|gasto]        (sin nada, todo; termina con código 1 si algo falla)
  * Cada parte levanta lo suyo: con otro PRUEBA_PUERTO se pueden correr dos a la vez. `gasto` va mejor a solas.
  */
 import { spawn } from 'node:child_process'
@@ -274,7 +274,7 @@ async function porRadio(nav, falsa) {
   ok('recargar no borra la curva', larga > 60 && await hasta(async () => (await curva()) >= larga * 0.9), larga)
 
   await p.locator('[data-pieza=link]').tap(); await ficha(p).waitFor()
-  const dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' '), barras = () => p.locator('.tira-vueltas i').last().getAttribute('style')
+  const dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' ').replaceAll(' , sin verificar', ''), barras = () => p.locator('.tira-vueltas i').last().getAttribute('style')
   ok('la señal, con palabras', /Buena.*−67/.test(await dice()))
   const antes = await p.locator('.pie-vueltas').innerText(), b = await barras()
   ok('la gráfica se mueve con cada vuelta', await hasta(async () => (await p.locator('.pie-vueltas').innerText()) !== antes || (await barras()) !== b, 8000))
@@ -286,6 +286,19 @@ async function porRadio(nav, falsa) {
   await p.getByRole('button', { name: 'El Bluetooth', exact: true }).tap(); await ficha(p).waitFor()
   ok('las preguntas y respuestas, traducidas', /Bluetooth/.test(await dice()) && await hasta(async () => (await p.locator('.lecturas li').count()) >= 4, 9000), (await p.locator('.lecturas li').first().innerText().catch(() => '')).replace(/\s+/g, ' '))
   await p.keyboard.press('Escape'); await dormir(400)
+
+  // La batería dando luz: el cable corre hacia el inversor, la frase lo dice y el porcentaje baja.
+  falsa.poner('radio leyendo descarga')
+  const soc = async () => Number(/(\d+)\s*%/.exec(await p.locator('.bateria').innerText())?.[1])
+  ok('al descargar se dice en el inversor y en la batería', await hasta(async () => /Usando la batería/.test(await p.locator('.inversor').innerText()) && /[1-9]/.test(await p.locator('.bateria .dicho > small').innerText()), 6000), (await p.locator('.bateria').innerText()).replace(/\s+/g, ' '))
+  const s0 = await soc(); ok('y el porcentaje baja', await hasta(async () => (await soc()) < s0, 12_000), `${s0} → ${await soc()}`)
+  await p.locator('[data-pieza=bateria]').tap(); await ficha(p).waitFor()
+  ok('la batería por dentro: guardado, celdas, límites y siempre', /≈ [\d.]+ ?kWh.*≈ \d+ (h|min).*Corte 47\.5 V.*Tope 58\.4 V.*11 mV.*30 a 33 °C.*Ciclos completos ≈ 81.*4,321 h/.test(await dice()), (await dice()).slice(0, 300))
+  await p.keyboard.press('Escape'); falsa.poner('radio leyendo apagon')
+  ok('un apagón, con su triángulo', await hasta(async () => /Sin luz/.test(await p.locator('.calle').innerText()) && await p.locator('.inversor .chapa[data-tono=aviso]').count() === 1, 6000))
+  falsa.poner('radio leyendo falla')
+  ok('una falla, con su círculo', await hasta(async () => await p.locator('.inversor .chapa[data-tono=mal]').count() === 1, 6000))
+  await dormir(300)
 
   falsa.poner('radio mudo')
   ok('si se calla se dice, y lo último se apaga', await hasta(async () => /Última lectura, hace 14 min/.test(await sala()) && /Sin lecturas/.test(await sala())) && await p.locator('.consola[data-mudo]').count() === 1 && (await p.locator('.pieza[data-vieja]').count()) >= 5)
@@ -305,6 +318,43 @@ async function porRadio(nav, falsa) {
   const [muelle, casa] = await Promise.all([q.p.locator('.muelle').boundingBox(), q.p.locator('.sala .casa').boundingBox()])
   ok('con la ventana partida, la barra se aparta al bajar', muelle.y >= 396 || casa.y + casa.height <= muelle.y, `barra en ${Math.round(muelle.y)}`)
   await q.ctx.close()
+}
+
+/** El WeCo XTS: sus avisos por código, los males de su batería y el Bluetooth simulado. */
+async function xts(nav) {
+  const planta = 'casa-hibrida', ok = di('xts')
+  await mandar(planta, { ...INICIO, hora: `${maniana}T15:00:00Z`, combinacion: 'weco' }); await hasta(async () => (await detalle(planta)).combinacion === 'weco', 15_000)
+  await mandar(planta, { ...INICIO, hora: `${maniana}T15:00:00Z` })
+  const { p, ctx, malas } = await pagina(nav, 'telefono', planta), dice = async () => (await ficha(p).innerText()).replace(/\s+/g, ' '), sw = (name) => ficha(p).getByRole('switch', { name }), chapa = (t) => p.locator(`.inversor .chapa[data-tono=${t}]`).count(), luz = (l) => p.locator(`.inversor [data-capa=${l}]`)
+  const abre = async (x) => { await p.keyboard.press('Escape'); await dormir(300); await p.locator(`[data-pieza=${x}]`).tap(); await ficha(p).waitFor(); await dormir(300) }, provoca = async () => { await p.keyboard.press('Escape'); await dormir(300); await p.getByRole('button', { name: /^Provocar/ }).tap(); await ficha(p).waitFor() }
+  ok('trabajando, verde y sin marca', await hasta(async () => await luz('luz-bien').count() === 1) && !(await p.locator('.inversor .chapa').count()))
+  await provoca(); await ficha(p).getByRole('button', { name: 'Por código' }).tap()
+  await sw('Ventilador anormal, aviso C8').tap()
+  ok('un aviso: triángulo y luz roja que parpadea', await hasta(async () => (await chapa('aviso')) === 1 && await luz('luz-aviso').getAttribute('data-ritmo') === 'igual'))
+  await sw('Bus de continua desequilibrado o bajo, falla C9').tap()
+  ok('una falla: círculo, luz fija y el inversor parado', await hasta(async () => (await chapa('mal')) === 1 && await luz('luz-falla').getAttribute('data-ritmo') === null && /En falla/.test(await p.locator('.inversor').innerText())))
+  await abre('inversor'); ok('la ficha los nombra con su código', /Ventilador anormal C8/.test(await dice()) && /Bus de continua desequilibrado o bajo C9/.test(await dice()))
+  await provoca(); await ficha(p).getByRole('button', { name: 'Todo normal' }).tap()
+  ok('todo normal los apaga', await hasta(async () => !(await p.locator('.inversor .chapa').count()) && !(await detalle(planta)).codigos.length))
+  await abre('inversor'); await ficha(p).getByRole('radio', { name: 'Automático' }).tap()
+  ok('el modo de trabajo se cambia', await hasta(async () => (await detalle(planta)).modo.puesto === 'auto'))
+
+  await mandar(planta, { modo: null, redPresente: false }); await abre('bateria')
+  await sw('Celda floja').tap(); ok('una celda floja se separa y se marca', await hasta(() => ficha(p).locator('.celdas-dichas [data-mal]').count().then((n) => n === 1), 6000), (await ficha(p).locator('.celdas-dichas').innerText()).replace(/\s+/g, ' '))
+  await sw('Celda floja').tap(); await sw('En el corte').tap(); ok('en el corte, la tensión llega abajo', await hasta(() => ficha(p).locator('.renglon[data-mal]').count().then((n) => n === 1), 6000), (await ficha(p).locator('.renglon').innerText()).replace(/\s+/g, ' '))
+  await mandar(planta, { bateria: [], redPresente: true })
+
+  await abre('link'); await ficha(p).getByRole('radio', { name: 'Bluetooth' }).tap()
+  const t0 = performance.now(), lee = await hasta(async () => /Electsun Link Leyendo/.test(await dice()), 20_000)
+  ok('por Bluetooth tarda en conectar lo que el de verdad', lee && performance.now() - t0 > 8000, `${(lee / 1000).toFixed(1)} s`)
+  ok('cuenta su señal y sus vueltas, y no un servidor que no tiene', await hasta(async () => /dBm.*ms.*por pregunta/.test(await dice()), 8000) && !/Servidor|En cola|Sale por/.test(await dice()))
+  ok('sin cable entre los dos', await p.locator('.sala .hilo-datos[data-radio]').count() === 1)
+  await ficha(p).getByRole('button', { name: 'Cortar la conexión' }).tap()
+  ok('al cortarlo se cae y lo cuenta', await hasta(async () => /Cortes 1/.test(await dice()), 6000))
+  ok('y vuelve solo', await hasta(async () => /Electsun Link Leyendo/.test(await dice()) && (await detalle(planta)).radio.conectada, 25_000))
+  await ficha(p).getByRole('radio', { name: 'Cable' }).tap(); ok('y de vuelta al cable', await hasta(async () => !(await detalle(planta)).radio.activa))
+  ok('sin errores en la página', !malas.length, malas.join(' | '))
+  await ctx.close()
 }
 
 /** Un Electsun Link de verdad leyendo la villa: lo que se le hace desde la consola le pasa a él. */
@@ -386,7 +436,7 @@ async function gasto(nav, e) {
 }
 
 const parte = process.argv[2], toca = (x) => !parte || parte === x, falsa = toca('real') ? await ventana(PUERTO + 2) : null, en = toca('link') ? await enlace() : null
-const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba' }), ...en?.env }, falsa ? (datos) => writeFileSync(`${datos}/inversor-real.json`, diaInventado(Date.now())) : undefined), nav = await navegador()
+const e = await emulador({ ...(falsa && { LINK_REAL_URL: `http://127.0.0.1:${PUERTO + 2}`, LINK_REAL_NOMBRE: 'Casa de prueba', LINK_REAL_BATERIA_KWH: '16' }), ...en?.env }, falsa ? (datos) => writeFileSync(`${datos}/inversor-real.json`, diaInventado(Date.now())) : undefined), nav = await navegador()
 try {
   await fetch(URL_).then((r) => r.text()) // que esté montada antes de medir nada
   if (toca('mandos')) {
@@ -396,6 +446,7 @@ try {
     await preguntar('casa-hibrida', false)
   }
   if (toca('estado')) await estados(nav, process.argv[3])
+  if (toca('xts')) await xts(nav)
   if (toca('real')) await real(nav, falsa)
   if (en) { const l = await en.link(e, 0); try { await conLink(nav, en) } finally { await l.cerrar() } }
   if (toca('peso')) await peso(nav)

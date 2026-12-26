@@ -174,8 +174,8 @@ export class Diario {
 }
 
 /** Cómo se presenta en la consola. `leyendo`: hay un Link y ha oído a su inversor hace poco. */
-export interface RealVisto { nombre: string | null; escena: Api.Escena; leyendo: boolean }
-export interface AjustesReal { nombre?: string | null; escena?: Api.Escena; /** Dónde se guarda el día; nulo, solo en memoria. */ archivo?: string | null }
+export interface RealVisto { nombre: string | null; escena: Api.Escena; leyendo: boolean; /** Lo que le cabe a su batería, si alguien lo dijo en el `.env`. */ bateriaKwh: number | null }
+export interface AjustesReal { nombre?: string | null; escena?: Api.Escena; bateriaKwh?: number | null; /** Dónde se guarda el día; nulo, solo en memoria. */ archivo?: string | null }
 
 const REINTENTO = 2500, SEGUIDO = 5000, HACE_POCO = 3_600_000
 /** La ventana del Link que lee el inversor real, reenviada a la consola. De aquí no sale ninguna orden: solo GET a tres rutas fijas. */
@@ -201,7 +201,7 @@ export class Real {
   async visto(): Promise<RealVisto> {
     if (!this.ultima || Date.now() - this.mirado > 2 * SEGUIDO) await this.mirar()
     const v = this.ultima
-    return { nombre: this.o.nombre || null, escena: this.o.escena ?? 'casa', leyendo: !!v && (v.fase === 'leyendo' || v.fase === 'dormido' || (!!v.equipo && Date.now() - Date.parse(v.equipo.visto) < HACE_POCO)) }
+    return { nombre: this.o.nombre || null, escena: this.o.escena ?? 'casa', bateriaKwh: this.o.bateriaKwh ?? null, leyendo: !!v && (v.fase === 'leyendo' || v.fase === 'dormido' || (!!v.equipo && Date.now() - Date.parse(v.equipo.visto) < HACE_POCO)) }
   }
 
   /** Nulo si el Link no está en marcha. */

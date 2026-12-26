@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Registro } from '@electsun/contratos'
-import { cargarPlantas, ConfigPlanta } from '../src/config.ts'
+import { cargarLugares, cargarPlantas, ConfigPlanta, RUTA_PLANTAS } from '../src/config.ts'
 import { Planta, type Falla, type Foto } from '../src/planta.ts'
 import { deFecha } from '../src/tiempo.ts'
 
@@ -19,6 +19,8 @@ export function plantaEn(nombre: string, fecha: string, hora: number, { nubes = 
   p.avanzar(t + hora * 3600, 1)
   return p
 }
+/** El WeCo XTS de la villa, sin fecha de instalación: la pone `plantaEn`. */
+export const XTS = (() => { const { instalada: _, ...c } = cargarLugares(RUTA_PLANTAS).flat().find((x) => x.inversor.gemelo)!; return c })()
 export const perdido = (f: Foto) => f.perdidas.seguidor + f.perdidas.conversion + f.perdidas.propio + f.perdidas.bateria
 
 /** Un año con apagones y cada falla, comprobando el balance en cada paso. Cada planta va en su archivo para que corran a la vez. */

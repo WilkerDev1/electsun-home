@@ -13,8 +13,9 @@ import { dormido, type Cinta } from '../bus/cinta'
 import { Instrumento } from '../bus/Instrumento'
 import { Astro } from '../cielo/Mando'
 import { copiar, REAL, useDiaReal, useReal, type Lugares, type Vista } from '../datos'
-import { vistaDe, type Manifiesto } from '../equipos/Equipo'
-import { FASES, luzLink, TONO_LUZ, type LuzLink } from '../equipos/estado'
+import type { Manifiesto } from '../equipos/Equipo'
+import { FASES, gravedadDe, luzDe, luzLink, TONO_LUZ, type LuzLink } from '../equipos/estado'
+import { esEstado } from '../estado'
 import { hace, haceTanto, vatios } from '../palabras'
 import { Elegir } from '../planta/Elegir'
 import { Paisaje, useCielo } from '../planta/Heroe'
@@ -84,7 +85,8 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   const equipo = v?.equipo ?? ultimo.current, conPerfil = equipo?.perfil ?? null
   const hayBateria = perfil ? perfil.registros.some((r) => r.clave === 'bateria.soc') : conPerfil ? l.de('bateria.soc') !== null : true
   const foto = !conPerfil || !m ? null : m.piezas[conPerfil] ? conPerfil : Object.entries(m.piezas).find(([, p]) => p.variante && equipo?.marca && p.variante.marca.toLowerCase().startsWith(equipo.marca.toLowerCase()))?.[0] ?? (hayBateria ? 'inversor-hibrido' : 'inversor-red')
-  const estado = l.de('inversor.estado'), grave = v?.avisos.some((a) => a.gravedad === 'critica' && a.codigo !== 'red.sin_red'), luz = estado?.valor === 'falla' || grave ? 'luz-falla' : v?.avisos.length ? 'luz-aviso' : (estado?.valor === 'espera' || estado?.valor === 'comprobando') && vistaDe(m, foto)?.capas['luz-espera'] ? 'luz-espera' : estado?.valor === 'respaldo' || estado?.valor === 'aislado' ? 'luz-bien:sin_calle' : 'luz-bien', lucecita: LuzLink = luzLink(v)
+  // Sin estado leído se supone que marcha: la luz se apaga con lo demás cuando no hay lecturas. Quedarse sin calle no es una falla suya.
+  const estado = l.de('inversor.estado'), dice = { estado: esEstado(estado?.valor) ? estado.valor : 'en_red' as const, avisos: (v?.avisos ?? []).map((a) => (a.codigo === 'red.sin_red' ? { ...a, gravedad: 'aviso', clase: 'red' } : a)) }, luz = luzDe(m, foto, dice), marca = gravedadDe(dice), lucecita: LuzLink = luzLink(v)
 
   const usadas = useRef<{ de: string | null; k: Set<number> }>({ de: null, k: new Set() })
   if (usadas.current.de !== conPerfil) usadas.current = { de: conPerfil, k: new Set() }
@@ -110,12 +112,11 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   const pv = ya('pv.potencia'), carga = ya('carga.potencia'), red = ya('red.potencia'), bateria = ya('bateria.potencia'), soc = ya('bateria.soc'), volt = ya('red.tension') ?? ya('red.1.tension'), sinLuz = volt !== null && volt < 50
   const mayor = Math.max(3000, (dia?.mayor ?? 0) * 1.05, pv ?? 0), etapa = useMemo(() => etapaDe(r, alto, plano.alto, k), [r, alto, plano.alto, k]), cielo = useCielo({ escena, kwp: 1, puntos: enElCielo }, etapa) // el sol va a su hora; lo que dan los paneles lo dice la curva
   const tipo = hayBateria ? 'hibrido' as const : 'inyeccion' as const, ed = EDIFICIOS[escena]
-  // Cuánto durará la batería no se dice: haría falta saber cuánto le cabe, y eso no se lee.
-  const sit = situar({ pv, carga, red, bateria, soc }, { tipo, sinLuz, bateriaKwh: hayBateria ? Number.MIN_VALUE : 0, nube: null, minuto, escena, falla: estado?.valor === 'falla' })
+  // Cuánto le cabe a la batería no se lee: sin el dato del `.env`, no se dice cuánto durará.
+  const sit = situar({ pv, carga, red, bateria, soc }, { tipo, sinLuz, bateriaKwh: hayBateria ? suyo?.bateriaKwh ?? Number.MIN_VALUE : 0, nube: null, minuto, escena, falla: estado?.valor === 'falla' })
 
   // Sin una sola lectura no hay casa que dibujar: se ve qué está haciendo el Link.
   const H = etapa.alto, W = etapa.ancho, x0 = etapa.dos ? etapa.x : 0, pisa = H - (ancha ? 54 : r.forma === 'acostado' ? 176 : 112), sitioBanco = { x: x0, ancho: W - x0, alto: pisa - (ancha ? 40 : 62), suelo: pisa }, cajas = hay ? null : medirBanco({ m, pieza: foto, ...sitioBanco })
-  const tapa = useCallback((a: number, b: number) => Math.min(Infinity, ...(cajas ? [cajas.L, cajas.I] : []).filter((c) => a < c.x + c.ancho && b > c.x).map((c) => c.y)), [cajas?.L.x, cajas?.L.y, cajas?.I.x, cajas?.I.y])
   const dial = useMemo(() => (v && !radio && (paso === 'buscando' || paso === 'no_contesta') ? probadas(cinta.lista, paso === 'buscando' ? Date.parse(v.desde) : Date.parse(v.desde) - 40_000) : []), [v, radio, paso, cinta])
   const lee = paso === 'leyendo' && hay, titulo = vista === undefined ? '' : lee ? (mudo ? 'Sin lecturas nuevas' : sit.fraseCampo) : (radio && POR_RADIO[paso]) || TITULO[paso]
 
@@ -133,7 +134,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   const instrumento = (formas: 'pila' | 'columnas') => <Instrumento cinta={cinta} perfil={perfil} real formas={formas} nadie={nadie} />
   // La curva cabe junto a las palabras si el cielo es alto; si no, va en la ficha de la casa.
   const altoCurva = Math.min(170, H - (sit.fraseCampo.length > 24 ? 392 : 356)), conCurva = ancha && altoCurva >= 64, curva = (h: number) => <DiaLeido p={puntos} jornada={jornada} alto={h} />
-  const p = { mudo, v, l, e, m, cinta, luz, luzLink: lucecita, hoy, radio }
+  const p = { mudo, v, l, e, m, cinta, luz, luzLink: lucecita, hoy, radio }, capacidad = suyo?.bateriaKwh ?? null
   return (
     <main className="consola" data-forma={r.forma} data-real data-bajita={bajita || undefined} data-apartado={apartado || undefined} data-mudo={mudo || undefined} data-cortada={cortada || undefined} style={{ '--lado': `${lado}px`, '--abajo': `${abajo}px`, '--heroe': `${r.heroe}px` } as CSSProperties}>
       <div ref={heroe} className="escenario">
@@ -142,7 +143,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
           {hay ? <Paisaje e={etapa} cielo={cielo} escena={escena} tipo={tipo} flujos={mudo ? null : flujosDe({ pv, carga, red, bateria }, tipo)} luces={!(sinLuz && carga !== null && carga < 1)} nubes={0} foco={null} sol={pv === null ? null : vatios(pv)} luna={soc === null ? null : porciento(soc)} apagada={mudo} sinArco etiqueta={`Dibujo: ${ed.nombre.toLowerCase()} con paneles${hayBateria ? ' y batería' : ''}`} /> : (
             <>
               <Cielo ancho={W} alto={H} horizonte={pisa - 20} astros={cielo.astros as never} nubes={0} />
-              <Astro astros={cielo.astros} tamano={etapa.sol} sol={null} luna={null} tapa={tapa} />
+              <Astro astros={cielo.astros} tamano={etapa.sol} />
               {vista === undefined ? null : <Banco radio={radio} fase={paso} m={m} pieza={foto} luz={luz} luzLink={lucecita} cinta={cinta} {...sitioBanco} vieja={mudo} />}
             </>
           )}
@@ -169,7 +170,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
         </section>
       </div>
       <div className={ancha ? undefined : 'debajo'}>
-        <SalaReal {...p} mayor={mayor} plano={plano} astros={cielo.astros} pieza={foto} hayBateria={hayBateria} abierta={pieza} alAbrir={abrir} />
+        <SalaReal {...p} marca={marca} mayor={mayor} plano={plano} astros={cielo.astros} pieza={foto} hayBateria={hayBateria} abierta={pieza} alAbrir={abrir} />
         {ancha || !hay && !puntos.length ? null : <section ref={delDia} className="hoy-movil" aria-labelledby="hoy"><h2 id="hoy">Hoy</h2><Totales h={hoy} hayBateria={hayBateria} />{curva(150)}</section>}
       </div>
       {ancha ? null : (
@@ -184,7 +185,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
           </nav>
         </>
       )}
-      {pieza ? <FichaReal key={pieza} {...p} perfil={perfil} pieza={pieza} foto={foto} curva={ancha && !conCurva ? curva(140) : null} alCable={() => { abrirPieza(null); abrirBus(true) }} alCerrar={() => abrirPieza(null)} /> : null}
+      {pieza ? <FichaReal key={pieza} {...p} capacidad={capacidad} perfil={perfil} pieza={pieza} foto={foto} curva={ancha && !conCurva ? curva(140) : null} alCable={() => { abrirPieza(null); abrirBus(true) }} alCerrar={() => abrirPieza(null)} /> : null}
       {bus ? ancha ? <PanelCable titulo={hilo} sitio={sitio} alCerrar={() => abrirBus(false)}>{instrumento(sitio.donde === 'lado' ? 'pila' : 'columnas')}</PanelCable>
         : <Hoja titulo={<>{hilo}<small>{equipo?.modelo ?? equipo?.marca ?? TITULO[paso]}</small></>} cabecera={<DeVerdad />} clase="cable" entera alCerrar={() => abrirBus(false)}>{instrumento(r.forma === 'acostado' ? 'columnas' : 'pila')}</Hoja> : null}
       {eligiendo ? <Elegir lugares={lugares} planta={REAL} combinacion={null} cambiandoA={null} noche={noche} m={m} alElegir={alIr} alCerrar={() => elegir(false)} /> : null}

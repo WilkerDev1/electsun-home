@@ -1,9 +1,10 @@
+import type { Perfil } from '@electsun/contratos'
 import { useMemo, useState } from 'react'
 import { horaDe } from '@/formato'
 import { alturaEn } from '@/reloj/sol'
 import { useReloj } from '../base/reloj'
 import type { Detalle, Dia, Entrada } from '../datos'
-import { averias, FALLAS, normalidad, ORDEN_FALLAS, tocada } from '../palabras'
+import { ACHAQUES, averias, FALLAS, normalidad, ORDEN_ACHAQUES, ORDEN_FALLAS, tocada } from '../palabras'
 import { Barra, Boton, Grupo, Hoja, Losa } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
 
@@ -39,22 +40,50 @@ export function DiaEnTira({ dia, alto = 84 }: { dia: Dia | null; alto?: number }
   )
 }
 
-/** Todo lo que se puede estropear, en losas. */
-export function Provocar({ d, mandar }: { d: Detalle; mandar: Manda }) {
+type Bits = NonNullable<Perfil['registros'][number]['bits']>[string]
+/** Cada registro de avisos, por lo que cuenta. */
+const APARTADOS = [{ valor: 'falla.1', texto: 'Inversor' }, { valor: 'alarma.1', texto: 'Calle' }, { valor: 'alarma.2', texto: 'Enlace' }, { valor: 'falla.2', texto: 'Batería' }] as const
+/** Todos los avisos que sabe dar este inversor, uno a uno, con el bit de su registro. */
+function PorCodigo({ d, perfil, mandar }: { d: Detalle; perfil: Perfil; mandar: Manda }) {
+  const hay = APARTADOS.filter((a) => perfil.registros.some((r) => r.clave === a.valor && r.bits)), lit = new Set([...d.codigos.map((c) => c.codigo), ...(d.provocados ?? [])])
+  const [cual, ver] = useState<(typeof APARTADOS)[number]['valor']>(hay[0]?.valor ?? 'falla.1'), registro = perfil.registros.find((r) => r.clave === cual), bits = Object.entries(registro?.bits ?? {}) as [string, Bits][]
   return (
-    <div className="losas">
-      <Losa n="sinLuz" nombre="Sin luz" si={!d.red.presente} tono="mal" alCambiar={(si) => mandar({ redPresente: !si })} />
-      {ORDEN_FALLAS.filter((f) => f !== 'bms_sin_comunicacion' || d.bateria).map((f) => <Losa key={f} n={FALLAS[f].signo} nombre={FALLAS[f].nombre} si={d.fallas.includes(f)} tono="mal" alCambiar={(si) => mandar({ fallas: si ? [...d.fallas, f] : d.fallas.filter((x) => x !== f) })} />)}
-      {d.puerto ? <Losa n="sueltoCable" nombre="Cable suelto" si={d.puerto.suelto} tono="mal" alCambiar={(suelto) => mandar({ cable: { suelto } })} /> : null}
-      {d.internet ? <Losa n="sinInternet" nombre="Sin internet" si={d.internet.cortado} tono="mal" alCambiar={(si) => mandar({ internet: !si })} /> : null}
-      <button type="button" className="losa" disabled={!tocada(d)} onClick={() => mandar(normalidad(d))}><Signo n="normal" t={24} /><span>Todo normal</span></button>
-    </div>
+    <section className="por-codigo" aria-label="Avisos del inversor, por su código">
+      <Grupo nombre="De qué" opciones={hay} valor={cual} alElegir={ver} clase="bajo" />
+      <div className="codigos">{bits.map(([bit, b]) => (
+        <button key={b.codigo} type="button" role="switch" aria-checked={lit.has(b.codigo)} aria-label={`${b.texto}, ${b.gravedad === 'critica' ? 'falla' : 'aviso'} ${b.codigo}`} onClick={() => mandar({ codigos: { [b.codigo]: !lit.has(b.codigo) } })}>
+          <Signo n={b.gravedad === 'critica' ? 'falla' : b.gravedad === 'info' ? 'aviso' : 'alerta'} t={18} /><span>{b.texto}</span><small>{/^[A-Z]/.test(b.codigo) ? b.codigo : `bit ${bit}`}</small>
+        </button>
+      ))}</div>
+    </section>
   )
 }
 
+/** Todo lo que se puede estropear, en losas. */
+export function Provocar({ d, perfil, mandar }: { d: Detalle; perfil: Perfil | null; mandar: Manda }) {
+  const [codigos, abrir] = useState(false), porRadio = !!d.radio?.activa
+  return (
+    <>
+      <div className="losas">
+        <Losa n="sinLuz" nombre="Sin luz" si={!d.red.presente} tono="mal" alCambiar={(si) => mandar({ redPresente: !si })} />
+        {ORDEN_FALLAS.filter((f) => f !== 'bms_sin_comunicacion' || d.bateria).map((f) => <Losa key={f} n={FALLAS[f].signo} nombre={FALLAS[f].nombre} si={d.fallas.includes(f)} tono="mal" alCambiar={(si) => mandar({ fallas: si ? [...d.fallas, f] : d.fallas.filter((x) => x !== f) })} />)}
+        {d.bateria ? ORDEN_ACHAQUES.map((a) => <LosaBateria key={a} a={a} d={d} mandar={mandar} />) : null}
+        {d.puerto && !porRadio ? <Losa n="sueltoCable" nombre="Cable suelto" si={d.puerto.suelto} tono="mal" alCambiar={(suelto) => mandar({ cable: { suelto } })} /> : null}
+        {d.internet && !porRadio ? <Losa n="sinInternet" nombre="Sin internet" si={d.internet.cortado} tono="mal" alCambiar={(si) => mandar({ internet: !si })} /> : null}
+        <button type="button" className="losa" disabled={!tocada(d)} onClick={() => mandar(normalidad(d))}><Signo n="normal" t={24} /><span>Todo normal</span></button>
+      </div>
+      {d.provocados && perfil ? <button type="button" className="bt tono" aria-expanded={codigos} onClick={() => abrir(!codigos)}><Signo n="codigos" t={20} />Por código<Signo n={codigos ? 'arriba' : 'abajo'} t={16} /></button> : null}
+      {codigos && d.provocados && perfil ? <PorCodigo d={d} perfil={perfil} mandar={mandar} /> : null}
+    </>
+  )
+}
+
+/** Un mal de la batería, para darlo o quitarlo. */
+export const LosaBateria = ({ a, d, mandar }: { a: keyof typeof ACHAQUES; d: Detalle; mandar: Manda }) => { const l = d.bateria?.achaques ?? []; return <Losa n={ACHAQUES[a].signo} nombre={ACHAQUES[a].nombre} si={l.includes(a)} tono="mal" alCambiar={(si) => mandar({ bateria: si ? [...l, a] : l.filter((x) => x !== a) })} /> }
+
 /** Los mandos de siempre, al alcance del pulgar. Lo que tiene grados abre su panel justo encima. */
-export function Muelle({ d, dia, panel, alAbrir, mandar, alCable }: { d: Detalle; dia: Dia | null; panel: Panel | null; alAbrir: (p: Panel | null) => void; mandar: Manda; alCable: () => void }) {
-  const { minuto } = useReloj(), corta = !d.red.presente, malas = averias(d)
+export function Muelle({ d, perfil, dia, panel, alAbrir, mandar, alCable }: { d: Detalle; perfil: Perfil | null; dia: Dia | null; panel: Panel | null; alAbrir: (p: Panel | null) => void; mandar: Manda; alCable: () => void }) {
+  const { minuto } = useReloj(), corta = !d.red.presente, malas = averias(d), radio = !!d.radio?.activa
   const abre = (p: Panel) => ({ 'aria-expanded': panel === p, onClick: () => alAbrir(panel === p ? null : p) })
   return (
     <>
@@ -66,14 +95,14 @@ export function Muelle({ d, dia, panel, alAbrir, mandar, alCable }: { d: Detalle
         <Hoja titulo="Nubes" clase="baja" alCerrar={() => alAbrir(null)} cabecera={<Boton n="normal" clase="chico" alTocar={() => mandar({ nubes: null })} disabled={d.mandos.nubes === null}>Las del día</Boton>}>
           <div className="cuerpo"><Nubes d={d} mandar={mandar} /></div>
         </Hoja>
-      ) : panel === 'provocar' ? <Hoja titulo="Provocar" clase="baja" alCerrar={() => alAbrir(null)}><div className="cuerpo"><Provocar d={d} mandar={mandar} /></div></Hoja> : null}
+      ) : panel === 'provocar' ? <Hoja titulo="Provocar" clase="baja" alCerrar={() => alAbrir(null)}><div className="cuerpo"><Provocar d={d} perfil={perfil} mandar={mandar} /></div></Hoja> : null}
       <nav className="muelle" aria-label="Mandos">
         <button type="button" aria-label={d.pausado ? 'Seguir' : 'Pausar'} data-si={d.pausado || undefined} onClick={() => mandar({ pausado: !d.pausado })}><Signo n={d.pausado ? 'seguir' : 'pausa'} t={24} /><small>{d.velocidad === 1 ? 'Normal' : d.velocidad === 60 ? '1 min' : d.velocidad === 600 ? '10 min' : '1 h'}</small></button>
         <button type="button" className="hora" aria-label={`Hora: ${horaDe(minuto)}`} {...abre('hora')}><b>{horaDe(minuto).split(' ')[0]}</b><small>{horaDe(minuto).split(' ')[1]}</small></button>
         <button type="button" aria-label={`Nubes: ${cieloDicho(d.clima.nubes)}`} {...abre('nubes')}><Signo n={d.clima.nubes < 0.15 ? 'sol' : 'nubes'} t={24} /><small>{Math.round(d.clima.nubes * 100)}%</small></button>
         <button type="button" role="switch" aria-checked={!corta} aria-label="Luz de la calle" data-mal={corta || undefined} onClick={() => mandar({ redPresente: corta })}><Signo n={corta ? 'sinLuz' : 'luz'} t={24} /><small>Calle</small></button>
         <button type="button" className="provoca" aria-label="Provocar una avería" data-mal={malas > 0 || undefined} {...abre('provocar')}><Signo n="travesura" t={24} /><small>{malas ? `${malas}` : 'Provocar'}</small></button>
-        <button type="button" aria-label="El cable" onClick={alCable}><Signo n="cable" t={24} /><small>Cable</small></button>
+        <button type="button" aria-label={radio ? 'El Bluetooth' : 'El cable'} onClick={alCable}><Signo n={radio ? 'bluetooth' : 'cable'} t={24} /><small>{radio ? 'Enlace' : 'Cable'}</small></button>
       </nav>
     </>
   )

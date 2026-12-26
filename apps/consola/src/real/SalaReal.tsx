@@ -6,7 +6,8 @@ import type { Cinta } from '../bus/cinta'
 import { Dudoso } from '../bus/Lecturas'
 import type { Vista } from '../datos'
 import { Equipo, Medidor, piezaDe, type Manifiesto } from '../equipos/Equipo'
-import { FASES, TONO_LUZ, type LuzLink } from '../equipos/estado'
+import { Marcado } from '../equipos/Avisos'
+import { FASES, gravedadDe, TONO_LUZ, type LuzLink } from '../equipos/estado'
 import { di, haceTanto, vatios } from '../palabras'
 import { mezclar } from '../sala/corrientes'
 import type { Caja, PlanoSala } from '../sala/plano'
@@ -18,10 +19,10 @@ import type { NombreSigno } from '../ui/signos'
 import { Totales } from './Dia'
 import { dicho, type Dato, type Entrada, type Hoy, type Leido } from './leido'
 
-interface Props { /** Hace demasiado que no llega una lectura. */ mudo: boolean; hoy: Hoy; radio: boolean; /** Lo más que se ha visto dar a los paneles, en W. */ mayor: number; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; cinta: Cinta; plano: PlanoSala; astros: SharedValue<Astros>; pieza: string | null; luz: string | null; luzLink: LuzLink; hayBateria: boolean; abierta: Pieza | null; alAbrir: (p: Pieza) => void }
+interface Props { /** Lo que está contando el inversor, además de su luz. */ marca: ReturnType<typeof gravedadDe>; /** Hace demasiado que no llega una lectura. */ mudo: boolean; hoy: Hoy; radio: boolean; /** Lo más que se ha visto dar a los paneles, en W. */ mayor: number; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; cinta: Cinta; plano: PlanoSala; astros: SharedValue<Astros>; pieza: string | null; luz: string | null; luzLink: LuzLink; hayBateria: boolean; abierta: Pieza | null; alAbrir: (p: Pieza) => void }
 
 /** La misma sala que la emulada, con lo que el inversor ha dicho de verdad. Lo que no ha dicho queda en hueco. */
-export function SalaReal({ mudo, hoy, radio, mayor, hayBateria, v, l, e, m, cinta, plano: p, astros, pieza, luz, luzLink, abierta, alAbrir }: Props) {
+export function SalaReal({ marca, mudo, hoy, radio, mayor, hayBateria, v, l, e, m, cinta, plano: p, astros, pieza, luz, luzLink, abierta, alAbrir }: Props) {
   const ancha = p.forma === 'ancha', I = p.inversor, L = p.link, lee = v?.fase === 'leyendo' && !mudo, hace = !v ? 'Apagado' : v.fase === 'leyendo' && mudo ? 'Sin lecturas' : FASES[v.fase], alLado = L.y + L.alto / 2 > I.y && L.y < I.y + I.alto / 2
   const soc = l.de('bateria.soc'), bat = l.de('bateria.potencia'), red = l.de('red.potencia'), casa = l.de('carga.potencia'), estado = l.de('inversor.estado'), sale = l.de('inversor.potencia'), volt = l.de('red.tension') ?? l.de('red.1.tension')
   const num = (d: Dato | null) => (typeof d?.valor === 'number' ? d.valor : null), W = (d: Dato | null) => (d && !d.viejo ? num(d) ?? 0 : 0), sinLuz = volt && !volt.viejo ? (num(volt) ?? 999) < 50 : false
@@ -52,6 +53,7 @@ export function SalaReal({ mudo, hoy, radio, mayor, hayBateria, v, l, e, m, cint
       <button {...carta('inversor', 'inversor', I, estado ?? sale, 'Inversor')}>
         {pieza ? <Equipo marco m={m} pieza={pieza} capas={lee ? ['pantalla', luz] : []} /> : hueco('chip')}
         <span className="dicho">{ancha && v?.equipo?.marca ? <small>{v.equipo.marca}</small> : null}{sale ? cifra(sale) : <b className="palabra nada">{pieza ? '' : '—'}</b>}<small data-estado>{pie(estado ?? sale, estado ? dicho(estado) : 'Inversor')}</small></span>
+        {lee ? <Marcado g={marca} /> : null}
       </button>
 
       {p.bateria ? (
@@ -63,7 +65,7 @@ export function SalaReal({ mudo, hoy, radio, mayor, hayBateria, v, l, e, m, cint
 
       <button {...carta('calle', 'calle', p.calle, red ?? volt, 'La calle')} data-mal={sinLuz || undefined}>
         {red || volt ? <Medidor m={m} v={volt ? num(volt)!.toFixed(0) : ''} sentido={W(red) > 20 ? 1 : W(red) < -20 ? -1 : 0} corta={sinLuz || !volt} /> : hueco('calle')}
-        <span className="dicho">{ancha ? <small>La calle</small> : null}{sinLuz ? <b className="palabra">Sin luz</b> : cifra(red)}<small>{pie(red ?? volt, red ? (num(red)! > 20 ? 'comprando' : num(red)! < -20 ? 'mandando' : 'sin uso') : volt ? dicho(volt) : ancha ? null : 'Calle')}</small></span>
+        <span className="dicho">{ancha ? <small>La calle</small> : null}{sinLuz ? <b className="palabra">Sin luz</b> : cifra(red)}<small>{sinLuz ? <Signo n="sinLuz" t={14} /> : pie(red ?? volt, red ? (num(red)! > 20 ? 'comprando' : num(red)! < -20 ? 'mandando' : 'sin uso') : volt ? dicho(volt) : ancha ? null : 'Calle')}</small></span>
       </button>
 
       <button type="button" className="pieza link" data-pieza="link" data-alto={L.alto > 100 || undefined} data-espera={!v || undefined} aria-expanded={abierta === 'link'} aria-label={`Electsun Link: ${hace}`} onClick={() => alAbrir('link')} style={{ ...en(L), '--tono': luzLink && !mudo ? TONO_LUZ[luzLink] : 'var(--calle)' } as CSSProperties}>

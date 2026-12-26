@@ -72,8 +72,14 @@
         "modelo": "XTS-12K",
         "serie": "DEMOXTS012",
         "firmware": "V1.0",
-        "inversor": { "catalogoId": "eq-inv-weco-xts-12k", "corrienteMpptA": [ 30, 22, 22 ], "tensionArranqueV": 90, "consumoPropioW": 60, "corrienteBateriaA": 210, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha XTS para Latinoamérica del 10-jul-2026; el consumo propio es supuesto. 300 s por UL 1741." },
-        "bateria": { "catalogoId": "eq-bat-weco-16k0-lv", "cantidad": 1, "reserva": 0.2, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1 }
+        "tensionCalleV": 262,
+        "inversor": { "catalogoId": "eq-inv-weco-xts-12k", "gemelo": "weco-xts", "corrienteMpptA": [ 30, 22, 22 ], "tensionArranqueV": 90, "consumoPropioW": 60, "corrienteBateriaA": 210, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha XTS para Latinoamérica del 10-jul-2026; el consumo propio es supuesto. 300 s por UL 1741. Lo demás, como el XTS-8K medido en docs/investigacion/weco-xts-bitacora.md." },
+        "bateria": { "catalogoId": "eq-bat-weco-16k0-lv", "cantidad": 1, "reserva": 0.2, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1, "modo": "bateria" },
+        "mppts": [
+          { "panel": "eq-mod-cs-590", "enSerie": 10, "paralelo": 1, "azimut": 180, "inclinacion": 12 },
+          { "panel": "eq-mod-cs-590", "enSerie": 10, "paralelo": 1, "azimut": 95, "inclinacion": 12 }
+        ],
+        "registros": { "identidad.mppt": 3, "identidad.fases": 2, "identidad.tensionNominal": 120, "identidad.versionProtocolo": 1049 }
       }
     ]
   },

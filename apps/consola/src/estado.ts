@@ -21,7 +21,7 @@ export const descansa = (d: Detalle) => d.sol.elevacion <= 0 && (d.inversor.esta
 /** Qué dice de sí el inversor y, si no mueve energía, por qué. */
 export function estadoInversor(d: Detalle): { nombre: string; porque: string | null } {
   const { inversor: i } = d, nombre = nombreEstado(i.estado)
-  const porque = descansa(d) ? 'descansa hasta que salga el sol' : i.estado === 'falla' ? (d.fallas.includes('aislamiento') ? 'por la fuga a tierra' : null)
+  const porque = descansa(d) ? 'descansa hasta que salga el sol' : i.estado === 'falla' ? (d.fallas.includes('aislamiento') ? 'por la fuga a tierra' : d.codigos.find((c) => c.gravedad === 'critica')?.texto.toLowerCase() ?? null)
     : i.estado === null ? (d.bateria ? 'sin batería ni calle' : 'le falta sol') : i.rendimiento !== null ? null : !d.red.presente && !d.bateria ? 'sin la calle no puede dar' : i.comprobando !== null ? 'antes de conectarse' : 'casi nada que mover'
   return { nombre, porque }
 }

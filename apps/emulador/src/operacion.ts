@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { ConfigPlanta } from './config.ts'
+import type { Efecto } from './averias.ts'
+import type { ConfigPlanta, Modo } from './config.ts'
 import type { Aparato } from './consumo.ts'
-import { CONTADORES, controlNatural, Planta, type Contadores, type Control, type Estado, type Falla, type Foto } from './planta.ts'
+import { CONTADORES, controlNatural, Planta, type Achaque, type Contadores, type Control, type Estado, type Falla, type Foto } from './planta.ts'
 import { diaLocal } from './tiempo.ts'
 
 /** Medias de cinco minutos, para dibujar el día. Potencias en W y SOC en %. */
@@ -23,9 +24,11 @@ export class Resumen {
   }
 }
 
-export interface Ajustes { velocidad?: number; pausado?: boolean; /** Segundos Unix, o nulo para volver a la hora real. */ hora?: number | null; /** Nulo: las que tocan ese día. */ nubes?: number | null; redPresente?: boolean; fallas?: Falla[]; /** Nulo: vuelve a su costumbre. Lo que no se nombra queda como estaba. */ aparatos?: Partial<Record<Aparato, boolean | null>> }
+export interface Ajustes { velocidad?: number; pausado?: boolean; /** Segundos Unix, o nulo para volver a la hora real. */ hora?: number | null; /** Nulo: las que tocan ese día. */ nubes?: number | null; redPresente?: boolean; fallas?: Falla[]; /** Lo que le pasa a la batería, entero como `fallas`. */ bateria?: Achaque[]; /** Códigos provocados: se ponen y se quitan de uno en uno. */ codigos?: Map<string, Efecto | null>; /** Nulo: el que trae puesto. */ modo?: Modo | null; /** Nulo: vuelve a su costumbre. Lo que no se nombra queda como estaba. */ aparatos?: Partial<Record<Aparato, boolean | null>> }
 /** Lo que es del sitio y no de sus equipos: el reloj, el cielo, la calle y lo que alguien encendió. Pasa de una combinación a otra. */
-export interface Momento { /** Nulo: la hora real. */ hora: number | null; velocidad: number; pausado: boolean; control: Omit<Control, 'fallas'> }
+export interface Momento { /** Nulo: la hora real. */ hora: number | null; velocidad: number; pausado: boolean; control: Omit<Control, DelInversor> }
+/** Lo que se le toca al inversor y no al sitio. */
+type DelInversor = 'fallas' | 'bateria' | 'codigos' | 'modo'
 const ahora = () => Date.now() / 1000
 const ANIO = 366 * 86400
 
@@ -65,6 +68,9 @@ export class Operacion {
   ajustar(a: Ajustes): void {
     const { control } = this.planta
     if (a.fallas) control.fallas = new Set(a.fallas)
+    if (a.bateria) control.bateria = new Set(a.bateria)
+    for (const [k, x] of a.codigos ?? []) if (x) control.codigos.set(k, x); else control.codigos.delete(k)
+    if (a.modo !== undefined) control.modo = a.modo
     if (a.nubes !== undefined) { control.nubes = a.nubes; control.diaNubes = diaLocal(this.planta.estado.t) }
     if (a.aparatos) {
       for (const [k, x] of Object.entries(a.aparatos) as [Aparato, boolean | null][]) if (x === null) delete control.aparatos[k]; else control.aparatos[k] = x
@@ -89,14 +95,14 @@ export class Operacion {
   }
 
   get momento(): Momento {
-    const { fallas: _, ...control } = this.planta.control
+    const { fallas: _, bateria: _b, codigos: _c, modo: _m, ...control } = this.planta.control
     return { hora: this.ancla && this.planta.estado.t, velocidad: this.velocidad, pausado: this.pausado, control: structuredClone(control) }
   }
 
   /** Se pone en el momento de otra combinación del mismo sitio. Lo que pasó mientras no estaba se vive sin nada puesto a mano. */
   seguir(m: Momento): void {
     const { control } = this.planta
-    const { fallas: _, ...natural } = controlNatural()
+    const { fallas: _, bateria: _b, codigos: _c, modo: _m, ...natural } = controlNatural()
     if (m.hora === null || Math.abs(m.hora - this.planta.estado.t) > 2) Object.assign(control, natural)
     if (m.hora === null) { this.volver(); this.avanzar(ahora()) }
     else {
@@ -147,6 +153,7 @@ export class Operacion {
   private reponer(nuevo: Estado): void {
     const viejo = this.planta.estado.total
     this.planta.estado = structuredClone(nuevo)
+    delete this.planta.estado.publicado // lo que enseñe, con los totales de ahora
     this.planta.estado.total = mayores(viejo, this.planta.estado.total)
   }
 

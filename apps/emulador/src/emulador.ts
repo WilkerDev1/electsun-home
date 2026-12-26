@@ -21,10 +21,11 @@ export interface Opciones {
   real?: string | null
   realNombre?: string | null
   realEscena?: Api.Escena
+  realBateriaKwh?: number | null
 }
 export interface Emulador { puestos: Map<string, Puesto>; puerto: number; parar: () => Promise<void> }
 
-export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null, realNombre, realEscena }: Opciones): Promise<Emulador> {
+export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null, realNombre, realEscena, realBateriaKwh }: Opciones): Promise<Emulador> {
   const puestos = new Map<string, Puesto>()
   let reloj: NodeJS.Timeout | undefined
   const parar = async () => {
@@ -34,7 +35,7 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
     servidor.closeAllConnections()
     if (servidor.listening) await new Promise((ok) => servidor.close(ok))
   }
-  const elReal = real ? new Real(real, { nombre: realNombre, escena: realEscena, archivo: join(datos, 'inversor-real.json') }) : null
+  const elReal = real ? new Real(real, { nombre: realNombre, escena: realEscena, bateriaKwh: realBateriaKwh, archivo: join(datos, 'inversor-real.json') }) : null
   const servidor = crearServidor(puestos, elReal)
   const memoria = recuerdo(datos)
   const lista = plantas.map((x, i) => {
