@@ -1,6 +1,7 @@
 import type { Api, EstadoInversor } from '@electsun/contratos'
 import { equipo } from '@electsun/catalogo'
 import { encendido, TODOS, type Aparato } from './consumo.ts'
+import type { Imagen } from './imagen.ts'
 import type { Operacion, PuntoDia } from './operacion.ts'
 import type { Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
 import type { Cuentas, Puerto, Trafico } from './puerto.ts'
@@ -49,7 +50,8 @@ export interface Detalle {
     apagones: { desde: string; hasta: string | null }[]
   }
   inversor: {
-    estado: EstadoInversor
+    /** El que publica en su registro, no el del modelo: así todos dicen lo mismo. Nulo si está apagado. */
+    estado: EstadoInversor | null
     encendido: boolean
     conectado: boolean
     /** Segundos de comprobación de red que lleva antes de conectar. */
@@ -140,13 +142,13 @@ const iso = (t: number) => new Date(t * 1000).toISOString()
 const r = (x: number, d = 1) => { const n = Number(x.toFixed(d)); return n === 0 ? 0 : n }
 const redondos = (c: Contadores): Contadores => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, typeof x === 'number' ? r(x, 3) : x.map((y) => r(y, 3))])) as unknown as Contadores
 
-export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perfil: string): Omit<Detalle, 'lector'> {
+export function detalle(o: Operacion, imagen: Imagen, puerto: Puerto | null): Omit<Detalle, 'lector'> {
   const { planta } = o
   const { config: c, foto: f, estado: e, ficha } = planta
   const entra = f.pvW + Math.max(0, f.pila?.p ?? 0) + Math.max(0, -f.inversorW)
   const sale = Math.max(0, f.inversorW) + Math.max(0, -(f.pila?.p ?? 0))
   return {
-    nombre: c.nombre, marca, modelo: c.modelo, perfil, origen: 'emulado', escena: c.escena,
+    nombre: c.nombre, marca: imagen.perfil.marca, modelo: c.modelo, perfil: imagen.perfil.id, origen: 'emulado', escena: c.escena,
     lugar: { latitud: c.latitud, longitud: c.longitud, zonaHoraria: 'America/Santo_Domingo' },
     hora: iso(e.t), horaReal: o.enHoraReal, velocidad: o.velocidad, pausado: o.pausado,
     sol: { elevacion: r(f.sol.elevacion, 2), azimut: r(f.sol.azimut, 2), global: r(f.irradiancia.ghi), directaNormal: r(f.irradiancia.dni), difusa: r(f.irradiancia.dhi) },
@@ -177,13 +179,13 @@ export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perf
       apagones: e.cortes.map((x) => ({ desde: iso(x.ini), hasta: x.fin === null ? null : iso(x.fin) })).reverse(),
     },
     inversor: {
-      estado: f.estado, encendido: f.encendido, conectado: e.conectado, comprobando: f.estado === 'comprobando' ? Math.round(e.comprobado) : null,
+      estado: imagen.publicado(), encendido: f.encendido, conectado: e.conectado, comprobando: f.estado === 'comprobando' ? Math.round(e.comprobado) : null,
       potencia: r(f.inversorW), nominal: planta.nominal, limite: r(f.topeW, 0), rendimiento: entra > 100 && sale > 0 ? r(sale / entra, 4) : null,
       perdidas: { seguidor: r(f.perdidas.seguidor), conversion: r(f.perdidas.conversion), propio: r(f.perdidas.propio), bateria: r(f.perdidas.bateria) },
       temperatura: r(e.interior), disipador: r(e.disipador), respaldo: { potencia: r(f.respaldoW), tension: r(f.respaldoV) },
     },
     mandos: { nubes: planta.control.nubes, redCortada: planta.control.redCortada },
-    fallas: [...planta.control.fallas], alarmas: [...f.alarmas], alarmasMudas: puerto?.opciones.esclavo.imagen.mudas() ?? [],
+    fallas: [...planta.control.fallas], alarmas: [...f.alarmas], alarmasMudas: imagen.mudas(),
     contadores: { hoy: redondos(e.hoy), total: redondos(e.total) }, errorBalance: r(planta.errorBalance(), 5),
     puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, ritmoMs: puerto.opciones.ritmoMs, cuentas: puerto.cuentas },
   }

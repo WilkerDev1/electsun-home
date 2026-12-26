@@ -84,7 +84,7 @@ describe('la cinta', () => {
     let c = anotar(CINTA_VACIA, [responde], perfil) // empezó antes de mirar
     expect(c.lista).toHaveLength(0)
     c = anotar(c, [pide], perfil)
-    expect(respuestaDe(c.lista[0]!)).toEqual({ texto: 'Esperando respuesta', mal: false })
+    expect(respuestaDe(c.lista[0]!)).toEqual({ partes: ['Esperando respuesta'], mal: false })
     c = anotar(c, [responde], perfil)
     expect(c.lista[0]).toMatchObject({ n: 1, ms: 60 })
     expect(c.lista[0]!.cambios.size).toBe(0)
@@ -104,9 +104,10 @@ describe('la cinta', () => {
   it('lo dice como lo diría una persona', () => {
     const c = anotar(CINTA_VACIA, [pide, responde], perfil).lista[0]!
     expect(preguntaDe(c)).toMatch(/^Paneles/)
-    expect(respuestaDe(c).texto).toMatch(/W string 1/)
+    expect(respuestaDe(c).partes.join()).toMatch(/W string 1/)
     const sola = (x: Partial<Trafico>) => anotar(CINTA_VACIA, [{ ...pide, ...x }], perfil).lista[0]!
-    expect(respuestaDe(sola({ nota: 'el inversor está apagado' }))).toEqual({ texto: 'Silencio: el inversor está apagado', mal: true })
+    expect(respuestaDe(sola({ nota: 'el inversor está apagado' }))).toEqual({ partes: ['Dormido, no contesta'], mal: false })
+    expect(respuestaDe(sola({ nota: 'preguntó demasiado pronto' })).mal).toBe(true)
     expect(preguntaDe(sola({ funcion: null }))).toBe('Ruido en el cable')
     expect(preguntaDe(sola({ funcion: 6 }))).toBe('Quiso cambiar algo')
     expect([juntar(['calle']), juntar(['casa', 'inversor']), juntar(['paneles', 'batería', 'calle'])]).toEqual(['calle', 'casa e inversor', 'paneles, batería y calle'])

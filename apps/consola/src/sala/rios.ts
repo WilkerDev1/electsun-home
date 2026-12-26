@@ -1,4 +1,5 @@
 import { velocidad } from '@/escena/flujos'
+import { QUIETO_W } from '../estado'
 import { escalaDe, mayorDe, type Corrientes, type Mezcla } from './corrientes'
 import type { PlanoSala } from './plano'
 
@@ -22,7 +23,7 @@ export interface Rio {
 const SOL: Mezcla = [1, 0, 0], CALLE: Mezcla = [0, 0, 1]
 
 /** Curva cúbica en tramos. */
-export function curva(a: P, b: P, c: P, d: P, n = 26): P[] {
+export function curva(a: P, b: P, c: P, d: P, n = 64): P[] {
   return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]] as const })
 }
 const ese = (a: P, b: P, k = 0.5) => curva(a, [a[0] + (b[0] - a[0]) * k, a[1]], [b[0] - (b[0] - a[0]) * k, b[1]], b)
@@ -31,6 +32,39 @@ const eseV = (a: P, b: P, k = 0.5) => curva(a, [a[0], a[1] + (b[1] - a[1]) * k],
 const codo = (a: P, b: P, vertical: boolean) => { const q: P = vertical ? [a[0], b[1]] : [b[0], a[1]], f = 0.6; return curva(a, [a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f], [b[0] + (q[0] - b[0]) * f, b[1] + (q[1] - b[1]) * f], b) }
 const recta = (a: P, b: P) => curva(a, [a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3], [a[0] + ((b[0] - a[0]) * 2) / 3, a[1] + ((b[1] - a[1]) * 2) / 3], b, 12)
 const unir = (...t: P[][]) => t.flatMap((x, i) => (i ? x.slice(1) : x))
+
+/** El mismo camino con los puntos a la misma distancia. */
+export function parejo(puntos: P[], paso = 4): P[] {
+  const s: P[] = [puntos[0]!]
+  let falta = paso
+  for (let i = 1; i < puntos.length; i++) {
+    const a = puntos[i - 1]!, b = puntos[i]!, l = Math.hypot(b[0] - a[0], b[1] - a[1])
+    let en = falta
+    for (; en < l; en += paso) s.push([a[0] + ((b[0] - a[0]) * en) / l, a[1] + ((b[1] - a[1]) * en) / l])
+    falta = en - l
+  }
+  // El último punto es siempre el de llegada; si el anterior quedó pegado, lo sustituye.
+  const fin = puntos.at(-1)!, u = s.at(-1)!
+  if (s.length > 1 && Math.hypot(fin[0] - u[0], fin[1] - u[1]) < paso / 2) s.pop()
+  return [...s, fin]
+}
+/**
+ * Cuánto puede ensancharse una cinta a cada lado sin doblarse sobre sí misma: por dentro de un giro, hasta su centro.
+ * Se estrecha poco a poco, porque de golpe el borde del resplandor saca púas.
+ */
+export function holgura(p: P[]): { largos: number[]; cabe: [number[], number[]] } {
+  const n = p.length, largos = [0], cabe: [number[], number[]] = [Array(n).fill(1e4), Array(n).fill(1e4)]
+  for (let i = 1; i < n; i++) largos.push(largos[i - 1]! + Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1]))
+  for (let i = 1; i < n - 1; i++) {
+    const ux = p[i]![0] - p[i - 1]![0], uy = p[i]![1] - p[i - 1]![1], vx = p[i + 1]![0] - p[i]![0], vy = p[i + 1]![1] - p[i]![1], giro = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+    if (Math.abs(giro) > 1e-3) cabe[giro > 0 ? 1 : 0][i] = (Math.min(Math.hypot(ux, uy), Math.hypot(vx, vy)) / Math.abs(giro)) * 0.9
+  }
+  for (const c of cabe) {
+    for (let i = 1; i < n; i++) c[i] = Math.min(c[i]!, c[i - 1]! + largos[i]! - largos[i - 1]!)
+    for (let i = n - 2; i >= 0; i--) c[i] = Math.min(c[i]!, c[i + 1]! + largos[i + 1]! - largos[i]!)
+  }
+  return { largos, cabe }
+}
 
 /** Todos los ríos de un instante. Lo que entra a un cauce es lo que sale: los grosores suman. */
 export function riosDe(c: Corrientes, p: PlanoSala): Rio[] {
@@ -41,6 +75,8 @@ export function riosDe(c: Corrientes, p: PlanoSala): Rio[] {
     r.push({ id, puntos, w0, w1: o.w1 ?? w0, mezcla, paso: Math.abs(w) < 4 ? 0 : v(w), clase: o.clase ?? 'agua', nace: o.nace ?? 14, muere: o.muere ?? 0 })
   }
   const enString = c.strings.map((s) => g(s.w)), sumaS = enString.reduce((a, b) => a + b, 0), enAparato = c.aparatos.map(g), sumaA = enAparato.reduce((a, b) => a + b, 0)
+  // En reposo gasta lo suyo, pero no se dibuja como si estuviera trabajando.
+  const trabaja = Math.max(...c.strings.map((s) => s.w), Math.abs(c.bateria.w), Math.abs(c.inversor.w) - c.calor) >= QUIETO_W
   const calor = Math.min(1, 0.35 + c.calor / 500) * I.ancho * 0.5, gi = g(c.inversor.w)
   // La calle tiene dos carriles: el que va a la casa y el que trata con el inversor (vender, o cargar la batería).
   const alInversor = Math.max(0, -c.inversor.w), aLaCasa = Math.max(0, c.calle.w - alInversor), vende = Math.max(0, -c.calle.w)
@@ -65,7 +101,7 @@ export function riosDe(c: Corrientes, p: PlanoSala): Rio[] {
     if (gd) pon('compra', unir(codo([xd, pozo], [entra + 14, yd], true), recta([entra + 14, yd], [entra + 44, yd])), aLaCasa, CALLE, { muere: 30 })
     let l = cy + orilla
     c.aparatos.forEach((w, i) => { const q = p.aparatos[i]!, e = enAparato[i]!, yi = e ? l + e / 2 : cy; pon(`aparato${i}`, unir(recta([T.x - 34, yi], [T.x, yi]), ese([T.x, yi], [q.x + 2, q.y + q.alto / 2], 0.56)), w, c.casa.mezcla, { nace: e ? 34 : 60 }); l += e })
-    if (c.calor > 12) pon('calor', recta([cx, I.y + 10], [cx, I.y - 38]), c.calor, SOL, { clase: 'calor', w0: calor, w1: calor * 1.15 })
+    if (trabaja && c.calor > 12) pon('calor', recta([cx, I.y + 10], [cx, I.y - 38]), c.calor, SOL, { clase: 'calor', w0: calor, w1: calor * 1.15 })
     return r
   }
 
@@ -94,8 +130,12 @@ export function riosDe(c: Corrientes, p: PlanoSala): Rio[] {
     const q = p.aparatos[i]!, d = enAparato[i] ? carriles.get(i)! : 0, yq = q.y + q.alto / 2, hacia = q.x > tronco ? 1 : -1, giro = 15, xs = Math.max(tronco + d * (dos ? 1 : 0.55), 6), xi = (enAparato[i] ? eje : cx) + d
     const rama = codo([xs, yq - giro], [hacia > 0 ? q.x + 4 : q.x + q.ancho - 4, yq], true)
     // Apagados todos comparten tronco: basta con dibujar su rama, y el tronco una vez.
-    pon(`aparato${i}`, enAparato[i] || (i === 0 && !sumaA) ? unir(recta([xi, T.y - 24], [xi, T.y]), eseV([xi, T.y], [xs, ramas], 0.62), recta([xs, ramas], [xs, yq - giro]), rama) : rama, w, c.casa.mezcla, { nace: enAparato[i] ? 24 : 6 })
+    const R = p.rodeo, vuelta = 24 + sumaA / 2, baja = R === null
+      ? unir(recta([xi, T.y - 24], [xi, T.y]), eseV([xi, T.y], [xs, ramas], 0.62), recta([xs, ramas], [xs, yq - giro]))
+      // El carril de la izquierda dobla por dentro: arriba al ir de lado, y otra vez a la izquierda al bajar.
+      : unir(recta([xi, T.y - 24], [xi, R - vuelta]), codo([xi, R - vuelta], [xi - vuelta - d, R + d], true), recta([xi - vuelta - d, R + d], [tronco + vuelta, R + d]), codo([tronco + vuelta, R + d], [xs, R + vuelta], false), recta([xs, R + vuelta], [xs, yq - giro]))
+    pon(`aparato${i}`, enAparato[i] || (i === 0 && !sumaA) ? unir(baja, rama) : rama, w, c.casa.mezcla, { nace: enAparato[i] ? 24 : 6 })
   })
-  if (c.calor > 12) pon('calor', recta([cx, I.y + 10], [cx, I.y - 38]), c.calor, SOL, { clase: 'calor', w0: calor, w1: calor * 1.15 })
+  if (trabaja && c.calor > 12) pon('calor', recta([cx, I.y + 10], [cx, I.y - 38]), c.calor, SOL, { clase: 'calor', w0: calor, w1: calor * 1.15 })
   return r
 }

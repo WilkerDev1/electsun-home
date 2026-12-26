@@ -27,7 +27,7 @@ export const preguntar = (planta, activo) => fetch(`${URL_}/plantas/${planta}/le
 export const detalle = async (planta) => (await fetch(`${URL_}/plantas/${planta}/detalle`)).json()
 
 export const navegador = () => chromium.launch({ executablePath: `${homedir()}/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`, args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] })
-export const TAMANOS = { portatil: [1440, 900], monitor: [1920, 1080], tableta: [1024, 768], pie: [768, 1024], movil: [390, 844], chico: [360, 640] }
+export const TAMANOS = { portatil: [1440, 900], monitor: [1920, 1080], tableta: [1024, 768], pie: [768, 1024], movil: [390, 844], chico: [360, 640], acostado: [844, 390] }
 export async function pagina(nav, tam, planta, o = {}) {
   const [width, height] = TAMANOS[tam], tacto = width <= 1024
   const ctx = await nav.newContext({ viewport: { width, height }, deviceScaleFactor: tacto ? 2 : 1, hasTouch: tacto, isMobile: tacto, timezoneId: 'America/Santo_Domingo', locale: 'es-DO', ...o })

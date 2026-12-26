@@ -9,7 +9,7 @@ La sala de máquinas de las plantas emuladas: arriba la casa y su cielo, debajo 
 
 ```
 pnpm --filter @electsun/consola test
-pnpm --filter @electsun/consola recorrido             # mandos con ratón, dedo y teclado, y gasto
+pnpm --filter @electsun/consola recorrido             # un solo estado en cada tamaño, mandos y gasto; por partes: estado, mandos o gasto
 pnpm --filter @electsun/consola capturas [filtro] [salida]
 ```
 

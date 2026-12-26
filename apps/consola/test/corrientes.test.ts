@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Operacion } from '../../emulador/src/operacion.ts'
+import { cargarPerfiles } from '@electsun/perfiles'
+import { elegirPerfil } from '../../emulador/src/emulador.ts'
+import { Imagen } from '../../emulador/src/imagen.ts'
 import { detalle } from '../../emulador/src/detalle.ts'
 import { config } from '../../emulador/test/util.ts'
 import type { Detalle } from '../src/datos'
@@ -8,6 +11,7 @@ import { planoSala } from '../src/sala/plano'
 import { riosDe, type Rio } from '../src/sala/rios'
 
 const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)
+const perfilDe = (n: string) => elegirPerfil(config(n), cargarPerfiles())
 /** Plantas de verdad, llevadas a momentos distintos por los mismos mandos que usa la consola. */
 const MOMENTOS = [
   ['mediodía', 16, {}], ['tarde', 21.5, {}], ['noche', 26, {}], ['apagón de noche', 25, { redPresente: false }], ['apagón de día', 16, { redPresente: false }],
@@ -18,7 +22,7 @@ const casos: [string, Detalle][] = ['casa-hibrida', 'casa-inyeccion', 'casa-deye
   return MOMENTOS.map(([que, h, x], i): [string, Detalle] => {
     o.ajustar({ hora: d0 + i * 86400 + h * 3600, pausado: true, nubes: 0.1, redPresente: true, fallas: [] })
     o.ajustar(structuredClone(x) as Parameters<Operacion['ajustar']>[0])
-    return [`${n}, ${que}`, { ...detalle(o, null, 'x', 'x'), lector: false }]
+    return [`${n}, ${que}`, { ...detalle(o, new Imagen(perfilDe(n), o.planta), null), lector: false }]
   })
 })
 const suma = (x: readonly number[]) => x.reduce((a, b) => a + b, 0)

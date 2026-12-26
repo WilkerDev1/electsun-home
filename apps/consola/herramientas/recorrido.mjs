@@ -1,7 +1,7 @@
 /**
  * Los mandos de la consola, tocados de verdad: ratón, dedo y teclado, cada uno en su planta y a la vez.
  * Después, a solas para que la medida valga, lo que gasta la página y lo que gasta el emulador cuando nadie mira.
- *   node herramientas/recorrido.mjs        (termina con código 1 si algo falla)
+ *   node herramientas/recorrido.mjs [estado|mandos|gasto]        (sin nada, todo; termina con código 1 si algo falla)
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { detalle, dormir, emulador, mandar, navegador, pagina, preguntar, URL_ } from './comun.mjs'
@@ -47,7 +47,7 @@ async function raton(nav) {
   await mandar(planta, { nubes: 0.1, hora: `${maniana}T16:00:00Z` })
   await p.getByRole('button', { name: 'Provocar' }).click()
   await p.getByRole('switch', { name: /Fuga a tierra/ }).click()
-  ok('la fuga para el inversor', await hasta(() => p.locator('.inversor').innerText().then((t) => t.includes('Parado'))))
+  ok('la fuga para el inversor', await hasta(() => p.locator('.inversor').innerText().then((t) => t.includes('En falla') && t.includes('fuga a tierra'))))
   const enCable = await hasta(async () => (await p.locator('.respuesta[data-mal]').count()) > 0 && !(await p.locator('.respuesta').innerText()).startsWith('Silencio'), 12_000)
   ok('y el cable lo cuenta', enCable, `${enCable} ms, «${await p.locator('.respuesta').innerText()}»`)
   await p.getByRole('button', { name: 'Ver cada trama' }).click()
@@ -122,6 +122,41 @@ async function teclado(nav) {
   await ctx.close()
 }
 
+/** Un solo estado en la tarjeta, la ficha y la trama; nada cortado ni encima de otra cosa, en cada tamaño, de día y de noche. */
+const cortados = (p) => p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => {
+  if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length || e.closest('[aria-hidden=true], style, script')) return false
+  const c = getComputedStyle(e), r = document.createRange(); r.selectNodeContents(e)
+  const letra = r.getBoundingClientRect(), caja = e.closest('.vidrio')?.getBoundingClientRect()
+  return /(…|\.\.\.)$/.test(e.textContent.trim()) || (c.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || letra.right > innerWidth + 1 || (caja && (letra.right > caja.right + 1 || letra.bottom > caja.bottom + 1))
+}).map((e) => e.textContent.trim().slice(0, 40)))
+async function estados(nav) {
+  const ok = di('estado')
+  for (const [planta, cuando, x] of [['casa-hibrida', 'de día', '15:20'], ['casa-hibrida', 'en reposo', '08:40'], ['casa-deye', 'de noche', '08:40'], ['casa-inyeccion', 'de día', '16:30'], ['casa-inyeccion', 'dormida', '02:10']]) {
+    await mandar(planta, { ...INICIO, hora: `${maniana}T${x}:00Z` }); await preguntar(planta, true)
+    await Promise.all(['portatil', 'tableta', 'movil', 'acostado'].map(async (t) => {
+      const { p, ctx, malas } = await pagina(nav, t, planta), donde = `${planta} ${cuando}, ${t}`
+      await dormir(1500)
+      const malos = await cortados(p)
+      ok(`${donde}: nada cortado`, !malos.length, malos.join(' | '))
+      // Si algo se sale, el móvil ensancha la página entera y la barra de abajo queda fuera.
+      const barra = await p.locator('.cable').boundingBox(), v = p.viewportSize()
+      ok(`${donde}: cabe a lo ancho`, barra.x >= 0 && barra.x + barra.width <= v.width && barra.y + barra.height <= v.height && (await p.evaluate(() => innerWidth)) === v.width, `barra hasta ${Math.round(barra.x + barra.width)} de ${v.width}`)
+      const tarjeta = (await p.locator('.inversor [data-estado]').innerText()).trim()
+      await p.locator('[data-pieza=inversor]').click()
+      const ficha = (await p.getByRole('dialog', { name: 'Inversor' }).innerText()).replace(/\s+/g, ' ')
+      await p.keyboard.press('Escape'); await dormir(400)
+      await p.locator('.abrir').click()
+      const fila = p.locator('.registros tr[data-clave="inversor.estado"] td').last()
+      if (tarjeta !== 'Dormido') await fila.waitFor({ timeout: 15_000 }).catch(() => {})
+      const cable = (await fila.count()) ? (await fila.innerText()).trim() : 'no salió'
+      ok(`${donde}: un solo estado`, ficha.includes(`Estado ${tarjeta}`) && (cable === tarjeta || (tarjeta === 'Dormido' && cable === 'no salió')), `«${tarjeta}», cable «${cable}»`)
+      ok(`${donde}: sin errores`, !malas.length, malas.join(' | '))
+      await ctx.close()
+    }))
+    await preguntar(planta, false)
+  }
+}
+
 /** Milisegundos de procesador de todos los hilos, con precisión de nanosegundos. */
 const cpuDe = (pid) => readdirSync(`/proc/${pid}/task`).reduce((s, t) => s + Number(readFileSync(`/proc/${pid}/task/${t}/schedstat`, 'utf8').split(' ')[0]) / 1e6, 0)
 const medirPid = async (pid, ms) => { const a = cpuDe(pid); await dormir(ms); return ((cpuDe(pid) - a) / ms) * 100 }
@@ -148,14 +183,17 @@ async function gasto(nav, e) {
   await ctx.close()
 }
 
-const e = await emulador(), nav = await navegador()
+const parte = process.argv[2], toca = (x) => !parte || parte === x, e = await emulador(), nav = await navegador()
 try {
   await fetch(URL_).then((r) => r.text()) // que esté montada antes de medir nada
-  for (const x of ['casa-hibrida']) await preguntar(x, true)
-  const r = await Promise.allSettled([raton(nav), dedo(nav), teclado(nav)])
-  for (const x of r) if (x.status === 'rejected') { mal++; console.log(`  MAL  ${x.reason.message.split('\n').slice(0, 4).join(' ')}`) }
-  await preguntar('casa-hibrida', false)
-  await gasto(nav, e)
+  if (toca('estado')) await estados(nav)
+  if (toca('mandos')) {
+    await preguntar('casa-hibrida', true)
+    const r = await Promise.allSettled([raton(nav), dedo(nav), teclado(nav)])
+    for (const x of r) if (x.status === 'rejected') { mal++; console.log(`  MAL  ${x.reason.message.split('\n').slice(0, 4).join(' ')}`) }
+    await preguntar('casa-hibrida', false)
+  }
+  if (toca('gasto')) await gasto(nav, e)
   const { memoriaMb, plantas } = await (await fetch(`${URL_}/estado`)).json(), escrituras = Object.values(plantas).reduce((s, c) => s + c.escrituras, 0)
   di('emulador')('nadie ha intentado escribir', escrituras === 0, `${memoriaMb} MB`)
 } catch (x) { mal++; console.error(x) } finally { await nav.close(); await e.cerrar() }

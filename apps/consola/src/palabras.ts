@@ -1,5 +1,6 @@
 import { type Cifra, potencia } from '@/formato'
 import type { Detalle } from './datos'
+import { QUIETO_W } from './estado'
 
 type String_ = Detalle['strings'][number]
 type Motivo = String_['perdidas'][number]['motivo']
@@ -44,21 +45,11 @@ export const FALLAS: Record<Falla, { nombre: string; detalle: string }> = {
 }
 export const ORDEN_FALLAS = Object.keys(FALLAS) as Falla[]
 
-export function estadoInversor(d: Detalle): string {
-  const i = d.inversor
-  if (!i.encendido) return 'Dormido'
-  if (d.fallas.includes('aislamiento')) return 'Parado por la fuga'
-  if (i.comprobando !== null) return 'Comprobando la red'
-  if (i.limite < i.nominal * 0.98) return 'Se frena por el calor'
-  return { espera: 'En espera', comprobando: 'Comprobando la red', en_red: 'Trabajando', autoconsumo: 'Trabajando', cargando: 'Trabajando', descargando: 'Trabajando', respaldo: 'Solo, sin la calle', aislado: 'Solo, sin la calle', falla: 'En falla', actualizando: 'Actualizándose' }[i.estado] ?? 'Trabajando'
-}
-/** Cuando no hay rendimiento que enseñar: qué hace y por qué, en dos líneas. */
-export function parado(d: Detalle): readonly [string, string] {
-  const e = estadoInversor(d)
-  return e === 'Dormido' ? [e, 'hasta que salga el sol'] : e === 'Parado por la fuga' ? ['Parado', 'por la fuga'] : e === 'Comprobando la red' ? ['Esperando', 'comprueba la red'] : e === 'En espera' ? [e, d.red.presente ? 'nada que mover' : 'sin la calle'] : [e, '']
-}
 export const haceCalle = (d: Detalle) => (!d.red.presente ? 'se fue la luz' : d.red.potencia >= 5 ? 'comprando' : d.red.potencia <= -5 ? 'mandando' : 'sin uso')
-export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? '' : !b.comunica ? 'no contesta' : b.potencia >= 5 ? 'dando luz' : b.potencia <= -5 ? 'cargando' : 'en reposo' }
+export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? '' : !b.comunica ? 'no contesta' : b.potencia >= QUIETO_W ? 'dando luz' : b.potencia <= -QUIETO_W ? 'cargando' : 'en reposo' }
+
+/** Lo que hace la batería y, si se mueve, cuánto. */
+export const bateriaAhora = (d: Detalle) => { const que = haceBateria(d); return que === 'dando luz' || que === 'cargando' ? `${que}, ${di(vatios(d.bateria!.potencia))}` : que }
 
 /** ¿Hay algo que devolver a la normalidad? */
 export const tocada = (d: Detalle) => d.mandos.redCortada || d.mandos.nubes !== null || d.fallas.length > 0 || d.casa.aparatos.some((a) => a.mano !== null)

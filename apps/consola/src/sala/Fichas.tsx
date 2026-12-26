@@ -1,7 +1,8 @@
-import { energia, horaEn } from '@/formato'
+import { energia, horaEn, mayuscula } from '@/formato'
 import { Boton, Texto } from '@/ui/base'
 import type { Detalle, Entrada } from '../datos'
-import { DENTRO, di, estadoInversor, FALLAS, haceBateria, ORDEN_FALLAS, PERDIDAS, rumbo, sinDestino, tocada, vatios } from '../palabras'
+import { estadoInversor } from '../estado'
+import { bateriaAhora, DENTRO, di, FALLAS, ORDEN_FALLAS, PERDIDAS, rumbo, sinDestino, tocada, vatios } from '../palabras'
 import { Cascada, Dato, Ficha, Interruptor } from '../ui/piezas'
 import { perdidasDe } from './corrientes'
 import type { Pieza } from './Sala'
@@ -23,13 +24,14 @@ export function FichaDe({ pieza, d, mandar, alCerrar }: { pieza: Pieza; d: Detal
     </Ficha>
   )
   if (pieza === 'inversor') {
-    const { inversor: i } = d, p = perdidasDe(d), entra = d.strings.reduce((s, x) => s + x.potencia, 0) + Math.max(0, d.bateria?.potencia ?? 0) + Math.max(0, -i.potencia), pierde = Object.values(p).reduce((a, b) => a + b, 0)
+    const { inversor: i } = d, estado = estadoInversor(d), p = perdidasDe(d), entra = d.strings.reduce((s, x) => s + x.potencia, 0) + Math.max(0, d.bateria?.potencia ?? 0) + Math.max(0, -i.potencia), pierde = Object.values(p).reduce((a, b) => a + b, 0)
     const pasos = (Object.keys(DENTRO) as (keyof typeof p)[]).filter((k) => p[k] >= 0.5).map((k) => ({ nombre: DENTRO[k], w: p[k], texto: kw(p[k]) }))
     return (
       <Ficha titulo="Inversor" detalle={`${d.marca} ${d.modelo}, emulado`} alCerrar={alCerrar}>
-        {entra > 5 ? <Cascada de={{ nombre: 'Entra', w: entra, texto: di(vatios(entra)) }} pasos={pasos} a={{ nombre: 'Sale', w: Math.max(0, entra - pierde), texto: di(vatios(Math.max(0, entra - pierde))) }} /> : <Texto color="tinta2">{estadoInversor(d)}</Texto>}
+        {entra > 5 ? <Cascada de={{ nombre: 'Entra', w: entra, texto: di(vatios(entra)) }} pasos={pasos} a={{ nombre: 'Sale', w: Math.max(0, entra - pierde), texto: di(vatios(Math.max(0, entra - pierde))) }} /> : <Texto color="tinta2">{mayuscula(estado.porque ?? 'casi nada que mover')}</Texto>}
         <div className="datos">
-          <Dato nombre="Estado">{i.comprobando !== null ? `${estadoInversor(d)}, ${i.comprobando} s` : estadoInversor(d)}</Dato>
+          <Dato nombre="Estado">{estado.nombre}</Dato>
+          {i.comprobando !== null ? <Dato nombre="Espera a la red">{`${i.comprobando} s`}</Dato> : null}
           <Dato nombre="Puede dar">{di(vatios(i.limite))}</Dato>
           <Dato nombre="Radiador">{`${i.disipador.toFixed(0)} °C`}</Dato>
         </div>
@@ -43,7 +45,7 @@ export function FichaDe({ pieza, d, mandar, alCerrar }: { pieza: Pieza; d: Detal
       <Ficha titulo="Batería" detalle={b.nombre} alCerrar={alCerrar}>
         <div className="datos">
           <Dato nombre="Guardado">{`${di(energia(b.guardado))} de ${di(energia(b.capacidad))}`}</Dato>
-          <Dato nombre="Ahora">{Math.abs(b.potencia) >= 5 ? `${haceBateria(d)}, ${di(vatios(b.potencia))}` : haceBateria(d)}</Dato>
+          <Dato nombre="Ahora">{bateriaAhora(d)}</Dato>
           <Dato nombre="Para apagones guarda">{`${b.reserva}%`}</Dato>
           <Dato nombre="Admite">{di(vatios(b.limiteCarga))}</Dato>
           <Dato nombre="Celdas">{`${b.celdaMin.toFixed(3)} a ${b.celdaMax.toFixed(3)} V`}</Dato>

@@ -4,13 +4,14 @@ import { z } from 'zod'
 import { servirConsola } from './consola.ts'
 import { TODOS } from './consumo.ts'
 import { detalle, type Detalle, type Dia } from './detalle.ts'
+import type { Imagen } from './imagen.ts'
 import { Lector } from './lector.ts'
 import { TRAMO, type Operacion } from './operacion.ts'
 import type { Puerto, Trafico } from './puerto.ts'
 import { fechaLocal } from './tiempo.ts'
 
 /** Una planta con todo lo suyo: física, reloj, perfil y puerto. */
-export interface Puesto { operacion: Operacion; perfil: Perfil; puerto: Puerto | null; trafico: Set<(t: Trafico) => void> }
+export interface Puesto { operacion: Operacion; perfil: Perfil; imagen: Imagen; puerto: Puerto | null; trafico: Set<(t: Trafico) => void> }
 
 export function estadoDe({ operacion: o, perfil }: Puesto): Api.EstadoEmulador {
   const { foto, estado, control } = o.planta
@@ -45,7 +46,7 @@ export function crearServidor(puestos: Map<string, Puesto>): Server {
   const plazos = new Map<Puesto, NodeJS.Timeout>()
   const vigilar = (p: Puesto) => { clearTimeout(plazos.get(p)); plazos.set(p, setTimeout(() => { if (!p.trafico.size) void lectores.get(p)?.parar() }, GRACIA).unref()) }
   const lectorDe = (p: Puesto) => { let l = lectores.get(p); if (!l) lectores.set(p, l = new Lector()); return l }
-  const verDetalle = (p: Puesto): Detalle => ({ ...detalle(p.operacion, p.puerto, p.perfil.marca, p.perfil.id), lector: lectores.get(p)?.activo ?? false })
+  const verDetalle = (p: Puesto): Detalle => ({ ...detalle(p.operacion, p.imagen, p.puerto), lector: lectores.get(p)?.activo ?? false })
   const servidor = createServer((req, res) => {
     void atender(req, res).catch((e: Error) => { if (!res.headersSent) json(res, 500, { codigo: 'interno', mensaje: e.message }); else res.end() })
   })

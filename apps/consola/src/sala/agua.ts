@@ -1,7 +1,7 @@
 import type { RGB } from '@electsun/tokens'
 import { acercar, nada, type Corrientes } from './corrientes'
 import type { PlanoSala } from './plano'
-import { riosDe, type Rio } from './rios'
+import { holgura, parejo, riosDe, type Rio } from './rios'
 
 /**
  * El agua de la sala: cada corriente es una cinta con volumen, luz y vetas que avanzan al paso de su potencia.
@@ -89,16 +89,12 @@ export function abrirAgua(lona: HTMLCanvasElement, quieto: boolean): Agua | null
     const v: number[] = []
     tramos = []
     for (const r of lista) {
-      const n = r.puntos.length, largos = [0]
-      for (let i = 1; i < n; i++) largos.push(largos[i - 1]! + Math.hypot(r.puntos[i]![0] - r.puntos[i - 1]![0], r.puntos[i]![1] - r.puntos[i - 1]![1]))
-      const total = largos.at(-1)! || 1
+      const puntos = parejo(r.puntos), n = puntos.length, { largos, cabe } = holgura(puntos), total = largos.at(-1)! || 1
       tramos.push({ ini: v.length / 6, n: n * 2 })
-      r.puntos.forEach((p, i) => {
-        const a = r.puntos[Math.max(0, i - 1)]!, b = r.puntos[Math.min(n - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l
+      puntos.forEach((p, i) => {
+        const a = puntos[Math.max(0, i - 1)]!, b = puntos[Math.min(n - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l
         const t = largos[i]! / total, h = (r.w0 + (r.w1 - r.w0) * t) / 2
-        // Por dentro de una curva cerrada la cinta no puede pasar del centro del giro: se doblaría sobre sí misma.
-        const ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1], giro = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy), radio = Math.abs(giro) > 1e-3 ? (Math.hypot(ux, uy) + Math.hypot(vx, vy)) / 2 / Math.abs(giro) : 1e4
-        for (const lado of [-1, 1]) { const m = Math.min(h + HALO, lado * giro > 0 ? radio * 0.96 : 1e4); v.push(p[0] + nx * m * lado, p[1] + ny * m * lado, largos[i]!, m * lado, h, t) }
+        for (const k of [0, 1] as const) { const m = Math.min(h + HALO, cabe[k][i]!) * (k ? 1 : -1); v.push(p[0] + nx * m, p[1] + ny * m, largos[i]!, m, h, t) }
       })
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, rios.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW)

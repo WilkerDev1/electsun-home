@@ -34,15 +34,16 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
     for (const c of plantas) {
       const perfil = elegirPerfil(c, perfiles)
       const operacion = new Operacion(c, archivo(c))
+      const imagen = new Imagen(perfil, operacion.planta)
       const trafico = new Set<(t: Trafico) => void>()
       const { comunicacion } = perfil
       const cable = new Puerto({
         ruta: resolve(datos, 'puertos', c.nombre), baudios: c.modbus.baudios ?? comunicacion.baudios[0]!, paridad: comunicacion.paridad,
         exigirVelocidad: c.modbus.exigirVelocidad, ritmoMs: comunicacion.pausaMs, imperfecciones: c.modbus.imperfecciones,
-        esclavo: new Esclavo(c.modbus.id ?? comunicacion.ids[0]!, new Imagen(perfil, operacion.planta), c.serie),
+        esclavo: new Esclavo(c.modbus.id ?? comunicacion.ids[0]!, imagen, c.serie),
         encendido: () => operacion.planta.foto.encendido, alTrafico: (t) => { for (const f of trafico) f(t) }, hayQuienMire: () => trafico.size > 0,
       })
-      puestos.set(c.nombre, { operacion, perfil, puerto: cable, trafico })
+      puestos.set(c.nombre, { operacion, perfil, imagen, puerto: cable, trafico })
       await cable.abrir()
     }
     const tic = () => { for (const p of puestos.values()) p.operacion.tic() }

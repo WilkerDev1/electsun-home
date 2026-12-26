@@ -1,4 +1,4 @@
-import type { Perfil, Registro } from '@electsun/contratos'
+import type { EstadoInversor, Perfil, Registro } from '@electsun/contratos'
 import type { Alarma, Planta } from './planta.ts'
 import { estadoHuawei, estadoLux, estadoWeco, TEXTO_ALARMA, valores, type Valores } from './valores.ts'
 
@@ -82,6 +82,13 @@ export class Imagen {
       salida.push(this.memoria.get(k) ?? 0)
     }
     return salida
+  }
+
+  /** El estado que cuenta el inversor a quien lo lee, sacado del mismo registro. Nulo si está apagado: no contesta. */
+  publicado(): EstadoInversor | null {
+    const r = this.perfil.registros.find((x) => x.clave === 'inversor.estado')
+    const n = r && this.planta.foto.encendido ? this.leer(r.funcion, r.direccion, 1)?.[0] : undefined
+    return n === undefined ? null : (r!.enums?.[n] as EstadoInversor | undefined) ?? null
   }
 
   claves(funcion: number, direccion: number, cantidad: number): string[] {

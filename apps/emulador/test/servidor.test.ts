@@ -64,7 +64,7 @@ describe('servidor', () => {
     const s = Api.EstadoEmulador.parse(await (await manda(ruta, { redPresente: false, fallas: ['string_caido'] })).json())
     expect(s).toMatchObject({ redPresente: false, fallas: ['string_caido'], pausado: true })
     const f = await lee<Detalle>(`${ruta}/detalle`)
-    expect(f.inversor.estado).toBe('respaldo')
+    expect(f.inversor.estado).toBe('aislado') // con sol y sin calle, un Luxpower publica 128
     expect(f.red.apagones[0]).toMatchObject({ hasta: null })
     expect(f.strings[2]!.perdidas.some((p) => p.motivo === 'string_caido')).toBe(true)
 

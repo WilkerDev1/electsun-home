@@ -42,7 +42,7 @@ function Registros({ lecturas, cambios, elegida, alElegir }: { lecturas: readonl
       <thead><tr><th scope="col"><Texto tipo="minima" color="tinta2">Registro</Texto></th><th scope="col"><Texto tipo="minima" color="tinta2">Qué es</Texto></th><th scope="col"><Texto tipo="minima" color="tinta2">Vale</Texto></th></tr></thead>
       <tbody>
         {lecturas.map((l) => (
-          <tr key={l.clave} data-vivo={elegida === l.clave || undefined} data-cambio={cambios.has(l.clave) || undefined} data-mal={(/^(alarma|falla)\./.test(l.clave) && l.significa.length > 0) || undefined} onPointerEnter={() => alElegir(l.clave)} onPointerLeave={() => alElegir(null)} onClick={() => alElegir(l.clave)}>
+          <tr key={l.clave} data-clave={l.clave} data-vivo={elegida === l.clave || undefined} data-cambio={cambios.has(l.clave) || undefined} data-mal={(/^(alarma|falla)\./.test(l.clave) && l.significa.length > 0) || undefined} onPointerEnter={() => alElegir(l.clave)} onPointerLeave={() => alElegir(null)} onClick={() => alElegir(l.clave)}>
             <td><Texto tipo="minima" color="tinta2" tabular>{String(l.direccion)}</Texto></td>
             <td><Texto tipo="nota">{l.nombre}</Texto></td>
             <td><Texto tipo="nota" tabular color={l.valor === null ? 'tinta2' : 'tinta'}>{valorDe(l)}</Texto></td>
@@ -53,10 +53,12 @@ function Registros({ lecturas, cambios, elegida, alElegir }: { lecturas: readonl
   )
 }
 
+/** El mismo registro del estado, con el texto del fabricante: se cuenta al señalarlo, no como si fuera otro estado. */
+const APODO = 'crudo.inversor.estadoDetalle'
 /** De la cuenta en bruto al valor: «0x1F3A son 7994, de 0.1 en 0.1 V». */
-function Cuenta({ l }: { l: Lectura }) {
+function Cuenta({ l, apodo }: { l: Lectura; apodo?: string | undefined }) {
   const c = l.crudo
-  return <Texto tipo="minima" color="tinta2">{`${l.nombre}. ${c === null ? 'Texto, dos letras por registro.' : `En el cable, ${hex(c < 0 ? c + (l.hasta - l.desde > 2 ? 2 ** 32 : 65536) : c, (l.hasta - l.desde) * 2)}: ${c}${l.escala !== 1 ? ` de ${Math.abs(l.escala)} en ${Math.abs(l.escala)}${l.unidad ? ` ${l.unidad}` : ''}` : ''}.`} ${l.confianza === 'equipo_real' ? 'Comprobado con un equipo real.' : 'Según la documentación, sin comprobar con un equipo real.'}`}</Texto>
+  return <Texto tipo="minima" color="tinta2">{`${l.nombre}${apodo ? `: el fabricante lo llama «${apodo}»` : ''}. ${c === null ? 'Texto, dos letras por registro.' : `En el cable, ${hex(c < 0 ? c + (l.hasta - l.desde > 2 ? 2 ** 32 : 65536) : c, (l.hasta - l.desde) * 2)}: ${c}${l.escala !== 1 ? ` de ${Math.abs(l.escala)} en ${Math.abs(l.escala)}${l.unidad ? ` ${l.unidad}` : ''}` : ''}.`} ${l.confianza === 'equipo_real' ? 'Comprobado con un equipo real.' : 'Según la documentación, sin comprobar con un equipo real.'}`}</Texto>
 }
 
 /** Abajo del todo, el cable por el que se lee el inversor. Cerrado cuenta lo último; abierto, cada trama con sus bytes. */
@@ -70,17 +72,18 @@ export function Cable({ d, cinta, abierto, alAbrir, preguntar }: { d: Detalle; c
   const lux = visto ? luxDe(visto.pide) : false
   const trozosP = useMemo(() => (visto ? partesDe(visto.pide, lux) : []), [visto, lux]), trozosR = useMemo(() => (visto?.responde ? partesDe(visto.responde, lux) : []), [visto, lux])
   const lectura = visto?.lecturas.find((l) => l.clave === senal), callado = !lista.length || (!d.lector && Date.now() - Date.parse(ultimo!.pide.ts) > 20_000)
+  const crudoEstado = visto?.lecturas.find((l) => l.clave === APODO)?.valor, apodo = typeof crudoEstado === 'string' ? crudoEstado : undefined
   const cerrada = ultimo && (ultimo.responde || ultimo.pide.nota) ? ultimo : lista[1], dicho = cerrada ? respuestaDe(cerrada) : null
 
   return (
     <section className="cable" aria-label="El cable" data-abierto={abierto || undefined} onKeyDown={(e) => { if (e.key === 'Escape' && abierto) alAbrir(false) }}>
       <div className="tira">
         <span className="punta"><Icono n="monitoreo" tamano={20} color="tinta2" /></span>
-        {callado && !d.lector ? <div className="nadie"><Texto tipo="nota" color="tinta2" numberOfLines={2}>Nadie está leyendo este inversor</Texto><Boton tono="suave" onPress={() => preguntar(true)} style={{ minHeight: 44 }}>Preguntar</Boton></div> : (
-          <button type="button" className="hablado" aria-expanded={abierto} aria-label={`El cable. ${cerrada ? `${preguntaDe(cerrada)}: ${dicho!.texto}` : 'Escuchando'}`} onClick={() => alAbrir(!abierto)}>
-            <span className="pregunta"><Texto tipo="nota" numberOfLines={1}>{cerrada ? `¿${preguntaDe(cerrada)}?` : 'Escuchando…'}</Texto></span>
+        {callado && !d.lector ? <div className="nadie"><Texto tipo="nota" color="tinta2">Nadie está leyendo este inversor</Texto><Boton tono="suave" onPress={() => preguntar(true)} style={{ minHeight: 44 }}>Preguntar</Boton></div> : (
+          <button type="button" className="hablado" aria-expanded={abierto} aria-label={`El cable. ${cerrada ? `${preguntaDe(cerrada)}: ${dicho!.partes.join(', ')}` : 'Escuchando'}`} onClick={() => alAbrir(!abierto)}>
+            <span className="pregunta"><Texto tipo="nota">{cerrada ? `¿${preguntaDe(cerrada)}?` : 'Escuchando'}</Texto></span>
             <Hilo ultimo={ultimo} />
-            <span className="respuesta" data-mal={dicho?.mal || undefined}><Texto tipo="nota" tabular numberOfLines={1} color={dicho?.mal ? 'atencion' : 'tinta'}>{dicho?.texto ?? ''}</Texto></span>
+            <span className="respuesta" data-mal={dicho?.mal || undefined}>{dicho?.partes.map((x) => <Texto key={x} tipo="nota" tabular color={dicho.mal ? 'atencion' : 'tinta'}>{x}</Texto>)}</span>
           </button>
         )}
         <span className="punta"><Icono n="inversor" tamano={20} color="tinta2" /></span>
@@ -96,8 +99,8 @@ export function Cable({ d, cinta, abierto, alAbrir, preguntar }: { d: Detalle; c
                 return (
                   <li key={i.n}>
                     <button type="button" aria-pressed={visto?.n === i.n} onClick={() => fijar({ bloque: i.bloque, n: i.n })}>
-                      <span><Texto tipo="nota" numberOfLines={1}>{preguntaDe(i)}</Texto><Texto tipo="minima" color="tinta2" tabular>{haceTanto(i.pide.ts, ultimo!.pide.ts)}</Texto></span>
-                      <Texto tipo="minima" color={r.mal ? 'atencion' : 'tinta2'} numberOfLines={1}>{r.texto}</Texto>
+                      <span><Texto tipo="nota">{preguntaDe(i)}</Texto><Texto tipo="minima" color="tinta2" tabular>{haceTanto(i.pide.ts, ultimo!.pide.ts)}</Texto></span>
+                      <Texto tipo="minima" color={r.mal ? 'atencion' : 'tinta2'}>{r.partes.join(', ')}</Texto>
                     </button>
                   </li>
                 )
@@ -117,10 +120,10 @@ export function Cable({ d, cinta, abierto, alAbrir, preguntar }: { d: Detalle; c
               </header>
               <div className="crudo">
                 <Bytes titulo="Pregunta" trama={visto.pide.hex} trozos={trozosP} vivo={null} />
-                {visto.responde ? <Bytes titulo="Respuesta" trama={visto.responde.hex} trozos={trozosR} vivo={lectura ? [lectura.desde, lectura.hasta] : null} alSenalar={(i) => senalar(i === null ? null : visto.lecturas.find((l) => i >= l.desde && i < l.hasta)?.clave ?? null)} /> : <Texto tipo="nota" color="atencion">{respuestaDe(visto).texto}</Texto>}
-                <div className="cuenta">{lectura ? <Cuenta l={lectura} /> : visto.lecturas.length ? <Texto tipo="minima" color="tinta2">Señala un registro para ver sus bytes.</Texto> : null}</div>
+                {visto.responde ? <Bytes titulo="Respuesta" trama={visto.responde.hex} trozos={trozosR} vivo={lectura ? [lectura.desde, lectura.hasta] : null} alSenalar={(i) => senalar(i === null ? null : visto.lecturas.find((l) => l.clave !== APODO && i >= l.desde && i < l.hasta)?.clave ?? null)} /> : <Texto tipo="nota" color="atencion">{respuestaDe(visto).partes.join(', ')}</Texto>}
+                <div className="cuenta">{lectura ? <Cuenta l={lectura} apodo={lectura.clave === 'inversor.estado' ? apodo : undefined} /> : visto.lecturas.length ? <Texto tipo="minima" color="tinta2">Señala un registro para ver sus bytes.</Texto> : null}</div>
               </div>
-              {visto.lecturas.length ? <Registros lecturas={visto.lecturas} cambios={visto.cambios} elegida={senal} alElegir={senalar} /> : null}
+              {visto.lecturas.length ? <Registros lecturas={visto.lecturas.filter((l) => l.clave !== APODO)} cambios={visto.cambios} elegida={senal} alElegir={senalar} /> : null}
             </div>
           ) : null}
         </div>
