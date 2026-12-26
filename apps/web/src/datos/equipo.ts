@@ -10,11 +10,13 @@ export const loDice = (_s: Sistema) => false
 export const casaDeducida = (s: Sistema) => { const V = ultimaDe(s.id)?.l.valores; return !!V && !('energia.hoy.carga' in V) }
 
 export interface Parte { t: string; /** De lo que gastó la casa, lo que no vino de la calle. */ casa: number | null; /** De lo que dieron los paneles, lo que no se fue a la calle. */ sol: number | null }
-/** Autosuficiencia y autoconsumo de hoy, el mes, el año y desde que hay lecturas. */
+/** Autosuficiencia y autoconsumo de hoy, el mes, el año y desde que hay lecturas. Un periodo que no suma ningún día al de antes no sale: con un día leído, solo hoy. */
 export function propiaDe(s: Sistema, b: ReturnType<typeof balance>, sinHoy = false): Parte[] {
   const casa = !sinHoy && b.casa && b.calleCasa !== null ? 1 - b.calleCasa / b.casa : null, sol = !sinHoy && b.sol && b.solCalle !== null ? 1 - b.solCalle / b.sol : null, tope = (v: number | null) => (v === null ? null : Math.min(1, Math.max(0, v)))
-  const P = s.id ? leer('ahorro', { id: s.id, consulta: { periodo: 'mes' } }, 30 * 60_000)?.propia : undefined, de = (t: string, k: 'mes' | 'anio' | 'siempre') => ({ t, casa: P?.[k].autosuficiencia.valor ?? null, sol: P?.[k].autoconsumo.valor ?? null })
-  return [{ t: 'Hoy', casa: tope(casa), sol: tope(sol) }, de('Mes', 'mes'), de('Año', 'anio'), de('Total', 'siempre')]
+  const P = s.id ? leer('ahorro', { id: s.id, consulta: { periodo: 'mes' } }, 30 * 60_000)?.propia : undefined, de = (t: string, k: 'mes' | 'anio' | 'siempre') => ({ t, casa: P?.[k].autosuficiencia.valor ?? null, sol: P?.[k].autoconsumo.valor ?? null, dias: P?.[k].dias ?? 0 })
+  const hoy = { t: 'Hoy', casa: tope(casa), sol: tope(sol) }, L = [de('Mes', 'mes'), de('Año', 'anio'), de('Total', 'siempre')]; if (!P) return [hoy, ...L]
+  let dias = sinHoy ? 0 : P.hoy.dias
+  return [hoy, ...L.filter((q) => (q.dias > dias ? ((dias = q.dias), true) : false))]
 }
 
 export interface Extra { horas: number | null; pico: { kw: number; h: number } | null; celdaT: [number, number] | null; bms: { v: [number, number]; carga: number; descarga: number } | null; /** El pico y las horas los da el equipo, no una cuenta. */ dice: { horas: boolean; pico: boolean } }

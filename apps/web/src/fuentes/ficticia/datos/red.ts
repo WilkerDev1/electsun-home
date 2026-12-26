@@ -27,7 +27,7 @@ export function reconoce(m: Partial<Record<Par, number | null>>): string | null 
   return !L.length || (L[1] && L[1].d - L[0]!.d < 0.02) ? null : L[0]!.id
 }
 /** La tensión que hay que ver en la calle según lo anotado. Sin anotar no hay ninguna: no se juzga. */
-export function rangoCalle(r: Red | null): { a: number; b: number; bueno: [number, number] } | null {
+export function rangoCalle(r: Red | null, _v: number | null = null): { a: number; b: number; bueno: [number, number] } | null {
   if (r?.origen !== 'anotada') return null
   const m = enElBreaker(r)[0]!; return { a: Math.round(m.nominal * 0.83), b: Math.round(m.nominal * 1.13), bueno: [m.de, Math.round(m.nominal * 1.06)] }
 }

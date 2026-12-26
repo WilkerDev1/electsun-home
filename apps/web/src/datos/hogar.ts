@@ -91,15 +91,17 @@ export const anotarDinero = (s: Sistema, x: { tarifa?: number; nota?: string; co
 export const co2De = (s: Sistema): number | null => vale(ahorroDe(s)?.actual.co2EvitadoKg)
 
 // ── Producción ──
-export interface Barra { t: string; largo: string; v: number | null; e: number | null }
-/** Las barras de un periodo y qué parte de lo esperado suman, contando solo los días con los dos datos. */
+/** `e`: lo esperado de ese día o mes entero. `rinde`: qué parte se cumplió, según el servidor; nulo si ese día va por la mitad, le faltan lecturas o no se puede juzgar. */
+export interface Barra { t: string; largo: string; v: number | null; e: number | null; rinde: number | null }
+/** Las barras de un periodo y qué parte de lo esperado suman. La parte la dice el servidor, que sabe qué días están enteros; si no la dice, no hay. */
 export function produccionDe(s: Sistema, p: 'sem' | 'mes' | 'anio', hoy: { v: number | null; e: number | null }): { d: Barra[]; total: number | null; parte: number | null } {
-  const d: Barra[] = p === 'anio' ? mesesDe(s).map((x) => ({ t: x.mes[0]!, largo: x.mes, v: x.kwh, e: x.esperado }))
-    : [...diasDeEnergia(s.id).slice(p === 'sem' ? -6 : -29).map((x) => { const f = diaAtras(x.k); return { t: p === 'sem' ? f.sem : String(f.n), largo: f.corta, v: x.pv, e: x.esperado } }), { t: p === 'sem' ? 'hoy' : String(partes(hora.dia).n), largo: 'Hoy', ...hoy }]
+  const F = s.id && p !== 'anio' ? leer('rendimientoFlota', { consulta: { dias: 30 } }, RATO) : undefined, mio = F?.sistemas.find((q) => q.sistemaId === s.id), R = new Map((F?.dias ?? []).map((f, i) => [diaDe(f), mio?.rinde[i] ?? null]))
+  const d: Barra[] = p === 'anio' ? mesesDe(s).map((x) => ({ t: x.mes[0]!, largo: x.mes, v: x.kwh, e: x.esperado, rinde: null }))
+    : [...diasDeEnergia(s.id).slice(p === 'sem' ? -6 : -29).map((x) => { const f = diaAtras(x.k); return { t: p === 'sem' ? f.sem : String(f.n), largo: f.corta, v: x.pv, e: x.esperado, rinde: R.get(hora.dia - x.k) ?? null } }), { t: p === 'sem' ? 'hoy' : String(partes(hora.dia).n), largo: 'Hoy', ...hoy, rinde: null }]
   // Antes de la primera lectura no se esperaba nada: no había quien lo contara.
   const primera = d.findIndex((x) => x.v !== null); d.forEach((x, i) => { if (primera < 0 || i < primera) x.e = null })
-  const V = d.filter((x) => x.v !== null), C = V.filter((x) => x.e), e = C.reduce((a, x) => a + x.e!, 0), an = p === 'anio' && s.id ? leer('rendimiento', { id: s.id, consulta: { periodo: 'anio', corridos: 'true' } }, RATO) : undefined
-  return { d, total: V.length ? V.reduce((a, x) => a + x.v!, 0) : null, parte: p === 'anio' ? vale(an?.frenteALoEsperado) : e ? C.reduce((a, x) => a + x.v!, 0) / e : null }
+  const V = d.filter((x) => x.v !== null), r = s.id ? leer('rendimiento', { id: s.id, consulta: { periodo: ({ sem: 'semana', mes: 'mes', anio: 'anio' } as const)[p], corridos: 'true' } }, RATO) : undefined
+  return { d, total: V.length ? V.reduce((a, x) => a + x.v!, 0) : null, parte: V.length ? vale(r?.frenteALoEsperado) : null }
 }
 /** Energía de cada hora en los últimos `dias`. Una fila nula: ese día aún no se leía. */
 export function calorDe(s: Sistema, dias: number): { t: string; horas: (number | null)[] }[] {
@@ -108,17 +110,19 @@ export function calorDe(s: Sistema, dias: number): { t: string; horas: (number |
 }
 
 // ── La calle ──
-export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; /** Los tapó la batería; nulo si no hubo o no se sabe. */ cubrio: string | null; todos: boolean; dias: { n: number; t: string }[]; hoy: number }
+export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; /** Los tapó la batería; nulo si no hubo o no se sabe. */ cubrio: string | null; todos: boolean; dias: { n: number; t: string; /** Falso: ese día no se leyó, y no se sabe si hubo luz. */ leido: boolean }[]; /** De cuántos de los siete días sale. */ leidos: number; hoy: number }
 export function calleSemana(s: Sistema, estado: Estado, ahora: number): SemanaCalle {
   const q = s.id && s.tipo !== 'aislado' ? leer('calle', { id: s.id, consulta: { periodo: 'semana', corridos: 'true' } }, estado === 'sinluz' ? 60_000 : RATO) : undefined, cortes: Apagon[] = []
   for (const c of q?.cortes ?? []) { const a = deTs(c.desde, hora.zona), b = c.hasta ? deTs(c.hasta, hora.zona) : { dia: hora.dia, h: 24 }; for (let d = a.dia; d <= b.dia; d++) cortes.push({ dia: d, desde: d === a.dia ? a.h : 0, hasta: d === b.dia ? b.h : 24 }) }
   const ini = estado === 'sinluz' && !q?.cortes.some((c) => !c.hasta) ? abiertas(s.id).find((a) => a.asunto === 'apagon')?.desde : undefined, t = ini ? deTs(ini, hora.zona) : null
   if (t) cortes.push({ dia: hora.dia, desde: t.dia === hora.dia ? t.h : 0, hasta: 24 })
+  const L = new Set((q?.puntos ?? []).filter((p) => p.minutosSinLuz !== null).map((p) => diaDe(p.fecha))); for (const x of cortes) L.add(x.dia)
+  const dias = Array.from({ length: 7 }, (_, i) => ({ n: hora.dia - 6 + i, t: i === 6 ? 'Hoy' : diaAtras(6 - i).sem, leido: L.has(hora.dia - 6 + i) })), leidos = dias.filter((x) => x.leido).length
   const c = q?.cubrio, n = c ? c.si + c.no + c.noSeSabe : 0, todos = !!c && c.si > 0 && !c.no && !c.noSeSabe
-  return { cortes, horas: q ? cortes.reduce((a, x) => a + (x.dia === hora.dia ? Math.min(ahora, x.hasta) : x.hasta) - x.desde, 0) : null, veces: q ? q.cortes.length + (t ? 1 : 0) : null, cubrio: todos ? (n === 1 ? 'Lo cubrió' : 'Los cubrió todos') : c && c.si ? `Cubrió ${c.si} de ${n}` : null, todos, dias: Array.from({ length: 7 }, (_, i) => ({ n: hora.dia - 6 + i, t: i === 6 ? 'Hoy' : diaAtras(6 - i).sem })), hoy: hora.dia }
+  return { cortes, horas: q && leidos ? cortes.reduce((a, x) => a + (x.dia === hora.dia ? Math.min(ahora, x.hasta) : x.hasta) - x.desde, 0) : null, veces: q && leidos ? q.cortes.length + (t ? 1 : 0) : null, cubrio: todos ? (n === 1 ? 'Lo cubrió' : 'Los cubrió todos') : c && c.si ? `Cubrió ${c.si} de ${n}` : null, todos, dias, leidos, hoy: hora.dia }
 }
 /** Entre qué tensiones está bien su calle, según la red anotada. Sin red, ni franja ni juicio. */
-export const rangoRed = (s: Sistema): { a?: number; b?: number; bueno?: [number, number] } => { const q = bandaCalle(calleDe(s, hora.h, false).nominal ?? null); return q ? { a: q.a, b: q.b, bueno: q.ok } : { bueno: undefined, a: 100, b: 270 } }
+export const rangoRed = (s: Sistema, h = hora.h): { a?: number; b?: number; bueno?: [number, number] } => { const q = bandaCalle(calleDe(s, h, false).nominal ?? null); return q ? { a: q.a, b: q.b, bueno: q.ok } : { bueno: undefined, a: 100, b: 270 } }
 /** La tensión de la calle de hoy, en tramos de 10 minutos. */
 export const serieCalle = (s: Sistema, d: Dia): (number | null)[] => { const r = calleDe(s, hora.h, false).serie; return Array.from({ length: N }, (_, i) => (d.sinLuz[i] ? 0 : r[i] ?? null)) }
 

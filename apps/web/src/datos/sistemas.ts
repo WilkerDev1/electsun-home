@@ -9,7 +9,7 @@ import { duracion, en, ETA, horaDe, N, num, ponerViva, sol, type Apagon, type Cu
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
-export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; cat?: string; nombre: string; marca: string; modelo: string; cantidad: number; garantia: number; de: number; /** El de la API. */ uuid?: string }
+export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; cat?: string; nombre: string; marca: string; modelo: string; cantidad: number; /** Con más de un modelo, cuántos hay de cada uno. */ modelos?: { modelo: string; marca: string; n: number }[]; garantia: number; de: number; /** El de la API. */ uuid?: string }
 export interface Sistema {
   id: string; nombre: string; sector: string; escena: EscenaId; tipo: Tipo; planta: Planta; tarifa: number; costo: number; ahorrado: number
   salud: { total: number; partes: { id: string; nombre: string; valor: number }[] }; ciclos: number; soh: number
@@ -152,7 +152,9 @@ export const textoPaneles = (s: Sistema, i: number) => textoPanelesDe(entradasDe
 /** La calle a una hora de hoy: lo que mide el inversor. */
 export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
   const d = diaDeSistema(s.id), l = lecturas(s, d, h, 'normal'), serie = lecturasDe(s, d).map((q) => q.calleV ?? null), V = serie.filter((v): v is number => v !== null && v > 60).sort((a, b) => a - b), tension = sinLuz ? 0 : l.calleV ?? null
-  return { tension, min: V[0] ?? null, max: V.at(-1) ?? null, frecuencia: sinLuz ? 0 : l.calleHz ?? null, serie, nominal: nominalDe(fichaDe(s.id)?.red, V[Math.floor(V.length / 2)] ?? l.calleV ?? null) }
+  // Cada lectura contra la suya: si el inversor pasa de medir entre fases a medir a neutro, 127 V no es una caída de 240.
+  const red = fichaDe(s.id)?.red, de = (v: number | null) => nominalDe(red, v), nominal = de((tension ?? 0) > 60 ? tension : V[Math.floor(V.length / 2)] ?? null), W = V.filter((v) => de(v) === nominal)
+  return { tension, min: W[0] ?? null, max: W.at(-1) ?? null, frecuencia: sinLuz ? 0 : l.calleHz ?? null, serie, nominal, /** Hoy se midió de las dos maneras. */ mezcla: W.length < V.length }
 }
 
 // ── Historia ──

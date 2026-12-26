@@ -5,7 +5,7 @@ import { usar, useResumen, type Foco } from '../contexto'
 import { num } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
-import { haLeido, malo, papelesDe } from '../datos/hogar.ts'
+import { haLeido, inversionDe, malo, papelesDe } from '../datos/hogar.ts'
 import { CasaViva } from '../escena/CasaViva'
 import { Chispa } from '../graficas/comun'
 import { Pistas } from '../graficas/Pistas'
@@ -51,7 +51,7 @@ function TablaEquipos({ corta, justa }: { corta?: boolean; justa?: boolean }) {
   const ver = (id: string) => { abrir({ tipo: 'equipo', id }); enfocar(AFOCO[id as 'link']); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }
   return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Tus equipos</h2></div><table className="tabla"><thead><tr>{th('nombre', 'Equipo')}<th>Ahora</th><th className="ancha">Dentro de su límite</th>{!corta && th('garantia', 'Garantía')}{th('estado', 'Estado')}</tr></thead><tbody>{E.map((e) => { const r = resumenEquipo(e, c, b), l = lecturasDe(e.id, c).find((x) => x.rango?.bueno && x.v !== null && x.v >= 0), g = l?.rango, x = g?.bueno && l && l.v !== null ? Math.min(1, Math.max(0, (l.v - Math.max(0, g.a)) / (g.bueno[1] - Math.max(0, g.a)))) : null; return (
     <tr key={e.id} tabIndex={0} aria-selected={panel?.id === e.id} onClick={() => ver(e.id)} onKeyDown={(t) => (t.key === 'Enter' || t.key === ' ') && (t.preventDefault(), ver(e.id))}>
-      <td><span className="fila" style={{ gap: 14 }}><span className={`t-img ${e.id === 'link' ? 'mar' : ''}`}><ImagenEquipo id={e.id} alto={56} /></span><span className="corta"><b>{e.cantidad > 1 ? `${e.cantidad} × ` : ''}{e.modelo}</b><small className="tinta2">{e.nombre === e.modelo ? e.marca : `${e.nombre}, ${e.marca}`}</small></span></span></td>
+      <td><span className="fila" style={{ gap: 14 }}><span className={`t-img ${e.id === 'link' ? 'mar' : ''}`}><ImagenEquipo id={e.id} alto={56} /></span><span className="corta">{e.modelos ? e.modelos.map((q, i) => <b key={i}>{q.n > 1 ? `${q.n} × ` : ''}{q.modelo}</b>) : <b>{e.cantidad > 1 ? `${e.cantidad} × ` : ''}{e.modelo}</b>}<small className="tinta2">{e.modelos ? e.nombre : e.nombre === e.modelo ? e.marca : `${e.nombre}, ${e.marca}`}</small></span></span></td>
       <td className="cifra-s">{e.id === 'link' ? <span className="fila">{k.enLinea ? k.via ?? 'En línea' : '—'}<Senal n={k.barras} t={18} /></span> : <Cifra v={r.v} dec={r.dec} u={r.u} />}</td>
       <td className="ancha">{x !== null && l ? <span className="t-lim"><i><em style={{ width: `${x * 100}%`, background: e.id === 'link' && l.v! < g!.bueno![0] ? 'var(--sol)' : e.id === 'link' || e.id === 'bateria' ? 'var(--bien)' : x > 1 ? 'var(--fallaViva)' : x > 0.92 ? 'var(--sol)' : 'var(--bien)' }} /></i><small className="tinta2">{num(l.v, l.dec > 1 ? 1 : l.dec)} de {num(g!.bueno![1], 0)} {l.u}</small></span> : <span className="tinta2">—</span>}</td>
       {!corta && <td><span className="t-gar"><i style={{ ['--v' as string]: Math.max(0, e.garantia / e.de) || 0 }} />{garantia(e)}</span></td>}
@@ -101,7 +101,8 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
     { id: 'papeles', nombre: 'Servicio y papeles', n: 'factura', grupo: V, tallas: [{ w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 5 }], pinta: (m) => B(<Papeles justa={m.w < 610} />, 'rueda-v') },
   ]
   // Sin una sola lectura quedan la casa, los equipos, el clima y el servicio.
-  return haLeido(s) ? T : T.filter((q) => q.grupo === C || q.grupo === V || ['casa', 'equipos'].includes(q.id))
+  const V0 = inversionDe(s).falta === 'tarifa' ? T.filter((q) => q.id !== 'retorno') : T // la tarifa la pide «Ahorro»
+  return haLeido(s) ? V0 : V0.filter((q) => q.grupo === C || q.grupo === V || ['casa', 'equipos'].includes(q.id))
 }
 const FABRICA: Puesta[] = [['ahora', 0], ['casa', 0], ['bateria', 1], ['dia', 1], ['balance', 0], ['generacion', 1], ['calor', 0], ['ahorro', 0], ['retorno', 0], ['propia', 0], ['equipos', 1], ['salud', 0], ['visita', 0], ['contrato', 0], ['independencia', 0], ['clima', 1], ['semana', 0], ['calle', 1], ['papeles', 1], ['link', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 function Casa() {
@@ -109,7 +110,7 @@ function Casa() {
   return <section className="t-casa" aria-label="Tu casa ahora"><EnElCielo /><CasaViva modo="panel" alAbrir={(f) => { const e = AEQUIPO[f]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }); else abrir(null) }} />{foco && <BotonIcono n="cerrar" nombre="Ver la casa entera (Esc)" className="t-alejar" onClick={() => { abrir(null); enfocar(null) }} />}</section>
 }
 export function ClienteEscritorio() {
-  const { sistema: s, panel, abrir, enfocar } = usar(), cerrar = () => { abrir(null); enfocar(null) }, T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s)]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
+  const { sistema: s, panel, abrir, enfocar } = usar(), cerrar = () => { abrir(null); enfocar(null) }, T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
   const P = usePanel(T, FABRICA)
   return <Escritorio titulo={s.nombre} panel={P}>
     <Capas />

@@ -69,8 +69,9 @@ export const limiteDeFicha = (f: Api.FichaSistema, clave: string) => { for (cons
 /** Dos modelos distintos se dicen los dos; repetidos, una vez. */
 const une = (a: string, b: string, con: string) => (!b || a.split(con).includes(b) ? a : a ? `${a}${con}${b}` : b)
 export function sistemaDeFicha(f: Api.FichaSistema, hoy: number, semilla: number, nubes: number): Sistema {
-  const s = f.sistema, via = s.monitoreo?.salida ? VIA[s.monitoreo.salida] : undefined, porId = new Map<string, Equipo>()
-  for (const e of s.equipos) { const q = equipoDe(e, hoy, via, hablaDe(f.monitoreo.diagnostico)); if (!q) continue; const y = porId.get(q.id); if (!y) porId.set(q.id, q); else { y.cantidad += q.cantidad; y.modelo = une(y.modelo, q.modelo, ' y '); y.marca = une(y.marca, q.marca, ' y '); if (q.garantia < y.garantia || Number.isNaN(y.garantia)) Object.assign(y, { garantia: q.garantia, de: q.de }) } }
+  const s = f.sistema, via = s.monitoreo?.salida ? VIA[s.monitoreo.salida] : undefined, porId = new Map<string, Equipo>(), M = new Map<string, NonNullable<Equipo['modelos']>>()
+  for (const e of s.equipos) { const q = equipoDe(e, hoy, via, hablaDe(f.monitoreo.diagnostico)); if (!q) continue; const y = porId.get(q.id), L = M.get(q.id) ?? [], ya = L.find((z) => z.modelo === q.modelo && z.marca === q.marca); if (ya) ya.n += q.cantidad; else L.push({ modelo: q.modelo, marca: q.marca, n: q.cantidad }); M.set(q.id, L); if (!y) porId.set(q.id, q); else { y.cantidad += q.cantidad; y.modelo = une(y.modelo, q.modelo, ' y '); y.marca = une(y.marca, q.marca, ' y '); if (q.garantia < y.garantia || Number.isNaN(y.garantia)) Object.assign(y, { garantia: q.garantia, de: q.de }) } }
+  for (const [id, L] of M) if (L.length > 1) porId.get(id)!.modelos = L
   const orden = ['paneles', 'inversor', 'bateria', 'medidor', 'link'] as const, hay = porId.has('bateria') || f.sistema.situacion.bateria !== 'no_tiene' && s.tipo !== 'inyeccion'
   if (!porId.has('paneles')) porId.set('paneles', { id: 'paneles', nombre: 'Paneles', marca: '', modelo: '', cantidad: NaN, garantia: NaN, de: NaN })
   if (!porId.has('inversor')) porId.set('inversor', { id: 'inversor', nombre: 'Inversor', marca: '', modelo: 'Inversor', cantidad: 1, garantia: NaN, de: NaN })

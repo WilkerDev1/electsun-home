@@ -4,7 +4,7 @@ import { CASO } from './casos.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
-export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; cat?: string; nombre: string; marca: string; modelo: string; cantidad: number; garantia: number; de: number }
+export interface Equipo { id: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; cat?: string; nombre: string; marca: string; modelo: string; cantidad: number; modelos?: { modelo: string; marca: string; n: number }[]; garantia: number; de: number }
 export interface Sistema {
   id: string; nombre: string; sector: string; escena: EscenaId; tipo: Tipo; planta: Planta; tarifa: number; costo: number; ahorrado: number
   salud: { total: number; partes: { id: string; nombre: string; valor: number }[] }; ciclos: number; soh: number

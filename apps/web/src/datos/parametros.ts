@@ -38,7 +38,7 @@ export function claveDe(s: Sistema, id: string): { clave: string; k: number } | 
   return c ? { clave: c, k: 1 } : id === 'uso' && Number.isFinite(s.planta.inversorKw) ? { clave: 'inversor.potencia', k: 1 / (s.planta.inversorKw * 10) } : null
 }
 export function pistaDe(s: Sistema, k: string): Pista {
-  const l = limitesDe(s), nom = tensionMayor(entradasDeSistema(s), 'vmp'), calle = bandaCalle(calleDe(s, 24, false).nominal), tb = limiteDe(s.id, 'bateria.temperatura')?.max
+  const l = limitesDe(s), nom = tensionMayor(entradasDeSistema(s), 'vmp'), deCalle = calleDe(s, 24, false), calle = deCalle.mezcla ? null : bandaCalle(deCalle.nominal), tb = limiteDe(s.id, 'bateria.temperatura')?.max
   return ({
     kW: { nombre: 'Potencia', u: 'kW', dec: 1 }, 'A strings': { nombre: 'Corriente por string', u: 'A', dec: 1, desde: 0 }, 'V strings': { nombre: 'Tensión por string', u: 'V', dec: 0, desde: 0, hasta: nom === null ? undefined : Math.min(l.vMax ?? Infinity, Math.ceil((nom * 1.35) / 100) * 100), banda: l.mppt ?? undefined },
     '%': { nombre: 'Carga y uso', u: '%', dec: 0, desde: 0, hasta: 100 }, 'V batería': { nombre: 'Tensión de la batería', u: 'V', dec: 1, ...bateriaV(s) }, 'A batería': { nombre: 'Corriente de la batería', u: 'A', dec: 0 }, '°C': { nombre: 'Temperatura', u: '°C', dec: 0, desde: 20, limite: s.planta.bateriaKwh && tb ? [{ v: tb, t: 'Límite de la batería' }] : undefined },

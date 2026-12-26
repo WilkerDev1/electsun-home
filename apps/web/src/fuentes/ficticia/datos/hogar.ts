@@ -38,19 +38,19 @@ export const anotarDinero = async (_s: Sistema, _x: { tarifa?: number; nota?: st
 const CO2_KG_KWH = 0.6277
 export const co2De = (s: Sistema): number | null => mesesDe(s).at(-1)!.kwh * CO2_KG_KWH
 
-export interface Barra { t: string; largo: string; v: number | null; e: number | null }
+export interface Barra { t: string; largo: string; v: number | null; e: number | null; rinde: number | null }
 export function produccionDe(s: Sistema, p: 'sem' | 'mes' | 'anio', hoy: { v: number | null; e: number | null }): { d: Barra[]; total: number | null; parte: number | null } {
-  const d: Barra[] = p === 'anio' ? mesesDe(s).map((x) => ({ t: x.mes[0]!, largo: x.mes, v: x.kwh, e: x.esperado })) : [...historiaDe(s).dias.slice(p === 'sem' ? -6 : -29).map((x) => { const f = diaAtras(x.k); return { t: p === 'sem' ? f.sem : String(f.n), largo: f.corta, v: x.pv, e: x.esperado } }), { t: p === 'sem' ? 'hoy' : '12', largo: 'Hoy', ...hoy }]
+  const d: Barra[] = p === 'anio' ? mesesDe(s).map((x) => ({ t: x.mes[0]!, largo: x.mes, v: x.kwh, e: x.esperado, rinde: x.kwh / x.esperado })) : [...historiaDe(s).dias.slice(p === 'sem' ? -6 : -29).map((x) => { const f = diaAtras(x.k); return { t: p === 'sem' ? f.sem : String(f.n), largo: f.corta, v: x.pv, e: x.esperado, rinde: x.pv / x.esperado } }), { t: p === 'sem' ? 'hoy' : '12', largo: 'Hoy', ...hoy, rinde: hoy.v !== null && hoy.e ? hoy.v / hoy.e : null }]
   const total = d.reduce((a, x) => a + (x.v ?? 0), 0), e = d.reduce((a, x) => a + (x.e ?? 0), 0); return { d, total, parte: total / e }
 }
 export const calorDe = (s: Sistema, dias: number): { t: string; horas: (number | null)[] }[] => historiaDe(s).calor.slice(-dias).map((horas, j) => ({ t: String(diaAtras(dias - j).n), horas }))
 
-export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; cubrio: string | null; todos: boolean; dias: { n: number; t: string }[]; hoy: number }
+export interface SemanaCalle { cortes: Apagon[]; horas: number | null; veces: number | null; cubrio: string | null; todos: boolean; dias: { n: number; t: string; leido: boolean }[]; leidos: number; hoy: number }
 export function calleSemana(s: Sistema, estado: Estado, ahora: number): SemanaCalle {
   const cortes = [...s.apagones, ...(estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [])], todos = s.planta.bateriaKwh > 0
-  return { cortes, horas: cortes.reduce((a, x) => a + (x.dia === HOY ? ahora : x.hasta) - x.desde, 0), veces: cortes.length, cubrio: todos && cortes.length ? 'Los cubrió todos' : null, todos, dias: Array.from({ length: 7 }, (_, i) => ({ n: HOY - 6 + i, t: i === 6 ? 'Hoy' : SEM[semanaDe(6 - i)]! })), hoy: HOY }
+  return { cortes, horas: cortes.reduce((a, x) => a + (x.dia === HOY ? ahora : x.hasta) - x.desde, 0), veces: cortes.length, cubrio: todos && cortes.length ? 'Los cubrió todos' : null, todos, dias: Array.from({ length: 7 }, (_, i) => ({ n: HOY - 6 + i, t: i === 6 ? 'Hoy' : SEM[semanaDe(6 - i)]!, leido: true })), leidos: 7, hoy: HOY }
 }
-export const rangoRed = (_s: Sistema): { a?: number; b?: number; bueno?: [number, number] } => ({})
+export const rangoRed = (_s: Sistema, _h = 0): { a?: number; b?: number; bueno?: [number, number] } => ({})
 export const serieCalle = (s: Sistema, d: Dia): (number | null)[] => { const r = calleDe(s, 23.9, false).serie; return Array.from({ length: 144 }, (_, i) => (d.sinLuz[i] ? 0 : r[Math.floor(i / 3)]! + ((r[Math.min(47, Math.floor(i / 3) + 1)]! - r[Math.floor(i / 3)]!) * (i % 3)) / 3)) }
 
 export const topesDe = (_s: Sistema): { temperatura: number | null; disipador: number | null; corriente: (i: number) => number | null } => ({ temperatura: 60, disipador: 80, corriente: () => PANEL.isc })

@@ -64,7 +64,6 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | Dato | Pantalla | Mientras no esté |
 | --- | --- | --- |
 | Contrato de cada sistema en `/flota` o en una lista | Contratos, Inicio | Se pide `/sistemas/:id` de cada uno |
-| Rendimiento de cada sistema por día, `GET /flota/rendimiento?dias=15`, con el motivo del día sin medir (`sin_datos`, `bateria_llena`, `averia`) | Rendimiento, Inicio | Una petición por sistema, guardada por día |
 | Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
 | Enviar un borrador y reenviar una vencida, `POST /cotizaciones/:id/enviar` con `{ "vence": "2027-01-15" }` | Cotizaciones | El botón no sale |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
@@ -116,6 +115,9 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 **No va bien**
 
 - **«Todavía no se puede cerrar»** salía pegado a «Faltan 33 cosas». Corregido aquí (`.vi-antes`); falta en el prototipo.
+- **«La calle, 7 días»** no tenía cómo decir «ese día no se leyó»: aquí la pista va vacía con «Sin leer», y la cifra dice de cuántos días sale.
+- **«Energía propia»** enseña solo los periodos que suman días: con un día leído, solo «Hoy». **«Tu inversión»** no sale mientras falte la tarifa.
+- **Dos modelos de panel**, en la tarjeta y en la tabla del cliente: una línea por modelo con su cantidad.
 - **«El equipo»**, en el inicio de la oficina: una visita antes de las 8 tapa el nombre del técnico.
 - **Inicio del cliente, a 1440:** «Tu plan», «Sin la calle» y «Clima» dejan huecos en la rejilla. Es igual en el prototipo.
 - **La tarjeta del clima** era de día si llovía de noche. Corregido aquí: manda la hora, no el cielo.

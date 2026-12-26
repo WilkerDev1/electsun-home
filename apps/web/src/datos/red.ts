@@ -33,8 +33,8 @@ export function reconoce(m: Partial<Record<Par, number | null>>): string | null 
   return !L.length || (L[1] && L[1].d - L[0]!.d < 0.02) ? null : L[0]!.id
 }
 /** La tensión que hay que ver en la calle según lo anotado: el mismo tramo que pide el servidor al medir. Sin anotar no hay ninguno: no se juzga. */
-export function rangoCalle(r: Red | null): { a: number; b: number; bueno: [number, number] } | null {
-  const q = r && bandaCalle(nominalDe(r, r.medida ?? null)); return q ? { a: q.a, b: q.b, bueno: q.ok } : null
+export function rangoCalle(r: Red | null, v: number | null = null): { a: number; b: number; bueno: [number, number] } | null {
+  const q = r && bandaCalle(nominalDe(r, (v ?? 0) > 60 ? v : r.medida ?? null)); return q ? { a: q.a, b: q.b, bueno: q.ok } : null
 }
 
 // ── Lo anotado: `sistema.red` ──

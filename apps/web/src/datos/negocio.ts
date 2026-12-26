@@ -114,13 +114,11 @@ export const pideHoy = {
 export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total, 0)
 
 // ── Rendimiento de la flota ──
-const medido = new Map<string, { clave: string; r: (number | null)[] }>()
-/** Los últimos 14 días y hoy, contra un día normal de esa época. Nulo: ese día no hubo lecturas; `NaN`: aún no ha llegado, o hoy no se puede decir (`sinRinde`). Se pide solo para quien mira la matriz. */
+const FLOTA14 = { consulta: { dias: 14 } }, deFlota = (x: Item) => { const q = leer('rendimientoFlota', FLOTA14, 3_600_000); return q ? { dias: q.dias, s: q.sistemas.find((z) => z.sistemaId === x.id) } : null }
+/** Los últimos 14 días y hoy, contra un día normal de esa época, como lo juzga el servidor. Nulo: ese día no se midió (`sinRinde` dice por qué); `NaN`: aún no ha llegado, o hoy no se puede decir. */
 export function rindeDe(x: Item, _ahora: number): (number | null)[] {
-  const D = Array.from({ length: 15 }, (_, i) => hora.dia - 14 + i), M = [...new Set(D.slice(0, 14).map((d) => fechaDe(d).slice(0, 7)))].map((m) => ({ m, q: leer('rendimiento', { id: x.id, consulta: { periodo: 'mes', fecha: `${m}-01` } }, 6 * 3_600_000) })), hoy = rindeHoy(x), clave = `${hora.dia}|${hoy}|${M.map(({ q }) => q?.puntos.length ?? '-')}`, ya = medido.get(x.id)
-  if (ya?.clave === clave) return ya.r
-  const falta = new Set(M.filter(({ m, q }) => !q && !falloDe('rendimiento', { id: x.id, consulta: { periodo: 'mes', fecha: `${m}-01` } })).map(({ m }) => m)), P = new Map(M.flatMap(({ q }) => q?.puntos ?? []).map((p) => [p.fecha, p])), r = D.map((d, i) => { if (i === 14) return hoy; if (falta.has(fechaDe(d).slice(0, 7))) return NaN; const p = P.get(fechaDe(d)); return !p || p.kwh === null || !p.esperadoKwh ? null : p.kwh / p.esperadoKwh })
-  medido.set(x.id, { clave, r }); return r
+  const q = deFlota(x), va = !q && !falloDe('rendimientoFlota', FLOTA14), M = new Map((q?.dias ?? []).map((d, i) => [d, q!.s?.rinde[i] ?? null]))
+  return Array.from({ length: 15 }, (_, i) => (i === 14 ? rindeHoy(x) : va ? NaN : M.get(fechaDe(hora.dia - 14 + i)) ?? null))
 }
 /** Media de los últimos siete días: el número que se enseña y el que ordena. Con menos de tres días de lecturas no hay media. */
 export const mediaRinde = (r: (number | null)[]) => { const n = r.slice(-7).filter((v): v is number => v !== null && !Number.isNaN(v)); return n.length > 2 ? n.reduce((a, b) => a + b, 0) / n.length : null }
@@ -133,9 +131,10 @@ export function rindeHoy(x: Item): number | null {
 const hayLectura = (D: { pvKw: readonly (number | null)[] }) => D.pvKw.some((v) => v !== null)
 /** Un aislado con la batería llena no tiene dónde meter la energía: no rinde menos. */
 const llenoDe = (q: Api.SistemaFlota) => q.tipo === 'aislado' && (q.socPct.valor ?? 0) > 95
+const SIN_MEDIR: Record<Api.SinMedir, string> = { sin_datos: 'faltan lecturas', bateria_llena: 'batería llena', averia: 'averiado', sin_potencia: 'sin paneles anotados' }
 /** Lo que se lee en una celda sin porcentaje. `i`: 14 es hoy. */
 export function sinRinde(x: Item, i: number, v: number | null | undefined): string {
-  if (v === null || v === undefined) return 'sin lecturas'
+  if (v === null || v === undefined) { const q = i < 14 ? deFlota(x) : null, m = q?.s?.sinMedir[q.dias.indexOf(fechaDe(hora.dia - 14 + i))]; return m && !(m === 'sin_datos' && q!.s!.kwh[q!.dias.indexOf(fechaDe(hora.dia - 14 + i))] === null) ? SIN_MEDIR[m] : 'sin lecturas' }
   const q = DATOS?.sistemas.find((s) => s.id === x.id); return i < 14 ? 'cargando' : q && llenoDe(q) ? 'batería llena' : 'aún es temprano'
 }
 /** Lo que faltó hoy no se sabe: lo esperado es un día normal, y un día nublado no es una falla. */

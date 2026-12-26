@@ -6,9 +6,9 @@ import { Api } from '@electsun/contratos'
 import { cuentasMenu } from '../src/datos/app.ts'
 import { propiaDe } from '../src/datos/equipo.ts'
 import { FLOTA } from '../src/datos/flota.ts'
-import { avisoDe, avisosAbiertos, calleSemana, calorDe, citaDe, co2De, estadoPropio, faltaTarifa, haLeido, inversionDe, malo, papelesDe, produccionDe } from '../src/datos/hogar.ts'
+import { avisoDe, avisosAbiertos, calleSemana, calorDe, citaDe, co2De, estadoPropio, faltaTarifa, haLeido, inversionDe, malo, papelesDe, produccionDe, rangoRed } from '../src/datos/hogar.ts'
 import { balance, N } from '../src/datos/modelo.ts'
-import { autonomia, climaDe, hoyDe, linkDe, mesesDe, SISTEMAS } from '../src/datos/sistemas.ts'
+import { autonomia, calleDe, climaDe, hoyDe, linkDe, mesesDe, SISTEMAS } from '../src/datos/sistemas.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
@@ -43,10 +43,47 @@ describe('el dinero', () => {
   it('mientras no llega, ni pide ni inventa', () => { parar(); arrancar(muda, { id: 'c', nombre: 'P', correo: 'p@example.com', rol: 'cliente' }); poner('flota', {}, flota()); poner('fichaSistema', { id: ID }, FICHA); publicar(); expect(faltaTarifa(yo())).toBeNull(); expect(inversionDe(yo())).toEqual({ parte: null, anios: null, falta: null }); expect(co2De(yo())).toBeNull() })
 })
 describe('la energía', () => {
-  it('propia: hoy de lo medido y el resto del servidor', () => { const P = propiaDe(yo(), balance(hoyDe(yo(), 'normal', hora.h), N)); expect(P.map((p) => p.t)).toEqual(['Hoy', 'Mes', 'Año', 'Total']); expect(P[1]).toMatchObject({ casa: 0.703, sol: 0.517 }) })
-  it('antes de la primera lectura no se esperaba nada', () => { const q = produccionDe(yo(), 'anio', { v: null, e: null }); expect(q.d[0]).toMatchObject({ v: null, e: null }); expect(q.parte).toBe(1.02); const nada = produccionDe(yo(), 'sem', { v: null, e: 20 }); expect(nada.total).toBeNull(); expect(nada.parte).toBeNull(); expect(nada.d.every((x) => x.e === null)).toBe(true); expect(produccionDe(yo(), 'sem', { v: 10, e: 20 })).toMatchObject({ total: 10, parte: 0.5 }) })
+  it('propia: hoy de lo medido y el resto del servidor', () => { const P = propiaDe(yo(), balance(hoyDe(yo(), 'normal', hora.h), N)); expect(P.map((p) => p.t)).toEqual(['Hoy', 'Mes', 'Año']); expect(P[1]).toMatchObject({ casa: 0.703, sol: 0.517 }) })
+  it('antes de la primera lectura no se esperaba nada', () => { const q = produccionDe(yo(), 'anio', { v: null, e: null }); expect(q.d[0]).toMatchObject({ v: null, e: null }); expect(q.parte).toBe(1.02); const nada = produccionDe(yo(), 'sem', { v: null, e: 20 }); expect(nada.total).toBeNull(); expect(nada.parte).toBeNull(); expect(nada.d.every((x) => x.e === null)).toBe(true); expect(produccionDe(yo(), 'sem', { v: 10, e: 20 })).toMatchObject({ total: 10, parte: null }) })
   it('la rejilla acaba hoy, y un día sin servidor queda en blanco, no en cero', () => { const F = calorDe(yo(), 14); expect(F).toHaveLength(14); expect(F.at(-1)!.t).toBe('26'); expect(F.at(-1)!.horas).toHaveLength(24); poner('calor', { id: ID, consulta: { dato: 'pv' } }, { ...(lee('cliente-calor') as Api.Calor), dias: [] }); expect(calorDe(yo(), 14)[0]!.horas.every((v) => v === null)).toBe(true) })
   it('el respaldo sale de la situación o, si no lo dice, de la batería', () => { const s = yo(); expect(autonomia(s, hoyDe(s, 'normal', hora.h), hora.h)).toBeNull(); poner('bateria', { id: ID, consulta: { periodo: 'dia' } }, { ahora: { autonomiaMin: { valor: 960, tipo: 'estimado' } } } as never); expect(autonomia(s, hoyDe(s, 'normal', hora.h), hora.h)).toBe(16) })
+})
+/** Una casa inventada que se conectó hoy a media tarde: un solo día, y a medias. */
+describe('una casa con un solo día leído', () => {
+  const HOY = '2026-12-26', falta = { valor: null, motivo: 'sin_historia' } as const, dia = (k: number) => `2026-12-${26 - k}`
+  beforeEach(() => {
+    const c = lee('cliente-calle') as Api.Calle, r = lee('cliente-rendimiento') as Api.Rendimiento, a = lee('cliente-ahorro') as Api.Ahorro, uno = { ...a.propia!.hoy, desde: HOY, dias: 1 }
+    poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...c, cortes: [], cubrio: { si: 0, no: 0, noSeSabe: 0 }, puntos: c.puntos.map((p) => (p.fecha === HOY ? { ...p, minutosSinLuz: 0, cortes: 0 } : { ...p, minutosSinLuz: null, cortes: null })) })
+    for (const periodo of ['semana', 'mes', 'anio'] as const) poner('rendimiento', { id: ID, consulta: { periodo, corridos: 'true' } }, { ...r, periodo, frenteALoEsperado: falta, puntos: r.puntos.map((p, i) => ({ ...p, kwh: i === r.puntos.length - 1 ? 18.2 : null })) })
+    poner('rendimientoFlota', { consulta: { dias: 30 } }, { dias: [dia(2), dia(1)], sistemas: [{ sistemaId: ID, kwh: [null, null], esperadoKwh: [40, 40], rinde: [null, null], sinMedir: ['sin_datos', 'sin_datos'], supuesto: [] }] })
+    poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...a, propia: { hoy: uno, mes: uno, anio: uno, siempre: uno } }); publicar()
+  })
+  it('la calle: los seis días sin leer van vacíos, y la cifra dice de cuántos sale', () => { const q = calleSemana(yo(), 'normal', hora.h); expect(q.dias.map((d) => d.leido)).toEqual([false, false, false, false, false, false, true]); expect(q).toMatchObject({ leidos: 1, veces: 0, horas: 0 }) })
+  it('sin leer nada, ni cero apagones ni cero minutos; un apagón de ahora mismo sí cuenta', () => {
+    const c = lee('cliente-calle') as Api.Calle; poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...c, cortes: [], puntos: c.puntos.map((p) => ({ ...p, minutosSinLuz: null, cortes: null })) }); expect(calleSemana(yo(), 'normal', hora.h)).toMatchObject({ leidos: 0, veces: null, horas: null })
+    poner('flota', {}, flota({}, [alerta({ asunto: 'apagon', desde: new Date(Date.parse(TS) - 30 * 60_000).toISOString() })])); publicar(); expect(calleSemana(yo(), 'sinluz', hora.h)).toMatchObject({ leidos: 1, veces: 1 })
+  })
+  it('hoy a medias no se compara: sin la cuenta del servidor no hay porcentaje, en ningún periodo', () => { for (const p of ['sem', 'mes', 'anio'] as const) { const q = produccionDe(yo(), p, { v: 18.2, e: 12 }); expect(q.total).not.toBeNull(); expect(q.parte).toBeNull(); expect(q.d.every((x) => x.rinde === null)).toBe(true) } })
+  it('energía propia: solo hoy, sin repetirlo en el mes, el año y el total', () => { const b = balance(hoyDe(yo(), 'normal', hora.h), N); expect(propiaDe(yo(), b).map((p) => p.t)).toEqual(['Hoy']); expect(propiaDe(yo(), b, true).map((p) => p.t)).toEqual(['Hoy', 'Mes']) })
+})
+describe('la producción', () => {
+  it('la parte de lo esperado es la del servidor, y la de cada día también', () => {
+    const r = lee('cliente-rendimiento') as Api.Rendimiento; poner('rendimiento', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...r, periodo: 'semana', frenteALoEsperado: { valor: 0.97, tipo: 'estimado' } })
+    poner('rendimientoFlota', { consulta: { dias: 30 } }, { dias: ['2026-12-24', '2026-12-25'], sistemas: [{ sistemaId: ID, kwh: [41, 9], esperadoKwh: [42, 42], rinde: [0.976, null], sinMedir: [null, 'sin_datos'], supuesto: [] }] })
+    const q = produccionDe(yo(), 'sem', { v: 10, e: 40 }); expect(q.parte).toBe(0.97); expect(q.d.map((x) => x.rinde)).toEqual([null, null, null, null, 0.976, null, null])
+  })
+})
+describe('los equipos', () => {
+  const panel = FICHA.sistema.equipos.find((e) => e.tipo === 'panel')!, con = (P: object[]) => { poner('fichaSistema', { id: ID }, { ...FICHA, sistema: { ...FICHA.sistema, equipos: [...FICHA.sistema.equipos.filter((e) => e.tipo !== 'panel'), ...P.map((x, i) => ({ ...panel, id: `00000000-0000-4000-8000-00000000000${i}`, ...x }))] } } as never); publicar(); return yo().equipos.find((e) => e.id === 'paneles')! }
+  it('dos modelos de panel, cada uno con los suyos', () => expect(con([{ modelo: 'PA-550', cantidad: 6 }, { modelo: 'PB-595', cantidad: 6 }, { modelo: 'PA-550', cantidad: 2 }])).toMatchObject({ cantidad: 14, modelos: [{ modelo: 'PA-550', n: 8 }, { modelo: 'PB-595', n: 6 }] }))
+  it('con uno solo no hace falta', () => expect(con([{ modelo: 'PA-550', cantidad: 6 }]).modelos).toBeUndefined())
+})
+describe('la tensión de la calle', () => {
+  const red = (o: object = {}) => ({ tensionFasesV: 240, tensionNeutroV: 120, fases: 1, frecuenciaHz: 60, origen: 'anotada', fecha: null, anotadaPor: null, ...o }), lee1 = (v: number, o: object = {}) => { poner('fichaSistema', { id: ID }, { ...FICHA, red: red(o), lectura: { ...FICHA.lectura!, valores: { ...FICHA.lectura!.valores, 'red.tension': v } } } as never); publicar(); return { v: calleDe(yo(), hora.h, false).tension, r: rangoRed(yo()) } }
+  const bien = (q: ReturnType<typeof lee1>) => q.v! >= q.r.bueno![0] && q.v! <= q.r.bueno![1]
+  it('se juzga contra el nominal que le queda más cerca: fases o neutro', () => { expect(bien(lee1(241))).toBe(true); expect(bien(lee1(127))).toBe(true); expect(lee1(127).r.bueno).toEqual([108, 132]) })
+  it('lejos de los dos sigue saliendo mal', () => { for (const v of [95, 145, 170, 190, 262]) expect(bien(lee1(v))).toBe(false) })
+  it('sin confirmar la red no se juzga nada', () => expect(lee1(127, { origen: 'propuesta' }).r.bueno).toBeUndefined())
 })
 describe('la calle', () => {
   it('una noche sin luz que cruza la medianoche va en dos filas y es un solo apagón', () => {
