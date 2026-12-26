@@ -10,10 +10,12 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
+import { promisify } from 'node:util'
+import { brotliCompress, constants } from 'node:zlib'
 import { idDemo } from '../apps/api/src/datos/id-demo.ts'
 import { docker, RAIZ } from './docker.ts'
 
@@ -114,6 +116,13 @@ async function correr(nombre: string, ejecutable: string, args: string[], env: N
   return { bien: codigo === 0, h }
 }
 
+/** Deja junto a cada archivo de texto su copia en brotli: el teléfono baja la quinta parte. */
+async function comprimir(carpeta: string) {
+  const br = promisify(brotliCompress)
+  const archivos = (readdirSync(carpeta, { recursive: true }) as string[]).filter((f) => /\.(html|js|json|css|svg|ttf)$/.test(f)).map((f) => join(carpeta, f))
+  await Promise.all(archivos.map(async (f) => writeFileSync(`${f}.br`, await br(readFileSync(f), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))))
+}
+
 /** La app exportada contra la API de la demo, aparte de apps/app/dist. Devuelve su carpeta, o vacío si no hay web. */
 async function exportarWeb(env: NodeJS.ProcessEnv): Promise<string> {
   if (opcion('sin-web')) return ''
@@ -123,7 +132,7 @@ async function exportarWeb(env: NodeJS.ProcessEnv): Promise<string> {
   const { bien } = await correr('web', 'pnpm', ['--filter', '@electsun/app', 'exportar', '--clear', '--output-dir', carpeta], {
     ...env, CI: '1', EXPO_PUBLIC_API_URL: '/api', EXPO_PUBLIC_WHATSAPP: (process.env.WHATSAPP_SOPORTE ?? '').replace(/\D/g, ''),
   })
-  if (bien) return carpeta
+  if (bien) { await comprimir(carpeta); return carpeta }
   di(`La app no se pudo exportar; sigo solo con la API. Mira ${join(DATOS, 'registros', 'web.log')}`)
   return ''
 }

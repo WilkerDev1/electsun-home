@@ -197,7 +197,11 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   })
 
   const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
-  if (web) await app.register(estaticos, { root: web, extensions: ['html'] })
+  if (web) await app.register(estaticos, {
+    root: web, extensions: ['html'], preCompressed: true,
+    // Lo que lleva su huella en el nombre no cambia nunca. El resto se pregunta siempre: así llega la versión nueva.
+    setHeaders: (res, ruta) => { if (/\/(_expo|assets)\//.test(ruta)) void res.header('cache-control', 'public, max-age=31536000, immutable') },
+  })
   app.setNotFoundHandler((req, res) => {
     const ruta = req.url.split('?')[0]!
     // Las rutas de la app caen en index.html; un archivo o una ruta de la API que no existen son 404.
