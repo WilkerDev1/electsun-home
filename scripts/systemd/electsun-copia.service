@@ -1,0 +1,10 @@
+# Ejemplo, sin instalar. Pasos en docs/copias.md. La lanza electsun-copia.timer.
+# Sin NoNewPrivileges: con él no funcionaría `newgrp docker` si la sesión aún no tiene el grupo.
+[Unit]
+Description=Electsun Home: copia de seguridad
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Proyectos/electsun-home
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/copia.ts
+UMask=0077

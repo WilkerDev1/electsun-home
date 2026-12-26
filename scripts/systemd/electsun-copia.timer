@@ -1,0 +1,11 @@
+# Ejemplo, sin instalar. Pasos en docs/copias.md.
+[Unit]
+Description=Electsun Home: copia de seguridad diaria
+
+[Timer]
+OnCalendar=*-*-* 03:30
+# Si la máquina estaba apagada a esa hora, se hace al encenderla.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

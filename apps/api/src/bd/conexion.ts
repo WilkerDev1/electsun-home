@@ -10,7 +10,7 @@ import pg from 'pg'
 import { tomarTurno } from './turno.ts'
 
 export type Bd = PgDatabase<PgQueryResultHKT>
-const migrationsFolder = fileURLToPath(new URL('../../migraciones', import.meta.url))
+export const migrationsFolder = fileURLToPath(new URL('../../migraciones', import.meta.url))
 
 /** PostgreSQL si hay `url`; si no, PGlite en `carpeta` (en memoria si no se da). Aplica las migraciones. */
 export async function abrirBd(o: { url?: string; carpeta?: string }): Promise<{ bd: Bd; cerrar(): Promise<void> }> {
@@ -27,22 +27,36 @@ export async function abrirBd(o: { url?: string; carpeta?: string }): Promise<{ 
     })
     return { bd, cerrar: () => pool.end() }
   }
-  let soltar = () => {}
-  if (o.carpeta) {
-    mkdirSync(o.carpeta, { recursive: true })
-    // Al lado y no dentro: PGlite solo crea la base en una carpeta vacía.
-    const turno = tomarTurno(`${realpathSync(o.carpeta)}.turno`)
-    if (!turno) throw new Error(`Otro proceso tiene abierta la base de ${o.carpeta}. Ciérralo antes: dos a la vez pierden datos.`)
-    soltar = turno
-  }
+  const { cliente, soltar } = await abrirPglite(o.carpeta)
   try {
-    // Ajustes de memoria: la demo cabe de sobra en 8 MB de caché.
-    const cliente = await PGlite.create(o.carpeta, {
-      startParams: [...PGlite.defaultStartParams, '-c', 'shared_buffers=8MB', '-c', 'work_mem=2MB'],
-    })
     const bd = enPglite(cliente, { casing: 'snake_case' })
     await migrarPglite(bd, { migrationsFolder })
     return { bd, cerrar: async () => { await cliente.close(); soltar() } }
+  } catch (e) {
+    soltar()
+    throw e
+  }
+}
+
+/** El turno de la base embebida de `carpeta`: quien lo tiene es el único que puede abrirla. */
+export function turnoDeBd(carpeta: string): () => void {
+  mkdirSync(carpeta, { recursive: true })
+  // Al lado y no dentro: PGlite solo crea la base en una carpeta vacía.
+  const turno = tomarTurno(`${realpathSync(carpeta)}.turno`)
+  if (!turno) throw new Error(`Otro proceso tiene abierta la base de ${carpeta}. Ciérralo antes: dos a la vez pierden datos.`)
+  return turno
+}
+
+/** PGlite con su turno, sin migrar. `desde` crea la base con lo que sacó `dumpDataDir`. */
+export async function abrirPglite(carpeta?: string, desde?: Blob): Promise<{ cliente: PGlite; soltar(): void }> {
+  const soltar = carpeta ? turnoDeBd(carpeta) : () => {}
+  try {
+    // Ajustes de memoria: la demo cabe de sobra en 8 MB de caché.
+    const cliente = await PGlite.create(carpeta, {
+      startParams: [...PGlite.defaultStartParams, '-c', 'shared_buffers=8MB', '-c', 'work_mem=2MB'],
+      ...(desde && { loadDataDir: desde }),
+    })
+    return { cliente, soltar }
   } catch (e) {
     soltar()
     throw e

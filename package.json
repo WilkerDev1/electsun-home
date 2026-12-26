@@ -14,6 +14,8 @@
     "emulador": "pnpm --filter @electsun/emulador inicio",
     "contratos": "pnpm --filter @electsun/contratos generar",
     "base": "node scripts/base.ts",
+    "copia": "node --env-file-if-exists=.env scripts/copia.ts",
+    "copia:restaurar": "node --env-file-if-exists=.env scripts/copia.ts restaurar",
     "demo": "node scripts/demo.ts",
     "api": "pnpm --filter @electsun/api api",
     "sembrar": "pnpm --filter @electsun/api sembrar"
