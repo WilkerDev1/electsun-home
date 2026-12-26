@@ -91,7 +91,7 @@ describe.concurrent('leer por Bluetooth', () => {
     const b = await montar()
     try {
       const r = await b.lab([...POR_NOMBRE, '--todo'])
-      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/Lectura completa · 14 lecturas/)])
+      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/Lectura completa · 19 lecturas/)])
       expect(b.preguntas()).toEqual([sonda, ...completa].map((p) => `3:${p.direccion}+${p.cantidad}`))
       for (const p of completa) expect([p.que, p.cantidad <= 40, p.direccion + p.cantidad <= 0x1a10 || p.direccion >= 0x1a18, p.direccion + p.cantidad <= 0x3000]).toEqual([p.que, true, true, true])
       expect(b.sesion()).toMatch(/completa$/)

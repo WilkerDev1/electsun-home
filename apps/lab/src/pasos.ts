@@ -33,6 +33,12 @@ export const PRIMER_CONTACTO: Record<string, { sonda: Paso; identidad: Paso[]; d
       { direccion: 0x1a1c, cantidad: 24, que: 'versiones' },
       { direccion: 0x1a34, cantidad: 21, que: 'datos nominales' },
       { direccion: 0x2100, cantidad: 1, que: 'modo de trabajo' },
+      // Nunca leídos en un XTS; al final, por si alguno no existe.
+      { direccion: 0x2017, cantidad: 31, que: 'celdas, temperaturas y límites de la batería (sin confirmar)' },
+      { direccion: 0x1360, cantidad: 4, que: 'energía de la salida de respaldo, hoy y en total' },
+      { direccion: 0x1023, cantidad: 2, que: 'horas de trabajo' },
+      { direccion: 0x104c, cantidad: 1, que: 'decimales de lo producido en total' },
+      { direccion: 0x1a5a, cantidad: 1, que: 'tipo de equipo' },
     ],
   },
 }

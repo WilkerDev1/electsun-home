@@ -13,7 +13,7 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
     expect(p.estado).toBe('documentado')
     const reales = p.registros.filter((r) => r.confianza === 'equipo_real')
     expect(reales.map((r) => r.clave).sort()).toEqual(p.id !== 'weco-xts' ? [] : [
-      'bateria.soc', 'bateria.soh', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia', 'crudo.inversor.frecuencia',
+      'bateria.soc', 'bateria.soh', 'config.modoTrabajo', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia', 'crudo.inversor.frecuencia',
       'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente',
       'crudo.red.2.potencia', 'crudo.respaldo.1.corriente', 'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension',
       'energia.hoy.cargaBateria', 'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal',
@@ -83,8 +83,8 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     son(/tensión de (la )?(red|línea)|sobretensión transitoria/i, 'red', 'voltaje_calle')
     for (const a of avisos(p).filter((x) => x.asunto === 'apagon' || x.asunto === 'voltaje_calle')) expect([a.texto, a.clase]).toEqual([a.texto, 'red'])
     for (const a of de(/frecuencia.*(de red|AC)|(sobre|sub)frecuencia|red desequilibrada|anti-isla/i)) expect([a.texto, a.clase]).toEqual([a.texto, 'red'])
-    // El XT solo avisa por voltaje. Del XTS no se sabe qué significa cada bit: van en crudo.
-    if (!id.startsWith('weco-')) expect(de(/sin red/i).length).toBeGreaterThan(0)
+    // El XT solo avisa por voltaje.
+    if (id !== 'weco-xt') expect(de(/sin red/i).length).toBeGreaterThan(0)
   })
   it('lo de la batería es de la batería, y se sabe cuándo el inversor no la lee', () => {
     son(/comunicaci[oó]n con (el )?(bms|la batería)|batería (perdida|no conectada|en circuito abierto)/i, 'bateria', 'bateria_sin_lectura')
@@ -101,6 +101,19 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     const lecturas = [...p.registros.map((r) => [r.direccion, r.palabras]), ...p.bloques.map((b) => [b.direccion, b.cantidad]), ...p.identificacion.pruebas.map((x) => [x.direccion, x.cantidad])] as [number, number][]
     for (const [d, n] of lecturas) expect([d, d + n - 1 < 0x3060 || d > 0x310f]).toEqual([d, true])
     expect(p.comunicacion.funciones).toEqual([3])
+  })
+  it('fallas del XTS: el código del manual en su bit, y lo que no coincide entre documentos se queda sin nombre', () => {
+    if (id !== 'weco-xts') return
+    const donde = Object.fromEntries(p.registros.filter((r) => r.bits).flatMap((r) => Object.entries(r.bits!).map(([b, a]) => [a.codigo, [r.direccion, Number(b)]])))
+    expect(donde).toMatchObject({ A2: [0x101f, 2], B1: [0x101f, 6], C5: [0x101e, 3], CD: [0x101e, 12], CJ: [0x1020, 6], D1: [0x2013, 0], D8: [0x2013, 8], DC: [0x2013, 14] })
+    expect(Object.keys(donde)).toHaveLength(avisos(p).length)
+    const r3 = p.registros.find((r) => r.direccion === 0x1020)!
+    expect(['0', '2', '15'].filter((b) => r3.bits![b])).toEqual([])
+    // Con poco sol salen cada día: informan, no son una avería.
+    const bits = p.registros.flatMap((r) => Object.values(r.bits ?? {}))
+    for (const c of ['B4', 'B5']) expect(bits.find((a) => a.codigo === c)!.gravedad).toBe('info')
+    // Nadie las ha visto encendidas en un XTS.
+    for (const r of p.registros.filter((x) => x.bits)) expect([r.confianza, r.notas]).toEqual(['varias', expect.stringMatching(/ninguno se ha visto encendido/)])
   })
   it('el de inyección declara que sin sol se apaga', () => expect(p.comunicacion.duermeSinSol).toBe(p.tipoSistema === 'inyeccion'))
   it('lo que es de la calle no pone el estado en falla', () => {
