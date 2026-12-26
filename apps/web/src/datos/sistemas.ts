@@ -146,14 +146,14 @@ export const panelDe = (s: Sistema): Panel | null => { const f = fichaDe(s.id); 
 /** La calle a una hora de hoy: lo que mide el inversor. */
 export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
   const d = diaDeSistema(s.id), l = lecturas(s, d, h, 'normal'), serie = lecturasDe(s, d).map((q) => q.calleV ?? null), V = serie.filter((v): v is number => v !== null && v > 60).sort((a, b) => a - b), tension = sinLuz ? 0 : l.calleV ?? null
-  return { tension, min: V[0] ?? null, max: V.at(-1) ?? null, frecuencia: sinLuz ? 0 : l.calleHz ?? null, serie, nominal: nominalDe(V[Math.floor(V.length / 2)] ?? l.calleV ?? null) }
+  return { tension, min: V[0] ?? null, max: V.at(-1) ?? null, frecuencia: sinLuz ? 0 : l.calleHz ?? null, serie, nominal: nominalDe(fichaDe(s.id)?.red, V[Math.floor(V.length / 2)] ?? l.calleV ?? null) }
 }
 
 // ── Historia ──
 export type HoraSol = { h: number; altura: number }
 export const deNoche = (h: number) => sol(h).altura < -0.6
 export function historiaDe(s: Sistema): { dias: DiaEnergia[]; calor: number[][] } { return { dias: diasDeEnergia(s.id), calor: [] } }
-/** `k`: hace cuántos días. */
+/** `k`: hace cuántos días. `perdida`, ausente: la API aún no dice, día por día, si la casa la contó el equipo o es una cuenta (`balance`). */
 export interface DiaEnergia { k: number; pv: number | null; esperado: number | null; casa: number | null; comprada: number | null; cargada: number | null; sacada: number | null; entregada: number | null; perdida: number | null }
 const DIARIAS = ['energia.hoy.pv', 'energia.hoy.carga', 'energia.hoy.importada', 'energia.hoy.exportada', 'energia.hoy.cargaBateria', 'energia.hoy.descargaBateria']
 /** La energía de los últimos 30 días, del contador del equipo; hoy no va. */
@@ -164,8 +164,8 @@ export function diasDeEnergia(id: string): DiaEnergia[] {
   const de = (k: string) => { const s = q?.series.find((x) => x.clave === k); return new Map((q?.ts ?? []).map((ts, i) => [deTs(ts, hora.zona).dia, s?.valores[i] ?? null])) }
   const C = Object.fromEntries(DIARIAS.map((k) => [k, de(k)])) as Record<string, Map<number, number | null>>
   return Array.from({ length: 30 }, (_, i) => {
-    const k = 30 - i, d = hora.dia - k, v = (n: string) => C[n]!.get(d) ?? null, pv = v('energia.hoy.pv') ?? R.get(d)?.kwh ?? null, casa = v('energia.hoy.carga'), comprada = v('energia.hoy.importada'), entregada = v('energia.hoy.exportada'), cargada = v('energia.hoy.cargaBateria'), sacada = v('energia.hoy.descargaBateria'), p = pv === null || casa === null ? null : pv + (sacada ?? 0) + (comprada ?? 0) - casa - (cargada ?? 0) - (entregada ?? 0)
-    return { k, pv, esperado: R.get(d)?.esperadoKwh ?? null, casa, comprada, cargada, sacada, entregada, perdida: p !== null && p >= 0 ? p : null }
+    const k = 30 - i, d = hora.dia - k, v = (n: string) => C[n]!.get(d) ?? null, pv = v('energia.hoy.pv') ?? R.get(d)?.kwh ?? null, casa = v('energia.hoy.carga'), comprada = v('energia.hoy.importada'), entregada = v('energia.hoy.exportada'), cargada = v('energia.hoy.cargaBateria'), sacada = v('energia.hoy.descargaBateria')
+    return { k, pv, esperado: R.get(d)?.esperadoKwh ?? null, casa, comprada, cargada, sacada, entregada, perdida: null }
   })
 }
 export const mesesDe = (_s: Sistema): { mes: string; kwh: number; esperado: number; ahorro: number }[] => []

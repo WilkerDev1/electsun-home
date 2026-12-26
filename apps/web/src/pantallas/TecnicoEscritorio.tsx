@@ -3,7 +3,7 @@ import { useSigue } from '../ui/foco'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { recordado, recordar, usar, useRecuerdo } from '../contexto'
-import { sinVisita, tituloDia, unaBasta } from '../datos/app.ts'
+import { porQueNoRinde, sinVisita, tituloDia, unaBasta } from '../datos/app.ts'
 import { agendaDe, FLOTA, linkDeItem, NOMBRE_ESTADO, totalFlota, vivoDe, type Item, type LinkItem, type Parada, type Vivo, proximaDe } from '../datos/flota.ts'
 import { num, reloj } from '../datos/modelo.ts'
 import { Chispa } from '../graficas/comun'
@@ -40,7 +40,7 @@ const COLS: Col[] = [
   { id: 'pv', t: 'Ahora', largo: 'Ahora, kW', w: 50, wa: 80, der: true, val: (f) => f.v.pv ?? -1, pinta: ({ v, amplia }) => <b className="n"><Cifra v={v.pv} u={amplia ? 'kW' : undefined} /></b> },
   { id: 'dia', t: 'El día', largo: 'El día en gráfica', w: 96, desde: 760, val: (f) => f.v.hoy ?? -1, pinta: ({ v, ahora }) => <Chispa v={v.serie} esperado={v.esperado} color="var(--solTrazo)" relleno="var(--sol)" alto={30} hasta={Math.round(ahora * 6)} /> },
   { id: 'hoy', t: 'Hoy', largo: 'Hoy, kWh', w: 42, wa: 76, der: true, val: (f) => f.v.hoy ?? -1, pinta: ({ v, amplia }) => <>{num(v.hoy, 0)}{amplia && <span className="u"> kWh</span>}</> },
-  { id: 'rinde', t: 'Rinde', largo: 'Rendimiento, %', w: 52, wa: 66, der: true, val: (f) => f.v.rinde ?? -1, pinta: ({ v }) => <span className={v.rinde !== null && v.rinde < 0.85 ? 'bajo' : ''}>{v.rinde === null ? '—' : `${num(v.rinde * 100, 0)} %`}</span> },
+  { id: 'rinde', t: 'Rinde', largo: 'Rendimiento, %', w: 52, wa: 66, der: true, val: (f) => f.v.rinde ?? -1, pinta: ({ x, v }) => <span className={v.rinde !== null && v.rinde < 0.85 ? 'bajo' : ''} title={porQueNoRinde(x) ?? undefined}>{v.rinde === null ? '—' : `${num(v.rinde * 100, 0)} %`}</span> },
   { id: 'soc', t: 'Bat.', largo: 'Batería, %', w: 46, wa: 90, der: true, val: (f) => (f.x.planta.bateriaKwh ? f.v.soc ?? -1 : -1), pinta: ({ x, v, amplia }) => (!x.planta.bateriaKwh ? <span className="tinta2">—</span> : amplia ? <span className="t-bat"><i><em style={{ width: `${v.soc ?? 0}%` }} /></i>{num(v.soc, 0)}</span> : v.soc === null ? '—' : <span className="t-pila" style={{ ['--v' as string]: `${v.soc}%` }}>{num(v.soc, 0)}</span>) },
   { id: 'salud', t: 'Salud', largo: 'Salud', w: 48, wa: 64, der: true, val: (f) => f.x.salud ?? 101, pinta: ({ x }) => x.salud === null ? <span className="tinta2" title="Recién instalado">—</span> : <span className="t-sal"><i style={{ background: tonoSalud(x.salud) }} />{x.salud}</span> },
   { id: 'proxima', t: 'Visita', largo: 'Próxima visita', w: 52, wa: 66, der: true, desde: 580, al: 1, val: (f) => proximaDe(f.x) ?? 9999, pinta: ({ x }) => { const d = proximaDe(x); return <span className={d !== null && d < 8 ? '' : 'tinta2'}>{d === 0 ? 'hoy' : fechaA(d)}</span> } },

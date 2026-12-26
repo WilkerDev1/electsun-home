@@ -75,6 +75,7 @@ export const electricoDe = (_s: Sistema): { voc: number; isc: number; vmp: numbe
 export const numeroDe = (_nombre: string | undefined, i: number) => `${i + 1}`
 export const haceDe = (t: string) => `hace ${t}`
 export const puertoDe = (_x: Item) => '19200, dirección 1'
+export const enlaceDe = (_s: Sistema): string => 'RS485'
 export const datosGenerador = (_s: Sistema): [string, string][] => [['Estado', 'Parado'], ['Último arranque', fechaHace(9)], ['Arranca con la batería a', '20 %'], ['Lectura propia', '—']]
 export const averiadoDe = (_x: Item) => false
 export const correctivaDe = (_x: Item): string | null => 'corr'
@@ -95,7 +96,11 @@ export const AGENDA = true
 export const mesDeHoy = () => 'enero'
 export const tecnicoDeItem = (x: Item): string | null => TECNICOS.find((t) => t.provincias.includes(x.provincia))!.id
 export const suyosDe = (t: string): Item[] => FLOTA.filter((x) => tecnicoDeItem(x) === t)
-export const RINDE_QUE = 'de lo posible, hoy'
+export const verAvisos = () => {}
+export const amperiosDe = (_s: Sistema, _h: number): { calle: number | null; casa: number | null; inversor: number | null } | null => null
+export const porQueNoRinde = (_x: Item): string | null => null
+export const rindeQue = () => 'de lo posible, hoy'
+export const conQueCompara = (): string | null => null
 export const sinRinde = (_x: Item, _i: number, _v: number | null | undefined) => 'sin lecturas'
 export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | null => ({ tecnico: 't2', cotizacion: 'c129', rinde: 's25' })[que]
 export const seDeshace = (d: () => void): (() => void) | undefined => d

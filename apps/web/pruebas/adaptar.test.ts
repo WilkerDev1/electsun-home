@@ -81,7 +81,11 @@ describe('la ficha', () => {
   it('lo que nadie anotó se escribe «—»', () => { for (const f of [naco, haina, maestros, bavaro, gazcue]) { const s = sistemaDeFicha(f, AHORA.dia, 1, 0); expect(s.equipos.map((e) => e.id)).toContain('inversor'); expect(textos(s).some((t) => /NaN|undefined|null/.test(t))).toBe(false); expect(num(s.tarifa)).toBe('—') } })
   it('sin batería no aparece una', () => { const s = sistemaDeFicha(gazcue, AHORA.dia, 1, 0); expect(s.planta.bateriaKwh).toBe(0); expect(s.equipos.some((e) => e.id === 'bateria')).toBe(false) })
   it('los límites salen de la ficha del equipo; lo que no trae, falta', () => { const l = limitesDeFicha(naco); expect(l.mppt).toEqual([120, 500]); for (const f of [naco, haina, maestros]) for (const v of Object.values(limitesDeFicha(f))) expect(v === null || Array.isArray(v) || Number.isFinite(v)).toBe(true) })
-  it('la red de la calle es la de su tensión', () => { expect([nominalDe(null), nominalDe(0), nominalDe(118), nominalDe(238), nominalDe(481)]).toEqual([null, null, 120, 240, 480]) })
+  it('la calle se compara con lo anotado, y nunca con lo deducido de lo medido', () => {
+    const R = { tensionFasesV: 240, tensionNeutroV: 120, fases: 1 as const, frecuenciaHz: 60 as const, origen: 'anotada' as const, anotadaPor: null, fecha: null }
+    expect([nominalDe(R, 118), nominalDe(R, 238), nominalDe(R, null), nominalDe(R, 101), nominalDe({ ...R, tensionNeutroV: null }, 118)]).toEqual([120, 240, 240, 120, 240])
+    expect([nominalDe({ ...R, origen: 'propuesta' }, 238), nominalDe(null, 238), nominalDe(undefined, 238)]).toEqual([null, null, null])
+  })
 })
 
 describe('lo que hay que atender', () => {

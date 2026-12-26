@@ -11,11 +11,13 @@ o no sale.
 | `tensionMaxV` y `corrientePorEntradaA` de los inversores de la demo | V, A | Plano y strings: margen hasta el límite |
 | Temperatura ambiente | °C | Análisis, «Calor»: línea del aire |
 | Documentos del sistema | | Servicio. Mientras, la lista son los informes |
+| Si la casa la contó el equipo, día por día (en el día ya lo dirá `totales.cargaCalculada`, de la 09) | | Pérdidas: sin esa marca no se enseñan |
+| Cómo lee el Link al inversor (`bluetooth`, `rs485`, `red`), como campo. Hoy se saca de `diagnostico.puerto` | | Monitoreo y diagrama; sin saberlo pone «Datos» |
 | Lo que dice la ficha junto a lo que leyó el escaneo, y los registros por número | | Monitoreo, «Registros» |
 
-**Ya lo da la API en la 08b** (`docs/api-cambios-08b.md`, sin subir el día 26) **y falta conectarlo aquí**: avisos leídos (`alertas[].leido`,
-`POST /yo/avisos/leidos`), `agenda[].llevar`, la `red` de la acometida (plano e inspector de la calle) y `corrientesCalculadas` (lente «A»; son
-calculadas, así que van con «≈»). Quien instaló cada equipo y su serie ya vienen en `equipos[]`.
+**La 08b ya está conectada:** avisos leídos, `llevar` en la agenda, la red anotada, `corrientesCalculadas` y el motivo del rendimiento que falta.
+Queda sin sitio donde hacerlo **anotar o confirmar la red** (`PUT /sistemas/:id` con `red`): falta dibujarlo. Mientras, una red propuesta se
+enseña como «Sin confirmar» y no sirve para decir si la tensión está bien.
 
 ## Lo que falta en la API para el administrador (entrega 09)
 
@@ -34,7 +36,6 @@ que el dueño ya aprobó. Fechas y formas, como en el resto del contrato; todo l
 | 8 | Base, provincias, teléfono, jornada y ausencias del técnico | km, h | Técnicos; «el más cerca» al dar una visita | Provincias, las de sus sistemas; lo demás «—» |
 | 9 | Ajustes guardados en la cuenta | | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
 | 10 | Si el servidor es de demostración | | Entrar | Se abre y se cierra una sesión de cliente |
-| 11 | Avisos leídos | | Campana | Sale todo lo de los últimos días |
 
 ### Formas que vendrían bien
 
@@ -92,8 +93,6 @@ cualquiera de los tres papeles; el servidor no mira qué hay.
 
 **10. `demo: true`** en una ruta sin sesión (`/soporte`, o `/estado`).
 
-**11. `POST /yo/avisos/vistos`** con la hora del último visto, y `avisosVistos` en `GET /yo` o en `/flota`.
-
 ### Decidido
 
 - **Cuotas del plan:** las crea la API como cobro pendiente por período, no como factura fiscal. Falta que la empresa diga cada cuánto cobra.
@@ -111,9 +110,16 @@ tres sin cobrar de más de 30 y de más de 60 días, y cotizaciones y solicitude
 
 ## Lo que no cuadraba en lo que contesta la API
 
-La 08b dice arreglado: el string caído sin aviso, el rango del breaker donde la calle mide 120 V, el rendimiento de Haina y de Villa Coral, los
-cortes que chocaban con `llegadas`, la cotización enviada sin fecha y la historia de `inversor.temperatura`. Falta verlo aquí con la demo
-sembrada otra vez. Hasta entonces, Haina sigue saliendo con 108 % y las lecturas de los paneles en cero.
+**El esperado se queda corto en invierno y se pasa en verano.** `esperadoDia` (`apps/api/src/dominio/produccion.ts`) usa el sol medio sobre un plano
+horizontal, y el panel está inclinado al sur. Con Liu y Jordan, a 18,47° N y 15° al sur, el panel recibe en diciembre 1,18 veces esa cifra, y en
+junio 0,93. Caso: Casa Costambar, 5,9 kWp a 180°/15°: espera 19,98 kWh al día y rinde 124 %. Corregido, 23,5 kWh y 105 %. En junio pasaría al
+revés: un sistema sano saldría por debajo.
+
+**Un aislado con la batería llena «produce menos de lo esperado».** Finca El Limón: 77 % y un caso abierto desde el 26 de noviembre. No tiene dónde
+meter la energía; no es una falla.
+
+Visto con la demo sembrada con la 08b: Haina y Villa Coral ya no dan rendimiento (averiado y sin datos), y el breaker pide el rango de la red
+anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `llegadas`, la cotización sin fecha y la historia de temperatura.
 
 ## Para el diseñador
 
@@ -129,6 +135,7 @@ sembrada otra vez. Hasta entonces, Haina sigue saliendo con 108 % y las lecturas
 - Sin contrato, historial vacío y garantía sin anotar.
 - Un escaneo que contesta por secciones: no hay dónde ver el valor leído, solo la cuadrícula.
 - Clientes, en la oficina: lista y ficha.
+- Anotar la red de la casa (tensión, fases) o confirmar la que propone el servidor.
 - Dos monedas en la misma pantalla. Aquí, una cifra debajo de otra.
 - La oficina sin nada que enseñar: sin solicitudes, sin cobros, un mes sin facturas. Aquí, una línea en gris.
 - El administrador en tableta. Sale el de escritorio desde 1120 px de ancho y el del teléfono por debajo.

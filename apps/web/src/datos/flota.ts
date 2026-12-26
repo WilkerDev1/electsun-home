@@ -97,10 +97,12 @@ let CITAS: Cita[] = [], TODAS: Cita[] = []
 export let JORNADA: Parada[] = []
 export let MANANA: Parada[] = []
 const pedida = new Set<string>()
+type EnAgenda = Api.Flota['agenda'][number]
+const enAgenda = (v: Api.VisitaResumen): EnAgenda | undefined => ('llevar' in v ? v as EnAgenda : undefined)
 function paradaDe(c: Cita): Parada {
   const v = c.v, x = itemPor(v.sistemaId) ?? { ...SIN_ITEM, id: v.sistemaId, nombre: v.sistema, sector: v.sector, cliente: v.contacto?.nombre ?? '', lat: v.contacto?.latitud ?? SIN_ITEM.lat, lon: v.contacto?.longitud ?? SIN_ITEM.lon }
   const e = pedida.has(v.id) ? leer('visita', { id: v.id }, 5 * 60_000) : undefined
-  return { item: x, hora: c.hora, dura: c.dura ?? NaN, tipo: TIPO[v.tipo], km: v.tramo?.km ?? null, visita: v.id, lleva: (e?.llevar ?? []).map((l) => ({ ...llevarDe(l), listo: l.listo, visita: v.id })) }
+  return { item: x, hora: c.hora, dura: c.dura ?? NaN, tipo: TIPO[v.tipo], km: v.tramo?.km ?? null, visita: v.id, lleva: (e?.llevar ?? enAgenda(v)?.llevar ?? []).map((l) => ({ ...llevarDe(l), listo: l.listo, visita: v.id })) }
 }
 alPublicar(() => {
   const L = DATOS ? visitasDe(DATOS) : []; CITAS = citasDe(L, zonaDe, hora.dia, quien.yo?.rol === 'tecnico' ? quien.yo.id : null); TODAS = citasDe(L, zonaDe, hora.dia); if (!DATOS) pedida.clear()
@@ -114,15 +116,15 @@ export interface Agenda { lista: Parada[]; k: number; /** La que toca. Nula: no 
 /** La visita que toca: la que está en curso, la siguiente de hoy o la primera del próximo día con visitas. */
 export function agendaDe(_ahora: number): Agenda {
   const j = jornadaDe(CITAS, hora.dia); if (!j) return { lista: [], k: 0, p: null, manana: false, cuando: 'hoy', enCurso: false, faltan: NaN }
-  // Qué llevar viene en cada visita: se piden solo las del día que se enseña.
-  j.citas.forEach((c) => pedida.add(c.v.id))
+  // Qué llevar viene en la agenda. Si el servidor no lo mandó, se pide la visita, y solo las del día que se enseña.
+  j.citas.forEach((c) => { if (!enAgenda(c.v)) pedida.add(c.v.id) })
   const lista = j.citas.map(paradaDe), c = j.citas[j.k]!
   return { lista, k: j.k, p: lista[j.k]!, manana: j.dia > hora.dia, cuando: cuandoEs(j.dia, hora.dia), enCurso: c.enCurso, faltan: c.hora + (j.dia - hora.dia) * 24 - hora.h }
 }
 /** Marca algo como ya cargado. Se ve al momento; si el servidor no lo acepta, vuelve a como estaba. `visita`: una, o varias con comas si lo mismo sirve para todas. */
 export function marcarLleva(visita: string, id: string, listo: boolean): Promise<string | null> {
   if (visita.includes(',')) return Promise.all(visita.split(',').map((v) => marcarLleva(v, id, listo))).then((r) => r.find((m) => m) ?? null)
-  const atras = cambiar('visita', { id: visita }, (v) => ({ ...v, llevar: v.llevar?.map((l) => (l.id === id ? { ...l, listo } : l)) ?? null }))
+  const pon = <V extends { llevar?: Api.ItemLlevar[] | null }>(v: V): V => ({ ...v, llevar: v.llevar?.map((l) => (l.id === id ? { ...l, listo } : l)) ?? null }), a = cambiar('visita', { id: visita }, pon), b = cambiar('flota', {}, (f) => ({ ...f, agenda: f.agenda.map((v) => (v.id === visita ? pon(v) : v)) })), atras = () => { b(); a() }
   return mandar('prepararVisita', { id: visita, entrada: { llevar: { [id]: { listo } } } }).then(() => null, (e: unknown) => { atras(); return e instanceof Error ? e.message : 'No se pudo guardar.' })
 }
 /** Con qué corre la casa en este momento: lo que más pone entre sol, batería y calle. */

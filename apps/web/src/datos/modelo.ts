@@ -33,7 +33,7 @@ export const ruido = (x: number, s = 0) => { const i = Math.floor(x), f = x - i,
 export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number }
 export const HAY = 1e-9
 /** Lo que dicen los contadores del equipo, en kWh. */
-export interface Contador { sol: number | null; casa: number | null; entregada: number | null; comprada: number | null; carga: number | null; descarga: number | null; /** De dónde salió lo que gastó la casa. */ origen: { solar: number; bateria: number; red: number } | null }
+export interface Contador { sol: number | null; casa: number | null; entregada: number | null; comprada: number | null; carga: number | null; descarga: number | null; /** Lo que gastó la casa lo contó el equipo. Si no, sale de los demás totales, y restarla de ellos da cero pérdidas siempre. */ casaMedida?: boolean; /** De dónde salió lo que gastó la casa. */ origen: { solar: number; bateria: number; red: number } | null }
 export interface Dia { pv: Curva; casa: Curva; bateria: Curva; calle: Curva; soc: Curva; esperado: Curva; margen: Curva; sinLuz: boolean[]; /** Hasta el tramo `hasta`, los kWh son los del contador, no la suma de la curva. */ contador?: Contador; hasta?: number }
 export interface Apagon { dia: number; desde: number; hasta: number }
 /**
@@ -59,13 +59,13 @@ export const en = (v: Curva, h: number): number | null => {
 
 /**
  * De dónde salió y adónde fue la energía hasta `hasta`, en kWh. Del contador del equipo si lo hay; si no, de la curva.
- * `perdida` es lo que entra menos lo que sale; nula si no cuadra o no se sabe.
+ * `perdida` es lo que entra menos lo que sale; nula si no cuadra, si no se sabe, o si la casa no la contó el equipo.
  */
 export function balance(d: Dia, hasta = N) {
   const c = d.contador, i = Math.min(hasta, N)
   if (c && hasta >= (d.hasta ?? N) - 1) {
     const o = c.origen, casa = c.casa, sol = c.sol, entra = sol === null ? null : sol + (c.descarga ?? 0) + (c.comprada ?? 0), sale = casa === null ? null : casa + (c.carga ?? 0) + (c.entregada ?? 0), p = entra === null || sale === null ? null : entra - sale
-    return { sol, casa, solCasa: o?.solar ?? null, bateriaCasa: o?.bateria ?? null, calleCasa: o?.red ?? null, solBateria: c.carga, solCalle: c.entregada, bateriaSale: c.descarga, comprada: c.comprada, perdida: p !== null && p >= 0 ? p : null, independencia: casa && c.comprada !== null ? Math.max(0, 1 - c.comprada / casa) : null, autoconsumo: sol && c.entregada !== null ? Math.max(0, 1 - c.entregada / sol) : null }
+    return { sol, casa, solCasa: o?.solar ?? null, bateriaCasa: o?.bateria ?? null, calleCasa: o?.red ?? null, solBateria: c.carga, solCalle: c.entregada, bateriaSale: c.descarga, comprada: c.comprada, perdida: c.casaMedida && p !== null && p >= 0 ? p : null, independencia: casa && c.comprada !== null ? Math.max(0, 1 - c.comprada / casa) : null, autoconsumo: sol && c.entregada !== null ? Math.max(0, 1 - c.entregada / sol) : null }
   }
   const s = (v: Curva, f: (x: number) => number = (x) => x) => (v.slice(0, i).some((x) => x !== null) ? suma(v, i, f) : null)
   const sol = s(d.pv), casa = s(d.casa), carga = s(d.bateria, neg), descarga = s(d.bateria, pos), entregada = s(d.calle, neg), comprada = s(d.calle, pos)

@@ -3,9 +3,9 @@
  * Tiene un gemelo en `src/fuentes/ficticia/datos/app.ts` que devuelve lo del prototipo. No llega por parche: es nuestro.
  */
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
-import { bateriaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
+import { bateriaDeFicha, hablaDe } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, cuandoFue, deTs, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { caduca, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
+import { caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
@@ -37,7 +37,15 @@ export function cuentasMenu(papel: Papel): Record<string, number> {
   return { sistemas: f.sistemas.length, agenda: f.agenda.filter((v) => papel === 'admin' || v.tecnicoId === yoId()).length, alertas: new Set(f.alertas.map((a) => a.sistemaId)).size, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 90).length }
 }
 /** Alertas abiertas. La API no lleva la cuenta de las leídas. */
-export const avisosDe = (_papel: Papel) => DATOS?.alertas.filter((a) => a.alerta.gravedad !== 'info').length ?? 0
+const sinLeer = () => (DATOS?.alertas ?? []).filter((a) => a.alerta.gravedad !== 'info' && a.leido !== true)
+/** Los avisos que quien está dentro no ha visto. */
+export const avisosDe = (_papel: Papel) => sinLeer().length
+/** Al abrir la campana quedan vistos. Si el servidor no lo acepta, vuelven a contar. */
+export function verAvisos() {
+  const ids = sinLeer().map((a) => a.alerta.id).slice(0, 200); if (!ids.length) return
+  const atras = cambiar('flota', {}, (f) => ({ ...f, alertas: f.alertas.map((a) => (ids.includes(a.alerta.id) ? { ...a, leido: true } : a)) }))
+  void mandar('avisosLeidos', { entrada: { ids } }).catch(atras)
+}
 /** El primer sistema del cliente. */
 export const SISTEMA_INICIAL = () => SISTEMAS[0]!.id
 
@@ -127,9 +135,12 @@ export const generadorDe = (s: Sistema) => { const g = fichaDe(s.id)?.generador;
 
 /** Lo que se lee en alterna, tal como lo da el inversor. La corriente no la mide ninguno de los que hay: se queda ausente. */
 export const alternaDe = (s: Sistema, tension: number | null): { v: number | null; kw: number | null } | null => { const q = ultimaDe(s.id), u = q?.vale ? q.l.valores['inversor.potencia'] : null; return { v: tension, kw: typeof u === 'number' ? u / 1000 : null } }
-/** Tres hilos de corriente. La ficha no dice las fases: se sabe por la tensión que marca. */
-export const tension480 = (_s: Sistema) => false
-export const nominalTexto = (s: Sistema, _tri: boolean) => { const n = calleDe(s, hora.h, false).nominal; return n === null ? 'Tensión sin leer' : `${n} V nominales` }
+const redDe = (s: Sistema) => fichaDe(s.id)?.red ?? null
+/** Tres fases, según lo anotado. */
+export const tension480 = (s: Sistema) => { const r = redDe(s); return r?.origen === 'anotada' && r.fases === 3 }
+/** Amperios de ahora por conductor, calculados por el servidor con la potencia y la tensión de la misma lectura. Nulo: no los da. */
+export const amperiosDe = (s: Sistema, h: number): { calle: number | null; casa: number | null; inversor: number | null } | null => { const q = ultimaDe(s.id); return q?.vale && Math.abs(h - hora.h) < 0.02 ? q.l.corrientesCalculadas ?? null : null }
+export const nominalTexto = (s: Sistema, _tri: boolean) => { const r = redDe(s), v = r && `${[r.tensionNeutroV, r.tensionFasesV].filter((q) => q !== null).join('/')} V`; return !r ? 'Red sin anotar' : r.origen === 'propuesta' ? `Sin confirmar, ≈ ${v}` : `${r.fases === 3 ? 'Trifásica, ' : ''}${v} nominales` }
 /** El eje y el tramo bueno de la tensión de la calle. */
 export const rangoCalle = (s: Sistema, _tri: boolean): { a: number; b: number; bueno: [number, number] } | undefined => { const q = bandaCalle(calleDe(s, hora.h, false).nominal); return q ? { a: q.a, b: q.b, bueno: q.ok } : undefined }
 /** Tensión nominal del banco, según su ficha. */
@@ -152,6 +163,8 @@ export const numeroDe = (nombre: string | undefined, i: number) => { const t = n
 export const haceDe = (t: string) => (t === '—' ? t : `hace ${t}`)
 /** Puerto del Link hacia el inversor. */
 export const puertoDe = (x: Item) => linkDatos(x).puerto
+/** Cómo habla el Link con el inversor. Mientras no lo diga, no se supone un cable. */
+export const enlaceDe = (s: Sistema): string => hablaDe(fichaDe(s.id)?.monitoreo.diagnostico) ?? 'Datos'
 export const datosGenerador = (s: Sistema): [string, string][] => { const g = generadorDe(s); return [['Estado', !g || g.kw === null ? '—' : g.kw > 0.05 ? 'Andando' : 'Parado'], ['Potencia', `${num(g?.kw)} kW`], ['Tensión', `${num(g?.v, 0)} V`]] }
 
 /** ¿Está marcado a mano como averiado? */
@@ -200,7 +213,12 @@ export const mesDeHoy = () => larga(hora.dia, true).split(' de ')[1]!
 export const tecnicoDeItem = (x: Item): string | null => DATOS?.sistemas.find((s) => s.id === x.id)?.tecnico?.id ?? null
 export const suyosDe = (t: string): Item[] => FLOTA.filter((x) => tecnicoDeItem(x) === t)
 /** Qué mide el porcentaje de cada sistema en «Rendimiento». */
-export const RINDE_QUE = 'de lo normal, 7 días'
+/** Por qué falta el rendimiento de la semana. */
+const SIN_RENDIR: Record<string, string> = { averiado: 'averiado', sin_datos: 'sin lecturas', sin_historia: 'pocos días', sin_potencia: 'falta la potencia' }
+export const porQueNoRinde = (x: Item): string | null => { const r = DATOS?.sistemas.find((s) => s.id === x.id)?.rendimiento; return r && r.valor === null ? SIN_RENDIR[r.motivo] ?? null : null }
+/** Con qué se compara el rendimiento. El esperado es el del servidor (`apps/api/src/dominio/produccion.ts`): sol medio del mes, sus kWp y su orientación. */
+export const rindeQue = () => `de lo normal en ${mesDeHoy()}`
+export const conQueCompara = (): string | null => `Se compara con un día normal de ${mesDeHoy()}: el sol medio de ese mes, de 2001 a 2025, sobre sus paneles. Las nubes de estos días no se descuentan.`
 export { sinRinde } from './negocio.ts'
 /** Lo que sale abierto en escritorio al entrar en cada pantalla. */
 export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | null => (que === 'tecnico' ? TECNICOS[0]?.id : que === 'cotizacion' ? (lee().cotizaciones.find((c) => c.estado === 'enviada') ?? lee().cotizaciones[0])?.id : FLOTA.filter((x) => vivoDe(x, 0).rinde !== null).sort((a, b) => vivoDe(a, 0).rinde! - vivoDe(b, 0).rinde!)[0]?.id) ?? null

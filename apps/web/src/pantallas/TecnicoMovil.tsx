@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { usar } from '../contexto'
-import { avisosDe, donde, sinVisita, tituloDia } from '../datos/app.ts'
+import { avisosDe, donde, sinVisita, tituloDia, verAvisos } from '../datos/app.ts'
 import { agendaDe } from '../datos/flota.ts'
 import { duracion, fraccionDia, num, reloj, sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
@@ -32,7 +32,7 @@ export function TecnicoMovil() {
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   return (
     <div className="movil" {...tirar.eventos}>
-      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis">{tituloDia()}</span><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => irA(avisar, 'avisos', 'Avisos')} /></header>
+      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis">{tituloDia()}</span><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => { verAvisos(); irA(avisar, 'avisos', 'Avisos') }} /></header>
       {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
         <h1 className="oculto">Inicio del técnico</h1>

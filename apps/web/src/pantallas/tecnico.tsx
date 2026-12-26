@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { ConSistema, usar, useResumen } from '../contexto'
-import { aguanta, calorDe, dibujoDe, EMPEZAR, fechaEn, garantiasCerca, hayFlota, marcarLleva, mesesPorVenir, nDe, necesidad, necesitan, rangoV, SIN_ITEM, telefonoDe } from '../datos/app.ts'
+import { aguanta, calorDe, dibujoDe, EMPEZAR, fechaEn, garantiasCerca, hayFlota, marcarLleva, mesesPorVenir, nDe, necesidad, necesitan, porQueNoRinde, rangoV, SIN_ITEM, telefonoDe } from '../datos/app.ts'
 import { actividadDe, agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, comoLlegar, fuenteDe, linkDeItem, NOMBRE_ESTADO, proximaDe, sistemaDe, enlace, totalFlota, vivoDe, type EstadoFlota, type Fuente, type Item, type Parada } from '../datos/flota.ts'
 import { azar, duracion, en, num, PONE, reloj, SALE, sol } from '../datos/modelo.ts'
 import { lecturas, SISTEMAS } from '../datos/sistemas.ts'
@@ -161,7 +161,7 @@ function Dentro({ x, ancha, plegar, escena }: { x: Item; ancha?: boolean; plegar
   const c = usar(), { m, sistema: s, dia, h, estado, avisar, ahora } = c, { b } = useResumen(), L = lecturas(s, dia, h, estado), [v, poner] = useState<Serie[]>(['pv', 'casa']), k = linkDeItem(x), sin = m.pv === null, u = vivoDe(x, ahora), q = (n: number | null | undefined) => (sin || n === undefined ? null : n)
   const D: [string, number | null, number, string, { a: number; b: number; bueno: [number, number] }?][] = [
     ['Inversor', q(L.inversorTemp), 0, '°C', { a: 0, b: 90, bueno: [0, 60] }], ...(x.planta.bateriaKwh ? [['Batería', q(L.bateriaV), 1, 'V', rangoV(L.bateriaV)], ['Entre celdas', q(L.celdaMax === null || L.celdaMin === null ? null : (L.celdaMax - L.celdaMin) * 1000), 0, 'mV', { a: 0, b: 60, bueno: [0, 30] }]] as typeof D : []),
-    ['Rendimiento', u.rinde === null ? null : u.rinde * 100, 0, '%', { a: 40, b: 120, bueno: [85, 110] }]]
+    [u.rinde === null && porQueNoRinde(x) ? `Rendimiento, ${porQueNoRinde(x)}` : 'Rendimiento', u.rinde === null ? null : u.rinde * 100, 0, '%', { a: 40, b: 120, bueno: [85, 110] }]]
   return <div className="fsis">
     <div className="fsis-e" style={{ height: escena ?? (ancha ? 300 : 340) }}><CasaViva modo="ficha" />{plegar && <BotonIcono n="recoger" nombre="Plegar la ficha" chico className="fsis-p" onClick={plegar} />}</div>
     <div className="bloque"><div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 10 }}><div className="crece"><h2 className="titular">{x.nombre}</h2><p className="etiqueta tinta2">{x.cliente}, {x.sector}</p></div><AroSalud v={x.salud} /></div>{x.estado !== 'bien' && <div style={{ marginTop: 10 }}><PildoraEstado x={x} /></div>}

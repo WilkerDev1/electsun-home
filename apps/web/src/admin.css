@@ -96,3 +96,4 @@
 :root { --solTexto: #935400; } [data-tema=noche] { --solTexto: var(--solTrazo); } .dinero .rd { font-size: max(.5em, 11px); } .ad-capa .ad-chips button { min-height: 44px; }
 .ad-r3 .ad-sin-l .fil-v { position: relative; overflow: visible; } .ad-r3 .ad-sin-l .fil-v .vista { border-radius: inherit; } .ad-r3 .ad-sin-l .fil-v::after { content: ""; position: absolute; inset: -6px -3px; } .adm-m .ad-r3 .ad-sin-l .fil-v { width: 36px; height: 36px; }
 .capa-der.ad-capa .ad-h-v { margin-top: 12px; height: 176px; }
+.ad-que { position: relative; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; } .ad-que::after { content: ''; position: absolute; inset: -12px -10px; }

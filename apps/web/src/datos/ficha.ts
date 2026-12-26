@@ -2,7 +2,7 @@ import type { Api } from '@electsun/contratos'
 import { casoDeFicha, puestaDeFicha, type PasoPuesta } from '../fuentes/real/adaptar/caso.ts'
 import { hallazgoDe, hechosDe, TIPOS } from '../fuentes/real/adaptar/historial.ts'
 import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
-import { garantiaDe } from '../fuentes/real/adaptar/sistema.ts'
+import { garantiaDe, hablaDe } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, cuandoFue, deTs, diaDe, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
 import { balance, num, sol, suma, type Curva, type Dia } from './modelo.ts'
@@ -70,13 +70,13 @@ export function revisionesDe(x: Item, ahora: number): Revision[] {
   }
   if (s.tipo !== 'aislado') {
     const r = calleDe(s, H, x.estado === 'sinluz'), v = x.estado === 'sinluz' ? 0 : lee('red.tension', r.tension), q = bandaCalle(r.nominal ?? null)
-    R.push({ id: 'calle', nombre: 'Tensión de la calle', nota: !q ? (v === null ? 'sin' : 'bien') : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja })
+    R.push({ id: 'calle', nombre: 'Tensión de la calle', nota: !q ? 'sin' : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja ?? (q ? undefined : 'falta anotar la red') })
   }
   const k = linkDeItem(x); R.push({ id: 'link', nombre: 'Lecturas que llegan', nota: !k.enLinea ? 'mal' : n(k.llegan, (v) => v > 97, () => true), v: k.llegan, dec: 1, u: '%', a: 80, b: 100, ok: [97, 100], eq: 'link' })
   return (vale ? R : R.map((r) => (r.nota === 'bien' ? { ...r, nota: 'sin' as const } : r))).sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
 }
-/** Lo que se da por bueno en una red de esa tensión: de −10 % a +6 %. */
-export const bandaCalle = (nominal: number | null) => (nominal === null ? null : { a: Math.round((nominal * 0.833) / 5) * 5, b: Math.round((nominal * 1.125) / 5) * 5, ok: [Math.round(nominal * 0.9), Math.round(nominal * 1.0585)] as [number, number], nominal })
+/** Lo que se da por bueno en una red de esa tensión: lo mismo que pide el servidor al medir (`docs/api-cambios-08b.md`). */
+export const bandaCalle = (nominal: number | null) => (nominal === null ? null : { a: Math.round((nominal * 0.833) / 5) * 5, b: Math.round((nominal * 1.125) / 5) * 5, ok: (nominal === 240 ? [208, 252] : [Math.round(nominal * 0.9), Math.round(nominal * 1.1)]) as [number, number], nominal })
 export const aireDe = (_s: Sistema, _h: number): number | null => null
 /** Los de cerca dicen si el apagón es de la calle o de la casa. */
 export const vecinosDe = (x: Item, c?: Caso | null) => (c ?? casoDe(x, hora.h))?.vecinos?.map((v) => ({ x: itemPor(v.id) ?? { ...x, id: v.id, nombre: v.nombre }, km: v.km, luz: v.luz })) ?? []
@@ -157,7 +157,7 @@ export const contactoDe = (x: Item) => fichaDe(x.id)?.sistema.contacto ?? null
 // ── Monitoreo ──
 export function linkDatos(x: Item) {
   const k = linkDeItem(x), f = fichaDe(x.id), m = f?.sistema.monitoreo, g = f?.monitoreo.diagnostico, cola = m?.enCola ?? g?.enCola ?? null
-  return { ...k, version: m?.version ?? '—', barras: barras(k.dbm, k.enLinea, k.via === 'Ethernet'), hay: !!m, puerto: g?.baudios ? `${g.baudios}${g.direccion === null ? '' : `, dirección ${g.direccion}`}` : '—', cola: (_ahora: number) => cola, hace: (_ahora: number) => hace(m?.ultimaLectura ? (hora.ms - Date.parse(ultimaDe(x.id)?.l.ts ?? m.ultimaLectura)) / 1000 : NaN) }
+  return { ...k, version: m?.version ?? '—', barras: barras(k.dbm, k.enLinea, k.via === 'Ethernet'), hay: !!m, puerto: [hablaDe(g) === 'RS485' ? g?.baudios : null, g && g.direccion !== null ? `dirección ${g.direccion}` : null].filter(Boolean).join(', ') || '—', cola: (_ahora: number) => cola, hace: (_ahora: number) => hace(m?.ultimaLectura ? (hora.ms - Date.parse(ultimaDe(x.id)?.l.ts ?? m.ultimaLectura)) / 1000 : NaN) }
 }
 export interface Corte { dia: number; desde: number; hasta: number; que: 'luz' | 'internet' | 'inversor'; tarde: boolean }
 export function cortesDe(x: Item, _ahora: number): Corte[] { const f = fichaDe(x.id); return f ? cortesDeFicha(f.monitoreo, hora.zona, hora.dia, hora.h) : [] }

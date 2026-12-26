@@ -1,7 +1,7 @@
-import { useId, useMemo, useState, type PointerEvent } from 'react'
+import { useId, useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
 import { usar } from '../../contexto'
-import { kmTexto, llego, lunes, mesDeHoy, sinRinde, tecnicoDeItem } from '../../datos/app.ts'
+import { conQueCompara, kmTexto, llego, lunes, mesDeHoy, sinRinde, tecnicoDeItem } from '../../datos/app.ts'
 import { FLOTA, vivoDe, type Item } from '../../datos/flota.ts'
 import { num, reloj } from '../../datos/modelo.ts'
 import { ABRE, caminoDe, CIERRA, cuando, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, sem, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Visita } from '../../datos/negocio.ts'
@@ -92,6 +92,10 @@ const FilaContrato = ({ c, al }: { c: Contrato; al: () => void }) => <button typ
 
 // ── Rendimiento ──
 const tono = (v: number) => Math.min(1, Math.max(0, (v - 0.68) / 0.3))
+/** Al tocarlo dice con qué se compara el rendimiento: así un 110 % no parece un error. */
+export function ConQue({ className, children }: { className: string; children: ReactNode }) {
+  const { avisar } = usar(), t = conQueCompara(); return t ? <button type="button" className={`${className} ad-que`} title={t} onClick={() => avisar(t)}>{children}</button> : <span className={className}>{children}</span>
+}
 export type OrdenRinde = 'peor' | 'nombre' | 'tecnico'
 /** Sistemas contra días. Cuanto más sol le falta a la celda, menos rindió. A rayas, no hubo lecturas. */
 export function MatrizRinde({ alto, sel, elegir, orden = 'peor', nombres, solo }: { alto: number; sel?: string | null; elegir: (id: string) => void; orden?: OrdenRinde; nombres?: boolean; /** Cuántos sistemas; sin esto, todos. */ solo?: number }) {
@@ -116,7 +120,7 @@ export function MatrizRinde({ alto, sel, elegir, orden = 'peor', nombres, solo }
 }
 export function CeldaRinde({ sel, elegir }: { sel?: string | null; elegir: (id: string) => void }) {
   const { ahora } = usar(), P = useMemo(() => FLOTA.reduce((a, x) => a + perdidoHoy(x, ahora), 0), [ahora])
-  return <div className="celda ad-rin"><div className="cabeza"><Insignia n="grafica" de="galleta9" a="flor" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Rendimiento, 14 días</h2><span className="fila etiqueta tinta2 ad-esc">70 %<i />100 %</span>{P > 0.5 && <span className="pildora aviso">≈ {num(P, 0)} kWh que faltaron hoy</span>}</div><Llena min={200}>{(h) => <MatrizRinde alto={h} sel={sel} elegir={elegir} />}</Llena></div>
+  return <div className="celda ad-rin"><div className="cabeza"><Insignia n="grafica" de="galleta9" a="flor" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Rendimiento, 14 días</h2><ConQue className="fila etiqueta tinta2 ad-esc">70 %<i />100 %</ConQue>{P > 0.5 && <span className="pildora aviso">≈ {num(P, 0)} kWh que faltaron hoy</span>}</div><Llena min={200}>{(h) => <MatrizRinde alto={h} sel={sel} elegir={elegir} />}</Llena></div>
 }
 
 // ── Carga ──

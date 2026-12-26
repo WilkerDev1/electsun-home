@@ -64,6 +64,11 @@ el aviso de red salen encima de lo que haya, también de ese modo.
 - **El día son 144 tramos de 10 min** en la hora del sistema, no la del teléfono. Un hueco es `null` y se dibuja como hueco. Después de
   ahora solo hay producción esperada; la casa, la batería y la calle de mañana no se inventan.
 - **La cifra de ahora es la última lectura.** No respira: se mueve cuando llega otra. Los kWh de hoy son los del contador del equipo.
+- **Una lectura puede no sumar.** Los bloques no se leen en el mismo instante: con nubes, paneles, casa y calle no cuadran. La diferencia no es
+  calor ni una falla, y la casa nunca se saca restando.
+- **Pérdidas**, solo si la casa la contó el equipo (`casaMedida`). Si es una cuenta, restarla da siempre cero.
+- **La tensión de la calle se juzga con la red anotada.** La que se deduce de lo medido no puede decir si lo medido está bien.
+- **Los amperios de alterna** los calcula el servidor y llevan «≈». Si no los da, faltan: aquí no se calculan.
 - **La situación la decide el servidor.** Ni el estado, ni el caso, ni la salud se deducen aquí.
 - **El clima simulado** solo se enseña en un sistema también emulado. Con lecturas de verdad, no sale.
 - **Los pasos de «Qué revisar»** no salen: faltan por revisar (`PASOS_REVISADOS` en `src/fuentes/real/adaptar/caso.ts`). Salen la prueba, qué medir con su

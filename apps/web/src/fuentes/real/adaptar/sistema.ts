@@ -24,11 +24,14 @@ const NOMBRE: Record<string, string> = { panel: 'Paneles', inversor: 'Inversor',
 const ID: Record<string, Equipo['id'] | undefined> = { panel: 'paneles', inversor: 'inversor', bateria: 'bateria', medidor: 'medidor', monitoreo: 'link' }
 export const VIA: Record<string, 'Wi-Fi' | 'Ethernet' | 'LTE' | undefined> = { wifi: 'Wi-Fi', ethernet: 'Ethernet', movil: 'LTE' }
 
+/** Por dónde lee el Link al inversor, según el puerto que anunció. Nulo: no lo ha dicho. */
+export const hablaDe = (g?: Pick<Api.DiagnosticoMonitoreo, 'puerto' | 'baudios'> | null): 'RS485' | 'Bluetooth' | 'Red' | null => { const p = g?.puerto ?? ''; return /^(ble|bluetooth)/i.test(p) ? 'Bluetooth' : p.includes('://') ? 'Red' : p || g?.baudios ? 'RS485' : null }
+
 /** Un equipo de la API con la forma de las pantallas. Nulo si es de una clase que no se dibuja. */
-export function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string): Equipo | null {
+export function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string, habla?: string | null): Equipo | null {
   const id = ID[e.tipo]; if (!id) return null
   const g = garantiaDe(e, hoy)
-  return { id, cat: e.catalogoId ?? undefined, nombre: NOMBRE[e.tipo]!, marca: e.marca, modelo: id === 'link' ? (via ? `RS485 y ${via === 'Ethernet' ? 'cable de red' : via === 'Wi-Fi' ? 'wifi' : via}` : 'RS485') : e.modelo, cantidad: e.cantidad, garantia: g ? g.dias / 365 : NaN, de: g ? g.de : NaN, uuid: e.id }
+  return { id, cat: e.catalogoId ?? undefined, nombre: NOMBRE[e.tipo]!, marca: e.marca, modelo: id === 'link' ? [habla, via === 'Ethernet' ? 'cable de red' : via === 'Wi-Fi' ? 'wifi' : via].filter(Boolean).join(' y ') : e.modelo, cantidad: e.cantidad, garantia: g ? g.dias / 365 : NaN, de: g ? g.de : NaN, uuid: e.id }
 }
 /** La que antes vence de las que siguen vigentes; si no queda ninguna, la última que venció. Nula si no tiene. */
 export function garantiaDe(e: Api.EquipoInstalado, hoy: number) {
@@ -51,7 +54,7 @@ export const limiteDeFicha = (f: Api.FichaSistema, clave: string) => { for (cons
 
 export function sistemaDeFicha(f: Api.FichaSistema, hoy: number, semilla: number, nubes: number): Sistema {
   const s = f.sistema, via = s.monitoreo?.salida ? VIA[s.monitoreo.salida] : undefined, porId = new Map<string, Equipo>()
-  for (const e of s.equipos) { const q = equipoDe(e, hoy, via); if (!q) continue; const y = porId.get(q.id); if (y) y.cantidad += q.cantidad; else porId.set(q.id, q) }
+  for (const e of s.equipos) { const q = equipoDe(e, hoy, via, hablaDe(f.monitoreo.diagnostico)); if (!q) continue; const y = porId.get(q.id); if (y) y.cantidad += q.cantidad; else porId.set(q.id, q) }
   const orden = ['paneles', 'inversor', 'bateria', 'medidor', 'link'] as const, hay = porId.has('bateria') || f.sistema.situacion.bateria !== 'no_tiene' && s.tipo !== 'inyeccion'
   if (!porId.has('paneles')) porId.set('paneles', { id: 'paneles', nombre: 'Paneles', marca: '', modelo: '', cantidad: NaN, garantia: NaN, de: NaN })
   if (!porId.has('inversor')) porId.set('inversor', { id: 'inversor', nombre: 'Inversor', marca: '', modelo: 'Inversor', cantidad: 1, garantia: NaN, de: NaN })
@@ -88,5 +91,8 @@ export function clavesDe(E: readonly Entrada[], da: (k: string) => boolean): str
   const K = [...E.flatMap((e) => (e.mppt === null ? [] : [`pv.${e.mppt}.corriente`, `pv.${e.mppt}.tension`, `pv.${e.mppt}.potencia`])), 'pv.potencia', 'inversor.potencia', 'inversor.temperatura', 'inversor.disipador.temperatura', 'red.tension', 'red.frecuencia', 'bateria.tension', 'bateria.corriente', 'bateria.temperatura', 'bateria.celda.max', 'bateria.celda.min'].filter(da)
   return Array.from({ length: Math.ceil(K.length / 8) }, (_, i) => K.slice(i * 8, i * 8 + 8))
 }
-/** La tensión nominal de esa red, por lo que marca un día entero. */
-export const nominalDe = (v: number | null) => (v === null || v < 60 ? null : v < 150 ? 120 : v < 224 ? 208 : v < 260 ? 240 : v < 350 ? 277 : 480)
+/** La tensión nominal que toca comparar con lo que mide el inversor: entre fases o de fase a neutro, la que quede más cerca. Solo con la red anotada: lo deducido de lo medido no puede juzgar lo medido. */
+export function nominalDe(red: Api.Acometida | null | undefined, medida: number | null): number | null {
+  if (red?.origen !== 'anotada') return null
+  const V = [red.tensionFasesV, red.tensionNeutroV].filter((v): v is number => v !== null); return V.length ? V.reduce((a, b) => (medida !== null && medida > 60 && Math.abs(Math.log(medida / b)) < Math.abs(Math.log(medida / a)) ? b : a)) : null
+}

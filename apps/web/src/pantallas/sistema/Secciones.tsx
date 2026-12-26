@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
-import { anioEn, escanea, escaneoDe, escribeA, estaSinLink, haceDe, puertoDe, pulsa, rejillaDe } from '../../datos/app.ts'
+import { anioEn, enlaceDe, escanea, escaneoDe, escribeA, estaSinLink, haceDe, puertoDe, pulsa, rejillaDe } from '../../datos/app.ts'
 import { abiertosDe, cortesDe, fechaHace, haceTexto, historialDe, linkDatos, NOMBRE_CORTE, puestosDe, servicioDe, type Foto, type Hecho } from '../../datos/ficha.ts'
 import { comoLlegar, type Item } from '../../datos/flota.ts'
 import { duracion, num, reloj } from '../../datos/modelo.ts'
@@ -73,7 +73,7 @@ export function Servicio({ x, llamar }: { x: Item; llamar: () => void }) {
 function Cadena({ x }: { x: Item }) {
   const { sistema: s, ahora } = usar(), k = linkDatos(x), roto = !k.enLinea, inv = s.equipos.find((e) => e.id === 'inversor')
   const T = ({ t, v, mal, espera }: { t: string; v: ReactNode; mal?: boolean; espera?: boolean }) => <span className={`cad-t ${mal ? 'mal' : espera ? 'espera' : ''}`}><small>{t}</small><i>{!mal && !espera && <em />}</i><b>{v}</b></span>
-  return <div className="celda cadena"><span className="cad-n">{inv && <FotoEstudio id={piezaDe(inv, s.tipo)} vista="frontal" alto={84} luz="bien" pantalla />}<small>Inversor</small></span><T t="RS485" v={puertoDe(x)} espera={estaSinLink(s)} /><span className="cad-n"><FotoEstudio id="electsun-link" vista="frontal" alto={74} luz={roto ? 'falla' : 'bien'} /><small>Electsun Link</small></span><T t={k.via === 'Ethernet' ? 'Red' : k.via ?? 'Señal'} v={estaSinLink(s) ? 'Sin Link' : roto ? 'Cortado' : k.dbm === null ? (k.via === 'Ethernet' ? 'Cable' : '—') : <>{num(k.dbm, 0)} dBm <Senal n={k.barras} t={16} /></>} mal={roto} /><span className="cad-n"><Insignia n={k.via === 'LTE' ? 'poste' : 'nube'} de="galleta6" a="circulo" t={62} fondo="var(--celda3)" icono={30} /><small>{k.via === 'LTE' ? 'Antena' : 'Internet'}</small></span><T t="Electsun" v={haceDe(k.hace(ahora))} espera={roto} /><span className="cad-n"><Insignia n="sol" de="galleta12" a="soleada" t={62} fondo="var(--sol)" tinta="#2B1700" icono={34} /><small>Panel</small></span></div>
+  return <div className="celda cadena"><span className="cad-n">{inv && <FotoEstudio id={piezaDe(inv, s.tipo)} vista="frontal" alto={84} luz="bien" pantalla />}<small>Inversor</small></span><T t={enlaceDe(s)} v={puertoDe(x)} espera={estaSinLink(s)} /><span className="cad-n"><FotoEstudio id="electsun-link" vista="frontal" alto={74} luz={roto ? 'falla' : 'bien'} /><small>Electsun Link</small></span><T t={k.via === 'Ethernet' ? 'Red' : k.via ?? 'Señal'} v={estaSinLink(s) ? 'Sin Link' : roto ? 'Cortado' : k.dbm === null ? (k.via === 'Ethernet' ? 'Cable' : '—') : <>{num(k.dbm, 0)} dBm <Senal n={k.barras} t={16} /></>} mal={roto} /><span className="cad-n"><Insignia n={k.via === 'LTE' ? 'poste' : 'nube'} de="galleta6" a="circulo" t={62} fondo="var(--celda3)" icono={30} /><small>{k.via === 'LTE' ? 'Antena' : 'Internet'}</small></span><T t="Electsun" v={haceDe(k.hace(ahora))} espera={roto} /><span className="cad-n"><Insignia n="sol" de="galleta12" a="soleada" t={62} fondo="var(--sol)" tinta="#2B1700" icono={34} /><small>Panel</small></span></div>
 }
 /** Catorce días de lecturas, media hora por cuadro. */
 function Llegada({ x }: { x: Item }) {
