@@ -1,5 +1,9 @@
 """Suma de capas en lineal, pesos según la hora y revelado (AgX). Es la misma cuenta que hace el shader de ../prueba/escena.js:
 si cambia una, cambia la otra."""
+import glob
+import json
+import os
+
 import numpy as np
 
 SOLES = ["sol0", "sol1", "sol2", "sol3", "sol4", "sol5", "sol6"]
@@ -79,6 +83,52 @@ def lee(f):
     ch = OpenEXR.File(f, separate_channels=False).channels()
     k = next(x for x in ch if "RGBA" in x or x.endswith("RGBA"))
     return np.asarray(ch[k].pixels, np.float32)
+
+
+def carga(d):
+    """Las capas EXR de una carpeta, y la carpeta."""
+    c = {os.path.basename(f)[:-4]: lee(f) for f in glob.glob(d + "/*.exr") if ".tmp" not in f}
+    if c:                                                             # capas repetidas con el recorte ya exacto: la fila que faltaba era la de arriba
+        h = min(im.shape[0] for im in c.values())
+        c = {n: im[-h:] for n, im in c.items()}
+    return c, d
+
+
+def encaja(ref, im, x, y):
+    """Ajusta (x, y) un píxel arriba o abajo: Blender trunca los bordes del recorte."""
+    h, w = im.shape[:2]
+    m = {}
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            a, b = y + dy, x + dx
+            if a >= 0 and b >= 0 and a + h <= ref.shape[0] and b + w <= ref.shape[1]:
+                e = np.abs(np.sqrt(np.maximum(ref[a:a + h, b:b + w], 0)) - np.sqrt(np.maximum(im, 0)))
+                m[b, a] = float(np.median(e.mean(-1)) + e[:6].mean() + e[-6:].mean())
+    return min(m, key=m.get)
+
+
+def pega(base, d):
+    """Recorte `costado`: una parte de la escena que se volvió a renderizar sin repetir el resto. Se funde con la base por el borde."""
+    c, dc = carga(os.path.join(os.path.dirname(d.rstrip("/")), "costado"))
+    if not c:
+        return d
+    h, w = base["mascara"].shape[:2]
+    x0, y0, *_ = json.load(open(dc + "/recorte.json"))
+    hh, ww = c["mascara"].shape[:2]
+    x, y = encaja(base["cielo"][..., :3], c["cielo"][..., :3], round(x0 * w), round(y0 * h))
+    X, Y = np.arange(ww), np.arange(hh)
+    inf = np.full(1, 1e9)
+    fx = np.minimum(X if x else inf, X[::-1] if x + ww < w else inf) * np.ones(ww)
+    fy = np.minimum(Y if y else inf, Y[::-1] if y + hh < h else inf) * np.ones(hh)
+    f = np.clip(np.minimum.outer(fy, fx) / 14, 0, 1)[..., None]
+    for n, im in c.items():
+        b = base[n][y:y + hh, x:x + ww]
+        if n == "cielo":
+            print("costado", x, y, ww, hh, "diferencia en el borde", round(float(np.abs(im - b)[:, 0].mean()), 5))
+        base[n][y:y + hh, x:x + ww] = b + (im - b) * f
+    for k in [k for k in base if k.startswith("suma")]:               # la prueba de suma ya no describe esta base
+        base.pop(k)
+    return dc
 
 
 def funde(capas, marco=True):

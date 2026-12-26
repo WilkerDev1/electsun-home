@@ -17,14 +17,18 @@ case ${1:-} in
   abrir)
     "$COLAB" new -s "$S" --gpu "${2:-L4}"
     "$0" subir
+    R=${ESCENAS_RECURSOS:-$HOME/Proyectos/electsun-home-material/3d/edificios/recursos}      # árboles aligerados: no se pueden bajar de Poly Haven
+    tar czf "$T/v.tgz" -C "$R" $(cd "$R"; ls vegetacion/{copa,arbolito}.blend vegetacion/tex/{copa,arbolito}_*)
+    for i in 1 2 3 4; do "$COLAB" upload -s "$S" "$T/v.tgz" /content/v.tgz >/dev/null 2>&1 && break; sleep $((i*2)); done
+    remoto 'mkdir -p /content/recursos && cd /content/recursos && tar xzf ../v.tgz && ls vegetacion vegetacion/tex | tr "\n" " "'
     V=5.2.6; U=https://download.blender.org/release/Blender5.2
     fondo "cd /content && (curl -sfLO $U/blender-$V-linux-x64.tar.xz && curl -sf $U/blender-$V.sha256 | grep linux-x64.tar.xz | sha256sum -c - && tar -xJf blender-$V-linux-x64.tar.xz && mv blender-$V-linux-x64 blender && apt-get install -yqq libxkbcommon0 libsm6 libxi6 libxxf86vm1 libxfixes3 libegl1 >/dev/null 2>&1; blender/blender --version | head -1; ESCENAS_RECURSOS=/content/recursos python3 fuente/recursos.py && echo INSTALADO) > instalar.log 2>&1; bash /content/fuente/cola.sh";;
   subir)
     tar czf "$T/f.tgz" --exclude __pycache__ -C .. fuente
     for i in 1 2 3 4; do "$COLAB" upload -s "$S" "$T/f.tgz" /content/f.tgz >/dev/null 2>&1 && break; sleep $((i*2)); done
     remoto 'cd /content && tar xzf f.tgz && ls fuente | tr "\n" " "';;
-  lanzar) shift; remoto "echo '$*' >> /content/cola; cat -n /content/cola"; fondo "bash /content/fuente/cola.sh";;
-  estado) remoto 'tail -2 /content/instalar.log; echo "ahora: $(cat /content/ahora 2>/dev/null)"; cat -n /content/cola 2>/dev/null; nvidia-smi --query-gpu=name,utilization.gpu,memory.used --format=csv,noheader; grep -E "CONSTRUIDA|CAPA|FIN|Error|Traceback" /content/render.log | grep -v CUEW | tail -40';;
+  lanzar) shift; remoto "echo '$*' | sed '/^\$/d' >> /content/cola; cat -n /content/cola"; fondo "bash /content/fuente/cola.sh";;
+  estado) remoto 'tail -2 /content/instalar.log; echo "ahora: $(cat /content/ahora 2>/dev/null)"; echo "en cola: $(wc -l < /content/cola)"; nvidia-smi --query-gpu=name,utilization.gpu,memory.used --format=csv,noheader; grep -E "CONSTRUIDA|FIN|Error|Traceback" /content/render.log | grep -v CUEW | tail -40; grep -c CAPA /content/render.log; grep CAPA /content/render.log | tail -3';;
   bajar)
     mkdir -p "$EXR"; (cd "$EXR"; find . -name '*.exr' -o -name '*.json' | sort) > "$T/tengo"; echo ninguno >> "$T/tengo"
     "$COLAB" upload -s "$S" "$T/tengo" /content/tengo.txt >/dev/null

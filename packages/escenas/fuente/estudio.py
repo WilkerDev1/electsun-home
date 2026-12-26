@@ -24,7 +24,7 @@ REC = os.environ.get("ESCENAS_RECURSOS", os.path.expanduser("~/Proyectos/electsu
 ANCHO, ALTO = 1500, 1250
 CAM_AZ, CAM_EL, LENTE = math.radians(35), math.radians(19.0), 100.0     # misma cámara en las seis escenas
 RUMBO = 198.0                                                             # hacia dónde mira la fachada
-PROF = 14.0                                                                # metros a cada lado del centro que cubre el mapa de profundidad
+PROF = 14.0 / 20.2                                                         # metros a cada lado del centro que cubre el mapa de profundidad, por metro de ancho
 LAT = math.radians(18.48)                                                 # Santo Domingo
 CALIDA, CALIDA2 = (1.0, 0.54, 0.22), (1.0, 0.64, 0.33)
 
@@ -269,7 +269,7 @@ def vidrio(nombre="vidrio", tinte=(0.80, 0.85, 0.84), refl=1.0):
     return m
 
 
-def agua(nombre="agua", fondo=(0.030, 0.085, 0.085), onda=0.10):
+def agua(nombre="agua", fondo=(0.030, 0.085, 0.085), onda=0.10, focos=(), brillo=.55):
     """Lámina de agua sobre fondo oscuro de gresite: reflejo limpio con una onda mínima."""
     m, g, p = mat("S_" + nombre)
     if g is None:
@@ -285,6 +285,17 @@ def agua(nombre="agua", fondo=(0.030, 0.085, 0.085), onda=0.10):
     p.inputs["IOR"].default_value = 1.5
     h = g.op("ADD", g.ruido(P, 1.6, 2), g.op("MULTIPLY", g.ruido(P, 6.0, 2), 0.25))
     g.pon(p.inputs["Normal"], g.n("Bump", Strength=onda, Distance=0.05, Height=h).outputs[0])
+    if focos:                                                          # luz sumergida: halos turquesa que decaen, con la red de cáusticas
+        q = None
+        for x, y in focos:
+            r = g.op("SQRT", g.op("ADD", g.op("POWER", g.op("ABSOLUTE", g.op("SUBTRACT", s["X"], x)), 2.0), g.op("POWER", g.op("ABSOLUTE", g.op("SUBTRACT", s["Y"], y)), 2.0)))
+            v = g.op("POWER", g.op("DIVIDE", 1.0, g.op("ADD", 1.0, g.op("MULTIPLY", r, .55))), 2.0)
+            q = v if q is None else g.op("ADD", q, v)
+        vo = g.n("TexVoronoi", Vector=g.mez(.12, P, g.n("TexNoise", Vector=P, Scale=1.3).outputs[1]), Scale=2.6, feature="SMOOTH_F1").outputs[0]
+        q = g.op("MULTIPLY", q, g.rango(vo, .15, .6, .92, 1.10))
+        g.pon(p.inputs["Emission Color"], g.por((.045, .42, .44), g.op("MULTIPLY", q, g.op("SUBTRACT", 1.0, g.op("MULTIPLY", jun, .25)))))
+        if m.name not in [x[0] for x in EMISIVOS["exterior"]]:
+            EMISIVOS["exterior"].append((m.name, brillo))
     return m
 
 
@@ -888,7 +899,7 @@ def paneles(col, M, cols, filas, s0=0.0, x0=None, alza=HM, tumbados=False):
         o = kit.cajas(n, l, an, col, bisel=.0015, seg=1)
         o.matrix_world = M
     P = lambda x, s: M @ Vector((x, s, alza + .04))
-    return dict(centro=P(x0 + W / 2, s0 + H / 2), esquinas=[P(x0, s0), P(x0 + W, s0), P(x0 + W, s0 + H), P(x0, s0 + H)], ancho=W, alto=H)
+    return dict(M=M, x=(x0, x0 + W), s=(s0, s0 + H), alza=alza, centro=P(x0 + W / 2, s0 + H / 2), esquinas=[P(x0, s0), P(x0 + W, s0), P(x0 + W, s0 + H), P(x0, s0 + H)], ancho=W, alto=H)
 
 
 # ================================================================ equipos ====
@@ -921,7 +932,7 @@ def equipos_mod():
     return eq
 
 
-def pared_equipos(cols, O, k=1.0, giro=0.0, baterias=2, mods=2, z_inv=1.98, ancho=1.0, dc=None, tierra_z=0.0, tab=1.42, med=2.12):
+def pared_equipos(cols, O, k=1.0, giro=0.0, baterias=2, mods=2, z_inv=1.98, ancho=1.0, dc=None, tierra_z=0.0, tab=1.42, med=2.12, zcasa=None):
     """Inversor, torres de batería, tablero y medidor sobre una pared, con su canaleta y sus tubos.
 
     cols: dict de colecciones {"fijo", "bateria", "red"}: las variantes solo muestran u ocultan. O: punto del suelo, en la cara de la
@@ -949,7 +960,8 @@ def pared_equipos(cols, O, k=1.0, giro=0.0, baterias=2, mods=2, z_inv=1.98, anch
     inst(eq.tablero(), ta, F)
     inst(eq.medidor(), me, R)
     tmp = kit.coleccion("eq_tmp")
-    xdc, zdc = dc or (-1.05, 2.6)
+    xdc, zdc = dc or (-1.05, 2.6)                                     # zdc bajo el seccionador: el tubo viene del suelo
+    zcasa = zdc if zcasa is None else zcasa
     eq.canaleta("canaleta", xdc - .10, tab - .30, z_can, [], F)
     for o in [o for o in F.objects if o.name.startswith("canaleta")]:
         o.matrix_world = X
@@ -969,7 +981,7 @@ def pared_equipos(cols, O, k=1.0, giro=0.0, baterias=2, mods=2, z_inv=1.98, anch
         tubo("cab_" + q, bez(a, a + Vector((0, -.012, -.06)), g + Vector((0, -.016, .10)), g, 12), .0095 if q == "ca" else .0050, gom, F, None)
     pts = [(tab - .31, YC, z_can), (tab, YC, z_can), (tab, YC, ta.z - .235)]
     tubo("tubo_ca", pts, r, tub, F)
-    tubo("tubo_casa", [(tab, YC, ta.z + .235), (tab, YC, zdc)], r, tub, F, None)
+    tubo("tubo_casa", [(tab, YC, ta.z + .235), (tab, YC, zcasa)], r, tub, F, None)
     racor(t, (tab, YC, ta.z - .24), (0, 0, -1), r), racor(t, (tab, YC, ta.z + .24), (0, 0, 1), r)
     for o_ in t.b.values():
         pass
@@ -1015,7 +1027,15 @@ def pared_equipos(cols, O, k=1.0, giro=0.0, baterias=2, mods=2, z_inv=1.98, anch
                 rutas=dict(bajante=[W((xdc, y, zdc)), W((xdc, y, z_can)), W((-.10, y, z_can)), W((-.10, y, z_inv - .26))],
                            bateria=[W(anc_b[-1] + Vector((0, 0, .15))), W((xs[-1], -.17, z_can - .16)), W((.02, y, z_can - .08)), W((.02, y, z_inv - .26))],
                            red=[W((med, y, tierra_z)), W((med, y, me.z)), W((tab, y, me.z)), W((tab, y, z_can)), W((.16, y, z_can)), W((.16, y, z_inv - .26))],
-                           casa=[W((.16, y, z_inv - .26)), W((.16, y, z_can)), W((tab, y, z_can)), W((tab, y, ta.z)), W((tab, y, zdc))]))
+                           casa=[W((.16, y, z_inv - .26)), W((.16, y, z_can)), W((tab, y, z_can)), W((tab, y, ta.z)), W((tab, y, zcasa))]))
+
+
+def ruta_paneles(pv, xb, canto=.20, desde=None, alero=0.0):
+    """Recorrido limpio: por el borde de abajo del campo, desde la esquina más lejana a la bajada, y por el canto del alero."""
+    (a, b), (s0, _), M = pv["x"], pv["s"], pv["M"]
+    x = desde if desde is not None else (a if abs(xb - a) > abs(b - xb) else b)
+    z = pv["alza"] + .045
+    return [M @ Vector(p) for p in ((x, s0 - .05, z), (xb, s0 - .05, z), (xb, alero - .06, .07), (xb, alero - .06, -canto - .03))]
 
 
 # ======================================================== cámara y disolvencia ====
@@ -1045,6 +1065,7 @@ def disolver(esc):
     ng = bpy.data.node_groups.new("Disuelve", "ShaderNodeTree")
     ng.interface.new_socket("Shader", in_out="INPUT", socket_type="NodeSocketShader")
     ng.interface.new_socket("Duro", in_out="INPUT", socket_type="NodeSocketFloat")      # lo construido y las plantas aguantan más que el suelo
+    ng.interface.new_socket("Claro", in_out="INPUT", socket_type="NodeSocketFloat")    # 1: vidrio que en los datos deja ver lo de detrás
     ng.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
     g = N(ng)
     ent, sa = ng.nodes.new("NodeGroupInput"), ng.nodes.new("NodeGroupOutput")
@@ -1070,9 +1091,12 @@ def disolver(esc):
     prof.name = "Prof"
     prof.outputs[0].default_value = 0.0
     dc = esc["ancho"] / (36 / LENTE)
-    z = g.rango(g.n("CameraData").outputs["View Z Depth"], dc - PROF, dc + PROF, 1.0, 0.0, False)
+    z = g.rango(g.n("CameraData").outputs["View Z Depth"], dc - PROF * esc["ancho"], dc + PROF * esc["ancho"], 1.0, 0.0, False)
     q = g.op("ADD", g.op("MULTIPLY", a, g.op("SUBTRACT", 1.0, prof.outputs[0])), g.op("MULTIPLY", z, prof.outputs[0]))
-    g.pon(mx.inputs[2], g.n("Emission", Color=g.n("CombineColor", Red=q, Green=q, Blue=q).outputs[0]).outputs[0])
+    cl = g.n("MixShader")
+    g.pon(cl.inputs[0], ent.outputs[2])
+    g.pon(cl.inputs[1], g.n("Emission", Color=g.n("CombineColor", Red=q, Green=q, Blue=q).outputs[0]).outputs[0]), g.pon(cl.inputs[2], g.n("BsdfTransparent").outputs[0])
+    g.pon(mx.inputs[2], cl.outputs[0])
     ng.links.new(ent.outputs[0], mx.inputs[1]), ng.links.new(mx.outputs[0], sa.inputs[0])
     for m in bpy.data.materials:
         if not m.node_tree:
@@ -1083,7 +1107,8 @@ def disolver(esc):
         de = o.inputs[0].links[0].from_socket
         gr = m.node_tree.nodes.new("ShaderNodeGroup")
         gr.node_tree = ng
-        gr.inputs[1].default_value = 0.0 if any(q in m.name for q in ("cesped", "asfalto", "patio")) else .24
+        gr.inputs[1].default_value = 0.0 if any(q in m.name for q in ("cesped", "asfalto", "patio", "S_acera")) else 1.2 if any(q in m.name for q in ("pint_", "luna", "goma", "llanta", "faro", "piloto", "plastico_n", "furgon")) else .24
+        gr.inputs[2].default_value = float("vidrio_claro" in m.name)
         m.node_tree.links.new(de, gr.inputs[0]), m.node_tree.links.new(gr.outputs[0], o.inputs[0])
 
 
@@ -1107,6 +1132,78 @@ def recorte_equipos(margen=.022):
     r = (min(x) - margen, min(y) - margen, max(x) + margen, max(y) + margen)
     par = lambda v, n, f: 8 * f(v * n / 8) / n                        # múltiplos de 8 píxeles
     return par(r[0], ANCHO, math.floor), max(0, par(r[1], ALTO, math.floor)), par(r[2], ANCHO, math.ceil), min(1, par(r[3], ALTO, math.ceil))
+
+
+def _tris(cols):
+    """Triángulos (n, 3, 3) en mundo de todo lo que hay en esas colecciones, instancias incluidas."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    quiero = {o.name for c in cols for o in c.all_objects}
+    out = []
+    for i in dg.object_instances:
+        o = i.object
+        if o.type != "MESH" or (i.parent or o).original.name not in quiero:
+            continue
+        me = o.data
+        me.calc_loop_triangles()
+        v = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", v)
+        k = np.empty(len(me.loop_triangles) * 3, np.int32)
+        me.loop_triangles.foreach_get("vertices", k)
+        M = np.array(i.matrix_world)
+        v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+        out.append(v[k].reshape(-1, 3, 3))
+    return np.concatenate(out)
+
+
+def medidas(raiz, fuera=("jardin", "interior", "luminarias")):
+    """Lo que la aplicación necesita para encuadrar, en fracción de la imagen: `caja` del edificio sin jardín [x0, y0, x1, y1], `alero`
+    (lo más alto de su silueta), `techo` (la silueta, de izquierda a derecha) y `equipos` (caja de la pared de equipos)."""
+    s = bpy.context.scene
+    cam = s.camera
+    V = np.array(cam.matrix_world.inverted())
+    P = np.array(cam.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(), x=ANCHO, y=ALTO))
+    Q = P @ V
+
+    def plano(T):
+        h = np.concatenate([T.reshape(-1, 3), np.ones((T.shape[0] * 3, 1))], 1) @ Q.T
+        q = h[:, :2] / h[:, 3:]
+        return np.stack([q[:, 0] * .5 + .5, .5 - q[:, 1] * .5], 1).reshape(-1, 3, 2)
+    eq = [c for c in raiz.children if c.name.startswith("eq_")]
+    ed = [c for c in raiz.children if c.name.split(".")[0] not in fuera]
+    T = _tris(ed)
+    T = T[T[:, :, 2].max(1) > .12]                                    # nada a ras de suelo
+    t = plano(T)
+    n = 300                                                            # silueta por columnas
+    y = np.full(n + 1, np.inf)
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        p, q = t[:, a], t[:, b]
+        c = p[:, 0] > q[:, 0]
+        p, q = np.where(c[:, None], q, p), np.where(c[:, None], p, q)
+        i0, i1 = np.ceil(p[:, 0] * n).astype(int), np.floor(q[:, 0] * n).astype(int)
+        for k in range(int(max((i1 - i0).max(), 0)) + 1):
+            j = i0 + k
+            ok = (j <= i1) & (j >= 0) & (j <= n)
+            f = (j[ok] / n - p[ok, 0]) / np.maximum(q[ok, 0] - p[ok, 0], 1e-9)
+            np.minimum.at(y, j[ok], p[ok, 1] + (q[ok, 1] - p[ok, 1]) * f)
+    m = np.isfinite(y)
+    sil = [[round(j / n, 4), round(float(y[j]), 4)] for j in range(n + 1) if m[j]]
+    linea = [sil[0]]                                                   # solo donde dobla
+    for i in range(1, len(sil) - 1):
+        a, b, c = linea[-1], sil[i], sil[i + 1]
+        if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) > 2.5e-5:
+            linea.append(b)
+    r4 = lambda *v: [round(float(x), 4) for x in v]
+    e = plano(_tris(eq)).reshape(-1, 2)
+    p = t.reshape(-1, 2)
+    return dict(caja=r4(p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max()), alero=r4(p[:, 1].min())[0], techo=linea + [sil[-1]],
+                equipos=r4(e[:, 0].min(), e[:, 1].min(), e[:, 0].max(), e[:, 1].max()))
+
+
+def zona_detalle(eq, margen=.045):
+    """Caja del recorte de equipos a mayor resolución: la de los equipos con aire alrededor, a múltiplos de 8 píxeles."""
+    x0, y0, x1, y1 = eq
+    f = lambda v, n, g: g(v * n / 8) * 8 / n
+    return max(0, f(x0 - margen, ANCHO, math.floor)), max(0, f(y0 - margen, ALTO, math.floor)), min(1, f(x1 + margen, ANCHO, math.ceil)), min(1, f(y1 + margen, ALTO, math.ceil))
 
 
 # ================================================================== luces ====
@@ -1325,6 +1422,7 @@ def abrir(modulo, maqueta=False):
         disolver(m.ESCENA)
     montar_luces()
     bpy.context.view_layer.update()                                   # sin esto, recorte_equipos() lee matrices viejas
+    datos["raiz"] = raiz
     return m, datos
 
 
@@ -1359,7 +1457,7 @@ def anclar(datos, id_, esc):
         o = cam.matrix_world.translation
         d = Vector(p) - o
         for _ in range(12):
-            ok, loc, _n, _i, ob, _m = s.ray_cast(dg, o, d.normalized(), distance=max(d.length - .22, 0))
+            ok, loc, _n, _i, ob, _m = s.ray_cast(dg, o, d.normalized(), distance=max(d.length - .13, 0))
             if not ok:
                 return False
             ms = ob.data.materials if ob and ob.type == "MESH" else []
@@ -1377,14 +1475,18 @@ def anclar(datos, id_, esc):
     for k, pts in datos["flujos"].items():
         P = []
         pts = [Vector(p) for p in pts]
-        for a, b in zip(pts, pts[1:]):
+        dentro = datos.get("tapado", {}).get(k, len(pts))             # desde ese punto el cable va por dentro del edificio
+        corte = None
+        for i_, (a, b) in enumerate(zip(pts, pts[1:])):
+            if i_ == dentro:
+                corte = len(P)
             n = max(1, int((b - a).length / .15))
             P += [a.lerp(b, i / n) for i in range(n)]
         P.append(pts[-1])
         ac, tr = [], []
-        for p in P:
+        for i_, p in enumerate(P):
             xy, z = p2(p)
-            o = oculto(p)
+            o = oculto(p) or (corte is not None and i_ > corte)
             if tr and tr[-1]["oculto"] != o:
                 tr[-1]["puntos"].append([*xy, round(z - dc, 2)])
             if not tr or tr[-1]["oculto"] != o:

@@ -14,11 +14,13 @@ Todo es CC0 1.0 (dominio público, uso comercial sin obligación de citar). Se b
 | Modern Arm Chair 01, Mid Century Lounge Chair, Modern Coffee Table 01 | https://polyhaven.com/models | CC0 | Sala y galería |
 | Potted Plant 01 y 02 | https://polyhaven.com/models | CC0 | Sala y galería |
 | Anthurium Botany 01, Calathea Orbifolia 01, Fern 02 | https://polyhaven.com/models | CC0 | Jardín |
-| Beige Wall 002, Walnut Veneer, Rectangular Paving, Modern Wooden Cabinet, Pachira Aquatica 01, Periwinkle Plant, Shrub 04, Shrub Sorrel 01, Outdoor Table Chair Set 01, Exterior Aircon Unit | https://polyhaven.com | CC0 | Bajados para los otros edificios; aún sin usar |
-| Árboles aligerados (`vegetacion/`) | Poly Haven; detalle en `~/render/teaser/assets/modulo/FUENTES.md` | CC0 | Para los otros edificios; aún sin usar |
+| Outdoor Table Chair Set 01 | https://polyhaven.com/a/outdoor_table_chair_set_01 | CC0 | Mesas del café, «edificio» |
+| Jacaranda Tree (`vegetacion/copa.blend`, aligerado) | https://polyhaven.com/a/jacaranda_tree | CC0 | Flamboyán de «finca» y «comercio», con flor y verde propios |
+| Tree Small 02 (`vegetacion/arbolito.blend`, aligerado) | https://polyhaven.com/a/tree_small_02 | CC0 | Árbol de acera, «edificio» |
+| Beige Wall 002, Walnut Veneer, Rectangular Paving, Modern Wooden Cabinet, Pachira Aquatica 01, Periwinkle Plant, Shrub 04, Shrub Sorrel 01, Exterior Aircon Unit y el resto de `vegetacion/` | https://polyhaven.com | CC0 | Bajados y sin usar |
 
 Modelo propio, hecho con código: edificios, cubiertas, celosías y calados, palmas reales, platanera, trinitaria, lengua de suegra,
-césped, muebles tapizados, coches y equipos comerciales. `kit.py` y `equipos.py` son copia de los teasers de Electsun
+césped, muebles tapizados, mecedoras, hamaca, fruta, vehículos y equipos comerciales. `kit.py` y `equipos.py` son copia de los teasers de Electsun
 (`~/render/teaser`), también propios.
 
 El revelado usa la aproximación polinómica de AgX que publica three.js (`AgXToneMapping`, licencia MIT; ajuste de Benjamin Wrensch).

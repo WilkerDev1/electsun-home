@@ -15,7 +15,7 @@
 import { abrir, fraccion } from './escena.js';
 const q = new URLSearchParams(location.search), $ = i => document.getElementById(i);
 const esc = await abrir($('c'), '../salida/' + (q.get('e') || 'casa')), J = esc.J;
-let v = q.get('v') || 'hibrido', fondo = q.get('f') || 'cielo', flujo = q.get('flujo') === '1', mira = [0, 0];
+let v = q.get('v') || 'hibrido', fondo = q.get('f') || 'cielo', flujo = q.get('flujo') === '1', mira = [0, 0], cerca = q.get('cerca') === '1', vista = [0, 0, 1, 1];
 $('r').value = q.get('h') || new Date().getHours() + new Date().getMinutes() / 60;
 const mezcla = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), css = c => `rgb(${c.map(Math.round)})`;
 const C = [[-.5,[13,20,36],[27,38,62]],[-.09,[15,24,44],[38,52,84]],[-.03,[58,76,120],[222,160,128]],[.05,[150,182,214],[252,222,190]],[.2,[168,205,235],[236,243,247]],[.5,[150,197,236],[238,245,250]],[.8,[170,203,230],[243,241,235]],[.95,[150,170,205],[253,212,168]],[1.03,[64,74,122],[226,142,112]],[1.09,[17,26,50],[48,58,94]],[1.5,[13,20,36],[27,38,62]]];
@@ -23,12 +23,19 @@ const col = { paneles_inversor: '#F7A230', bateria_inversor: '#31B6EF', red_inve
 function pinta() {
   const h = +$('r').value, d = fraccion(h);
   $('h').textContent = `${String(Math.floor(h) % 24).padStart(2, 0)}:${String(Math.floor(h % 1 * 60)).padStart(2, 0)}`;
-  esc.pinta(d, mira);
+  esc.pinta(d, mira, vista);
   let j = 1; while (j < C.length - 1 && d > C[j][0]) j++;
   const t = Math.min(1, Math.max(0, (d - C[j-1][0]) / (C[j][0] - C[j-1][0])));
   const a = mezcla(C[j-1][1], C[j][1], t), b = mezcla(C[j-1][2], C[j][2], t), F = { claro: ['#F4F6F9', '#F4F6F9'], oscuro: ['#0B1220', '#0B1220'], cielo: [css(a), css(b)] }[fondo];
   document.body.style.setProperty('--f', `linear-gradient(${F[0]}, ${F[1]} 62%)`);
   document.body.style.setProperty('--t', fondo === 'claro' || (fondo === 'cielo' && b[1] > 130) ? '#0F2C64' : '#EAF0FA');
+}
+/** Acercar la vista a la pared de equipos, sin salirse de la imagen. */
+async function encuadra() {
+  if (cerca && J.detalle) await esc.detalle(v);
+  const z = cerca ? 1 / 2.5 : 1, [a, b, c, d] = J.equipos || [0, 0, 1, 1], m = x => Math.min(1 - z, Math.max(0, x - z / 2));
+  vista = cerca ? [m((a + c) / 2), m((b + d) / 2), z, z] : [0, 0, 1, 1];
+  $('s').setAttribute('viewBox', [vista[0] * 1500, vista[1] * 1250, z * 1500, z * 1250].join(' '));
 }
 function flujos() {
   const oc = J.variantes[v].oculta;
@@ -40,13 +47,14 @@ function flujos() {
 function botones() {
   $('b').innerHTML = '';
   const b = (t, on, f) => { const x = document.createElement('button'); x.textContent = t; x.setAttribute('aria-pressed', on); x.onclick = f; $('b').append(x); };
-  for (const [k, n] of [['inyeccion', 'Inyección'], ['hibrido', 'Híbrido'], ['aislado', 'Aislado']]) if (J.variantes[k]) b(n, k === v, async () => { v = k; await esc.variante(k); todo(); });
+  for (const [k, n] of [['inyeccion', 'Inyección'], ['hibrido', 'Híbrido'], ['aislado', 'Aislado']]) if (J.variantes[k]) b(n, k === v, async () => { v = k; await esc.variante(k); await encuadra(); todo(); });
   for (const [k, n] of [['cielo', 'Cielo'], ['claro', 'Claro'], ['oscuro', 'Oscuro']]) b(n, k === fondo, () => { fondo = k; todo(); });
+  b('Equipos', cerca, async () => { cerca = !cerca; await encuadra(); todo(); });
   b('Energía', flujo, () => { flujo = !flujo; todo(); });
 }
 const todo = () => { botones(); flujos(); pinta(); };
 $('r').oninput = pinta;
 addEventListener('pointermove', e => { if (e.target.id === 'r' || matchMedia('(prefers-reduced-motion:reduce)').matches) return; mira = [(e.clientX / innerWidth - .5) * .012, (e.clientY / innerHeight - .5) * .006]; pinta(); });
-await esc.variante(v); todo();
+await esc.variante(v); await encuadra(); todo();
 window.prueba = { hora: h => { $('r').value = h; pinta(); }, listo: true };
 </script>

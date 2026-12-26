@@ -80,6 +80,9 @@ def cuerpo(col):
     muro("costado_d", "Y", MT + .242, 2.95, .20, Z, lambda y: bajo(y) + .02, es, col, [(-1.75, -.85, Z + .12, 2.72), (.30, 2.10, 1.05, 2.85)], cara=4.96)
     E.ventana("vent_d", "Y", -1.75, -.85, Z + .12, 2.72, 4.90, col, hojas=1, marco=.045)
     E.calado("calado", "Y", .32, 2.08, 1.07, 2.83, 4.93, E.liso("calado", (.62, .56, .47), .8, var=.04), col, paso=.295, prof=.13)
+    # Entre la ventana y el calado, un paño de teca que da relieve al costado cuando queda en sombra por la tarde.
+    kit.cajas("costado_t", [((4.985, y, (Z + .02 + bajo(y)) / 2), (.05, .062, bajo(y) - Z - .06)) for y in [-.74 + .098 * i for i in range(10)]], E.madera("teca", "Z"), col, bisel=.004)
+    kit.cajas("costado_h", [((4.968, -.30, (Z + bajo(-.74)) / 2), (.012, .98, bajo(-.74) - Z - .06))], E.liso("hueco", (.03, .027, .024), .9), col, bisel=0)
     muro("fondo", "X", -5.0, 4.76, .20, Z, bajo(2.85) + .02, es, col, cara=2.75)
     muro("costado_i", "Y", -1.9, 2.75, .20, Z, lambda y: bajo(y) + .02, es, col, cara=-4.80)
     muro("div", "Y", MT + .24, 2.75, .16, Z, lambda y: bajo(y) + .02, es, col, cara=1.16)
@@ -173,6 +176,9 @@ def paisaje(col):
     def corro(lista, pts, e=(.9, 1.2), z=0.02):
         for x, y in pts:
             pon(rnd.choice(lista), x + rnd.uniform(-.05, .05), y + rnd.uniform(-.05, .05), z, rnd.uniform(*e), rnd.uniform(0, 6.28), col)
+    # Trinitaria guiada en el costado, tras el calado.
+    for y, z, e in ((2.62, .0, .95), (2.70, .75, .80), (2.52, 1.45, .72), (2.66, 2.05, .62), (2.30, 2.55, .50)):
+        pon(tr, 5.12, y, z, e, y * 9 + z, col)
     corro([es], [(5.30, -2.6), (5.42, -2.25), (5.28, -.35), (5.38, 0.0), (5.30, .35)], (.85, 1.1))
     corro([fu], [(5.55, -3.6), (5.35, -4.2), (5.60, -3.0), (5.6, -1.4), (5.55, 1.0), (6.35, .9), (6.4, 3.4), (-1.0, -6.85), (-1.45, -6.95), (-8.85, -4.6), (-8.9, -5.4), (-8.75, -6.2)], (.85, 1.2))
     corro(an, [(6.45, 1.9), (6.35, 2.9), (7.1, 2.3), (6.5, .3), (5.45, 1.9), (5.5, 2.6), (-8.7, -2.2)], (1.3, 1.8))
@@ -221,11 +227,8 @@ def construir(raiz):
     k = 1.08
     O = Vector((2.45, MT, Z))
     eq = E.pared_equipos(E.columnas(raiz), O, k, z_inv=1.84, dc=(-1.05, (bajo(MT) - Z) / k + .02))
-    sub = CUB @ Vector((O.x - 1.05 * k, .42, .16))
     r = eq["rutas"]
-    fl = dict(paneles_inversor=[CUB @ Vector((O.x - 1.05 * k, (CUB.inverted() @ pv["centro"]).y, .16)), sub, *r["bajante"]],
-              bateria_inversor=r["bateria"],
-              red_inversor=[(6.3, -7.6, .03), (r["red"][0].x, -4.7, .03), (r["red"][0].x, MT - .1, .03), *r["red"]],
+    fl = dict(paneles_inversor=[*E.ruta_paneles(pv, O.x - 1.05 * k, ESP), *r["bajante"]], bateria_inversor=r["bateria"], red_inversor=r["red"],
               inversor_casa=[*r["casa"], Vector((r["casa"][-1].x, -2.4, 2.95)), Vector((-.4, -2.0, 2.90)), Vector((-1.6, -1.2, 2.3))])
-    an = dict(paneles=pv["centro"], inversor=eq["inversor"], bateria=eq["bateria"], medidor=eq["medidor"], casa=Vector((-2.4, -1.9, 1.65)), red=Vector((6.3, -7.6, .03)))
-    return dict(anclajes=an, flujos=fl)
+    an = dict(paneles=pv["centro"], inversor=eq["inversor"], bateria=eq["bateria"], medidor=eq["medidor"], casa=Vector((-2.4, -1.9, 1.65)), red=r["red"][0])
+    return dict(anclajes=an, flujos=fl, tapado=dict(inversor_casa=len(r["casa"]) - 1))
