@@ -1,5 +1,5 @@
 /** Los pasos que le faltan a un sistema recién instalado. Cada uno sale de algo anotado o medido. */
-import { and, asc, desc, eq, gte, lt, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
 import { crudo, cubos, diarios, links, visitas } from '../bd/esquema.ts'
@@ -21,7 +21,7 @@ const si = (v: unknown) => v === true || v === 'si'
 export async function puestaDe(ctx: Ctx, s: Sistema, p: Perfil, link: typeof links.$inferSelect | undefined): Promise<Api.PuestaEnMarcha | null> {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const suyas = await ctx.bd.select().from(visitas)
-    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.tipo, 'puesta_en_marcha'), ne(visitas.estado, 'cancelada'))).orderBy(desc(visitas.programada))
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.tipo, 'puesta_en_marcha'), ne(visitas.estado, 'cancelada'))).orderBy(desc(sql`coalesce(${visitas.empezada}, ${visitas.programada})`), desc(visitas.dia))
   if (!enPuestaEnMarcha(s.instalado, hoy, suyas)) return null
 
   const r = suyas.find((v) => v.estado !== 'programada')?.respuestas ?? {}

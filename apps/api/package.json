@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@electsun/agenda": "workspace:*",
     "@electsun/catalogo": "workspace:*",
     "@electsun/contratos": "workspace:*",
     "@electsun/perfiles": "workspace:*",

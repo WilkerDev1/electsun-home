@@ -25,6 +25,7 @@ afterAll(() => e.cerrar())
 
 describe('la ficha en una respuesta', () => {
   it('trae el sistema, sus equipos con ficha y límites, y lo que cada cuenta puede ver', async () => {
+    const puesta = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${casa}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2026-12-29T13:00:00Z', motivo: 'Prueba' } })
     const [mia, campo] = [await ficha(cliente), await ficha(tecnico)]
     for (const x of [mia, campo]) {
       expect(x.equipos.map((q) => q.id)).toEqual(x.sistema.equipos.map((q) => q.id))
@@ -42,7 +43,7 @@ describe('la ficha en una respuesta', () => {
     expect(mia.cotizaciones![0]).toMatchObject({ numero: 'COT-DEMO-0001', total: expect.any(Number), enviada: expect.any(String) })
     expect(campo.cotizaciones![0]).toMatchObject({ numero: 'COT-DEMO-0001', total: null, moneda: null })
     // El cliente sabe de la próxima visita, sin su contenido.
-    expect(mia.proximaVisita).toMatchObject({ estado: 'programada', tecnicoId: null, portada: null })
+    expect(mia.proximaVisita).toMatchObject({ id: puesta.id, estado: 'programada', dia: '2026-12-29', tecnicoId: null, portada: null })
     expect(mia.mantenimientoVence).toBe('2027-02-12')
     expect(mia.puesta).toBeNull()
     expect(mia.generador === null || mia.generador.potenciaW !== undefined).toBe(true)

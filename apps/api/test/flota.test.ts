@@ -131,6 +131,7 @@ describe('la flota', () => {
   it('el cliente ve solo lo suyo, sin nada de campo ni de otros', async () => {
     const mios = (await e.ok<Api.SistemaResumen[]>('GET', '/sistemas', { token: cliente })).map((s) => s.id)
     expect(mios.length).toBeGreaterThan(0)
+    await e.ok('POST', `/sistemas/${mios[0]}/visitas`, { token: admin, cuerpo: { tipo: 'preventiva', programada: new Date(e.reloj.t + 3 * 86_400_000).toISOString() } })
     const [cotizacion] = await e.ctx.bd.select().from(t.cotizaciones).where(eq(t.cotizaciones.numero, 'COT-DEMO-0001'))
     const { id: _, ...copia } = cotizacion!
     await e.ctx.bd.insert(t.cotizaciones).values({ ...copia, numero: 'COT-DEMO-0901', estado: 'borrador' })

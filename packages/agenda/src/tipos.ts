@@ -90,6 +90,8 @@ export interface Hecho {
   cuando: Instante
   /** Solo en «terminé»: los motivos que quedaron resueltos. Lo que no esté aquí vuelve a estar por agendar. */
   resueltos?: string[]
+  /** Lo que quiso decir quien lo marcó: «Falta el fusible». */
+  nota?: string
 }
 
 export interface Agenda {
@@ -165,8 +167,8 @@ export interface Fila {
   /** Desde cuándo espera, o el día que toca si aún no llega. */
   desde: Instante
   minutos: number
-  /** Si ya se intentó: cuándo y qué pasó. */
-  vuelve: { visita: string; dia: Dia; porque: 'no_se_hizo' | 'nadie' | 'a_medias' | 'cancelada' } | null
+  /** Si ya se intentó: cuándo, qué pasó y, si el técnico lo dijo, por qué. */
+  vuelve: { visita: string; dia: Dia; porque: 'no_se_hizo' | 'nadie' | 'a_medias' | 'cancelada'; nota?: string } | null
 }
 
 /** Lo que cambia, con lo que había. Vale mientras los días y las casas que toca sigan como se vieron; deshacerla es darle la vuelta. */

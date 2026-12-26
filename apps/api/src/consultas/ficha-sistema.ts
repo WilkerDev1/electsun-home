@@ -9,13 +9,15 @@ import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
 import { diaLocal, sumarDias } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
+import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
 import { imagenDe, lecturasDe, tecnicaDe } from './ficha.ts'
 import { consolidar, consolidarDia, origenActual } from './historia.ts'
 import { fichaMonitoreo } from './monitoreo.ts'
+import { proximoMantenimiento } from './motivos.ts'
 import { puestaDe } from './puesta.ts'
-import { calcularSalud, mantenimientoDe } from './salud.ts'
+import { calcularSalud } from './salud.ts'
 import { detalleSistema, type Quien, type Sistema } from './sistemas.ts'
 import { lecturaDe, lecturaPara, perfilDeRegistros } from './vivo.ts'
 import { hallazgoApi, resumenVisita } from './visitas.ts'
@@ -62,8 +64,8 @@ function generadorDe(link: Link | undefined, l: Api.Lectura | null): Api.FichaSi
 
 /** La que está en marcha; si no, la primera por venir; si todas pasaron su hora, la más reciente. */
 async function proximaDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.VisitaResumen | null> {
-  const abiertas = await ctx.bd.select().from(visitas)
-    .where(and(eq(visitas.sistemaId, s.id), inArray(visitas.estado, ['programada', 'en_curso']))).orderBy(asc(visitas.programada))
+  const abiertas = (await conHora(ctx, await ctx.bd.select().from(visitas).where(and(eq(visitas.sistemaId, s.id), inArray(visitas.estado, ['programada', 'en_curso'])))))
+    .sort((a, b) => a.programada.getTime() - b.programada.getTime())
   const v = abiertas.find((x) => x.estado === 'en_curso') ?? abiertas.find((x) => x.programada >= ctx.ahora()) ?? abiertas.at(-1)
   if (!v) return null
   const r = await resumenVisita(ctx, v, rol)
@@ -105,7 +107,7 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
   const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
   const activas = await alertasActivas(ctx, s.id)
   const momento = { s: sistema.situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
-  const { vence } = await mantenimientoDe(ctx, s, ahora)
+  const vence = await proximoMantenimiento(ctx, s.id)
   const inversor = perfil.equipos.find((e) => e.tipo === 'inversor')
 
   return {

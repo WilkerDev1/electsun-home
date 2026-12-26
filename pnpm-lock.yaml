@@ -200,6 +200,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.4
         version: 0.6.4
+      '@electsun/agenda':
+        specifier: workspace:*
+        version: link:../../packages/agenda
       '@electsun/catalogo':
         specifier: workspace:*
         version: link:../../packages/catalog

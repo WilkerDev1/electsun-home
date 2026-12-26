@@ -240,3 +240,70 @@ describe('migración 0011', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0012', () => {
+  it('las visitas que ya había pasan a la agenda: su día, su motivo y lo que ya pasó, sin perder ninguna', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(11))
+    const [cliente, tecnico, otra, casa, sinHistoria, aviso, pedida, deOtra, averia, aceptada] = Array.from({ length: 10 }, (_, n) => id(n + 1))
+    const [cerrada, vieja, porAviso, lejana, enCurso, enviada, suelta, nueva, cancelada, tocada] = Array.from({ length: 10 }, (_, n) => id(n + 101))
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    for (const [u, nombre] of [[tecnico, 'Ana Ficticia'], [otra, 'Zoe Ficticia']]) await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash) values ('${u}', '${nombre}', '${u}@ejemplo.test', 'tecnico', 'x')`)
+    for (const s of [casa, sinHistoria]) {
+      await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${s}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+      await hacer(`insert into asignaciones (tecnico_id, sistema_id) values ('${tecnico}', '${s}')`)
+    }
+    await hacer(`insert into alertas (id, sistema_id, codigo, clase, gravedad, titulo, detalle, desde) values ('${aviso}', '${casa}', 'f.1', 'equipo', 'critica', 't', 'd', now())`)
+    // A las 9:30 de la noche de Santo Domingo ya es el día siguiente en UTC: el día es el de allí.
+    const visita = (v: string, s: string, tipo: string, estado: string, programada: string, extra: Record<string, string> = {}) =>
+      hacer(`insert into visitas (id, sistema_id, tipo, estado, programada, plantilla${Object.keys(extra).map((k) => `, ${k}`).join('')}) values ('${v}', '${s}', '${tipo}', '${estado}', ${programada}, '{}'${Object.values(extra).map((d) => `, ${d}`).join('')})`)
+    const local = (dias: number, hora: string) => `(((now() at time zone 'America/Santo_Domingo')::date + ${dias})::text || ' ${hora}')::timestamp at time zone 'America/Santo_Domingo'`
+    await visita(vieja!, casa!, 'preventiva', 'cerrada', local(-300, '09:00'), { cerrada: local(-300, '11:00'), tecnico_id: `'${otra}'`, proxima: `'2020-01-01'` })
+    await visita(cerrada!, casa!, 'correctiva', 'cerrada', local(-3, '09:00'), { cerrada: local(-2, '09:00'), empezada: local(-3, '09:10'), enviada: local(-3, '11:00'), tecnico_id: `'${otra}'` })
+    await visita(porAviso!, casa!, 'correctiva', 'programada', local(1, '21:30'), { alerta_id: `'${aviso}'`, solicitud_id: `'${pedida}'`, tecnico_id: `'${otra}'` })
+    await visita(lejana!, casa!, 'preventiva', 'programada', local(90, '09:00'), { motivo: `'Mantenimiento periódico'` })
+    await visita(tocada!, casa!, 'preventiva', 'programada', local(95, '09:00'), { llevar: `'[]'` })
+    await visita(enCurso!, casa!, 'preventiva', 'en_curso', local(0, '00:00'), { empezada: `now() - interval '1 minute'` })
+    await visita(enviada!, casa!, 'correctiva', 'pendiente_validacion', local(-1, '09:00'), { hallazgo_id: `'${averia}'` })
+    await visita(suelta!, casa!, 'correctiva', 'programada', local(2, '08:00'), { motivo: `'Mirar un ruido'` })
+    await visita(nueva!, sinHistoria!, 'puesta_en_marcha', 'programada', local(30, '10:15'))
+    await visita(cancelada!, casa!, 'correctiva', 'cancelada', local(-5, '09:00'), { cancelada: 'now()', motivo_cancelada: `'No hacía falta'` })
+    for (const [s, v, estado] of [[pedida, 'null', 'en_proceso'], [deOtra, `'${porAviso}'`, 'en_proceso']]) await hacer(`insert into solicitudes (id, sistema_id, tipo, detalle, creada, visita_id, estado) values ('${s}', '${casa}', 'problema', '', now(), ${v}, '${estado}')`)
+    await hacer(`insert into hallazgos (id, visita_id, tipo, severidad, titulo, descripcion) values ('${averia}', '${vieja}', 'averia', 'media', 't', 'd')`)
+    await hacer(`insert into cotizaciones (id, numero, sistema_id, hallazgo_id, moneda, lineas, subtotal, impuesto, total, motivo, estado, vence) values ('${aceptada}', 'COT-1', '${casa}', '${averia}', 'DOP', '[]', 1, 0, 1, 'm', 'aceptada', '2026-03-01')`)
+    const filas = async (consulta: string) => (await x.bd.execute(sql.raw(consulta))).rows as Record<string, any>[]
+    const antes = await filas('select id, programada, estado, cerrada from visitas order by id')
+
+    await x.migrar(todas)
+
+    // La que puso el sistema para dentro de tres meses queda deshecha: su fecha es la del próximo mantenimiento.
+    expect(await filas('select id, programada, estado, cerrada from visitas order by id')).toEqual(antes.map((f) => (f.id === lejana ? { ...f, estado: 'cancelada' } : f)))
+    const dias = await filas(`select id, (dia - (now() at time zone 'America/Santo_Domingo')::date) as falta, orden, tecnico_id, motivos, confirmada, dicho_desde from visitas`)
+    const v = Object.fromEntries(dias.map((f) => [f.id, f]))
+    const de = (i: string) => [v[i]!.falta, v[i]!.orden, v[i]!.tecnico_id]
+    expect(de(porAviso!)).toEqual([1, 21 * 60 + 30, otra])
+    expect(de(suelta!)).toEqual([2, 480, tecnico])
+    expect(de(nueva!)).toEqual([30, 615, tecnico])
+    expect(de(cerrada!)).toEqual([-3, 540, otra])
+    expect(de(cancelada!)).toEqual([-5, 540, null])
+    expect(de(tocada!)).toEqual([null, 0, tecnico])
+    const [{ proxima, falta }] = await filas(`select proxima::text, (proxima - (now() at time zone 'America/Santo_Domingo')::date) as falta from visitas where id = '${vieja}'`) as [any]
+    expect(falta).toBe(90)
+    expect(Object.fromEntries(dias.map((f) => [f.id, f.motivos]))).toEqual({
+      [vieja!]: [], [cerrada!]: [], [cancelada!]: [], [lejana!]: [],
+      [porAviso!]: [`alerta:${aviso}:critica:0`, `solicitud:${pedida}`, `solicitud:${deOtra}`],
+      [tocada!]: [`mantenimiento:${casa}:${proxima}`], [enCurso!]: [`mantenimiento:${casa}:${proxima}`],
+      [enviada!]: [`cotizacion:${aceptada}`], [suelta!]: [`visita:${suelta}`], [nueva!]: [`visita:${nueva}`],
+    })
+    // Nadie dijo una hora al cliente ni confirmó: no se inventa.
+    expect(dias.every((f) => f.confirmada === null && f.dicho_desde === null)).toBe(true)
+    const hechos = await filas('select visita_id, tecnico_id, que, resueltos, cuando <= now() as pasado from hechos_visita order by visita_id, que')
+    expect(hechos.map((h) => [h.visita_id, h.que, h.tecnico_id, h.resueltos, h.pasado])).toEqual([
+      [cerrada, 'llegue', otra, null, true], [cerrada, 'termine', otra, [], true],
+      [enCurso, 'llegue', tecnico, null, true],
+      [enviada, 'llegue', tecnico, null, true], [enviada, 'termine', tecnico, [`cotizacion:${aceptada}`], true],
+    ])
+    await x.cerrar()
+  })
+})

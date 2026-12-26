@@ -4,6 +4,7 @@ import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/
 import type { Api } from '@electsun/contratos'
 import { accesos, alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, visitas, type GarantiaGuardada } from '../bd/esquema.ts'
 import { alertaApi, cerrarAlerta } from '../alertas.ts'
+import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consultas/agenda.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { cifrar, huella } from '../claves.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -261,11 +262,14 @@ export const sistemasRutas: Manejadores<
   async asignarTecnico({ ctx, u, s, entrada }) {
     const { tecnicoId } = entrada
     if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
-    await ctx.bd.transaction(async (tx) => {
-      await tx.delete(asignaciones).where(eq(asignaciones.sistemaId, s.id))
-      if (tecnicoId) await tx.insert(asignaciones).values({ sistemaId: s.id, tecnicoId })
+    await enAgenda(ctx, async (tx) => {
+      await tx.bd.delete(asignaciones).where(eq(asignaciones.sistemaId, s.id))
+      if (tecnicoId) await tx.bd.insert(asignaciones).values({ sistemaId: s.id, tecnicoId })
       // Lo que no ha empezado pasa con el sistema. Lo empezado lo termina quien lo empezó.
-      await tx.update(visitas).set({ tecnicoId }).where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'programada')))
+      const c = await cargar(tx), puestas = puestasDe(c.agenda)
+      for (const f of c.filas.values()) {
+        if (f.sistemaId === s.id && f.estado === 'programada' && puestas.get(f.id)?.parada.estado !== 'en_curso') await escribirVisita(tx, c, f.id, { ...visitaDe(f), tecnico: tecnicoId })
+      }
     })
     await ctx.vivo.revisar()
     return detalleSistema(ctx, s, u.rol)

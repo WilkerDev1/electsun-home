@@ -7,17 +7,18 @@ import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
-import { alertas, asignaciones, equipos, fotos, hallazgos, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
+import { alertas, asignaciones, cotizaciones, equipos, fotos, hallazgos, hechosVisita, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { diaLocal, inicioDia, sumarMeses } from '../dominio/tiempo.ts'
+import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe } from '../consultas/vivo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
-import { conTramos } from '../dominio/agenda.ts'
-import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, proximoPreventivo, resumenVisita, type Visita } from '../consultas/visitas.ts'
+import { anotarHecho, cargar, conHora, enAgenda, enlazarSolicitudes, escribirVisita, porLosQueIba, puestasDe, SIN_DESHACER, SIN_EMPEZAR, vanA, visitaDe } from '../consultas/agenda.ts'
+import { darPorResueltos, deTipo, mesesDe } from '../consultas/motivos.ts'
+import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto } from '../fotos.ts'
 import { exigirTecnico, filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
@@ -35,7 +36,8 @@ function editable(v: Visita, rol: Api.Rol) {
   if (v.estado === 'pendiente_validacion' && rol !== 'administrador') throw new ErrorHttp(409, 'enviada', 'Ya se envió: espera la validación.')
 }
 
-const enCurso = (v: Visita) => (v.estado === 'programada' ? 'en_curso' : v.estado)
+/** Lo primero que se anota la empieza. */
+const enCurso = (ctx: Ctx, v: Visita) => ({ estado: v.estado === 'programada' ? 'en_curso' as const : v.estado, empezada: v.empezada ?? ctx.ahora() })
 
 /** Una fecha de antes de hoy no se agenda. */
 function exigirDia(ctx: Ctx, s: Sistema, cuando: Date): void {
@@ -117,9 +119,12 @@ async function enlazar(tx: Ctx, v: Visita, alertaId: string | undefined, solicit
   ))
 }
 
-/** Nace sabiendo el porqué: de la alerta, la solicitud o el hallazgo que la originó. Un aviso no tiene dos visitas abiertas. */
+/**
+ * Nace sabiendo el porqué: de la alerta, la solicitud o el hallazgo que la originó. Un aviso no tiene dos visitas abiertas.
+ * Es la puerta de antes: pone una visita donde se le diga. La agenda propone, y pasa por `rutas/agenda.ts`.
+ */
 export async function programarVisita(
-  ctx: Ctx, s: Sistema, e: { tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null; duracionMin?: number },
+  ctx: Ctx, s: Sistema, e: { id?: string; tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null; duracionMin?: number },
 ): Promise<Visita> {
   const ajeno = () => new ErrorHttp(400, 'origen_ajeno', 'Ese origen no es de este sistema.')
   let { motivo, alertaId } = e
@@ -128,11 +133,6 @@ export async function programarVisita(
     if (!x) throw ajeno()
     alertaId ??= x.alertaId ?? undefined
     motivo ||= x.detalle || `Solicitud de ${x.tipo}`
-  }
-  if (alertaId) {
-    const [a] = await ctx.bd.select().from(alertas).where(and(eq(alertas.id, alertaId), eq(alertas.sistemaId, s.id)))
-    if (!a) throw ajeno()
-    motivo ||= a.titulo
   }
   if (e.hallazgoId) {
     const [h] = await ctx.bd.select({ titulo: hallazgos.titulo }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
@@ -147,21 +147,24 @@ export async function programarVisita(
     else if (ahora!.tono === 'urgente' || ahora!.tono === 'aviso') { motivo = ahora!.fraseCampo; alertaId = ahora!.alertaId ?? undefined }
   }
   const tecnicoId = e.tecnicoId !== undefined ? e.tecnicoId : ((await tecnicoDe(ctx, s.id))?.id ?? null)
-  return ctx.bd.transaction(async (tx) => {
-    const enTx = { ...ctx, bd: tx }
-    let v: Visita | undefined
-    if (alertaId) {
-      // La fila del aviso queda tomada: dos a la vez no crean dos visitas.
-      await tx.select({ id: alertas.id }).from(alertas).where(eq(alertas.id, alertaId)).for('update')
-      ;[v] = await tx.select().from(visitas).where(and(eq(visitas.alertaId, alertaId), inArray(visitas.estado, [...VISITA_ABIERTA]))).orderBy(asc(visitas.programada)).limit(1)
-    }
-    v ??= (await tx.insert(visitas).values({
-      sistemaId: s.id, tipo: e.tipo, estado: 'programada', programada: e.programada, tecnicoId,
-      plantilla: PLANTILLA, motivo: motivo ?? null, alertaId: alertaId ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null,
-      duracionMin: e.duracionMin ?? null,
-    }).returning())[0]!
-    await enlazar(enTx, v, alertaId, e.solicitudId)
-    return v
+  return enAgenda(ctx, async (tx) => {
+    const id = e.id ?? randomUUID(), { agenda } = await cargar(tx)
+    const [a] = alertaId ? await tx.bd.select().from(alertas).where(and(eq(alertas.id, alertaId), eq(alertas.sistemaId, s.id))) : []
+    if (alertaId && !a) throw ajeno()
+    const [ya] = a ? await tx.bd.select().from(visitas).where(and(eq(visitas.alertaId, a.id), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1) : []
+    if (ya) { await enlazar(tx, ya, alertaId, e.solicitudId); return ya }
+    const [cotizada] = e.hallazgoId ? await tx.bd.select({ id: cotizaciones.id }).from(cotizaciones).where(and(eq(cotizaciones.hallazgoId, e.hallazgoId), eq(cotizaciones.estado, 'aceptada'))).limit(1) : []
+    const suyos = [
+      a && `alerta:${a.id}:${a.gravedad}:${a.reabierta}`, e.solicitudId && `solicitud:${e.solicitudId}`, e.hallazgoId && (cotizada ? `cotizacion:${cotizada.id}` : `hallazgo:${e.hallazgoId}`),
+      e.tipo === 'preventiva' && agenda.motivos.find((m) => m.tipo === 'mantenimiento' && m.casa === s.id && !m.resuelto)?.id,
+    ].filter((m): m is string => !!m)
+    const [v] = await tx.bd.insert(visitas).values({
+      id, sistemaId: s.id, tipo: e.tipo, estado: 'programada', tecnicoId, dia: diaLocal(e.programada, ZONA), orden: Math.round(horaDelDia(e.programada, ZONA) * 60),
+      motivos: suyos.length ? suyos : [`visita:${id}`], plantilla: PLANTILLA, motivo: motivo || a?.titulo || null,
+      alertaId: a?.id ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null, duracionMin: e.duracionMin ?? null,
+    }).returning()
+    await enlazar(tx, v!, alertaId, e.solicitudId)
+    return v!
   })
 }
 
@@ -186,7 +189,7 @@ function delInversor(h: Hueco, p: Perfil, l: Api.Lectura): number | null {
 }
 
 /** Solo avanza lo que aún no había empezado: quien leyó la visita antes de que se enviara no la devuelve atrás. */
-const empezada = sql<Visita['estado']>`case when ${visitas.estado} = 'programada' then 'en_curso' else ${visitas.estado} end`
+const empezada = (ctx: Ctx, v: Visita) => ({ estado: sql<Visita['estado']>`case when ${visitas.estado} = 'programada' then 'en_curso' else ${visitas.estado} end`, empezada: v.empezada ?? ctx.ahora() })
 
 const guardar = async (ctx: Ctx, id: string, cambios: PgUpdateSetSource<typeof visitas>) =>
   (await ctx.bd.update(visitas).set(cambios).where(eq(visitas.id, id)).returning())[0]!
@@ -238,16 +241,24 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita, instaladoPor: stri
   }
 }
 
+/** Lo de un equipo que ya no está se va con él. Lo que el inversor siga diciendo vuelve solo: el Link lo repite cada minuto. */
+async function cerrarAvisosDe(tx: Ctx, s: Sistema, sustituidos: Set<string>): Promise<void> {
+  const clases = [...sustituidos].map((t) => (t === 'inversor' ? 'equipo' : t)).filter((c) => c === 'equipo' || c === 'bateria' || c === 'comunicacion')
+  if (clases.length) await tx.bd.update(alertas).set({ hasta: tx.ahora() }).where(and(eq(alertas.sistemaId, s.id), isNull(alertas.hasta), inArray(alertas.clase, clases)))
+}
+
 /**
- * La visita resuelve el aviso que la originó, y lo de un equipo que ya no está se va con él.
- * Lo que el inversor siga diciendo vuelve solo: el Link lo repite cada minuto.
+ * Lo que el técnico dijo al terminar o, si no lo marcó, aquello por lo que iba. Queda anotado: es lo que dice a la agenda
+ * que la visita acabó y qué vuelve a estar por agendar.
  */
-async function cerrarAvisos(tx: Ctx, s: Sistema, v: Visita, sustituidos: Set<string>): Promise<void> {
-  const abiertas = await tx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), isNull(alertas.hasta)))
-  const clases = new Set([...sustituidos].map((t) => (t === 'inversor' ? 'equipo' : t)))
-  for (const a of abiertas) {
-    if ((a.id === v.alertaId && a.clase !== 'garantia') || clases.has(a.clase)) await tx.bd.update(alertas).set({ hasta: tx.ahora() }).where(eq(alertas.id, a.id))
-  }
+async function terminar(tx: Ctx, v: Visita, cuando: Date, resueltos?: string[]): Promise<string[]> {
+  const { agenda } = await cargar(tx), [dicho] = agenda.hechos.filter((h) => h.visita === v.id && h.que === 'termine').sort((a, b) => a.cuando - b.cuando)
+  if (dicho && !resueltos) return dicho.resueltos ?? []
+  const enlazadas = await tx.bd.select({ id: solicitudes.id }).from(solicitudes).where(and(eq(solicitudes.visitaId, v.id), eq(solicitudes.estado, 'en_proceso')))
+  const hechos = resueltos ?? porLosQueIba(agenda, v.id, enlazadas.map((x) => x.id))
+  if (dicho) await tx.bd.update(hechosVisita).set({ resueltos: hechos }).where(eq(hechosVisita.id, dicho.id))
+  else if (v.tecnicoId) await anotarHecho(tx, { id: randomUUID(), visitaId: v.id, tecnicoId: v.tecnicoId, que: 'termine', cuando, resueltos: hechos })
+  return hechos
 }
 
 export const visitasRutas: Manejadores<
@@ -255,7 +266,7 @@ export const visitasRutas: Manejadores<
   'anotarHallazgo' | 'agregarCambio' | 'quitarCambio' | 'guardarCambios' | 'enviarVisita' | 'cerrarVisita'
 > = {
   async visitas({ ctx, u, s }) {
-    const todas = await ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)).orderBy(asc(visitas.programada))
+    const todas = (await conHora(ctx, await ctx.bd.select().from(visitas).where(and(eq(visitas.sistemaId, s.id), SIN_DESHACER)))).sort((a, b) => a.programada.getTime() - b.programada.getTime())
     const visibles = u.rol === 'cliente' ? todas.filter((v) => v.estado !== 'cancelada') : todas
     const lista = []
     for (const v of visibles.reverse()) lista.push(await resumenVisita(ctx, v, u.rol))
@@ -279,17 +290,15 @@ export const visitasRutas: Manejadores<
     return detalleVisita(ctx, v, u.rol)
   },
   async pendientes({ ctx, u }) {
-    const suyos = await sistemasDe(ctx, u)
-    const mios = suyos.map((s) => s.id)
+    const mios = (await sistemasDe(ctx, u)).map((s) => s.id)
     if (!mios.length) return []
     const estados = u.rol === 'administrador' ? VISITA_ABIERTA : (['programada', 'en_curso'] as const)
-    const filas = await ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, mios), inArray(visitas.estado, [...estados]))).orderBy(asc(visitas.programada))
+    const filas = (await conHora(ctx, await ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, mios), inArray(visitas.estado, [...estados]))))).sort((a, b) => a.programada.getTime() - b.programada.getTime())
     // Las que no tienen técnico, solo las de sus sistemas asignados.
     const asignados = new Set((await ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, u.id))).map((a) => a.id))
     const lista = []
-    for (const v of filas) if (u.rol === 'administrador' || v.tecnicoId === u.id || (!v.tecnicoId && asignados.has(v.sistemaId))) lista.push(await resumenVisita(ctx, v, u.rol))
-    const lugares = new Map(suyos.map((s) => [s.id, s]))
-    return conTramos(lista, (id) => lugares.get(id))
+    for (const v of filas) if (u.rol === 'administrador' || vanA(v).includes(u.id) || (!v.tecnicoId && asignados.has(v.sistemaId))) lista.push(await resumenVisita(ctx, v, u.rol))
+    return lista
   },
   async moverVisita({ ctx, u, s, id, entrada }) {
     const v = await cargarVisita(ctx, id)
@@ -304,25 +313,33 @@ export const visitasRutas: Manejadores<
     }
     const programada = entrada.programada === undefined ? undefined : new Date(entrada.programada)
     if (programada) exigirDia(ctx, s, programada)
-    // Vuelve a estar por empezar: lo que rellenó el monitoreo aquel día no vale para otro.
-    const [nueva] = await ctx.bd.update(visitas)
-      .set({ programada, tecnicoId, estado: 'programada', lectura: null, lecturasAnteriores: [], delInversor: null, respuestas: {}, sistemaInicial: null })
-      .where(and(eq(visitas.id, id), or(eq(visitas.estado, 'programada'), and(eq(visitas.estado, 'en_curso'), eq(visitas.trabajada, false))))).returning()
-    if (!nueva) throw sinTrabajo()
+    const nueva = await enAgenda(ctx, async (tx) => {
+      const [x] = await tx.bd.select().from(visitas).where(eq(visitas.id, id))
+      if (x!.estado !== 'programada' && !(x!.estado === 'en_curso' && !x!.trabajada)) throw sinTrabajo()
+      // Vuelve a estar por empezar: lo que rellenó el monitoreo aquel día, y el «llegué» de entonces, no valen para otro.
+      if (x!.estado === 'en_curso') await tx.bd.delete(hechosVisita).where(and(eq(hechosVisita.visitaId, id), inArray(hechosVisita.que, ['salgo', 'llegue'])))
+      const c = await cargar(tx)
+      // El técnico marcó que está allí, aunque aún no haya anotado nada.
+      if (puestasDe(c.agenda).get(id)?.parada.estado === 'en_curso') throw sinTrabajo()
+      const antes = visitaDe(x!), dia = programada ? diaLocal(programada, ZONA) : antes.dia, mismo = dia === antes.dia
+      await escribirVisita(tx, c, id, {
+        ...antes, dia, tecnico: tecnicoId === undefined ? antes.tecnico : tecnicoId, orden: programada ? Math.round(horaDelDia(programada, ZONA) * 60) : antes.orden,
+        dicho: mismo ? antes.dicho : null, confirmada: mismo ? antes.confirmada : null,
+      })
+      return (await tx.bd.update(visitas).set(SIN_EMPEZAR).where(eq(visitas.id, id)).returning())[0]!
+    })
     await ctx.vivo.revisar()
     return resumenVisita(ctx, nueva, u.rol)
   },
   async cancelarVisita({ ctx, u, id, entrada }) {
     const v = await cargarVisita(ctx, id)
     editable(v, u.rol)
-    const nueva = await ctx.bd.transaction(async (tx) => {
-      const [x] = await tx.update(visitas).set({ estado: 'cancelada', cancelada: ctx.ahora(), motivoCancelada: entrada.motivo })
+    const nueva = await enAgenda(ctx, async (tx) => {
+      const [x] = await tx.bd.update(visitas).set({ estado: 'cancelada', cancelada: ctx.ahora(), motivoCancelada: entrada.motivo })
         .where(and(eq(visitas.id, id), eq(visitas.estado, v.estado))).returning()
       if (!x) throw new ErrorHttp(409, 'bloqueada', 'La visita cambió mientras se cancelaba.')
       // Lo que la pidió vuelve a estar por atender. El aviso se queda sin visita.
-      await tx.update(solicitudes).set({ estado: 'enviada', visitaId: null }).where(and(
-        or(eq(solicitudes.visitaId, id), x.solicitudId ? eq(solicitudes.id, x.solicitudId) : undefined), eq(solicitudes.estado, 'en_proceso'),
-      ))
+      await enlazarSolicitudes(tx, id, [])
       return x
     })
     await ctx.vivo.revisar()
@@ -348,11 +365,18 @@ export const visitasRutas: Manejadores<
         }
       }
     }
-    const nueva = await guardar(ctx, id, { estado: empezada, empezada: v.empezada ?? ctx.ahora(), tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
+    const nueva = await enAgenda(ctx, async (tx) => {
+      const x = await guardar(tx, id, { ...empezada(ctx, v), tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
+      // Retomarla no es volver a llegar. Si la agenda ya la tiene en marcha, no hay nada que añadir.
+      const { agenda } = await cargar(tx), p = puestasDe(agenda).get(id)
+      if (p?.parada.estado !== 'en_curso' && !agenda.hechos.some((h) => h.visita === id && h.que === 'termine')) await anotarHecho(tx, { id: randomUUID(), visitaId: id, tecnicoId: u.rol === 'tecnico' ? u.id : x.tecnicoId!, que: 'llegue', cuando: ctx.ahora() })
+      return x
+    })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async prepararVisita({ ctx, u, id, entrada }) {
-    const nueva = await ctx.bd.transaction(async (tx) => {
+    // Cuánto tardará cuenta en la agenda.
+    const nueva = await enAgenda(ctx, async ({ bd: tx }) => {
       // La fila queda tomada: las marcas de un teléfono que vuelve a tener señal llegan seguidas.
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
       if (v!.estado === 'cerrada' || v!.estado === 'cancelada') throw new ErrorHttp(409, 'bloqueada', 'La visita ya está cerrada y no admite cambios.')
@@ -430,7 +454,7 @@ export const visitasRutas: Manejadores<
       const saludCalculada = v!.estado === 'pendiente_validacion' ? calculoDe(c.perfil, respuestas) : v!.saludCalculada
       const trabajada = v!.trabajada || Object.keys(entrada.respuestas).length > 0
       const puestas = v!.delInversor?.filter((k) => !(k in entrada.respuestas)) ?? null
-      return (await tx.update(visitas).set({ respuestas, saludCalculada, trabajada, delInversor: puestas, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
+      return (await tx.update(visitas).set({ respuestas, saludCalculada, trabajada, delInversor: puestas, ...enCurso(ctx, v!) }).where(eq(visitas.id, id)).returning())[0]!
     })
     return detalleVisita(ctx, nueva, u.rol)
   },
@@ -475,7 +499,7 @@ export const visitasRutas: Manejadores<
       await rm(join(ctx.config.datos, 'fotos', guardada.archivo), { force: true })
       return fotoApi((await repetida())!)
     }
-    await guardar(ctx, id, { estado: empezada, trabajada: true })
+    await guardar(ctx, id, { ...empezada(ctx, v), trabajada: true })
     return fotoApi(f)
   },
   async borrarFoto({ ctx, id }) {
@@ -515,7 +539,7 @@ export const visitasRutas: Manejadores<
       const salen = new Map<string, number>()
       for (const c of v!.cambios) if (c.equipoId) salen.set(c.equipoId, (salen.get(c.equipoId) ?? 0) + c.cantidad)
       const cambios = [...v!.cambios, { ...describir(cambio, hay, salen), id: clienteId ?? randomUUID() }]
-      return (await tx.update(visitas).set({ cambios, trabajada: true, estado: enCurso(v!) }).where(eq(visitas.id, id)).returning())[0]!
+      return (await tx.update(visitas).set({ cambios, trabajada: true, ...enCurso(ctx, v!) }).where(eq(visitas.id, id)).returning())[0]!
     })
     return detalleVisita(ctx, nueva, u.rol)
   },
@@ -543,7 +567,7 @@ export const visitasRutas: Manejadores<
       const i = libres.findIndex(igual(nuevo))
       return { ...nuevo, id: (i < 0 ? undefined : libres.splice(i, 1)[0]!.id) ?? randomUUID() }
     })
-    const nueva = await guardar(ctx, id, { cambios, estado: empezada, trabajada: v.trabajada || cambios.length > 0 })
+    const nueva = await guardar(ctx, id, { cambios, ...empezada(ctx, v), trabajada: v.trabajada || cambios.length > 0 })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async enviarVisita({ ctx, u, s, id }) {
@@ -554,7 +578,11 @@ export const visitasRutas: Manejadores<
     const faltan = faltantes(v.plantilla, c.exigido, v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo)).filter((f) => c.sigue(f.campo))
     if (faltan.length) throw new ErrorHttp(422, 'visita_incompleta', `Falta: ${faltan.map((f) => f.texto).join('; ')}`, faltan)
     await ponerBorradores(ctx, v, c, v.respuestas)
-    const nueva = await guardar(ctx, id, { estado: 'pendiente_validacion', enviada: ctx.ahora(), trabajada: true, saludCalculada: calculoDe(c.perfil, v.respuestas) })
+    const nueva = await enAgenda(ctx, async (tx) => {
+      const x = await guardar(tx, id, { estado: 'pendiente_validacion', enviada: ctx.ahora(), trabajada: true, tecnicoId: v.tecnicoId ?? u.id, saludCalculada: calculoDe(c.perfil, v.respuestas) })
+      await terminar(tx, x, x.enviada!)
+      return x
+    })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async cerrarVisita({ ctx, u, s, id, entrada }) {
@@ -565,21 +593,21 @@ export const visitasRutas: Manejadores<
     if (entrada.salud !== propuestaDe(c.perfil, v).salud && !entrada.motivo?.trim()) {
       throw new ErrorHttp(422, 'falta_motivo', 'Si cambias la salud calculada, explica por qué.')
     }
-    const meses = parseInt(String(v.respuestas.proxima_visita ?? ''), 10) || 6
     const cerrada = ctx.ahora()
-    const dia = (d: Date) => diaLocal(d, s.zonaHoraria)
 
-    // Cierre, origen resuelto, próxima visita y salud: o todo o nada.
-    const nueva = await ctx.bd.transaction(async (tx) => {
-      const enTx = { ...ctx, bd: tx }
+    // Cierre, orígenes resueltos y salud: o todo o nada.
+    const nueva = await enAgenda(ctx, async (enTx) => {
+      const tx = enTx.bd
+      const resueltos = await terminar(enTx, v, v.enviada ?? cerrada, entrada.resueltos)
       const [x] = await tx.update(visitas)
         .set({ estado: 'cerrada', cerrada, resumen: entrada.resumen, salud: entrada.salud, motivoAjuste: entrada.motivo })
         .where(and(eq(visitas.id, id), eq(visitas.estado, 'pendiente_validacion'))).returning()
       if (!x) throw new ErrorHttp(409, 'no_enviada', 'La visita ya se cerró.')
       // Las visitas enviadas antes de que la recomendación fuera un hallazgo. Lo que el administrador ya revisó no se toca.
       await ponerBorradores(enTx, x, c, x.respuestas, true)
-      await tx.update(solicitudes).set({ estado: 'cerrada' }).where(or(eq(solicitudes.visitaId, id), v.solicitudId ? eq(solicitudes.id, v.solicitudId) : undefined))
-      if (v.hallazgoId) await tx.update(hallazgos).set({ estado: 'resuelto' }).where(eq(hallazgos.id, v.hallazgoId))
+      await darPorResueltos(enTx, id, resueltos)
+      // Lo que no se resolvió deja de estar en marcha: vuelve a esperar.
+      await enlazarSolicitudes(enTx, id, [])
       const sustituidos = new Set<string>()
       for (const cambio of x.cambios) {
         const [sale] = cambio.equipoId ? await tx.select({ tipo: equipos.tipo }).from(equipos).where(eq(equipos.id, cambio.equipoId)) : []
@@ -591,22 +619,14 @@ export const visitasRutas: Manejadores<
       if (x.tipo === 'puesta_en_marcha' && hizo) {
         await tx.update(equipos).set({ instaladoPor: hizo.nombre }).where(and(eq(equipos.sistemaId, s.id), isNull(equipos.instaladoPor), isNull(equipos.retirado)))
       }
-      await cerrarAvisos(enTx, s, x, sustituidos)
+      await cerrarAvisosDe(enTx, s, sustituidos)
       // Lo averiado se arregló cambiándolo.
       if (sustituidos.size) await tx.update(sistemas).set({ averia: null }).where(eq(sistemas.id, s.id))
-      // Una sola próxima visita, la de la agenda. Una reparación no propone otra.
-      const pendiente = await proximoPreventivo(enTx, s.id, id)
-      let proxima = pendiente ? dia(pendiente.programada) : null
-      if (v.tipo !== 'correctiva' && (!pendiente || (v.tipo === 'preventiva' && pendiente.estado === 'programada'))) {
-        proxima = sumarMeses(dia(cerrada), meses)
-        const programada = new Date(inicioDia(proxima, s.zonaHoraria).getTime() + 9 * 3_600_000)
-        if (pendiente) await tx.update(visitas).set({ programada }).where(eq(visitas.id, pendiente.id))
-        else {
-          const tecnicoId = (await tecnicoDe(enTx, s.id))?.id ?? v.tecnicoId
-          await tx.insert(visitas).values({ sistemaId: s.id, tipo: 'preventiva', estado: 'programada', programada, tecnicoId, plantilla: PLANTILLA, motivo: 'Mantenimiento periódico' })
-        }
-      }
-      const [anotada] = await tx.update(visitas).set({ proxima }).where(eq(visitas.id, id)).returning()
+      // El calendario se cuenta desde el último mantenimiento hecho. Una visita sin él ni lo mueve ni propone otra.
+      const iba = deTipo(v.motivos, 'mantenimiento').length > 0
+      const hecho = deTipo(resueltos, 'mantenimiento').length > 0 || (!iba && v.tipo !== 'correctiva' && (resueltos.length > 0 || !v.motivos.length))
+      const tipo = v.tipo === 'puesta_en_marcha' ? v.tipo : hecho ? 'preventiva' : 'correctiva'
+      const [anotada] = await tx.update(visitas).set({ tipo, proxima: hecho ? sumarMeses(diaLocal(cerrada, s.zonaHoraria), mesesDe(v.respuestas.proxima_visita)) : null }).where(eq(visitas.id, id)).returning()
       const [como] = await tx.select().from(sistemas).where(eq(sistemas.id, s.id))
       await calcularSalud(enTx, como!)
       return anotada!

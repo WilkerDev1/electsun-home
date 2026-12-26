@@ -2,6 +2,7 @@ import { z } from 'zod'
 import * as n from './analisis.ts'
 import * as l from './listas.ts'
 import * as f from './ficha.ts'
+import * as g from './agenda.ts'
 import * as a from './api.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
@@ -77,7 +78,9 @@ export const RUTAS = {
   agregarCambio: { metodo: 'POST', ruta: '/visitas/:id/cambios', resumen: 'Anotar un equipo agregado, reemplazado o retirado. Se aplica al cerrar', roles: campo, params: ID, entrada: a.EntradaCambio, salida: a.Visita },
   quitarCambio: { metodo: 'DELETE', ruta: '/cambios/:id', resumen: 'Quitar un cambio de equipo, sin tocar los demás', roles: campo, params: ID, salida: a.Visita },
   guardarCambios: { metodo: 'PUT', ruta: '/visitas/:id/cambios', resumen: 'La lista entera de cambios de equipos. Pisa la de otro: mejor anotar y quitar de uno en uno', roles: campo, params: ID, entrada: z.array(a.EntradaCambioEquipo), salida: a.Visita },
-  cerrarVisita: { metodo: 'POST', ruta: '/visitas/:id/cerrar', resumen: 'Validar y publicar al cliente', roles: admin, params: ID, entrada: z.strictObject({ resumen: z.string().min(1), salud: z.number().min(0).max(100).nullable(), motivo: z.string().nullable() }), salida: a.Visita },
+  cerrarVisita: { metodo: 'POST', ruta: '/visitas/:id/cerrar', resumen: 'Validar y publicar al cliente', roles: admin, params: ID, entrada: z.strictObject({ resumen: z.string().min(1), salud: z.number().min(0).max(100).nullable(), motivo: z.string().nullable(),
+    /** Los motivos que quedaron resueltos, si no son los que dijo el técnico: los demás vuelven a estar por agendar. */
+    resueltos: z.array(z.string()).max(50).optional() }), salida: a.Visita },
 
   cotizaciones: { metodo: 'GET', ruta: '/sistemas/:id/cotizaciones', resumen: 'Cotizaciones de reparación', roles: precios, params: ID, salida: z.array(a.Cotizacion) },
   facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
@@ -130,6 +133,25 @@ export const RUTAS = {
   identificarMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/identificar', resumen: 'El Link vuelve a reconocer el inversor. Solo lee', roles: campo, params: ID, salida: n.AjusteMonitoreo },
   buscar: { metodo: 'GET', ruta: '/buscar', resumen: 'Buscador global: sistemas, clientes, equipos y visitas que esa cuenta ve', roles: todos, consulta: l.ConsultaBusqueda, salida: l.Busqueda },
 
+  semana: { metodo: 'GET', ruta: '/agenda', resumen: 'La agenda del equipo: siete días, lo que está por agendar y lo que pide una decisión', roles: admin, consulta: g.ConsultaSemana, salida: g.SemanaDeAgenda },
+  propuestas: { metodo: 'POST', ruta: '/agenda/propuestas', resumen: 'Hasta tres sitios donde cabe una casa, con su razón. No guarda nada', roles: admin, entrada: g.EntradaPropuestas, salida: z.array(g.Opcion) },
+  remedios: { metodo: 'POST', ruta: '/agenda/remedios', resumen: 'Qué se puede hacer cuando el día se tuerce. No guarda nada', roles: admin, entrada: g.Problema, salida: z.array(g.Opcion) },
+  ponerVisita: { metodo: 'POST', ruta: '/agenda/poner', resumen: 'Arrastrar: dónde caería y qué trae. No guarda nada', roles: admin, entrada: g.EntradaPoner, salida: g.Puesta },
+  descartarMotivos: { metodo: 'POST', ruta: '/agenda/descartar', resumen: 'Ya no hace falta ir por esto: qué trae. No guarda nada', roles: admin, entrada: g.EntradaDescartar, salida: g.Opcion },
+  decidir: { metodo: 'POST', ruta: '/agenda/decisiones', resumen: 'Aceptar una opción o deshacerla. 409 si alguien lo tocó antes, ya empezó o ese día ya no puede ser', roles: admin, entrada: g.Decision, salida: g.Decidida },
+  detallarVisita: { metodo: 'PUT', ruta: '/agenda/visitas/:visita', resumen: 'Lo que se le dijo al cliente, si confirmó, cuánto tardará y quién más va', roles: admin, entrada: g.EntradaDetalleVisita, salida: g.Decidida },
+  ajustarTecnico: { metodo: 'PUT', ruta: '/agenda/tecnicos/:tecnico', resumen: 'De dónde sale un técnico y qué horas trabaja', roles: admin, entrada: g.EntradaTecnicoAgenda, salida: g.TecnicoDeAgenda },
+  textoTecnico: { metodo: 'GET', ruta: '/agenda/textos/tecnico', resumen: 'El día de un técnico, redactado para WhatsApp', roles: admin, consulta: g.ConsultaTextoTecnico, salida: g.TextoWhatsapp },
+  textoCliente: { metodo: 'GET', ruta: '/agenda/textos/cliente', resumen: 'Lo que se le dice al cliente de su visita, redactado para WhatsApp', roles: admin, consulta: g.ConsultaTextoCliente, salida: g.TextoWhatsapp },
+  miAgenda: { metodo: 'GET', ruta: '/agenda/mia', resumen: 'Mi día y los siguientes, con lo que hace falta para rehacerlos sin señal', roles: ['tecnico'], salida: g.MiAgenda },
+  marcar: { metodo: 'POST', ruta: '/agenda/hechos', resumen: 'Salgo, llegué, no había nadie o terminé. Repetido o atrasado, se acepta igual', roles: campo, entrada: g.EntradaHecho, salida: nada },
+  desmarcar: { metodo: 'DELETE', ruta: '/agenda/hechos/:hecho', resumen: 'Quitar un toque equivocado', roles: campo, salida: nada },
+  noPuedo: { metodo: 'POST', ruta: '/agenda/no-puedo', resumen: 'Hoy no puedo seguir, o no podré esos días: lo mío vuelve a estar por agendar', roles: ['tecnico'], entrada: g.EntradaNoPuedo, salida: nada },
+  proximaVisita: { metodo: 'GET', ruta: '/sistemas/:id/visita', resumen: 'Mi próxima visita: día, quién va y, cuando sale hacia acá, a qué hora llega', roles: ['cliente'], params: ID, salida: g.ProximaDelCliente },
+  confirmarVisita: { metodo: 'POST', ruta: '/visitas/:id/confirmar', resumen: 'Me viene bien ese día. 409 si ya no es el que veía', roles: ['cliente'], params: ID, entrada: g.DiaDicho, salida: g.ProximaDelCliente },
+  otrosDias: { metodo: 'GET', ruta: '/visitas/:id/otros-dias', resumen: 'Los días que de verdad caben, por la mañana o por la tarde', roles: ['cliente'], params: ID, salida: z.array(g.DiaDicho) },
+  pedirOtroDia: { metodo: 'POST', ruta: '/visitas/:id/otro-dia', resumen: 'Pasarla a uno de esos días. Queda confirmada', roles: ['cliente'], params: ID, entrada: g.EntradaOtroDia, salida: g.ProximaDelCliente },
+
   emulador: { metodo: 'GET', ruta: '/sistemas/:id/emulador', resumen: 'Estado de la planta emulada. 404 si no es emulada', roles: campo, params: ID, salida: a.EstadoEmulador },
   ajustarEmulador: { metodo: 'POST', ruta: '/sistemas/:id/emulador', resumen: 'Provocar apagón, nubes o fallas en la planta emulada', roles: campo, params: ID, entrada: a.EntradaEmulador, salida: a.EstadoEmulador },
 } as const satisfies Record<string, Ruta>
@@ -146,6 +168,8 @@ export const POR_ADOPTAR = [
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
+  'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
+  'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

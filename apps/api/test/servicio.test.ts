@@ -46,13 +46,13 @@ describe('I11: una cotización vencida se puede rehacer', () => {
     expect(nueva.cuerpo).toMatchObject({ estado: 'enviada', subtotal: 7000 })
     expect(nueva.cuerpo.numero).not.toBe(vieja.numero)
   })
-  it('aceptar una cotización deja programada la visita de reparación', async () => {
+  it('aceptar una cotización pide la visita de reparación, y el día lo pone la oficina', async () => {
     const c = (await e.ok<Api.Cotizacion[]>('GET', `/sistemas/${hibrida}/cotizaciones`, { token: cliente })).find((x) => x.estado === 'enviada')!
-    await e.ok('POST', `/cotizaciones/${c.id}/respuesta`, { token: cliente, cuerpo: { acepta: true } })
+    expect(await e.ok<Api.Cotizacion>('POST', `/cotizaciones/${c.id}/respuesta`, { token: cliente, cuerpo: { acepta: true } })).toMatchObject({ estado: 'aceptada', visita: null })
     const visitas = await e.ok<Api.VisitaResumen[]>('GET', `/sistemas/${hibrida}/visitas`, { token: admin })
-    const reparacion = visitas.filter((v) => v.hallazgoId === c.hallazgoId && v.estado === 'programada')
-    expect(reparacion).toMatchObject([{ tipo: 'correctiva', motivo: c.motivo }])
-    expect(reparacion[0]!.programada > new Date(e.reloj.t).toISOString()).toBe(true)
+    expect(visitas.filter((v) => v.hallazgoId === c.hallazgoId)).toEqual([])
+    const { porAgendar } = await e.ok<Api.SemanaDeAgenda>('GET', '/agenda', { token: admin })
+    expect(porAgendar.find((f) => f.casa === hibrida)!.motivos).toContainEqual(expect.objectContaining({ id: `cotizacion:${c.id}`, tipo: 'cotizacion', texto: c.motivo }))
   })
 })
 

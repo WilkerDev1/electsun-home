@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
@@ -15,10 +15,10 @@ export type Quien = { id: string; rol: Api.Rol; clienteId: string | null; nombre
 /** Por hacer, en marcha o esperando validación. */
 export const VISITA_ABIERTA = ['programada', 'en_curso', 'pendiente_validacion'] as const
 
-/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque. */
+/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque, la lleve o acompañe. */
 const deTecnico = (ctx: Ctx, tecnicoId: string) => or(
   inArray(sistemas.id, ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, tecnicoId))),
-  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(eq(visitas.tecnicoId, tecnicoId), inArray(visitas.estado, [...VISITA_ABIERTA])))),
+  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(or(eq(visitas.tecnicoId, tecnicoId), sql`${visitas.acompanan} @> ${JSON.stringify([tecnicoId])}::jsonb`), inArray(visitas.estado, [...VISITA_ABIERTA])))),
 )
 
 /** Quién atiende el sistema. */

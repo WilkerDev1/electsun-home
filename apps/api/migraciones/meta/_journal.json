@@ -78,6 +78,13 @@
       "when": 1798309592240,
       "tag": "0011_cuotas_y_cobros",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798312800000,
+      "tag": "0012_agenda",
+      "breakpoints": true
     }
   ]
 }

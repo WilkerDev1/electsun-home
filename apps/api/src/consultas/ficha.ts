@@ -1,6 +1,7 @@
 /** La ficha de un equipo: sus lecturas de ahora junto a lo que aguanta, su imagen y lo que le ha pasado. */
 import { readFileSync } from 'node:fs'
 import { and, desc, eq } from 'drizzle-orm'
+import { conHora } from './agenda.ts'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { equipos, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
 import { REGLAS } from '../alertas.ts'
@@ -109,7 +110,7 @@ export function imagenDe(e: Equipo): string | null {
 
 async function historialDe(ctx: Ctx, s: Sistema, e: Equipo, rol: Api.Rol): Promise<Api.EquipoDetalle['historial']> {
   const dia = (t: Date) => diaLocal(t, s.zonaHoraria)
-  const suyas = await ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id))
+  const suyas = await conHora(ctx, await ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)))
   // El cliente solo sabe de lo que ya se cerró y se le publicó.
   const vistas = suyas.filter((v) => (rol === 'cliente' ? v.estado === 'cerrada' : v.estado !== 'cancelada'))
   const filas: Api.EquipoDetalle['historial'] = e.instalado ? [{ fecha: e.instalado, tipo: 'instalacion', titulo: 'Instalado', visitaId: null }] : []

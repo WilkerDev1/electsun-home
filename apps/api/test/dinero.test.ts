@@ -2,6 +2,7 @@
  * El técnico no recibe importes. Se recorren TODAS las rutas que puede llamar, con datos de verdad: una ruta nueva sin
  * su paso aquí hace fallar la prueba, y una clave de dinero en cualquier respuesta también.
  */
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
@@ -42,7 +43,7 @@ describe('el técnico no recibe importes', () => {
     const vistas: [NombreApi, unknown][] = []
     async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
-      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(':id', id) + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id) + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
       return cuerpo
     }
@@ -137,6 +138,13 @@ describe('el técnico no recibe importes', () => {
     await pide('ajustarEmulador', casa, { cuerpo: { nubes: 0.5 } })
     await pide('desvincular', otra)
     await l.cerrar()
+    // Su agenda, con la visita de hoy por delante y lo que marca en la calle.
+    const suya = await pide<Api.VisitaResumen>('crearVisita', casa, { cuerpo: { tipo: 'correctiva', programada: '2026-12-27T14:00:00Z', motivo: 'Prueba' } })
+    const hecho = randomUUID()
+    await pide('marcar', '', { cuerpo: { id: hecho, visita: suya.id, que: 'salgo', cuando: e.ctx.ahora().toISOString() } })
+    expect((await pide<Api.MiAgenda>('miAgenda')).visitas.map((x) => x.id)).toContain(suya.id)
+    await pide('desmarcar', hecho)
+    await pide('noPuedo', '', { cuerpo: { id: randomUUID(), desde: '2026-12-27', hasta: '2026-12-27' } })
     // La ficha entera, con las cotizaciones que trae, el historial, las fotos y los strings.
     await pide('editarCircuito', casa, { cuerpo: { tramos: [{ tramo: 'calle', calibre: '6 AWG' }] } })
     const ficha = await pide<Api.FichaSistema>('fichaSistema', casa)

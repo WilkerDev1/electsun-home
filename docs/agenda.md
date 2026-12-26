@@ -83,9 +83,10 @@ Cada caso tiene un remedio que enseña la consecuencia completa antes de aceptar
 |---|---|---|
 | Se alargó una visita | nadie, se nota sola | Nada, si todos llegan dentro de lo que se les dijo. Si no, con la que se sale: cambiar el orden, que vaya otro técnico, avisar al cliente de la hora nueva, o dejarla para otro día |
 | Entra una urgencia | la oficina, o una alerta grave | Quién llega antes y a quién se corre. A quien ya confirmó no se le mueve: se dice que llegaría tarde. Se va por todo lo de la casa si no le cuesta a nadie; si no, solo por lo grave |
-| Un técnico no viene | la oficina o él | Repartir su día entero, o dejarlo por agendar |
+| Un técnico no viene, o no puede seguir | la oficina o él | Repartir su día entero, o dejarlo por agendar. Si lo dice él, vuelve a por agendar y la oficina lo reparte |
 | No había nadie en la casa | el técnico | Otro día, con la visita y lo anotado intactos |
-| Falta una pieza, no se terminó | el técnico, al marcar qué quedó sin resolver | Una segunda visita que sigue donde quedó la primera |
+| Falta una pieza, no se terminó | el técnico, al marcar qué quedó sin resolver y por qué | Una segunda visita que sigue donde quedó la primera |
+| Va a tardar más | el técnico | Lo dice, las demás se corren solas, y si una se sale de lo que se le dijo, la oficina lo ve |
 | Olvidó marcar que terminaba | nadie, se nota solo | La agenda cuenta que se fue al salir hacia la siguiente, y se le pregunta cómo quedó |
 | El cliente pide otro día | el cliente | Elige entre los días que de verdad caben, por la mañana o por la tarde |
 | El cliente cancela | el cliente o la oficina | El hueco queda libre y se ofrece lo que cabe cerca |

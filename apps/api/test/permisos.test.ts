@@ -16,6 +16,8 @@ const TRAMOS = {
 } as const
 type Cosa = (typeof TRAMOS)[keyof typeof TRAMOS]
 const ids = { propio: {} as Record<Cosa, string>, ajeno: {} as Record<Cosa, string> }
+/** Los demás identificadores que van en una ruta. */
+const otros: Record<string, string> = { ':visita': idDemo('a:preventiva'), ':tecnico': idDemo('tecnico'), ':hecho': idDemo('hecho') }
 const acceder = async (correo: string) => (await e.ok('POST', '/sesion', { cuerpo: { correo, clave: CLAVE } })).token as string
 
 beforeAll(async () => {
@@ -41,6 +43,7 @@ beforeAll(async () => {
       foto: (await e.ctx.bd.select({ id: t.fotos.id }).from(t.fotos).where(eq(t.fotos.visitaId, idDemo(`${letra}:preventiva`))))[0]!.id,
     }
   }
+  await marcado()
   // Un técnico sin ningún sistema asignado.
   await e.ctx.bd.insert(t.usuarios).values({ nombre: 'Sin Asignar', correo: 'otro@demo.electsun.test', rol: 'tecnico', claveHash: await cifrar(CLAVE) })
   for (const rol of Api.Rol.options) tokens[rol] = await e.entrar(rol)
@@ -48,9 +51,11 @@ beforeAll(async () => {
 })
 afterAll(() => e.cerrar())
 
+/** Lo que marcó el técnico de la demo. Las pruebas de cada ruta lo desmarcan. */
+const marcado = () => e.ctx.bd.insert(t.hechosVisita).values({ id: otros[':hecho']!, visitaId: idDemo('a:preventiva'), tecnicoId: otros[':tecnico']!, que: 'salgo', cuando: e.ctx.ahora(), recibido: e.ctx.ahora() }).onConflictDoNothing()
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
   const tipo = TRAMOS[ruta.split('/')[1] as keyof typeof TRAMOS]
-  return ruta.replace(':id', ids[quien][tipo]) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
+  return ruta.replace(':id', ids[quien][tipo]).replace(/:(visita|tecnico|hecho)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
 const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')
@@ -74,9 +79,10 @@ describe('permisos', () => {
     expect(propio).toBeLessThan(600)
   })
 
-  const deUnSistema = privadas.filter(([, r]) => r.ruta.includes(':id'))
+  const deUnSistema = privadas.filter(([, r]) => /:(id|hecho)/.test(r.ruta))
   it.each(deUnSistema)('%s: lo ajeno no existe', async (_n, r) => {
     const roles = r.roles as readonly string[]
+    await marcado()
     if (roles.includes('cliente')) expect(await llamar(r, 'ajeno', tokens.cliente)).toBe(404)
     if (roles.includes('tecnico')) expect(await llamar(r, 'propio', tokens.sinAsignar)).toBe(404)
   })
@@ -108,6 +114,7 @@ describe('permisos', () => {
     expect(alertas.every((a: any) => a.tecnico === null)).toBe(true)
     expect((await e.ok('GET', `/sistemas/${ids.propio.sistema}/alertas`, { token: tokens.tecnico })).some((a: any) => a.tecnico)).toBe(true)
 
+    await e.ok('POST', `/sistemas/${ids.propio.sistema}/visitas`, { token: tokens.tecnico, cuerpo: { tipo: 'correctiva', programada: '2026-12-29T13:00:00Z', motivo: 'Prueba' } })
     const visitas = await e.ok('GET', `/sistemas/${ids.propio.sistema}/visitas`, { token: tokens.cliente })
     expect(visitas.filter((v: any) => v.estado !== 'cerrada')).toHaveLength(1)
     const programada = visitas.find((v: any) => v.estado === 'programada')

@@ -1,17 +1,17 @@
-import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
-import { alertas, cotizaciones, equipos, facturas, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
+import { alertas, cotizaciones, descartes, equipos, facturas, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { aLas, diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
+import { aLas, diaLocal, fechaCorta, sumarDias } from '../dominio/tiempo.ts'
+import { conHora } from '../consultas/agenda.ts'
 import { estadoGarantia, perfilDe, type Perfil } from '../consultas/equipos.ts'
-import { tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
+import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
 import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
-import { programarVisita } from './visitas.ts'
 import type { Manejadores } from './tipos.ts'
 
 const SERVICIOS: Record<Api.Solicitud['tipo'], string> = {
@@ -102,35 +102,9 @@ async function hallazgoDe(ctx: Ctx, id: string) {
 /** La visita con la que se hace lo aceptado. */
 async function visitaDe(ctx: Ctx, c: typeof cotizaciones.$inferSelect): Promise<Api.Cotizacion['visita']> {
   if (c.estado !== 'aceptada' || !c.hallazgoId) return null
-  const [v] = await ctx.bd.select().from(visitas).where(and(eq(visitas.hallazgoId, c.hallazgoId), ne(visitas.estado, 'cancelada')))
-    .orderBy(desc(visitas.programada)).limit(1)
+  const suyas = await ctx.bd.select().from(visitas).where(and(or(eq(visitas.hallazgoId, c.hallazgoId), sql`${visitas.motivos} ? ${`cotizacion:${c.id}`}`), ne(visitas.estado, 'cancelada')))
+  const [v] = (await conHora(ctx, suyas)).sort((a, b) => b.programada.getTime() - a.programada.getTime())
   return v ? { id: v.id, programada: v.programada.toISOString(), porConfirmar: porConfirmar(ctx, v) } : null
-}
-
-/** Horas a las que se propone una visita. */
-const HORAS = [9, 11, 14, 16]
-
-/** Lo aceptado queda en la agenda del técnico: el primer hueco a partir de tres días, hasta que alguien lo mueva. */
-async function programarReparacion(ctx: Ctx, s: Sistema, c: typeof cotizaciones.$inferSelect): Promise<void> {
-  const hallazgoId = c.hallazgoId
-  if (!hallazgoId) return
-  await ctx.bd.transaction(async (tx) => {
-    const enTx = { ...ctx, bd: tx }
-    // Dos aceptadas a la vez no toman la misma hora.
-    await tx.execute(sql`select pg_advisory_xact_lock(7002)`)
-    const [ya] = await tx.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.hallazgoId, hallazgoId), inArray(visitas.estado, [...VISITA_ABIERTA])))
-    if (ya) return
-    const tecnicoId = (await tecnicoDe(enTx, s.id))?.id ?? null
-    const ocupadas = await tx.select({ programada: visitas.programada }).from(visitas)
-      .where(and(tecnicoId ? eq(visitas.tecnicoId, tecnicoId) : isNull(visitas.tecnicoId), inArray(visitas.estado, [...VISITA_ABIERTA])))
-    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-    const hueco = (desde: number): Date => {
-      const inicio = inicioDia(sumarDias(hoy, desde), s.zonaHoraria).getTime()
-      const libre = HORAS.map((h) => new Date(inicio + h * 3_600_000)).find((d) => !ocupadas.some((o) => Math.abs(o.programada.getTime() - d.getTime()) < 90 * 60_000))
-      return libre ?? hueco(desde + 1)
-    }
-    await programarVisita(enTx, s, { tipo: 'correctiva', programada: hueco(3), motivo: c.motivo, hallazgoId, tecnicoId })
-  })
 }
 
 export const serviciosRutas: Manejadores<
@@ -236,7 +210,6 @@ export const serviciosRutas: Manejadores<
       } else if (x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(eq(hallazgos.id, x.hallazgoId))
       return x
     })
-    if (entrada.acepta) await programarReparacion(ctx, s, nueva)
     return cotizacionApi(nueva, diaLocal(ctx.ahora(), s.zonaHoraria), await visitaDe(ctx, nueva))
   },
   async solicitar({ ctx, u, s, entrada }) {
@@ -281,7 +254,9 @@ export const serviciosRutas: Manejadores<
     const [x] = await ctx.bd.select().from(solicitudes).where(eq(solicitudes.id, id))
     if (x!.estado === 'cerrada') return solicitudApi(x!, u.rol)
     const [v] = x!.visitaId ? await ctx.bd.select({ estado: visitas.estado }).from(visitas).where(eq(visitas.id, x!.visitaId)) : []
-    if (v && (VISITA_ABIERTA as readonly string[]).includes(v.estado)) throw new ErrorHttp(409, 'con_visita', 'Tiene una visita abierta: se resuelve con ella.')
+    // Descartada, ya no espera a esa visita: solo queda contestar y cerrarla.
+    const [fuera] = await ctx.bd.select({ id: descartes.id }).from(descartes).where(eq(descartes.id, `solicitud:${id}`))
+    if (!fuera && v && (VISITA_ABIERTA as readonly string[]).includes(v.estado)) throw new ErrorHttp(409, 'con_visita', 'Tiene una visita abierta: se resuelve con ella.')
     const [nueva] = await ctx.bd.update(solicitudes).set({ estado: 'cerrada', nota: entrada.nota || null, cerrada: { ts: ctx.ahora().toISOString(), por: u.nombre } })
       .where(eq(solicitudes.id, id)).returning()
     return solicitudApi(nueva!, u.rol)

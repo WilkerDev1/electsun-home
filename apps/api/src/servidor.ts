@@ -27,6 +27,7 @@ import { diaLocal, ZONA } from './dominio/tiempo.ts'
 import { EXPORTAR, type Archivo, type Lugar } from './exportar.ts'
 import { MAX_BYTES } from './fotos.ts'
 import { alimentarFlota } from './datos/flota-demo.ts'
+import { agendaRutas } from './rutas/agenda.ts'
 import { analisisRutas } from './rutas/analisis.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { listasRutas } from './rutas/listas.ts'
@@ -115,7 +116,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>

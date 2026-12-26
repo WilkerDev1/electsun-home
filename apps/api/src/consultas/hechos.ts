@@ -1,6 +1,7 @@
 /** Todo lo que le ha pasado a un sistema en una sola línea de tiempo, y sus fotos. Por páginas. */
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
+import { cuandoFue } from './agenda.ts'
 import { campos, esMala } from '@electsun/contratos/visita'
 import { alertas, cotizaciones, cubos, fotos, hallazgos, linkCortes, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi, episodiosDe } from '../alertas.ts'
@@ -22,7 +23,6 @@ const CREIBLE = { min: 5, max: 16 * 60 }
 
 /** Lo que el cliente ve de sus visitas: solo lo publicado. */
 const visibles = (vs: Visita[], rol: Api.Rol) => vs.filter((v) => (rol === 'cliente' ? v.estado === 'cerrada' : v.estado !== 'cancelada' && v.estado !== 'programada'))
-const cuando = (v: Visita) => v.cerrada ?? v.enviada ?? v.empezada ?? v.programada
 
 export const duracionDe = (v: Pick<Visita, 'empezada' | 'enviada'>): number | null => {
   if (!v.empezada || !v.enviada) return null
@@ -62,7 +62,7 @@ export async function historial(
   if (quiere('visita')) {
     for (const v of vistas) {
       hecho({
-        id: `visita:${v.id}`, tipo: 'visita', ts: cuando(v).toISOString(), titulo: NOMBRE_VISITA[v.tipo], abierto: v.estado !== 'cerrada',
+        id: `visita:${v.id}`, tipo: 'visita', ts: cuandoFue(v).toISOString(), titulo: NOMBRE_VISITA[v.tipo], abierto: v.estado !== 'cerrada',
         detalle: v.resumen ?? (campo ? v.motivo : null), quien: quien(v), visitaId: v.id, de: v,
       })
     }
@@ -70,7 +70,7 @@ export async function historial(
   if (quiere('cambio')) {
     for (const v of vistas) {
       v.cambios.forEach((c, i) => hecho({
-        id: `cambio:${v.id}:${c.id ?? i}`, tipo: 'cambio', ts: cuando(v).toISOString(), titulo: c.descripcion, detalle: campo ? c.nota : null,
+        id: `cambio:${v.id}:${c.id ?? i}`, tipo: 'cambio', ts: cuandoFue(v).toISOString(), titulo: c.descripcion, detalle: campo ? c.nota : null,
         quien: quien(v), equipoId: c.equipoId, visitaId: v.id,
       }))
     }
@@ -81,7 +81,7 @@ export async function historial(
       if (!campo && h.estado === 'descartado') continue
       const v = vistas.find((x) => x.id === h.visitaId)!
       hecho({
-        id: `hallazgo:${h.id}`, tipo: 'hallazgo', ts: cuando(v).toISOString(), titulo: h.titulo, detalle: h.descripcion, quien: quien(v),
+        id: `hallazgo:${h.id}`, tipo: 'hallazgo', ts: cuandoFue(v).toISOString(), titulo: h.titulo, detalle: h.descripcion, quien: quien(v),
         equipoId: h.equipoId, visitaId: v.id, gravedad: GRAVEDAD[h.severidad], abierto: h.estado === 'abierto' || h.estado === 'en_cotizacion',
       })
     }
@@ -154,12 +154,12 @@ export async function historial(
 export async function fotosDelSistema(ctx: Ctx, u: Quien, s: Sistema, q: { pagina: number; porPagina: number }): Promise<Api.PaginaFotos> {
   const donde = and(eq(visitas.sistemaId, s.id), u.rol === 'cliente' ? eq(visitas.estado, 'cerrada') : ne(visitas.estado, 'cancelada'))
   const [total] = await ctx.bd.select({ n: count() }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(donde)
-  const filas = await ctx.bd.select({ foto: fotos, visita: { id: visitas.id, tipo: visitas.tipo, programada: visitas.programada, cerrada: visitas.cerrada } })
+  const filas = await ctx.bd.select({ foto: fotos, visita: { id: visitas.id, tipo: visitas.tipo, programada: visitas.programada, dia: visitas.dia, empezada: visitas.empezada, enviada: visitas.enviada, cerrada: visitas.cerrada } })
     .from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(donde)
-    .orderBy(desc(sql`coalesce(${visitas.cerrada}, ${visitas.programada})`), desc(fotos.tomada), desc(fotos.id))
+    .orderBy(desc(sql`coalesce(${visitas.cerrada}, ${visitas.enviada}, ${visitas.empezada}, ${visitas.programada}, ${visitas.dia}::timestamptz)`), desc(fotos.tomada), desc(fotos.id))
     .limit(q.porPagina).offset((q.pagina - 1) * q.porPagina)
   return {
-    filas: filas.map(({ foto, visita }) => ({ ...fotoApi(foto), visitaId: visita.id, visitaTipo: visita.tipo, fecha: diaLocal(visita.cerrada ?? visita.programada, s.zonaHoraria) })),
+    filas: filas.map(({ foto, visita }) => ({ ...fotoApi(foto), visitaId: visita.id, visitaTipo: visita.tipo, fecha: diaLocal(cuandoFue(visita), s.zonaHoraria) })),
     totalFilas: Number(total!.n), pagina: q.pagina, porPagina: q.porPagina,
   }
 }

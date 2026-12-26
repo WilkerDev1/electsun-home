@@ -11,3 +11,9 @@ export function enlaceWhatsapp(numero: string | undefined, o: { servicio: string
   ].filter(Boolean).join('\n')
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
 }
+
+/** Abre WhatsApp con el texto escrito. Sin teléfono, pregunta a quién mandarlo. Un número de diez cifras es de aquí. */
+export const enlaceA = (telefono: string | null, texto: string): string => {
+  const cifras = (telefono ?? '').replace(/\D/g, '')
+  return `https://wa.me/${cifras.length === 10 ? `1${cifras}` : cifras}?text=${encodeURIComponent(texto)}`
+}

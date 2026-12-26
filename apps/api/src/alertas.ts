@@ -75,7 +75,7 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
   }
   // Se dio por resuelto y sigue, contado desde la misma hora: es el mismo aviso, que vuelve a estar abierto.
   if (ultima && nueva.clase !== 'red' && desde.getTime() === ultima.desde.getTime()) {
-    const [a] = await ctx.bd.update(alertas).set({ hasta: null, fuentes }).where(eq(alertas.id, ultima.id)).returning()
+    const [a] = await ctx.bd.update(alertas).set({ hasta: null, fuentes, reabierta: ultima.reabierta + 1 }).where(eq(alertas.id, ultima.id)).returning()
     return emitir(ctx, a!)
   }
   // Lo que se va y vuelve el mismo día es un solo hecho con su número de veces, no un aviso en cada vuelta.
@@ -89,7 +89,7 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
       ]
       // De la calle solo cambia la cuenta. De lo demás vale cómo está ahora, no lo más grave que llegó a estar.
       const ahora: Partial<Alerta> = nueva.clase === 'red' ? {} : { asunto: nueva.asunto, gravedad: nueva.gravedad, tecnico: nueva.tecnico, strings: nueva.strings ?? null }
-      const [a] = await ctx.bd.update(alertas).set({ ...ahora, hasta: null, veces: ultima.veces + 1, fuentes, episodios }).where(eq(alertas.id, ultima.id)).returning()
+      const [a] = await ctx.bd.update(alertas).set({ ...ahora, hasta: null, veces: ultima.veces + 1, reabierta: ultima.reabierta + 1, fuentes, episodios }).where(eq(alertas.id, ultima.id)).returning()
       return emitir(ctx, a!)
     }
   }

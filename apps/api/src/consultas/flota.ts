@@ -5,7 +5,6 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { conTramos } from '../dominio/agenda.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi } from '../alertas.ts'
@@ -15,12 +14,14 @@ import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/d
 import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
-import { diaLocal, diasHasta, inicioDia, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
+import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
+import { conHora } from './agenda.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
 import { contarLlegadas } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
+import { proximosMantenimientos } from './motivos.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
 import { fotosDeSistemas, sistemasDe, VISITA_ABIERTA, visitasDelPlan, type Quien, type Sistema } from './sistemas.ts'
@@ -87,7 +88,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     ctx.bd.select().from(alertas).where(and(inArray(alertas.sistemaId, de), or(isNull(alertas.hasta), gte(alertas.desde, new Date(ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000))))),
     ctx.bd.select({ sistemaId: asignaciones.sistemaId, id: usuarios.id, nombre: usuarios.nombre }).from(asignaciones)
       .innerJoin(usuarios, eq(asignaciones.tecnicoId, usuarios.id)).where(inArray(asignaciones.sistemaId, de)).orderBy(asc(usuarios.nombre)),
-    ctx.bd.select().from(visitas).where(inArray(visitas.sistemaId, de)),
+    ctx.bd.select().from(visitas).where(inArray(visitas.sistemaId, de)).then((v) => conHora(ctx, v)),
     ctx.bd.select({
       sistemaId: diarios.sistemaId, dia: diarios.dia, pv: diarios.pv, cobertura: diarios.cobertura, origen: diarios.origen,
     }).from(diarios).where(and(inArray(diarios.sistemaId, de), gte(diarios.dia, desdeDias))),
@@ -263,8 +264,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   }
   const enFila = vivas.map(resumida)
 
-  // La distancia es desde la visita anterior de esa persona: al cliente le hablaría de la casa de otro.
-  const agenda: Api.Flota['agenda'] = esCliente ? enFila : conTramos(enFila, (id) => porId.get(id))
+  const agenda: Api.Flota['agenda'] = enFila
   // Qué llevar es cosa de quien va: lo mismo que `llevarDe` da en la visita, con lo de todas leído de una vez.
   if (!esCliente) {
     const deAvisos = vivas.flatMap((v) => v.alertaId ?? []), deHallazgos = vivas.flatMap((v) => v.hallazgoId ?? [])
@@ -289,13 +289,10 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     }
   }
   const mantenimientos: Api.Flota['vencimientos']['mantenimientos'] = []
+  const tocan = await proximosMantenimientos(ctx, lista.map((s) => s.id))
   for (const s of lista) {
-    const suyas = mapaVisitas.get(s.id) ?? []
-    // Manda lo que hay en la agenda; sin ella, lo que dejó la última periódica.
-    const enAgenda = suyas.filter((v) => v.tipo === 'preventiva' && (VISITA_ABIERTA as readonly string[]).includes(v.estado)).sort((a, b) => a.programada.getTime() - b.programada.getTime())[0]
-    const ultima = suyas.filter((v) => v.estado === 'cerrada' && v.tipo !== 'correctiva' && v.cerrada).sort((a, b) => b.cerrada!.getTime() - a.cerrada!.getTime())[0]
-    const vence = enAgenda ? diaLocal(enAgenda.programada, s.zonaHoraria) : ultima ? ultima.proxima ?? sumarMeses(diaLocal(ultima.cerrada!, s.zonaHoraria), 6) : null
-    if (vence === null) continue
+    const vence = tocan.get(s.id)
+    if (!vence) continue
     const dias = diasHasta(vence, hoyDe(s))
     if (dias <= DIAS_MANTENIMIENTO) mantenimientos.push({ sistemaId: s.id, sistema: s.nombre, vence, dias })
   }

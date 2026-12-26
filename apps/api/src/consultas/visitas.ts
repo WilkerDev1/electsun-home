@@ -1,14 +1,15 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, fotos, hallazgos, links, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
-import { DURACION_MIN } from '../dominio/agenda.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, type Contexto } from '@electsun/contratos/visita'
 import { armarPerfil, enmascarar, equipoApi, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
+import { conHora, puestasDe, cargar, type ConHora } from './agenda.ts'
+import { DURACION_MIN, proximoMantenimiento } from './motivos.ts'
 import { lecturaPara } from './vivo.ts'
 
 export type Visita = typeof visitas.$inferSelect
@@ -36,16 +37,18 @@ export async function llevarDe(ctx: Ctx, v: Visita): Promise<Api.ItemLlevar[] | 
   })
 }
 
-/** La próxima visita es la de la agenda: el mantenimiento periódico que está por hacer. */
-export async function proximoPreventivo(ctx: Ctx, sistemaId: string, salvo?: string): Promise<Visita | undefined> {
-  const [v] = await ctx.bd.select().from(visitas).where(and(
-    eq(visitas.sistemaId, sistemaId), eq(visitas.tipo, 'preventiva'), inArray(visitas.estado, [...VISITA_ABIERTA]), salvo ? ne(visitas.id, salvo) : undefined,
-  )).orderBy(asc(visitas.programada)).limit(1)
-  return v
+/** Cuándo se hará el próximo mantenimiento: el día de la visita que va por él o, si nadie la ha puesto, el que toca. */
+async function proximaDe(ctx: Ctx, sistemaId: string): Promise<string | null> {
+  const toca = await proximoMantenimiento(ctx, sistemaId)
+  const [abierta] = await ctx.bd.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.sistemaId, sistemaId), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1)
+  if (!abierta) return toca
+  const { agenda } = await cargar(ctx)
+  const puesta = [...puestasDe(agenda).values()].find((p) => p.parada.casa === sistemaId && p.parada.motivos.some((m) => m.tipo === 'mantenimiento'))
+  return puesta?.dia ?? toca
 }
 
 /** Pasó su hora sin que nadie la empezara: la fecha ya no vale. */
-export const porConfirmar = (ctx: Ctx, v: Pick<Visita, 'estado' | 'programada'>) => v.estado === 'programada' && v.programada < ctx.ahora()
+export const porConfirmar = (ctx: Ctx, v: Pick<ConHora<Visita>, 'estado' | 'programada'>) => v.estado === 'programada' && v.programada < ctx.ahora()
 
 export const fotosDe = (ctx: Ctx, visitaId: string) => ctx.bd.select().from(fotos).where(eq(fotos.visitaId, visitaId)).orderBy(asc(fotos.tomada))
 
@@ -81,7 +84,8 @@ export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: 
   const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId))
   const [t] = v.tecnicoId ? await ctx.bd.select({ n: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, v.tecnicoId)) : []
   const suyas = await fotosDe(ctx, v.id)
-  return armarResumen(ctx, v, rol, {
+  const [conLaHora] = await conHora(ctx, [v])
+  return armarResumen(ctx, conLaHora!, rol, {
     s: s!, tecnico: t?.n ?? null, fotos: suyas, contacto: await contactoDe(ctx, s!, rol),
     // El perfil solo hace falta para el avance de una visita sin terminar.
     perfil: perfil ?? (v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? undefined : await perfilVisita(ctx, v)),
@@ -89,7 +93,7 @@ export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: 
 }
 
 /** El resumen con todo ya leído: para quien arma muchos a la vez. */
-export function armarResumen(ctx: Ctx, v: Visita, rol: Api.Rol, x: {
+export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
   s: typeof sistemas.$inferSelect; tecnico: string | null; fotos: (typeof fotos.$inferSelect)[]; contacto: Api.VisitaResumen['contacto']; perfil?: Perfil
 }): Api.VisitaResumen {
   const portada = x.fotos.find((f) => f.tipo === 'despues') ?? x.fotos[0]
@@ -98,7 +102,10 @@ export function armarResumen(ctx: Ctx, v: Visita, rol: Api.Rol, x: {
     tecnicoId: rol === 'cliente' ? null : v.tecnicoId,
     porConfirmar: porConfirmar(ctx, v),
     cancelada: v.cancelada ? { motivo: v.motivoCancelada ?? '', fecha: v.cancelada.toISOString() } : null,
-    programada: v.programada.toISOString(), cerrada: v.cerrada?.toISOString() ?? null, tecnico: x.tecnico,
+    programada: v.programada.toISOString(), dia: v.dia, dicho: v.dichoDesde === null || v.dichoHasta === null ? null : { desde: v.dichoDesde, hasta: v.dichoHasta }, confirmada: !!v.confirmada,
+    // Nombra la visita de otra casa: al cliente no le toca.
+    ...(rol !== 'cliente' && { tramo: v.tramo }),
+    cerrada: v.cerrada?.toISOString() ?? null, tecnico: x.tecnico,
     resumen: v.resumen, salud: v.estado === 'cerrada' ? v.salud : (v.saludCalculada?.puntaje ?? null),
     portada: portada ? fotoApi(portada).url : null,
     contacto: x.contacto,
@@ -115,11 +122,10 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
   const [sis] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, v.sistemaId))
   const hoy = diaLocal(ctx.ahora(), sis!.zona)
   const foto = v.sistemaInicial && armarPerfil(v.sistemaInicial)
-  // En el informe, la próxima visita es la que está en la agenda hoy, no la que se anotó al cerrar.
+  // En el informe, la próxima visita es la de la agenda de hoy, no la que se anotó al cerrar.
   let proxima = v.proxima
   if (v.estado === 'cerrada') {
-    const agenda = await proximoPreventivo(ctx, v.sistemaId)
-    const dia = agenda ? diaLocal(agenda.programada, sis!.zona) : null
+    const dia = await proximaDe(ctx, v.sistemaId)
     proxima = dia && (rol !== 'cliente' || dia >= hoy) ? dia : null
   }
   return {

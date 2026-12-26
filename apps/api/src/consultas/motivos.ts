@@ -1,0 +1,138 @@
+/**
+ * Por qué hay que ir a cada casa. No hay una tabla de motivos: cada uno se lee de donde nació, y su identificador dice de
+ * dónde (`solicitud:<id>`). Uno por necesidad: una alerta que empeora o vuelve a saltar es otro.
+ */
+import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import type { Descarte, Motivo } from '@electsun/agenda'
+import type { Api } from '@electsun/contratos'
+import { alertas, cotizaciones, descartes, facturas, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
+import type { Ctx } from '../contexto.ts'
+import { textoAlerta } from '../dominio/situacion.ts'
+import { diaLocal, inicioDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
+import type { Sistema } from './sistemas.ts'
+
+/** Lo que dura una visita mientras nadie diga otra cosa. */
+export const DURACION_MIN: Record<Api.VisitaResumen['tipo'], number> = { preventiva: 90, correctiva: 120, puesta_en_marcha: 240 }
+/** Un corte de internet suele volver solo: antes de esto, un sistema callado no pide visita. */
+const CALLADO_MS = 24 * 3_600_000
+/** Lo que está roto. Una mejora se cotiza y una sombra se comenta: por ellas no se va hasta que alguien lo acepte. */
+const ROTO = ['averia', 'danio_fisico', 'inversor', 'bateria', 'monitoreo'] as const
+const EN_EL_TECHO: string[] = ['suciedad', 'sombra', 'aves']
+const PEDIDO: Record<Api.Solicitud['tipo'], string> = {
+  problema: 'Tiene un problema', revision: 'Revisión', mantenimiento: 'Mantenimiento pedido', expansion: 'Ampliación', garantia: 'Garantía', otro: 'Consulta',
+}
+const NOMBRE: Record<Api.VisitaResumen['tipo'], string> = { preventiva: 'Mantenimiento', correctiva: 'Reparación', puesta_en_marcha: 'Puesta en marcha' }
+
+/** Una línea: va en una lista y en un mensaje. */
+const corto = (t: string) => { const x = t.replace(/\s+/g, ' ').trim().replace(/\.$/, ''); return x.length > 120 ? `${x.slice(0, 119).trimEnd()}…` : x }
+/** De dónde nació: el identificador sin lo que distingue una vez de otra. */
+export const origenDe = (motivo: string) => motivo.split(':').slice(0, 2).join(':')
+/** Los identificadores de una tabla que nombran estos motivos. */
+export const deTipo = (motivos: Iterable<string>, tipo: string) => [...new Set([...motivos].filter((m) => m.startsWith(`${tipo}:`)).map((m) => m.split(':')[1]!))]
+
+/** La última cerrada que cuenta para el calendario: una reparación solo cuenta si no hay otra. */
+const ultimas = (ctx: Ctx, sistemas?: string[]) =>
+  ctx.bd.selectDistinctOn([visitas.sistemaId], { sistemaId: visitas.sistemaId, cerrada: visitas.cerrada, proxima: visitas.proxima, cada: sql<string | null>`${visitas.respuestas} ->> 'proxima_visita'` })
+    .from(visitas).where(and(eq(visitas.estado, 'cerrada'), sistemas && inArray(visitas.sistemaId, sistemas)))
+    .orderBy(visitas.sistemaId, desc(sql`${visitas.tipo} <> 'correctiva'`), desc(visitas.cerrada))
+export const mesesDe = (cada: unknown) => parseInt(String(cada ?? ''), 10) || 6
+/** El día que toca: lo que dejó anotado el último hecho y, si ese se descartó, el siguiente. */
+function tocaDe(u: Awaited<ReturnType<typeof ultimas>>[number], descartados: Set<string>): string {
+  let dia = u.proxima ?? sumarMeses(diaLocal(u.cerrada!, ZONA), mesesDe(u.cada))
+  while (descartados.has(`mantenimiento:${u.sistemaId}:${dia}`)) dia = sumarMeses(dia, mesesDe(u.cada))
+  return dia
+}
+/** El próximo mantenimiento de un sistema. Nulo si no hay ninguna visita cerrada desde la que contar. */
+export async function proximoMantenimiento(ctx: Ctx, sistemaId: string): Promise<string | null> {
+  const [u] = await ultimas(ctx, [sistemaId])
+  if (!u) return null
+  const suyos = await ctx.bd.select({ id: descartes.id }).from(descartes).where(eq(descartes.sistemaId, sistemaId))
+  return tocaDe(u, new Set(suyos.map((x) => x.id)))
+}
+
+/** Los de muchos sistemas, leídos de una vez. */
+export async function proximosMantenimientos(ctx: Ctx, sistemas: string[]): Promise<Map<string, string>> {
+  if (!sistemas.length) return new Map()
+  const fuera = new Set((await ctx.bd.select({ id: descartes.id }).from(descartes).where(inArray(descartes.sistemaId, sistemas))).map((x) => x.id))
+  return new Map((await ultimas(ctx, sistemas)).map((u) => [u.sistemaId, tocaDe(u, fuera)]))
+}
+
+/** Una visita a la que nadie le puso otro motivo: ella misma. */
+export interface VisitaSuelta { id: string; sistemaId: string; tipo: Api.VisitaResumen['tipo']; estado: Api.VisitaResumen['estado']; motivo: string | null; programada: Date | null; dia: string | null }
+
+/** Los que siguen sin resolver y los que nombra alguna visita (`nombrados`), que se mandan aunque ya no hagan falta. */
+export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'escena'>[], sueltas: VisitaSuelta[], nombrados: Set<string>, descartados: Descarte[]): Promise<Motivo[]> {
+  const ahora = ctx.ahora(), en = (tipo: string) => { const ids = deTipo(nombrados, tipo); return ids.length ? ids : null }
+  const escenas = new Map(sistemas.map((s) => [s.id, s.escena])), fuera = new Set(descartados.map((x) => x.id)), M: Motivo[] = []
+  const pon = (id: string, casa: string, tipo: Motivo['tipo'], texto: string, desde: Date, x: Partial<Motivo> = {}) =>
+    M.push({ id, casa, tipo, texto: corto(texto), desde: desde.getTime(), grave: false, minutos: DURACION_MIN.correctiva, techo: false, resuelto: false, ...x })
+
+  const suyas = en('alerta')
+  const abiertas = await ctx.bd.select().from(alertas).where(or(and(isNull(alertas.hasta), notInArray(alertas.clase, ['red', 'garantia'])), suyas ? inArray(alertas.id, suyas) : undefined))
+  const conAlerta = new Set<string>()
+  for (const a of abiertas) {
+    const texto = textoAlerta(a, escenas.get(a.sistemaId), undefined, true), nombradas = [...nombrados].filter((m) => origenDe(m) === `alerta:${a.id}`)
+    const pideIr = a.clase === 'comunicacion' ? ahora.getTime() - a.desde.getTime() >= CALLADO_MS : (texto?.accion ?? a.accion) === 'contactar' || a.gravedad === 'critica'
+    if (!nombradas.length && !pideIr) continue
+    if (!a.hasta) conAlerta.add(a.id)
+    // Acabada, con el nombre que tenía cuando se decidió ir: así se dice cuál sobra.
+    for (const id of a.hasta ? nombradas : [`alerta:${a.id}:${a.gravedad}:${a.reabierta}`]) pon(id, a.sistemaId, 'alerta', texto?.titulo ?? a.titulo, a.desde, { grave: a.gravedad === 'critica', resuelto: !!a.hasta })
+  }
+
+  const pedidas = en('solicitud')
+  for (const s of await ctx.bd.select().from(solicitudes).where(or(ne(solicitudes.estado, 'cerrada'), pedidas ? inArray(solicitudes.id, pedidas) : undefined))) {
+    // Lo que se pidió por un aviso que también está aquí es el mismo trabajo.
+    pon(`solicitud:${s.id}`, s.sistemaId, 'solicitud', s.detalle.trim() || PEDIDO[s.tipo], s.creada, {
+      minutos: s.alertaId && conAlerta.has(s.alertaId) ? 0 : DURACION_MIN[s.tipo === 'mantenimiento' ? 'preventiva' : 'correctiva'], techo: s.tipo === 'mantenimiento', resuelto: s.estado === 'cerrada',
+    })
+  }
+
+  const aceptadas = en('cotizacion'), conCotizacion = new Set<string>()
+  const cotizado = await ctx.bd.select({ id: cotizaciones.id, sistemaId: cotizaciones.sistemaId, motivo: cotizaciones.motivo, hallazgoId: hallazgos.id, tipo: hallazgos.tipo, estado: hallazgos.estado, emitida: facturas.emitida, enviada: cotizaciones.enviada, duracionMin: cotizaciones.duracionMin })
+    .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, eq(facturas.cotizacionId, cotizaciones.id))
+    .where(or(and(eq(cotizaciones.estado, 'aceptada'), notInArray(hallazgos.estado, ['resuelto', 'descartado'])), aceptadas ? inArray(cotizaciones.id, aceptadas) : undefined))
+  for (const c of cotizado) {
+    if (conCotizacion.has(c.hallazgoId)) continue
+    conCotizacion.add(c.hallazgoId)
+    pon(`cotizacion:${c.id}`, c.sistemaId, 'cotizacion', c.motivo, c.emitida ? inicioDia(c.emitida, ZONA) : c.enviada ?? ahora, { minutos: c.duracionMin ?? DURACION_MIN.correctiva, techo: EN_EL_TECHO.includes(c.tipo), resuelto: c.estado === 'resuelto' || c.estado === 'descartado' })
+  }
+
+  const anotados = en('hallazgo')
+  const averias = await ctx.bd.select({ h: hallazgos, sistemaId: visitas.sistemaId, enviada: visitas.enviada, cerrada: visitas.cerrada }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(or(
+    and(eq(hallazgos.estado, 'abierto'), inArray(hallazgos.tipo, [...ROTO]), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']),
+      sql`not exists (select 1 from ${cotizaciones} where ${cotizaciones.hallazgoId} = ${hallazgos.id})`),
+    anotados ? inArray(hallazgos.id, anotados) : undefined,
+  ))
+  for (const { h, sistemaId, enviada, cerrada } of averias) {
+    if (conCotizacion.has(h.id)) continue
+    pon(`hallazgo:${h.id}`, sistemaId, 'averia', h.titulo, enviada ?? cerrada ?? ahora, { grave: h.severidad === 'alta', techo: EN_EL_TECHO.includes(h.tipo), resuelto: h.estado === 'resuelto' || h.estado === 'descartado' })
+  }
+
+  const enCalendario = { minutos: DURACION_MIN.preventiva, techo: true }
+  const tocan = new Set<string>()
+  for (const u of await ultimas(ctx)) {
+    const dia = tocaDe(u, fuera), id = `mantenimiento:${u.sistemaId}:${dia}`
+    tocan.add(id)
+    pon(id, u.sistemaId, 'mantenimiento', 'Mantenimiento', inicioDia(dia, ZONA), enCalendario)
+  }
+  for (const id of nombrados) {
+    const [tipo, casa, dia] = id.split(':')
+    if (tipo === 'mantenimiento' && !tocan.has(id) && escenas.has(casa!) && dia) pon(id, casa!, 'mantenimiento', 'Mantenimiento', inicioDia(dia, ZONA), { ...enCalendario, resuelto: true })
+  }
+
+  for (const v of sueltas) {
+    pon(`visita:${v.id}`, v.sistemaId, 'otro', v.motivo || NOMBRE[v.tipo], v.programada ?? (v.dia ? inicioDia(v.dia, ZONA) : ahora), { minutos: DURACION_MIN[v.tipo], techo: v.tipo === 'preventiva', resuelto: v.estado === 'cerrada' })
+  }
+  return M
+}
+
+/** Al validar una visita: lo que quedó resuelto se cierra donde nació. Lo demás sigue abierto y vuelve solo a la agenda. */
+export async function darPorResueltos(tx: Ctx, visitaId: string, motivos: string[]): Promise<void> {
+  const en = async (tipo: string, hacer: (ids: string[]) => Promise<unknown>) => { const ids = deTipo(motivos, tipo); if (ids.length) await hacer(ids) }
+  await en('alerta', (ids) => tx.bd.update(alertas).set({ hasta: tx.ahora() }).where(and(inArray(alertas.id, ids), isNull(alertas.hasta), ne(alertas.clase, 'garantia'))))
+  await en('solicitud', (ids) => tx.bd.update(solicitudes).set({ estado: 'cerrada', visitaId }).where(inArray(solicitudes.id, ids)))
+  await en('hallazgo', (ids) => tx.bd.update(hallazgos).set({ estado: 'resuelto' }).where(inArray(hallazgos.id, ids)))
+  await en('cotizacion', (ids) => tx.bd.update(hallazgos).set({ estado: 'resuelto' }).where(inArray(hallazgos.id, tx.bd.select({ id: cotizaciones.hallazgoId }).from(cotizaciones).where(inArray(cotizaciones.id, ids)))))
+  // Una cancelada que solo esperaba por sí misma ya no espera nada.
+  await en('visita', (ids) => tx.bd.update(visitas).set({ motivos: [] }).where(and(inArray(visitas.id, ids), ne(visitas.id, visitaId))))
+}

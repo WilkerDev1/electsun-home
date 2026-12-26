@@ -163,18 +163,21 @@ describe('I12: lo que se crea se puede corregir', () => {
 })
 
 describe('I14 e I15', () => {
-  it('dos cotizaciones aceptadas quedan a horas distintas, y la respuesta dice cuándo', async () => {
+  it('dos cotizaciones aceptadas se hacen en una sola visita, y las dos dicen cuándo', async () => {
     const dos = [randomUUID(), randomUUID()]
     await e.ctx.bd.insert(t.hallazgos).values(dos.map((id) => ({ id, visitaId: idDemo('a:preventiva'), tipo: 'mejora' as const, severidad: 'baja' as const, titulo: 'Mejora', descripcion: 'x' })))
     const cotizaciones = []
     for (const h of dos) cotizaciones.push(await e.ok<Api.Cotizacion>('POST', `/hallazgos/${h}/cotizacion`, { token: admin, cuerpo: { lineas: [{ concepto: 'x', cantidad: 1, precio: 100 }] } }))
     const aceptadas = await Promise.all(cotizaciones.map((c) => e.ok<Api.Cotizacion>('POST', `/cotizaciones/${c.id}/respuesta`, { token: cliente, cuerpo: { acepta: true } })))
-    const horas = aceptadas.map((c) => Date.parse(c.visita!.programada))
-    expect(Math.abs(horas[0]! - horas[1]!)).toBeGreaterThanOrEqual(90 * 60_000)
+    expect(aceptadas.map((c) => c.visita)).toEqual([null, null])
+    const [opcion] = await e.ok<Api.Opcion[]>('POST', '/agenda/propuestas', { token: admin, cuerpo: { casa: hibrida } })
+    await e.ok('POST', '/agenda/decisiones', { token: admin, cuerpo: opcion!.decision })
     const lista = await e.ok<Api.Cotizacion[]>('GET', `/sistemas/${hibrida}/cotizaciones`, { token: cliente })
-    expect(lista.find((c) => c.id === aceptadas[0]!.id)!.visita).toMatchObject({ id: aceptadas[0]!.visita!.id, porConfirmar: false })
+    const cuando = aceptadas.map((x) => lista.find((c) => c.id === x.id)!.visita)
+    expect(cuando[0]).toMatchObject({ id: opcion!.visita, porConfirmar: false })
+    expect(cuando[1]).toEqual(cuando[0])
     const agenda = await e.ok<Api.VisitaResumen[]>('GET', `/sistemas/${hibrida}/visitas`, { token: cliente })
-    expect(agenda.map((v) => v.id)).toEqual(expect.arrayContaining(aceptadas.map((c) => c.visita!.id)))
+    expect(agenda.filter((v) => v.id === opcion!.visita)).toHaveLength(1)
   })
 
   it('los escaneos de un sistema se listan, el último primero', async () => {
@@ -316,8 +319,9 @@ describe('menores', () => {
     const limpia = await crearEntorno()
     const token = await limpia.entrar('administrador')
     const s = await limpia.ok<Api.Sistema>('GET', `/sistemas/${hibrida}`, { token })
-    const [proxima] = (await limpia.ok<Api.VisitaResumen[]>('GET', `/sistemas/${hibrida}/visitas`, { token })).filter((v) => v.estado === 'programada')
-    expect(s.contrato!.vence >= proxima!.programada.slice(0, 10)).toBe(true)
+    const { mantenimientoVence } = await limpia.ok<Api.FichaSistema>('GET', `/sistemas/${hibrida}/ficha`, { token })
+    expect(mantenimientoVence).toMatch(/^\d{4}-/)
+    expect(s.contrato!.vence >= mantenimientoVence!).toBe(true)
     const inversores = await limpia.ok<{ powerW?: number; powerKW?: number }[]>('GET', '/catalogo?tipo=inverter', { token })
     expect(inversores.filter((x) => x.powerKW !== undefined && x.powerW !== undefined)).toEqual([])
     expect((await limpia.ok<{ powerW?: number }[]>('GET', '/catalogo?tipo=panel', { token })).some((x) => x.powerW)).toBe(true)

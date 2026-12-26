@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type { Hecho, Semana } from '@electsun/agenda'
 import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
 
 const id = () => uuid().primaryKey().defaultRandom()
@@ -22,6 +23,10 @@ export const usuarios = pgTable('usuarios', {
   clienteId: uuid().references(() => clientes.id),
   /** Cuándo puso su clave. Nulo: la cuenta nació con una al azar y nadie la sabe. */
   clavePuesta: ts(),
+  /** De un técnico: de dónde sale y qué horas trabaja. Nulos mientras no se diga. */
+  baseLatitud: doublePrecision(),
+  baseLongitud: doublePrecision(),
+  semana: jsonb().$type<Semana>(),
 })
 
 export const sesiones = pgTable('sesiones', {
@@ -251,6 +256,8 @@ export const alertas = pgTable('alertas', {
   desde: ts().notNull(),
   hasta: ts(),
   veces: integer().notNull().default(1),
+  /** Las veces que se dio por acabada y volvió a saltar: para la agenda, cada una es otro motivo. */
+  reabierta: integer().notNull().default(0),
   /** En los apagones, cada corte por separado [desde, hasta]: el aviso los agrupa por día. Nulo: uno solo. */
   episodios: jsonb().$type<[string, string | null][]>(),
   /** Los strings que este aviso da por sin corriente. Nulo: no va de eso. */
@@ -277,7 +284,8 @@ export const visitas = pgTable('visitas', {
   sistemaId: sistemaRef(),
   tipo: text().$type<Api.VisitaResumen['tipo']>().notNull(),
   estado: text().$type<Api.VisitaResumen['estado']>().notNull(),
-  programada: ts().notNull(),
+  /** Solo en las de antes de la agenda, y ya no se escribe: la hora se calcula (`consultas/agenda.ts`). */
+  programada: ts(),
   cerrada: ts(),
   tecnicoId: uuid().references(() => usuarios.id),
   plantilla: jsonb().$type<Api.Plantilla>().notNull(),
@@ -314,7 +322,54 @@ export const visitas = pgTable('visitas', {
   /** Cuándo se empezó y cuándo se envió, con el reloj del servidor: su diferencia es lo que duró. */
   empezada: ts(),
   enviada: ts(),
+  // ── Lo que decidió una persona. Con `tecnicoId`, `duracionMin` y `cancelada`, es la `Visita` de `@electsun/agenda` ──
+  /** Sin día o sin técnico, está por agendar. */
+  dia: date(),
+  orden: doublePrecision().notNull().default(0),
+  /** Lo que se le dijo al cliente además del día, en minutos de ese día. */
+  dichoDesde: integer(),
+  dichoHasta: integer(),
+  confirmada: ts(),
+  confirmadaPor: text(),
+  /** Los que había al decidirla. */
+  motivos: jsonb().$type<string[]>().notNull().default([]),
+  sigue: uuid(),
+  acompanan: jsonb().$type<string[]>(),
+  deja: jsonb().$type<string[]>(),
+  /** Quién la tuvo antes: lo que marcó sin señal se sigue aceptando. */
+  tuvieron: jsonb().$type<string[]>().notNull().default([]),
 }, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
+
+/** Lo que marca el técnico, con la hora de su teléfono. No se cambia: se añade, o se borra un toque equivocado. */
+export const hechosVisita = pgTable('hechos_visita', {
+  /** Lo pone el teléfono: repetirlo no cuenta dos veces. */
+  id: uuid().primaryKey(),
+  visitaId: uuid().notNull().references(() => visitas.id, { onDelete: 'cascade' }),
+  tecnicoId: uuid().notNull().references(() => usuarios.id),
+  que: text().$type<Hecho['que']>().notNull(),
+  cuando: ts().notNull(),
+  /** Solo en «terminé». */
+  resueltos: jsonb().$type<string[]>(),
+  nota: text(),
+  recibido: ts().notNull(),
+}, (t) => [index().on(t.visitaId), index().on(t.cuando)])
+
+export const ausencias = pgTable('ausencias', {
+  id: uuid().primaryKey(),
+  tecnicoId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  desde: date().notNull(),
+  hasta: date().notNull(),
+}, (t) => [index().on(t.tecnicoId)])
+
+/** Por qué motivos ya no hace falta ir. No cierra nada de donde nacieron. */
+export const descartes = pgTable('descartes', {
+  /** El del motivo. */
+  id: text().primaryKey(),
+  sistemaId: sistemaRef(),
+  cuando: ts().notNull(),
+  quien: text().notNull(),
+  nota: text().notNull(),
+}, (t) => [index().on(t.sistemaId)])
 
 export const fotos = pgTable('fotos', {
   id: id(),

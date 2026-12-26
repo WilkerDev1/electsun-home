@@ -35,6 +35,6 @@ export function mensajeCliente(a: Agenda, visita: string, cliente: string | null
   if (!v?.tecnico || !s?.dia || (s.estado !== 'puesta' && s.estado !== 'en_camino')) return null
   const saludo = cliente ? `Hola, ${cliente}.` : 'Hola.', va = s.equipo[0]!, quien = `${L.tecnicos.get(va)?.nombre ?? 'el técnico'}, de Electsun,`, casa = L.casas.get(v.casa)!.nombre
   if (s.estado === 'en_camino') return `${saludo} ${mayuscula(quien)} va en camino a ${casa}. Llega ${aprox(jornada(a, va, s.dia).paradas.find((p) => p.visita === v.id)!.llega)}.`
-  const dia = cuando(s.dia, L.hoy), cual = dia.startsWith('el ') ? `el ${fecha(s.dia)}` : `${dia}, ${fecha(s.dia)}`
-  return `${saludo} ${mayuscula(cual)}${v.dicho ? `, ${enPalabras(v.dicho)},` : ''} pasa ${quien} por ${casa}: ${L.motivosDe(v).map((m) => m.texto).join('. ')}.${v.confirmada ? '' : ' ¿Le viene bien?'}`
+  const dia = cuando(s.dia, L.hoy), cual = dia.startsWith('el ') ? `el ${fecha(s.dia)}` : `${dia}, ${fecha(s.dia)},`
+  return `${saludo} ${mayuscula(cual)}${v.dicho ? `${cual.endsWith(',') ? '' : ','} ${enPalabras(v.dicho)},` : ''} pasa ${quien} por ${casa}: ${L.motivosDe(v).map((m) => m.texto).join('. ')}.${v.confirmada ? '' : ' ¿Le viene bien?'}`
 }

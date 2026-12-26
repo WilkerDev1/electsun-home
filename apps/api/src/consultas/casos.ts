@@ -2,6 +2,7 @@
  * Lo que hay que atender en un sistema, con las lecturas que lo prueban. Sale de los avisos abiertos, de lo medido y de la
  * ficha de sus equipos; lo que hay que medir, de la ficha y de la plantilla de visita. Nada de pasos de trabajo.
  */
+import { kmEntre } from '@electsun/agenda'
 import { and, desc, eq, isNotNull, ne } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
@@ -9,7 +10,6 @@ import { alertas, links } from '../bd/esquema.ts'
 import { alertaApi, episodiosDe, REGLAS, type Alerta, type Momento } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { enElBreaker } from '../dominio/acometida.ts'
-import { distanciaKm } from '../dominio/agenda.ts'
 import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
 import { entradasDe, type Entrada } from '../dominio/entradas.ts'
@@ -263,7 +263,7 @@ async function perdidoPorStrings(ctx: Ctx, sistemaId: string, caidas: Entrada[],
 /** Los tres más cercanos que esa cuenta ve y tienen calle: sirven para saber si el apagón es del sector o de la casa. */
 async function vecinosDe(ctx: Ctx, u: Quien, s: Sistema): Promise<NonNullable<Caso['vecinos']>> {
   const cerca = (await sistemasDe(ctx, u)).filter((o) => o.id !== s.id && o.tipo !== 'aislado')
-    .map((o) => ({ o, km: distanciaKm(s, o) })).sort((a, b) => a.km - b.km).slice(0, 3)
+    .map((o) => ({ o, km: kmEntre(s, o) })).sort((a, b) => a.km - b.km).slice(0, 3)
   const lista = []
   for (const { o, km } of cerca) lista.push({ sistemaId: o.id, nombre: o.nombre, km: redondo(km, 1), calle: (await situacionDe(ctx, o)).calle })
   return lista

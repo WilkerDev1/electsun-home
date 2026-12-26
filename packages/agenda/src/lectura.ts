@@ -143,7 +143,8 @@ export class Lectura {
   /** Qué pasó la última vez que se quiso ir por algo de esto. */
   vuelve(casa: string, motivos: Motivo[]): Fila['vuelve'] {
     const intentos = (this.deCasa.get(casa) ?? []).filter((v) => motivos.some((m) => v.motivos.includes(m.id))).flatMap((v): NonNullable<Fila['vuelve']>[] => {
-      const s = this.de(v), en = (dia: Dia | null, porque: NonNullable<Fila['vuelve']>['porque']) => (dia ? [{ visita: v.id, dia, porque }] : [])
+      const s = this.de(v), nota = this.hechos.get(v.id)?.findLast((h) => h.que === 'nadie' || h.que === 'termine')?.nota
+      const en = (dia: Dia | null, porque: NonNullable<Fila['vuelve']>['porque']) => (dia ? [{ visita: v.id, dia, porque, ...(nota && (porque === 'nadie' || porque === 'a_medias') && { nota }) }] : [])
       if (s.estado === 'terminada') return en(s.dia, 'a_medias')
       if (s.estado === 'cancelada') return en(diaDe(v.cancelada!.cuando, this.a.zona), 'cancelada')
       return s.nadie && (!v.dia || s.nadie >= v.dia) ? en(s.nadie, 'nadie') : v.dia && v.dia < this.hoy ? en(v.dia, 'no_se_hizo') : []

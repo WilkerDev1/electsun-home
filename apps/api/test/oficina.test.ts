@@ -216,8 +216,13 @@ describe('las tablas de cotizaciones y solicitudes', () => {
     expect(antes.subtotal! + antes.impuesto!).toBe(antes.total)
     expect(antes.lineas!.length).toBeGreaterThan(0)
     await e.ok('POST', `/cotizaciones/${idDemo('cot:a')}/respuesta`, { token: cliente, cuerpo: { acepta: true } })
-    const despues = await fila('COT-DEMO-0001')
-    expect(despues.visita).toMatchObject({ id: expect.any(String), programada: expect.any(String) })
+    // Aceptarla no pone fecha: espera en la agenda con lo que dura, y su visita aparece cuando alguien la pone.
+    expect((await fila('COT-DEMO-0001')).visita).toBeNull()
+    const espera = (await lista<Api.SemanaDeAgenda>('/agenda')).porAgendar.find((f) => f.casa === casa)!
+    expect(espera.motivos.find((m) => m.id === `cotizacion:${idDemo('cot:a')}`)).toMatchObject({ minutos: 90 })
+    const [mejor] = await e.ok<Api.Opcion[]>('POST', '/agenda/propuestas', { token: admin, cuerpo: { casa } })
+    await e.ok('POST', '/agenda/decisiones', { token: admin, cuerpo: mejor!.decision })
+    expect((await fila('COT-DEMO-0001')).visita).toEqual({ id: mejor!.visita, programada: expect.any(String) })
     const factura = (await lista<Api.PaginaFacturas>('/listas/facturas?porPagina=200')).filas.find((f) => f.cotizacionId === idDemo('cot:a'))!
     expect(factura.concepto).toBe(antes.motivo)
   })
@@ -228,7 +233,8 @@ describe('las tablas de cotizaciones y solicitudes', () => {
     const abierta = (await pagina('&tipo=expansion')).filas[0]!
     expect(abierta).toMatchObject({ id: solicitud.id, estado: 'enviada', sistemaId: casa, sector: 'Naco', cliente: 'Ana Demo Pérez', visita: null, cerrada: null })
     const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${casa}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2026-12-29T13:00:00Z', solicitudId: solicitud.id } })
-    expect((await pagina('&estado=en_proceso&tipo=expansion')).filas[0]!.visita).toEqual({ id: v.id, programada: '2026-12-29T13:00:00.000Z', tecnico: 'Rafael Demo' })
+    expect((await pagina('&estado=en_proceso&tipo=expansion')).filas[0]!.visita).toEqual({ id: v.id, programada: v.programada, tecnico: 'Rafael Demo' })
+    expect(v.dia).toBe('2026-12-29')
     await e.ctx.bd.update(t.visitas).set({ estado: 'cerrada', cerrada: new Date('2026-12-26T15:00:00Z') }).where(eq(t.visitas.id, v.id))
     await e.ctx.bd.update(t.solicitudes).set({ estado: 'cerrada' }).where(eq(t.solicitudes.id, solicitud.id))
     expect((await pagina('&tipo=expansion')).filas[0]!.cerrada).toEqual({ ts: '2026-12-26T15:00:00.000Z', por: 'Rafael Demo' })

@@ -6,7 +6,7 @@
  * Todo es inventado: nombres, direcciones, teléfonos (555) y series (DEMO…).
  */
 import { randomBytes } from 'node:crypto'
-import { and, asc, eq, gte, inArray, lt, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, ne, or } from 'drizzle-orm'
 import type { Api, MsgEvento } from '@electsun/contratos'
 import { azar } from '../../../emulador/src/azar.ts'
 import { clima } from '../../../emulador/src/clima.ts'
@@ -23,6 +23,7 @@ import { armarPerfil, perfilDe } from '../consultas/equipos.ts'
 import { perfilDeRegistros } from '../consultas/vivo.ts'
 import { guardarLectura } from '../ingesta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
+import { programarVisita } from '../rutas/visitas.ts'
 import { fijarUltimo, importarHistoria } from './historico.ts'
 import { idDemo } from './id-demo.ts'
 
@@ -488,25 +489,29 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
         respuestas: { resumen_cliente: resumen }, resumen, salud, saludCalculada: { puntaje: salud, parcial: false, concluyente: true }, proxima,
         motivo: tipo === 'puesta_en_marcha' ? 'Puesta en marcha' : 'Mantenimiento periódico',
       })
+    const [sistema] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, sistemaId))
+    const [aviso] = await ctx.bd.select({ id: t.alertas.id }).from(t.alertas).where(and(eq(t.alertas.sistemaId, sistemaId), isNull(t.alertas.hasta), ne(t.alertas.clase, 'garantia')))
     const programada = (clave: string, tipo: Api.VisitaResumen['tipo'], dias: number, hora: number, motivo: string) =>
-      ctx.bd.insert(t.visitas).values({ id: idDemo(`flota:${s.clave}:${clave}`), sistemaId, tipo, estado: 'programada', programada: a(dias, hora), tecnicoId, plantilla, motivo })
-    if (s.meses >= 6) await cerrada('revision', 'preventiva', s.clave === 'sanjuan' ? 230 : 70 + s.meses, 'Paneles limpios y conexiones revisadas.', s.clave === 'sanjuan' ? 78 : 96, sumarDias(hoy, s.clave === 'sanjuan' ? -48 : 90))
+      programarVisita(ctx, sistema!, { id: idDemo(`flota:${s.clave}:${clave}`), tipo, programada: a(dias, hora), tecnicoId, motivo, alertaId: tipo === 'correctiva' ? aviso?.id : undefined })
+    const proximas: Record<string, [number, number]> = { santiago: [5, 9], puertoplata: [9, 10], romana: [12, 9] }, proxima = proximas[s.clave]
+    if (s.meses >= 6) await cerrada('revision', 'preventiva', s.clave === 'sanjuan' ? 230 : 70 + s.meses, 'Paneles limpios y conexiones revisadas.', s.clave === 'sanjuan' ? 78 : 96, sumarDias(hoy, s.clave === 'sanjuan' ? -48 : proxima?.[0] ?? 90))
     else if (s.meses === 0) await programada('alta', 'puesta_en_marcha', 1, 9, 'Puesta en marcha')
     if (s.estado === 'falla') await programada('correctiva', 'correctiva', 0, 15, 'Falla de aislamiento en el inversor')
     if (s.estado === 'sin_conexion') await programada('correctiva', 'correctiva', 2, 10, 'El equipo dejó de reportar')
-    if (s.clave === 'santiago') await programada('proxima', 'preventiva', 5, 9, 'Mantenimiento periódico')
-    if (s.clave === 'puertoplata') await programada('proxima', 'preventiva', 9, 10, 'Mantenimiento periódico')
-    if (s.clave === 'romana') await programada('proxima', 'preventiva', 12, 9, 'Mantenimiento periódico')
+    if (proxima) await programada('proxima', 'preventiva', ...proxima, 'Mantenimiento periódico')
   }
-  const cotizar = (clave: string, numero: string, concepto: string, precio: number, estado: Api.Cotizacion['estado']) => {
+  const cotizar = (clave: string, numero: string, concepto: string, precio: number, estado: Api.Cotizacion['estado'], hallazgoId: string | null = null) => {
     const subtotal = precio, impuesto = Math.round(precio * 18) / 100
     return ctx.bd.insert(t.cotizaciones).values({
       id: idDemo(`flota:${clave}:cot`), numero, sistemaId: idDemo(`flota:${clave}`), moneda: 'DOP', lineas: [{ concepto, cantidad: 1, precio }],
-      subtotal, impuesto, total: subtotal + impuesto, motivo: concepto, estado, vence: sumarDias(hoy, 18), enviada: a(-12, 11),
+      subtotal, impuesto, total: subtotal + impuesto, motivo: concepto, estado, hallazgoId, vence: sumarDias(hoy, 18), enviada: a(-12, 11),
     })
   }
   await cotizar('lavega', 'COT-DEMO-0101', 'Ventilación para el cuarto del inversor', 14_500, 'enviada')
-  await cotizar('sanjuan', 'COT-DEMO-0102', 'Limpieza y ajuste de estructura', 9800, 'aceptada')
+  // Aceptada y sin hacer: es de las que esperan en la agenda.
+  const flojo = idDemo('flota:sanjuan:estructura')
+  await ctx.bd.insert(t.hallazgos).values({ id: flojo, visitaId: idDemo('flota:sanjuan:revision'), tipo: 'suciedad', severidad: 'media', titulo: 'Limpieza y ajuste de estructura', descripcion: 'Tierra pegada y dos abrazaderas flojas.', estado: 'en_cotizacion' })
+  await cotizar('sanjuan', 'COT-DEMO-0102', 'Limpieza y ajuste de estructura', 9800, 'aceptada', flojo)
   await ctx.bd.insert(t.facturas).values({
     numero: 'FAC-DEMO-0101', sistemaId: idDemo('flota:santiago'), moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo', cantidad: 1, precio: 8500 }],
     subtotal: 8500, impuesto: 1530, total: 10_030, estado: 'pendiente', emitida: sumarDias(hoy, -12),

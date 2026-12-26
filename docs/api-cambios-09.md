@@ -1,6 +1,6 @@
 # API, entrega 09: lo del administrador (puntos 1 a 4)
 
-Migración `0011_cuotas_y_cobros`. Los puntos 5 a 10 de `apps/web/PENDIENTE.md` quedan para después de juntar la agenda; el 11 salió en la 08b.
+Migración `0011_cuotas_y_cobros`. Los puntos 5 a 10 de `apps/web/PENDIENTE.md` van en otra entrega; el 11 salió en la 08b.
 
 ## Rutas nuevas (solo administrador)
 
@@ -14,7 +14,7 @@ Migración `0011_cuotas_y_cobros`. Los puntos 5 a 10 de `apps/web/PENDIENTE.md` 
 ## Campos nuevos
 
 - `/listas/cotizaciones`: `enviada`, `lineas`, `subtotal`, `impuesto`, `hallazgoId`, `visita {id, programada}`, `duracionMin`.
-- `POST /hallazgos/:id/cotizacion` admite `duracionMin` (15 a 720). La visita que se crea al aceptar **todavía no lo usa**: esa parte es de la agenda.
+- `POST /hallazgos/:id/cotizacion` admite `duracionMin` (15 a 720). Es lo que ocupa en la agenda desde que se acepta; sin él, dos horas.
 - Facturas (listas y por sistema): `concepto`, `periodo {desde, hasta}`, `comprobante`, `anulada`. Lo anulado solo sale con `?anuladas=true` en la lista.
 - `/flota`, en cada sistema: `contrato` (nulo para el técnico).
 - Contrato: `cuota {moneda, total, cada: mes|trimestre|semestre|anio, desde}`.

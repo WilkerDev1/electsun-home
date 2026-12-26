@@ -28,6 +28,7 @@ import { calculoDe, contextoDe } from '../consultas/visitas.ts'
 import { guardarFoto } from '../fotos.ts'
 import { CORREOS_DEMO } from '../rutas/cuenta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
+import { programarVisita } from '../rutas/visitas.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
 import { sembrarDinero } from './dinero-demo.ts'
@@ -281,12 +282,9 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     hallazgos: [{ clave: 'c:aves', tipo: 'aves', severidad: 'media', titulo: 'Aves anidando bajo los paneles', descripcion: 'Colocar malla perimetral.', estado: 'resuelto' }],
   })
 
-  const programada = (sistemaId: string, clave: string, cuando: Date, motivo: string) => ctx.bd.insert(t.visitas).values({
-    id: idDemo(clave), sistemaId, tipo: 'preventiva', estado: 'programada', programada: cuando, tecnicoId: tecnico, plantilla: PLANTILLA, motivo,
-  })
-  await programada(a, 'a:proxima', dia('2027-02-12', 9), 'Mantenimiento periódico')
-  await programada(b, 'b:pendiente', dia(sumarDias(hoy, 2), 9), 'Mantenimiento periódico atrasado')
-  await programada(c, 'c:proxima', dia('2027-04-08', 9), 'Mantenimiento periódico')
+  // Solo la que alguien puso. El próximo mantenimiento de las otras dos se calcula de la última cerrada.
+  const [casaB] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, b))
+  await programarVisita(ctx, casaB!, { id: idDemo('b:pendiente'), tipo: 'preventiva', programada: dia(sumarDias(hoy, 2), 9), motivo: 'Mantenimiento periódico atrasado', tecnicoId: tecnico })
 
   const lineas = [{ concepto: 'Protector de sobretensión AC', cantidad: 1, precio: 6500 }, { concepto: 'Mano de obra', cantidad: 1, precio: 2500 }]
   const malla = [{ concepto: 'Malla contra aves', cantidad: 1, precio: 8200 }]

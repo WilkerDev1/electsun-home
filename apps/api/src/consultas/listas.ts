@@ -6,6 +6,7 @@
  */
 import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
+import { conHora, SIN_DESHACER } from './agenda.ts'
 import { alertaApi } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, sistemas, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -144,8 +145,7 @@ export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes)
     ctx.bd.select().from(clientes),
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, ids), isNull(equipos.retirado))),
     ctx.bd.select({ s: alertas.sistemaId }).from(alertas).where(and(inArray(alertas.sistemaId, ids), isNull(alertas.hasta))),
-    ctx.bd.select({ s: visitas.sistemaId, programada: visitas.programada }).from(visitas)
-      .where(and(inArray(visitas.sistemaId, ids), inArray(visitas.estado, [...VISITA_ABIERTA]))).orderBy(asc(visitas.programada)),
+    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), inArray(visitas.estado, [...VISITA_ABIERTA]))).then((v) => conHora(ctx, v)),
     ctx.bd.select({ cliente: usuarios.clienteId }).from(usuarios).where(and(eq(usuarios.rol, 'cliente'), isNotNull(usuarios.clavePuesta))),
   ])
   const suyos = new Map<string, Sistema[]>()
@@ -160,7 +160,7 @@ export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes)
       const sus = suyos.get(x.id) ?? []
       const de = new Set(sus.map((s) => s.id))
       const kwp = sus.map((s) => armarPerfil({ equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: [] }).potenciaKwp).filter((k) => k !== null)
-      const proxima = agenda.find((v) => de.has(v.s) && diaLocal(v.programada, ZONA) >= hoy)
+      const proxima = agenda.filter((v) => de.has(v.sistemaId) && diaLocal(v.programada, ZONA) >= hoy).sort((a, b) => a.programada.getTime() - b.programada.getTime())[0]
       return {
         id: x.id, nombre: x.nombre, correo: x.correo, telefono: x.telefono,
         sistemas: sus.map((s) => ({ id: s.id, nombre: s.nombre })),
@@ -190,7 +190,7 @@ export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes)
 export async function listaVisitas(ctx: Ctx, u: Quien, c: Api.ConsultaVisitas): Promise<Api.PaginaVisitas> {
   const { porId, ids } = await alcance(ctx, u)
   const [todas, nombres, deTecnicos] = await Promise.all([
-    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), u.rol === 'cliente' ? ne(visitas.estado, 'cancelada') : undefined)),
+    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), u.rol === 'cliente' ? ne(visitas.estado, 'cancelada') : SIN_DESHACER)).then((v) => conHora(ctx, v)),
     nombresCliente(ctx, u),
     ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(ne(usuarios.rol, 'cliente')),
   ])
@@ -343,11 +343,15 @@ export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotiz
     ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, ids), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)),
     nombresCliente(ctx, u),
   ])
-  // La visita con la que se hace lo aceptado: la última que no se canceló.
-  const aceptadas = todas.flatMap((x) => (x.estado === 'aceptada' && x.hallazgoId ? [x.hallazgoId] : []))
-  const agendadas = !aceptadas.length ? [] : await ctx.bd.select({ id: visitas.id, programada: visitas.programada, hallazgoId: visitas.hallazgoId }).from(visitas)
-    .where(and(inArray(visitas.hallazgoId, aceptadas), ne(visitas.estado, 'cancelada'))).orderBy(asc(visitas.programada))
-  const visitaDe = new Map(agendadas.map((v) => [v.hallazgoId, { id: v.id, programada: v.programada.toISOString() }]))
+  // La visita con la que se hace lo aceptado: la última que no se canceló, sea por su hallazgo o porque va por ella.
+  const aceptadas = todas.filter((x) => x.estado === 'aceptada' && x.hallazgoId)
+  const suyas = !aceptadas.length ? [] : await conHora(ctx, await ctx.bd.select().from(visitas)
+    .where(and(inArray(visitas.sistemaId, aceptadas.map((x) => x.sistemaId)), ne(visitas.estado, 'cancelada'))))
+  suyas.sort((a, b) => a.programada.getTime() - b.programada.getTime())
+  const visitaDe = new Map(aceptadas.flatMap((x) => {
+    const v = suyas.findLast((o) => o.hallazgoId === x.hallazgoId || o.motivos.includes(`cotizacion:${x.id}`))
+    return v ? [[x.id, { id: v.id, programada: v.programada.toISOString() }] as const] : []
+  }))
   const filas = todas.map((x): Api.FilaCotizacion => {
     const s = porId.get(x.sistemaId)!
     return {
@@ -355,7 +359,7 @@ export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotiz
       estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s.zonaHoraria) ? 'vencida' : x.estado,
       vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
       enviada: x.enviada?.toISOString() ?? null, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, hallazgoId: x.hallazgoId,
-      visita: (x.estado === 'aceptada' && visitaDe.get(x.hallazgoId)) || null, duracionMin: x.duracionMin,
+      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin,
     }
   })
   const { filtradas, ...p } = paginar(filas, c, {
@@ -402,9 +406,9 @@ export async function listaSolicitudes(ctx: Ctx, u: Quien, c: Api.ConsultaSolici
   const [todas, nombres] = await Promise.all([ctx.bd.select().from(solicitudes).where(inArray(solicitudes.sistemaId, ids)), nombresCliente(ctx, u)])
   const conVisita = todas.flatMap((x) => (x.visitaId ? [x.visitaId] : []))
   const suyas = !conVisita.length ? [] : await ctx.bd
-    .select({ id: visitas.id, programada: visitas.programada, cerrada: visitas.cerrada, estado: visitas.estado, tecnico: usuarios.nombre })
-    .from(visitas).leftJoin(usuarios, eq(visitas.tecnicoId, usuarios.id)).where(inArray(visitas.id, conVisita))
-  const visitaPorId = new Map(suyas.map((v) => [v.id, v]))
+    .select({ v: visitas, tecnico: usuarios.nombre }).from(visitas).leftJoin(usuarios, eq(visitas.tecnicoId, usuarios.id)).where(inArray(visitas.id, conVisita))
+  const quien = new Map(suyas.map((x) => [x.v.id, x.tecnico]))
+  const visitaPorId = new Map((await conHora(ctx, suyas.map((x) => x.v))).map((v) => [v.id, { ...v, tecnico: quien.get(v.id) ?? null }]))
   const diaDe = new Map<string, string>()
   const filas = todas.map((x): Api.FilaSolicitud => {
     const s = porId.get(x.sistemaId)!
@@ -438,7 +442,7 @@ export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promi
   const [filasClientes, todosEquipos, filasVisitas] = await Promise.all([
     atiende ? ctx.bd.select().from(clientes) : [],
     equiposDe(ctx, u),
-    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), atiende ? undefined : ne(visitas.estado, 'cancelada'))),
+    ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), atiende ? SIN_DESHACER : ne(visitas.estado, 'cancelada'))).then((v) => conHora(ctx, v)),
   ])
   const clienteDe = new Map(filasClientes.map((x) => [x.id, x]))
 

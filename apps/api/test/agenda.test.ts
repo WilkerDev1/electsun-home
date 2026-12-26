@@ -52,7 +52,7 @@ describe('I3: una visita se mueve y se cancela', () => {
     const v = await programar(hibrida)
     const mover = await e.pedir('PUT', `/visitas/${v.id}`, { token: tecnico, cuerpo: { programada: '2020-01-01T13:00:00Z' } })
     expect([mover.estado, mover.cuerpo.codigo]).toEqual([400, 'fecha_pasada'])
-    expect((await e.ok<Api.VisitaResumen>('PUT', `/visitas/${v.id}`, { token: tecnico, cuerpo: { programada: dentro(5) } })).programada).toBe(dentro(5))
+    expect((await e.ok<Api.VisitaResumen>('PUT', `/visitas/${v.id}`, { token: tecnico, cuerpo: { programada: dentro(5) } })).dia).toBe(dentro(5).slice(0, 10))
     await e.ok('POST', `/visitas/${v.id}/cancelar`, { token: admin, cuerpo: { motivo: 'Fin de la prueba' } })
   })
 
@@ -80,7 +80,7 @@ describe('I3: una visita se mueve y se cancela', () => {
   it('un hallazgo anotado de antemano no impide mover una programada', async () => {
     const v = await programar(hibrida)
     await e.ok('POST', `/visitas/${v.id}/hallazgos`, { token: admin, cuerpo: { tipo: 'otro', severidad: 'baja', titulo: 'Llevar escalera', descripcion: 'La del otro día no alcanza' } })
-    expect((await e.ok<Api.VisitaResumen>('PUT', `/visitas/${v.id}`, { token: admin, cuerpo: { programada: dentro(6) } })).programada).toBe(dentro(6))
+    expect((await e.ok<Api.VisitaResumen>('PUT', `/visitas/${v.id}`, { token: admin, cuerpo: { programada: dentro(6) } })).dia).toBe(dentro(6).slice(0, 10))
     await e.ok('POST', `/visitas/${v.id}/cancelar`, { token: admin, cuerpo: { motivo: 'Fin de la prueba' } })
   })
 
@@ -103,17 +103,17 @@ describe('I4: el cliente ve lo que está en marcha, y nunca una próxima visita 
     const enCurso = await programar(hibrida, { tecnicoId })
     await e.ok('POST', `/visitas/${enCurso.id}/empezar`, { token: tecnico })
     await e.ok('PUT', `/visitas/${enCurso.id}/respuestas`, { token: tecnico, cuerpo: { respuestas: { resumen_cliente: 'Borrador interno' } } })
-    const vencida = await programar(hibrida, { programada: dentro(1) })
+    const vencida = await programar(hibrida, { programada: dentro(1) }), futura = await programar(hibrida, { programada: dentro(9) })
     const antes = e.reloj.t
     e.reloj.t += 2 * 86_400_000
     const lista = await delCliente()
     expect(lista.find((v) => v.id === enCurso.id)).toMatchObject({ estado: 'en_curso', resumen: null, salud: null, avance: 0, portada: null, tecnicoId: null })
     expect(lista.find((v) => v.id === vencida.id)).toMatchObject({ estado: 'programada', porConfirmar: true })
     expect((await e.pedir('GET', `/visitas/${enCurso.id}`, { token: cliente })).estado).toBe(404)
-    // La de la agenda, que aún no llega, tiene su fecha.
-    expect(lista.find((v) => v.id === idDemo('a:proxima'))).toMatchObject({ porConfirmar: false })
+    // La que aún no llega tiene su fecha.
+    expect(lista.find((v) => v.id === futura.id)).toMatchObject({ porConfirmar: false, dia: dentro(7).slice(0, 10) })
     e.reloj.t = antes
-    for (const v of [enCurso, vencida]) await e.ok('POST', `/visitas/${v.id}/cancelar`, { token: admin, cuerpo: { motivo: 'Fin de la prueba' } })
+    for (const v of [enCurso, vencida, futura]) await e.ok('POST', `/visitas/${v.id}/cancelar`, { token: admin, cuerpo: { motivo: 'Fin de la prueba' } })
   })
 })
 
@@ -194,27 +194,23 @@ describe('I10 y M18: un aviso, una visita, y sus solicitudes se resuelven con el
 })
 
 describe('I6: una sola próxima visita', () => {
-  it('una reparación no propone otra ni mueve el calendario de mantenimiento', async () => {
+  it('el próximo mantenimiento se calcula; una reparación no lo mueve y nadie pone fecha sola', async () => {
     const s = await nuevo()
     const alta = await programar(s.id, { tipo: 'puesta_en_marcha' })
     await enviada(alta.id)
     const cerrada = await cerrar(alta.id)
-    const preventivas = async () => (await e.ok<Api.VisitaResumen[]>('GET', `/sistemas/${s.id}/visitas`, { token: admin })).filter((v) => v.tipo === 'preventiva')
+    const porHacer = async () => (await e.ok<Api.VisitaResumen[]>('GET', `/sistemas/${s.id}/visitas`, { token: admin })).filter((v) => v.estado === 'programada')
     expect(cerrada.proxima).toBe('2027-06-26')
-    const [agenda] = await preventivas()
+    expect(await porHacer()).toEqual([])
     e.reloj.t += 10 * 86_400_000
     const rep = await programar(s.id)
     await enviada(rep.id)
     expect((await cerrar(rep.id)).proxima).toBe('2027-06-26')
-    expect(await preventivas()).toHaveLength(1)
-    // Si la de la agenda se mueve, el informe dice la nueva.
-    await e.ok('PUT', `/visitas/${agenda!.id}`, { token: admin, cuerpo: { programada: '2027-07-10T13:00:00Z' } })
+    // Cuando alguien la pone, el informe dice ese día; si se cancela, vuelve a decir el que toca.
+    const puesta = await programar(s.id, { tipo: 'preventiva', programada: '2027-07-10T13:00:00Z', tecnicoId })
     expect((await detalle(rep.id)).proxima).toBe('2027-07-10')
-    await e.ok('POST', `/visitas/${agenda!.id}/cancelar`, { token: admin, cuerpo: { motivo: 'Fin de la prueba' } })
-    const sin = await programar(s.id)
-    await enviada(sin.id)
-    expect((await cerrar(sin.id)).proxima).toBeNull()
-    expect((await preventivas()).filter((v) => v.estado === 'programada')).toEqual([])
+    await e.ok('POST', `/visitas/${puesta.id}/cancelar`, { token: admin, cuerpo: { motivo: 'Fin de la prueba' } })
+    expect((await detalle(rep.id)).proxima).toBe('2027-06-26')
     e.reloj.t -= 10 * 86_400_000
   })
 })

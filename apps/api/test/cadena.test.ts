@@ -160,7 +160,8 @@ describe('cadena de servicio', () => {
     expect(antes.ultimaVisita!.visitaId).not.toBe(visita.id)
     const historial = await e.ok('GET', `/sistemas/${sistema}/visitas`, { token: cliente })
     expect(historial.filter((v: any) => v.estado === 'cerrada')[0].id).toBe(visita.id)
-    expect(historial.filter((v: any) => v.estado === 'programada')).toHaveLength(1)
+    // Cerrar no pone fecha a nada: el mantenimiento que toca se agenda cuando la oficina lo decide.
+    expect(historial.filter((v: any) => v.estado === 'programada')).toEqual([])
     expect((await e.ok('GET', `/visitas/${visita.id}`, { token: cliente })).fotos.length).toBeGreaterThan(5)
     for (const [metodo, ruta] of [['PUT', 'respuestas'], ['POST', 'hallazgos'], ['POST', 'fotos'], ['POST', 'empezar'], ['POST', 'enviar']] as const) {
       const cuerpo = ruta === 'fotos' ? formulario(conGps, 'antes_paneles') : ruta === 'respuestas' ? { respuestas: {} } : ruta === 'hallazgos' ? { tipo: 'otro', severidad: 'baja', titulo: 'x', descripcion: 'x' } : undefined

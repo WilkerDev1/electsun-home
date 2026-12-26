@@ -58,11 +58,11 @@ export function leerMet(cuerpo: unknown): Tramo[] {
   })
 }
 
-const clave = (z: Zona) => `${z.latitud.toFixed(1)},${z.longitud.toFixed(1)}`
+export const claveZona = (z: Zona) => `${z.latitud.toFixed(1)},${z.longitud.toFixed(1)}`
 const enCurso = new WeakMap<Ctx, Map<string, Promise<void>>>()
 
 async function preguntar(ctx: Ctx, zona: Zona, previo: typeof climaZonas.$inferSelect | undefined): Promise<void> {
-  const id = clave(zona), ahora = ctx.ahora()
+  const id = claveZona(zona), ahora = ctx.ahora()
   const anotar = (x: Partial<typeof climaZonas.$inferInsert>) =>
     ctx.bd.insert(climaZonas).values({ zona: id, intento: ahora, ...x }).onConflictDoUpdate({ target: climaZonas.zona, set: { intento: ahora, ...x } })
   try {
@@ -96,7 +96,7 @@ async function preguntar(ctx: Ctx, zona: Zona, previo: typeof climaZonas.$inferS
 export const fuenteMet = (ctx: Ctx): FuenteClima => ({
   nombre: 'met',
   async tramos({ zona }, desde, hasta) {
-    const id = clave(zona), ahora = ctx.ahora().getTime()
+    const id = claveZona(zona), ahora = ctx.ahora().getTime()
     const leer = async () => (await ctx.bd.select().from(climaZonas).where(eq(climaZonas.zona, id)))[0]
     let estado = await leer()
     const fallo = !!estado?.intento && (!estado.obtenido || estado.intento > estado.obtenido)

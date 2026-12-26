@@ -114,11 +114,13 @@ mensajeCliente(agenda, 'v3', 'Laura')
 
 ## Qué guarda el servidor
 
-**`visitas`, columnas nuevas:** `dia date`, `orden double precision not null default 0`, `dicho_desde int`, `dicho_hasta int`, `confirmada timestamptz`, `confirmada_por text`, `motivos jsonb not null default '[]'`, `sigue uuid`, `acompanan jsonb`, `deja jsonb`. Ya existen `tecnico_id`, `duracion_min` (es `minutos`), `cancelada` y `motivo_cancelada`.
+Hecho en `apps/api`: `consultas/motivos.ts` lee los motivos, `consultas/agenda.ts` carga y guarda, `rutas/agenda.ts` son las rutas. Qué devuelve cada una, en [`docs/api-cambios-agenda.md`](../../docs/api-cambios-agenda.md).
 
-**Tablas nuevas:** `hechos_visita (id uuid, visita_id, tecnico_id, que, cuando, resueltos jsonb, recibido)`, con el `id` que pone el teléfono, `ausencias (id, tecnico_id, desde, hasta)` y `descartes (id text, sistema_id, cuando, quien, nota)`, donde `id` es el del motivo. De cada técnico, su base (latitud y longitud) y su semana, nulas mientras no se digan.
+**`visitas`, columnas nuevas:** `dia date`, `orden double precision not null default 0`, `dicho_desde int`, `dicho_hasta int`, `confirmada timestamptz`, `confirmada_por text`, `motivos jsonb not null default '[]'`, `sigue uuid`, `acompanan jsonb`, `deja jsonb`, y una que no está en el paquete: `tuvieron jsonb`, quiénes la tuvieron antes. Si la oficina se la pasa a otro mientras el técnico no tiene señal, lo que él marcó se sigue aceptando, sin abrirle la puerta a nadie más. Ya existían `tecnico_id`, `duracion_min` (es `minutos`), `cancelada` y `motivo_cancelada`.
 
-**`programada` deja de guardarse.** Era una hora puesta a mano; ahora es `instante(dia, parada.llega, zona)`, y nula si está por agendar. En el contrato pasa a admitir nulo y se añaden `dia` y `dicho`. Donde hoy se ordena por `programada`, se ordena por `dia, orden`.
+**Tablas nuevas:** `hechos_visita (id uuid, visita_id, tecnico_id, que, cuando, resueltos jsonb, nota, recibido)`, con el `id` que pone el teléfono, `ausencias (id, tecnico_id, desde, hasta)` y `descartes (id text, sistema_id, cuando, quien, nota)`, donde `id` es el del motivo. De cada técnico, su base (latitud y longitud) y su semana, nulas mientras no se digan.
+
+**`programada` deja de guardarse.** Era una hora puesta a mano; ahora es `instante(dia, parada.llega, zona)`. En el contrato sigue sin admitir nulo, para no tocar la app de antes: en una sin día dice cuándo empezó a hacer falta, y quien quiera saber si tiene día mira `dia`. La columna solo se lee en las de antes, para decir cuándo fueron.
 
 **`estado` sigue siendo el del informe**, no el del día. «Empezar» anota además un `llegue`, y «enviar» un `termine` si no lo había. Al mover una visita se limpia lo que rellenó el monitoreo, como ahora.
 
@@ -154,20 +156,22 @@ El próximo mantenimiento es, por tanto, uno: la frecuencia del contrato contada
 
 **Guardar una decisión:** en una transacción con el candado de la agenda (`pg_advisory_xact_lock(7002)`, el que ya usa `programarReparacion`), cargar, `aplicar` y escribir las filas de `despues`. Si `despues` es nulo (se deshizo una visita recién creada) no se borra: se cancela, por si llega un hecho atrasado, y no se carga mientras no lo haya.
 
-**Hechos:** se guardan siempre, aunque lleguen tarde. Si el teléfono va adelantado, `cuando` se recorta a la hora de llegada. Para corregir un toque se borra o se cambia ese hecho. Al validar, lo que resulte sin hacer se quita de `resueltos` y vuelve solo.
+**Una visita deshecha** es la única cancelada sin motivo (`motivo_cancelada` nulo). No sale en ninguna lista.
+
+**Hechos:** se guardan siempre, aunque lleguen tarde. Si el teléfono va adelantado, `cuando` se recorta a la hora de llegada. Para corregir un toque se borra o se cambia ese hecho. Al validar, lo que resulte sin hacer se quita de `resueltos` y vuelve solo. Si el técnico no marcó «terminé», enviar el informe da por hecho aquello por lo que se decidió ir, no lo que se sumó después.
 
 **Quien acompaña** cuenta con el que marca, salvo que ese día marque en otra casa.
 
 **El cliente no manda decisiones**, que llevan datos de otras casas: manda la visita con el día y el tramo que vio, y el servidor comprueba que siguen iguales (para confirmar) o busca esa opción en `remedios` (para cambiar).
 
-**Sobra:** `programarReparacion` y la preventiva que se crea al cerrar otra. Las dos ponían fecha sin que nadie lo decidiera.
+**Ya no están** `programarReparacion`, la preventiva que se creaba al cerrar otra ni `dominio/agenda.ts`. Ponían fecha sin que nadie lo decidiera.
 
 ## Pasar las visitas que ya existen
 
-Sin borrar nada; `programada` se queda, sin usarse, hasta comprobar el cambio.
+Lo hace la migración `0012`, sin borrar nada; `programada` se queda, sin usarse, hasta comprobar el cambio.
 
 1. **Programadas:** `dia` es la fecha local de `programada`, y `orden` su minuto del día, que conserva el orden que tenían. Si dos coinciden no pasa nada. Sin técnico, el del sistema. `dicho` y `confirmada`, nulos: no consta qué se le dijo a nadie. Las que ya pasaron salen solas en `porAgendar`.
-2. **Preventivas a más de 14 días:** `dia` nulo. Las puso el sistema, no una persona. Conservan su fila y lo anotado, y su fecha pasa a ser el `desde` del mantenimiento, que las trae de vuelta a dos semanas.
+2. **Preventivas a más de 14 días:** las puso el sistema, no una persona. Su fecha pasa a ser la del próximo mantenimiento (`proxima` de la última cerrada), que sale por agendar a dos semanas, y ellas quedan deshechas. Dejarlas abiertas y sin día llenaría la lista con lo que toca dentro de meses, porque una visita abierta enseña siempre su motivo. Si alguien ya les puso algo (qué llevar, una nota, una solicitud), siguen abiertas, sin día.
 3. **En curso y por validar:** un `llegue` en `empezada` y, las enviadas, un `termine` en `enviada` con todos sus motivos. Si esas columnas están vacías, `programada` y `programada` más lo previsto.
 4. **`motivos`:** de `alerta_id`, `solicitud_id`, `hallazgo_id` y las solicitudes que apuntan a ella. Sin ninguno, `visita:<id>` con su texto.
 5. **Dos abiertas en la misma casa:** no hay que hacer nada. Los motivos van a la primera, y la otra avisa de que ya no hay por qué ir.

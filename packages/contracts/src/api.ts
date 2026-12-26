@@ -386,7 +386,17 @@ export const VisitaResumen = z.strictObject({
   sector: z.string(),
   tipo: z.enum(['puesta_en_marcha', 'preventiva', 'correctiva']),
   estado: EstadoVisita,
+  /**
+   * La hora a la que se llegaría, o a la que se llegó. Se calcula: cambia sola si el día se corre. Para decir cuándo es,
+   * `dia` y `dicho`. De una sin día, cuándo empezó a hacer falta.
+   */
   programada: ts,
+  /** El día decidido. Nulo: está por agendar. */
+  dia: dia.nullable().optional(),
+  /** Lo que se le dijo al cliente además del día, en minutos de ese día. */
+  dicho: z.strictObject({ desde: z.number(), hasta: z.number() }).nullable().optional(),
+  /** El cliente dijo que sí a ese día y a eso que se le dijo. */
+  confirmada: z.boolean().optional(),
   cerrada: ts.nullable(),
   tecnico: z.string().nullable(),
   resumen: z.string().nullable(),

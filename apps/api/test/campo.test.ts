@@ -3,7 +3,7 @@ import { and, eq, inArray, lt } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
-import { distanciaKm, FACTOR_CALLE } from '../src/dominio/agenda.ts'
+import { kmEntre } from '@electsun/agenda'
 import { proponerLlevar } from '../src/dominio/llevar.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { crearEntorno, linkDePrueba, type Entorno } from './ayuda.ts'
@@ -130,7 +130,7 @@ describe('la agenda', () => {
     const c = await crear({ programada: dia(5, 13) }, otra, admin)
     const agenda = await e.ok<Api.VisitaResumen[]>('GET', '/visitas/pendientes', { token: tecnico })
     const [de, hasta] = [await sistema(admin, casa), await sistema(admin, otra)]
-    const km = Math.round(distanciaKm(de, hasta) * FACTOR_CALLE * 10) / 10
+    const km = Math.round(kmEntre(de, hasta) * 10) / 10
     expect(km).toBeGreaterThan(0)
     expect(Object.fromEntries(agenda.map((v) => [v.id, v.tramo]))).toEqual({ [a.id]: null, [b.id]: { desdeVisitaId: a.id, km, estimado: true }, [c.id]: null })
     const flota = await e.ok<Api.Flota>('GET', '/flota', { token: tecnico })
