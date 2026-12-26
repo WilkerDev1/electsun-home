@@ -254,7 +254,8 @@ export const Campo = z.strictObject({
   /** Qué exige una respuesta mala o fuera de rango. */
   siFalla: z.array(z.enum(['hallazgo', 'foto', 'nota'])).default([]),
   /** Cómo nace el hallazgo que pide este campo. Por defecto, avería de gravedad media. */
-  hallazgo: z.strictObject({ tipo: TipoHallazgo, severidad: Severidad }).optional(),
+  /** Qué se anota si la respuesta es mala. `titulo` dice lo que pasa («Cables en mal estado»), no la pregunta. */
+  hallazgo: z.strictObject({ titulo: z.string().min(1).optional(), tipo: TipoHallazgo, severidad: Severidad }).optional(),
   /** El valor que cuenta como malo en `si_no` y `opcion`. */
   fallaCon: z.array(z.string()).optional(),
   /** Solo aparece si otro campo tiene uno de estos valores. */
