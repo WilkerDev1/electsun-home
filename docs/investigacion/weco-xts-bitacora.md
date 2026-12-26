@@ -54,7 +54,7 @@ Nombre: `BLE` y las 6 últimas de la serie del inversor. Dirección de tipo *ran
 | 0x131A, voltaje de la calle ÷10 · 0x1338, frecuencia ÷100 | primera pregunta |
 | 0x2008, corriente de batería ÷100 · 0x2010, su temperatura ÷10 · 0x2016, su salud en % · 0x139B, potencia de la calle | por probar |
 
-WeCo tuvo una app para esto, [Noor BT](https://apps.apple.com/tw/app/noor-bt/id6471074791?l=en-GB): ver el sistema y cambiar el modo de trabajo por Bluetooth. O sea, **por aquí también se puede escribir**: por eso el bloqueo es obligatorio. En otras marcas (Renogy) hay que «despertar» el Bluetooth antes de preguntar; si el XTS no contesta, puede ser eso.
+WeCo tuvo una app para esto, Noor BT, que veía el sistema y cambiaba el modo de trabajo por Bluetooth. **Hoy no está en las tiendas** (lo comprobó el dueño en Android y iPhone el 26-dic-2026); queda una [ficha suelta](https://apps.apple.com/tw/app/noor-bt/id6471074791?l=en-GB) en la tienda de Apple de Taiwán. No hace falta para leer. Lo que importa es que **por esta vía también se puede escribir**: por eso el bloqueo es obligatorio. En otras marcas (Renogy) hay que «despertar» el Bluetooth antes de preguntar; si el XTS no contesta, puede ser eso.
 
 El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos encontrado.
 
