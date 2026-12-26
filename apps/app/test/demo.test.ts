@@ -25,6 +25,7 @@ describe('la demostración cumple el contrato', () => {
     await expect(f.pedir('entrar', { entrada: { correo: 'a@example.com', clave: 'x' } })).rejects.toThrow()
   })
   it('todo lo que se lee de cada sistema', async () => {
+    await entrar('administrador') // los precios no son para el técnico
     await Promise.all(SEMILLAS.map(async ({ sistema: { id } }) => {
       await Promise.all([pedir('sistema', { id }), pedir('ahora', { id }), pedir('salud', { id }), pedir('alertas', { id }), pedir('visitas', { id }), pedir('cotizaciones', { id }), pedir('facturas', { id }), pedir('solicitudes', { id }), pedir('emulador', { id }), ...(['dia', 'semana', 'mes', 'anio'] as const).map((periodo) => pedir('historia', { id, consulta: { periodo } }))])
     }))
@@ -58,7 +59,8 @@ describe('la demostración cumple el contrato', () => {
   it('servicios, vinculación, escaneo, averías, alta y emulador', async () => {
     const id = SEMILLAS[0]!.sistema.id, sin = uuid(106), cat = await pedir('catalogo', { consulta: { tipo: 'inverter' } })
     expect((await pedir('catalogo', { consulta: { q: 'zzzz' } }))).toHaveLength(0)
-    await pedir('solicitar', { id, entrada: { tipo: 'problema' } }); await pedir('responderCotizacion', { id: uuid(8001), entrada: { acepta: true } })
+    await pedir('solicitar', { id, entrada: { tipo: 'problema' } })
+    await entrar('cliente'); await pedir('responderCotizacion', { id: uuid(8001), entrada: { acepta: true } }); await entrar('administrador')
     await pedir('cambiarEscena', { id, entrada: { escena: 'villa' } })
     expect((await pedir('marcarAveria', { id, entrada: { averiado: true, motivo: 'Prueba' } })).averiado?.motivo).toBe('Prueba')
     expect((await pedir('salud', { id })).estado).toBe('averiado')
@@ -70,10 +72,13 @@ describe('la demostración cumple el contrato', () => {
     expect((await pedir('escaneo', { id: e.id })).estado).toBe('listo')
     await pedir('aplicarEscaneo', { id: e.id, entrada: { campos: ['Serie del inversor'] } })
     await pedir('desvincular', { id: sin }); await pedir('ajustarEmulador', { id, entrada: { nubes: 0.8 } })
-    const alta = { cliente: { nombre: 'Prueba', correo: null, telefono: null }, nombre: 'Casa de prueba', tipo: 'inyeccion' as const, sector: 'Naco', latitud: 18.5, longitud: -69.9, equipos: [{ catalogoId: cat[0]!.id, cantidad: 1 }] }
+    const alta = { cliente: { nombre: 'Prueba', correo: null, telefono: null }, nombre: 'Casa de prueba', tipo: 'inyeccion' as const, sector: 'Naco', latitud: 18.5, longitud: -69.9, equipos: [{ catalogoId: cat[0]!.id, cantidad: 1 }], direccion: 'Calle inventada 1', contrato: { nombre: 'Plan de prueba', vence: '2027-01-01', cubreMantenimiento: true } }
     await pedir('revisarSistema', { entrada: alta })
     const { sistema } = await pedir('crearSistema', { entrada: alta })
-    await pedir('sistema', { id: sistema.id }); await pedir('crearVisita', { id: sistema.id, entrada: { tipo: 'puesta_en_marcha', programada: new Date().toISOString() } })
+    expect((await pedir('sistema', { id: sistema.id })).contrato).toEqual(alta.contrato)
+    // La dirección del alta es la que ve quien va a la visita.
+    const nueva = await pedir('crearVisita', { id: sistema.id, entrada: { tipo: 'puesta_en_marcha', programada: new Date().toISOString() } })
+    expect((await pedir('visita', { id: nueva.id })).contacto?.direccion).toBe(alta.direccion)
     await pedir('salir')
   }, 30_000)
   it('no queda ninguna ruta sin cubrir', () => { probadas.add('entrar'); expect(Object.keys(RUTAS).filter((r) => !probadas.has(r as NombreRuta))).toEqual([]) })

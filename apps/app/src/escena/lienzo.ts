@@ -251,7 +251,8 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
       if ((['d', 'nubes', 'luces'] as const).some((k) => n[k] !== undefined && Math.abs(n[k]! - e[k]) > 1e-5)) sucia = true
       if (n.camara && n.camara.k > e.camara.k) sucia = true
       Object.assign(e, n); pedir()
-      const faltan = n.d === undefined || !listo ? [] : (Object.keys(pesos(e.d).pesos) as Capa[]).filter((k) => paquete.capas[k] && !pidiendo.has(paquete.capas[k]!.archivo))
+      // Encender las luces o nublarse pide capas que al abrir no hacían falta, no solo cambiar de hora.
+      const faltan = !listo ? [] : (Object.keys(pesos(e.d).pesos) as Capa[]).filter((k) => paquete.capas[k] && !texturas.has(paquete.capas[k]!.archivo))
       if (faltan.length) void Promise.all(faltan.map((k) => cargar(paquete.capas[k]!.archivo, k))).then(() => { sucia = true; pedir() }).catch(() => {})
     },
     mirar(x, y) { if (!e.quieto) { mira.ax = x; mira.ay = y; pedir() } },

@@ -338,6 +338,31 @@ importers:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.12)
 
+  apps/consola:
+    dependencies:
+      '@electsun/app':
+        specifier: workspace:*
+        version: link:../app
+      '@electsun/contratos':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@electsun/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
+    devDependencies:
+      '@babel/core':
+        specifier: ^7.29.0
+        version: 7.29.21(supports-color@8.1.1)
+      '@electsun/perfiles':
+        specifier: workspace:*
+        version: link:../../packages/profiles
+      playwright:
+        specifier: 1.66.1
+        version: 1.66.1
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16)
+
   apps/emulador:
     dependencies:
       '@electsun/catalogo':
@@ -346,6 +371,9 @@ importers:
       '@electsun/contratos':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@electsun/modbus':
+        specifier: workspace:*
+        version: link:../../packages/modbus
       '@electsun/perfiles':
         specifier: workspace:*
         version: link:../../packages/profiles

@@ -14,6 +14,7 @@ import { AvisoDemo } from './estados'
 import { Encabezado } from './avisos'
 import { Hoja } from './hoja'
 import { Logo } from './marca'
+import { useBarraOculta } from './sinBarra'
 import { SelectorEdificio } from './piezas'
 import { useCambiarEscena } from '@/datos/consultas'
 import { useCola } from '@/datos/visita'
@@ -51,8 +52,8 @@ const Rotulo = ({ si, children }: { si: boolean; children: string }) => { const 
 const aqui = (ruta: string, d: Destino) => ruta === d.href || ruta.startsWith(`${d.href}/`)
 
 function Barra() {
-  const t = useTema(), ruta = usePathname(), { usuario } = useSesion(), { barra, pie } = useMargenes()
-  if (!usuario) return null
+  const t = useTema(), ruta = usePathname(), { usuario } = useSesion(), { barra, pie } = useMargenes(), oculta = useBarraOculta()
+  if (!usuario || oculta) return null
   return (
     <View role="navigation" aria-label="Principal" style={{ position: 'absolute', left: 0, right: 0, bottom: pie, alignItems: 'center', pointerEvents: 'box-none', zIndex: 2 }}>
       <Fila style={{ height: barra, borderRadius: barra / 2, padding: 5, gap: 2, width: '93%', maxWidth: 440, backgroundColor: t.superficie, ...sombra(t, 'flotante'), ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(22px) saturate(1.5)' } as object) : { backgroundColor: t.superficieAlta }) }}>
@@ -108,7 +109,7 @@ export function SelectorTema() {
 /** Nombre, apariencia y salida. */
 export function Cuenta({ ancho }: { ancho?: boolean }) {
   const t = useTema(), [abierta, abrir] = useState(false), { usuario, salir } = useSesion(), router = useRouter()
-  const porSubir = useCola().pendientes.length, { sistema } = useSistemaElegido(), cambiar = useCambiarEscena(sistema?.id), edificios = Object.values(EDIFICIOS).filter((x) => x.listo).length
+  const porSubir = useCola().pendientes.length, { sistema, data: sistemas } = useSistemaElegido(), cambiar = useCambiarEscena(sistema?.id), edificios = Object.values(EDIFICIOS).filter((x) => x.listo).length
   if (!usuario) return null
   const inicial = usuario.nombre.charAt(0)
   return (
@@ -118,6 +119,8 @@ export function Cuenta({ ancho }: { ancho?: boolean }) {
         {ancho ? <Texto tipo="nota" numberOfLines={1} style={{ flex: 1 }}>{usuario.nombre}</Texto> : null}
       </Tocable>
       <Hoja abierta={abierta} alCerrar={() => abrir(false)} titulo={usuario.nombre}>
+        <Texto tipo="nota" color="tinta2">{usuario.correo}</Texto>
+        {usuario.rol === 'cliente' && (sistemas?.length ?? 0) > 1 ? <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">Tus sistemas</Texto><ListaSistemas alElegir={() => abrir(false)} /></View> : null}
         <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">Apariencia</Texto><SelectorTema /></View>
         {usuario.rol === 'cliente' && sistema && edificios > 1 ? <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">{`Dibujo de ${sistema.nombre}`}</Texto><SelectorEdificio valor={cambiar.isPending ? cambiar.variables : sistema.escena} alCambiar={(x) => cambiar.mutate(x)} /></View> : null}
         {porSubir ? <Fila style={{ gap: e[2] }}><Icono n="sinConexion" color="atencion" /><Texto tipo="nota" style={{ flex: 1 }}>{porSubir === 1 ? 'Falta subir una cosa de tu visita. Espera a tener internet antes de salir.' : `Faltan ${porSubir} cosas de tu visita por subir. Espera a tener internet antes de salir.`}</Texto></Fila> : null}
@@ -129,7 +132,7 @@ export function Cuenta({ ancho }: { ancho?: boolean }) {
 
 /** Con más de un sistema, el nombre abre la lista. */
 export function CambiarSistema({ ancho }: { ancho?: boolean }) {
-  const t = useTema(), noche = useOscuro(), { data, sistema, elegir } = useSistemaElegido(), [abierta, abrir] = useState(false)
+  const t = useTema(), { data, sistema } = useSistemaElegido(), [abierta, abrir] = useState(false)
   if (!sistema) return null
   const varios = (data?.length ?? 0) > 1
   return (
@@ -140,17 +143,25 @@ export function CambiarSistema({ ancho }: { ancho?: boolean }) {
         {varios ? <Icono n="arribaAbajo" tamano={17} color="tinta2" /> : null}
       </Tocable>
       <Hoja abierta={abierta} alCerrar={() => abrir(false)} titulo="Tus sistemas">
-        <View role="radiogroup" aria-label="Tus sistemas" style={{ gap: e[2] }}>
-          {data?.map((s) => (
-            <Tocable key={s.id} role="radio" aria-checked={s.id === sistema.id} onPress={() => { elegir(s.id); abrir(false) }} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], padding: e[3], borderRadius: radio.control + 4, backgroundColor: s.id === sistema.id ? t.hundido : 'transparent' }}>
-              <EscenaMini escena={s.escena} ancho={84} noche={noche} />
-              <View style={{ flex: 1 }}><Titulo nivel={3}>{s.nombre}</Titulo><Texto tipo="nota" color="tinta2">{s.situacion.frase}</Texto></View>
-              {s.id === sistema.id ? <Icono n="listo" /> : null}
-            </Tocable>
-          ))}
-        </View>
+        <ListaSistemas alElegir={() => abrir(false)} />
       </Hoja>
     </>
+  )
+}
+
+/** Los sistemas del cliente, con su casa y lo que está pasando en cada uno. */
+function ListaSistemas({ alElegir }: { alElegir: () => void }) {
+  const t = useTema(), noche = useOscuro(), { data, sistema, elegir } = useSistemaElegido()
+  return (
+    <View role="radiogroup" aria-label="Tus sistemas" style={{ gap: e[2] }}>
+      {data?.map((s) => (
+        <Tocable key={s.id} role="radio" aria-checked={s.id === sistema?.id} onPress={() => { elegir(s.id); alElegir() }} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], padding: e[3], borderRadius: radio.control + 4, backgroundColor: s.id === sistema?.id ? t.hundido : 'transparent' }}>
+          <EscenaMini escena={s.escena} ancho={84} noche={noche} />
+          <View style={{ flex: 1 }}><Titulo nivel={3}>{s.nombre}</Titulo><Texto tipo="nota" color="tinta2">{s.situacion.frase}</Texto></View>
+          {s.id === sistema?.id ? <Icono n="listo" /> : null}
+        </Tocable>
+      ))}
+    </View>
   )
 }
 

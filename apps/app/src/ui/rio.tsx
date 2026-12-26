@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import type { Api } from '@electsun/contratos'
 import { useArrastreDia } from '@/cielo/Arco'
-import { enTexto, energia } from '@/formato'
+import { enTexto, energia, sitio } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
 import type { Jornada } from '@/reloj/sol'
 import { useTema } from '@/tema/Tema'
@@ -24,7 +24,7 @@ export function cuartos(puntos: readonly Api.Punto[], j: Jornada, k: 'pv' | 'car
  * «Hoy» como un río: lo que dio el sol crece hacia arriba y lo que gastó la casa hacia abajo, a la misma escala.
  * Va de orilla a orilla y con la misma medida que el cielo: el sol está siempre justo encima de su hora.
  */
-export function RioDia({ puntos, totales, jornada: j, ancho, alto = 168, sinLuz = [], x = 0 }: { puntos: readonly Api.Punto[]; totales?: Api.Historia['totales']; jornada: Jornada; ancho: number; alto?: number; /** Tramos sin luz de la calle, en minutos. */ sinLuz?: readonly [number, number][]; x?: number }) {
+export function RioDia({ puntos, escena, totales, jornada: j, ancho, alto = 168, sinLuz = [], x = 0 }: { puntos: readonly Api.Punto[]; escena?: Api.Escena; totales?: Api.Historia['totales']; jornada: Jornada; ancho: number; alto?: number; /** Tramos sin luz de la calle, en minutos. */ sinLuz?: readonly [number, number][]; x?: number }) {
   const t = useTema(), id = useIdSvg(), { vista } = useReloj(), pan = useArrastreDia(ancho)
   const eje = Math.round(alto * 0.52)
   const { pv, carga } = useMemo(() => {
@@ -34,7 +34,7 @@ export function RioDia({ puntos, totales, jornada: j, ancho, alto = 168, sinLuz 
   }, [puntos, j, ancho, eje])
   const cursor = useAnimatedStyle(() => ({ transform: [{ translateX: (vista.value / DIA) * ancho }] }))
   const orilla = (Platform.OS === 'web' ? { maskImage: 'linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)' } : {}) as ViewStyle
-  const texto = totales ? `Hoy: el sol te dio ${enTexto(energia(totales.pv))} y tu casa gastó ${enTexto(energia(totales.carga))}` : 'Hoy'
+  const texto = totales ? `Hoy: el sol te dio ${enTexto(energia(totales.pv))} y ${sitio(escena).suyo} gastó ${enTexto(energia(totales.carga))}` : 'Hoy'
   return (
     <GestureDetector gesture={pan} touchAction="pan-y" userSelect="none">
       <View collapsable={false} role="img" aria-label={`${texto}${sinLuz.length ? '. Hubo ratos sin luz de la calle' : ''}`} style={{ marginLeft: x, width: ancho, height: alto + 22 }}>

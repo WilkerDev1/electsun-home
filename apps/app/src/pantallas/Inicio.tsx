@@ -12,13 +12,14 @@ import { Escena } from '@/escena/Escena'
 import { flujosDe, medidasDe, type Tramo } from '@/escena/flujos'
 import { EDIFICIOS } from '@/escena/catalogo'
 import { encuadre } from '@/escena/paquete'
-import { BATERIA, energia, enTexto, fechaLarga, hace, haciendo, horaDe, mayuscula, porciento, potencia, potencias, RUIDO_W, type Cifra as CifraT } from '@/formato'
+import { BATERIA, energia, enTexto, fechaLarga, hace, haciendo, horaDe, mayuscula, porciento, potencia, potencias, RUIDO_W, sitio, type Cifra as CifraT } from '@/formato'
 import { useMinutoVisto, useReloj } from '@/reloj/Reloj'
 import { e, radio, rem, useTema } from '@/tema/Tema'
 import {
-  AlertaFicha, AvisoDemo, BarraOrigen, Boton, CambiarSistema, Cifra, Cuenta, Esqueleto, Fila, FilaEnlace, Hoja, Icono, Lista, renglonDe, RenglonEstado, RioDia, Superficie, Texto, Titulo, Tocable,
+  AvisoDemo, BarraOrigen, Boton, CambiarSistema, Cifra, Cuenta, Esqueleto, Fila, FilaEnlace, Hoja, Icono, Lista, renglonDe, RenglonEstado, RioDia, Superficie, Texto, Titulo, Tocable,
   transicion, useCorte, useDia, useMargenes, type NombreIcono, type Parte,
 } from '@/ui'
+import { AlertaEnlace } from './cliente/piezas'
 import { copaEn, planoDe, type Forma } from './plano'
 
 const SIN_PUNTOS: Api.Punto[] = [], SIN_LUZ_NUNCA: [number, number][] = []
@@ -42,6 +43,7 @@ function useReparto() {
 
 export function Inicio() {
   const router = useRouter(), ir = (r: string) => router.push(r as Href), r = useReparto()
+  const pedir = (alerta?: string) => ir(alerta ? `/ayuda/problema?alerta=${alerta}&sistema=${id}` : '/ayuda')
   const { jornada, minuto, explorando, ahora, ponerLugar, modo } = useReloj()
   const lista = useSistemaElegido(), id = lista.sistema?.id
   const detalle = useSistema(id), vivo = useAhora(id), dia = useHistoria(id, 'dia'), alertas = useAlertas(id), visitas = useVisitas(id)
@@ -87,14 +89,14 @@ export function Inicio() {
     return y - 56 > p.etapa.desde && copaEn(p, ed.copas, a, b) > y - 26 ? ((modo === 'auto' ? luna : modo === 'noche') ? 'Arrastra la luna' : 'Arrastra el sol') : undefined
   }, [nueva, conectado, vieja, foco, puntos.length, s?.situacion.tono, minuto, alturas, p, ed.copas, modo])
 
-  const voz = `${horaDe(visto)}. Paneles ${enTexto(potencia(medidas.pv))}, casa ${sit?.casa === 'apagada' ? 'sin luz' : enTexto(potencia(medidas.carga))}${s?.tipo !== 'inyeccion' ? `, batería ${enTexto(porciento(soc))}` : ''}${sit?.calle === 'sin_luz' ? ', sin luz de la calle' : ''}`
+  const voz = `${horaDe(visto)}. Paneles ${enTexto(potencia(medidas.pv))}, ${sitio(casa?.escena).nombre.toLowerCase()} ${sit?.casa === 'apagada' ? 'sin luz' : enTexto(potencia(medidas.carga))}${s?.tipo !== 'inyeccion' ? `, batería ${enTexto(porciento(soc))}` : ''}${sit?.calle === 'sin_luz' ? ', sin luz de la calle' : ''}`
   const rotulo = deNoche ? (soc === null ? undefined : `Batería ${porciento(soc).valor}%`) : medidas.pv === null ? undefined : `Paneles ${enTexto(potencia(medidas.pv))}`
   const enfoque: Tramo | null = explorando ? (deNoche ? 'bateria' : 'paneles') : foco
 
   const bloqueCifras = falla ? <Accion texto="Revisa tu internet. Esto no apaga tu sistema." icono="reintentar" boton="Reintentar" hacer={() => { void lista.refetch(); void detalle.refetch() }} />
     : cargando ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: e[4] }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: r.cuadro ? '50%' : '25%', gap: 8, paddingRight: e[4] }}><Esqueleto ancho="60%" alto={14} /><Esqueleto ancho="90%" alto={26} /></View>)}</View>
-    : s && !conectado ? <Accion texto="Conéctalo y verás aquí tu energía en vivo." icono="qr" boton="Conectar" hacer={() => ir('/vincular')} />
-    : s ? <Cifras tipo={s.tipo} baja={!explorando && activas.some((a) => a.asunto === 'bateria_baja')} {...{ medidas, soc, sit, vieja, deNoche, foco: enfoque, cuadro: r.cuadro, movil: r.movil, chico: r.ancho < 350 }} alTocar={(k) => setFoco(foco === k ? null : k)} /> : null
+    : s && !conectado ? <Accion texto="Conéctalo y verás aquí tu energía en vivo." icono="qr" boton="Conectar" hacer={() => ir(`/vincular?sistema=${id}`)} />
+    : s ? <Cifras tipo={s.tipo} escena={s.escena} baja={!explorando && activas.some((a) => a.asunto === 'bateria_baja')} {...{ medidas, soc, sit, vieja, deNoche, foco: enfoque, cuadro: r.cuadro, movil: r.movil, chico: r.ancho < 350 }} alTocar={(k) => setFoco(foco === k ? null : k)} /> : null
 
   const bloquePalabras = (
     <View onLayout={texto.medir} style={{ gap: r.justo || r.bajo ? 4 : e[2], pointerEvents: 'box-none' }}>
@@ -104,13 +106,13 @@ export function Inicio() {
         <>
           <View style={{ pointerEvents: 'none', maxWidth: 640 }}><Titulo nivel={1} tamano={r.frase} tabular={explorando} aria-live={explorando ? 'off' : 'polite'}>{explorando ? horaDe(visto) : s.situacion.frase}</Titulo></View>
           {explorando ? <Texto style={{ minHeight: 44, paddingVertical: 9, pointerEvents: 'none' }}>{sit?.frase ?? 'Sin datos a esta hora'}</Texto>
-            : renglon ? <RenglonEstado renglon={renglon} estrecho={r.justo || r.bajo} alAbrir={manda ? () => abrir(true) : renglon.clase === 'calmado' ? () => ir('/sistema') : undefined} alPedir={() => ir('/ayuda')} /> : null}
+            : renglon ? <RenglonEstado renglon={renglon} estrecho={r.justo || r.bajo} alAbrir={manda ? () => abrir(true) : renglon.clase === 'calmado' ? () => ir('/sistema/salud') : undefined} alPedir={() => pedir(manda?.id)} /> : null}
         </>
       ) : null}
     </View>
   )
-  const hoy = conectado && !falla ? <Hoy {...{ dia: dia.data, puntos, sinLuz, r, tipo: s!.tipo }} jornada={jornada} alVer={() => ir('/energia')} /> : null
-  const pie = s && !falla ? <DeAhora otras={activas.filter((a) => a.id !== manda?.id)} visitas={visitas.data} ahora={ahora()} hoy={jornada.dia} ir={ir} /> : null
+  const hoy = conectado && !falla ? <Hoy {...{ dia: dia.data, puntos, sinLuz, r, tipo: s!.tipo, escena: s!.escena }} jornada={jornada} alVer={() => ir('/energia')} /> : null
+  const pie = s && !falla ? <DeAhora sistema={s.id} otras={activas.filter((a) => a.id !== manda?.id)} visitas={visitas.data} ahora={ahora()} hoy={jornada.dia} ir={ir} pedir={pedir} /> : null
 
   return (
     <ScrollView role="main" contentContainerStyle={{ minHeight: '100%', paddingBottom: r.m.abajo }}>
@@ -119,7 +121,7 @@ export function Inicio() {
         <ArcoCurva marco={p.marco} curvas={curvas} astros={astros} />
         {casa ? (
           <View style={{ position: 'absolute', left: p.casa.x, top: p.casa.y, pointerEvents: 'none' }}>
-            <Escena escena={casa.escena} tipo={casa.tipo} ancho={p.casa.ancho} flujos={flujos} apagada={vieja || !!falla} luces={sit?.casa !== 'apagada'} nubes={nubes.current} camara={camara} resaltado={foco} etiqueta={s ? `Tu ${s.escena} con ${s.tipo === 'inyeccion' ? 'paneles e inversor' : 'paneles, inversor y batería'}` : 'Tu casa'} />
+            <Escena escena={casa.escena} tipo={casa.tipo} ancho={p.casa.ancho} flujos={flujos} apagada={vieja || !!falla} luces={sit?.casa !== 'apagada'} nubes={nubes.current} camara={camara} resaltado={foco} etiqueta={s ? `${sitio(s.escena).Suyo} con ${s.tipo === 'inyeccion' ? 'paneles e inversor' : 'paneles, inversor y batería'}` : sitio(casa.escena).Suyo} />
           </View>
         ) : null}
         {!cargando && !falla && puntos.length ? <ArcoMando marco={p.marco} astros={astros} alto={{ desde: p.etapa.desde, hasta: p.etapa.hasta }} etiqueta="Recorrer el día" texto={voz} valor={rotulo} pista={pista}
@@ -139,7 +141,7 @@ export function Inicio() {
       {hoy}
       <View style={{ paddingLeft: r.x, paddingRight: r.borde, paddingTop: e[6] }}><View style={{ maxWidth: 620 }}>{pie}</View></View>
       <Hoja abierta={abierta && !!manda} alCerrar={() => abrir(false)} titulo="Qué pasa">
-        <Lista>{[manda, ...activas.filter((a) => a.id !== manda?.id && a.gravedad !== 'info')].filter((a) => !!a).map((a) => <AlertaFicha key={a.id} alerta={a} ahora={ahora()} alPedir={() => { abrir(false); ir('/ayuda') }} />)}</Lista>
+        <Lista>{[manda, ...activas.filter((a) => a.id !== manda?.id && a.gravedad !== 'info')].filter((a) => !!a).map((a) => <AlertaEnlace key={a.id} alerta={a} ahora={ahora()} sistema={id!} alIr={() => abrir(false)} alPedir={() => { abrir(false); pedir(a.id) }} />)}</Lista>
       </Hoja>
     </ScrollView>
   )
@@ -158,14 +160,14 @@ const Accion = ({ texto, icono, boton, hacer }: { texto: string; icono: NombreIc
 )
 
 /** Las cuatro cosas que importan ahora. Tocar una acerca la casa a esa parte y enciende su cable. */
-function Cifras({ tipo, medidas: m, baja, soc, sit, vieja, deNoche, foco, alTocar, cuadro, movil, chico }: {
-  tipo: Api.TipoSistema; medidas: ReturnType<typeof medidasDe>; /** Lo dice la alerta del servidor, no un umbral de aquí. */ baja: boolean; soc: number | null; sit: Pick<Api.Situacion, 'calle' | 'casa' | 'bateria'> | null; vieja: boolean; deNoche: boolean; foco: Tramo | null; alTocar: (t: Tramo) => void; cuadro: boolean; movil: boolean; chico: boolean
+export function Cifras({ tipo, escena, medidas: m, baja, soc, sit, vieja, deNoche, foco, alTocar, cuadro, movil, chico }: {
+  tipo: Api.TipoSistema; escena: Api.Escena; medidas: ReturnType<typeof medidasDe>; /** Lo dice la alerta del servidor, no un umbral de aquí. */ baja: boolean; soc: number | null; sit: Pick<Api.Situacion, 'calle' | 'casa' | 'bateria'> | null; vieja: boolean; deNoche: boolean; foco: Tramo | null; alTocar: (t: Tramo) => void; cuadro: boolean; movil: boolean; chico: boolean
 }) {
   const t = useTema(), [pv, carga, red] = potencias([m.pv, m.carga, m.red]) as [CifraT, CifraT, CifraT], NO: CifraT = { valor: 'Sin luz', unidad: '' }
   const apagada = sit?.casa === 'apagada', sinCalle = sit?.calle === 'sin_luz', poca = baja && !vieja && sit?.bateria !== 'cargando', di = (h: { ahora: string; antes: string }) => (vieja ? h.antes : h.ahora)
   const filas: { k: Tramo; nombre: string; icono: NombreIcono; color: ColorTema; c: CifraT; que: string; aviso?: boolean }[] = [
     { k: 'paneles', nombre: 'Paneles', icono: 'sol', color: 'produccion', c: pv, que: apagada && !deNoche ? 'esperan' : di(haciendo('paneles', m.pv, deNoche)) },
-    { k: 'casa', nombre: 'Casa', icono: 'casa', color: 'tinta', c: apagada ? NO : carga, que: apagada ? 'sin energía' : di(haciendo('casa', m.carga)) },
+    { k: 'casa', nombre: sitio(escena).nombre, icono: 'casa', color: 'tinta', c: apagada ? NO : carga, que: apagada ? 'sin energía' : di(haciendo('casa', m.carga)) },
     ...(tipo === 'inyeccion' ? [] : [{ k: 'bateria' as const, nombre: 'Batería', icono: poca ? ('aviso' as const) : ('bateria' as const), color: poca ? ('atencion' as const) : ('bateria' as const), c: porciento(soc), que: poca ? 'queda poca' : di(vieja || !sit ? haciendoBateria(m.bateria) : BATERIA[sit.bateria]), aviso: poca }]),
     ...(tipo === 'aislado' ? [] : [{ k: 'calle' as const, nombre: 'La calle', icono: 'torre' as const, color: 'calle' as const, c: sinCalle ? NO : red, que: sinCalle ? 'se fue' : di(haciendo('calle', m.red)) }]),
   ]
@@ -174,7 +176,7 @@ function Cifras({ tipo, medidas: m, baja, soc, sit, vieja, deNoche, foco, alToca
       {filas.map((f) => {
         const si = foco === f.k, palabra = f.c.valor === 'Sin luz', cuerpo = movil ? (chico ? 21 : 24) : 36
         return (
-          <Tocable key={f.k} aria-pressed={si} aria-label={`${f.nombre}: ${palabra ? 'sin luz' : enTexto(f.c)}, ${f.que}${vieja ? ', según la última lectura' : ''}. Ver en la casa`} onPress={() => alTocar(f.k)}
+          <Tocable key={f.k} aria-pressed={si} aria-label={`${f.nombre}: ${palabra ? 'sin luz' : enTexto(f.c)}, ${f.que}${vieja ? ', según la última lectura' : ''}. Ver en ${sitio(escena).del}`} onPress={() => alTocar(f.k)}
             {...({ onKeyDown: (ev: { key: string }) => { if (ev.key === 'Escape' && si) alTocar(f.k) } } as object)}
             style={[{ minWidth: 0, minHeight: movil ? 66 : 80, justifyContent: 'center', paddingHorizontal: cuadro ? 10 : chico ? 2 : movil ? 6 : e[3], paddingVertical: 4, borderRadius: radio.control + 2, backgroundColor: si ? t.superficie : 'transparent' }, cuadro ? { width: '50%' } : { flex: 1 }, transicion('background-color')]}>
             <Fila style={{ gap: chico ? 3 : 5 }}><Icono n={f.icono} tamano={chico ? 14 : movil ? 16 : 18} color={f.color} /><Texto tipo={movil ? 'minima' : 'nota'} color="tinta2" numberOfLines={1}>{f.nombre}</Texto></Fila>
@@ -189,7 +191,7 @@ function Cifras({ tipo, medidas: m, baja, soc, sit, vieja, deNoche, foco, alToca
 const haciendoBateria = (w: number | null) => BATERIA[w === null ? 'sin_dato' : w <= -RUIDO_W ? 'cargando' : w >= RUIDO_W ? 'en_uso' : 'en_reposo']
 
 /** El día entero, como continuación del cielo: sin tarjeta y con la misma hora debajo del mismo sol. */
-function Hoy({ dia, puntos, sinLuz, jornada, r, tipo, alVer }: { dia?: Api.Historia; puntos: readonly Api.Punto[]; sinLuz: [number, number][]; jornada: ReturnType<typeof useReloj>['jornada']; r: ReturnType<typeof useReparto>; tipo: Api.TipoSistema; alVer: () => void }) {
+function Hoy({ dia, puntos, sinLuz, jornada, r, tipo, escena, alVer }: { dia?: Api.Historia; puntos: readonly Api.Punto[]; sinLuz: [number, number][]; jornada: ReturnType<typeof useReloj>['jornada']; r: ReturnType<typeof useReparto>; tipo: Api.TipoSistema; escena: Api.Escena; alVer: () => void }) {
   const t = useTema(), lado = r.forma === 'columna' && !r.bajo, o = dia?.origenConsumo
   const partes: Parte[] = o ? [
     { clave: 'solar', etiqueta: 'Sol', color: 'produccion' as const, kwh: o.solar },
@@ -202,12 +204,12 @@ function Hoy({ dia, puntos, sinLuz, jornada, r, tipo, alVer }: { dia?: Api.Histo
   const resumen = (
     <View style={{ gap: lado ? e[2] : e[3] }}>
       <Tocable role="link" aria-label="Hoy. Ver tu energía" onPress={alVer} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start', paddingRight: e[3] }}><Titulo nivel={2}>Hoy</Titulo><Icono n="derecha" tamano={16} color="tinta2" /></Tocable>
-      <Fila style={{ gap: e[4], alignItems: 'flex-start' }}>{total(dia?.totales.pv, 'te dio el sol', 'produccion')}{total(dia?.totales.carga, 'gastó tu casa', 'calle')}</Fila>
+      <Fila style={{ gap: e[4], alignItems: 'flex-start' }}>{total(dia?.totales.pv, 'te dio el sol', 'produccion')}{total(dia?.totales.carga, `gastó ${sitio(escena).suyo}`, 'calle')}</Fila>
       {dia && dia.cobertura < 0.9 ? <Texto tipo="minima" color="tinta2">Faltan datos de una parte del día.</Texto> : null}
     </View>
   )
   const origen = o ? <View style={{ gap: e[3], maxWidth: 620 }}><Texto tipo="nota" color="tinta2">De dónde salió tu luz</Texto><BarraOrigen titulo="De dónde salió tu luz" partes={partes} /></View> : null
-  const rio = <RioDia puntos={puntos} totales={dia?.totales} jornada={jornada} ancho={r.etapa.ancho} alto={r.rio} sinLuz={sinLuz} />
+  const rio = <RioDia puntos={puntos} escena={escena} totales={dia?.totales} jornada={jornada} ancho={r.etapa.ancho} alto={r.rio} sinLuz={sinLuz} />
   if (lado) return <><Fila style={{ alignItems: 'flex-end', paddingTop: e[2] }}><View style={{ marginLeft: r.x, width: r.columna, paddingBottom: 22 }}>{resumen}</View><View style={{ position: 'absolute', left: r.etapa.x, bottom: 0 }}>{rio}</View></Fila><View style={{ paddingLeft: r.x, paddingRight: r.borde, paddingTop: e[8] }}>{origen}</View></>
   return (
     <View style={{ paddingTop: r.movil ? e[5] : e[8], gap: e[3] }}>
@@ -219,14 +221,14 @@ function Hoy({ dia, puntos, sinLuz, jornada, r, tipo, alVer }: { dia?: Api.Histo
 }
 
 /** Solo lo que es de ahora: avisos que siguen vivos, la visita que viene y pedir ayuda. Lo archivado vive en Mi sistema. */
-function DeAhora({ otras, visitas, ahora, hoy, ir }: { otras: Api.Alerta[]; visitas?: Api.VisitaResumen[]; ahora: number; hoy: string; ir: (r: string) => void }) {
+function DeAhora({ sistema, otras, visitas, ahora, hoy, ir, pedir }: { sistema: string; otras: Api.Alerta[]; visitas?: Api.VisitaResumen[]; ahora: number; hoy: string; ir: (r: string) => void; pedir: (alerta: string) => void }) {
   const fecha = useDia(), proxima = visitas?.filter((v) => v.estado === 'programada').sort((a, b) => a.programada.localeCompare(b.programada))[0]
   const pronto = proxima && Date.parse(proxima.programada) - ahora < 30 * 86_400_000
   return (
     <Superficie style={{ paddingVertical: e[2] }}>
       <Lista>
-        {otras.map((a) => <AlertaFicha key={a.id} alerta={a} ahora={ahora} alPedir={() => ir('/ayuda')} />)}
-        {pronto ? <FilaEnlace icono="calendario" titulo="Próxima visita" detalle={mayuscula(fechaLarga(fecha(proxima.programada), hoy))} alPulsar={() => ir('/sistema')} /> : null}
+        {otras.map((a) => <AlertaEnlace key={a.id} alerta={a} ahora={ahora} sistema={sistema} alPedir={() => pedir(a.id)} />)}
+        {pronto ? <FilaEnlace icono="calendario" titulo="Próxima visita" detalle={mayuscula(fechaLarga(fecha(proxima.programada), hoy))} alPulsar={() => ir('/sistema/salud')} /> : null}
         <FilaEnlace icono="whatsapp" titulo="Pedir ayuda" alPulsar={() => ir('/ayuda')} />
       </Lista>
     </Superficie>
@@ -236,7 +238,7 @@ function DeAhora({ otras, visitas, ahora, hoy, ir }: { otras: Api.Alerta[]; visi
 const CASA = 'electsun.casa'
 type Casa = Pick<Api.SistemaResumen, 'escena' | 'tipo'>
 /** La casa de la última vez, para que esté ahí desde el primer instante y también si falla la conexión. */
-function useUltimaCasa(s: Casa | undefined): Casa | null {
+export function useUltimaCasa(s: Casa | undefined): Casa | null {
   const [previa, setPrevia] = useState<Casa | null>(null)
   useEffect(() => { void AsyncStorage.getItem(CASA).then((v) => { if (v) setPrevia(JSON.parse(v) as Casa) }).catch(() => {}) }, [])
   const { escena, tipo } = s ?? {}

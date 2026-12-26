@@ -7,7 +7,7 @@ import type { EstadoCola } from '@/datos/cola'
 import { fuente } from '@/datos/consultas'
 import { AUSENTE, horaEn } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
-import { e, letra, radio, useTema } from '@/tema/Tema'
+import { e, letra, radio, rem, useTema } from '@/tema/Tema'
 import { Etiqueta, type TonoEtiqueta } from './avisos'
 import { Boton, BotonIcono, Fila, Icono, Texto, Titulo, Tocable, useFlechas } from './base'
 import { Entrada, Opciones, Segmentos, SI_NO } from './campos'
@@ -110,7 +110,7 @@ function Medida({ campo: c, nombre, valor: v, lectura, mala, alCambiar }: { camp
   return (
     <View style={{ gap: 4 }}>
       <Numero valor={n} unidad={c.unidad} etiqueta={nombre} mal={mala || !!mal} alCambiar={alCambiar} />
-      <Fila style={{ gap: e[4], flexWrap: 'wrap', minHeight: 44 }}>
+      <Fila style={{ gap: e[4], flexWrap: 'wrap', minHeight: inv !== null || n === null || mal || mala ? 44 : 0 }}>
         {inv !== null && n !== inv ? <Tocable onPress={() => alCambiar(inv)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}><Icono n="inversor" tamano={18} /><Texto tipo="nota">{`Usar ${inv} ${c.unidad ?? ''} del inversor`}</Texto></Tocable> : inv !== null ? <Fila style={{ gap: 6 }}><Icono n="inversor" tamano={18} color="tinta2" /><Texto tipo="nota" color="tinta2">Tomado del inversor</Texto></Fila> : null}
         {n === null ? <Tocable onPress={() => setExplica(true)} style={{ minHeight: 44, justifyContent: 'center' }}><Texto tipo="nota" color="tinta2">No se pudo medir</Texto></Tocable> : null}
         {mal ? <Texto tipo="nota" color="atencion">{`${mal.charAt(0).toUpperCase()}${mal.slice(1)}`}</Texto> : mala ? <Texto tipo="nota" color="atencion">{`Fuera de lo normal (${[c.min, c.max].filter((x) => x !== undefined).join(' a ')} ${c.unidad ?? ''})`}</Texto> : null}
@@ -120,16 +120,17 @@ function Medida({ campo: c, nombre, valor: v, lectura, mala, alCambiar }: { camp
 }
 
 /** Las medidas que se repiten por string o batería, en una sola rejilla. La barra compara la primera: el string flojo salta a la vista. */
-export function MedidasRepetidas({ huecos, respuestas: r, faltan, alResponder }: { /** Todos los numéricos de un paso con `repetirPor`. */ huecos: readonly Hueco[]; respuestas: Respuestas; faltan?: ReadonlySet<string>; alResponder: (clave: string, v: Api.Respuesta) => void }) {
+export function MedidasRepetidas({ huecos, respuestas: r, faltan, alResponder, leido }: { /** Todos los numéricos de un paso con `repetirPor`. */ huecos: readonly Hueco[]; respuestas: Respuestas; faltan?: ReadonlySet<string>; alResponder: (clave: string, v: Api.Respuesta) => void; /** El valor que hay es el que marcó el inversor. */ leido?: (h: Hueco) => boolean }) {
   const t = useTema(), equipos = useMemo(() => { const m = new Map<string, { nombre: string; hs: Hueco[] }>(); for (const h of huecos) { const id = h.clave.split('#')[1] ?? ''; const x = m.get(id) ?? { nombre: h.etiqueta.split(' · ').at(-1)!, hs: [] }; x.hs.push(h); m.set(id, x) } return [...m.values()] }, [huecos])
   const lleva = equipos.map((q) => { const v = r[q.hs[0]!.clave]; return typeof v === 'number' ? v : null }), tope = Math.max(...lleva.map((v) => v ?? 0), 1e-9)
   return (
     <View style={{ gap: e[4] }}>
+      {leido && huecos.some(leido) ? <Fila style={{ gap: 6 }}><Icono n="inversor" tamano={16} color="tinta2" /><Texto tipo="minima" color="tinta2" style={{ flex: 1 }}>Leído del inversor. Si tu pinza marca otra cosa, escríbela.</Texto></Fila> : null}
       {equipos.map((q, i) => (
         <View key={q.nombre + i} style={{ gap: e[2] }}>
           <Fila style={{ gap: e[3] }}><Texto tipo="textoFuerte" style={{ minWidth: 72 }}>{q.nombre}</Texto><View aria-hidden style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: t.hundido }}>{lleva[i] ? <View style={{ width: `${(lleva[i] / tope) * 100}%`, height: 6, borderRadius: 3, backgroundColor: lleva[i] < tope * 0.85 ? t.atencion : t.tinta2 }} /> : null}</View></Fila>
           <Fila style={{ flexWrap: 'wrap', gap: e[2] }}>
-            {q.hs.map((h) => { const v = r[h.clave], falta = faltan?.has(h.clave); return <View key={h.clave} nativeID={`campo-${h.clave}`} style={{ flexGrow: 1, flexBasis: 128, gap: 3 }}><Fila style={{ gap: 4 }}><Texto tipo="minima" color={falta ? 'atencion' : 'tinta2'} numberOfLines={1}>{h.campo.etiqueta}</Texto>{falta ? <Icono n="aviso" tamano={13} color="atencion" /> : null}</Fila><Numero chico valor={typeof v === 'number' ? v : null} unidad={h.campo.unidad} etiqueta={h.etiqueta.replace(' · ', ', ')} mal={esMala(h.campo, v)} alCambiar={(n) => alResponder(h.clave, n)} /></View> })}
+            {q.hs.map((h) => { const v = r[h.clave], falta = faltan?.has(h.clave); return <View key={h.clave} nativeID={`campo-${h.clave}`} style={{ flexGrow: 1, flexBasis: 128, gap: 3 }}><Fila style={{ gap: 4 }}><Texto tipo="minima" color={falta ? 'atencion' : 'tinta2'} numberOfLines={1} style={{ flexShrink: 1 }}>{h.campo.etiqueta}</Texto>{leido?.(h) ? <View aria-label="Leído del inversor" role="img"><Icono n="inversor" tamano={13} color="tinta2" /></View> : null}{falta ? <Icono n="aviso" tamano={13} color="atencion" /> : null}</Fila><Numero chico valor={typeof v === 'number' ? v : null} unidad={h.campo.unidad} etiqueta={h.etiqueta.replace(' · ', ', ')} mal={esMala(h.campo, v)} alCambiar={(n) => alResponder(h.clave, n)} /></View> })}
           </Fila>
         </View>
       ))}
@@ -141,7 +142,7 @@ export function MedidasRepetidas({ huecos, respuestas: r, faltan, alResponder }:
  * Un paso entero de la visita: enseña solo lo que toca con lo contestado hasta ahora, y junta en una rejilla las medidas que se
  * repiten por string o batería. Una pantalla de visita es esto, `Faltantes` y `AccionesFijas`.
  */
-export function CamposPaso({ huecos, respuestas, faltan, ...x }: { huecos: readonly Hueco[]; respuestas: Respuestas; fotos: readonly Api.Foto[]; lectura?: Api.Lectura | null; faltan?: ReadonlySet<string> } & AlCampo) {
+export function CamposPaso({ huecos, respuestas, faltan, leido, ...x }: { huecos: readonly Hueco[]; respuestas: Respuestas; fotos: readonly Api.Foto[]; lectura?: Api.Lectura | null; faltan?: ReadonlySet<string>; leido?: (h: Hueco) => boolean } & AlCampo) {
   const rejilla = (h: Hueco) => !!h.campo.repetirPor && (h.campo.tipo === 'numero' || h.campo.tipo === 'medicion_inversor'), grupos: Hueco[][] = []
   for (const h of huecos) {
     if (!visible(h, respuestas)) continue
@@ -150,18 +151,18 @@ export function CamposPaso({ huecos, respuestas, faltan, ...x }: { huecos: reado
     else grupos.push([h])
   }
   return <View style={{ gap: e[6] }}>{grupos.map((g) => rejilla(g[0]!)
-    ? <MedidasRepetidas key={g[0]!.clave} huecos={g} respuestas={respuestas} faltan={faltan} alResponder={x.responder} />
+    ? <MedidasRepetidas key={g[0]!.clave} huecos={g} respuestas={respuestas} faltan={faltan} alResponder={x.responder} leido={leido} />
     : <CampoVisita key={g[0]!.clave} hueco={g[0]!} respuestas={respuestas} falta={faltan?.has(g[0]!.clave)} {...x} />)}</View>
 }
 
 /** La lectura del inversor en el momento de empezar: queda dentro del informe como prueba. */
 export function LecturaTomada({ lectura: l, alTomar, ocupado }: { lectura: Api.Lectura | null; alTomar?: () => void; ocupado?: boolean }) {
   const { lugar } = useReloj(), n = (k: string, u: string, d = 0, f = 1) => { const v = l?.valores[k]; return typeof v === 'number' ? `${(v / f).toFixed(d)} ${u}` : AUSENTE }
-  const datos = [['Paneles', n('pv.potencia', 'kW', 2, 1000)], ['Casa', n('carga.potencia', 'kW', 2, 1000)], ['Calle', n('red.tension', 'V', 1)], ['Batería', n('bateria.soc', '%')]] as const
+  const datos = [['Paneles', n('pv.potencia', 'kW', 2, 1000)], ['Consumo', n('carga.potencia', 'kW', 2, 1000)], ['Calle', n('red.tension', 'V', 1)], ['Batería', n('bateria.soc', '%')]] as const
   return (
     <View style={{ gap: e[3] }}>
       <Fila style={{ gap: e[2] }}><Icono n="inversor" /><View style={{ flex: 1 }}><Texto tipo="textoFuerte">Lectura del inversor</Texto><Texto tipo="nota" color="tinta2">{l ? `Tomada a las ${horaEn(l.ts, lugar.zonaHoraria)}${l.origen === 'real' ? '' : ', de demostración'}${l.antigua ? ', ya no es reciente' : ''}` : 'Sin conexión con el inversor'}</Texto></View>{alTomar ? <Boton tono="suave" icono="reintentar" ocupado={ocupado} onPress={alTomar} style={{ minHeight: 44, paddingHorizontal: e[4] }}>{l ? 'Otra' : 'Tomar'}</Boton> : null}</Fila>
-      {l ? <Fila style={{ flexWrap: 'wrap', rowGap: e[2] }}>{datos.map(([k, v]) => <View key={k} style={{ flexGrow: 1, flexBasis: 76 }}><Texto tipo="minima" color="tinta2">{k}</Texto><Texto tipo="cifraChica" tabular color={v === AUSENTE ? 'tinta2' : 'tinta'}>{v}</Texto></View>)}</Fila> : null}
+      {l ? <Fila style={{ flexWrap: 'wrap', rowGap: e[2] }}>{datos.map(([k, v]) => <View key={k} style={{ flexGrow: 1, flexBasis: rem(76) }}><Texto tipo="minima" color="tinta2">{k}</Texto><Texto tipo="cifraChica" tabular color={v === AUSENTE ? 'tinta2' : 'tinta'}>{v}</Texto></View>)}</Fila> : null}
     </View>
   )
 }
@@ -187,7 +188,7 @@ export function EditorHallazgo({ abierta, alCerrar, inicial, alGuardar }: { abie
   return (
     <Hoja abierta={abierta} alCerrar={alCerrar} titulo="Hallazgo">
       <Entrada etiqueta="Qué encontraste" value={titulo} onChangeText={setTitulo} error={mal && !titulo.trim() ? 'Escríbelo en pocas palabras.' : undefined} />
-      <Opciones etiqueta="Gravedad" valor={sev} alCambiar={setSev} opciones={[{ valor: 'alta', etiqueta: 'Urgente', ayuda: 'Hay peligro o la casa se queda sin luz' }, { valor: 'media', etiqueta: 'Pronto', ayuda: 'Baja la producción o puede empeorar' }, { valor: 'baja', etiqueta: 'Puede esperar', ayuda: 'Se arregla en la próxima visita' }]} />
+      <Opciones etiqueta="Gravedad" valor={sev} alCambiar={setSev} opciones={[{ valor: 'alta', etiqueta: 'Urgente', ayuda: 'Hay peligro o se quedan sin luz' }, { valor: 'media', etiqueta: 'Pronto', ayuda: 'Baja la producción o puede empeorar' }, { valor: 'baja', etiqueta: 'Puede esperar', ayuda: 'Se arregla en la próxima visita' }]} />
       <View style={{ gap: 6 }}><Texto tipo="nota">Tipo</Texto><Pastillas etiqueta="Tipo" opciones={Object.entries(TIPO_HALLAZGO).map(([valor, etiqueta]) => ({ valor, etiqueta }))} valor={tipo} alCambiar={(x) => setTipo(x as Api.Hallazgo['tipo'])} /></View>
       <Entrada etiqueta="Detalle" multiline opcional value={desc} onChangeText={setDesc} />
       <Boton onPress={() => { if (!titulo.trim()) return setMal(true); alGuardar({ tipo, severidad: sev, titulo: titulo.trim(), descripcion: desc.trim() }); alCerrar() }}>Guardar el hallazgo</Boton>

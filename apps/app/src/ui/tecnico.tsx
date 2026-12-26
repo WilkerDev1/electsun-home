@@ -1,4 +1,4 @@
-import { useEffect, useState, type PropsWithChildren } from 'react'
+import { useEffect, useState, type PropsWithChildren, type ReactNode } from 'react'
 import { Linking, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { Image } from 'expo-image'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -6,9 +6,9 @@ import type { Api } from '@electsun/contratos'
 import { AUSENTE, horaEn, mayuscula } from '@/formato'
 import { fuente } from '@/datos/consultas'
 import { useReloj } from '@/reloj/Reloj'
-import { e, letra, radio, sombra, TemaFijo, useTema } from '@/tema/Tema'
+import { e, letra, radio, rem, sombra, TemaFijo, useTema } from '@/tema/Tema'
 import { Etiqueta, type TonoEtiqueta } from './avisos'
-import { Boton, BotonIcono, Fila, Icono, Separador, Superficie, Texto, Titulo, Tocable, useCorte, useFlechas, type NombreIcono } from './base'
+import { Boton, BotonIcono, Fila, Icono, Separador, Superficie, Texto, Titulo, Tocable, useCorte, useFlechas, LETRA_GRANDE, type NombreIcono } from './base'
 import { nombreVisita } from './piezas'
 
 /** Busca mientras se escribe. Se limpia con un toque. */
@@ -47,15 +47,15 @@ export function estadoSistema(s: Api.SistemaResumen): { texto: string; tono: Ton
 }
 /** Lo más grave primero; a igualdad, la salud más baja. */
 export const porGravedad = (a: Api.SistemaResumen, b: Api.SistemaResumen) => estadoSistema(a).orden - estadoSistema(b).orden || (a.salud ?? 101) - (b.salud ?? 101)
-export function FilaCliente({ sistema: s, alAbrir }: { sistema: Api.SistemaResumen; alAbrir: () => void }) {
-  const x = estadoSistema(s), { corte } = useCorte(), ancho = corte !== 'movil', dice = s.averiado?.motivo ?? s.situacion.frase, rotulo = <Etiqueta tono={x.tono} icono={x.icono}>{x.texto}</Etiqueta>
+export function FilaCliente({ sistema: s, alAbrir, estrecha }: { sistema: Api.SistemaResumen; alAbrir: () => void; /** En una columna angosta, aunque la ventana sea ancha. */ estrecha?: boolean }) {
+  const x = estadoSistema(s), { corte, escala } = useCorte(), grande = escala >= LETRA_GRANDE, ancho = !estrecha && corte !== 'movil' && !grande, dice = s.averiado?.motivo ?? s.situacion.frase, rotulo = <Etiqueta tono={x.tono} icono={x.icono}>{x.texto}</Etiqueta>
   return (
     <Tocable role="link" onPress={alAbrir} aria-label={`${s.cliente ?? s.nombre}, ${s.sector}. ${x.texto}: ${dice}. Salud ${s.salud ?? 'sin calcular'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 68, paddingVertical: e[2] }}>
-      <View style={{ width: 40, alignItems: 'center' }}><Texto tipo="cifraChica" tabular color={s.salud === null ? 'tinta2' : 'tinta'}>{s.salud === null ? AUSENTE : Math.round(s.salud)}</Texto><Texto tipo="minima" color="tinta2">salud</Texto></View>
+      <View style={{ width: rem(40), alignItems: 'center' }}><Texto tipo="cifraChica" tabular color={s.salud === null ? 'tinta2' : 'tinta'}>{s.salud === null ? AUSENTE : Math.round(s.salud)}</Texto><Texto tipo="minima" color="tinta2">salud</Texto></View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Fila style={{ gap: e[2], justifyContent: 'space-between' }}><Texto tipo="textoFuerte" numberOfLines={1} style={{ flexShrink: 1 }}>{s.cliente ?? s.nombre}</Texto>{ancho ? null : rotulo}</Fila>
-        <Texto tipo="nota" color="tinta2" numberOfLines={1}>{`${s.sector}, ${TIPO[s.tipo].toLowerCase()}${s.potenciaKwp ? ` de ${s.potenciaKwp} kWp` : ''}`}</Texto>
-        {ancho ? null : x.orden < 4 ? <Texto tipo="nota" numberOfLines={2}>{dice}</Texto> : null}
+        <Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={ancho ? 1 : 2} style={{ flexShrink: 1 }}>{s.cliente ?? s.nombre}</Texto>{ancho ? null : rotulo}</Fila>
+        <Texto tipo="nota" color="tinta2" numberOfLines={grande ? 3 : 1}>{`${s.sector}, ${TIPO[s.tipo].toLowerCase()}${s.potenciaKwp ? ` de ${s.potenciaKwp} kWp` : ''}`}</Texto>
+        {ancho ? null : x.orden < 4 ? <Texto tipo="nota" numberOfLines={grande ? 4 : 2}>{dice}</Texto> : null}
       </View>
       {ancho ? <Texto tipo="nota" color="tinta2" numberOfLines={1} style={{ flex: 1 }}>{dice}</Texto> : null}
       {ancho ? <View style={{ minWidth: 116, alignItems: 'flex-end' }}>{rotulo}</View> : null}
@@ -67,20 +67,20 @@ export function FilaCliente({ sistema: s, alAbrir }: { sistema: Api.SistemaResum
 export function Contacto({ contacto: c }: { contacto: NonNullable<Api.VisitaResumen['contacto']> }) {
   const donde = c.latitud !== null && c.longitud !== null ? `${c.latitud},${c.longitud}` : c.direccion
   return (
-    <Fila style={{ gap: e[2] }}>
-      {c.telefono ? <Boton tono="suave" icono="telefono" aria-label={`Llamar a ${c.nombre}`} onPress={() => void Linking.openURL(`tel:${c.telefono!.replace(/[^\d+]/g, '')}`)} style={{ flex: 1 }}>Llamar</Boton> : null}
-      {donde ? <Boton tono="suave" icono="mapa" aria-label={`Cómo llegar a ${c.direccion ?? c.nombre}`} onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(donde)}`)} style={{ flex: 1 }}>Llegar</Boton> : null}
+    <Fila style={{ gap: e[2], flexWrap: 'wrap' }}>
+      {c.telefono ? <Boton tono="suave" icono="telefono" aria-label={`Llamar a ${c.nombre}`} onPress={() => void Linking.openURL(`tel:${c.telefono!.replace(/[^\d+]/g, '')}`)} style={{ flexGrow: 1 }}>Llamar</Boton> : null}
+      {donde ? <Boton tono="suave" icono="mapa" aria-label={`Cómo llegar a ${c.direccion ?? c.nombre}`} onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(donde)}`)} style={{ flexGrow: 1 }}>Llegar</Boton> : null}
     </Fila>
   )
 }
 /** La visita que toca: a quién, por qué, cómo llegar y empezar. */
 export function VisitaDelDia({ visita: v, alEmpezar, destacada }: { visita: Api.VisitaResumen; alEmpezar: () => void; /** La siguiente: con todo a la vista. */ destacada?: boolean }) {
-  const { lugar } = useReloj(), hora = horaEn(v.programada, lugar.zonaHoraria), curso = v.estado === 'en_curso', validar = v.estado === 'pendiente_validacion'
+  const { lugar } = useReloj(), hora = horaEn(v.programada, lugar.zonaHoraria), curso = v.estado === 'en_curso', validar = v.estado === 'pendiente_validacion', grande = useCorte().escala >= LETRA_GRANDE
   const rotulo = v.tipo === 'correctiva' && !curso && !validar ? <Etiqueta tono="critico">Reparación</Etiqueta> : curso ? <Etiqueta tono="viva">{`${Math.round(v.avance * 100)}%`}</Etiqueta> : validar ? <Etiqueta icono="reloj">Por validar</Etiqueta> : null
   const cabeza = (
-    <Fila style={{ gap: e[3], alignItems: 'flex-start' }}>
-      <View style={{ width: 72, paddingTop: 1 }}><Texto tipo="textoFuerte" tabular>{hora}</Texto></View>
-      <View style={{ flex: 1, minWidth: 0 }}><Fila style={{ gap: e[2], justifyContent: 'space-between' }}><Texto tipo="textoFuerte" numberOfLines={2} style={{ flexShrink: 1 }}>{v.contacto?.nombre ?? v.sistema}</Texto>{rotulo}</Fila><Texto tipo="nota" color="tinta2">{`${v.contacto?.direccion ?? v.sector}`}</Texto><Texto tipo="nota" style={{ marginTop: 2 }}>{v.motivo ?? nombreVisita(v.tipo)}</Texto></View>
+    <Fila style={{ gap: grande ? e[1] : e[3], flexDirection: grande ? 'column' : 'row', alignItems: grande ? 'stretch' : 'flex-start' }}>
+      <View style={{ width: grande ? undefined : rem(80), paddingTop: 1 }}><Texto tipo="textoFuerte" tabular numberOfLines={1}>{hora}</Texto></View>
+      <View style={{ flex: grande ? undefined : 1, minWidth: 0 }}><Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={2} style={{ flexShrink: 1 }}>{v.contacto?.nombre ?? v.sistema}</Texto>{rotulo}</Fila><Texto tipo="nota" color="tinta2">{`${v.contacto?.direccion ?? v.sector}`}</Texto><Texto tipo="nota" style={{ marginTop: 2 }}>{v.motivo ?? nombreVisita(v.tipo)}</Texto></View>
     </Fila>
   )
   if (!destacada) return <Tocable role="link" onPress={alEmpezar} style={{ minHeight: 64, paddingVertical: e[3] }}>{cabeza}</Tocable>
@@ -88,10 +88,11 @@ export function VisitaDelDia({ visita: v, alEmpezar, destacada }: { visita: Api.
 }
 
 /** Lo que se toca con el pulgar, siempre abajo y a la vista. Va dentro de una pantalla sin barra de navegación. */
-export function AccionesFijas({ children, aviso }: PropsWithChildren<{ aviso?: string | null }>) {
+export function AccionesFijas({ children, aviso, arriba }: PropsWithChildren<{ aviso?: string | null; /** Una línea de estado encima de los botones. */ arriba?: ReactNode }>) {
   const t = useTema(), borde = useSafeAreaInsets()
   return (
     <View style={{ paddingHorizontal: e[4], paddingTop: e[3], paddingBottom: Math.max(borde.bottom, e[3]), gap: e[2], backgroundColor: t.superficieAlta, borderTopLeftRadius: radio.superficie, borderTopRightRadius: radio.superficie, ...sombra(t, 'flotante') }}>
+      {arriba ? <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>{arriba}</View> : null}
       {aviso ? <Texto tipo="nota" color="tinta2" centro>{aviso}</Texto> : null}
       <Fila style={{ gap: e[2], maxWidth: 720, width: '100%', alignSelf: 'center' }}>{children}</Fila>
     </View>

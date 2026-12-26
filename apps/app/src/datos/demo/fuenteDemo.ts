@@ -1,10 +1,11 @@
 import type { Api, NombreRuta, Salida } from '@electsun/contratos'
+import { RUTAS } from '@electsun/contratos'
 import { diaLocal, jornadaDe, minutoLocal } from '@/reloj/sol'
-import { horaDe } from '@/formato'
+import { horaDe, sitio } from '@/formato'
 import { ErrorDatos, type Aviso, type Fuente, type Peticion } from '../fuente'
 import { estadoDemo, horaFijada, sistemaDemo, type EstadoDemo } from './escenario'
 import { simular, type Dia } from './planta'
-import { SEMILLAS, uuid, type Semilla } from './semillas'
+import { contactoDe, SEMILLAS, uuid, type Semilla } from './semillas'
 import { servicios } from './servicios'
 import { hastaCuando, sinDatos, situar } from './situacion'
 
@@ -33,6 +34,7 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
   // Los sistemas del técnico tienen su propia situación fija; los del cliente, la que se pida en la dirección.
   const estadoDe = (s: Semilla): EstadoDemo => (monitoreo.get(s.sistema.id) ? 'normal' : monitoreo.has(s.sistema.id) || s.sistema.id === uuid(106) || nuevas.includes(s) ? 'sin_monitoreo' : s.suyo ? estado : s.sistema.id === uuid(107) ? 'falla' : s.sistema.id === uuid(105) ? 'sin_conexion' : 'normal')
 
+  const escenaDe = (s: Semilla) => escenas.get(s.sistema.id) ?? s.sistema.escena
   const semilla = (id?: string) => { const s = todas().find((x) => x.sistema.id === id); if (!s) throw new ErrorDatos(404, 'no_existe', 'No existe.'); return s }
   const ahora = (s: Semilla = SEMILLAS[0]!) => {
     const f = horaFijada(), real = Date.now()
@@ -42,11 +44,11 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
   const memoria = new Map<string, Dia>()
   function hoy(s: Semilla) {
     const e = estadoDe(s), ms = ahora(s), dia = diaLocal(ms, s.sistema.zonaHoraria), j = jornadaDe(dia, s.sistema), min = minutoLocal(ms, s.sistema.zonaHoraria)
-    const tramo = Math.floor(min / 5) * 5, clave = `${s.sistema.id}/${dia}/${tramo}/${e}`
+    const tramo = Math.floor(min / 5) * 5, escena = escenaDe(s), clave = `${s.sistema.id}/${dia}/${tramo}/${e}/${escena}`
     const apagon: [number, number] | undefined = e === 'apagon' && s.planta.tipo !== 'aislado' ? [min - 47, 1441] : undefined
     const corte = e === 'sin_conexion' ? Math.max(0, min - 200) : undefined
     let d = memoria.get(clave)
-    if (!d) memoria.set(clave, d = simular(s.planta, j, s.sistema, tramo, { apagon, corte }))
+    if (!d) memoria.set(clave, d = simular(s.planta, j, s.sistema, tramo, { apagon, corte, escena }))
     return { e, d, j, min, ms, apagon, corte }
   }
 
@@ -67,6 +69,13 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
       else { valores['carga.potencia'] = u.carga; valores['red.potencia'] = u.carga - pv - (bat ?? 0) }
       for (const [k, v] of [['pv', d.totales.pv], ['carga', d.totales.carga], ['importada', d.totales.importada], ['exportada', d.totales.exportada]] as const) if (v !== null) valores[`energia.hoy.${k}`] = Math.round(v * 10) / 10
       valores['energia.total.pv'] = Math.round(s.planta.kwp * 1410 * 1.8)
+      // Cada MPPT lleva la parte que le toca por sus paneles: unos 39 V por panel de día y nada de noche.
+      const paneles = s.sistema.strings.reduce((a, q) => a + q.enSerie, 0)
+      for (const mppt of new Set(s.sistema.strings.map((q) => q.mppt))) {
+        const suyos = s.sistema.strings.filter((q) => q.mppt === mppt), w = Math.round((pv * suyos.reduce((a, q) => a + q.enSerie, 0)) / paneles)
+        const v = w > 0 ? Math.round((39.2 - mppt * 0.3) * suyos[0]!.enSerie * 10) / 10 : 0
+        Object.assign(valores, { [`pv.${mppt}.potencia`]: w, [`pv.${mppt}.tension`]: v, [`pv.${mppt}.corriente`]: v ? Math.round((w / v) * 100) / 100 : 0 })
+      }
     }
     return { ts: viva ? new Date(ms).toISOString() : new Date(Math.max(j.inicio, Date.parse(u.ts))).toISOString(), origen: 'emulado', valores, fallidas, antigua: !viva }
   }
@@ -74,23 +83,23 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
   const ID = { apagon: uuid(9001), conexion: uuid(9002), falla: uuid(9004), baja: uuid(9005) }
   function situacion(s: Semilla): Api.Situacion {
     const { e, d, apagon, min } = hoy(s), l = lectura(s), con = s.planta.bateriaKwh > 0
-    if (e === 'sin_monitoreo') return sinDatos('Tu sistema aún no está conectado', s.planta.tipo, con, null)
+    if (e === 'sin_monitoreo') return sinDatos('Tu sistema aún no está conectado', s.planta.tipo, con, null, 'El sistema aún no está conectado')
     if (!l) return sinDatos('Esperando los primeros datos', s.planta.tipo, con, null)
     if (l.antigua) return sinDatos(`Sin datos desde${hastaCuando(1e-9, minutoLocal(Date.parse(l.ts), s.sistema.zonaHoraria)).replace(' hasta', '')}`, s.planta.tipo, con, ID.conexion)
     const n = (k: string) => { const v = l.valores[k]; return typeof v === 'number' ? v : null }
     return situar({ pv: n('pv.potencia'), carga: n('carga.potencia'), red: n('red.potencia'), bateria: n('bateria.potencia'), soc: n('bateria.soc') },
-      { tipo: s.planta.tipo, sinLuz: !!apagon, bateriaKwh: s.planta.bateriaKwh, nube: d.nubes.at(-1) ?? null, minuto: min, falla: e === 'falla', averiado: averias.has(s.sistema.id), alertas: ID })
+      { tipo: s.planta.tipo, sinLuz: !!apagon, bateriaKwh: s.planta.bateriaKwh, nube: d.nubes.at(-1) ?? null, minuto: min, escena: escenaDe(s), falla: e === 'falla', averiado: averias.has(s.sistema.id), alertas: ID })
   }
 
   function alertas(s: Semilla): Api.Alerta[] {
-    const { e, ms, apagon, j } = hoy(s), a: Api.Alerta[] = [], q = situacion(s), tecnico = usuario?.rol !== 'cliente'
+    const { e, ms, apagon, j } = hoy(s), a: Api.Alerta[] = [], q = situacion(s), tecnico = usuario?.rol !== 'cliente', L = sitio(escenaDe(s))
     const una = (id: string, asunto: Api.Asunto, gravedad: Api.Alerta['gravedad'], titulo: string, detalle: string, accion: Api.Alerta['accion'], desde: number, hasta: number | null = null, fabrica: string | null = null): Api.Alerta =>
       ({ id, codigo: `demo.${asunto}`, asunto, gravedad, titulo, detalle, accion, tecnico: tecnico ? fabrica : null, desde: new Date(desde).toISOString(), hasta: hasta === null ? null : new Date(hasta).toISOString() })
     if (e === 'falla') a.push(una(ID.falla, 'falla_equipo', 'critica', 'El inversor reporta una falla', 'Escríbenos para revisarlo.', 'contactar', ms - 26 * 60_000, null, 'E08: Isolation fault'))
     if (q.alertaId === ID.baja) a.push(una(ID.baja, 'bateria_baja', 'aviso', 'Queda poca batería', 'Apaga lo que no necesites.', 'ninguna', ms - 20 * 60_000))
-    if (apagon) a.push(una(ID.apagon, 'apagon', 'info', 'Se fue la luz', q.casa === 'apagada' ? 'Tu casa está sin energía hasta que vuelva. No tienes que hacer nada.' : 'Tu casa sigue con energía. No tienes que hacer nada.', 'ninguna', j.inicio + apagon[0] * 60_000))
-    if (e === 'sin_conexion') a.push(una(ID.conexion, 'sin_conexion', 'aviso', 'Sin conexión con tu sistema', 'No nos llegan datos. Revisa el internet de la casa.', 'revisar_breaker', Date.parse(lectura(s)?.ts ?? new Date(ms).toISOString())))
-    a.push(una(uuid(9003), 'voltaje_calle', 'info', 'El voltaje de la calle estuvo bajo', 'Duró 12 minutos. El inversor protegió la casa.', 'ninguna', ms - 3 * 86_400_000, ms - 3 * 86_400_000 + 720_000))
+    if (apagon) a.push(una(ID.apagon, 'apagon', 'info', 'Se fue la luz', q.casa === 'apagada' ? `${L.Suyo} está sin energía hasta que vuelva. No tienes que hacer nada.` : `${L.Suyo} sigue con energía. No tienes que hacer nada.`, 'ninguna', j.inicio + apagon[0] * 60_000))
+    if (e === 'sin_conexion') a.push(una(ID.conexion, 'sin_conexion', 'aviso', 'Sin conexión con tu sistema', `No nos llegan datos. Revisa el internet ${L.deEl}.`, 'revisar_breaker', Date.parse(lectura(s)?.ts ?? new Date(ms).toISOString())))
+    a.push(una(uuid(9003), 'voltaje_calle', 'info', 'El voltaje de la calle estuvo bajo', `Duró 12 minutos. El inversor protegió ${L.del}.`, 'ninguna', ms - 3 * 86_400_000, ms - 3 * 86_400_000 + 720_000))
     return a
   }
 
@@ -114,19 +123,20 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
   const resumen = (s: Semilla): Api.SistemaResumen => {
     const x = s.sistema, l = lectura(s), e = estadoDe(s)
     return {
-      id: x.id, nombre: x.nombre, tipo: x.tipo, escena: escenas.get(x.id) ?? x.escena, sector: x.sector, potenciaKwp: x.potenciaKwp, salud: salud(s).puntaje,
+      id: x.id, nombre: x.nombre, tipo: x.tipo, escena: escenaDe(s), sector: x.sector, potenciaKwp: x.potenciaKwp, salud: salud(s).puntaje,
       alertasActivas: alertas(s).filter((a) => !a.hasta).length, situacion: situacion(s), averiado: averias.get(x.id) ?? null, cliente: usuario?.rol === 'cliente' ? null : s.cliente,
       monitoreo: monitoreo.get(x.id) ?? (e === 'sin_monitoreo' ? null : { linkId: 'EL-DEMO-0001', enLinea: e !== 'sin_conexion', origen: 'emulado', metodo: 'qr', inversorDetectado: x.equipos.find((q) => q.tipo === 'inversor')?.modelo ?? null, ultimaLectura: l?.ts ?? null }),
     }
   }
-  const sistema = (s: Semilla): Api.Sistema => ({ ...s.sistema, ...resumen(s) })
+  // El contacto es del campo, y la tarifa es dinero: al cliente no le llega el primero ni al técnico la segunda.
+  const sistema = (s: Semilla): Api.Sistema => ({ ...s.sistema, ...resumen(s), contacto: usuario?.rol === 'cliente' ? null : contactoDe(s), tarifaKwh: usuario?.rol === 'tecnico' ? null : s.sistema.tarifaKwh })
 
   function historia(s: Semilla, periodo: Api.Periodo, fecha?: string): Api.Historia {
     const { e, d, j, ms } = hoy(s), zona = s.sistema.zonaHoraria, sin = e === 'sin_monitoreo', origen = sin ? null : 'emulado' as const
     const vacio = { pv: null, carga: null, importada: null, exportada: null, cargaBateria: null, descargaBateria: null, autonomia: null, ahorroEstimado: null }
     const dia = fecha ?? j.dia
     if (periodo === 'dia') {
-      const x = dia === j.dia ? d : dia < j.dia ? simular(s.planta, jornadaDe(dia, s.sistema), s.sistema, 1435) : null
+      const x = dia === j.dia ? d : dia < j.dia ? simular(s.planta, jornadaDe(dia, s.sistema), s.sistema, 1435, { escena: escenaDe(s) }) : null
       const ini = jornadaDe(dia, s.sistema).inicio, con = x?.puntos.filter((p) => p.carga !== null || p.situacion).length ?? 0
       return { periodo, origen, desde: new Date(ini).toISOString(), hasta: new Date(ini + 86_400_000).toISOString(), unidad: 'W', puntos: sin || !x ? [] : x.puntos, totales: sin || !x ? vacio : x.totales, origenConsumo: sin || !x ? null : x.origen, cobertura: sin || !x ? 0 : con / x.puntos.length }
     }
@@ -141,7 +151,18 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
     const carga = suma((x) => x.totales.carga), red = suma((x) => x.origen.red)
     return {
       periodo, origen, desde: new Date(jornadaDe(dias[0]!, s.sistema).inicio).toISOString(), hasta: new Date(jornadaDe(dias.at(-1)!, s.sistema).inicio + 86_400_000).toISOString(), unidad: 'kWh',
-      puntos: xs.map(({ k, x }) => ({ ts: new Date(jornadaDe(k, s.sistema).inicio).toISOString(), pv: kwh(x?.totales.pv ?? null), carga: kwh(x?.totales.carga ?? null), red: kwh(x?.totales.importada ?? null), bateria: kwh(x?.totales.descargaBateria ?? null), soc: null })),
+      puntos: xs.map(({ k, x }) => {
+        // Como el servidor: la calle y la batería van netas, y cada punto dice de dónde salió y cuánto faltó la luz.
+        const neto = (a: number | null, b: number | null) => (a === null && b === null ? null : kwh((a ?? 0) - (b ?? 0))), t = x?.totales
+        // El año enseña un día de muestra por mes; el apagón de hoy tiene que contar en el suyo.
+        const suyo = periodo === 'anio' && x && k.slice(0, 7) === limite.slice(0, 7) ? d : x
+        return {
+          ts: new Date(jornadaDe(k, s.sistema).inicio).toISOString(), pv: kwh(t?.pv ?? null), carga: kwh(t?.carga ?? null), soc: null,
+          red: t ? neto(t.importada, t.exportada) : null, bateria: t ? neto(t.descargaBateria, t.cargaBateria) : null,
+          origen: x ? { solar: kwh(x.origen.solar)!, bateria: kwh(x.origen.bateria)!, red: kwh(x.origen.red)! } : null,
+          sinLuzMin: suyo ? suyo.puntos.reduce((m, p) => m + (p.sinLuzMin ?? 0), 0) : null,
+        }
+      }),
       totales: { pv: suma((x) => x.totales.pv), carga, importada: suma((x) => x.totales.importada), exportada: suma((x) => x.totales.exportada), cargaBateria: suma((x) => x.totales.cargaBateria), descargaBateria: suma((x) => x.totales.descargaBateria), autonomia: carga && red !== null ? Math.round((1 - red / carga) * 100) / 100 : null, ahorroEstimado: carga && red !== null ? Math.round((carga - red) * 11.5) : null },
       origenConsumo: sin ? null : { solar: suma((x) => x.origen.solar) ?? 0, bateria: suma((x) => x.origen.bateria) ?? 0, red: red ?? 0 }, cobertura: sin ? 0 : 1,
     }
@@ -180,6 +201,9 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
       if (estado === 'cargando' && !cuenta) return new Promise(() => {})
       await new Promise((r) => setTimeout(r, espera * (cuenta ? 120 : 260)))
       if ((estado === 'error' && !cuenta) || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')
+      // Como el servidor: cada ruta es de ciertos roles. Así un técnico nunca llega a un precio, ni en la demostración.
+      const roles = RUTAS[nombre].roles
+      if (roles !== 'publica' && usuario && !(roles as readonly Api.Rol[]).includes(usuario.rol)) throw new ErrorDatos(403, 'sin_permiso', 'No tienes permiso para esto.')
       return structuredClone(await (rutas[nombre] as (p: unknown) => unknown)(p ?? {})) as never
     },
     async subirFoto(id, f) {

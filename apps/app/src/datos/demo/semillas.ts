@@ -13,12 +13,16 @@ const cadena = (n: number, panel: number, mppt: number, nombre: string, enSerie:
 
 export interface Semilla {
   planta: Planta
-  sistema: Omit<Api.Sistema, 'salud' | 'alertasActivas' | 'situacion' | 'averiado' | 'monitoreo'>
+  sistema: Omit<Api.Sistema, 'salud' | 'alertasActivas' | 'situacion' | 'averiado' | 'monitoreo' | 'contacto'>
   /** Quién es, para el lado del técnico. El cliente de la demostración solo ve los suyos. */
   cliente: string
   suyo: boolean
   salud: number
+  /** La que se escribió al darlo de alta; los de ejemplo llevan una de su sector. */
+  direccion?: string | null
 }
+/** A quién llamar y adónde ir: teléfono y calle inventados. */
+export const contactoDe = (s: Semilla): NonNullable<Api.Sistema['contacto']> => ({ nombre: s.cliente, telefono: '809-555-0100', direccion: s.direccion === undefined ? `Calle de ejemplo, ${s.sistema.sector}` : s.direccion, latitud: s.sistema.latitud, longitud: s.sistema.longitud })
 const base = { ...LUGAR, tarifaKwh: 11.5, instalado: '2025-03-14', cliente: null }
 const panelDe = (n: number, cuantos: number) => equipo(n, 'panel', 'Canadian Solar', 'CS6.1-72TB-590', cuantos, [['Potencia', '590 W cada uno'], ['En total', `${((cuantos * 590) / 1000).toFixed(1)} kWp`]], [garantia('Producto', '2037-03-14'), garantia('Rendimiento', '2055-03-14')], 'eq-mod-cs-590')
 const bateriaDe = (n: number, cuantas: number, vence = '2036-08-01', estado?: 'por_vencer') => equipo(n, 'bateria', 'HinaESS', 'PowerGem Max', cuantas, [['Capacidad', `${(cuantas * 16.08).toFixed(1)} kWh`], ['Química', 'Litio LFP']], [garantia('Fabricante', vence, estado, estado ? 'Mantener conectada a internet' : null)], 'eq-bat-hinaess-16k')

@@ -5,6 +5,7 @@ import { EDIFICIOS } from '@/escena/catalogo'
 import { useReloj } from '@/reloj/Reloj'
 import type { Pendiente } from '../cola'
 import type { Jornada, Lugar } from '@/reloj/sol'
+import { fotoDemo } from './fotos'
 import { simular } from './planta'
 import { SEMILLAS, uuid } from './semillas'
 import { escaneado } from './servicios'
@@ -31,7 +32,7 @@ function crear(jornada: Jornada, lugar: Lugar) {
       { clave: 'bateria', etiqueta: 'Batería', peso: 15, puntaje: null, explicacion: 'La batería no da este dato' }, { clave: 'mantenimiento', etiqueta: 'Mantenimiento', peso: 20, puntaje: 55, explicacion: 'Toca limpiar los paneles' },
     ],
   }
-  const strings = s.sistema.strings, foto = (k: number, campo: string, rotulo: string, tipo: Api.Foto['tipo']): Api.Foto => ({ id: uuid(9300 + k), url: imagen(EDIFICIOS.casa.dia), tipo, rotulo, tomada: hace(30), sha256: '', campo })
+  const strings = s.sistema.strings, foto = (k: number, campo: string, rotulo: string, tipo: Api.Foto['tipo']): Api.Foto => ({ id: uuid(9300 + k), url: fotoDemo(campo), tipo, rotulo, tomada: hace(30), sha256: '', campo })
   const lectura: Api.Lectura = { ts: hace(2), origen: 'emulado', antigua: false, fallidas: [], valores: { 'pv.potencia': 4210, 'carga.potencia': 1390, 'red.potencia': -640, 'red.tension': 238.4, 'red.frecuencia': 60, 'bateria.soc': 82, 'bateria.soh': 98, 'bateria.temperatura': 31.5, 'bateria.ciclos': 412, 'inversor.temperatura': 47.2, 'inversor.estado': 'falla' } }
   const papel = (lineas: Api.Factura['lineas'], cubierto = false) => { const subtotal = lineas.reduce((a, l) => a + l.cantidad * l.precio, 0), impuesto = Math.round(subtotal * 0.18); return { moneda: 'DOP' as const, lineas, subtotal, impuesto, total: cubierto ? 0 : subtotal + impuesto } }
   const cliente = (i: number, x: Partial<Api.SistemaResumen>): Api.SistemaResumen => { const q = SEMILLAS[i]!; return { id: q.sistema.id, nombre: q.sistema.nombre, tipo: q.sistema.tipo, escena: q.sistema.escena, sector: q.sistema.sector, potenciaKwp: q.sistema.potenciaKwp, salud: q.salud, alertasActivas: 0, averiado: null, cliente: q.cliente, monitoreo: { linkId: 'EL-DEMO-0001', enLinea: true, origen: 'emulado', metodo: 'qr', inversorDetectado: null, ultimaLectura: hace(1) }, situacion: situar({ pv: 4210, carga: 1390, red: -640, bateria: null, soc: null }, { tipo: q.sistema.tipo, sinLuz: false, bateriaKwh: 0, nube: null, minuto: 1240 }), ...x } }
@@ -46,7 +47,7 @@ function crear(jornada: Jornada, lugar: Lugar) {
     factura: { id: uuid(9503), numero: 'F-0118', sistemaId: s.sistema.id, visitaId: null, cotizacionId: null, ...papel([{ concepto: 'Limpieza de paneles', cantidad: 12, precio: 250 }]), estado: 'pendiente', emitida: '2026-12-18' } satisfies Api.Factura,
     clientes: [
       cliente(6, { alertasActivas: 1, situacion: situar({ pv: 0, carga: 900, red: 900, bateria: null, soc: null }, { tipo: 'inyeccion', sinLuz: false, bateriaKwh: 0, nube: null, minuto: 1240, falla: true }) }), cliente(4, { salud: null, alertasActivas: 1, situacion: sinDatos('Sin conexión desde las 11:40 am', 'hibrido', true, uuid(9001)) }),
-      cliente(3, { salud: 64, alertasActivas: 1, situacion: { ...situar({ pv: 900, carga: 1390, red: 490, bateria: null, soc: null }, { tipo: 'inyeccion', sinLuz: false, bateriaKwh: 0, nube: null, minuto: 1240 }), tono: 'aviso', frase: 'Produce menos de lo esperado' } }), cliente(5, { salud: null, monitoreo: null, situacion: sinDatos('Tu sistema aún no está conectado', 'inyeccion', false, null) }), cliente(0, {}),
+      cliente(3, { salud: 64, alertasActivas: 1, situacion: { ...situar({ pv: 900, carga: 1390, red: 490, bateria: null, soc: null }, { tipo: 'inyeccion', sinLuz: false, bateriaKwh: 0, nube: null, minuto: 1240 }), tono: 'aviso', frase: 'Produce menos de lo esperado', fraseCampo: 'Produce menos de lo esperado' } }), cliente(5, { salud: null, monitoreo: null, situacion: sinDatos('Tu sistema aún no está conectado', 'inyeccion', false, null, 'El sistema aún no está conectado') }), cliente(0, {}),
     ],
     delDia: [
       visita(11, { estado: 'programada', tipo: 'correctiva', cerrada: null, programada: hace(-40), motivo: 'El inversor avisa de una falla', contacto: contacto('Cliente de ejemplo 4', 'Los Prados') }), visita(12, { estado: 'en_curso', cerrada: null, programada: hace(-160), avance: 0.42, motivo: 'Produce menos de lo esperado', contacto: contacto('Cliente de ejemplo 1', 'Naco') }), visita(13, { estado: 'pendiente_validacion', cerrada: null, programada: hace(1600), contacto: contacto('Cliente de ejemplo 3', 'Gazcue') }),

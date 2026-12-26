@@ -1,4 +1,4 @@
-import type { Api } from '@electsun/contratos'
+import { Api } from '@electsun/contratos'
 /** Cifras y horas como se leen aquí. Lo que no se ha leído es «—», nunca cero. */
 export const AUSENTE = '—'
 export interface Cifra { valor: string; unidad: string }
@@ -89,6 +89,12 @@ export function hace(ms: number): string {
 }
 export const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** Cómo se nombra el sitio según su edificio, con sus concordancias: «tu negocio», «del negocio», «conectado». */
+export function sitio(escena: Api.Escena = 'casa') {
+  const l = Api.LUGAR[escena], el = l.del.startsWith('el ')
+  return { ...l, Suyo: mayuscula(l.suyo), mio: l.suyo.replace(/^tu /, 'mi '), deEl: el ? `del ${l.del.slice(3)}` : `de ${l.del}`, conectado: el ? 'conectado' : 'conectada' }
+}
+
 // ── Periodos ───────────────────────────────────────────────────────────────
 const utc = (dia: string) => { const [a, m, d] = dia.split('-').map(Number) as [number, number, number]; return new Date(Date.UTC(a, m - 1, d)) }
 const iso = (x: Date) => x.toISOString().slice(0, 10)
@@ -122,4 +128,17 @@ export function comparar(valor: number | null, antes: number | null): { sentido:
   if (!vale(valor) || !vale(antes) || antes <= 0) return null
   const k = Math.round(((valor - antes) / antes) * 100)
   return Math.abs(k) < 3 ? { sentido: 0, texto: 'casi igual' } : { sentido: k > 0 ? 1 : -1, texto: `${Math.abs(k)}% ${k > 0 ? 'más' : 'menos'}` }
+}
+
+/** Contra qué se compara el periodo de `dia`: «que el jueves», «que en octubre», «que en 2025». */
+export function contraElAnterior(p: Api.Periodo, dia: string): string {
+  const a = moverPeriodo(p, dia, -1), x = utc(a)
+  if (p === 'dia') return `que el ${DIAS[x.getUTCDay()]}`
+  if (p === 'semana') return 'que la semana anterior'
+  return p === 'mes' ? `que en ${MESES[x.getUTCMonth()]}` : `que en ${a.slice(0, 4)}`
+}
+/** Cuánto duró algo: «45 min», «1 h», «1 h 20 min». */
+export function rato(min: number): string {
+  const h = Math.floor(min / 60), m = min % 60
+  return !h ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`
 }

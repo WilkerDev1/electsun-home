@@ -16,6 +16,7 @@ const cola = crearCola({
     if (p.tipo === 'respuestas') await fuente.pedir('responder', { id: p.visitaId, entrada: { respuestas: p.respuestas } })
     else if (p.tipo === 'foto') { await fuente.subirFoto(p.visitaId, p.foto); await almacen.borrar(p.foto.clienteId) }
     else if (p.tipo === 'quitarFoto') await fuente.pedir('borrarFoto', { id: p.id })
+    else if (p.tipo === 'cambios') await fuente.pedir('guardarCambios', { id: p.visitaId, entrada: p.cambios.map(({ descripcion: _d, ...c }) => c) })
     else await fuente.pedir('anotarHallazgo', { id: p.visitaId, entrada: p.hallazgo })
     await Promise.all([...oyeEnvio].map((f) => f(p)))
   },
@@ -33,22 +34,23 @@ function abrir() {
 export const useCola = () => { useEffect(abrir, []); return useSyncExternalStore(cola.escuchar, cola.estado, cola.estado) }
 const uuid = () => globalThis.crypto?.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (Math.random() * 16 >> (+c / 4))).toString(16))
 
+/** La visita del servidor, guardada en el teléfono; sin señal, la copia. */
+export async function pedirVisita(id: string): Promise<Api.Visita> {
+  try { const v = await fuente.pedir('visita', { id }); void AsyncStorage.setItem(COPIA + id, JSON.stringify(v)).catch(() => {}); return v } catch (e) {
+    const c = e instanceof ErrorDatos && e.estado === 0 ? await AsyncStorage.getItem(COPIA + id) : null
+    if (c) return JSON.parse(c) as Api.Visita
+    throw e
+  }
+}
+export const guardarCopiaVisita = pedirVisita
+
 /**
  * Una visita que se puede hacer entera sin internet: se abre de la copia guardada, cada respuesta se guarda al momento
  * y sube cuando se puede. Las pantallas solo leen `visita` y llaman a estas funciones.
  */
 export function useVisitaActiva(id: string) {
   const qc = useQueryClient(), estado = useCola()
-  const q = useQuery({
-    queryKey: ['visita', id], networkMode: 'always',
-    queryFn: async () => {
-      try { const v = await fuente.pedir('visita', { id }); void AsyncStorage.setItem(COPIA + id, JSON.stringify(v)).catch(() => {}); return v } catch (e) {
-        const c = e instanceof ErrorDatos && e.estado === 0 ? await AsyncStorage.getItem(COPIA + id) : null
-        if (c) return JSON.parse(c) as Api.Visita
-        throw e
-      }
-    },
-  })
+  const q = useQuery({ queryKey: ['visita', id], networkMode: 'always', queryFn: () => pedirVisita(id) })
   // Lo enviado sale de la cola: antes de que desaparezca de la vista, se trae la versión del servidor.
   useEffect(() => { const f = async (p: Pendiente) => { if (p.visitaId === id) await qc.refetchQueries({ queryKey: ['visita', id] }) }; oyeEnvio.add(f); return () => { oyeEnvio.delete(f) } }, [id, qc])
   const visita = useMemo(() => (q.data ? conPendientes(q.data, estado.pendientes, new Date().toISOString()) : undefined), [q.data, estado.pendientes])
@@ -62,5 +64,7 @@ export function useVisitaActiva(id: string) {
   }, [id])
   const quitarFoto = useCallback((foto: string) => cola.agregar({ tipo: 'quitarFoto', visitaId: id, id: foto }), [id])
   const anotar = useCallback((h: Pick<Api.Hallazgo, 'tipo' | 'severidad' | 'titulo' | 'descripcion'>) => cola.agregar({ tipo: 'hallazgo', visitaId: id, hallazgo: { ...h, clienteId: uuid() } }), [id])
-  return { ...q, visita, guardado: { ...estado, pendientes: estado.pendientes.filter((p) => p.visitaId === id) }, responder, fotografiar, quitarFoto, anotar, reintentar: cola.vaciar, olvidarRechazos: cola.olvidarRechazos }
+  /** La lista entera de cambios de equipo, con su descripción para verla sin señal. */
+  const cambiarEquipos = useCallback((cambios: Api.CambioEquipo[]) => cola.agregar({ tipo: 'cambios', visitaId: id, cambios }), [id])
+  return { ...q, visita, cambiarEquipos, guardado: { ...estado, pendientes: estado.pendientes.filter((p) => p.visitaId === id) }, responder, fotografiar, quitarFoto, anotar, reintentar: cola.vaciar, olvidarRechazos: cola.olvidarRechazos }
 }

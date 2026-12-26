@@ -1,5 +1,6 @@
 import { Redirect, Slot, usePathname, type Href } from 'expo-router'
 import { useSesion } from '@/datos/consultas'
+import { useRecordarSistema } from '@/pantallas/cliente/comun'
 import { DESTINOS, Estructura } from '@/ui'
 
 /** Todo lo de dentro exige sesión. Las rutas de otro rol llevan a su inicio. */
@@ -9,5 +10,11 @@ export default function Dentro() {
   if (!usuario) return <Redirect href={'/entrar' as Href} />
   const mias = DESTINOS[usuario.rol].map((d) => d.href), ajena = Object.values(DESTINOS).flat().some((d) => d.href === ruta) && !mias.includes(ruta)
   if (ajena) return <Redirect href={mias[0] as Href} />
-  return <Estructura><Slot /></Estructura>
+  return <Estructura>{usuario.rol === 'cliente' ? <Recordar /> : null}<Slot /></Estructura>
+}
+
+/** El cliente vuelve al sistema que estaba mirando. */
+function Recordar() {
+  useRecordarSistema()
+  return null
 }

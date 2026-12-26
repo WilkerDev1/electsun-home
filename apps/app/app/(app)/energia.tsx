@@ -1,2 +1,1 @@
-import { pendiente } from '@/pantallas/Pendiente'
-export default pendiente('Tu energía')
+export { EnergiaCliente as default } from '@/pantallas/cliente/Energia'

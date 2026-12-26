@@ -19,7 +19,7 @@ export function FilaEnlace({ icono, titulo, detalle, color = 'tinta2', valor, al
   const dentro = (
     <>
       <Icono n={icono} color={color === 'tinta2' ? 'tinta' : color} />
-      <View style={{ flex: 1, minWidth: 0 }}><Texto tipo="textoFuerte" numberOfLines={1}>{titulo}</Texto>{detalle ? <Texto tipo="nota" color="tinta2" numberOfLines={2}>{detalle}</Texto> : null}</View>
+      <View style={{ flex: 1, minWidth: 0 }}><Texto tipo="textoFuerte">{titulo}</Texto>{detalle ? <Texto tipo="nota" color="tinta2" numberOfLines={3}>{detalle}</Texto> : null}</View>
       {valor}
       {alPulsar ? <Icono n="derecha" tamano={16} color="tinta2" /> : null}
     </>
@@ -125,6 +125,7 @@ export function FichaEquipo({ equipo: q }: { equipo: Api.EquipoInstalado }) {
     <View style={{ gap: e[4] }}>
       <Fila style={{ gap: e[3] }}><Icono n={m.icono} tamano={30} /><View style={{ flex: 1 }}><Titulo nivel={3}>{`${q.marca} ${q.modelo}`}</Titulo><Texto tipo="nota" color="tinta2">{q.cantidad > 1 ? `${q.cantidad} unidades` : m.nombre}</Texto></View></Fila>
       <Lista>{q.ficha.map((f) => <Dato key={f.etiqueta} {...f} />)}<Dato etiqueta="Instalado" valor={q.instalado ? fechaCorta(q.instalado) : null} /><Dato etiqueta="Serie" valor={q.serie} /></Lista>
+      {q.garantias.length ? null : <Texto tipo="nota" color="tinta2">Sin garantía registrada</Texto>}
       {q.garantias.map((g) => (
         <View key={g.concepto} style={{ gap: 2 }}>
           <Fila style={{ justifyContent: 'space-between' }}><Texto tipo="textoFuerte">{`Garantía de ${g.concepto.toLowerCase()}`}</Texto><Texto tipo="nota" color={GARANTIA[g.estado].color}>{GARANTIA[g.estado].texto}</Texto></Fila>
@@ -139,14 +140,14 @@ const VISITA: Record<Api.VisitaResumen['tipo'], string> = { puesta_en_marcha: 'P
 const ESTADO_VISITA: Record<Api.VisitaResumen['estado'], string> = { programada: 'Programada', en_curso: 'En curso', pendiente_validacion: 'Por validar', cerrada: 'Hecha', cancelada: 'Cancelada' }
 export const nombreVisita = (t: Api.VisitaResumen['tipo']) => VISITA[t]
 /** Lo que viene arriba, lo hecho debajo. */
-export function LineaVisitas({ visitas, hoy, alAbrir }: { visitas: readonly Api.VisitaResumen[]; hoy: string; alAbrir?: (id: string) => void }) {
+export function LineaVisitas({ visitas, hoy, alAbrir, todas }: { visitas: readonly Api.VisitaResumen[]; hoy: string; alAbrir?: (id: string) => void; /** El equipo abre cualquiera, no solo las hechas. */ todas?: boolean }) {
   const t = useTema(), dia = useDia()
   return (
     <View role="list">
       {visitas.map((v, i) => {
         const hecha = v.estado === 'cerrada'
         return (
-          <Tocable key={v.id} role={alAbrir && hecha ? 'link' : 'listitem'} inerte={!(alAbrir && hecha)} onPress={() => alAbrir?.(v.id)} style={{ flexDirection: 'row', gap: e[4], opacity: 1 }}>
+          <Tocable key={v.id} role={alAbrir && (hecha || todas) ? 'link' : 'listitem'} inerte={!(alAbrir && (hecha || todas))} onPress={() => alAbrir?.(v.id)} style={{ flexDirection: 'row', gap: e[4], opacity: 1 }}>
             <View style={{ width: 14, alignItems: 'center' }}>
               <View style={{ width: 2, height: 9, backgroundColor: i ? t.linea : 'transparent' }} />
               <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: hecha ? t.tinta2 : t.luz }} />

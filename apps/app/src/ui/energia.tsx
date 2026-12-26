@@ -19,18 +19,18 @@ export function NavegarPeriodo({ periodo, fecha, hoy, desde, alCambiar }: { peri
 }
 
 /** «12% más que el mes pasado». Sin verde ni rojo: gastar más no siempre es malo y el sol no es mérito de nadie. */
-export function Comparacion({ valor, antes, que }: { valor: number | null; antes: number | null; /** «que el mes pasado». */ que: string }) {
+export function Comparacion({ valor, antes, que, compacta }: { valor: number | null; antes: number | null; /** «que el mes pasado». */ que: string; /** Dos cifras lado a lado en un teléfono. */ compacta?: boolean }) {
   const c = comparar(valor, antes)
   if (!c) return null
-  return <Fila style={{ gap: 5 }}><Icono n={c.sentido > 0 ? 'crecer' : c.sentido < 0 ? 'baja' : 'igual'} tamano={16} color="tinta2" /><Texto tipo="nota" color="tinta2" style={{ flexShrink: 1 }}>{`${c.texto} ${que}`}</Texto></Fila>
+  return <Fila style={{ gap: compacta ? 4 : 5 }}><Icono n={c.sentido > 0 ? 'crecer' : c.sentido < 0 ? 'baja' : 'igual'} tamano={compacta ? 13 : 16} color="tinta2" /><Texto tipo={compacta ? 'minima' : 'nota'} color="tinta2" style={{ flexShrink: 1 }}>{`${c.texto} ${que}`}</Texto></Fila>
 }
 
 /** Lo que no hubo que comprarle a la calle, en dinero. Siempre dicho como cálculo. */
-export function Ahorro({ monto, tarifa }: { monto: number | null; tarifa?: number | null }) {
+export function Ahorro({ monto, tarifa, campo }: { monto: number | null; tarifa?: number | null; /** Lo lee el administrador, no quien paga. */ campo?: boolean }) {
   return (
     <Fila style={{ gap: e[3] }}>
       <Icono n="dinero" tamano={26} color="tinta2" />
-      <View style={{ flex: 1 }}><Fila style={{ gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}><Texto tipo="titulo" tabular color={monto === null ? 'tinta2' : 'tinta'}>{dinero(monto)}</Texto><Texto tipo="nota" color="tinta2">que no pagaste</Texto></Fila>
+      <View style={{ flex: 1 }}><Fila style={{ gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}><Texto tipo="titulo" tabular color={monto === null ? 'tinta2' : 'tinta'}>{dinero(monto)}</Texto><Texto tipo="nota" color="tinta2">{campo ? 'de ahorro' : 'que no pagaste'}</Texto></Fila>
         <Texto tipo="minima" color="tinta2">{tarifa ? `Calculado a ${`RD$${tarifa}`} por kWh` : 'Falta tu tarifa para calcularlo'}</Texto></View>
     </Fila>
   )

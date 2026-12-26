@@ -76,3 +76,31 @@ En la web, la cámara en vivo del QR necesita https; sin él se ofrece tomar una
 `public/index.html` pinta el cielo de esa hora y el logo antes de que llegue la app. Se genera: si cambian los colores del cielo, las fuentes o el logo, `pnpm --filter @electsun/app arranque`; una prueba avisa si se olvidó. `node herramientas/red.mjs` mide la carga con mala señal y `node herramientas/recorrido.mjs` prueba los gestos, el teclado y el reposo.
 
 Iconos: Phosphor (MIT), extraídos a `src/ui/trazos.ts` con `herramientas/iconos.mjs`.
+
+### El lado del cliente
+
+Todo cuelga de algo: nada es una pantalla suelta.
+
+| Desde | Se llega a |
+| --- | --- |
+| Inicio | «Todo bien» → Salud; aviso → hoja → detalle de la alerta → Ayuda con la alerta puesta; «Hoy» → Energía |
+| Mi sistema (`/sistema`) | cada equipo → su ficha → Ayuda con el equipo puesto; salud; monitoreo → `/vincular?sistema=` |
+| Salud (`/sistema/salud`) | informe (`/sistema/visita/:id`), cotización, alertas, pagos |
+| Alerta (`/sistema/alerta/:id`) | ese día en Energía, el equipo del que habla, Ayuda |
+
+**Energía** es un paisaje: el sol sobre el horizonte, la casa reflejada debajo y teñida de dónde salió la luz (sol, batería, calle). `<Energia sistemaId>` e `<InformeVisita id>` (en `src/pantallas/comun`) las usan cliente y técnico. De dónde salió cada momento y cuánto faltó la luz vienen de la API (`Punto.origen`, `Punto.sinLuzMin`): la app no deduce nada.
+
+Cada pantalla guarda en la dirección lo que hace falta para recargarla: periodo y fecha, sistema, alerta o equipo. Lo que la web todavía no hace (USB, Bluetooth) se dice y se ofrece el camino que sí funciona.
+
+El sitio se nombra según su edificio (`sitio(escena)` en `formato.ts`, sobre `LUGAR` del contrato): «tu negocio», «gastó la fábrica», «Tu villa ya está conectada». El dueño lee la frase de tú; técnico y administrador leen la de campo (`fraseCampo`) y «dio el sol», «la luz». Las fotos de ejemplo de los informes salen del modelo de la casa con `herramientas/fotos-demo.py`.
+
+### El lado del técnico, construido
+
+| Desde | Se llega a |
+| --- | --- |
+| Visitas (`/visitas`) | a medias primero → la visita; llamar; llegar |
+| Una visita (`/visitas/:id`) | según su estado: preparación, reporte paso a paso, validación o informe; la ficha del sistema |
+| Sistemas (`/clientes`) | ficha (`/clientes/:id`), alta por pasos (`/clientes/nuevo`) |
+| Ficha | crear visita desde un aviso, escaneo (`/clientes/:id/escaneo`), cotizar (`/visitas/:id/cotizar?h=`, solo administración), vincular |
+
+El detalle vive junto a la lista en escritorio y en su propia pantalla en el teléfono. Con letra muy grande las filas se apilan y los botones que no caben bajan de línea. El técnico nunca ve dinero; hay prueba.

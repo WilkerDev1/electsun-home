@@ -21,7 +21,8 @@ void main(){
   if(noche>.01){ vec2 g=floor(q/26.), f=fract(q/26.); float r=az(g); vec2 s=vec2(az(g+7.),az(g+13.))*.8+.1;
     float d=length((f-s)*26.); float b2=az(g+3.), m=step(.87,r)*(.18+.82*b2*b2*b2); c+=vec3(.86,.92,1.)*m*smoothstep(1.3,.2,d)*.8*noche*(1.-smoothstep(hor*.25,hor*.95,y)); }
   // Sol: halo ancho, corona y disco. Cae detrás del horizonte.
-  float d=length(q-sol.xy), a=sol.z*(1.-nubes*.42), w=sol.w;
+  // El halo se apaga antes de llegar al borde del lienzo: si no, se ve un corte recto.
+  float d=length(q-sol.xy), a=sol.z*(1.-nubes*.42)*(1.-smoothstep(max(hor, tam.y-170.), tam.y-2., y)), w=sol.w;
   vec3 l = halo*(exp(-d*d/(w*w*.55))*.46 + exp(-d/(w*.16))*.30)*a; c = 1.-(1.-c)*(1.-min(l,1.));
   vec3 calor = mix(vec3(1.,.70,.24), halo, .30);
   c = mix(c, calor, (exp(-d*d/1150.)*.62 + exp(-d/34.)*.34)*a*.86);

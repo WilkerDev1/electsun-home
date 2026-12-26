@@ -11,6 +11,8 @@ export type { NombreIcono }
 /** Un nombre para degradados: en la web todos los dibujos comparten los suyos, y dos iguales se pisan. */
 export const useIdSvg = () => `d${useId().replace(/\W/g, '')}`
 export type Corte = 'movil' | 'tableta' | 'escritorio'
+/** Desde aquí la letra es tan grande que lo que iba en una fila se reparte en varias. */
+export const LETRA_GRANDE = 1.5
 /** Cuánto ha agrandado la letra quien usa la app (o la pantalla grande): 1 es lo normal. */
 const escalaWeb = () => (typeof document === 'undefined' ? 1 : (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16)
 export function useCorte() {

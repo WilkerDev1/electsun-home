@@ -9,7 +9,9 @@ import { useSesion } from '@/datos/consultas'
 import { ErrorDatos } from '@/datos/fuente'
 import { Escena } from '@/escena/Escena'
 import { EDIFICIOS } from '@/escena/catalogo'
+import { sitio } from '@/formato'
 import { e } from '@/tema/Tema'
+import { useUltimaCasa } from './Inicio'
 import type { Marco } from './plano'
 import { Boton, DESTINOS, Entrada, Fila, Hoja, Logo, Separador, Superficie, Texto, Titulo, useCorte } from '@/ui'
 
@@ -22,6 +24,8 @@ const ROLES: { rol: Api.Rol; nombre: string }[] = [{ rol: 'cliente', nombre: 'Cl
 
 export function Entrar() {
   const { ancho, alto, corte, lado, bajo } = useCorte(), movil = corte === 'movil' && !lado, router = useRouter(), { entrar, entrarDemo } = useSesion()
+  // Quien ya entró aquí antes lee el nombre de lo suyo: «tu negocio», «tu finca».
+  const ultima = useUltimaCasa(undefined)
   const [correo, setCorreo] = useState(''), [clave, setClave] = useState(''), [error, setError] = useState<{ correo?: string; clave?: string; general?: string }>({}), [ocupado, setOcupado] = useState<string | null>(null)
 
   const [olvido, setOlvido] = useState(false), cCorreo = useRef<ComponentRef<typeof TextInput>>(null), cClave = useRef<ComponentRef<typeof TextInput>>(null)
@@ -48,7 +52,7 @@ export function Entrar() {
       <View style={{ position: movil ? 'relative' : 'absolute', left: movil ? 0 : e[10], top: movil ? e[5] : bajo ? e[4] : e[10], alignItems: movil ? 'center' : 'flex-start' }}><Logo alto={movil || bajo ? 52 : 68} /></View>
       <View style={movil ? { paddingHorizontal: e[4], paddingTop: fondo - e[5] - 52 + e[3], paddingBottom: e[8] } : { marginLeft: 'auto', width: Math.min(ancho * 0.4, 520), minHeight: alto, justifyContent: 'center', paddingRight: Math.min(80, ancho * 0.045), paddingVertical: e[8] }}>
         <Superficie relleno={movil ? e[5] : e[8]} style={{ gap: e[5] }}>
-          <Titulo nivel={1} tipo="titulo">Entra a tu casa</Titulo>
+          <Titulo nivel={1} tipo="titulo">{`Entra a ${sitio(ultima?.escena).suyo}`}</Titulo>
           <View role="form" aria-label="Entrar" style={{ gap: e[4] }}>
             <Entrada ref={cCorreo} nativeID="correo" etiqueta="Correo" value={correo} onChangeText={setCorreo} error={error.correo} autoComplete="email" inputMode="email" autoCapitalize="none" onSubmitEditing={enviar} />
             <Entrada ref={cClave} nativeID="clave" etiqueta="Clave" clave value={clave} onChangeText={setClave} error={error.clave ?? error.general} autoComplete="current-password" autoCapitalize="none" onSubmitEditing={enviar} />

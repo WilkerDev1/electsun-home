@@ -1,10 +1,9 @@
 import type { Api } from '@electsun/contratos'
 import { avance, campos, faltantes, PLANTILLA, type Contexto } from '@electsun/contratos/visita'
 import { ErrorDatos, type FotoNueva } from '../fuente'
-import { Image } from 'react-native'
-import { EDIFICIOS } from '@/escena/catalogo'
+import { fotoDemo } from './fotos'
 import type { Manejo, Mundo } from './fuenteDemo'
-import { SEMILLAS, uuid, type Semilla } from './semillas'
+import { contactoDe, SEMILLAS, uuid, type Semilla } from './semillas'
 
 type Rutas = Omit<Manejo, 'entrar' | 'entrarDemo' | 'salir' | 'yo' | 'sistemas' | 'sistema' | 'cambiarEscena' | 'ahora' | 'historia' | 'salud' | 'alertas'>
 const no = (codigo: string, mensaje: string, estado = 409): never => { throw new ErrorDatos(estado, codigo, mensaje) }
@@ -15,17 +14,15 @@ const ITBIS = 0.18
 export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: string, f: FotoNueva) => Api.Foto } {
   let cuenta = 20_000
   const nuevo = () => uuid(cuenta++), t0 = m.ahora(), iso = (ms: number) => new Date(ms).toISOString(), dia = (ms: number) => iso(ms).slice(0, 10)
-  const mediodia = t0 - (t0 % DIA) + 16 * 3_600_000
-  const muestra = (() => { const r = EDIFICIOS.casa.dia as unknown; return typeof r === 'number' ? Image.resolveAssetSource(r)?.uri ?? '' : typeof r === 'string' ? r : (r as { uri: string }).uri })()
-  const foto = (campo: string, rotulo: string, tipo: Api.Foto['tipo'], tomada: string): Api.Foto => ({ id: nuevo(), url: muestra, tipo, rotulo, tomada, sha256: '0'.repeat(64), campo })
+  const enRD = t0 - 4 * 3_600_000, mediodia = enRD - (enRD % DIA) + 16 * 3_600_000 // el mediodía del día que es allá
+  const foto = (campo: string, rotulo: string, tipo: Api.Foto['tipo'], tomada: string): Api.Foto => ({ id: nuevo(), url: fotoDemo(campo), tipo, rotulo, tomada, sha256: '0'.repeat(64), campo })
   const enviados = new Map<string, Api.Foto | Api.Hallazgo>()
 
   const ctx = (s: Semilla): Contexto => ({
     tipo: s.sistema.tipo, string: s.sistema.strings.map((q) => ({ id: q.id, nombre: q.nombre })), bateria: s.sistema.equipos.filter((q) => q.tipo === 'bateria').map((q) => ({ id: q.id, nombre: `${q.marca} ${q.modelo}` })),
   })
-  const contacto = (s: Semilla) => ({ nombre: s.cliente, telefono: '809-555-0100', direccion: `Calle de ejemplo, ${s.sistema.sector}`, latitud: s.sistema.latitud, longitud: s.sistema.longitud })
 
-  type Guardada = Omit<Api.Visita, 'contacto' | 'avance'>
+  type Guardada = Omit<Api.Visita, 'contacto' | 'avance' | 'propuesta'>
   const visitas = new Map<string, Guardada>()
   const visita = (id: string, s: Semilla, v: Partial<Guardada> & Pick<Guardada, 'tipo' | 'estado' | 'programada'>): Guardada => {
     const x: Guardada = {
@@ -44,7 +41,7 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
       else v.respuestas[h.clave] = c.tipo === 'si_no' ? true : c.tipo === 'opcion' ? c.opciones![0]!.valor : c.tipo === 'texto' ? (c.obligatorio ? 'Paneles limpios y conexiones ajustadas. Todo produce como debe.' : null) : medio
     }
     if (!buena) { v.respuestas.suciedad = 'excremento_de_aves'; v.fotos.push(foto('suciedad', 'Suciedad', 'danio', v.programada)) }
-    v.portada = v.fotos.at(-1)?.url ?? null
+    v.portada = (v.fotos.find((f) => f.campo === 'despues_paneles') ?? v.fotos.at(-1))?.url ?? null
     return v
   }
   SEMILLAS.forEach((s, i) => {
@@ -57,16 +54,25 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   visita(uuid(590), SEMILLAS[6]!, { tipo: 'correctiva', estado: 'programada', programada: iso(mediodia - 3 * 3_600_000), motivo: 'El inversor avisa de una falla', alertaId: uuid(9004) })
   rellenar(visita(uuid(591), SEMILLAS[3]!, { tipo: 'preventiva', estado: 'en_curso', programada: iso(mediodia + 1.5 * 3_600_000), motivo: 'Produce menos de lo esperado' }), SEMILLAS[3]!, 4, false)
   visita(uuid(592), SEMILLAS[4]!, { tipo: 'preventiva', estado: 'programada', programada: iso(mediodia + DIA), motivo: 'Mantenimiento de seis meses' })
-  rellenar(visita(uuid(593), SEMILLAS[5]!, { tipo: 'preventiva', estado: 'pendiente_validacion', programada: iso(mediodia - 2 * DIA) }), SEMILLAS[5]!, 99)
+  rellenar(visita(uuid(593), SEMILLAS[5]!, { tipo: 'preventiva', estado: 'pendiente_validacion', programada: iso(mediodia - 2 * DIA), salud: 94 }), SEMILLAS[5]!, 99)
 
   const sistemaDe = (v: Guardada) => m.semilla(v.sistemaId)
-  const entera = (v: Guardada): Api.Visita => ({ ...v, contacto: m.usuario()?.rol === 'cliente' ? null : contacto(sistemaDe(v)), avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1 : avance(v.plantilla, ctx(sistemaDe(v)), v.respuestas, v.fotos.map((f) => f.campo)) })
-  const resumida = (v: Guardada): Api.VisitaResumen => { const { plantilla: _p, respuestas: _r, fotos: _f, hallazgos: _h, lecturaInversor: _l, cambios: _c, proxima: _x, ...r } = entera(v); return r }
+  /** Una nota de salud inventada para la demostración: baja con cada hallazgo. */
+  const saludDemo = (v: Guardada) => Math.max(50, 96 - 8 * v.hallazgos.length)
+  /** Lo que se publicaría tal cual: el comentario del técnico y la nota calculada. Solo antes de cerrar, y nunca al cliente. */
+  const propuesta = (v: Guardada): Api.Visita['propuesta'] => {
+    if (m.usuario()?.rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada') return null
+    const nota = campos(v.plantilla, ctx(sistemaDe(v))).find((h) => h.campo.tipo === 'texto' && h.campo.obligatorio), dicho = nota ? v.respuestas[nota.clave] : null
+    return { resumen: v.resumen ?? (typeof dicho === 'string' && dicho ? dicho : null), salud: v.estado === 'programada' ? null : (v.salud ?? saludDemo(v)) }
+  }
+  // Las que ya vienen empezadas traen su lectura del inversor, como las que se empiezan.
+  const entera = (v: Guardada): Api.Visita => ({ ...v, lecturaInversor: v.estado === 'en_curso' ? (v.lecturaInversor ??= m.lectura(sistemaDe(v))) : v.lecturaInversor, contacto: m.usuario()?.rol === 'cliente' ? null : contactoDe(sistemaDe(v)), propuesta: propuesta(v), avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1 : avance(v.plantilla, ctx(sistemaDe(v)), v.respuestas, v.fotos.map((f) => f.campo)) })
+  const resumida = (v: Guardada): Api.VisitaResumen => { const { plantilla: _p, respuestas: _r, fotos: _f, hallazgos: _h, lecturaInversor: _l, cambios: _c, proxima: _x, propuesta: _y, ...r } = entera(v); return r }
   const una = (id?: string) => visitas.get(id ?? '') ?? no('no_existe', 'No existe.', 404)
   const borrador = (id?: string) => { const v = una(id); return v.estado === 'en_curso' ? v : no('no_en_curso', 'Esta visita no está en curso.') }
   const recientes = (a: { programada: string }, b: { programada: string }) => b.programada.localeCompare(a.programada)
 
-  const precio = (lineas: Api.Cotizacion['lineas'], cubierto: boolean) => { const subtotal = lineas.reduce((a, l) => a + l.cantidad * l.precio, 0), impuesto = Math.round(subtotal * ITBIS); return { moneda: 'DOP' as const, lineas, subtotal, impuesto, total: cubierto ? 0 : subtotal + impuesto } }
+  const precio = (lineas: Api.Cotizacion['lineas'], cubierto: boolean) => { const subtotal = lineas.reduce((a, l) => a + l.cantidad * l.precio, 0), impuesto = cubierto ? 0 : Math.round(subtotal * ITBIS); return { moneda: 'DOP' as const, lineas, subtotal, impuesto, total: cubierto ? 0 : subtotal + impuesto } }
   const cotizaciones: Api.Cotizacion[] = [
     { id: uuid(8001), numero: 'C-0042', sistemaId: uuid(101), visitaId: uuid(501), hallazgoId: uuid(505), ...precio([{ concepto: 'Protector de sobretensión', cantidad: 1, precio: 8500 }, { concepto: 'Instalación', cantidad: 1, precio: 3500 }], false), motivo: 'Falta un protector de sobretensión', estado: 'enviada', vence: '2027-01-20', retornoAnios: null, cubierto: null },
     { id: uuid(8002), numero: 'C-0031', sistemaId: uuid(101), visitaId: uuid(501), hallazgoId: null, ...precio([{ concepto: 'Cambio de conector dañado', cantidad: 2, precio: 950 }], true), motivo: 'Conector dañado en un panel', estado: 'aceptada', vence: '2026-10-18', retornoAnios: null, cubierto: 'contrato' },
@@ -92,12 +98,33 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   ]
   const catalogo = async () => (await import('@electsun/catalogo')).CATALOGO
 
+  const equipoDe = (c: Awaited<ReturnType<typeof catalogo>>[number] | undefined, q: Pick<Api.EquipoInstalado, 'catalogoId' | 'cantidad' | 'serie' | 'instalado'>): Api.EquipoInstalado =>
+    ({ id: nuevo(), ...q, tipo: c?.type === 'panel' ? 'panel' : c?.type === 'battery' ? 'bateria' : 'inversor', marca: c?.brand ?? '', modelo: c?.modelSeries ?? q.catalogoId ?? '', garantias: [], ficha: [], notas: null })
+  /** Como el servidor: lo cambiado pasa a la ficha al cerrar la visita, no antes. */
+  const aplicarCambios = async (v: Guardada) => {
+    const s = sistemaDe(v), sis = s.sistema, cat = await catalogo()
+    let salio = false
+    for (const c of v.cambios) {
+      const sale = sis.equipos.find((q) => q.id === c.equipoId)
+      const entra = c.catalogoId ? equipoDe(cat.find((q) => q.id === c.catalogoId), { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: dia(m.ahora(s)) }) : null
+      if (!sale) { if (entra) sis.equipos = [...sis.equipos, entra]; continue }
+      salio = true
+      const queda = sale.cantidad - c.cantidad
+      sis.equipos = sis.equipos.flatMap((q) => (q !== sale ? [q] : [...(queda > 0 ? [{ ...sale, cantidad: queda }] : []), ...(entra ? [entra] : [])]))
+      if (queda <= 0) sis.strings = entra ? sis.strings.map((x) => (x.panelId === sale.id ? { ...x, panelId: entra.id } : x)) : sis.strings.filter((x) => x.panelId !== sale.id)
+    }
+    if (salio) m.averias.delete(sis.id)
+  }
+
   const rutas: Rutas = {
     crearSistema: async (p) => {
       const e = p.entrada!, cat = await catalogo(), id = nuevo()
-      const equipos: Api.EquipoInstalado[] = e.equipos.map((q) => { const c = cat.find((x) => x.id === q.catalogoId); return { id: nuevo(), catalogoId: q.catalogoId, tipo: c?.type === 'panel' ? 'panel' : c?.type === 'battery' ? 'bateria' : 'inversor', marca: c?.brand ?? '', modelo: c?.modelSeries ?? q.catalogoId, cantidad: q.cantidad, serie: q.serie ?? null, instalado: q.instalado ?? null, garantias: [], ficha: [], notas: null } })
+      // Las garantías que trae el papel del equipo, con la misma regla de aviso que el servidor (90 días).
+      const hoy = dia(m.ahora()), pronto = dia(m.ahora() + 90 * DIA)
+      const equipos: Api.EquipoInstalado[] = e.equipos.map((q) => ({ ...equipoDe(cat.find((x) => x.id === q.catalogoId), { catalogoId: q.catalogoId, cantidad: q.cantidad, serie: q.serie ?? null, instalado: q.instalado ?? null }),
+        garantias: (q.garantias ?? []).map((g) => ({ concepto: g.concepto, vence: g.vence, condiciones: g.condiciones ?? null, estado: g.vence < hoy ? ('vencida' as const) : g.vence <= pronto ? ('por_vencer' as const) : ('vigente' as const) })) }))
       const de = (t: string) => e.equipos.map((q) => ({ q, c: cat.find((x) => x.id === q.catalogoId && x.type === t) })).filter((x) => x.c), kwp = Math.round(de('panel').reduce((a, x) => a + (x.c!.powerW ?? 0) * x.q.cantidad, 0) / 100) / 10, kwh = de('battery').reduce((a, x) => a + (x.c!.capacityKWh ?? 0) * x.q.cantidad, 0), kw = de('inverter')[0]?.c?.powerKW ?? 5
-      const s: Semilla = { cliente: e.cliente.nombre, suyo: false, salud: 100, planta: { tipo: e.tipo, kwp, inversorKw: kw, bateriaKwh: kwh, base: 350, aires: 900, semilla: cuenta % 97 }, sistema: { id, nombre: e.nombre, tipo: e.tipo, escena: e.escena ?? 'casa', sector: e.sector, potenciaKwp: kwp || null, cliente: null, zonaHoraria: 'America/Santo_Domingo', latitud: e.latitud, longitud: e.longitud, almacenamientoKwh: kwh || null, potenciaInversorKw: kw, equipos, strings: (e.strings ?? []).map((q) => ({ id: nuevo(), mppt: q.mppt, nombre: q.nombre, panelId: equipos.find((x) => x.catalogoId === q.panelCatalogoId)?.id ?? equipos[0]!.id, enSerie: q.enSerie, azimut: q.azimut ?? null, inclinacion: q.inclinacion ?? null })), contrato: null, tarifaKwh: 11.5, instalado: e.instalado ?? null } }
+      const s: Semilla = { cliente: e.cliente.nombre, direccion: e.direccion, suyo: false, salud: 100, planta: { tipo: e.tipo, kwp, inversorKw: kw, bateriaKwh: kwh, base: 350, aires: 900, semilla: cuenta % 97 }, sistema: { id, nombre: e.nombre, tipo: e.tipo, escena: e.escena ?? 'casa', sector: e.sector, potenciaKwp: kwp || null, cliente: null, zonaHoraria: 'America/Santo_Domingo', latitud: e.latitud, longitud: e.longitud, almacenamientoKwh: kwh || null, potenciaInversorKw: kw, equipos, strings: (e.strings ?? []).map((q) => ({ id: nuevo(), mppt: q.mppt, nombre: q.nombre, panelId: equipos.find((x) => x.catalogoId === q.panelCatalogoId)?.id ?? equipos[0]!.id, enSerie: q.enSerie, azimut: q.azimut ?? null, inclinacion: q.inclinacion ?? null })), contrato: e.contrato ?? null, tarifaKwh: 11.5, instalado: e.instalado ?? null } }
       m.nuevas.unshift(s)
       return { sistema: m.sistema(s), avisos: revisar(e) }
     },
@@ -105,7 +132,12 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
     marcarAveria: (p) => { const s = m.semilla(p.id), e = p.entrada!; if (e.averiado) m.averias.set(s.sistema.id, { motivo: e.motivo ?? '', desde: iso(m.ahora(s)) }); else m.averias.delete(s.sistema.id); return m.resumen(s) },
 
     visitas: (p) => [...visitas.values()].filter((v) => v.sistemaId === p.id && (m.usuario()?.rol !== 'cliente' || v.estado === 'cerrada' || v.estado === 'programada')).sort(recientes).map(resumida),
-    crearVisita: (p) => { const e = p.entrada!; return resumida(visita(nuevo(), m.semilla(p.id), { tipo: e.tipo, estado: 'programada', programada: e.programada, motivo: e.motivo ?? null, alertaId: e.alertaId ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null })) },
+    crearVisita: (p) => {
+      const e = p.entrada!, s = m.semilla(p.id)
+      // Como el servidor: sin motivo escrito, lo toma de lo que la originó.
+      const motivo = e.motivo ?? (e.alertaId ? m.alertas(s).find((a) => a.id === e.alertaId)?.titulo : e.solicitudId ? solicitudes.find((x) => x.id === e.solicitudId)?.detalle : e.hallazgoId ? hallazgo(e.hallazgoId).h.titulo : null) ?? null
+      return resumida(visita(nuevo(), s, { tipo: e.tipo, estado: 'programada', programada: e.programada, motivo, alertaId: e.alertaId ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null }))
+    },
     visita: (p) => entera(una(p.id)),
     pendientes: () => [...visitas.values()].filter((v) => v.estado !== 'cerrada' && v.estado !== 'cancelada').sort((a, b) => -recientes(a, b)).map(resumida),
     empezarVisita: (p) => { const v = una(p.id); if (v.estado === 'programada') v.estado = 'en_curso'; v.lecturaInversor ??= m.lectura(sistemaDe(v)); return entera(v) },
@@ -122,7 +154,7 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
     enviarVisita: (p) => {
       const v = borrador(p.id), faltan = faltantes(v.plantilla, ctx(sistemaDe(v)), v.respuestas, v.fotos.map((f) => f.campo))
       if (faltan.length) throw new ErrorDatos(422, 'incompleta', `Faltan ${faltan.length} cosas.`, faltan)
-      v.estado = 'pendiente_validacion'
+      v.estado = 'pendiente_validacion'; v.salud = saludDemo(v)
       return entera(v)
     },
     guardarCambios: async (p) => {
@@ -130,7 +162,13 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
       v.cambios = p.entrada!.map((c) => { const sale = eq.find((q) => q.id === c.equipoId), entra = cat.find((q) => q.id === c.catalogoId)?.displayName; const nombre = sale ? `${sale.marca} ${sale.modelo}` : ''; return { accion: c.accion, equipoId: c.equipoId, catalogoId: c.catalogoId, cantidad: c.cantidad ?? 1, serie: c.serie ?? null, nota: c.nota ?? null, descripcion: c.accion === 'agregado' ? `Entra ${entra}` : c.accion === 'retirado' ? `Sale ${nombre}` : `Sale ${nombre}, entra ${entra}` } })
       return entera(v)
     },
-    cerrarVisita: (p) => { const v = una(p.id), e = p.entrada!; Object.assign(v, { estado: 'cerrada', cerrada: iso(m.ahora()), resumen: e.resumen, salud: e.salud }); return entera(v) },
+    cerrarVisita: async (p) => {
+      const v = una(p.id), e = p.entrada!; Object.assign(v, { estado: 'cerrada', cerrada: iso(m.ahora()), resumen: e.resumen, salud: e.salud })
+      const pedida = solicitudes.find((x) => x.id === v.solicitudId); if (pedida) pedida.estado = 'cerrada'
+      if (v.hallazgoId) hallazgo(v.hallazgoId).h.estado = 'resuelto'
+      await aplicarCambios(v)
+      return entera(v)
+    },
 
     cotizaciones: (p) => cotizaciones.filter((c) => c.sistemaId === p.id),
     facturas: (p) => facturas.filter((f) => f.sistemaId === p.id),
@@ -141,7 +179,16 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
       cotizaciones.unshift(q); h.estado = 'en_cotizacion'
       return q
     },
-    responderCotizacion: (p) => { const c = cotizaciones.find((x) => x.id === p.id) ?? no('no_existe', 'No existe.', 404); c.estado = p.entrada!.acepta ? 'aceptada' : 'rechazada'; return c },
+    responderCotizacion: (p) => {
+      const c = cotizaciones.find((x) => x.id === p.id) ?? no('no_existe', 'No existe.', 404)
+      c.estado = p.entrada!.acepta ? 'aceptada' : 'rechazada'
+      if (!c.hallazgoId) return c
+      // Como el servidor: al aceptar, la reparación queda en la agenda en tres días a las 9; al rechazar, el hallazgo vuelve a estar abierto.
+      if (!p.entrada!.acepta) hallazgo(c.hallazgoId).h.estado = 'abierto'
+      else if (![...visitas.values()].some((v) => v.hallazgoId === c.hallazgoId && v.estado !== 'cerrada' && v.estado !== 'cancelada'))
+        visita(nuevo(), m.semilla(c.sistemaId), { tipo: 'correctiva', estado: 'programada', programada: iso(mediodia + 3 * DIA - 3 * 3_600_000), motivo: c.motivo, hallazgoId: c.hallazgoId })
+      return c
+    },
 
     solicitar: (p) => {
       const s = m.semilla(p.id), activa = m.alertas(s).find((a) => !a.hasta), e = p.entrada!
@@ -167,7 +214,11 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
       if (e.estado === 'pendiente' && m.ahora() - Date.parse(e.pedido) > 2500) Object.assign(e, { estado: 'listo', duracionMs: 2310, ...escaneado(m.lectura(m.semilla(e.sistemaId)), m.semilla(e.sistemaId)) })
       return e
     },
-    aplicarEscaneo: (p) => m.sistema(m.semilla((escaneos.get(p.id!) ?? no('no_existe', 'No existe.', 404)).sistemaId)),
+    aplicarEscaneo: (p) => {
+      const s = m.semilla((escaneos.get(p.id!) ?? no('no_existe', 'No existe.', 404)).sistemaId), inv = s.sistema.equipos.find((q) => q.tipo === 'inversor')
+      if (inv && p.entrada!.campos.includes('Serie del inversor')) inv.serie = 'DEMO000012'
+      return m.sistema(s)
+    },
     emulador: (p) => emulador(p.id),
     ajustarEmulador: (p) => { const e = emulador(p.id), { hora, ...x } = p.entrada!; Object.assign(e, x, hora ? { horaSimulada: hora } : {}); return e },
   }

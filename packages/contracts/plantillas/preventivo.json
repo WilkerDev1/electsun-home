@@ -344,7 +344,8 @@
           "min": 0,
           "max": 30,
           "obligatorio": true,
-          "repetirPor": "string"
+          "repetirPor": "string",
+          "metrica": "pv.*.corriente"
         },
         {
           "id": "string_voltaje",
@@ -354,7 +355,8 @@
           "min": 0,
           "max": 1000,
           "obligatorio": false,
-          "repetirPor": "string"
+          "repetirPor": "string",
+          "metrica": "pv.*.tension"
         },
         {
           "id": "string_voc",

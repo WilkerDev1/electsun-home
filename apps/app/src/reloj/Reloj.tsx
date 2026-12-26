@@ -29,6 +29,8 @@ export interface Reloj {
   soltar: () => void
 }
 const Ctx = createContext<Reloj | null>(null)
+/** Para dar otro reloj a las mismas piezas: la consola del emulador pone el de la planta. */
+export { Ctx as CtxReloj }
 export const useReloj = () => useContext(Ctx)!
 
 const GUARDADO = 'electsun.tema'

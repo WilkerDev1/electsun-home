@@ -30,7 +30,7 @@ export function Seguimiento({ solicitud: s, ahora }: { solicitud: Api.Solicitud;
   return (
     <View role="group" aria-label={`${SOLICITUD[s.tipo].nombre}: ${ETAPAS[i]!.nombre}`} style={{ gap: e[3] }}>
       <Fila style={{ gap: e[3], alignItems: 'flex-start' }}><Icono n={SOLICITUD[s.tipo].icono} /><View style={{ flex: 1 }}><Titulo nivel={3}>{SOLICITUD[s.tipo].nombre}</Titulo>{s.detalle ? <Texto tipo="nota" color="tinta2">{s.detalle}</Texto> : null}</View><Texto tipo="minima" color="tinta2">{hace(ahora - Date.parse(s.creada))}</Texto></Fila>
-      <Fila style={{ gap: 4 }}>{ETAPAS.map((x, k) => <View key={x.estado} style={{ flex: 1, gap: 5 }}><View style={{ height: 5, borderRadius: 3, backgroundColor: k < i ? t.tinta2 : k === i ? (s.estado === 'cerrada' ? t.tinta2 : t.luz) : t.linea }} /><Texto tipo="minima" color={k === i ? 'tinta' : 'tinta2'}>{x.nombre}</Texto></View>)}</Fila>
+      <Fila style={{ gap: 4, alignItems: 'flex-start' }}>{ETAPAS.map((x, k) => <View key={x.estado} style={{ flex: 1, gap: 5 }}><View style={{ height: 5, borderRadius: 3, backgroundColor: k < i ? t.tinta2 : k === i ? (s.estado === 'cerrada' ? t.tinta2 : t.luz) : t.linea }} /><Texto tipo="minima" color={k === i ? 'tinta' : 'tinta2'}>{x.nombre}</Texto></View>)}</Fila>
     </View>
   )
 }
@@ -43,13 +43,13 @@ function Papel({ titulo, numero, etiqueta, doc: d, cubierto, pie }: { titulo: st
   const m = (n: number) => dinero(n, d.moneda), fila = (k: string, v: string) => <Fila style={{ justifyContent: 'space-between' }}><Texto tipo="nota" color="tinta2">{k}</Texto><Texto tipo="nota" color="tinta2" tabular>{v}</Texto></Fila>
   return (
     <Superficie style={{ gap: e[4] }}>
-      <Fila style={{ gap: e[3], alignItems: 'flex-start' }}><View style={{ flex: 1 }}><Titulo nivel={3}>{titulo}</Titulo><Texto tipo="minima" color="tinta2">{numero}</Texto></View><Etiqueta tono={etiqueta.tono}>{etiqueta.texto}</Etiqueta></Fila>
+      <Fila style={{ gap: e[3], alignItems: 'flex-start', flexWrap: 'wrap' }}><View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 190 }}><Titulo nivel={3}>{titulo}</Titulo><Texto tipo="minima" color="tinta2">{numero}</Texto></View><Etiqueta tono={etiqueta.tono}>{etiqueta.texto}</Etiqueta></Fila>
       <View style={{ gap: e[3] }}>
-        {d.lineas.map((l, i) => <Fila key={i} style={{ gap: e[4], alignItems: 'flex-start' }}><View style={{ flex: 1 }}><Texto>{l.concepto}</Texto>{l.cantidad !== 1 ? <Texto tipo="minima" color="tinta2" tabular>{`${l.cantidad} × ${m(l.precio)}`}</Texto> : null}</View><Texto tabular>{m(l.cantidad * l.precio)}</Texto></Fila>)}
+        {d.lineas.map((l, i) => <Fila key={i} style={{ columnGap: e[4], alignItems: 'flex-start', flexWrap: 'wrap' }}><View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}><Texto>{l.concepto}</Texto>{l.cantidad !== 1 ? <Texto tipo="minima" color="tinta2" tabular>{`${l.cantidad} × ${m(l.precio)}`}</Texto> : null}</View><Texto tabular style={{ marginLeft: 'auto' }}>{m(l.cantidad * l.precio)}</Texto></Fila>)}
       </View>
       <Separador />
       <View style={{ gap: 4 }}>{fila('Subtotal', m(d.subtotal))}{fila('ITBIS', m(d.impuesto))}
-        <Fila style={{ justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 4 }}><Texto tipo="textoFuerte">{cubierto ? 'Pagas' : 'Total'}</Texto><Texto tipo="cifra" tabular>{m(d.total)}</Texto></Fila></View>
+        <Fila style={{ justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 4, flexWrap: 'wrap', columnGap: e[3] }}><Texto tipo="textoFuerte">{cubierto ? 'Pagas' : 'Total'}</Texto><Texto tipo="cifra" tabular style={{ marginLeft: 'auto' }}>{m(d.total)}</Texto></Fila></View>
       {cubierto ? <Fila style={{ gap: 7 }}><Icono n="escudo" tamano={19} color="bien" /><Texto tipo="nota" style={{ flex: 1 }}>{cubierto}</Texto></Fila> : null}
       {pie}
     </Superficie>

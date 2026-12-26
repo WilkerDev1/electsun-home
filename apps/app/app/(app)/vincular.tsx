@@ -1,2 +1,1 @@
-import { pendiente } from '@/pantallas/Pendiente'
-export default pendiente('Conectar tu sistema')
+export { Vincular as default } from '@/pantallas/cliente/Vincular'

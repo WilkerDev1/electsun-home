@@ -10,6 +10,19 @@ export const Rol = z.enum(['cliente', 'tecnico', 'administrador'])
 export const TipoSistema = z.enum(['inyeccion', 'hibrido', 'aislado'])
 /** Qué edificio 3D representa al cliente. Es solo apariencia: no cambia datos ni cálculos. */
 export const Escena = z.enum(['casa', 'villa', 'edificio', 'comercio', 'fabrica', 'finca'])
+/** Cómo se nombra el sitio según su edificio: a una fábrica no se le dice «tu casa». */
+export const LUGAR: Record<z.infer<typeof Escena>, { nombre: string; suyo: string; del: string }> = {
+  casa: { nombre: 'Casa', suyo: 'tu casa', del: 'la casa' },
+  villa: { nombre: 'Villa', suyo: 'tu villa', del: 'la villa' },
+  edificio: { nombre: 'Edificio', suyo: 'tu edificio', del: 'el edificio' },
+  comercio: { nombre: 'Negocio', suyo: 'tu negocio', del: 'el negocio' },
+  fabrica: { nombre: 'Fábrica', suyo: 'tu fábrica', del: 'la fábrica' },
+  finca: { nombre: 'Finca', suyo: 'tu finca', del: 'la finca' },
+}
+/** A quién llamar y adónde ir. Solo técnicos y administradores; al cliente le llega nulo. */
+export const Contacto = z.strictObject({
+  nombre: z.string(), telefono: z.string().nullable(), direccion: z.string().nullable(), latitud: z.number().nullable(), longitud: z.number().nullable(),
+})
 export const Gravedad = z.enum(['info', 'aviso', 'critica'])
 
 export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(), rol: Rol })
@@ -72,6 +85,8 @@ export const Monitoreo = z.strictObject({
 export const Situacion = z.strictObject({
   /** El titular. Si hay algo urgente, habla de eso y no de lo bien que va el sol. */
   frase: z.string(),
+  /** Lo mismo para el técnico y el administrador, sin tutear al cliente: «El sol cubre la casa y carga la batería». */
+  fraseCampo: z.string(),
   tono: z.enum(['bien', 'aviso', 'urgente', 'sin_datos']),
   calle: z.enum(['con_luz', 'sin_luz', 'sin_dato', 'no_tiene']),
   /** Si la casa tiene energía. En un apagón sin batería está apagada: ni «0 W» ni luces encendidas. */
@@ -116,7 +131,8 @@ export const Sistema = SistemaResumen.extend({
   equipos: z.array(EquipoInstalado),
   strings: z.array(StringPV),
   contrato: Contrato.nullable(),
-  /** RD$ por kWh, para estimar ahorro. */
+  contacto: Contacto.nullable(),
+  /** RD$ por kWh, para estimar ahorro. Al técnico le llega nulo, como todo importe. */
   tarifaKwh: z.number().nullable(),
   instalado: dia.nullable(),
 })
@@ -170,7 +186,7 @@ export const Punto = z.strictObject({
   /** Minutos sin luz de la calle dentro del punto. Nulo = sin datos. */
   sinLuzMin: z.number().int().nullable(),
   /** Solo en `dia`: la situación de ese momento, para recorrer el día sin deducir nada. */
-  situacion: Situacion.pick({ frase: true, tono: true, calle: true, casa: true, bateria: true }).nullable().optional(),
+  situacion: Situacion.pick({ frase: true, fraseCampo: true, tono: true, calle: true, casa: true, bateria: true }).nullable().optional(),
 })
 export const Historia = z.strictObject({
   periodo: Periodo,
@@ -231,7 +247,7 @@ export const Campo = z.strictObject({
   opciones: z.array(z.strictObject({ valor: z.string(), etiqueta: z.string() })).optional(),
   /** Fotos mínimas en los campos de tipo `foto`. */
   minimo: z.int().optional(),
-  /** Clave de métrica que rellena sola un campo `medicion_inversor`. */
+  /** Clave de métrica que lo rellena si hay monitoreo. En lo que se repite por string, `*` es su MPPT; si comparten MPPT, el inversor los mide juntos y la corriente no se rellena. */
   metrica: z.string().optional(),
   obligatorio: z.boolean().default(false),
   /** Qué exige una respuesta mala o fuera de rango. */
@@ -268,6 +284,8 @@ export const Hallazgo = z.strictObject({
 })
 /** Un campo obligatorio que no se pudo medir se responde con el motivo; nunca con un valor inventado. */
 export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.strictObject({ noMedido: z.string().min(1) }), z.null()])
+/** Las garantías que trae el papel de un equipo. Se suman a las del catálogo; si coinciden en concepto, mandan estas. */
+const Garantias = z.array(z.strictObject({ concepto: z.string().trim().min(2).max(80), vence: dia, condiciones: z.string().trim().max(300).nullable().default(null) })).max(6)
 /** Lo que el técnico cambió en la instalación. Se aplica al perfil del sistema al cerrar la visita. */
 export const EntradaCambioEquipo = z.strictObject({
   accion: z.enum(['agregado', 'reemplazado', 'retirado']),
@@ -278,6 +296,8 @@ export const EntradaCambioEquipo = z.strictObject({
   cantidad: z.int().min(1).max(500).default(1),
   serie: z.string().max(60).nullable().default(null),
   nota: z.string().max(500).nullable().default(null),
+  /** Del equipo que entra. */
+  garantias: Garantias.optional(),
 })
 export const CambioEquipo = EntradaCambioEquipo.extend({ descripcion: z.string() })
 export const EstadoVisita = z.enum(['programada', 'en_curso', 'pendiente_validacion', 'cerrada', 'cancelada'])
@@ -295,10 +315,7 @@ export const VisitaResumen = z.strictObject({
   resumen: z.string().nullable(),
   salud: z.number().nullable(),
   portada: z.string().nullable(),
-  /** Para llamar y llegar. Solo técnicos y administradores; al cliente le llega nulo. */
-  contacto: z.strictObject({
-    nombre: z.string(), telefono: z.string().nullable(), direccion: z.string().nullable(), latitud: z.number().nullable(), longitud: z.number().nullable(),
-  }).nullable(),
+  contacto: Contacto.nullable(),
   /** Por qué se abrió y de dónde nació. */
   motivo: z.string().nullable(),
   alertaId: id.nullable(),
@@ -315,6 +332,8 @@ export const Visita = VisitaResumen.extend({
   lecturaInversor: Lectura.nullable(),
   cambios: z.array(CambioEquipo),
   proxima: dia.nullable(),
+  /** Lo que se publicará si el administrador no lo cambia. Solo mientras la visita no esté cerrada; al cliente nunca. */
+  propuesta: z.strictObject({ resumen: z.string().nullable(), salud: z.number().nullable() }).nullable(),
 })
 
 /** Precios: solo cliente dueño y administrador. A un técnico la API le responde 403. */
@@ -387,6 +406,7 @@ export const LinkCercano = z.strictObject({ linkId: LinkId, metodo: z.enum(['usb
 
 export const EntradaEquipo = z.strictObject({
   catalogoId: z.string(), cantidad: z.int().min(1).max(500), serie: z.string().max(60).nullable().default(null), instalado: dia.nullable().default(null),
+  garantias: Garantias.default([]),
 })
 export const EntradaString = z.strictObject({
   mppt: z.int().min(1).max(12), nombre: z.string().max(40), panelCatalogoId: z.string(), enSerie: z.int().min(1).max(30),
