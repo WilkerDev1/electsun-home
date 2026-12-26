@@ -58,6 +58,10 @@ Es el caso normal.
 
 **Lo que el inversor no ve se dice.** Si solo alimenta un tablero de respaldo y no hay pinza en la entrada, su «consumo de la casa» no es el de toda la casa, y lo que marca el medidor no se puede estimar con él. Por eso hay que anotar la conexión.
 
+**Lo normal en Electsun** (dicho por el dueño, 26-dic-2026): toda la casa pasa por el inversor, y las pinzas van dentro de él o al lado. Es la plantilla por defecto. Lo que cuelgue entre el medidor y la pinza no se ve, y se pregunta.
+
+**El bypass es una pieza.** Algunas casas lo llevan para tener luz de la calle sin pasar por el inversor. Con él puesto, el consumo de la casa y el medidor quedan ausentes, nunca en cero, y la calle puede llegar a la salida del inversor. Nadie lee su posición: si la casa marca casi 0 W y hay calle, se pregunta.
+
 Cada lectura del medidor que alguien anote (un número y una foto, o el recibo) sirve para corregir: la diferencia con lo estimado es lo que el inversor no está viendo.
 
 ### Sin monitoreo
@@ -83,7 +87,7 @@ Paneles, inversor, batería y Link siguen siendo los equipos de siempre, con su 
 
 Cada uno se guarda solo y se puede dejar a medias.
 
-1. **La oficina, en dos minutos.** Cliente, sitio en el mapa y cómo es el sistema: una de unas pocas plantillas (híbrido con toda la casa, híbrido con tablero de respaldo, inyección, aislado; con o sin generador). Inversor, paneles y baterías del catálogo. Ya existe, con lo demás a trazos.
+1. **La oficina, en dos minutos.** Cliente, sitio en el mapa y cómo es el sistema: una de unas pocas plantillas (híbrido con toda la casa, híbrido con tablero de respaldo, inyección, aislado; con o sin generador, con o sin bypass). Inversor, paneles y baterías del catálogo. Ya existe, con lo demás a trazos.
 2. **En la casa, con la tableta.** Tocar cada pieza a trazos: foto de la placa, serie, amperios del breaker, calibre, strings, lectura del medidor. Sin señal también. Es la puesta en marcha, o la primera visita a un cliente que ya existía.
 3. **Conectar el monitoreo.** Lo que el inversor dice de sí mismo se compara con lo anotado, y lo que no cuadra se pregunta: modelo, número de strings con sol, batería. Se desbloquea lo vivo.
 4. **Después.** Corregir algo mal escrito es corregirlo, con quién y cuándo. Cambiar un equipo de verdad es un cambio en una visita, y queda en la historia.
