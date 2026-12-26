@@ -176,6 +176,10 @@ A las 2:00 la casa encendió algo grande y el respaldo lo marcó en las dos fase
 - La calle vuelve a ser paneles menos casa: 5,27 − 1,35 = 3,92 kW.
 - La luz del frente es el logo: azul fijo en espera o bypass, verde con la calle, verde lento sin ella, rojo parpadeando con aviso y rojo fijo con falla (manual).
 
+### Comprando, 26-dic-2026, 2:18 pm
+
+Primera vez que se ve la calle en positivo: paneles 1.291 W, casa 1.844 W y calle **+553 W**. Confirma el signo por el otro lado: positivo es comprar. Con sol estable, la calle vuelve a ser la resta exacta.
+
 ### Qué hay publicado
 
 **Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
@@ -206,3 +210,4 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 1:55 pm. Tercera lectura completa, a la vez que el dueño captura Noor: energía, batería y consumo coinciden.
 - 2:00 pm. Cuarta lectura completa.
 - 2:05 pm. **El Link lo lee en vivo** por Bluetooth, una vuelta por minuto, y se ve en la consola como «Real». Está conectado unos 27 s de cada 60, con la máquina muy cargada.
+- 2:18 pm. Primera lectura comprando de la calle: +553 W.
