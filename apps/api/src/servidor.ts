@@ -1,4 +1,5 @@
 import { createReadStream, existsSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import multipart from '@fastify/multipart'
 import estaticos from '@fastify/static'
@@ -7,7 +8,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
-import { cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, solicitudes, usuarios, visitas } from './bd/esquema.ts'
+import { cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
 import { abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
@@ -19,6 +20,7 @@ import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
 import { anotarConexion } from './consultas/conexion.ts'
+import { laLlevo } from './consultas/quien-va.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
@@ -64,20 +66,22 @@ async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
   throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
 }
 
+/** De qué visita es, si es de una. Lo que se quitó sigue siendo de la suya: quitarlo dos veces no es un error. */
+async function visitaDeId(ctx: Ctx, ruta: string, id: string): Promise<string | undefined> {
+  const de = ruta.split('/')[1]!
+  if (de === 'visitas') return id
+  if (de !== 'hallazgos' && de !== 'fotos' && de !== 'cambios') return undefined
+  const tabla = de === 'fotos' ? fotos : hallazgos
+  const suya = de === 'cambios' ? (await visitaDelCambio(ctx, id))?.id : (await ctx.bd.select({ v: tabla.visitaId }).from(tabla).where(eq(tabla.id, id)))[0]?.v
+  return suya ?? (await ctx.bd.select({ v: visitas.id }).from(visitas).where(sql`${visitas.quitados} ? ${id}`).limit(1))[0]?.v
+}
+
 /** A qué sistema pertenece el `:id` de una ruta, según su primer tramo. */
 async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string | undefined> {
   if (ruta.startsWith('/sistemas/')) return id
-  if (ruta.startsWith('/hallazgos/')) {
-    const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(eq(hallazgos.id, id))
-    // El que se quitó sigue siendo de su sistema: quitarlo dos veces no es un error.
-    return f?.s ?? (await ctx.bd.select({ s: visitas.sistemaId }).from(visitas).where(sql`${visitas.quitados} ? ${id}`).limit(1))[0]?.s
-  }
-  if (ruta.startsWith('/fotos/')) {
-    const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
-    return f?.s
-  }
-  if (ruta.startsWith('/cambios/')) return (await visitaDelCambio(ctx, id))?.sistemaId
-  const tabla = { documentos, visitas, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
+  const visita = await visitaDeId(ctx, ruta, id)
+  if (visita) return (await ctx.bd.select({ s: visitas.sistemaId }).from(visitas).where(eq(visitas.id, visita)))[0]?.s
+  const tabla = { documentos, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
   if (!tabla) return undefined
   const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
   return f?.s ?? undefined
@@ -95,6 +99,17 @@ const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion
 /** Quien soltó una visita puede dejar de ver el sistema. Si el teléfono no supo que llegó y lo repite, se le contesta igual. */
 const laTuvo = async (ctx: Ctx, u: Quien, visita: string) =>
   (await ctx.bd.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.id, visita), sql`${visitas.tuvieron} ? ${u.id}`))).length > 0
+
+/** Lo que anota quien va a una visita. Si la llevó, entra aunque la oficina la cancelara o se la pasara a otro sin que él tuviera señal. */
+const DE_LA_VISITA: readonly NombreApi[] = [
+  'empezarVisita', 'releerVisita', 'prepararVisita', 'responder', 'guardarCampo', 'subirFoto', 'borrarFoto', 'anotarHallazgo', 'editarHallazgo', 'quitarHallazgo',
+  'agregarCambio', 'quitarCambio', 'guardarCambios', 'enviarVisita',
+]
+async function porHaberla(ctx: Ctx, u: Quien, nombre: NombreApi, ruta: string, id: string): Promise<Sistema | undefined> {
+  if (u.rol !== 'tecnico' || !DE_LA_VISITA.includes(nombre)) return undefined
+  const visita = await visitaDeId(ctx, ruta, id), [v] = visita ? await ctx.bd.select().from(visitas).where(eq(visitas.id, visita)) : []
+  return v && laLlevo(v, u.id) ? (await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId)))[0] : undefined
+}
 
 const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): Promise<Sistema> => {
   const s = sistemaId && z.uuid().safeParse(sistemaId).success ? await puedeVer(ctx, u, sistemaId) : null
@@ -114,7 +129,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
   const seguras = cabecerasDeSeguridad(web)
   app.addHook('onRequest', async (_req, res) => void res.headers(seguras()))
-  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 5 } })
+  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 8 } })
   // Un DELETE o un POST sin cuerpo no es un error.
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, cuerpo, listo) => {
     try { listo(null, cuerpo ? JSON.parse(cuerpo as string) : undefined) } catch { listo(new ErrorHttp(400, 'json_invalido', 'El cuerpo no es JSON.'), undefined) }
@@ -154,7 +169,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         const c = deCliente ? await puedeVerCliente(ctx, u!, deCliente) : null
         if (deCliente && !c) throw noExiste()
         if (c && r.ruta.startsWith('/cotizaciones/') && !SIN_SISTEMA.includes(nombre)) throw new ErrorHttp(409, 'sin_sistema', 'Esta cotización todavía no es de un sistema.')
-        const s = id !== undefined && !c && !(nombre === 'soltarVisita' && valido && await laTuvo(ctx, u!, valido)) ? await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
+        const s = id !== undefined && !c && !(nombre === 'soltarVisita' && valido && await laTuvo(ctx, u!, valido)) ? (valido && await porHaberla(ctx, u!, nombre, r.ruta, valido)) || await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
         const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
         const salida = await manejar({
           ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,
@@ -201,7 +216,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const dejar = ctx.vivo.escuchar(s.id, (a) => {
       if (res.raw.writableEnded) return
       if (a.event === 'lectura') enviar(a.event, lecturaPara(a.data, u.rol))
-      else if (a.event === 'alerta') { if (leToca(a.data, u.rol)) enviar(a.event, u.rol === 'cliente' ? { ...a.data, tecnico: null } : a.data) }
+      else if (a.event === 'alerta') { if (leToca(a.data, u.rol)) enviar(a.event, a.para(u.rol)) }
       else if (a.event === 'situacion') situar(a.data)
       else enviar(a.event, a.data)
     }, revisar)
@@ -213,6 +228,12 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     situar(await situacionDe(ctx, s))
   })
 
+  /** Está anotado pero falta en el disco (una copia sin su carpeta, por ejemplo): no existe, y queda dicho para quien lo mantiene. */
+  const elArchivo = async (carpeta: string, nombre: string) => {
+    const ruta = join(config.datos, carpeta, nombre)
+    if (!(await stat(ruta).catch(() => null))?.isFile()) { console.error(`falta el archivo ${carpeta}/${nombre}`); throw noExiste() }
+    return ruta
+  }
   app.get('/api/fotos/:id', async (req, res) => {
     const u = await quien(ctx, tokenDe(req))
     const id = (req.params as { id: string }).id
@@ -221,8 +242,9 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       : []
     if (!f || (u.rol === 'cliente' && f.visitas.estado !== 'cerrada')) throw noExiste()
     await exigirAcceso(ctx, u, f.visitas.sistemaId)
+    const archivo = await elArchivo('fotos', f.fotos.archivo)
     return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')
-      .send(createReadStream(join(config.datos, 'fotos', f.fotos.archivo)))
+      .send(createReadStream(archivo))
   })
 
   app.get('/api/documentos/:id', async (req, res) => {
@@ -231,13 +253,14 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const [d] = z.uuid().safeParse(id).success ? await ctx.bd.select().from(documentos).where(eq(documentos.id, id)) : []
     if (!d || !loVe(u.rol, d)) throw noExiste()
     await exigirAcceso(ctx, u, d.sistemaId)
+    const archivo = await elArchivo('documentos', d.archivo)
     const extension = d.formato === 'pdf' ? 'pdf' : 'jpg', nombre = `${d.nombre.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/\.(pdf|jpe?g|png|webp)$/i, '').trim() || 'documento'}.${extension}`
     const modo = (req.query as { ver?: string }).ver === '1' ? 'inline' : 'attachment'
     // Sin guardarlo en el camino: quitarle el permiso a alguien vale desde ya.
     return res.type(d.formato === 'pdf' ? 'application/pdf' : 'image/jpeg').header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff')
       .header('content-length', d.bytes)
       .header('content-disposition', `${modo}; filename="documento.${extension}"; filename*=UTF-8''${encodeURIComponent(nombre).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`)
-      .send(createReadStream(join(config.datos, 'documentos', d.archivo)))
+      .send(createReadStream(archivo))
   })
 
   // Registro de un Link nuevo: quien conoce CLAVE_ALTA puede dar de alta equipos.

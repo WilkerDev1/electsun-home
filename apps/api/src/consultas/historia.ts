@@ -1,5 +1,5 @@
 /** Consolidación diaria, series por periodo y limpieza de lo viejo. */
-import { and, asc, between, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, between, desc, eq, getTableColumns, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
@@ -8,7 +8,7 @@ import type { Ctx } from '../contexto.ts'
 import { CUBO_MS, destinoDe, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
-import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { reservaDe } from './equipos.ts'
 
 const HORA = 3_600_000
@@ -41,41 +41,65 @@ export function marcarDia(ctx: Ctx, sistemaId: string, ts: Date): void {
   pendientesDe(ctx, sistemaId).add(Math.floor(ts.getTime() / CUARTO))
 }
 
+/** Por sistema, los cuartos de hora de hoy que ya sirvieron para cerrar ayer. */
+const cerraron = new WeakMap<Ctx, Map<string, { dia: string; cuartos: Set<number> }>>()
+
 async function consolidarSistema(ctx: Ctx, sistemaId: string, cuartos: Set<number>): Promise<void> {
   const [s] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId))
   // Lo borraron con días por sumar.
   if (!s) return
-  const dias = new Set<string>(), inicios = new Map<string, number>()
+  const dias = new Set<string>(), inicios = new Map<string, number>(), deAhora = Math.floor(ctx.ahora().getTime() / CUARTO), hoy = diaLocal(ctx.ahora(), s.zona)
+  const todos = cerraron.get(ctx) ?? new Map<string, { dia: string; cuartos: Set<number> }>()
+  cerraron.set(ctx, todos)
+  const antes = todos.get(sistemaId), usados = antes?.dia === hoy ? antes.cuartos : new Set<number>(), nuevos: number[] = []
   for (const q of cuartos) {
     const t = q * CUARTO, dia = diaLocal(new Date(t), s.zona)
     const inicio = inicios.get(dia) ?? inicioDia(dia, s.zona).getTime()
     inicios.set(dia, inicio)
     dias.add(dia)
     // Lo de la mañana termina de cerrar el día anterior: de noche el inversor no contó, pero el medidor sí.
-    if (t - inicio < 14 * HORA) dias.add(sumarDias(dia, -1))
+    // Para eso basta la primera lectura de cada contador: una vez por cuarto de hora, salvo lo que llegue tarde.
+    if (t - inicio < 14 * HORA && !(q >= deAhora && usados.has(q))) { dias.add(sumarDias(dia, -1)); nuevos.push(q) }
   }
   for (const dia of dias) await consolidarDia(ctx, sistemaId, dia)
+  todos.set(sistemaId, { dia: hoy, cuartos: new Set([...usados, ...nuevos]) })
 }
 
-const turnos = new WeakMap<Ctx, Promise<void>>()
+const turnos = new WeakMap<Ctx, Map<string, Promise<void>>>()
 
-/** En fila: quien pide historia no lee a medias lo que otro está sumando. */
-export function consolidar(ctx: Ctx): Promise<void> {
-  const tanda = (turnos.get(ctx) ?? Promise.resolve()).then(async () => {
-    const todos = pendientes.get(ctx)
-    for (const [sistemaId, cuartos] of [...(todos ?? [])]) {
-      // Se retira antes de sumar: lo que llegue mientras tanto queda para la siguiente.
-      todos!.delete(sistemaId)
-      try { await consolidarSistema(ctx, sistemaId, cuartos) } catch (e) {
-        // Si la base falla, se rehace.
-        const suyos = pendientesDe(ctx, sistemaId)
-        for (const q of cuartos) suyos.add(q)
-        throw e
-      }
+/** En fila, casa por casa: quien pide historia no lee a medias lo que otro está sumando, ni espera por las demás. */
+function sumarUno(ctx: Ctx, sistemaId: string): Promise<void> {
+  const filas = turnos.get(ctx) ?? new Map<string, Promise<void>>()
+  turnos.set(ctx, filas)
+  const tanda = (filas.get(sistemaId) ?? Promise.resolve()).then(async () => {
+    const todos = pendientes.get(ctx), cuartos = todos?.get(sistemaId)
+    if (!cuartos) return
+    // Se retira antes de sumar: lo que llegue mientras tanto queda para la siguiente.
+    todos!.delete(sistemaId)
+    try { await consolidarSistema(ctx, sistemaId, cuartos) } catch (e) {
+      // Si la base falla, se rehace.
+      const suyos = pendientesDe(ctx, sistemaId)
+      for (const q of cuartos) suyos.add(q)
+      throw e
     }
   })
-  turnos.set(ctx, tanda.catch(() => {}))
+  const sinFallo = tanda.catch(() => {})
+  filas.set(sistemaId, sinFallo)
+  void sinFallo.then(() => { if (filas.get(sistemaId) === sinFallo) filas.delete(sistemaId) })
   return tanda
+}
+
+/** Suma lo que haya llegado: de una casa, de varias o de todas. `hasta`: solo las que tengan algo de ese día o de antes. */
+export async function consolidar(ctx: Ctx, cuales?: string | string[], hasta?: string): Promise<void> {
+  if (typeof cuales === 'string') return sumarUno(ctx, cuales)
+  const todos = pendientes.get(ctx), corte = hasta && inicioDia(sumarDias(hasta, 1), ZONA).getTime() / CUARTO
+  // También las que otro está sumando ahora mismo.
+  const faltan = new Set([...(todos?.keys() ?? []), ...(turnos.get(ctx)?.keys() ?? [])]), pide = cuales && new Set(cuales)
+  for (const id of faltan) {
+    if (pide && !pide.has(id)) continue
+    if (corte && ![...(todos?.get(id) ?? [])].some((q) => q < corte)) continue
+    await sumarUno(ctx, id)
+  }
 }
 
 /** De dónde son los datos de ahora. La historia no mezcla: si se pasó de emulado a real, empieza ahí. */
@@ -232,7 +256,10 @@ export async function llegadasPorTramos(ctx: Ctx, sistemaId: string, desde: Date
 export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): Promise<void> {
   const s = await datosDe(ctx, sistemaId)
   const desde = inicioDia(dia, s.zonaHoraria), hasta = inicioDia(sumarDias(dia, 1), s.zonaHoraria)
-  const cerca = await cubosEntre(ctx, sistemaId, new Date(desde.getTime() - 36 * HORA), new Date(hasta.getTime() + 36 * HORA))
+  // De los días vecinos solo hacen falta los contadores: las medidas son casi todo lo que pesa un tramo.
+  const medidas = sql<Cubo5['medidas']>`case when ${cubos.ts} >= ${desde.toISOString()}::timestamptz and ${cubos.ts} < ${hasta.toISOString()}::timestamptz then ${cubos.medidas} else '{}'::jsonb end`
+  const cerca = await ctx.bd.select({ ...getTableColumns(cubos), medidas }).from(cubos)
+    .where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, new Date(desde.getTime() - 36 * HORA)), lt(cubos.ts, new Date(hasta.getTime() + 36 * HORA)))).orderBy(asc(cubos.ts))
   const delDia = cerca.filter((c) => c.ts >= desde && c.ts < hasta)
   if (!delDia.length) return
   const { origen } = delDia.at(-1)!
@@ -360,7 +387,7 @@ export async function historia(
   const zona = s.zonaHoraria
   const hoy = diaLocal(ctx.ahora(), zona)
   const [primero, ultimo] = rango(periodo, fecha ?? hoy, corridos)
-  await consolidar(ctx)
+  await consolidar(ctx, s.id)
   // Lo de hoy cambia con la hora.
   if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
   const origen = await origenActual(ctx, s.id)
@@ -407,9 +434,12 @@ export async function historia(
 export async function purgar(ctx: Ctx): Promise<void> {
   await consolidar(ctx)
   const antes = (dias: number) => new Date(ctx.ahora().getTime() - dias * 86_400_000)
-  await ctx.bd.delete(crudo).where(lt(crudo.ts, antes(ctx.config.retencionCrudoDias)))
-  await ctx.bd.delete(cubos).where(lt(cubos.ts, antes(ctx.config.retencionCubosDias)))
-  await ctx.bd.update(cubos).set({ medidas: {} }).where(and(lt(cubos.ts, antes(ctx.config.retencionDetalleDias)), sql`${cubos.medidas} <> '{}'::jsonb`))
+  // Casa por casa: la clave de las dos tablas empieza por ella, y sin decirla se recorren enteras.
+  for (const { id } of await ctx.bd.select({ id: sistemas.id }).from(sistemas)) {
+    await ctx.bd.delete(crudo).where(and(eq(crudo.sistemaId, id), lt(crudo.ts, antes(ctx.config.retencionCrudoDias))))
+    await ctx.bd.delete(cubos).where(and(eq(cubos.sistemaId, id), lt(cubos.ts, antes(ctx.config.retencionCubosDias))))
+    await ctx.bd.update(cubos).set({ medidas: {} }).where(and(eq(cubos.sistemaId, id), lt(cubos.ts, antes(ctx.config.retencionDetalleDias)), sql`${cubos.medidas} <> '{}'::jsonb`))
+  }
   await ctx.bd.delete(climaHoras).where(lt(climaHoras.ts, antes(ctx.config.retencionCubosDias)))
   await ctx.bd.delete(escaneos).where(sql`${escaneos.resultado}->>'pedido' < ${antes(90).toISOString()}`)
   await ctx.bd.delete(saludes).where(lt(saludes.dia, antes(ctx.config.retencionCubosDias).toISOString().slice(0, 10)))

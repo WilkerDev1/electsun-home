@@ -6,7 +6,7 @@ import { decidir, descartar, diaDe, feriado, jornada, mensajeCliente, mensajeTec
 import type { Api } from '@electsun/contratos'
 import { clientes, hechosVisita, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { anotarHecho, cargar, decidirEn, enAgenda, puestasDe, SEMANA, soltadaDe, vanA, type Cargada } from '../consultas/agenda.ts'
+import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, puestasDe, SEMANA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
 import { puedeVer } from '../consultas/sistemas.ts'
 import { llevarDe, resumenVisita } from '../consultas/visitas.ts'
@@ -57,7 +57,7 @@ async function semanaDe(ctx: Ctx, { agenda: a, filas, trabajan }: Cargada, desde
     ahora: new Date(a.ahora).toISOString(), hoy, zona: a.zona, semana: SEMANA,
     dias: dias.map((dia) => ({ dia, feriado: feriado(dia) })),
     tecnicos: a.tecnicos.map((t) => ({ ...t, trabaja: trabajan.has(t.id) })), jornadas, porAgendar: faltan, avisos,
-    visitas: suyas.map((v) => ({ ...v, tipo: filas.get(v.id)!.tipo, informe: filas.get(v.id)!.estado, soltada: soltadaDe(filas.get(v.id)!) })),
+    visitas: suyas.map((v) => ({ ...v, tipo: filas.get(v.id)!.tipo, informe: filas.get(v.id)!.estado, soltada: soltadaDe(filas.get(v.id)!), llego: llegoDe(filas.get(v.id)!) })),
     casas: donde.map((s) => { const c = casaDe(a, s.id); return { ...s, nombre: c.nombre, lugar: c.lugar, instalo: c.instalo } }),
     ausencias: a.ausencias,
     descartes: a.descartes.flatMap((x) => { const m = motivo.get(x.id); return m && !m.resuelto ? [{ ...x, texto: m.texto }] : [] }),
@@ -184,12 +184,16 @@ export const agendaRutas: Manejadores<
   },
   async marcar({ ctx, u, entrada: h }) {
     await enAgenda(ctx, async (tx) => {
-      const [v] = await tx.bd.select().from(visitas).where(eq(visitas.id, h.visita))
+      let [v] = await tx.bd.select().from(visitas).where(eq(visitas.id, h.visita))
       // La suya, la que fue suya hasta que la oficina la movió sin que él tuviera señal, o la de una casa que atiende.
       if (!v || !(u.rol === 'administrador' || [...vanA(v), ...v.tuvieron].includes(u.id) || (await puedeVer(tx, u, v.sistemaId)))) throw noExiste()
       const tecnicoId = u.rol === 'tecnico' ? u.id : h.tecnico ?? v.tecnicoId
       if (!tecnicoId || (u.rol === 'administrador' && !(await tx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, tecnicoId), ne(usuarios.rol, 'cliente')))).length)) throw new ErrorHttp(400, 'no_es_tecnico', 'Falta decir qué técnico fue.')
-      await anotarHecho(tx, { id: h.id, visitaId: v.id, tecnicoId, que: h.que, cuando: new Date(h.cuando), resueltos: h.resueltos ?? null, nota: h.nota ?? null })
+      // Si lo suyo quedó aparte porque la visita ya es de otro, lo que marca también.
+      if (!vanA(v).includes(tecnicoId)) v = (await tx.bd.select().from(visitas).where(and(eq(visitas.aparteDe, v.id), eq(visitas.tecnicoId, tecnicoId))))[0] ?? v
+      const dijo = u.rol === 'tecnico' ? 'tecnico' as const : 'oficina' as const, cuando = new Date(h.cuando), nota = h.nota ?? null
+      if (h.que === 'termine') await anotarTermine(tx, v, { id: h.id, tecnicoId, cuando, nota, dijo, resueltos: h.resueltos! })
+      else await anotarHecho(tx, { id: h.id, visitaId: v.id, tecnicoId, que: h.que, cuando, nota, dijo })
     })
     await ctx.vivo.revisar()
     return null
@@ -197,12 +201,13 @@ export const agendaRutas: Manejadores<
   async desmarcar(p) {
     const { ctx, u } = p, id = delCamino(p, 'hecho')
     await enAgenda(ctx, async (tx) => {
-      const [h] = await tx.bd.select({ tecnicoId: hechosVisita.tecnicoId, que: hechosVisita.que, informe: visitas.estado }).from(hechosVisita).innerJoin(visitas, eq(hechosVisita.visitaId, visitas.id)).where(eq(hechosVisita.id, id))
+      const [h] = await tx.bd.select({ visitaId: hechosVisita.visitaId, tecnicoId: hechosVisita.tecnicoId, que: hechosVisita.que, informe: visitas.estado }).from(hechosVisita).innerJoin(visitas, eq(hechosVisita.visitaId, visitas.id)).where(eq(hechosVisita.id, id))
       // Repetida: ya no estaba.
       if (!h) return
       if (u.rol === 'tecnico' && h.tecnicoId !== u.id) throw noExiste()
       if (h.que === 'termine' && (h.informe === 'pendiente_validacion' || h.informe === 'cerrada')) throw new ErrorHttp(409, 'enviada', 'El informe ya se envió: la visita terminó.')
       await tx.bd.delete(hechosVisita).where(eq(hechosVisita.id, id))
+      if (h.que === 'termine') await tx.bd.update(visitas).set({ terminada: null }).where(eq(visitas.id, h.visitaId))
     })
     return null
   },

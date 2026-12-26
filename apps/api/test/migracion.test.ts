@@ -29,6 +29,13 @@ function hasta(n: number) {
 }
 afterAll(async () => { for (const c of copias) await rm(c, { recursive: true, force: true }) })
 
+/**
+ * Una para todas las pruebas. Una por prueba llega a gigabyte y medio, porque la memoria de las cerradas no vuelve a tiempo: con
+ * un tope, el sistema mata el proceso y Vitest se queda esperándolo.
+ */
+let pglite: PGlite | undefined
+afterAll(() => pglite?.close())
+
 async function abrir() {
   const base = await baseTemporal()
   if (base.url) {
@@ -36,9 +43,11 @@ async function abrir() {
     const bd = enPg(pool)
     return { bd, migrar: (carpeta: string) => migrarPg(bd, { migrationsFolder: carpeta }), cerrar: async () => { await pool.end(); await base.borrar() } }
   }
-  const cliente = await PGlite.create()
+  const cliente = (pglite ??= await PGlite.create())
+  // Como recién creada: también se va el diario de las migraciones.
+  await cliente.exec('drop schema if exists drizzle cascade; drop schema public cascade; create schema public;')
   const bd = enPglite(cliente)
-  return { bd, migrar: (carpeta: string) => migrarPglite(bd, { migrationsFolder: carpeta }), cerrar: () => cliente.close() }
+  return { bd, migrar: (carpeta: string) => migrarPglite(bd, { migrationsFolder: carpeta }), cerrar: async () => {} }
 }
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -453,6 +462,31 @@ describe('migración 0019', () => {
     expect((await hacer('select subido_por from documentos')).rows).toEqual([{ subido_por: null }])
     await hacer(`delete from sistemas`)
     expect((await hacer('select * from documentos')).rows).toEqual([])
+    await x.cerrar()
+  })
+})
+
+describe('migración 0020', () => {
+  it('lo que el servidor supuso al enviar se distingue de lo que dijo el técnico; de las fotos no se inventa cuándo llegaron', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(19))
+    const [cliente, sistema, tecnico, a, b, c, foto] = Array.from({ length: 7 }, (_, n) => id(n + 1))
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash) values ('${tecnico}', 'Técnico Ficticio', 'tecnico@ejemplo.test', 'tecnico', 'x')`)
+    const [envio, antes] = ['2026-05-10T15:00:00.123Z', '2026-05-10T14:58:00Z']
+    for (const v of [a, b, c]) await hacer(`insert into visitas (id, sistema_id, tipo, estado, tecnico_id, plantilla, respuestas, enviada) values ('${v}', '${sistema}', 'correctiva', 'pendiente_validacion', '${tecnico}', '{}', '{"cielo":"claro"}', '${envio}')`)
+    const hecho = (n: number, v: string, cuando: string, nota = 'null') => hacer(`insert into hechos_visita (id, visita_id, tecnico_id, que, cuando, resueltos, nota, recibido) values ('${id(n)}', '${v}', '${tecnico}', 'termine', '${cuando}', '[]', ${nota}, '${envio}')`)
+    await hecho(11, a!, envio); await hecho(12, b!, antes); await hecho(13, c!, envio, `'Falta el fusible'`)
+    await hacer(`insert into fotos (id, visita_id, tipo, rotulo, tomada, sha256, archivo) values ('${foto}', '${a}', 'antes', '', '${antes}', 'x', 'x.jpg')`)
+
+    await x.migrar(todas)
+
+    const filas = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows as Record<string, any>[]
+    expect((await filas('select visita_id, dijo from hechos_visita order by id')).map((h) => [h.visita_id, h.dijo])).toEqual([[a, 'nadie'], [b, 'tecnico'], [c, 'tecnico']])
+    expect(await filas('select distinct respuestas, respondidas, terminada, llego, aparte_de from visitas')).toEqual([{ respuestas: { cielo: 'claro' }, respondidas: {}, terminada: null, llego: null, aparte_de: null }])
+    expect(await filas('select recibida, tomada is not null as tomada from fotos')).toEqual([{ recibida: null, tomada: true }])
     await x.cerrar()
   })
 })

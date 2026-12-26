@@ -367,9 +367,17 @@ export const visitas = pgTable('visitas', {
   tuvieron: jsonb().$type<string[]>().notNull().default([]),
   /** La última vez que quien la llevaba la soltó. `id` lo pone el teléfono: repetirlo no la suelta otra vez. */
   soltada: jsonb().$type<{ id: string; quien: string; motivo: string; dia: string; fecha: string }>(),
-  /** Los hallazgos que se quitaron: ni vuelven por un envío repetido ni quitarlos dos veces es un error. */
+  /** Los hallazgos, fotos y cambios que se quitaron: ni vuelven por un envío repetido ni quitarlos dos veces es un error. */
   quitados: jsonb().$type<string[]>().notNull().default([]),
-}, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
+  /** Cuándo se contestó cada pregunta, con el reloj del aparato, y quién. Lo que puso el inversor no está. */
+  respondidas: jsonb().$type<Record<string, { cuando: string; quien: string }>>().notNull().default({}),
+  /** Cuándo terminó según el técnico. */
+  terminada: ts(),
+  /** Llegó trabajo de quien ya no la llevaba, o después de cancelarla. `faltan`: lo que quedó sin contestar al enviarla. */
+  llego: jsonb().$type<{ porque: 'cancelada' | 'reasignada'; motivo: string | null; fecha: string; faltan?: string[] }>(),
+  /** La visita que ahora es de otro: esta guarda lo que hizo en ella `tecnicoId`. */
+  aparteDe: uuid(),
+}, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId), uniqueIndex('visitas_aparte').on(t.aparteDe, t.tecnicoId)])
 
 /** Lo que se anota en la visita fuera de la hoja, un dato por fila (`notas.tablero`, `corte.abierto.b1`, `firma`). Aparte porque pesa: las listas no lo leen. */
 export const campoVisita = pgTable('campo_visita', {
@@ -395,6 +403,8 @@ export const hechosVisita = pgTable('hechos_visita', {
   resueltos: jsonb().$type<string[]>(),
   nota: text(),
   recibido: ts().notNull(),
+  /** Quién lo dice. Lo que se supuso al enviar el informe cede ante lo que diga el técnico. */
+  dijo: text().$type<'tecnico' | 'oficina' | 'nadie'>().notNull().default('tecnico'),
 }, (t) => [index().on(t.visitaId), index().on(t.cuando)])
 
 export const ausencias = pgTable('ausencias', {
@@ -423,7 +433,10 @@ export const fotos = pgTable('fotos', {
   campo: text(),
   tipo: text().$type<Api.Foto['tipo']>().notNull(),
   rotulo: text().notNull(),
+  /** Cuándo se hizo, con el reloj del aparato. */
   tomada: ts().notNull(),
+  /** Cuándo llegó. Nulo en las de antes de anotarlo, que tienen en `tomada` la hora de llegada. */
+  recibida: ts(),
   sha256: text().notNull(),
   archivo: text().notNull(),
   /** Lo pone la app: un reintento devuelve la misma foto. */

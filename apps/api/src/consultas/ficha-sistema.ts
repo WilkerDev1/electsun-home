@@ -27,7 +27,7 @@ type Link = typeof links.$inferSelect
 
 async function hoyDe(ctx: Ctx, s: Sistema, perfil: Perfil, sinVer: string[]): Promise<Api.FichaSistema['hoy']> {
   const fecha = diaLocal(ctx.ahora(), s.zonaHoraria)
-  await consolidar(ctx)
+  await consolidar(ctx, s.id)
   await consolidarDia(ctx, s.id, fecha)
   const origen = await origenActual(ctx, s.id)
   const [d] = await ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.dia, fecha)))

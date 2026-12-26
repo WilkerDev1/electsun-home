@@ -13,7 +13,8 @@ import { anotarEntregas, apuntar, deshacer, seguimientoDe } from '../consultas/d
 import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
-import { editable, exigirQueVaya, RECOMENDACION } from './visitas.ts'
+import { exigirQueVaya } from '../consultas/quien-va.ts'
+import { editable, RECOMENDACION } from './visitas.ts'
 import type { Manejadores } from './tipos.ts'
 
 const SERVICIOS: Record<Api.Solicitud['tipo'], string> = {

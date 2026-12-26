@@ -29,11 +29,14 @@ export const FACTOR_CO2 = {
 export const panelesDe = (s: { latitud: number; longitud: number }, p: Perfil, sinVer: string[]): Paneles =>
   ({ grupos: gruposDe(p, sinVer), kwp: p.potenciaKwp ?? 0, inversorKw: p.inversorKw, zona: { latitud: s.latitud, longitud: s.longitud } })
 
+/** Con menos día leído que esto, no cuenta como un día. */
+const ENTERO = 0.8
+
 /** Los días de un periodo, ya sumados, hasta hoy. */
 async function periodoDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha: string | undefined, corridos = false) {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const [primero, ultimo] = rango(periodo, fecha ?? hoy, corridos)
-  await consolidar(ctx)
+  await consolidar(ctx, s.id)
   if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
   const origen = await origenActual(ctx, s.id)
   const filas = (await diasEntre(ctx, s.id, primero, ultimo)).filter((d) => d.origen === origen)
@@ -203,20 +206,23 @@ const cambio = (ahora: Api.Dato, antes: Api.Dato): Api.Dato =>
 
 async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null): Promise<Api.Dinero> {
   const mes = sql<string>`to_char(${diarios.dia}, 'YYYY-MM')`
+  // Para proyectar, solo días acabados y leídos casi enteros: el de hoy, o uno a medias, contaría como un día de poco ahorro.
+  const entero = sql`${diarios.dia} < ${diaLocal(ctx.ahora(), s.zonaHoraria)} and ${diarios.cobertura} >= ${ENTERO}`, suyo = sql`(${diarios.origenSolar} + ${diarios.origenBateria})`
   const meses = origen === null ? [] : await ctx.bd.select({
     mes,
     propio: sql<number | null>`sum(${diarios.origenSolar} + ${diarios.origenBateria})`,
-    dias: sql<number>`count(${diarios.origenSolar} + ${diarios.origenBateria})`,
+    enteros: sql<number>`count(${suyo}) filter (where ${entero})`,
+    enEnteros: sql<number | null>`sum(${suyo}) filter (where ${entero})`,
     desde: sql<string | null>`min(${diarios.dia}) filter (where ${diarios.origenSolar} + ${diarios.origenBateria} is not null)`,
   }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen))).groupBy(mes).orderBy(mes)
   const conDatos = meses.filter((m) => m.propio !== null)
   const tarifa = tarifaDe(s), costo = s.costoInstalacion
   const propio = sumar(conDatos.map((m) => Number(m.propio)))
-  const dias = conDatos.reduce((a, m) => a + Number(m.dias), 0)
+  const dias = conDatos.reduce((a, m) => a + Number(m.enteros), 0), enEnteros = conDatos.reduce((a, m) => a + Number(m.enEnteros ?? 0), 0)
   const desde = conDatos[0]?.desde ? String(conDatos[0].desde).slice(0, 10) : null
   const acumulado = tarifa === null || propio === null ? null : propio * tarifa
   // Con menos de un mes, proyectar un año sería inventarlo.
-  const anual = acumulado === null || dias < 30 ? null : (acumulado / dias) * 365
+  const anual = tarifa === null || dias < 30 ? null : ((enEnteros * tarifa) / dias) * 365
   const sinAhorro: Api.Motivo = tarifa === null ? 'sin_tarifa' : 'sin_datos'
   let lleva = 0
   const porMes = tarifa === null ? [] : conDatos.map((m) => {
@@ -291,7 +297,7 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
 
 /** La tarifa y el costo tal como quedaron, con lo que sale de ellos. */
 export async function dineroActual(ctx: Ctx, s: Sistema): Promise<Api.Dinero> {
-  await consolidar(ctx)
+  await consolidar(ctx, s.id)
   await consolidarDia(ctx, s.id, diaLocal(ctx.ahora(), s.zonaHoraria))
   return dineroDe(ctx, s, await origenActual(ctx, s.id))
 }

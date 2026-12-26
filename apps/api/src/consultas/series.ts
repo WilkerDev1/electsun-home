@@ -89,7 +89,7 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
       valores.set(k, cubetas.map((v) => (!v.length ? null : redondo(k.startsWith('energia.') ? v.at(-1)! : v.reduce((a, b) => a + b, 0) / v.length, 3))))
     }
   } else {
-    await consolidar(ctx)
+    await consolidar(ctx, s.id)
     const hoy = diaLocal(ctx.ahora(), zona)
     const dias = rangoDias(diaLocal(new Date(desde), zona), diaLocal(new Date(hasta - 1), zona))
     if (dias.includes(hoy)) await consolidarDia(ctx, s.id, hoy)

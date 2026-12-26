@@ -90,7 +90,8 @@ export function equipoApi(e: Equipo, rol: Api.Rol, hoy: string): Api.EquipoInsta
     instaladoPor: e.instaladoPor ?? null,
     garantias: e.garantias.map((g) => ({ ...g, estado: estadoGarantia(g.vence, hoy) })),
     ficha: fichaApi(e.ficha),
-    notas: e.notas,
+    // Puede ser lo que el técnico anotó al cambiarlo: es interno.
+    notas: rol === 'cliente' ? null : e.notas,
   }
 }
 

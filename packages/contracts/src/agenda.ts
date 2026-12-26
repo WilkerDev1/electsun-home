@@ -3,7 +3,7 @@
  * Las horas de un día son minutos desde su medianoche, en `zona`. Las de verdad y las estimadas las distingue `real`.
  */
 import { z } from 'zod'
-import { Contacto, ItemLlevar, Soltada, VisitaResumen } from './api.ts'
+import { Contacto, ItemLlevar, Llego, Soltada, VisitaResumen } from './api.ts'
 
 const id = z.uuid()
 const dia = z.iso.date()
@@ -84,7 +84,7 @@ export const CasaDeAgenda = z.strictObject({
   lugar: Lugar, instalo: id.nullable(),
 })
 /** Lo decidido de una visita, y cómo va su informe. */
-export const VisitaDeAgenda = VisitaPuesta.extend({ tipo: VisitaResumen.shape.tipo, informe: VisitaResumen.shape.estado, soltada: Soltada.nullable().optional() })
+export const VisitaDeAgenda = VisitaPuesta.extend({ tipo: VisitaResumen.shape.tipo, informe: VisitaResumen.shape.estado, soltada: Soltada.nullable().optional(), llego: Llego.nullable().optional() })
 export const SemanaDeAgenda = z.strictObject({
   ahora: ts, hoy: dia, zona: z.string(),
   /** El horario de la empresa. */
@@ -161,6 +161,8 @@ export const EntradaHecho = z.strictObject({
   /** Solo la oficina, cuando anota lo que él no marcó. Sin decirlo, el de la visita. */
   tecnico: id.optional(),
 }).refine((h) => (h.que === 'termine') === (h.resueltos !== undefined), { message: 'Al terminar se dice qué quedó resuelto, y solo entonces.', path: ['resueltos'] })
+/** `termine`: lo que dice el técnico al enviarla. Repetirlo con el mismo `id` contesta igual, aunque la visita ya esté cerrada. */
+export const EntradaEnviar = z.strictObject({ termine: EntradaHecho.optional() })
 /**
  * Hoy no puede seguir, o no vendrá unos días. Lo que tenía y no ha empezado vuelve a estar por agendar. `id` lo pone el teléfono.
  * Repartirlo entre los demás es cosa de la oficina: `remedios` con `no_viene`.

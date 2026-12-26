@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, fotos, hallazgos, links, sistemas, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
@@ -8,8 +8,9 @@ import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, sinRevisar, type Contexto } from '@electsun/contratos/visita'
 import { armarPerfil, enmascarar, equipoApi, nombreDe, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
-import { conHora, puestasDe, cargar, soltadaDe, type ConHora } from './agenda.ts'
-import { DURACION_MIN, proximoMantenimiento } from './motivos.ts'
+import { conHora, llegoDe, puestasDe, cargar, soltadaDe, type ConHora } from './agenda.ts'
+import { DURACION_MIN, motivosDeLaCasa, origenDe, proximoMantenimiento } from './motivos.ts'
+import { lasDelViaje } from './quien-va.ts'
 import { lecturaPara } from './vivo.ts'
 
 export type Visita = typeof visitas.$inferSelect
@@ -53,7 +54,7 @@ export const porConfirmar = (ctx: Ctx, v: Pick<ConHora<Visita>, 'estado' | 'prog
 export const fotosDe = (ctx: Ctx, visitaId: string) => ctx.bd.select().from(fotos).where(eq(fotos.visitaId, visitaId)).orderBy(asc(fotos.tomada))
 
 export const fotoApi = (f: typeof fotos.$inferSelect): Api.Foto =>
-  ({ id: f.id, url: `/api/fotos/${f.id}`, tipo: f.tipo, rotulo: f.rotulo, tomada: f.tomada.toISOString(), sha256: f.sha256, campo: f.campo ?? (f.hallazgoId && `hallazgo:${f.hallazgoId}`) })
+  ({ id: f.id, url: `/api/fotos/${f.id}`, tipo: f.tipo, rotulo: f.rotulo, tomada: f.tomada.toISOString(), recibida: f.recibida?.toISOString() ?? null, sha256: f.sha256, campo: f.campo ?? (f.hallazgoId && `hallazgo:${f.hallazgoId}`) })
 
 export const hallazgoApi = (h: typeof hallazgos.$inferSelect, suyas: (typeof fotos.$inferSelect)[], rol: Api.Rol): Api.Hallazgo => ({
   id: h.id, tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, descripcion: h.descripcion, estado: h.estado,
@@ -103,7 +104,7 @@ export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
     porConfirmar: porConfirmar(ctx, v),
     cancelada: v.cancelada ? { motivo: v.motivoCancelada ?? '', fecha: v.cancelada.toISOString() } : null,
     programada: v.programada.toISOString(), dia: v.dia, dicho: v.dichoDesde === null || v.dichoHasta === null ? null : { desde: v.dichoDesde, hasta: v.dichoHasta }, confirmada: !!v.confirmada,
-    ...(rol !== 'cliente' && { soltada: soltadaDe(v) }),
+    ...(rol !== 'cliente' && { soltada: soltadaDe(v), llego: llegoDe(v) }),
     // Nombra la visita de otra casa: al cliente no le toca.
     ...(rol !== 'cliente' && { tramo: v.tramo }),
     cerrada: v.cerrada?.toISOString() ?? null, tecnico: x.tecnico,
@@ -137,6 +138,30 @@ async function porRevisarDe(ctx: Ctx, v: Visita): Promise<NonNullable<Api.Visita
     .map((q) => ({ ...q, fecha: diaLocal((x.enviada ?? x.cerrada)!, s!.zona), visitaId: x.id })))
 }
 
+/** Qué quedó resuelto y qué no, según el técnico; si no lo dijo, lo que se supuso al enviarla. */
+async function cierreDe(ctx: Ctx, v: Visita): Promise<Api.Visita['cierre']> {
+  if (!v.enviada) return null
+  const [h] = (await ctx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine'))).orderBy(asc(hechosVisita.cuando)))
+  if (!h) return null
+  const enlazadas = await ctx.bd.select({ id: solicitudes.id }).from(solicitudes).where(eq(solicitudes.visitaId, v.id))
+  const iba = [...v.motivos.filter((m) => !v.deja?.includes(m)), ...enlazadas.map((s) => `solicitud:${s.id}`)], hechos = h.resueltos ?? []
+  const dicen = await motivosDeLaCasa(ctx, v.sistemaId, [...new Set([...hechos, ...iba])]), quedaron = new Set(hechos.map(origenDe)), vistos = new Set<string>()
+  // El mismo aviso puede venir con dos nombres, si empeoró entre medias.
+  const decir = (ids: string[]) => ids.flatMap((id) => { const texto = dicen.get(id), de = origenDe(id); if (!texto || vistos.has(de)) return []; vistos.add(de); return [{ id, texto }] })
+  const [t] = await ctx.bd.select({ nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, h.tecnicoId))
+  return {
+    dicho: h.dijo !== 'nadie', quien: h.dijo === 'tecnico' ? t?.nombre ?? null : h.dijo === 'oficina' ? 'La oficina' : null, cuando: h.cuando.toISOString(),
+    resueltos: decir(hechos), pendientes: decir(iba.filter((m) => !quedaron.has(origenDe(m)))), nota: h.nota,
+  }
+}
+
+/** Las notas del técnico no se publican: al cliente le llega el resumen que se escribió para él. */
+const sinNotas = (r: Visita['respuestas']) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith(':nota')))
+const nombresDe = async (ctx: Ctx, ids: (string | null)[]) => {
+  const suyos = ids.filter((x) => x !== null)
+  return new Map(suyos.length ? (await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(inArray(usuarios.id, suyos))).map((x) => [x.id, x.nombre]) : [])
+}
+
 export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<Api.Visita> {
   const suyas = await fotosDe(ctx, v.id)
   const encontrados = await ctx.bd.select().from(hallazgos).where(eq(hallazgos.visitaId, v.id))
@@ -149,10 +174,15 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     const dia = await proximaDe(ctx, v.sistemaId)
     proxima = dia && (rol !== 'cliente' || dia >= hoy) ? dia : null
   }
+  const otras = rol === 'cliente' ? [] : await lasDelViaje(ctx, v), nombres = await nombresDe(ctx, otras.map((x) => x.tecnicoId))
   return {
     ...(await resumenVisita(ctx, v, rol)),
+    ...(rol !== 'cliente' && {
+      aparte: otras.map((x) => ({ id: x.id, tecnico: nombres.get(x.tecnicoId ?? '') ?? null, estado: x.estado })), cierre: await cierreDe(ctx, v),
+      ...(v.llego?.faltan && { faltan: v.llego.faltan }),
+    }),
     plantilla: v.plantilla,
-    respuestas: v.respuestas,
+    respuestas: rol === 'cliente' ? sinNotas(v.respuestas) : v.respuestas,
     fotos: suyas.map(fotoApi),
     hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
@@ -160,7 +190,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     ...(rol !== 'cliente' && { delInversor: v.delInversor }),
     llevar: rol === 'cliente' ? null : await llevarDe(ctx, v),
     // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
-    cambios: rol === 'cliente' ? v.cambios.map((c) => (c.serie ? { ...c, serie: enmascarar(c.serie)! } : c)) : v.cambios,
+    cambios: rol === 'cliente' ? v.cambios.map((c) => ({ ...c, nota: null, ...(c.serie && { serie: enmascarar(c.serie)! }) })) : v.cambios,
     proxima,
     porRevisar: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : await porRevisarDe(ctx, v),
     propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v),

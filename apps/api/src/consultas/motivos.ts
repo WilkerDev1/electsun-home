@@ -3,6 +3,7 @@
  * dónde (`solicitud:<id>`). Uno por necesidad: una alerta que empeora o vuelve a saltar es otro.
  */
 import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import type { Descarte, Motivo } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
 import { alertas, cotizaciones, descartes, facturas, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
@@ -128,8 +129,31 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
   return M
 }
 
-/** Al validar una visita: lo que quedó resuelto se cierra donde nació. Lo demás sigue abierto y vuelve solo a la agenda. */
-export async function darPorResueltos(tx: Ctx, visitaId: string, motivos: string[]): Promise<void> {
+/** Cuáles de estos son de esa casa, y qué dice cada uno. Lo que no existe, o es de otra, no sale. */
+export async function motivosDeLaCasa(ctx: Ctx, sistemaId: string, motivos: string[]): Promise<Map<string, string>> {
+  const { bd } = ctx, validos = motivos.filter((m) => z.uuid().safeParse(m.split(':')[1]).success), dicen = new Map<string, string>()
+  const en = async (tipo: string, leer: (ids: string[]) => Promise<{ id: string; texto: string }[]>) => { const ids = deTipo(validos, tipo); if (ids.length) for (const x of await leer(ids)) dicen.set(`${tipo}:${x.id}`, corto(x.texto)) }
+  await en('alerta', async (ids) => (await bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), inArray(alertas.id, ids)))).map((a) => ({ id: a.id, texto: textoAlerta(a, undefined, undefined, true)?.titulo ?? a.titulo })))
+  await en('solicitud', async (ids) => (await bd.select().from(solicitudes).where(and(eq(solicitudes.sistemaId, sistemaId), inArray(solicitudes.id, ids)))).map((s) => ({ id: s.id, texto: s.detalle.trim() || PEDIDO[s.tipo] })))
+  await en('cotizacion', async (ids) => (await bd.select({ id: cotizaciones.id, texto: cotizaciones.motivo }).from(cotizaciones).where(and(eq(cotizaciones.sistemaId, sistemaId), inArray(cotizaciones.id, ids)))))
+  await en('hallazgo', async (ids) => (await bd.select({ id: hallazgos.id, texto: hallazgos.titulo }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(and(eq(visitas.sistemaId, sistemaId), inArray(hallazgos.id, ids)))))
+  await en('visita', async (ids) => (await bd.select().from(visitas).where(and(eq(visitas.sistemaId, sistemaId), inArray(visitas.id, ids)))).map((v) => ({ id: v.id, texto: v.motivo || NOMBRE[v.tipo] })))
+  if (deTipo(validos, 'mantenimiento').includes(sistemaId)) dicen.set(`mantenimiento:${sistemaId}`, 'Mantenimiento')
+  return new Map(validos.flatMap((m) => { const texto = dicen.get(origenDe(m)); return texto ? [[m, texto] as const] : [] }))
+}
+
+/** Se cerró dando por hecho que quedó todo, y el técnico dice que no: lo suyo vuelve a esperar. Los avisos vuelven solos. */
+export async function volverAAbrir(tx: Ctx, visitaId: string, motivos: string[]): Promise<void> {
+  const en = async (tipo: string, hacer: (ids: string[]) => Promise<unknown>) => { const ids = deTipo(motivos, tipo); if (ids.length) await hacer(ids) }
+  await en('solicitud', (ids) => tx.bd.update(solicitudes).set({ estado: 'enviada', visitaId: null }).where(and(inArray(solicitudes.id, ids), eq(solicitudes.visitaId, visitaId), eq(solicitudes.estado, 'cerrada'))))
+  await en('hallazgo', (ids) => tx.bd.update(hallazgos).set({ estado: 'abierto' }).where(and(inArray(hallazgos.id, ids), eq(hallazgos.estado, 'resuelto'))))
+  await en('cotizacion', (ids) => tx.bd.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.estado, 'resuelto'), inArray(hallazgos.id, tx.bd.select({ id: cotizaciones.hallazgoId }).from(cotizaciones).where(inArray(cotizaciones.id, ids))))))
+  await en('mantenimiento', () => tx.bd.update(visitas).set({ tipo: 'correctiva', proxima: null }).where(and(eq(visitas.id, visitaId), eq(visitas.tipo, 'preventiva'))))
+}
+
+/** Al validar una visita: lo que quedó resuelto se cierra donde nació, si es de su casa. Lo demás sigue abierto y vuelve solo a la agenda. */
+export async function darPorResueltos(tx: Ctx, { id: visitaId, sistemaId }: { id: string; sistemaId: string }, dichos: string[]): Promise<void> {
+  const motivos = [...(await motivosDeLaCasa(tx, sistemaId, dichos)).keys()]
   const en = async (tipo: string, hacer: (ids: string[]) => Promise<unknown>) => { const ids = deTipo(motivos, tipo); if (ids.length) await hacer(ids) }
   await en('alerta', (ids) => tx.bd.update(alertas).set({ hasta: tx.ahora() }).where(and(inArray(alertas.id, ids), isNull(alertas.hasta), ne(alertas.clase, 'garantia'))))
   await en('solicitud', (ids) => tx.bd.update(solicitudes).set({ estado: 'cerrada', visitaId }).where(inArray(solicitudes.id, ids)))

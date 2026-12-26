@@ -3,7 +3,8 @@ import type { Api } from '@electsun/contratos'
 export type Aviso =
   | { event: 'lectura'; data: Api.Lectura }
   | { event: 'situacion'; data: Api.Situacion }
-  | { event: 'alerta'; data: Api.Alerta }
+  /** `para`: con las palabras de quien escucha. */
+  | { event: 'alerta'; data: Api.Alerta; para: (rol: Api.Rol) => Api.Alerta }
   | { event: 'monitoreo'; data: Api.Monitoreo | null }
 
 /** Reparto en memoria hacia las conexiones SSE abiertas. */

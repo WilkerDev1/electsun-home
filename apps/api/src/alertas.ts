@@ -65,7 +65,9 @@ export const alertasActivas = (ctx: Ctx, sistemaId: string) =>
 
 async function emitir(ctx: Ctx, a: Alerta) {
   porRehacer(ctx).add(a.sistemaId)
-  if (ctx.vivo.escuchado(a.sistemaId)) ctx.vivo.emitir(a.sistemaId, { event: 'alerta', data: alertaApi(a, 'tecnico', await momentoDe(ctx, a.sistemaId)) })
+  if (!ctx.vivo.escuchado(a.sistemaId)) return
+  const momento = await momentoDe(ctx, a.sistemaId), para = (rol: Api.Rol) => alertaApi(a, rol, momento)
+  ctx.vivo.emitir(a.sistemaId, { event: 'alerta', data: para('tecnico'), para })
 }
 
 /** `fuente` distingue quién sostiene una alerta que puede venir por varios caminos. */
@@ -222,6 +224,22 @@ async function vigilarStrings(ctx: Ctx, sistemaId: string, valores: Record<strin
   }, desde, 'lectura')
 }
 
+/**
+ * La luz volvió antes que internet: la primera lectura cerró el apagón con la hora de ella, y después llega de la cola del
+ * Link a qué hora volvió de verdad.
+ */
+async function corregirVuelta(ctx: Ctx, sistemaId: string, ts: Date): Promise<void> {
+  const [a] = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, 'red.apagon'))).orderBy(desc(alertas.desde)).limit(1)
+  if (!a?.hasta || ts >= a.hasta) return
+  const episodios = episodiosDe(a), ultimo = episodios.at(-1)!
+  // De uno anterior ya se supo cuándo acabó.
+  if (ts <= ultimo.desde) return
+  const [x] = await ctx.bd.update(alertas).set({
+    hasta: ts, episodios: episodios.map((e, i) => [e.desde.toISOString(), i === episodios.length - 1 ? null : e.hasta!.toISOString()]),
+  }).where(eq(alertas.id, a.id)).returning()
+  await emitir(ctx, x!)
+}
+
 export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promise<void> {
   const origen = `${e.tipo}.${e.codigo}`
   const ts = new Date(e.ts)
@@ -230,7 +248,10 @@ export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promi
   // El inversor, el Link y la lectura cuentan lo mismo de la calle: una sola alerta.
   if (asunto === 'apagon' || asunto === 'voltaje_calle') {
     const codigo = asunto === 'apagon' ? 'red.apagon' : 'red.voltaje'
-    if (!e.activo) return cerrarAlerta(ctx, sistemaId, codigo, ts, origen)
+    if (!e.activo) {
+      if (asunto === 'apagon') await corregirVuelta(ctx, sistemaId, ts)
+      return cerrarAlerta(ctx, sistemaId, codigo, ts, origen)
+    }
     if (asunto === 'apagon' && (await habiaCalle(ctx, sistemaId, ts))) return
     await abrirAlerta(ctx, sistemaId, { codigo, clase: 'red', gravedad: 'info', asunto, tecnico }, ts, origen)
     if (asunto === 'apagon') await cerrarAlerta(ctx, sistemaId, SUELTO, ts)
@@ -307,9 +328,12 @@ async function vigilarSuelto(ctx: Ctx, sistemaId: string, valores: Record<string
   }
   if (abierta) return true
   const yaDura = (d: Date | null) => !!d && ts.getTime() - d.getTime() >= ESPERA_VOLVER_MS
-  if (!yaDura(await sueltoDesde(ctx, sistemaId, ts, ESPERA_VOLVER_MS)) || (await esSuModo(ctx, sistemaId))) return false
+  if (await esSuModo(ctx, sistemaId)) return false
   const [antes] = await ctx.bd.select({ hasta: alertas.hasta }).from(alertas)
     .where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, SUELTO))).orderBy(desc(alertas.desde)).limit(1)
+  // Lo cerraron hace nada: aunque siga, contaría desde entonces, y mirar atrás en cada lectura frena la de todos.
+  if (antes?.hasta && !yaDura(antes.hasta)) return false
+  if (!yaDura(await sueltoDesde(ctx, sistemaId, ts, ESPERA_VOLVER_MS))) return false
   let desde = (await sueltoDesde(ctx, sistemaId, ts))!
   // Alguien lo dio por terminado y sigue: cuenta desde después de lo ya contado.
   if (antes?.hasta && desde <= antes.hasta) desde = new Date(antes.hasta.getTime() + 1)

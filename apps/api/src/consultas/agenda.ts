@@ -11,7 +11,7 @@ import { lluviaFuerte } from '../clima/index.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
-import { deTipo, leerMotivos, origenDe } from './motivos.ts'
+import { deTipo, leerMotivos, motivosDeLaCasa, origenDe, volverAAbrir } from './motivos.ts'
 
 /** El horario de la empresa: de lunes a sábado, de 8 a 6. */
 export const SEMANA: Semana = [null, ...Array.from({ length: 6 }, () => ({ desde: 480, hasta: 1080 }))]
@@ -26,6 +26,7 @@ const COLUMNAS = {
   dia: visitas.dia, orden: visitas.orden, dichoDesde: visitas.dichoDesde, dichoHasta: visitas.dichoHasta, confirmada: visitas.confirmada, confirmadaPor: visitas.confirmadaPor,
   motivos: visitas.motivos, sigue: visitas.sigue, acompanan: visitas.acompanan, deja: visitas.deja, tuvieron: visitas.tuvieron,
   cancelada: visitas.cancelada, motivoCancelada: visitas.motivoCancelada, soltada: visitas.soltada, trabajada: visitas.trabajada, empezada: visitas.empezada, enviada: visitas.enviada, programada: visitas.programada,
+  llego: visitas.llego, aparteDe: visitas.aparteDe,
 }
 export type FilaVisita = Pick<typeof visitas.$inferSelect, keyof typeof COLUMNAS>
 
@@ -50,6 +51,8 @@ export const soltadaDe = (v: Pick<FilaVisita, 'soltada' | 'dia' | 'estado'>): Ap
   const { id: _, ...x } = v.soltada
   return x
 }
+/** Si llegó trabajo de quien ya no la llevaba. */
+export const llegoDe = (v: Pick<FilaVisita, 'llego' | 'aparteDe'>): Api.VisitaResumen['llego'] => v.llego && { porque: v.llego.porque, motivo: v.llego.motivo, fecha: v.llego.fecha, visitaId: v.aparteDe }
 /** Quienes van a una visita. */
 export const vanA = (v: Pick<FilaVisita, 'tecnicoId' | 'acompanan'>): string[] => [...(v.tecnicoId ? [v.tecnicoId] : []), ...(v.acompanan ?? [])]
 
@@ -141,7 +144,7 @@ export async function decidirEn(ctx: Ctx, hacer: (c: Cargada) => Decision | Prom
 }
 
 /** Lo que rellenó el monitoreo un día no vale para otro. Lo que anotó una persona se queda. */
-export const SIN_EMPEZAR = { estado: 'programada' as const, lectura: null, lecturasAnteriores: [], delInversor: null, respuestas: {}, sistemaInicial: null, empezada: null }
+export const SIN_EMPEZAR = { estado: 'programada' as const, lectura: null, lecturasAnteriores: [], delInversor: null, respuestas: {}, respondidas: {}, sistemaInicial: null, empezada: null, terminada: null }
 
 /** Una fila como debe quedar. Sin `despues`, se deshizo una recién creada: no se borra, por si llega algo que marcó el técnico. */
 export async function escribirVisita(tx: Ctx, c: Cargada, id: string, despues: Visita | null): Promise<void> {
@@ -159,12 +162,14 @@ export async function escribirVisita(tx: Ctx, c: Cargada, id: string, despues: V
     else await tx.bd.insert(visitas).values({ ...fila, id, tipo: tipoDe(despues.motivos), motivo: c.agenda.motivos.filter((m) => despues.motivos.includes(m.id)).map((m) => m.texto).join('. ') || null, plantilla: PLANTILLA })
   } else {
     const seMuda = antes.dia !== despues.dia || antes.tecnicoId !== despues.tecnico
+    // Con trabajo anotado no pasa a otro: quedaría a su nombre lo que hizo el primero.
+    if (antes.tecnicoId !== despues.tecnico && antes.trabajada && antes.estado === 'en_curso' && !cancelada) throw new ErrorHttp(409, 'empezada', NO.empezada)
     const estado = cancelada ? 'cancelada' : antes.estado !== 'cancelada' ? antes.estado : antes.enviada ? 'pendiente_validacion' : antes.empezada ? 'en_curso' : 'programada'
     const quedan = vanA({ tecnicoId: despues.tecnico, acompanan: despues.acompanan ?? null })
     await tx.bd.update(visitas).set({
       ...columnasDe(despues), ...(despues.motivos.length ? origen : {}), estado,
       ...(estado === 'programada' && antes.tipo !== 'puesta_en_marcha' && despues.motivos.some((m) => !m.startsWith('visita:')) && { tipo: tipoDe(despues.motivos) }),
-      ...(seMuda && { programada: null, tuvieron: [...new Set([...antes.tuvieron, ...vanA(antes)])].filter((t) => !quedan.includes(t)) }),
+      ...(seMuda && { programada: null }), tuvieron: [...new Set([...antes.tuvieron, ...vanA(antes)])].filter((t) => !quedan.includes(t)),
       ...(seMuda && !cancelada && !antes.trabajada && SIN_EMPEZAR),
     }).where(eq(visitas.id, id))
   }
@@ -191,6 +196,26 @@ export async function enlazarSolicitudes(tx: Ctx, visitaId: string, suyas: strin
 export async function anotarHecho(tx: Ctx, h: Omit<typeof hechosVisita.$inferInsert, 'recibido'>): Promise<void> {
   const recibido = tx.ahora()
   await tx.bd.insert(hechosVisita).values({ ...h, cuando: h.cuando > recibido ? recibido : h.cuando, recibido }).onConflictDoNothing()
+}
+
+/**
+ * El «terminé». Lo que dice una persona sustituye a lo que se supuso, y lo último que dice el mismo técnico a lo anterior,
+ * sin importar en qué orden llegue. Si la oficina ya cerró con lo supuesto, se vuelve a abrir lo que él dejó pendiente.
+ */
+export async function anotarTermine(tx: Ctx, v: { id: string; sistemaId: string }, h: { id: string; tecnicoId: string; cuando: Date; resueltos: string[]; nota: string | null; dijo: 'tecnico' | 'oficina' }): Promise<void> {
+  const previos = await tx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine')))
+  if (previos.some((p) => p.id === h.id)) return
+  const [{ estado }] = await tx.bd.select({ estado: visitas.estado }).from(visitas).where(eq(visitas.id, v.id)) as [{ estado: Api.VisitaResumen['estado'] }]
+  const cuando = new Date(Math.min(h.cuando.getTime(), tx.ahora().getTime()))
+  if (previos.some((p) => p.dijo !== 'nadie' && (estado === 'cerrada' || (p.tecnicoId === h.tecnicoId && p.cuando > cuando)))) return
+  const suyos = new Set((await motivosDeLaCasa(tx, v.sistemaId, h.resueltos)).keys()), resueltos = h.resueltos.filter((m) => suyos.has(m))
+  await tx.bd.delete(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine'), or(eq(hechosVisita.dijo, 'nadie'), eq(hechosVisita.tecnicoId, h.tecnicoId))))
+  await anotarHecho(tx, { ...h, visitaId: v.id, que: 'termine', cuando, resueltos })
+  await tx.bd.update(visitas).set({ terminada: cuando }).where(eq(visitas.id, v.id))
+  if (estado === 'cerrada') {
+    const dichos = new Set(resueltos.map(origenDe))
+    await volverAAbrir(tx, v.id, previos.flatMap((p) => p.resueltos ?? []).filter((m) => !dichos.has(origenDe(m))))
+  }
 }
 
 /** Los motivos que se dan por hechos si nadie dice otra cosa: aquellos por los que se decidió ir, como estén ahora. */

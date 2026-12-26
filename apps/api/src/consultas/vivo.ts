@@ -1,12 +1,13 @@
 /** Lo de ahora: la última lectura y el estado del monitoreo. */
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, gte, lt } from 'drizzle-orm'
 import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
-import { links, sistemas, ultimos } from '../bd/esquema.ts'
+import { crudo, cubos, links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { amperios } from '../dominio/acometida.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
-import { llegadasDesde } from './historia.ts'
+import { CUBO_MS } from '../dominio/energia.ts'
+import { COLUMNAS, llegadasDesde, valorDe } from './historia.ts'
 import { desdeCuando } from './conexion.ts'
 
 let cargados: Perfil[] | undefined
@@ -35,6 +36,21 @@ export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectur
   const [s] = await ctx.bd.select({ red: sistemas.red }).from(sistemas).where(eq(sistemas.id, sistemaId))
   const lectura = lecturaDesde(u, l?.equipo, ctx.ahora())
   return s?.red ? { ...lectura, corrientesCalculadas: corrientesDe(s.red, u) } : lectura
+}
+
+/**
+ * Lo que decía el inversor a esa hora: lo leído en ese tramo de cinco minutos hasta entonces o, si ya no se guarda, la media del
+ * tramo. Nulo: de esa hora no hay nada.
+ */
+export async function lecturaDeEntonces(ctx: Ctx, sistemaId: string, cuando: Date): Promise<Api.Lectura | null> {
+  const inicio = new Date(Math.floor(cuando.getTime() / CUBO_MS) * CUBO_MS), fin = new Date(inicio.getTime() + CUBO_MS)
+  const filas = await ctx.bd.select().from(crudo).where(and(eq(crudo.sistemaId, sistemaId), gte(crudo.ts, inicio), lt(crudo.ts, fin))).orderBy(asc(crudo.ts))
+  const hasta = filas.filter((f) => f.ts <= cuando), usa = hasta.length ? hasta : filas.slice(0, 1), ultima = usa.at(-1)
+  if (ultima) return { ts: ultima.ts.toISOString(), origen: ultima.origen, valores: Object.assign({}, ...usa.filter((f) => f.origen === ultima.origen).map((f) => f.valores)), fallidas: ultima.fallidas, antigua: false }
+  const [c] = await ctx.bd.select().from(cubos).where(and(eq(cubos.sistemaId, sistemaId), eq(cubos.ts, inicio)))
+  if (!c) return null
+  const valores = Object.fromEntries([...Object.keys(COLUMNAS), ...Object.keys(c.medidas)].flatMap((k) => { const x = valorDe(c, k); return x === null ? [] : [[k, x]] }))
+  return { ts: c.ts.toISOString(), origen: c.origen, valores, fallidas: [], antigua: false }
 }
 
 /** Solo con potencia y tensión de la misma lectura: una de hace un rato con otra de ahora no es una medida. */

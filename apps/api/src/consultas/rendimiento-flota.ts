@@ -21,7 +21,8 @@ export async function rendimientoFlota(ctx: Ctx, u: Quien, cuantos: number): Pro
   // Los días enteros: el de hoy va a medias.
   const ayer = sumarDias(diaLocal(ctx.ahora(), lista[0]?.zonaHoraria ?? ZONA), -1), dias = rangoDias(sumarDias(ayer, 1 - cuantos), ayer)
   if (!ids.length) return { dias, sistemas: [] }
-  await consolidar(ctx)
+  // Los suma la ronda de cada medio minuto. Aquí solo falta lo de ayer que acabe de llegar, si es que falta algo.
+  await consolidar(ctx, ids, ayer)
   // Un día de margen a cada lado, por si alguno está en otra zona horaria.
   const desde = inicioDia(sumarDias(dias[0]!, -1), ZONA), hasta = inicioDia(sumarDias(ayer, 2), ZONA)
   const [filasEquipos, filasStrings, filasUltimos, filasDiarios, filasAlertas, llenos, parados] = await Promise.all([

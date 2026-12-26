@@ -134,6 +134,13 @@
       "when": 1798325400000,
       "tag": "0019_documentos_y_tecnicos",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798327200000,
+      "tag": "0020_visita_de_cada_quien",
+      "breakpoints": true
     }
   ]
 }

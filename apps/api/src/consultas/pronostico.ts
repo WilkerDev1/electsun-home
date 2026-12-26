@@ -99,7 +99,7 @@ export async function pronostico(ctx: Ctx, s: Sistema): Promise<Api.Pronostico> 
   const hoy = diaLocal(ctx.ahora(), zona)
   const fechas = fechasDesde(ahora, zona, 7)
   const inicio = (dia: string) => inicioDia(dia, zona).getTime()
-  await consolidar(ctx)
+  await consolidar(ctx, s.id)
   await consolidarDia(ctx, s.id, hoy)
   const perfil = await perfilDe(ctx, s.id)
   const paneles = panelesDe(s, perfil, await sinVerDe(ctx, s.id))

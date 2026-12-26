@@ -398,7 +398,11 @@ export const Paso = z.strictObject({
 export const Plantilla = z.strictObject({ id: z.string(), version: z.int(), titulo: z.string(), pasos: z.array(Paso) })
 
 export const Foto = z.strictObject({
-  id, url: z.string(), tipo: z.enum(['antes', 'despues', 'danio', 'otro']), rotulo: z.string(), tomada: ts, sha256: z.string(),
+  id, url: z.string(), tipo: z.enum(['antes', 'despues', 'danio', 'otro']), rotulo: z.string(), sha256: z.string(),
+  /** Cuándo se hizo, según el aparato. */
+  tomada: ts,
+  /** Cuándo llegó. Nulo en las de antes de anotarlo. */
+  recibida: ts.nullable().optional(),
   /** A qué pertenece: la clave del campo (`antes_paneles`, `foto_bateria#<equipo>`) o `hallazgo:<id>`. */
   campo: z.string().nullable(),
 })
@@ -452,6 +456,9 @@ export const EntradaCambio = EntradaCambioEquipo.extend({ clienteId: id.optional
 export const EstadoVisita = z.enum(['programada', 'en_curso', 'pendiente_validacion', 'cerrada', 'cancelada'])
 
 export const Soltada = z.strictObject({ quien: z.string(), motivo: z.string(), dia, fecha: ts })
+/** Llegó trabajo de quien ya no la llevaba, o después de cancelarla. `visitaId`: la de la que salió, si se guardó aparte. */
+export const Llego = z.strictObject({ porque: z.enum(['cancelada', 'reasignada']), motivo: z.string().nullable(), fecha: ts, visitaId: id.nullable() })
+const MotivoDicho = z.strictObject({ id: z.string(), texto: z.string() })
 export const VisitaResumen = z.strictObject({
   id,
   sistemaId: id,
@@ -491,6 +498,8 @@ export const VisitaResumen = z.strictObject({
   cancelada: z.strictObject({ motivo: z.string(), fecha: ts }).nullable().optional(),
   /** Sin día porque quien la llevaba la soltó: quién, por qué y qué día la tenía. Al cliente no le llega. */
   soltada: Soltada.nullable().optional(),
+  /** Al cliente no le llega. */
+  llego: Llego.nullable().optional(),
   /** Lo que se prevé que dure. Sin decirlo, el de su tipo. */
   duracionMin: z.int().optional(),
   /** Solo en la agenda: desde la parada anterior del mismo técnico ese día. En línea recta con un factor, no es una ruta. */
@@ -530,6 +539,17 @@ export const Visita = VisitaResumen.extend({
   sistemaInicial: z.strictObject({ equipos: z.array(EquipoInstalado), strings: z.array(StringPV) }).nullable().optional(),
   /** Lo que las visitas anteriores dejaron sin revisar o sin medir y nadie ha mirado desde entonces. Nulo en las cerradas y para el cliente. */
   porRevisar: z.array(z.strictObject({ clave: z.string(), campo: z.string(), paso: z.string(), motivo: z.string(), fecha: dia, visitaId: id })).nullable().optional(),
+  /** Las otras del mismo viaje, cada una con lo que hizo su técnico. Al cliente no le llega. */
+  aparte: z.array(z.strictObject({ id, tecnico: z.string().nullable(), estado: EstadoVisita })).optional(),
+  /** Solo con `llego`: lo obligatorio que quedó sin contestar al enviarla. */
+  faltan: z.array(z.string()).optional(),
+  /** Qué quedó resuelto y qué no, desde que se envía. Nulo: no consta. Al cliente no le llega. */
+  cierre: z.strictObject({
+    /** Falso: nadie lo dijo, y se supone que quedó todo aquello por lo que se iba. */
+    dicho: z.boolean(), quien: z.string().nullable(), cuando: ts,
+    resueltos: z.array(MotivoDicho), pendientes: z.array(MotivoDicho),
+    nota: z.string().nullable(),
+  }).nullable().optional(),
 })
 
 /** Precios: solo cliente dueño y administrador. A un técnico la API le responde 403. */
@@ -717,7 +737,10 @@ export const EntradaSistema = z.strictObject({
 /** Aviso de compatibilidad al armar el perfil. Nunca bloquea. */
 export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })
 
-export const EntradaRespuestas = z.strictObject({ respuestas: z.record(z.string(), Respuesta) })
+/** `hecho`: cuándo se contestó, con el reloj del aparato. Donde ya hay algo más nuevo, se queda lo nuevo. Sin él, ahora. */
+export const EntradaRespuestas = z.strictObject({ respuestas: z.record(z.string(), Respuesta), hecho: ts.optional() })
+/** `cuando`: a qué hora se empezó. Sin él, ahora. */
+export const EntradaEmpezar = z.strictObject({ cuando: ts.optional() })
 /**
  * `clienteId` lo pone la app: si reintenta sin saber si llegó, el servidor devuelve lo ya guardado y no lo repite. Pasa a ser
  * su `id`: sin señal ya se puede corregir, quitar o ponerle fotos.

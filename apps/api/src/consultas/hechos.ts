@@ -25,9 +25,11 @@ const CREIBLE = { min: 5, max: 16 * 60 }
 /** Lo que el cliente ve de sus visitas: solo lo publicado. */
 const visibles = (vs: Visita[], rol: Api.Rol) => vs.filter((v) => (rol === 'cliente' ? v.estado === 'cerrada' : v.estado !== 'cancelada' && v.estado !== 'programada'))
 
-export const duracionDe = (v: Pick<Visita, 'empezada' | 'enviada'>): number | null => {
-  if (!v.empezada || !v.enviada) return null
-  const min = Math.round((v.enviada.getTime() - v.empezada.getTime()) / 60_000)
+export const duracionDe = (v: Pick<Visita, 'empezada' | 'enviada' | 'terminada'>): number | null => {
+  // Lo que dijo el técnico; el envío puede haber esperado horas a la señal.
+  const fin = v.terminada ?? v.enviada
+  if (!v.empezada || !fin) return null
+  const min = Math.round((fin.getTime() - v.empezada.getTime()) / 60_000)
   return min >= CREIBLE.min && min <= CREIBLE.max ? min : null
 }
 
