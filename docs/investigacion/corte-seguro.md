@@ -38,3 +38,4 @@ Lo que la app exige en una visita antes de dejar marcar algo que toca bornes, co
 3. ¿Los bornes de la batería se reaprietan con la batería puesta? ¿Con qué herramienta?
 4. ¿Qué hacen si un breaker no admite candado?
 5. En el WeCo XTS, la etiqueta pide 5 minutos sin tocar la batería y el manual 15 con la batería abierta. ¿Qué hacen ustedes?
+6. Con un bypass para dar luz de la calle a la casa, ¿qué abren para que la calle no llegue a la salida del inversor?

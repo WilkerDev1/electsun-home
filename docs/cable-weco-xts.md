@@ -26,7 +26,9 @@ Ni con lluvia ni con humedad, y con pulsera antiestática (p. 8).
 3. Abrir el corte de los paneles. ◇ También el «PV SWITCH», a la izquierda del inversor.
 4. Abrir el breaker de la batería.
 5. **Esperar 15 minutos.** La etiqueta del equipo dice 5 y el manual 15: vale la más larga.
-6. Medir y comprobar 0 V en los bornes.
+6. Medir y comprobar 0 V en los bornes: GRID, **BACKUP**, GEN, paneles y batería.
+
+◇ **Si la casa tiene bypass**, se puede quedar con luz de la calle mientras tanto. Según cómo esté hecho, la calle puede llegar también a la salida del inversor: por eso se mide BACKUP con el bypass ya puesto. Si marca tensión, no se abre.
 
 Siguen con tensión aunque todo esté abierto: los cables de los paneles hasta su corte mientras haya luz, la batería hasta su breaker y la red hasta el suyo.
 
