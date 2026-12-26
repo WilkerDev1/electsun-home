@@ -45,7 +45,10 @@ export interface Entrada {
   /** Para estimar las nubes; nulo en la historia. */
   cielo: { latitud: number; longitud: number; paneles: { kwp: number; azimut: number | null; inclinacion: number | null }[]; inversorKw: number | null } | null
   socBajo: number
+  /** Donde corta el equipo. */
   socMinimo: number
+  /** Lo que la batería se guarda en un apagón. `supuesta`: nadie lo anotó. Sin decirla, donde corta. */
+  reserva?: { pct: number; supuesta: boolean }
   zona: string
   ahora: Date
 }
@@ -65,10 +68,12 @@ export const fraseDe = (s: Api.Situacion, rol: Api.Rol) => (rol === 'cliente' ? 
 /** Más allá, una hora del reloj confundiría: no se sabe de qué día es. */
 const LEJOS_MIN = 12 * 60
 
+const reservaEn = (e: Entrada) => e.reserva ?? { pct: e.socMinimo, supuesta: true }
+
 /** Minutos que aguanta la batería con lo que se gasta ahora; nulo si no se puede saber. */
 function autonomia(e: Entrada, neta: number | null, soc: number | null): number | null {
   if (!e.bateria?.kwh || neta === null || soc === null || neta <= RUIDO_W) return null
-  const util = (Math.max(0, soc - e.socMinimo) / 100) * e.bateria.kwh * ((e.bateria.soh ?? 100) / 100)
+  const util = (Math.max(0, soc - reservaEn(e).pct) / 100) * e.bateria.kwh * ((e.bateria.soh ?? 100) / 100)
   return Math.round(((util * 1000) / neta) * 60)
 }
 
@@ -137,12 +142,14 @@ export function situacion(dada: Entrada): Api.Situacion {
     : red !== null && Math.abs(red) > RUIDO_W ? 'con_luz' : 'sin_dato'
   const sinCalle = calle === 'sin_luz' || calle === 'no_tiene'
   const agotada = !!e.bateria && soc !== null && soc <= e.socMinimo + 1
+  // En la reserva y sin que salga nada, se cortó. Si aún da luz, manda lo que se mide: la reserva pudo anotarse mal.
+  const enReserva = !!e.bateria && soc !== null && (carga !== null || bat !== null) && soc <= reservaEn(e).pct + 1
 
   const casa: Api.Situacion['casa'] = !l ? 'sin_dato'
     : calle === 'con_luz' ? 'encendida'
     : calle === 'sin_luz' && !e.bateria ? (hay(generador) ? 'encendida' : 'apagada')
     : hay(generador) || hay(pv) || hay(respaldo) || hay(carga) || hay(bat) ? (agotada && !hay(pv) && !hay(generador) ? 'apagada' : 'encendida')
-    : agotada ? 'apagada'
+    : agotada || enReserva ? 'apagada'
     : sinCalle && soc !== null ? 'encendida'
     : 'sin_dato'
 
@@ -160,7 +167,7 @@ export function situacion(dada: Entrada): Api.Situacion {
   const autonomiaMin = sinCalle && casa !== 'apagada' ? autonomia(e, neta, soc) : null
 
   const base: Api.Situacion = {
-    frase: '', fraseCampo: '', tono: 'bien', calle, casa, fuentes, autonomiaMin,
+    frase: '', fraseCampo: '', tono: 'bien', calle, casa, fuentes, autonomiaMin, ...(e.bateria && e.reserva && { reservaSupuesta: reservaEn(e).supuesta }),
     bateria: !e.bateria ? 'no_tiene' : bat === null ? 'sin_dato' : bat < -RUIDO_W ? 'cargando' : bat > RUIDO_W ? 'en_uso' : 'en_reposo',
     nubosidad: casa === 'sin_dato' || (calle === 'sin_luz' && !e.bateria) || (!!e.bateria && soc !== null && soc >= 98 && (red ?? 0) > -RUIDO_W) ? null : nubes(e, pv),
     alertaId: null,

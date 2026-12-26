@@ -49,6 +49,8 @@ export interface Sitio {
   /** [MPPT, paneles en serie, azimut, inclinación]. */
   strings: [number, number, number, number][]
   bateria?: [string, number]
+  /** Hasta qué carga baja en un apagón, si alguien lo anotó. */
+  reserva?: number
   /** kWh que gasta en un día corriente. */
   consumo: number
   /** Cuánto rinde frente al modelo. */
@@ -71,7 +73,7 @@ export const SITIOS: Sitio[] = [
     strings: [[1, 12, 180, 10], [2, 12, 180, 10], [3, 9, 90, 10]], consumo: 96, factor: 0.97, tarifa: 12.2, costo: 1_450_000, meses: 20, estado: 'bien', tecnico: 1 },
   { clave: 'lavega', nombre: 'Colmado La Esquina', cliente: 'Rosa Demo Núñez', tipo: 'hibrido', escena: 'comercio', sector: 'Centro de La Vega', provincia: 'La Vega', latitud: 19.224, longitud: -70.529,
     inversor: 'eq-inv-luxpower-10k', identidad: { perfil: 'luxpower-sna', marca: 'LuxpowerTek', modelo: '10K' }, panel: PANEL,
-    strings: [[1, 8, 180, 12], [2, 7, 190, 12]], bateria: ['eq-bat-hinaess-16k', 1], consumo: 42, factor: 0.94, tarifa: 13.1, costo: 690_000, meses: 14,
+    strings: [[1, 8, 180, 12], [2, 7, 190, 12]], bateria: ['eq-bat-hinaess-16k', 1], reserva: 20, consumo: 42, factor: 0.94, tarifa: 13.1, costo: 690_000, meses: 14,
     contrato: { nombre: 'Plan Cuidado (demo)', venceEnDias: 41 }, estado: 'caliente', tecnico: 2 },
   { clave: 'haina', nombre: 'Nave Industrial Haina', cliente: 'Empaques Ficticios SRL', tipo: 'inyeccion', escena: 'fabrica', sector: 'Haina', provincia: 'San Cristóbal', latitud: 18.417, longitud: -70.033,
     inversor: 'eq-inv-huawei-sun2000-80k-mgl0', identidad: { perfil: 'huawei-sun2000', marca: 'Huawei', modelo: 'SUN2000-80K-MGL0' }, panel: PANEL,
@@ -79,7 +81,7 @@ export const SITIOS: Sitio[] = [
     contrato: { nombre: 'Mantenimiento industrial (demo)', venceEnDias: 210 }, estado: 'falla', tecnico: 1 },
   { clave: 'samana', nombre: 'Finca El Limón', cliente: 'Julio Demo Reyes', tipo: 'aislado', escena: 'finca', sector: 'El Limón', provincia: 'Samaná', latitud: 19.214, longitud: -69.342,
     inversor: 'eq-inv-weco-xts-8k', identidad: { perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS 8K' }, panel: PANEL,
-    strings: [[1, 8, 175, 18], [2, 8, 185, 18]], bateria: ['eq-bat-weco-16k0-lv', 2], consumo: 24, factor: 0.92, tarifa: 11.5, costo: 1_050_000, meses: 17, estado: 'bien', tecnico: 2 },
+    strings: [[1, 8, 175, 18], [2, 8, 185, 18]], bateria: ['eq-bat-weco-16k0-lv', 2], reserva: 15, consumo: 24, factor: 0.92, tarifa: 11.5, costo: 1_050_000, meses: 17, estado: 'bien', tecnico: 2 },
   { clave: 'bavaro', nombre: 'Villa Coral Bávaro', cliente: 'Marie Demo Laurent', tipo: 'hibrido', escena: 'villa', sector: 'Bávaro', provincia: 'La Altagracia', latitud: 18.689, longitud: -68.449,
     inversor: 'eq-inv-deye-sun-12k-sg05lp2-us-sm3', identidad: { perfil: 'deye', marca: 'Deye', modelo: 'SUN-12K-SG05LP2-US-SM3' }, panel: PANEL,
     strings: [[1, 8, 180, 12], [2, 8, 250, 12], [3, 6, 110, 12]], bateria: ['eq-bat-deye-se-f16', 2], consumo: 55, factor: 0.96, tarifa: 12.8, costo: 1_380_000, meses: 9,
@@ -349,6 +351,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
       red: s.estado === 'sin_link' ? null : s.escena === 'fabrica' || s.escena === 'edificio' ? RED_DEMO.industria : RED_DEMO.casa,
       instalado, tarifaKwh: s.tarifa, costoInstalacion: s.costo, direccion: `Calle de Ejemplo ${ids.length + 3}, ${s.sector} (dirección ficticia)`,
       contrato: s.contrato ? { nombre: s.contrato.nombre, vence: sumarDias(hoy, s.contrato.venceEnDias), cubreMantenimiento: true, visitasIncluidas: 2 } : null,
+      reservaPct: s.reserva ?? null,
       averia: s.estado === 'falla' ? { motivo: 'El inversor marca falla de aislamiento', desde: new Date(ahora.getTime() - 26 * HORA).toISOString() } : null,
     })
     await ctx.bd.insert(t.asignaciones).values({ sistemaId: id, tecnicoId: o.tecnicos[s.tecnico - 1]! })
@@ -498,6 +501,13 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
     else if (s.meses === 0) await programada('alta', 'puesta_en_marcha', 1, 9, 'Puesta en marcha')
     if (s.estado === 'falla') await programada('correctiva', 'correctiva', 0, 15, 'Falla de aislamiento en el inversor')
     if (s.estado === 'sin_conexion') await programada('correctiva', 'correctiva', 2, 10, 'El equipo dejó de reportar')
+    // La llevaba él ayer, el día se alargó y la soltó: espera en la oficina, con su porqué.
+    if (s.estado === 'caliente') {
+      const v = await programada('soltada', 'correctiva', 0, 16, 'El inversor se calienta demasiado'), [quien] = await ctx.bd.select({ nombre: t.usuarios.nombre }).from(t.usuarios).where(eq(t.usuarios.id, tecnicoId))
+      await ctx.bd.update(t.visitas).set({
+        dia: null, tecnicoId: null, orden: 0, tuvieron: [tecnicoId], soltada: { id: idDemo('flota:soltar'), quien: quien!.nombre, motivo: 'La visita anterior se alargó y no llego antes de que cierren.', dia: sumarDias(hoy, -1), fecha: a(-1, 15.5).toISOString() },
+      }).where(eq(t.visitas.id, v.id))
+    }
     if (proxima) await programada('proxima', 'preventiva', ...proxima, 'Mantenimiento periódico')
   }
   const cotizar = (clave: string, numero: string, concepto: string, precio: number, estado: Api.Cotizacion['estado'], hallazgoId: string | null = null) => {

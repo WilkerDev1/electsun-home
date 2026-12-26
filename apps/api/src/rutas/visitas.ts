@@ -10,7 +10,7 @@ import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hue
 import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
-import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
+import { instalado, nombreDe, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
@@ -33,9 +33,15 @@ export async function cargarVisita(ctx: Ctx, id: string): Promise<Visita> {
 }
 
 /** Cerrada no se toca. Enviada, solo el administrador mientras la valida. */
-function editable(v: Visita, rol: Api.Rol) {
+export function editable(v: Visita, rol: Api.Rol) {
   if (v.estado === 'cerrada' || v.estado === 'cancelada') throw new ErrorHttp(409, 'bloqueada', 'La visita ya está cerrada y no admite cambios.')
   if (v.estado === 'pendiente_validacion' && rol !== 'administrador') throw new ErrorHttp(409, 'enviada', 'Ya se envió: espera la validación.')
+}
+
+/** Lo suyo lo anota quien va, o la oficina. Una que aún no es de nadie, cualquiera que atienda el sistema. */
+export function exigirQueVaya(v: Visita, u: { id: string; rol: Api.Rol }) {
+  const van = vanA(v)
+  if (u.rol !== 'administrador' && van.length && !van.includes(u.id)) throw new ErrorHttp(403, 'no_es_tu_visita', 'Solo anota en ella quien va a la visita.')
 }
 
 /** Lo primero que se anota la empieza. */
@@ -83,7 +89,7 @@ function equipoDelCampo(plantilla: Api.Plantilla, p: Pick<Perfil, 'equipos' | 's
 }
 
 /** La «mejora o expansión propuesta» del cierre es un hallazgo: sin él no se puede cotizar. */
-const RECOMENDACION = 'recomendacion'
+export const RECOMENDACION = 'recomendacion'
 
 /** Los borradores siguen a las respuestas: si una se corrige, su borrador se va. */
 async function ponerBorradores(tx: Ctx, v: Visita, c: Awaited<ReturnType<typeof contextos>>, respuestas: Record<string, Api.Respuesta>, soloAnadir = false): Promise<void> {
@@ -202,17 +208,22 @@ function describir(c: Api.EntradaCambioEquipo, hay: Equipo[], salen: Map<string,
   const sale = c.accion === 'agregado' ? undefined : hay.find((e) => e.id === c.equipoId)
   if (c.accion !== 'agregado' && !sale) throw mal('Ese equipo no está en el sistema.')
   const entra = c.accion === 'retirado' ? undefined : delCatalogo(c.catalogoId ?? '')
-  if (c.accion !== 'retirado' && !entra) throw mal('El equipo que entra no está en el catálogo.')
-  if (sale && entra && TIPO_EQUIPO[entra.type] !== sale.tipo) throw mal('Se reemplaza por un equipo del mismo tipo.')
+  // Lo que dice la placa de uno que no está en el catálogo.
+  const placa = c.accion === 'retirado' || c.catalogoId ? null : c.modelo ?? null
+  if (c.catalogoId && c.modelo) throw mal('O es uno del catálogo o se escribe su modelo, no las dos cosas.')
+  if (c.accion !== 'retirado' && !entra && !placa) throw mal(c.catalogoId ? 'El equipo que entra no está en el catálogo.' : 'Falta qué equipo entra: uno del catálogo, o su modelo.')
+  if (placa && !sale && !c.tipo) throw mal('Falta decir qué es: panel, inversor, batería u otro.')
+  if (sale && ((entra && TIPO_EQUIPO[entra.type] !== sale.tipo) || (placa && c.tipo && c.tipo !== sale.tipo))) throw mal('Se reemplaza por un equipo del mismo tipo.')
   if (sale) {
     const n = (salen.get(sale.id) ?? 0) + c.cantidad
-    if (n > sale.cantidad) throw mal(`Solo hay ${sale.cantidad} de ${sale.marca} ${sale.modelo}.`)
+    if (n > sale.cantidad) throw mal(`Solo hay ${sale.cantidad} de ${nombreDe(sale)}.`)
     salen.set(sale.id, n)
   }
   const cuantos = c.cantidad > 1 ? `${c.cantidad} × ` : ''
-  const viejo = sale && `${sale.marca} ${sale.modelo}`, nuevo = entra && `${entra.brand} ${entra.modelSeries}`
+  const viejo = sale && nombreDe(sale), nuevo = entra ? `${entra.brand} ${entra.modelSeries}` : placa && nombreDe({ marca: c.marca ?? '', modelo: placa })
+  const { modelo: _m, marca: _c, tipo: _t, ...resto } = c
   return {
-    ...c, equipoId: sale?.id ?? null, catalogoId: entra?.id ?? null,
+    ...resto, equipoId: sale?.id ?? null, catalogoId: entra?.id ?? null, ...(placa && { modelo: placa, marca: c.marca ?? null, tipo: c.tipo ?? (sale!.tipo === 'monitoreo' ? 'otro' : sale!.tipo) }),
     descripcion: c.accion === 'agregado' ? `Agregado: ${cuantos}${nuevo}` : c.accion === 'retirado' ? `Retirado: ${cuantos}${viejo}` : `Reemplazado: ${cuantos}${viejo} → ${nuevo}`,
   }
 }
@@ -225,8 +236,12 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita, instaladoPor: stri
     const [sale] = c.equipoId ? await tx.bd.select().from(equipos).where(and(eq(equipos.id, c.equipoId), eq(equipos.sistemaId, s.id), isNull(equipos.retirado))) : []
     if (c.equipoId && (!sale || sale.cantidad < c.cantidad)) throw new ErrorHttp(409, 'equipo_cambiado', `El equipo cambió después de anotarlo: ${c.descripcion}`)
     let entra: string | undefined
-    if (c.catalogoId) {
-      const fila = filaEquipo(s.id, { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: diaLocal(ahora, s.zonaHoraria), garantias: c.garantias }, sale?.orden ?? ++orden)
+    if (c.catalogoId || c.modelo) {
+      const fila = c.catalogoId ? filaEquipo(s.id, { catalogoId: c.catalogoId, cantidad: c.cantidad, serie: c.serie, instalado: diaLocal(ahora, s.zonaHoraria), garantias: c.garantias }, sale?.orden ?? ++orden)
+        : {
+          id: randomUUID(), sistemaId: s.id, catalogoId: null, tipo: sale?.tipo ?? c.tipo!, marca: c.marca ?? '', modelo: c.modelo!, cantidad: c.cantidad, serie: c.serie,
+          instalado: diaLocal(ahora, s.zonaHoraria), orden: sale?.orden ?? ++orden, garantias: c.garantias ?? [],
+        }
       await tx.bd.insert(equipos).values({ ...fila, notas: c.nota, instaladoPor, reemplazaA: c.accion === 'reemplazado' ? sale?.id : null })
       entra = fila.id
     }
@@ -466,16 +481,12 @@ export const visitasRutas: Manejadores<
     return campoDe(ctx, v, u.rol)
   },
   async guardarCampo({ ctx, u, id, entrada }) {
-    const suya = (v: Visita) => {
-      const van = vanA(v)
-      if (u.rol !== 'administrador' && van.length && !van.includes(u.id)) throw new ErrorHttp(403, 'no_es_tu_visita', 'Solo anota en ella quien va a la visita.')
-    }
     const vista = await cargarVisita(ctx, id)
-    suya(vista)
+    exigirQueVaya(vista, u)
     await asegurarFoto(ctx, vista)
     return ctx.bd.transaction(async (tx) => {
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
-      suya(v!)
+      exigirQueVaya(v!, u)
       let bloqueo: ErrorHttp | null = null
       try { editable(v!, u.rol) } catch (e) { bloqueo = e as ErrorHttp }
       const { respuesta, escritas } = await mezclarCampo({ ...ctx, bd: tx }, id, u.id, entrada, bloqueo)
@@ -505,13 +516,15 @@ export const visitasRutas: Manejadores<
     editable(v, u.rol)
     const tipo = (['antes', 'despues', 'danio', 'otro'] as const).find((t) => t === textos.tipo)
     if (!tipo) throw new ErrorHttp(400, 'tipo_de_foto', 'tipo: antes, despues, danio u otro.')
-    const campo = textos.campo || null
+    let campo = textos.campo || null
     let hallazgoId: string | null = null
     if (campo?.startsWith('hallazgo:')) {
       const de = z.uuid().safeParse(campo.slice(9)).data
       const [h] = de ? await ctx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.id, de))) : []
-      if (!h) throw new ErrorHttp(400, 'campo_desconocido', 'Ese hallazgo no es de esta visita.')
-      hallazgoId = h.id
+      // La foto de uno que se quitó mientras subía se queda en la visita, sin él.
+      if (!h && !v.quitados.includes(de ?? '')) throw new ErrorHttp(400, 'campo_desconocido', 'Ese hallazgo no es de esta visita.')
+      hallazgoId = h?.id ?? null
+      if (!h) campo = null
     } else if (campo && !campos(v.plantilla, (await contextos(ctx, s, v)).amplio).some((h) => h.clave === campo)) {
       throw new ErrorHttp(400, 'campo_desconocido', `La visita no tiene el campo ${campo}.`)
     }
@@ -544,12 +557,14 @@ export const visitasRutas: Manejadores<
     let h = await repetido()
     if (!h) {
       editable(v, u.rol)
+      if (clienteId && v.quitados.includes(clienteId)) throw new ErrorHttp(409, 'quitado', 'Ese hallazgo ya se quitó.')
       if (equipoId && ![...(await perfilVisita(ctx, v)).equipos, ...(await perfilDe(ctx, v.sistemaId)).equipos].some((e) => e.id === equipoId)) {
         throw new ErrorHttp(400, 'equipo_ajeno', 'Ese equipo no es de este sistema.')
       }
       v = await asegurarFoto(ctx, v)
-      ;[h] = await ctx.bd.insert(hallazgos).values({ ...entrada, visitaId: id }).onConflictDoNothing().returning()
-      h ??= (await repetido())!
+      // Su identificador es el que ya le puso el teléfono: así se corrige o se le ponen fotos sin esperar esta respuesta.
+      ;[h] = await ctx.bd.insert(hallazgos).values({ ...entrada, ...(clienteId && { id: clienteId }), visitaId: id }).onConflictDoNothing().returning()
+      h ??= await repetido() ?? (await ctx.bd.insert(hallazgos).values({ ...entrada, visitaId: id }).returning())[0]!
       await guardar(ctx, id, { trabajada: true })
     }
     return hallazgoApi(h, await fotosDe(ctx, id), u.rol)
@@ -588,7 +603,7 @@ export const visitasRutas: Manejadores<
     const salen = new Map<string, number>()
     // Lo que no cambió conserva su identificador.
     const libres = [...v.cambios]
-    const igual = (a: Api.EntradaCambioEquipo) => (b: Api.CambioEquipo) => a.accion === b.accion && a.equipoId === b.equipoId && a.catalogoId === b.catalogoId && a.cantidad === b.cantidad && a.serie === b.serie
+    const igual = (a: Api.EntradaCambioEquipo) => (b: Api.CambioEquipo) => a.accion === b.accion && a.equipoId === b.equipoId && a.catalogoId === b.catalogoId && a.cantidad === b.cantidad && a.serie === b.serie && (a.modelo ?? null) === (b.modelo ?? null) && (a.marca ?? null) === (b.marca ?? null)
     const cambios = entrada.map((c) => {
       const nuevo = describir(c, hay, salen)
       const i = libres.findIndex(igual(nuevo))
@@ -633,6 +648,7 @@ export const visitasRutas: Manejadores<
       // Las visitas enviadas antes de que la recomendación fuera un hallazgo. Lo que el administrador ya revisó no se toca.
       await ponerBorradores(enTx, x, c, x.respuestas, true)
       await darPorResueltos(enTx, id, resueltos)
+      await tx.update(hallazgos).set({ estado: 'resuelto' }).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.queda, 'aqui'), eq(hallazgos.estado, 'abierto')))
       // Lo que no se resolvió deja de estar en marcha: vuelve a esperar.
       await enlazarSolicitudes(enTx, id, [])
       const sustituidos = new Set<string>()

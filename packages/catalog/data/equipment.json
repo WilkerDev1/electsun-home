@@ -784,7 +784,11 @@
     "maxEfficiencyPct": 97.6,
     "maxChargeCurrentA": 135,
     "inverterType": "hibrido",
-    "family": "SUN-SG03LP1-EU"
+    "family": "SUN-SG03LP1-EU",
+    "voc": 500,
+    "datasheetUrl": "https://www.deyeinverter.com/deyeinverter/2023/02/27/rand/3800/%E3%80%90B%E3%80%9130240102200951_%E5%8D%95%E9%A1%B5%20SUN-(3.6-6)K-SG03LP1.pdf",
+    "maxPvCurrentPerMpptA": 13,
+    "maxPvShortCircuitCurrentPerMpptA": 17
   },
   {
     "id": "eq-inv-deye-sun-7k-sg05lp1-eu-sm2",
@@ -853,7 +857,11 @@
     "maxEfficiencyPct": 97.6,
     "maxChargeCurrentA": 190,
     "inverterType": "hibrido",
-    "family": "SUN-SG05LP1-EU"
+    "family": "SUN-SG05LP1-EU",
+    "voc": 500,
+    "datasheetUrl": "https://www.deyeinverter.com/deyeinverter/2026/09/14/BDatasheetSUN-7-10K-SG05LP1-EU-SM220260911en.pdf",
+    "maxPvCurrentPerMpptA": 26,
+    "maxPvShortCircuitCurrentPerMpptA": 34
   },
   {
     "id": "eq-inv-deye-sun-10k-sg05lp2-us-sm3",
@@ -897,7 +905,11 @@
     "maxEfficiencyPct": 97.6,
     "maxChargeCurrentA": 220,
     "inverterType": "hibrido",
-    "family": "SUN-SG05LP2-US"
+    "family": "SUN-SG05LP2-US",
+    "voc": 500,
+    "datasheetUrl": "https://www.deyeinverter.com/deyeinverter/2026/04/17/BDatasheetSUN-5-12K-SG05LP2-US-SM220260415en.pdf",
+    "maxPvCurrentPerMpptA": 32,
+    "maxPvShortCircuitCurrentPerMpptA": 60
   },
   {
     "id": "eq-inv-fronius-primo-3-0-1",
@@ -1041,7 +1053,11 @@
     "maxPvPowerKW": 12.3,
     "maxEfficiencyPct": 98.1,
     "inverterType": "inyeccion",
-    "family": "Primo"
+    "family": "Primo",
+    "voc": 1000,
+    "datasheetUrl": "https://hkraft.no/wp-content/uploads/2019/02/fronius-primo-datasheet.pdf",
+    "maxPvCurrentPerMpptA": 18,
+    "maxPvShortCircuitCurrentPerMpptA": 27
   },
   {
     "id": "eq-inv-huawei-sun2000-2ktl-l1",
@@ -1149,7 +1165,11 @@
     "maxPvPowerKW": 7.5,
     "maxEfficiencyPct": 98.4,
     "inverterType": "inyeccion",
-    "family": "SUN2000 KTL-L1"
+    "family": "SUN2000 KTL-L1",
+    "voc": 600,
+    "datasheetUrl": "https://solar.huawei.com/-/media/Solar/attachment/pdf/la/datasheet/FusionSolar_Residential_Commercial_Datasheet.pdf",
+    "maxPvCurrentPerMpptA": 12.5,
+    "maxPvShortCircuitCurrentPerMpptA": 18
   },
   {
     "id": "eq-inv-huawei-sun2000-6ktl-l1",
@@ -1185,7 +1205,11 @@
     "maxPvPowerKW": 30,
     "maxEfficiencyPct": 97.6,
     "inverterType": "inyeccion",
-    "family": "SUN2000 KTL-M3"
+    "family": "SUN2000 KTL-M3",
+    "voc": 800,
+    "datasheetUrl": "https://solar.huawei.com/-/media/Solar/attachment/pdf/la/datasheet/FusionSolar_Residential_Commercial_Datasheet.pdf",
+    "maxPvCurrentPerMpptA": 26,
+    "maxPvShortCircuitCurrentPerMpptA": 40
   },
   {
     "id": "eq-inv-huawei-sun2000-80k-mgl0",
@@ -1323,7 +1347,9 @@
     "maxParallel": 16,
     "warrantyYears": 2,
     "datasheetUrl": "https://luxpowertek.com/wp-content/uploads/2024/07/SNA-US-6K.pdf",
-    "family": "SNA-US"
+    "family": "SNA-US",
+    "voc": 500,
+    "maxPvShortCircuitCurrentPerMpptA": 25
   },
   {
     "id": "eq-inv-luxpower-8k",
@@ -1341,7 +1367,11 @@
     "maxPvPowerKW": 12,
     "maxEfficiencyPct": 97.5,
     "inverterType": "hibrido",
-    "family": "LXP-LB-US"
+    "family": "LXP-LB-US",
+    "voc": 600,
+    "datasheetUrl": "https://luxpowertek.com/wp-content/uploads/2024/07/LXP-LB-US-8-10K.pdf",
+    "maxPvCurrentPerMpptA": 25,
+    "maxPvShortCircuitCurrentPerMpptA": 31
   },
   {
     "id": "eq-inv-luxpower-10k",
@@ -1359,7 +1389,11 @@
     "maxPvPowerKW": 16,
     "maxEfficiencyPct": 97.5,
     "inverterType": "hibrido",
-    "family": "LXP-LB-US"
+    "family": "LXP-LB-US",
+    "voc": 600,
+    "datasheetUrl": "https://luxpowertek.com/wp-content/uploads/2024/07/LXP-LB-US-8-10K.pdf",
+    "maxPvCurrentPerMpptA": 25,
+    "maxPvShortCircuitCurrentPerMpptA": 31
   },
   {
     "id": "eq-inv-luxpowertek-lxp-lb-us-12k",
@@ -1377,7 +1411,19 @@
     "maxPvPowerKW": 18,
     "maxEfficiencyPct": 97.5,
     "inverterType": "hibrido",
-    "family": "LXP-LB-US"
+    "family": "LXP-LB-US",
+    "voc": 600,
+    "maxPvCurrentsA": [
+      25,
+      15,
+      15
+    ],
+    "maxPvShortCircuitCurrentsA": [
+      31,
+      19,
+      19
+    ],
+    "datasheetUrl": "https://luxpowertek.com/wp-content/uploads/2025/09/LXP-LB-US-12K-Datasheet.pdf"
   },
   {
     "id": "eq-inv-luxpowertek-gen-lb-us-16k",
@@ -1508,7 +1554,11 @@
     "maxPvPowerKW": 7.5,
     "maxEfficiencyPct": 97.7,
     "inverterType": "inyeccion",
-    "family": "S6-GR1P"
+    "family": "S6-GR1P",
+    "voc": 600,
+    "datasheetUrl": "https://krannich-solar.com/fileadmin/user_upload/MX/Ficha_de_datos_S6-GR1P_2_5-6_K.pdf",
+    "maxPvCurrentPerMpptA": 14,
+    "maxPvShortCircuitCurrentPerMpptA": 22
   },
   {
     "id": "eq-inv-solis-s6-gr1p6k",
@@ -1526,7 +1576,11 @@
     "maxPvPowerKW": 9,
     "maxEfficiencyPct": 97.7,
     "inverterType": "inyeccion",
-    "family": "S6-GR1P"
+    "family": "S6-GR1P",
+    "voc": 600,
+    "datasheetUrl": "https://krannich-solar.com/fileadmin/user_upload/MX/Ficha_de_datos_S6-GR1P_2_5-6_K.pdf",
+    "maxPvCurrentPerMpptA": 14,
+    "maxPvShortCircuitCurrentPerMpptA": 22
   },
   {
     "id": "eq-inv-weco-xts-12k",

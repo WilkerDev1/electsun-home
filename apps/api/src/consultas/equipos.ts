@@ -10,6 +10,12 @@ import { diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts
 
 export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
 
+/** De uno que no está en el catálogo se puede saber el modelo y no la marca. */
+export const nombreDe = (e: { marca: string; modelo: string }) => `${e.marca} ${e.modelo}`.trim()
+
+/** Lo que la batería se guarda en un apagón: lo anotado en la ficha o, si nadie lo dijo, lo de siempre, y se dice que es supuesto. */
+export const reservaDe = (ctx: Ctx, s: { reservaPct: number | null }) => ({ pct: s.reservaPct ?? ctx.config.socMinimo, supuesta: s.reservaPct === null })
+
 /** Lo que hay instalado hoy, tal como está en la base. */
 export async function instalado(ctx: Ctx, sistemaId: string): Promise<SistemaGuardado> {
   return {
@@ -28,8 +34,9 @@ export function armarPerfil(filas: SistemaGuardado) {
     return { ...s, wp: (panel?.ficha?.powerW ?? 0) * s.enSerie, imp: panel?.ficha?.imp ?? null, vmp: panel?.ficha?.vmp ?? null, catalogoId: panel?.catalogoId ?? null }
   })
   const suma = (tipo: Equipo['tipo'], f: (c: EquipoCatalogo) => number | undefined) => {
-    const v = todos.filter((e) => e.tipo === tipo && e.ficha && f(e.ficha) !== undefined)
-    return v.length ? Math.round(v.reduce((s, e) => s + f(e.ficha!)! * e.cantidad, 0) * 100) / 100 : null
+    const v = todos.filter((e) => e.tipo === tipo)
+    // Si de uno no se sabe, la suma de los demás no es la del sistema.
+    return v.length && v.every((e) => e.ficha && f(e.ficha) !== undefined) ? Math.round(v.reduce((s, e) => s + f(e.ficha!)! * e.cantidad, 0) * 100) / 100 : null
   }
   const wp = suma('panel', (c) => c.powerW)
   return {
@@ -94,7 +101,7 @@ export async function revisarVencimientos(ctx: Ctx, sistemaId?: string): Promise
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
     const lista = await ctx.bd.select().from(equipos).where(eq(equipos.sistemaId, s.id))
     const cosas = lista.flatMap((e) => e.garantias.map((g, i) => ({
-      codigo: `garantia.${e.id}.${i}`, vence: g.vence, asunto: 'garantia' as Api.Asunto, titulo: `Garantía por vencer: ${e.marca} ${e.modelo}`,
+      codigo: `garantia.${e.id}.${i}`, vence: g.vence, asunto: 'garantia' as Api.Asunto, titulo: `Garantía por vencer: ${nombreDe(e)}`,
       detalle: `${g.concepto} vence el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}.`,
       // La de un equipo retirado ya no importa: se cierra.
       vigente: !e.retirado,

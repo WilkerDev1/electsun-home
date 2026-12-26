@@ -404,3 +404,20 @@ describe('migración 0016', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0017', () => {
+  it('lo que ya había queda igual: sin reserva, sin soltar y sin decir si se arregló', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(16))
+    const hacer = (q: string) => x.bd.execute(sql.raw(q))
+    await hacer(`insert into clientes (id, nombre) values ('${id(1)}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${id(2)}', '${id(1)}', 'Casa', 'hibrido', 'Naco', 18.47, -69.93)`)
+    await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash) values ('${id(3)}', 'Técnico Ficticio', 'ficticio@ejemplo.test', 'tecnico', 'x')`)
+    await hacer(`insert into visitas (id, sistema_id, tipo, estado, tecnico_id, dia, plantilla) values ('${id(4)}', '${id(2)}', 'preventiva', 'en_curso', '${id(3)}', '2026-12-26', '{}')`)
+    await hacer(`insert into hallazgos (id, visita_id, tipo, severidad, titulo, descripcion) values ('${id(5)}', '${id(4)}', 'averia', 'media', 't', 'd')`)
+    await hacer(`insert into ausencias (id, tecnico_id, desde, hasta) values ('${id(6)}', '${id(3)}', '2026-12-28', '2026-12-28')`)
+    await x.migrar(todas)
+    expect((await hacer('select s.reserva_pct, v.soltada, v.quitados, h.queda, a.nota from sistemas s, visitas v, hallazgos h, ausencias a')).rows).toEqual([{ reserva_pct: null, soltada: null, quitados: [], queda: null, nota: null }])
+    await x.cerrar()
+  })
+})

@@ -100,6 +100,8 @@ export const sistemas = pgTable('sistemas', {
   circuito: jsonb().$type<Api.TramoAnotado[]>(),
   /** La luz de la calle que le llega, anotada por alguien en la casa. Parte de «cómo está conectada» (docs/instalacion.md). */
   red: jsonb().$type<Api.Acometida>(),
+  /** Hasta qué carga baja la batería en un apagón, anotada por alguien. No se lee del inversor. */
+  reservaPct: doublePrecision(),
 }, (t) => [index().on(t.clienteId)])
 
 export interface IdentidadInversor { perfil: string | null; marca: string | null; modelo: string | null; serie: string | null }
@@ -358,6 +360,10 @@ export const visitas = pgTable('visitas', {
   deja: jsonb().$type<string[]>(),
   /** Quién la tuvo antes: lo que marcó sin señal se sigue aceptando. */
   tuvieron: jsonb().$type<string[]>().notNull().default([]),
+  /** La última vez que quien la llevaba la soltó. `id` lo pone el teléfono: repetirlo no la suelta otra vez. */
+  soltada: jsonb().$type<{ id: string; quien: string; motivo: string; dia: string; fecha: string }>(),
+  /** Los hallazgos que se quitaron: ni vuelven por un envío repetido ni quitarlos dos veces es un error. */
+  quitados: jsonb().$type<string[]>().notNull().default([]),
 }, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId)])
 
 /** Lo que se anota en la visita fuera de la hoja, un dato por fila (`notas.tablero`, `corte.abierto.b1`, `firma`). Aparte porque pesa: las listas no lo leen. */
@@ -391,6 +397,8 @@ export const ausencias = pgTable('ausencias', {
   tecnicoId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
   desde: date().notNull(),
   hasta: date().notNull(),
+  /** Por qué, si lo dijo. */
+  nota: text(),
 }, (t) => [index().on(t.tecnicoId)])
 
 /** Por qué motivos ya no hace falta ir. No cierra nada de donde nacieron. */
@@ -430,6 +438,8 @@ export const hallazgos = pgTable('hallazgos', {
   clienteId: uuid(),
   equipoId: uuid().references(() => equipos.id, { onDelete: 'set null' }),
   motivoDescarte: text(),
+  /** Si quedó arreglado en la visita. Al cerrarla, lo que quedó `aqui` se da por resuelto. */
+  queda: text().$type<NonNullable<Api.Hallazgo['queda']>>(),
 }, (t) => [index().on(t.visitaId), uniqueIndex('hallazgos_reintento').on(t.visitaId, t.clienteId)])
 
 const importes = () => ({

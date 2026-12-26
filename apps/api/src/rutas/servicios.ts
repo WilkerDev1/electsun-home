@@ -1,10 +1,10 @@
 import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
-import { alertas, cotizaciones, descartes, equipos, facturas, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
+import { alertas, cotizaciones, descartes, equipos, facturas, fotos, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { aLas, diaLocal, fechaCorta, sumarDias } from '../dominio/tiempo.ts'
 import { conHora } from '../consultas/agenda.ts'
-import { estadoGarantia, perfilDe, type Perfil } from '../consultas/equipos.ts'
+import { estadoGarantia, nombreDe, perfilDe, type Perfil } from '../consultas/equipos.ts'
 import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
@@ -13,6 +13,7 @@ import { anotarEntregas, apuntar, deshacer, seguimientoDe } from '../consultas/d
 import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
+import { editable, exigirQueVaya, RECOMENDACION } from './visitas.ts'
 import type { Manejadores } from './tipos.ts'
 
 const SERVICIOS: Record<Api.Solicitud['tipo'], string> = {
@@ -63,7 +64,7 @@ export async function cobertura(ctx: Ctx, s: Sistema, h: typeof hallazgos.$infer
   }
   if (equipo) {
     const g = equipo.garantias.find(vigente)
-    if (g) return { cubierto: 'garantia', explicacion: `${g.concepto} de ${equipo.marca} ${equipo.modelo}, vigente hasta el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}. Decide el fabricante.` }
+    if (g) return { cubierto: 'garantia', explicacion: `${g.concepto} de ${nombreDe(equipo)}, vigente hasta el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}. Decide el fabricante.` }
     return soloGarantia ? sinGarantia : porContrato
   }
   if (soloGarantia) return sinGarantia
@@ -103,6 +104,16 @@ export async function facturar(tx: Ctx, x: FilaDeCotizacion & { sistemaId: strin
   })
 }
 
+/** Lo que dice se corrige mientras la visita está abierta para esa cuenta, y nunca lo que ya se cotizó. */
+async function exigirCorregible(tx: Ctx, u: { id: string; rol: Api.Rol }, h: typeof hallazgos.$inferSelect, visitaId: string, cotizado: string): Promise<void> {
+  const [c] = await tx.bd.select({ id: cotizaciones.id }).from(cotizaciones).where(eq(cotizaciones.hallazgoId, h.id)).limit(1)
+  if (c) throw new ErrorHttp(409, 'cotizado', cotizado)
+  // La fila queda tomada: no se corrige a la vez que se envía.
+  const [v] = await tx.bd.select().from(visitas).where(eq(visitas.id, visitaId)).for('update')
+  exigirQueVaya(v!, u)
+  editable(v!, u.rol)
+}
+
 async function hallazgoDe(ctx: Ctx, id: string) {
   const [f] = await ctx.bd.select().from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(eq(hallazgos.id, id))
   if (!f) throw noExiste()
@@ -118,7 +129,7 @@ async function visitaDe(ctx: Ctx, c: typeof cotizaciones.$inferSelect): Promise<
 }
 
 export const serviciosRutas: Manejadores<
-  'cotizaciones' | 'facturas' | 'pagarFactura' | 'deshacerPago' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
+  'cotizaciones' | 'facturas' | 'pagarFactura' | 'deshacerPago' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'quitarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
   'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'deshacerAtender' | 'soporte'
 > = {
   async soporte({ ctx }) {
@@ -170,8 +181,8 @@ export const serviciosRutas: Manejadores<
   },
   async editarHallazgo({ ctx, u, s, id, entrada }) {
     const { hallazgos: h, visitas: v } = await hallazgoDe(ctx, id)
-    const { equipoId, descartar } = entrada
-    if (equipoId === undefined && !descartar) throw new ErrorHttp(400, 'datos_invalidos', 'No hay nada que cambiar.')
+    const { equipoId, descartar, ...dice } = entrada, corrige = Object.values(dice).some((x) => x !== undefined)
+    if (equipoId === undefined && !descartar && !corrige) throw new ErrorHttp(400, 'datos_invalidos', 'No hay nada que cambiar.')
     if (equipoId) {
       const [e] = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.id, equipoId), eq(equipos.sistemaId, s.id)))
       if (!e) throw new ErrorHttp(400, 'equipo_ajeno', 'Ese equipo no es de este sistema.')
@@ -182,9 +193,17 @@ export const serviciosRutas: Manejadores<
         eq(cotizaciones.hallazgoId, id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, diaLocal(ctx.ahora(), s.zonaHoraria))))
       if (h.estado === 'en_cotizacion' && vigente) throw new ErrorHttp(409, 'cotizado', 'Tiene una cotización en curso.')
     }
-    const [nuevo] = await ctx.bd.update(hallazgos)
-      .set({ equipoId, ...(descartar ? { estado: 'descartado' as const, motivoDescarte: descartar.motivo } : {}) })
-      .where(and(eq(hallazgos.id, id), eq(hallazgos.estado, h.estado))).returning()
+    const nuevo = await ctx.bd.transaction(async (tx) => {
+      if (corrige) {
+        await exigirCorregible({ ...ctx, bd: tx }, u, h, v.id, 'Ya se cotizó con lo que decía: no se cambia.')
+        if (h.campo === RECOMENDACION && (dice.titulo !== undefined || dice.descripcion !== undefined)) throw new ErrorHttp(409, 'sale_de_pregunta', 'Este texto es el de la mejora propuesta: se cambia en su pregunta.')
+      }
+      const [x] = await tx.update(hallazgos)
+        .set({ equipoId, ...dice, ...(descartar ? { estado: 'descartado' as const, motivoDescarte: descartar.motivo } : {}) })
+        .where(and(eq(hallazgos.id, id), eq(hallazgos.estado, h.estado))).returning()
+      if (x && corrige) await tx.update(visitas).set({ trabajada: true }).where(eq(visitas.id, v.id))
+      return x
+    })
     if (!nuevo) throw new ErrorHttp(409, 'cambiado', 'El hallazgo cambió mientras tanto.')
     // Un hallazgo grave abierto limita la salud.
     if (descartar && v.estado === 'cerrada') {
@@ -192,6 +211,24 @@ export const serviciosRutas: Manejadores<
       await calcularSalud(ctx, como!)
     }
     return hallazgoApi(nuevo, await fotosDe(ctx, v.id), u.rol)
+  },
+  async quitarHallazgo({ ctx, u, id }) {
+    await ctx.bd.transaction(async (tx) => {
+      const enTx = { ...ctx, bd: tx }
+      const [h] = await tx.select().from(hallazgos).where(eq(hallazgos.id, id))
+      // Repetido: ya no estaba. El acceso ya se comprobó con la visita que lo tuvo.
+      if (!h) return
+      await exigirCorregible(enTx, u, h, h.visitaId, 'Ya se cotizó: la cotización habla de él y no se borra. Se puede descartar con motivo.')
+      if (h.campo) throw new ErrorHttp(409, 'sale_de_pregunta', 'Sale de una respuesta: corrígela y se quita solo, o descártalo con motivo.')
+      const [va] = await tx.select({ id: visitas.id }).from(visitas).where(or(eq(visitas.hallazgoId, id), sql`${visitas.motivos} ? ${`hallazgo:${id}`}`)).limit(1)
+      if (va) throw new ErrorHttp(409, 'con_visita', 'Ya hay una visita para arreglarlo: no se borra. Se puede descartar con motivo.')
+      // Las fotos se hicieron en la visita: se quedan en ella, sin él.
+      await tx.update(fotos).set({ hallazgoId: null, campo: null }).where(eq(fotos.hallazgoId, id))
+      await tx.delete(hallazgos).where(eq(hallazgos.id, id))
+      const quitados = [...new Set([id, ...(h.clienteId ? [h.clienteId] : [])])]
+      await tx.update(visitas).set({ quitados: sql`${visitas.quitados} || ${JSON.stringify(quitados)}::jsonb` }).where(eq(visitas.id, h.visitaId))
+    })
+    return null
   },
   async coberturaHallazgo({ ctx, s, id }) {
     return cobertura(ctx, s, (await hallazgoDe(ctx, id)).hallazgos)
@@ -260,7 +297,7 @@ export const serviciosRutas: Manejadores<
       solicitud: solicitudApi(x!, u.rol),
       whatsapp: enlaceWhatsapp(ctx.config.whatsapp, {
         servicio: alerta?.asunto === 'contrato' ? 'Consulta de contrato' : SERVICIOS[entrada.tipo], sistema: `${s.nombre} (${s.sector})`,
-        equipo: equipo ? `${equipo.marca} ${equipo.modelo}` : null,
+        equipo: equipo ? nombreDe(equipo) : null,
         // Va dirigido a Electsun: la voz que no tutea.
         ahora: ahora.s.fraseCampo,
         alerta: alerta && !alerta.hasta ? `${alertaApi(alerta, 'tecnico', ahora).titulo} (${desde})` : null,

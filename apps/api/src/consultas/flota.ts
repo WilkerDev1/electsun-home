@@ -20,7 +20,7 @@ import { diasParados } from './averias.ts'
 import { anotarEntregas } from './deshacer.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
-import { armarPerfil, type Perfil } from './equipos.ts'
+import { armarPerfil, nombreDe as nombreEquipo, type Perfil } from './equipos.ts'
 import { contarLlegadas, diasLlenos } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
 import { proximosMantenimientos } from './motivos.ts'
@@ -292,7 +292,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     for (const g of e.garantias) {
       const s = porId.get(e.sistemaId)!
       const dias = diasHasta(g.vence, hoyDe(s))
-      if (dias >= -30 && dias <= DIAS_GARANTIA) garantias.push({ sistemaId: s.id, sistema: s.nombre, equipoId: e.id, equipo: `${e.marca} ${e.modelo}`, concepto: g.concepto, vence: g.vence, dias })
+      if (dias >= -30 && dias <= DIAS_GARANTIA) garantias.push({ sistemaId: s.id, sistema: s.nombre, equipoId: e.id, equipo: nombreEquipo(e), concepto: g.concepto, vence: g.vence, dias })
     }
   }
   const mantenimientos: Api.Flota['vencimientos']['mantenimientos'] = []

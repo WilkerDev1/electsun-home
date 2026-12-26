@@ -23,7 +23,15 @@ export interface EquipoCatalogo {
   imp?: number
   isc?: number
   vmp?: number
+  /** Tensión en vacío de un panel; en un inversor, la máxima que admite en una entrada de paneles. */
   voc?: number
+  /** Lo que admite cada entrada de paneles de un inversor. Si no son iguales, `maxPvCurrentsA`, en su orden. */
+  maxPvCurrentPerMpptA?: number
+  maxPvShortCircuitCurrentPerMpptA?: number
+  maxPvCurrentsA?: number[]
+  maxPvShortCircuitCurrentsA?: number[]
+  /** De dónde salen las cifras. */
+  datasheetUrl?: string
   dodPct?: number
   cycles?: number
   maxChargeCurrentA?: number

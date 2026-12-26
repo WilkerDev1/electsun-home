@@ -8,6 +8,7 @@ import type { Ctx } from '../contexto.ts'
 import { CUBO_MS, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { reservaDe } from './equipos.ts'
 
 const HORA = 3_600_000
 type Lugar = { latitud: number; longitud: number }
@@ -332,7 +333,7 @@ async function situacionesDe(ctx: Ctx, sistemaId: string, avisos: Aviso[]) {
       lectura: { ts: c.ts, antigua: false, valores: Object.fromEntries(Object.entries(medidas).filter((x): x is [string, number] => x[1] !== null)) },
       alertas: avisos.filter((a) => episodiosDe(a).some((e) => e.desde.getTime() < c.ts.getTime() + CUBO_MS && (!e.hasta || e.hasta > c.ts))),
       averiado: !!s.averia && Date.parse(s.averia.desde) <= c.ts.getTime(),
-      socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo,
+      socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo, reserva: reservaDe(ctx, s),
     })
     return { frase: r.frase, fraseCampo: r.fraseCampo, tono: r.tono, calle: r.calle, casa: r.casa, bateria: r.bateria }
   }

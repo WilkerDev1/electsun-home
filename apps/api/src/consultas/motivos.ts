@@ -100,13 +100,14 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
 
   const anotados = en('hallazgo')
   const averias = await ctx.bd.select({ h: hallazgos, sistemaId: visitas.sistemaId, enviada: visitas.enviada, cerrada: visitas.cerrada }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(or(
-    and(eq(hallazgos.estado, 'abierto'), inArray(hallazgos.tipo, [...ROTO]), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']),
+    // Lo que quedó arreglado allí no pide volver.
+    and(eq(hallazgos.estado, 'abierto'), sql`${hallazgos.queda} is distinct from 'aqui'`, inArray(hallazgos.tipo, [...ROTO]), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']),
       sql`not exists (select 1 from ${cotizaciones} where ${cotizaciones.hallazgoId} = ${hallazgos.id})`),
     anotados ? inArray(hallazgos.id, anotados) : undefined,
   ))
   for (const { h, sistemaId, enviada, cerrada } of averias) {
     if (conCotizacion.has(h.id)) continue
-    pon(`hallazgo:${h.id}`, sistemaId, 'averia', h.titulo, enviada ?? cerrada ?? ahora, { grave: h.severidad === 'alta', techo: EN_EL_TECHO.includes(h.tipo), resuelto: h.estado === 'resuelto' || h.estado === 'descartado' })
+    pon(`hallazgo:${h.id}`, sistemaId, 'averia', h.titulo, enviada ?? cerrada ?? ahora, { grave: h.severidad === 'alta', techo: EN_EL_TECHO.includes(h.tipo), resuelto: h.estado === 'resuelto' || h.estado === 'descartado' || h.queda === 'aqui' })
   }
 
   const enCalendario = { minutos: DURACION_MIN.preventiva, techo: true }

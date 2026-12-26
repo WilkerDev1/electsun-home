@@ -106,6 +106,8 @@ describe('el técnico no recibe importes', () => {
     await pide('guardarCambios', v.id, { cuerpo: [{ accion: 'agregado', equipoId: null, catalogoId: 'eq-bat-hinaess-16k' }] })
     const conCambio = await pide<Api.Visita>('agregarCambio', v.id, { cuerpo: { accion: 'agregado', equipoId: null, catalogoId: 'eq-bat-hinaess-16k' } })
     await pide('quitarCambio', conCambio.cambios.at(-1)!.id!)
+    const error = await e.ok<Api.Hallazgo>('POST', `/visitas/${v.id}/hallazgos`, { token: tecnico, cuerpo: { tipo: 'otro', severidad: 'baja', titulo: 'Por error', descripcion: '' } })
+    await pide('quitarHallazgo', error.id)
     await pide('editarHallazgo', h.id, { cuerpo: { descartar: { motivo: 'Ya no están' } } })
     const otraVisita = await pide<Api.VisitaResumen>('crearVisita', casa, { cuerpo: { tipo: 'correctiva', programada: '2026-12-28T13:00:00Z', motivo: 'Prueba' } })
     await pide('moverVisita', otraVisita.id, { cuerpo: { programada: '2026-12-29T13:00:00Z' } })
@@ -152,6 +154,7 @@ describe('el técnico no recibe importes', () => {
     await pide('marcar', '', { cuerpo: { id: hecho, visita: suya.id, que: 'salgo', cuando: e.ctx.ahora().toISOString() } })
     expect((await pide<Api.MiAgenda>('miAgenda')).visitas.map((x) => x.id)).toContain(suya.id)
     await pide('desmarcar', hecho)
+    await pide('soltarVisita', suya.id, { cuerpo: { id: randomUUID(), dia: '2026-12-27', motivo: 'Prueba' } })
     await pide('noPuedo', '', { cuerpo: { id: randomUUID(), desde: '2026-12-27', hasta: '2026-12-27' } })
     // La ficha entera, con las cotizaciones que trae, el historial, las fotos y los strings.
     await pide('editarCircuito', casa, { cuerpo: { tramos: [{ tramo: 'calle', calibre: '6 AWG' }] } })

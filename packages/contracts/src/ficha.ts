@@ -108,7 +108,9 @@ export const Caso = z.strictObject({
 /** Lo del fabricante, por unidad y en números. Nulo lo que el catálogo no diga. */
 export const Tecnica = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('panel'), potenciaW: numero, vocV: numero, iscA: numero, vmpV: numero, impA: numero }),
-  z.strictObject({ tipo: z.literal('inversor'), potenciaKw: numero, mpptMinV: numero, mpptMaxV: numero, entradas: numero, tensionMaxV: numero, corrientePorEntradaA: numero }),
+  z.strictObject({ tipo: z.literal('inversor'), potenciaKw: numero, mpptMinV: numero, mpptMaxV: numero, entradas: numero, tensionMaxV: numero, corrientePorEntradaA: numero,
+    /** La de cada entrada, en su orden. Si no son iguales, `corrientePorEntradaA` es nula: no hay una que valga para todas. */
+    corrientesPorEntradaA: z.array(z.number()).nullable().optional() }),
   /** `corrienteMaxA`: la de descarga; si el catálogo solo trae una, esa. */
   z.strictObject({ tipo: z.literal('bateria'), capacidadKwh: numero, tensionV: numero, corrienteMaxA: numero }),
 ])

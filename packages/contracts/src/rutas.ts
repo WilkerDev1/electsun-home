@@ -94,7 +94,8 @@ export const RUTAS = {
   anularFactura: { metodo: 'POST', ruta: '/facturas/:id/anular', resumen: 'Quitar un cobro pendiente, diciendo por qué', roles: admin, params: ID, entrada: a.EntradaCancelar, salida: a.Factura },
   anotarComprobante: { metodo: 'PUT', ruta: '/facturas/:id/comprobante', resumen: 'Anotar el número de comprobante fiscal. La app no lo emite', roles: admin, params: ID, entrada: a.EntradaComprobante, salida: a.Factura },
   pagarFactura: { metodo: 'POST', ruta: '/facturas/:id/pago', resumen: 'Marcar una factura como pagada', roles: admin, params: ID, entrada: a.EntradaPago, salida: a.Factura },
-  editarHallazgo: { metodo: 'PUT', ruta: '/hallazgos/:id', resumen: 'Decir de qué equipo es, o descartarlo con motivo', roles: campo, params: ID, entrada: a.EditarHallazgo, salida: a.Hallazgo },
+  editarHallazgo: { metodo: 'PUT', ruta: '/hallazgos/:id', resumen: 'Corregirlo antes de enviar la visita, decir de qué equipo es, o descartarlo con motivo', roles: campo, params: ID, entrada: a.EditarHallazgo, salida: a.Hallazgo },
+  quitarHallazgo: { metodo: 'DELETE', ruta: '/hallazgos/:id', resumen: 'Quitar uno anotado por error, antes de enviar la visita. Repetirlo no falla', roles: campo, params: ID, salida: nada },
   coberturaHallazgo: { metodo: 'GET', ruta: '/hallazgos/:id/cobertura', resumen: 'Si contrato o garantía cubren el hallazgo', roles: campo, params: ID, salida: a.Cobertura },
   cotizarHallazgo: { metodo: 'POST', ruta: '/hallazgos/:id/cotizacion', resumen: 'Cotizar un hallazgo', roles: admin, params: ID, entrada: a.EntradaCotizacion, salida: a.Cotizacion },
   responderCotizacion: { metodo: 'POST', ruta: '/cotizaciones/:id/respuesta', resumen: 'Aceptar o rechazar', roles: ['cliente'], params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: a.Cotizacion },
@@ -168,6 +169,7 @@ export const RUTAS = {
   miAgenda: { metodo: 'GET', ruta: '/agenda/mia', resumen: 'Mi día y los siguientes, con lo que hace falta para rehacerlos sin señal', roles: ['tecnico'], salida: g.MiAgenda },
   marcar: { metodo: 'POST', ruta: '/agenda/hechos', resumen: 'Salgo, llegué, no había nadie o terminé. Repetido o atrasado, se acepta igual', roles: campo, entrada: g.EntradaHecho, salida: nada },
   desmarcar: { metodo: 'DELETE', ruta: '/agenda/hechos/:hecho', resumen: 'Quitar un toque equivocado', roles: campo, salida: nada },
+  soltarVisita: { metodo: 'POST', ruta: '/visitas/:id/soltar', resumen: 'No llego a esta: vuelve a estar por agendar, con su motivo. Solo quien la lleva, y sin haber empezado', roles: ['tecnico'], params: ID, entrada: g.EntradaSoltar, salida: nada },
   noPuedo: { metodo: 'POST', ruta: '/agenda/no-puedo', resumen: 'Hoy no puedo seguir, o no podré esos días: lo mío vuelve a estar por agendar', roles: ['tecnico'], entrada: g.EntradaNoPuedo, salida: nada },
   proximaVisita: { metodo: 'GET', ruta: '/sistemas/:id/visita', resumen: 'Mi próxima visita: día, quién va y, cuando sale hacia acá, a qué hora llega', roles: ['cliente'], params: ID, salida: g.ProximaDelCliente },
   confirmarVisita: { metodo: 'POST', ruta: '/visitas/:id/confirmar', resumen: 'Me viene bien ese día. 409 si ya no es el que veía', roles: ['cliente'], params: ID, entrada: g.DiaDicho, salida: g.ProximaDelCliente },
@@ -193,7 +195,7 @@ export const POR_ADOPTAR = [
   'crearCliente', 'fichaCliente', 'editarCliente', 'invitarCliente', 'cotizarCliente', 'anotarRespuesta', 'asignarCotizacion', 'listaCotizacionesTodas',
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
-  'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
+  'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

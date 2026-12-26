@@ -311,6 +311,62 @@ describe('el técnico', () => {
     expect(x.jornadas.filter((j) => j.tecnico === rafael).flatMap((j) => j.paradas.map((p) => [p.visita, p.estado]))).toEqual([[a, 'en_curso'], [c, 'puesta']])
   })
 
+  it('al decir que no puede cuenta por qué, y la oficina lo ve en cada visita que vuelve', async () => {
+    await pedir(naco); await pedir(gazcue)
+    const [a, b] = [await poner(naco, HOY), await poner(gazcue, HOY, yeison)]
+    const ausencia = { id: randomUUID(), desde: HOY, hasta: HOY, nota: 'Se dañó la camioneta' }
+    for (let n = 0; n < 2; n++) expect((await e.pedir('POST', '/agenda/no-puedo', { token: tecnico, cuerpo: ausencia })).estado).toBe(200)
+    const x = await semana()
+    expect(x.ausencias).toEqual([{ ...ausencia, tecnico: rafael }])
+    expect(x.visitas.map((v) => [v.id, v.soltada?.motivo ?? null, v.soltada?.dia ?? null]).sort()).toEqual([[a, 'Se dañó la camioneta', HOY], [b, null, null]].sort())
+    // Deshacer una decisión de la oficina sobre esa ausencia no pierde la nota.
+    const suya = x.ausencias[0]!
+    const deshacer = await aceptar({ visitas: [], ausencias: [{ antes: suya, despues: null }], descartes: [], visto: {} })
+    expect((await semana()).ausencias).toEqual([])
+    await aceptar(deshacer)
+    expect((await semana()).ausencias).toEqual([suya])
+  })
+
+  describe('soltar una visita', () => {
+    const soltar = (v: string, x: object = {}, token = tecnico) => e.pedir<{ codigo: string }>('POST', `/visitas/${v}/soltar`, { token, cuerpo: { id: randomUUID(), dia: HOY, motivo: 'Esta se alarga', ...x } })
+
+    it('vuelve a estar por agendar con su motivo; repetirlo no la suelta otra vez aunque ya tenga día', async () => {
+      // No la atiende: solo la visita se la da, y al soltarla deja de verla.
+      await e.ctx.bd.delete(t.asignaciones).where(eq(t.asignaciones.sistemaId, finca))
+      await pedir(finca); await pedir(naco)
+      const v = await poner(finca, HOY), queda = await poner(naco, HOY), id = randomUUID()
+      await detallar(v, { dicho: { desde: 840, hasta: 960 }, confirmada: true })
+      await marcar(v, 'salgo')
+      for (let n = 0; n < 2; n++) expect((await soltar(v, { id })).estado).toBe(200)
+      let x = await semana()
+      expect(x.porAgendar.map((f) => f.visita)).toContain(v)
+      expect(x.visitas.find((y) => y.id === v)).toMatchObject({ dia: null, tecnico: null, dicho: null, confirmada: null, soltada: { quien: expect.any(String), motivo: 'Esta se alarga', dia: HOY } })
+      expect(x.visitas.find((y) => y.id === queda)).toMatchObject({ dia: HOY, soltada: null })
+      expect((await e.pedir('GET', `/visitas/${v}`, { token: tecnico })).estado).toBe(404)
+      expect((await e.ok<Api.VisitaResumen>('GET', `/visitas/${v}`, { token: admin })).soltada).toMatchObject({ motivo: 'Esta se alarga' })
+      // La oficina se la vuelve a poner a él: el reintento atrasado no la toca, y lo que marcó antes no la da por en camino.
+      await poner(finca, HOY)
+      expect((await soltar(v, { id })).estado).toBe(200)
+      x = await semana()
+      expect(x.visitas.find((y) => y.id === v)).toMatchObject({ dia: HOY, tecnico: rafael, soltada: null })
+      expect((await paradaDe(v))!.estado).toBe('puesta')
+      await e.ctx.bd.insert(t.asignaciones).values({ sistemaId: finca, tecnicoId: rafael })
+    })
+
+    it('ni la de otro, ni la empezada, ni una que ya cambió de día', async () => {
+      await pedir(naco); await pedir(gazcue)
+      const ajena = await poner(naco, HOY, yeison), v = await poner(gazcue, MARTES)
+      expect(await soltar(ajena)).toMatchObject({ estado: 403, cuerpo: { codigo: 'no_es_tu_visita' } })
+      expect((await soltar(ajena, {}, admin)).estado).toBe(403)
+      expect(await soltar(v)).toMatchObject({ estado: 409, cuerpo: { codigo: 'cambio' } })
+      expect((await soltar(v, { dia: MARTES, motivo: ' ' })).estado).toBe(400)
+      e.reloj.t = hora('09:00', MARTES)
+      await marcar(v, 'llegue')
+      expect(await soltar(v, { dia: MARTES })).toMatchObject({ estado: 409, cuerpo: { codigo: 'ya_empezada' } })
+      expect(await paradaDe(v, MARTES)).toMatchObject({ estado: 'en_curso' })
+    })
+  })
+
   it('si lo cambiaron mientras no tenía señal, lo que hizo cuenta', async () => {
     // Una casa que no tiene asignada: solo la visita se la da.
     await e.ctx.bd.delete(t.asignaciones).where(eq(t.asignaciones.sistemaId, finca))

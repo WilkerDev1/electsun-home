@@ -6,7 +6,7 @@ import { decidir, descartar, diaDe, feriado, jornada, mensajeCliente, mensajeTec
 import type { Api } from '@electsun/contratos'
 import { clientes, hechosVisita, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { anotarHecho, cargar, decidirEn, enAgenda, puestasDe, SEMANA, vanA, type Cargada } from '../consultas/agenda.ts'
+import { anotarHecho, cargar, decidirEn, enAgenda, puestasDe, SEMANA, soltadaDe, vanA, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
 import { puedeVer } from '../consultas/sistemas.ts'
 import { llevarDe, resumenVisita } from '../consultas/visitas.ts'
@@ -30,6 +30,14 @@ const abierta = (a: Agenda, id: string) => a.visitas.find((v) => v.id === id && 
 const abiertaEn = (a: Agenda, id: string): Visita => { const v = abierta(a, id); if (!v) throw CAMBIO(); return v }
 const mismo = (x: Api.DiaDicho, v: Pick<Visita, 'dia' | 'dicho'>) => x.dia === v.dia && x.dicho?.desde === v.dicho?.desde && x.dicho?.hasta === v.dicho?.hasta
 
+/** Las que llevaba y dejan de tener día por decisión suya: la oficina ve quién y por qué. */
+async function anotarSoltadas(tx: Ctx, d: Decision, u: { id: string; nombre: string }, id: string, motivo: string): Promise<void> {
+  for (const { antes, despues } of d.visitas) {
+    if (!antes?.dia || antes.tecnico !== u.id || !despues || despues.dia) continue
+    await tx.bd.update(visitas).set({ soltada: { id, quien: u.nombre, motivo, dia: antes.dia, fecha: tx.ahora().toISOString() } }).where(eq(visitas.id, antes.id))
+  }
+}
+
 /** Lunes de esa semana. */
 const lunesDe = (dia: string) => sumarDias(dia, -((new Date(`${dia}T00:00:00Z`).getUTCDay() + 6) % 7))
 
@@ -49,7 +57,7 @@ async function semanaDe(ctx: Ctx, { agenda: a, filas, trabajan }: Cargada, desde
     ahora: new Date(a.ahora).toISOString(), hoy, zona: a.zona, semana: SEMANA,
     dias: dias.map((dia) => ({ dia, feriado: feriado(dia) })),
     tecnicos: a.tecnicos.map((t) => ({ ...t, trabaja: trabajan.has(t.id) })), jornadas, porAgendar: faltan, avisos,
-    visitas: suyas.map((v) => ({ ...v, tipo: filas.get(v.id)!.tipo, informe: filas.get(v.id)!.estado })),
+    visitas: suyas.map((v) => ({ ...v, tipo: filas.get(v.id)!.tipo, informe: filas.get(v.id)!.estado, soltada: soltadaDe(filas.get(v.id)!) })),
     casas: donde.map((s) => { const c = casaDe(a, s.id); return { ...s, nombre: c.nombre, lugar: c.lugar, instalo: c.instalo } }),
     ausencias: a.ausencias,
     descartes: a.descartes.flatMap((x) => { const m = motivo.get(x.id); return m && !m.resuelto ? [{ ...x, texto: m.texto }] : [] }),
@@ -82,7 +90,7 @@ function otrosDias(a: Agenda, id: string): { cuando: Api.DiaDicho; opcion: Opcio
 
 export const agendaRutas: Manejadores<
   'semana' | 'propuestas' | 'remedios' | 'ponerVisita' | 'descartarMotivos' | 'decidir' | 'detallarVisita' | 'ajustarTecnico' | 'textoTecnico' | 'textoCliente' |
-  'miAgenda' | 'marcar' | 'desmarcar' | 'noPuedo' | 'proximaVisita' | 'confirmarVisita' | 'otrosDias' | 'pedirOtroDia'
+  'miAgenda' | 'marcar' | 'desmarcar' | 'noPuedo' | 'soltarVisita' | 'proximaVisita' | 'confirmarVisita' | 'otrosDias' | 'pedirOtroDia'
 > = {
   // ── Oficina: preguntar no guarda nada; aceptar, siempre por `decidir` ──
   async semana({ ctx, consulta }) {
@@ -198,12 +206,30 @@ export const agendaRutas: Manejadores<
     })
     return null
   },
-  async noPuedo({ ctx, u, entrada: { id, desde, hasta } }) {
+  async noPuedo({ ctx, u, entrada: { id, desde, hasta, nota } }) {
+    const ausencia = { id, tecnico: u.id, desde, hasta, ...(nota && { nota }) }
     await decidirEn(ctx, ({ agenda: a }) => {
       // Repetido: ya está anotado.
       if (a.ausencias.some((x) => x.id === id)) return decidir(a, [])
       // La última es dejarlo por agendar; si no tenía nada, solo se anota.
-      return remedios(a, { que: 'no_viene', ausencia: { id, tecnico: u.id, desde, hasta } }, id).at(-1)!.decision
+      return remedios(a, { que: 'no_viene', ausencia }, id).at(-1)!.decision
+    }, false, async (tx, d) => { if (nota) await anotarSoltadas(tx, d, u, id, nota) })
+    return null
+  },
+  async soltarVisita({ ctx, u, id, entrada: { id: envio, dia, motivo } }) {
+    await decidirEn(ctx, ({ agenda: a, filas }) => {
+      const f = filas.get(id), v = a.visitas.find((x) => x.id === id)
+      // Repetida: ya la soltó, aunque la oficina se la haya vuelto a poner.
+      if (f?.soltada?.id === envio) return decidir(a, [])
+      if (!f || !v || !abierta(a, id)) throw CAMBIO()
+      if (v.tecnico !== u.id) throw new ErrorHttp(403, 'no_es_tu_visita', 'Solo la suelta quien la lleva.')
+      if (v.dia !== dia) throw CAMBIO()
+      if ((f.estado !== 'programada' && f.trabajada) || puestasDe(a).get(id)?.parada.estado === 'en_curso') throw new ErrorHttp(409, 'ya_empezada', 'Ya empezaste esta visita: termínala o di qué quedó pendiente.')
+      return decidir(a, [{ ...v, tecnico: null, dia: null, orden: 0, dicho: null, confirmada: null }])
+    }, false, async (tx, d) => {
+      await anotarSoltadas(tx, d, u, envio, motivo)
+      // Iba de camino y ya no.
+      if (d.visitas.length) await tx.bd.delete(hechosVisita).where(and(eq(hechosVisita.visitaId, id), eq(hechosVisita.tecnicoId, u.id), eq(hechosVisita.que, 'salgo')))
     })
     return null
   },

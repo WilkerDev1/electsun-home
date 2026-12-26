@@ -96,6 +96,7 @@ export function armarMonitoreo(l: typeof links.$inferSelect, x: {
     desde: x.desde?.toISOString() ?? null,
     salida: l.estado?.red ?? null,
     version: l.estado?.firmware ?? null,
+    via: l.estado?.via ?? null,
     // De un equipo que no contesta no se sabe la señal ni lo que guarda.
     senalDbm: l.enLinea ? l.estado?.senal ?? null : null,
     enCola: l.enLinea ? l.estado?.enCola ?? null : null,

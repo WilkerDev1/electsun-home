@@ -6,9 +6,9 @@ import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, sinRevisar, type Contexto } from '@electsun/contratos/visita'
-import { armarPerfil, enmascarar, equipoApi, perfilDe, type Perfil } from './equipos.ts'
+import { armarPerfil, enmascarar, equipoApi, nombreDe, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
-import { conHora, puestasDe, cargar, type ConHora } from './agenda.ts'
+import { conHora, puestasDe, cargar, soltadaDe, type ConHora } from './agenda.ts'
 import { DURACION_MIN, proximoMantenimiento } from './motivos.ts'
 import { lecturaPara } from './vivo.ts'
 
@@ -17,7 +17,7 @@ export type Visita = typeof visitas.$inferSelect
 export const contextoDe = (tipo: Api.TipoSistema, p: Perfil): Contexto => ({
   tipo,
   string: p.strings.map((s) => ({ id: s.id, nombre: s.nombre })),
-  bateria: p.equipos.filter((e) => e.tipo === 'bateria').map((e) => ({ id: e.id, nombre: `${e.marca} ${e.modelo}` })),
+  bateria: p.equipos.filter((e) => e.tipo === 'bateria').map((e) => ({ id: e.id, nombre: nombreDe(e) })),
 })
 
 /** Cómo era el sistema en esa visita: lo que guardó al empezar, o lo de hoy si aún no empezó o es anterior. */
@@ -58,7 +58,7 @@ export const fotoApi = (f: typeof fotos.$inferSelect): Api.Foto =>
 export const hallazgoApi = (h: typeof hallazgos.$inferSelect, suyas: (typeof fotos.$inferSelect)[], rol: Api.Rol): Api.Hallazgo => ({
   id: h.id, tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, descripcion: h.descripcion, estado: h.estado,
   fotos: suyas.filter((f) => f.hallazgoId === h.id || (h.campo !== null && f.campo === h.campo)).map(fotoApi),
-  equipoId: h.equipoId, motivoDescarte: rol === 'cliente' ? null : h.motivoDescarte,
+  equipoId: h.equipoId, motivoDescarte: rol === 'cliente' ? null : h.motivoDescarte, queda: h.queda, campo: h.campo,
 })
 
 /** La salud de la visita con lo que hay contestado. */
@@ -103,6 +103,7 @@ export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
     porConfirmar: porConfirmar(ctx, v),
     cancelada: v.cancelada ? { motivo: v.motivoCancelada ?? '', fecha: v.cancelada.toISOString() } : null,
     programada: v.programada.toISOString(), dia: v.dia, dicho: v.dichoDesde === null || v.dichoHasta === null ? null : { desde: v.dichoDesde, hasta: v.dichoHasta }, confirmada: !!v.confirmada,
+    ...(rol !== 'cliente' && { soltada: soltadaDe(v) }),
     // Nombra la visita de otra casa: al cliente no le toca.
     ...(rol !== 'cliente' && { tramo: v.tramo }),
     cerrada: v.cerrada?.toISOString() ?? null, tecnico: x.tecnico,
@@ -156,6 +157,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
     lecturasAnteriores: v.lecturasAnteriores.map((l) => lecturaPara(l, rol)),
+    ...(rol !== 'cliente' && { delInversor: v.delInversor }),
     llevar: rol === 'cliente' ? null : await llevarDe(ctx, v),
     // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
     cambios: rol === 'cliente' ? v.cambios.map((c) => (c.serie ? { ...c, serie: enmascarar(c.serie)! } : c)) : v.cambios,

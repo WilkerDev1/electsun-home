@@ -150,6 +150,21 @@ describe('la calle', () => {
 })
 
 describe('batería', () => {
+  it('la reserva es de cada batería: la que se anota manda, y sin anotar se dice que es supuesta', async () => {
+    const editar = (reservaPct: number | null) => e.ok<{ sistema: Api.Sistema }>('PUT', `/sistemas/${casa}`, { token: tecnico, cuerpo: { reservaPct } })
+    // Lo que diga el inversor de cuándo se apaga no es la reserva.
+    await fijarUltimo(e.ctx, casa, new Date(e.reloj.t), { 'bateria.soc': 60, 'bateria.soh': 100, 'bateria.potencia': 1000, 'carga.potencia': 1000, 'pv.potencia': 0, 'red.potencia': 0, 'red.tension': 0, 'config.bateria.socApagado': 45 })
+    expect((await editar(30)).sistema.reservaPct).toBe(30)
+    const con = (await pedir<Api.Bateria>('bateria')).ahora
+    expect(con.reserva).toEqual({ pct: 30, supuesta: false })
+    expect((await editar(null)).sistema.reservaPct).toBeNull()
+    const sin = (await pedir<Api.Bateria>('bateria')).ahora
+    expect(sin.reserva).toEqual({ pct: 10, supuesta: true })
+    expect(sin.autonomiaMin).toMatchObject({ tipo: 'estimado' })
+    expect(con.autonomiaMin.valor! / sin.autonomiaMin.valor!).toBeCloseTo(30 / 50, 2)
+    expect((await e.ok<Api.FichaSistema>('GET', `/sistemas/${casa}/ficha`, { token: tecnico })).sistema.situacion.reservaSupuesta).toBe(true)
+  })
+
   it('dice autonomía, hora estimada y celdas con lo que hay ahora', async () => {
     await fijarUltimo(e.ctx, casa, new Date(e.reloj.t), {
       'bateria.soc': 60, 'bateria.soh': 100, 'bateria.potencia': 1000, 'carga.potencia': 1000, 'pv.potencia': 0, 'red.potencia': 0, 'red.tension': 121,

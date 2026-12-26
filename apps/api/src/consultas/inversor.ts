@@ -7,7 +7,7 @@ import type { MsgEquipo } from '@electsun/contratos'
 import { alertas, links, relevos, sistemas, type IdentidadInversor } from '../bd/esquema.ts'
 import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
-import { perfilDe } from './equipos.ts'
+import { nombreDe, perfilDe } from './equipos.ts'
 import { esElInstalado, posibles } from './escaneo.ts'
 import { marcarDia } from './historia.ts'
 import { nombreEquipo, perfilDeRegistros } from './vivo.ts'
@@ -48,7 +48,7 @@ export async function revisarEquipoDetectado(ctx: Ctx, sistemaId: string): Promi
     || inversores.some((i) => esElInstalado(dice, i, candidatos) !== false && !(i.serie && dice.serie && i.serie !== dice.serie))
   if (coincide) return cerrarAlerta(ctx, sistemaId, EQUIPO_DISTINTO, ctx.ahora())
   const de = (nombre: string | null, serie: string | null) => [nombre, serie && `serie ${serie}`].filter(Boolean).join(', ') || 'sin identificar'
-  const tecnico = `Contesta: ${de(nombreEquipo(dice), dice!.serie)}. En la ficha: ${inversores.map((i) => de(`${i.marca} ${i.modelo}`, i.serie)).join(' / ')}.`
+  const tecnico = `Contesta: ${de(nombreEquipo(dice), dice!.serie)}. En la ficha: ${inversores.map((i) => de(nombreDe(i), i.serie)).join(' / ')}.`
   await abrirAlerta(ctx, sistemaId, { codigo: EQUIPO_DISTINTO, clase: 'equipo', gravedad: 'info', asunto: 'aviso_equipo', tecnico }, ctx.ahora())
   // Si ya estaba abierto y ahora contesta otro más, el detalle se pone al día.
   await ctx.bd.update(alertas).set({ tecnico }).where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, EQUIPO_DISTINTO), isNull(alertas.hasta)))

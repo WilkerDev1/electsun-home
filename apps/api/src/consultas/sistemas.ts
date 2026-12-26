@@ -133,7 +133,7 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
   return {
     ...(await resumenSistema(ctx, s, rol, true)),
     zonaHoraria: s.zonaHoraria, latitud: s.latitud, longitud: s.longitud,
-    almacenamientoKwh: p.almacenamientoKwh, potenciaInversorKw: p.inversorKw,
+    almacenamientoKwh: p.almacenamientoKwh, reservaPct: s.reservaPct, potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),
     strings: p.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
     contrato: s.contrato && {

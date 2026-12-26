@@ -25,7 +25,7 @@ const COLUMNAS = {
   id: visitas.id, sistemaId: visitas.sistemaId, tipo: visitas.tipo, estado: visitas.estado, motivo: visitas.motivo, tecnicoId: visitas.tecnicoId, duracionMin: visitas.duracionMin,
   dia: visitas.dia, orden: visitas.orden, dichoDesde: visitas.dichoDesde, dichoHasta: visitas.dichoHasta, confirmada: visitas.confirmada, confirmadaPor: visitas.confirmadaPor,
   motivos: visitas.motivos, sigue: visitas.sigue, acompanan: visitas.acompanan, deja: visitas.deja, tuvieron: visitas.tuvieron,
-  cancelada: visitas.cancelada, motivoCancelada: visitas.motivoCancelada, trabajada: visitas.trabajada, empezada: visitas.empezada, enviada: visitas.enviada, programada: visitas.programada,
+  cancelada: visitas.cancelada, motivoCancelada: visitas.motivoCancelada, soltada: visitas.soltada, trabajada: visitas.trabajada, empezada: visitas.empezada, enviada: visitas.enviada, programada: visitas.programada,
 }
 export type FilaVisita = Pick<typeof visitas.$inferSelect, keyof typeof COLUMNAS>
 
@@ -44,6 +44,12 @@ const columnasDe = (v: Visita) => ({
 })
 /** Una recién creada que se deshizo es la única cancelada sin motivo: no se enseña. */
 export const SIN_DESHACER = or(ne(visitas.estado, 'cancelada'), isNotNull(visitas.motivoCancelada))
+/** Quién la soltó, mientras siga sin día. */
+export const soltadaDe = (v: Pick<FilaVisita, 'soltada' | 'dia' | 'estado'>): Api.VisitaResumen['soltada'] => {
+  if (!v.soltada || v.dia !== null || v.estado === 'cancelada') return null
+  const { id: _, ...x } = v.soltada
+  return x
+}
 /** Quienes van a una visita. */
 export const vanA = (v: Pick<FilaVisita, 'tecnicoId' | 'acompanan'>): string[] => [...(v.tecnicoId ? [v.tecnicoId] : []), ...(v.acompanan ?? [])]
 
@@ -90,7 +96,7 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
     filas: new Map(filas.map((f) => [f.id, f])), trabajan,
     agenda: {
       ahora: ahora.getTime(), zona: ZONA, semana: SEMANA, tecnicos, casas, motivos, visitas: filas.map(visitaDe), descartes: descartados,
-      ausencias: (await bd.select().from(ausencias).where(gte(ausencias.hasta, sumarDias(hoy, -DIAS_ATRAS)))).map((x) => ({ id: x.id, tecnico: x.tecnicoId, desde: x.desde, hasta: x.hasta })),
+      ausencias: (await bd.select().from(ausencias).where(gte(ausencias.hasta, sumarDias(hoy, -DIAS_ATRAS)))).map((x) => ({ id: x.id, tecnico: x.tecnicoId, desde: x.desde, hasta: x.hasta, ...(x.nota && { nota: x.nota }) })),
       hechos: marcados.map((h): Hecho => ({ id: h.id, visita: h.visitaId, tecnico: h.tecnicoId, que: h.que, cuando: h.cuando.getTime(), ...(h.resueltos && { resueltos: h.resueltos }), ...(h.nota && { nota: h.nota }) })),
       lluvia: lluvia ? (await lluviaFuerte(ctx, todos.filter((s) => enElTecho.has(s.id)), hoy, 15)).map((x) => ({ casa: x.id, dia: x.dia })) : [],
     },
@@ -108,8 +114,8 @@ export const enAgenda = <T>(ctx: Ctx, hacer: (tx: Ctx) => Promise<T>): Promise<T
 const NO: Record<'cambio' | 'empezada' | 'tarde', string> = {
   cambio: 'Alguien lo cambió mientras tanto. Mira cómo quedó.', empezada: 'El técnico ya está allí o ya terminó.', tarde: 'Ese día ya no puede ser.',
 }
-/** Guarda una decisión sobre la agenda de este momento, o dice por qué no. */
-export async function decidirEn(ctx: Ctx, hacer: (c: Cargada) => Decision | Promise<Decision>, lluvia = false): Promise<{ deshacer: Decision; agenda: Agenda }> {
+/** Guarda una decisión sobre la agenda de este momento, o dice por qué no. `ademas`: lo que se anota con ella. */
+export async function decidirEn(ctx: Ctx, hacer: (c: Cargada) => Decision | Promise<Decision>, lluvia = false, ademas?: (tx: Ctx, d: Decision) => Promise<void>): Promise<{ deshacer: Decision; agenda: Agenda }> {
   const r = await enAgenda(ctx, async (tx) => {
     const c = await cargar(tx, { lluvia }), d = await hacer(c)
     const casas = new Set(c.agenda.casas.map((x) => x.id)), tecnicos = new Set(c.agenda.tecnicos.map((x) => x.id))
@@ -120,12 +126,13 @@ export async function decidirEn(ctx: Ctx, hacer: (c: Cargada) => Decision | Prom
     for (const { antes, despues } of d.visitas) await escribirVisita(tx, c, (antes ?? despues)!.id, despues)
     for (const { antes, despues } of d.ausencias) {
       if (antes) await tx.bd.delete(ausencias).where(eq(ausencias.id, antes.id))
-      if (despues) await tx.bd.insert(ausencias).values({ id: despues.id, tecnicoId: despues.tecnico, desde: despues.desde, hasta: despues.hasta })
+      if (despues) await tx.bd.insert(ausencias).values({ id: despues.id, tecnicoId: despues.tecnico, desde: despues.desde, hasta: despues.hasta, nota: (despues as Api.Ausencia).nota ?? null })
     }
     for (const { antes, despues } of d.descartes) {
       if (antes) await tx.bd.delete(descartes).where(eq(descartes.id, antes.id))
       if (despues) await tx.bd.insert(descartes).values({ id: despues.id, sistemaId: despues.casa, cuando: new Date(despues.cuando), quien: despues.quien, nota: despues.nota })
     }
+    await ademas?.(tx, d)
     return r
   })
   // Quién ve cada sistema depende de sus visitas.

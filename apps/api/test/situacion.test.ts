@@ -11,6 +11,7 @@ const apagon = alerta('apagon', 'info', 'red')
 interface Caso {
   tipo?: Api.TipoSistema
   bateria?: boolean
+  reserva?: { pct: number; supuesta: boolean }
   hora?: string
   /** Minutos que lleva sin llegar nada. */
   hace?: number
@@ -31,7 +32,7 @@ function de(c: Caso): Api.Situacion {
     monitoreo: c.monitoreo === undefined ? { enLinea: true } : c.monitoreo,
     lectura: c.v === null ? null : { ts: new Date(ahora.getTime() - (c.hace ?? 0) * 60_000), antigua: (c.hace ?? 0) > 1, valores: c.v ?? {} },
     dormido: c.dormido ?? false, alertas: c.alertas ?? [], averiado: c.averiado ?? false, cielo: null,
-    socBajo: 20, socMinimo: 10,
+    socBajo: 20, socMinimo: 10, reserva: c.reserva ?? { pct: 10, supuesta: true },
   })
 }
 
@@ -58,6 +59,11 @@ const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion
   ['apagón con sol y batería', { v: { ...sinLuz, 'pv.potencia': 800, 'carga.potencia': 1800, 'bateria.potencia': 1000, 'bateria.soc': 80 } }, 'Se fue la luz. Vas con el sol y la batería hasta las 7:00 pm', 'aviso', { fuentes: ['bateria', 'sol'], autonomiaMin: 420 }],
   ['apagón solo con batería', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300 }],
   ['apagón con el sol sobrado', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 900, 'bateria.potencia': -2000, 'bateria.soc': 70 } }, 'Se fue la luz. Tu casa sigue con el sol', 'aviso', { bateria: 'cargando', autonomiaMin: null }],
+  // La reserva anotada es hasta donde se cuenta; sin anotar, la de siempre, y se dice que es supuesta.
+  ['apagón con la reserva anotada', { hora: '21:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 12:00 am', 'aviso', { autonomiaMin: 180, reservaSupuesta: false }],
+  ['apagón sin reserva anotada', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300, reservaSupuesta: true }],
+  ['en la reserva y ya no sale nada: se cortó', { hora: '23:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 30, 'pv.potencia': 0 } }, 'Se fue la luz y no queda batería', 'urgente', { casa: 'apagada' }],
+  ['por debajo de lo anotado pero aún da luz: manda lo medido', { hora: '23:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 25, 'pv.potencia': 0 } }, 'Se fue la luz. Vas con la batería', 'aviso', { casa: 'encendida', autonomiaMin: 0 }],
   // El inversor puede seguir diciendo «en red»: manda la tensión.
   ['apagón con el inversor diciendo «en red»', { v: { ...sinLuz, 'inversor.estado': 'en_red', 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 90, 'pv.potencia': 0 }, hora: '21:00' }, 'Se fue la luz. Vas con la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
   ['apagón con poca batería', { hora: '21:00', v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18, 'pv.potencia': 0 } }, 'Se fue la luz y queda poca batería: te alcanza hasta las 10:40 pm', 'urgente'],

@@ -51,6 +51,8 @@ const Planta = z.object({
 const CASAS = [
   {
     planta: 'casa-hibrida', nombre: 'Villa Naco', tipo: 'hibrido', escena: 'villa', sector: 'Naco', rendimiento: 0.98, costo: 1_180_000,
+    // Donde corta su batería en el emulador. La de la finca queda sin anotar: su autonomía sale como supuesta.
+    reserva: 12,
     cliente: { nombre: 'Ana Demo Pérez', correo: CORREOS_DEMO.cliente, telefono: '809-555-0101' },
     direccion: 'Calle de Ejemplo 1, Naco (dirección ficticia)',
     contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-28', cubreMantenimiento: true, visitasIncluidas: 2 },
@@ -131,7 +133,7 @@ interface VisitaDemo {
   proxima: string
   resumen: string
   respuestas?: Record<string, Api.Respuesta>
-  hallazgos?: (Pick<Api.Hallazgo, 'tipo' | 'severidad' | 'titulo' | 'descripcion' | 'estado'> & { clave: string })[]
+  hallazgos?: (Pick<Api.Hallazgo, 'tipo' | 'severidad' | 'titulo' | 'descripcion' | 'estado' | 'queda'> & { clave: string })[]
   tecnicoId: string
 }
 
@@ -201,7 +203,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     await ctx.bd.insert(t.sistemas).values({
       id: sistemaId, clienteId, nombre: casa.nombre, tipo: casa.tipo, escena: casa.escena, sector: casa.sector,
       latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5, provincia: 'Distrito Nacional',
-      costoInstalacion: casa.costo, contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion, red: RED_DEMO.casa,
+      costoInstalacion: casa.costo, contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion, red: RED_DEMO.casa, reservaPct: 'reserva' in casa ? casa.reserva : null,
     })
     await ctx.bd.insert(t.asignaciones).values({ sistemaId, tecnicoId: tecnico })
 
@@ -287,7 +289,8 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     clave: 'c:preventiva', sistemaId: c, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-10-08'), proxima: '2027-04-08', tecnicoId: tecnico,
     resumen: 'Limpiamos excremento de aves y cambiamos un terminal de batería flojo. Quedó funcionando.',
     respuestas: { suciedad: 'excremento_de_aves' },
-    hallazgos: [{ clave: 'c:aves', tipo: 'aves', severidad: 'media', titulo: 'Aves anidando bajo los paneles', descripcion: 'Colocar malla perimetral.', estado: 'resuelto' }],
+    hallazgos: [{ clave: 'c:aves', tipo: 'aves', severidad: 'media', titulo: 'Aves anidando bajo los paneles', descripcion: 'Colocar malla perimetral.', estado: 'resuelto' },
+      { clave: 'c:terminal', tipo: 'bateria', severidad: 'media', titulo: 'Terminal de batería flojo', descripcion: 'Se cambió y se apretó a su par.', estado: 'resuelto', queda: 'aqui' }],
   })
 
   // Solo la que alguien puso. El próximo mantenimiento de las otras dos se calcula de la última cerrada.

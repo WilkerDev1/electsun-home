@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { and, desc, eq } from 'drizzle-orm'
 import { conHora } from './agenda.ts'
+import type { EquipoCatalogo } from '@electsun/catalogo'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { equipos, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
 import { REGLAS } from '../alertas.ts'
@@ -27,6 +28,10 @@ const rango = (texto: unknown): [number | null, number | null] => {
 
 interface Pedida { clave: string; etiqueta: string; grupo?: string; limite?: Limite }
 
+/** Los amperios que admite cada entrada de paneles, en su orden. */
+const corrientesDe = (f: EquipoCatalogo): number[] | null =>
+  f.maxPvCurrentsA ?? (f.maxPvCurrentPerMpptA !== undefined && f.mpptCount ? Array<number>(f.mpptCount).fill(f.maxPvCurrentPerMpptA) : null)
+
 /** Qué lecturas son de cada equipo, con su límite. */
 function pedidas(e: Equipo, p: Perfil): Pedida[] {
   const f = e.ficha
@@ -41,7 +46,7 @@ function pedidas(e: Equipo, p: Perfil): Pedida[] {
       const grupo = p.strings.filter((s) => s.mppt === m).map((s) => s.nombre).join(' y ')
       return [
         una(`pv.${m}.tension`, de(mpptMin, mpptMax), grupo),
-        una(`pv.${m}.corriente`, de(null, num(f?.maxPvCurrentPerMpptA)), grupo),
+        una(`pv.${m}.corriente`, de(null, num(f && corrientesDe(f)?.[m - 1])), grupo),
         una(`pv.${m}.potencia`, de(null, por(f?.maxPvPowerPerMpptKW, 1000)), grupo),
       ]
     })
@@ -132,8 +137,8 @@ export function tecnicaDe(e: Equipo): Api.Tecnica | null {
   const f = e.ficha
   if (e.tipo === 'panel') return { tipo: 'panel', potenciaW: num(f?.powerW), vocV: num(f?.voc), iscA: num(f?.isc), vmpV: num(f?.vmp), impA: num(f?.imp) }
   if (e.tipo === 'inversor') {
-    const [mpptMinV, mpptMaxV] = rango(f?.voltageMPPT)
-    return { tipo: 'inversor', potenciaKw: num(f?.powerKW), mpptMinV, mpptMaxV, entradas: num(f?.mpptCount), tensionMaxV: num(f?.voc), corrientePorEntradaA: num(f?.maxPvCurrentPerMpptA) }
+    const [mpptMinV, mpptMaxV] = rango(f?.voltageMPPT), corrientes = f ? corrientesDe(f) : null
+    return { tipo: 'inversor', potenciaKw: num(f?.powerKW), mpptMinV, mpptMaxV, entradas: num(f?.mpptCount), tensionMaxV: num(f?.voc), corrientePorEntradaA: corrientes?.every((x) => x === corrientes[0]) ? corrientes[0]! : null, corrientesPorEntradaA: corrientes }
   }
   if (e.tipo === 'bateria') return { tipo: 'bateria', capacidadKwh: num(f?.capacityKWh), tensionV: num(f?.voltageV), corrienteMaxA: num(f?.maxDischargeCurrentA) ?? num(f?.maxChargeCurrentA) }
   return null

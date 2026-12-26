@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LinkId, Origen, SalidaInternet, Valor } from './mensajes.ts'
+import { LinkId, Origen, SalidaInternet, Valor, ViaInversor } from './mensajes.ts'
 
 /** Objetos que la API entrega a la app. Fechas en ISO 8601 UTC; días en AAAA-MM-DD de la zona horaria del sistema. */
 const id = z.uuid()
@@ -94,6 +94,8 @@ export const Monitoreo = z.strictObject({
   /** Por dónde sale a internet y qué versión tiene. Nulo: no lo ha dicho. */
   salida: SalidaInternet.nullable().optional(),
   version: z.string().nullable().optional(),
+  /** Cómo lee el Link al inversor. Nulo: no lo ha dicho. */
+  via: ViaInversor.nullable().optional(),
   /** Señal del Wi-Fi en dBm, si el equipo la da y está conectado. */
   senalDbm: z.number().nullable().optional(),
   /** Sin conexión: la última señal que dio y de cuándo es. */
@@ -125,6 +127,8 @@ export const Situacion = z.strictObject({
   bateria: z.enum(['cargando', 'en_uso', 'en_reposo', 'sin_dato', 'no_tiene']),
   /** Estimación con el consumo actual y la capacidad utilizable. Nulo si no se puede estimar. */
   autonomiaMin: z.int().min(0).nullable(),
+  /** Nadie anotó la reserva de su batería: la autonomía usa la de siempre, y hay que decir que es supuesta. */
+  reservaSupuesta: z.boolean().optional(),
   /** 0 despejado, 1 cubierto. Se estima comparando lo producido con cielo claro. Nulo de noche, sin datos o si la producción está limitada. */
   nubosidad: z.number().min(0).max(1).nullable(),
   /** La alerta que manda en el titular. */
@@ -180,6 +184,8 @@ export const Sistema = SistemaResumen.extend({
   latitud: z.number(),
   longitud: z.number(),
   almacenamientoKwh: z.number().nullable(),
+  /** Hasta qué carga baja la batería en un apagón, si alguien lo anotó. Nulo: no se sabe, y lo que se calcule con ella es supuesto. */
+  reservaPct: z.number().nullable().optional(),
   potenciaInversorKw: z.number().nullable(),
   equipos: z.array(EquipoInstalado),
   strings: z.array(StringPV),
@@ -351,6 +357,7 @@ export const Foto = z.strictObject({
   /** A qué pertenece: la clave del campo (`antes_paneles`, `foto_bateria#<equipo>`) o `hallazgo:<id>`. */
   campo: z.string().nullable(),
 })
+const Queda = z.enum(['aqui', 'pendiente'])
 export const Hallazgo = z.strictObject({
   id,
   tipo: TipoHallazgo,
@@ -363,6 +370,10 @@ export const Hallazgo = z.strictObject({
   equipoId: id.nullable().optional(),
   /** Por qué se descartó. Al cliente no le llega. */
   motivoDescarte: z.string().nullable().optional(),
+  /** `aqui`: quedó arreglado en esa visita, y al cerrarla se da por resuelto. Nulo: no se dijo. */
+  queda: Queda.nullable().optional(),
+  /** La pregunta de la hoja de la que salió. Nulo: lo anotó alguien por su cuenta. */
+  campo: z.string().nullable().optional(),
 })
 /** Lo que no se pudo medir o revisar se responde con el motivo; nunca con un valor inventado. No cuenta como bien ni como mal. */
 export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.strictObject({ noMedido: z.string().min(1) }), z.null()])
@@ -373,8 +384,13 @@ export const EntradaCambioEquipo = z.strictObject({
   accion: z.enum(['agregado', 'reemplazado', 'retirado']),
   /** El que sale. Obligatorio en `reemplazado` y `retirado`. */
   equipoId: id.nullable(),
-  /** El que entra. Obligatorio en `agregado` y `reemplazado`. */
+  /** El que entra. En `agregado` y `reemplazado` hace falta este o `modelo`. */
   catalogoId: z.string().nullable(),
+  /** El que entra, si no está en el catálogo: lo que dice su placa. De él no se sabe la potencia ni nada que no se lea ahí. */
+  modelo: z.string().trim().min(2).max(120).nullable().optional(),
+  marca: z.string().trim().min(2).max(80).nullable().optional(),
+  /** Qué es. Solo hace falta al agregar uno que no está en el catálogo; el que reemplaza es de lo mismo que el que sale. */
+  tipo: z.enum(['panel', 'inversor', 'bateria', 'otro']).optional(),
   cantidad: z.int().min(1).max(500).default(1),
   serie: z.string().max(60).nullable().default(null),
   nota: z.string().max(500).nullable().default(null),
@@ -390,6 +406,7 @@ export const CambioEquipo = EntradaCambioEquipo.extend({
 export const EntradaCambio = EntradaCambioEquipo.extend({ clienteId: id.optional() })
 export const EstadoVisita = z.enum(['programada', 'en_curso', 'pendiente_validacion', 'cerrada', 'cancelada'])
 
+export const Soltada = z.strictObject({ quien: z.string(), motivo: z.string(), dia, fecha: ts })
 export const VisitaResumen = z.strictObject({
   id,
   sistemaId: id,
@@ -427,6 +444,8 @@ export const VisitaResumen = z.strictObject({
   porConfirmar: z.boolean().optional(),
   /** Si se canceló: cuándo y por qué. Al cliente no le llegan las canceladas. */
   cancelada: z.strictObject({ motivo: z.string(), fecha: ts }).nullable().optional(),
+  /** Sin día porque quien la llevaba la soltó: quién, por qué y qué día la tenía. Al cliente no le llega. */
+  soltada: Soltada.nullable().optional(),
   /** Lo que se prevé que dure. Sin decirlo, el de su tipo. */
   duracionMin: z.int().optional(),
   /** Solo en la agenda: desde la parada anterior del mismo técnico ese día. En línea recta con un factor, no es una ruta. */
@@ -451,6 +470,8 @@ export const Visita = VisitaResumen.extend({
   lecturaInversor: Lectura.nullable(),
   /** Las que la vigente dejó atrás al volver a leer, de la más vieja a la más nueva. */
   lecturasAnteriores: z.array(Lectura).optional(),
+  /** Las respuestas que puso el inversor y nadie ha tocado. Nulo: no se sabe (visita de antes, o no se leyó). Al cliente no le llega. */
+  delInversor: z.array(z.string()).nullable().optional(),
   /** Qué llevar. Es de campo: al cliente le llega nulo, y también de una cerrada sin lista. */
   llevar: z.array(ItemLlevar).nullable().optional(),
   cambios: z.array(CambioEquipo),
@@ -616,6 +637,8 @@ export const EntradaString = z.strictObject({
   mppt: z.int().min(1).max(12), nombre: z.string().max(40), panelCatalogoId: z.string(), enSerie: z.int().min(1).max(30),
   azimut: z.number().min(0).max(360).nullable().default(null), inclinacion: z.number().min(0).max(90).nullable().default(null),
 })
+/** Hasta qué carga baja la batería en un apagón: lo que se guarda. La anota quien la programó o la vio; no se lee del inversor. */
+const ReservaPct = z.number().min(0).max(95)
 export const EntradaSistema = z.strictObject({
   cliente: z.strictObject({ nombre: z.string().min(2), correo: z.email().nullable(), telefono: z.string().nullable() }),
   /** El sistema es de este cliente, que ya existe: entonces de `cliente` no se usa nada. Solo el administrador. */
@@ -636,14 +659,18 @@ export const EntradaSistema = z.strictObject({
   /** Quién lo atenderá. Solo lo elige el administrador; a quien crea como técnico le queda asignado. */
   tecnicoId: id.optional(),
   provincia: z.string().trim().max(60).nullable().optional(),
+  reservaPct: ReservaPct.nullable().optional(),
 })
 /** Aviso de compatibilidad al armar el perfil. Nunca bloquea. */
 export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })
 
 export const EntradaRespuestas = z.strictObject({ respuestas: z.record(z.string(), Respuesta) })
-/** `clienteId` lo pone la app: si reintenta sin saber si llegó, el servidor devuelve lo ya guardado y no lo repite. */
+/**
+ * `clienteId` lo pone la app: si reintenta sin saber si llegó, el servidor devuelve lo ya guardado y no lo repite. Pasa a ser
+ * su `id`: sin señal ya se puede corregir, quitar o ponerle fotos.
+ */
 export const EntradaHallazgo = Hallazgo.pick({ tipo: true, severidad: true, titulo: true, descripcion: true })
-  .extend({ clienteId: id.optional(), equipoId: id.optional() })
+  .extend({ clienteId: id.optional(), equipoId: id.optional(), queda: Queda.optional() })
 
 // ── Correcciones ───────────────────────────────────────────────────────────
 /** Solo cambia lo que se manda. `strings` es la lista entera: los que lleven `id` se conservan, los que falten se quitan. */
@@ -665,6 +692,7 @@ export const EditarSistema = z.strictObject({
   /** RD$ que costó la instalación. Solo el administrador. */
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
   red: EntradaAcometida.nullable().optional(),
+  reservaPct: ReservaPct.nullable().optional(),
   strings: z.array(EntradaString.omit({ panelCatalogoId: true }).extend({ id: id.optional(), panelId: id })).max(36).optional(),
   /** El correo lo cambia el administrador; el técnico, solo si no tenía. */
   cliente: z.strictObject({
@@ -682,7 +710,11 @@ export const EditarEquipo = z.strictObject({
   notas: z.string().trim().max(500).nullable().optional(),
 })
 export const EditarContrato = z.strictObject({ contrato: Contrato.nullable() })
+/** Lo que dice el hallazgo lo corrige quien lleva la visita hasta enviarla, y la oficina hasta cerrarla. */
 export const EditarHallazgo = z.strictObject({
+  tipo: TipoHallazgo.optional(), severidad: Severidad.optional(),
+  titulo: z.string().trim().min(1).max(200).optional(), descripcion: z.string().max(2000).optional(),
+  queda: Queda.nullable().optional(),
   equipoId: id.nullable().optional(),
   descartar: z.strictObject({ motivo: z.string().trim().min(3).max(500) }).optional(),
 })

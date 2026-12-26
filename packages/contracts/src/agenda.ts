@@ -3,7 +3,7 @@
  * Las horas de un día son minutos desde su medianoche, en `zona`. Las de verdad y las estimadas las distingue `real`.
  */
 import { z } from 'zod'
-import { Contacto, ItemLlevar, VisitaResumen } from './api.ts'
+import { Contacto, ItemLlevar, Soltada, VisitaResumen } from './api.ts'
 
 const id = z.uuid()
 const dia = z.iso.date()
@@ -32,7 +32,8 @@ export const VisitaPuesta = z.strictObject({
   motivos: z.array(MotivoId).max(50), minutos: z.int().min(15).max(720).nullable(), sigue: id.nullable(),
   acompanan: z.array(id).max(10).optional(), deja: z.array(MotivoId).max(50).optional(),
 })
-export const Ausencia = z.strictObject({ id, tecnico: id, desde: dia, hasta: dia }).refine((x) => x.desde <= x.hasta, 'Empieza antes de acabar.')
+/** `nota`: por qué, si lo dijo. */
+export const Ausencia = z.strictObject({ id, tecnico: id, desde: dia, hasta: dia, nota: z.string().max(500).optional() }).refine((x) => x.desde <= x.hasta, 'Empieza antes de acabar.')
 export const Descarte = z.strictObject({ id: MotivoId, casa: id, cuando: instante, quien: z.string(), nota: z.string().max(500) })
 const cambio = <T extends z.ZodType>(x: T) => z.array(z.strictObject({ antes: x.nullable(), despues: x.nullable() })).max(500)
 /** Lo que cambia, con lo que había. Se manda tal como llegó: el servidor comprueba que nadie lo tocara entre medias. */
@@ -83,7 +84,7 @@ export const CasaDeAgenda = z.strictObject({
   lugar: Lugar, instalo: id.nullable(),
 })
 /** Lo decidido de una visita, y cómo va su informe. */
-export const VisitaDeAgenda = VisitaPuesta.extend({ tipo: VisitaResumen.shape.tipo, informe: VisitaResumen.shape.estado })
+export const VisitaDeAgenda = VisitaPuesta.extend({ tipo: VisitaResumen.shape.tipo, informe: VisitaResumen.shape.estado, soltada: Soltada.nullable().optional() })
 export const SemanaDeAgenda = z.strictObject({
   ahora: ts, hoy: dia, zona: z.string(),
   /** El horario de la empresa. */
@@ -164,7 +165,9 @@ export const EntradaHecho = z.strictObject({
  * Hoy no puede seguir, o no vendrá unos días. Lo que tenía y no ha empezado vuelve a estar por agendar. `id` lo pone el teléfono.
  * Repartirlo entre los demás es cosa de la oficina: `remedios` con `no_viene`.
  */
-export const EntradaNoPuedo = z.strictObject({ id, desde: dia, hasta: dia }).refine((x) => x.desde <= x.hasta, 'Empieza antes de acabar.')
+export const EntradaNoPuedo = z.strictObject({ id, desde: dia, hasta: dia, nota: z.string().trim().min(1).max(500).optional() }).refine((x) => x.desde <= x.hasta, 'Empieza antes de acabar.')
+/** Solo esa visita, porque el día se alargó. `dia`: el que veía quien la suelta; si ya es otro, no se suelta. `id` lo pone el teléfono. */
+export const EntradaSoltar = z.strictObject({ id, dia, motivo: z.string().trim().min(1).max(500) })
 
 // ── Cliente ────────────────────────────────────────────────────────────────
 /** El día y, si se le dijo, el tramo. */
@@ -222,6 +225,7 @@ export type VisitaDelDia = S<typeof VisitaDelDia>
 export type MiAgenda = S<typeof MiAgenda>
 export type EntradaHecho = S<typeof EntradaHecho>
 export type EntradaNoPuedo = S<typeof EntradaNoPuedo>
+export type EntradaSoltar = S<typeof EntradaSoltar>
 export type DiaDicho = S<typeof DiaDicho>
 export type VisitaDelCliente = S<typeof VisitaDelCliente>
 export type ProximaDelCliente = S<typeof ProximaDelCliente>

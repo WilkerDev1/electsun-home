@@ -83,7 +83,8 @@ describe('garantías del papel', () => {
   ]
 
   it('se suman a las del catálogo, mandan en el mismo concepto y avisan al vencer', async () => {
-    const s = await crear({ equipos: [{ catalogoId: INVERSOR, cantidad: 1, garantias: papel }] })
+    const s = await crear({ equipos: [{ catalogoId: INVERSOR, cantidad: 1, garantias: papel }], reservaPct: 25 })
+    expect(s.reservaPct).toBe(25)
     expect(delInversor(s).garantias).toEqual([
       { concepto: 'garantia de producto', vence: '2027-02-01', condiciones: null, estado: 'por_vencer' },
       { concepto: 'Mano de obra', vence: '2029-01-01', condiciones: 'Con mantenimiento anual', estado: 'vigente' },

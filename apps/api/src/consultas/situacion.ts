@@ -6,7 +6,7 @@ import { links, sistemas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { alertasActivas, sinVer, type Momento } from '../alertas.ts'
 import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
-import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
+import { gruposDe, perfilDe, reservaDe, type Perfil } from './equipos.ts'
 import { lecturaDe, perfilDeRegistros } from './vivo.ts'
 
 type Sistema = typeof sistemas.$inferSelect
@@ -50,7 +50,8 @@ export function armarSituacion(
     averiado: !!s.averia,
     cielo: { latitud: s.latitud, longitud: s.longitud, paneles: gruposDe(p, sinVer(activas)), inversorKw: p.inversorKw },
     socBajo: ctx.config.socBajo,
-    // Donde el equipo diga que corta, manda lo suyo.
+    reserva: reservaDe(ctx, s),
+    // Donde el equipo diga que corta, manda lo suyo para saber si se agotó. La reserva no se saca de ahí.
     socMinimo: typeof apagado === 'number' && apagado >= 5 && apagado <= 50 ? apagado : ctx.config.socMinimo,
   })
 }

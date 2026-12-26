@@ -11,7 +11,7 @@ import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
-import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
+import { gruposDe, perfilDe, reservaDe, type Perfil } from './equipos.ts'
 import { diasParados } from './averias.ts'
 import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasEntre, diasLlenos, origenActual, rango, sinLuz } from './historia.ts'
 import { situacionDe } from './situacion.ts'
@@ -273,7 +273,7 @@ export async function bateria(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?
   const max = n('bateria.celda.max'), min = n('bateria.celda.min')
   const situacion = hay ? await situacionDe(ctx, s, p) : null
   const util = capacidad === null ? null : capacidad * ((soh ?? 100) / 100)
-  const reserva = ctx.config.socMinimo
+  const { pct: reserva, supuesta } = reservaDe(ctx, s)
 
   // Cuánto duraría la casa solo con la batería. En un apagón manda la misma cuenta que dice el titular.
   const carga = n('carga.potencia')
@@ -315,6 +315,7 @@ export async function bateria(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?
       celdaMaxV: dato('bateria.celda.max'), celdaMinV: dato('bateria.celda.min'),
       diferenciaCeldasMv: !hay ? falta('sin_bateria') : calculado(max === null || min === null ? null : (max - min) * 1000, viva ? 'sin_medida' : 'sin_datos', 0),
       autonomiaMin: !hay ? falta('sin_bateria') : estimado(autonomia, util === null ? 'sin_capacidad' : 'sin_datos', 0),
+      reserva: hay ? { pct: reserva, supuesta } : null,
       estimacion,
     },
     resumen: {

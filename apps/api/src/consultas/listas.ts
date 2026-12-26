@@ -14,7 +14,7 @@ import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { ESTADO_SISTEMA, etiqueta, GRAVEDAD } from '../etiquetas.ts'
-import { armarPerfil, enmascarar, estadoGarantia } from './equipos.ts'
+import { armarPerfil, enmascarar, estadoGarantia, nombreDe } from './equipos.ts'
 import { accesosDe, contactosDe, resumenDe } from './clientes.ts'
 import { imagenDe } from './ficha.ts'
 import { flota } from './flota.ts'
@@ -344,7 +344,7 @@ export async function listaEquipos(ctx: Ctx, u: Quien, c: Api.ConsultaEquipos): 
       igual(c.garantia, (e) => e.garantiaEstado ?? 'sin_garantia'),
     ],
     opciones: {
-      tipo: (e) => opcion(e.tipo), marca: (e) => propia(e.marca), sistema: (e) => [e.sistemaId, e.sistema],
+      tipo: (e) => opcion(e.tipo), marca: (e) => propia(e.marca || null), sistema: (e) => [e.sistemaId, e.sistema],
       garantia: (e) => opcion(e.garantiaEstado ?? 'sin_garantia'),
     },
   })
@@ -487,7 +487,7 @@ export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promi
   const deSistemas = ordenados(lista.filter((s) => coincide(c.q, [s.nombre, s.sector, s.provincia, s.direccion, clienteDe.get(s.clienteId)?.nombre])), (s) => s.nombre)
   const atendidos = new Set(lista.map((s) => s.clienteId))
   const deClientes = ordenados(filasClientes.filter((x) => (u.rol === 'administrador' || atendidos.has(x.id)) && coincide(c.q, [x.nombre, x.correo, x.telefono])), (x) => x.nombre)
-  const deEquipos = ordenados(todosEquipos.filter((e) => coincide(c.q, [e.marca, e.modelo, e.serie, e.tipo])), (e) => `${e.marca} ${e.modelo}`)
+  const deEquipos = ordenados(todosEquipos.filter((e) => coincide(c.q, [e.marca, e.modelo, e.serie, e.tipo])), nombreDe)
   const deVisitas = filasVisitas
     .filter((v) => {
       const s = porId.get(v.sistemaId)!
@@ -499,7 +499,7 @@ export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promi
     q: c.q,
     sistemas: deSistemas.slice(0, c.limite).map((s) => ({ id: s.id, nombre: s.nombre, sector: s.sector, provincia: s.provincia, cliente: clienteDe.get(s.clienteId)?.nombre ?? null })),
     clientes: deClientes.slice(0, c.limite).map((x) => ({ id: x.id, nombre: x.nombre, sistemas: lista.filter((s) => s.clienteId === x.id).map((s) => ({ id: s.id, nombre: s.nombre })) })),
-    equipos: deEquipos.slice(0, c.limite).map((e) => ({ id: e.id, sistemaId: e.sistemaId, sistema: e.sistema, tipo: e.tipo, nombre: `${e.marca} ${e.modelo}`, serie: e.serie })),
+    equipos: deEquipos.slice(0, c.limite).map((e) => ({ id: e.id, sistemaId: e.sistemaId, sistema: e.sistema, tipo: e.tipo, nombre: nombreDe(e), serie: e.serie })),
     visitas: deVisitas.slice(0, c.limite).map((v) => ({ id: v.id, sistemaId: v.sistemaId, sistema: porId.get(v.sistemaId)!.nombre, tipo: v.tipo, estado: v.estado, programada: v.programada.toISOString() })),
     totales: { sistemas: deSistemas.length, clientes: deClientes.length, equipos: deEquipos.length, visitas: deVisitas.length },
   }

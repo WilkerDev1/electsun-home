@@ -2,7 +2,7 @@ import { createReadStream, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import multipart from '@fastify/multipart'
 import estaticos from '@fastify/static'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
@@ -68,7 +68,8 @@ async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
   if (ruta.startsWith('/sistemas/')) return id
   if (ruta.startsWith('/hallazgos/')) {
     const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(eq(hallazgos.id, id))
-    return f?.s
+    // El que se quitó sigue siendo de su sistema: quitarlo dos veces no es un error.
+    return f?.s ?? (await ctx.bd.select({ s: visitas.sistemaId }).from(visitas).where(sql`${visitas.quitados} ? ${id}`).limit(1))[0]?.s
   }
   if (ruta.startsWith('/fotos/')) {
     const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
@@ -89,6 +90,10 @@ async function clienteDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
 }
 /** Las que atienden una cotización sin sistema. */
 const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista']
+
+/** Quien soltó una visita puede dejar de ver el sistema. Si el teléfono no supo que llegó y lo repite, se le contesta igual. */
+const laTuvo = async (ctx: Ctx, u: Quien, visita: string) =>
+  (await ctx.bd.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.id, visita), sql`${visitas.tuvieron} ? ${u.id}`))).length > 0
 
 const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): Promise<Sistema> => {
   const s = sistemaId && z.uuid().safeParse(sistemaId).success ? await puedeVer(ctx, u, sistemaId) : null
@@ -148,7 +153,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         const c = deCliente ? await puedeVerCliente(ctx, u!, deCliente) : null
         if (deCliente && !c) throw noExiste()
         if (c && r.ruta.startsWith('/cotizaciones/') && !SIN_SISTEMA.includes(nombre)) throw new ErrorHttp(409, 'sin_sistema', 'Esta cotización todavía no es de un sistema.')
-        const s = id !== undefined && !c ? await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
+        const s = id !== undefined && !c && !(nombre === 'soltarVisita' && valido && await laTuvo(ctx, u!, valido)) ? await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
         const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
         const salida = await manejar({
           ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,

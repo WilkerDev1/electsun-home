@@ -275,6 +275,8 @@ export const Bateria = z.strictObject({
     celdaMinV: Dato,
     diferenciaCeldasMv: Dato,
     autonomiaMin: Dato,
+    /** Lo que se guarda para un apagón, con lo que se calcula lo que dura. `supuesta`: nadie lo anotó y es el valor de siempre. Nula sin batería. */
+    reserva: z.strictObject({ pct: z.number(), supuesta: z.boolean() }).nullable().optional(),
     /** A qué hora estaría llena o vacía si sigue como ahora. */
     estimacion: z.union([
       z.strictObject({ tipo: z.enum(['llena', 'vacia']), ts }),

@@ -1086,6 +1086,9 @@
                               }
                             ]
                           },
+                          "reservaSupuesta": {
+                            "type": "boolean"
+                          },
                           "nubosidad": {
                             "anyOf": [
                               {
@@ -1230,6 +1233,21 @@
                                 "type": [
                                   "string",
                                   "null"
+                                ]
+                              },
+                              "via": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "bluetooth",
+                                      "rs485",
+                                      "red"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ]
                               },
                               "senalDbm": {
@@ -1858,6 +1876,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "reservaPct": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 95
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2013,6 +2043,9 @@
                                 }
                               ]
                             },
+                            "reservaSupuesta": {
+                              "type": "boolean"
+                            },
                             "nubosidad": {
                               "anyOf": [
                                 {
@@ -2159,6 +2192,21 @@
                                     "null"
                                   ]
                                 },
+                                "via": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "bluetooth",
+                                        "rs485",
+                                        "red"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "senalDbm": {
                                   "type": [
                                     "number",
@@ -2274,6 +2322,12 @@
                           "type": "number"
                         },
                         "almacenamientoKwh": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "reservaPct": {
                           "type": [
                             "number",
                             "null"
@@ -3340,6 +3394,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "reservaPct": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 95
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -3589,6 +3655,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -3735,6 +3804,21 @@
                                 "null"
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "senalDbm": {
                               "type": [
                                 "number",
@@ -3850,6 +3934,12 @@
                       "type": "number"
                     },
                     "almacenamientoKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "reservaPct": {
                       "type": [
                         "number",
                         "null"
@@ -4588,6 +4678,18 @@
                       }
                     ]
                   },
+                  "reservaPct": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 95
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "strings": {
                     "maxItems": 36,
                     "type": "array",
@@ -4829,6 +4931,9 @@
                                 }
                               ]
                             },
+                            "reservaSupuesta": {
+                              "type": "boolean"
+                            },
                             "nubosidad": {
                               "anyOf": [
                                 {
@@ -4975,6 +5080,21 @@
                                     "null"
                                   ]
                                 },
+                                "via": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "bluetooth",
+                                        "rs485",
+                                        "red"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "senalDbm": {
                                   "type": [
                                     "number",
@@ -5090,6 +5210,12 @@
                           "type": "number"
                         },
                         "almacenamientoKwh": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "reservaPct": {
                           "type": [
                             "number",
                             "null"
@@ -5878,6 +6004,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -6022,6 +6151,21 @@
                               "type": [
                                 "string",
                                 "null"
+                              ]
+                            },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "senalDbm": {
@@ -6354,6 +6498,9 @@
                                 }
                               ]
                             },
+                            "reservaSupuesta": {
+                              "type": "boolean"
+                            },
                             "nubosidad": {
                               "anyOf": [
                                 {
@@ -6500,6 +6647,21 @@
                                     "null"
                                   ]
                                 },
+                                "via": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "bluetooth",
+                                        "rs485",
+                                        "red"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "senalDbm": {
                                   "type": [
                                     "number",
@@ -6615,6 +6777,12 @@
                           "type": "number"
                         },
                         "almacenamientoKwh": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "reservaPct": {
                           "type": [
                             "number",
                             "null"
@@ -7643,6 +7811,19 @@
                                         "type": [
                                           "number",
                                           "null"
+                                        ]
+                                      },
+                                      "corrientesPorEntradaA": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
                                         ]
                                       }
                                     },
@@ -9193,6 +9374,41 @@
                                 }
                               ]
                             },
+                            "soltada": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "quien": {
+                                      "type": "string"
+                                    },
+                                    "motivo": {
+                                      "type": "string"
+                                    },
+                                    "dia": {
+                                      "type": "string",
+                                      "format": "date",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                    },
+                                    "fecha": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "quien",
+                                    "motivo",
+                                    "dia",
+                                    "fecha"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "duracionMin": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -9357,6 +9573,21 @@
                                   "type": [
                                     "string",
                                     "null"
+                                  ]
+                                },
+                                "via": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "bluetooth",
+                                        "rs485",
+                                        "red"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
                                   ]
                                 },
                                 "senalDbm": {
@@ -10378,6 +10609,26 @@
                             ]
                           },
                           "motivoDescarte": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
                             "type": [
                               "string",
                               "null"
@@ -12079,6 +12330,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -12225,6 +12479,21 @@
                                 "null"
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "senalDbm": {
                               "type": [
                                 "number",
@@ -12340,6 +12609,12 @@
                       "type": "number"
                     },
                     "almacenamientoKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "reservaPct": {
                       "type": [
                         "number",
                         "null"
@@ -13161,6 +13436,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -13307,6 +13585,21 @@
                                 "null"
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "senalDbm": {
                               "type": [
                                 "number",
@@ -13422,6 +13715,12 @@
                       "type": "number"
                     },
                     "almacenamientoKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "reservaPct": {
                       "type": [
                         "number",
                         "null"
@@ -14695,6 +14994,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -14841,6 +15143,21 @@
                                 "null"
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "senalDbm": {
                               "type": [
                                 "number",
@@ -14956,6 +15273,12 @@
                       "type": "number"
                     },
                     "almacenamientoKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "reservaPct": {
                       "type": [
                         "number",
                         "null"
@@ -15706,6 +16029,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -15850,6 +16176,21 @@
                               "type": [
                                 "string",
                                 "null"
+                              ]
+                            },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "senalDbm": {
@@ -17275,6 +17616,41 @@
                           }
                         ]
                       },
+                      "soltada": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "quien": {
+                                "type": "string"
+                              },
+                              "motivo": {
+                                "type": "string"
+                              },
+                              "dia": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "fecha": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "quien",
+                              "motivo",
+                              "dia",
+                              "fecha"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "duracionMin": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -17711,6 +18087,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -18080,6 +18491,41 @@
                           },
                           "required": [
                             "motivo",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
                             "fecha"
                           ],
                           "additionalProperties": false
@@ -18550,6 +18996,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -18726,6 +19192,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -18811,6 +19290,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -19576,6 +20088,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -19937,6 +20484,41 @@
                             },
                             "required": [
                               "motivo",
+                              "fecha"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "soltada": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "quien": {
+                                "type": "string"
+                              },
+                              "motivo": {
+                                "type": "string"
+                              },
+                              "dia": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "fecha": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "quien",
+                              "motivo",
+                              "dia",
                               "fecha"
                             ],
                             "additionalProperties": false
@@ -20346,6 +20928,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -20715,6 +21332,41 @@
                           },
                           "required": [
                             "motivo",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
                             "fecha"
                           ],
                           "additionalProperties": false
@@ -21185,6 +21837,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -21361,6 +22033,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -21446,6 +22131,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -22268,6 +22986,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -22729,6 +23482,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -22905,6 +23678,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -22990,6 +23776,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -23727,6 +24546,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -24188,6 +25042,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -24364,6 +25238,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -24449,6 +25336,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -25237,6 +26157,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -25698,6 +26653,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -25874,6 +26849,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -25959,6 +26947,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -27776,6 +28797,13 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "queda": {
+                    "type": "string",
+                    "enum": [
+                      "aqui",
+                      "pendiente"
+                    ]
                   }
                 },
                 "required": [
@@ -27906,6 +28934,26 @@
                       ]
                     },
                     "motivoDescarte": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "queda": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "aqui",
+                            "pendiente"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "campo": {
                       "type": [
                         "string",
                         "null"
@@ -28233,6 +29281,41 @@
                           },
                           "required": [
                             "motivo",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
                             "fecha"
                           ],
                           "additionalProperties": false
@@ -28703,6 +29786,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -28879,6 +29982,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -28964,6 +30080,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -29479,6 +30628,39 @@
                       "null"
                     ]
                   },
+                  "modelo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "marca": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "panel",
+                      "inversor",
+                      "bateria",
+                      "otro"
+                    ]
+                  },
                   "cantidad": {
                     "default": 1,
                     "type": "integer",
@@ -29807,6 +30989,41 @@
                           },
                           "required": [
                             "motivo",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
                             "fecha"
                           ],
                           "additionalProperties": false
@@ -30277,6 +31494,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -30453,6 +31690,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -30538,6 +31788,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -31053,6 +32336,39 @@
                         "null"
                       ]
                     },
+                    "modelo": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 120
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "marca": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "panel",
+                        "inversor",
+                        "bateria",
+                        "otro"
+                      ]
+                    },
                     "cantidad": {
                       "default": 1,
                       "type": "integer",
@@ -31377,6 +32693,41 @@
                           },
                           "required": [
                             "motivo",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
                             "fecha"
                           ],
                           "additionalProperties": false
@@ -31847,6 +33198,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -32023,6 +33394,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -32108,6 +33492,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -32845,6 +34262,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -33306,6 +34758,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -33482,6 +34954,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -33567,6 +35052,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -34351,6 +35869,41 @@
                         }
                       ]
                     },
+                    "soltada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "quien": {
+                              "type": "string"
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "dia": {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "quien",
+                            "motivo",
+                            "dia",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "duracionMin": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -34812,6 +36365,26 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "queda": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "aqui",
+                                  "pendiente"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -34988,6 +36561,19 @@
                         "additionalProperties": false
                       }
                     },
+                    "delInversor": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "llevar": {
                       "anyOf": [
                         {
@@ -35073,6 +36659,39 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "modelo": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "marca": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "panel",
+                              "inversor",
+                              "bateria",
+                              "otro"
                             ]
                           },
                           "cantidad": {
@@ -37269,7 +38888,7 @@
     "/hallazgos/{id}": {
       "put": {
         "operationId": "editarHallazgo",
-        "summary": "Decir de qué equipo es, o descartarlo con motivo",
+        "summary": "Corregirlo antes de enviar la visita, decir de qué equipo es, o descartarlo con motivo",
         "description": "Roles: tecnico, administrador",
         "parameters": [
           {
@@ -37289,6 +38908,53 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "averia",
+                      "suciedad",
+                      "sombra",
+                      "aves",
+                      "danio_fisico",
+                      "monitoreo",
+                      "inversor",
+                      "bateria",
+                      "mejora",
+                      "expansion",
+                      "otro"
+                    ]
+                  },
+                  "severidad": {
+                    "type": "string",
+                    "enum": [
+                      "baja",
+                      "media",
+                      "alta"
+                    ]
+                  },
+                  "titulo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "descripcion": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "queda": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "aqui",
+                          "pendiente"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "equipoId": {
                     "anyOf": [
                       {
@@ -37442,6 +39108,26 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "queda": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "aqui",
+                            "pendiente"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "campo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -37454,6 +39140,76 @@
                     "fotos"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "quitarHallazgo",
+        "summary": "Quitar uno anotado por error, antes de enviar la visita. Repetirlo no falla",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
                 }
               }
             }
@@ -38695,6 +40451,9 @@
                                   }
                                 ]
                               },
+                              "reservaSupuesta": {
+                                "type": "boolean"
+                              },
                               "nubosidad": {
                                 "anyOf": [
                                   {
@@ -39236,6 +40995,21 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "via": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "bluetooth",
+                                          "rs485",
+                                          "red"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "senalDbm": {
@@ -40146,6 +41920,41 @@
                                 },
                                 "required": [
                                   "motivo",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
                                   "fecha"
                                 ],
                                 "additionalProperties": false
@@ -41390,6 +43199,9 @@
                                   }
                                 ]
                               },
+                              "reservaSupuesta": {
+                                "type": "boolean"
+                              },
                               "nubosidad": {
                                 "anyOf": [
                                   {
@@ -41931,6 +43743,21 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "via": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "bluetooth",
+                                          "rs485",
+                                          "red"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "senalDbm": {
@@ -42841,6 +44668,41 @@
                                 },
                                 "required": [
                                   "motivo",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
                                   "fecha"
                                 ],
                                 "additionalProperties": false
@@ -44188,6 +46050,9 @@
                                   }
                                 ]
                               },
+                              "reservaSupuesta": {
+                                "type": "boolean"
+                              },
                               "nubosidad": {
                                 "anyOf": [
                                   {
@@ -44729,6 +46594,21 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "via": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "bluetooth",
+                                          "rs485",
+                                          "red"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "senalDbm": {
@@ -45639,6 +47519,41 @@
                                 },
                                 "required": [
                                   "motivo",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
                                   "fecha"
                                 ],
                                 "additionalProperties": false
@@ -49492,6 +51407,21 @@
                         "null"
                       ]
                     },
+                    "via": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "bluetooth",
+                            "rs485",
+                            "red"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "senalDbm": {
                       "type": [
                         "number",
@@ -50495,6 +52425,9 @@
                             }
                           ]
                         },
+                        "reservaSupuesta": {
+                          "type": "boolean"
+                        },
                         "nubosidad": {
                           "anyOf": [
                             {
@@ -50641,6 +52574,21 @@
                                 "null"
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "senalDbm": {
                               "type": [
                                 "number",
@@ -50756,6 +52704,12 @@
                       "type": "number"
                     },
                     "almacenamientoKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "reservaPct": {
                       "type": [
                         "number",
                         "null"
@@ -56177,6 +58131,29 @@
                             }
                           ]
                         },
+                        "reserva": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "pct": {
+                                  "type": "number"
+                                },
+                                "supuesta": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "pct",
+                                "supuesta"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "estimacion": {
                           "anyOf": [
                             {
@@ -59104,6 +61081,9 @@
                                   }
                                 ]
                               },
+                              "reservaSupuesta": {
+                                "type": "boolean"
+                              },
                               "nubosidad": {
                                 "anyOf": [
                                   {
@@ -59645,6 +61625,21 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "via": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "bluetooth",
+                                          "rs485",
+                                          "red"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "senalDbm": {
@@ -60326,6 +62321,41 @@
                               }
                             ]
                           },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "duracionMin": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -60685,6 +62715,41 @@
                                 },
                                 "required": [
                                   "motivo",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
                                   "fecha"
                                 ],
                                 "additionalProperties": false
@@ -62123,6 +64188,9 @@
                                   }
                                 ]
                               },
+                              "reservaSupuesta": {
+                                "type": "boolean"
+                              },
                               "nubosidad": {
                                 "anyOf": [
                                   {
@@ -62664,6 +64732,21 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "via": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "bluetooth",
+                                          "rs485",
+                                          "red"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "senalDbm": {
@@ -64008,6 +66091,41 @@
                                 },
                                 "required": [
                                   "motivo",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
                                   "fecha"
                                 ],
                                 "additionalProperties": false
@@ -66958,6 +69076,21 @@
                                 "null"
                               ]
                             },
+                            "via": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "bluetooth",
+                                    "rs485",
+                                    "red"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "senalDbm": {
                               "type": [
                                 "number",
@@ -69397,6 +71530,41 @@
                               "cerrada",
                               "cancelada"
                             ]
+                          },
+                          "soltada": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": "string"
+                                  },
+                                  "motivo": {
+                                    "type": "string"
+                                  },
+                                  "dia": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "fecha": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "motivo",
+                                  "dia",
+                                  "fecha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -69518,6 +71686,10 @@
                             "type": "string",
                             "format": "date",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "nota": {
+                            "type": "string",
+                            "maxLength": 500
                           }
                         },
                         "required": [
@@ -70108,6 +72280,10 @@
                                           "type": "string",
                                           "format": "date",
                                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        "nota": {
+                                          "type": "string",
+                                          "maxLength": 500
                                         }
                                       },
                                       "required": [
@@ -70147,6 +72323,10 @@
                                           "type": "string",
                                           "format": "date",
                                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        "nota": {
+                                          "type": "string",
+                                          "maxLength": 500
                                         }
                                       },
                                       "required": [
@@ -70535,6 +72715,10 @@
                             "type": "string",
                             "format": "date",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "nota": {
+                            "type": "string",
+                            "maxLength": 500
                           }
                         },
                         "required": [
@@ -71047,6 +73231,10 @@
                                           "type": "string",
                                           "format": "date",
                                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        "nota": {
+                                          "type": "string",
+                                          "maxLength": 500
                                         }
                                       },
                                       "required": [
@@ -71086,6 +73274,10 @@
                                           "type": "string",
                                           "format": "date",
                                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        "nota": {
+                                          "type": "string",
+                                          "maxLength": 500
                                         }
                                       },
                                       "required": [
@@ -71894,6 +74086,10 @@
                                             "type": "string",
                                             "format": "date",
                                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                          },
+                                          "nota": {
+                                            "type": "string",
+                                            "maxLength": 500
                                           }
                                         },
                                         "required": [
@@ -71933,6 +74129,10 @@
                                             "type": "string",
                                             "format": "date",
                                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                          },
+                                          "nota": {
+                                            "type": "string",
+                                            "maxLength": 500
                                           }
                                         },
                                         "required": [
@@ -73167,6 +75367,10 @@
                                         "type": "string",
                                         "format": "date",
                                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "nota": {
+                                        "type": "string",
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -73206,6 +75410,10 @@
                                         "type": "string",
                                         "format": "date",
                                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "nota": {
+                                        "type": "string",
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -73939,6 +76147,10 @@
                                   "type": "string",
                                   "format": "date",
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "nota": {
+                                  "type": "string",
+                                  "maxLength": 500
                                 }
                               },
                               "required": [
@@ -73978,6 +76190,10 @@
                                   "type": "string",
                                   "format": "date",
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "nota": {
+                                  "type": "string",
+                                  "maxLength": 500
                                 }
                               },
                               "required": [
@@ -74543,6 +76759,10 @@
                                         "type": "string",
                                         "format": "date",
                                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "nota": {
+                                        "type": "string",
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -74582,6 +76802,10 @@
                                         "type": "string",
                                         "format": "date",
                                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "nota": {
+                                        "type": "string",
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -75287,6 +77511,10 @@
                                         "type": "string",
                                         "format": "date",
                                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "nota": {
+                                        "type": "string",
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -75326,6 +77554,10 @@
                                         "type": "string",
                                         "format": "date",
                                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "nota": {
+                                        "type": "string",
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -76711,6 +78943,10 @@
                                 "type": "string",
                                 "format": "date",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "nota": {
+                                "type": "string",
+                                "maxLength": 500
                               }
                             },
                             "required": [
@@ -77399,6 +79635,111 @@
         }
       }
     },
+    "/visitas/{id}/soltar": {
+      "post": {
+        "operationId": "soltarVisita",
+        "summary": "No llego a esta: vuelve a estar por agendar, con su motivo. Solo quien la lleva, y sin haber empezado",
+        "description": "Roles: tecnico",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "dia": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "id",
+                  "dia",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agenda/no-puedo": {
       "post": {
         "operationId": "noPuedo",
@@ -77426,6 +79767,11 @@
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "nota": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
                   }
                 },
                 "required": [
