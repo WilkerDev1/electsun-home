@@ -13,7 +13,7 @@
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| En curso | Rediseño: paneles editables e inicio del administrador. API: monitoreo como un equipo más y detalle único del sistema |
+| En curso | Rediseño: resto de pantallas de cliente y técnico, entrada y estados. API: monitoreo como un equipo más y detalle único del sistema |
 
 ## La demo en marcha
 
@@ -22,7 +22,7 @@ Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servic
 
 La copia está en el commit a3141d8: consola nueva y API de la quinta tanda, pero la app sigue con el diseño viejo.
 
-El prototipo del diseño nuevo (segunda entrega, con la ficha de cada sistema) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-2`. La primera entrega queda en `prototipo-1`. El dueño aprobó las dos (26-dic): la ficha marca el nivel para el resto de pantallas. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
+El prototipo del diseño nuevo (tercera entrega: ficha de cada sistema, paneles editables y administrador) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-3`. Las anteriores quedan en `prototipo-1` y `prototipo-2`; el dueño aprobó las dos (26-dic): la ficha marca el nivel para el resto de pantallas. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
 
 - Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
 - Actualizar: en la copia, `git checkout <commit>`, `pnpm install`, `pnpm --filter @electsun/consola montar` y volver a arrancar (`--sembrar` al final de `scripts/demo.ts` rehace los datos de ejemplo):

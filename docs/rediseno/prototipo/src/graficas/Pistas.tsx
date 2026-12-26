@@ -3,7 +3,7 @@ import { usar } from '../contexto'
 import { en, horaDe, num } from '../datos/modelo.ts'
 import { ayerDe, calleDe, lecturas, serieDe } from '../datos/sistemas.ts'
 import { useAncho } from '../movimiento'
-import { BotonIcono } from '../ui/base'
+import { BotonIcono, Llena } from '../ui/base'
 import { bajarCsv } from '../ui/csv'
 import { area, linea, useIds } from './comun'
 import { FichasDia, GraficaDia, type Serie } from './Dia'
@@ -20,7 +20,8 @@ function Carril({ p, zona, alto }: { p: Pista; zona: [number, number]; alto: num
       <path d={`M${xh(h)} 0V${alto}`} stroke="var(--tinta)" strokeWidth="1.500" opacity=".3" />{aqui !== null && aqui !== undefined && <circle cx={xh(h)} cy={y(aqui)} r="4.500" fill={p.color} stroke="var(--celda)" strokeWidth="2" />}</svg>
     <span className="carril-n"><b>{num(aqui, p.dec)}<span className="u">{p.u}</span></b><small className="tinta2">{p.nombre}</small></span></div>
 }
-export function Pistas({ alto = 180 }: { alto?: number }) {
+/** `libre`: toma el alto de su tarjeta; con poco sitio quita carriles antes que gráfica. */
+export function Pistas({ alto = 180, libre }: { alto?: number; libre?: boolean }) {
   const c = usar(), { sistema: s, dia, estado } = c, [v, poner] = useState<Serie[]>(['pv', 'casa']), [zona, ponerZona] = useState<[number, number]>([0, 24]), [conAyer, comparar] = useState(false)
   const ayer = ayerDe(s).pv
   const P = useMemo<Pista[]>(() => {
@@ -31,6 +32,7 @@ export function Pistas({ alto = 180 }: { alto?: number }) {
       ...(s.tipo !== 'aislado' ? [{ id: 'red', nombre: 'La calle', u: 'V', dec: 0, color: 'var(--calle)', v: Array.from({ length: 144 }, (_, i) => (dia.sinLuz[i] ? 0 : r[Math.floor(i / 3)]! + ((r[Math.min(47, Math.floor(i / 3) + 1)]! - r[Math.floor(i / 3)]!) * (i % 3)) / 3))}] : [{ id: 'batv', nombre: 'Batería', u: 'V', dec: 1, color: 'var(--bateriaTrazo)', v: L((l) => l.bateriaV) }]),
     ]
   }, [s, dia, estado]) // eslint-disable-line
+  const cuerpo = (h: number, n: number) => <><GraficaDia alto={h} vistas={v} acercar izq={IZQ} zona={zona} ponerZona={ponerZona} ayer={conAyer ? ayer : null} />{P.slice(0, n).map((p) => <Carril key={p.id} p={p} zona={zona} alto={42} />)}</>
   return <div className="celda pistas"><div className="fila p-cabeza"><FichasDia vistas={v} poner={poner} /><span className="crece" /><BotonIcono n="comparar" chico claro nombre="Comparar con ayer" aria-pressed={conAyer} className={conAyer ? 'puesto' : ''} onClick={() => comparar(!conAyer)} /><BotonIcono n="descargar" chico claro nombre="Descargar CSV" onClick={() => bajarCsv('cliente', c)} /></div>
-    <GraficaDia alto={alto} vistas={v} acercar izq={IZQ} zona={zona} ponerZona={ponerZona} ayer={conAyer ? ayer : null} />{P.map((p) => <Carril key={p.id} p={p} zona={zona} alto={42} />)}</div>
+    {libre ? <Llena min={90}>{(h) => { const n = Math.max(0, Math.min(3, Math.floor((h - 128) / 42))); return cuerpo(h - n * 42, n) }}</Llena> : cuerpo(alto, 3)}</div>
 }

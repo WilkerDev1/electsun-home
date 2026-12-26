@@ -8,6 +8,7 @@
     "build": "vite build",
     "ver": "vite preview --host 127.0.0.1 --port 8140",
     "tipos": "tsc --noEmit",
+    "pruebas": "node --test pruebas/*.test.ts",
     "color": "node herramientas/color.mjs"
   },
   "dependencies": {

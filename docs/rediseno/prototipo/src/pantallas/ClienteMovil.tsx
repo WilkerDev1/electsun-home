@@ -6,6 +6,7 @@ import { CasaViva } from '../escena/CasaViva'
 import { Icono } from '../iconos'
 import { quieto } from '../movimiento'
 import { BotonIcono, Brota, Carga, Cifra, Insignia } from '../ui/base'
+import { Bloques } from '../panel/Bloques'
 import { Capa, irA } from '../ui/Navegacion'
 import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaIndependencia, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldaSemana, CeldasHoy, CeldaTension, CeldaVisita } from './bloques'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
@@ -40,15 +41,17 @@ export function ClienteMovil() {
         <section className="m-heroe" aria-label="Tu casa ahora"><CasaViva modo="movil" /><Cerca /></section>
         <div className="m-cuerpo">
           {estado !== 'normal' && <Brota><AvisoEstado /></Brota>}
-          <Brota><section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div></section></Brota>
-          <Brota><section className="bloque"><CeldaBalance /><div className="dos-ancho"><CeldaIndependencia /><div className="pila"><CeldaCO2 /><CeldaRetorno /></div></div></section></Brota>
-          <Brota><section className="bloque"><CeldaBateria /><div className="tres"><CeldasBateria /></div></section></Brota>
-          <Brota><section aria-label="Tus equipos"><h2 className="titular m-t">Tus equipos</h2><CarruselEquipos /></section></Brota>
-          <Brota><section className="bloque"><CeldaClima /><CeldaHoras /><div className="cuatro"><CeldasClima /></div><CeldaSemana /></section></Brota>
-          <Brota><section className="bloque"><CeldaAhorro /></section></Brota>
-          <Brota><section className="bloque"><CeldaGeneracion /><CeldaCalor /></section></Brota>
-          {s.tipo !== 'aislado' && <Brota><section className="bloque"><CeldaCalle /><div className="dos"><CeldaTension /></div></section></Brota>}
-          <Brota><section className="bloque"><CeldaSalud /><CeldaVisita /><CeldaContrato /></section></Brota>
+          <Bloques L={[
+            { id: 'hoy', nombre: 'Hoy', n: 'grafica', ve: <section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div></section> },
+            { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance /><div className="dos-ancho"><CeldaIndependencia /><div className="pila"><CeldaCO2 /><CeldaRetorno /></div></div></section> },
+            { id: 'bateria', nombre: 'Batería', n: 'bateria', ve: <section className="bloque"><CeldaBateria /><div className="tres"><CeldasBateria /></div></section> },
+            { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', ve: <section aria-label="Tus equipos"><h2 className="titular m-t">Tus equipos</h2><CarruselEquipos /></section> },
+            { id: 'clima', nombre: 'Clima', n: 'sol', ve: <section className="bloque"><CeldaClima /><CeldaHoras /><div className="cuatro"><CeldasClima /></div><CeldaSemana /></section> },
+            { id: 'ahorro', nombre: 'Ahorro', n: 'hoja', ve: <section className="bloque"><CeldaAhorro /></section> },
+            { id: 'historia', nombre: 'Lo producido', n: 'calendario', ve: <section className="bloque"><CeldaGeneracion /><CeldaCalor /></section> },
+            ...(s.tipo !== 'aislado' ? [{ id: 'calle', nombre: 'La calle', n: 'poste' as const, ve: <section className="bloque"><CeldaCalle /><div className="dos"><CeldaTension /></div></section> }] : []),
+            { id: 'servicio', nombre: 'Salud y servicio', n: 'escudo', ve: <section className="bloque"><CeldaSalud /><CeldaVisita /><CeldaContrato /></section> },
+          ]} />
         </div>
       </main>
       <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['grafica', 'energia', 'Energía'], ['equipos', 'equipos', 'Equipos']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : irA(avisar, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
 import { ConSistema, usar, useResumen } from '../contexto'
-import { actividadDe, agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, comoLlegar, fuenteDe, linkDeItem, NOMBRE_ESTADO, proximaDe, sistemaDe, totalFlota, vivoDe, type EstadoFlota, type Fuente, type Item, type Parada } from '../datos/flota.ts'
+import { actividadDe, agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, comoLlegar, fuenteDe, linkDeItem, NOMBRE_ESTADO, proximaDe, sistemaDe, enlace, totalFlota, vivoDe, type EstadoFlota, type Fuente, type Item, type Parada } from '../datos/flota.ts'
 import { azar, duracion, en, num, PONE, reloj, SALE, sol } from '../datos/modelo.ts'
 import { lecturas, SISTEMAS } from '../datos/sistemas.ts'
 import { venceDe } from '../datos/ficha.ts'
@@ -16,21 +16,21 @@ import { FORMA_ESTADO, Mapa, TONO } from '../graficas/Mapa'
 import { Rango } from '../graficas/Varias'
 import { Icono, type NombreIcono } from '../iconos'
 import { useMuelle } from '../movimiento'
-import { BotonIcono, Cifra, Grupo, Insignia } from '../ui/base'
+import { BotonIcono, Cifra, Grupo, Insignia, Llena } from '../ui/base'
 import { FotoEstudio, usePieza } from './estudio'
 
 export const PROBLEMAS = FLOTA.filter((x) => x.estado !== 'bien')
 const ICONO_ESTADO: Record<EstadoFlota, NombreIcono> = { bien: 'hecho', aviso: 'alerta', falla: 'alerta', sinluz: 'sinluz', sindatos: 'sindatos' }
 export const PildoraEstado = ({ x, corta }: { x: Item; corta?: boolean }) => <span className={`pildora ${x.estado === 'bien' ? 'bien' : x.estado === 'aviso' ? 'aviso' : x.estado === 'sindatos' ? 'gris' : 'mal'}`}><Icono n={ICONO_ESTADO[x.estado]} t={14} />{corta ? NOMBRE_ESTADO[x.estado] : x.asunto ?? NOMBRE_ESTADO[x.estado]}</span>
-/** Miniatura de un sistema: su foto si la hay; si no, su edificio con luz, lado y encuadre propios, para que dos vecinos no salgan iguales. */
+/** Miniatura de un sistema: siempre su edificio entero o casi, para reconocerlo de un vistazo. Cambian la luz, el lado y un poco el encuadre, para que dos vecinos no salgan iguales. */
 export const VistaItem = ({ x, zoom = 1.3, ancho = 480 }: { x: Item; zoom?: number; ancho?: number }) => {
   const { ahora } = usar(), i = +x.id.slice(1), noche = sol(ahora).altura < -0.6, hora = noche ? ahora : Math.min(PONE - 0.35, Math.max(SALE + 0.5, ahora + (azar(i * 3 + 1) - 0.5) * 7))
-  return <Vista escena={x.escena} tipo={x.tipo} hora={hora} nubes={x.planta.nubes} ancho={ancho} zoom={zoom * (1 + azar(i * 7) * 0.62)} gris={x.estado === 'sindatos' ? 0.85 : 0} espejo={azar(i * 5 + 2) > 0.5} hacia={[azar(i * 11) - 0.5, azar(i * 13) - 0.5]} cerca={x.foto} />
+  return <Vista escena={x.escena} tipo={x.tipo} hora={hora} nubes={x.planta.nubes} ancho={ancho} zoom={zoom * (0.9 + azar(i * 7) * 0.2)} gris={x.estado === 'sindatos' ? 0.85 : 0} espejo={azar(i * 5 + 2) > 0.5} hacia={[(azar(i * 11) - 0.5) * 0.4, (azar(i * 13) - 0.5) * 0.3]} />
 }
 export const tonoSalud = (v: number) => (v > 84 ? 'var(--bien)' : v > 70 ? 'var(--sol)' : 'var(--fallaViva)')
 /** Salud en un aro. Sin días suficientes para calcularla, el aro va vacío. */
 export const AroSalud = ({ v }: { v: number | null }) => <span className="salud-s" style={{ ['--v' as string]: (v ?? 0) / 100, ['--c' as string]: tonoSalud(v ?? 100) }} title={v === null ? 'Salud: hacen falta 7 días de datos' : 'Salud'}><b>{v ?? '—'}</b></span>
-const nosVemos = (avisar: (t: string) => void, t: string) => avisar(`${t} llega en la segunda entrega`)
+const nosVemos = (avisar: (t: string) => void, t: string) => avisar(`${t} llega en la próxima entrega`)
 
 // ── La visita que toca ──
 /** Qué llevar: se toca y queda en el carro. */
@@ -78,7 +78,7 @@ const Mudo = () => <div className="mudo-l"><DibujoEquipo n="link" t={96} vivo={f
 const Calentura = () => <div className="calor-t"><b className="cifra-l">44<span className="u">°C</span></b><Rango v={44} a={0} b={60} bueno={[0, 45]} u="°C" /></div>
 function Flojo({ x }: { x: Item }) { const { ahora } = usar(), v = vivoDe(x, ahora); return <div style={{ alignSelf: 'end', width: '100%' }}><Chispa v={v.serie} esperado={v.esperado} color="var(--solTrazo)" relleno="var(--sol)" alto={92} hasta={Math.round(ahora * 6)} /></div> }
 const VISUAL: Record<string, (x: Item) => ReactNode> = { 'Nave Haina': (x) => <Strings x={x} />, 'Colmado La Fe': (x) => <Apagon x={x} />, 'Casa Gazcue': () => <Mudo />, 'Finca Constanza': () => <Calentura />, 'Casa Alma Rosa': (x) => <Flojo x={x} /> }
-const detalleDe = (n: string, ahora: number): [string, string] => ({ 'Nave Haina': [horaStrings(ahora) === ahora ? 'Desde las 9:40 am' : 'Lectura de las 12 pm', '−12 % hoy'], 'Colmado La Fe': ['Hace 1 h 12', 'le queda batería'], 'Casa Gazcue': ['Desde las 10:52 am', `${num(calladoHace(ahora) * 360, 0)} en cola`], 'Finca Constanza': ['Límite, 45 °C', 'y subiendo'], 'Casa Alma Rosa': ['4 días seguidos', '−18 %'] } as Record<string, [string, string]>)[n]!
+const detalleDe = (n: string, ahora: number): [string, string] => ({ 'Nave Haina': [horaStrings(ahora) === ahora ? `Hace ${num(Math.max(1, ahora - 9.67), 0)} h` : 'A las 12 pm', '−12 % hoy'], 'Colmado La Fe': ['Hace 1 h 12', 'le queda batería'], 'Casa Gazcue': [`Hace ${duracion(Math.round(calladoHace(ahora) * 12) / 12)}`, `${num(calladoHace(ahora) * 360, 0)} en cola`], 'Finca Constanza': ['Límite, 45 °C', 'y subiendo'], 'Casa Alma Rosa': ['4 días seguidos', '−18 %'] } as Record<string, [string, string]>)[n]!
 const ORDEN = ['Nave Haina', 'Colmado La Fe', 'Finca Constanza', 'Casa Gazcue', 'Casa Alma Rosa']
 export function TeNecesitan() {
   const { tocarSistema, panel, ahora } = usar(), L = ORDEN.map((n) => PROBLEMAS.find((x) => x.nombre === n)!)
@@ -104,10 +104,10 @@ export function CeldaFlota() {
   return <div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start' }}><div><span className="cifra-l">{n ? <Cifra v={(T.almacen / T.capacidad) * 100} dec={0} u="%" /> : <Cifra v={T.ahora} dec={0} u="kW" />}</span><p className="etiqueta tinta2">{n ? `${num(T.almacen, 0)} kWh en baterías` : `${FLOTA.length} sistemas, ${num(T.kwp, 0)} kWp`}</p></div><div style={{ textAlign: 'right' }}><span className="cifra-m"><Cifra v={T.hoy} dec={0} u="kWh" /></span><p className="etiqueta tinta2">hoy</p></div></div></div>
 }
 /** El día sumado de toda la flota, con la misma gráfica del cliente. */
-export function DiaFlota({ alto = 190, acercar }: { alto?: number; acercar?: boolean }) {
+export function DiaFlota({ alto = 190, acercar, libre }: { alto?: number; acercar?: boolean; libre?: boolean }) {
   const { ahora } = usar(), T = useMemo(() => totalFlota(ahora), [ahora]), [v, poner] = useState<Serie[]>(['pv', 'casa']), s = useMemo(() => ({ ...SISTEMAS[0]!, id: 'flota', nombre: 'Flota' }), [])
   const d = useMemo(() => ({ pv: T.pv, casa: T.casa, esperado: T.esperado, margen: T.esperado.map((x, i) => x * Math.min(0.2, 0.03 + Math.max(0, i - ahora * 6) * 0.004)), bateria: T.pv.map(() => null), calle: T.pv.map(() => null), soc: T.pv.map(() => null), sinLuz: T.pv.map(() => false) }), [T]) // eslint-disable-line
-  return <ConSistema sistema={s} dia={d} estado="normal"><div className="celda dia flota-d"><FichasDia vistas={v} poner={poner} /><GraficaDia alto={alto} vistas={v} acercar={acercar} /></div></ConSistema>
+  return <ConSistema sistema={s} dia={d} estado="normal"><div className="celda dia flota-d"><FichasDia vistas={v} poner={poner} />{libre ? <Llena min={110}>{(h) => <GraficaDia alto={h} vistas={v} acercar={acercar} />}</Llena> : <GraficaDia alto={alto} vistas={v} acercar={acercar} />}</div></ConSistema>
 }
 const FILTROS: [EstadoFlota | 'todos' | 'mal', string][] = [['todos', 'Todos'], ['mal', 'Con avisos'], ['bien', 'Bien']]
 /** Tarjeta de un sistema: su casa a esta hora y lo que da ahora. */
@@ -127,20 +127,25 @@ export function Sistemas() {
 
 // ── Links, vencimientos y actividad ──
 const COLOR_VIA = { 'Wi-Fi': 'var(--bateria)', LTE: 'var(--sol)', Ethernet: 'var(--casa)' } as const
+/** Cuántos Links contestan, con su foto. */
+export function CeldaEnLinea({ alto = 156 }: { alto?: number }) {
+  const on = useMemo(() => FLOTA.filter((x) => linkDeItem(x).enLinea).length, []), pieza = usePieza('link')
+  return <div className="celda mar links-c"><div className="crece"><h2 className="subtitulo">Electsun Link</h2><p style={{ marginTop: 8 }}><span className="cifra-xl"><Cifra v={on} dec={0} /></span><span className="tinta2 cifra-s"> de {FLOTA.length}</span></p><p className="etiqueta tinta2">en línea</p></div><div className="links-d">{pieza ? <FotoEstudio id="link" alto={alto} luz="bien" /> : <><DibujoEquipo n="link" t={128} /><i className="luz-link on" /></>}</div></div>
+}
 export function CeldasLinks({ ancha }: { ancha?: boolean }) {
-  const { tocarSistema, ahora } = usar(), K = useMemo(() => FLOTA.map((x) => ({ x, k: linkDeItem(x) })), []), on = K.filter((q) => q.k.enLinea).length, [sel, elegir] = useState<string | null>(null), pieza = usePieza('link')
+  const { tocarSistema, ahora } = usar(), K = useMemo(() => FLOTA.map((x) => ({ x, k: linkDeItem(x) })), []), [sel, elegir] = useState<string | null>(null)
   const G = useMemo<Grano[]>(() => K.filter((q) => q.k.dbm !== null).map((q) => ({ id: q.x.id, v: q.k.dbm!, c: COLOR_VIA[q.k.via], nombre: `${q.x.nombre}, ${q.k.dbm} dBm`, r: ancha ? 6.5 : 6 })), [K, ancha]), flojos = K.filter((q) => q.k.dbm !== null && q.k.dbm < -82).length
-  return <><div className="celda mar links-c"><div className="crece"><h2 className="subtitulo">Electsun Link</h2><p style={{ marginTop: 8 }}><span className="cifra-xl"><Cifra v={on} dec={0} /></span><span className="tinta2 cifra-s"> de {K.length}</span></p><p className="etiqueta tinta2">en línea</p></div><div className="links-d">{pieza ? <FotoEstudio id="link" alto={ancha ? 168 : 156} luz="bien" /> : <><DibujoEquipo n="link" t={128} /><i className="luz-link on" /></>}</div></div>
+  return <><CeldaEnLinea alto={ancha ? 168 : 156} />
     <div className="celda"><div className="fila entre"><h3 className="subtitulo">Señal</h3><span className="fila mini">{(['Wi-Fi', 'LTE'] as const).map((v) => <span key={v} className="fila" style={{ gap: 5 }}><i className="punto" style={{ background: COLOR_VIA[v] }} />{v} {K.filter((q) => q.k.via === v).length}</span>)}<span className="fila tinta2" style={{ gap: 5 }}>Cable {K.filter((q) => q.k.via === 'Ethernet').length}</span></span></div><Enjambre d={G} a={-104} b={-40} alto={ancha ? 150 : 118} bueno={[-82, -40]} marcas={[{ v: -100, t: '−100' }, { v: -82, t: '−82' }, { v: -60, t: '−60' }, { v: -40, t: '−40 dBm' }]} nombre="Señal de cada Link" sel={sel} elegir={elegir} leer={(g) => { const q = K.find((z) => z.x.id === g.id)!; return <>{q.x.nombre}<b>{num(q.k.dbm, 0)} dBm</b></> }} /></div>
     <div className="dos"><button type="button" className="celda dato cal" onClick={(e) => tocarSistema(K.find((q) => !q.k.enLinea)!.x.id, e.currentTarget)}><Icono n="sindatos" t={20} /><span className="cifra-s">{K.find((q) => !q.k.enLinea)!.x.nombre}</span><span className="etiqueta tinta2">callado hace {duracion(Math.round(calladoHace(ahora) * 12) / 12)}</span></button><div className="celda dato"><Icono n="pulso" t={20} /><span className="cifra-s"><Cifra v={flojos} dec={0} /></span><span className="etiqueta tinta2">con señal floja</span></div></div></>
 }
 export const fechaA = (d: number) => { const M: [string, number][] = [['ene', 31], ['feb', 28], ['mar', 31], ['abr', 30]]; let n = 12 + d, i = 0; while (n > M[i]![1]) { n -= M[i]![1]; i++ } return `${n} ${M[i]![0]}` }
-export function CeldaVence({ alto = 112 }: { alto?: number }) {
-  const [t, poner] = useState<'mant' | 'gar'>('mant'), [sel, elegir] = useState<string | null>(null), { tocarSistema } = usar()
-  const G = useMemo<Grano[]>(() => (t === 'mant' ? FLOTA.map((x) => { const d = proximaDe(x); return { id: x.id, v: d, c: d < 15 ? 'var(--sol)' : 'var(--calle)', nombre: `${x.nombre}, ${fechaA(d)}`, r: 6 } }) : FLOTA.filter((x) => x.garantia <= 90 || +x.id.slice(1) % 5 === 1).map((x) => ({ id: x.id, v: x.garantia <= 90 ? x.garantia : (x.garantia % 84) + 4, c: 'var(--bateria)', nombre: x.nombre, r: 6 }))), [t]), pronto = [...G].sort((a, b) => a.v - b.v).slice(0, 3)
+export function CeldaVence({ alto = 112, libre }: { alto?: number; libre?: boolean }) {
+  const [t, poner] = useState<'mant' | 'gar'>('mant'), [sel, elegir] = useState<string | null>(null), { tocarSistema, ahora } = usar(), H = Math.floor(ahora * 4) / 4
+  const G = useMemo<Grano[]>(() => (t === 'mant' ? FLOTA.filter((x) => !enlace.hecha?.(x, H)).map((x) => { const d = proximaDe(x); return { id: x.id, v: d, c: d < 15 ? 'var(--sol)' : 'var(--calle)', nombre: `${x.nombre}, ${fechaA(d)}`, r: 6 } }) : FLOTA.filter((x) => x.garantia <= 90 || +x.id.slice(1) % 5 === 1).map((x) => ({ id: x.id, v: x.garantia <= 90 ? x.garantia : (x.garantia % 84) + 4, c: 'var(--bateria)', nombre: x.nombre, r: 6 }))), [t, H]), pronto = [...G].sort((a, b) => a.v - b.v).slice(0, 3)
   return <div className="celda vence"><div className="cabeza"><Insignia n="calendario" de="cuadrado" a="galleta4" t={36} /><h2>Por venir</h2><Grupo bajo nombre="Qué vence" v={t} poner={(v) => { poner(v); elegir(null) }} de={[['mant', 'Visitas'], ['gar', 'Garantías']]} /></div>
-    <Enjambre d={G} a={0} b={90} alto={alto} marcas={[{ v: 0, t: 'Hoy' }, { v: 20, t: 'feb' }, { v: 48, t: 'mar' }, { v: 79, t: 'abr' }]} nombre={t === 'mant' ? 'Mantenimientos que tocan' : 'Garantías por vencer'} sel={sel} elegir={elegir} leer={(g) => <>{FLOTA.find((x) => x.id === g.id)!.nombre}<b>{fechaA(g.v)}</b></>} />
-    <ul className="pronto">{pronto.map((g) => { const x = FLOTA.find((q) => q.id === g.id)!; return <li key={g.id}><button type="button" onClick={(e) => tocarSistema(x.id, e.currentTarget)}><b>{fechaA(g.v)}</b><span className="crece corta">{x.nombre}</span><span className="tinta2 etiqueta">{t === 'mant' ? 'preventivo' : { inversor: 'inversor', bateria: 'batería', medidor: 'medidor' }[venceDe(x) as 'inversor']}</span></button></li> })}</ul></div>
+    {[(h: number) => <Enjambre key="e" d={G} a={0} b={90} pos={(d) => Math.sqrt(d / 90) * 90} alto={h} marcas={[{ v: 0, t: 'Hoy' }, { v: 7, t: '1 sem.' }, { v: 20, t: 'feb' }, { v: 48, t: 'mar' }, { v: 79, t: 'abr' }]} nombre={t === 'mant' ? 'Mantenimientos que tocan' : 'Garantías por vencer'} sel={sel} elegir={elegir} leer={(g) => <>{FLOTA.find((x) => x.id === g.id)!.nombre}<b>{fechaA(g.v)}</b></>} />].map((f) => (libre ? <Llena key="l" min={90}>{f}</Llena> : f(alto)))}
+    <ul className="pronto">{pronto.map((g) => { const x = FLOTA.find((q) => q.id === g.id)!; return <li key={g.id}><button type="button" onClick={(e) => tocarSistema(x.id, e.currentTarget)}><b>{fechaA(g.v)}</b><span className="crece corta">{x.nombre}</span><span className="tinta2 etiqueta">{t === 'mant' ? (enlace.tipo?.(x) ?? 'Preventiva').toLowerCase() : { inversor: 'inversor', bateria: 'batería', medidor: 'medidor' }[venceDe(x) as 'inversor']}</span></button></li> })}</ul></div>
 }
 const QUE: Record<string, [NombreIcono, Forma, string]> = { sinluz: ['sinluz', 'gema', 'var(--fallaCaja)'], sindatos: ['sindatos', 'galleta6', 'var(--calleCaja)'], falla: ['alerta', 'estallido', 'var(--fallaCaja)'], visita: ['visita', 'galleta4', 'var(--bienCaja)'], vinculo: ['link', 'galleta6', 'var(--bateriaCaja)'], cotizacion: ['factura', 'pentagono', 'var(--solCaja)'] }
 export function CeldaActividad() {
@@ -153,13 +158,13 @@ export function Atajos() {
 }
 
 // ── Ficha viva de un sistema ──
-function Dentro({ x, ancha, plegar }: { x: Item; ancha?: boolean; plegar?: () => void }) {
+function Dentro({ x, ancha, plegar, escena }: { x: Item; ancha?: boolean; plegar?: () => void; escena?: number }) {
   const c = usar(), { m, sistema: s, dia, h, estado, avisar, ahora } = c, { b } = useResumen(), L = lecturas(s, dia, h, estado), [v, poner] = useState<Serie[]>(['pv', 'casa']), k = linkDeItem(x), sin = m.pv === null, u = vivoDe(x, ahora), q = (n: number | null | undefined) => (sin || n === undefined ? null : n)
   const D: [string, number | null, number, string, { a: number; b: number; bueno: [number, number] }?][] = [
     ['Inversor', q(L.inversorTemp), 0, '°C', { a: 0, b: 90, bueno: [0, 60] }], ...(x.planta.bateriaKwh ? [['Batería', q(L.bateriaV), 1, 'V', { a: 44, b: 58, bueno: [48, 56] }], ['Entre celdas', q(((L.celdaMax ?? 0) - (L.celdaMin ?? 0)) * 1000), 0, 'mV', { a: 0, b: 60, bueno: [0, 30] }]] as typeof D : []),
     ['Rendimiento', u.rinde === null ? null : u.rinde * 100, 0, '%', { a: 40, b: 120, bueno: [85, 110] }]]
   return <div className="fsis">
-    <div className="fsis-e" style={{ height: ancha ? 300 : 340 }}><CasaViva modo="ficha" />{plegar && <BotonIcono n="recoger" nombre="Plegar la ficha" chico className="fsis-p" onClick={plegar} />}</div>
+    <div className="fsis-e" style={{ height: escena ?? (ancha ? 300 : 340) }}><CasaViva modo="ficha" />{plegar && <BotonIcono n="recoger" nombre="Plegar la ficha" chico className="fsis-p" onClick={plegar} />}</div>
     <div className="bloque"><div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 10 }}><div className="crece"><h2 className="titular">{x.nombre}</h2><p className="etiqueta tinta2">{x.cliente}, {x.sector}</p></div><AroSalud v={x.salud} /></div>{x.estado !== 'bien' && <div style={{ marginTop: 10 }}><PildoraEstado x={x} /></div>}
         <div className="fsis-b"><button type="button" className="bt chico" onClick={() => nosVemos(avisar, 'La visita')}><Icono n="visita" t={18} />Visitar</button><button type="button" className="bt chico tono" onClick={() => avisar(`Llamando a ${x.cliente}`)}><Icono n="telefono" t={18} />Llamar</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><button type="button" className="bt en-sol abrir-f" onClick={(e) => c.verSistema(x.id, e.currentTarget.closest('.fsis')?.querySelector('.fsis-e'))}>Abrir la ficha<Icono n="derecha" t={20} /></button></div>
       <div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={b.sol} dec={b.sol > 99 ? 0 : 1} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={x.kwp} u="kWp" /></span><span className="etiqueta tinta2">{s.equipos[0]!.cantidad} paneles</span></div><div className="celda dato"><span className="cifra-s corta">{k.enLinea ? (k.via === 'Ethernet' ? 'Cable' : k.via) : '—'}</span><span className="etiqueta tinta2">{k.dbm ? `${num(k.dbm, 0)} dBm` : `hace ${k.enLinea ? k.hace : duracion(Math.round(calladoHace(ahora) * 12) / 12)}`}</span></div></div></div>
@@ -168,9 +173,9 @@ function Dentro({ x, ancha, plegar }: { x: Item; ancha?: boolean; plegar?: () =>
     <div className="bloque">{D.map(([n, val, dec, un, r]) => <div className="celda lectura" key={n}><div className="fila entre"><span className="etiqueta tinta2">{n}</span><span className="cifra-s"><Cifra v={val} dec={dec} u={un} /></span></div>{r && <Rango v={val} {...r} u={un} />}</div>)}</div>
   </div>
 }
-export function FichaSistema({ id, ancha, plegar }: { id: string; ancha?: boolean; plegar?: () => void }) {
+export function FichaSistema({ id, ancha, plegar, escena }: { id: string; ancha?: boolean; plegar?: () => void; /** Alto de la casa, cuando la tarjeta manda. */ escena?: number }) {
   const { ahora } = usar(), x = FLOTA.find((q) => q.id === id) ?? FLOTA[0]!, s = sistemaDe(x), d = diaFlota(x, ahora)
-  return <ConSistema sistema={s} dia={d} estado={estadoDe(x)} foco><Dentro x={x} ancha={ancha} plegar={plegar} /></ConSistema>
+  return <ConSistema sistema={s} dia={d} estado={estadoDe(x)} foco><Dentro x={x} ancha={ancha} plegar={plegar} escena={escena} /></ConSistema>
 }
 /** Hasta cuatro sistemas en la misma escala: kW por cada kWp puesto. */
 const LINEAS = [{ c: 'var(--sol)', d: undefined }, { c: 'var(--bateria)', d: undefined }, { c: 'var(--casa)', d: undefined }, { c: 'var(--calle)', d: '6 5' }] as const

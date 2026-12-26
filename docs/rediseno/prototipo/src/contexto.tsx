@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
-import { balance, fraccionDia, sol, type Dia } from './datos/modelo.ts'
+import { balance, ETA, fraccionDia, sol, type Dia } from './datos/modelo.ts'
 import { quieto, regreso } from './movimiento'
 
 export type Papel = 'cliente' | 'tecnico' | 'admin'
@@ -24,7 +24,8 @@ interface Contexto {
   tocarSistema: (id: string, en?: Element | null) => void
   menu: boolean; ponerMenu: (v: boolean) => void
   buscador: boolean; ponerBuscador: (v: boolean) => void
-  aviso: string | null; avisar: (t: string | null) => void
+  /** El aviso de abajo. Con `deshacer`, lleva su botón y dura más. */
+  aviso: { t: string; deshacer?: () => void } | null; avisar: (t: string | null, deshacer?: () => void) => void
   ancha: boolean
 }
 const C = createContext<Contexto>(null!)
@@ -56,7 +57,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const [papel, ponerPapel] = useState<Papel>((q.get('papel') as Papel) ?? 'cliente'), [sid, ponerSistema] = useState(q.get('sistema') ?? 'villa')
   const [ahora, ponerAhora] = useState(horaInicial), [estado, ponerEstado] = useState<Estado>((q.get('estado') as Estado) ?? 'normal')
   const [mirada, mirar] = useState<number | null>(null), [foco, enfocar] = useState<Foco>(null), [panel, abrir] = useState<Panel>(null)
-  const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, avisar] = useState<string | null>(null), [latido, latir] = useState(0)
+  const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => ponerAviso(t ? { t, deshacer } : null), [latido, latir] = useState(0)
   const [ver, ponerVer] = useState<Ver>(() => verDe(q))
   useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { regreso.ya = true; const v = verDe(new URLSearchParams(location.search)), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
@@ -65,15 +66,15 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   /** La ficha de un sistema de la flota. `de` es la miniatura que se convierte en la cabecera. */
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
-  const tocarSistema = (id: string, en?: Element | null) => (!ancha || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
+  const tocarSistema = (id: string, en?: Element | null) => (!ancha || !document.querySelector('.t-lado') || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
   useEffect(() => { if (quieto() || q.get('fijo')) return; const x = setInterval(() => { if (!document.hidden) latir((n) => n + 1) }, 3200); return () => clearInterval(x) }, [])
-  useEffect(() => { if (!aviso) return; const x = setTimeout(() => avisar(null), 3200); return () => clearTimeout(x) }, [aviso])
+  useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
   const sistema = SISTEMAS.find((s) => s.id === sid)!, est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
   const m = useMemo(() => {
     const m = momentoDe(dia, h, ahora, est)
     // Pequeña respiración del dato en vivo; lo que varía el sol lo absorbe la batería o la calle, así el balance cuadra.
-    if (mirada === null && m.pv && m.pv > 0.3) { const x = m.pv * 0.018 * Math.sin(latido * 1.9); m.pv += x; if (m.bateria !== null && m.bateria < -0.2) m.bateria -= x; else if (m.calle !== null && !m.sinLuz && sistema.tipo !== 'aislado') m.calle -= x }
+    if (mirada === null && m.pv && m.pv > 0.3) { const x = m.pv * 0.018 * Math.sin(latido * 1.9); m.pv += x; if (m.bateria !== null && m.bateria < -0.2) m.bateria -= x; else if (m.calle !== null && !m.sinLuz && sistema.tipo !== 'aislado') m.calle -= x * ETA }
     return m
   }, [dia, h, ahora, est, latido, mirada, sistema])
   const tema = sol(h).altura < -0.6 ? 'noche' : 'dia'

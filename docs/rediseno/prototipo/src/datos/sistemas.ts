@@ -1,4 +1,4 @@
-import { azar, balance, dia, en, horaDe, irradianciaLimpia, N, ruido, sol, suma, type Apagon, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import { azar, balance, dia, en, ETA, horaDe, irradianciaLimpia, N, ruido, sol, suma, type Apagon, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -11,6 +11,8 @@ export interface Sistema {
   desde?: number
   /** Grados de más en la batería, por mala ventilación. */
   calor?: number
+  /** Porción que le falta al techo en los últimos tres días, por suciedad. */
+  flojo?: number
 }
 export const HOY = 12
 export const equipos = (n: number, panel: string, inv: [string, string, string?, number?], bat: [string, string, number, string?] | null): Equipo[] => [
@@ -50,14 +52,14 @@ export interface Momento { hora: number; pv: number | null; casa: number | null;
 const memoria = new Map<string, Dia>()
 /** El día de hoy según el estado que se enseña: el apagón empieza 47 min antes de `ahora`; la falla es un string caído desde las 9:40. */
 export function hoyDe(s: Sistema, estado: Estado, ahora: number): Dia {
-  const k = `${s.id}|${estado}|${estado === 'sinluz' || estado === 'falla' ? ahora.toFixed(2) : ''}`
+  const k = `${s.id}|${estado}|${ahora.toFixed(2)}`, previsto = ahora + 0.09
   let d = memoria.get(k)
   if (!d) {
-    d = dia(s.planta, HOY, { socInicial: s.tipo === 'aislado' ? 0.55 : 0.36, apagones: estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [] })
+    d = dia(s.planta, HOY, { previsto, socInicial: s.tipo === 'aislado' ? 0.55 : 0.36, apagones: estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 0.783, hasta: 24 }] : [] })
     if (estado === 'falla') {
-      const sano = d, malo = dia(s.planta, HOY, { socInicial: 0.36, sinSeries: 1 / stringsDe(s).length })
+      const sano = d, malo = dia(s.planta, HOY, { previsto, socInicial: 0.36, sinSeries: 1 / stringsDe(s).length })
       const c = Math.round(9.67 * 6), mezcla = (a: (number | null)[], b: (number | null)[]) => a.map((x, i) => (i < c ? x : b[i]!))
-      d = { ...sano, pv: mezcla(sano.pv, malo.pv), bateria: mezcla(sano.bateria, malo.bateria), calle: mezcla(sano.calle, malo.calle), soc: mezcla(sano.soc, malo.soc), esperado: sano.esperado.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)), margen: sano.margen.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)) }
+      d = { ...sano, pv: mezcla(sano.pv, malo.pv), casa: mezcla(sano.casa, malo.casa), bateria: mezcla(sano.bateria, malo.bateria), calle: mezcla(sano.calle, malo.calle), soc: mezcla(sano.soc, malo.soc), esperado: sano.esperado.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)), margen: sano.margen.map((x, i) => (i >= ahora * 6 - 1 ? x * (1 - 1 / stringsDe(s).length) : x)) }
     }
     if (memoria.size > 60) memoria.clear()
     memoria.set(k, d)
@@ -69,28 +71,28 @@ export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Mom
   const ultima = estado === 'sindatos' ? ahora - CORTE_DATOS : ahora
   if (estado === 'sindatos' && h > ultima) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: false }
   const futuro = h > ahora + 0.09
-  return { hora: h, pv: futuro ? en(d.esperado, h) : en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: futuro, sinLuz: !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))] }
+  return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: futuro, sinLuz: !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))] }
 }
 
 /** Cuánto dura la batería al consumo de los próximos ratos, y cuándo se llena. */
 export function autonomia(s: Sistema, d: Dia, h: number) {
   const soc = en(d.soc, h); if (soc === null) return null
   let e = ((soc - 8) / 100) * s.planta.bateriaKwh, t = 0
-  while (e > 0 && t < 48) { const c = en(d.casa, (h + t) % 24) ?? 0.5; e -= c / 6; t += 1 / 6 }
+  while (e > 0 && t < 48) { const c = en(d.casa, (h + t) % 24) ?? 0.5; e -= c / ETA / 6; t += 1 / 6 }
   return t
 }
 export const llena = (d: Dia, h: number) => { for (let i = Math.round(h * 6); i < N; i++) if ((d.soc[i] ?? 0) >= 99) return horaDe(i); return null }
 
 // ── Historia: 30 días, 12 meses y mapa de calor ──
-const nubesDia = (s: Sistema, k: number) => Math.min(0.95, 0.12 + 0.75 * Math.pow(azar(s.planta.semilla * 13 + k * 3.7), 2.2))
-const historia = new Map<string, { dias: { k: number; pv: number; esperado: number; casa: number; comprada: number; cargada: number; sacada: number; entregada: number }[]; calor: number[][] }>()
+export const nubesDia = (s: Sistema, k: number) => Math.min(0.95, 0.12 + 0.75 * Math.pow(azar(s.planta.semilla * 13 + k * 3.7), 2.2))
+const historia = new Map<string, { dias: { k: number; pv: number; esperado: number; casa: number; comprada: number; cargada: number; sacada: number; entregada: number; perdida: number }[]; calor: number[][] }>()
 export function historiaDe(s: Sistema) {
   let r = historia.get(s.id)
   if (!r) {
     const dias = [], calor: number[][] = []
     for (let k = 30; k >= 1; k--) {
-      const p = { ...s.planta, nubes: nubesDia(s, k) }, d = dia(p, HOY - k, { socInicial: 0.4, apagones: s.apagones }), b = balance(d)
-      dias.push({ k, pv: suma(d.pv), esperado: suma(dia({ ...s.planta, nubes: 0.3 }, HOY - k).esperado), casa: b.casa, comprada: b.calleCasa, cargada: b.solBateria, sacada: b.bateriaCasa, entregada: b.solCalle })
+      const p = { ...s.planta, nubes: nubesDia(s, k) }, d = dia(p, HOY - k, { socInicial: 0.4, apagones: s.apagones, sinSeries: k < 4 ? s.flojo : 0 }), b = balance(d)
+      dias.push({ k, pv: suma(d.pv), esperado: suma(dia({ ...s.planta, nubes: 0.3 }, HOY - k).esperado), casa: b.casa, comprada: b.calleCasa, cargada: b.solBateria, sacada: b.bateriaSale, perdida: b.perdida, entregada: b.solCalle })
       if (k <= 14) calor.push(Array.from({ length: 24 }, (_, h) => suma(d.pv.slice(h * 6, h * 6 + 6))))
     }
     historia.set(s.id, (r = { dias, calor }))
@@ -99,7 +101,7 @@ export function historiaDe(s: Sistema) {
 }
 const deAyer = new Map<string, Dia>()
 /** El día de ayer, el mismo que cuenta la historia. */
-export const ayerDe = (s: Sistema): Dia => deAyer.get(s.id) ?? (deAyer.set(s.id, dia({ ...s.planta, nubes: nubesDia(s, 1) }, HOY - 1, { socInicial: 0.4, apagones: s.apagones })), deAyer.get(s.id)!)
+export const ayerDe = (s: Sistema): Dia => deAyer.get(s.id) ?? (deAyer.set(s.id, dia({ ...s.planta, nubes: nubesDia(s, 1) }, HOY - 1, { socInicial: 0.4, apagones: s.apagones, sinSeries: s.flojo })), deAyer.get(s.id)!)
 const MESES = ['feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', 'ene']
 export const mesesDe = (s: Sistema) => MESES.map((m, i) => {
   const pico = [1.0, 1.12, 1.16, 1.1, 1.13, 1.17, 1.14, 1.04, 0.98, 0.9, 0.86, 0.9][i]!, dias = i === 11 ? 11.5 : 30
@@ -149,9 +151,9 @@ export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado) {
   const pv = en(d.pv, h) ?? 0, bat = en(d.bateria, h) ?? 0, soc = en(d.soc, h), casa = en(d.casa, h) ?? 0, S = stringsDe(s), malo = estado === 'falla' && h > 9.67 ? caidoDe(s) : -1
   const peso = S.map((n, i) => (i === malo ? 0 : n * (1 + 0.014 * Math.sin(i * 2.7 + 1)))), total = peso.reduce((a, x) => a + x, 0), carga = pv / (s.planta.kwp || 1)
   const strings: StringL[] = S.map((n, i) => { const kw = (pv * peso[i]!) / total, v = i === malo || pv <= 0.05 ? 0 : n * 43.6 * (0.985 - 0.045 * carga) * (1 - 0.004 * (i % 3)); return { nombre: `String ${i + 1}`, n, kw, v, a: v ? (kw * 1000) / v : 0, caido: i === malo } })
-  const vb = soc === null ? null : 50.6 + (soc / 100) * 3.1 - bat * 0.09 * Math.min(1, 12 / s.planta.inversorKw)
+  const sale = ETA * (pv + bat), vb = soc === null ? null : 50.6 + (soc / 100) * 3.1 - bat * 0.09 * Math.min(1, 12 / s.planta.inversorKw)
   return {
-    strings, inversorTemp: 33 + 25 * (pv / s.planta.inversorKw) + 9 * Math.min(1, casa / s.planta.inversorKw), disipadorTemp: 36 + 34 * (pv / s.planta.inversorKw) + 11 * Math.min(1, casa / s.planta.inversorKw), inversorKw: Math.max(pv, casa),
+    strings, inversorTemp: 33 + 25 * (pv / s.planta.inversorKw) + 9 * Math.min(1, casa / s.planta.inversorKw), disipadorTemp: 36 + 34 * (pv / s.planta.inversorKw) + 11 * Math.min(1, casa / s.planta.inversorKw), inversorKw: Math.max(pv, sale),
     bateriaV: vb, bateriaA: vb ? (bat * 1000) / vb : null, bateriaTemp: 27.4 + Math.abs(bat) * 0.6 * Math.min(1, 12 / s.planta.inversorKw) + (s.calor ?? 0) * Math.max(0, Math.min(1, (h - 6.5) / 5)) * (h > 15 ? Math.max(0.35, 1 - (h - 15) / 9) : 1), celdaMax: vb ? vb / 16 + 0.006 : null, celdaMin: vb ? vb / 16 - 0.006 - 0.002 * ruido(h * 2, 4) : null,
   }
 }

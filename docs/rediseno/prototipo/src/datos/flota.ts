@@ -68,28 +68,30 @@ export const FLOTA: Item[] = F.map((f, i) => {
   const [nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, e] = f, grande = kwp > 25, propio = SISTEMAS.find((s) => s.nombre === nombre), { M, n, b } = modeloDe(i, tipo, kwp), nuevo = nombre === 'Villa Cabrera'
   return {
     id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
-    salud: nuevo ? null : e === 'falla' ? 58 : e === 'aviso' ? 74 : e === 'sindatos' ? 81 : 86 + Math.round(azar(i * 5) * 13), garantia: nuevo ? 730 : Math.round(20 + azar(i * 9) * 900), proxima: Math.round(1 + azar(i * 3 + 2) * 88), foto: i % 5 === 1 || i % 7 === 4,
+    salud: nuevo ? null : e === 'falla' ? 58 : e === 'aviso' ? 74 : e === 'sindatos' ? 81 : 86 + Math.round(azar(i * 5) * 13), garantia: nuevo ? 730 : Math.round(20 + azar(i * 9) * 900), proxima: ((d) => (d % 7 === 5 ? d + 1 : d))(Math.round(13 + azar(i * 3 + 2) * 75)), foto: i % 5 === 1 || i % 7 === 4,
     planta: propio?.planta ?? { kwp, inversorKw: M.kw * n, bateriaKwh: +(b * (M.bat?.[2] ?? 0)).toFixed(1), tipo, consumo: kwp * (0.085 + 0.05 * azar(i)), semilla: i * 3 + 4, nubes: 0.12 + 0.42 * azar(i * 7 + 1), negocio: grande || escena === 'comercio' },
   }
 })
 const memoria = new Map<string, ReturnType<typeof dia>>()
 export function diaFlota(x: Item, ahora: number) {
-  const k = x.id + (x.estado === 'sinluz' ? ahora.toFixed(1) : ''); let d = memoria.get(k)
+  const k = x.id + ahora.toFixed(2), previsto = ahora + 0.09; let d = memoria.get(k)
   if (!d) {
-    const socInicial = x.nombre === 'Finca Jamao' ? 0.55 : 0.36, con = (sinSeries: number) => dia(x.planta, HOY, { socInicial, sinSeries, apagones: x.estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 1.2, hasta: 24 }] : [] })
-    d = con(x.nombre === 'Casa Alma Rosa' ? 0.18 : 0)
+    const socInicial = x.nombre === 'Finca Jamao' ? 0.55 : 0.36, con = (sinSeries: number) => dia(x.planta, HOY, { previsto, socInicial, sinSeries, apagones: x.estado === 'sinluz' ? [{ dia: HOY, desde: ahora - 1.2, hasta: 24 }] : [] })
+    d = con(sistemaDe(x).flojo ?? 0)
     // La falla es de hoy a las 9:40: antes, el sistema daba lo suyo.
-    if (x.estado === 'falla') { const m = con(1 / stringsDe(sistemaDe(x)).length), c = Math.round(9.67 * 6), k = (a: (number | null)[], b: (number | null)[]) => a.map((v, i) => (i < c ? v : b[i]!)); d = { ...d, pv: k(d.pv, m.pv), bateria: k(d.bateria, m.bateria), calle: k(d.calle, m.calle), soc: k(d.soc, m.soc) } }
+    if (x.estado === 'falla') { const m = con(1 / stringsDe(sistemaDe(x)).length), c = Math.round(9.67 * 6), k = (a: (number | null)[], b: (number | null)[]) => a.map((v, i) => (i < c ? v : b[i]!)); d = { ...d, pv: k(d.pv, m.pv), casa: k(d.casa, m.casa), bateria: k(d.bateria, m.bateria), calle: k(d.calle, m.calle), soc: k(d.soc, m.soc) } }
     if (x.desde) { const c = Math.ceil(x.desde * 6), k = (a: (number | null)[]) => a.map((v, i) => (i < c ? null : v)); d = { ...d, pv: k(d.pv), casa: k(d.casa), bateria: k(d.bateria), calle: k(d.calle), soc: k(d.soc) } }
-    if (memoria.size > 90) memoria.clear()
+    if (memoria.size > 130) memoria.clear()
     memoria.set(k, d)
   }
   return d
 }
 export interface Vivo { pv: number | null; soc: number | null; casa: number | null; hoy: number | null; rinde: number | null; serie: (number | null)[]; esperado: number[]; kwhKwp: number | null }
+/** Producción contra lo esperado hasta el paso `i`. Sin calle, el tramo con la batería llena no cuenta: ahí sobra sol, no falta. */
+export function rindeHasta(x: Item, d: ReturnType<typeof dia>, i = N) { let a = 0, b = 0; for (let k = 0; k < i; k++) { const v = d.pv[k]; if (v === null || v === undefined || (x.tipo === 'aislado' && (d.soc[k] ?? 0) > 95)) continue; a += v; b += d.esperado[k]! } return b > 3 ? a / b : null }
 export function vivoDe(x: Item, ahora: number): Vivo {
-  const d = diaFlota(x, ahora), corte = x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora, i = Math.round(corte * 6), hoy = suma(d.pv, i), esp = suma(d.esperado.map((v, k) => (d.pv[k] === null ? 0 : v)), i), sin = x.estado === 'sindatos'
-  return { pv: sin ? null : en(d.pv, ahora), soc: sin ? null : en(d.soc, ahora), casa: sin ? null : en(d.casa, ahora), hoy, rinde: esp > 0.5 ? hoy / esp : null, serie: d.pv.map((v, k) => (k <= i ? v : null)), esperado: d.esperado, kwhKwp: hoy / x.kwp }
+  const d = diaFlota(x, ahora), corte = x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora, i = Math.round(corte * 6), hoy = suma(d.pv, i), sin = x.estado === 'sindatos'
+  return { pv: sin ? null : en(d.pv, ahora), soc: sin ? null : en(d.soc, ahora), casa: sin ? null : en(d.casa, ahora), hoy, rinde: rindeHasta(x, d, i), serie: d.pv.map((v, k) => (k <= i ? v : null)), esperado: d.esperado, kwhKwp: hoy / x.kwp }
 }
 export function totalFlota(ahora: number) {
   const pv = Array(N).fill(0) as number[], esperado = Array(N).fill(0) as number[], casa = Array(N).fill(0) as number[]
@@ -102,12 +104,12 @@ export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso:
 // ── Jornada del técnico ──
 export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number; lleva: { id: string; nombre: string; n: number }[] }
 export const JORNADA: Parada[] = [
-  { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'protector', nombre: 'Protector', n: 1 }, { id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }] },
-  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
-  { item: FLOTA[3]!, hora: 16, dura: 1, tipo: 'Preventiva', km: 0, lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'cepillo', nombre: 'Lavado', n: 1 }] },
+  { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] },
+  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
+  { item: FLOTA[3]!, hora: 16, dura: 1, tipo: 'Correctiva', km: 0, lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'cepillo', nombre: 'Lavado', n: 1 }] },
 ]
 export const MANANA: Parada[] = [
-  { item: FLOTA[30]!, hora: 8.5, dura: 1.5, tipo: 'Correctiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 4 }] },
+  { item: FLOTA[30]!, hora: 8.5, dura: 1.5, tipo: 'Correctiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 4 }] },
   { item: FLOTA[5]!, hora: 11, dura: 2, tipo: 'Preventiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }] },
   { item: FLOTA[31]!, hora: 14.5, dura: 1.5, tipo: 'Preventiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }] },
 ]
@@ -148,7 +150,7 @@ export function sistemaDe(x: Item): Sistema {
     s = propio
     if (!s) {
       const i = +x.id.slice(1), { M, n, b } = modeloDe(i, x.tipo, x.kwp)
-      s = { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
+      s = { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, flojo: x.nombre === 'Casa Alma Rosa' ? 0.18 : x.nombre === 'Finca Montecristi' ? 0.15 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
         equipos: equipos(Math.round(x.kwp / 0.59), 'CS6.1-72TB-590', [M.marca, M.m, M.cat, n], M.bat ? [M.bat[0], M.bat[1], b, M.bat[3]] : null).filter((e) => e.id !== 'medidor' || x.tipo !== 'aislado').map((e) => (e.id === 'medidor' && x.tipo === 'inyeccion' && x.kwp > 25 ? { ...e, modelo: 'Trifásico 277/480 V' } : e.id === 'link' ? { ...e, modelo: x.kwp > 25 ? 'RS485 y cable de red' : x.tipo === 'aislado' ? 'RS485 y LTE' : 'RS485 y wifi' } : e)) }
     }
     hechos.set(x.id, s)
@@ -164,4 +166,6 @@ export const actividadDe = (ahora: number) => [
 export const calladoHace = (ahora: number) => Math.max(0.73, ahora - 10.87)
 export { claridad, num, pos, balance }
 /** Días que faltan para la próxima visita: la de la agenda manda sobre el mantenimiento que toca. */
-export const proximaDe = (x: Item) => (JORNADA.some((p) => p.item.id === x.id) ? 0 : MANANA.some((p) => p.item.id === x.id) ? 1 : x.proxima)
+export const proximaDe = (x: Item) => enlace.proxima?.(x) ?? (JORNADA.some((p) => p.item.id === x.id) ? 0 : MANANA.some((p) => p.item.id === x.id) ? 1 : x.proxima)
+/** La agenda de la oficina se conecta aquí al cargar (`negocio.ts`), para que la próxima visita sea la misma en todas partes. */
+export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null } = { proxima: null, tipo: null, hecha: null }

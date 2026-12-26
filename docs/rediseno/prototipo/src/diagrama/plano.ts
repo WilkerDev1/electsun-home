@@ -5,7 +5,7 @@ import { piezaDe } from '../pantallas/estudio'
 
 /** Dónde va cada equipo y por dónde pasa cada cable. Las fotos traen el sitio de sus bornes, así que los cables salen de donde salen de verdad. */
 export type P = [number, number]
-export interface Nodo { id: string; pieza: string; estado?: string; x: number; y: number; w: number; alto: number; nombre: string; ancla: (n: string) => P; ficha?: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link' }
+export interface Nodo { id: string; pieza: string; estado?: string; x: number; y: number; w: number; alto: number; nombre: string; ancla: (n: string) => P; ficha?: 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'link'; /** Parte de la escena que ocupa el edificio, de 0 a 1. */ caja?: number[] }
 export interface Cable { id: string; tramo: string; d: string; de: string; a: string; et: P; grueso: number; pts: P[]; corte?: P }
 export interface Cuerda { i: number; n: number; x: number; y: number; w: number; h: number; pw: number }
 export interface Plano { w: number; h: number; nodos: Nodo[]; cables: Cable[]; cuerdas: Cuerda[] }
@@ -16,7 +16,15 @@ export function tubo(p: P[], r = 26) {
   for (let i = 1; i < L.length - 1; i++) { const [a, b, c] = [L[i - 1]!, L[i]!, L[i + 1]!], u = Math.hypot(a[0] - b[0], a[1] - b[1]), v = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, u / 2, v / 2); d += `L${(b[0] + ((a[0] - b[0]) / u) * k).toFixed(1)} ${(b[1] + ((a[1] - b[1]) / u) * k).toFixed(1)}Q${b[0].toFixed(1)} ${b[1].toFixed(1)} ${(b[0] + ((c[0] - b[0]) / v) * k).toFixed(1)} ${(b[1] + ((c[1] - b[1]) / v) * k).toFixed(1)}` }
   const z = L.at(-1)!; return d + `L${z[0].toFixed(1)} ${z[1].toFixed(1)}`
 }
-export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean): Plano | null {
+/** Aparta los puntos que quedan a menos de `min`, a partes iguales y en la línea que los une. Los que ya respiran no se mueven. */
+export function separa(L: P[], min: number): P[] {
+  const Q = L.map(([x, y]) => [x, y] as P)
+  for (let v = 0; v < 24; v++) { let toco = false; for (let i = 0; i < Q.length; i++) for (let j = 0; j < i; j++) { const a = Q[j]!, b = Q[i]!, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d >= min - 0.5) continue; toco = true; const u = d < 1 ? [1, 0] : [(b[0] - a[0]) / d, (b[1] - a[1]) / d], m = (min - d) / 2; a[0] -= u[0]! * m; a[1] -= u[1]! * m; b[0] += u[0]! * m; b[1] += u[1]! * m } if (!toco) break }
+  return Q
+}
+/** Cómo se llama lo que hay al final del cable. */
+export const NOMBRE_EDIFICIO: Record<Sistema['escena'], string> = { casa: 'Casa', villa: 'Villa', edificio: 'Edificio', comercio: 'Negocio', fabrica: 'Nave', finca: 'Finca' }
+export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean, caja: number[]): Plano | null {
   if (!piezas['inversor-hibrido'] || !piezas.poste) return null
   /** Coloca una pieza: `cx` es el centro del objeto, `y` su borde de arriba y `alto` lo que mide, sin contar la sombra. */
   const pon = (id: string, pieza: string, nombre: string, cx: number, y: number, alto: number, estado?: string, ficha?: Nodo['ficha']): Nodo => {
@@ -29,8 +37,8 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
   const nodos: Nodo[] = [], cables: Cable[] = [], cuerdas: Cuerda[] = [], S = stringsDe(s), k = S.length, max = Math.max(...S)
   const w = alta ? 800 : 1760, h = alta ? 1235 : 980
 
-  // Techo
-  const zona = alta ? { x: 24, y: 34, w: 552, h: k > 2 ? 360 : 310 } : { x: 60, y: 44, w: 1130, h: 300 }, gx = alta ? 26 : 46, gy = alta ? 62 : 46, tam = (c: number) => Math.min(alta ? 52 : 56, (zona.w - gx * (c - 1)) / c / max, (zona.h / Math.ceil(k / c) - gy * 0.85) / 2.1), cols = Array.from({ length: k }, (_, i) => i + 1).reduce((a, c) => (tam(c) > tam(a) + 0.01 ? c : a), 1), filas = Math.ceil(k / cols), cw = (zona.w - gx * (cols - 1)) / cols, pw = tam(cols), ph = pw * 2.1
+  // Techo. Entre fila y fila cabe la etiqueta entera al tamaño más chico en que se ve el plano: nunca pisa los paneles de arriba.
+  const zona = alta ? { x: 24, y: 34, w: 552, h: k > 2 ? 360 : 310 } : { x: 60, y: 44, w: 1130, h: 300 }, gx = alta ? 26 : 46, gy = alta ? 82 : 76, tam = (c: number) => { const f = Math.ceil(k / c); return Math.min(alta ? 52 : 56, (zona.w - gx * (c - 1)) / c / max, (zona.h - gy * (f - 1)) / f / 2.1) }, cols = Array.from({ length: k }, (_, i) => i + 1).reduce((a, c) => (tam(c) > tam(a) + 0.01 ? c : a), 1), filas = Math.ceil(k / cols), cw = (zona.w - gx * (cols - 1)) / cols, pw = tam(cols), ph = pw * 2.1
   S.forEach((n, i) => { const c = i % cols, f = Math.floor(i / cols); cuerdas.push({ i, n, pw, x: zona.x + c * (cw + gx), y: zona.y + f * (ph + gy), w: n * pw, h: ph }) })
   const finTecho = zona.y + filas * ph + (filas - 1) * gy
 
@@ -42,7 +50,8 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
   const der = inv.x + inv.w, bajoInv = inv.y + inv.alto
   const link = pon('link', 'electsun-link', 'Electsun Link', alta ? 612 : der + 130, alta ? 455 : 404, alta ? 112 : 130, undefined, 'link'); nodos.push(link)
   const tab = pon('tablero', 'tablero', hib ? 'Respaldo' : 'Protecciones', alta ? 330 : iny ? 1010 : 1130, alta ? 920 : 610, alta ? 205 : 240, 'cerrado'); nodos.push(tab)
-  const casa = pon('casa', 'casa', ({ fabrica: 'Nave', comercio: 'Negocio', edificio: 'Edificio' } as Record<string, string>)[s.escena] ?? 'Casa', alta ? 630 : 1540, alta ? 985 : 742, alta ? 150 : 190); nodos.push(casa)
+  // El edificio de este sistema, recortado de su escena y apoyado en el mismo suelo.
+  const cajaW = alta ? 290 : 420, prop = ((caja[2]! - caja[0]!) * 1500) / ((caja[3]! - caja[1]!) * 1250), cH = Math.min(cajaW / prop, alta ? 190 : 270), cW = cH * prop, cx = alta ? 640 : 1530, suelo = alta ? 1150 : 940, casa: Nodo = { id: 'casa', pieza: 'casa', nombre: NOMBRE_EDIFICIO[s.escena], x: cx - cW / 2, y: suelo - cH, w: cW, alto: cH, caja, ancla: () => [cx, suelo] }; nodos.push(casa)
   let poste: Nodo | null = null, med: Nodo | null = null, gen: Nodo | null = null
   if (ais) { gen = pon('generador', 'generador', 'Generador', alta ? 690 : 1480, alta ? 130 : 330, alta ? 140 : 220); nodos.push(gen) }
   else { poste = pon('poste', 'poste', 'La calle', alta ? 690 : 1400, alta ? 30 : 44, alta ? 330 : 490); med = pon('medidor', 'medidor', 'Medidor', alta ? 738 : 1625, alta ? 420 : 300, alta ? 185 : 235, undefined, 'medidor'); nodos.push(poste, med) }
@@ -67,7 +76,7 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
     if (alta) cable('casa', 'casa', 'inversor', 'tablero', [...(lateral(p) ? [p, [xD, p[1]], [xD, 882]] : [p, [p[0], 882]]) as P[], [tab.x + tab.w / 2, 882], [tab.x + tab.w / 2, tab.y + 6]], [(xD + tab.x + tab.w / 2) / 2, 882], 9)
     else cable('casa', 'casa', 'inversor', 'tablero', [...(lateral(p) ? [p, [xD - 34, p[1]], [xD - 34, yCa]] : [p, [p[0], yCa]]) as P[], [e[0], yCa], [e[0], e[1] - 6]], [lateral(p) ? xD - 34 : (p[0] + e[0]) / 2, lateral(p) ? (p[1] + yCa) / 2 : yCa], 11)
   } else { const p = inv.ancla('casa'), xe = tab.x + tab.w * (alta ? 0.5 : 0.2); alta ? cable('salida', 'inversor', 'inversor', 'tablero', [[p[0], p[1] - 4], [p[0], 800], [xe, 800], [xe, tab.y + 6]], [(p[0] + xe) / 2, 800], 9) : cable('salida', 'inversor', 'inversor', 'tablero', [[p[0], p[1] - 4], [p[0], yCa - 10], [xe, yCa - 10], [xe, tab.y + tab.alto - 6]], [(p[0] + xe) / 2, yCa - 10], 11) }
-  const sc = tab.ancla('casa'), yT = tab.y + tab.alto + (alta ? 26 : 50), en: P = alta ? [casa.x + casa.w * 0.3, casa.y + casa.alto - 8] : [casa.x + 10, yT]
+  const sc = tab.ancla('casa'), yT = tab.y + tab.alto + (alta ? 26 : 50), en: P = alta ? [casa.x + casa.w * 0.34, casa.y + casa.alto * 0.8] : [casa.x + casa.w * 0.1, yT]
   cable('casa2', 'casa', 'tablero', 'casa', alta ? [[sc[0], sc[1] - 6], [sc[0], yT + 14], [en[0], yT + 14], en] : [[sc[0], sc[1] - 6], [sc[0], yT], en], alta ? [(sc[0] + en[0]) / 2, yT + 14] : [(sc[0] + en[0] - 40) / 2, yT], alta ? 9 : 11)
 
   // Calle o generador

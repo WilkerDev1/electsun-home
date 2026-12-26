@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSP
 import { muelles } from '../../../tokens'
 import { trazo, type Forma } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
-import { quieto, useMuelle, useVisto } from '../movimiento'
+import { quieto, useAncho, useMuelle, useVisto } from '../movimiento'
 
 /** Número que rueda: cada dígito es una tira que se desplaza con el muelle. `null` se ve como ausente, nunca como cero. */
 export const Cifra = memo(({ v, dec = 1, u, className = '', signo }: { v: number | null | undefined; dec?: number; u?: string; className?: string; signo?: boolean }) => {
@@ -37,6 +37,8 @@ export const BotonIcono = ({ n, nombre, chico, claro, className = '', t, aviso, 
 export const Grupo = <T extends string>({ v, poner, de, nombre, bajo }: { v: T; poner: (v: T) => void; de: readonly (readonly [T, string])[]; nombre: string; bajo?: boolean }) => (
   <div className={`grupo ${bajo ? 'bajo' : ''}`} role="group" aria-label={nombre}>{de.map(([k, t]) => <button type="button" key={k} aria-pressed={v === k} onClick={() => poner(k)}>{t}</button>)}</div>
 )
+/** Lo que sobra de alto en una tarjeta, para la gráfica que va dentro. */
+export function Llena({ min = 60, children }: { min?: number; children: (alto: number) => ReactNode }) { const [ref, { h }] = useAncho<HTMLDivElement>(); return <div ref={ref} className="libre"><div>{h > 8 && children(Math.max(min, Math.floor(h)))}</div></div> }
 /** Entrada escalonada: aparece una vez al llegar a la pantalla. */
 export function Brota({ i = 0, children, className = '', style }: { i?: number; children: ReactNode; className?: string; style?: CSSProperties }) {
   const [ref, visto] = useVisto<HTMLDivElement>()

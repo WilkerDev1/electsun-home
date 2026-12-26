@@ -34,13 +34,19 @@ const consumoDe = (p: Planta, h: number, dia: number) => {
   const golpe = ruido(h * 3.1, p.semilla + dia * 3) > 0.8 ? 0.55 : 0
   return p.consumo * (base * (0.84 + 0.32 * ruido(h * 2, p.semilla + dia)) + golpe * 0.5)
 }
+/**
+ * Rendimiento del inversor al pasar de continua a alterna. Paneles y batería se miden en continua; casa y calle, en alterna.
+ * Siempre: casa = ETA × (paneles + batería) + calle. Lo que falta es calor y sale en el inversor, nunca en la casa ni en la calle.
+ */
+export const ETA = 0.975
 /** Cuánto deja pasar el cielo, 0 a 1. */
 export const claridad = (p: Planta, h: number, dia: number) => {
   const n = p.nubes ?? 0.25, suave = ruido(h * 0.9, p.semilla + dia * 7), corto = ruido(h * 4.5, p.semilla + dia * 11)
   return Math.max(0.12, 1 - n * 0.55 * suave - (corto > 0.78 - n * 0.25 ? n * 1.1 * (corto - 0.5) : 0))
 }
 
-export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: number; socInicial?: number } = {}): Dia {
+/** `previsto`: hora desde la que ya no hay medida y el día sigue con lo esperado, con su batería y su calle. */
+export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: number; socInicial?: number; previsto?: number } = {}): Dia {
   const r: Dia = { pv: [], casa: [], bateria: [], calle: [], soc: [], esperado: [], margen: [], sinLuz: [] }
   let soc = o.socInicial ?? 0.42
   const dt = PASO / 60, tope = p.inversorKw * 0.55
@@ -48,18 +54,18 @@ export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: num
     const h = horaDe(i), g = irradianciaLimpia(h, d) / 1000
     const limpio = Math.min(p.inversorKw, p.kwp * g * 0.84)
     const esperado = limpio * (1 - 0.3 * (p.nubes ?? 0.25))
-    let pv = limpio * claridad(p, h, d) * (1 - (o.sinSeries ?? 0))
-    const casa = consumoDe(p, h, d)
+    let pv = (h > (o.previsto ?? 99) ? esperado : limpio * claridad(p, h, d)) * (1 - (o.sinSeries ?? 0)), casa = consumoDe(p, h, d)
     const sinLuz = p.tipo !== 'aislado' && (o.apagones ?? []).some((a) => a.dia === d && h >= a.desde && h < a.hasta)
     const hayRed = p.tipo !== 'aislado' && !sinLuz
     let bat = 0, calle = 0
     if (p.bateriaKwh) {
-      const sobra = pv - casa
-      if (sobra > 0) { bat = -Math.min(sobra, tope, ((1 - soc) * p.bateriaKwh) / dt) } else { const piso = hayRed ? 0.2 : 0.08; bat = Math.min(-sobra, tope, Math.max(0, ((soc - piso) * p.bateriaKwh) / dt)) }
+      const sobra = pv - casa / ETA
+      if (sobra > 0) { bat = -Math.min(sobra, tope, ((1 - soc) * p.bateriaKwh) / dt) } else { const piso = hayRed ? 0.2 : 0.08; bat = Math.min(-sobra, hayRed ? tope : p.inversorKw, Math.max(0, ((soc - piso) * p.bateriaKwh) / dt)) }
       soc -= (bat * dt * (bat < 0 ? 0.97 : 1.03)) / p.bateriaKwh
     }
-    const resto = casa - pv - bat
-    if (hayRed) calle = resto; else if (resto < 0) pv += resto
+    // Sin calle, lo que sobra no se saca del techo; y si no alcanza, la casa recibe lo que hay.
+    const sale = ETA * (pv + bat)
+    if (hayRed) calle = casa - sale; else if (sale > casa) pv = casa / ETA - bat; else casa = sale
     if (sinLuz && !p.bateriaKwh) { r.pv.push(0); r.casa.push(0); r.bateria.push(0); r.calle.push(0) } else { r.pv.push(pv); r.casa.push(casa); r.bateria.push(bat); r.calle.push(calle) }
     r.soc.push(p.bateriaKwh ? Math.round(soc * 1000) / 10 : null)
     r.esperado.push(esperado); r.margen.push(esperado * (0.08 + 0.1 * (p.nubes ?? 0.25) + 0.05 * Math.abs(h - 12) / 6)); r.sinLuz.push(sinLuz)
@@ -74,19 +80,19 @@ export const en = (v: (number | null)[], h: number): number | null => {
   return a === null || b === null ? null : a + (b - a) * (x - i)
 }
 
-/** De dónde salió y adónde fue la energía hasta `hasta`, en kWh. */
+/** De dónde salió y adónde fue la energía hasta `hasta`, en kWh. Lo que entra (sol, batería, calle) es igual a lo que sale (casa, batería, calle y la pérdida del inversor). */
 export function balance(d: Dia, hasta = N) {
-  const f = { solCasa: 0, solBateria: 0, solCalle: 0, bateriaCasa: 0, calleCasa: 0 }
+  const f = { sol: 0, solCasa: 0, solBateria: 0, solCalle: 0, bateriaCasa: 0, bateriaSale: 0, calleCasa: 0, perdida: 0 }
   for (let i = 0; i < Math.min(hasta, N); i++) {
-    const pv = d.pv[i] ?? 0, casa = d.casa[i] ?? 0, bat = d.bateria[i] ?? 0, calle = d.calle[i] ?? 0
-    const sc = Math.min(pv, casa); f.solCasa += sc; f.solBateria += neg(bat); f.solCalle += neg(calle); f.bateriaCasa += pos(bat); f.calleCasa += pos(calle)
+    const pv = d.pv[i] ?? 0, bat = d.bateria[i] ?? 0, calle = d.calle[i] ?? 0, directo = pv - neg(bat)
+    f.sol += pv; f.solBateria += neg(bat); f.solCalle += neg(calle); f.solCasa += directo * ETA - neg(calle); f.bateriaSale += pos(bat); f.bateriaCasa += pos(bat) * ETA; f.calleCasa += pos(calle); f.perdida += (directo + pos(bat)) * (1 - ETA)
   }
   const k = PASO / 60; for (const c of Object.keys(f) as (keyof typeof f)[]) f[c] *= k
-  const sol = f.solCasa + f.solBateria + f.solCalle, casa = f.solCasa + f.bateriaCasa + f.calleCasa
-  return { ...f, sol, casa, bateria: f.bateriaCasa, calle: f.calleCasa, independencia: casa ? 1 - f.calleCasa / casa : null, autoconsumo: sol ? 1 - f.solCalle / sol : null }
+  const casa = f.solCasa + f.bateriaCasa + f.calleCasa, util = f.solCasa + f.solBateria + f.solCalle
+  return { ...f, casa, independencia: casa ? 1 - f.calleCasa / casa : null, autoconsumo: util ? 1 - f.solCalle / util : null }
 }
 
 // ── Formato dominicano ──
 export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || Number.isNaN(x) ? '—' : (Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace('-', '−'))
-export const reloj = (h: number, min = true) => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''} ${H < 12 ? 'am' : 'pm'}` }
+export const reloj = (h: number, min = true) => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''}\u00a0${H < 12 ? 'am' : 'pm'}` }
 export const duracion = (h: number) => { const m = Math.round(h * 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }

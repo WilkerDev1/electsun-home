@@ -7,7 +7,8 @@ import { Luces, usePaquete } from '../escena/Escena'
 import { copa } from '../escena/perfiles'
 import { Icono } from '../iconos'
 import { quieto, useAncho } from '../movimiento'
-import { BotonIcono, Brota, Carga, Insignia } from '../ui/base'
+import { Bloques } from '../panel/Bloques'
+import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { irA } from '../ui/Navegacion'
 import { useTirar } from './ClienteMovil'
 import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
@@ -36,15 +37,17 @@ export function TecnicoMovil() {
         <h1 className="oculto">Inicio del técnico</h1>
         <HeroeTecnico alto={510} />
         <div className="m-cuerpo">
-          <Brota><section className="bloque" aria-label="La visita"><CeldasVisita {...ag} /><div className="celda"><Lleva p={ag.p} /><Empezar p={ag.p} /></div></section></Brota>
-          <Brota><section className="bloque"><div className="celda"><div className="cabeza"><h2>{ag.manana ? 'Ruta de mañana' : 'Ruta de hoy'}</h2><span className="etiqueta tinta2">{num(ag.lista.reduce((a, p) => a + p.km, 0), 0)} km</span></div><Ruta /></div></section></Brota>
-          <Brota><section aria-label="Te necesitan"><h2 className="titular m-t">Te necesitan</h2><TeNecesitan /></section></Brota>
-          <Brota><Atajos /></Brota>
-          <Brota><section className="bloque" aria-label="La flota"><CeldaFlota /><DiaFlota /><div className="celda"><Piezas sel={pieza} elegir={elegir} /></div></section></Brota>
-          <Brota><Sistemas /></Brota>
-          <Brota><section className="bloque" aria-label="Electsun Link"><CeldasLinks /></section></Brota>
-          <Brota><section className="bloque"><CeldaVence /></section></Brota>
-          <Brota><section className="bloque"><CeldaActividad /></section></Brota>
+          <Bloques L={[
+            { id: 'visita', nombre: 'La visita', n: 'visita', ve: <section className="bloque" aria-label="La visita"><CeldasVisita {...ag} /><div className="celda"><Lleva p={ag.p} /><Empezar p={ag.p} /></div></section> },
+            { id: 'ruta', nombre: 'Ruta de hoy', n: 'ruta', ve: <section className="bloque"><div className="celda"><div className="cabeza"><h2>{ag.manana ? 'Ruta de mañana' : 'Ruta de hoy'}</h2><span className="etiqueta tinta2">{num(ag.lista.reduce((a, p) => a + p.km, 0), 0)} km</span></div><Ruta /></div></section> },
+            { id: 'necesitan', nombre: 'Te necesitan', n: 'alerta', ve: <section aria-label="Te necesitan"><h2 className="titular m-t">Te necesitan</h2><TeNecesitan /></section> },
+            { id: 'atajos', nombre: 'Atajos', n: 'mas', ve: <Atajos /> },
+            { id: 'flota', nombre: 'La flota', n: 'grafica', ve: <section className="bloque" aria-label="La flota"><CeldaFlota /><DiaFlota /><div className="celda"><Piezas sel={pieza} elegir={elegir} /></div></section> },
+            { id: 'sistemas', nombre: 'Sistemas', n: 'casa', ve: <Sistemas /> },
+            { id: 'links', nombre: 'Electsun Link', n: 'link', ve: <section className="bloque" aria-label="Electsun Link"><CeldasLinks /></section> },
+            { id: 'vence', nombre: 'Por venir', n: 'calendario', ve: <section className="bloque"><CeldaVence /></section> },
+            { id: 'actividad', nombre: 'Actividad', n: 'pulso', ve: <section className="bloque"><CeldaActividad /></section> },
+          ]} />
         </div>
       </main>
       <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['casa', 'sistemas', 'Sistemas'], ['calendario', 'agenda', 'Agenda']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : irA(avisar, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>

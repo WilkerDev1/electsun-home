@@ -14,7 +14,7 @@ import { FotoEstudio, piezaDe } from '../estudio'
 import { Senal } from '../equipos'
 import { Aro } from './piezas'
 
-const pronto = (t: string) => `${t} llega con el resto de la segunda entrega`
+const pronto = (t: string) => `${t} llega en la próxima entrega`
 
 // ── Equipos ──
 /** Lo instalado, con su garantía sobre un mismo calendario: se ve de una vez qué vence primero. */

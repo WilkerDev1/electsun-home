@@ -13,12 +13,12 @@ const L = 1000, H = 684
  * La flota sobre el país. El color dice con qué corre cada casa ahora (sol, batería o calle) y la forma, si algo va mal.
  * Los puntos que se pisan se apartan solos; al elegir una provincia el mapa se acerca y se separan.
  */
-export function Mapa({ puntos, sel, elegir, provincia, ponerProvincia, ruta, rotulos, encuadre = 'todo', margen = [0, 0, 0, 0] }: { puntos: Punto[]; sel?: string | null; elegir: (id: string) => void; provincia: string | null; ponerProvincia: (p: string | null) => void; ruta?: Parada[]; rotulos?: boolean; encuadre?: 'todo'; margen?: [number, number, number, number] }) {
+export function Mapa({ puntos, sel, elegir, provincia, ponerProvincia, ruta, rotulos, encuadre, margen = [0, 0, 0, 0] }: { puntos: Punto[]; sel?: string | null; elegir: (id: string) => void; provincia: string | null; ponerProvincia: (p: string | null) => void; ruta?: Parada[]; rotulos?: boolean; /** Provincias que tienen que caber: el mapa se acerca a ellas. */ encuadre?: string[]; margen?: [number, number, number, number] }) {
   const [ref, { w, h }] = useAncho<HTMLDivElement>(360), [sobre, pasar] = useState<string | null>(null), [ma, md, mb, mi] = margen, aw = Math.max(80, w - mi - md), ah = Math.max(80, (h || 260) - ma - mb)
   const caja = useMemo(() => {
-    const p = provincia && PROVINCIAS.find((q) => q.nombre === provincia); if (!p) return [18, 6, 968, 680] as const
-    const n = [...p.trazo.matchAll(/-?\d+(?:\.\d+)?/g)].map((q) => +q[0]), X = n.filter((_, i) => i % 2 === 0), Y = n.filter((_, i) => i % 2); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] as const
-  }, [provincia, encuadre])
+    const p = PROVINCIAS.filter((q) => (provincia ? q.nombre === provincia : encuadre?.includes(q.nombre))); if (!p.length) return [18, 6, 968, 680] as const
+    const n = p.flatMap((r) => [...r.trazo.matchAll(/-?\d+(?:\.\d+)?/g)].map((q) => +q[0])), X = n.filter((_, i) => i % 2 === 0), Y = n.filter((_, i) => i % 2); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] as const
+  }, [provincia, encuadre?.join()]) // eslint-disable-line
   const k0 = Math.min(aw / (caja[2] - caja[0] + (provincia ? 60 : 0)), ah / (caja[3] - caja[1] + (provincia ? 60 : 0)), 5), k = useMuelle(k0, muelles.espacio.lento, 0.0005), cx = useMuelle((caja[0] + caja[2]) / 2, muelles.espacio.lento, 0.05), cy = useMuelle((caja[1] + caja[3]) / 2, muelles.espacio.lento, 0.05)
   const X = (x: number) => mi + aw / 2 + (x - cx) * k, Y = (y: number) => ma + ah / 2 + (y - cy) * k
   // Reparto sin solapes a la escala de destino.

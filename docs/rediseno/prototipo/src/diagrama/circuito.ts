@@ -13,16 +13,17 @@ export function circuito(s: Sistema, d: Dia, h: number, estado: Estado, m: Momen
   const L = lecturas(s, d, h, estado), sin = m.pv === null, q = (x: number | null) => (sin ? null : x), red = calleDe(s, h, m.sinLuz), P = s.planta, tri = s.tipo === 'inyeccion' && P.kwp > 25
   const va = tri ? (red.tension || 240) * 2 : red.tension || 240, amp = (kw: number | null, v = va) => (kw === null ? null : (Math.abs(kw) * 1000) / (tri ? v * 1.732 : v)), tope = (P.inversorKw * 1000) / (tri ? 480 * 1.732 : 240), g = irradianciaLimpia(h), frio = 1 + (PANEL.coefV / 100) * (28 + g * 0.028 - 25)
   const strings: Tramo[] = L.strings.map((x, i) => ({ id: `s${i}`, nombre: x.nombre, kw: q(x.kw), v: q(x.v), a: q(x.a), ca: false, string: x, vEsperado: g > 60 ? x.n * PANEL.voc * frio : undefined, conductor: { calibre: '10 AWG', tipo: 'Solar, rojo y negro', proteccion: 20 } }))
+  // Lo que sale en alterna: lo que gasta la casa menos lo que pone la calle. La diferencia con lo que entra en continua es calor.
+  const sale = m.casa === null ? null : m.casa - (m.sinLuz ? 0 : m.calle ?? 0), perdida = sale === null ? null : (m.pv ?? 0) + (m.bateria ?? 0) - sale
   const n = s.equipos.find((e) => e.id === 'bateria')?.cantidad ?? 0
   const T: Record<string, Tramo> = {
     bateria: { id: 'bateria', nombre: 'Batería', kw: m.bateria, v: q(L.bateriaV), a: q(L.bateriaA), ca: false, conductor: para(P.inversorKw * 1000 / 51.2, 'Batería, naranja y negro') },
     calle: { id: 'calle', nombre: 'La calle', kw: m.sinLuz ? 0 : m.calle, v: q(m.sinLuz ? 0 : va), a: q(m.sinLuz ? 0 : amp(m.calle)), hz: q(red.frecuencia), ca: true, conductor: para(tope, 'THHN') },
     casa: { id: 'casa', nombre: 'Casa', kw: m.casa, v: q(va), a: amp(m.casa), hz: q(m.sinLuz ? 60 : red.frecuencia || 60), ca: true, conductor: para(tope, 'THHN') },
-    inversor: { id: 'inversor', nombre: 'Salida del inversor', kw: q((m.pv ?? 0) * 0.975), v: q(m.sinLuz ? 0 : va), a: q(m.sinLuz ? 0 : amp((m.pv ?? 0) * 0.975)), hz: q(red.frecuencia), ca: true, conductor: para(tope, 'THHN') },
+    inversor: { id: 'inversor', nombre: 'Salida del inversor', kw: sale, v: q(m.sinLuz ? 0 : va), a: q(m.sinLuz ? 0 : amp(sale)), hz: q(red.frecuencia), ca: true, conductor: para(tope, 'THHN') },
     generador: { id: 'generador', nombre: 'Generador', kw: sin ? null : 0, v: q(0), a: q(0), hz: q(0), ca: true, conductor: para(tope * 0.8, 'THHN') },
     datos: { id: 'datos', nombre: 'RS485', kw: null, v: null, a: null, ca: false, conductor: { calibre: '22 AWG', tipo: 'Par trenzado', proteccion: 0 } },
   }
-  const entra = (m.pv ?? 0) + Math.max(0, m.bateria ?? 0) + Math.max(0, m.calle ?? 0)
-  return { strings, T, L, red, tri, baterias: n, link: linkDe(s, estado), limites: limitesDe(s), entra, modo: sin ? null : m.sinLuz || s.tipo === 'aislado' ? (m.sinLuz ? 'Respaldo' : 'Aislado') : (m.bateria ?? 0) > 0.05 ? 'Con la batería' : (m.pv ?? 0) > 0.05 ? ((m.calle ?? 0) < -0.05 ? 'Entregando' : 'Autoconsumo') : 'Con la calle' }
+  return { strings, T, L, red, tri, baterias: n, link: linkDe(s, estado), limites: limitesDe(s), perdida, modo: sin ? null : m.sinLuz || s.tipo === 'aislado' ? (m.sinLuz ? 'Respaldo' : 'Aislado') : (m.bateria ?? 0) > 0.05 ? 'Con la batería' : (m.pv ?? 0) > 0.05 ? ((m.calle ?? 0) < -0.05 ? 'Entregando' : 'Autoconsumo') : 'Con la calle' }
 }
 export type Circuito = ReturnType<typeof circuito>
