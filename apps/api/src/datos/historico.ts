@@ -6,12 +6,12 @@
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { and, eq, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { metricaDe, type Api } from '@electsun/contratos'
 import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { CANTIDADES, CUBO_MS, origenDe, type Cantidad, type Totales } from '../dominio/energia.ts'
 import { inicioDia, sumarDias } from '../dominio/tiempo.ts'
-import { consolidar, cubosEntre, marcarDia, zonaDe } from '../consultas/historia.ts'
+import { COLUMNAS, consolidar, cubosEntre, marcarDia, zonaDe } from '../consultas/historia.ts'
 import { filtrarValores } from '../ingesta.ts'
 
 export async function* leerJsonl(archivo: string): AsyncGenerator<unknown> {
@@ -33,7 +33,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
       target: [cubos.sistemaId, cubos.ts],
       set: {
         origen: sql`excluded.origen`, pv: sql`excluded.pv`, carga: sql`excluded.carga`, red: sql`excluded.red`, bateria: sql`excluded.bateria`, soc: sql`excluded.soc`,
-        tension: sql`excluded.tension`, generador: sql`excluded.generador`, contadores: sql`excluded.contadores`,
+        tension: sql`excluded.tension`, generador: sql`excluded.generador`, contadores: sql`excluded.contadores`, medidas: sql`excluded.medidas`,
       },
     })
     for (const c of lote) await marcarDia(ctx, sistemaId, c.ts)
@@ -50,6 +50,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
         sistemaId, ts: new Date(Math.floor(Date.parse(l.ts) / CUBO_MS) * CUBO_MS), origen: l.origen ?? 'emulado', contadores,
         pv: n('pv.potencia'), carga: n('carga.potencia'), red: n('red.potencia'), bateria: n('bateria.potencia'), soc: n('bateria.soc'),
         tension: n('red.tension'), generador: n('generador.potencia'),
+        medidas: Object.fromEntries(Object.entries(v).filter(([k, x]) => typeof x === 'number' && !k.startsWith('energia.') && !!metricaDe(k) && !(k in COLUMNAS))) as Record<string, number>,
       })
       puntos++
       // Dos líneas en el mismo cubo romperían la inserción conjunta.

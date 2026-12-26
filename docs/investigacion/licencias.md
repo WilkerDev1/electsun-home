@@ -14,11 +14,34 @@ No hay dependencias que sean solo GPL o AGPL.
 
 | Qué | Licencia | Dónde |
 | --- | --- | --- |
-| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `docs/rediseno/prototipo/fuentes`, con el texto de la licencia |
+| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `docs/rediseno/prototipo/fuentes` y `apps/consola/fuentes`, con el texto de la licencia |
 | Formas, muelles y medidas de Material 3 (androidx Compose) y `material-color-utilities` | Apache-2.0 | `docs/rediseno/tokens.ts`; la segunda, solo al generar los colores |
 | React, motion | MIT | Prototipo |
+| Phosphor Icons | MIT | Signos de la consola: `apps/consola/src/ui/signos.ts`, sacados con `herramientas/iconos.mjs` |
 | Provincias de Natural Earth | Dominio público | Mapa del técnico |
 | Iconos, dibujos, edificios y equipos en 3D | Propios | `packages/escenas`, prototipo |
+
+## Datos de terceros
+
+Consultado el 26 de diciembre de 2026.
+
+### Clima: MET Norway, Locationforecast 2.0
+
+Fuentes: [condiciones del servicio](https://api.met.no/doc/TermsOfService), [licencia de los datos](https://api.met.no/doc/License) y [el producto](https://api.met.no/weatherapi/locationforecast/2.0/documentation).
+
+- Datos bajo NLOD 2.0 y CC BY 4.0: se pueden usar comercialmente con atribución. La respuesta de `/clima` trae el texto («Datos de MET Norway (CC BY 4.0)») y la pantalla tiene que enseñarlo. No se puede dar a entender que lo publica MET Norway o Yr.
+- Hay que identificarse en `User-Agent` con el nombre de la aplicación y **una forma de contacto** (web o correo de la empresa). Avisan de que responden 403 si falta o es genérico, y de que no se falsee.
+- No repetir antes de `Expires`, preguntar con `If-Modified-Since`, no más de una vez cada tres horas fuera de los países nórdicos, menos de 20 peticiones por segundo y como mucho cuatro decimales en las coordenadas.
+
+Cómo se cumple (`apps/api/src/clima/met.ts`): la consulta sale solo del servidor, por casillas de 0,1° (unos 11 km), sin nada que identifique a un cliente; respeta `Expires`, `If-Modified-Since` y las tres horas; una sola pregunta por casilla a la vez.
+
+**Pendiente antes de producción:** por defecto `CLIMA_AGENTE` es `clima-residencial/1.0`, un nombre neutro sin contacto, para no publicar datos sin permiso. Ese valor respondió 200 en una prueba del 26 de diciembre, pero no cumple la condición de contacto. Hay que poner en `.env` un contacto de la empresa (web o correo): es una decisión de quien lleva Electsun.
+
+No se usa Open-Meteo: su servicio gratuito no es para uso comercial.
+
+### Factor de emisión de la red dominicana
+
+**0,6277 tCO₂/MWh, año 2024**: el factor simplificado para inventarios de gases y huella de carbono del [resumen ejecutivo «Actualización del factor de emisión de CO₂ del SENI (2019–2024)»](https://mem.gob.do/wp-content/uploads/2025/08/Resumen-ejecutivo-para-tomadores-de-decisiones.pdf), Ministerio de Energía y Minas, publicado en agosto de 2025. El margen combinado para proyectos MDL del mismo documento es otro (0,6649) y no se usa. Es una cifra citada, no se copia material del documento. La respuesta de `/ahorro` lleva el valor, el año y la fuente.
 
 ## Avisos de seguridad abiertos
 

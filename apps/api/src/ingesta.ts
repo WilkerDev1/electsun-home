@@ -8,6 +8,7 @@ import { CUBO_MS } from './dominio/energia.ts'
 import { calleSegun } from './dominio/situacion.ts'
 import { lecturaDe, monitoreoDe } from './consultas/vivo.ts'
 import { duermeAhora, emitirSituacion } from './consultas/situacion.ts'
+import { anotarInversor, revisarEquipoDetectado } from './consultas/inversor.ts'
 import { marcarDia } from './consultas/historia.ts'
 
 /** Deja solo claves conocidas, del tipo correcto y dentro del rango físico. */
@@ -66,6 +67,12 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     const m = MsgEquipo.safeParse(dato)
     if (!m.success) return
     await ctx.bd.update(links).set({ equipo: m.data }).where(eq(links.linkId, linkId))
+    if (sistemaId) {
+      // La hora de cuando lo vio el Link, sin pasar de ahora ni de antes de estar en este sistema.
+      const visto = Math.min(Date.parse(m.data.ts), ctx.ahora().getTime())
+      await anotarInversor(ctx, sistemaId, m.data, new Date(Math.max(visto, link.vinculado?.getTime() ?? 0)))
+      await revisarEquipoDetectado(ctx, sistemaId)
+    }
     await avisar()
   } else if (canal === 'evento') {
     const m = MsgEvento.safeParse(dato)
@@ -149,6 +156,8 @@ export async function guardarLectura(
 const POTENCIAS = { pv: 'pv.potencia', carga: 'carga.potencia', red: 'red.potencia', bateria: 'bateria.potencia', soc: 'bateria.soc', generador: 'generador.potencia' } as const
 
 const redondo = (x: number) => Math.round(x * 10) / 10
+/** Lo que ya tiene columna propia en el cubo. */
+const APARTE = new Set<string>([...Object.values(POTENCIAS), 'red.tension'])
 
 async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promise<void> {
   const todas = await ctx.bd.select({ valores: crudo.valores, origen: crudo.origen }).from(crudo)
@@ -164,8 +173,15 @@ async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promis
     for (const [k, v] of Object.entries(valores)) if (k.startsWith('energia.') && typeof v === 'number') contadores[k] = v
   }
   const tensiones = de('red.tension').sort((a, b) => a - b)
+  const medidas: Record<string, number> = {}
+  for (const k of new Set(filas.flatMap((f) => Object.keys(f.valores)))) {
+    const m = metricaDe(k)
+    if (!m || APARTE.has(k) || k.startsWith('energia.')) continue
+    const v = de(k)
+    if (v.length) medidas[k] = Number((v.reduce((a, b) => a + b, 0) / v.length).toFixed(m.decimales + 1))
+  }
   const cubo = {
-    sistemaId, ts: inicio, origen, contadores,
+    sistemaId, ts: inicio, origen, contadores, medidas,
     pv: media(POTENCIAS.pv), carga: media(POTENCIAS.carga), red: media(POTENCIAS.red), bateria: media(POTENCIAS.bateria), soc: media(POTENCIAS.soc),
     generador: media(POTENCIAS.generador),
     // La mediana: dice si hubo luz en la mayor parte del tramo, sin valores a medias.
@@ -173,6 +189,6 @@ async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date): Promis
   }
   await ctx.bd.insert(cubos).values(cubo).onConflictDoUpdate({
     target: [cubos.sistemaId, cubos.ts],
-    set: Object.fromEntries((['origen', 'contadores', 'pv', 'carga', 'red', 'bateria', 'soc', 'generador', 'tension'] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
+    set: Object.fromEntries((['origen', 'contadores', 'medidas', 'pv', 'carga', 'red', 'bateria', 'soc', 'generador', 'tension'] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
   })
 }

@@ -202,10 +202,12 @@ describe('telemetría', () => {
     }
     await hasta('event: lectura')
     e.reloj.t += 10_000
-    await telemetria(a, { 'pv.potencia': 3333, 'inversor.temperatura': 80 })
+    await telemetria(a, { 'pv.potencia': 3333, 'inversor.temperatura': 80, 'inversor.bus.tension': 391 })
     await hasta('3333')
     await hasta('event: alerta')
-    expect(texto).not.toContain('inversor.temperatura')
+    // Lo de su casa lo ve todo; lo interno del inversor, no.
+    expect(texto).toContain('inversor.temperatura')
+    expect(texto).not.toContain('inversor.bus.tension')
     peticion.destroy()
   })
 

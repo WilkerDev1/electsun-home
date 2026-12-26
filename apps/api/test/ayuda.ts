@@ -10,6 +10,7 @@ import { tema, type Api } from '@electsun/contratos'
 import { eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
 import { leerConfig } from '../src/config.ts'
+import type { OpcionesFlota } from '../src/datos/flota-demo.ts'
 import { sembrar } from '../src/datos/sembrar.ts'
 import { crearServidor } from '../src/servidor.ts'
 
@@ -32,17 +33,18 @@ export async function baseTemporal() {
   return { url: url.href, borrar: () => ejecutar(`drop database ${nombre} with (force)`) }
 }
 
-export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, string>; ahora?: string } = {}) {
+export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, string>; ahora?: string; flota?: boolean | OpcionesFlota } = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'electsun-'))
   const base = await baseTemporal()
   const config = {
-    ...leerConfig({ DATOS_DIR: carpeta, MQTT_PUERTO: '0', MODO_DEMO: '1', CLAVE_ALTA: ALTA, WHATSAPP_SOPORTE: '1 (809) 000-0000', ESPERA_ESCANEO_MS: '3000', ...o.env }),
+    // Sin emulador: una demostración que esté en marcha en la máquina no se mezcla con las pruebas.
+    ...leerConfig({ DATOS_DIR: carpeta, MQTT_PUERTO: '0', MODO_DEMO: '1', CLAVE_ALTA: ALTA, WHATSAPP_SOPORTE: '1 (809) 000-0000', ESPERA_ESCANEO_MS: '3000', EMULADOR_URL: 'http://127.0.0.1:9', ...o.env }),
     databaseUrl: base.url,
   }
   // El reloj arranca donde se diga y avanza solo si la prueba lo pide.
   const reloj = { t: Date.parse(o.ahora ?? '2026-12-26T16:00:00Z') }
   const s = await crearServidor(config, { ahora: () => new Date(reloj.t), bdEnMemoria: true, tareas: false })
-  if (o.sembrar ?? true) await sembrar(s.ctx, { claveDemo: CLAVE, dias: 26 })
+  if (o.sembrar ?? true) await sembrar(s.ctx, { claveDemo: CLAVE, dias: 26, flota: o.flota })
 
   async function pedir<T = any>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', ruta: string, x: { token?: string; cuerpo?: unknown; cabeceras?: Record<string, string> } = {}) {
     const esFormulario = x.cuerpo instanceof FormData

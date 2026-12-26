@@ -117,6 +117,7 @@ export const SistemaResumen = z.strictObject({
   tipo: TipoSistema,
   escena: Escena,
   sector: z.string(),
+  provincia: z.string().nullable().optional(),
   potenciaKwp: z.number().nullable(),
   salud: z.number().nullable(),
   alertasActivas: z.int(),
@@ -146,6 +147,8 @@ export const Sistema = SistemaResumen.extend({
   instalado: dia.nullable(),
   /** Quién lo atiende. Solo para técnicos y administradores. */
   tecnico: z.strictObject({ id, nombre: z.string() }).nullable().optional(),
+  /** RD$ que costó la instalación, si se anotó. Al técnico le llega nulo. */
+  costoInstalacion: z.number().nullable().optional(),
   /** La cuenta del cliente. Con la clave ya puesta, solo el administrador da un enlace nuevo. `enlace` (el último usado) solo lo ve él. */
   cuenta: z.strictObject({
     correo: z.string(), clavePuesta: z.boolean(),
@@ -484,6 +487,7 @@ export const EntradaSistema = z.strictObject({
   contrato: Contrato.nullable().default(null),
   /** Quién lo atenderá. Solo lo elige el administrador; a quien crea como técnico le queda asignado. */
   tecnicoId: id.optional(),
+  provincia: z.string().trim().max(60).nullable().optional(),
 })
 /** Aviso de compatibilidad al armar el perfil. Nunca bloquea. */
 export const AvisoCompatibilidad = z.strictObject({ codigo: z.string(), texto: z.string(), gravedad: Gravedad })
@@ -502,6 +506,11 @@ export const EditarSistema = z.strictObject({
   latitud: z.number().min(-90).max(90).optional(),
   longitud: z.number().min(-180).max(180).optional(),
   escena: Escena.optional(),
+  provincia: z.string().trim().max(60).nullable().optional(),
+  /** RD$ por kWh. Solo el administrador. */
+  tarifaKwh: z.number().positive().max(200).nullable().optional(),
+  /** RD$ que costó la instalación. Solo el administrador. */
+  costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
   strings: z.array(EntradaString.omit({ panelCatalogoId: true }).extend({ id: id.optional(), panelId: id })).max(36).optional(),
   /** El correo lo cambia el administrador; el técnico, solo si no tenía. */
   cliente: z.strictObject({

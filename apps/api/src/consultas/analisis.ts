@@ -1,0 +1,314 @@
+/** Rendimiento, ahorro, batería y la calle de un periodo. Todo sale de los mismos días y cubos que la historia. */
+import { and, asc, desc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
+import { cubos, diarios, sistemas } from '../bd/esquema.ts'
+import { diasDe, fuenteDe, lugarDe } from '../clima/index.ts'
+import type { Ctx } from '../contexto.ts'
+import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
+import { CUBO_MS, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { kwhDespejado, type Paneles } from '../dominio/modelo.ts'
+import { esperadoDia } from '../dominio/produccion.ts'
+import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
+import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { episodiosDe } from '../alertas.ts'
+import { perfilDe, type Perfil } from './equipos.ts'
+import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasEntre, origenActual, rango, sinLuz } from './historia.ts'
+import { situacionDe } from './situacion.ts'
+import { lecturaDe } from './vivo.ts'
+
+export type Sistema = typeof sistemas.$inferSelect
+
+/** El factor simplificado de la red dominicana para huella de carbono. */
+export const FACTOR_CO2 = {
+  kgPorKwh: 0.6277, anio: 2024,
+  fuente: 'Ministerio de Energía y Minas de la República Dominicana, Actualización del factor de emisión de CO₂ del SENI (2019–2024), 2025',
+}
+
+export const panelesDe = (s: { latitud: number; longitud: number }, p: Perfil): Paneles => {
+  const grupos = p.strings.length
+    ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
+    : p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
+  return { grupos, kwp: p.potenciaKwp ?? 0, inversorKw: p.inversorKw, zona: { latitud: s.latitud, longitud: s.longitud } }
+}
+
+/** Los días de un periodo, ya sumados, hasta hoy. */
+async function periodoDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha: string | undefined) {
+  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+  const [primero, ultimo] = rango(periodo, fecha ?? hoy)
+  await consolidar(ctx)
+  if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
+  const origen = await origenActual(ctx, s.id)
+  const filas = (await diasEntre(ctx, s.id, primero, ultimo)).filter((d) => d.origen === origen)
+  return { hoy, primero, ultimo, hasta: ultimo < hoy ? ultimo : hoy, origen, filas, zona: s.zonaHoraria }
+}
+
+/** Las claves de los puntos: días, o el primero de cada mes en un año. */
+const puntosDe = (periodo: Api.Periodo, primero: string, ultimo: string) =>
+  periodo === 'anio' ? Array.from({ length: 12 }, (_, i) => sumarMeses(primero, i)) : rangoDias(primero, ultimo)
+const delPunto = <T extends { dia: string }>(periodo: Api.Periodo, filas: T[], clave: string) =>
+  filas.filter((f) => (periodo === 'anio' ? f.dia.startsWith(clave.slice(0, 7)) : f.dia === clave))
+
+// ── Rendimiento ────────────────────────────────────────────────────────────
+export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: string): Promise<Api.Rendimiento> {
+  const q = await periodoDe(ctx, s, periodo, fecha)
+  const p = await perfilDe(ctx, s.id)
+  const paneles = panelesDe(s, p)
+  const kwp = p.potenciaKwp
+  const generacion = sumar(q.filas.map((f) => f.pv))
+  // Contra lo normal y contra el cielo despejado solo se comparan días enteros: el de hoy va a medias.
+  const enteros = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
+  const real = sumar(enteros.map((f) => f.pv))
+  const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles.grupos))) : null
+  const despejado = paneles.grupos.length ? sumar(enteros.map((f) => kwhDespejado(paneles, inicioDia(f.dia, q.zona).getTime()))) : null
+
+  // La irradiación estimada solo de los días que el clima cubre enteros, y solo si cubre casi todos.
+  const conSol = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy).map((f) => f.dia)
+  let horasSol: number | null = null
+  if (conSol.length) {
+    const lugar = lugarDe(s)
+    const clima = await fuenteDe(ctx, s).tramos(lugar, inicioDia(conSol[0]!, q.zona).getTime(), inicioDia(sumarDias(conSol.at(-1)!, 1), q.zona).getTime())
+    const sol = diasDe(clima.tramos, lugar.zona, q.zona, conSol).filter((d) => d.completo && d.irradiacionEstimadaKwhM2 !== null)
+    if (sol.length >= conSol.length * 0.8) horasSol = sol.reduce((a, d) => a + d.irradiacionEstimadaKwhM2!, 0)
+  }
+
+  const inicio = inicioDia(q.primero, q.zona), fin = inicioDia(sumarDias(q.ultimo, 1), q.zona)
+  const [pico] = q.origen === null ? [] : await ctx.bd.select({ w: cubos.pv, ts: cubos.ts }).from(cubos)
+    .where(and(eq(cubos.sistemaId, s.id), eq(cubos.origen, q.origen), gte(cubos.ts, inicio), lt(cubos.ts, fin), isNotNull(cubos.pv)))
+    .orderBy(desc(cubos.pv), asc(cubos.ts)).limit(1)
+  const [record] = q.origen === null ? [] : await ctx.bd.select({ dia: diarios.dia, pv: diarios.pv }).from(diarios)
+    .where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, q.origen), isNotNull(diarios.pv))).orderBy(desc(diarios.pv), asc(diarios.dia)).limit(1)
+
+  const sinPotencia = !kwp
+  return {
+    periodo, desde: q.primero, hasta: q.ultimo, origen: q.filas.length ? q.origen : null,
+    cobertura: await coberturaDe(ctx, s, q.filas, q.primero, q.ultimo),
+    potenciaKwp: kwp,
+    generacionKwh: medido(generacion),
+    kwhPorKwp: sinPotencia ? falta('sin_potencia') : calculado(generacion === null ? null : generacion / kwp),
+    horasSolPico: estimado(horasSol, conSol.length ? 'sin_clima' : 'sin_datos'),
+    frenteALoEsperado: sinPotencia ? falta('sin_potencia') : estimado(esperado ? real! / esperado : null, 'sin_historia'),
+    frenteADespejado: sinPotencia ? falta('sin_potencia') : estimado(despejado ? real! / despejado : null, 'sin_historia'),
+    pico: pico && pico.w! > RUIDO_W ? { w: Math.round(pico.w!), ts: pico.ts.toISOString() } : null,
+    record: record && record.pv! > 0 ? { fecha: record.dia, kwh: record.pv! } : null,
+    puntos: puntosDe(periodo, q.primero, q.ultimo).map((clave) => {
+      const suyas = delPunto(periodo, q.filas, clave)
+      const kwh = sumar(suyas.map((f) => f.pv))
+      const dias = periodo === 'anio' ? rangoDias(clave, sumarDias(sumarMeses(clave, 1), -1)) : [clave]
+      return {
+        fecha: clave,
+        kwh: kwh === null ? null : redondo(kwh),
+        kwhPorKwp: kwh === null || !kwp ? null : redondo(kwh / kwp),
+        esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles.grupos), 0)) : null,
+      }
+    }),
+  }
+}
+
+// ── Independencia, ahorro y dinero ─────────────────────────────────────────
+/** El mismo tramo del periodo de antes: tantos días como lleve este y, el último, hasta la misma hora. */
+async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited<ReturnType<typeof periodoDe>>) {
+  const antes = periodo === 'dia' ? sumarDias(q.primero, -1)
+    : periodo === 'semana' ? sumarDias(q.primero, -7)
+    : sumarMeses(q.primero, periodo === 'mes' ? -1 : -12)
+  const [primero, ultimo] = rango(periodo, antes)
+  const enCurso = q.hoy >= q.primero && q.hoy <= q.ultimo
+  const dias = rangoDias(q.primero, q.hasta).length
+  const corte = enCurso ? [sumarDias(primero, Math.max(dias, 1) - 1), ultimo].sort()[0]! : ultimo
+  let filas: DiaGuardado[] = (await diasEntre(ctx, s.id, primero, corte)).filter((d) => d.origen === q.origen)
+  let hastaHora: Date | null = null
+  if (enCurso) {
+    // El último día se cuenta solo hasta la hora que es ahora, si sus tramos aún se guardan.
+    const llevado = ctx.ahora().getTime() - inicioDia(q.hoy, q.zona).getTime()
+    const inicio = inicioDia(corte, q.zona), fin = new Date(inicio.getTime() + llevado)
+    const cerca = await cubosEntre(ctx, s.id, new Date(inicio.getTime() - 36 * 3_600_000), new Date(fin.getTime() + CUBO_MS))
+    const mismos = cerca.filter((c) => c.origen === q.origen)
+    const delDia = mismos.filter((c) => c.ts >= inicio && c.ts < fin)
+    if (delDia.length) {
+      const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: (await perfilDe(ctx, s.id)).conBateria, fin })
+      const parcial: DiaGuardado = {
+        dia: corte, pv: r.pv, carga: r.carga, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
+        origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null, cobertura: r.cobertura,
+      }
+      filas = [...filas.filter((f) => f.dia !== corte), parcial]
+      hastaHora = fin
+    } else filas = filas.filter((f) => f.dia !== corte)
+  }
+  return { primero, corte, filas, hastaHora, dias: rangoDias(primero, corte).length }
+}
+
+function balance(filas: DiaGuardado[], desde: string, hasta: string, hastaHora: Date | null, cobertura: number, tarifa: number | null | 'oculta'): Api.Balance {
+  const { totales: t, origenConsumo: o } = sumarTotales(filas, null)
+  const propio = o ? o.solar + o.bateria : null
+  return {
+    desde, hasta, hastaHora: hastaHora?.toISOString() ?? null, cobertura,
+    generacionKwh: medido(t.pv),
+    consumoKwh: medido(t.carga),
+    compradoKwh: medido(t.importada),
+    entregadoKwh: medido(t.exportada),
+    autoconsumo: calculado(t.pv && t.exportada !== null ? Math.min(1, Math.max(0, (t.pv - t.exportada) / t.pv)) : null, 'sin_datos', 3),
+    autosuficiencia: calculado(t.autonomia, 'sin_datos', 3),
+    co2EvitadoKg: estimado(t.pv === null ? null : t.pv * FACTOR_CO2.kgPorKwh, 'sin_datos', 1),
+    ahorro: tarifa === 'oculta' ? null : tarifa === null ? falta('sin_tarifa') : estimado(propio === null ? null : propio * tarifa),
+  }
+}
+
+const cambio = (ahora: Api.Dato, antes: Api.Dato): Api.Dato =>
+  ahora.valor === null || antes.valor === null || antes.valor === 0 ? falta('sin_historia') : calculado(ahora.valor / antes.valor - 1, 'sin_historia', 3)
+
+async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null): Promise<Api.Dinero> {
+  const [todo] = origen === null ? [] : await ctx.bd.select({
+    propio: sql<number | null>`sum(${diarios.origenSolar} + ${diarios.origenBateria})`,
+    dias: sql<number>`count(${diarios.origenSolar})`,
+    desde: sql<string | null>`min(${diarios.dia}) filter (where ${diarios.origenSolar} is not null)`,
+  }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen)))
+  const tarifa = s.tarifaKwh, costo = s.costoInstalacion
+  const propio = todo?.propio === null || todo?.propio === undefined ? null : Number(todo.propio)
+  const dias = Number(todo?.dias ?? 0)
+  const acumulado = tarifa === null || propio === null ? null : propio * tarifa
+  // Con menos de un mes, proyectar un año sería inventarlo.
+  const anual = acumulado === null || dias < 30 ? null : (acumulado / dias) * 365
+  const sinAhorro: Api.Motivo = tarifa === null ? 'sin_tarifa' : 'sin_datos'
+  return {
+    tarifaKwh: tarifa === null ? falta('sin_tarifa') : medido(tarifa),
+    ahorroAcumulado: estimado(acumulado, sinAhorro),
+    desde: todo?.desde ? String(todo.desde).slice(0, 10) : null,
+    ahorroAnual: estimado(anual, tarifa === null ? 'sin_tarifa' : 'sin_historia'),
+    costo: costo === null ? falta('sin_costo') : medido(costo),
+    retorno: costo === null ? falta('sin_costo') : estimado(acumulado === null ? null : acumulado / costo, sinAhorro, 4),
+    recuperacionAnios: costo === null ? falta('sin_costo') : estimado(anual ? costo / anual : null, tarifa === null ? 'sin_tarifa' : 'sin_historia', 1),
+  }
+}
+
+export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Periodo, fecha?: string): Promise<Api.Ahorro> {
+  const q = await periodoDe(ctx, s, periodo, fecha)
+  const tarifa = rol === 'tecnico' ? ('oculta' as const) : s.tarifaKwh
+  const a = await anteriorDe(ctx, s, periodo, q)
+  const actual = balance(q.filas, q.primero, q.hasta < q.primero ? q.primero : q.hasta, null, await coberturaDe(ctx, s, q.filas, q.primero, q.ultimo), tarifa)
+  const cobAntes = a.dias ? Math.round(Math.min(1, a.filas.reduce((x, f) => x + f.cobertura, 0) / a.dias) * 1000) / 1000 : 0
+  const anterior = balance(a.filas, a.primero, a.corte, a.hastaHora, cobAntes, tarifa)
+  // Frente a un periodo a medio medir, el cambio diría más del hueco que del sistema.
+  const comparable = actual.cobertura >= 0.8 && anterior.cobertura >= 0.8
+  const c = (x: Api.Dato, y: Api.Dato) => (comparable ? cambio(x, y) : falta('incompleto'))
+  return {
+    periodo, origen: q.filas.length ? q.origen : null, actual, anterior,
+    cambio: { generacion: c(actual.generacionKwh, anterior.generacionKwh), consumo: c(actual.consumoKwh, anterior.consumoKwh), autosuficiencia: c(actual.autosuficiencia, anterior.autosuficiencia) },
+    factorCo2: FACTOR_CO2,
+    dinero: rol === 'tecnico' ? null : await dineroDe(ctx, s, q.origen),
+  }
+}
+
+// ── Batería ────────────────────────────────────────────────────────────────
+export async function bateria(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: string): Promise<Api.Bateria> {
+  const q = await periodoDe(ctx, s, periodo, fecha)
+  const p = await perfilDe(ctx, s.id)
+  const hay = p.conBateria
+  const lectura = hay ? await lecturaDe(ctx, s.id) : null
+  const viva = lectura && !lectura.antigua ? lectura : null
+  const n = (k: string): number | null => (typeof viva?.valores[k] === 'number' ? (viva.valores[k] as number) : null)
+  const dato = (k: string) => (!hay ? falta('sin_bateria') : medido(n(k), viva ? 'sin_medida' : 'sin_datos', 3))
+  const capacidad = p.almacenamientoKwh
+  const potencia = n('bateria.potencia'), soc = n('bateria.soc'), soh = n('bateria.soh')
+  const max = n('bateria.celda.max'), min = n('bateria.celda.min')
+  const situacion = hay ? await situacionDe(ctx, s, p) : null
+  const util = capacidad === null ? null : capacidad * ((soh ?? 100) / 100)
+  const reserva = ctx.config.socMinimo
+
+  // Cuánto duraría la casa solo con la batería. En un apagón manda la misma cuenta que dice el titular.
+  const carga = n('carga.potencia')
+  const autonomia = situacion?.autonomiaMin ?? (util === null || soc === null || carga === null || carga <= RUIDO_W ? null : (((Math.max(0, soc - reserva) / 100) * util * 1000) / carga) * 60)
+
+  let estimacion: Api.Bateria['ahora']['estimacion'] = { tipo: null, motivo: !hay ? 'sin_bateria' : !viva ? 'sin_datos' : util === null ? 'sin_capacidad' : potencia === null || soc === null ? 'sin_medida' : 'en_reposo' }
+  if (util !== null && soc !== null && potencia !== null) {
+    const llenando = potencia < -RUIDO_W && soc < 99
+    const vaciando = potencia > RUIDO_W && soc > reserva
+    const horas = llenando ? (((100 - soc) / 100) * util * 1000) / -potencia : vaciando ? (((soc - reserva) / 100) * util * 1000) / potencia : null
+    // Más allá de dos días la hora no significa nada.
+    if (horas !== null && horas <= 48) estimacion = { tipo: llenando ? 'llena' : 'vacia', ts: new Date(Math.round((ctx.ahora().getTime() + horas * 3_600_000) / 600_000) * 600_000).toISOString() }
+  }
+
+  const cargado = sumar(q.filas.map((f) => f.cargaBateria)), usado = sumar(q.filas.map((f) => f.descargaBateria))
+  let eficiencia: Api.Dato = falta(!hay ? 'sin_bateria' : capacidad === null ? 'sin_capacidad' : 'sin_datos')
+  if (hay && capacidad !== null && cargado !== null && usado !== null) {
+    const inicio = inicioDia(q.primero, q.zona), fin = inicioDia(sumarDias(q.ultimo, 1), q.zona)
+    const extremo = async (orden: typeof asc) => (await ctx.bd.select({ soc: cubos.soc }).from(cubos)
+      .where(and(eq(cubos.sistemaId, s.id), eq(cubos.origen, q.origen!), gte(cubos.ts, inicio), lt(cubos.ts, fin), isNotNull(cubos.soc))).orderBy(orden(cubos.ts)).limit(1))[0]?.soc ?? null
+    const antes = await extremo(asc), despues = await extremo(desc)
+    // Con poco movimiento, el redondeo del porcentaje pesa más que las pérdidas.
+    if (cargado < capacidad * 0.5) eficiencia = falta('sin_historia')
+    else if (antes === null || despues === null) eficiencia = falta('sin_datos')
+    else {
+      const x = (usado + ((despues - antes) / 100) * capacidad) / cargado
+      eficiencia = x > 0.5 && x <= 1.02 ? estimado(Math.min(x, 1), 'sin_datos', 3) : falta('incompleto')
+    }
+  }
+  const sin = (v: number | null): Api.Dato => (!hay ? falta('sin_bateria') : medido(v))
+
+  return {
+    periodo, desde: q.primero, hasta: q.ultimo, origen: q.filas.length ? q.origen : null, motivo: hay ? null : 'sin_bateria',
+    capacidadKwh: !hay ? falta('sin_bateria') : medido(capacidad, 'sin_capacidad'),
+    ahora: {
+      estado: situacion?.bateria ?? 'no_tiene',
+      socPct: dato('bateria.soc'), sohPct: dato('bateria.soh'), potenciaW: dato('bateria.potencia'), tensionV: dato('bateria.tension'),
+      corrienteA: dato('bateria.corriente'), temperaturaC: dato('bateria.temperatura'), ciclos: dato('bateria.ciclos'),
+      celdaMaxV: dato('bateria.celda.max'), celdaMinV: dato('bateria.celda.min'),
+      diferenciaCeldasMv: !hay ? falta('sin_bateria') : calculado(max === null || min === null ? null : (max - min) * 1000, viva ? 'sin_medida' : 'sin_datos', 0),
+      autonomiaMin: !hay ? falta('sin_bateria') : estimado(autonomia, util === null ? 'sin_capacidad' : 'sin_datos', 0),
+      estimacion,
+    },
+    resumen: {
+      cargadoKwh: sin(cargado), usadoKwh: sin(usado), eficiencia,
+      ciclos: !hay ? falta('sin_bateria') : calculado(capacidad && usado !== null ? usado / capacidad : null, capacidad ? 'sin_datos' : 'sin_capacidad'),
+    },
+    puntos: !hay ? [] : puntosDe(periodo, q.primero, q.ultimo).map((clave) => {
+      const suyas = delPunto(periodo, q.filas, clave)
+      const c = sumar(suyas.map((f) => f.cargaBateria)), u = sumar(suyas.map((f) => f.descargaBateria))
+      return { fecha: clave, cargadoKwh: c === null ? null : redondo(c), usadoKwh: u === null ? null : redondo(u) }
+    }),
+  }
+}
+
+// ── La calle ───────────────────────────────────────────────────────────────
+export async function calle(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: string): Promise<Api.Calle> {
+  const q = await periodoDe(ctx, s, periodo, fecha)
+  const ahora = ctx.ahora()
+  const inicio = inicioDia(q.primero, q.zona), fin = inicioDia(sumarDias(q.ultimo, 1), q.zona)
+  if (s.tipo === 'aislado') {
+    const no = falta('sin_calle')
+    return { periodo, desde: q.primero, hasta: q.ultimo, motivo: 'sin_calle', horasSinLuz: no, apagones: no, masLargoMin: no, cortes: [], tensionMinV: no, tensionMaxV: no, tensionMediaV: no, frecuenciaMinHz: no, frecuenciaMaxHz: no, puntos: [] }
+  }
+  const avisos = await avisosEntre(ctx, s.id, inicio, fin)
+  const cortes = avisos.filter((a) => a.asunto === 'apagon').flatMap(episodiosDe)
+    .filter((e) => e.desde < fin && (e.hasta ?? ahora) > inicio)
+    .sort((a, b) => b.desde.getTime() - a.desde.getTime())
+  const minutos = (e: (typeof cortes)[number]) => Math.round((Math.min((e.hasta ?? ahora).getTime(), fin.getTime()) - Math.max(e.desde.getTime(), inicio.getTime())) / 60_000)
+  // Sin una sola lectura del periodo no se puede decir que no hubo cortes.
+  const seSabe = q.filas.length > 0 || cortes.length > 0
+
+  const [t] = q.origen === null ? [] : await ctx.bd.select({
+    min: sql<number | null>`min(${cubos.tension})`, max: sql<number | null>`max(${cubos.tension})`, media: sql<number | null>`avg(${cubos.tension})`,
+  }).from(cubos).where(and(eq(cubos.sistemaId, s.id), eq(cubos.origen, q.origen), gte(cubos.ts, inicio), lt(cubos.ts, fin), gte(cubos.tension, SIN_CALLE_V)))
+  const frecuencias = (await ctx.bd.select({ medidas: diarios.medidas }).from(diarios)
+    .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, q.primero), lt(diarios.dia, sumarDias(q.ultimo, 1)), eq(diarios.origen, q.origen ?? 'emulado'))))
+    .flatMap((f) => (f.medidas?.['red.frecuencia'] ? [f.medidas['red.frecuencia']] : []))
+  const num = (x: number | null | undefined) => (x === null || x === undefined ? null : Number(x))
+
+  return {
+    periodo, desde: q.primero, hasta: q.ultimo, motivo: null,
+    horasSinLuz: medido(seSabe ? cortes.reduce((a, e) => a + minutos(e), 0) / 60 : null),
+    apagones: medido(seSabe ? cortes.length : null),
+    masLargoMin: medido(seSabe && cortes.length ? Math.max(...cortes.map(minutos)) : null),
+    cortes: cortes.slice(0, 200).map((e) => ({ desde: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null, minutos: minutos(e) })),
+    tensionMinV: medido(num(t?.min), 'sin_medida', 1),
+    tensionMaxV: medido(num(t?.max), 'sin_medida', 1),
+    tensionMediaV: calculado(num(t?.media), 'sin_medida', 1),
+    frecuenciaMinHz: medido(frecuencias.length ? Math.min(...frecuencias.map((f) => f[0])) : null, 'sin_medida'),
+    frecuenciaMaxHz: medido(frecuencias.length ? Math.max(...frecuencias.map((f) => f[2])) : null, 'sin_medida'),
+    puntos: puntosDe(periodo, q.primero, q.ultimo).map((clave) => {
+      const siguiente = periodo === 'anio' ? sumarMeses(clave, 1) : sumarDias(clave, 1)
+      const desde = inicioDia(clave, q.zona), hasta = inicioDia(siguiente, q.zona)
+      const conDatos = delPunto(periodo, q.filas, clave).length > 0
+      const suyos = cortes.filter((e) => e.desde >= desde && e.desde < hasta)
+      return { fecha: clave, minutosSinLuz: conDatos ? sinLuz(avisos, desde, hasta, ahora) : null, cortes: conDatos ? suyos.length : null }
+    }),
+  }
+}

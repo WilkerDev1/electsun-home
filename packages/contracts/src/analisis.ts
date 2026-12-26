@@ -1,0 +1,444 @@
+/**
+ * Lo que se calcula a partir de lo medido y del clima: pronóstico, rendimiento, ahorro, batería, la calle, series,
+ * fichas de equipo y la flota.
+ *
+ * Todo número que puede faltar es un `Dato`: o trae valor y de dónde sale, o trae por qué no está. Nunca un cero en su
+ * lugar. En las series, un hueco es `null`.
+ */
+import { z } from 'zod'
+import { Alerta, Escena, EquipoInstalado, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { Origen } from './mensajes.ts'
+
+const id = z.uuid()
+const ts = z.iso.datetime()
+const dia = z.iso.date()
+const numero = z.number().nullable()
+
+/** Por qué falta un dato. La app elige qué decir con esto. */
+export const Motivo = z.enum([
+  /** No hay lecturas de ese momento o periodo. */
+  'sin_datos',
+  /** El equipo no informa esa medida. */
+  'sin_medida',
+  /** Aún no hay días suficientes para calcularlo sin fingir. */
+  'sin_historia',
+  'sin_clima',
+  /** No se sabe la potencia instalada. */
+  'sin_potencia',
+  'sin_bateria',
+  'sin_capacidad',
+  'sin_tarifa',
+  /** No se anotó lo que costó la instalación. */
+  'sin_costo',
+  /** No está conectado a la red eléctrica. */
+  'sin_calle',
+  /** De noche, o antes de que salga el sol. */
+  'sin_sol',
+  /** La batería no se está cargando ni usando: no hay hora que estimar. */
+  'en_reposo',
+  /** Faltan demasiados datos del periodo. */
+  'incompleto',
+  'sin_permiso',
+])
+/** `medido`: lo contó un equipo. `calculado`: cuentas con lo medido. `estimado`: depende de un modelo o de un supuesto. */
+export const Dato = z.union([
+  z.strictObject({ valor: z.number(), tipo: z.enum(['medido', 'calculado', 'estimado']) }),
+  z.strictObject({ valor: z.null(), motivo: Motivo }),
+])
+
+// ── Clima ──────────────────────────────────────────────────────────────────
+export const Condicion = z.enum(['despejado', 'poco_nublado', 'parcialmente_nublado', 'nublado', 'niebla', 'llovizna', 'lluvia', 'aguaceros', 'tormenta'])
+export const FuenteDeClima = z.enum(['met', 'emulador'])
+
+/** Un tramo del pronóstico del sector. Todo es pronóstico de la fuente; nulo es lo que ella no da a esa distancia. */
+export const HoraClima = z.strictObject({
+  ts,
+  /** Cuántas horas cubre: 1 al principio, 6 más lejos. */
+  horas: z.int().min(1),
+  condicion: Condicion.nullable(),
+  temperaturaC: numero,
+  sensacionC: numero,
+  humedadPct: numero,
+  vientoKmh: numero,
+  /** De dónde viene, desde el norte hacia el este. */
+  vientoDesdeGrados: numero,
+  /** 0 despejado, 1 cubierto. */
+  nubes: z.number().min(0).max(1).nullable(),
+  lluviaMm: numero,
+  /** Índice UV con el cielo despejado. */
+  uvDespejado: numero,
+  /** W/m² en horizontal, estimada con la posición del sol y las nubes: la fuente no la mide. */
+  irradianciaEstimadaWm2: numero,
+})
+
+export const DiaClima = z.strictObject({
+  fecha: dia,
+  /** La que más se repite de día. */
+  condicion: Condicion.nullable(),
+  temperaturaMinC: numero,
+  temperaturaMaxC: numero,
+  sensacionMaxC: numero,
+  humedadPct: numero,
+  vientoMaxKmh: numero,
+  nubes: z.number().min(0).max(1).nullable(),
+  lluviaMm: numero,
+  uvMaxDespejado: numero,
+  irradiacionEstimadaKwhM2: numero,
+  sale: ts.nullable(),
+  pone: ts.nullable(),
+  /** Falso si la fuente no cubre el día entero: los mínimos, máximos y sumas son solo de lo que queda. */
+  completo: z.boolean(),
+})
+
+export const Clima = z.strictObject({
+  fuente: FuenteDeClima.nullable(),
+  /** Cuándo llegó de la fuente lo que se enseña. */
+  obtenido: ts.nullable(),
+  /** La última consulta falló o ya tocaba otra: esto es lo último que llegó. */
+  atrasado: z.boolean(),
+  /** Hay que enseñarlo junto a los datos. */
+  atribucion: z.string().nullable(),
+  /** La casilla de una décima de grado por la que se preguntó. */
+  zona: z.strictObject({ latitud: z.number(), longitud: z.number() }),
+  motivo: z.enum(['sin_clima']).nullable(),
+  ahora: HoraClima.nullable(),
+  /** Las próximas 48 horas. */
+  horas: z.array(HoraClima),
+  /** Hoy y los seis siguientes. */
+  dias: z.array(DiaClima),
+})
+
+// ── Pronóstico de generación ───────────────────────────────────────────────
+export const HoraPronostico = z.strictObject({
+  ts,
+  /** kWh estimados en esa hora. */
+  kwh: numero,
+  bajo: numero,
+  alto: numero,
+  /** Lo medido, en las horas que ya pasaron. */
+  real: numero,
+})
+export const DiaPronostico = z.strictObject({ fecha: dia, kwh: Dato, bajo: numero, alto: numero })
+
+export const Pronostico = z.strictObject({
+  fuente: FuenteDeClima.nullable(),
+  obtenido: ts.nullable(),
+  atrasado: z.boolean(),
+  motivo: z.enum(['sin_clima', 'sin_potencia']).nullable(),
+  hoy: z.strictObject({
+    fecha: dia,
+    esperadoKwh: Dato,
+    esperadoHastaAhoraKwh: Dato,
+    producidoKwh: Dato,
+    /** Producido entre esperado hasta ahora: 1 es lo previsto. */
+    vsEsperado: Dato,
+  }),
+  /** Hoy y mañana, hora a hora. */
+  horas: z.array(HoraPronostico),
+  /** Hoy y los seis siguientes. */
+  dias: z.array(DiaPronostico),
+  base: z.strictObject({
+    kwp: numero,
+    /** Lo que este sistema da frente al modelo. 1 es lo normal; sin historia se supone 1 y se dice. */
+    rendimiento: Dato,
+    diasDeHistoria: z.int(),
+    diasDeError: z.int(),
+  }),
+  /** Cuánto se ha equivocado en días pasados, como fracción: 0.15 es ±15 %. */
+  margen: Dato,
+})
+
+// ── Rendimiento ────────────────────────────────────────────────────────────
+export const PuntoRendimiento = z.strictObject({
+  /** El día; en `anio`, el primero de cada mes. */
+  fecha: dia,
+  kwh: numero,
+  kwhPorKwp: numero,
+  /** Lo que da un día normal de esa época: la línea de objetivo. */
+  esperadoKwh: numero,
+})
+export const Rendimiento = z.strictObject({
+  periodo: Periodo,
+  desde: dia,
+  hasta: dia,
+  origen: Origen.nullable(),
+  cobertura: z.number().min(0).max(1),
+  potenciaKwp: numero,
+  generacionKwh: Dato,
+  /** Producción específica: también las horas equivalentes a potencia nominal. */
+  kwhPorKwp: Dato,
+  /** Horas de sol pico: kWh/m² estimados en horizontal con el clima de esos días. */
+  horasSolPico: Dato,
+  /** Producido entre lo normal de la época. */
+  frenteALoEsperado: Dato,
+  /** Producido entre lo que habría dado sin una sola nube. */
+  frenteADespejado: Dato,
+  /** La mayor potencia solar media de cinco minutos. */
+  pico: z.strictObject({ w: z.number(), ts }).nullable(),
+  /** El mejor día de toda la historia. */
+  record: z.strictObject({ fecha: dia, kwh: z.number() }).nullable(),
+  puntos: z.array(PuntoRendimiento),
+})
+
+// ── Independencia, ahorro y dinero ─────────────────────────────────────────
+export const Balance = z.strictObject({
+  desde: dia,
+  hasta: dia,
+  /** En el periodo anterior de un día en curso, hasta qué hora se cuenta. */
+  hastaHora: ts.nullable(),
+  cobertura: z.number().min(0).max(1),
+  generacionKwh: Dato,
+  consumoKwh: Dato,
+  compradoKwh: Dato,
+  entregadoKwh: Dato,
+  /** Parte de lo generado que se quedó en casa (usado o a la batería), 0 a 1. */
+  autoconsumo: Dato,
+  /** Parte de lo consumido que no se compró a la calle, 0 a 1. */
+  autosuficiencia: Dato,
+  co2EvitadoKg: Dato,
+  /** RD$ que no se pagaron a la calle. Al técnico le llega nulo. */
+  ahorro: Dato.nullable(),
+})
+export const Dinero = z.strictObject({
+  tarifaKwh: Dato,
+  ahorroAcumulado: Dato,
+  /** Desde qué día se acumula. */
+  desde: dia.nullable(),
+  ahorroAnual: Dato,
+  costo: Dato,
+  /** Parte del costo ya recuperada, 0 en adelante. */
+  retorno: Dato,
+  recuperacionAnios: Dato,
+})
+export const Ahorro = z.strictObject({
+  periodo: Periodo,
+  origen: Origen.nullable(),
+  actual: Balance,
+  /** El periodo anterior, hasta el mismo punto. */
+  anterior: Balance,
+  /** Cambio relativo frente al anterior: 0.1 es un 10 % más. */
+  cambio: z.strictObject({ generacion: Dato, consumo: Dato, autosuficiencia: Dato }),
+  factorCo2: z.strictObject({ kgPorKwh: z.number(), fuente: z.string(), anio: z.int() }),
+  /** Al técnico le llega nulo, como todo importe. */
+  dinero: Dinero.nullable(),
+})
+
+// ── Batería ────────────────────────────────────────────────────────────────
+export const Bateria = z.strictObject({
+  periodo: Periodo,
+  desde: dia,
+  hasta: dia,
+  origen: Origen.nullable(),
+  motivo: z.enum(['sin_bateria']).nullable(),
+  capacidadKwh: Dato,
+  ahora: z.strictObject({
+    estado: z.enum(['cargando', 'en_uso', 'en_reposo', 'sin_dato', 'no_tiene']),
+    socPct: Dato,
+    sohPct: Dato,
+    potenciaW: Dato,
+    tensionV: Dato,
+    corrienteA: Dato,
+    temperaturaC: Dato,
+    ciclos: Dato,
+    celdaMaxV: Dato,
+    celdaMinV: Dato,
+    diferenciaCeldasMv: Dato,
+    autonomiaMin: Dato,
+    /** A qué hora estaría llena o vacía si sigue como ahora. */
+    estimacion: z.union([
+      z.strictObject({ tipo: z.enum(['llena', 'vacia']), ts }),
+      z.strictObject({ tipo: z.null(), motivo: Motivo }),
+    ]),
+  }),
+  resumen: z.strictObject({
+    cargadoKwh: Dato,
+    usadoKwh: Dato,
+    /** Lo que devuelve de lo que se le mete, 0 a 1. */
+    eficiencia: Dato,
+    /** Ciclos equivalentes del periodo: lo usado entre la capacidad. */
+    ciclos: Dato,
+  }),
+  puntos: z.array(z.strictObject({ fecha: dia, cargadoKwh: numero, usadoKwh: numero })),
+})
+
+// ── La calle ───────────────────────────────────────────────────────────────
+export const Corte = z.strictObject({ desde: ts, hasta: ts.nullable(), minutos: z.int().min(0) })
+export const Calle = z.strictObject({
+  periodo: Periodo,
+  desde: dia,
+  hasta: dia,
+  motivo: z.enum(['sin_calle']).nullable(),
+  horasSinLuz: Dato,
+  apagones: Dato,
+  masLargoMin: Dato,
+  /** Línea de tiempo, el más reciente primero. */
+  cortes: z.array(Corte),
+  tensionMinV: Dato,
+  tensionMaxV: Dato,
+  tensionMediaV: Dato,
+  frecuenciaMinHz: Dato,
+  frecuenciaMaxHz: Dato,
+  puntos: z.array(z.strictObject({ fecha: dia, minutosSinLuz: z.int().nullable(), cortes: z.int().nullable() })),
+})
+
+// ── Mapa de calor y series ─────────────────────────────────────────────────
+export const DatoCalor = z.enum(['pv', 'carga', 'importada', 'exportada'])
+export const Calor = z.strictObject({
+  dato: DatoCalor,
+  unidad: z.literal('kWh'),
+  desde: dia,
+  hasta: dia,
+  origen: Origen.nullable(),
+  /** El mayor valor de la rejilla, para la escala de color. */
+  maximo: numero,
+  /** Cada día trae sus 24 horas locales; nulo es hueco. */
+  dias: z.array(z.strictObject({ fecha: dia, horas: z.array(numero) })),
+})
+
+export const SerieDisponible = z.strictObject({ clave: z.string(), etiqueta: z.string(), unidad: z.string().nullable(), grupo: z.string() })
+export const Serie = z.strictObject({
+  clave: z.string(),
+  etiqueta: z.string(),
+  unidad: z.string().nullable(),
+  motivo: Motivo.nullable(),
+  /** Uno por cada instante de `ts`. */
+  valores: z.array(numero),
+  min: numero,
+  max: numero,
+  media: numero,
+})
+export const Series = z.strictObject({
+  desde: ts,
+  hasta: ts,
+  /** Lo elige el servidor según lo ancho del rango. */
+  intervaloMin: z.int(),
+  origen: Origen.nullable(),
+  ts: z.array(ts),
+  series: z.array(Serie),
+  /** Todo lo que se puede pedir de este sistema. */
+  disponibles: z.array(SerieDisponible),
+})
+
+// ── Ficha de un equipo ─────────────────────────────────────────────────────
+export const LecturaEquipo = z.strictObject({
+  clave: z.string(),
+  etiqueta: z.string(),
+  unidad: z.string().nullable(),
+  /** El string al que pertenece, si es de uno. */
+  grupo: z.string().nullable(),
+  valor: Dato,
+  /** `ficha`: lo que dice el fabricante. `seguridad`: el umbral con el que se avisa. */
+  limite: z.strictObject({ min: numero, max: numero, de: z.enum(['ficha', 'seguridad']) }).nullable(),
+  /** El valor sobre el máximo, 0 a 1 (puede pasarse). */
+  uso: numero,
+})
+export const EquipoDetalle = z.strictObject({
+  sistemaId: id,
+  equipo: EquipoInstalado,
+  /** La pieza del juego de imágenes (`packages/escenas/salida/equipos`). Nulo: aún no hay imagen de ese tipo. */
+  imagen: z.string().nullable(),
+  /** De cuándo son las lecturas. */
+  ts: ts.nullable(),
+  antigua: z.boolean(),
+  lecturas: z.array(LecturaEquipo),
+  /** Lo más reciente primero. */
+  historial: z.array(z.strictObject({ fecha: dia, tipo: z.enum(['instalacion', 'visita', 'hallazgo', 'solicitud']), titulo: z.string(), visitaId: id.nullable() })),
+})
+
+// ── Flota ──────────────────────────────────────────────────────────────────
+export const EstadoFlota = z.enum(['bien', 'aviso', 'falla', 'sin_conexion', 'sin_datos'])
+export const SistemaFlota = z.strictObject({
+  id,
+  nombre: z.string(),
+  cliente: z.string().nullable(),
+  sector: z.string(),
+  provincia: z.string().nullable(),
+  latitud: z.number(),
+  longitud: z.number(),
+  tipo: TipoSistema,
+  escena: Escena,
+  estado: EstadoFlota,
+  situacion: Situacion,
+  potenciaKwp: numero,
+  salud: numero,
+  alertas: z.int(),
+  /** El inversor que contesta no es el de la ficha. */
+  equipoDistinto: z.boolean(),
+  socPct: Dato,
+  produccionW: Dato,
+  consumoW: Dato,
+  hoyKwh: Dato,
+  /** Últimos 7 días completos frente a lo normal de la época. */
+  rendimiento: Dato,
+  /** Potencia solar media de cada una de las últimas 24 horas, la última al final. */
+  chispa: z.array(numero),
+  ultimaLectura: ts.nullable(),
+  tecnico: z.strictObject({ id, nombre: z.string() }).nullable(),
+})
+const Vence = { sistemaId: id, sistema: z.string(), vence: dia, /** Negativo: ya venció. */ dias: z.int() }
+export const Flota = z.strictObject({
+  ts,
+  resumen: z.strictObject({
+    sistemas: z.int(),
+    /** Cuántos tienen lectura reciente: la potencia de ahora es solo la de estos. */
+    conDatos: z.int(),
+    potenciaKwp: Dato,
+    produccionW: Dato,
+    hoyKwh: Dato,
+    mesKwh: Dato,
+  }),
+  estados: z.strictObject({ bien: z.int(), aviso: z.int(), falla: z.int(), sin_conexion: z.int(), sin_datos: z.int() }),
+  provincias: z.array(z.strictObject({ provincia: z.string().nullable(), sistemas: z.int(), potenciaKwp: numero, hoyKwh: numero })),
+  sistemas: z.array(SistemaFlota),
+  /** Las abiertas, las más graves primero. */
+  alertas: z.array(z.strictObject({ sistemaId: id, sistema: z.string(), alerta: Alerta })),
+  /** Visitas abiertas, por fecha. */
+  agenda: z.array(VisitaResumen),
+  vencimientos: z.strictObject({
+    garantias: z.array(z.strictObject({ ...Vence, equipoId: id, equipo: z.string(), concepto: z.string() })),
+    mantenimientos: z.array(z.strictObject(Vence)),
+    contratos: z.array(z.strictObject({ ...Vence, nombre: z.string() })),
+  }),
+  /** Enviadas sin respuesta y aceptadas sin cobrar. Al técnico le llega nulo. */
+  cotizaciones: z.array(z.strictObject({
+    id, numero: z.string(), sistemaId: id, sistema: z.string(), moneda: z.enum(['DOP', 'USD']), total: z.number(),
+    estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
+  })).nullable(),
+  /** Facturas sin cobrar, la más antigua primero. Al técnico le llega nulo. */
+  facturas: z.array(z.strictObject({ id, numero: z.string(), sistemaId: id, sistema: z.string(), moneda: z.enum(['DOP', 'USD']), total: z.number(), emitida: dia })).nullable(),
+  /** Solicitudes que nadie ha atendido. */
+  solicitudes: z.array(z.strictObject({ sistemaId: id, sistema: z.string(), solicitud: Solicitud })),
+  actividad: z.array(z.strictObject({ ts, tipo: z.enum(['alerta', 'visita', 'solicitud']), sistemaId: id, sistema: z.string(), texto: z.string() })),
+  /** La carga de cada técnico. Solo el administrador. */
+  tecnicos: z.array(z.strictObject({ id, nombre: z.string(), sistemas: z.int(), visitas: z.int(), proxima: ts.nullable() })).nullable(),
+})
+
+type S<T extends z.ZodType> = z.infer<T>
+export type Motivo = S<typeof Motivo>
+export type Dato = S<typeof Dato>
+export type Condicion = S<typeof Condicion>
+export type FuenteDeClima = S<typeof FuenteDeClima>
+export type HoraClima = S<typeof HoraClima>
+export type DiaClima = S<typeof DiaClima>
+export type Clima = S<typeof Clima>
+export type HoraPronostico = S<typeof HoraPronostico>
+export type DiaPronostico = S<typeof DiaPronostico>
+export type Pronostico = S<typeof Pronostico>
+export type PuntoRendimiento = S<typeof PuntoRendimiento>
+export type Rendimiento = S<typeof Rendimiento>
+export type Balance = S<typeof Balance>
+export type Dinero = S<typeof Dinero>
+export type Ahorro = S<typeof Ahorro>
+export type Bateria = S<typeof Bateria>
+export type Corte = S<typeof Corte>
+export type Calle = S<typeof Calle>
+export type DatoCalor = S<typeof DatoCalor>
+export type Calor = S<typeof Calor>
+export type SerieDisponible = S<typeof SerieDisponible>
+export type Serie = S<typeof Serie>
+export type Series = S<typeof Series>
+export type LecturaEquipo = S<typeof LecturaEquipo>
+export type EquipoDetalle = S<typeof EquipoDetalle>
+export type EstadoFlota = S<typeof EstadoFlota>
+export type SistemaFlota = S<typeof SistemaFlota>
+export type Flota = S<typeof Flota>

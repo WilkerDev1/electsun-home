@@ -8,6 +8,7 @@ import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../co
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { detalleSistema, type Sistema } from '../consultas/sistemas.ts'
 import { emitirSituacion } from '../consultas/situacion.ts'
+import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
 import { filaEquipo } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
@@ -148,6 +149,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         if (serie && destino) await tx.update(equipos).set({ serie }).where(eq(equipos.id, destino))
       })
       await revisarVencimientos(ctx, s.id)
+      await revisarEquipoDetectado(ctx, s.id)
       return detalleSistema(ctx, s, u.rol)
     },
     async emulador({ s }) {

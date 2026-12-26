@@ -1,6 +1,6 @@
 /**
- * Datos de demostración, todos ficticios. Repetible: vuelve a crear las tres casas y no toca nada que no haya creado.
- * `pnpm sembrar [--historico carpeta]`
+ * Datos de demostración, todos ficticios. Repetible: vuelve a crear las tres casas y la flota, y no toca nada que no
+ * haya creado. `pnpm sembrar [--historico carpeta] [--sin-flota]`
  */
 import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -29,6 +29,7 @@ import { CORREOS_DEMO } from '../rutas/cuenta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
+import { borrarFlota, rellenarCasa, sembrarFlota, type OpcionesFlota } from './flota-demo.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
 import { idDemo } from './id-demo.ts'
 
@@ -45,21 +46,21 @@ const Planta = z.object({
 
 const CASAS = [
   {
-    planta: 'casa-hibrida', nombre: 'Villa Naco', tipo: 'hibrido', escena: 'villa', sector: 'Naco', rendimiento: 0.98,
+    planta: 'casa-hibrida', nombre: 'Villa Naco', tipo: 'hibrido', escena: 'villa', sector: 'Naco', rendimiento: 0.98, costo: 1_180_000,
     cliente: { nombre: 'Ana Demo Pérez', correo: CORREOS_DEMO.cliente, telefono: '809-555-0101' },
     direccion: 'Calle de Ejemplo 1, Naco (dirección ficticia)',
     contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-02-28', cubreMantenimiento: true },
     garantias: { inversor: ['Garantía de producto', 60], bateria: ['Garantía de producto', 120], panel: ['Garantía de producto', 144] },
   },
   {
-    planta: 'casa-inyeccion', nombre: 'Casa Gazcue', tipo: 'inyeccion', escena: 'casa', sector: 'Gazcue', rendimiento: 0.83,
+    planta: 'casa-inyeccion', nombre: 'Casa Gazcue', tipo: 'inyeccion', escena: 'casa', sector: 'Gazcue', rendimiento: 0.83, costo: 385_000,
     cliente: { nombre: 'Luis Demo Gómez', correo: 'cliente2@demo.electsun.test', telefono: '809-555-0102' },
     direccion: 'Calle de Ejemplo 2, Gazcue (dirección ficticia)',
     contrato: null,
     garantias: { inversor: ['Garantía de instalación', 12], panel: ['Garantía de producto', 144] },
   },
   {
-    planta: 'casa-deye', nombre: 'Finca Arroyo Hondo', tipo: 'hibrido', escena: 'finca', sector: 'Arroyo Hondo', rendimiento: 0.95,
+    planta: 'casa-deye', nombre: 'Finca Arroyo Hondo', tipo: 'hibrido', escena: 'finca', sector: 'Arroyo Hondo', rendimiento: 0.95, costo: null,
     cliente: { nombre: 'Carmen Demo Díaz', correo: 'cliente3@demo.electsun.test', telefono: '809-555-0103' },
     direccion: 'Camino de Ejemplo 3, Arroyo Hondo (dirección ficticia)',
     contrato: { nombre: 'Plan Cuidado (demo)', vence: '2027-09-30', cubreMantenimiento: true },
@@ -149,10 +150,13 @@ async function visitaCerrada(ctx: Ctx, v: VisitaDemo) {
 }
 
 /**
- * `historico` devuelve el JSONL de una planta, o nada para usar el generador. Solo se borra y se rehace lo de las tres
- * casas de demostración; los sistemas, clientes y cuentas que se hayan cargado a mano se quedan.
+ * `historico` devuelve el JSONL de una planta, o nada para usar el generador. Solo se borra y se rehace lo que creó la
+ * siembra; los sistemas, clientes y cuentas que se hayan cargado a mano se quedan. Con `flota` crea además los sistemas
+ * de otras provincias y completa el año de historia de las tres casas.
  */
-export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (planta: string) => string | undefined; dias?: number }) {
+export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (planta: string) => string | undefined; dias?: number; flota?: boolean | OpcionesFlota }) {
+  const flota = o.flota === true ? {} : o.flota || null
+  if (flota) await borrarFlota(ctx)
   const demo = CASAS.map((c) => idDemo(c.planta))
   const vinculos = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId, metodo: t.links.metodo }).from(t.links).where(inArray(t.links.sistemaId, demo))
   const viejas = await ctx.bd.select({ archivo: t.fotos.archivo }).from(t.fotos).innerJoin(t.visitas, eq(t.fotos.visitaId, t.visitas.id)).where(inArray(t.visitas.sistemaId, demo))
@@ -171,6 +175,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   }
   const tecnico = await cuenta({ id: tecnicoId, nombre: 'Rafael Demo', correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash })
   await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash })
+  const segundo = flota ? await cuenta({ id: idDemo('tecnico2'), nombre: 'Daniela Demo', correo: 'tecnico2@demo.electsun.test', rol: 'tecnico', claveHash }) : null
 
   const plantas = z.array(Planta).parse(JSON.parse(readFileSync(new URL('../../../emulador/plantas.json', import.meta.url), 'utf8')))
   const ahora = ctx.ahora()
@@ -186,8 +191,8 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     await cuenta({ id: idDemo(casa.cliente.correo), nombre: casa.cliente.nombre, correo: casa.cliente.correo, rol: 'cliente', clienteId, claveHash })
     await ctx.bd.insert(t.sistemas).values({
       id: sistemaId, clienteId, nombre: casa.nombre, tipo: casa.tipo, escena: casa.escena, sector: casa.sector,
-      latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5,
-      contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion,
+      latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5, provincia: 'Distrito Nacional',
+      costoInstalacion: casa.costo, contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion,
     })
     await ctx.bd.insert(t.asignaciones).values({ sistemaId, tecnicoId: tecnico })
 
@@ -245,7 +250,9 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
       origenes.push(`${casa.planta}: generador simple`)
     }
     if (ultimo) await fijarUltimo(ctx, sistemaId, new Date(ultimo.ts), ultimo.valores)
+    if (flota) await rellenarCasa(ctx, sistemaId, flota)
   }
+  if (flota) await sembrarFlota(ctx, { ...flota, claveHash, tecnicos: [tecnico, segundo!], plantilla: PLANTILLA })
 
   const dia = (d: string, hora = 10) => new Date(inicioDia(d, 'America/Santo_Domingo').getTime() + hora * 3_600_000)
   const hoy = diaLocal(ahora, 'America/Santo_Domingo')
@@ -356,9 +363,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       claveDemo: clave,
       // Con `--historico` se usa tal cual; sin él, el emulador la genera fresca hasta ahora.
       historico: historiaDelEmulador(carpeta ?? join(config.datos, 'historico'), !carpeta),
+      flota: !process.argv.includes('--sin-flota'),
     })
     console.log(`Sembrado. Historia: ${r.historia.join(' · ')}`)
-    console.log(`Cuentas: ${Object.values(CORREOS_DEMO).join(', ')}`)
+    console.log(`Cuentas: ${[...Object.values(CORREOS_DEMO), ...(process.argv.includes('--sin-flota') ? [] : ['tecnico2@demo.electsun.test'])].join(', ')}`)
     console.log(process.env.CLAVE_DEMO ? 'Clave: la de CLAVE_DEMO.' : `Clave de esta siembra: ${clave}`)
   } finally {
     await base.cerrar()

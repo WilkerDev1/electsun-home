@@ -1,11 +1,11 @@
 /** Reúne lo que `situacion` necesita de un sistema. */
 import { eq } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
+import { posicionSol } from '@electsun/sol'
 import { links, sistemas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { alertasActivas, type Momento } from '../alertas.ts'
 import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
-import { posicionSol } from '../dominio/sol.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
 import { lecturaDe, perfilDeRegistros } from './vivo.ts'
 
@@ -21,7 +21,7 @@ export function duerme(ctx: Ctx, s: Sistema, link: typeof links.$inferSelect | u
   if (dice) return true
   if (!(perfilDeRegistros(link.equipo?.perfil)?.comunicacion.duermeSinSol ?? !conBateria)) return false
   // Si el Link no opina (versión anterior), vale también el amanecer y el atardecer.
-  return posicionSol(ctx.ahora(), s.latitud, s.longitud).altura < (dice === undefined ? ALTURA_DESPIERTO : 0)
+  return posicionSol(ctx.ahora().getTime(), s.latitud, s.longitud).altura < (dice === undefined ? ALTURA_DESPIERTO : 0)
 }
 
 export async function duermeAhora(ctx: Ctx, sistemaId: string, link: typeof links.$inferSelect): Promise<boolean> {
@@ -32,7 +32,13 @@ export async function duermeAhora(ctx: Ctx, sistemaId: string, link: typeof link
 export async function situacionDe(ctx: Ctx, s: Sistema, perfil?: Perfil): Promise<Api.Situacion> {
   const p = perfil ?? (await perfilDe(ctx, s.id))
   const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
-  const l = await lecturaDe(ctx, s.id)
+  return armarSituacion(ctx, s, p, link, await lecturaDe(ctx, s.id), await alertasActivas(ctx, s.id))
+}
+
+/** La misma cuenta con todo ya leído: para quien mira muchos sistemas a la vez. */
+export function armarSituacion(
+  ctx: Ctx, s: Sistema, p: Perfil, link: typeof links.$inferSelect | undefined, l: Api.Lectura | null, activas: Awaited<ReturnType<typeof alertasActivas>>,
+): Api.Situacion {
   const soh = l?.valores['bateria.soh'], apagado = l?.valores['config.bateria.socApagado']
   const grupos = p.strings.length
     ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
@@ -43,7 +49,7 @@ export async function situacionDe(ctx: Ctx, s: Sistema, perfil?: Perfil): Promis
     monitoreo: link ? { enLinea: link.enLinea } : null,
     lectura: l ? { ts: new Date(l.ts), valores: l.valores, antigua: l.antigua } : null,
     dormido: duerme(ctx, s, link, p.conBateria),
-    alertas: await alertasActivas(ctx, s.id),
+    alertas: activas,
     averiado: !!s.averia,
     cielo: { latitud: s.latitud, longitud: s.longitud, paneles: grupos, inversorKw: p.inversorKw },
     socBajo: ctx.config.socBajo,

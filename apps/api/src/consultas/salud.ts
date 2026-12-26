@@ -2,6 +2,7 @@
 import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import { episodiosDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
 import * as i from '../dominio/indice.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
@@ -14,7 +15,7 @@ import { perfilDe, type Perfil } from './equipos.ts'
 type Sistema = typeof sistemas.$inferSelect
 
 /** Días de los últimos 30 que sirven para juzgar la producción. */
-async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
+export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
   const desde = sumarDias(hoy, -30), hasta = sumarDias(hoy, -1)
   const grupos = p.strings.length
     ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
@@ -40,9 +41,9 @@ async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
   } else {
     // Sin batería, un apagón largo detiene la producción.
     const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.asunto, 'apagon'), between(alertas.desde, inicio, fin)))
-    for (const c of cortes) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
+    for (const c of cortes.flatMap(episodiosDe)) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
   }
-  return filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ real: d.pv!, esperado: esperadoDia(d.dia, grupos) }))
+  return filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, grupos) }))
 }
 
 /** El resumen no puede decir «todo en orden» mientras la situación de ahora dice otra cosa. */

@@ -1,0 +1,306 @@
+/**
+ * Rendimiento, ahorro, batería, la calle, pronóstico, series, mapa de calor y fichas, contra una historia hecha a mano
+ * cuyas cuentas se saben: diez días de 16 kWh (4 kW de 10 a 14) y 500 W de consumo constante.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Api } from '@electsun/contratos'
+import { deEvento } from '../src/alertas.ts'
+import * as t from '../src/bd/esquema.ts'
+import { fijarUltimo, importarHistoria } from '../src/datos/historico.ts'
+import { idDemo } from '../src/datos/sembrar.ts'
+import { rangoDias } from '../src/dominio/tiempo.ts'
+import { crearEntorno, local, vaciar, type Entorno } from './ayuda.ts'
+
+let e: Entorno
+let cliente: string, tecnico: string, admin: string
+const casa = idDemo('casa-hibrida'), inyeccion = idDemo('casa-inyeccion')
+const DIAS = rangoDias('2026-12-16', '2026-12-25')
+const CORTES: [string, string, number][] = [['2026-12-20', '19:00', 95], ['2026-12-22', '02:00', 30]]
+
+const pedir = <T>(ruta: string, token = cliente) => e.ok<T>('GET', `/sistemas/${casa}/${ruta}`, { token })
+const estado = async (ruta: string, token = cliente) => (await e.pedir('GET', `/sistemas/${casa}/${ruta}`, { token })).estado
+
+beforeAll(async () => {
+  e = await crearEntorno()
+  await vaciar(e, casa)
+  const lineas = DIAS.flatMap((dia) => {
+    const inicio = local(dia, '00:00').getTime()
+    return Array.from({ length: 288 }, (_, i) => {
+      const ts = inicio + i * 300_000
+      const sinLuz = CORTES.some(([d, h, min]) => ts >= local(d, h).getTime() && ts < local(d, h).getTime() + min * 60_000)
+      const pv = i >= 120 && i < 168 ? 4000 : 0
+      return { ts: new Date(ts).toISOString(), valores: {
+        'pv.potencia': pv, 'carga.potencia': 500, 'red.potencia': sinLuz ? 0 : 500 - pv, 'bateria.potencia': sinLuz ? 500 : 0,
+        'bateria.soc': 80, 'red.tension': sinLuz ? 0 : 121, 'red.frecuencia': sinLuz ? 0 : 60,
+      } }
+    })
+  })
+  await importarHistoria(e.ctx, casa, lineas)
+  const apagon = { tipo: 'red', codigo: 'sin_red', texto: 'Sin red eléctrica', gravedad: 'info', clase: 'red', asunto: 'apagon' } as const
+  for (const [d, h, min] of CORTES) {
+    const desde = local(d, h).getTime()
+    for (const [activo, ts] of [[true, desde], [false, desde + min * 60_000]] as const) await deEvento(e.ctx, casa, { v: 1, ts: new Date(ts).toISOString(), activo, ...apagon })
+  }
+  ;[cliente, tecnico, admin] = [await e.entrar('cliente'), await e.entrar('tecnico'), await e.entrar('administrador')]
+}, 60_000)
+afterAll(() => e.cerrar())
+
+describe('rendimiento', () => {
+  it('suma el periodo y deja en blanco los días sin datos', async () => {
+    const r = await pedir<Api.Rendimiento>('rendimiento')
+    expect(r).toMatchObject({ periodo: 'mes', desde: '2026-12-01', hasta: '2026-12-31', potenciaKwp: 11.8 })
+    expect(r.generacionKwh).toEqual({ valor: 160, tipo: 'medido' })
+    expect(r.kwhPorKwp.valor).toBeCloseTo(160 / 11.8, 1)
+    expect(r.pico!.w).toBe(4000)
+    expect(r.record).toEqual({ fecha: expect.stringMatching(/^2026-12-/), kwh: 16 })
+    expect(r.puntos).toHaveLength(31)
+    expect(r.puntos[0]).toMatchObject({ fecha: '2026-12-01', kwh: null, kwhPorKwp: null })
+    expect(r.puntos[0]!.esperadoKwh).toBeGreaterThan(20)
+    expect(r.puntos[17]).toMatchObject({ fecha: '2026-12-18', kwh: 16 })
+    expect(r.frenteADespejado).toMatchObject({ tipo: 'estimado' })
+    expect(r.frenteADespejado.valor).toBeGreaterThan(0.1)
+    expect(r.horasSolPico.valor).toBeGreaterThan(10)
+    const anio = await pedir<Api.Rendimiento>('rendimiento?periodo=anio')
+    expect(anio.puntos).toHaveLength(12)
+    expect(anio.puntos[11]!.kwh).toBe(160)
+    expect(anio.puntos[0]!.kwh).toBeNull()
+  })
+
+  it('un periodo sin una lectura no vale cero', async () => {
+    const r = await pedir<Api.Rendimiento>('rendimiento?fecha=2025-03-01')
+    expect(r.generacionKwh).toEqual({ valor: null, motivo: 'sin_datos' })
+    expect(r.kwhPorKwp.valor).toBeNull()
+    expect(r.horasSolPico.valor).toBeNull()
+    expect([r.pico, r.origen, r.cobertura]).toEqual([null, null, 0])
+  })
+})
+
+describe('ahorro', () => {
+  it('cuenta lo propio, el CO₂ con su factor citado y el dinero con la tarifa', async () => {
+    const a = await pedir<Api.Ahorro>('ahorro')
+    expect(a.actual.generacionKwh.valor).toBe(160)
+    expect(a.actual.consumoKwh.valor).toBe(120)
+    expect(a.actual.entregadoKwh.valor).toBeCloseTo(140, 0)
+    expect(a.actual.autoconsumo.valor).toBeCloseTo(20 / 160, 2)
+    expect(a.actual.co2EvitadoKg).toEqual({ valor: 100.4, tipo: 'estimado' })
+    expect(a.factorCo2).toMatchObject({ kgPorKwh: 0.6277, anio: 2024, fuente: expect.stringContaining('Ministerio de Energía y Minas') })
+    // Lo que no se compró: lo que dio el sol y la batería a la casa.
+    const propio = a.actual.consumoKwh.valor! - a.actual.compradoKwh.valor!
+    expect(a.actual.ahorro!.valor).toBeCloseTo(propio * 11.5, -1)
+    expect(a.dinero).toMatchObject({ tarifaKwh: { valor: 11.5 }, desde: '2026-12-16', costo: { valor: 1_180_000 }, ahorroAnual: { valor: null, motivo: 'sin_historia' } })
+    expect(a.dinero!.ahorroAcumulado.valor).toBeCloseTo(a.actual.ahorro!.valor!, 0)
+    // Noviembre no tiene datos: no se compara contra el vacío.
+    expect(a.cambio.generacion).toEqual({ valor: null, motivo: 'incompleto' })
+    expect(a.anterior.generacionKwh.valor).toBeNull()
+  })
+
+  it('compara con el día anterior hasta la misma hora', async () => {
+    const a = await pedir<Api.Ahorro>('ahorro?periodo=dia&fecha=2026-12-25')
+    expect(a.cambio.generacion).toEqual({ valor: 0, tipo: 'calculado' })
+    expect(a.anterior.hastaHora).toBeNull()
+  })
+
+  it('al técnico no le llega ningún importe y sin tarifa se dice', async () => {
+    const a = await pedir<Api.Ahorro>('ahorro', tecnico)
+    expect([a.dinero, a.actual.ahorro, a.anterior.ahorro]).toEqual([null, null, null])
+    expect(a.actual.generacionKwh.valor).toBe(160)
+    await e.ctx.bd.update(t.sistemas).set({ tarifaKwh: null, costoInstalacion: null }).where(eq(t.sistemas.id, casa))
+    const b = await pedir<Api.Ahorro>('ahorro')
+    expect(b.actual.ahorro).toEqual({ valor: null, motivo: 'sin_tarifa' })
+    expect(b.dinero).toMatchObject({ tarifaKwh: { motivo: 'sin_tarifa' }, ahorroAcumulado: { motivo: 'sin_tarifa' }, costo: { motivo: 'sin_costo' }, retorno: { motivo: 'sin_costo' } })
+    await e.ctx.bd.update(t.sistemas).set({ tarifaKwh: 11.5, costoInstalacion: 1_180_000 }).where(eq(t.sistemas.id, casa))
+  })
+})
+
+describe('la calle', () => {
+  it('lista los cortes y no cuenta como «sin apagones» los días sin datos', async () => {
+    const c = await pedir<Api.Calle>('calle')
+    expect(c.apagones.valor).toBe(2)
+    expect(c.horasSinLuz.valor).toBeCloseTo(125 / 60, 1)
+    expect(c.masLargoMin.valor).toBe(95)
+    expect(c.cortes.map((x) => x.minutos)).toEqual([30, 95])
+    expect([c.tensionMinV.valor, c.tensionMaxV.valor, c.frecuenciaMaxHz.valor]).toEqual([121, 121, 60])
+    expect(c.puntos.find((p) => p.fecha === '2026-12-20')).toMatchObject({ cortes: 1, minutosSinLuz: 95 })
+    expect(c.puntos.find((p) => p.fecha === '2026-12-21')).toMatchObject({ cortes: 0, minutosSinLuz: 0 })
+    expect(c.puntos.find((p) => p.fecha === '2026-12-02')).toMatchObject({ cortes: null, minutosSinLuz: null })
+  })
+
+  it('a un aislado no se le habla de la calle', async () => {
+    await e.ctx.bd.update(t.sistemas).set({ tipo: 'aislado' }).where(eq(t.sistemas.id, casa))
+    const c = await pedir<Api.Calle>('calle')
+    expect([c.motivo, c.apagones, c.cortes]).toEqual(['sin_calle', { valor: null, motivo: 'sin_calle' }, []])
+    await e.ctx.bd.update(t.sistemas).set({ tipo: 'hibrido' }).where(eq(t.sistemas.id, casa))
+  })
+})
+
+describe('batería', () => {
+  it('dice autonomía, hora estimada y celdas con lo que hay ahora', async () => {
+    await fijarUltimo(e.ctx, casa, new Date(e.reloj.t), {
+      'bateria.soc': 60, 'bateria.soh': 100, 'bateria.potencia': 1000, 'carga.potencia': 1000, 'pv.potencia': 0, 'red.potencia': 0, 'red.tension': 121,
+      'bateria.celda.max': 3.34, 'bateria.celda.min': 3.31, 'bateria.ciclos': 120,
+    })
+    const b = await pedir<Api.Bateria>('bateria')
+    expect(b.capacidadKwh.valor).toBeCloseTo(16.08, 1)
+    expect(b.ahora.socPct).toEqual({ valor: 60, tipo: 'medido' })
+    expect(b.ahora.diferenciaCeldasMv).toEqual({ valor: 30, tipo: 'calculado' })
+    expect(b.ahora.temperaturaC).toEqual({ valor: null, motivo: 'sin_medida' })
+    expect(b.ahora.autonomiaMin).toMatchObject({ tipo: 'estimado' })
+    expect(b.ahora.estimacion).toMatchObject({ tipo: 'vacia' })
+    const horas = (Date.parse((b.ahora.estimacion as { ts: string }).ts) - e.reloj.t) / 3_600_000
+    expect(horas).toBeGreaterThan(3)
+    expect(horas).toBeLessThan(9)
+  })
+
+  it('una lectura vieja no se enseña como de ahora', async () => {
+    e.reloj.t += 20 * 60_000
+    const b = await pedir<Api.Bateria>('bateria')
+    expect(b.ahora.socPct).toEqual({ valor: null, motivo: 'sin_datos' })
+    expect(b.ahora.estimacion).toEqual({ tipo: null, motivo: 'sin_datos' })
+    e.reloj.t -= 20 * 60_000
+  })
+
+  it('eficiencia y ciclos salen del periodo', async () => {
+    const b = await pedir<Api.Bateria>('bateria?periodo=mes')
+    expect(b.resumen.usadoKwh.valor).toBeCloseTo(125 / 120, 1)
+    expect(b.resumen.ciclos.valor).toBeCloseTo(125 / 120 / 16.08, 2)
+    expect(b.resumen.eficiencia).toEqual({ valor: null, motivo: 'sin_historia' })
+    expect(b.puntos).toHaveLength(31)
+  })
+
+  it('sin batería, todo dice sin_bateria', async () => {
+    const b = await e.ok<Api.Bateria>('GET', `/sistemas/${inyeccion}/bateria`, { token: admin })
+    expect(b.motivo).toBe('sin_bateria')
+    expect(b.puntos).toEqual([])
+    for (const d of [b.capacidadKwh, b.ahora.socPct, b.ahora.autonomiaMin, b.resumen.usadoKwh, b.resumen.eficiencia]) expect(d).toEqual({ valor: null, motivo: 'sin_bateria' })
+  })
+})
+
+describe('series y mapa de calor', () => {
+  it('el servidor elige el intervalo y nunca pasa de 800 puntos', async () => {
+    const casos = [['', 5], ['&desde=2026-12-16&hasta=2026-12-25', 30], ['&desde=2026-09-20&hasta=2026-12-26', 180], ['&desde=2025-12-01&hasta=2026-12-26', 1440]] as const
+    for (const [rango, intervalo] of casos) {
+      const s = await pedir<Api.Series>(`series?claves=pv.potencia,energia.hoy.pv${rango}`)
+      expect(s.intervaloMin, rango).toBe(intervalo)
+      expect(s.ts.length).toBeLessThanOrEqual(800)
+      for (const x of s.series) expect(x.valores).toHaveLength(s.ts.length)
+    }
+    const s = await pedir<Api.Series>('series?claves=pv.potencia,red.tension&desde=2026-12-18&hasta=2026-12-18')
+    expect(s.ts).toHaveLength(288)
+    expect(s.series[0]).toMatchObject({ clave: 'pv.potencia', unidad: 'W', motivo: null, max: 4000, min: 0 })
+    expect(s.series[0]!.valores[144]).toBe(4000)
+    expect(s.series[1]!.media).toBe(121)
+    const dias = await pedir<Api.Series>('series?claves=energia.hoy.pv,red.tension&desde=2025-12-01&hasta=2026-12-25')
+    expect(dias.series[0]!.valores.slice(-10)).toEqual(Array(10).fill(16))
+    expect(dias.series[0]!.valores[0]).toBeNull()
+  })
+
+  it('cada cuenta ve sus parámetros y lo que no hay se dice', async () => {
+    const de = (token: string) => pedir<Api.Series>('series?claves=inversor.bus.tension,pv.3.tension,algo.raro', token)
+    expect((await de(cliente)).series.map((s) => s.motivo)).toEqual(['sin_permiso', 'sin_medida', 'sin_medida'])
+    expect((await de(admin)).series[0]!.motivo).toBe('sin_medida')
+    expect((await de(cliente)).disponibles.map((d) => d.clave)).toContain('bateria.celda.max')
+  })
+
+  it('rechaza rangos imposibles y peticiones desmedidas', async () => {
+    for (const q of ['claves=a,b,c,d,e,f,g,h,i', 'desde=2026-12-20&hasta=2026-12-10', 'desde=2024-01-01&hasta=2026-12-26', 'desde=ayer']) {
+      expect(await estado(`series?${q}`), q).toBe(400)
+    }
+    expect(await estado('calor?desde=2026-01-01&hasta=2026-12-26')).toBe(400)
+    expect(await estado('calor?dato=otra')).toBe(400)
+  })
+
+  it('el mapa de calor deja huecos donde no hubo datos', async () => {
+    const c = await pedir<Api.Calor>('calor?desde=2026-12-14&hasta=2026-12-18')
+    expect(c.dias.map((d) => d.horas.length)).toEqual(Array(5).fill(24))
+    expect(c.dias[0]!.horas.every((h) => h === null)).toBe(true)
+    expect(c.dias[2]!.horas.slice(9, 15)).toEqual([0, 4, 4, 4, 4, 0])
+    expect(c.maximo).toBe(4)
+    const importada = await pedir<Api.Calor>('calor?dato=importada&desde=2026-12-16&hasta=2026-12-16')
+    expect(importada.dias[0]!.horas[0]).toBe(0.5)
+    expect(importada.dias[0]!.horas[11]).toBe(0)
+  })
+})
+
+describe('pronóstico', () => {
+  const pedirlo = (token = cliente) => pedir<Api.Pronostico>('pronostico', token)
+
+  it('se ajusta a lo que este sistema da y, sin días pasados con que medirse, no pone margen', async () => {
+    const p = await pedirlo()
+    expect(p).toMatchObject({ fuente: 'emulador', motivo: null, base: { kwp: 11.8, diasDeError: 0 } })
+    expect(p.base.diasDeHistoria).toBeGreaterThanOrEqual(5)
+    // Esta casa da mucho menos que el modelo: 16 kWh con 11,8 kWp.
+    expect(p.base.rendimiento.valor).toBeLessThan(0.6)
+    expect(p.margen).toEqual({ valor: null, motivo: 'sin_historia' })
+    expect(p.dias).toHaveLength(7)
+    expect(p.dias[1]!.kwh).toMatchObject({ tipo: 'estimado' })
+    expect(p.dias[1]!.bajo).toBeNull()
+    expect(p.horas).toHaveLength(48)
+    expect(p.hoy.esperadoHastaAhoraKwh.valor).toBeGreaterThan(0)
+    expect(p.hoy.esperadoHastaAhoraKwh.valor).toBeLessThan(p.hoy.esperadoKwh.valor!)
+    expect(p.hoy.producidoKwh.valor === null || p.hoy.producidoKwh.tipo === 'medido').toBe(true)
+  })
+
+  it('anota lo de mañana y saca el margen de lo que falló', async () => {
+    const anotados = await e.ctx.bd.select().from(t.pronosticos).where(eq(t.pronosticos.sistemaId, casa))
+    // Mañana sí; hoy, a mediodía, ya no vale como pronóstico.
+    expect(anotados.map((x) => x.dia)).toEqual(['2026-12-27'])
+    for (const dia of DIAS.slice(0, 8)) await e.ctx.bd.insert(t.pronosticos).values({ sistemaId: casa, dia, kwh: 20, creado: local(dia, '00:00') })
+    const p = await pedirlo()
+    expect(p.base.diasDeError).toBe(8)
+    expect(p.margen.valor).toBeCloseTo(0.2, 2)
+    const d = p.dias[1]!
+    expect(d.bajo).toBeCloseTo(d.kwh.valor! * 0.8, 1)
+    expect(d.alto).toBeCloseTo(d.kwh.valor!, 1)
+  })
+
+  it('sin paneles en la ficha no hay pronóstico', async () => {
+    const nuevo = {
+      cliente: { nombre: 'Cliente Ficticio', correo: 'sinpaneles@demo.electsun.test', telefono: null }, nombre: 'Sin paneles', tipo: 'hibrido', sector: 'Naco', latitud: 18.47, longitud: -69.92,
+      equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }],
+    }
+    const { sistema } = await e.ok('POST', '/sistemas', { token: admin, cuerpo: nuevo })
+    const p = await e.ok<Api.Pronostico>('GET', `/sistemas/${sistema.id}/pronostico`, { token: admin })
+    expect([p.motivo, p.hoy.esperadoKwh]).toEqual(['sin_potencia', { valor: null, motivo: 'sin_potencia' }])
+    const r = await e.ok<Api.Rendimiento>('GET', `/sistemas/${sistema.id}/rendimiento`, { token: admin })
+    expect(r.kwhPorKwp).toEqual({ valor: null, motivo: 'sin_potencia' })
+  })
+})
+
+/** La del juego de imágenes para ese equipo del catálogo; si no está el juego, la genérica de su tipo. */
+function imagenEsperada(catalogoId: string | null, generica: string): string {
+  const juego = new URL('../../../packages/escenas/salida/equipos/equipos.json', import.meta.url)
+  return (existsSync(juego) && JSON.parse(readFileSync(juego, 'utf8')).porCatalogo?.[catalogoId!]?.pieza) || generica
+}
+
+describe('ficha de un equipo', () => {
+  const equipos = async () => (await e.ok<Api.Sistema>('GET', `/sistemas/${casa}`, { token: admin })).equipos
+  const ficha = (id: string, token = admin) => e.ok<Api.EquipoDetalle>('GET', `/equipos/${id}`, { token })
+
+  it('pone cada lectura junto a su límite', async () => {
+    await fijarUltimo(e.ctx, casa, new Date(e.reloj.t), { 'pv.potencia': 4500, 'pv.1.tension': 330, 'pv.1.potencia': 1800, 'inversor.temperatura': 46, 'inversor.bus.tension': 390, 'bateria.soc': 60, 'bateria.corriente': -20 })
+    const lista = await equipos()
+    const inversor = await ficha(lista.find((x) => x.tipo === 'inversor')!.id)
+    const de = (clave: string) => inversor.lecturas.find((l) => l.clave === clave)!
+    expect(inversor).toMatchObject({ sistemaId: casa, antigua: false, ts: new Date(e.reloj.t).toISOString() })
+    expect(inversor.imagen).toBe(imagenEsperada(inversor.equipo.catalogoId, 'inversor-hibrido'))
+    expect(de('pv.potencia')).toMatchObject({ valor: { valor: 4500, tipo: 'medido' }, limite: { max: 18000, de: 'ficha' }, uso: 0.25 })
+    expect(de('inversor.temperatura').limite).toEqual({ min: null, max: 75, de: 'seguridad' })
+    expect(de('pv.1.tension').grupo).toContain('String')
+    expect(de('red.tension').valor).toEqual({ valor: null, motivo: 'sin_medida' })
+    expect(inversor.lecturas.map((l) => l.clave)).toContain('inversor.bus.tension')
+    expect(inversor.historial.at(-1)!.tipo).toBe('instalacion')
+
+    const suyo = await ficha(inversor.equipo.id, cliente)
+    expect(suyo.lecturas.map((l) => l.clave)).not.toContain('inversor.bus.tension')
+
+    const bateria = await ficha(lista.find((x) => x.tipo === 'bateria')!.id)
+    expect(bateria.imagen).toBe(imagenEsperada(bateria.equipo.catalogoId, 'bateria-pared'))
+    expect(bateria.lecturas.find((l) => l.clave === 'bateria.soc')).toMatchObject({ limite: { min: 0, max: 100 }, uso: 0.6 })
+    const panel = await ficha(lista.find((x) => x.tipo === 'panel')!.id)
+    expect(panel.imagen).toMatch(/^panel-/)
+    expect(panel.lecturas.length).toBeGreaterThan(0)
+    expect((await ficha(lista.find((x) => x.tipo === 'monitoreo')!.id)).imagen).toBe('electsun-link')
+  })
+})

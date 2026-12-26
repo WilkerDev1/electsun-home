@@ -209,6 +209,9 @@ importers:
       '@electsun/perfiles':
         specifier: workspace:*
         version: link:../../packages/profiles
+      '@electsun/sol':
+        specifier: workspace:*
+        version: link:../../packages/sol
       '@fastify/multipart':
         specifier: ^10.1.10
         version: 10.1.10
@@ -439,6 +442,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@electsun/sol':
+        specifier: workspace:*
+        version: link:../sol
       zod:
         specifier: ^4.6.0
         version: 4.6.7
@@ -461,6 +467,8 @@ importers:
       '@electsun/contratos':
         specifier: workspace:*
         version: link:../contracts
+
+  packages/sol: {}
 
   packages/tokens: {}
 

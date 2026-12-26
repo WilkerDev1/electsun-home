@@ -16,11 +16,14 @@ import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
+import { anotarPronosticos } from './consultas/pronostico.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
 import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
 import { MAX_BYTES } from './fotos.ts'
+import { alimentarFlota } from './datos/flota-demo.ts'
+import { analisisRutas } from './rutas/analisis.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { huellaCodigo, monitoreoRutas } from './rutas/monitoreo.ts'
 import { serviciosRutas } from './rutas/servicios.ts'
@@ -106,7 +109,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx) }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -219,6 +222,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
 
   /** Lo que no depende de que llegue nada: silencios, vencimientos y limpieza. */
   async function vigilar() {
+    await alimentarFlota(ctx)
     for (const l of await ctx.bd.select().from(links)) {
       if (!l.sistemaId || !l.ultimaLectura || ctx.ahora().getTime() - l.ultimaLectura.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
       if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
@@ -235,11 +239,16 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   // La salud de todos se rehace aparte y en fila: la lista solo la lee.
   let ronda = Promise.resolve()
   const rondaDeSalud = () => { ronda = ronda.then(() => rehacerSaludes(ctx, true)).catch(avisar) }
+  // Puede esperar a un servicio de fuera: va detrás, sin frenar el arranque.
+  const rondaDePronosticos = () => { ronda = ronda.then(() => anotarPronosticos(ctx)).catch(avisar) }
   if (o.tareas ?? true) {
+    // Antes que nada, para que la flota de la demostración no arranque «sin conexión».
+    await alimentarFlota(ctx).catch(avisar)
     await mantener().catch(avisar)
     rondaDeSalud()
+    rondaDePronosticos()
     relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000),
-      setInterval(rondaDeSalud, MINUTOS_SALUD * 60_000))
+      setInterval(rondaDeSalud, MINUTOS_SALUD * 60_000), setInterval(rondaDePronosticos, 3 * 3_600_000))
   }
 
   return {

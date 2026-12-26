@@ -69,7 +69,7 @@ export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
   const monitoreo = await monitoreoDe(ctx, s.id)
   const [cliente] = rol === 'cliente' ? [] : await ctx.bd.select({ n: clientes.nombre }).from(clientes).where(eq(clientes.id, s.clienteId))
   return {
-    id: s.id, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector,
+    id: s.id, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia,
     potenciaKwp: perfil.potenciaKwp,
     salud: await saludDelDia(ctx, s),
     alertasActivas: activas.length,
@@ -93,6 +93,7 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     contacto: await contactoDe(ctx, s, rol),
     tarifaKwh: rol === 'tecnico' ? null : s.tarifaKwh,
     instalado: s.instalado,
+    costoInstalacion: rol === 'tecnico' ? null : s.costoInstalacion,
     tecnico: rol === 'cliente' ? null : await tecnicoDe(ctx, s.id),
     cuenta: rol === 'cliente' ? null : await cuentaDe(ctx, s.clienteId, rol),
   }

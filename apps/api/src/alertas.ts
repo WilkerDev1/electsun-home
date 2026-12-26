@@ -10,6 +10,10 @@ import { momentoDe } from './consultas/situacion.ts'
 export type Alerta = typeof alertas.$inferSelect
 type Nueva = Pick<Alerta, 'codigo' | 'clase' | 'gravedad' | 'asunto' | 'tecnico'> & Partial<Pick<Alerta, 'titulo' | 'detalle' | 'accion'>>
 
+/** Cada corte de un apagón por separado; el que sigue abierto termina cuando termine la alerta. */
+export const episodiosDe = (a: Pick<Alerta, 'episodios' | 'desde' | 'hasta'>): { desde: Date; hasta: Date | null }[] =>
+  (a.episodios ?? [[a.desde.toISOString(), null]]).map(([d, h]) => ({ desde: new Date(d), hasta: h ? new Date(h) : a.hasta }))
+
 /** El instante desde el que se cuenta una alerta: las abiertas hablan de lo que pasa ahora. */
 export interface Momento { s: Api.Situacion; zona: string; momento: Date; escena: Api.Escena }
 
@@ -72,12 +76,15 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
     if (diaLocal(ultima.desde, s!.zona) === diaLocal(desde, s!.zona)) {
       // Un evento reenviado que ya se contó no suma.
       if (desde <= ultima.hasta!) return
-      const [a] = await ctx.bd.update(alertas).set({ hasta: null, veces: ultima.veces + 1, fuentes }).where(eq(alertas.id, ultima.id)).returning()
+      const episodios: [string, string | null][] | null = nueva.asunto !== 'apagon' ? null
+        : [...episodiosDe(ultima).map((e): [string, string | null] => [e.desde.toISOString(), e.hasta?.toISOString() ?? null]), [desde.toISOString(), null]]
+      const [a] = await ctx.bd.update(alertas).set({ hasta: null, veces: ultima.veces + 1, fuentes, episodios }).where(eq(alertas.id, ultima.id)).returning()
       return emitir(ctx, a!)
     }
   }
   const texto = textoAlerta({ ...nueva, asunto: nueva.asunto }) ?? { titulo: nueva.titulo!, detalle: nueva.detalle!, accion: nueva.accion ?? 'contactar' as const }
-  const [a] = await ctx.bd.insert(alertas).values({ ...nueva, ...texto, sistemaId, desde, fuentes }).onConflictDoNothing().returning()
+  const episodios: [string, string | null][] | null = nueva.asunto === 'apagon' ? [[desde.toISOString(), null]] : null
+  const [a] = await ctx.bd.insert(alertas).values({ ...nueva, ...texto, sistemaId, desde, fuentes, episodios }).onConflictDoNothing().returning()
   if (a) await emitir(ctx, a)
 }
 

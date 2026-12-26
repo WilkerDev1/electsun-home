@@ -66,7 +66,14 @@ export const sistemas = pgTable('sistemas', {
   direccion: text(),
   /** Marcado como averiado por un técnico. */
   averia: jsonb().$type<NonNullable<Api.SistemaResumen['averiado']>>(),
+  provincia: text(),
+  /** RD$ que costó la instalación. Sin él no se habla de retorno. */
+  costoInstalacion: doublePrecision(),
+  /** El último inversor que dijo ser lo que contesta, para notar que lo cambiaron. */
+  inversorVisto: jsonb().$type<IdentidadInversor>(),
 }, (t) => [index().on(t.clienteId)])
+
+export interface IdentidadInversor { perfil: string | null; marca: string | null; modelo: string | null; serie: string | null }
 
 export const asignaciones = pgTable('asignaciones', {
   sistemaId: sistemaRef(),
@@ -162,6 +169,8 @@ export const cubos = pgTable('cubos', {
   bateria: doublePrecision(),
   soc: doublePrecision(),
   contadores: jsonb().$type<Record<string, number>>().notNull().default({}),
+  /** La media de todo lo demás que se leyó en el tramo, para graficarlo. Se guarda menos tiempo que el cubo. */
+  medidas: jsonb().$type<Record<string, number>>().notNull().default({}),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.ts] })])
 
 /** Totales de un día local, en kWh. */
@@ -180,6 +189,8 @@ export const diarios = pgTable('diarios', {
   /** Porción del día con datos, 0 a 1. Sin batería, de las horas de sol. */
   cobertura: doublePrecision().notNull(),
   origen: text().$type<Api.Lectura['origen']>().notNull().default('emulado'),
+  /** Por clave, [mínimo, media, máximo] del día. */
+  medidas: jsonb().$type<Record<string, [number, number, number]>>(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.dia] })])
 
 export const alertas = pgTable('alertas', {
@@ -198,6 +209,8 @@ export const alertas = pgTable('alertas', {
   desde: ts().notNull(),
   hasta: ts(),
   veces: integer().notNull().default(1),
+  /** En los apagones, cada corte por separado [desde, hasta]: el aviso los agrupa por día. Nulo: uno solo. */
+  episodios: jsonb().$type<[string, string | null][]>(),
 }, (t) => [
   index().on(t.sistemaId, t.codigo),
   // Nunca dos abiertas con el mismo código, aunque se evalúen a la vez.
@@ -318,3 +331,41 @@ export const escaneos = pgTable('escaneos', {
   sistemaId: sistemaRef(),
   resultado: jsonb().$type<Api.Escaneo>().notNull(),
 }, (t) => [index().on(t.sistemaId)])
+
+/** El clima de MET Norway por casilla de 0,1°: se conserva para no repetir consultas y para saber cómo fue un día. */
+export const climaHoras = pgTable('clima_horas', {
+  zona: text().notNull(),
+  ts: ts().notNull(),
+  /** Cuántas horas cubre. */
+  horas: integer().notNull(),
+  datos: jsonb().$type<import('../clima/comun.ts').Tiempo>().notNull(),
+}, (t) => [primaryKey({ columns: [t.zona, t.ts] })])
+
+export const climaZonas = pgTable('clima_zonas', {
+  zona: text().primaryKey(),
+  /** Antes de esto no se vuelve a preguntar. */
+  expira: ts(),
+  /** El `Last-Modified` tal cual, para preguntar solo si cambió. */
+  modificado: text(),
+  /** La última vez que la fuente contestó bien. */
+  obtenido: ts(),
+  /** La última vez que se intentó. */
+  intento: ts(),
+})
+
+/** Lo que se pronosticó para cada día antes de que pasara: con ello se mide cuánto falla. */
+export const pronosticos = pgTable('pronosticos', {
+  sistemaId: sistemaRef(),
+  dia: date().notNull(),
+  kwh: doublePrecision().notNull(),
+  creado: ts().notNull(),
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.dia] })])
+
+/** Cada vez que el inversor que contesta pasó a ser otro: ahí los contadores dejan de seguir. */
+export const relevos = pgTable('relevos', {
+  id: id(),
+  sistemaId: sistemaRef(),
+  ts: ts().notNull(),
+  antes: jsonb().$type<IdentidadInversor>().notNull(),
+  despues: jsonb().$type<IdentidadInversor>().notNull(),
+}, (t) => [index().on(t.sistemaId, t.ts)])

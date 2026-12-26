@@ -1,11 +1,12 @@
 /** Consolidación diaria, series por periodo y limpieza de lo viejo. */
 import { and, asc, between, desc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, crudo, cubos, diarios, equipos, escaneos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
+import { posicionSol } from '@electsun/sol'
+import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
+import { episodiosDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { CUBO_MS, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
-import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
-import { posicionSol } from '../dominio/sol.ts'
+import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 
 const HORA = 3_600_000
@@ -66,7 +67,7 @@ export async function cubosEntre(ctx: Ctx, sistemaId: string, desde: Date, hasta
 }
 
 /** En qué momentos se esperan datos: siempre con batería; sin ella, solo con sol, que de noche el inversor duerme. */
-const seEsperan = (t: number, lugar: Lugar | null) => !lugar || posicionSol(new Date(t), lugar.latitud, lugar.longitud).altura > ALTURA_DESPIERTO
+const seEsperan = (t: number, lugar: Lugar | null) => !lugar || posicionSol(t, lugar.latitud, lugar.longitud).altura > ALTURA_DESPIERTO
 
 function tramos(desde: Date, hasta: Date, lugar: Lugar | null): number {
   let n = 0
@@ -85,8 +86,11 @@ export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): P
   const mismos = cerca.filter((c) => c.origen === origen)
   const filas = delDia.filter((c) => c.origen === origen)
   const transcurridos = Math.floor((Math.min(hasta.getTime(), ctx.ahora().getTime()) - desde.getTime()) / CUBO_MS)
+  const cambios = await ctx.bd.select({ ts: relevos.ts }).from(relevos)
+    .where(and(eq(relevos.sistemaId, sistemaId), gte(relevos.ts, new Date(desde.getTime() - 36 * HORA)), lt(relevos.ts, new Date(hasta.getTime() + 36 * HORA))))
   const r = resumirDia(filas, desde, Math.max(transcurridos, 1), {
     antes: mismos.filter((c) => c.ts < desde), despues: mismos.filter((c) => c.ts >= hasta), conBateria: s.conBateria, fin: hasta,
+    relevos: cambios.map((c) => c.ts.getTime()),
   })
   const lugar = s.conBateria ? null : s
   const fila = {
@@ -95,14 +99,49 @@ export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): P
     origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null,
     // Sobre el día entero: así un día que se cortó a media mañana no parece completo.
     cobertura: Math.min(1, filas.filter((c) => seEsperan(c.ts.getTime(), lugar)).length / Math.max(tramos(desde, hasta, lugar), 1)),
+    medidas: medidasDe(filas),
   }
   await ctx.bd.insert(diarios).values(fila).onConflictDoUpdate({ target: [diarios.sistemaId, diarios.dia], set: fila })
+}
+
+type Cubo5 = typeof cubos.$inferSelect
+
+/** Lo que un cubo dice de una clave; nulo si no la trae. */
+export function valorDe(c: Cubo5, clave: string): number | null {
+  if (clave in COLUMNAS) {
+    const v = c[COLUMNAS[clave as keyof typeof COLUMNAS]]
+    // En un apagón no hay tensión que medir: el cero es el corte, no una medida de la calle.
+    return clave === 'red.tension' && v !== null && v < SIN_CALLE_V ? null : v
+  }
+  return (clave.startsWith('energia.') ? c.contadores[clave] : c.medidas[clave]) ?? null
+}
+export const COLUMNAS = {
+  'pv.potencia': 'pv', 'carga.potencia': 'carga', 'red.potencia': 'red', 'bateria.potencia': 'bateria', 'bateria.soc': 'soc',
+  'generador.potencia': 'generador', 'red.tension': 'tension',
+} as const
+
+/** [mínimo, media, máximo] de cada clave en esos cubos: lo que queda del día cuando ya no estén. */
+function medidasDe(filas: Cubo5[]): Record<string, [number, number, number]> {
+  const claves = new Set([...Object.keys(COLUMNAS), ...filas.flatMap((c) => [...Object.keys(c.medidas), ...Object.keys(c.contadores).filter((k) => k.startsWith('energia.total.'))])])
+  const r3 = (x: number) => Math.round(x * 1000) / 1000
+  return Object.fromEntries([...claves].flatMap((k) => {
+    let min = Infinity, max = -Infinity, suma = 0, n = 0
+    for (const c of filas) {
+      const v = valorDe(c, k)
+      if (v === null) continue
+      min = Math.min(min, v)
+      max = Math.max(max, v)
+      suma += v
+      n++
+    }
+    return n ? [[k, [min, r3(suma / n), max] as [number, number, number]]] : []
+  }))
 }
 
 export const diasEntre = (ctx: Ctx, sistemaId: string, desde: string, hasta: string) =>
   ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, sistemaId), between(diarios.dia, desde, hasta))).orderBy(asc(diarios.dia))
 
-function rango(periodo: Api.Periodo, fecha: string): [string, string] {
+export function rango(periodo: Api.Periodo, fecha: string): [string, string] {
   if (periodo === 'dia') return [fecha, fecha]
   if (periodo === 'semana') {
     const lunes = sumarDias(fecha, -((new Date(`${fecha}T00:00:00Z`).getUTCDay() + 6) % 7))
@@ -118,13 +157,13 @@ function rango(periodo: Api.Periodo, fecha: string): [string, string] {
 const neto = (a: number | null, b: number | null) => (a === null && b === null ? null : Math.round(((a ?? 0) - (b ?? 0)) * 1000) / 1000)
 
 type Aviso = typeof alertas.$inferSelect
-const avisosEntre = (ctx: Ctx, sistemaId: string, desde: Date, hasta: Date): Promise<Aviso[]> => ctx.bd.select().from(alertas)
+export const avisosEntre = (ctx: Ctx, sistemaId: string, desde: Date, hasta: Date): Promise<Aviso[]> => ctx.bd.select().from(alertas)
   .where(and(eq(alertas.sistemaId, sistemaId), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gt(alertas.hasta, desde))))
 
 /** Minutos sin luz de la calle entre dos momentos. Los apagones de un sistema no se solapan. */
-function sinLuz(avisos: Aviso[], desde: Date, hasta: Date, ahora: Date): number {
-  const ms = avisos.filter((a) => a.asunto === 'apagon')
-    .reduce((s, a) => s + Math.max(0, Math.min((a.hasta ?? ahora).getTime(), hasta.getTime()) - Math.max(a.desde.getTime(), desde.getTime())), 0)
+export function sinLuz(avisos: Aviso[], desde: Date, hasta: Date, ahora: Date): number {
+  const ms = avisos.filter((a) => a.asunto === 'apagon').flatMap(episodiosDe)
+    .reduce((s, e) => s + Math.max(0, Math.min((e.hasta ?? ahora).getTime(), hasta.getTime()) - Math.max(e.desde.getTime(), desde.getTime())), 0)
   return Math.round(ms / 60_000)
 }
 
@@ -140,12 +179,23 @@ async function situacionesDe(ctx: Ctx, sistemaId: string, avisos: Aviso[]) {
       tipo: s.tipo, escena: s.escena, zona: s.zonaHoraria, ahora: c.ts, monitoreo: { enLinea: true }, dormido: false, cielo: null,
       bateria: s.conBateria ? { kwh: null, soh: null } : null,
       lectura: { ts: c.ts, antigua: false, valores: Object.fromEntries(Object.entries(medidas).filter((x): x is [string, number] => x[1] !== null)) },
-      alertas: avisos.filter((a) => a.desde.getTime() < c.ts.getTime() + CUBO_MS && (!a.hasta || a.hasta > c.ts)),
+      alertas: avisos.filter((a) => (a.asunto === 'apagon' ? episodiosDe(a) : [a]).some((e) => e.desde.getTime() < c.ts.getTime() + CUBO_MS && (!e.hasta || e.hasta > c.ts))),
       averiado: !!s.averia && Date.parse(s.averia.desde) <= c.ts.getTime(),
       socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo,
     })
     return { frase: r.frase, fraseCampo: r.fraseCampo, tono: r.tono, calle: r.calle, casa: r.casa, bateria: r.bateria }
   }
+}
+
+/** Porción del periodo con datos, contando de hoy solo lo que ya pasó. */
+export async function coberturaDe(ctx: Ctx, s: { id: string; zonaHoraria: string }, filas: DiaGuardado[], primero: string, ultimo: string): Promise<number> {
+  const zona = s.zonaHoraria, hoy = diaLocal(ctx.ahora(), zona)
+  const transcurridos = rangoDias(primero, ultimo < hoy ? ultimo : hoy).length
+  const datos = await datosDe(ctx, s.id)
+  const lugar = datos.conBateria ? null : datos
+  const parteDeHoy = tramos(inicioDia(hoy, zona), ctx.ahora(), lugar) / Math.max(tramos(inicioDia(hoy, zona), inicioDia(sumarDias(hoy, 1), zona), lugar), 1)
+  const suma = filas.reduce((a, f) => a + (f.dia === hoy ? Math.min(1, parteDeHoy > 0 ? f.cobertura / parteDeHoy : 0) : f.cobertura), 0)
+  return transcurridos ? Math.round(Math.min(1, suma / transcurridos) * 1000) / 1000 : 0
 }
 
 export async function historia(
@@ -160,13 +210,7 @@ export async function historia(
   const origen = await origenActual(ctx, s.id)
   const filas: DiaGuardado[] = (await diasEntre(ctx, s.id, primero, ultimo)).filter((d) => d.origen === origen)
   const desde = inicioDia(primero, zona), hasta = inicioDia(sumarDias(ultimo, 1), zona)
-  const transcurridos = rangoDias(primero, ultimo < hoy ? ultimo : hoy).length
-  // La cobertura de hoy se cuenta sobre lo que va del día.
-  const datos = await datosDe(ctx, s.id)
-  const lugar = datos.conBateria ? null : datos
-  const parteDeHoy = tramos(inicioDia(hoy, zona), ctx.ahora(), lugar) / Math.max(tramos(inicioDia(hoy, zona), inicioDia(sumarDias(hoy, 1), zona), lugar), 1)
-  const suma = filas.reduce((a, f) => a + (f.dia === hoy ? Math.min(1, parteDeHoy > 0 ? f.cobertura / parteDeHoy : 0) : f.cobertura), 0)
-  const cobertura = transcurridos ? Math.min(1, suma / transcurridos) : 0
+  const cobertura = await coberturaDe(ctx, s, filas, primero, ultimo)
 
   const avisos = await avisosEntre(ctx, s.id, desde, hasta)
   let puntos: Api.Punto[]
@@ -199,7 +243,7 @@ export async function historia(
     periodo, desde: desde.toISOString(), hasta: hasta.toISOString(), origen: filas.length || puntos.some((p) => p.pv !== null || p.carga !== null) ? origen : null,
     unidad: periodo === 'dia' ? 'W' : 'kWh', puntos,
     // El técnico no recibe importes: tampoco el ahorro.
-    ...sumarTotales(filas, rol === 'tecnico' ? null : s.tarifaKwh), cobertura: Math.round(cobertura * 1000) / 1000,
+    ...sumarTotales(filas, rol === 'tecnico' ? null : s.tarifaKwh), cobertura,
   }
 }
 
@@ -208,6 +252,8 @@ export async function purgar(ctx: Ctx): Promise<void> {
   const antes = (dias: number) => new Date(ctx.ahora().getTime() - dias * 86_400_000)
   await ctx.bd.delete(crudo).where(lt(crudo.ts, antes(ctx.config.retencionCrudoDias)))
   await ctx.bd.delete(cubos).where(lt(cubos.ts, antes(ctx.config.retencionCubosDias)))
+  await ctx.bd.update(cubos).set({ medidas: {} }).where(and(lt(cubos.ts, antes(ctx.config.retencionDetalleDias)), sql`${cubos.medidas} <> '{}'::jsonb`))
+  await ctx.bd.delete(climaHoras).where(lt(climaHoras.ts, antes(ctx.config.retencionCubosDias)))
   await ctx.bd.delete(escaneos).where(sql`${escaneos.resultado}->>'pedido' < ${antes(90).toISOString()}`)
   await ctx.bd.delete(saludes).where(lt(saludes.dia, antes(ctx.config.retencionCubosDias).toISOString().slice(0, 10)))
 }

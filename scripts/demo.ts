@@ -3,7 +3,7 @@
  * Vive en datos-locales/demo, aparte de los datos de trabajo. Ctrl-C lo apaga todo.
  *
  *   --pglite      sin Docker (base embebida)
- *   --sembrar     rehace las tres casas de ejemplo (solo lo que creó la siembra)
+ *   --sembrar     rehace las tres casas de ejemplo y la flota de otras provincias (solo lo que creó la siembra)
  *   --sin-web     no exporta la app; queda solo la API
  *   --comprobar   arranca, comprueba que las tres casas responden, apaga y termina
  *   --ver         muestra la salida de cada proceso (siempre queda en datos-locales/demo/registros)
@@ -215,7 +215,7 @@ async function arrancar() {
   }
 
   if (opcion('sembrar') || base?.nueva || estado.sembrado?.base !== clase) {
-    di('Sembrando las tres casas (tres meses de historia)…')
+    di('Sembrando las tres casas y la flota (un año de historia)…')
     const s = await correr('siembra', process.execPath, ['apps/api/src/datos/sembrar.ts'], env)
     if (!s.bien) fallar(`La siembra falló:\n  ${s.h.ultimas.join('\n  ')}`)
     estado.sembrado = { cuando: new Date().toISOString(), base: clase }
@@ -277,7 +277,7 @@ async function arrancar() {
 
   di(`\nDemo en marcha (${clase === 'postgres' ? 'PostgreSQL' : 'PGlite'}).\n${filas.join('\n')}\n`)
   di(`API        ${API}${env.WEB_DIR ? `\nWeb        http://127.0.0.1:${PUERTOS.API}` : ''}\nEmulador   ${EMULADOR}/plantas`)
-  di(`Cuentas    cliente@, tecnico@ y admin@demo.electsun.test · clave ${estado.claveDemo} (o el botón de entrar)`)
+  di(`Cuentas    cliente@, tecnico@, tecnico2@ y admin@demo.electsun.test · clave ${estado.claveDemo} (o el botón de entrar)`)
   di(`Registros  ${join(DATOS, 'registros')}`)
 }
 

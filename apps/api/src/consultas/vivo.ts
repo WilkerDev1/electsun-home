@@ -28,7 +28,12 @@ export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectur
   const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   if (!u) return null
   const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
-  const perfil = perfilDeRegistros(l?.equipo?.perfil)
+  return lecturaDesde(u, l?.equipo, ctx.ahora())
+}
+
+/** La lectura que sale de lo último guardado y de lo que dijo ser el equipo. */
+export function lecturaDesde(u: typeof ultimos.$inferSelect, equipo: (typeof links.$inferSelect)['equipo'] | undefined, ahora: Date): Api.Lectura {
+  const perfil = perfilDeRegistros(equipo?.perfil)
   const deRitmoLento = perfil ? lentas(perfil) : new Set<string>()
   const valores: Api.Lectura['valores'] = {}
   for (const [k, [v, t]] of Object.entries(u.valores)) {
@@ -37,7 +42,7 @@ export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectur
   }
   return {
     ts: u.ts.toISOString(), origen: u.origen, valores, fallidas: u.fallidas,
-    antigua: ctx.ahora().getTime() - u.ts.getTime() > 3 * Math.max(u.ritmo, 5) * 1000,
+    antigua: ahora.getTime() - u.ts.getTime() > 3 * Math.max(u.ritmo, 5) * 1000,
   }
 }
 

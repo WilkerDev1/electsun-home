@@ -97,6 +97,33 @@ export interface Entorno {
   despues?: Cubo[]
   conBateria?: boolean
   fin?: Date
+  /** Momentos en que el inversor que contesta pasó a ser otro: ahí un contador no sigue al anterior. */
+  relevos?: number[]
+}
+
+/** Ninguna vivienda pasa de aquí: un contador que sube más deprisa no está contando, es otro. */
+const TOPE_KW = 100
+const imposible = (a: Toma, b: Toma) => b.v - a.v > (TOPE_KW * (b.t - a.t)) / 3_600_000 + 1
+
+/**
+ * Parte la serie de un contador donde deja de ser el mismo: al cambiar el inversor o ante un salto que ningún equipo
+ * puede haber contado. Lo que hubo entre un trozo y el siguiente no se sabe, y no se suma.
+ */
+function trozos(tomas: Toma[], relevos: number[]): Toma[][] {
+  const deQuien = (t: number) => relevos.filter((r) => r < t + CUBO_MS).length
+  const salida: Toma[][] = []
+  for (const x of tomas) {
+    const trozo = salida.at(-1), previa = trozo?.at(-1)
+    if (previa && deQuien(previa.t) === deQuien(x.t) && !imposible(previa, x)) trozo!.push(x)
+    else salida.push([x])
+  }
+  return salida
+}
+
+/** La suma de lo que se sepa de cada trozo; nulo si de ninguno se sabe nada. */
+const sumar = (partes: (number | null)[]) => {
+  const v = partes.filter((x): x is number => x !== null)
+  return v.length ? redondear(v.reduce((a, b) => a + b, 0)) : null
 }
 
 /** Si los tramos medidos cubren casi todo lo que ha pasado del día. Con huecos, sumar potencias miente. */
@@ -105,9 +132,22 @@ const completo = (cubos: Cubo[], c: Cantidad, transcurridos: number) => cubos.fi
 function total(cubos: Cubo[], c: Cantidad, inicio: number, transcurridos: number, o: Entorno): number | null {
   const tomas = (lista: Cubo[], clave: string) => lista.flatMap((x): Toma[] => { const v = x.contadores[clave]; return v === undefined ? [] : [{ t: x.ts.getTime(), v }] })
   const hoy = `energia.hoy.${c}`, acumulado = `energia.total.${c}`
+  const fin = o.fin?.getTime() ?? inicio + 86_400_000
+  const porTrozos = (clave: string, lista: Cubo[], cuenta: (dia: Toma[], antes: Toma | undefined, despues: Toma | undefined, primero: boolean) => number | null) => {
+    const partes = trozos(tomas(lista, clave), o.relevos ?? []).flatMap((trozo, i) => {
+      const dia = trozo.filter((x) => x.t >= inicio && x.t < fin)
+      if (!dia.length) return []
+      const antes = trozo.filter((x) => x.t < inicio).at(-1)
+      // Un equipo que empieza hoy trae en sus contadores lo que midió en otra parte: solo cuenta lo que suba aquí.
+      if (i > 0 && !antes) return [deContadorTotal(dia.map((x) => x.v))]
+      return [cuenta(dia, antes, trozo.find((x) => x.t >= fin), i === 0)]
+    })
+    return sumar(partes)
+  }
+  const todos = [...(o.antes ?? []), ...cubos, ...(o.despues ?? [])]
   // El contador del día es más fino (decimales) y no depende de haber visto el anterior.
-  return deContadorDiario(tomas(cubos, hoy), inicio, tomas(o.antes ?? [], hoy).at(-1))
-    ?? delTotal(tomas(cubos, acumulado), tomas(o.antes ?? [], acumulado).at(-1), tomas(o.despues ?? [], acumulado)[0], inicio, o.fin?.getTime() ?? inicio + 86_400_000)
+  return porTrozos(hoy, todos, (dia, antes) => deContadorDiario(dia, inicio, antes))
+    ?? porTrozos(acumulado, todos, (dia, antes, despues) => delTotal(dia, antes, despues, inicio, fin))
 }
 
 function integrar(cubos: Cubo[], c: Cantidad): number | null {

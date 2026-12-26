@@ -29,6 +29,13 @@
       "when": 1798285451081,
       "tag": "0003_funciones_que_se_corrigen",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798287639900,
+      "tag": "0004_clima_series_y_flota",
+      "breakpoints": true
     }
   ]
 }

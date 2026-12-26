@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import * as n from './analisis.ts'
 import * as a from './api.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
@@ -18,6 +19,9 @@ const precios = ['cliente', 'administrador'] as const
 const admin = ['administrador'] as const
 const nada = z.null()
 const ID = z.strictObject({ id: z.uuid() })
+/** El mismo par que la historia: un periodo y un día que caiga dentro. */
+const periodoDe = (porDefecto: a.Periodo) => z.strictObject({ periodo: a.Periodo.default(porDefecto), fecha: z.iso.date().optional() })
+const instante = z.union([z.iso.datetime(), z.iso.date()])
 
 export const RUTAS = {
   entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
@@ -84,6 +88,17 @@ export const RUTAS = {
   escaneo: { metodo: 'GET', ruta: '/escaneos/:id', resumen: 'Resultado del escaneo', roles: campo, params: ID, salida: a.Escaneo },
 
   aplicarEscaneo: { metodo: 'POST', ruta: '/escaneos/:id/aplicar', resumen: 'Confirmar datos detectados para el perfil', roles: campo, params: ID, entrada: z.strictObject({ campos: z.array(z.string()).min(1) }), salida: a.Sistema },
+  clima: { metodo: 'GET', ruta: '/sistemas/:id/clima', resumen: 'Clima del sector: ahora, 48 horas y 7 días', roles: todos, params: ID, salida: n.Clima },
+  pronostico: { metodo: 'GET', ruta: '/sistemas/:id/pronostico', resumen: 'Generación esperada hoy, mañana y la semana', roles: todos, params: ID, salida: n.Pronostico },
+  rendimiento: { metodo: 'GET', ruta: '/sistemas/:id/rendimiento', resumen: 'Cuánto rinde: kWh por kWp, frente a lo esperado, pico y récord', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Rendimiento },
+  ahorro: { metodo: 'GET', ruta: '/sistemas/:id/ahorro', resumen: 'Independencia, ahorro y CO₂, frente al periodo anterior. Al técnico, sin importes', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Ahorro },
+  bateria: { metodo: 'GET', ruta: '/sistemas/:id/bateria', resumen: 'La batería: ahora y en el periodo', roles: todos, params: ID, consulta: periodoDe('dia'), salida: n.Bateria },
+  calle: { metodo: 'GET', ruta: '/sistemas/:id/calle', resumen: 'La red eléctrica: apagones, tensión y frecuencia', roles: todos, params: ID, consulta: periodoDe('mes'), salida: n.Calle },
+  calor: { metodo: 'GET', ruta: '/sistemas/:id/calor', resumen: 'Mapa de calor: energía por día y hora (30 días si no se dice; 92 como mucho)', roles: todos, params: ID, consulta: z.strictObject({ dato: n.DatoCalor.default('pv'), desde: z.iso.date().optional(), hasta: z.iso.date().optional() }), salida: n.Calor },
+  series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional() }), salida: n.Series },
+  equipo: { metodo: 'GET', ruta: '/equipos/:id', resumen: 'Un equipo: lecturas con su límite de ficha, imagen e historial', roles: todos, params: ID, salida: n.EquipoDetalle },
+  flota: { metodo: 'GET', ruta: '/flota', resumen: 'Todos los sistemas que atiendo, de un vistazo', roles: campo, salida: n.Flota },
+
   emulador: { metodo: 'GET', ruta: '/sistemas/:id/emulador', resumen: 'Estado de la planta emulada. 404 si no es emulada', roles: campo, params: ID, salida: a.EstadoEmulador },
   ajustarEmulador: { metodo: 'POST', ruta: '/sistemas/:id/emulador', resumen: 'Provocar apagón, nubes o fallas en la planta emulada', roles: campo, params: ID, entrada: a.EntradaEmulador, salida: a.EstadoEmulador },
 } as const satisfies Record<string, Ruta>
@@ -95,6 +110,7 @@ export const RUTAS = {
 export const POR_ADOPTAR = [
   'editarSistema', 'editarContrato', 'editarEquipo', 'tecnicos', 'asignarTecnico', 'moverVisita', 'cancelarVisita',
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
+  'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'equipo', 'flota',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

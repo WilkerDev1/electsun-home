@@ -13,7 +13,7 @@ export interface Metrica {
   etiqueta: string
   unidad: Unidad
   decimales: number
-  /** Si el cliente la ve. El técnico las ve todas. */
+  /** Si el cliente la ve: todo lo de su sistema menos lo interno del inversor. El técnico las ve todas. */
   cliente: boolean
   /** Rango físico creíble en una vivienda. Fuera de él, la lectura se descarta como error. */
   min?: number
@@ -26,37 +26,37 @@ const m = (
 
 export const METRICAS: readonly Metrica[] = [
   m('pv.potencia', 'pv', 'Producción solar', 'W', 0, true, 0, 100_000),
-  m('pv.*.tension', 'pv', 'Tensión del string', 'V', 1, false, 0, 1_100),
-  m('pv.*.corriente', 'pv', 'Corriente del string', 'A', 2, false, 0, 100),
-  m('pv.*.potencia', 'pv', 'Potencia del string', 'W', 0, false, 0, 60_000),
+  m('pv.*.tension', 'pv', 'Tensión del string', 'V', 1, true, 0, 1_100),
+  m('pv.*.corriente', 'pv', 'Corriente del string', 'A', 2, true, 0, 100),
+  m('pv.*.potencia', 'pv', 'Potencia del string', 'W', 0, true, 0, 60_000),
 
   m('bateria.potencia', 'bateria', 'Potencia de batería', 'W', 0, true, -60_000, 60_000),
   m('bateria.soc', 'bateria', 'Carga de la batería', '%', 0, true, 0, 100),
   m('bateria.soh', 'bateria', 'Salud de la batería', '%', 0, true, 0, 100),
-  m('bateria.tension', 'bateria', 'Tensión de batería', 'V', 2, false, 0, 1_000),
-  m('bateria.corriente', 'bateria', 'Corriente de batería', 'A', 1, false, -1_000, 1_000),
-  m('bateria.temperatura', 'bateria', 'Temperatura de batería', '°C', 1, false, -30, 100),
-  m('bateria.ciclos', 'bateria', 'Ciclos de batería', 'ciclos', 0, false, 0, 20_000),
-  m('bateria.celda.max', 'bateria', 'Celda más alta', 'V', 3, false, 0, 5),
-  m('bateria.celda.min', 'bateria', 'Celda más baja', 'V', 3, false, 0, 5),
+  m('bateria.tension', 'bateria', 'Tensión de batería', 'V', 2, true, 0, 1_000),
+  m('bateria.corriente', 'bateria', 'Corriente de batería', 'A', 1, true, -1_000, 1_000),
+  m('bateria.temperatura', 'bateria', 'Temperatura de batería', '°C', 1, true, -30, 100),
+  m('bateria.ciclos', 'bateria', 'Ciclos de batería', 'ciclos', 0, true, 0, 20_000),
+  m('bateria.celda.max', 'bateria', 'Celda más alta', 'V', 3, true, 0, 5),
+  m('bateria.celda.min', 'bateria', 'Celda más baja', 'V', 3, true, 0, 5),
 
   m('red.potencia', 'red', 'Potencia de red', 'W', 0, true, -100_000, 100_000),
-  m('red.tension', 'red', 'Tensión de red', 'V', 1, false, 0, 600),
-  m('red.*.tension', 'red', 'Tensión de red por fase', 'V', 1, false, 0, 600),
-  m('red.frecuencia', 'red', 'Frecuencia de red', 'Hz', 2, false, 0, 70),
+  m('red.tension', 'red', 'Tensión de red', 'V', 1, true, 0, 600),
+  m('red.*.tension', 'red', 'Tensión de red por fase', 'V', 1, true, 0, 600),
+  m('red.frecuencia', 'red', 'Frecuencia de red', 'Hz', 2, true, 0, 70),
 
   m('carga.potencia', 'carga', 'Consumo de la casa', 'W', 0, true, 0, 100_000),
 
-  m('respaldo.potencia', 'respaldo', 'Salida de respaldo', 'W', 0, false, 0, 100_000),
-  m('respaldo.tension', 'respaldo', 'Tensión de respaldo', 'V', 1, false, 0, 600),
-  m('respaldo.frecuencia', 'respaldo', 'Frecuencia de respaldo', 'Hz', 2, false, 0, 70),
+  m('respaldo.potencia', 'respaldo', 'Salida de respaldo', 'W', 0, true, 0, 100_000),
+  m('respaldo.tension', 'respaldo', 'Tensión de respaldo', 'V', 1, true, 0, 600),
+  m('respaldo.frecuencia', 'respaldo', 'Frecuencia de respaldo', 'Hz', 2, true, 0, 70),
 
   m('generador.potencia', 'generador', 'Generador', 'W', 0, true, 0, 100_000),
-  m('generador.tension', 'generador', 'Tensión del generador', 'V', 1, false, 0, 600),
+  m('generador.tension', 'generador', 'Tensión del generador', 'V', 1, true, 0, 600),
 
   m('inversor.potencia', 'inversor', 'Potencia del inversor', 'W', 0, false, -100_000, 100_000),
-  m('inversor.temperatura', 'inversor', 'Temperatura del inversor', '°C', 1, false, -30, 120),
-  m('inversor.disipador.temperatura', 'inversor', 'Temperatura del disipador', '°C', 1, false, -30, 130),
+  m('inversor.temperatura', 'inversor', 'Temperatura del inversor', '°C', 1, true, -30, 120),
+  m('inversor.disipador.temperatura', 'inversor', 'Temperatura del disipador', '°C', 1, true, -30, 130),
   m('inversor.bus.tension', 'inversor', 'Tensión del bus', 'V', 1, false, 0, 1_100),
 
   m('energia.hoy.pv', 'energia', 'Producido hoy', 'kWh', 1, true, 0, 2_000),
@@ -66,11 +66,11 @@ export const METRICAS: readonly Metrica[] = [
   m('energia.hoy.cargaBateria', 'energia', 'Cargado en batería hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.hoy.descargaBateria', 'energia', 'Usado de batería hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.total.pv', 'energia', 'Producido en total', 'kWh', 0, true, 0),
-  m('energia.total.carga', 'energia', 'Consumido en total', 'kWh', 0, false, 0),
-  m('energia.total.importada', 'energia', 'Comprado en total', 'kWh', 0, false, 0),
-  m('energia.total.exportada', 'energia', 'Entregado en total', 'kWh', 0, false, 0),
-  m('energia.total.cargaBateria', 'energia', 'Cargado en batería en total', 'kWh', 0, false, 0),
-  m('energia.total.descargaBateria', 'energia', 'Usado de batería en total', 'kWh', 0, false, 0),
+  m('energia.total.carga', 'energia', 'Consumido en total', 'kWh', 0, true, 0),
+  m('energia.total.importada', 'energia', 'Comprado en total', 'kWh', 0, true, 0),
+  m('energia.total.exportada', 'energia', 'Entregado en total', 'kWh', 0, true, 0),
+  m('energia.total.cargaBateria', 'energia', 'Cargado en batería en total', 'kWh', 0, true, 0),
+  m('energia.total.descargaBateria', 'energia', 'Usado de batería en total', 'kWh', 0, true, 0),
 ]
 
 /** Estado normalizado del inversor. Cada perfil traduce sus códigos a uno de estos. */

@@ -65,20 +65,30 @@ export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: 
   const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId))
   const [t] = v.tecnicoId ? await ctx.bd.select({ n: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, v.tecnicoId)) : []
   const suyas = await fotosDe(ctx, v.id)
-  const portada = suyas.find((f) => f.tipo === 'despues') ?? suyas[0]
+  return armarResumen(ctx, v, rol, {
+    s: s!, tecnico: t?.n ?? null, fotos: suyas, contacto: await contactoDe(ctx, s!, rol),
+    // El perfil solo hace falta para el avance de una visita sin terminar.
+    perfil: perfil ?? (v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? undefined : await perfilVisita(ctx, v)),
+  })
+}
+
+/** El resumen con todo ya leído: para quien arma muchos a la vez. */
+export function armarResumen(ctx: Ctx, v: Visita, rol: Api.Rol, x: {
+  s: typeof sistemas.$inferSelect; tecnico: string | null; fotos: (typeof fotos.$inferSelect)[]; contacto: Api.VisitaResumen['contacto']; perfil?: Perfil
+}): Api.VisitaResumen {
+  const portada = x.fotos.find((f) => f.tipo === 'despues') ?? x.fotos[0]
   return {
-    id: v.id, sistemaId: v.sistemaId, sistema: s!.nombre, sector: s!.sector, tipo: v.tipo, estado: v.estado,
+    id: v.id, sistemaId: v.sistemaId, sistema: x.s.nombre, sector: x.s.sector, tipo: v.tipo, estado: v.estado,
     tecnicoId: rol === 'cliente' ? null : v.tecnicoId,
     porConfirmar: porConfirmar(ctx, v),
     cancelada: v.cancelada ? { motivo: v.motivoCancelada ?? '', fecha: v.cancelada.toISOString() } : null,
-    programada: v.programada.toISOString(), cerrada: v.cerrada?.toISOString() ?? null, tecnico: t?.n ?? null,
+    programada: v.programada.toISOString(), cerrada: v.cerrada?.toISOString() ?? null, tecnico: x.tecnico,
     resumen: v.resumen, salud: v.estado === 'cerrada' ? v.salud : (v.saludCalculada?.puntaje ?? null),
     portada: portada ? fotoApi(portada).url : null,
-    contacto: await contactoDe(ctx, s!, rol),
+    contacto: x.contacto,
     motivo: v.motivo, alertaId: v.alertaId, solicitudId: v.solicitudId, hallazgoId: v.hallazgoId,
-    avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion'
-      ? 1
-      : avance(v.plantilla, contextoDe(s!.tipo, perfil ?? (await perfilVisita(ctx, v))), v.respuestas, suyas.map((f) => f.campo)),
+    avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1
+      : x.perfil ? avance(v.plantilla, contextoDe(x.s.tipo, x.perfil), v.respuestas, x.fotos.map((f) => f.campo)) : 0,
   }
 }
 

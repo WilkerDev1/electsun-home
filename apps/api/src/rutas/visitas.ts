@@ -14,6 +14,7 @@ import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } fr
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe } from '../consultas/vivo.ts'
+import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
 import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, perfilVisita, propuestaDe, proximoPreventivo, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
@@ -537,7 +538,10 @@ export const visitasRutas: Manejadores<
       await calcularSalud(enTx, como!)
       return anotada!
     })
-    if (nueva.cambios.length) await revisarVencimientos(ctx, s.id)
+    if (nueva.cambios.length) {
+      await revisarVencimientos(ctx, s.id)
+      await revisarEquipoDetectado(ctx, s.id)
+    }
     await emitirSituacion(ctx, s.id)
     await ctx.vivo.revisar()
     return detalleVisita(ctx, nueva, u.rol)

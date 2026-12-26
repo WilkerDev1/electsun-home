@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./visita": "./src/visita.ts"
+    "./visita": "./src/visita.ts",
+    "./sol": "./src/sol.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -13,6 +14,7 @@
     "generar": "node src/generar.ts"
   },
   "dependencies": {
+    "@electsun/sol": "workspace:*",
     "zod": "^4.6.0"
   }
 }

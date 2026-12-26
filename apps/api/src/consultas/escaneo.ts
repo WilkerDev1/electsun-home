@@ -54,13 +54,13 @@ export function enCatalogo(marcaModelo: string): EquipoCatalogo | undefined {
  * Qué entradas del catálogo puede ser lo detectado. Si el texto nombra un modelo, ese; si no, las que diga el perfil
  * (que pueden ser varias: «SUN2000» no dice cuál). Vacío: no se sabe.
  */
-function posibles(dice: MsgEquipo, perfil: PerfilRegistros | undefined, valores: MsgRespuesta['valores']): string[] {
+export function posibles(dice: MsgEquipo, perfil: PerfilRegistros | undefined, valores: MsgRespuesta['valores']): string[] {
   const c = enCatalogo(nombreEquipo(dice) ?? '')
   return c ? [c.id] : perfil ? equiposPosibles(perfil, valores ?? {}) : []
 }
 
 /** Verdadero si el instalado está entre lo posible; falso si no lo está o la marca es otra; nulo si no se sabe. */
-function esElInstalado(dice: MsgEquipo, inversor: { marca: string; catalogoId: string | null }, candidatos: string[]): boolean | null {
+export function esElInstalado(dice: MsgEquipo, inversor: { marca: string; catalogoId: string | null }, candidatos: string[]): boolean | null {
   if (candidatos.length && inversor.catalogoId) return candidatos.includes(inversor.catalogoId)
   const [marca, puesta] = [plano(dice.marca ?? ''), plano(inversor.marca)]
   // «Luxpower» y «LuxpowerTek» son la misma.

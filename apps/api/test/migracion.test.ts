@@ -1,4 +1,4 @@
-/** La migración 0003 sobre una base con datos del esquema anterior. */
+/** Las migraciones sobre una base con datos del esquema anterior. */
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,11 +15,17 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { baseTemporal } from './ayuda.ts'
 
 const todas = fileURLToPath(new URL('../migraciones', import.meta.url))
-const anteriores = mkdtempSync(join(tmpdir(), 'migraciones-'))
-cpSync(todas, anteriores, { recursive: true })
-const diario = JSON.parse(readFileSync(join(anteriores, 'meta/_journal.json'), 'utf8'))
-writeFileSync(join(anteriores, 'meta/_journal.json'), JSON.stringify({ ...diario, entries: diario.entries.slice(0, 3) }))
-afterAll(() => rm(anteriores, { recursive: true, force: true }))
+const copias: string[] = []
+/** Una carpeta con solo las `n` primeras migraciones: el esquema de entonces. */
+function hasta(n: number) {
+  const carpeta = mkdtempSync(join(tmpdir(), 'migraciones-'))
+  copias.push(carpeta)
+  cpSync(todas, carpeta, { recursive: true })
+  const diario = JSON.parse(readFileSync(join(carpeta, 'meta/_journal.json'), 'utf8'))
+  writeFileSync(join(carpeta, 'meta/_journal.json'), JSON.stringify({ ...diario, entries: diario.entries.slice(0, n) }))
+  return carpeta
+}
+afterAll(async () => { for (const c of copias) await rm(c, { recursive: true, force: true }) })
 
 async function abrir() {
   const base = await baseTemporal()
@@ -38,7 +44,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 describe('migración 0003', () => {
   it('pasa sobre datos existentes y los completa', async () => {
     const x = await abrir()
-    await x.migrar(anteriores)
+    await x.migrar(hasta(3))
     const [cliente, usuario, sistema, inversor, a1, a2, cerrada, abierta, empezada, hallazgo, s1, s2, s3, s4] = Array.from({ length: 14 }, (_, n) => id(n + 1))
     const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
     await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
@@ -67,6 +73,31 @@ describe('migración 0003', () => {
     // La del aviso ya atendido se cierra; la del que tiene visita puesta se enlaza; lo demás sigue como estaba.
     expect(solicitudes).toEqual({ [s1!]: ['cerrada', cerrada], [s2!]: ['en_proceso', abierta], [s3!]: ['enviada', null], [s4!]: ['en_proceso', empezada] })
     expect((await filas('select equipo_id from hallazgos'))[0]!.equipo_id).toBe(inversor)
+    await x.cerrar()
+  })
+})
+
+describe('migración 0004', () => {
+  it('añade el detalle, los episodios y las tablas nuevas sin tocar lo que había', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(4))
+    const [cliente, sistema, alerta] = [id(1), id(2), id(3)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud, tarifa_kwh) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69, 11.5)`)
+    await hacer(`insert into alertas (id, sistema_id, codigo, clase, gravedad, titulo, detalle, desde, hasta) values ('${alerta}', '${sistema}', 'red.apagon', 'red', 'info', 't', 'd', '2026-01-01T10:00:00Z', '2026-01-01T11:00:00Z')`)
+    await hacer(`insert into cubos (sistema_id, ts, origen, pv) values ('${sistema}', '2026-01-01T10:00:00Z', 'emulado', 1200)`)
+    await hacer(`insert into diarios (sistema_id, dia, origen, cobertura, pv) values ('${sistema}', '2026-01-01', 'emulado', 1, 20)`)
+
+    await x.migrar(todas)
+
+    const filas = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows as Record<string, any>[]
+    expect((await filas('select pv, medidas from cubos'))[0]).toEqual({ pv: 1200, medidas: {} })
+    expect((await filas('select pv, medidas from diarios'))[0]).toEqual({ pv: 20, medidas: null })
+    expect((await filas('select episodios from alertas'))[0]!.episodios).toBeNull()
+    expect((await filas('select nombre, tarifa_kwh, provincia, costo_instalacion, inversor_visto from sistemas'))[0])
+      .toEqual({ nombre: 'Viejo', tarifa_kwh: 11.5, provincia: null, costo_instalacion: null, inversor_visto: null })
+    for (const tabla of ['clima_horas', 'clima_zonas', 'pronosticos', 'relevos']) expect(await filas(`select * from ${tabla}`), tabla).toEqual([])
     await x.cerrar()
   })
 })

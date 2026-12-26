@@ -3,7 +3,7 @@
  * las alertas, la salud, el WhatsApp y las visitas salen de aquí. Decide con medidas y códigos, nunca leyendo textos.
  */
 import { Api } from '@electsun/contratos'
-import { irradianciaClara, posicionSol } from './sol.ts'
+import { irradianciaClara, posicionSol } from '@electsun/sol'
 import { aLas, diaLocal, fechaCorta, sumarDias } from './tiempo.ts'
 
 /** Por debajo de esto no hay luz de la calle. */
@@ -74,7 +74,7 @@ function autonomia(e: Entrada, neta: number | null, soc: number | null): number 
 /** 0 despejado, 1 cubierto, comparando lo producido con un cielo claro. */
 function nubes(e: Entrada, pv: number | null): number | null {
   if (!e.cielo || pv === null) return null
-  const sol = posicionSol(e.ahora, e.cielo.latitud, e.cielo.longitud)
+  const sol = posicionSol(e.ahora.getTime(), e.cielo.latitud, e.cielo.longitud)
   if (sol.altura < 15) return null
   // Si el equipo está recortando, producir poco no dice nada del cielo.
   if (e.cielo.inversorKw !== null && pv >= e.cielo.inversorKw * 950) return null
@@ -254,6 +254,10 @@ export function textoAlerta(
   const min = ahora?.s.autonomiaMin ?? null
   const hasta = ahora && min !== null && min > 0 && min <= LEJOS_MIN ? `${campo ? 'Alcanza' : 'Te alcanza'} hasta ${aLas(new Date(Math.round((ahora.momento.getTime() + min * 60_000) / 600_000) * 600_000), ahora.zona)}.` : ''
   const la = a.clase === 'bateria' ? 'la' : 'lo'
+  if (a.codigo === 'equipo.distinto') {
+    return campo ? t('El equipo detectado no es el registrado', 'Revisa cuál está instalado y corrige la ficha.')
+      : t('Detectamos un inversor distinto', 'No es el que tenemos anotado. Escríbenos para actualizarlo.', 'contactar')
+  }
   switch (a.asunto) {
     case 'apagon': return t('Se fue la luz', casa === 'encendida' && hasta ? `${conLuz} ${hasta}` : supuesto ? y(supuesto, 'Vuelve sola cuando llegue la luz o salga el sol.') : y(casa === 'apagada' ? `${sitio} está sin energía hasta que vuelva.` : conLuz, nada))
     case 'voltaje_calle': return t('La luz de la calle llega mal', y('El voltaje está fuera de lo normal.', nada))

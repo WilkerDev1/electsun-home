@@ -9,6 +9,7 @@ import { cifrar, huella } from '../claves.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
 import { sumarMeses } from '../dominio/tiempo.ts'
+import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
 import { calcularSalud } from '../consultas/salud.ts'
@@ -159,7 +160,7 @@ export const sistemasRutas: Manejadores<
       const [s] = await tx.insert(sistemas).values({
         clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
         latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
-        direccion: e.direccion || null, contrato: e.contrato,
+        direccion: e.direccion || null, contrato: e.contrato, provincia: e.provincia || null,
       }).returning()
       const filas = e.equipos.map((x, n) => filaEquipo(s!.id, x, n))
       // Un panel que solo aparece en un string también es un equipo del sistema.
@@ -202,6 +203,10 @@ export const sistemasRutas: Manejadores<
   },
   async editarSistema({ ctx, u, s, entrada }) {
     const { cliente, strings: cadenas, unir, ...propios } = entrada
+    // Los importes son cosa de la oficina.
+    if (u.rol !== 'administrador' && (propios.tarifaKwh !== undefined || propios.costoInstalacion !== undefined)) {
+      throw new ErrorHttp(403, 'solo_oficina', 'La tarifa y el costo los anota la oficina.')
+    }
     const avisos = await ctx.bd.transaction(async (tx) => {
       const enTx = { ...ctx, bd: tx }
       if (cliente) await editarCliente(enTx, u, s, cliente, unir ?? false)
@@ -228,6 +233,7 @@ export const sistemasRutas: Manejadores<
     if (e!.retirado) throw new ErrorHttp(409, 'retirado', 'Ese equipo ya no está instalado.')
     if (Object.values(entrada).some((v) => v !== undefined)) await ctx.bd.update(equipos).set(entrada).where(eq(equipos.id, id))
     await revisarVencimientos(ctx, s.id)
+    await revisarEquipoDetectado(ctx, s.id)
     await emitirSituacion(ctx, s.id)
     return detalleSistema(ctx, s, u.rol)
   },
