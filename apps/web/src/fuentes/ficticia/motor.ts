@@ -13,6 +13,7 @@ export const ponerAhora = (ahora: number) => pon({ ahora }), ponerPapel = (papel
 export const refrescar = () => {}, seguir = (_id: string | null) => {}
 const DENTRO: Entrada = { fase: 'dentro', usuario: null, vencida: false, bloqueada: false, demo: false }
 export const useEntrada = () => DENTRO
+export const mirarDemo = async () => {}, entrarComo = async (_p: Papel): Promise<string | null> => null
 export const abrir = async () => {}, entrar = async (_c: string, _k: string): Promise<string | null> => null, salir = async () => {}, otraCuenta = async () => {}
 /** Las direcciones del prototipo: todo va en la consulta. */
 export const verDe = (d: { search: string }): Ver => { const p = new URLSearchParams(d.search); return { id: p.get('ver') ?? 'inicio', de: p.get('de') ?? undefined, eq: p.get('eq') ?? undefined } }

@@ -30,10 +30,11 @@ alPublicar(() => { HOY = hora.dia })
 // ── Lo que se sabe de un sistema ──
 const UUID = /^[0-9a-f-]{36}$/
 export const fichaDe = (id: string): Api.FichaSistema | undefined => (UUID.test(id) ? leer('fichaSistema', { id }, 60_000) : undefined)
-/** La última lectura que se conoce, y si es de ahora mismo. */
+/** La última lectura que se conoce, y si es de ahora mismo. Con el Link caído no lo es, por reciente que sea, salvo que haya llegado después de saberlo. */
 export function ultimaDe(id: string): { l: Api.Lectura; vale: boolean } | null {
   const f = fichaDe(id), v = vivas.get(id), l = v && (!f?.lectura || v.ts > f.lectura.ts) ? v : f?.lectura ?? v; if (!l) return null
-  return { l, vale: !l.antigua && hora.ms - Date.parse(l.ts) < 15 * 60_000 }
+  const mudo = !!f && (f.sistema.monitoreo?.enLinea === false || f.sistema.situacion.tono === 'sin_datos') && l.ts <= f.ts
+  return { l, vale: !mudo && !l.antigua && hora.ms - Date.parse(l.ts) < 15 * 60_000 }
 }
 /** Hora de hoy hasta la que hay lecturas; 0 si hoy no ha llegado ninguna. */
 export function finDe(id: string, estado: Estado): number {
@@ -54,6 +55,8 @@ export function diaDeSistema(id: string, dia = hora.dia): Dia {
     const f = fichaDe(id), hoy = dia === hora.dia, fecha = fechaDe(dia), h = leer('historia', { id, consulta: { periodo: 'dia', fecha } }, hoy ? 5 * 60_000 : 3_600_000), u = hoy ? ultimaDe(id) : null
     const e = hoy && f ? esperadoDe(fecha, hora.zona, f.sistema.latitud, f.sistema.longitud, leer('pronostico', { id }, 30 * 60_000), valor(f.hoy.esperadoKwh), f.sistema.monitoreo?.origen === 'real') : null
     d = diaDeHistoria(h, fecha, hora.zona, e, u?.vale ? ahoraDe(u.l, hora.h) : null)
+    // Callado, los kWh de hoy siguen siendo los del contador hasta su última lectura.
+    if (u && !u.vale) { const t = deTs(u.l.ts, hora.zona); if (t.dia === dia) d.hasta = Math.floor(t.h * 6) }
   }
   ORIGEN.set(d, { id, dia }); memoria.set(k, d); return d
 }
@@ -65,7 +68,8 @@ export interface Momento { hora: number; pv: number | null; casa: number | null;
 export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Momento {
   const o = ORIGEN.get(d), fin = o && estado === 'sindatos' ? finDe(o.id, estado) : ahora
   if (h > ahora + 0.09) return { hora: h, pv: en(d.esperado, h), casa: null, bateria: null, calle: null, soc: null, estimado: true, sinLuz: false }
-  if (h > fin + 0.09) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: false }
+  // Lo de ahora solo lo dice una lectura de ahora: la de hace un rato está en la curva, no en la cifra grande.
+  if (h > fin + 0.09 || (o?.id && o.dia === hora.dia && Math.abs(h - ahora) < 0.02 && !ultimaDe(o.id)?.vale)) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: h === ahora && estado === 'sinluz' }
   // La calle cortada ahora la dice la situación, antes de que el tramo se cierre.
   return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: false, sinLuz: h === ahora ? estado === 'sinluz' : !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))] }
 }
@@ -115,7 +119,7 @@ export function lecturasDe(s: Sistema, d: Dia): L[] {
 }
 export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado): L {
   const o = ORIGEN.get(d), E = entradasDeSistema(s), u = o?.id && o.dia === hora.dia ? ultimaDe(o.id) : null
-  if (u?.vale && Math.abs(h - hora.h) < 0.02) return lecturasDeAhora(E, u.l, caidoDe(s))
+  if (o?.id && o.dia === hora.dia && Math.abs(h - hora.h) < 0.02) return lecturasDeAhora(E, u?.vale ? u.l : null, caidoDe(s))
   if (h > (o && estado === 'sindatos' && o.dia === hora.dia ? finDe(o.id, estado) : 24) + 0.09) return NADA(E)
   const T = lecturasDe(s, d), i = Math.min(N - 1, Math.max(0, Math.round(h * 6))); return T[i]!
 }

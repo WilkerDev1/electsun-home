@@ -3,7 +3,7 @@ import { casoDeFicha, puestaDeFicha, type PasoPuesta } from '../fuentes/real/ada
 import { hallazgoDe, hechosDe, TIPOS } from '../fuentes/real/adaptar/historial.ts'
 import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
 import { garantiaDe } from '../fuentes/real/adaptar/sistema.ts'
-import { corta, deTs, diaDe, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
+import { corta, cuandoFue, deTs, diaDe, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
 import { balance, num, sol, suma, type Curva, type Dia } from './modelo.ts'
 import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
@@ -48,9 +48,10 @@ export const puestaDe = (x: Item, _ahora: number): PasoPuesta[] => { const f = f
 const ORDEN = { mal: 0, aviso: 1, sin: 2, bien: 3 }
 export function revisionesDe(x: Item, ahora: number): Revision[] {
   const f = fichaDe(x.id); if (!f?.lectura && !f?.monitoreo.monitoreo) return []
-  const s = sistemaDe(x), d = diaFlota(x, ahora), e = estadoDe(x), H = corteDe(x, ahora), hoy = H > 0 || e !== 'sindatos', ht = !hoy ? 0 : Math.min(H, sol(H).altura > 8 ? H : 12), l = lecturas(s, d, H, e), T = lecturas(s, d, ht, e), lim = limitesDe(s), S = nombresDe(s), malo = caidoDe(s), noche = ht !== H, u = ultimaDe(x.id)
-  // Sin lecturas de hoy, la última que llegó, con su fecha.
-  const vieja = !hoy && u ? ` el ${corta(deTs(u.l.ts, hora.zona).dia, false)}` : '', lee = (k: string, de: number | null) => (hoy ? de : typeof u?.l.valores[k] === 'number' ? (u.l.valores[k] as number) : null), pie = vieja ? vieja.trim() : noche ? 'a las 12 pm' : undefined
+  // Sin una lectura de ahora se enseña la última que llegó, con su hora, y ninguna marca dice que esté bien.
+  const u = ultimaDe(x.id), vale = !!u?.vale, tu = u ? deTs(u.l.ts, hora.zona) : null, vieja = vale || !tu ? undefined : cuandoFue(tu, hora.dia)
+  const s = sistemaDe(x), d = diaFlota(x, ahora), e = estadoDe(x), H = vale ? corteDe(x, ahora) : tu?.dia === hora.dia ? Math.min(hora.h, tu.h) : 0, hoy = H > 0, ht = !hoy ? 0 : Math.min(H, sol(H).altura > 8 ? H : 12), l = lecturas(s, d, H, e), T = lecturas(s, d, ht, e), lim = limitesDe(s), S = nombresDe(s), malo = caidoDe(s), noche = ht !== H
+  const lee = (k: string, de: number | null) => (vale ? de : typeof u?.l.valores[k] === 'number' ? (u.l.valores[k] as number) : null), pie = hoy && noche ? 'a las 12 pm' : vieja
   const n = (v: number | null, bien: (v: number) => boolean, casi: (v: number) => boolean = () => false): Nota => (v === null ? 'sin' : bien(v) ? 'bien' : casi(v) ? 'aviso' : 'mal'), R: Revision[] = []
   if (S.length > 1) {
     const q = leer('stringsSistema', { id: x.id, consulta: { periodo: 'dia' } }, 10 * 60_000), D = (q?.entradas ?? []).map((z) => z.diferenciaPeriodo.valor), peor = D.reduce<number | null>((a, v) => (v !== null && (a === null || Math.abs(v) > Math.abs(a)) ? v : a), null)
@@ -58,21 +59,21 @@ export function revisionesDe(x: Item, ahora: number): Revision[] {
     else if (peor !== null) R.push({ id: 'strings', nombre: 'Strings parejos', nota: n(Math.abs(peor) * 100, (v) => v < 5, (v) => v < 15), v: Math.abs(peor) * 100, dec: 1, u: '%', a: 0, b: 20, ok: [0, 5], eq: `s${Math.max(0, D.indexOf(peor))}` })
   }
   const rinde = hoy ? rindeHasta(x, d, Math.round(H * 6)) : null
-  R.push({ id: 'rinde', nombre: 'Contra lo esperado hoy', nota: n(rinde, (v) => v > 0.85, (v) => v > 0.7), v: rinde === null ? null : rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: [85, 115], eq: 'inversor' })
+  R.push({ id: 'rinde', nombre: 'Contra lo esperado hoy', nota: n(rinde, (v) => v > 0.85, (v) => v > 0.7), v: rinde === null ? null : rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: [85, 115], eq: 'inversor', pie: vieja && hoy ? vieja.replace(/^a/, 'hasta') : undefined })
   const V = T.strings.map((q) => q.v).filter((v): v is number => v !== null && v > 0), vMin = V.length ? Math.min(...V) : null
   R.push({ id: 'mppt', nombre: 'Tensión de los strings', nota: !lim.mppt ? 'sin' : n(vMin, (v) => v > lim.mppt![0] && v < lim.mppt![1]), v: vMin, dec: 0, u: 'V', a: 0, b: lim.vMax ?? (lim.mppt?.[1] ?? 600) * 1.1, ok: lim.mppt, eq: 's0', pie })
   const tope = (k: string, d2: number) => limiteDe(x.id, k)?.max ?? d2, ti = lee('inversor.temperatura', l.inversorTemp), tb = lee('bateria.temperatura', l.bateriaTemp), mi = tope('inversor.temperatura', 75), mb = tope('bateria.temperatura', 45)
-  R.push({ id: 'inversor', nombre: 'Inversor', nota: n(ti, (v) => v < mi - 10, (v) => v < mi), v: ti, dec: 0, u: '°C', a: 0, b: mi + 15, ok: [0, mi - 10], eq: 'inversor', pie: vieja.trim() || undefined })
+  R.push({ id: 'inversor', nombre: 'Inversor', nota: n(ti, (v) => v < mi - 10, (v) => v < mi), v: ti, dec: 0, u: '°C', a: 0, b: mi + 15, ok: [0, mi - 10], eq: 'inversor', pie: vieja })
   if (s.planta.bateriaKwh) {
     const hi = lee('bateria.celda.max', l.celdaMax), lo = lee('bateria.celda.min', l.celdaMin), mv = hi !== null && lo !== null ? (hi - lo) * 1000 : null
-    R.push({ id: 'bateria', nombre: 'Batería', nota: n(tb, (v) => v < mb - 5, (v) => v <= mb), v: tb, dec: 0, u: '°C', a: 0, b: mb + 15, ok: [0, mb], eq: 'bateria', pie: vieja.trim() || undefined }, { id: 'celdas', nombre: 'Diferencia entre celdas', nota: n(mv, (v) => v < 30, (v) => v < 60), v: mv, dec: 0, u: 'mV', a: 0, b: 60, ok: [0, 30], eq: 'bateria', pie: vieja.trim() || undefined })
+    R.push({ id: 'bateria', nombre: 'Batería', nota: n(tb, (v) => v < mb - 5, (v) => v <= mb), v: tb, dec: 0, u: '°C', a: 0, b: mb + 15, ok: [0, mb], eq: 'bateria', pie: vieja }, { id: 'celdas', nombre: 'Diferencia entre celdas', nota: n(mv, (v) => v < 30, (v) => v < 60), v: mv, dec: 0, u: 'mV', a: 0, b: 60, ok: [0, 30], eq: 'bateria', pie: vieja })
   }
   if (s.tipo !== 'aislado') {
     const r = calleDe(s, H, x.estado === 'sinluz'), v = x.estado === 'sinluz' ? 0 : lee('red.tension', r.tension), q = bandaCalle(r.nominal ?? null)
-    R.push({ id: 'calle', nombre: 'Tensión de la calle', nota: !q ? (v === null ? 'sin' : 'bien') : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja.trim() || undefined })
+    R.push({ id: 'calle', nombre: 'Tensión de la calle', nota: !q ? (v === null ? 'sin' : 'bien') : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja })
   }
   const k = linkDeItem(x); R.push({ id: 'link', nombre: 'Lecturas que llegan', nota: !k.enLinea ? 'mal' : n(k.llegan, (v) => v > 97, () => true), v: k.llegan, dec: 1, u: '%', a: 80, b: 100, ok: [97, 100], eq: 'link' })
-  return R.sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
+  return (vale ? R : R.map((r) => (r.nota === 'bien' ? { ...r, nota: 'sin' as const } : r))).sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
 }
 /** Lo que se da por bueno en una red de esa tensión: de −10 % a +6 %. */
 export const bandaCalle = (nominal: number | null) => (nominal === null ? null : { a: Math.round((nominal * 0.833) / 5) * 5, b: Math.round((nominal * 1.125) / 5) * 5, ok: [Math.round(nominal * 0.9), Math.round(nominal * 1.0585)] as [number, number], nominal })

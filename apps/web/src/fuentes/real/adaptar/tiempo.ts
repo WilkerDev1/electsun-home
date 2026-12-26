@@ -25,6 +25,10 @@ const SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes',
 export const partes = (dia: number) => { const f = new Date(dia * DIA); return { n: f.getUTCDate(), mes: f.getUTCMonth(), anio: f.getUTCFullYear(), semana: f.getUTCDay() } }
 /** «26 dic 2026», o «26 dic». */
 export const corta = (dia: number, anio = true) => { const p = partes(dia); return `${p.n} ${MES[p.mes]}${anio ? ` ${p.anio}` : ''}` }
+/** «3:20 pm», «3 pm» o, si no se sabe, `—`. */
+export const reloj = (h: number, min = true) => { if (!Number.isFinite(h)) return '—'; const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''}\u00a0${H < 12 ? 'am' : 'pm'}` }
+/** Cuándo fue algo: «a las 3:20 pm», «a la 1:05 pm» o, si no fue hoy, «el 24 dic». */
+export const cuandoFue = (t: { dia: number; h: number }, hoy: number) => { if (t.dia !== hoy) return `el ${corta(t.dia, partes(t.dia).anio !== partes(hoy).anio && hoy - t.dia > 300)}`; const r = reloj(t.h); return `a la${r.startsWith('1:') ? '' : 's'} ${r}` }
 export const nombreMes = (mes: number) => MES[((mes % 12) + 12) % 12]!
 export const nombreDia = (dia: number) => SEMANA[partes(dia).semana]!
 /** «Sábado 26», o «Sábado 26 de diciembre». */

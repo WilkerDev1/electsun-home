@@ -1,7 +1,7 @@
 /** Lo único, además de `src/datos/`, que cambia entre la app y la fuente ficticia: la hora, quién está dentro y cuándo repintar. */
 import { useSyncExternalStore } from 'react'
 import type { Estado } from '../datos/sistemas.ts'
-import { leeEntrada, oyeEntrada } from './real/entrada.ts'
+import { entrarDemo, leeEntrada, oyeEntrada } from './real/entrada.ts'
 import { hora, oir, red, refrescar, seguir } from './real/tienda.ts'
 
 export type Papel = 'cliente' | 'tecnico' | 'admin'
@@ -25,7 +25,8 @@ export const useMotor = () => useSyncExternalStore(oye, lee)
 /** La hora, el papel y el estado los pone el servidor. */
 export const ponerAhora = (_h: number) => {}, ponerPapel = (_p: Papel) => {}, ponerEstado = (_e: Estado) => {}
 export { refrescar, seguir }
-export { abrir, entrar, otraCuenta, salir, type Entrada } from './real/entrada.ts'
+export { abrir, entrar, mirarDemo, otraCuenta, salir, type Entrada } from './real/entrada.ts'
+export const entrarComo = (p: Papel) => entrarDemo(p === 'admin' ? 'administrador' : p)
 export const useEntrada = () => useSyncExternalStore(oyeEntrada, leeEntrada)
 /** Las direcciones de la app: `/`, `/sistemas`, `/sistemas/<id>/<equipo>` y `/<pantalla>/<elegido>`. Se pueden compartir. */
 export const verDe = (d: { pathname: string }): Ver => { const [a, de, eq] = d.pathname.split('/').filter(Boolean).map(decodeURIComponent); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de } }

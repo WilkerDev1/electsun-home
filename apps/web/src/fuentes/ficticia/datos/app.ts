@@ -87,6 +87,7 @@ export const panelDe = (_s: Sistema) => PANEL
 export const saludDesde = (_x: Item) => '19 de enero'
 export const ultimoDia = (_x: Item): { d: Dia; fin: number; t: string } | null => null
 export const duerme = (_s: Sistema) => false
+export const sinAhora = (_x: Item): { t: string; d: string; n: NombreIcono } | null => null
 export const sinLecturas = (_x: Item) => false
 export const estaSinLink = (_s: Sistema) => false
 export const vivaDe = (_c: (number | null)[]): { h: number; v: number | null } | undefined => undefined

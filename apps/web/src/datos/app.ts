@@ -4,7 +4,7 @@
  */
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { bateriaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
-import { corta, deTs, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { corta, cuandoFue, deTs, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { caduca, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
@@ -126,7 +126,7 @@ export const TOCA = { continua: 'Continua, sigue viva con el breaker abierto', a
 export const generadorDe = (s: Sistema) => { const g = fichaDe(s.id)?.generador; return g ? { kw: g.potenciaW.valor === null ? null : g.potenciaW.valor / 1000, v: g.tensionV.valor } : null }
 
 /** Lo que se lee en alterna, tal como lo da el inversor. La corriente no la mide ninguno de los que hay: se queda ausente. */
-export const alternaDe = (s: Sistema, tension: number | null): { v: number | null; kw: number | null } | null => { const u = ultimaDe(s.id)?.l.valores['inversor.potencia']; return { v: tension, kw: typeof u === 'number' ? u / 1000 : null } }
+export const alternaDe = (s: Sistema, tension: number | null): { v: number | null; kw: number | null } | null => { const q = ultimaDe(s.id), u = q?.vale ? q.l.valores['inversor.potencia'] : null; return { v: tension, kw: typeof u === 'number' ? u / 1000 : null } }
 /** Tres hilos de corriente. La ficha no dice las fases: se sabe por la tensión que marca. */
 export const tension480 = (_s: Sistema) => false
 export const nominalTexto = (s: Sistema, _tri: boolean) => { const n = calleDe(s, hora.h, false).nominal; return n === null ? 'Tensión sin leer' : `${n} V nominales` }
@@ -182,6 +182,12 @@ export const pulsa = () => publicar()
 export function ultimoDia(x: Item): { d: Dia; fin: number; t: string } | null { const u = ultimaDe(x.id); if (!u) return null; const t = deTs(u.l.ts, hora.zona); return t.dia === hora.dia ? null : { d: diaDeSistema(x.id, t.dia), fin: t.h, t: corta(t.dia, false) } }
 /** Muchos inversores de inyección se apagan al ponerse el sol: no contestar es lo normal, y el servidor lo dice. */
 export const duerme = (s: Sistema) => fichaDe(s.id)?.sistema.situacion.tono === 'descanso' && !ultimaDe(s.id)?.vale
+/** Sin una lectura de ahora no se puede decir que todo esté bien: qué se dice en su lugar. Nulo: hay lectura. */
+export function sinAhora(x: Item): { t: string; d: string; n: NombreIcono } | null {
+  const u = ultimaDe(x.id), s = sistemaDe(x); if (u?.vale) return null
+  const d = u ? `La última, ${cuandoFue(deTs(u.l.ts, hora.zona), hora.dia)}` : 'Aún no ha llegado ninguna'
+  return duerme(s) ? { t: 'Descansa', d, n: 'luna' } : estaSinLink(s) ? { t: 'Sin monitoreo', d: 'No tiene Electsun Link', n: 'link' } : { t: 'Sin lectura reciente', d, n: 'sindatos' }
+}
 /** Hoy no ha llegado nada, así que tampoco se puede decir que no pasó nada. */
 export const sinLecturas = (x: Item) => { const d = diaFlota(x, 0); return d.pv.every((v) => v === null) && d.casa.every((v) => v === null) }
 export const estaSinLink = (s: Sistema) => { const f = fichaDe(s.id); return !!f && !f.sistema.monitoreo }

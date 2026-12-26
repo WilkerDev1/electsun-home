@@ -1,6 +1,6 @@
 /** El día de un sistema en 144 tramos de 10 minutos, con las cuentas y los formatos que usan todas las pantallas. */
 import { irradianciaClara, posicionSol, salidaYPuesta } from '@electsun/sol'
-import { medianoche, msDe } from '../fuentes/real/adaptar/tiempo.ts'
+import { medianoche, msDe, reloj } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, hora } from '../fuentes/real/tienda.ts'
 
 export const PASO = 10
@@ -74,6 +74,6 @@ export function balance(d: Dia, hasta = N) {
 
 // ── Formato dominicano ──
 export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || !Number.isFinite(x) || (x !== 0 && Math.abs(x) <= HAY) ? '—' : (Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace('-', '−'))
-export const reloj = (h: number, min = true) => { if (!Number.isFinite(h)) return '—'; const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''}\u00a0${H < 12 ? 'am' : 'pm'}` }
+export { reloj }
 /** «35 min», «2 h 10» o, desde dos días, «3 días». */
 export const duracion = (h: number) => { if (!Number.isFinite(h)) return '—'; const m = Math.round(h * 60); return m < 60 ? `${m} min` : h >= 48 ? `${Math.round(h / 24)} días` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }

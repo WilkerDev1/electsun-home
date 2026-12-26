@@ -12,7 +12,7 @@ export const fuente = fuenteApi('/api')
 export const subidas = crearSubidas(fuente)
 const partes = { fuente, cola: subidas.cola }
 
-export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Si es la demostración, entra sin clave. */ demo: boolean }
+export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean }
 let E: Entrada = { fase: 'abriendo', usuario: null, vencida: false, bloqueada: false, demo: false }
 const oyen = new Set<() => void>()
 const pon = (n: Partial<Entrada>) => { E = { ...E, ...n }; oyen.forEach((f) => f()) }
@@ -36,6 +36,16 @@ export async function entrar(correo: string, clave: string): Promise<string | nu
   try {
     if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (u.id === E.usuario.id) { pon({ vencida: false, bloqueada: false }); publicar() } else { parar(); dentro(u) } return null }
     const s = await fuente.pedir('entrar', { entrada: { correo, clave } }); await abrirSesion(partes, s); dentro(s.usuario); return null
+  } catch (e) { return porque(e) }
+}
+/** Se pregunta al enseñar el formulario. Sin respuesta clara, no es la demostración. */
+export const mirarDemo = async () => { if (!E.demo && (await fuente.hayDemo().catch(() => false))) pon({ demo: true }) }
+/** Entra sin clave con uno de los papeles de la demostración. Fuera de ella el servidor no deja. */
+export async function entrarDemo(rol: Api.Rol): Promise<string | null> {
+  try {
+    const s = await fuente.pedir('entrarDemo', { entrada: { rol } }), misma = E.vencida && E.usuario?.id === s.usuario.id; await abrirSesion(partes, s)
+    if (misma) { pon({ vencida: false, bloqueada: false }); publicar() } else { if (E.vencida) parar(); dentro(s.usuario) }
+    return null
   } catch (e) { return porque(e) }
 }
 export async function salir() { parar(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }

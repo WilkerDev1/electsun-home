@@ -6,6 +6,7 @@
 import type { Api } from '@electsun/contratos'
 import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts'
 import { corta, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, hora, mandar, quien } from '../fuentes/real/tienda.ts'
 import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, vivoDe, type Item, type Parada } from './flota.ts'
 
@@ -152,7 +153,7 @@ const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id 
 export function agendar(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
   const q = cosaDe(E, id), f = DATOS; if (!q || !f) return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
-  const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, hora.zona)).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = crypto.randomUUID(), alerta = tipo === 'correctiva' ? alertaDe(f, q.sistema)?.id : undefined
+  const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, hora.zona)).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' ? alertaDe(f, q.sistema)?.id : undefined
   const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: null, hallazgoId: null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
   puestas.add(provisional)
   const atras = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v] })), al = () => { caduca('flota'); caduca('fichaSistema', q.sistema) }

@@ -9,6 +9,7 @@
 .pu-c input:has(+ .ic) { padding-right: 60px; } .pu-c .ic { position: absolute; right: 6px; bottom: 6px; }
 .pu-m { display: flex; align-items: center; gap: 8px; min-height: 22px; font: 500 14.5px/20px 'Electsun Sans'; color: var(--falla); }
 .pu-f .bt:disabled { opacity: .5; }
+.pu-d { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; } .pu-d > span { flex: 1 0 100%; } .pu-d .bt { flex: 1 1 auto; padding-inline: 12px; }
 .pu-espera { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
 .pu-v { display: grid; place-items: center; padding: 16px; } .pu-v .pu-b { position: relative; z-index: 1; }
 .pu-q { gap: 16px; padding: 14px 4px 20px; } .pu-q small { display: block; font: 500 14px/20px 'Electsun Sans'; overflow-wrap: anywhere; } .pu-i { position: relative; display: grid; place-items: center; color: #2B1700; } .pu-i b { position: absolute; font: 700 18px/20px 'Electsun Cifra'; } .pu-s { width: 100%; }

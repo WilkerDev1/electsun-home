@@ -54,6 +54,8 @@ export function diaFlota(x: Item, _ahora: number): Dia { if (x.id) conFicha(x.id
 export interface Vivo { pv: number | null; soc: number | null; casa: number | null; hoy: number | null; /** Los últimos siete días contra lo normal de la época. */ rinde: number | null; serie: Curva; esperado: Curva; kwhKwp: number | null }
 const NADA: Curva = Array<number | null>(N).fill(null)
 let vivos = new Map<string, Vivo>(), cuando = -1
+/** Lo que dijo la lista de «ahora» deja de serlo al rato, si no vuelve a llegar (sin señal, por ejemplo). */
+const reciente = (f: Api.Flota) => hora.ms - Date.parse(f.ts) < 15 * 60_000
 export function vivoDe(x: Item, _ahora: number): Vivo {
   if (cuando !== hora.version) { vivos = new Map(); cuando = hora.version }
   let r = vivos.get(x.id); if (r) return r
@@ -61,7 +63,7 @@ export function vivoDe(x: Item, _ahora: number): Vivo {
   if (!q || !f) r = { pv: null, soc: null, casa: null, hoy: null, rinde: null, serie: NADA, esperado: NADA, kwhKwp: null }
   else {
     // Si se está mirando ese sistema, manda su última lectura: la misma cifra en la lista y en su ficha.
-    const v = viva(q), u = fichaDada(x.id) ? ultimaDe(x.id) : null, a = u?.vale ? ahoraDe(u.l, hora.h) : null, d = a ? diaDeSistema(x.id) : null, entera = d && d.pv.some((p) => p !== null) ? d : null
+    const L = viva(q), v = x.estado === 'sindatos' || !reciente(f) ? { ...L, pv: null, casa: null, soc: null } : L, u = fichaDada(x.id) ? ultimaDe(x.id) : null, a = u?.vale ? ahoraDe(u.l, hora.h) : null, d = a ? diaDeSistema(x.id) : null, entera = d && d.pv.some((p) => p !== null) ? d : null
     r = { pv: a ? a.pv : v.pv, soc: a ? a.soc : v.soc, casa: a ? a.casa : v.casa, hoy: entera?.contador?.sol ?? v.hoy, rinde: v.rinde, serie: entera ? entera.pv : serieHoy(q, f.ts, hora.zona, hora.h), esperado: entera ? entera.esperado : NADA, kwhKwp: null }
     r.kwhKwp = r.hoy === null || !x.kwp ? null : r.hoy / x.kwp
   }
@@ -73,7 +75,7 @@ export function rindeHasta(x: Item, d: Dia, i = N) { let a = 0, b = 0; for (let 
 export function totalFlota(ahora: number) {
   const pv = [...NADA]; for (const x of FLOTA) vivoDe(x, ahora).serie.forEach((v, i) => { if (v !== null) pv[i] = (pv[i] ?? 0) + v })
   const r = DATOS?.resumen, C = FLOTA.map((x) => vivoDe(x, ahora).casa).filter((v): v is number => v !== null)
-  const ahoraKw = r?.produccionW.valor == null ? null : r.produccionW.valor / 1000; ponerViva(pv, hora.h, ahoraKw)
+  const ahoraKw = r?.produccionW.valor == null || !reciente(DATOS!) ? null : r.produccionW.valor / 1000; ponerViva(pv, hora.h, ahoraKw)
   return { pv, esperado: NADA, casa: NADA, ahora: ahoraKw, hoy: r?.hoyKwh.valor ?? null, gasta: C.length ? C.reduce((a, v) => a + v, 0) : null, kwp: r?.potenciaKwp.valor ?? NaN, almacen: NaN, capacidad: NaN }
 }
 export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }

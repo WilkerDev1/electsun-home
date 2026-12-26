@@ -25,6 +25,8 @@ export interface Fuente {
   ponerToken(t: string | null): void
   /** Avisa cuando el servidor deja de aceptar la sesión en uso. */
   alVencer(f: () => void): void
+  /** ¿Es la demostración? Lo dice el servidor. */
+  hayDemo(): Promise<boolean>
   /** Cierra en el servidor una sesión que ya no se usa aquí, sin tocar la actual. */
   cerrarSesion(token: string): Promise<void>
 }

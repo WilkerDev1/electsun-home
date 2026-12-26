@@ -11,7 +11,7 @@ import { FLOTA } from '../datos/flota.ts'
 import { sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
-import { abrir, decir, demo, entrar, otraCuenta, refrescar, salir, useEntrada, useMotor, verDe, type Papel } from '../fuentes/motor.ts'
+import { abrir, decir, demo, entrar, entrarComo, mirarDemo, otraCuenta, refrescar, salir, useEntrada, useMotor, verDe, type Papel } from '../fuentes/motor.ts'
 import { Icono } from '../iconos'
 import { useMedia } from '../movimiento'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
@@ -20,18 +20,21 @@ import './entrada.css'
 
 /** Papeles con pantallas conectadas a los datos de verdad. Los demás llegan en las siguientes entregas. */
 const LISTOS: Papel[] = ['tecnico']
+const PAPELES: [Papel, string][] = [['cliente', 'Cliente'], ['tecnico', 'Técnico'], ['admin', 'Administración']]
 let abierta = false
 
 /** Correo y clave. Con `de`, vuelve a entrar quien ya estaba. */
 function Formulario({ de }: { de?: string }) {
   const [correo, ponerCorreo] = useState(de ?? ''), [clave, ponerClave] = useState(''), [ve, verla] = useState(false), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), primero = useRef<HTMLInputElement>(null)
   useEffect(() => primero.current?.focus({ preventScroll: true }), [])
-  const manda = async (e: FormEvent) => { e.preventDefault(); if (va) return; ir(true); fallar(null); const m = await entrar(correo.trim(), clave); if (m) { fallar(m); ir(false) } }
+  const E = useEntrada(), intenta = async (f: () => Promise<string | null>) => { if (va) return; ir(true); fallar(null); const m = await f(); if (m) { fallar(m); ir(false) } }, manda = (e: FormEvent) => { e.preventDefault(); void intenta(() => entrar(correo.trim(), clave)) }
+  useEffect(() => void mirarDemo(), [])
   return <form className="pu-f" onSubmit={manda} noValidate>
     <label className="pu-c"><span>Correo</span><input ref={de ? undefined : primero} type="email" name="correo" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={correo} onChange={(e) => ponerCorreo(e.target.value)} aria-invalid={!!mal} /></label>
     <label className="pu-c"><span>Clave</span><input ref={de ? primero : undefined} type={ve ? 'text' : 'password'} name="clave" autoComplete="current-password" required value={clave} onChange={(e) => ponerClave(e.target.value)} aria-invalid={!!mal} /><BotonIcono n={ve ? 'ojono' : 'ojo'} nombre={ve ? 'Ocultar la clave' : 'Ver la clave'} chico claro onClick={() => verla(!ve)} /></label>
     <p className="pu-m" role="alert">{mal && <><Icono n="alerta" t={18} />{mal}</>}</p>
     <button type="submit" className="bt" disabled={va || !correo.trim() || !clave}>{va ? 'Entrando' : 'Entrar'}</button>
+    {E.demo && <div className="pu-d" role="group" aria-label="Demostración, sin clave"><span className="etiqueta tinta2">Demostración, sin clave</span>{PAPELES.map(([p, t]) => <button type="button" key={p} className="bt chico tono" disabled={va} onClick={() => void intenta(() => entrarComo(p))}>{t}</button>)}</div>}
   </form>
 }
 /** Cielo de esta hora con la casa, y lo que haga falta delante. */
