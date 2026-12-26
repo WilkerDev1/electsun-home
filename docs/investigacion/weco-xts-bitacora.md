@@ -84,6 +84,42 @@ Lo que enseña:
 - 0x2002 = 192: no se sabe qué es.
 - 0x1307 es la mitad baja del total comprado, no el bus de continua que decía el usuario del Dura-i5.
 
+### Lectura completa, 26-dic-2026, 1:46 pm
+
+Catorce preguntas, catorce respuestas, hasta 34 registros en cada una. El sol había subido.
+
+| | Valor | ¿Cuadra? |
+|---|---|---|
+| Paneles | 2.507 + 2.731 W | la suma del equipo da 5.257 W, leída segundos antes |
+| Calle | −4.761 W, vendiendo | |
+| Respaldo (la casa) | 147 + 334 W | calle + respaldo = 5.242 W; paneles, 5.241 |
+| Producido hoy | 12,234 kWh | 0,27 más que a la 1:42: lo que tocaba con ese sol |
+| Vendido en total | 1.836,90 kWh | 0,25 más que a la 1:42 |
+| Comprado hoy · vendido hoy | 11,07 · 8,34 kWh | falta Noor |
+| Cargado hoy en la batería | 0,97 kWh | falta Noor |
+| Producido en total | 2.788 kWh | falta Noor |
+| Batería en total: cargado · usado | 150,14 · 42,12 kWh | falta Noor |
+| Modo de trabajo, 0x2100 = 3 | reserva | falta Noor |
+| Versiones | `050400`, 10140-02 · `050200`, 10141-01 | **iguales a las de Noor** |
+
+Registros que se aclaran:
+
+| Registro | Qué es | Por qué |
+|---|---|---|
+| 0x1350, 0x1351-52, 0x1353-54 | Respaldo, fase 1: tensión ÷10, corriente ÷100, potencia ÷10 | 130,3 V × 1,12 A = 146 W; marca 147 |
+| 0x1356, 0x1357-58, 0x1359-5A | Respaldo, fase 2 | 129,3 V × 2,58 A = 334 W; marca 334 |
+| 0x131A y 0x131B | Tensión de la calle en cada fase | 130,6 y 129,9 V |
+| 0x1A34 a 0x1A37 | Límites de paneles: 70 a 580 V, y 70 a 540 V para el MPPT | el segundo, igual que la etiqueta |
+| 0x1A3D | Paneles, máximo: 15.000 W | igual que la etiqueta. **La ficha dice 16: manda la etiqueta** |
+| 0x1A3E a 0x1A40 | Corriente máxima por entrada: 30, 22 y 22 A | igual que la etiqueta |
+| 0x1A44 a 0x1A48 | 120 V, 60 Hz, 8.000 W, 8.800 VA, 2 fases | igual que la etiqueta |
+| 0x2016 | Salud de la batería: 100 % | probable |
+| 0x200F-0x2010 | Usado hoy de la batería: 0 | como temperatura serían 0 °C, imposible aquí |
+
+Ceros que engañan: 0x130A (casa ahora) y 0x1336 (casa hoy) dan **0 con la casa encendida**, porque su consumo sale por el respaldo. El total de casa, 0x1310 = 1.280,81 kWh, no cuadra con la cuenta de los demás totales (unos 2.965): sin explicar.
+
+Sin saber: 0x2002 = 192, igual en las dos lecturas. 0x139B = 24970, que ÷10 se parece a lo vendido por la fase 1.
+
 ### Qué hay publicado
 
 **Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
@@ -94,9 +130,9 @@ Lo que enseña:
 | Servicio `FF10`, pregunta en `FF11`, respuesta en `FF12` | igual: visto |
 | Tramas Modbus con su CRC; funciones 03 y 04. La respuesta llega a trozos y hay que juntarla | la 03, visto; la 04 no se ha usado |
 | Espera 2,5 s después de conectar, 0,5 s entre preguntas y hasta 3 s por respuesta | se usará igual |
-| Pidió 57 registros seguidos sin problema | por probar, empezando por pocos |
+| Pidió 57 registros seguidos sin problema | visto hasta 34 |
 | 0x131A, voltaje de la calle ÷10 · 0x1338, frecuencia ÷100 | visto |
-| 0x2008, corriente de batería ÷100 · 0x2010, su temperatura ÷10 · 0x2016, su salud en % · 0x139B, potencia de la calle | por probar |
+| 0x2008, corriente de batería ÷100 · 0x2010, su temperatura ÷10 · 0x2016, su salud en % · 0x139B, potencia de la calle | 0x2010 no es la temperatura; 0x2016, probable; 0x139B, sin aclarar |
 
 WeCo tuvo una app para esto, Noor BT, que veía el sistema y cambiaba el modo de trabajo por Bluetooth. **Hoy no está en las tiendas** (lo comprobó el dueño en Android y iPhone el 26-dic-2026); queda una [ficha suelta](https://apps.apple.com/tw/app/noor-bt/id6471074791?l=en-GB) en la tienda de Apple de Taiwán. No hace falta para leer. Lo que importa es que **por esta vía también se puede escribir**: por eso el bloqueo es obligatorio. En otras marcas (Renogy) hay que «despertar» el Bluetooth antes de preguntar; si el XTS no contesta, puede ser eso.
 
@@ -110,3 +146,4 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 1:31 pm. Con su permiso, primera conexión: se listan los servicios y se desconecta. No se escribió nada.
 - 1:33 pm. El dueño autoriza leer los datos por esa vía.
 - 1:42 pm. **Primera lectura real:** diez preguntas, diez respuestas, 30 s conectado. Antes se revisó el bloqueo de escritura y se repitieron sus pruebas. Los datos en crudo, fuera de git.
+- 1:46 pm. Lectura completa: 14 de 14. Las versiones coinciden con las de Noor.

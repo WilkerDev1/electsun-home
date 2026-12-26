@@ -1,0 +1,16 @@
+# Preguntas para el jefe
+
+Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se construye con lo supuesto. Cambiarlo después es cambiar un dato, no rehacer pantallas.
+
+| # | Pregunta | Mientras tanto suponemos |
+|---|---|---|
+| 1 | ¿Cada cuánto cobran el plan de mantenimiento: al mes, por visita, al año? | Al mes. Cada contrato guarda su período |
+| 2 | ¿Cobran en pesos, en dólares o en los dos? | En los dos, con totales separados que nunca se suman |
+| 3 | ¿Hacen las facturas fiscales en otro programa? | Sí. La app no las emite: solo anota su número |
+| 4 | ¿Cuántos técnicos salen a la calle, y qué zona cubre cada uno? | De 3 a 5, y cualquiera va a cualquier provincia |
+| 5 | ¿Qué falla hoy al repartir las visitas por WhatsApp? | Que se pierden mensajes y no se sabe quién confirmó |
+| 6 | ¿Nos pasan el formulario de mantenimiento que usan? | Uno ficticio, que se cambia sin tocar la app |
+| 7 | ¿Cuál es la web de la empresa? Hace falta para pedir el clima real | El clima es de ejemplo |
+| 8 | ¿Hay una hoja con lo que la empresa espera de la app? | Seguimos el plan (`docs/PLAN.md`) |
+
+La seguridad no se supone. Los pasos para cortar la corriente no saldrán como procedimiento de la empresa hasta que los revise un técnico de Electsun; esa revisión va aparte.
