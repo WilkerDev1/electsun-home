@@ -116,6 +116,12 @@ Registros que se aclaran:
 | 0x2016 | Salud de la batería: 100 % | probable |
 | 0x200F-0x2010 | Usado hoy de la batería: 0 | como temperatura serían 0 °C, imposible aquí |
 
+**La cifra de la calle parece calculada, no medida** (probable). Paneles menos respaldo da la calle con 1 W de diferencia en las dos lecturas, como si el inversor no perdiera nada. La salida del inversor, 0x1037, marca 4.661 W, un 98 % de lo que daban los paneles unos segundos antes: eso sí es normal. Vendiendo 4,7 kW, 0x1300 + 0x1302 diría unos 100 W de más. Se comprueba con el contador de la calle.
+
+El signo de la calle tiene mejor prueba que esa suma: entre las dos lecturas el total vendido subió 0,25 kWh y el comprado no se movió.
+
+Lo que gastó la casa hoy, por balance: producido + comprado − vendido − cargado = **unos 14,0 kWh**, con las pérdidas dentro. Es un cálculo, no una lectura.
+
 Ceros que engañan: 0x130A (casa ahora) y 0x1336 (casa hoy) dan **0 con la casa encendida**, porque su consumo sale por el respaldo. El total de casa, 0x1310 = 1.280,81 kWh, no cuadra con la cuenta de los demás totales (unos 2.965): sin explicar.
 
 Sin saber: 0x2002 = 192, igual en las dos lecturas. 0x139B = 24970, que ÷10 se parece a lo vendido por la fase 1.
