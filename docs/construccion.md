@@ -45,8 +45,9 @@ El servidor manda los cambios por SSE (`vivo`). La API sirve la web desde `WEB_D
 
 1. **Primera entrega, una rebanada entera de arriba abajo:** entrar con cuenta; inicio del técnico en móvil y escritorio; la ficha de un sistema completa; todo contra la demostración con sus tres Links emulados, en vivo. Rutas de verdad (`/sistemas/:id`…) con «atrás», enlaces que se pueden compartir y las transiciones del prototipo. Para aquí y avisa.
 2. Administrador, con paneles editables guardados en la cuenta. La agenda, según `docs/agenda.md`: el dueño la quiere distinta a las que se hacen siempre.
-3. Cliente y visita del técnico, cuando llegue el parche del diseñador, con el trabajo sin señal.
-4. Sustituir a `apps/app` en la demostración: instalable, con su icono y funcionando sin señal (pide https).
+3. **El modo visita.** El dueño quiere el mantenimiento entero dentro de la app, en tableta y casi como un modo aparte: a pantalla completa, sin la navegación normal, primero para 1280 × 800 y 800 × 1280, y sin señal de principio a fin. El teléfono es su versión compacta.
+4. Cliente, cuando llegue el parche del diseñador.
+5. Sustituir a `apps/app` en la demostración: instalable, con su icono y funcionando sin señal (pide https).
 
 La respuesta única del detalle de sistema la está haciendo ahora el agente de la API. Hasta que esté, usa las rutas sueltas detrás del mismo adaptador.
 
