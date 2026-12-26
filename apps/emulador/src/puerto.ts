@@ -190,7 +190,8 @@ export class Puerto {
   private async velocidad(): Promise<number> {
     const { ruta, baudios, exigirVelocidad } = this.opciones
     if (!exigirVelocidad) return baudios
-    try { return Number((await ejecutar('stty', ['-F', ruta, 'speed'])).stdout) || baudios } catch { return baudios }
+    // Con `-a` y no con `speed`: el stty de Ubuntu 26.04 no conoce esa palabra.
+    try { return Number(/speed (\d+)/.exec((await ejecutar('stty', ['-F', ruta, '-a'], { env: { ...process.env, LC_ALL: 'C' } })).stdout)?.[1]) || baudios } catch { return baudios }
   }
 
   private anotar(sentido: 'rx' | 'tx', b: Buffer, p: { funcion: number; direccion: number; cantidad: number } | null, nota: string | null, baudios = this.opciones.baudios): void {

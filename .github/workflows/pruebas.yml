@@ -24,7 +24,8 @@ jobs:
           - { nombre: API 3 de 3, orden: cd apps/api && node test/con-postgres.ts --shard=3/3 }
           - { nombre: Emulador, sistema: socat dbus, orden: pnpm --filter @electsun/emulador test }
           # socat y dbus: el puerto serie y el Bluetooth de mentira.
-          - { nombre: 'Link, laboratorio y Modbus', sistema: socat dbus, orden: pnpm --workspace-concurrency=1 --filter @electsun/link --filter @electsun/lab --filter @electsun/modbus test }
+          - { nombre: Link, sistema: socat dbus, orden: pnpm --filter @electsun/link test }
+          - { nombre: Laboratorio y Modbus, sistema: socat dbus, orden: pnpm --workspace-concurrency=1 --filter @electsun/lab --filter @electsun/modbus test }
           - { nombre: Pantallas y paquetes, sistema: socat dbus, orden: "pnpm --workspace-concurrency=1 --filter '!@electsun/api' --filter '!@electsun/emulador' --filter '!@electsun/link' --filter '!@electsun/lab' --filter '!@electsun/modbus' -r --if-present test && cd scripts && pnpm exec vitest run" }
           - { nombre: Tipos y contratos generados, orden: pnpm -r --if-present tipos && pnpm contratos && git diff --exit-code packages/contracts/generado }
     steps:
