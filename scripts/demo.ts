@@ -10,7 +10,7 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
@@ -42,8 +42,10 @@ let apagando = false
 let alMorir: (h: Hijo) => void = () => {}
 
 function lanzar(nombre: string, ejecutable: string, args: string[], env: NodeJS.ProcessEnv): Hijo {
+  // Llevan el código de vinculación: solo los lee quien arranca la demo.
   mkdirSync(join(DATOS, 'registros'), { recursive: true })
-  const registro = createWriteStream(join(DATOS, 'registros', `${nombre}.log`))
+  chmodSync(join(DATOS, 'registros'), 0o700)
+  const registro = createWriteStream(join(DATOS, 'registros', `${nombre}.log`), { mode: 0o600 })
   // En su propio grupo: el Ctrl-C llega aquí y el apagado se hace en orden.
   const p = spawn(ejecutable, args, { cwd: RAIZ, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
   const h: Hijo = { nombre, p, ultimas: [] }
@@ -56,7 +58,30 @@ function lanzar(nombre: string, ejecutable: string, args: string[], env: NodeJS.
   })
   p.on('exit', () => { if (!apagando) alMorir(h) })
   hijos.push(h)
+  apuntar()
   return h
+}
+
+// Si a la demo la matan de golpe, lo que lanzó sigue vivo y ocupa los puertos. Queda apuntado para que la próxima lo cierre.
+const APUNTES = join(DATOS, 'procesos.json')
+/** Cuándo arrancó: Linux reutiliza los números de proceso. */
+const nacio = (pid: number) => { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]!.split(' ')[19]! } catch { return '' } }
+interface Apunte { nombre: string; pid: number; nacio: string }
+const apunte = (nombre: string, pid: number): Apunte => ({ nombre, pid, nacio: nacio(pid) })
+const sigue = (x: Apunte) => x.nacio !== '' && nacio(x.pid) === x.nacio
+const apuntar = () => writeFileSync(APUNTES, JSON.stringify({ demo: apunte('demo', process.pid), hijos: hijos.filter((h) => vivo(h.p)).map((h) => apunte(h.nombre, h.p.pid!)) }), { mode: 0o600 })
+async function cerrarRestos() {
+  let a: { demo: Apunte; hijos: Apunte[] }
+  try { a = JSON.parse(readFileSync(APUNTES, 'utf8')) } catch { return }
+  // Otra demo sana con esta misma carpeta: no se toca.
+  if (sigue(a.demo)) return fallar(`Ya hay una demo en marcha en ${DATOS}. Ciérrala antes.`)
+  const quedan = () => a.hijos.filter(sigue)
+  if (!quedan().length) return
+  di(`Cierro lo que quedó de la demo anterior: ${quedan().map((x) => x.nombre).join(', ')}.`)
+  for (const s of ['SIGTERM', 'SIGKILL'] as const) {
+    for (const x of quedan()) try { process.kill(-x.pid, s) } catch { /* ya no está */ }
+    for (const fin = Date.now() + 8000; quedan().length && Date.now() < fin;) await dormir(200)
+  }
 }
 
 const vivo = (p: ChildProcess) => p.exitCode === null && p.signalCode === null
@@ -79,6 +104,8 @@ async function apagar() {
   // Primero los Links, luego la API (guarda lo pendiente), al final el emulador.
   await Promise.all(hijos.filter((h) => h.nombre.startsWith('link')).map(parar))
   for (const n of ['api', 'emulador', 'siembra', 'web']) await Promise.all(hijos.filter((h) => h.nombre === n).map(parar))
+  // Si no llegó a lanzar nada, los apuntes son de otra demo.
+  if (hijos.length) rmSync(APUNTES, { force: true })
   if (pararBase) try { docker(['compose', 'stop', 'bd'], { capturar: true }) } catch { di('No se pudo parar la base; queda en marcha.') }
 }
 
@@ -163,6 +190,7 @@ interface Estado { claveAlta: string; claveDemo: string; sembrado?: { cuando: st
 
 // ── Arranque ────────────────────────────────────────────────────────────────
 async function arrancar() {
+  await cerrarRestos()
   for (const [quien, puerto] of Object.entries(PUERTOS)) {
     if (!(await libre(puerto))) fallar(`El puerto ${puerto} (${quien}) está ocupado. ¿Ya hay una demo, una API o un emulador en marcha? Ciérralo, o cambia el puerto en .env.`)
   }

@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, constants, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as dormir } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, tema } from '@electsun/contratos'
+import { construirPeticion } from '@electsun/modbus'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { Aedes } from 'aedes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +18,7 @@ import { Agente } from '../src/agente.ts'
 import { darDeAlta } from '../src/alta.ts'
 import { Cola } from '../src/cola.ts'
 import { cargarIdentidad, tomarTurno } from '../src/identidad.ts'
-import { Alarmas, VigiaRed } from '../src/inversor.ts'
+import { Alarmas, puertoUsb, VigiaRed } from '../src/inversor.ts'
 
 const ESQUEMAS = { estado: MsgEstado, equipo: MsgEquipo, telemetria: MsgTelemetria, evento: MsgEvento, respuesta: MsgRespuesta }
 const deye = cargarPerfiles().filter((p) => p.id === 'deye' || p.id === 'solis-s6-gr1p').map((p) => ({ ...p, comunicacion: { ...p.comunicacion, pausaMs: 2, esperaMs: 300 } }))
@@ -236,6 +238,55 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await hasta(() => eventos('inversor_sin_respuesta').length === 2)
   }, 40_000)
 
+  /** Otro equipo que pregunta por el mismo cable, como un dongle: se ven sus preguntas y las respuestas que recibe. */
+  const intruso = () => {
+    const puerto = openSync(par.esclavo, constants.O_WRONLY | constants.O_NOCTTY)
+    const trama = construirPeticion({ id: 1, funcion: 3, direccion: 500, cantidad: 4 })
+    const reloj = setInterval(() => writeSync(puerto, trama), 70)
+    return () => { clearInterval(reloj); closeSync(puerto) }
+  }
+  it('si otro equipo ya pregunta, no transmite; cuando se va, empieza', async () => {
+    const quitar = intruso()
+    const dichos: string[] = []
+    agente = crear({ escuchaS: 0.4, aviso: (t: string) => dichos.push(t) }); agente.arrancar()
+    await hasta(() => b.de('evento').some((x) => x.activo && x.texto === 'Otro equipo pregunta por el mismo cable'))
+    expect(e.recibido).toEqual([])
+    expect(dichos.join()).toContain('No pregunto para no estorbar')
+    quitar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    expect(b.de('evento').at(-1)).toMatchObject({ tipo: 'comunicacion', activo: false })
+  }, 40_000)
+  it('si aparece mientras lee, descarta lo mezclado y suelta el cable', async () => {
+    agente = crear({ escuchaS: 0.4 }); agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    const quitar = intruso()
+    await hasta(() => b.de('evento').some((x) => x.activo && x.texto === 'Otro equipo pregunta por el mismo cable'))
+    await dormir(300)
+    const n = e.recibido.length, lecturas = b.de('telemetria').length
+    await dormir(700)
+    expect(e.recibido.length).toBe(n)
+    expect(b.de('telemetria').length).toBe(lecturas)
+    quitar()
+    await hasta(() => b.de('telemetria').length > lecturas)
+  }, 40_000)
+  it('sin servidor y sin poder escribir en disco, lo dice una vez y sigue leyendo', async () => {
+    const dichos: string[] = []
+    agente = crear({ aviso: (t: string) => dichos.push(t) }); agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= 2)
+    const { puerto } = b
+    await b.cerrar()
+    const carpetas = [join(dir, 'cola'), dir]
+    for (const c of carpetas) chmodSync(c, 0o500)
+    try {
+      const n = e.peticiones.length
+      await hasta(() => dichos.some((t) => t.startsWith('No puedo guardar en el disco')))
+      await hasta(() => e.peticiones.length > n + 20)
+      expect(dichos.filter((t) => t.startsWith('No puedo guardar en el disco'))).toHaveLength(1)
+    } finally { for (const c of carpetas) chmodSync(c, 0o700) }
+    b = await abrirBroker(puerto)
+    await hasta(() => b.de('telemetria').length >= 2)
+  }, 40_000)
+
   it('lo que el servidor no confirma no se da por entregado', async () => {
     let falla = false
     const guardados = new Set<number>()
@@ -325,6 +376,12 @@ describe('piezas', () => {
     await hasta(() => b.de('evento').length === 1)
     await a.parar()
     await b.cerrar()
+  })
+  it('solo elige solo un conversor conocido; otro USB con puerto lo nombra y no lo toca', () => {
+    const a = (ruta: string, conversor: boolean) => ({ ruta, conductor: '', chip: 'X', conversor })
+    expect(puertoUsb([a('/dev/ttyUSB0', true), a('/dev/ttyACM0', false)])).toEqual({ ruta: '/dev/ttyUSB0' })
+    expect(puertoUsb([a('/dev/ttyACM0', false)])).toEqual({ ruta: null, dudoso: '/dev/ttyACM0 (X)' })
+    expect(puertoUsb([])).toEqual({ ruta: null })
   })
   it('el turno de un Link que murió no estorba', () => {
     const f = join(dir, 'turno')

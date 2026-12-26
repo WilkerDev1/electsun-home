@@ -1,4 +1,6 @@
+import type { AjustesPuerto } from './grabacion.ts'
 import { crcCorrecto, hex, textoExcepcion } from './trama.ts'
+import type { Abrir } from './transporte.ts'
 
 /** Tramas oídas en un bus donde hablan otros. Aquí sí se reconocen escrituras: las manda otro equipo, no nosotros. */
 export type TramaOida = { hex: string; texto: string } & (
@@ -100,3 +102,37 @@ export class Separador {
 }
 type SinHex<T> = T extends unknown ? Omit<T, 'hex' | 'texto'> : never
 type DistributivoSinHex = SinHex<TramaOida>
+
+/** Qué se oye en un cable. `ruido`: hay actividad seguida, pero no se entiende a ninguna velocidad. */
+export type Actividad = 'silencio' | 'otro_equipo' | 'ruido'
+
+/**
+ * Oye antes de hablar. `abrir` tiene que ir en modo escucha. Un cable callado se da por libre en la primera velocidad;
+ * con actividad se prueban las demás hasta entenderla.
+ */
+export async function oirCable(abrir: Abrir, velocidades: readonly AjustesPuerto[], ms: number, senal?: AbortSignal): Promise<Actividad> {
+  let ruido = false
+  for (const [i, ajustes] of velocidades.entries()) {
+    const t = await abrir(ajustes)
+    const sep = new Separador()
+    let bytes = 0, rafagas = 0, ultimo = 0, respuestas = 0, otro = false
+    const quitar = t.alRecibir((b) => {
+      const ahora = Date.now()
+      if (ahora - ultimo > 60) rafagas++
+      ultimo = ahora
+      bytes += b.length
+      for (const x of sep.meter(b)) {
+        // Una respuesta suelta puede ser la que nos debían de antes de abrir; una pregunta siempre es de otro.
+        if (x.tipo === 'respuesta' || x.tipo === 'excepcion') { if (++respuestas > 1) otro = true } else if (x.tipo !== 'desconocida') otro = true
+      }
+    })
+    try {
+      for (const fin = Date.now() + ms; Date.now() < fin && t.abierto && !otro && !senal?.aborted;) await new Promise((ok) => setTimeout(ok, 50))
+    } finally { quitar(); await t.cerrar() }
+    if (otro) return 'otro_equipo'
+    // Unos bytes sueltos al abrir son normales en un adaptador sin resistencias.
+    if (bytes >= 8 && rafagas > 1) ruido = true
+    if (senal?.aborted || (i === 0 && !ruido)) return 'silencio'
+  }
+  return ruido ? 'ruido' : 'silencio'
+}

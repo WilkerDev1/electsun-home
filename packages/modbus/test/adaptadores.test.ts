@@ -21,7 +21,7 @@ function enchufar(tty: string, vendedor: string, producto: string, bus: string) 
 it('con otra placa en ttyACM0, el adaptador RS485 gana aunque venga después por nombre', () => {
   enchufar('ttyACM0', '2341', '0043', '1-1')
   enchufar('ttyUSB0', '1a86', '55d3', '1-2')
-  expect(adaptadores(dir, '/dev', join(dir, 'sin-atajo')).map((a) => a.ruta)).toEqual(['/dev/ttyUSB0', '/dev/ttyACM0'])
+  expect(adaptadores(dir, '/dev', join(dir, 'sin-atajo')).map((a) => [a.ruta, a.conversor])).toEqual([['/dev/ttyUSB0', true], ['/dev/ttyACM0', false]])
 })
 it('el del atajo de udev manda sobre todos', () => {
   enchufar('ttyUSB0', '1a86', '55d3', '1-2')

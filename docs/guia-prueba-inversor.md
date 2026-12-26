@@ -28,7 +28,9 @@ Legion cargada y su cargador · adaptador USB-RS485 · los dos breakouts · cabl
 
 ## En casa
 
-Reinicia la Legion. Abre una terminal en la carpeta del proyecto y escribe `pnpm lab puertos` con el adaptador enchufado. Tiene que salir ✔. Si no, dice qué escribir.
+Abre una terminal en la carpeta del proyecto y escribe `pnpm lab puertos` con el adaptador enchufado. Tiene que salir ✔. Si no, dice qué escribir. No hace falta reiniciar.
+
+El adaptador tiene que tener bornes **A y B** (o D+ y D−). El FTDI FT232R del 26 de diciembre abre y transmite bien en la Legion; ese chip también va en adaptadores RS232 y TTL, que no sirven.
 
 ## Frente al inversor
 

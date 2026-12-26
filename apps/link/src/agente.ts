@@ -6,7 +6,7 @@ import type { MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
 import type { Direccion, Grabador, Vuelta } from '@electsun/modbus'
 import { Cola } from './cola.ts'
 import { guardarPrivado, type Identidad } from './identidad.ts'
-import { Alarmas, type Evento, Inversor, puertoUsb, seCerro, VigiaRed } from './inversor.ts'
+import { Alarmas, type Evento, Inversor, oir, puertoUsb, seCerro, VigiaRed } from './inversor.ts'
 import { Servidor } from './servidor.ts'
 
 export const VERSION = '0.1.0'
@@ -25,6 +25,10 @@ export interface OpcionesAgente {
   repetirS?: number
   /** Al arrancar, cuánto se espera al inversor antes de dar por perdida la comunicación. */
   graciaS?: number
+  /** Cuánto se oye el cable antes de la primera pregunta. 5 s con un inversor real; 0 = no se oye. */
+  escuchaS?: number
+  /** Preguntar aunque se oiga a otro. Las lecturas mezcladas se siguen descartando. */
+  compartido?: boolean
   ahora?: () => Date
   grabador?: Grabador
   aviso?: (t: string) => void
@@ -41,6 +45,7 @@ type Activo = Evento & { ts: string; registro?: string }
 type Recordada = Direccion & { perfil?: string | null }
 const claveDe = (e: Evento) => `${e.tipo}.${e.codigo}`
 const SIN_RESPUESTA = 'comunicacion.inversor_sin_respuesta'
+const OTRO_PREGUNTA = 'Otro equipo pregunta por el mismo cable'
 
 /** Lee el inversor y lo cuenta. Aguanta que falte cualquiera de los dos extremos, en cualquier orden. */
 export class Agente {
@@ -86,6 +91,10 @@ export class Agente {
     })
   }
   #di(t: string) { this.#o.aviso?.(t) }
+  /** Memoria para el próximo arranque. Si el disco falla se pierde el recuerdo, no la lectura. */
+  #recordar(archivo: string, datos: unknown) {
+    try { guardarPrivado(this.#archivo(archivo), datos) } catch (e) { this.#di(`No puedo guardar ${archivo}: ${(e as Error).message}`) }
+  }
 
   arrancar() {
     if (this.#bucle) return
@@ -107,7 +116,7 @@ export class Agente {
     const ts = new Date().toISOString()
     if (e.activo) this.#activos.set(claveDe(e), { ...e, ts, ...(registro && { registro }) })
     else this.#activos.delete(claveDe(e))
-    guardarPrivado(this.#archivo('activos.json'), [...this.#activos.values()])
+    this.#recordar('activos.json', [...this.#activos.values()])
     this.#di(`${e.activo ? 'Empieza' : 'Termina'}: ${e.texto}`)
     await this.#servidor.importante('evento', { v: 1, ts, ...e })
   }
@@ -158,15 +167,28 @@ export class Agente {
   }
 
   async #conectar(): Promise<boolean> {
-    const destino = this.#o.destino || puertoUsb()
-    if (!destino) { this.#di('No hay adaptador USB-RS485 enchufado. Espero.'); await this.#comunicacion(false, 'Adaptador RS485 desconectado'); return false }
-    this.#di(`Buscando el inversor en ${destino}…`)
+    const usb = this.#o.destino ? { ruta: this.#o.destino } : puertoUsb()
+    const destino = usb.ruta
+    if (!destino) {
+      this.#di('dudoso' in usb && usb.dudoso ? `${usb.dudoso} no parece un adaptador RS485 y no lo toco. Si lo es, dímelo con --puerto.` : 'No hay adaptador USB-RS485 enchufado. Espero.')
+      await this.#comunicacion(false, 'Adaptador RS485 desconectado')
+      return false
+    }
     const conocida = leer<Recordada>(this.#archivo('ultimo-puerto.json'))
+    const oido = await oir(destino, conocida, (this.#o.escuchaS ?? (this.#o.origen === 'real' ? 5 : 0)) * 1000, this.#fin.signal)
+    if (this.#fin.signal.aborted) return false
+    if (oido !== 'silencio' && !this.#o.compartido) {
+      const que = oido === 'otro_equipo' ? OTRO_PREGUNTA : 'Hay actividad en el cable que no entiendo'
+      this.#di(`${que}. No pregunto para no estorbar. ${oido === 'otro_equipo' ? 'Quita el otro equipo (¿el dongle?)' : 'Revisa A, B y la tierra'}, o usa --compartido.`)
+      await this.#comunicacion(false, que)
+      return false
+    }
+    this.#di(`Buscando el inversor en ${destino}…`)
     this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }) })
     if (!this.#inversor) { this.#di('No contesta ningún inversor. Sigo probando.'); await this.#callado(); return false }
     const e = this.#inversor.equipo
     this.#perfil = this.#inversor.perfil
-    guardarPrivado(this.#archivo('ultimo-puerto.json'), { ...this.#inversor.direccion, perfil: e.perfil })
+    this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil })
     this.#contesta = true
     this.#di(e.perfil ? `Reconocido: ${e.marca} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
     this.#anunciarEquipo()
@@ -180,13 +202,22 @@ export class Agente {
 
   async #leerSinParar() {
     const inversor = this.#inversor!
-    let lenta = 0, mudas = 0
+    let lenta = 0, mudas = 0, ajenas = 0, mezcladas = 0, limpias = 0
     while (!this.#fin.signal.aborted && !this.#reidentificar) {
       const t0 = Date.now()
       const tocaLenta = t0 - lenta >= (this.#o.lentaS ?? 60) * 1000
       const v = await inversor.leer('rapida', ...(tocaLenta ? ['lenta' as const] : []))
       this.#contesta = v.huboRespuesta
-      if (v.huboRespuesta) {
+      // La respuesta buena puede llegar justo detrás de la que se tomó por ella.
+      await dormir(60)
+      if (inversor.ajenas > ajenas) {
+        ajenas = inversor.ajenas
+        limpias = 0
+        if (++mezcladas === 1) this.#di(`${OTRO_PREGUNTA}: descarto esta lectura.`)
+        // Se suelta el cable; al volver se oye antes de preguntar.
+        if (mezcladas >= 3 && !this.#o.compartido) return await this.#comunicacion(false, OTRO_PREGUNTA)
+      } else if (v.huboRespuesta) {
+        if (++limpias >= 20) mezcladas = 0
         mudas = 0
         if (tocaLenta) lenta = t0
         this.#respondio = true
@@ -232,7 +263,10 @@ export class Agente {
         return await responder(e ? { ok: true } : { ok: false, error: 'No contesta ningún inversor conocido' })
       }
       if (!this.#inversor) return await responder({ ok: false, error: 'No hay inversor conectado' })
-      const v = await this.#inversor.leer('rapida', 'lenta', 'unica', 'profunda')
+      const inversor = this.#inversor, ajenas = inversor.ajenas
+      const v = await inversor.leer('rapida', 'lenta', 'unica', 'profunda')
+      await dormir(60)
+      if (inversor.ajenas > ajenas) return await responder({ ok: false, error: OTRO_PREGUNTA })
       await responder(v.huboRespuesta ? { ok: true, valores: v.valores, fallidas: v.fallidas } : { ok: false, error: 'El inversor no contesta' })
     } catch (e) { await responder({ ok: false, error: (e as Error).message }) }
   }

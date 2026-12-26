@@ -25,7 +25,10 @@ export class Cola {
   get largo() { return this.#largo }
 
   #leer(f: string): Pendiente[] {
-    return readFileSync(join(this.#dir, f), 'utf8').split('\n').flatMap((l) => { try { return l ? [JSON.parse(l) as Pendiente] : [] } catch { return [] } })
+    let texto: string
+    // Con el disco lleno, un archivo puede no haber llegado a crearse.
+    try { texto = readFileSync(join(this.#dir, f), 'utf8') } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return []; throw e }
+    return texto.split('\n').flatMap((l) => { try { return l ? [JSON.parse(l) as Pendiente] : [] } catch { return [] } })
   }
   meter(p: Pendiente) {
     if (this.#enUltimo >= this.#porArchivo || !this.#archivos.length) {

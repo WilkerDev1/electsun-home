@@ -1,5 +1,6 @@
 import { setTimeout as dormir } from 'node:timers/promises'
 import { ambigua, EscrituraBloqueada } from './bloqueo.ts'
+import { Separador, type TramaOida } from './escucha.ts'
 import { buscarRespuesta, construirPeticion, type Dialecto, type Funcion, hex, textoExcepcion } from './trama.ts'
 import type { Transporte } from './transporte.ts'
 
@@ -47,6 +48,15 @@ export class Maestro {
   /** Pregunta que quedó sin respuesta: podría llegar tarde y confundirse con la siguiente. */
   #pendiente: Consulta | null = null
 
+  /**
+   * Tramas válidas que no son nuestras ni para nosotros: otro equipo pregunta por el mismo cable. RTU no dice a qué
+   * pregunta corresponde una respuesta, así que lo leído mientras esto sube puede ser de otro registro.
+   */
+  ajenas = 0
+  readonly #oido = new Separador()
+  /** Lo último que preguntamos y aún puede contestarse, aunque sea tarde. */
+  #esperadas: { funcion: number; trama: string }[] = []
+
   readonly transporte: Transporte
 
   constructor(transporte: Transporte, o: OpcionesMaestro = {}) {
@@ -59,10 +69,20 @@ export class Maestro {
     this.#quitar = transporte.alRecibir((t) => {
       this.#recibido = Buffer.concat([this.#recibido, t]).subarray(-RECIBIDO_MAX)
       this.#ultimoByte = Date.now()
+      if (this.dialecto !== 'tcp') this.#oido.meter(t).forEach((x) => this.#atribuir(x))
       this.#avisar()
     })
   }
   soltar() { this.#quitar() }
+
+  #atribuir(x: TramaOida) {
+    if (x.tipo === 'desconocida') return
+    // Muchos adaptadores devuelven el eco de lo que se manda.
+    if (x.tipo === 'pregunta' && this.#esperadas.some((p) => p.trama === x.hex)) return
+    const i = x.tipo === 'respuesta' || x.tipo === 'excepcion' ? this.#esperadas.findIndex((p) => p.funcion === x.funcion) : -1
+    if (i < 0) this.ajenas++
+    else this.#esperadas.splice(i, 1)
+  }
 
   leer(c: Consulta): Promise<number[]> {
     const turno = this.#cola.then(() => this.#conReintentos(c))
@@ -112,6 +132,7 @@ export class Maestro {
 
     const trama = construirPeticion(p)
     this.#ultimoEnvio = Date.now()
+    this.#esperadas = [...this.#esperadas.slice(-3), { funcion: c.funcion, trama: hex(trama) }]
     try {
       await this.transporte.enviar(trama)
     } catch (e) {

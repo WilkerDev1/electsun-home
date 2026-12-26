@@ -36,7 +36,9 @@ Para que el QR sirva desde un teléfono, `URL_APP` tiene que ser la dirección d
 - Una alarma se cuenta al aparecer y al irse. Un fallo de lectura no la apaga. Las activas se repiten cada minuto, al reconectar y tras `identificar`; se guardan en `activos.json`, y al reiniciar se cierra lo que ya no esté.
 - Un inversor de inyección que de noche deja de contestar no es una avería: publica `inversorDormido`.
 - Una sola marcha por carpeta de datos: el segundo Link se detiene y lo dice.
-- Sin `--puerto` elige el alias `/dev/electsun-rs485`; si no, un conversor serie conocido.
+- Sin `--puerto` elige el alias `/dev/electsun-rs485`; si no, un conversor serie conocido. Cualquier otro USB con puerto no lo toca.
+- Con un inversor real oye el cable 5 s antes de preguntar. Si otro equipo ya pregunta (un dongle, otro Link), espera y lo dice. Si aparece después, descarta las lecturas mezcladas y a la tercera suelta el cable. `--compartido` pregunta igual, pero sigue descartando lo mezclado.
+- Si el disco falla, lo avisa y sigue leyendo; se pierde lo que no llegue al servidor.
 - Órdenes: `identificar`, `escaneo_profundo`, `ritmo`. No existe ninguna de escritura.
 - El número de serie va en `equipo` y en el escaneo profundo, no en cada lectura.
 - Si contesta un equipo sin perfil, no inventa valores: publica `perfil: null` y deja libre el puerto.

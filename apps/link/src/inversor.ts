@@ -1,13 +1,26 @@
 import type { MsgEquipo, MsgEvento, Perfil } from '@electsun/contratos'
-import { abridor, adaptadores, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, type OpcionesCable, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
+import { abridor, type Actividad, adaptadores, AJUSTES, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, oirCable, type OpcionesCable, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
 
 export type Evento = Omit<MsgEvento, 'v' | 'ts'>
 export type EquipoLeido = Omit<MsgEquipo, 'v' | 'ts' | 'origen'>
 
 const texto = (x: unknown) => (typeof x === 'string' ? x : null)
 
-/** El adaptador más probable. El número de ttyUSB cambia al reenchufar, por eso se busca cada vez. */
-export const puertoUsb = (): string | null => adaptadores()[0]?.ruta ?? null
+/**
+ * El adaptador más probable. El número de ttyUSB cambia al reenchufar, por eso se busca cada vez.
+ * El Link va solo: no prueba suerte con un USB que podría ser un módem o una placa. Ese hay que dárselo con --puerto.
+ */
+export function puertoUsb(lista = adaptadores()): { ruta: string | null; dudoso?: string } {
+  const a = lista.find((x) => x.conversor)
+  return a ? { ruta: a.ruta } : { ruta: null, ...(lista[0] && { dudoso: `${lista[0].ruta} (${lista[0].chip})` }) }
+}
+
+/** Oye el cable sin transmitir: hablar encima de otro equipo estropea lo suyo y lo nuestro. Por red no hay nada que oír. */
+export async function oir(destino: string, conocida: Direccion | null, ms: number, senal: AbortSignal): Promise<Actividad> {
+  if (!ms || esDeRed(destino)) return 'silencio'
+  const primera = conocida?.ajustes ?? AJUSTES
+  return oirCable(abridor(destino, { soloEscucha: true }), [primera, ...[9600, 19200, 115200].filter((b) => b !== primera.baudios).map((baudios) => ({ ...AJUSTES, baudios }))], ms, senal)
+}
 
 /** Un inversor abierto y reconocido. */
 export class Inversor {
@@ -15,12 +28,14 @@ export class Inversor {
   readonly perfil: Perfil | null
   readonly direccion: Direccion
   readonly #lector: LectorPerfil | null
+  readonly #maestro: Maestro
   readonly #t: Transporte
   /** Lo que solo se lee una vez al conectar. */
   readonly fijos: Vuelta | null
 
-  private constructor(h: Hallazgo, lector: LectorPerfil | null, fijos: Vuelta | null) {
+  private constructor(h: Hallazgo, maestro: Maestro, lector: LectorPerfil | null, fijos: Vuelta | null) {
     this.#t = h.transporte
+    this.#maestro = maestro
     this.#lector = lector
     this.perfil = h.perfil
     this.fijos = fijos
@@ -44,7 +59,7 @@ export class Inversor {
       const c = h.perfil?.comunicacion
       const m = new Maestro(h.transporte, { dialecto: h.dialecto, ...(c && { pausaMs: c.pausaMs, esperaMs: c.esperaMs }) })
       const lector = h.perfil ? new LectorPerfil(m, h.perfil, h.id) : null
-      return new Inversor(h, lector, lector ? await lector.leer('unica') : null)
+      return new Inversor(h, m, lector, lector ? await lector.leer('unica') : null)
     } catch (e) { await h.transporte.cerrar(); throw e }
   }
 
@@ -52,6 +67,8 @@ export class Inversor {
     if (!this.#lector) throw new Error('No conozco este equipo: no hay perfil para leerlo')
     return this.#lector.leer(...ritmos)
   }
+  /** Cuántas tramas de otro equipo se han colado. Si sube durante una vuelta, esa vuelta no es de fiar. */
+  get ajenas() { return this.#maestro.ajenas }
   get abierto() { return this.#t.abierto }
   cerrar() { return this.#t.cerrar() }
 }

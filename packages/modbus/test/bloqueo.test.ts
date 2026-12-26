@@ -111,15 +111,21 @@ describe('bloqueo de escritura: disfraces', () => {
   })
   it('hay un único punto de escritura en todo el código que toca un cable', () => {
     const raiz = new URL('../../../', import.meta.url)
-    const archivos = ['packages/modbus/src/', 'apps/lab/src/', 'apps/link/src/'].flatMap((c) =>
-      readdirSync(new URL(c, raiz)).map((f) => ({ f, s: readFileSync(new URL(c + f, raiz), 'utf8') })))
+    const de = (c: string) => (readdirSync(new URL(c, raiz), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => ({ f, s: readFileSync(new URL(c + f, raiz), 'utf8') }))
+    const archivos = ['packages/modbus/src/', 'apps/lab/src/', 'apps/link/src/'].flatMap(de)
     // Nadie más puede abrir un cable, sea cual sea la forma de escribir en él.
-    const abren = /from '(?:node:)?(?:net|tty|dgram|tls|worker_threads|serialport|@serialport\/[^']+)'/
+    const abren = /(?:from|import|import\(|require\()\s*['"`](?:node:)?(?:net|tty|dgram|tls|worker_threads|serialport|@serialport\/[^'"`]+)['"`]/
+    for (const x of ["import x from 'serialport'", "await import('serialport')", 'require("node:net")']) expect(x).toMatch(abren)
     expect(archivos.filter((a) => abren.test(a.s)).map((a) => a.f)).toEqual(['transporte.ts'])
     // El laboratorio solo consulta el estado de un servicio: nada de lanzar programas que hablen por el puerto.
     const lanzan = archivos.flatMap((a) => (/child_process/.test(a.s) ? [...a.s.matchAll(/\b(?:exec\w*|spawn\w*|fork)\(([^)]*)/g)].map((m) => `${a.f}: ${m[1]}`) : []))
     expect(lanzan).toEqual(["puertos.ts: 'systemctl', ['is-active', 'ModemManager'], { stdio: ['ignore', 'pipe', 'ignore'] }"])
     const { s } = archivos.find((a) => a.f === 'transporte.ts')!
     expect(s.match(/\.(write|end|pipe|cork|_write|writev)\(/g)).toEqual(['.write('])
+    // El emulador crea puertos virtuales con socat y los lee con este mismo paquete: nunca abre uno por su cuenta.
+    const emulador = de('apps/emulador/src/')
+    expect(emulador.filter((a) => abren.test(a.s)).map((a) => a.f)).toEqual([])
+    // Un puerto también es un archivo: nadie escribe en /dev.
+    for (const a of [...archivos, ...emulador]) expect(a.s, a.f).not.toMatch(/(?:write\w*|append\w*|open\w*|createWriteStream)\([^)]*['"`]\/dev\//)
   })
 })

@@ -21,6 +21,7 @@ export class Servidor {
   readonly #pendientes = new Set<(ok: boolean) => void>()
   readonly #enviando = new Set<Promise<void>>()
   #vaciando = false
+  #discoMal = false
   #vistas = new Set<string>()
 
   constructor(o: OpcionesServidor) {
@@ -80,15 +81,22 @@ export class Servidor {
   /** No se espera el acuse: el inversor no para por el servidor. */
   telemetria(m: object) {
     const carga = JSON.stringify(m)
-    const envio = this.#publicar('telemetria', carga).then((ok) => { if (ok) void this.#vaciar(); else this.#o.cola.meter({ canal: 'telemetria', carga }) })
+    const envio = this.#publicar('telemetria', carga).then((ok) => { if (ok) void this.#vaciar(); else this.#guardar({ canal: 'telemetria', carga }) })
     this.#enviando.add(envio)
     void envio.then(() => this.#enviando.delete(envio))
   }
   async importante(canal: 'evento' | 'respuesta', m: object) {
     const carga = JSON.stringify(m)
     // Si aún hay atrasados, se pone a la cola para no adelantarlos.
-    if (this.#o.cola.largo || !(await this.#publicar(canal, carga))) this.#o.cola.meter({ canal, carga })
+    if (this.#o.cola.largo || !(await this.#publicar(canal, carga))) this.#guardar({ canal, carga })
     void this.#vaciar()
+  }
+  /** Un disco lleno o roto no puede tumbar al Link: se dice una vez, se pierde ese mensaje y se sigue leyendo. */
+  #guardar(p: Pendiente) {
+    try { this.#o.cola.meter(p); this.#discoMal = false } catch (e) {
+      if (!this.#discoMal) this.#o.aviso(`No puedo guardar en el disco: ${(e as Error).message}. Lo que no llegue al servidor se pierde.`)
+      this.#discoMal = true
+    }
   }
   async #vaciar() {
     if (this.#vaciando || !this.conectado || !this.#o.cola.largo) return
@@ -96,7 +104,7 @@ export class Servidor {
     try {
       const n = this.#o.cola.largo
       if (await this.#o.cola.vaciar((p: Pendiente) => this.#publicar(p.canal, p.carga))) { this.#o.aviso(`Reenviados ${n} mensajes guardados.`); this.anunciarEstado() }
-    } finally { this.#vaciando = false }
+    } catch (e) { this.#o.aviso(`No puedo leer lo guardado: ${(e as Error).message}`) } finally { this.#vaciando = false }
   }
 
   async cerrar() {

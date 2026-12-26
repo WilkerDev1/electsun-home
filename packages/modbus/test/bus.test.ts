@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { duplexPair } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as dormir } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  abridorGrabacion, abrirModbusTcp, abrirSerie, AJUSTES, buscarRespuesta, conCrc, construirPeticion, crc16, Grabador, leerGrabacion, Maestro, Separador, volcar, type Volcado,
+  type Abrir, abridorGrabacion, abrirModbusTcp, abrirSerie, AJUSTES, buscarRespuesta, cablear, conCrc, construirPeticion, crc16, Grabador, leerGrabacion, Maestro, oirCable, Separador, volcar, type Volcado,
 } from '../src/index.ts'
 import { Esclavo, esclavoEnPty, type OpcionesEsclavo, type ParPty, parPty } from './esclavo.ts'
 
@@ -191,5 +193,56 @@ describe('volcado', () => {
     await expect(volcar(m, v, [{ funcion: 4, desde: 0, hasta: 124 }], { maxRegistros: 25, senal: corte.signal, alAvanzar: (_, h) => { if (h >= 50) corte.abort() } })).rejects.toThrow()
     expect(Object.keys(v.registros[4]!)).toHaveLength(50)
     expect(v.completo).toBe(false)
+  })
+})
+
+describe('otro equipo en el mismo cable', () => {
+  const pregunta = (direccion: number) => construirPeticion({ id: 1, funcion: 4, direccion, cantidad: 10 })
+  const respuesta = (base: number) => conCrc(Buffer.from([1, 4, 20, ...Array.from({ length: 10 }, (_, i) => [(base + i) >> 8, (base + i) & 255]).flat()]))
+  /** Un inversor que contesta y, por el mismo cable, lo que se quiera colar. */
+  const bus = (o: { alPreguntar?: (escribir: (b: Buffer) => void) => Promise<void> } = {}) => {
+    const [a, b] = duplexPair()
+    b.on('data', async () => { await o.alPreguntar?.((x) => void b.write(x)); b.write(respuesta(1000)) })
+    return { m: new Maestro(cablear('memoria', a), { esperaMs: 200, pausaMs: 0 }), colar: (x: Buffer) => void b.write(x) }
+  }
+
+  it('lo suyo no cuenta como ajeno: eco, silencios, respuestas partidas ni ruido', async () => {
+    for (const o of [{}, { eco: true }, { trozos: 5 }, { ruido: true }, { callaCada: 2 }, { huecos: 'excepcion' as const, registros: { 4: {} } }]) {
+      const { m } = await maestro(o)
+      for (let i = 0; i < 4; i++) await m.leer(c).catch(() => {})
+      expect(m.ajenas, JSON.stringify(o)).toBe(0)
+    }
+  })
+  it('si otro pregunta y su respuesta se toma por la nuestra, se nota', async () => {
+    // El valor de otro registro, con la misma forma: RTU no permite distinguirlo.
+    const { m } = bus({ alPreguntar: async (escribir) => { escribir(respuesta(7000)); await dormir(5) } })
+    expect((await m.leer(c))[0]).toBe(7000)
+    await dormir(30)
+    expect(m.ajenas).toBe(1)
+  })
+  it('una pregunta de otro se cuenta aunque nosotros estemos callados', async () => {
+    const { m, colar } = bus()
+    colar(pregunta(50)); colar(respuesta(50))
+    await dormir(10)
+    expect(m.ajenas).toBe(2)
+  })
+
+  const oyente = (alAbrir: (b: { write(x: Buffer): unknown }, baudios: number) => void): Abrir => async (ajustes) => {
+    const [a, b] = duplexPair()
+    alAbrir(b, ajustes.baudios)
+    return cablear('memoria', a, ajustes, ['rtu', 'lux'], { soloEscucha: true })
+  }
+  const VELOCIDADES = [9600, 19200].map((baudios) => ({ ...AJUSTES, baudios }))
+  it('oír antes de hablar: callado, otro equipo a otra velocidad o algo que no se entiende', async () => {
+    const abiertas: number[] = []
+    expect(await oirCable(oyente((_, v) => abiertas.push(v)), VELOCIDADES, 80)).toBe('silencio')
+    expect(abiertas).toEqual([9600])
+    // Unos bytes al abrir no son nadie hablando, ni una respuesta suelta que nos debían.
+    expect(await oirCable(oyente((b) => b.write(Buffer.from([0, 255]))), VELOCIDADES, 80)).toBe('silencio')
+    expect(await oirCable(oyente((b) => b.write(respuesta(0))), VELOCIDADES, 80)).toBe('silencio')
+    const basura = Buffer.from([9, 200, 14, 77, 3, 250])
+    const hablar = (b: { write(x: Buffer): unknown }, x: Buffer) => { for (const t of [0, 90, 180]) setTimeout(() => b.write(x), t) }
+    expect(await oirCable(oyente((b, v) => hablar(b, v === 19200 ? pregunta(0) : basura)), VELOCIDADES, 250)).toBe('otro_equipo')
+    expect(await oirCable(oyente((b) => hablar(b, basura)), VELOCIDADES, 250)).toBe('ruido')
   })
 })

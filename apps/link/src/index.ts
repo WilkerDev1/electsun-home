@@ -19,10 +19,11 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
   pnpm run link --origen emulado --puerto <ruta>       Emulador
   --puerto acepta /dev/… y modbus-tcp://ip
   --ritmo 5      Segundos entre lecturas (2 a 300)
-  --grabar DIR   Guarda además cada trama`
+  --grabar DIR   Guarda además cada trama
+  --compartido   Pregunta aunque oiga a otro equipo en el cable`
 
 const { values: f } = parseArgs({
-  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' } },
+  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, compartido: { type: 'boolean' }, ayuda: { type: 'boolean', short: 'h' } },
 })
 const morir = (t: string): never => { console.error(t); process.exit(1) }
 if (f.ayuda) { console.log(AYUDA); process.exit(0) }
@@ -51,7 +52,7 @@ const grabador = f.grabar ? new Grabador(join(resolve(process.env.INIT_CWD ?? pr
 const agente = new Agente({
   identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ritmoS, aviso,
   mqtt: env('MQTT_URL', `mqtt://${env('MQTT_HOST', '127.0.0.1')}:${env('MQTT_PUERTO', '1883')}`),
-  ...(f.puerto && { destino: f.puerto }), ...(grabador && { grabador }),
+  ...(f.puerto && { destino: f.puerto }), ...(grabador && { grabador }), ...(f.compartido && { compartido: true }),
 })
 
 /** El alta va en paralelo: leer el inversor no espera al servidor. */
