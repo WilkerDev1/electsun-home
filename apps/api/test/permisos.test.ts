@@ -56,7 +56,7 @@ afterAll(() => e.cerrar())
 const marcado = () => e.ctx.bd.insert(t.hechosVisita).values({ id: otros[':hecho']!, visitaId: idDemo('a:preventiva'), tecnicoId: otros[':tecnico']!, que: 'salgo', cuando: e.ctx.ahora(), recibido: e.ctx.ahora() }).onConflictDoNothing()
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
   const tipo = TRAMOS[ruta.split('/')[1] as keyof typeof TRAMOS]
-  return ruta.replace(':id', ids[quien][tipo]).replace(/:(visita|tecnico|hecho)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
+  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
 const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')

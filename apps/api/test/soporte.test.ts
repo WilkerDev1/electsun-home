@@ -10,15 +10,15 @@ const soporte = async (env: Record<string, string>) => {
 describe('soporte', () => {
   it('da los dos números, solo cifras, sin pedir sesión', async () => {
     expect(await soporte({ WHATSAPP_SOPORTE: '+1 (809) 000-0001', TELEFONO_SOPORTE: '1 809 000 0002' }))
-      .toEqual({ whatsapp: '18090000001', telefono: '18090000002' })
+      .toEqual({ whatsapp: '18090000001', telefono: '18090000002', demo: true })
   })
   it('sin teléfono propio, se llama al de WhatsApp', async () => {
-    expect(await soporte({ WHATSAPP_SOPORTE: '18090000001', TELEFONO_SOPORTE: '' })).toEqual({ whatsapp: '18090000001', telefono: '18090000001' })
+    expect(await soporte({ WHATSAPP_SOPORTE: '18090000001', TELEFONO_SOPORTE: '' })).toEqual({ whatsapp: '18090000001', telefono: '18090000001', demo: true })
   })
   it('sin configurar no inventa ninguno', async () => {
-    expect(await soporte({ WHATSAPP_SOPORTE: '' })).toEqual({ whatsapp: null, telefono: null })
+    expect(await soporte({ WHATSAPP_SOPORTE: '' })).toEqual({ whatsapp: null, telefono: null, demo: true })
   })
   it('solo con teléfono, no hay WhatsApp', async () => {
-    expect(await soporte({ WHATSAPP_SOPORTE: '', TELEFONO_SOPORTE: '18090000002' })).toEqual({ whatsapp: null, telefono: '18090000002' })
+    expect(await soporte({ WHATSAPP_SOPORTE: '', TELEFONO_SOPORTE: '18090000002' })).toEqual({ whatsapp: null, telefono: '18090000002', demo: true })
   })
 })

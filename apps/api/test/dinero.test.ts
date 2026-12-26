@@ -43,7 +43,7 @@ describe('el técnico no recibe importes', () => {
     const vistas: [NombreApi, unknown][] = []
     async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
-      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id) + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
       return cuerpo
     }
@@ -58,6 +58,8 @@ describe('el técnico no recibe importes', () => {
       latitud: 18.47, longitud: -69.92, equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }],
     }
     await pide('yo')
+    await pide('guardarPreferencia', '', { cuerpo: { orden: ['mapa'] } })
+    await pide('preferencias')
     await pide('sistemas')
     await pide('catalogo')
     await pide('revisarSistema', '', { cuerpo: nuevo })
@@ -76,6 +78,7 @@ describe('el técnico no recibe importes', () => {
     await pide('detalleSeries', casa, { consulta: '?claves=pv.potencia&desde=2026-12-26' })
     await pide('equipo', sistema.equipos[0]!.id)
     const flota = await pide<Api.Flota>('flota')
+    await pide('rendimientoFlota')
     await pide('avisosLeidos', '', { cuerpo: { ids: [flota.alertas[0]!.alerta.id] } })
     for (const n of ['listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos'] as const) await pide(n)
     await pide('fichaCliente', idDemo('cliente:casa-hibrida'))
@@ -117,6 +120,7 @@ describe('el técnico no recibe importes', () => {
     const { solicitud } = await pide<{ solicitud: Api.Solicitud }>('solicitar', casa, { cuerpo: { tipo: 'otro', detalle: 'Revisar' } })
     await pide('solicitudes', casa)
     await pide('atenderSolicitud', solicitud.id, { cuerpo: {} })
+    await pide('deshacerAtender', solicitud.id)
 
     const l = await linkDePrueba(e, 'EL-DINE-0001')
     await l.publicar('estado', { enLinea: true })

@@ -16,6 +16,7 @@ import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { conHora } from './agenda.ts'
+import { anotarVistas } from './deshacer.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
@@ -320,6 +321,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, oficina ? ['borrador', 'enviada', 'aceptada'] : ['enviada', 'aceptada']))),
     ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
   ])
+  await anotarVistas(ctx, u, cotizadas)
   // Lo anulado tampoco se va a cobrar: no está ni entre lo pendiente ni entre lo que espera cobro.
   const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente' || f.anulada).map((f) => f.cotizacionId))
   const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente' && !f.anulada)

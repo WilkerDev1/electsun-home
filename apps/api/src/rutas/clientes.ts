@@ -1,9 +1,10 @@
 /** Los clientes de la oficina, tengan o no sistema. */
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, gte, inArray, ne, notInArray } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
-import { clientes, contactos, cotizaciones, sistemas, usuarios } from '../bd/esquema.ts'
+import { clientes, contactos, cotizaciones, hallazgos, sistemas, usuarios } from '../bd/esquema.ts'
 import { fichaCliente } from '../consultas/clientes.ts'
 import { cuentaDeCliente, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
+import { apuntar, deshacer } from '../consultas/deshacer.ts'
 import { numerar } from '../consultas/numerar.ts'
 import type { Cliente } from '../consultas/sistemas.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -49,7 +50,7 @@ async function ponerContactos(tx: Ctx, c: Cliente, lista: NonNullable<Api.Entrad
   }
 }
 
-export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'editarCliente' | 'invitarCliente' | 'cotizarCliente' | 'anotarRespuesta' | 'asignarCotizacion'> = {
+export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'editarCliente' | 'invitarCliente' | 'cotizarCliente' | 'anotarRespuesta' | 'asignarCotizacion' | 'enviarCotizacion' | 'deshacerEnvio'> = {
   async crearCliente({ ctx, u, entrada }) {
     const c = await ctx.bd.transaction(async (tx) => {
       const enTx = { ...ctx, bd: tx }
@@ -79,17 +80,57 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
   async invitarCliente({ ctx, u, c }) {
     return invitar(ctx, u, c.id)
   },
-  async cotizarCliente({ ctx, c, entrada }) {
+  async cotizarCliente({ ctx, u, c, entrada }) {
     const { sistemaId, motivo, vence, moneda, lineas, duracionMin } = entrada
     const [s] = sistemaId ? await ctx.bd.select().from(sistemas).where(and(eq(sistemas.id, sistemaId), eq(sistemas.clienteId, c.id))) : []
     if (sistemaId && !s) throw new ErrorHttp(400, 'sistema_ajeno', 'Ese sistema no es de este cliente.')
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
     if (vence && vence < hoy) throw new ErrorHttp(400, 'fecha_pasada', 'Esa fecha ya pasó.')
-    const nueva = await ctx.bd.transaction(async (tx) => (await tx.insert(cotizaciones).values({
-      numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s?.id ?? null, clienteId: s ? null : c.id,
-      moneda, lineas, ...importesDe(lineas, false), motivo, estado: 'enviada', enviada: ctx.ahora(), vence: vence ?? sumarDias(hoy, 30), duracionMin: duracionMin ?? null,
-    }).returning())[0]!)
+    const nueva = await ctx.bd.transaction(async (tx) => {
+      const [x] = await tx.insert(cotizaciones).values({
+        numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s?.id ?? null, clienteId: s ? null : c.id,
+        moneda, lineas, ...importesDe(lineas, false), motivo, estado: 'enviada', enviada: ctx.ahora(), vence: vence ?? sumarDias(hoy, 30), duracionMin: duracionMin ?? null,
+      }).returning()
+      await apuntar({ ...ctx, bd: tx }, u, 'enviada', x!.id)
+      return x!
+    })
     return { ...cotizacionApi(nueva, hoy), clienteId: c.id }
+  },
+  async enviarCotizacion({ ctx, u, c, s, id, entrada }) {
+    const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
+    if (entrada.vence < hoy) throw new ErrorHttp(400, 'fecha_pasada', 'Esa fecha ya pasó.')
+    const x = await ctx.bd.transaction(async (tx) => {
+      const [x] = await tx.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
+      const estado = cotizacionApi(x!, hoy).estado
+      if (estado !== 'borrador' && estado !== 'vencida') throw new ErrorHttp(409, 'no_se_envia', 'Solo se envía un borrador o una vencida.')
+      let hallazgo: Api.Hallazgo['estado'] | null = null
+      if (x!.hallazgoId) {
+        const [h] = await tx.select().from(hallazgos).where(eq(hallazgos.id, x!.hallazgoId)).for('update')
+        const otras = await tx.select({ id: cotizaciones.id }).from(cotizaciones)
+          .where(and(eq(cotizaciones.hallazgoId, h!.id), ne(cotizaciones.id, id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, hoy)))
+        if (otras.length || (h!.estado !== 'abierto' && h!.estado !== 'en_cotizacion')) throw new ErrorHttp(409, 'ya_cotizado', 'El hallazgo ya está cotizado o resuelto.')
+        hallazgo = h!.estado
+        await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(eq(hallazgos.id, h!.id))
+      }
+      await apuntar({ ...ctx, bd: tx }, u, 'enviada', id, { estado: x!.estado, vence: x!.vence, enviada: x!.enviada?.toISOString() ?? null, vista: x!.vista?.toISOString() ?? null, hallazgo })
+      return (await tx.update(cotizaciones).set({ estado: 'enviada', enviada: ctx.ahora(), vence: entrada.vence, vista: null }).where(eq(cotizaciones.id, id)).returning())[0]!
+    })
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id }
+  },
+  async deshacerEnvio({ ctx, u, c, s, id }) {
+    const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
+    const x = await ctx.bd.transaction(async (tx) => {
+      const [x] = await tx.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
+      if (x!.estado !== 'enviada') throw new ErrorHttp(409, x!.estado === 'borrador' ? 'sin_enviar' : 'respondida', x!.estado === 'borrador' ? 'Esta cotización no se ha enviado.' : 'El cliente ya contestó.')
+      if (x!.vista) throw new ErrorHttp(409, 'ya_vista', 'El cliente ya la vio.')
+      // Una recién hecha se envió al crearla: vuelve a ser un borrador.
+      const antes = await deshacer({ ...ctx, bd: tx }, u, 'enviada', id) as { estado?: 'borrador' | 'enviada'; vence?: string; enviada?: string | null; vista?: string | null; hallazgo?: Api.Hallazgo['estado'] | null }
+      if (x!.hallazgoId) await tx.update(hallazgos).set({ estado: antes.hallazgo ?? 'abierto' }).where(and(eq(hallazgos.id, x!.hallazgoId), eq(hallazgos.estado, 'en_cotizacion')))
+      return (await tx.update(cotizaciones).set({
+        estado: antes.estado ?? 'borrador', vence: antes.vence, enviada: antes.enviada ? new Date(antes.enviada) : null, vista: antes.vista ? new Date(antes.vista) : null,
+      }).where(eq(cotizaciones.id, id)).returning())[0]!
+    })
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id }
   },
   async anotarRespuesta({ ctx, c, s, id, entrada }) {
     if (s) throw new ErrorHttp(409, 'con_sistema', 'Esta es de un sistema: la responde su dueño.')

@@ -9,6 +9,7 @@ import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
+import { anotarVistas, apuntar, deshacer } from '../consultas/deshacer.ts'
 import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
@@ -117,15 +118,16 @@ async function visitaDe(ctx: Ctx, c: typeof cotizaciones.$inferSelect): Promise<
 }
 
 export const serviciosRutas: Manejadores<
-  'cotizaciones' | 'facturas' | 'pagarFactura' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
-  'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'soporte'
+  'cotizaciones' | 'facturas' | 'pagarFactura' | 'deshacerPago' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
+  'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'deshacerAtender' | 'soporte'
 > = {
   async soporte({ ctx }) {
-    return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null }
+    return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null, demo: ctx.config.modoDemo }
   },
   async cotizaciones({ ctx, u, s }) {
     const filas = await ctx.bd.select().from(cotizaciones)
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))
+    await anotarVistas(ctx, u, filas)
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
     return Promise.all(filas.map(async (c) => cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c))))
   },
@@ -133,13 +135,24 @@ export const serviciosRutas: Manejadores<
     const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
     return filas.map(facturaApi)
   },
-  async pagarFactura({ ctx, s, id, entrada }) {
+  async pagarFactura({ ctx, u, s, id, entrada }) {
     if (entrada.fecha > diaLocal(ctx.ahora(), s.zonaHoraria)) throw new ErrorHttp(400, 'fecha_futura', 'No se cobra en una fecha que no ha llegado.')
     // Solo pasa a pagada la que está pendiente.
-    const [f] = await ctx.bd.update(facturas).set({ estado: 'pagada', pagada: entrada.fecha, formaPago: entrada.forma })
-      .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
-    if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Esta factura no tiene nada que cobrar.')
-    return facturaApi(f)
+    return ctx.bd.transaction(async (tx) => {
+      const [f] = await tx.update(facturas).set({ estado: 'pagada', pagada: entrada.fecha, formaPago: entrada.forma })
+        .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
+      if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Esta factura no tiene nada que cobrar.')
+      await apuntar({ ...ctx, bd: tx }, u, 'cobro', id)
+      return facturaApi(f)
+    })
+  },
+  async deshacerPago({ ctx, u, id }) {
+    return ctx.bd.transaction(async (tx) => {
+      const [f] = await tx.select().from(facturas).where(eq(facturas.id, id)).for('update')
+      if (f!.estado !== 'pagada') throw new ErrorHttp(409, 'sin_cobrar', 'Esta factura no está cobrada.')
+      await deshacer({ ...ctx, bd: tx }, u, 'cobro', id)
+      return facturaApi((await tx.update(facturas).set({ estado: 'pendiente', pagada: null, formaPago: null }).where(eq(facturas.id, id)).returning())[0]!)
+    })
   },
   async anularFactura({ ctx, u, id, entrada }) {
     // Solo lo pendiente: un cobro hecho no se borra con un motivo.
@@ -181,7 +194,7 @@ export const serviciosRutas: Manejadores<
   async coberturaHallazgo({ ctx, s, id }) {
     return cobertura(ctx, s, (await hallazgoDe(ctx, id)).hallazgos)
   },
-  async cotizarHallazgo({ ctx, s, id, entrada }) {
+  async cotizarHallazgo({ ctx, u, s, id, entrada }) {
     const { hallazgos: h, visitas: v } = await hallazgoDe(ctx, id)
     if (v.estado !== 'cerrada') throw new ErrorHttp(409, 'visita_abierta', 'Cierra la visita antes de cotizar.')
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
@@ -199,6 +212,7 @@ export const serviciosRutas: Manejadores<
         moneda: entrada.moneda, lineas: entrada.lineas, ...importesDe(entrada.lineas, Boolean(cubierto)),
         motivo: h.titulo, estado: 'enviada', enviada: ctx.ahora(), vence: sumarDias(hoy, 30), cubierto, duracionMin: entrada.duracionMin ?? null,
       }).returning()
+      await apuntar({ ...ctx, bd: tx }, u, 'enviada', c!.id)
       return c!
     })
     return cotizacionApi({ ...c, sistemaId: s.id }, hoy)
@@ -262,8 +276,22 @@ export const serviciosRutas: Manejadores<
     // Descartada, ya no espera a esa visita: solo queda contestar y cerrarla.
     const [fuera] = await ctx.bd.select({ id: descartes.id }).from(descartes).where(eq(descartes.id, `solicitud:${id}`))
     if (!fuera && v && (VISITA_ABIERTA as readonly string[]).includes(v.estado)) throw new ErrorHttp(409, 'con_visita', 'Tiene una visita abierta: se resuelve con ella.')
-    const [nueva] = await ctx.bd.update(solicitudes).set({ estado: 'cerrada', nota: entrada.nota || null, cerrada: { ts: ctx.ahora().toISOString(), por: u.nombre } })
-      .where(eq(solicitudes.id, id)).returning()
-    return solicitudApi(nueva!, u.rol)
+    return ctx.bd.transaction(async (tx) => {
+      const [nueva] = await tx.update(solicitudes).set({ estado: 'cerrada', nota: entrada.nota || null, cerrada: { ts: ctx.ahora().toISOString(), por: u.nombre } })
+        .where(and(eq(solicitudes.id, id), ne(solicitudes.estado, 'cerrada'))).returning()
+      // Otro la atendió a la vez: vale la suya.
+      if (!nueva) return solicitudApi((await tx.select().from(solicitudes).where(eq(solicitudes.id, id)))[0]!, u.rol)
+      await apuntar({ ...ctx, bd: tx }, u, 'atendida', id, { estado: x!.estado, nota: x!.nota, visitaId: x!.visitaId })
+      return solicitudApi(nueva, u.rol)
+    })
+  },
+  async deshacerAtender({ ctx, u, id }) {
+    return ctx.bd.transaction(async (tx) => {
+      const [x] = await tx.select().from(solicitudes).where(eq(solicitudes.id, id)).for('update')
+      if (x!.estado !== 'cerrada') throw new ErrorHttp(409, 'abierta', 'Esta solicitud sigue abierta.')
+      const antes = await deshacer({ ...ctx, bd: tx }, u, 'atendida', id) as Pick<typeof solicitudes.$inferSelect, 'estado' | 'nota' | 'visitaId'>
+      if (antes.visitaId !== x!.visitaId) throw new ErrorHttp(409, 'con_visita', 'Se resolvió con una visita.')
+      return solicitudApi((await tx.update(solicitudes).set({ estado: antes.estado, nota: antes.nota, cerrada: null }).where(eq(solicitudes.id, id)).returning())[0]!, u.rol)
+    })
   },
 }

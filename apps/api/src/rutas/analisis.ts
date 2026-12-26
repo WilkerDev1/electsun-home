@@ -4,12 +4,13 @@ import { sistemas } from '../bd/esquema.ts'
 import { ahorro, bateria, calle, dineroActual, rendimiento } from '../consultas/analisis.ts'
 import { fichaEquipo } from '../consultas/ficha.ts'
 import { flota } from '../consultas/flota.ts'
+import { rendimientoFlota } from '../consultas/rendimiento-flota.ts'
 import { clima, pronostico } from '../consultas/pronostico.ts'
 import { calor, detalle, series } from '../consultas/series.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const analisisRutas: Manejadores<
-  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'editarDinero'
+  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'rendimientoFlota' | 'editarDinero'
 > = {
   async clima({ ctx, s }) {
     return clima(ctx, s)
@@ -43,6 +44,9 @@ export const analisisRutas: Manejadores<
   },
   async flota({ ctx, u }) {
     return flota(ctx, u)
+  },
+  async rendimientoFlota({ ctx, u, consulta }) {
+    return rendimientoFlota(ctx, u, consulta.dias)
   },
   async editarDinero({ ctx, s, entrada }) {
     const [nuevo] = await ctx.bd.update(sistemas).set(entrada).where(eq(sistemas.id, s.id)).returning()

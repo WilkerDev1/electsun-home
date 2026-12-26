@@ -39,6 +39,8 @@ export const RUTAS = {
   usarAcceso: { metodo: 'POST', ruta: '/acceso', resumen: 'Poner la clave con el código del enlace y entrar', roles: 'publica', entrada: a.EntradaAcceso, salida: a.Sesion },
   salir: { metodo: 'DELETE', ruta: '/sesion', resumen: 'Cerrar la sesión', roles: todos, salida: nada },
   yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
+  preferencias: { metodo: 'GET', ruta: '/yo/preferencias', resumen: 'Todo lo que guardaron mis pantallas, por clave', roles: todos, salida: z.record(z.string(), a.Preferencia) },
+  guardarPreferencia: { metodo: 'PUT', ruta: '/yo/preferencias/:clave', resumen: 'Guardar lo de una pantalla: un objeto de hasta 8 KB, que sustituye al anterior', roles: todos, entrada: a.Preferencia, salida: a.Preferencia },
   avisosLeidos: { metodo: 'POST', ruta: '/yo/avisos/leidos', resumen: 'Dar por vistos los avisos de la campana', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
 
   sistemas: { metodo: 'GET', ruta: '/sistemas', resumen: 'Sistemas que puedo ver', roles: todos, salida: z.array(a.SistemaResumen) },
@@ -88,6 +90,7 @@ export const RUTAS = {
 
   cotizaciones: { metodo: 'GET', ruta: '/sistemas/:id/cotizaciones', resumen: 'Cotizaciones de reparación', roles: precios, params: ID, salida: z.array(a.Cotizacion) },
   facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
+  deshacerPago: { metodo: 'DELETE', ruta: '/facturas/:id/pago', resumen: 'Deshacer un cobro marcado por error, hasta 24 h después', roles: admin, params: ID, salida: a.Factura },
   anularFactura: { metodo: 'POST', ruta: '/facturas/:id/anular', resumen: 'Quitar un cobro pendiente, diciendo por qué', roles: admin, params: ID, entrada: a.EntradaCancelar, salida: a.Factura },
   anotarComprobante: { metodo: 'PUT', ruta: '/facturas/:id/comprobante', resumen: 'Anotar el número de comprobante fiscal. La app no lo emite', roles: admin, params: ID, entrada: a.EntradaComprobante, salida: a.Factura },
   pagarFactura: { metodo: 'POST', ruta: '/facturas/:id/pago', resumen: 'Marcar una factura como pagada', roles: admin, params: ID, entrada: a.EntradaPago, salida: a.Factura },
@@ -102,12 +105,15 @@ export const RUTAS = {
   invitarCliente: { metodo: 'POST', ruta: '/clientes/:id/acceso', resumen: 'Enlace de un solo uso (72 h) para que ponga su clave, tenga o no sistema. Anula el anterior', roles: admin, params: ID, salida: a.Acceso },
   cotizarCliente: { metodo: 'POST', ruta: '/clientes/:id/cotizaciones', resumen: 'Cotizar sin hallazgo, también a quien todavía no tiene sistema', roles: admin, params: ID, entrada: c.EntradaCotizacionCliente, salida: c.CotizacionCliente },
   anotarRespuesta: { metodo: 'POST', ruta: '/cotizaciones/:id/dicho', resumen: 'Aceptar o rechazar la de quien aún no tiene sistema: él mismo, o la oficina si lo dijo por teléfono', roles: precios, params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: c.CotizacionCliente },
+  enviarCotizacion: { metodo: 'POST', ruta: '/cotizaciones/:id/enviar', resumen: 'Enviar un borrador, o reenviar una vencida con otro plazo', roles: admin, params: ID, entrada: z.strictObject({ vence: z.iso.date() }), salida: c.CotizacionCliente },
+  deshacerEnvio: { metodo: 'DELETE', ruta: '/cotizaciones/:id/enviar', resumen: 'Retirar una recién enviada, hasta 24 h después y si el cliente no la ha visto. Vuelve a como estaba', roles: admin, params: ID, salida: c.CotizacionCliente },
   asignarCotizacion: { metodo: 'PUT', ruta: '/cotizaciones/:id/sistema', resumen: 'Ya tiene sistema: la cotización pasa a él y, si estaba aceptada, nace su cobro', roles: admin, params: ID, entrada: z.strictObject({ sistemaId: z.uuid() }), salida: c.CotizacionCliente },
 
   solicitar: { metodo: 'POST', ruta: '/sistemas/:id/solicitudes', resumen: 'Pedir un servicio y abrir WhatsApp', roles: todos, params: ID, entrada: a.EntradaSolicitud, salida: a.SolicitudCreada },
   solicitudes: { metodo: 'GET', ruta: '/sistemas/:id/solicitudes', resumen: 'Mis solicitudes', roles: todos, params: ID, salida: z.array(a.Solicitud) },
 
   atenderSolicitud: { metodo: 'POST', ruta: '/solicitudes/:id/atender', resumen: 'Darla por atendida sin visita', roles: campo, params: ID, entrada: a.EntradaAtender, salida: a.Solicitud },
+  deshacerAtender: { metodo: 'DELETE', ruta: '/solicitudes/:id/atender', resumen: 'Volver a abrir una solicitud atendida por error, hasta 24 h después', roles: campo, params: ID, salida: a.Solicitud },
 
   catalogo: { metodo: 'GET', ruta: '/catalogo', resumen: 'Catálogo de equipos, sin precios', roles: campo, consulta: z.strictObject({ tipo: z.enum(['panel', 'inverter', 'battery']).optional(), q: z.string().optional() }), salida: z.array(z.looseObject({ id: z.string(), type: z.string(), brand: z.string(), displayName: z.string() })) },
 
@@ -129,6 +135,7 @@ export const RUTAS = {
   series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional(), intervalo: z.literal('dia').optional(), formato: l.Formato }), salida: n.Series },
   detalleSeries: { metodo: 'GET', ruta: '/sistemas/:id/series/detalle', resumen: 'Un rato del día de cerca (48 h como mucho), con las lecturas tal como llegaron mientras se guarden. `puntos`: el tope por curva', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().min(1).max(400), desde: instante, hasta: instante.optional(), puntos: z.coerce.number().int().min(20).max(2000).default(400) }), salida: n.DetalleSeries },
   equipo: { metodo: 'GET', ruta: '/equipos/:id', resumen: 'Un equipo: lecturas con su límite de ficha, imagen e historial', roles: todos, params: ID, salida: n.EquipoDetalle },
+  rendimientoFlota: { metodo: 'GET', ruta: '/flota/rendimiento', resumen: 'Cada sistema, día a día, frente a lo esperado, y por qué falta el día que falta', roles: todos, consulta: z.strictObject({ dias: z.coerce.number().int().min(1).max(31).default(15) }), salida: n.RendimientoFlota },
   flota: { metodo: 'GET', ruta: '/flota', resumen: 'El inicio: los sistemas de cada cuenta de un vistazo. El cliente, los suyos; el técnico, sin importes', roles: todos, salida: n.Flota },
 
   editarDinero: { metodo: 'PUT', ruta: '/sistemas/:id/dinero', resumen: 'Tarifa de la luz y lo que costó el sistema: lo pone el cliente o la oficina', roles: precios, params: ID, entrada: a.EntradaDinero, salida: n.Dinero },
@@ -181,6 +188,7 @@ export const POR_ADOPTAR = [
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita', 'campoVisita', 'guardarCampo',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
+  'preferencias', 'guardarPreferencia', 'rendimientoFlota', 'deshacerPago', 'deshacerAtender', 'enviarCotizacion', 'deshacerEnvio',
   'crearCliente', 'fichaCliente', 'editarCliente', 'invitarCliente', 'cotizarCliente', 'anotarRespuesta', 'asignarCotizacion', 'listaCotizacionesTodas',
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',

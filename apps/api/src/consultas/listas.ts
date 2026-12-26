@@ -7,6 +7,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
+import { anotarVistas } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -367,6 +368,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
       u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)),
     nombresCliente(ctx, u),
   ])
+  await anotarVistas(ctx, u, todas)
   // La visita con la que se hace lo aceptado: la última que no se canceló, sea por su hallazgo o porque va por ella.
   const aceptadas = conSistema(todas).filter((x) => x.estado === 'aceptada' && x.hallazgoId)
   const suyas = !aceptadas.length ? [] : await conHora(ctx, await ctx.bd.select().from(visitas)

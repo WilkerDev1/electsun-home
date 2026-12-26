@@ -32,7 +32,12 @@ export const Acceso = z.strictObject({ enlace: z.url(), vence: ts })
 export const EntradaAcceso = z.strictObject({ codigo: z.string().min(1).max(200), clave: z.string().min(8).max(200) })
 const numero = z.string().regex(/^[0-9]+$/).nullable()
 /** A dónde escribir y llamar: solo cifras, con código de país. Nulo si no está configurado. */
-export const Soporte = z.strictObject({ whatsapp: numero, telefono: numero })
+export const Soporte = z.strictObject({ whatsapp: numero, telefono: numero, /** Si este servidor admite entrar como un rol de demostración. */ demo: z.boolean().optional() })
+
+/** Lo que guarda una pantalla para esa cuenta (paneles, orden). El servidor no lo mira: solo que sea un objeto de hasta 8 KB. */
+export const Preferencia = z.record(z.string(), z.unknown())
+/** Letras, números, punto y guiones; empieza por letra. */
+export const ClavePreferencia = z.string().regex(/^[a-zA-Z][a-zA-Z0-9._-]{0,59}$/)
 export const ErrorApi = z.strictObject({
   codigo: z.string(), mensaje: z.string(),
   /** En una visita incompleta: qué falta y el campo al que saltar. */
@@ -724,6 +729,7 @@ export type Escena = S<typeof Escena>
 export type Usuario = S<typeof Usuario>
 export type Sesion = S<typeof Sesion>
 export type Soporte = S<typeof Soporte>
+export type Preferencia = S<typeof Preferencia>
 export type Acceso = S<typeof Acceso>
 export type Tecnico = S<typeof Tecnico>
 export type EquipoInstalado = S<typeof EquipoInstalado>

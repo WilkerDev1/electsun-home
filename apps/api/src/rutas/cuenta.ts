@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
-import { accesos, accesosUsados, alertas, avisosLeidos, sesiones, usuarios } from '../bd/esquema.ts'
+import { and, count, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm'
+import { Api } from '@electsun/contratos'
+import { accesos, accesosUsados, alertas, avisosLeidos, preferencias, sesiones, usuarios } from '../bd/esquema.ts'
 import { leToca } from '../alertas.ts'
 import { sistemasDe } from '../consultas/sistemas.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
@@ -9,6 +9,8 @@ import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
 
 export const DIAS_SESION = 30
+/** De cada cuenta: hasta aquí, y no más claves que estas. */
+const PREFERENCIA_BYTES = 8 * 1024, PREFERENCIAS = 50
 export const CORREOS_DEMO = { cliente: 'cliente@demo.electsun.test', tecnico: 'tecnico@demo.electsun.test', administrador: 'admin@demo.electsun.test' }
 
 const usuarioApi = (u: { id: string; nombre: string; correo: string; rol: Api.Rol }): Api.Usuario => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol })
@@ -23,7 +25,7 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
   return { token, vence: vence.toISOString(), usuario: usuarioApi(u) }
 }
 
-export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos'> {
+export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos' | 'preferencias' | 'guardarPreferencia'> {
   const intentos = limitador(5, 15 * 60_000, ctx.ahora)
   const porIp = limitador(30, 15 * 60_000, ctx.ahora)
   // Se compara contra algo aunque el correo no exista, para que tarde lo mismo.
@@ -75,6 +77,19 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
       p.ponerCookie(null)
       await p.ctx.vivo.revisar()
       return null
+    },
+    async preferencias({ ctx, u }) {
+      return Object.fromEntries((await ctx.bd.select().from(preferencias).where(eq(preferencias.usuarioId, u.id))).map((x) => [x.clave, x.valor]))
+    },
+    async guardarPreferencia({ ctx, u, req, entrada }) {
+      const clave = Api.ClavePreferencia.safeParse((req.params as { clave: string }).clave)
+      if (!clave.success) throw new ErrorHttp(400, 'datos_invalidos', 'Esa clave no vale: letras, números, punto y guiones, hasta 60.')
+      if (Buffer.byteLength(JSON.stringify(entrada)) > PREFERENCIA_BYTES) throw new ErrorHttp(413, 'muy_grande', 'Eso pasa de 8 KB.')
+      const [otras] = await ctx.bd.select({ n: count() }).from(preferencias).where(and(eq(preferencias.usuarioId, u.id), ne(preferencias.clave, clave.data)))
+      if (Number(otras!.n) >= PREFERENCIAS) throw new ErrorHttp(409, 'demasiadas', 'Ya hay demasiadas preferencias guardadas.')
+      const fila = { valor: entrada, puesta: ctx.ahora() }
+      await ctx.bd.insert(preferencias).values({ usuarioId: u.id, clave: clave.data, ...fila }).onConflictDoUpdate({ target: [preferencias.usuarioId, preferencias.clave], set: fila })
+      return entrada
     },
     async yo(p) {
       return usuarioApi(p.u)

@@ -2,8 +2,9 @@
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { cuandoFue } from './agenda.ts'
+import { anotarVistas } from './deshacer.ts'
 import { campos, esMala } from '@electsun/contratos/visita'
-import { alertas, cotizaciones, cubos, fotos, hallazgos, linkCortes, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, cotizaciones, cubos, fotos, hallazgos, linkCortes, solicitudes, usuarios, visitas, facturas, registro } from '../bd/esquema.ts'
 import { alertaApi, episodiosDe, leToca } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
@@ -120,6 +121,7 @@ export async function historial(
   }
   if (quiere('cotizacion')) {
     const suyas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador')))
+    await anotarVistas(ctx, u, suyas)
     // Sin fecha de envío no se sabe dónde va en la línea: no se le pone una.
     for (const c of suyas) {
       if (!c.enviada) continue
@@ -133,6 +135,20 @@ export async function historial(
         equipoId: x.equipoId, visitaId: x.visitaId && vistas.some((v) => v.id === x.visitaId) ? x.visitaId : null, abierto: x.estado !== 'cerrada',
       })
     }
+  }
+
+  // Lo que se deshizo y quién: cosa de la casa. Un técnico, solo lo de las solicitudes.
+  if (campo && (quiere('cotizacion') || quiere('solicitud'))) {
+    const deshechos = async (que: 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho', tipo: 'cotizacion' | 'solicitud', de: typeof facturas | typeof solicitudes | typeof cotizaciones, titulo: (numero: string) => string) => {
+      if (!quiere(tipo) || (tipo === 'cotizacion' && rol !== 'administrador')) return
+      const numero = 'numero' in de ? de.numero : sql<string>`''`
+      for (const x of await ctx.bd.select({ id: registro.id, cuando: registro.cuando, quien: registro.quien, numero }).from(registro).innerJoin(de, eq(registro.de, de.id)).where(and(eq(registro.que, que), eq(de.sistemaId, s.id)))) {
+        hecho({ id: `${que}:${x.id}`, tipo, ts: x.cuando.toISOString(), titulo: titulo(x.numero), quien: x.quien })
+      }
+    }
+    await deshechos('envio_deshecho', 'cotizacion', cotizaciones, (n) => `Se retiró la cotización ${n}`)
+    await deshechos('cobro_deshecho', 'cotizacion', facturas, (n) => `Se deshizo el cobro ${n}`)
+    await deshechos('atendida_deshecha', 'solicitud', solicitudes, () => 'Se volvió a abrir una solicitud')
   }
 
   filas.sort((a, b) => b.ts.localeCompare(a.ts) || a.id.localeCompare(b.id))

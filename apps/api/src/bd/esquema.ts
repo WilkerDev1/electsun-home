@@ -459,7 +459,28 @@ export const cotizaciones = pgTable('cotizaciones', {
   enviada: ts(),
   /** Lo que ocupa el trabajo, para agendarlo. */
   duracionMin: integer(),
+  /** La primera vez que le llegó al cliente, en la pantalla que fuera. */
+  vista: ts(),
 }, (t) => [index().on(t.sistemaId), index().on(t.clienteId), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
+
+/** Lo que la oficina puede deshacer: quién lo hizo, quién lo deshizo y cómo estaba antes. Solo se añade. */
+export const registro = pgTable('registro', {
+  /** En el orden en que pasó. */
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho'>().notNull(),
+  /** La factura, la solicitud o la cotización. */
+  de: uuid().notNull(),
+  cuando: ts().notNull(),
+  quien: text().notNull(),
+  antes: jsonb().$type<Record<string, unknown>>(),
+}, (t) => [index().on(t.de)])
+
+export const preferencias = pgTable('preferencias', {
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  clave: text().notNull(),
+  valor: jsonb().$type<Api.Preferencia>().notNull(),
+  puesta: ts().notNull(),
+}, (t) => [primaryKey({ columns: [t.usuarioId, t.clave] })])
 
 export const facturas = pgTable('facturas', {
   id: id(),

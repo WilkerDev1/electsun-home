@@ -361,3 +361,20 @@ describe('migración 0014', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0015', () => {
+  it('las cotizaciones ya enviadas se dan por vistas; los borradores, no', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(14))
+    const hacer = (q: string) => x.bd.execute(sql.raw(q))
+    await hacer(`insert into clientes (id, nombre) values ('${id(1)}', 'Cliente Ficticio')`)
+    const cotizar = (n: number, estado: string, enviada: string) => hacer(`insert into cotizaciones (id, numero, cliente_id, moneda, lineas, subtotal, impuesto, total, motivo, estado, enviada, vence)
+      values ('${id(n)}', 'COT-${n}', '${id(1)}', 'DOP', '[]', 0, 0, 0, 'Prueba', '${estado}', ${enviada}, '2026-12-31')`)
+    await cotizar(2, 'enviada', `'2026-12-20T12:00:00Z'`)
+    await cotizar(3, 'borrador', 'null')
+    await cotizar(4, 'enviada', 'null')
+    await x.migrar(todas)
+    expect((await hacer(`select numero, vista = enviada as vista from cotizaciones order by numero`)).rows).toEqual([{ numero: 'COT-2', vista: true }, { numero: 'COT-3', vista: null }, { numero: 'COT-4', vista: null }])
+    await x.cerrar()
+  })
+})

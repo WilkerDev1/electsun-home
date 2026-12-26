@@ -99,6 +99,13 @@
       "when": 1798316400000,
       "tag": "0014_clientes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798318200000,
+      "tag": "0015_registro_y_preferencias",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, sumarDias } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
+import { anotarVistas } from './deshacer.ts'
 import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
@@ -86,10 +87,11 @@ async function hallazgosAbiertos(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Ap
 }
 
 /** Al técnico, sin importes: sabe qué se cotizó y en qué quedó. */
-async function cotizacionesDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.FichaSistema['cotizaciones']> {
+async function cotizacionesDe(ctx: Ctx, s: Sistema, u: Quien): Promise<Api.FichaSistema['cotizaciones']> {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const filas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador'))).orderBy(desc(cotizaciones.numero))
-  const sinImportes = rol === 'tecnico'
+  await anotarVistas(ctx, u, filas)
+  const sinImportes = u.rol === 'tecnico'
   return filas.map((c) => ({
     id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence,
     cubierto: c.cubierto, hallazgoId: c.hallazgoId, enviada: c.enviada?.toISOString() ?? null,
@@ -138,6 +140,6 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
     monitoreo: await fichaMonitoreo(ctx, s.id, rol),
     puesta: await puestaDe(ctx, s, perfil, link),
     hallazgos: await hallazgosAbiertos(ctx, s, rol),
-    cotizaciones: await cotizacionesDe(ctx, s, rol),
+    cotizaciones: await cotizacionesDe(ctx, s, u),
   }
 }

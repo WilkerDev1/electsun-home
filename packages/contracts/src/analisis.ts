@@ -494,6 +494,25 @@ export const EquipoDetalle = z.strictObject({
 })
 
 // ── Flota ──────────────────────────────────────────────────────────────────
+/** Por qué un día no dice cómo rinde un sistema. `averia`: estaba averiado o con una falla grave del equipo. `sin_potencia`: no están anotados sus paneles. */
+export const SinMedir = z.enum(['sin_datos', 'bateria_llena', 'averia', 'sin_potencia'])
+/** Cada sistema, día a día, frente a un día normal de esa época. Las listas van en el orden de `dias`. */
+export const RendimientoFlota = z.strictObject({
+  /** Días enteros, del más viejo a ayer. */
+  dias: z.array(z.iso.date()),
+  sistemas: z.array(z.strictObject({
+    sistemaId: z.uuid(),
+    /** Lo que produjo. Nulo: no llegó nada. Un día con huecos lleva lo que llegó y `sin_datos`. */
+    kwh: z.array(z.number().nullable()),
+    /** Estimado. Nulo sin los paneles anotados. */
+    esperadoKwh: z.array(z.number().nullable()),
+    /** `kwh` entre `esperadoKwh`: 1 es lo normal. Nulo los días sin medir. */
+    rinde: z.array(z.number().nullable()),
+    sinMedir: z.array(SinMedir.nullable()),
+    supuesto: z.array(Supuesto),
+  })),
+})
+
 export const EstadoFlota = z.enum(['bien', 'aviso', 'falla', 'sin_conexion', 'sin_datos'])
 export const SistemaFlota = z.strictObject({
   id,
@@ -641,6 +660,8 @@ export type SerieDetalle = S<typeof SerieDetalle>
 export type DetalleSeries = S<typeof DetalleSeries>
 export type LecturaEquipo = S<typeof LecturaEquipo>
 export type EquipoDetalle = S<typeof EquipoDetalle>
+export type SinMedir = S<typeof SinMedir>
+export type RendimientoFlota = S<typeof RendimientoFlota>
 export type EstadoFlota = S<typeof EstadoFlota>
 export type SistemaFlota = S<typeof SistemaFlota>
 export type Flota = S<typeof Flota>
