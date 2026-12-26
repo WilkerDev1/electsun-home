@@ -38,6 +38,10 @@ jobs:
           node-version: 26
           cache: pnpm
       - if: matrix.sistema
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ${{ matrix.sistema }}
+        # ModemManager puede escribir en un puerto serie: con él en marcha el laboratorio se niega a preguntar, y hace bien.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ${{ matrix.sistema }}
+          sudo systemctl stop ModemManager || true
       - run: pnpm install --frozen-lockfile
       - run: ${{ matrix.orden }}
