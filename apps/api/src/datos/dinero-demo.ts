@@ -86,19 +86,20 @@ export async function sembrarDinero(ctx: Ctx, o: { idDe: (clave: string) => stri
   for (const [clave, duracionMin] of duraciones) await ctx.bd.update(t.cotizaciones).set({ duracionMin }).where(eq(t.cotizaciones.id, o.idDe(clave)))
   if (!o.flota) return
   const cotizar = async (clave: string, numero: string, sistema: string, motivo: string, moneda: 'DOP' | 'USD', precio: number,
-    estado: Api.Cotizacion['estado'], x: { enviada: number | null; vence: number; duracionMin: number }) => {
+    estado: Api.Cotizacion['estado'], x: { enviada: number | null; vence: number; duracionMin: number; /** Días hasta que la abrió; nulo, le llegó y no la ha abierto. */ abierta?: number | null }) => {
     const lineas = [{ concepto: motivo, cantidad: 1, precio }]
     await ctx.bd.insert(t.cotizaciones).values({
       id: o.idDe(clave), numero, sistemaId: o.idDe(sistema), moneda, lineas, ...importesDe(lineas), motivo, estado,
       enviada: x.enviada === null ? null : a(x.enviada, 11), vence: sumarDias(hoy, x.vence), duracionMin: x.duracionMin,
+      ...(x.enviada !== null && { seguida: true, entregada: a(x.enviada, 13), vista: x.abierta == null ? null : a(x.enviada + x.abierta, 19) }),
     }).onConflictDoNothing()
     return { lineas, ...importesDe(lineas) }
   }
   await cotizar('dinero:santiago:borrador', 'COT-DEMO-0103', 'flota:santiago', 'Cambio del breaker de entrada', 'DOP', 7200, 'borrador', { enviada: null, vence: 15, duracionMin: 90 })
-  await cotizar('dinero:bavaro:rechazada', 'COT-DEMO-0104', 'flota:bavaro', 'Segundo juego de paneles', 'USD', 2150, 'rechazada', { enviada: -20, vence: 10, duracionMin: 240 })
+  await cotizar('dinero:bavaro:rechazada', 'COT-DEMO-0104', 'flota:bavaro', 'Segundo juego de paneles', 'USD', 2150, 'rechazada', { enviada: -20, vence: 10, duracionMin: 240, abierta: 1 })
   // «Vencida» no se guarda: es una enviada con el plazo pasado.
   await cotizar('dinero:romana:vencida', 'COT-DEMO-0105', 'flota:romana', 'Protector de sobretensión en el tablero', 'DOP', 9200, 'enviada', { enviada: -35, vence: -5, duracionMin: 120 })
-  const mc4 = await cotizar('dinero:puertoplata:aceptada', 'COT-DEMO-0106', 'flota:puertoplata', 'Cambio de conectores de los paneles', 'DOP', 4800, 'aceptada', { enviada: -55, vence: -25, duracionMin: 60 })
+  const mc4 = await cotizar('dinero:puertoplata:aceptada', 'COT-DEMO-0106', 'flota:puertoplata', 'Cambio de conectores de los paneles', 'DOP', 4800, 'aceptada', { enviada: -55, vence: -25, duracionMin: 60, abierta: 0 })
   await ctx.bd.update(t.cotizaciones).set({ duracionMin: 150 }).where(eq(t.cotizaciones.id, o.idDe('flota:lavega:cot')))
   await ctx.bd.update(t.cotizaciones).set({ duracionMin: 120 }).where(eq(t.cotizaciones.id, o.idDe('flota:sanjuan:cot')))
   const [sanjuan] = await ctx.bd.select().from(t.cotizaciones).where(eq(t.cotizaciones.id, o.idDe('flota:sanjuan:cot')))

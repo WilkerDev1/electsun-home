@@ -46,6 +46,6 @@ export async function sembrarClientes(ctx: Ctx, o: { idDe: (clave: string) => st
   await ctx.bd.delete(t.cotizaciones).where(eq(t.cotizaciones.id, o.idDe('cliente:nuevo:cot')))
   await ctx.bd.insert(t.cotizaciones).values({
     id: o.idDe('cliente:nuevo:cot'), numero: 'COT-DEMO-0110', clienteId: o.idDe('cliente:nuevo'), moneda: 'USD', lineas, ...importesDe(lineas),
-    motivo: 'Sistema nuevo para la casa', estado: 'enviada', enviada: new Date(ahora.getTime() - 7 * 24 * HORA), vence: sumarDias(hoy, 23),
+    motivo: 'Sistema nuevo para la casa', estado: 'enviada', seguida: true, enviada: new Date(ahora.getTime() - 7 * 24 * HORA), vence: sumarDias(hoy, 23),
   })
 }

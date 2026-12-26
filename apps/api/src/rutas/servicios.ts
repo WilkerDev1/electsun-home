@@ -9,7 +9,7 @@ import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
-import { anotarVistas, apuntar, deshacer } from '../consultas/deshacer.ts'
+import { anotarEntregas, apuntar, deshacer, seguimientoDe } from '../consultas/deshacer.ts'
 import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
@@ -127,9 +127,11 @@ export const serviciosRutas: Manejadores<
   async cotizaciones({ ctx, u, s }) {
     const filas = await ctx.bd.select().from(cotizaciones)
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))
-    await anotarVistas(ctx, u, filas)
+    await anotarEntregas(ctx, u, filas)
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-    return Promise.all(filas.map(async (c) => cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c))))
+    return Promise.all(filas.map(async (c) => ({
+      ...cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c)), ...(u.rol === 'administrador' && { seguimiento: seguimientoDe(c) }),
+    })))
   },
   async facturas({ ctx, s }) {
     const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
@@ -210,12 +212,12 @@ export const serviciosRutas: Manejadores<
       const [c] = await tx.insert(cotizaciones).values({
         numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s.id, visitaId: v.id, hallazgoId: h.id,
         moneda: entrada.moneda, lineas: entrada.lineas, ...importesDe(entrada.lineas, Boolean(cubierto)),
-        motivo: h.titulo, estado: 'enviada', enviada: ctx.ahora(), vence: sumarDias(hoy, 30), cubierto, duracionMin: entrada.duracionMin ?? null,
+        motivo: h.titulo, estado: 'enviada', seguida: true, enviada: ctx.ahora(), vence: sumarDias(hoy, 30), cubierto, duracionMin: entrada.duracionMin ?? null,
       }).returning()
       await apuntar({ ...ctx, bd: tx }, u, 'enviada', c!.id)
       return c!
     })
-    return cotizacionApi({ ...c, sistemaId: s.id }, hoy)
+    return { ...cotizacionApi({ ...c, sistemaId: s.id }, hoy), seguimiento: seguimientoDe(c) }
   },
   async responderCotizacion({ ctx, s, id, entrada }) {
     const [c] = await ctx.bd.select().from(cotizaciones).where(eq(cotizaciones.id, id))

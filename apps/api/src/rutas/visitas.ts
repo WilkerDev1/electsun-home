@@ -11,6 +11,7 @@ import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, halla
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { instalado, perfilDe, revisarVencimientos, type Equipo, type Perfil } from '../consultas/equipos.ts'
+import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe } from '../consultas/vivo.ts'
@@ -647,7 +648,7 @@ export const visitasRutas: Manejadores<
       }
       await cerrarAvisosDe(enTx, s, sustituidos)
       // Lo averiado se arregló cambiándolo.
-      if (sustituidos.size) await tx.update(sistemas).set({ averia: null }).where(eq(sistemas.id, s.id))
+      if (sustituidos.size) await ponerAveria(enTx, s.id, null)
       // El calendario se cuenta desde el último mantenimiento hecho. Una visita sin él ni lo mueve ni propone otra.
       const iba = deTipo(v.motivos, 'mantenimiento').length > 0
       const hecho = deTipo(resueltos, 'mantenimiento').length > 0 || (!iba && v.tipo !== 'correctiva' && (resueltos.length > 0 || !v.motivos.length))

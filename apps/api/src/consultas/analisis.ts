@@ -12,6 +12,7 @@ import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { gruposDe, perfilDe, type Perfil } from './equipos.ts'
+import { diasParados } from './averias.ts'
 import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasEntre, diasLlenos, origenActual, rango, sinLuz } from './historia.ts'
 import { situacionDe } from './situacion.ts'
 import { lecturaDe } from './vivo.ts'
@@ -52,13 +53,16 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   const kwp = p.potenciaKwp
   const generacion = sumar(q.filas.map((f) => f.pv))
   // Contra lo normal y contra el cielo despejado solo se comparan días enteros: el de hoy va a medias.
-  const completos = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
+  const leidos = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
+  // Averiado estaba parado con motivo: esos días no dicen cómo rinde.
+  const parados = (await diasParados(ctx, [s], inicioDia(q.primero, q.zona), inicioDia(sumarDias(q.ultimo, 1), q.zona))).get(s.id)
+  const completos = leidos.filter((f) => !parados?.has(f.dia))
   // Con la batería llena y sin poder entregar, los paneles se frenan: lo que dieron no dice lo que pueden dar.
   const llenos = (await diasLlenos(ctx, [s.id], inicioDia(q.primero, q.zona), inicioDia(sumarDias(q.ultimo, 1), q.zona))).get(s.id) ?? new Set<string>()
   const libres = completos.filter((f) => !llenos.has(f.dia))
   // Los pocos que queden entre tantos llenos tampoco dicen nada: suelen haberse frenado a ratos.
   const llena = libres.length < completos.length && libres.length < 4
-  const enteros = llena ? [] : libres, sinComparar: Api.Motivo = llena ? 'bateria_llena' : 'sin_historia'
+  const enteros = llena ? [] : libres, sinComparar: Api.Motivo = llena ? 'bateria_llena' : completos.length < leidos.length ? 'averiado' : 'sin_historia'
   const real = sumar(enteros.map((f) => f.pv))
   const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles))) : null
   const despejado = paneles.grupos.length ? sumar(enteros.map((f) => kwhDespejado(paneles, inicioDia(f.dia, q.zona).getTime()))) : null

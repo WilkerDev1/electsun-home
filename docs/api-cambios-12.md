@@ -1,6 +1,6 @@
 # API, entrega 12: lo que quedaba de la 09
 
-Migración `0015_registro_y_preferencias`: tablas `registro` y `preferencias`, y `cotizaciones.vista`. Las cotizaciones que ya estaban enviadas se dan por vistas, porque no se sabe.
+Migración `0015_registro_y_preferencias`: tablas `registro` y `preferencias`. Migración `0016_seguimiento_y_averias`: tabla `averias` y, en las cotizaciones, si se entregó y si se abrió.
 
 | Ruta | Quién | Qué |
 |---|---|---|
@@ -9,6 +9,7 @@ Migración `0015_registro_y_preferencias`: tablas `registro` y `preferencias`, y
 | `DELETE /solicitudes/:id/atender` | oficina y técnico | La solicitud se abre como estaba |
 | `DELETE /cotizaciones/:id/enviar` | oficina | La cotización vuelve a como estaba antes de enviarla |
 | `POST /cotizaciones/:id/enviar` `{ "vence": "2027-01-15" }` | oficina | Envía un borrador o reenvía una vencida |
+| `POST /cotizaciones/:id/vista` | el cliente de esa cotización | La acaba de abrir. Repetirlo no cambia la primera vez |
 | `GET /yo/preferencias` | todos | Un objeto con todas, por clave |
 | `PUT /yo/preferencias/:clave` | todos | Sustituye esa clave |
 
@@ -25,15 +26,23 @@ Migración `0015_registro_y_preferencias`: tablas `registro` y `preferencias`, y
 - `averia`: marcado como averiado, o con una falla grave del equipo durante al menos una hora de sol.
 - `sin_datos`: no llegó nada, o menos del 80 % del día. En ese caso `kwh` lleva lo que llegó.
 - `bateria_llena`: sin sitio donde meter la energía. `sin_potencia`: no están anotados sus paneles.
-- Al quitar «averiado» no queda guardado desde cuándo lo estuvo: esos días pasan a medirse, salvo que hubiera un aviso grave.
+- Al quitar «averiado» queda guardado desde cuándo y hasta cuándo lo estuvo (tabla `averias`). Esos días tampoco cuentan en `/flota`, en el rendimiento de cada sistema ni en la producción de la salud. Si por eso no quedan días para comparar, el motivo es `averiado`. De lo quitado antes de esta versión no hay fechas.
 
 ## Deshacer
 
 Durante 24 horas y una sola vez; después, 409 `fuera_de_plazo`. Lo hecho antes de esta versión tampoco se deshace.
 
-- **Una cotización** no se retira si el cliente ya la vio (409 `ya_vista`) o contestó (409 `respondida`). Cuenta como vista en cuanto le llega en cualquier pantalla, aunque no la abra. Una vencida que se reenvió vuelve a ser la vencida de antes, con su plazo.
+- **Una cotización** se retira hasta que el cliente la abre (409 `ya_vista`) o contesta (409 `respondida`). Si ya le había llegado, el historial lo dice. Una vencida que se reenvió vuelve a ser la vencida de antes, con su plazo.
 - **Una solicitud** que cerró una visita no se abre por aquí.
 - Queda guardado quién hizo y quién deshizo. En el historial del sistema lo ve la oficina; el técnico, solo lo de las solicitudes; el cliente, nada.
+
+## Entregada y vista
+
+La oficina recibe `seguimiento` en cada cotización: en las listas, en las del sistema y en su ficha. Al cliente y al técnico no les llega.
+
+- `entregada`: la primera vez que salió en una respuesta de la app del cliente. **No dice que la abriera.**
+- `vista`: la primera vez que la abrió. La app llama a `POST /cotizaciones/:id/vista` al abrirla; **mientras no lo haga, ninguna sale vista** y todas se pueden retirar en sus 24 horas. Un borrador, una retirada o una ajena contestan 404.
+- `seguimiento: null`: es un borrador, o se envió antes de esta versión y no se sabe. Esas no se retiran.
 
 ## Enviar
 

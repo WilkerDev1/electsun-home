@@ -1,5 +1,5 @@
 /** Lo que quedaba de la oficina: deshacer un cobro, una solicitud y un envío; enviar cotizaciones; preferencias y el rendimiento día a día. */
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
@@ -67,15 +67,17 @@ describe('deshacer una solicitud atendida', () => {
 
 describe('enviar y retirar una cotización', () => {
   const fila = async (id: string) => (await e.ctx.bd.select().from(t.cotizaciones).where(eq(t.cotizaciones.id, id)))[0]!
+  const seguimiento = async (id: string) => (await e.ok<Api.Cotizacion[]>('GET', `/sistemas/${casa}/cotizaciones`, { token: admin })).find((c) => c.id === id)!.seguimiento
   const deCasa = async (x: Partial<typeof t.cotizaciones.$inferInsert>) => (await e.ctx.bd.insert(t.cotizaciones).values({
     numero: `COT-PRUEBA-${Math.round(performance.now() * 1000)}`, sistemaId: casa, moneda: 'DOP', lineas, subtotal: 100, impuesto: 0, total: 100, motivo: 'Protector', estado: 'borrador', vence: '2026-12-30', ...x,
   }).returning())[0]!.id
 
-  it('un borrador se envía con su plazo; el cliente no lo ve hasta entonces, y después ya no se retira', async () => {
+  it('un borrador se envía con su plazo; se retira aunque le haya llegado, y cuando la abre ya no', async () => {
     const id = await deCasa({}), ruta = `/cotizaciones/${id}/enviar`
     const ve = async () => (await e.ok<Api.Cotizacion[]>('GET', `/sistemas/${casa}/cotizaciones`, { token: cliente })).some((c) => c.id === id)
     expect(await ve()).toBe(false)
-    expect((await fila(id)).vista).toBeNull()
+    expect((await fila(id)).entregada).toBeNull()
+    expect((await pide('POST', `/cotizaciones/${id}/vista`, undefined, cliente)).estado).toBe(404)
     for (const token of [tecnico, cliente]) expect((await pide('POST', ruta, { vence: '2027-01-15' }, token)).estado).toBe(403)
     expect(await codigo('POST', ruta, { vence: '2026-12-25' })).toEqual([400, 'fecha_pasada'])
     expect(await codigo('DELETE', ruta)).toEqual([409, 'sin_enviar'])
@@ -88,19 +90,58 @@ describe('enviar y retirar una cotización', () => {
     expect(await ve()).toBe(false)
     expect((await historial()).map(([x]) => x)).toContain(`Se retiró la cotización ${(await fila(id)).numero}`)
     expect((await historial(tecnico)).some(([x]) => /retiró/.test(x!))).toBe(false)
-    await pide('POST', ruta, { vence: '2027-01-15' })
+    const enviada = e.ctx.ahora().toISOString()
+    expect((await pide('POST', ruta, { vence: '2027-01-15' })).cuerpo.seguimiento).toEqual({ entregada: null, vista: null })
+    // Le llega y no la abre: todavía se retira, y queda dicho que le había llegado.
     expect(await ve()).toBe(true)
+    expect(await seguimiento(id)).toEqual({ entregada: enviada, vista: null })
+    expect((await pide('DELETE', ruta)).cuerpo).toMatchObject({ estado: 'borrador', seguimiento: null })
+    expect(await ve()).toBe(false)
+    const { numero } = await fila(id)
+    const retiradas = (await e.ok<Api.PaginaHistorial>('GET', `/sistemas/${casa}/historial?tipos=cotizacion&porPagina=100`, { token: admin })).filas.filter((f) => f.titulo === `Se retiró la cotización ${numero}`)
+    expect(retiradas.map((f) => f.detalle).sort()).toEqual(['Al cliente ya le había llegado. No la abrió.', null])
+    await pide('POST', ruta, { vence: '2027-01-15' })
+    expect(await seguimiento(id)).toEqual({ entregada: null, vista: null })
+    // La abre: lo dice su app, y repetirlo no cambia la primera vez.
+    const abrir = () => pide('POST', `/cotizaciones/${id}/vista`, undefined, cliente)
+    expect((await abrir()).estado).toBe(200)
+    const vista = e.ctx.ahora().toISOString()
+    await pasadas(1, async () => expect((await abrir()).estado).toBe(200))
+    expect((await seguimiento(id))!.vista).toBe(vista)
     expect(await codigo('DELETE', ruta)).toEqual([409, 'ya_vista'])
     await e.ok('POST', `/cotizaciones/${id}/respuesta`, { token: cliente, cuerpo: { acepta: true } })
     expect(await codigo('DELETE', ruta)).toEqual([409, 'respondida'])
   })
 
-  it('cuenta como vista en cualquier pantalla del cliente', async () => {
+  it('solo la abre el cliente de esa cotización, y lo que se sabe de ella es de la oficina', async () => {
+    const mia = await deCasa({ estado: 'enviada', enviada: e.ctx.ahora(), seguida: true }), ajena = idDemo('cot:c')
+    for (const token of [admin, tecnico]) expect((await pide('POST', `/cotizaciones/${mia}/vista`, undefined, token)).estado).toBe(403)
+    const antes = (await fila(ajena)).vista
+    expect((await pide('POST', `/cotizaciones/${ajena}/vista`, undefined, cliente)).estado).toBe(404)
+    expect((await fila(ajena)).vista).toEqual(antes)
+    expect((await fila(mia)).vista).toBeNull()
+    for (const ruta of ['/listas/cotizaciones', '/listas/cotizaciones/todas', `/sistemas/${casa}/cotizaciones`, `/sistemas/${casa}/ficha`]) {
+      expect(JSON.stringify((await pide('GET', ruta, undefined, cliente)).cuerpo), ruta).not.toContain('seguimiento')
+      expect(JSON.stringify((await pide('GET', ruta)).cuerpo), ruta).toContain('"seguimiento":{')
+    }
+    expect(JSON.stringify((await pide('GET', `/sistemas/${casa}/ficha`, undefined, tecnico)).cuerpo)).not.toContain('seguimiento')
+  })
+
+  it('de la enviada antes de anotarlo no se dice nada, ni se retira; si la abre ahora, consta', async () => {
+    const id = await deCasa({ estado: 'enviada', enviada: e.ctx.ahora() })
+    expect(await seguimiento(id)).toBeNull()
+    expect(await codigo('DELETE', `/cotizaciones/${id}/enviar`)).toEqual([409, 'fuera_de_plazo'])
+    await pide('POST', `/cotizaciones/${id}/vista`, undefined, cliente)
+    expect(await seguimiento(id)).toEqual({ entregada: null, vista: e.ctx.ahora().toISOString() })
+  })
+
+  it('consta como entregada en cualquier pantalla del cliente, y ninguna la da por vista', async () => {
     for (const ruta of ['/flota', '/listas/cotizaciones', '/listas/cotizaciones/todas', `/sistemas/${casa}/ficha`, `/sistemas/${casa}/historial`]) {
       const id = await deCasa({})
       await pide('POST', `/cotizaciones/${id}/enviar`, { vence: '2027-01-15' })
       await e.ok('GET', ruta, { token: cliente })
-      expect((await fila(id)).vista, ruta).not.toBeNull()
+      const { entregada, vista } = await fila(id)
+      expect([entregada !== null, vista], ruta).toEqual([true, null])
     }
   })
 
@@ -205,6 +246,35 @@ describe('el rendimiento día a día', () => {
     expect((await de(tecnico)).sistemas.map((s) => s.sistemaId).sort()).toEqual(suyos)
     expect(suyos.length).toBeLessThan(12)
     expect(await consultas(e, () => de(admin))).toBe(await consultas(e, () => de(tecnico)))
+  })
+
+  it('al quitar «averiado» quedan sus días: no bajan el rendimiento en ninguna pantalla', async () => {
+    const sana = idDemo('flota:santiago'), marcar = (averiado: boolean) => e.ok('PUT', `/sistemas/${sana}/averia`, { token: admin, cuerpo: { averiado, motivo: 'Prueba' } })
+    const enTodas = async () => {
+      const { sistemas } = await e.ok<Api.Flota>('GET', '/flota', { token: admin })
+      const semana = await e.ok<Api.Rendimiento>('GET', `/sistemas/${sana}/rendimiento?periodo=mes&fecha=2026-12-26`, { token: admin })
+      const produccion = (await e.ok<Api.Salud>('GET', `/sistemas/${sana}/salud`, { token: admin })).componentes.find((c) => c.clave === 'produccion')!
+      return [sistemas.find((s) => s.id === sana)!.rendimiento.valor, semana.frenteALoEsperado.valor, produccion.puntaje]
+    }
+    // Una semana sin nubes de más, para que lo único que cambie sean los dos días parado.
+    const dias = await e.ctx.bd.select().from(t.diarios).where(eq(t.diarios.sistemaId, sana))
+    for (const d of dias) if (d.dia < '2026-12-26') await e.ctx.bd.update(t.diarios).set({ pv: 75, cobertura: 1 }).where(and(eq(t.diarios.sistemaId, sana), eq(t.diarios.dia, d.dia)))
+    const antes = await enTodas()
+    expect(antes.every((x) => x !== null)).toBe(true)
+    for (const dia of ['2026-12-23', '2026-12-24']) await e.ctx.bd.update(t.diarios).set({ pv: 0 }).where(and(eq(t.diarios.sistemaId, sana), eq(t.diarios.dia, dia)))
+    const bajo = await enTodas()
+    for (const i of [0, 1]) expect(bajo[i]!).toBeLessThan(antes[i]! - 0.02)
+    // Se marca el 23 por la mañana, se corrige el motivo y se quita el 24 por la noche.
+    const hoy = e.reloj.t
+    try {
+      e.reloj.t = Date.parse('2026-12-23T10:00:00Z'); await marcar(true)
+      e.reloj.t = Date.parse('2026-12-24T12:00:00Z'); await marcar(true)
+      e.reloj.t = Date.parse('2026-12-25T00:00:00Z'); await marcar(false); await marcar(false)
+    } finally { e.reloj.t = hoy }
+    expect((await e.ctx.bd.select().from(t.averias).where(eq(t.averias.sistemaId, sana))).map((a) => [a.motivo, a.desde.toISOString(), a.hasta.toISOString()])).toEqual([['Prueba', '2026-12-23T10:00:00.000Z', '2026-12-25T00:00:00.000Z']])
+    const ahora = await enTodas()
+    ahora.forEach((x, i) => expect(x!, String(i)).toBeCloseTo(antes[i]!, 2))
+    expect((await de(admin, '?dias=4')).sistemas.find((s) => s.sistemaId === sana)!.sinMedir).toEqual([null, 'averia', 'averia', null])
   })
 
   it('averiado desde un día, los de antes sí se miden; sin paneles anotados no hay esperado', async () => {

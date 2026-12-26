@@ -469,6 +469,13 @@ export const Visita = VisitaResumen.extend({
 /** Precios: solo cliente dueño y administrador. A un técnico la API le responde 403. */
 export const Linea = z.strictObject({ concepto: z.string(), cantidad: z.number(), precio: z.number() })
 const importes = { moneda: z.enum(['DOP', 'USD']), lineas: z.array(Linea), subtotal: z.number(), impuesto: z.number(), total: z.number() }
+/** Qué se sabe de una cotización enviada. Que le llegara no dice que la abriera. */
+export const Seguimiento = z.strictObject({
+  /** La primera vez que salió en una pantalla de la app del cliente. Nulo: todavía no. */
+  entregada: ts.nullable(),
+  /** La primera vez que la abrió. Nulo: no la ha abierto. */
+  vista: ts.nullable(),
+})
 export const Cotizacion = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
   motivo: z.string(), estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
@@ -483,6 +490,8 @@ export const Cotizacion = z.strictObject({
   visita: z.strictObject({ id, programada: ts, porConfirmar: z.boolean() }).nullable().optional(),
   /** Lo que ocupa el trabajo, para agendarlo. Nulo: no se anotó. */
   duracionMin: z.int().nullable().optional(),
+  /** Solo a la oficina. Nulo: sin enviar, o se envió antes de anotarlo y no se sabe. */
+  seguimiento: Seguimiento.nullable().optional(),
 })
 export const Factura = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
@@ -757,6 +766,7 @@ export type CambioEquipo = S<typeof CambioEquipo>
 export type EntradaCambioEquipo = S<typeof EntradaCambioEquipo>
 export type Cuota = S<typeof Cuota>
 export type Contrato = S<typeof Contrato>
+export type Seguimiento = S<typeof Seguimiento>
 export type Cotizacion = S<typeof Cotizacion>
 export type Factura = S<typeof Factura>
 export type Solicitud = S<typeof Solicitud>

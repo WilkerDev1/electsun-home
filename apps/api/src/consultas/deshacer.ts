@@ -1,5 +1,6 @@
 /** Lo que la oficina puede deshacer mientras esté reciente, con quién lo hizo y quién lo deshizo. */
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
 import { cotizaciones, registro } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import type { Quien } from './sistemas.ts'
@@ -13,17 +14,23 @@ export const apuntar = async (tx: Ctx, u: Quien, que: Que, de: string, antes?: R
   void (await tx.bd.insert(registro).values({ que, de, cuando: tx.ahora(), quien: u.nombre, antes: antes ?? null }))
 
 /** Cómo estaba antes de lo último que se le hizo, si todavía se puede deshacer; y deja apuntado quién lo deshace. Con la fila ya tomada. */
-export async function deshacer(tx: Ctx, u: Quien, que: keyof typeof CONTRARIO, de: string): Promise<Record<string, unknown>> {
+export async function deshacer(tx: Ctx, u: Quien, que: keyof typeof CONTRARIO, de: string, nota?: Record<string, unknown>): Promise<Record<string, unknown>> {
   const [x] = await tx.bd.select().from(registro).where(and(eq(registro.de, de), inArray(registro.que, [que, CONTRARIO[que]]))).orderBy(desc(registro.id)).limit(1)
   // De lo de antes de apuntarlo no se sabe cuándo fue ni cómo estaba.
   if (!x || x.que !== que || tx.ahora().getTime() - x.cuando.getTime() > PLAZO_MS) throw new ErrorHttp(409, 'fuera_de_plazo', 'Ya no se puede deshacer: solo durante las primeras 24 horas.')
-  await apuntar(tx, u, CONTRARIO[que], de)
+  await apuntar(tx, u, CONTRARIO[que], de, nota)
   return x.antes ?? {}
 }
 
-/** Si a un cliente le llega una cotización, ya la vio: no se le retira. Las demás cuentas no cuentan. */
-export async function anotarVistas(ctx: Ctx, u: Quien, filas: { id: string; estado: string; vista: Date | null }[]): Promise<void> {
+/** Lo que se le ha entregado a un cliente en su app. Que lo haya abierto lo dice ella, aparte. Las demás cuentas no cuentan. */
+export async function anotarEntregas(ctx: Ctx, u: Quien, filas: Pick<typeof cotizaciones.$inferSelect, 'id' | 'estado' | 'entregada'>[]): Promise<void> {
   if (u.rol !== 'cliente') return
-  const nuevas = filas.filter((f) => f.estado === 'enviada' && !f.vista).map((f) => f.id)
-  if (nuevas.length) await ctx.bd.update(cotizaciones).set({ vista: ctx.ahora() }).where(and(inArray(cotizaciones.id, nuevas), eq(cotizaciones.estado, 'enviada'), isNull(cotizaciones.vista)))
+  const nuevas = filas.filter((f) => f.estado === 'enviada' && !f.entregada).map((f) => f.id)
+  if (nuevas.length) await ctx.bd.update(cotizaciones).set({ entregada: ctx.ahora() }).where(and(inArray(cotizaciones.id, nuevas), eq(cotizaciones.estado, 'enviada'), isNull(cotizaciones.entregada)))
+}
+
+/** Para la oficina. De las enviadas antes de anotarlo solo se dice algo cuando consta. */
+export function seguimientoDe(c: Pick<typeof cotizaciones.$inferSelect, 'estado' | 'seguida' | 'entregada' | 'vista'>): Api.Seguimiento | null {
+  if (c.estado === 'borrador' || !(c.seguida || c.entregada || c.vista)) return null
+  return { entregada: c.entregada?.toISOString() ?? null, vista: c.vista?.toISOString() ?? null }
 }

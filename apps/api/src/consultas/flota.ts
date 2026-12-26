@@ -16,7 +16,8 @@ import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { conHora } from './agenda.ts'
-import { anotarVistas } from './deshacer.ts'
+import { diasParados } from './averias.ts'
+import { anotarEntregas } from './deshacer.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
@@ -116,6 +117,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const clienteDe = new Map(filasClientes.map((c) => [c.id, c]))
   const saludDe = new Map(filasSaludes.map((x) => [x.sistemaId, x.puntaje]))
   const llenos = await diasLlenos(ctx, lista.filter((s) => (mapaEquipos.get(s.id) ?? []).some((e) => e.tipo === 'bateria')).map((s) => s.id), new Date(medianoche.getTime() - 7 * 86_400_000), ahora)
+  const parados = await diasParados(ctx, lista, new Date(medianoche.getTime() - 7 * 86_400_000), ahora)
   const perfiles = new Map<string, Perfil>(lista.map((s) => [s.id, armarPerfil({ equipos: mapaEquipos.get(s.id) ?? [], strings: mapaStrings.get(s.id) ?? [] })]))
 
   const provincias = new Map<string | null, { sistemas: number; kwp: (number | null)[]; hoy: (number | null)[] }>()
@@ -146,7 +148,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     const produccion = n('pv.potencia'), hoyPv = dias.find((d) => d.dia === elHoy)?.pv ?? null
     const paneles = panelesDe(s, p, sinVer(todas))
     const semana = dias.filter((d) => d.dia < elHoy && d.dia >= sumarDias(elHoy, -7) && d.pv !== null && d.cobertura >= 0.8)
-    const libres = semana.filter((d) => !llenos.get(s.id)?.has(d.dia))
+    const andando = semana.filter((d) => !parados.get(s.id)?.has(d.dia)), libres = andando.filter((d) => !llenos.get(s.id)?.has(d.dia))
     const esperado = paneles.grupos.length ? sumar(libres.map((d) => esperadoDia(d.dia, paneles))) : null
     const chispa = new Array<number | null>(24).fill(null)
     for (const h of mapaHoras.get(s.id) ?? []) {
@@ -222,7 +224,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       produccionW: medido(produccion, viva ? 'sin_medida' : 'sin_datos', 0),
       consumoW: medido(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
       hoyKwh: medido(hoyPv),
-      rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && libres.length >= 4 ? sumar(libres.map((d) => d.pv))! / esperado : null, semana.length >= 4 && libres.length < 4 ? 'bateria_llena' : 'sin_historia', 3),
+      rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && libres.length >= 4 ? sumar(libres.map((d) => d.pv))! / esperado : null, andando.length >= 4 && libres.length < 4 ? 'bateria_llena' : andando.length < semana.length ? 'averiado' : 'sin_historia', 3),
       supuesto: supuestosDe(paneles.grupos),
       chispa,
       ultimaLectura: link?.ultimaLectura?.toISOString() ?? lectura?.ts ?? null,
@@ -321,7 +323,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, oficina ? ['borrador', 'enviada', 'aceptada'] : ['enviada', 'aceptada']))),
     ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
   ])
-  await anotarVistas(ctx, u, cotizadas)
+  await anotarEntregas(ctx, u, cotizadas)
   // Lo anulado tampoco se va a cobrar: no está ni entre lo pendiente ni entre lo que espera cobro.
   const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente' || f.anulada).map((f) => f.cotizacionId))
   const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente' && !f.anulada)

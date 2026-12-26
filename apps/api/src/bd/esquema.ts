@@ -459,7 +459,11 @@ export const cotizaciones = pgTable('cotizaciones', {
   enviada: ts(),
   /** Lo que ocupa el trabajo, para agendarlo. */
   duracionMin: integer(),
-  /** La primera vez que le llegó al cliente, en la pantalla que fuera. */
+  /** Enviada desde que se anota lo de abajo. En las de antes, que esté vacío no dice que no le llegara. */
+  seguida: boolean().notNull().default(false),
+  /** La primera vez que salió en una respuesta de su app. No dice que la abriera. */
+  entregada: ts(),
+  /** Cuándo la abrió el cliente: lo dice su app. */
   vista: ts(),
 }, (t) => [index().on(t.sistemaId), index().on(t.clienteId), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
 
@@ -474,6 +478,15 @@ export const registro = pgTable('registro', {
   quien: text().notNull(),
   antes: jsonb().$type<Record<string, unknown>>(),
 }, (t) => [index().on(t.de)])
+
+/** Lo que ya no está averiado: desde cuándo y hasta cuándo lo estuvo. Lo de ahora va en `sistemas.averia`. */
+export const averias = pgTable('averias', {
+  id: id(),
+  sistemaId: sistemaRef(),
+  motivo: text().notNull(),
+  desde: ts().notNull(),
+  hasta: ts().notNull(),
+}, (t) => [index().on(t.sistemaId, t.hasta)])
 
 export const preferencias = pgTable('preferencias', {
   usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),

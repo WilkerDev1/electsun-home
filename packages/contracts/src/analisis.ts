@@ -18,7 +18,7 @@ const numero = z.number().nullable()
 export const Motivo = z.enum([
   /** No hay lecturas de ese momento o periodo. */
   'sin_datos',
-  /** Está averiado: lo de los días buenos no dice cómo está ahora. */
+  /** Está averiado, o lo estuvo tantos de esos días que con los demás no basta. */
   'averiado',
   /** El equipo no informa esa medida. */
   'sin_medida',

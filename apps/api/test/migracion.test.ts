@@ -373,8 +373,34 @@ describe('migración 0015', () => {
     await cotizar(2, 'enviada', `'2026-12-20T12:00:00Z'`)
     await cotizar(3, 'borrador', 'null')
     await cotizar(4, 'enviada', 'null')
-    await x.migrar(todas)
+    await x.migrar(hasta(15))
     expect((await hacer(`select numero, vista = enviada as vista from cotizaciones order by numero`)).rows).toEqual([{ numero: 'COT-2', vista: true }, { numero: 'COT-3', vista: null }, { numero: 'COT-4', vista: null }])
+    await x.cerrar()
+  })
+})
+
+describe('migración 0016', () => {
+  it('lo que era «vista» pasa a entregada; de las enviadas antes de anotarlo no se dice nada', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(14))
+    const hacer = (q: string) => x.bd.execute(sql.raw(q)), enviada = `'2026-12-20T12:00:00Z'`
+    await hacer(`insert into clientes (id, nombre) values ('${id(1)}', 'Cliente Ficticio')`)
+    const cotizar = (n: number) => hacer(`insert into cotizaciones (id, numero, cliente_id, moneda, lineas, subtotal, impuesto, total, motivo, estado, enviada, vence)
+      values ('${id(n)}', 'COT-${n}', '${id(1)}', 'DOP', '[]', 0, 0, 0, 'Prueba', 'enviada', ${enviada}, '2026-12-31')`)
+    await cotizar(2)
+    await x.migrar(hasta(15))
+    for (const n of [3, 4]) {
+      await cotizar(n)
+      await hacer(`insert into registro (que, de, cuando, quien, antes) values ('enviada', '${id(n)}', ${enviada}, 'Oficina', '{"estado": "borrador", "vista": "2026-12-01T12:00:00Z"}')`)
+    }
+    await hacer(`update cotizaciones set vista = '2026-12-21T12:00:00Z' where id = '${id(4)}'`)
+    await x.migrar(todas)
+    expect((await hacer(`select numero, seguida, entregada = '2026-12-21T12:00:00Z' as entregada, vista from cotizaciones order by numero`)).rows).toEqual([
+      { numero: 'COT-2', seguida: false, entregada: null, vista: null },
+      { numero: 'COT-3', seguida: true, entregada: null, vista: null },
+      { numero: 'COT-4', seguida: true, entregada: true, vista: null },
+    ])
+    expect((await hacer('select distinct antes from registro')).rows).toEqual([{ antes: { estado: 'borrador' } }])
     await x.cerrar()
   })
 })

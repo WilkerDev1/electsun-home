@@ -14,6 +14,7 @@ import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
+import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { cargarCuotas, conCuota } from '../consultas/cuotas.ts'
 import { detalleSistema, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
@@ -253,11 +254,10 @@ export const sistemasRutas: Manejadores<
     return detalleSistema(ctx, s, u.rol)
   },
   async marcarAveria({ ctx, u, s, entrada }) {
-    const averia = entrada.averiado ? { motivo: entrada.motivo.trim(), desde: s.averia?.desde ?? ctx.ahora().toISOString() } : null
-    const [nuevo] = await ctx.bd.update(sistemas).set({ averia }).where(eq(sistemas.id, s.id)).returning()
+    const nuevo = await ctx.bd.transaction((tx) => ponerAveria({ ...ctx, bd: tx }, s.id, entrada.averiado ? entrada.motivo.trim() : null))
     await emitirSituacion(ctx, s.id)
-    await calcularSalud(ctx, nuevo!)
-    return resumenSistema(ctx, nuevo!, u.rol)
+    await calcularSalud(ctx, nuevo)
+    return resumenSistema(ctx, nuevo, u.rol)
   },
   async ahora({ ctx, u, s }) {
     const l = await lecturaDe(ctx, s.id)

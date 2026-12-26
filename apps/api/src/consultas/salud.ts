@@ -8,6 +8,7 @@ import { GRUPO_SIN_VER } from '../dominio/entradas.ts'
 import * as i from '../dominio/indice.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { diasParados } from './averias.ts'
 import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
 import { duerme, situacionDe } from './situacion.ts'
 import { fraseDe } from '../dominio/situacion.ts'
@@ -38,8 +39,10 @@ export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: stri
     const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.asunto, 'apagon'), between(alertas.desde, inicio, fin)))
     for (const c of cortes.flatMap(episodiosDe)) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
   }
+  // Averiado tampoco dice cómo rinde: estaba parado con motivo.
+  const parados = (await diasParados(ctx, [s], inicio, fin)).get(s.id) ?? new Set<string>()
   return {
-    dias: filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, paneles) })),
+    dias: filas.filter((d) => !excluidos.has(d.dia) && !parados.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, paneles) })),
     llenos: p.conBateria ? filas.filter((d) => excluidos.has(d.dia)).length : 0,
     supuesto: supuestosDe(paneles.grupos),
   }

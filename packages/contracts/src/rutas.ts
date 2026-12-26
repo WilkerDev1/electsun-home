@@ -106,7 +106,8 @@ export const RUTAS = {
   cotizarCliente: { metodo: 'POST', ruta: '/clientes/:id/cotizaciones', resumen: 'Cotizar sin hallazgo, también a quien todavía no tiene sistema', roles: admin, params: ID, entrada: c.EntradaCotizacionCliente, salida: c.CotizacionCliente },
   anotarRespuesta: { metodo: 'POST', ruta: '/cotizaciones/:id/dicho', resumen: 'Aceptar o rechazar la de quien aún no tiene sistema: él mismo, o la oficina si lo dijo por teléfono', roles: precios, params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: c.CotizacionCliente },
   enviarCotizacion: { metodo: 'POST', ruta: '/cotizaciones/:id/enviar', resumen: 'Enviar un borrador, o reenviar una vencida con otro plazo', roles: admin, params: ID, entrada: z.strictObject({ vence: z.iso.date() }), salida: c.CotizacionCliente },
-  deshacerEnvio: { metodo: 'DELETE', ruta: '/cotizaciones/:id/enviar', resumen: 'Retirar una recién enviada, hasta 24 h después y si el cliente no la ha visto. Vuelve a como estaba', roles: admin, params: ID, salida: c.CotizacionCliente },
+  deshacerEnvio: { metodo: 'DELETE', ruta: '/cotizaciones/:id/enviar', resumen: 'Retirar una recién enviada, hasta 24 h después y si el cliente no la ha abierto. Vuelve a como estaba', roles: admin, params: ID, salida: c.CotizacionCliente },
+  cotizacionVista: { metodo: 'POST', ruta: '/cotizaciones/:id/vista', resumen: 'El cliente acaba de abrir esta cotización. Repetirlo no cambia la primera vez', roles: ['cliente'], params: ID, salida: nada },
   asignarCotizacion: { metodo: 'PUT', ruta: '/cotizaciones/:id/sistema', resumen: 'Ya tiene sistema: la cotización pasa a él y, si estaba aceptada, nace su cobro', roles: admin, params: ID, entrada: z.strictObject({ sistemaId: z.uuid() }), salida: c.CotizacionCliente },
 
   solicitar: { metodo: 'POST', ruta: '/sistemas/:id/solicitudes', resumen: 'Pedir un servicio y abrir WhatsApp', roles: todos, params: ID, entrada: a.EntradaSolicitud, salida: a.SolicitudCreada },
@@ -188,7 +189,7 @@ export const POR_ADOPTAR = [
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita', 'campoVisita', 'guardarCampo',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
-  'preferencias', 'guardarPreferencia', 'rendimientoFlota', 'deshacerPago', 'deshacerAtender', 'enviarCotizacion', 'deshacerEnvio',
+  'preferencias', 'guardarPreferencia', 'rendimientoFlota', 'deshacerPago', 'deshacerAtender', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista',
   'crearCliente', 'fichaCliente', 'editarCliente', 'invitarCliente', 'cotizarCliente', 'anotarRespuesta', 'asignarCotizacion', 'listaCotizacionesTodas',
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',

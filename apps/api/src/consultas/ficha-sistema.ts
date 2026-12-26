@@ -9,7 +9,7 @@ import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, sumarDias } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
-import { anotarVistas } from './deshacer.ts'
+import { anotarEntregas, seguimientoDe } from './deshacer.ts'
 import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
@@ -90,12 +90,12 @@ async function hallazgosAbiertos(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Ap
 async function cotizacionesDe(ctx: Ctx, s: Sistema, u: Quien): Promise<Api.FichaSistema['cotizaciones']> {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const filas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador'))).orderBy(desc(cotizaciones.numero))
-  await anotarVistas(ctx, u, filas)
+  await anotarEntregas(ctx, u, filas)
   const sinImportes = u.rol === 'tecnico'
   return filas.map((c) => ({
     id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence,
     cubierto: c.cubierto, hallazgoId: c.hallazgoId, enviada: c.enviada?.toISOString() ?? null,
-    moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total,
+    moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total, ...(u.rol === 'administrador' && { seguimiento: seguimientoDe(c) }),
   }))
 }
 

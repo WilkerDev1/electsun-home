@@ -170,7 +170,7 @@ export const FichaSistema = z.strictObject({
   hallazgos: z.array(HallazgoAbierto),
   /** Al técnico, sin `moneda` ni `total`. */
   cotizaciones: z.array(Cotizacion.pick({ id: true, numero: true, motivo: true, estado: true, vence: true, cubierto: true, hallazgoId: true }).extend({
-    enviada: ts.nullable(), moneda: z.enum(['DOP', 'USD']).nullable(), total: numero,
+    enviada: ts.nullable(), moneda: z.enum(['DOP', 'USD']).nullable(), total: numero, seguimiento: Cotizacion.shape.seguimiento,
   })),
 })
 

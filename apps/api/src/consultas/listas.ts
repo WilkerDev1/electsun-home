@@ -7,7 +7,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
-import { anotarVistas } from './deshacer.ts'
+import { anotarEntregas, seguimientoDe } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -368,7 +368,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
       u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)),
     nombresCliente(ctx, u),
   ])
-  await anotarVistas(ctx, u, todas)
+  await anotarEntregas(ctx, u, todas)
   // La visita con la que se hace lo aceptado: la última que no se canceló, sea por su hallazgo o porque va por ella.
   const aceptadas = conSistema(todas).filter((x) => x.estado === 'aceptada' && x.hallazgoId)
   const suyas = !aceptadas.length ? [] : await conHora(ctx, await ctx.bd.select().from(visitas)
@@ -385,7 +385,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
       estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA) ? 'vencida' : x.estado,
       vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
       enviada: x.enviada?.toISOString() ?? null, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, hallazgoId: x.hallazgoId,
-      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin,
+      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin, ...(u.rol === 'administrador' && { seguimiento: seguimientoDe(x) }),
     }
   })
   const { filtradas, ...p } = paginar(filas, c, {

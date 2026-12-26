@@ -88,7 +88,7 @@ async function clienteDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
   return (await ctx.bd.select({ c: cotizaciones.clienteId }).from(cotizaciones).where(eq(cotizaciones.id, id)))[0]?.c ?? undefined
 }
 /** Las que atienden una cotización sin sistema. */
-const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion', 'enviarCotizacion', 'deshacerEnvio']
+const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista']
 
 const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): Promise<Sistema> => {
   const s = sistemaId && z.uuid().safeParse(sistemaId).success ? await puedeVer(ctx, u, sistemaId) : null
