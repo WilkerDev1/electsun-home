@@ -13,7 +13,7 @@ import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
 
 const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
-const F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
+const COT = J('admin-cotizaciones') as Parameters<typeof poner<'listaCotizaciones'>>[2], F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
 type Pedido = { n: NombreApi; id?: string; entrada?: unknown }
 const pedidos: Pedido[] = []; let falla: ErrorDatos | null = null
 const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada }); return p.entrada === undefined ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve({ id: '00000000-0000-4000-8000-0000000000aa' }) }, escuchar: () => () => {} } as unknown as Fuente
@@ -96,6 +96,10 @@ describe('lo que se manda', () => {
   it('atender una solicitud la quita de las que esperan', async () => { entra('administrador'); const q = lee().solicitudes[0]!; atender(q.id, '  Se explicó  '); expect(lee().solicitudes.map((s) => s.id)).not.toContain(q.id); expect(manda()).toEqual([{ n: 'atenderSolicitud', id: q.id, entrada: { nota: 'Se explicó' } }]); await un() })
   it('agendar una solicitud la manda enlazada, con la persona elegida', async () => { entra('administrador'); const q = lee().solicitudes.find((s) => s.tipo === 'expansion')!, t = TECNICOS[0]!.id, r = agendar(q.id, { tecnico: t, dia: 3, hora: 10 }, hora.h)!; expect(r.hora).toBe(10); expect(manda()[0]).toMatchObject({ n: 'crearVisita', id: q.sistema, entrada: { solicitudId: q.id, tecnicoId: t, tipo: 'correctiva', duracionMin: 90 } }); expect(porAgendar(lee()).map((p) => p.id)).not.toContain(q.id); await un() })
   it('renovar: un año más desde que vence, y deshacer lo deja como estaba', async () => { entra('administrador'); const antes = S0.contrato!, d = renovar(NACO); expect(lee().contratos[0]!.vence).toBe(diaDe('2028-02-28') - hora.dia); expect(seDeshace(d)).toBeDefined(); d(); expect(lee().contratos[0]!.vence).toBe(diaDe(antes.vence) - hora.dia); await un(); const { visitas: _v, ...c } = antes; expect(manda().map((p) => p.entrada)).toEqual([{ contrato: { ...c, vence: '2028-02-28' } }, { contrato: c }]); expect(manda().every((p) => Api.EditarContrato.safeParse(p.entrada).success)).toBe(true) })
+  it('de una cotización se dice si le llegó y si la abrió, sin confundir las dos', () => {
+    entra('administrador'); const con = (seguimiento: Api.Seguimiento | null) => { poner('listaCotizaciones', LISTA, { ...COT, filas: COT.filas.map((c, i) => (i ? c : { ...c, estado: 'enviada' as const, seguimiento })) }); ponerAhora(hora.ms); return lee().cotizaciones.find((c) => c.id === COT.filas[0]!.id)!.seguida }, ts = new Date(hora.ms - 60_000).toISOString()
+    expect(con(null)).toBe('Sin dato de entrega'); expect(con({ entregada: null, vista: null })).toBe('Aún no le ha llegado'); expect(con({ entregada: ts, vista: null })).toMatch(/^Entregada a la/); expect(con({ entregada: ts, vista: ts })).toMatch(/^Vista a la/)
+  })
   it('enviar una cotización aún no se puede, y no se finge', () => { entra('administrador'); expect(enviar(lee().cotizaciones[0]!.id)).toBeNull(); expect(manda()).toEqual([]) })
 })
 it('la semana empieza el lunes de verdad', () => { entra('administrador'); expect(lunes()).toBe(-5); ponerAhora(Date.parse('2026-12-28T14:00:00Z')); expect(lunes()).toBe(0); ponerAhora(Date.parse('2027-01-03T14:00:00Z')); expect(lunes()).toBe(-6); expect(tecnico('nadie').nombre).toBe('Sin asignar') })

@@ -1,0 +1,110 @@
+/** Lo que hace el técnico en su visita: se ve al momento, sale por la cola y lo poco que la API no guarda se queda en el aparato hasta enviar. Aquí nunca hay señal. */
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Api } from '@electsun/contratos'
+import { agendaDe, marcarLleva } from '../src/datos/flota.ts'
+import { efectos } from '../src/datos/jornada.ts'
+import { alAbrir, alCerrar, alProbar, enCero, estadoCorte, planDe, quedaEspera, type PlanCorte } from '../src/datos/corte.ts'
+import { abiertaDe, ahora, cambia, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, notasDe, quitaFoto, soloAqui, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
+import { informeDe } from '../src/datos/informe.ts'
+import { averiaDe, camposDe, contesta, cuentaDe, faltaHueco, notaDe, nuevo, plantillaDe, puestosDe, type HallazgoV } from '../src/datos/visita.ts'
+import { subidas } from '../src/fuentes/real/entrada.ts'
+import { entradaDe, SIN_CAMPO } from '../src/fuentes/real/campo.ts'
+import { anota } from '../src/fuentes/real/libreta.ts'
+import type { Pendiente } from '../src/fuentes/real/cola.ts'
+import type { Fuente } from '../src/fuentes/real/fuente.ts'
+import { ahoraMs, arrancar, parar, poner, ponerAhora, publicar as subidasCambian } from '../src/fuentes/real/tienda.ts'
+
+const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
+const MIA = Api.MiAgenda.parse(lee('mi-agenda')), VISITA = Api.Visita.parse(lee('gazcue-visita')), FICHA = Api.FichaSistema.parse(lee('gazcue-ficha')), FLOTA0 = Api.Flota.parse(lee('tecnico-flota'))
+const YO = MIA.agenda.tecnicos[0]!.id, ID = VISITA.id, OTRA = MIA.agenda.visitas.find((v) => v.dia === '2026-12-28' && v.id !== ID)!.id
+const muda = { pedir: () => new Promise(() => {}), escuchar: () => () => {} } as unknown as Fuente, un = (ms = 0) => new Promise((ok) => setTimeout(ok, ms))
+const cola = () => subidas.cola.estado().pendientes, de = <T extends Pendiente['tipo']>(t: T) => cola().filter((p) => p.tipo === t) as Extract<Pendiente, { tipo: T }>[]
+const trabajoAhora = () => ahora().h, abiertaDeMuestra = () => ({ tipo: 'hibrido', inversor: 'Uno cualquiera', planta: { bateriaKwh: 5 } }) as never
+/** El lunes 28 a esa hora. */
+const son = (h: number) => ponerAhora(Date.parse('2026-12-28T04:00:00Z') + h * 3_600_000)
+beforeEach(async () => {
+  arrancar(muda, { id: YO, nombre: 'Persona', correo: 'p@example.com', rol: 'tecnico' }); poner('flota', {}, FLOTA0); poner('miAgenda', {}, MIA); poner('visita', { id: ID }, VISITA); poner('fichaSistema', { id: FICHA.sistema.id }, FICHA); son(8); subidas.cola.sesion(YO); await un()
+})
+afterEach(async () => { await un(); await subidas.cola.retirar(() => true); await subidas.cola.olvidarRechazos(); subidas.cola.sesion(null); for (const v of [ID, OTRA]) anota(YO, v, () => ({})); parar() })
+
+describe('su día', () => {
+  it('sale de su agenda, en orden y con la hora estimada', () => { const D = diaDe(0); expect(D.map((p) => p.id)).toEqual([ID, OTRA]); expect(D.every((p) => !p.real && p.estado === 'falta')).toBe(true); expect(D[1]!.h).toBeGreaterThan(D[0]!.fin); expect(agendaDe(0)).toMatchObject({ manana: false, enCurso: false, p: { id: ID } }) })
+  it('salgo y llegué se ven al momento, con su hora, y se quitan', () => {
+    const quita = marcaHecho(ID, 'salgo'); expect(trabajoDe(ID)!.fase).toBe('camino'); quita(); expect(trabajoDe(ID)!.fase).toBe('lista')
+    marcaHecho(ID, 'salgo'); son(8.75); marcaHecho(ID, 'llegue'); empieza(ID); const t = trabajoDe(ID)!; expect(t.fase).toBe('sitio'); expect(t.llego).toBeCloseTo(8.75, 2); expect(agendaDe(0)).toMatchObject({ enCurso: true, p: { real: true } })
+  })
+  it('lo que sale lleva la forma que pide la API', async () => { marcaHecho(ID, 'nadie', { nota: 'No había nadie' }); noPuedo(ID); await un(); for (const p of de('hecho')) expect(Api.EntradaHecho.safeParse(p.hecho).success).toBe(true); for (const p of de('noPuedo')) expect(Api.EntradaNoPuedo.safeParse(p.ausencia).success).toBe(true); expect(cola()).toHaveLength(2) })
+  it('sin nadie en casa, la visita se tacha y la siguiente se adelanta', () => { son(8.5); const antes = diaDe(0).find((p) => p.id === OTRA)!.h; marcaHecho(ID, 'llegue'); marcaHecho(ID, 'nadie', { nota: 'No había nadie' }); const D = diaDe(0); expect(D.find((p) => p.id === ID)!.estado).toBe('no'); expect(D.find((p) => p.id === OTRA)!.h).toBeLessThan(antes); expect(agendaDe(0).p!.id).toBe(OTRA) })
+  it('no puede seguir: lo que queda vuelve a la oficina, y no sale hasta que pasa el «Deshacer»', async () => { const atras = noPuedo(ID); expect(diaDe(0)).toHaveLength(0); await un(); expect(de('noPuedo')[0]!.desde).toBeGreaterThan(Date.now() + 5000); atras(); await un(5); expect(diaDe(0)).toHaveLength(2) })
+  it('alargarla enseña antes a quién mueve', () => { const D = diaDe(0), L = efectos(D, supon(ID, { minutos: D[0]!.dura * 60 + 120 })); expect(L).toHaveLength(1); expect(L[0]).toMatchObject({ p: { id: OTRA } }); expect(L[0]!.ahora! - L[0]!.antes).toBeCloseTo(2, 1); expect(suponDejada(ID, 'nadie').find((p) => p.id === ID)!.estado).toBe('no'); expect(cola()).toHaveLength(0) })
+  it('qué llevar se marca sin señal, y también lo ve la visita', async () => { const l = agendaDe(0).p!.lleva[0]!; expect(await marcarLleva(ID, l.id, true)).toBeNull(); expect(agendaDe(0).p!.lleva[0]!.listo).toBe(true); expect(trabajoDe(ID)!.lleva).toContain(l.id) })
+})
+describe('lo que anota', () => {
+  const pon = (k: string, v: Parameters<typeof contesta>[3]) => cambia(ID, (t) => contesta(t, abiertaDe(ID)!.P, k, v))
+  it('una respuesta va a la cola, sola, y deshacer no toca lo de después', async () => { const atras = pon('cielo', 'nublado'); pon('sitio_seguro', true); expect(trabajoDe(ID)!.r).toMatchObject({ cielo: 'nublado', sitio_seguro: true }); atras(); expect(trabajoDe(ID)!.r.sitio_seguro).toBe(true); expect(trabajoDe(ID)!.r.cielo ?? null).toBeNull(); await un(); expect(Object.assign({}, ...de('respuestas').map((p) => p.respuestas))).toEqual({ cielo: null, sitio_seguro: true }) })
+  it('una nota, una pieza, la letra o la firma van a la cola, juntas y con la forma de la API', async () => {
+    const firma = { trazo: 'M1 1L20 20|M5 5h.1', nombre: 'Persona Uno', h: 8 }; cambia(ID, (t) => ({ ...t, notas: { paneles: 'Ojo con el perro' }, piezas: { mc4: 2 } })); cambia(ID, (t) => ({ ...t, manos: { paneles: ['M1 1L9 9', { d: 'M2 2L3 3', fino: true }] }, firma })); await un()
+    expect(de('campo')).toHaveLength(1); const p = de('campo')[0]!, e = Api.EntradaCampoVisita.parse(entradaDe(p.datos, p.hecho)); expect(e).toMatchObject({ notas: { paneles: 'Ojo con el perro' }, piezas: { mc4: 2 }, firma: { trazos: ['M1 1L20 20', 'M5 5h.1'], nombre: 'Persona Uno' } })
+    const t = trabajoDe(ID)!; expect(t).toMatchObject({ notas: { paneles: 'Ojo con el perro' }, piezas: { mc4: 2 }, firma: { trazo: firma.trazo, nombre: firma.nombre } }); expect(t.firma!.h).toBeCloseTo(8, 1); expect(soloAqui(t)).toBe(false)
+    cambia(ID, (q) => ({ ...q, notas: {}, firma: undefined })); await un(); expect(trabajoDe(ID)!.notas).toEqual({}); expect(trabajoDe(ID)!.firma).toBeUndefined(); expect(de('campo')[0]!.datos).toMatchObject({ 'notas.paneles': null, firma: null, 'piezas.mc4': 2 })
+  })
+  it('de cada dato solo sale lo último, y lo demás conserva su hora', async () => { cambia(ID, (t) => ({ ...t, notas: { paneles: 'a', tablero: 'b' } })); await un(); son(8.5); cambia(ID, (t) => ({ ...t, notas: { ...t.notas, paneles: 'c' } })); await un(); expect(de('campo').map((p) => p.datos)).toEqual([{ 'notas.paneles': 'a', 'notas.tablero': 'b' }, { 'notas.paneles': 'c' }].map((q, i) => (i ? q : { 'notas.tablero': 'b' }))); expect(trabajoDe(ID)!.notas).toEqual({ paneles: 'c', tablero: 'b' }) })
+  it('lo de otro aparato se ve, y lo más nuevo gana', () => {
+    const en = (h: number) => new Date(Date.parse('2026-12-28T04:00:00Z') + h * 36e5).toISOString(); poner('campoVisita', { id: ID }, { ...SIN_CAMPO, notas: { paneles: 'del teléfono', tablero: 'más nueva' }, cuando: { 'notas.paneles': en(7), 'notas.tablero': en(9) } }); son(8)
+    expect(trabajoDe(ID)!.notas).toEqual({ paneles: 'del teléfono', tablero: 'más nueva' }); cambia(ID, (t) => ({ ...t, notas: { paneles: 'mía', tablero: 'vieja' } })); expect(trabajoDe(ID)!.notas).toEqual({ paneles: 'mía', tablero: 'más nueva' })
+  })
+  it('lo marcado en una foto sale detrás de ella, y se va y vuelve con ella', async () => {
+    await guardaFoto(ID, 'antes_paneles', 'Paneles', 'data:image/jpeg;base64,AA'); const f = trabajoDe(ID)!.fotos[0]!.id; cambia(ID, (t) => ({ ...t, fotos: t.fotos.map((q) => ({ ...q, marcas: ['M5 5L9 9'] })) })); await un(); expect(cola().map((p) => p.tipo)).toEqual(['foto', 'campo']); expect(trabajoDe(ID)!.fotos[0]!.marcas).toEqual(['M5 5L9 9'])
+    const atras = quitaFoto(ID, f); await un(); expect(cola()).toHaveLength(0); atras(); await un(5); expect(cola().map((p) => p.tipo)).toEqual(['foto', 'campo']); expect(trabajoDe(ID)!.fotos[0]!.marcas).toEqual(['M5 5L9 9'])
+  })
+  it('lo que no se pudo revisar se contesta con su porqué, y deja de faltar', () => {
+    const a = abiertaDe(ID)!, h = a.P.flatMap((p) => camposDe(p, a.c)).find((q) => q.clave === 'antes_paneles')!, falta = () => faltaHueco({ ...h, campo: { ...h.campo, noRevisado: true } }, trabajoDe(ID)!).length; expect(falta()).toBe(1); pon('antes_paneles', { noMedido: 'Sin acceso' }); expect(falta()).toBe(0)
+  })
+  it('la avería de una pregunta viaja en su nota y vuelve igual', () => {
+    const { P, c } = abiertaDe(ID)!, h = P.flatMap((p) => camposDe(p, c)).find((q) => q.clave === 'cables_ok')!, z: HallazgoV = { id: 'x', campo: 'cables_ok', tipo: 'averia', severidad: 'alta', titulo: h.campo.hallazgo!.titulo!, nota: 'Flojo. Quemado', eq: 'paneles', queda: 'aqui' }
+    pon('cables_ok', false); cambia(ID, (t) => ({ ...t, hallazgos: [...t.hallazgos, z] })); expect(trabajoDe(ID)!.r['cables_ok:nota']).toBe('Grave. Arreglada. Flojo. Quemado'); expect(trabajoDe(ID)!.hallazgos).toEqual([{ ...z, id: 'h-cables_ok' }])
+    for (const s of ['baja', 'media', 'alta'] as const) for (const queda of ['aqui', 'pendiente', null] as const) for (const nota of ['', 'Media vuelta suelta', 'Roto. Falta']) { const q = { ...z, id: 'h-cables_ok', severidad: s, queda, nota }; expect(averiaDe(h, notaDe(q), 'paneles')).toEqual(q) }
+  })
+  it('una avería suelta espera en el aparato', async () => { cambia(ID, (t) => ({ ...t, hallazgos: [{ id: 'a', campo: '+paneles:a', tipo: 'averia', severidad: 'media', titulo: 'Soporte suelto', nota: '', eq: 'paneles', queda: 'pendiente' }] })); await un(); expect(cola()).toHaveLength(0); expect(trabajoDe(ID)!.hallazgos).toHaveLength(1) })
+  it('una foto se ve ya; quitarla antes de subir la saca de la cola y se recupera', async () => { await guardaFoto(ID, 'antes_paneles', 'Paneles', 'data:image/jpeg;base64,AA'); const f = trabajoDe(ID)!.fotos; expect(f).toHaveLength(1); expect(f[0]).toMatchObject({ campo: 'antes_paneles', n: 0 }); const atras = quitaFoto(ID, f[0]!.id); await un(); expect(trabajoDe(ID)!.fotos).toHaveLength(0); atras(); await un(5); expect(trabajoDe(ID)!.fotos).toHaveLength(1) })
+})
+describe('al enviar', () => {
+  const o = { resumen: 'Todo bien.' }
+  it('sube todo en orden, y lo último es el envío con sus motivos', async () => {
+    marcaHecho(ID, 'llegue'); empieza(ID); cambia(ID, (t) => ({ ...t, notas: { paneles: 'Ojo' }, piezas: { mc4: 2 }, propuestas: [{ id: '11111111-1111-4111-8111-111111111111', tipo: 'mejora', que: 'Protector', n: 1, por: '' }], hallazgos: [{ id: '22222222-2222-4222-8222-222222222222', campo: '+paneles:a', tipo: 'averia', severidad: 'media', titulo: 'Soporte suelto', nota: '', eq: 'paneles', queda: 'pendiente' }] }))
+    await envia(ID, { ...o, resueltos: motivosDe(ID) }); expect(cola().map((p) => p.tipo)).toEqual(['hecho', 'empezar', 'campo', 'respuestas', 'hallazgo', 'hallazgo', 'enviar']); const e = de('enviar')[0]!.termine; expect(Api.EntradaHecho.safeParse(e).success).toBe(true); expect(e.resueltos).toEqual(MIA.agenda.visitas.find((v) => v.id === ID)!.motivos)
+    expect(de('respuestas')[0]!.respuestas).toEqual({ resumen_cliente: 'Todo bien.' }); for (const h of de('hallazgo')) expect(Api.EntradaHallazgo.safeParse(h.hallazgo).success).toBe(true); expect(trabajoDe(ID)!.fase).toBe('enviada'); expect(diaDe(0).find((p) => p.id === ID)!.estado).toBe('hecha')
+  })
+  it('un cambio por un modelo fuera del catálogo se cuenta una sola vez; las notas internas no salen de su sitio', () => { const t = { ...nuevo('x'), notas: { paneles: 'Ojo' }, cambios: [{ id: 'c', eq: 'inversor', que: 'Inversor', sale: 'A', entra: 'B 5000', serie: '01', h: 9 }] }; expect(notasDe(t)).toBe('Cambiado inversor: B 5000, serie 01'); expect(notasDe({ ...t, r: { trabajo_notas: 'Cambiado inversor: B 5000, serie 01' } })).toBe('Cambiado inversor: B 5000, serie 01') })
+})
+describe('el corte', () => {
+  const K = { ...planDe(['terminales_ok'], abiertaDeMuestra())!, espera: { min: 5 } } as PlanCorte
+  const abre = () => { for (const q of K.abre) cambia(ID, (t) => alAbrir(t, K, q.id, true, trabajoAhora(), Date.now())) }
+  it('se guarda paso a paso y vuelve igual, con la espera entera', async () => {
+    abre(); await un(); const p = de('campo')[0]!; expect(Api.EntradaCampoVisita.safeParse(entradaDe(p.datos, p.hecho)).success).toBe(true); const t = trabajoDe(ID)!; expect(Object.keys(t.abierto).sort()).toEqual(K.abre.map((q) => q.id).sort()); expect(quedaEspera(K, t, Date.now())! / 60e3).toBeCloseTo(5, 1)
+    cambia(ID, (q) => alProbar(q, { q: 'vivo', ok: true, h: trabajoAhora(), ms: Date.now() })); await un(); expect(trabajoDe(ID)!.pruebas).toHaveLength(1); for (const q of de('campo')) expect(Api.EntradaCampoVisita.safeParse(entradaDe(q.datos, q.hecho)).success).toBe(true)
+    // Mover un breaker borra lo medido, también en el servidor.
+    cambia(ID, (q) => alAbrir(q, K, K.abre[0]!.id, false, trabajoAhora(), Date.now())); expect(trabajoDe(ID)!.pruebas).toHaveLength(0); await un(); expect(Object.entries(Object.assign({}, ...de('campo').map((q) => q.datos)) as object).filter(([k]) => k.startsWith('corte.pruebas.')).every(([, v]) => v === null)).toBe(true)
+  })
+  it('un cero medido en otro aparato no abre nada: hay que medir otra vez', () => {
+    const ts = new Date(ahoraMs() - 36e5).toISOString(), si = Object.fromEntries(K.abre.map((q) => [q.id, ts])), en = K.sitios[0]!
+    poner('campoVisita', { id: ID }, { ...SIN_CAMPO, corte: { ...SIN_CAMPO.corte, abierto: si, pruebas: { a: { q: 'vivo', ok: true, cuando: ts, sesion: 'x' }, b: { q: 'mide', en, v: 0, cuando: ts, sesion: 'x' }, c: { q: 'vivo', ok: true, cuando: ts, sesion: 'x' } } } }); son(8)
+    const t = trabajoDe(ID)!; expect(t.pruebas).toHaveLength(0); expect(t.otraVez).toBe(true); expect(enCero(K, t, en)).toBe(false); expect(estadoCorte(K, t, Date.now())).toBe('mide')
+  })
+  it('volver a abrir lo que se había cerrado cuenta la espera desde ahora, también en otro aparato', async () => {
+    const ts = new Date(ahoraMs() - 36e5).toISOString(), si = Object.fromEntries(K.abre.map((q) => [q.id, ts])), c = K.abre[0]!.id
+    poner('campoVisita', { id: ID }, { ...SIN_CAMPO, corte: { ...SIN_CAMPO.corte, abierto: si, cerrado: { [c]: ts } } }); son(8); cambia(ID, (t) => alCerrar(t, c, false, trabajoAhora(), Date.now())); await un()
+    const D = Object.assign({}, ...de('campo').map((q) => q.datos)) as Record<string, string>; for (const q of K.abre) expect(Date.parse(D[`corte.abierto.${q.id}`]!)).toBeGreaterThan(Date.parse(ts) + 35e5)
+    anota(YO, ID, (l) => ({ ...l, abiertoMs: undefined })); subidasCambian(); expect(quedaEspera(K, trabajoDe(ID)!, Date.now())! / 60e3).toBeCloseTo(5, 1)
+  })
+  it('sin revisar por un técnico no sale: se pregunta como siempre, con su aviso', () => { const a = abiertaDe(ID)!, L = puestosDe(a.P, a.c); expect(L.some((q) => q.id === 'corte' || q.K.length)).toBe(false); expect(a.P.flatMap((p) => p.campos).find((c) => c.id === 'terminales_ok')).toMatchObject({ peligro: true }) })
+  it('con él, lo que toca bornes queda cerrado hasta medir cero', () => { const a = abiertaDe(ID)!, P = plantillaDe(VISITA.plantilla, a.x, true).pasos.filter((p) => p.aplicaA.includes(a.x.tipo)), L = puestosDe(P, a.c), t = nuevo('x'), k = L.find((q) => q.id === 'tablero')!; expect(L.some((q) => q.id === 'corte')).toBe(true); expect(k.K.map((h) => h.clave)).toContain('terminales_ok'); expect(contesta(t, P, 'terminales_ok', true).r).toEqual({}); expect(cuentaDe(k, P, t).F.length).toBeGreaterThan(0) })
+})
+
+it('en el informe del cliente, de lo que no se pudo mirar no se dice que se revisó', () => {
+  const a = abiertaDe(ID)!, P = plantillaDe(VISITA.plantilla, a.x).pasos.filter((p) => p.aplicaA.includes(a.x.tipo)), q = puestosDe(P, a.c).find((z) => z.id === 'link')!, k = [...q.H, ...q.V][0]!.clave
+  const con = (r: Record<string, unknown>) => informeDe({ t: { ...nuevo('x'), r } as never, P, c: a.c, item: a.x, equipos: [], tipo: 'Preventiva', fecha: '', tecnico: { nombre: '', ini: '' }, resumen: '', piezas: [], proxima: (v) => v }).revisado
+  expect(con({})).toEqual([]); expect(con({ [k]: true })).toMatchObject([{ id: 'link', nota: 'bien' }]); expect(con({ [k]: { noMedido: 'Sin acceso' } })).toMatchObject([{ id: 'link', nota: 'sin', dice: 'No se pudo revisar' }])
+})

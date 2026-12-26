@@ -10,7 +10,7 @@ export type Aviso =
   | { event: 'alerta'; data: Api.Alerta }
   | { event: 'monitoreo'; data: Api.Monitoreo | null }
 
-export interface FotoNueva { uri: string; tipo: Api.Foto['tipo']; rotulo: string; campo: string; clienteId: string }
+export interface FotoNueva { uri: string; tipo: Api.Foto['tipo']; rotulo: string; campo: string; clienteId: string; /** Cuándo se hizo. Solo para enseñarla mientras no sube. */ tomada?: string }
 
 /** De dónde salen los datos. Las pantallas solo conocen esto. */
 export interface Fuente {

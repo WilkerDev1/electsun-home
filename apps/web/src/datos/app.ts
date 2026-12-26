@@ -4,12 +4,14 @@
  */
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { bateriaDeFicha, hablaDe } from '../fuentes/real/adaptar/sistema.ts'
-import { corta, cuandoFue, deTs, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
+import { corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { ahoraMs, caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
-import { zonaDe, calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
+import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
+import { abiertaDe, diaVisita, hayAgenda, modelosDe, olvidaRechazos, quedanHoy } from './trabajos.ts'
+import type { Instancia } from './visita.ts'
 import { duracion, irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
 import { abre, fijo, iniciales, lee, llego, lunes, PUEDE, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, textoPaneles, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
@@ -34,7 +36,7 @@ export const yoId = () => quien.yo?.id ?? ''
 /** Lo que se cuenta en el menú. Cero no se enseña. */
 export function cuentasMenu(papel: Papel, _ahora: number): Record<string, number> {
   const f = DATOS; if (papel === 'cliente' || !f) return { visitas: 0, cotizaciones: 0 }
-  return { agenda: f.agenda.filter((v) => v.tecnicoId === yoId() && v.dia !== null && deTs(v.programada, zonaDe(v.sistemaId)).dia === hora.dia).length, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 30).length }
+  return { agenda: papel === 'tecnico' ? quedanHoy() : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 30).length }
 }
 /** Alertas abiertas. La API no lleva la cuenta de las leídas. */
 const sinLeer = () => (DATOS?.alertas ?? []).filter((a) => a.alerta.gravedad !== 'info' && a.leido !== true)
@@ -89,8 +91,25 @@ export const dibujoDe = (l: Parada['lleva'][number]): { d: NombreEquipo } | { i:
 /** De estas, con una basta para todas las visitas del día. */
 export const unaBasta = (l: Parada['lleva'][number]) => !l.pieza
 
-/** Las visitas se empiezan y se terminan desde la entrega 3; hasta entonces el botón lo dice y no cuenta el tiempo. */
-export const EMPEZAR = false
+// ── La visita ──
+/** El número de un string o una batería en su lista, desde 1. */
+export const ordenDe = (i: Instancia) => i.n
+/** Una visita que ya no cabe la mueve la oficina: el técnico no puede soltar una sola. */
+export const SUELTA = false
+/** Qué se dice al dejarla en pausa. */
+export const AL_PAUSAR = 'Sigue donde la dejaste, en este aparato'
+/** El día de la visita, para el informe. */
+export const fechaVisita = (id: string) => { const d = abiertaDe(id)?.v.dia; return corta(d ? Math.min(diaDe(d), hora.dia + diaVisita(id)) : hora.dia, false) }
+/** «6_meses» → «jun 2027». */
+export const proximaEn = (v: string) => { const p = partes(hora.dia), m = p.mes + (parseInt(v) || 0); return `${nombreMes(m)} ${p.anio + Math.floor(m / 12)}` }
+/** Por qué no se puede enseñar esa visita; nulo mientras llega. */
+export const sinVisitaDe = (id: string): string | null => { const e = id ? falloDe('visita', { id }) : null; return !id ? 'Esa visita no está en tu agenda.' : !e ? null : e.estado === 0 ? 'Sin señal, y esta visita aún no se había abierto en este aparato.' : e.message }
+/** El problema está en la batería: qué pieza se enseña donde aún no hay foto. */
+export const fallaEnBateria = (x: Item) => casoDe(x, hora.h)?.clave?.startsWith('bateria') ?? false
+/** Lo que se dice al llamar si no hay a dónde. */
+export const sinTelefono = (x: Item) => `${x.cliente || 'El cliente'} no tiene teléfono anotado`
+/** Abre WhatsApp con el mensaje escrito; sin teléfono, se elige a quién. */
+export const avisaCliente = (x: Item, texto: string) => { open(`https://wa.me/${telefonoDe(x) ?? ''}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener') }
 /** Cuando no hay ninguna visita por delante, la casa que se enseña arriba: la que más lo necesita. */
 export const sinVisita = (): Parada => ({ item: necesitan()[0] ?? FLOTA[0] ?? SIN_ITEM, hora: NaN, dura: NaN, tipo: 'Preventiva', km: null, lleva: [] })
 /** ¿Ya se sabe algo de la flota? Mientras no, las listas vacías no quieren decir «ninguno». */
@@ -98,7 +117,7 @@ export const hayFlota = () => !!DATOS
 /** Por qué no se pudo cargar la flota, si aún no hay ninguna que enseñar. */
 export const falloFlota = () => (DATOS ? null : falloDe('flota')?.message ?? null)
 /** Sin conexión: de cuándo es lo que se ve. «las 3:20 pm» o «el 24 dic». */
-export function sinRedDe(): string | null { if (red.sinDesde === null) return null; const t = local(red.sinDesde, hora.zona); return t.dia === local(Date.now(), hora.zona).dia ? `las ${reloj(t.h)}` : `el ${corta(t.dia, false)}` }
+export function sinRedDe(): string | null { if (red.sinDesde === null) return null; const t = local(red.sinDesde, hora.zona); return t.dia === local(ahoraMs(), hora.zona).dia ? `las ${reloj(t.h)}` : `el ${corta(t.dia, false)}` }
 /** Garantías que vencen en los próximos 90 días. */
 export const garantiasCerca = (): { x: Item; v: number; que: string }[] => (DATOS?.vencimientos.garantias ?? []).filter((g) => g.dias >= 0 && g.dias <= 90).flatMap((g) => { const x = FLOTA.find((q) => q.id === g.sistemaId); return x ? [{ x, v: g.dias, que: g.equipo }] : [] })
 /** La ventana de una batería de 48 V. Las de alta tensión no la llevan. */
@@ -232,5 +251,5 @@ const escribe = (x: Item, texto: string): string | null => { const t = telefonoD
 /** Abre WhatsApp con el recordatorio escrito. Devuelve lo que hay que decir, si hay algo. */
 export const recuerda = (q: Cotizacion, x: Item) => escribe(x, `Hola, ${x.cliente}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`)
 export const ofrecePlan = (x: Item) => escribe(x, `Hola, ${x.cliente}. Le escribimos de Electsun por el mantenimiento de ${x.nombre}.`)
-export { abre, llego, lunes, PUEDE }
+export { abre, hayAgenda, llego, lunes, modelosDe, olvidaRechazos, PUEDE }
 export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, textoPaneles, vivaDe }

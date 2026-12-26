@@ -5,7 +5,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts'
-import { corta, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import type { Tramo } from './dicho.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
@@ -87,7 +87,7 @@ export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
 export type Moneda = 'DOP' | 'USD'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string }
+export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string }
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
 export const subtotalDe = (L: Linea[]) => redondo(L.reduce((a, l) => a + l.cantidad * l.precio, 0)), impuestoDe = (L: Linea[]) => redondo(subtotalDe(L) * ITBIS), totalDe = (L: Linea[]) => redondo(subtotalDe(L) + impuestoDe(L))
 export const NOMBRE_COTIZACION: Record<EstadoCotizacion, string> = { borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida' }
@@ -163,9 +163,11 @@ function entera<F>(pagina: (n: number) => { filas: F[]; totalFilas: number } | u
 }
 const CADA = 5 * 60_000
 const LISTA = (pagina: number) => ({ consulta: { pagina, porPagina: 200 } })
+/** Que le llegara no dice que la abriera. Las que se enviaron antes de llevar la cuenta no lo saben, y se dice. */
+export const seguidaDe = (s: Api.Seguimiento | null | undefined, sistema: string): string => { const cuando = (ts: string) => cuandoFue(deTs(ts, zonaDe(sistema)), hora.dia); return !s ? 'Sin dato de entrega' : s.vista ? `Vista ${cuando(s.vista)}` : s.entregada ? `Entregada ${cuando(s.entregada)}` : 'Aún no le ha llegado' }
 const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizaciones', LISTA(n), CADA)) ?? []).map((c) => ({
   id: c.id, numero: c.numero, sistema: c.sistemaId, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId) : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
-  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined,
+  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, seguida: c.estado === 'borrador' ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
 }))
 /** Las que cubre el contrato no se cobran: no son dinero. */
 const facturasDe = (): Factura[] => (entera((n) => leer('listaFacturas', LISTA(n), CADA)) ?? []).filter((f) => f.estado !== 'cubierta').map((f) => ({

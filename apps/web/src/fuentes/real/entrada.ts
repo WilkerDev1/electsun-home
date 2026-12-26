@@ -5,12 +5,15 @@ import { purgarCopias } from './copias.ts'
 import { ErrorDatos } from './fuente.ts'
 import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
 import { crearSubidas } from './subidas.ts'
-import { arrancar, parar, publicar } from './tienda.ts'
+import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 
 export const fuente = fuenteApi('/api')
 /** Lo hecho sin señal: visitas, fotos y borradores salen de aquí en cuanto se puede. */
 export const subidas = crearSubidas(fuente)
 const partes = { fuente, cola: subidas.cola }
+// En cuanto se vuelve a hablar con el servidor sale lo que esperaba: no a la siguiente vuelta del reintento, que puede tardar un minuto.
+let estabaSin = false
+alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin && subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); estabaSin = sin })
 
 export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean }
 let E: Entrada = { fase: 'abriendo', usuario: null, vencida: false, bloqueada: false, demo: false }

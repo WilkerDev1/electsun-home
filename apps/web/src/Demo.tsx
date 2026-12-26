@@ -6,6 +6,17 @@ import { ponerQuieto, useQuieto } from './movimiento'
 import { Icono } from './iconos'
 import { RUTAS } from './ui/Navegacion'
 import { Grupo } from './ui/base'
+import { olvida, ponerSenal, prepara, useSenal, useTrabajos } from './pantallas/visita/almacen.ts'
+import { usarVisita } from './pantallas/visita/datos.ts'
+import type { Punto } from './datos/visitaDemo.ts'
+/** La visita de muestra: un mantenimiento entero, con una avería en medio, en el punto que se quiera ver. */
+const MUESTRA = 'v3', PUNTOS: [Punto, string][] = [['llegada', 'Llegada'], ['medias', 'A medias'], ['cortado', 'Corte hecho'], ['firma', 'Firma'], ['enviada', 'Enviada']]
+function DemoVisita() {
+  const c = usar(), S = useSenal(), T = useTrabajos(), aqui = c.ver.id === 'visita'
+  return <><Grupo bajo nombre="Señal" v={S.senal ? 'si' : 'no'} poner={(v) => ponerSenal(v === 'si')} de={[['si', 'Con señal'], ['no', 'Sin señal']]} />
+    <div className="demo-v"><span className="etiqueta">Mantenimiento de muestra</span><div>{PUNTOS.map(([k, n]) => <button type="button" key={k} className="bt chico tono" onClick={() => { prepara(MUESTRA, c.ahora, k); c.ir({ id: 'visita', de: MUESTRA }) }}>{n}</button>)}</div>{aqui && c.ver.de && <Rellena id={c.ver.de} />}{Object.keys(T).length > 0 && <button type="button" className="bt chico tono" onClick={() => { olvida(); if (aqui) c.ir({ id: 'inicio' }) }}>Borrar lo anotado</button>}</div></>
+}
+function Rellena({ id }: { id: string }) { const V = usarVisita(id); return V?.d.t.fase === 'sitio' ? <>{V.d.estadoCorte === 'espera' && <button type="button" className="bt chico" onClick={V.hacer.adelanta}>Adelantar la espera</button>}<button type="button" className="bt chico" onClick={() => V.hacer.rellena(V.d.puesto.id)}>Rellenar {V.d.puesto.nombre.toLowerCase()}</button></> : null }
 /** Mando del prototipo. No es parte del producto. */
 export function Demo() {
   const c = usar(), [abierto, abrir] = useState(false), q = useQuieto(), hora = Object.entries(HORAS).find(([, v]) => Math.abs(v - c.ahora) < 0.01)?.[0] ?? ''
@@ -16,6 +27,7 @@ export function Demo() {
       <Grupo bajo nombre="Hora" v={hora} poner={(v) => c.ponerAhora(HORAS[v as keyof typeof HORAS])} de={[['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche']]} />
       <label className="fila"><input type="range" min={0.2} max={23.8} step={0.1} value={c.ahora} onChange={(e) => c.ponerAhora(+e.target.value)} aria-label="Hora exacta" /><span className="mini" style={{ width: 62, textAlign: 'right' }}>{reloj(c.ahora)}</span></label>
       {c.papel === 'cliente' && <Grupo bajo nombre="Estado" v={c.estado} poner={c.ponerEstado} de={[['normal', 'Normal'], ['sinluz', 'Sin luz'], ['falla', 'Falla'], ['sindatos', 'Sin datos']]} />}
+      {c.papel === 'tecnico' && <DemoVisita />}
       <Grupo bajo nombre="Movimiento" v={q ? 'no' : 'si'} poner={(v) => ponerQuieto(v === 'no')} de={[['si', 'Con movimiento'], ['no', 'Reducido']]} />
     </div>}</div>
 }

@@ -7,6 +7,7 @@ import { sistemaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, cambiar, deCampo, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { balance, HAY, N, num, ponerViva, pos, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import type { Tramo } from './dicho.ts'
 import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
 export type { EstadoFlota, Fuente }
@@ -91,7 +92,7 @@ export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso:
 
 // ── Jornada del técnico ──
 /** `km`: desde la parada anterior; nulo en la primera, que sale de donde esté cada quien. `visita`: la de la API. */
-export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number | null; lleva: { id: string; nombre: string; n: number; pieza?: boolean; listo?: boolean; visita?: string }[]; visita?: string }
+export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number | null; lleva: { id: string; nombre: string; n: number; pieza?: boolean; listo?: boolean; visita?: string }[]; visita?: string; /** Del día calculado (`jornada.ts`): cuál visita es, si la hora está marcada o estimada y cómo va. */ id?: string; real?: boolean; estado?: 'hecha' | 'camino' | 'sitio' | 'falta' | 'no'; tarde?: number; dicho?: Tramo | null }
 /** Las de quien está dentro, y las de todos. */
 let CITAS: Cita[] = [], TODAS: Cita[] = []
 export let JORNADA: Parada[] = []
@@ -115,6 +116,7 @@ export const comoLlegar = (x: Item) => `https://www.google.com/maps/dir/?api=1&d
 export interface Agenda { lista: Parada[]; k: number; /** La que toca. Nula: no hay visitas por delante. */ p: Parada | null; /** La que toca no es de hoy. */ manana: boolean; /** «hoy», «mañana», «el lunes»… */ cuando: string; enCurso: boolean; faltan: number }
 /** La visita que toca: la que está en curso, la siguiente de hoy o la primera del próximo día con visitas. */
 export function agendaDe(_ahora: number): Agenda {
+  const D = enlace.jornada?.(); if (D) return D
   const j = jornadaDe(CITAS, hora.dia); if (!j) return { lista: [], k: 0, p: null, manana: false, cuando: 'hoy', enCurso: false, faltan: NaN }
   // Qué llevar viene en la agenda. Si el servidor no lo mandó, se pide la visita, y solo las del día que se enseña.
   j.citas.forEach((c) => { if (!enAgenda(c.v)) pedida.add(c.v.id) })
@@ -124,6 +126,8 @@ export function agendaDe(_ahora: number): Agenda {
 /** Marca algo como ya cargado. Se ve al momento; si el servidor no lo acepta, vuelve a como estaba. `visita`: una, o varias con comas si lo mismo sirve para todas. */
 export function marcarLleva(visita: string, id: string, listo: boolean): Promise<string | null> {
   if (visita.includes(',')) return Promise.all(visita.split(',').map((v) => marcarLleva(v, id, listo))).then((r) => r.find((m) => m) ?? null)
+  // El técnico lo marca sin esperar a que haya señal.
+  if (enlace.lleva?.(visita, id, listo)) return Promise.resolve(null)
   const pon = <V extends { llevar?: Api.ItemLlevar[] | null }>(v: V): V => ({ ...v, llevar: v.llevar?.map((l) => (l.id === id ? { ...l, listo } : l)) ?? null }), a = cambiar('visita', { id: visita }, pon), b = cambiar('flota', {}, (f) => ({ ...f, agenda: f.agenda.map((v) => (v.id === visita ? pon(v) : v)) })), atras = () => { b(); a() }
   return mandar('prepararVisita', { id: visita, entrada: { llevar: { [id]: { listo } } } }).then(() => null, (e: unknown) => { atras(); return e instanceof Error ? e.message : 'No se pudo guardar.' })
 }
@@ -166,6 +170,6 @@ export { num, pos, balance, HAY }
 /** Días que faltan para la próxima visita: la de la agenda manda sobre el mantenimiento que toca. */
 export const proximaDe = (x: Item): number | null => enlace.proxima?.(x) ?? x.proxima
 const suya = (x: Item) => TODAS.find((c) => c.v.sistemaId === x.id && !c.hecha && c.dia >= hora.dia)
-export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; hecha: ((x: Item, ahora: number) => boolean) | null } = {
-  proxima: (x) => { const c = suya(x); return c ? c.dia - hora.dia : null }, tipo: (x) => { const c = suya(x); return c ? TIPO[c.v.tipo] : null }, hecha: null,
+export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; hecha: ((x: Item, ahora: number) => boolean) | null; /** El día del técnico, con lo que ya marcó (`trabajos.ts`). */ jornada: (() => Agenda | null) | null; /** Marca algo como cargado por la cola. Falso: no es de un técnico. */ lleva: ((visita: string, id: string, listo: boolean) => boolean) | null } = {
+  proxima: (x) => { const c = suya(x); return c ? c.dia - hora.dia : null }, tipo: (x) => { const c = suya(x); return c ? TIPO[c.v.tipo] : null }, hecha: null, jornada: null, lleva: null,
 }

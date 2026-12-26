@@ -15,6 +15,8 @@
 .pu-q { gap: 16px; padding: 14px 4px 20px; } .pu-q small { display: block; font: 500 14px/20px 'Electsun Sans'; overflow-wrap: anywhere; } .pu-i { position: relative; display: grid; place-items: center; color: #2B1700; } .pu-i b { position: absolute; font: 700 18px/20px 'Electsun Cifra'; } .pu-s { width: 100%; }
 .pu-red { position: fixed; z-index: 40; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px 8px 11px; border-radius: 18px; background: var(--flotante); color: var(--sobreFlotante); font: 600 13px/18px 'Electsun Sans'; white-space: nowrap; pointer-events: none; }
 @media (min-width: 1120px) { .pu-red { bottom: 16px; } }
+/* La visita ya lo dice arriba, junto a «Guardado», y abajo están sus botones. */
+body:has(.vi-modo, .vi-salida, .vi-fin) .pu-red { display: none; }
 @media (min-width: 900px) { .puerta { grid-template: 100dvh / minmax(0, 1fr) minmax(420px, 34vw); } .puerta > .pu-b { align-self: center; justify-self: start; margin: 0; } .pu-e { height: 86dvh; align-self: end; } .pu-t { padding: 36px 32px 32px; } }
 /* Fotos que subió el técnico, en el sitio que el prototipo llena con el estudio. */
 .fv > img { width: 100%; height: 100%; object-fit: cover; }
@@ -26,3 +28,5 @@
 .paso.medir-p:hover, .medir-t .paso:hover { background: none; } .paso.medir-p i { background: var(--celda3); color: var(--tinta); } .medir-t { flex-wrap: wrap; } .medir-t { gap: 6px; padding: 4px 8px 8px; } .medir-t .paso { width: auto; max-width: 100%; min-height: 0; padding: 0; } .medir-t .paso b { flex: 0 1 auto; max-width: none; white-space: normal; text-align: left; }
 .med-s { min-width: 150px; } .fotos figcaption { max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pu-ficha { min-height: 46dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
+/* «No se pudo», junto al sí y al no. */
+.vi-si-f .vi-nose, .vi-nose { flex: none; width: 48px; height: 62px; display: grid; place-items: center; border-radius: 24px; background: none; color: var(--tinta2); } .vi-nose[aria-expanded=true] { background: var(--celda3); color: var(--tinta); } .vi-nose[aria-pressed=true] { background: var(--tinta); color: var(--celda); } .vi-op-t .vi-nose { height: 48px; margin-block: -8px; } .vi-op-t small { display: block; } .vi-porque { padding: 10px 9px 6px 0; } .vi-op-t + .celda > .vi-porque { padding: 0; }

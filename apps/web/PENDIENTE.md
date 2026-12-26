@@ -19,8 +19,34 @@ o no sale.
 Queda sin sitio donde hacerlo **anotar o confirmar la red** (`PUT /sistemas/:id` con `red`): falta dibujarlo. Mientras, una red propuesta se
 enseña como «Sin confirmar» y no sirve para decir si la tensión está bien.
 
-**De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer) y las visitas sin día, que
-no se cuentan como puestas. Queda por conectar `miAgenda` y los hechos del técnico (con el modo visita) y la semana de la oficina, cuando llegue su diseño.
+**De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer), las visitas sin día, el
+día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuando llegue su diseño.
+
+## Para la API: la visita
+
+`PUT /visitas/:id/campo` (11b) está conectado: nada de lo anotado depende ya de un solo aparato, salvo las dos primeras filas.
+
+| Dato | Forma que serviría | Mientras no esté |
+| --- | --- | --- |
+| Avería: si quedó arreglada, y poder corregirla o quitarla | `queda: 'aqui' \| 'pendiente'` y `PUT` y `DELETE /hallazgos/:id` | La que no sale de una pregunta espera en ese aparato hasta enviar. Se escribe en su nota: «Grave. Arreglada. Flojo» |
+| Cambio por un modelo que no está en el catálogo | `modelo` en texto, con `catalogoId` nulo | Se cuenta en las notas; la ficha no cambia |
+| De qué pregunta salió un hallazgo | `campo` en la respuesta | Se empareja por el título |
+| Qué respuestas puso el inversor | `delInversor` en la visita | Se compara con la última lectura |
+| Soltar otra visita del día porque esta se alarga | `POST /visitas/:id/soltar` para quien la lleva | «Soltarla» no sale; la oficina ve el retraso |
+| Por qué no puede seguir hoy | `nota` en `EntradaNoPuedo` | Solo llega si ya estaba en el sitio |
+
+**Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`. Sale
+con el informe del cliente y con la validación de la oficina.
+
+**`POST /cotizaciones/:id/vista`** se llama al abrir una cotización en la app del cliente, que aún no tiene esa pantalla. Mientras, la oficina ve
+«Entregada» pero nunca «Vista».
+
+**Para el corte**, cuando un técnico lo revise:
+
+- Por pregunta de la plantilla: qué sitios toca (`calle`, `salida`, `dc`, `bat`, un string) y si se mide con tensión.
+- Por visita: tensión medida en cada sitio, las dos pruebas del multímetro, corriente del string, cuándo empezó la espera, los minutos de la
+  etiqueta y el paso previo.
+- Por modelo de inversor: su tabla de maniobra (orden de apagado y encendido, minutos) con el manual de donde sale.
 
 ## Lo que falta en la API para el administrador
 
@@ -67,7 +93,15 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 - Entrar, sesión vencida, sin conexión y la cuenta con «Salir». Están hechos aquí con sus piezas (`src/entrada/`). El aviso de sin conexión
   tapa un poco la línea del día del diagrama.
-- Técnico sin visitas, visita con la hora ya pasada y próxima visita dentro de varios días.
+- Técnico sin visitas y próxima visita dentro de varios días.
+- «Hoy» en el inicio de escritorio, cuando una visita acaba antes de lo previsto y la siguiente empieza enseguida: la tarjeta no baja de 44 px
+  (unos 49 min en ese alto) y la de después la tapa. Visto con dos visitas de 10 min; la hecha queda sin poder pulsarse.
+- La visita mientras llega, o si nunca se abrió con señal en ese aparato. Aquí, una frase.
+- «No entró» y «Sin espacio», junto a «Guardado». Y dónde leer entero lo que el servidor rechazó.
+- La cabecera de la visita a 800 de ancho, con batería (nueve tramos) y «Sin señal, 6 por subir»: el último tramo pisa la F de «Faltan 28».
+  Con «Subido» cabe.
+- El corte en la app real, mientras no esté revisado: el puesto no sale y «Cierre» queda solo debajo del diagrama.
+- Un aparato que no lee códigos, al cambiar un equipo.
 - Sistema sin Link instalado y ficha recién abierta con todo por medir.
 - Falla del inversor (no de un string) en la casa viva y en «Te necesitan».
 - Herramientas: destornilladores, escalera, arnés, crimpadora, fusibles, medidor de aislamiento, USB a RS485. Hoy salen con un icono; pinza
@@ -90,7 +124,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - Queda un hueco grande debajo de «Potencia» en los híbridos, con una sola gráfica.
 - «Te necesitan» con menos de cinco tarjetas deja media fila vacía.
 - De noche, el dibujo de los conectores MC4 casi no se ve.
-- En el teléfono, la barra de abajo va Inicio, Sistemas, Agenda en el inicio y Inicio, Agenda, Sistemas en «Sistemas».
+- En la firma del teléfono, un nombre largo empujaba el botón de cerrar fuera de la pantalla. Aquí ya no; falta en el prototipo.
+- El informe dice «Todo queda bien» aunque el resumen diga que un grupo de paneles da menos.
 - «Cuándo se fue la luz»: las fechas chocan con las barras.
 - Un nombre largo («Nave Industrial Haina») se corta en las tarjetas y empuja la ficha de al lado.
 - En tableta, seis fotos de una visita quedan en tiras sin rótulo, y «1 abierto» se come la fecha del hecho.
@@ -100,6 +135,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - El prototipo no cierra las hojas con el botón Atrás de Android. Aquí sí (`src/ui/atras.ts`): se puede llevar tal cual.
 - `GraficaDia` se acercaba sin pedir más lecturas y sin franja. Aquí las tiene, y las fichas leen el mismo detalle que la línea.
 - En `GraficaDia` acercada, la pastilla con el tramo tapa el principio de la curva cuando la hora que se lee queda a la derecha.
+- En el teléfono, el botón de avería de la visita no tenía nombre para quien usa lector de pantalla. Aquí sí.
 - Sin facturas por cobrar no hay nada elegido en Cobros. Aquí la columna de la derecha se queda con las barras de los meses.
 - El historial con doce medidas pasa a dos filas; strings de distinta orientación no se comparan y no se dice por qué.
 - **La cadena de «Monitoreo»** se rehacía con cada lectura, porque su tramo estaba definido dentro de `Cadena`, y su luz volvía a empezar. Aquí ya está fuera; falta en el prototipo.

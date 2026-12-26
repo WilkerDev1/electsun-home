@@ -440,6 +440,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@electsun/agenda':
+        specifier: workspace:*
+        version: link:../../packages/agenda
       '@electsun/contratos':
         specifier: workspace:*
         version: link:../../packages/contracts

@@ -12,6 +12,7 @@ import { claseDeFallo, type crearCola } from './cola.ts'
 import { borrarCopias, escribir } from './copias.ts'
 import { disco } from './disco.ts'
 import type { Fuente } from './fuente.ts'
+import { fotosDeLibreta } from './libreta.ts'
 
 export const SESION = 'electsun.sesion', QUIEN = 'electsun.usuario', POR_CERRAR = 'electsun.porCerrar'
 export interface Partes { fuente: Fuente; cola: ReturnType<typeof crearCola> }
@@ -67,7 +68,7 @@ export async function soltarSesion({ fuente, cola }: Partes): Promise<void> {
 
 async function limpiar(cola: Partes['cola']): Promise<void> {
   await borrarCopias().catch(() => {})
-  await almacen.vaciar(await cola.fotosEnEspera()).catch(() => {})
+  await almacen.vaciar(new Set([...(await cola.fotosEnEspera()), ...fotosDeLibreta()])).catch(() => {})
 }
 
 /** Con la sesión vencida: la misma persona da su clave y todo sigue donde estaba. */

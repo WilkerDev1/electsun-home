@@ -24,9 +24,10 @@ saben de dónde vienen. Hay dos carpetas con los mismos nombres de archivo y las
 | Fuente real | `src/fuentes/real/` | Pide, escucha el vivo, guarda copia y convierte. `adaptar/` son funciones puras: respuesta de la API → modelo. |
 | Fuente ficticia | `src/fuentes/ficticia/datos/` | Los `datos/` del prototipo, tal cual. |
 
-Dos archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
+Tres archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
 
 - `src/fuentes/motor.ts`: la hora, quién está dentro, la red y cuándo hay algo nuevo que pintar.
+- `src/datos/camara.ts`: la cámara y el lector de series; el ficticio dibuja una foto de ejemplo.
 - `src/datos/app.ts`: lo que las vistas necesitan y los datos del prototipo no tienen (a quién llamar, cómo va un escaneo, si ya llegó la
   ficha). Así el resto de `src/datos/` conserva los nombres del prototipo y sus parches entran sin mirar los nuestros.
 
@@ -47,14 +48,34 @@ prototipo.
 - El sistema abierto se escucha por `/sistemas/:id/vivo`. Si calla un minuto o vuelve la red, se reconecta.
 - **Sin señal** la app se abre igual (`public/sw.js` guarda la página, el código, la letra y los dibujos vistos) y enseña la última copia
   con su hora. La flota, las fichas abiertas, la historia y el historial quedan en el teléfono; al salir se borran.
-- Lo que se escribe sin señal espera en `cola.ts`, a nombre de quien lo hizo. Las fotos (`subidas.ts`) y los borradores (`borrador.ts`)
-  están ya, con sus pruebas, pero ninguna pantalla los usa todavía: son para la visita.
+- Lo que se escribe sin señal espera en `cola.ts`, a nombre de quien lo hizo, y sale en orden. En cuanto se vuelve a hablar con el servidor se
+  vacía. Lo que el servidor no acepta se aparta y se dice («No entró»), no se pierde en silencio.
 
-## Sitio para un modo a pantalla completa
+## La visita
 
-El mantenimiento irá aparte, en tableta (1280 × 800 y 800 × 1280) y sin la navegación normal. `Puerta` no pone barras: las pone cada
-pantalla (`Escritorio`, `Navegacion`), así que un modo nuevo es otra rama en `App.tsx` con su ruta en `contexto.tsx`. La sesión vencida y
-el aviso de red salen encima de lo que haya, también de ese modo.
+Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. Las vistas (`pantallas/visita/`) reciben un objeto con todo
+(`DatosVisita`) y otro con lo que se puede hacer (`AccionesVisita`); los arma `datos/visitaActiva.ts`.
+
+- **Todo se ve antes de subir.** `datos/trabajos.ts` pone lo pendiente encima de lo que dijo el servidor: visita, agenda y qué llevar.
+- **Cada cambio va a su sitio** (`reparte`) y sale por la cola en cuanto hay señal. Lo anotado fuera de la hoja (notas, letra, lo marcado en las
+  fotos, piezas, propuestas, firma, corte y por dónde iba) va a `PUT /visitas/:id/campo`, un dato por clave (`fuentes/real/campo.ts`): gana lo
+  último de cada dato y se puede seguir desde otro aparato. Una propuesta sube además como hallazgo, que es lo que se cotiza.
+- **En el aparato solo queda** lo que la API no guarda (`fuentes/real/libreta.ts`): las averías que no salen de una pregunta, con sus fotos, y un
+  cambio por un modelo fuera del catálogo. Suben al enviar; mientras, arriba pone «Sube al enviar», no «Subido».
+- **«No se pudo»** contesta con un porqué lo que no se pudo mirar o tocar. No impide enviar, y el informe del cliente dice «No se pudo revisar».
+- **El día se calcula en el aparato** con `@electsun/agenda`, las mismas reglas del servidor. Las horas marcadas son las de cuando se tocó, no las
+  de cuando hubo señal.
+- **Lo que no tiene vuelta atrás espera** a que pase su «Deshacer» (`desde`): devolver el día y quitar una foto que ya subió.
+- **Para usarla sin señal** hay que haber abierto la app con señal ese día: trae las visitas de hoy y del próximo día, sus fichas, la visita
+  anterior, el catálogo y los dibujos (`preve`, unos 5 MB una vez).
+- **El corte no sale** hasta que un técnico de Electsun lo revise (`REVISADO` en `datos/corte.ts`). Mientras, lo que toca bornes se pregunta
+  como siempre, con su aviso, y en ningún sitio se dice que algo esté cortado.
+- **La cámara** pide https. Sin él, o sin permiso, el disparador abre el selector de archivos. El lector de series necesita `BarcodeDetector`
+  (Chrome en Android lo trae); donde no está, se escribe.
+
+```sh
+pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390 ALTO=844; la hace entera sin señal y mira el servidor
+```
 
 ## Reglas del modelo
 
@@ -95,8 +116,8 @@ pnpm --filter @electsun/web traer-diseno --a <commit>    # hasta ese commit (por
 6. Después, `pnpm tipos` y `pnpm test`. Si el diseño nuevo usa un dato que la frontera real no tiene, la compilación dice cuál: se escribe
    en `src/datos/` y su adaptador, y si la API no lo da, se devuelve ausente y se apunta.
 
-Ensayado con el parche de la visita (`031317d`, 45 archivos): 23 nuevos, 13 tal cual, 6 fusionados solos y 6 choques en 3 archivos, todos
-donde el diseño cambia justo lo que aquí se había conectado o apagado.
+Lo último que se trajo es `e3d55b0`, con la visita: 6 choques, todos donde el diseño cambia justo lo que aquí se había conectado o apagado. Dos archivos del
+prototipo cambian de carpeta (`APARTE` en el guion): lo que guarda la visita vive en `datos/`.
 
 Para que siga entrando limpio, en los archivos de las vistas:
 

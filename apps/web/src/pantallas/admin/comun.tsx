@@ -10,10 +10,11 @@ import { BotonIcono, Carga, Cifra } from '../../ui/base'
 import { bajarFilas } from '../../ui/csv'
 import type { Item } from '../../datos/flota.ts'
 import { VistaItem } from '../tecnico'
+import { useTrabajos } from '../visita/almacen.ts'
 
 export const useNegocio = (): Negocio => useSyncExternalStore(oye, lee)
 /** Lo que pide hacer algo hoy. Alimenta los contadores del menú: bajan solos al resolver. El técnico cuenta lo suyo; la oficina, lo de todos. */
-export function useCuentas(papel: Papel): Partial<Record<string, number>> { const S = useNegocio(), { ahora } = usar(), n = cuentasMenu(papel, ahora); return papel !== 'admin' ? n : { ...n, agenda: porAgendar(S).length, solicitudes: S.solicitudes.filter(pideHoy.solicitud).length, cotizaciones: S.cotizaciones.filter(pideHoy.cotizacion).length, cobros: S.facturas.filter(pideHoy.factura).length, contratos: S.contratos.filter(pideHoy.contrato).length } }
+export function useCuentas(papel: Papel): Partial<Record<string, number>> { const S = useNegocio(), { ahora } = usar(); useTrabajos(); const n = cuentasMenu(papel, ahora); return papel !== 'admin' ? n : { ...n, agenda: porAgendar(S).length, solicitudes: S.solicitudes.filter(pideHoy.solicitud).length, cotizaciones: S.cotizaciones.filter(pideHoy.cotizacion).length, cobros: S.facturas.filter(pideHoy.factura).length, contratos: S.contratos.filter(pideHoy.contrato).length } }
 /** Las acciones de la oficina, cada una con su aviso y su «Deshacer». */
 export function useOficina() {
   const { ahora, avisar } = usar()

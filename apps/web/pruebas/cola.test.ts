@@ -20,6 +20,7 @@ function montar(disco: EnDisco = { pendientes: [], rechazos: [] }) {
       if (!quien) throw sinSesion()
       if (p.tipo === 'hallazgo') throw new ErrorDatos(403, 'sin_permiso', 'No vale.')
       if (p.tipo === 'respuestas') { const mala = Object.keys(p.respuestas).find((k) => k.startsWith('no-existe')); if (mala) throw new ErrorDatos(400, 'campo_desconocido', `La visita no tiene el campo ${mala}.`) }
+      if (p.tipo === 'campo') { if (Object.keys(p.datos).some((k) => k.startsWith('mala'))) throw new ErrorDatos(400, 'datos_invalidos', 'Eso no vale.'); if (JSON.stringify(p.datos).length > 300) throw new ErrorDatos(413, 'no_cabe', 'No cabe.') }
       llegados.push({ por: quien, que: p })
     },
     guardar: async (d) => { if (lleno) throw new Error('QuotaExceededError'); disco = structuredClone(d) },
@@ -94,6 +95,26 @@ describe('C1: la sesión vence o el teléfono cambia de manos', () => {
   })
 })
 
+describe('lo anotado en la visita', () => {
+  const campo = (datos: Record<string, unknown>, hecho = '2026-12-26T14:00:00.000Z', visitaId = 'v') => ({ tipo: 'campo' as const, visitaId, hecho, datos }), datos = (m: ReturnType<typeof montar>) => m.llegados.flatMap((x) => (x.que.tipo === 'campo' ? [x.que.datos] : []))
+  it('sin señal solo espera lo último de cada dato, y sale junto', async () => {
+    const m = montar(); m.cola.sesion('ana'); m.red(false); await m.cola.agregar(campo({ 'notas.tablero': 'a' })); await quieto(m); await m.cola.agregar(campo({ 'notas.tablero': 'ab', paso: 'dc' }, '2026-12-26T14:00:20.000Z')); await quieto(m); await m.cola.agregar(campo({ 'notas.tablero': 'abc' }, '2026-12-26T14:00:40.000Z')); await quieto(m)
+    m.red(true); await m.cola.vaciar(); await vi.waitFor(() => expect(m.disco().pendientes).toEqual([])); expect(Object.assign({}, ...datos(m))).toEqual({ 'notas.tablero': 'abc', paso: 'dc' }); expect(datos(m).filter((d) => 'notas.tablero' in d)).toHaveLength(1); m.cola.cerrar()
+  })
+  it('si junto no cabe, se parte y entra dato a dato', async () => {
+    const m = montar(); m.cola.sesion('ana'); m.red(false); await m.cola.agregar(campo({ 'manos.dc': 'x'.repeat(200), 'manos.ac': 'y'.repeat(200), firma: null })); await quieto(m)
+    m.red(true); await m.cola.vaciar(); await vi.waitFor(() => expect(datos(m)).toHaveLength(3)); expect(m.cola.estado().rechazos).toEqual([]); m.cola.cerrar()
+  })
+  it('si un dato no vale, se aparta solo ese y se dice', async () => {
+    const m = montar(); m.cola.sesion('ana'); m.red(false); await m.cola.agregar(campo({ mala: 1, 'notas.dc': 'bien' })); await quieto(m)
+    m.red(true); await m.cola.vaciar(); await vi.waitFor(() => expect(datos(m)).toEqual([{ 'notas.dc': 'bien' }])); expect(m.cola.estado().rechazos).toMatchObject([{ motivo: 'Eso no vale.', que: { datos: { mala: 1 } } }]); m.cola.cerrar()
+  })
+  it('quitar una foto que no ha subido se lleva sus marcas, y nada más', async () => {
+    const m = montar(); m.cola.sesion('ana'); m.red(false); await m.cola.agregar(foto('f1')); await quieto(m); await m.cola.agregar(campo({ 'marcas.f1': ['M0 0'], 'notas.dc': 'sigue' })); await quieto(m); await m.cola.agregar({ tipo: 'quitarFoto', visitaId: 'v', id: 'f1' } as never); await quieto(m)
+    m.red(true); await m.cola.vaciar(); await vi.waitFor(() => expect(m.disco().pendientes).toEqual([])); expect(datos(m)).toEqual([{ 'notas.dc': 'sigue' }]); expect(m.llegados.some((x) => x.que.tipo === 'foto')).toBe(false); m.cola.cerrar()
+  })
+})
+
 describe('I2: una respuesta que el servidor no acepta', () => {
   it('no arrastra a las demás del lote: se parte y solo se aparta la mala, con su motivo', async () => {
     const m = montar(); m.cola.sesion('ana'); m.red(false); await m.cola.agregar(r({ buena: 1 })); await quieto(m); await m.cola.agregar(r({ 'no-existe#1': 2, otra: 3 })); await quieto(m)
@@ -134,7 +155,7 @@ describe('m3: el teléfono no puede escribir', () => {
 
 describe('la visita que se ve', () => {
   it('con lo pendiente encima, y solo lo suyo', () => {
-    const v = { id: 'v', respuestas: { a: 0, c: 3 }, fotos: [{ id: 'vieja' }], hallazgos: [] } as unknown as Api.Visita
+    const v = { id: 'v', respuestas: { a: 0, c: 3 }, fotos: [{ id: 'vieja' }], hallazgos: [], cambios: [] } as unknown as Api.Visita
     const x = conPendientes(v, [r({ a: 1 }), r({ a: 9 }, 'otra'), foto('f1'), { tipo: 'quitarFoto', visitaId: 'v', id: 'vieja' }], '2026-12-26T12:00:00Z')
     expect(x.respuestas).toEqual({ a: 1, c: 3 }); expect(x.fotos.map((f) => f.id)).toEqual(['f1'])
   })

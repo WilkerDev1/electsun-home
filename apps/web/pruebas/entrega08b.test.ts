@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { avisosDe, nominalTexto, porQueNoRinde, tension480, verAvisos } from '../src/datos/app.ts'
 import { bandaCalle, revisionesDe } from '../src/datos/ficha.ts'
-import { agendaDe, diaFlota, estadoDe, FLOTA, marcarLleva, sistemaDe } from '../src/datos/flota.ts'
+import { agendaDe, diaFlota, enlace, estadoDe, FLOTA, marcarLleva, sistemaDe } from '../src/datos/flota.ts'
 import { momentoDe } from '../src/datos/sistemas.ts'
 import { circuito } from '../src/diagrama/circuito.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
@@ -34,7 +34,7 @@ describe('qué llevar', () => {
   const L: Api.ItemLlevar[] = [{ id: 'pinza', nombre: 'Pinza', cantidad: 1, tipo: 'herramienta', listo: false } as Api.ItemLlevar], ts = FLOTA0.ts
   const con = (llevar?: Api.ItemLlevar[] | null): Api.Flota => ({ ...FLOTA0, hechas: [], agenda: [{ ...FLOTA0.agenda[0]!, tecnicoId: YO, estado: 'programada', programada: new Date(Date.parse(ts) + 3_600_000).toISOString(), ...(llevar === undefined ? {} : { llevar }) }] })
   it('sale de la agenda, sin pedir cada visita', () => { entra(con(L)); expect(agendaDe(0).p?.lleva.map((l) => l.id)).toEqual(['pinza']); ponerAhora(hora.ms + 1000); agendaDe(0); expect(pedidos.some((p) => p.n === 'visita')).toBe(false) })
-  it('al marcarlo se ve ya, y vuelve si falla', async () => { entra(con(L)); const id = agendaDe(0).p!.visita!; const p = marcarLleva(id, 'pinza', true); ponerAhora(hora.ms + 1000); expect(agendaDe(0).p!.lleva[0]).toMatchObject({ listo: true }); await p; falla = true; await marcarLleva(id, 'pinza', false); ponerAhora(hora.ms + 1000); expect(agendaDe(0).p!.lleva[0]).toMatchObject({ listo: true }) })
+  it('la oficina, al marcarlo, lo ve ya, y vuelve si falla', async () => { enlace.lleva = null; entra(con(L)); const id = agendaDe(0).p!.visita!; const p = marcarLleva(id, 'pinza', true); ponerAhora(hora.ms + 1000); expect(agendaDe(0).p!.lleva[0]).toMatchObject({ listo: true }); await p; falla = true; await marcarLleva(id, 'pinza', false); ponerAhora(hora.ms + 1000); expect(agendaDe(0).p!.lleva[0]).toMatchObject({ listo: true }) })
 })
 describe('la red', () => {
   it('anotada, da el rango: el mismo que pide el servidor al medir', () => { const { s, calle } = ficha(RED); expect(nominalTexto(s, false)).toBe('120/240 V nominales'); expect(calle.ok).toEqual([208, 252]); expect(bandaCalle(120)!.ok).toEqual([108, 132]); expect(bandaCalle(208)!.ok).toEqual([187, 229]) })

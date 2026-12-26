@@ -11,7 +11,7 @@ import { claseDeFallo } from './cola.ts'
 import { COPIA_DATO, guardarCopia, leerCopiaFechada } from './copias.ts'
 import { ErrorDatos, type Fuente, type Peticion } from './fuente.ts'
 
-interface Casilla { v?: unknown; /** Cuándo llegó. 0: nunca, o hay que repetirla. */ en: number; va: boolean; error: ErrorDatos | null; intentos: number; /** No se repite antes de esto. */ espera: number; vista: number }
+interface Casilla { v?: unknown; /** Cuándo llegó. 0: nunca, o hay que repetirla. */ en: number; va: boolean; error: ErrorDatos | null; intentos: number; /** No se repite antes de esto. */ espera: number; vista: number; /** Sube cada vez que se cambia desde aquí: lo que se pidió antes de eso ya no vale. */ sello?: number }
 /** El momento que se está pintando. `ms`: hora universal. `h` y `dia`: los de la zona del sistema. */
 export const hora = { ms: 0, h: 0, dia: 0, zona: ZONA, lat: 18.48, lon: -69.93, version: 0 }
 /** Hace cuánto que no se habla con el servidor. Nulo: hay conexión. */
@@ -22,10 +22,12 @@ export const quien: { yo: Api.Usuario | null } = { yo: null }
 export const deCampo = () => quien.yo !== null && quien.yo.rol !== 'cliente'
 
 const casillas = new Map<string, Casilla>(), oyentes = new Set<() => void>(), rehacer: (() => void)[] = []
-let fuente: Fuente | null = null, desvio = 0, contacto = 0, enCurso = 0, avisado: ReturnType<typeof setTimeout> | null = null, latido: ReturnType<typeof setInterval> | null = null, dejar: (() => void) | null = null, seguido: string | null = null
+/** Cuánto se aparta el reloj del aparato del del servidor. Se recuerda: abierta sin señal, una visita sigue con la misma hora con la que empezó. */
+const RELOJ = 'electsun.reloj', recordado = () => { try { return Number(localStorage.getItem(RELOJ)) || 0 } catch { return 0 } }
+let fuente: Fuente | null = null, desvio = recordado(), contacto = 0, enCurso = 0, avisado: ReturnType<typeof setTimeout> | null = null, latido: ReturnType<typeof setInterval> | null = null, dejar: (() => void) | null = null, seguido: string | null = null
 const enFila: (() => void)[] = [], A_LA_VEZ = 4
 /** Lo que se guarda para verlo sin señal. Las curvas largas se vuelven a pedir. */
-const CON_COPIA = new Set<NombreRuta>(['flota', 'fichaSistema', 'historia', 'historial', 'pronostico'])
+const CON_COPIA = new Set<NombreRuta>(['flota', 'fichaSistema', 'historia', 'historial', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo'])
 
 export const oir = (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } }
 /** `f` corre en cada publicación, en el orden en que se apuntó, antes de que se repinte nada. */
@@ -44,11 +46,11 @@ const pronto = () => { avisado ??= setTimeout(publicar, 40) }
 /** Hay respuesta del servidor. `suya`: la hora que dice, para no fiarse de la del teléfono. */
 function hayContacto(suya?: string) {
   contacto = Date.now()
-  if (suya) { const d = Date.parse(suya) - contacto; desvio = Math.abs(d) < 5000 ? 0 : d }
+  if (suya) { const d = Date.parse(suya) - contacto; desvio = Math.abs(d) < 5000 ? 0 : d; if (Math.abs(desvio - recordado()) > 2000) try { if (desvio) localStorage.setItem(RELOJ, String(desvio)); else localStorage.removeItem(RELOJ) } catch { /* sin sitio: queda en memoria */ } }
   if (red.sinDesde !== null) { red.sinDesde = null; for (const c of casillas.values()) c.espera = 0; pronto() }
 }
 /** Al abrir sin señal, lo que se ve es de la última copia y la hora también. */
-function sinContacto(de?: number) { if (red.sinDesde === null) { red.sinDesde = contacto ? contacto + desvio : de ?? Date.now(); pronto() } }
+function sinContacto() { if (red.sinDesde === null) { red.sinDesde = contacto ? contacto + desvio : Date.now() + desvio; pronto() } }
 
 const claveDe = <N extends NombreRuta>(n: N, p: Peticion<N>) => `${n}|${p.id ?? ''}|${p.consulta ? JSON.stringify(p.consulta) : ''}`
 /** Lo último que se sabe. Si falta o tiene más de `caduca` ms, además lo pide. */
@@ -66,9 +68,11 @@ export function caduca(n: NombreRuta, id?: string) { for (const [k, c] of casill
 
 const turno = (f: () => Promise<void>) => { const va = () => { enCurso++; void f().finally(() => { enCurso--; enFila.shift()?.() }) }; enCurso < A_LA_VEZ ? va() : enFila.push(va) }
 async function pide<N extends NombreRuta>(n: N, p: Peticion<N>, k: string, c: Casilla) {
-  const con = fuente; if (!con) { c.va = false; return }
+  const con = fuente, sello = c.sello; if (!con) { c.va = false; return }
   try {
     const v = await con.pedir(n, p); if (con !== fuente) return
+    // Mientras venía se cambió aquí: esto es de antes. Se vuelve a pedir.
+    if (c.sello !== sello) { c.en = 0; hayContacto(); return }
     c.v = v; c.en = Date.now(); c.error = null; c.intentos = 0; hayContacto(n === 'flota' ? (v as Api.Flota).ts : undefined)
     if (CON_COPIA.has(n)) void guardarCopia(COPIA_DATO + k, v)
   } catch (e) {
@@ -80,7 +84,7 @@ async function pide<N extends NombreRuta>(n: N, p: Peticion<N>, k: string, c: Ca
     if (x.estado === 0) sinContacto(); else hayContacto()
   } finally { c.va = false; if (con === fuente) pronto() }
 }
-async function deCopia(k: string, c: Casilla) { const g = await leerCopiaFechada(COPIA_DATO + k); if (g && c.v === undefined) { c.v = g.dato; if (red.sinDesde !== null && !contacto) red.sinDesde = Math.min(red.sinDesde, g.guardada); pronto() } }
+async function deCopia(k: string, c: Casilla) { const g = await leerCopiaFechada(COPIA_DATO + k); if (g && c.v === undefined) { c.v = g.dato; if (red.sinDesde !== null && !contacto) red.sinDesde = Math.min(red.sinDesde, g.guardada + desvio); pronto() } }
 
 /** Escucha en vivo un sistema, y solo uno: el que está abierto. */
 export function seguir(id: string | null) {
@@ -106,7 +110,7 @@ export function arrancar(f: Fuente, yo: Api.Usuario | null = null) {
 /** Al salir: nada de quien estaba dentro se queda en memoria. */
 export function parar() {
   if (latido) { clearInterval(latido); latido = null; document.removeEventListener('visibilitychange', late); removeEventListener('online', refrescar); removeEventListener('offline', alCortar) }
-  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; contacto = 0; desvio = 0
+  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; contacto = 0; desvio = recordado()
 }
 /** Para las pruebas: deja una respuesta como si acabara de llegar, y la hora donde se diga. */
 export function poner<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>) { casillas.set(claveDe(n, p), { v, en: Date.now(), va: false, error: null, intentos: 0, espera: 0, vista: 0 }) }
@@ -114,4 +118,13 @@ export function ponerAhora(ms: number) { desvio = ms - Date.now(); hora.ms = 0; 
 ponHora()
 /** Lo que se cambia desde una pantalla: se ve ya, se manda y, si no entra, se devuelve como estaba. */
 export function cambiar<N extends NombreRuta>(n: N, p: Peticion<N>, f: (v: Salida<N>) => Salida<N>) { const c = casillas.get(claveDe(n, p)); if (!c || c.v === undefined) return () => {}; const antes = c.v; c.v = f(antes as Salida<N>); publicar(); return () => { c.v = antes; publicar() } }
+/** Lo que contestó el servidor a algo que se mandó: ya es lo último, y también queda guardado para verlo sin señal. */
+export function recibir<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>) {
+  const k = claveDe(n, p), c = casillas.get(k) ?? { va: false, vista: Date.now() } as Casilla; casillas.set(k, Object.assign(c, { v, en: Date.now(), error: null, intentos: 0, espera: 0, sello: (c.sello ?? 0) + 1 }))
+  if (CON_COPIA.has(n)) void guardarCopia(COPIA_DATO + k, v); pronto()
+}
+/** Pone al día lo que se sabe con algo que ya entró en el servidor. Falso: no se tenía. */
+export function retocar<N extends NombreRuta>(n: N, p: Peticion<N>, f: (v: Salida<N>) => Salida<N>): boolean { const c = casillas.get(claveDe(n, p)); if (c?.v === undefined) return false; recibir(n, p, f(c.v as Salida<N>)); return true }
+/** La hora de verdad, también sin señal: lo que alguien hace ahora pasa ahora, aunque lo que se ve sea de antes. */
+export const ahoraMs = () => Date.now() + desvio
 export async function mandar<N extends NombreRuta>(n: N, p: Peticion<N>): Promise<Salida<N>> { if (!fuente) throw new ErrorDatos(401, 'sin_sesion', 'Hay que entrar.'); const v = await fuente.pedir(n, p); hayContacto(); return v }

@@ -15,16 +15,23 @@ const escribe = process.argv.includes('--escribe'), base = arg('base') ?? ficha.
 const git = (...a) => execFileSync('git', a, { cwd: RAIZ, maxBuffer: 1 << 28 })
 
 // ── Lo que hay en cada lado ──
-const SUYO = /^(src\/|fuentes\/)/, sinTokens = path.posix.dirname(DE) + '/tokens.ts'
+const SUYO = /^(src\/|fuentes\/)/, FICTICIA = 'src/fuentes/ficticia/datos/', sinTokens = path.posix.dirname(DE) + '/tokens.ts'
 const lista = (c) => git('ls-tree', '-r', '--name-only', '-z', c, '--', DE, sinTokens).toString().split('\0').filter(Boolean)
 const enDisco = () => git('ls-files', '-co', '--exclude-standard', '-z', '--', DE, sinTokens).toString().split('\0').filter((f) => f && fs.existsSync(path.join(RAIZ, f)))
 const lee = (c, f) => (c ? git('show', `${c}:${f}`) : fs.readFileSync(path.join(RAIZ, f)))
+/** Lo que el prototipo tiene junto a las pantallas de la visita y aquí son datos, con su gemelo real. */
+const APARTE = { 'src/pantallas/visita/almacen.ts': 'trabajos.ts', 'src/pantallas/visita/datos.ts': 'visitaActiva.ts' }
 /** Dónde vive aquí un archivo del prototipo; nulo si no se trae. */
 export const destino = (f) => {
   if (f === sinTokens) return 'tokens.ts'
   const r = f.slice(DE.length + 1)
   if (!SUYO.test(r)) return null
-  return r.startsWith('src/datos/') ? r.replace('src/datos/', 'src/fuentes/ficticia/datos/') : r
+  return r.startsWith('src/datos/') ? r.replace('src/datos/', FICTICIA) : APARTE[r] ? FICTICIA + APARTE[r] : r
+}
+/** Un archivo que cambió de carpeta: sus importaciones se rehacen desde donde vive ahora. */
+export const recoloca = (t, f) => {
+  const a = destino(f); if (!a?.startsWith(FICTICIA)) return t
+  return t.replace(/(from ')(\.[^']+)'/g, (_, d, q) => { const s = path.posix.join(path.posix.dirname(f), q), r = path.posix.relative(path.posix.dirname(`apps/web/${a}`), s.startsWith(DE) ? `apps/web/${destino(s)}` : s); return `${d}${r.startsWith('.') ? r : `./${r}`}'` })
 }
 /** Las diferencias sabidas se igualan antes de comparar: así no cuentan como cambio de nadie. */
 export const iguala = (t) => t.replace(/'((?:\.\.\/)+)\.\.\/tokens'/g, "'$1tokens'").replace(/'(?:\.\.\/)+apps\/app\/assets\/marca\//g, "'../../marca/")
@@ -50,7 +57,7 @@ function traer() {
     if (!a) continue
     const aqui = path.join(APP, a), hay = fs.existsSync(aqui)
     if (!ahora.has(f)) { cuenta.borrado.push(a); continue }
-    const texto = TEXTO.test(f), limpia = (b) => (texto ? Buffer.from(iguala(b.toString())) : b)
+    const texto = TEXTO.test(f), limpia = (b) => (texto ? Buffer.from(iguala(recoloca(b.toString(), f))) : b)
     const s = limpia(lee(hasta, f))
     if (!antes.has(f)) { if (hay && !fs.readFileSync(aqui).equals(s)) cuenta.choque.push(`${a} (ya existe aquí y es otro)`); else { cuenta.nuevo.push(a); pon(a, s) } continue }
     const b = limpia(lee(base, f))

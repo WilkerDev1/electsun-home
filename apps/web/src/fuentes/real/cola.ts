@@ -1,14 +1,28 @@
 import type { Api } from '@electsun/contratos'
+import { sinClaves, type Datos } from './campo.ts'
 import { ErrorDatos, type FotoNueva } from './fuente.ts'
 
 type Accion =
   | { tipo: 'respuestas'; visitaId: string; respuestas: Record<string, Api.Respuesta> }
   | { tipo: 'foto'; visitaId: string; foto: FotoNueva }
   | { tipo: 'quitarFoto'; visitaId: string; id: string }
-  | { tipo: 'hallazgo'; visitaId: string; hallazgo: Pick<Api.Hallazgo, 'tipo' | 'severidad' | 'titulo' | 'descripcion'> & { clienteId: string } }
+  | { tipo: 'hallazgo'; visitaId: string; hallazgo: Pick<Api.Hallazgo, 'tipo' | 'severidad' | 'titulo' | 'descripcion'> & { clienteId: string; equipoId?: string } }
   | { tipo: 'cambios'; visitaId: string; cambios: Api.CambioEquipo[] }
+  /** Un equipo que sale o entra, de uno en uno. `descripcion`: cómo se enseña mientras no sube. */
+  | { tipo: 'cambio'; visitaId: string; cambio: Api.EntradaCambioEquipo & { clienteId: string }; descripcion: string }
+  | { tipo: 'quitarCambio'; visitaId: string; id: string }
+  /** Lo anotado fuera de la hoja, dato a dato. `hecho`: cuándo se anotó, que es lo que decide si pisa a lo de otro aparato. */
+  | { tipo: 'campo'; visitaId: string; hecho: string; datos: Datos }
+  /** Salgo, llegué, no había nadie o terminé, con la hora en que pasó. */
+  | { tipo: 'hecho'; visitaId: string; hecho: Api.EntradaHecho }
+  | { tipo: 'desmarcar'; visitaId: string; id: string }
+  | { tipo: 'empezar'; visitaId: string }
+  | { tipo: 'preparar'; visitaId: string; entrada: Api.EntradaPreparacion }
+  /** La visita entera, para validar. `termine`: a qué hora acabó de verdad, que puede ser mucho antes de que haya señal. */
+  | { tipo: 'enviar'; visitaId: string; termine: Api.EntradaHecho }
+  | { tipo: 'noPuedo'; visitaId: string; ausencia: Api.EntradaNoPuedo }
 /** Lo que el técnico hizo y todavía no llegó al servidor. `de`: quién lo hizo; solo sale con su sesión. */
-export type Pendiente = Accion & { de?: string }
+export type Pendiente = Accion & { de?: string; /** No sale antes de esta hora: lo que no tiene vuelta atrás espera a que pase su «Deshacer». */ desde?: number }
 export interface Rechazo { que: Pendiente; motivo: string }
 export interface EnDisco { pendientes: readonly Pendiente[]; rechazos: readonly Rechazo[] }
 export interface EstadoCola {
@@ -32,6 +46,8 @@ export function claseDeFallo(e: unknown): Fallo {
   if (e.estado === 400) return 'invalido'
   return e.estado === 0 || e.estado === 408 || e.estado === 429 || e.estado >= 500 ? 'red' : 'rechazo'
 }
+/** Lo anotado con menos de esto entre medias sale junto, mientras quepa en una petición (el servidor admite 1 MB). */
+const JUNTO = 60_000, CABE = 400_000
 export interface Correo {
   enviar: (p: Pendiente) => Promise<void>
   /** Si no puede escribir, que falle: no se calla. */
@@ -76,7 +92,8 @@ export function crearCola(c: Correo) {
     if (e.enviando) return
     clearTimeout(reloj); poner({ enviando: true })
     while (!e.vencida && (saliendo = todos.find(mio) ?? null)) {
-      const esta = saliendo, mi = turno
+      const esta = saliendo, mi = turno, falta = (esta.desde ?? 0) - Date.now()
+      if (falta > 0) { saliendo = null; poner({ enviando: false }); reloj = setTimeout(() => void vaciar(), falta); return }
       try {
         await c.enviar(esta)
       } catch (x) {
@@ -88,6 +105,11 @@ export function crearCola(c: Correo) {
         // El servidor rechaza el lote entero si una respuesta no vale: de una en una, y solo se aparta la mala.
         if (clase === 'invalido' && esta.tipo === 'respuestas' && Object.keys(esta.respuestas).length > 1) {
           await cambiar(todos.flatMap((p): Pendiente[] => (p !== esta ? [p] : Object.entries(esta.respuestas).map(([k, v]) => ({ ...esta, respuestas: { [k]: v } })))))
+          continue
+        }
+        // Lo mismo con lo anotado, y si es que algo no cabe.
+        if (esta.tipo === 'campo' && Object.keys(esta.datos).length > 1 && (clase === 'invalido' || (x instanceof ErrorDatos && x.estado === 413))) {
+          await cambiar(todos.flatMap((p): Pendiente[] => (p !== esta ? [p] : Object.entries(esta.datos).map(([k, v]) => ({ ...esta, datos: { [k]: v } })))))
           continue
         }
         await cambiar(todos.filter((p) => p !== esta), [...malos, { que: esta, motivo: x instanceof Error ? x.message : 'No se pudo guardar.' }])
@@ -115,18 +137,33 @@ export function crearCola(c: Correo) {
     /** El servidor no acepta la sesión: se para sin borrar nada. */
     vencer() { clearTimeout(reloj); poner({ vencida: true }) },
     vaciar,
-    async agregar(a: Accion) {
+    async agregar(a: Accion & { desde?: number }) {
       await cargar()
       if (!dueno) throw new Error('Entra de nuevo para guardar.')
       const p: Pendiente = { ...a, de: dueno }, u = todos.at(-1)
       const suyo = (x: Pendiente) => x !== saliendo && x.de === p.de
       if (p.tipo === 'respuestas' && u?.tipo === 'respuestas' && u.visitaId === p.visitaId && suyo(u)) await cambiar([...todos.slice(0, -1), { ...u, respuestas: { ...u.respuestas, ...p.respuestas } }])
+      // De cada dato anotado solo sale lo último. Lo de un mismo rato va junto; lo demás conserva su hora.
+      else if (p.tipo === 'campo') {
+        const resto = todos.flatMap((x): Pendiente[] => { if (!suyo(x) || x.tipo !== 'campo' || x.visitaId !== p.visitaId) return [x]; const datos = sinClaves(x.datos, (k) => k in p.datos); return datos ? [{ ...x, datos }] : [] }), w = resto.at(-1)
+        const juntas = w?.tipo === 'campo' && w !== saliendo && w.de === p.de && w.visitaId === p.visitaId && Math.abs(Date.parse(p.hecho) - Date.parse(w.hecho)) < JUNTO && JSON.stringify(w.datos).length + JSON.stringify(p.datos).length < CABE
+        await cambiar(juntas ? [...resto.slice(0, -1), { ...p, datos: { ...w.datos, ...p.datos } }] : [...resto, p])
+      }
       // La lista de cambios se manda entera: la última pisa a la que aún no salió.
       else if (p.tipo === 'cambios') await cambiar([...todos.filter((x) => !(suyo(x) && x.tipo === 'cambios' && x.visitaId === p.visitaId)), p])
       // Una foto que se quita antes de subir no llega a salir.
-      else if (p.tipo === 'quitarFoto' && todos.some((x) => suyo(x) && x.tipo === 'foto' && x.foto.clienteId === p.id)) await cambiar(todos.filter((x) => !(suyo(x) && x.tipo === 'foto' && x.foto.clienteId === p.id)))
+      else if (p.tipo === 'quitarFoto' && todos.some((x) => suyo(x) && x.tipo === 'foto' && x.foto.clienteId === p.id)) await cambiar(todos.flatMap((x): Pendiente[] => { if (!suyo(x)) return [x]; if (x.tipo === 'foto' && x.foto.clienteId === p.id) return []; if (x.tipo !== 'campo') return [x]; const datos = sinClaves(x.datos, (k) => k === `marcas.${p.id}`); return datos ? [{ ...x, datos }] : [] }))
+      // Lo que se marca y se quita sin haber salido no llega a contarse.
+      else if ((p.tipo === 'desmarcar' || p.tipo === 'quitarCambio') && todos.some((x) => suyo(x) && idDe(x) === p.id)) await cambiar(todos.filter((x) => !(suyo(x) && idDe(x) === p.id)))
       else await cambiar([...todos, p])
       void vaciar()
+    },
+    /** Retira algo propio que aún no ha salido. Falso: ya salió, o está saliendo. */
+    async retirar(cual: (p: Pendiente) => boolean): Promise<boolean> {
+      await cargar()
+      const fuera = todos.filter((p) => mio(p) && p !== saliendo && cual(p))
+      if (fuera.length) { await cambiar(todos.filter((p) => !fuera.includes(p))); void vaciar() }
+      return fuera.length > 0
     },
     /** Da por vistos los rechazos propios y los devuelve, para soltar lo que ocupaban. */
     async olvidarRechazos() {
@@ -147,16 +184,25 @@ export function crearCola(c: Correo) {
   }
 }
 
+const idDe = (p: Pendiente) => (p.tipo === 'hecho' ? p.hecho.id : p.tipo === 'cambio' ? p.cambio.clienteId : null)
+/** Lo que hay que llevar, con las marcas que aún no han subido. */
+export const conMarcas = (L: readonly Api.ItemLlevar[], pendientes: readonly Pendiente[], visitaId: string): Api.ItemLlevar[] =>
+  pendientes.reduce((r, p) => (p.tipo === 'preparar' && p.visitaId === visitaId && p.entrada.llevar ? r.map((l) => { const x = p.entrada.llevar![l.id]; return x?.listo === undefined ? l : { ...l, listo: x.listo } }) : r), [...L])
+
 /** La visita como la ve el técnico: lo del servidor con lo suyo encima, aunque no haya salido. */
 export function conPendientes(v: Api.Visita, pendientes: readonly Pendiente[], ahora: string): Api.Visita {
-  const r = { ...v, respuestas: { ...v.respuestas }, fotos: [...v.fotos], hallazgos: [...v.hallazgos] }
+  const r = { ...v, respuestas: { ...v.respuestas }, fotos: [...v.fotos], hallazgos: [...v.hallazgos], cambios: [...v.cambios], llevar: v.llevar && conMarcas(v.llevar, pendientes, v.id) }
   for (const p of pendientes) {
     if (p.visitaId !== v.id) continue
     if (p.tipo === 'respuestas') Object.assign(r.respuestas, p.respuestas)
-    else if (p.tipo === 'foto') r.fotos.push({ id: p.foto.clienteId, url: p.foto.uri, tipo: p.foto.tipo, rotulo: p.foto.rotulo, tomada: ahora, sha256: '', campo: p.foto.campo })
+    else if (p.tipo === 'foto') { if (!r.fotos.some((f) => f.id === p.foto.clienteId)) r.fotos.push({ id: p.foto.clienteId, url: p.foto.uri, tipo: p.foto.tipo, rotulo: p.foto.rotulo, tomada: p.foto.tomada ?? ahora, sha256: '', campo: p.foto.campo || null }) }
     else if (p.tipo === 'quitarFoto') r.fotos = r.fotos.filter((f) => f.id !== p.id)
     else if (p.tipo === 'cambios') r.cambios = p.cambios
-    else { const { clienteId, ...h } = p.hallazgo; r.hallazgos.push({ id: clienteId, ...h, estado: 'abierto', fotos: [] }) }
+    else if (p.tipo === 'cambio') { if (!r.cambios.some((x) => x.id === p.cambio.clienteId)) { const { clienteId, ...x } = p.cambio; r.cambios.push({ ...x, id: clienteId, descripcion: p.descripcion }) } }
+    else if (p.tipo === 'quitarCambio') r.cambios = r.cambios.filter((x) => x.id !== p.id)
+    else if (p.tipo === 'enviar') r.estado = 'pendiente_validacion'
+    else if (p.tipo === 'empezar') { if (r.estado === 'programada') r.estado = 'en_curso' }
+    else if (p.tipo === 'hallazgo' && !r.hallazgos.some((x) => x.id === p.hallazgo.clienteId)) { const { clienteId, ...h } = p.hallazgo; r.hallazgos.push({ id: clienteId, ...h, estado: 'abierto', fotos: [] }) }
   }
   return r
 }
