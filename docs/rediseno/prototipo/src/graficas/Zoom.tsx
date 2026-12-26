@@ -21,5 +21,5 @@ export function BotonGrande({ titulo, lectura, children }: { titulo: string; lec
 }
 function Grande({ titulo, lectura, cerrar, children }: { titulo: string; lectura?: ReactNode; cerrar: () => void; children: (alto: number) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null); useAtrapa(true, ref, cerrar)
-  return <div ref={ref} className="grande" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}><header><h2 className="titular">{titulo}</h2><div className="grande-l">{lectura}</div><BotonIcono n="cerrar" nombre="Cerrar" onClick={cerrar} /></header><div className="grande-g"><Llena min={120}>{children}</Llena></div></div>
+  return <div ref={ref} className="gr-llena" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}><header><h2 className="titular">{titulo}</h2><div className="gr-llena-l">{lectura}</div><BotonIcono n="cerrar" nombre="Cerrar" onClick={cerrar} /></header><div className="gr-llena-g"><Llena min={120}>{children}</Llena></div></div>
 }
