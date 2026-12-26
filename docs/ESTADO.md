@@ -20,7 +20,7 @@
 Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
 
-La copia está en el commit 9a8bb8c: consola nueva y API de la cuarta tanda, pero la app sigue con el diseño viejo.
+La copia está en el commit a3141d8: consola nueva y API de la quinta tanda, pero la app sigue con el diseño viejo.
 
 El prototipo del diseño nuevo (segunda entrega, con la ficha de cada sistema) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-2`. La primera entrega queda en `prototipo-1`. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
 
