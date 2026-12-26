@@ -10,13 +10,13 @@ import { olvida, ponerSenal, prepara, useSenal, useTrabajos } from './pantallas/
 import { usarVisita } from './pantallas/visita/datos.ts'
 import type { Punto } from './datos/visitaDemo.ts'
 /** La visita de muestra: un mantenimiento entero, con una avería en medio, en el punto que se quiera ver. */
-const MUESTRA = 'v3', PUNTOS: [Punto, string][] = [['llegada', 'Llegada'], ['medias', 'A medias'], ['cortado', 'Cortado'], ['firma', 'Firma'], ['enviada', 'Enviada']]
+const MUESTRA = 'v3', PUNTOS: [Punto, string][] = [['llegada', 'Llegada'], ['medias', 'A medias'], ['cortado', 'Corte hecho'], ['firma', 'Firma'], ['enviada', 'Enviada']]
 function DemoVisita() {
   const c = usar(), S = useSenal(), T = useTrabajos(), aqui = c.ver.id === 'visita'
   return <><Grupo bajo nombre="Señal" v={S.senal ? 'si' : 'no'} poner={(v) => ponerSenal(v === 'si')} de={[['si', 'Con señal'], ['no', 'Sin señal']]} />
     <div className="demo-v"><span className="etiqueta">Mantenimiento de muestra</span><div>{PUNTOS.map(([k, n]) => <button type="button" key={k} className="bt chico tono" onClick={() => { prepara(MUESTRA, c.ahora, k); c.ir({ id: 'visita', de: MUESTRA }) }}>{n}</button>)}</div>{aqui && c.ver.de && <Rellena id={c.ver.de} />}{Object.keys(T).length > 0 && <button type="button" className="bt chico tono" onClick={() => { olvida(); if (aqui) c.ir({ id: 'inicio' }) }}>Borrar lo anotado</button>}</div></>
 }
-function Rellena({ id }: { id: string }) { const V = usarVisita(id); return V?.d.t.fase === 'sitio' ? <button type="button" className="bt chico" onClick={() => V.hacer.rellena(V.d.puesto.id)}>Rellenar {V.d.puesto.nombre.toLowerCase()}</button> : null }
+function Rellena({ id }: { id: string }) { const V = usarVisita(id); return V?.d.t.fase === 'sitio' ? <>{V.d.estadoCorte === 'espera' && <button type="button" className="bt chico" onClick={V.hacer.adelanta}>Adelantar la espera</button>}<button type="button" className="bt chico" onClick={() => V.hacer.rellena(V.d.puesto.id)}>Rellenar {V.d.puesto.nombre.toLowerCase()}</button></> : null }
 /** Mando del prototipo. No es parte del producto. */
 export function Demo() {
   const c = usar(), [abierto, abrir] = useState(false), q = useQuieto(), hora = Object.entries(HORAS).find(([, v]) => Math.abs(v - c.ahora) < 0.01)?.[0] ?? ''

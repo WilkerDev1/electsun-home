@@ -2,14 +2,14 @@ import { useState, type ReactNode } from 'react'
 import { muelles } from '../../../../tokens'
 import type { CasoProblema } from '../../datos/jornada.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { esMala, FRASES, noMedido, vacia, visible, type Campo, type HallazgoV, type Hueco, type Respuesta } from '../../datos/visita.ts'
+import { bloqueado, esMala, FRASES, noMedido, vacia, visible, type Campo, type HallazgoV, type Hueco, type Respuesta } from '../../datos/visita.ts'
 import { Icono } from '../../iconos'
 import { useMuelle } from '../../movimiento'
 import { Insignia } from '../../ui/base'
 import { type AccionesVisita, type DatosVisita, nuevoId } from './datos.ts'
-import { conDibujo, DibujoOpcion, ImagenFoto } from './dibujos'
+import { conDibujo, DibujoOpcion, Marco } from './dibujos'
 
-export type Hoja = { q: 'teclado'; clave: string } | { q: 'camara'; campo: string } | { q: 'marcar'; foto: string } | { q: 'averia'; h: HallazgoV; nueva: boolean } | { q: 'cambio'; eq: string } | { q: 'problema'; caso?: CasoProblema } | { q: 'mas' | 'plano' | 'propuesta' | 'firma' | 'faltan' }
+export type Hoja = { q: 'teclado'; clave: string } | { q: 'camara'; campo: string } | { q: 'marcar'; foto: string } | { q: 'mano'; puesto: string; nombre: string } | { q: 'averia'; h: HallazgoV; nueva: boolean } | { q: 'cambio'; eq: string } | { q: 'problema'; caso?: CasoProblema } | { q: 'mas' | 'plano' | 'propuesta' | 'firma' | 'faltan' }
 /** Lo que recibe cada pieza de la visita: qué se enseña, qué se puede hacer y cómo abrir algo encima. `midiendo` es la medida que tiene el teclado. */
 export interface Vis { d: DatosVisita; hacer: AccionesVisita; abre: (h: Hoja) => void; midiendo?: string | null }
 
@@ -36,7 +36,7 @@ function SiSale({ h, d, hacer, abre }: Vis & { h: Hueco }) {
   const f = h.campo.siFalla!, z = d.t.hallazgos.find((q) => q.campo === h.clave), k = `${h.clave}:nota`, nota = (d.t.r[k] as string | undefined) ?? '', fotos = d.t.fotos.filter((q) => q.campo === h.clave)
   return <div className="vi-mal">
     {f.includes('hallazgo') && (z ? <FilaAveria z={z} abre={abre} /> : <button type="button" className="bt vi-ancho mal" onClick={() => abre({ q: 'averia', h: averiaNueva(h), nueva: true })}><Icono n="alerta" t={22} />Qué pasa</button>)}
-    {(f.includes('foto') || (f.includes('hallazgo') && z)) && <button type="button" className={`vi-foto-m ${fotos.length ? 'ya' : ''}`} data-clave={`${h.clave}:foto`} onClick={() => abre({ q: 'camara', campo: h.clave })}>{fotos.length ? <ImagenFoto campo={h.clave} x={d.item} equipos={d.equipos} n={fotos.length - 1} alto={64} hora={d.ahora} /> : <span className="vi-foto-v"><Icono n="foto" t={26} /></span>}<b>{fotos.length ? (fotos.length > 1 ? `${fotos.length} fotos` : 'Foto') : 'Falta la foto'}</b><Icono n={fotos.length ? 'mas' : 'derecha'} t={22} /></button>}
+    {(f.includes('foto') || (f.includes('hallazgo') && z)) && <button type="button" className={`vi-foto-m ${fotos.length ? 'ya' : ''}`} data-clave={`${h.clave}:foto`} onClick={() => abre({ q: 'camara', campo: h.clave })}>{fotos.length ? <Marco campo={h.clave} x={d.item} equipos={d.equipos} n={fotos.at(-1)!.n} alto={64} hora={fotos.at(-1)!.h} marcas={fotos.at(-1)!.marcas} /> : <span className="vi-foto-v"><Icono n="foto" t={26} /></span>}<b>{fotos.length ? (fotos.length > 1 ? `${fotos.length} fotos` : 'Foto') : 'Falta la foto'}</b><Icono n={fotos.length ? 'mas' : 'derecha'} t={22} /></button>}
     {f.includes('nota') && <div data-clave={k}><Frases L={f.includes('nota') && h.campo.tipo === 'si_no' ? ['Se corrigió', 'Falta material', 'Lo hace el cliente'] : ['Medí dos veces', 'Pasa desde antes', 'Se avisó al cliente']} v={nota} poner={(v) => hacer.responde(k, v || null)} nombre="Por qué" /></div>}
   </div>
 }
@@ -48,8 +48,8 @@ export function Frases({ L, v, poner, nombre }: { L: readonly string[]; v: strin
 
 // ── Cada tipo de respuesta ──
 function SiNo({ h, ...o }: Vis & { h: Hueco }) {
-  const { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), pon = (x: boolean) => { hacer.responde(h.clave, v === x ? null : x); if (v !== x && h.campo.fallaCon?.includes(x ? 'si' : 'no') && h.campo.siFalla?.includes('hallazgo') && !d.t.hallazgos.some((z) => z.campo === h.clave)) abre({ q: 'averia', h: averiaNueva(h), nueva: true }) }
-  return <div className={`celda vi-si ${mala ? 'mala' : ''}`} data-clave={h.clave}><div className="vi-si-f"><span className="vi-p">{h.etiqueta}{!h.campo.obligatorio && <small>Opcional</small>}</span><button type="button" className="vi-no" aria-label={`${h.etiqueta}: no`} aria-pressed={v === false} onClick={() => pon(false)}><Icono n="cerrar" t={28} /></button><button type="button" className="vi-ok" aria-label={`${h.etiqueta}: sí`} aria-pressed={v === true} onClick={() => pon(true)}><Icono n="hecho" t={30} /></button></div>{mala && <SiSale h={h} {...o} />}</div>
+  const { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), cerrado = bloqueado(h.campo, d.P, d.t), pon = (x: boolean) => { hacer.responde(h.clave, v === x ? null : x); if (v !== x && h.campo.fallaCon?.includes(x ? 'si' : 'no') && h.campo.siFalla?.includes('hallazgo') && !d.t.hallazgos.some((z) => z.campo === h.clave)) abre({ q: 'averia', h: averiaNueva(h), nueva: true }) }
+  return <div className={`celda vi-si ${mala ? 'mala' : ''}`} data-clave={h.clave}><div className="vi-si-f"><span className="vi-p">{h.etiqueta}{!h.campo.obligatorio && <small>Opcional</small>}</span><button type="button" className="vi-no" aria-label={`${h.etiqueta}: no`} disabled={cerrado} aria-pressed={v === false} onClick={() => pon(false)}><Icono n="cerrar" t={28} /></button><button type="button" className="vi-ok" aria-label={`${h.etiqueta}: sí`} disabled={cerrado} aria-pressed={v === true} onClick={() => pon(true)}><Icono n="hecho" t={30} /></button></div>{mala && <SiSale h={h} {...o} />}</div>
 }
 function Opcion({ h, ...o }: Vis & { h: Hueco }) {
   const { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), L = h.campo.opciones ?? [], dib = L.some((q) => conDibujo(q.valor))
@@ -76,7 +76,7 @@ function Desparejo({ H, d, abre, esp }: Vis & { H: Hueco[]; esp: number }) {
   return <div className="celda mala">{z ? <FilaAveria z={z} abre={abre} /> : <div className="fila entre"><b className="vi-p">{t}</b><button type="button" className="bt mal" onClick={() => abre({ q: 'averia', nueva: true, h: { ...averiaNueva(), campo: 'flojo', titulo: t, eq: 'paneles', severidad: w < esp * 0.1 ? 'alta' : 'media' } })}><Icono n="mas" t={22} />Anotar</button></div>}</div>
 }
 function Fotos({ H, d, abre }: Vis & { H: Hueco[] }) {
-  return <section className={`vi-fotos ${H.length === 1 ? 'una' : ''}`}>{H.map((h) => { const F = d.t.fotos.filter((f) => f.campo === h.clave), n = F.length; return <button type="button" key={h.clave} data-clave={h.clave} className={n ? 'ya' : ''} onClick={() => abre({ q: 'camara', campo: h.clave })} aria-label={`${h.etiqueta}: ${n ? `${n} foto${n > 1 ? 's' : ''}` : 'falta la foto'}`}><span className="vi-f-i"><ImagenFoto campo={h.clave} x={d.item} equipos={d.equipos} n={Math.max(0, n - 1)} alto={150} hora={d.ahora} /></span><span className="vi-f-p"><b>{h.etiqueta}</b>{n ? <i className="ok"><Icono n="hecho" t={20} />{n > 1 && n}</i> : <i><Icono n="foto" t={24} /></i>}</span></button> })}</section>
+  return <section className={`vi-fotos ${H.length === 1 ? 'una' : ''}`}>{H.map((h) => { const F = d.t.fotos.filter((f) => f.campo === h.clave), n = F.length; return <button type="button" key={h.clave} data-clave={h.clave} className={n ? 'ya' : ''} onClick={() => abre({ q: 'camara', campo: h.clave })} aria-label={`${h.etiqueta}: ${n ? `${n} foto${n > 1 ? 's' : ''}` : 'falta la foto'}`}><span className="vi-f-i"><Marco campo={h.clave} x={d.item} equipos={d.equipos} n={F.at(-1)?.n ?? 0} hora={F.at(-1)?.h ?? d.ahora} marcas={F.at(-1)?.marcas} tapa={56} /></span><span className="vi-f-p"><b>{h.etiqueta}</b>{n ? <i className="ok"><Icono n="hecho" t={20} />{n > 1 && n}</i> : <i><Icono n="foto" t={24} /></i>}</span></button> })}</section>
 }
 function Texto({ h, d, hacer }: Vis & { h: Hueco }) {
   const v = (d.t.r[h.clave] as string | undefined) ?? '', L = SUGIERE[h.campo.id] ?? []

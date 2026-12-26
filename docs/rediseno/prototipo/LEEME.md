@@ -31,7 +31,7 @@ El botón «Demo» del borde derecho cambia papel, sistema, hora, estado y movim
 
 Sistemas que enseñan cada caso (`de=`): `s0` híbrido, `s1` sin luz, `s2` aislado, `s3` sin datos, `s4` de red con un string caído, `s10` batería caliente, `s29` recién instalado, `s30` produce menos.
 
-`v3` es un mantenimiento, `j01` una avería (Nave Haina). Lo anotado se guarda en el navegador; «Borrar lo anotado», en el mando, lo limpia.
+`v3` es un mantenimiento, `j01` una avería (Nave Haina). Lo anotado se guarda en el navegador; «Borrar lo anotado», en el mando, lo limpia. Para ver el corte: `v3` es Luxpower (5 minutos), `v31` WeCo (15 y su app primero), `j01` un modelo sin manual y `v26` uno aislado con generador. La espera es de verdad; «Adelantar la espera», en el mando, la salta.
 
 El tablero, el orden del móvil y las secciones fijadas se guardan en el navegador. «Original» los devuelve a como vienen.
 
@@ -44,13 +44,16 @@ node herramientas/fotos.mjs <carpeta> nombre:1440:900:papel=tecnico&hora=noche
 node herramientas/revisa.mjs 390:844: 1440:900:papel=tecnico   # contraste, blancos táctiles, desbordes, frases
 node herramientas/prueba.mjs <carpeta> buscar tabla cursor tab movil tecnico fluidez
 node herramientas/ficha.mjs <carpeta> lista mapa diagrama analisis resto movil   # la ficha de un sistema, de principio a fin
-node herramientas/marcas.mjs                                                       # que ningún número de «Qué revisar» tape a otro
+node herramientas/marcas.mjs                                                       # que ningún paso de «Qué revisar» tape a otro, ni una pieza o una cifra
 node herramientas/panel.mjs <carpeta> cliente tecnico admin                        # «Personalizar» con ratón y teclado (ANCHO, ALTO, HORA, QUIETO)
 node herramientas/tallas.mjs <carpeta> admin:0 admin:1:1120:20.5                   # todas las tarjetas en una talla: qué se corta
 node herramientas/orden.mjs <carpeta> cliente tecnico admin ficha                  # ordenar y esconder en el móvil, fijar en la ficha
 node herramientas/oficina.mjs <carpeta> arrastrar teclado papeles dinero movil     # agenda, cobros, contratos, cotizaciones y solicitudes
 node herramientas/visita.mjs <carpeta> tableta parada telefono estrecho correctiva   # de «Salgo» a «Enviada» con toques, recargando a mitad
-node herramientas/visita.mjs <carpeta> candado problema cambio zurdo teclas adelanta  # lo que se tuerce
+node herramientas/visita.mjs <carpeta> candado corte                                # que sin el cero de su sitio no se toca nada; la maniobra de cada marca
+node herramientas/visita.mjs <carpeta> cajas1 cajas2                                # que lo del corte no tape nada en el diagrama, en seis tamaños
+node herramientas/visita.mjs <carpeta> marca lapiz                                  # la marca en su punto de la foto; presión, botón y palma con el lápiz
+node herramientas/visita.mjs <carpeta> problema cambio zurdo teclas adelanta         # lo que se tuerce
 node herramientas/costo.mjs "8140:1440:900:papel=tecnico&ver=sistema&de=s4"        # gasto en reposo
 ```
 
@@ -62,7 +65,7 @@ Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/datos` | Simulador solar, tres sistemas de cliente, flota de 36, provincias. `negocio.ts` es la oficina: visitas, solicitudes, cotizaciones, facturas y contratos. `jornada.ts` calcula el día y `dicho.ts` lo que se le dijo al cliente, con las reglas de `packages/agenda`. `visita.ts` son los pasos, el corte y lo que falta. `cliente.ts` ya tiene las cuentas de las pantallas del cliente, que aún no existen |
+| `src/datos` | Simulador solar, tres sistemas de cliente, flota de 36, provincias. `negocio.ts` es la oficina: visitas, solicitudes, cotizaciones, facturas y contratos. `jornada.ts` calcula el día y `dicho.ts` lo que se le dijo al cliente, con las reglas de `packages/agenda`. `visita.ts` son los pasos y lo que falta. **`corte.ts` es el único sitio con las reglas del corte**: sitios, orden, espera por modelo y qué se da por cero; cambiar una es cambiar un dato. `cliente.ts` ya tiene las cuentas de las pantallas del cliente, que aún no existen |
 | `src/escena` | Cielo, casa viva y luces por hora |
 | `src/graficas` | Día, pistas, balance, mapa, enjambre y el resto |
 | `src/pantallas` | Los tres inicios, en móvil y escritorio |
@@ -71,7 +74,8 @@ Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user
 | `src/pantallas/admin` | Lo del administrador: agenda, técnicos, solicitudes, cotizaciones, cobros, contratos y rendimiento |
 | `src/panel` | «Personalizar», ordenar el inicio en el móvil y fijar secciones. `rejilla.ts` son solo cuentas y vale tal cual en nativo |
 | `src/pantallas/sistema` | La ficha de un sistema: diagnóstico, equipos, análisis, historial, servicio y monitoreo |
-| `src/diagrama` | El circuito: cuentas, plano, lienzo que se arrastra y acerca, y el unifilar |
+| `src/diagrama` | El circuito: cuentas, plano, lienzo que se arrastra y acerca, y el unifilar. `coloca.ts` busca sitio a las marcas |
+| `src/lapiz.ts` | El lápiz, la palma, los trazos y el encuadre de las fotos marcadas |
 | `pruebas` | Las de `npm run pruebas` |
 | `src/ui` | Piezas comunes, navegación, buscador y armazón de escritorio |
 | `fuentes` | Cortes de Google Sans Flex con su licencia OFL |

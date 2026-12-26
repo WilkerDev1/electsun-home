@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { alVolver } from '../../datos/corte.ts'
 import { enlace, type Parada } from '../../datos/flota.ts'
 import { jornadaDe, KMH, tocaDe, type Hechos, type ParadaDia, type VisitaDia } from '../../datos/jornada.ts'
 import { cuando, deTecnico, diaMes, domingo, itemDe, kmHasta, lee as negocio, oye as oyeNegocio, sem, tecnico } from '../../datos/negocio.ts'
@@ -12,20 +13,28 @@ import { guarda, useGuardado } from '../../panel/guardado'
  */
 export const YO = 't1'
 type Trabajos = Record<string, Trabajo>
-const lee = (): Trabajos => { try { return JSON.parse(localStorage.getItem('visitas') ?? '{}') as Trabajos } catch { return {} } }
+const lee = (): Trabajos => { try { return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('visitas') ?? '{}') as Trabajos).map(([id, t]) => [id, { ...nuevo(id), ...t }])) } catch { return {} } }
 let T: Trabajos = lee(); const oyen = new Set<() => void>()
 const avisa = () => oyen.forEach((f) => f())
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 export const useTrabajos = () => useSyncExternalStore(oye, () => T)
+/**
+ * Lo medido en el corte vale mientras no se salga de la visita: cada entrada es otra sesión, y al cargar la app también. Lo abierto se recuerda; el cero, no.
+ * El aviso de salida espera un instante por si la pantalla solo se volvió a montar.
+ */
+const CARGA = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, salidas = new Map<string, number>(), saliendo = new Map<string, ReturnType<typeof setTimeout>>()
+const sesionDe = (id: string) => `${CARGA}-${salidas.get(id) ?? 0}`
+export const entraEn = (id: string) => { clearTimeout(saliendo.get(id)); saliendo.delete(id) }
+export const saleDe = (id: string) => { clearTimeout(saliendo.get(id)); saliendo.set(id, setTimeout(() => { salidas.set(id, (salidas.get(id) ?? 0) + 1); T = { ...T }; avisa() }, 30)) }
 /** Cambia una visita. Devuelve cómo dejarla igual que antes. Cada cambio entra en la cola. */
 export function cambia(id: string, f: (t: Trabajo) => Trabajo, base?: Trabajo) {
-  const antes = T[id]; T = { ...T, [id]: f(antes ?? base ?? nuevo(id)) }; guarda('visitas', T); apunta(); avisa()
+  const antes = T[id]; T = { ...T, [id]: { ...f(alVolver(antes ?? base ?? nuevo(id), sesionDe(id))), sesion: sesionDe(id) } }; guarda('visitas', T); apunta(); avisa()
   return () => { const n = { ...T }; antes ? (n[id] = antes) : delete n[id]; T = n; guarda('visitas', T); avisa() }
 }
 export const olvida = () => { T = {}; guarda('visitas', null); avisa() }
 
 /** Solo para la demo: pone una visita en un punto. También desde la dirección, con `en=medias`. */
-export function prepara(id: string, ahora: number, punto: Punto) { const v = negocio().visitas.find((q) => q.id === id); if (!v) return; T = { ...T, [id]: hastaPunto(id, itemDe(v.sistema), v.tipo, ahora, punto) }; guarda('visitas', T); avisa() }
+export function prepara(id: string, ahora: number, punto: Punto) { const v = negocio().visitas.find((q) => q.id === id); if (!v) return; T = { ...T, [id]: { ...hastaPunto(id, itemDe(v.sistema), v.tipo, ahora, punto), sesion: sesionDe(id) } }; guarda('visitas', T); avisa() }
 
 // ── La señal y lo que espera por ella ──
 let senal = typeof location === 'undefined' || new URLSearchParams(location.search).get('senal') !== 'no', cola = +(typeof localStorage === 'undefined' ? 0 : (localStorage.getItem('cola') ?? 0)), reloj: ReturnType<typeof setTimeout> | undefined
@@ -45,14 +54,14 @@ const conHechos = (t: Trabajo | undefined) => !!t && (t.salio ?? t.llego ?? t.te
 export const diaVisita = (v: { id: string; dia: number }) => (v.dia > 0 && conHechos(T[v.id]) ? 0 : Math.max(0, v.dia))
 const alDia = () => negocio().visitas.map((v) => { const dia = v.dia > 0 ? diaVisita(v) : v.dia; return dia === v.dia ? v : { ...v, dia } })
 export const visitasDe = (dia: number): VisitaDia[] => deTecnico(alDia(), YO, dia).map((v) => ({ id: v.id, item: itemDe(v.sistema), tipo: v.tipo, motivo: v.motivo, dura: v.dura, dicho: v.dicho ?? null, confirmada: !v.porConfirmar, lleva: v.lleva ?? LLEVA }))
-const LLEVA: Parada['lleva'] = [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }]
+const LLEVA: Parada['lleva'] = [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }]
 export function hechosDe(dia: number, ahora: number): Record<string, Hechos> {
   const V = alDia(); return Object.fromEntries(deTecnico(V, YO, dia).map((v) => { const t = T[v.id]; return [v.id, t && conHechos(t) ? t : dia === 0 ? porReloj(v.hora, v.dura, kmHasta(V, v).km, ahora) : {}] }))
 }
 export const diaDe = (dia: number, ahora: number, H = hechosDe(dia, ahora)): ParadaDia[] => jornadaDe(visitasDe(dia), H, dia === 0 ? ahora : 8, tecnico(YO).base)
 /** Lo anotado de una visita; las que la demo da por hechas esta mañana vienen ya rellenas. */
 export function trabajoDe(id: string, ahora: number): Trabajo {
-  const t = T[id]; if (t && (t.salio ?? t.llego ?? t.problema?.h) !== undefined) return t
+  const t = T[id] && alVolver(T[id]!, sesionDe(id)); if (t && (t.salio ?? t.llego ?? t.problema?.h) !== undefined) return t
   const v = negocio().visitas.find((q) => q.id === id), h = v && v.dia === 0 ? hechosDe(0, ahora)[id] : undefined
   if (v && h?.termino !== undefined) return deMuestra(id, itemDe(v.sistema), v.tipo, h.llego!, h.termino)
   return { ...(t ?? nuevo(id)), ...h, fase: h?.llego !== undefined ? 'sitio' : 'lista' }

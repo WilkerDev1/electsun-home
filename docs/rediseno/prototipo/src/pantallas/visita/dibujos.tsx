@@ -3,7 +3,8 @@ import type { Item } from '../../datos/flota.ts'
 import { fraccionDia } from '../../datos/modelo.ts'
 import { Luces, usePaquete } from '../../escena/Escena'
 import { useIds } from '../../graficas/comun'
-import { useMuelle } from '../../movimiento'
+import { cajaDe, claseDe, dDe, encuadra, FOTO, type Trazo } from '../../lapiz'
+import { useAncho, useMuelle } from '../../movimiento'
 import { FotoEstudio, piezaDe, usePiezas } from '../estudio'
 import type { Equipo } from '../../datos/sistemas.ts'
 
@@ -51,7 +52,14 @@ function Techo({ x, hora, g, nitida }: { x: Item; hora: number; g: number; nitid
 export function ImagenFoto({ campo, x, equipos, n = 0, alto, hora }: { campo: string; x: Item; equipos: Equipo[]; n?: number; alto: number; hora: number }) {
   usePiezas()
   const k = campo.split('#')[0]!, eq = (id: string) => { const e = equipos.find((q) => q.id === id); return e ? (piezaDe(e, x.tipo) ?? id) : id }, falla = k.endsWith('_falla'), g = ((n * 47 + k.length * 13) % 7) - 3, h = Math.min(16.200, Math.max(8.500, hora))
-  if (/paneles|sombra|suciedad|dano|estructura|techo|cables/.test(k) || (falla && x.estado === 'aviso' && x.nombre !== 'Finca Constanza')) return <span className="fv techo" style={{ height: alto }}><Techo x={x} hora={h} g={g} nitida={alto > 300} /></span>
+  if (/paneles|sombra|suciedad|dano|estructura|techo|cables/.test(k) || (falla && x.estado === 'aviso' && x.nombre !== 'Finca Constanza')) return <span className="fv techo" style={{ height: alto }}><Techo x={x} hora={h} g={g} nitida={alto > 420} /></span>
   const [id, estado, frente, pantalla] = /pantalla/.test(k) ? [eq('inversor'), undefined, true, true] : /tablero|breaker|protector|sobretension|tierra|terminales|bornes_calle/.test(k) ? ['tablero', 'abierto', false, false] : /bateria|bornes|rejillas|apriete|ambiente|deformacion/.test(k) || (falla && x.nombre === 'Finca Constanza') ? [eq('bateria'), undefined, false, false] : falla && x.estado === 'sinluz' ? ['medidor', undefined, true, false] : (falla && x.estado === 'sindatos') || /link|rs485/.test(k) ? ['electsun-link', k.startsWith('despues') ? 'instalado' : undefined, false, false] : /medidor/.test(k) ? ['medidor', undefined, true, false] : falla || /mc4|fusible|voc|strings/.test(k) ? ['panel-bifacial', 'dorso', false, false] : [eq('inversor'), undefined, false, false]
-  return <span className={`fv ${k.startsWith('antes') || k.endsWith('_3') ? 'sucia' : ''}`} style={{ height: alto }}><span style={{ rotate: `${g * 1.300}deg`, scale: String(1.050 + (n % 3) * 0.14), translate: `${g * 4}px ${g * 2}px`, display: 'block' }}><FotoEstudio id={id as string} estado={estado as string | undefined} vista={frente ? 'frontal' : 'tres-cuartos'} pantalla={!!pantalla} luz={/electsun|instalado/.test(id as string) ? (k.startsWith('despues') ? 'bien' : 'falla') : undefined} alto={alto * 0.800} /></span></span>
+  return <span className={`fv ${k.startsWith('antes') || k.endsWith('_3') ? 'sucia' : ''}`} style={{ height: alto }}><span style={{ rotate: `${g * 1.300}deg`, scale: String(1.050 + (n % 3) * 0.14), translate: `${g * alto * 0.013}px ${g * alto * 0.0065}px`, display: 'block' }}><FotoEstudio id={id as string} estado={estado as string | undefined} vista={frente ? 'frontal' : 'tres-cuartos'} pantalla={!!pantalla} luz={/electsun|instalado/.test(id as string) ? (k.startsWith('despues') ? 'bien' : 'falla') : undefined} alto={alto * 0.800} /></span></span>
+}
+/** Lo dibujado con el dedo o con el lápiz: siempre a la misma escala a lo ancho y a lo alto. */
+export const Trazos = ({ L, w, h, nombre }: { L: Trazo[]; w: number; h: number; nombre?: string }) => <svg viewBox={`0 0 ${w} ${h}`} className="trazos" role={nombre ? 'img' : undefined} aria-label={nombre} aria-hidden={nombre ? undefined : true}>{L.map((t, i) => <path key={i} d={dDe(t)} className={claseDe(t)} />)}</svg>
+/** Una foto en el hueco que haya. La imagen y lo marcado comparten un solo marco con la proporción de la foto, así que la marca cae siempre en el mismo punto. Si la foto no llena el hueco, los lados se rellenan con ella misma desenfocada. */
+export function Marco({ marcas, alto, crece, tapa, encima, ...o }: { campo: string; x: Item; equipos: Equipo[]; n?: number; hora: number; marcas?: Trazo[]; /** Sin esto, llena a su padre. */ alto?: number; /** Si lo marcado no cabe en ese alto, el hueco crece en vez de encoger la foto. */ crece?: boolean; /** Lo que tapa abajo un rótulo puesto encima. */ tapa?: number; encima?: React.ReactNode }) {
+  const [ref, { w, h }] = useAncho<HTMLSpanElement>(200), c = marcas?.length ? cajaDe(marcas) : null, H = crece && alto && c ? Math.min((w * FOTO.h) / FOTO.w, Math.max(alto, ((c.Y - c.y + 12) * w) / FOTO.w)) : (alto ?? h), m = encuadra(Math.max(1, w), Math.max(1, H), c, FOTO, tapa)
+  return <span ref={ref} className="vi-fm" style={{ height: alto ? H : '100%' }}>{h > 0 && (m.w < w - 1 || m.h < H - 1) && <span className="vi-fm-b" aria-hidden><ImagenFoto {...o} alto={Math.max(H, (w * FOTO.h) / FOTO.w)} /></span>}<span className="vi-fm-i" style={{ left: m.x, top: m.y, width: m.w, height: m.h, ['--trazo' as string]: `${Math.max(2, m.w * 0.0125)}px` }}><ImagenFoto {...o} alto={m.h} />{marcas && marcas.length > 0 && <Trazos L={marcas} {...FOTO} />}{encima}</span></span>
 }

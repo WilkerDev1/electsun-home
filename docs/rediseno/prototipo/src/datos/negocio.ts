@@ -173,7 +173,7 @@ export const inicial = (): Negocio => ({ visitas: VISITAS, solicitudes: SOLICITU
 let E = inicial(); const oyen = new Set<() => void>()
 export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
-const LLEVA: Parada['lleva'] = [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }]
+const LLEVA: Parada['lleva'] = [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }]
 /** La jornada que ve el técnico sale de aquí: si la oficina le mueve una visita, su inicio cambia. */
 function reparte() { for (const [L, d] of [[JORNADA, 0], [MANANA, 1]] as const) { const N = deTecnico(E.visitas, 't1', d); if (N.length) L.splice(0, L.length, ...N.map((v) => ({ item: itemDe(v.sistema), hora: v.hora, dura: v.dura, tipo: v.tipo, km: kmHasta(E.visitas, v).km, lleva: v.lleva ?? LLEVA }))) } }
 const primeraDe = (x: Item) => activas(E.visitas).filter((q) => q.sistema === x.id && q.dia >= 0).sort((a, b) => a.dia - b.dia)[0]

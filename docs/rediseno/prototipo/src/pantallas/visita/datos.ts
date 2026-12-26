@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { usar, type Papel } from '../../contexto'
+import { alAbrir, alCerrar, alPrevio, alProbar, minutosDe, quedaEspera, vivoCerca, vivosDe, type Donde, type Vivo } from '../../datos/corte.ts'
 import { calladoHace, FLOTA, linkDeItem, sistemaDe, type Item } from '../../datos/flota.ts'
 import { caidoDe, stringsDe, type Equipo } from '../../datos/sistemas.ts'
 import { casoDe, fechaHace, historialDe, type Caso } from '../../datos/ficha.ts'
 import { efectos, jornadaDe, tocaDe, type CasoProblema, type Efecto, type ParadaDia } from '../../datos/jornada.ts'
 import { num, reloj } from '../../datos/modelo.ts'
 import { cuando, itemDe, lee as negocio, mediaRinde, rindeDe, tecnico } from '../../datos/negocio.ts'
-import { anteriorDe, avance, borradorDe, camposDe, conLectura, contextoDe, corteDePlantilla, corteEn, leerInversor, nuevo, pasosDe, plantillaDe, propuestasPara, puestosDe, cuentaDe, sugiere, type CambioV, type Cuenta, type Puesto, type PuestoId, type Contexto, type EstadoCorte, type Falta, type FotoV, type HallazgoV, type PasoV, type PropuestaV, type Respuesta, type Trabajo } from '../../datos/visita.ts'
+import { anteriorDe, avance, borradorDe, camposDe, conLectura, contesta, contextoDe, corteDePlantilla, corteEn, leerInversor, nuevo, pasosDe, plantillaDe, propuestasPara, puestosDe, cuentaDe, sugiere, type CambioV, type Cuenta, type Puesto, type PuestoId, type Contexto, type EstadoCorte, type Falta, type FotoV, type HallazgoV, type PasoV, type PropuestaV, type Respuesta, type Trabajo } from '../../datos/visita.ts'
 import { rellena } from '../../datos/visitaDemo.ts'
-import { cambia, diaDe, diaVisita, hechosDe, trabajoDe, useSenal, useTrabajos, visitasDe, YO } from './almacen.ts'
+import type { Trazo } from '../../lapiz.ts'
+import { cambia, diaDe, diaVisita, entraEn, hechosDe, saleDe, trabajoDe, useSenal, useTrabajos, visitasDe, YO } from './almacen.ts'
 
 /** Todo lo que enseña una visita, en un solo objeto. La pantalla no llama a nadie más: en la app, esto lo arma `useVisitaActiva`. */
 export interface DatosVisita {
@@ -20,6 +22,8 @@ export interface DatosVisita {
   otroDia: string | null
   caso: Caso | null; equipos: Equipo[]
   P: PasoV[]; c: Contexto; t: Trabajo; corte: PasoV | undefined; estadoCorte: EstadoCorte; avance: number
+  /** Los cables que tienen tensión con lo que hay abierto ahora mismo, y dónde probar el multímetro. */
+  vivos: Vivo[]; cerca: { u: 'CA' | 'CC'; donde: string; v: number }[]
   /** Los puestos de esta visita, cuánto lleva cada uno y cuál conviene ahora. `faltan`: todo lo que impide cerrar, con su puesto. */
   L: Puesto[]; cuentas: Record<string, Cuenta>; puesto: Puesto; sigueP: Puesto | null; faltan: (Falta & { puesto: PuestoId })[]
   /** Lo que ya se sabe de cada puesto antes de mirarlo: lo que dijo el cliente, la vez pasada y lo que da el Link. */
@@ -35,8 +39,12 @@ export interface AccionesVisita {
   salgo: () => void; llegue: () => void; envia: () => void
   paso: (id: string) => void; responde: (clave: string, v: Respuesta) => void; leer: (arreglado?: boolean) => void
   foto: (campo: string) => void; quitaFoto: (id: string) => void
-  corta: (id: string, si: boolean) => void; cero: (v: number | null) => void; enciende: (id: string, si: boolean) => void; apagado: (motivo: string | undefined) => void
-  seguro: (id: string) => void; cambio: (c: CambioV) => void; quitaCambio: (id: string) => void; nota: (puesto: string, t: string) => void; marca: (foto: string, trazos: string[]) => void; entra: (en: Trabajo['en']) => void
+  previo: (id: string, si: boolean) => void; corta: (id: string, si: boolean) => void; enciende: (id: string, si: boolean) => void
+  /** El multímetro marca, o no, en algo vivo. */
+  prueba: (ok: boolean) => void; mide: (d: Donde, v: number) => void; /** Los minutos que dice la etiqueta. */ espera: (min: number | undefined) => void; /** Solo para la demo. */ adelanta: () => void
+  /** Entrar y salir de la visita: al salir, lo medido deja de valer. */
+  aqui: (si: boolean) => void; apagado: (motivo: string | undefined) => void
+  seguro: (id: string) => void; cambio: (c: CambioV) => void; quitaCambio: (id: string) => void; nota: (puesto: string, t: string) => void; marca: (foto: string, trazos: Trazo[]) => void; aMano: (puesto: string, trazos: Trazo[]) => void; entra: (en: Trabajo['en']) => void
   hallazgo: (h: HallazgoV) => void; quitaHallazgo: (id: string) => void; propone: (p: PropuestaV) => void; quitaPropuesta: (id: string) => void
   pieza: (id: string, n: number) => void; lleva: (id: string) => void; resumen: (t: string | undefined) => void; firma: (f: Trabajo['firma']) => void
   /** Cómo quedaría el día antes de aceptar el remedio. */
@@ -53,10 +61,13 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   const v = negocio().visitas.find((q) => q.id === id), item = v ? itemDe(v.sistema) : undefined
   const t = useMemo(() => trabajoDe(id, ahora), [id, ahora, T]) // eslint-disable-line
   const fijo = useMemo(() => { if (!v || !item) return null; const c = contextoDe(item), pl = plantillaDe(item, v.tipo, t.llego ?? ahora), P = pasosDe(pl, c); return { c, P, L: puestosDe(P, c, item), titulo: pl.titulo.replace(/ \(demo\)$/, ''), caso: casoDe(item, ahora), sabe: sabeDe(item, ahora), equipos: sistemaDe(item).equipos, propuestas: propuestasPara(item, ahora), antes: Object.fromEntries(P.flatMap((p) => camposDe(p, c)).flatMap((h) => { const a = anteriorDe(item, h.clave); return a ? [[h.clave, a]] : [] })), piezas: P.find((p) => p.id === 'arreglo')?.campos.find((q) => q.id === 'piezas')?.opciones ?? [{ valor: 'mc4', etiqueta: 'Conector MC4' }, { valor: 'fusible', etiqueta: 'Fusible gPV 15 A' }, { valor: 'protector', etiqueta: 'Protector de sobretensión' }] } }, [id, t.llego]) // eslint-disable-line
+  const plan = fijo && corteDePlantilla(fijo.P)?.plan, espera = !!plan && corteEn(corteDePlantilla(fijo!.P), t) === 'espera', [, tic] = useState(0)
+  // Se mira la hora de verdad cada segundo: un temporizador largo se para si la tableta se duerme.
+  useEffect(() => { if (!espera || !plan) return; const r = setInterval(() => { if (quedaEspera(plan, t, Date.now()) === 0) tic((n) => n + 1) }, 1000); return () => clearInterval(r) }, [espera, plan, t]) // eslint-disable-line
   if (!v || !item || !fijo) return null
   const dia = diaDe(diaVisita(v), ahora), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
   const corte = corteDePlantilla(fijo.P), cuentas = Object.fromEntries(fijo.L.map((q) => [q.id, cuentaDe(q, fijo.P, t)])), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = item.estado !== 'sindatos' || t.lecturas.length > 0
-  const d: DatosVisita = { id, item, tipo: v.tipo, motivo: v.motivo, ...fijo, tecnico: tecnico(YO).nombre, ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: diaVisita(v) > 0 ? cuando(v.dia) : null, t, corte, estadoCorte: corteEn(corte, t), cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(item, t, v.tipo === 'Correctiva' && item.estado !== 'bien'), senal: S.senal, cola: S.cola }
+  const d: DatosVisita = { id, item, tipo: v.tipo, motivo: v.motivo, ...fijo, tecnico: tecnico(YO).nombre, ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: diaVisita(v) > 0 ? cuando(v.dia) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: vivosDe(item, t.abierto, t.cerrado, ahora), cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(item, t, v.tipo === 'Correctiva' && item.estado !== 'bien'), senal: S.senal, cola: S.cola }
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f, t), P = fijo.P, c = fijo.c
   /** Volver a leer no pisa lo escrito a mano; en correctivas, la segunda lectura es la del arreglo. */
   const lectura = (arreglado = false) => { const l = leerInversor(item, ahora, arreglado); if (l) pon((q) => conLectura(q, P, c, l)) }
@@ -66,19 +77,25 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
     llegue: () => { const u = pon((q) => ({ ...q, fase: 'sitio', salio: q.salio ?? ahora, llego: ahora, paso: 'llegada' })); if (d.lee === 'si') lectura(); avisar(`Llegada a las ${reloj(ahora)}`, u) },
     envia: () => { pon((q) => ({ ...q, fase: 'enviada', termino: Math.max(ahora, (q.llego ?? ahora) + 0.01), resumen: q.resumen ?? d.borrador })) },
     paso: (p) => { pon((q) => ({ ...q, paso: p })) },
-    responde: (k, x) => { pon((q) => ({ ...q, r: { ...q.r, [k]: x }, del: q.del.filter((z) => z !== k) })) },
+    responde: (k, x) => { pon((q) => contesta(q, P, k, x)) },
     leer: (arreglado) => { if (d.lee !== 'si' || leyendo) return; lee(true); setTimeout(() => { lectura(arreglado); lee(false) }, 900) },
     foto: (campo) => { pon((q) => ({ ...q, fotos: [...q.fotos, { id: uno('f'), campo, h: ahora, n: q.fotos.filter((f) => f.campo === campo).length } satisfies FotoV] })) },
     quitaFoto: (f) => avisar('Foto borrada', pon((q) => ({ ...q, fotos: q.fotos.filter((z) => z.id !== f) }))),
-    corta: (k, si) => { pon((q) => { const a = { ...q.abierto }; si ? (a[k] = ahora) : delete a[k]; return { ...q, abierto: a, cero: null, ceroH: undefined, cerrado: {} } }) },
-    cero: (x) => { pon((q) => ({ ...q, cero: x, ceroH: x === null ? undefined : ahora })) },
-    enciende: (k, si) => { pon((q) => { const a = { ...q.cerrado }; si ? (a[k] = ahora) : delete a[k]; return { ...q, cerrado: a, apagado: undefined } }) },
+    previo: (k, si) => { pon((q) => alPrevio(q, k, si, ahora)) },
+    corta: (k, si) => { pon((q) => alAbrir(q, corte!.plan!, k, si, ahora, Date.now())) },
+    enciende: (k, si) => { pon((q) => ({ ...alCerrar(q, k, si, ahora, Date.now()), apagado: undefined })) },
+    prueba: (ok) => { pon((q) => alProbar(q, { q: 'vivo', ok, h: ahora, ms: Date.now() })) },
+    mide: (en, x) => { pon((q) => alProbar(q, { q: 'mide', en, v: x, h: ahora, ms: Date.now() })) },
+    espera: (m) => { pon((q) => ({ ...q, esperaMin: m })) },
+    adelanta: () => { pon((q) => ({ ...q, abiertoMs: Date.now() - ((corte?.plan && minutosDe(corte.plan, q)) ?? 5) * 60e3 - 1000, esperaMin: q.esperaMin ?? (corte?.plan?.espera?.min === null ? 5 : undefined) })) },
+    aqui: (si) => (si ? entraEn(id) : saleDe(id)),
     apagado: (m) => { pon((q) => ({ ...q, apagado: m })) },
     seguro: (k) => { pon((q) => ({ ...q, seguro: q.seguro.includes(k) ? q.seguro.filter((z) => z !== k) : [...q.seguro, k] })) },
     cambio: (x) => { pon((q) => ({ ...q, cambios: [...q.cambios.filter((z) => z.id !== x.id), x] })) },
     quitaCambio: (x) => avisar('Cambio quitado', pon((q) => ({ ...q, cambios: q.cambios.filter((z) => z.id !== x) }))),
     nota: (k, x) => { pon((q) => { const n = { ...q.notas }; x ? (n[k] = x) : delete n[k]; return { ...q, notas: n } }) },
     marca: (f, M) => { pon((q) => ({ ...q, fotos: q.fotos.map((z) => (z.id === f ? { ...z, marcas: M.length ? M : undefined } : z)) })) },
+    aMano: (k, M) => { pon((q) => { const m = { ...q.manos }; M.length ? (m[k] = M) : delete m[k]; return { ...q, manos: m } }) },
     entra: (en) => { if (t.en !== en) pon((q) => ({ ...q, en })) },
     hallazgo: (h) => { pon((q) => ({ ...q, hallazgos: [...q.hallazgos.filter((z) => z.id !== h.id), h] })) },
     quitaHallazgo: (h) => avisar('Avería quitada', pon((q) => ({ ...q, hallazgos: q.hallazgos.filter((z) => z.id !== h) }))),
@@ -95,7 +112,7 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
       for (const s of suelta) if (s !== id) U.push(cambia(s, (q) => ({ ...q, problema: { caso, h: ahora, detalle } }), nuevo(s)))
       avisar(caso === 'tiempo' ? 'La oficina ya lo ve' : 'La visita vuelve a la oficina', () => [...U].reverse().forEach((f) => f()))
     },
-    rellena: (id) => pon((z) => { const q = fijo.L.find((w) => w.id === id)!; if (id === 'corte') return corteEn(corte, z) === 'cortado' ? rellena(P.find((p) => p.clase === 'enciende')!, P, z, item, ahora) : rellena(corte!, P, z, item, ahora); const K = corteEn(corte, z) === 'cortado', de = new Set([...q.H, ...(K ? q.K : [])].map((h) => h.clave)); return P.filter((p) => !p.clase).reduce((a, p) => (camposDe(p, c).some((h) => de.has(h.clave)) ? rellena(p, P, a, item, ahora, (h) => de.has(h.clave)) : a), z) }),
+    rellena: (id) => pon((z) => { const q = fijo.L.find((w) => w.id === id)!; if (id === 'corte') return /^(cortado|encendi)/.test(corteEn(corte, z)) ? rellena(P.find((p) => p.clase === 'enciende')!, P, z, item, ahora) : rellena(corte!, P, z, item, ahora); const de = new Set([...q.H, ...q.V, ...q.K].map((h) => h.clave)); return P.filter((p) => !p.clase).reduce((a, p) => (camposDe(p, c).some((h) => de.has(h.clave)) ? rellena(p, P, a, item, ahora, (h) => de.has(h.clave)) : a), z) }),
   }
   return { d, hacer }
 }

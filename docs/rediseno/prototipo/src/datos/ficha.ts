@@ -1,4 +1,5 @@
 import { azar, balance, dia, duracion, en, ETA, horaDe, N, num, reloj, sol, suma } from './modelo.ts'
+import { pasosFicha } from './corte.ts'
 import { calladoHace, diaFlota, estadoDe, FLOTA, kmEntre, linkDeItem, sistemaDe, vivoDe, type Item } from './flota.ts'
 import { TECNICOS } from './negocio.ts'
 import { ayerDe, caidoDe, calleDe, historiaDe, HOY, lecturas, limitesDe, PANEL, stringsDe, type Equipo, type Sistema } from './sistemas.ts'
@@ -18,7 +19,7 @@ export type Nota = 'bien' | 'aviso' | 'mal' | 'sin'
 /** Una comprobación automática. `f`: dónde cae el valor (0 a 1) y `ok`: el tramo bueno, para dibujarlo. `eq`: a qué equipo lleva. */
 export interface Revision { id: string; nombre: string; nota: Nota; v: number | null; dec: number; u: string; a: number; b: number; ok: [number, number]; eq: string; pie?: string }
 /**
- * Un paso de «Qué revisar». `corta`: abrir y bloquear antes de tocar. `cero`: comprobar que no queda tensión o corriente. `mide`: lo que se revisa, el único que lleva número (`rot`).
+ * Un paso de «Qué revisar». `corta`: abrir y bloquear antes de tocar. `cero`: comprobar que no queda tensión donde se va a tocar y, antes de separar un conector, que no pasa corriente por ese string. `mide`: lo que se revisa, el único que lleva número (`rot`).
  * `en`: cable donde va la marca; con «!» al final, el equipo. `peligro`: el valor que se espera encontrar puede matar.
  * Regla: ningún paso que abra un conector, un fusible, un borne o la batería va antes de su corte y su cero. La comprueba `pruebas/seguridad.test.ts`.
  */
@@ -53,8 +54,6 @@ export function revisionesDe(x: Item, ahora: number): Revision[] {
 }
 const ORDEN = { mal: 0, aviso: 1, sin: 2, bien: 3 }
 const dcs = (v: string, t: string, u?: string) => ({ v, t, u })
-/** Qué se abre para dejar el inversor sin continua: en los de red, primero la salida, para que no corte con carga. */
-const CORTE = (s: Sistema) => (s.tipo === 'inyeccion' ? 'Breaker de salida y luego seccionador DC' : 'Seccionador DC del inversor')
 /** El problema abierto: desde cuándo, cuánto cuesta y qué hay que mirar, con lo que debería marcar cada medida. */
 export function casoDe(x: Item, ahora: number): Caso | null {
   const s = sistemaDe(x), d = diaFlota(x, ahora), i = Math.round(ahora * 6)
@@ -62,29 +61,27 @@ export function casoDe(x: Item, ahora: number): Caso | null {
     const S = stringsDe(s), c = caidoDe(s), i0 = Math.round(9.67 * 6), perdido = suma(d.pv.map((v, k) => (k >= i0 && k <= i ? (v ?? 0) / (S.length - 1) : 0))), T = lecturas(s, d, horaTecho(ahora), 'falla'), v = Math.max(...T.strings.map((q) => q.v / q.n)) * S[c]!
     return { titulo: `String ${c + 1} sin corriente`, desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'strings', datos: [dcs(num(perdido, 0), 'perdidos hoy', 'kWh'), dcs(num((S[c]! / S.reduce((a, q) => a + q, 0)) * 100, 0), 'del techo', '%')], antes: 'Mismo string: conector MC4 quemado, 6 may 2026',
       pasos: pasos([
-        { tipo: 'corta', en: 'tablero!', k: 0.5, j: 0.72, que: 'Breaker de salida', espera: 'Abierto, con candado' }, { tipo: 'corta', en: 'inversor!', k: 0.1, j: 0.36, que: 'Seccionador DC del inversor', espera: 'Abierto, con candado' },
-        { tipo: 'cero', en: `s${c}`, k: ENTRA, que: `Corriente en los ${S.length} strings, con pinza`, espera: '0 A' },
-        { en: `s${c}`, k: 0.97, que: `Tensión del string ${c + 1} en el seccionador`, espera: `${num(S[c]! * PANEL.voc * 0.99, 0)} V`, peligro: true }, { en: `s${c}`, k: 0.2, que: 'Fusible, fuera de su base', espera: 'Continuidad', toca: true }, { en: `s${c}!`, k: 0.86, que: 'Conectores MC4, uno a uno', espera: 'Sin quemaduras', toca: true }]),
-      lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] }
+        { en: `s${c}`, k: 0.97, que: `Tensión del string ${c + 1}, antes del seccionador`, espera: `${num(S[c]! * PANEL.voc * 0.99, 0)} V`, peligro: true }, ...pasosFicha(['fusible_3', 'mc4_3'], x, ENTRA),
+        { en: `s${c}`, k: 0.2, que: 'Fusible, fuera de su base', espera: 'Continuidad', toca: true }, { en: `s${c}!`, k: 0.86, que: 'Conectores MC4, uno a uno', espera: 'Sin quemaduras', toca: true }]),
+      lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] }
   }
   if (x.estado === 'sinluz') {
     const soc = en(d.soc, ahora) ?? 0; let e = ((soc - 8) / 100) * s.planta.bateriaKwh, t = 0; while (e > 0 && t < 48) { e -= Math.max(0, (en(d.casa, (ahora + t) % 24) ?? 0.5) / ETA - (en(d.esperado, (ahora + t) % 24) ?? 0)) / 6; t += 1 / 6 }
     return { titulo: 'No llega luz de la calle', desde: reloj(ahora - 1.2), hace: '1 h 12', tono: 'mal', prueba: 'apagon', datos: [dcs(`${num(soc, 0)}`, 'en la batería', '%'), dcs(t > 47 ? '+48 h' : duracion(Math.round(t * 2) / 2), 'aguanta así')], pasos: pasos([
-      { tipo: 'corta', en: 'calle', k: 0.3, que: 'Breaker de la calle: puede volver sin avisar', espera: 'Abierto, con candado' }, { tipo: 'cero', en: 'calle', k: 0.44, que: 'Bornes del breaker', espera: '0 V' },
-      { en: 'medidor', k: -0.42, j: 0.62, que: 'Tensión en el medidor', espera: '0 V, es la calle' }, { en: 'calle', k: 0.12, que: 'Bornes del breaker y del protector', espera: 'Firmes, sin quemaduras', toca: true }, { en: 'casa', k: 0.7, que: 'Salida de respaldo', espera: '240 V, 60 Hz', peligro: true }]), lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES, { id: 'protector', nombre: 'Protector', n: 1 }] }
+      { en: 'medidor', k: -0.42, j: 0.62, que: 'Tensión en el medidor', espera: '0 V, es la calle', peligro: true }, { en: 'casa', k: 0.7, que: 'Salida de respaldo', espera: '240 V, 60 Hz', peligro: true },
+      ...pasosFicha(['bornes_calle', 'protector'], x, ENTRA), { en: 'calle', k: 0.4, que: 'Bornes del lado de la casa y protector', espera: 'Firmes, sin quemaduras', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, CANDADO, GUANTES, { id: 'protector', nombre: 'Protector', n: 1 }] }
   }
   if (x.estado === 'sindatos') return { titulo: 'El Link dejó de responder', desde: '10:52 am', hace: duracion(Math.round(calladoHace(ahora) * 12) / 12), tono: 'cal', prueba: 'mudo', datos: [dcs(num(calladoHace(ahora) * 360, 0), 'lecturas por llegar'), dcs('-61', 'última señal', 'dBm')], antes: 'Se cayó también el 3 y el 8 de enero, 40 min', pasos: pasos([
     { en: 'link!', k: 0.5, j: 1.75, que: 'Luz del Link', espera: 'Verde fija' }, { en: 'link!', k: 1.95, j: 0.3, que: 'Wi-Fi del cliente', espera: 'Mejor que −75 dBm' },
-    { tipo: 'corta', en: 'inversor!', k: 0.1, j: 0.36, que: CORTE(s), espera: s.tipo === 'inyeccion' ? 'Abiertos, con candado' : 'Abierto, con candado' }, { tipo: 'cero', en: 'inversor!', k: 0.86, j: 0.93, que: 'Bornes junto al puerto RS485', espera: '0 V' },
-    { en: 'datos', k: 0.6, que: 'Cable RS485, A y B', espera: 'Continuidad', toca: true }]), lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES] }
+    ...pasosFicha(['rs485'], x, ENTRA),
+    { en: 'datos', k: 0.6, que: 'Cable RS485, A y B', espera: 'Continuidad', toca: true }]), lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }, CANDADO, GUANTES] }
   if (x.nombre === 'Finca Constanza') { const t = lecturas(s, d, ahora, 'normal').bateriaTemp; return { titulo: `Batería a ${num(t, 0)} °C`, desde: '10:30 am', hace: duracion(Math.max(0.2, ahora - 10.5)), tono: 'sol', prueba: 'calor', datos: [dcs(num(45 - t, 0), 'para el límite', '°C'), dcs('+11', 'sobre la semana pasada', '°C')], pasos: pasos([
     { en: 'bateria!', k: 0.5, que: 'Rejillas y espacio libre', espera: '15 cm por lado' }, { en: 'bateria', k: 0.9, que: 'Corriente de carga, con pinza', espera: 'Hasta 100 A' }, { en: 'bateria', k: 0.1, que: 'Bornes con cámara térmica, sin tocar', espera: 'Menos de 5 °C entre ellos' },
-    { tipo: 'corta', en: 'bateria', k: 0.36, que: 'Breaker de la batería: la casa se apaga', espera: 'Abierto, con candado' }, { tipo: 'cero', en: 'bateria', k: 0.6, que: 'Corriente en el cable de la batería', espera: '0 A' },
-    { en: 'bateria!', k: 0.5, j: 0.8, que: 'Apriete de los bornes, con llave aislada', espera: 'El par de su etiqueta', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES, { id: 'protector', nombre: 'Protector', n: 1 }] } }
+    ...pasosFicha(['apriete'], x, ENTRA),
+    { en: 'bateria!', k: 0.5, j: 0.8, que: 'Apriete de los bornes, con llave aislada', espera: 'El par de su etiqueta', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES, { id: 'protector', nombre: 'Protector', n: 1 }] } }
   if (x.nombre === 'Casa Alma Rosa') return { titulo: 'Produce 18 % menos', desde: '9 ene', hace: '4 días', tono: 'sol', prueba: 'dias', datos: [dcs(num(diasDe(x, ahora).slice(-4).reduce((a, q) => a + q.e - q.v, 0), 0), 'perdidos en 4 días', 'kWh'), dcs('Parejos', 'los strings')], pasos: pasos([
     { en: 's1!', k: 0.86, que: 'Sombra nueva sobre el techo', espera: 'Ninguna de 9 am a 4 pm' }, { en: 'inversor!', k: 0.5, j: 0.3, que: 'Límite de salida en la pantalla', espera: '100 %' },
-    { tipo: 'corta', en: 'inversor!', k: 0.1, j: 0.36, que: CORTE(s), espera: s.tipo === 'inyeccion' ? 'Abiertos, con candado' : 'Abierto, con candado' }, { tipo: 'cero', en: 's0', k: ENTRA, que: 'Corriente en los strings, con pinza', espera: '0 A' },
-    { en: 's0!', k: 0.86, que: 'Lavar un string, con el panel frío, y comparar', espera: '+5 % o más', toca: true }]), lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, CANDADO, { id: 'mc4', nombre: 'MC4', n: 4 }] }
+    { en: 's0!', k: 0.86, que: 'Lavar un string, con el panel frío, y comparar', espera: '+5 % o más' }]), lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }] }
   if (x.desde) return { titulo: 'Recién instalado', desde: reloj(x.desde), hace: duracion(ahora - x.desde), tono: 'bat', prueba: 'puesta', datos: [], pasos: [], lleva: [] }
   return null
 }

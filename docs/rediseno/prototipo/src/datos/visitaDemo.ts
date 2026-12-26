@@ -1,8 +1,9 @@
 /** Solo para el prototipo: respuestas verosímiles para recorrer una visita sin escribirla entera, y las visitas que el reloj de la demo da por hechas. */
+import { ANTES, corteHecho } from './corte.ts'
 import type { Item } from './flota.ts'
 import { sistemaDe } from './flota.ts'
 import { PANEL, stringsDe } from './sistemas.ts'
-import { alFinal, borradorDe, camposDe, conLectura, contextoDe, corteDePlantilla, corteEn, deLaLectura, esMala, irradianciaDe, leerInversor, nuevo, pasosDe, plantillaDe, puestosDe, vacia, visible, type Campo, type Hueco, type PasoV, type Puesto, type Respuesta, type Trabajo } from './visita.ts'
+import { alFinal, bloqueado, borradorDe, camposDe, conLectura, contextoDe, corteDePlantilla, corteEn, deLaLectura, esMala, irradianciaDe, leerInversor, nuevo, pasosDe, plantillaDe, puestosDe, vacia, visible, type Campo, type Hueco, type PasoV, type Puesto, type Respuesta, type Trabajo } from './visita.ts'
 
 const TIPICO: Record<string, number> = { v_l1_l2: 241, v_l1_n: 120.4, v_l2_n: 120.8, v_respaldo: 240, v_medidor: 0, pico_potencia: 0, diferencia_celdas: 12, dbm: -84, carga_bat: 96, dif_bornes: 9, limite: 100, string_aislamiento: 40 }
 export function tipico(h: Hueco, x: Item, ahora: number, r: Record<string, Respuesta>): number | null {
@@ -24,11 +25,11 @@ const deOpcion = (c: Campo) => c.opciones?.find((o) => !c.fallaCon?.includes(o.v
 /** Contesta lo que falte de un paso. */
 export function rellena(p: PasoV, P: PasoV[], t0: Trabajo, x: Item, ahora: number, solo?: (h: Hueco) => boolean): Trabajo {
   const c = contextoDe(x); let t = t0
-  if (p.clase === 'corta') return { ...t, abierto: Object.fromEntries(p.abre!.map((a, i) => [a.id, t.abierto[a.id] ?? ahora + i * 0.02])), cero: 0, ceroH: ahora + 0.08, seguro: ['guantes', 'pinza'] }
-  if (p.clase === 'enciende') { const k = corteDePlantilla(P), l = leerInversor(x, ahora, true); t = { ...t, cerrado: Object.fromEntries((k?.abre ?? []).map((a, i) => [a.id, ahora + i * 0.02])) }; return l && corteEn(k, t) === 'encendido' ? { ...t, lecturas: [...t.lecturas, l] } : t }
+  if (p.clase === 'corta') return { ...corteHecho(t, p.plan!, ahora, Date.now()), seguro: ANTES.map((q) => q[0]) }
+  if (p.clase === 'enciende') { const k = corteDePlantilla(P), l = leerInversor(x, ahora, true); t = { ...t, cerrado: Object.fromEntries((k?.plan?.enciende ?? []).map((a, i) => [a.id, ahora + i * 0.02])), pruebas: [] }; return l && corteEn(k, t) === 'encendido' ? { ...t, lecturas: [...t.lecturas, l] } : t }
   if (p.campos.some((q) => q.metrica)) { const l = leerInversor(x, ahora); if (l && !t.lecturas.length) t = conLectura(t, P, c, l) }
   for (const h of camposDe(p, c)) {
-    if (!visible(h, t.r) || (solo && !solo(h))) continue
+    if (!visible(h, t.r) || (solo && !solo(h)) || bloqueado(h.campo, P, t)) continue
     if (h.campo.tipo === 'foto') { const ya = t.fotos.filter((f) => f.campo === h.clave).length; if (ya < (h.campo.minimo ?? 1)) t = { ...t, fotos: [...t.fotos, { id: `${h.clave}-${ya}`, campo: h.clave, h: ahora, n: ya }] }; continue }
     if (!vacia(t.r[h.clave])) continue
     const v: Respuesta = HISTORIA[x.nombre]?.[h.clave] !== undefined ? HISTORIA[x.nombre]![h.clave]! : h.campo.tipo === 'si_no' ? true : h.campo.tipo === 'opcion' ? deOpcion(h.campo) : h.campo.tipo === 'texto' ? null : tipico(h, x, ahora, t.r)
@@ -48,16 +49,16 @@ export function deMuestra(id: string, x: Item, tipo: string, llego: number, term
   return { ...t, resumen: borradorDe(x, t, tipo === 'Correctiva'), firma: { trazo: 'M12 52C28 18 44 14 40 40S62 66 74 34 92 22 96 46s22 10 34-10 20-2 26 8 22 4 30-8', nombre: x.cliente, h: termino } }
 }
 export type Punto = 'llegada' | 'medias' | 'cortado' | 'firma' | 'enviada'
-/** Deja una visita en un punto concreto, para enseñarla sin recorrerla: recién llegado, a medias, con todo cortado o solo con la firma por delante. */
+/** Deja una visita en un punto concreto, para enseñarla sin recorrerla: recién llegado, a medias, con el corte hecho o solo con la firma por delante. */
 export function hastaPunto(id: string, x: Item, tipo: string, ahora: number, punto: Punto): Trabajo {
   const c = contextoDe(x), P = pasosDe(plantillaDe(x, tipo, ahora), c), L = puestosDe(P, c, x), l = leerInversor(x, ahora - 0.7), llego = +(ahora - (punto === 'llegada' ? 0 : 0.7)).toFixed(3); let t: Trabajo = { ...nuevo(id), fase: 'sitio', salio: llego - 0.4, llego, paso: 'llegada' }
   if (l) t = conLectura(t, P, c, { ...l, h: llego })
-  const de = (q: Puesto, k: boolean, h: number) => { const C = new Set((k ? q.K : q.H.filter((z) => punto !== 'medias' || !alFinal(z))).map((z) => z.clave)); for (const p of P) if (!p.clase && camposDe(p, c).some((z) => C.has(z.clave))) t = rellena(p, P, t, x, h, (z) => C.has(z.clave)) }
+  const de = (q: Puesto, k: 'H' | 'V' | 'K', h: number) => { const C = new Set(q[k].filter((z) => k !== 'H' || punto !== 'medias' || !alFinal(z)).map((z) => z.clave)); for (const p of P) if (!p.clase && camposDe(p, c).some((z) => C.has(z.clave))) t = rellena(p, P, t, x, h, (z) => C.has(z.clave)) }
   if (punto === 'llegada') return t
-  L.forEach((q, i) => { if (q.id !== 'corte' && q.id !== 'cierre' && (punto !== 'medias' || i < 4)) de(q, false, llego + 0.05 * (i + 1)) })
+  L.forEach((q, i) => { if (q.id !== 'corte' && q.id !== 'cierre' && (punto !== 'medias' || i < 4)) de(q, 'H', llego + 0.05 * (i + 1)) })
   if (punto === 'medias') return { ...t, paso: L[4]!.id }
-  t = rellena(P.find((p) => p.clase === 'corta')!, P, t, x, ahora - 0.25); if (punto === 'cortado') return { ...t, paso: L.find((q) => q.id === 'bateria' && q.K.length)?.id ?? L.find((q) => q.K.length)!.id }
-  L.forEach((q) => de(q, true, ahora - 0.15)); t = rellena(P.find((p) => p.clase === 'enciende')!, P, t, x, ahora - 0.08); de(L.find((q) => q.id === 'cierre')!, false, ahora - 0.05)
+  const corta = P.find((p) => p.clase === 'corta'); if (corta) t = rellena(corta, P, t, x, ahora - 0.25); if (punto === 'cortado') return { ...t, paso: L.find((q) => q.id === 'bateria' && q.K.length)?.id ?? L.find((q) => q.K.length)?.id ?? 'cierre' }
+  L.forEach((q) => { de(q, 'V', ahora - 0.2); de(q, 'K', ahora - 0.15) }); if (corta) t = rellena(P.find((p) => p.clase === 'enciende')!, P, t, x, ahora - 0.08); de(L.find((q) => q.id === 'cierre')!, 'H', ahora - 0.05)
   t = { ...t, paso: 'cierre', piezas: x.estado === 'falla' ? { mc4: 2 } : {}, propuestas: [{ id: 'p1', tipo: 'mejora', que: 'Protector de sobretensión', n: 1, por: 'Cuida el inversor de los picos de la calle' }] }
   return punto === 'enviada' ? { ...t, fase: 'enviada', termino: ahora, resumen: borradorDe(x, t, tipo === 'Correctiva'), firma: { trazo: 'M12 52C28 18 44 14 40 40S62 66 74 34 92 22 96 46s22 10 34-10 20-2 26 8 22 4 30-8', nombre: x.cliente, h: ahora } } : t
 }

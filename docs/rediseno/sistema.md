@@ -107,8 +107,8 @@ El circuito va al centro y todo lo demás cuelga de él.
 
 - **Diagrama.** Cada equipo con la foto de su modelo (`porCatalogo`), a escala entre sí. La energía corre por el cable con el color de su origen. Tocar un equipo abre su ficha al lado (móvil: en una hoja) sin perder el diagrama de vista. Rueda, pellizco, doble toque, arrastre, flechas, `+`, `−` y `0`. El plano es el mismo circuito en símbolos, y se guarda como imagen.
 - **La falla se señala donde ocurre.** Los números rojos del diagrama son los pasos de «Qué revisar», en el orden en que conviene hacerlos. Cada paso dice qué valor esperar.
-- **Primero cortar, después tocar.** Si un caso toca conectores, fusibles, bornes o batería, el orden es siempre el mismo: mirar y medir sin abrir nada, cortar con candado (cuadro oscuro con el interruptor abierto), comprobar que no hay corriente o tensión (cuadro blanco con un 0) y solo entonces abrir. Cortar y comprobar no llevan número. Donde el valor esperado puede matar va un triángulo ámbar y se dice en la fila. Una prueba (`pruebas/seguridad.test.ts`) no deja pasar un caso que se salte ese orden.
-- **Las marcas no se tapan.** Si dos pasos caen juntos se apartan por el cable, y el valor del cable baja para que se lea.
+- **Primero cortar, después tocar.** El orden es siempre el mismo: mirar y medir sin abrir nada, cortar con candado (cuadro oscuro con el interruptor abierto), comprobar 0 V donde se va a tocar (cuadro blanco con un 0) y solo entonces abrir. Cortar y comprobar no llevan número. Lo que se mide con tensión va antes del corte o dicho aparte. Donde el valor esperado puede matar va un triángulo ámbar y se dice en la fila. Una prueba (`pruebas/seguridad.test.ts`) no deja pasar un caso que se salte ese orden.
+- **Nada tapa una pieza, una cifra ni un texto.** Cada marca busca el hueco más cercano a lo que señala y, si queda lejos, un hilo la une con su punto (`diagrama/coloca.ts`, puro). Vale para los pasos de la ficha y para el corte de la visita. `herramientas/marcas.mjs` y `visita.mjs cajas1 cajas2` lo miden.
 - **La cuenta cuadra.** `casa = 0,975 × (paneles + batería) + calle`: la pérdida del inversor se resta una vez y en el mismo sitio, así que el diagrama, el análisis y el inicio dan lo mismo. La batería es positiva cuando entrega.
 - **Diagnóstico.** Qué falla, desde cuándo, la gráfica que lo prueba, si ya pasó antes, qué revisar y qué llevar. Si no falla nada, la revisión automática enseña cada medida dentro de su rango.
 - **Análisis.** Una gráfica por unidad, nunca dos ejes. Los sucesos cruzan todas las gráficas en su hora. En varios días, los strings van en un mapa contra la mediana de todos: el que falla se queda solo en rojo. Hoy va siempre incluido, hasta la hora que es.
@@ -133,12 +133,26 @@ Un modo aparte: al llegar desaparece la navegación y solo existe esa casa. Se d
 - **Blancos de 56 o más**, 60 en los botones y 64 en el teclado: se usa con guantes. Solo los dos de la cabecera del teléfono bajan a 52.
 - **Cuánto falta.** Una barra con una celda por equipo, del ancho de su trabajo. La medalla de cada equipo lleva el número que falta y un aro que se llena; al terminar, un visto. Con avería, una punta roja.
 - **Un solo botón manda.** En azul lleva al hueco exacto que falta y lo hace latir una vez; en naranja pasa al siguiente equipo o envía. El orden lo elige el técnico.
-- **Primero cortar.** Lo que toca bornes o conectores está con candado hasta abrir los breakers en su orden y escribir el cero de la pinza. Si la pinza marca algo, avisa y sigue cerrado. Mientras está cortado hay una cinta fija arriba con «Encender».
+- **El corte.** Cinco tramos: abrir y poner candado, esperar, medir, tocar y volver a encender. Se detalla abajo.
 - **Medidas.** Las que da el inversor ya vienen puestas, con su hora. Las demás, con un teclado propio que se queda abierto y pasa solo a la siguiente. Cada una enseña su rango y la de la visita anterior. Fuera de rango pide una nota. «No se pudo» guarda el porqué, nunca un cero.
-- **Fotos.** La cámara va de una a otra sin cerrarse. Encima se marca con el dedo. Antes y después salen juntas en el informe.
+- **Fotos.** La cámara va de una a otra sin cerrarse. Encima se marca con el dedo o con el lápiz. Antes y después salen juntas en el informe.
+- **Una marca va pegada a la foto.** Se guarda en puntos de la foto (100 de ancho) y se dibuja dentro del mismo marco que la imagen (`Marco`), con una sola escala. En una miniatura el recorte sigue a lo marcado; si no cabe, la foto se encoge y los lados se rellenan con ella misma desenfocada. Nunca se estira.
+- **El lápiz ayuda, no hace falta.** Con S Pen, la firma y la nota a mano siguen la presión, y sobre la foto el trazo sale fino. Su botón borra el trazo que toca. Con el lápiz cerca, la palma no dibuja ni toca botones; medio segundo después de retirarlo, el dedo vuelve a mandar. Todo está en `lapiz.ts`.
 - **Guardado.** Siempre a la vista, con señal o sin ella: «Guardado» y cuánto falta por subir. Estar sin señal no se pinta de error.
 - **Tengo un problema.** Cuatro casos. Antes de aceptar se ve a quién se le mueve la hora y si sale de lo que se le dijo. Se deshace.
 - **El informe se escribe solo** con lo anotado, y se corrige a mano. Es la misma pieza en la firma, al enviar y donde lo lea el cliente (`Informe`).
+
+### El corte
+
+Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo que un técnico de Electsun tiene que confirmar vive en un solo archivo, `src/datos/corte.ts`: qué sitio toca cada tarea, el orden, la espera y el paso previo de cada modelo, y qué lectura se da por cero. Mientras `REVISADO` esté vacío, es provisional.
+
+- **Lo que abre un candado es la tensión, en voltios, de su sitio.** Los sitios son cuatro: lado de la casa del breaker de la calle, breaker de salida, entrada de paneles del inversor y bornes de la batería. Solo se piden los que se van a tocar.
+- **El multímetro se prueba en algo vivo antes y después.** Si falla en la segunda, lo medido no vale.
+- **La espera es del modelo.** 5 minutos en Luxpower y Deye, 15 en WeCo, que además se apaga primero desde su app. Sin manual, se lee en la etiqueta. Lo que diga la etiqueta puede alargarla, nunca acortarla. La cuenta sigue con la tableta dormida.
+- **Lo vivo se ve.** En el diagrama esos tramos quedan en rojo con su tensión, y el resto se apaga. La cinta dice lo que se midió («0 V en 4 sitios»), nunca que todo está cortado.
+- **Con tensión en un sitio, no se toca ninguno.** La cinta pasa a rojo y dice cuántos voltios y dónde.
+- **Lo que se mide con tensión va aparte** (Voc, aislamiento, tensión del string). La corriente solo se pide para separar un MC4 o abrir un portafusibles, en ese string, y se avisa de que el cable sigue vivo.
+- **Lo medido caduca.** Al pausar, cerrar o recargar, los breakers siguen abiertos, pero se mide otra vez. Volver a cerrar uno solo también cierra todos los candados.
 
 **La hora.** Lo marcado va tal cual; lo calculado, con «≈» y de cinco en cinco minutos. Al cliente se le dice el día y, si acaso, un tramo: «≈ 10 am» es de 9 a 11, «por la mañana», «por la tarde» o la hora que exigió. Debajo de la hora estimada va lo que se le dijo; si la estimación se sale, en rojo. Una visita de otro día dice cuál es y su botón es «Ir hoy»: al tocarlo pasa a ser de hoy y lo demás se corre.
 

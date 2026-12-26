@@ -5,10 +5,12 @@ import { aprox } from '../../datos/jornada.ts'
 import { duracion, reloj } from '../../datos/modelo.ts'
 import { VistaItem } from '../tecnico'
 import { Icono } from '../../iconos'
+import { ajusta, dDe, type Trazo } from '../../lapiz'
 import { quieto, useAncho, useMuelle } from '../../movimiento'
 import { BotonIcono } from '../../ui/base'
 import { Informe } from '../informe/Informe'
 import { Pizarra } from './Camara'
+import { Trazos } from './dibujos'
 import { Campos, Piezas, type Vis } from './Campos'
 
 /** Lo último: cómo queda, qué lee el cliente, qué se cotiza y la firma. Al lado, el informe tal como le va a llegar. */
@@ -21,17 +23,17 @@ export function Cierre(o: Vis) {
       <button type="button" className="celda vi-ir" onClick={() => abre({ q: 'propuesta' })}><Icono n="factura" t={26} /><span className="crece"><b>Para cotizar</b><small>{t.propuestas.length ? t.propuestas.map((p) => p.que).join(', ') : 'Nada todavía'}</small></span><Icono n={t.propuestas.length ? 'derecha' : 'mas'} /></button></section>
     {!d.P.some((p) => p.id === 'arreglo') && <Piezas {...o} />}
     {t.cambios.length > 0 && <section className="bloque">{t.cambios.map((c) => <div className="celda vi-ir" key={c.id}><span className="crece"><b>{c.que}: {c.entra}</b><small>Serie {c.serie}</small></span><BotonIcono n="cerrar" nombre="Quitar el cambio" claro onClick={() => hacer.quitaCambio(c.id)} /></div>)}</section>}
-    <button type="button" className={`celda vi-firma-c ${t.firma ? 'ya' : ''}`} data-clave="firma" onClick={() => abre({ q: 'firma' })}>{t.firma && !('ausente' in t.firma) ? <svg viewBox="0 0 200 80" aria-hidden>{t.firma.trazo.split('|').map((m, i) => <path key={i} d={m} />)}</svg> : <Icono n="personalizar" t={34} />}<span className="crece"><b className="titular">{!t.firma ? `Firma de ${d.item.cliente}` : 'ausente' in t.firma ? 'No estaba para firmar' : t.firma.nombre}</b>{t.firma && <small>{reloj(t.firma.h)}</small>}</span><Icono n="derecha" /></button>
+    <button type="button" className={`celda vi-firma-c ${t.firma ? 'ya' : ''}`} data-clave="firma" onClick={() => abre({ q: 'firma' })}>{t.firma && !('ausente' in t.firma) ? <Trazos L={t.firma.trazo.split('|')} w={200} h={80} /> : <Icono n="personalizar" t={34} />}<span className="crece"><b className="titular">{!t.firma ? `Firma de ${d.item.cliente}` : 'ausente' in t.firma ? 'No estaba para firmar' : t.firma.nombre}</b>{t.firma && <small>{reloj(t.firma.h)}</small>}</span><Icono n="derecha" /></button>
   </>
 }
 function Crece({ v, poner }: { v: string; poner: (v: string) => void }) { const ref = useRef<HTMLTextAreaElement>(null); useEffect(() => { const n = ref.current!, mide = () => { n.style.height = 'auto'; n.style.height = `${n.scrollHeight + 2}px` }; mide(); void document.fonts.ready.then(() => ref.current && mide()); let w = n.clientWidth; const o = new ResizeObserver(() => { if (n.clientWidth !== w) { w = n.clientWidth; mide() } }); o.observe(n); return () => o.disconnect() }, [v]); return <textarea ref={ref} className="vi-in" value={v} onChange={(e) => poner(e.target.value)} aria-label="Lo que lee el cliente" /> }
 /** Se le pasa la tableta al cliente: a un lado, en corto, lo que va a firmar; al otro, dónde. */
 export function Firma({ d, hacer, informe, cerrar }: Vis & { informe: DatosInforme; cerrar: () => void }) {
-  const [L, poner] = useState<string[]>([]), [nombre, llamar] = useState(d.item.cliente), ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
+  const [L, poner] = useState<Trazo[]>([]), [caja, { w, h }] = useAncho<HTMLDivElement>(600), alto = Math.round((200 * Math.max(1, h)) / Math.max(1, w)), [nombre, llamar] = useState(d.item.cliente), ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   return <div ref={ref} className="vi-firma" role="dialog" aria-modal="true" aria-label="Firma" tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }}><div className="vi-firma-i"><Informe d={informe} corto /></div>
     <div className="vi-firma-d"><div className="fila entre"><input className="vi-in" value={nombre} onChange={(e) => llamar(e.target.value)} aria-label="Quién firma" /><BotonIcono n="cerrar" nombre="Volver sin firmar" onClick={cerrar} /></div>
-      <div className="vi-firma-p"><Pizarra w={200} h={80} L={L} poner={poner} nombre="Firma aquí con el dedo" />{!L.length && <span>Firma aquí</span>}<i /></div>
-      <div className="vi-hb"><button type="button" className="bt tono" onClick={() => { hacer.firma({ ausente: true, h: d.ahora }); cerrar() }}>No está</button><button type="button" className="bt tono" disabled={!L.length} onClick={() => poner([])}>Borrar</button><button type="button" className="bt en-sol crece" disabled={!L.length || nombre.trim().length < 3} onClick={() => { hacer.firma({ trazo: L.join('|'), nombre: nombre.trim(), h: d.ahora }); cerrar() }}>Listo</button></div></div></div>
+      <div ref={caja} className="vi-firma-p"><Pizarra w={200} h={alto} L={L} poner={poner} lapiz="tinta" nombre="Firma aquí" />{!L.length && <span>Firma aquí</span>}<i /></div>
+      <div className="vi-hb"><button type="button" className="bt tono" onClick={() => { hacer.firma({ ausente: true, h: d.ahora }); cerrar() }}>No está</button><button type="button" className="bt tono" disabled={!L.length} onClick={() => poner([])}>Borrar</button><button type="button" className="bt en-sol crece" disabled={!L.length || nombre.trim().length < 3} onClick={() => { hacer.firma({ trazo: ajusta(L, 200, 80).map(dDe).join('|'), nombre: nombre.trim(), h: d.ahora }); cerrar() }}>Listo</button></div></div></div>
 }
 /** El panel entero se enciende: cada celda es una cosa hecha. Es el mismo panel que se fue llenando arriba durante la visita. */
 function PanelLleno({ n }: { n: number }) {

@@ -105,14 +105,14 @@ export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso:
 // ── Jornada del técnico ──
 export interface Parada { item: Item; hora: number; dura: number; tipo: 'Preventiva' | 'Correctiva' | 'Puesta en marcha'; km: number; lleva: { id: string; nombre: string; n: number }[]; /** Del día calculado (`jornada.ts`): cuál visita es, si la hora está marcada o estimada y cómo va. */ id?: string; real?: boolean; estado?: 'hecha' | 'camino' | 'sitio' | 'falta' | 'no'; tarde?: number; dicho?: Tramo | null }
 export const JORNADA: Parada[] = [
-  { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] },
-  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
+  { item: FLOTA[1]!, hora: 9.5, dura: 1.25, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'protector', nombre: 'Protector', n: 1 }] },
+  { item: FLOTA[4]!, hora: 13, dura: 2, tipo: 'Correctiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'guantes', nombre: 'Guantes', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 6 }, { id: 'panel', nombre: 'Panel', n: 1 }] },
   { item: FLOTA[3]!, hora: 16, dura: 1, tipo: 'Correctiva', km: 0, lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'cepillo', nombre: 'Lavado', n: 1 }] },
 ]
 export const MANANA: Parada[] = [
-  { item: FLOTA[30]!, hora: 8.5, dura: 1.5, tipo: 'Correctiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }, { id: 'candado', nombre: 'Candado', n: 1 }, { id: 'mc4', nombre: 'MC4', n: 4 }] },
-  { item: FLOTA[5]!, hora: 11, dura: 2, tipo: 'Preventiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Pinza', n: 1 }] },
-  { item: FLOTA[31]!, hora: 14.5, dura: 1.5, tipo: 'Preventiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Pinza', n: 1 }] },
+  { item: FLOTA[30]!, hora: 8.5, dura: 1.5, tipo: 'Correctiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }] },
+  { item: FLOTA[5]!, hora: 11, dura: 2, tipo: 'Preventiva', km: 0, lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }] },
+  { item: FLOTA[31]!, hora: 14.5, dura: 1.5, tipo: 'Preventiva', km: 0, lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }] },
 ]
 /** Sin servicio de rutas: línea recta por 1,3, siempre con «≈» y sin minutos. Se cuenta desde la parada anterior; la primera, desde el taller. */
 const TALLER = { lat: 18.486, lon: -69.931 }, FACTOR = 1.3

@@ -34,8 +34,12 @@ Lo que la app exige en una visita antes de dejar marcar algo que toca bornes, co
 ## Para el técnico que lo revise
 
 1. ¿Es este el orden que usan, en híbridos, de solo red y aislados?
-2. ¿Qué lectura dan por cero en el multímetro?
+2. ¿Qué lectura dan por cero en el multímetro? El diseño usa hasta 1 V y 0,1 A.
 3. ¿Los bornes de la batería se reaprietan con la batería puesta? ¿Con qué herramienta?
 4. ¿Qué hacen si un breaker no admite candado?
 5. En el WeCo XTS, la etiqueta pide 5 minutos sin tocar la batería y el manual 15 con la batería abierta. ¿Qué hacen ustedes?
 6. Con un bypass para dar luz de la calle a la casa, ¿qué abren para que la calle no llegue a la salida del inversor?
+7. ¿Dónde se prueba el multímetro en continua? ¿Y en alterna, en un aislado con todo abierto?
+8. En los aislados, el diseño abre también el breaker del generador, porque puede arrancar solo. ¿De acuerdo?
+9. En los de solo red, para tocar el tablero se abre también la calle y la casa se queda sin luz. ¿Es así?
+10. En el WeCo XTS, ¿dónde va el breaker de la salida? Su manual no lo dice.
