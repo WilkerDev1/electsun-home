@@ -180,6 +180,14 @@ A las 2:00 la casa encendió algo grande y el respaldo lo marcó en las dos fase
 
 Primera vez que se ve la calle en positivo: paneles 1.291 W, casa 1.844 W y calle **+553 W**. Confirma el signo por el otro lado: positivo es comprar. Con sol estable, la calle vuelve a ser la resta exacta.
 
+### Los paneles y el Link seguido, 26-dic-2026, 2:40 pm
+
+- **Son 12 paneles en dos entradas**, por sus etiquetas: 6 de 550 W (JA Solar JAM72S30-550/MR) y 6 de 595 W (Canadian Solar CS6W-595T). 6,87 kWp. PV3 da 0 porque está libre.
+- PV1 a 235,1 V y PV2 a 255,3 V con el mismo sol. Los de 595 W trabajan a más tensión (43,7 V contra 41,96 V cada uno), así que **PV2 es probablemente la de 595 W**. Falta mirarlo en el cable.
+- 0x1037 sale negativo mientras se compra: −356 W con +553 W en la calle, y −1.293 W con +1.097 W.
+- Lo producido hoy (0x1027) no sube de forma continua: se pone al día cada 5 minutos.
+- Seguido, sin soltar la conexión: 47 preguntas y 47 respuestas, unos 90 ms cada una y 1,7 s por vuelta, con −95 dBm. Conectar tarda entre 8,5 y 9,4 s. Mientras está conectado, nadie más puede entrar por Bluetooth.
+
 ### Qué hay publicado
 
 **Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
@@ -211,3 +219,4 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 2:00 pm. Cuarta lectura completa.
 - 2:05 pm. **El Link lo lee en vivo** por Bluetooth, una vuelta por minuto, y se ve en la consola como «Real». Está conectado unos 27 s de cada 60, con la máquina muy cargada.
 - 2:18 pm. Primera lectura comprando de la calle: +553 W.
+- 2:40 pm. **El Link pasa a seguido:** una conexión y una lectura cada 5 s.

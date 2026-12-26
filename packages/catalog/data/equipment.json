@@ -146,6 +146,26 @@
     "family": "CS6.1-72"
   },
   {
+    "id": "eq-mod-cs6w-595t",
+    "type": "panel",
+    "brand": "Canadian Solar",
+    "modelSeries": "CS6W-595T",
+    "displayName": "Módulos Canadian Solar CS6W-595T (595W)",
+    "powerW": 595,
+    "efficiencyPct": 23,
+    "tempCoeff": -0.29,
+    "category": "Módulo monofacial N-Type TOPCon",
+    "imp": 13.62,
+    "isc": 14.12,
+    "vmp": 43.7,
+    "voc": 52.8,
+    "cellType": "TOPCon N-Type",
+    "weightKg": 27.6,
+    "dimensions": "2278 x 1134 x 30 mm",
+    "annualDegradation": 0.4,
+    "family": "TOPHiKu6 CS6W"
+  },
+  {
     "id": "eq-mod-ja-solar-jam72s30-525-mr-1500v",
     "type": "panel",
     "brand": "JA Solar",
