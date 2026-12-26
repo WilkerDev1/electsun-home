@@ -29,3 +29,22 @@ Referencias solo miradas, sin copiar modelos ni texturas:
 [casa en La Romana, Domus](https://www.domusweb.it/en/architecture/gallery/2025/08/06/minimal-house-la-romana-dominican-republic.html),
 [Flamboyanes 41, e-architect](https://www.e-architect.com/dominicanrepublic/flamboyanes-41-la-romana-province-dominican-republic),
 [Casa Rosabaya, Wallpaper](https://www.wallpaper.com/architecture/casa-rosabaya-beachside-home-arkina-dominican-republic).
+
+## Fotos de los equipos
+
+Todo es modelo, material y dibujo propio, hecho con código en `fuente/fotos/`; no lleva texturas ni modelos de terceros. El logotipo del Link sale de `assets/brand`.
+El revelado aplica la curva [PBR Neutral de Khronos](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral), escrita de nuevo a partir de su fórmula pública.
+
+Medidas y rasgos de las variantes, de fichas y catálogos de fabricantes y distribuidores. Solo se miraron: ni las fotos ni los documentos están en el repositorio.
+
+| Variante | Consultado |
+|---|---|
+| Luxpower LXP-LB-US | [ficha](https://luxpowertek.com/wp-content/uploads/2025/09/LXP-LB-US-12K-Datasheet.pdf) |
+| Luxpower, batería de pared y de rack | [catálogo](https://luxpowertek.com/wp-content/uploads/2026/04/LuxpowerTek-Energy-Storage-Battery-Catalogue-20260401.pdf), [Li-5](https://luxpowertek.com/wp-content/uploads/2026/03/Li-5-Datasheet.pdf) |
+| Deye SG05LP2-US | [ficha](https://www.deyeinverter.com/deyeinverter/2026/04/17/BDatasheetSUN-5-12K-SG05LP2-US-SM220260415en.pdf) |
+| Deye SE-F16, RW-M6.1 y SE-G5.1 Pro-B | [SE-F16](https://solartech.ro/wp-content/uploads/2026/05/Deye-SE-F16-Series_Brochure-20260403v1.1.pdf), [RW-M6.1](https://download.axilogi.com/Deye/Datasheet/RW-M6_1.pdf), [SE-G5.1](https://ussolarsupplier.com/cdn/shop/files/Deye_SE-G5.1_Pro-B_Series_Brochure.pdf) |
+| Huawei SUN2000-L1 | [ficha](https://solar.huawei.com/admin/asset/v1/pro/view/1e029d00296a4b87a9823fd083db547e.pdf) |
+| Solis S6-GR1P | [ficha](https://solisinverters.com/uploads/file/Solis_datasheet_S6-GR1P(2,5-6)K_LTU_V1,8_202409.pdf) |
+| HinaESS PowerGem y Hi-5 | [5774](https://www.nkon.nl/amfile/file/download/file/515/product/5774), [5775](https://www.nkon.nl/es/amfile/file/download/file/517/product/5775); aspecto de la Max en [Suministros del Sol](https://suministrosdelsol.com/es/baterias-de-litio-weco/2806-weco-16k0-lv-bateria-litio.html) |
+| WeCo 16K0-LV | [medidas](https://autosolar.es/baterias-de-litio/bateria-litio-solar-weco-16k0-lv), [aspecto](https://nastechsolar.com/solar-storage/weco-16-07kwh-low-voltage-battery/) |
+| Luxpower SNA, Deye SG05LP1, WeCo XT y XTS | Fichas del fabricante en la carpeta de material |
