@@ -1,9 +1,9 @@
-import type { Api, NombreRuta, Salida } from '@electsun/contratos'
-import { RUTAS } from '@electsun/contratos'
+import type { NombreRuta, Salida } from '@electsun/contratos'
+import { Api, RUTAS } from '@electsun/contratos'
 import { diaLocal, jornadaDe, minutoLocal } from '@/reloj/sol'
 import { horaDe, sitio } from '@/formato'
 import { ErrorDatos, type Aviso, type Fuente, type Peticion } from '../fuente'
-import { estadoDemo, horaFijada, sistemaDemo, type EstadoDemo } from './escenario'
+import { escenaDemo, estadoDemo, horaFijada, sistemaDemo, type EstadoDemo } from './escenario'
 import { simular, type Dia } from './planta'
 import { contactoDe, SEMILLAS, uuid, type Semilla } from './semillas'
 import { servicios } from './servicios'
@@ -34,7 +34,8 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
   // Los sistemas del técnico tienen su propia situación fija; los del cliente, la que se pida en la dirección.
   const estadoDe = (s: Semilla): EstadoDemo => (monitoreo.get(s.sistema.id) ? 'normal' : monitoreo.has(s.sistema.id) || s.sistema.id === uuid(106) || nuevas.includes(s) ? 'sin_monitoreo' : s.suyo ? estado : s.sistema.id === uuid(107) ? 'falla' : s.sistema.id === uuid(105) ? 'sin_conexion' : 'normal')
 
-  const escenaDe = (s: Semilla) => escenas.get(s.sistema.id) ?? s.sistema.escena
+  const forzada = Api.Escena.safeParse(escenaDemo()).data
+  const escenaDe = (s: Semilla) => escenas.get(s.sistema.id) ?? forzada ?? s.sistema.escena
   const semilla = (id?: string) => { const s = todas().find((x) => x.sistema.id === id); if (!s) throw new ErrorDatos(404, 'no_existe', 'No existe.'); return s }
   const ahora = (s: Semilla = SEMILLAS[0]!) => {
     const f = horaFijada(), real = Date.now()

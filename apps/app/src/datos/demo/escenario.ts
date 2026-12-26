@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 
-/** Lo que se puede forzar en la demostración desde la dirección: `?hora=22:00&estado=apagon&sistema=hibrido`. */
+/** Lo que se puede forzar en la demostración desde la dirección: `?hora=22:00&estado=apagon&sistema=hibrido&escena=fabrica`. */
 export const ESTADOS = ['normal', 'apagon', 'falla', 'sin_conexion', 'sin_monitoreo', 'cargando', 'error'] as const
 export type EstadoDemo = (typeof ESTADOS)[number]
 
@@ -15,3 +15,4 @@ export function horaFijada(): number | null {
 }
 export const estadoDemo = (): EstadoDemo => { const x = inicial.get('estado') as EstadoDemo; return ESTADOS.includes(x) ? x : 'normal' }
 export const sistemaDemo = () => inicial.get('sistema')
+export const escenaDemo = () => (ES_DEMO ? inicial.get('escena') : null)
