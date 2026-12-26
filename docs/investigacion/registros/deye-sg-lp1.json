@@ -1,0 +1,1593 @@
+{
+ "familia": "Deye híbrido monofásico / fase partida, batería de baja tensión (Sunsynk y Sol-Ark comparten familia de registros)",
+ "modelos": [
+  "SUN-xK-SG03LP1",
+  "SUN-xK-SG05LP1",
+  "SUN-xK-SG05LP2",
+  "Sunsynk monofásico",
+  "Sol-Ark (sin verificar puerto)"
+ ],
+ "comunicacion": {
+  "baudios": [
+   9600
+  ],
+  "paridad": "N",
+  "bitsParada": 1,
+  "id": 1,
+  "idRango": [
+   1,
+   247
+  ],
+  "funcionTelemetria": 3,
+  "funciones": [
+   3
+  ],
+  "maxRegistros": 40,
+  "pausaMs": 200,
+  "esperaMs": 3000,
+  "trama": "Modbus RTU estándar."
+ },
+ "identificacion": [
+  {
+   "funcion": 3,
+   "direccion": 0,
+   "cantidad": 1,
+   "regla": "3, 768 (0x0300) o 259 (0x0103) = híbrido monofásico; 512 = 16 kW. 5 o 1280 = trifásico de baja tensión, 6 o 1537 = alta tensión: usar otro mapa."
+  },
+  {
+   "funcion": 3,
+   "direccion": 3,
+   "cantidad": 5,
+   "regla": "Número de serie ASCII de 10 caracteres. No guardar en el repo."
+  },
+  {
+   "funcion": 3,
+   "direccion": 18,
+   "cantidad": 1,
+   "regla": "Byte bajo = número de fases; byte alto = número de MPPT."
+  }
+ ],
+ "bloques": [
+  {
+   "funcion": 3,
+   "direccion": 0,
+   "cantidad": 25
+  },
+  {
+   "funcion": 3,
+   "direccion": 59,
+   "cantidad": 26
+  },
+  {
+   "funcion": 3,
+   "direccion": 85,
+   "cantidad": 34
+  },
+  {
+   "funcion": 3,
+   "direccion": 150,
+   "cantidad": 31
+  },
+  {
+   "funcion": 3,
+   "direccion": 181,
+   "cantidad": 16
+  },
+  {
+   "funcion": 3,
+   "direccion": 200,
+   "cantidad": 33
+  },
+  {
+   "funcion": 3,
+   "direccion": 243,
+   "cantidad": 6
+  },
+  {
+   "funcion": 3,
+   "direccion": 312,
+   "cantidad": 14
+  }
+ ],
+ "registros": [
+  {
+   "clave": "inversor.estado",
+   "funcion": 3,
+   "direccion": 59,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Estado de funcionamiento",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "espera",
+    "1": "comprobando",
+    "2": "en_red",
+    "3": "en_red",
+    "4": "falla",
+    "5": "comprobando"
+   },
+   "enumsOriginal": {
+    "0": "Standby",
+    "1": "Autocomprobación",
+    "2": "Normal",
+    "3": "Alarma",
+    "4": "Falla",
+    "5": "Activando"
+   },
+   "notas": "«Normal» no distingue aislado de conectado: mirar 194 (relé de red)."
+  },
+  {
+   "clave": "pv.1.tension",
+   "funcion": 3,
+   "direccion": 109,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.corriente",
+   "funcion": 3,
+   "direccion": 110,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.potencia",
+   "funcion": 3,
+   "direccion": 186,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 1",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/Timdebruijn/heliograph"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.tension",
+   "funcion": 3,
+   "direccion": 111,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.corriente",
+   "funcion": 3,
+   "direccion": 112,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.potencia",
+   "funcion": 3,
+   "direccion": 187,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 2",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/Timdebruijn/heliograph"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.3.tension",
+   "funcion": 3,
+   "direccion": 113,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 3",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "Los SG03/SG05 monofásicos de 3-12 kW suelen tener 2 MPPT; 3 y 4 solo en modelos grandes."
+  },
+  {
+   "clave": "pv.3.corriente",
+   "funcion": 3,
+   "direccion": 114,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 3",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.3.potencia",
+   "funcion": 3,
+   "direccion": 188,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 3",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/Timdebruijn/heliograph"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.4.tension",
+   "funcion": 3,
+   "direccion": 115,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 4",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "Los SG03/SG05 monofásicos de 3-12 kW suelen tener 2 MPPT; 3 y 4 solo en modelos grandes."
+  },
+  {
+   "clave": "pv.4.corriente",
+   "funcion": 3,
+   "direccion": 116,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 4",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.4.potencia",
+   "funcion": 3,
+   "direccion": 189,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 4",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/Timdebruijn/heliograph"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.tension",
+   "funcion": 3,
+   "direccion": 183,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "V",
+   "descripcion": "Tensión de batería",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.soc",
+   "funcion": 3,
+   "direccion": 184,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "Estado de carga",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/deye-storage.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.potencia",
+   "funcion": 3,
+   "direccion": 190,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia de batería, positiva al descargar",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/deye-storage.yaml",
+    "https://github.com/Timdebruijn/heliograph"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.corriente",
+   "funcion": 3,
+   "direccion": 191,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "A",
+   "descripcion": "Corriente de batería",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "Signo supuesto igual que la potencia (positivo al descargar): comprobar. En modelos grandes ha-solarman usa escala 0,1."
+  },
+  {
+   "clave": "bateria.temperatura",
+   "funcion": 3,
+   "direccion": 182,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "°C",
+   "descripcion": "Temperatura de batería",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "desplazamiento": -100,
+   "ausente": [
+    0
+   ],
+   "notas": "Valor = crudo × 0,1 − 100. Sin sensor puede leer 0 (−100 °C): tratar como ausente."
+  },
+  {
+   "clave": "crudo.bateria.bms.soc",
+   "funcion": 3,
+   "direccion": 316,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "SOC según el BMS",
+   "fuentes": [
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.bateria.bms.tension",
+   "funcion": 3,
+   "direccion": 317,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "V",
+   "descripcion": "Tensión según el BMS",
+   "fuentes": [
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.bateria.bms.corriente",
+   "funcion": 3,
+   "direccion": 318,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Corriente según el BMS",
+   "fuentes": [
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "crudo.bateria.bms.temperatura",
+   "funcion": 3,
+   "direccion": 319,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "°C",
+   "descripcion": "Temperatura según el BMS",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "una",
+   "desplazamiento": -100,
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "red.tension",
+   "funcion": 3,
+   "direccion": 150,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L1-N",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.1.tension",
+   "funcion": 3,
+   "direccion": 150,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L1-N",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.2.tension",
+   "funcion": 3,
+   "direccion": 151,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L2-N (fase partida)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "crudo.red.l1l2.tension",
+   "funcion": 3,
+   "direccion": 152,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L1-L2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.frecuencia",
+   "funcion": 3,
+   "direccion": 79,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia de red",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.potencia",
+   "funcion": 3,
+   "direccion": 169,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia total de red, positiva al importar",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/evcc-io/evcc/blob/master/templates/definition/meter/deye-storage.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "En algunos modelos (16 kW o alta tensión) viene dividida por 10: comparar con la pantalla."
+  },
+  {
+   "clave": "crudo.red.ct.potencia",
+   "funcion": 3,
+   "direccion": 172,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia medida por los CT externos",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "carga.potencia",
+   "funcion": 3,
+   "direccion": 178,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Consumo (lado carga)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "respaldo.tension",
+   "funcion": 3,
+   "direccion": 157,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de la salida de carga/respaldo L1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "respaldo.frecuencia",
+   "funcion": 3,
+   "direccion": 192,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia de la salida de carga",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.potencia",
+   "funcion": 3,
+   "direccion": 175,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia del inversor",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "generador.potencia",
+   "funcion": 3,
+   "direccion": 166,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia del puerto GEN/AUX",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "El puerto puede ser generador, carga inteligente o microinversor (H235)."
+  },
+  {
+   "clave": "generador.tension",
+   "funcion": 3,
+   "direccion": 181,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión del puerto GEN",
+   "fuentes": [
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.temperatura",
+   "funcion": 3,
+   "direccion": 90,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "°C",
+   "descripcion": "Temperatura del transformador DC",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "varias",
+   "desplazamiento": -100,
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "inversor.disipador.temperatura",
+   "funcion": 3,
+   "direccion": 91,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "°C",
+   "descripcion": "Temperatura del radiador",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml",
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf"
+   ],
+   "confianza": "varias",
+   "desplazamiento": -100,
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "energia.hoy.pv",
+   "funcion": 3,
+   "direccion": 108,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.carga",
+   "funcion": 3,
+   "direccion": 84,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Consumo hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.importada",
+   "funcion": 3,
+   "direccion": 76,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Tomado de red hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.exportada",
+   "funcion": 3,
+   "direccion": 77,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Vertido a red hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.cargaBateria",
+   "funcion": 3,
+   "direccion": 70,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Cargado en batería hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.descargaBateria",
+   "funcion": 3,
+   "direccion": 71,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Descargado hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.pv",
+   "funcion": 3,
+   "direccion": 96,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.carga",
+   "funcion": 3,
+   "direccion": 85,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Consumo total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.importada",
+   "funcion": 3,
+   "direccion": 78,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Tomado de red total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "direccionAlta": 80,
+   "notas": "NO contiguo: palabra baja en 78 y alta en 80 (la 79 es la frecuencia). Leer 78-80 y unir 78 + 80×65536."
+  },
+  {
+   "clave": "energia.total.exportada",
+   "funcion": 3,
+   "direccion": 81,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Vertido total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.cargaBateria",
+   "funcion": 3,
+   "direccion": 72,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Cargado total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.descargaBateria",
+   "funcion": 3,
+   "direccion": 74,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Descargado total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "alarma.1",
+   "funcion": 3,
+   "direccion": 101,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos, palabra 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "1": "W02 ventilador",
+    "2": "W03 fases de red mal",
+    "3": "W04 sin comunicación con el medidor"
+   },
+   "notas": "Claves de enums = número de bit. Numeración W01=bit 0 deducida: comprobar."
+  },
+  {
+   "clave": "alarma.2",
+   "funcion": 3,
+   "direccion": 102,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos, palabra 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "una",
+   "enums": {
+    "14": "W31 batería perdida",
+    "15": "W32 calidad de comunicación en paralelo"
+   },
+   "notas": "Solo según ha-solarman."
+  },
+  {
+   "clave": "falla.1",
+   "funcion": 3,
+   "direccion": 103,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas F01-F16",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "6": "F07 arranque suave DC/DC",
+    "9": "F10 fuente auxiliar",
+    "12": "F13 cambio de modo de trabajo"
+   },
+   "notas": "Claves de enums = número de bit (F = bit + 1 + 16 × palabra)."
+  },
+  {
+   "clave": "falla.2",
+   "funcion": 3,
+   "direccion": 104,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas F17-F32",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "F17 retención activa de batería",
+    "1": "F18 sobrecorriente AC (hardware)",
+    "3": "F20 sobrecorriente DC (hardware)",
+    "5": "F22 parada de emergencia",
+    "6": "F23 corriente de fuga transitoria",
+    "7": "F24 aislamiento FV bajo",
+    "8": "F25 batería activa AC",
+    "9": "F26 bus DC desbalanceado",
+    "12": "F29 bus CAN en paralelo",
+    "14": "F31 arranque suave fallido"
+   },
+   "notas": "Claves de enums = número de bit (F = bit + 1 + 16 × palabra)."
+  },
+  {
+   "clave": "falla.3",
+   "funcion": 3,
+   "direccion": 105,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas F33-F48",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "2": "F35 sin red",
+    "4": "F37 sobrecorriente DC/LLC (software)",
+    "6": "F39 sobrecorriente DC/LLC",
+    "7": "F40 sobrecorriente de batería",
+    "8": "F41 sistema en paralelo detenido",
+    "9": "F42 baja tensión de línea AC",
+    "13": "F46 batería de respaldo",
+    "14": "F47 sobrefrecuencia AC",
+    "15": "F48 subfrecuencia AC"
+   },
+   "notas": "Claves de enums = número de bit (F = bit + 1 + 16 × palabra)."
+  },
+  {
+   "clave": "falla.4",
+   "funcion": 3,
+   "direccion": 106,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas F49-F64",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "F49 batería de respaldo",
+    "7": "F56 bus DC bajo",
+    "9": "F58 comunicación con BMS",
+    "11": "F60 tensión o frecuencia de generador",
+    "12": "F61 apagado manual por botón",
+    "14": "F63 arco eléctrico (ARC)",
+    "15": "F64 disipador demasiado caliente"
+   },
+   "notas": "Claves de enums = número de bit (F = bit + 1 + 16 × palabra)."
+  },
+  {
+   "clave": "crudo.red.rele",
+   "funcion": 3,
+   "direccion": 194,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Relé de red",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "abierto",
+    "1": "cerrado"
+   }
+  },
+  {
+   "clave": "identidad.tipoEquipo",
+   "funcion": 3,
+   "direccion": 0,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Tipo de equipo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "3": "Híbrido monofásico",
+    "259": "Híbrido monofásico (0x0103)",
+    "512": "Monofásico 16 kW 3 MPPT (según sunsynk; V118 lo llama inversor de string)",
+    "768": "Híbrido monofásico (0x0300, documento V118)"
+   }
+  },
+  {
+   "clave": "identidad.versionProtocolo",
+   "funcion": 3,
+   "direccion": 2,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión de protocolo (byte alto.byte bajo)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "identidad.serie",
+   "funcion": 3,
+   "direccion": 3,
+   "palabras": 5,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Número de serie (10 caracteres)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "Byte alto primero."
+  },
+  {
+   "clave": "identidad.potenciaNominal",
+   "funcion": 3,
+   "direccion": 16,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "W",
+   "descripcion": "Potencia nominal",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "identidad.mppt",
+   "funcion": 3,
+   "direccion": 18,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "MPPT (byte alto) y fases (byte bajo)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.direccionModbus",
+   "funcion": 3,
+   "direccion": 1,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Dirección Modbus",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.tipo",
+   "funcion": 3,
+   "direccion": 200,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Tipo de control de batería",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Plomo (por tensión)",
+    "1": "Litio"
+   }
+  },
+  {
+   "clave": "config.bateria.tensionIgualacion",
+   "funcion": 3,
+   "direccion": 201,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "V",
+   "descripcion": "Igualación",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.tensionAbsorcion",
+   "funcion": 3,
+   "direccion": 202,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "V",
+   "descripcion": "Absorción",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.tensionFlotacion",
+   "funcion": 3,
+   "direccion": 203,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "V",
+   "descripcion": "Flotación",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.capacidad",
+   "funcion": 3,
+   "direccion": 204,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "Ah",
+   "descripcion": "Capacidad configurada",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.corrienteCarga",
+   "funcion": 3,
+   "direccion": 210,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Carga máxima",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.corrienteDescarga",
+   "funcion": 3,
+   "direccion": 211,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Descarga máxima",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.modo",
+   "funcion": 3,
+   "direccion": 213,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Modo de batería",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Por tensión",
+    "1": "Por capacidad",
+    "2": "Sin batería"
+   }
+  },
+  {
+   "clave": "config.bateria.socApagado",
+   "funcion": 3,
+   "direccion": 217,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "SOC de apagado",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.socReinicio",
+   "funcion": 3,
+   "direccion": 218,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "SOC de reinicio",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.socBajo",
+   "funcion": 3,
+   "direccion": 219,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "SOC bajo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.cargaRed.corriente",
+   "funcion": 3,
+   "direccion": 230,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Corriente de carga desde red",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.cargaRed.activa",
+   "funcion": 3,
+   "direccion": 232,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Carga desde red (bit 0)",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.prioridadEnergia",
+   "funcion": 3,
+   "direccion": 243,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Prioridad de energía",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Batería primero",
+    "1": "Carga primero"
+   }
+  },
+  {
+   "clave": "config.modoTrabajo",
+   "funcion": 3,
+   "direccion": 244,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Límite / modo de trabajo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Vende a red",
+    "1": "Solo cargas esenciales",
+    "2": "Cero inyección (CT)"
+   }
+  },
+  {
+   "clave": "config.potenciaMaximaVenta",
+   "funcion": 3,
+   "direccion": 245,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia máxima de vertido",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.vertidoSolar",
+   "funcion": 3,
+   "direccion": 247,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Vertido solar (bit 0)",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.horarios.activos",
+   "funcion": 3,
+   "direccion": 248,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Programas horarios (bits)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf",
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.protocoloBms",
+   "funcion": 3,
+   "direccion": 325,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Protocolo de batería",
+   "fuentes": [
+    "https://github.com/kellerza/sunsynk/blob/main/src/sunsynk/definitions/single_phase.py",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Pylon CAN",
+    "1": "Sacred Sun RS485",
+    "3": "Dyness CAN",
+    "6": "GenixGreen RS485"
+   }
+  }
+ ],
+ "derivados": [],
+ "notas": [
+  "Solo lectura: función 03. La función 10 escribe y está prohibida.",
+  "Nada verificado en equipo real por este proyecto.",
+  "El menú debe tener «Modbus SN» distinto de 0.",
+  "pv.potencia se obtiene sumando 186-189 (los strings inexistentes leen 0)."
+ ]
+}

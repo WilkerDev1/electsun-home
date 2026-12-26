@@ -1,0 +1,1732 @@
+{
+ "familia": "Luxpower LXP / GEN (híbrido)",
+ "modelos": [
+  "LXP-LB-US 8K",
+  "LXP-LB-US 10K",
+  "LXP-LB-US 12K",
+  "GEN-LB-US 16K"
+ ],
+ "comunicacion": {
+  "baudios": [
+   19200,
+   9600
+  ],
+  "paridad": "N",
+  "bitsParada": 1,
+  "id": 1,
+  "idRango": [
+   1,
+   150
+  ],
+  "funcionTelemetria": 4,
+  "funciones": [
+   3,
+   4
+  ],
+  "maxRegistros": 40,
+  "pausaMs": 1000,
+  "esperaMs": 2000,
+  "trama": "Probar Modbus RTU estándar; si no responde, la trama del fabricante con número de serie de 10 bytes (ver informe)."
+ },
+ "identificacion": [
+  {
+   "funcion": 3,
+   "direccion": 19,
+   "cantidad": 1,
+   "regla": "Tipo de equipo en la lista [12, 20, 44]. 38/54 implica SNA; 12/20/44 implica híbrido."
+  },
+  {
+   "funcion": 3,
+   "direccion": 7,
+   "cantidad": 4,
+   "regla": "Firmware ASCII (byte bajo primero). FAAB/EAAB = LXP-LB, ACAB = GEN-LB-EU, AAAA = LXP 3-6K."
+  },
+  {
+   "funcion": 4,
+   "direccion": 115,
+   "cantidad": 5,
+   "regla": "Número de serie: 10 caracteres alfanuméricos (byte bajo primero). No guardar en el repo."
+  },
+  {
+   "funcion": 4,
+   "direccion": 0,
+   "cantidad": 40,
+   "regla": "Responde sin excepción; I5 (byte bajo) entre 0 y 100 e I4 entre 400 y 600 (40-60 V)."
+  }
+ ],
+ "bloques": [
+  {
+   "funcion": 4,
+   "direccion": 0,
+   "cantidad": 40
+  },
+  {
+   "funcion": 4,
+   "direccion": 40,
+   "cantidad": 40
+  },
+  {
+   "funcion": 4,
+   "direccion": 80,
+   "cantidad": 40
+  },
+  {
+   "funcion": 4,
+   "direccion": 120,
+   "cantidad": 40
+  },
+  {
+   "funcion": 4,
+   "direccion": 160,
+   "cantidad": 40
+  },
+  {
+   "funcion": 3,
+   "direccion": 0,
+   "cantidad": 40
+  },
+  {
+   "funcion": 3,
+   "direccion": 40,
+   "cantidad": 40
+  },
+  {
+   "funcion": 3,
+   "direccion": 80,
+   "cantidad": 40
+  },
+  {
+   "funcion": 3,
+   "direccion": 120,
+   "cantidad": 40
+  }
+ ],
+ "registros": [
+  {
+   "clave": "inversor.estado",
+   "funcion": 4,
+   "direccion": 0,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Estado de funcionamiento",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge",
+    "https://github.com/ant0nkr/luxpower-ha-integration"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "espera",
+    "1": "falla",
+    "2": "actualizando",
+    "4": "en_red",
+    "8": "cargando",
+    "12": "cargando",
+    "16": "descargando",
+    "20": "descargando",
+    "32": "cargando",
+    "40": "cargando",
+    "64": "respaldo",
+    "96": "respaldo",
+    "128": "aislado",
+    "136": "aislado",
+    "192": "aislado"
+   },
+   "enumsOriginal": {
+    "0": "Standby",
+    "1": "Falla",
+    "2": "Programando",
+    "4": "FV inyectando",
+    "8": "FV cargando",
+    "12": "FV cargando e inyectando",
+    "16": "Batería a red",
+    "20": "FV y batería a red",
+    "32": "Carga desde AC",
+    "40": "Carga FV y AC",
+    "64": "Aislado desde batería",
+    "96": "Aislado y cargando",
+    "128": "Aislado desde FV",
+    "136": "Aislado, FV cargando",
+    "192": "Aislado desde FV y batería"
+   },
+   "notas": "Los enums ya vienen traducidos a ESTADOS_INVERSOR. El valor 17 (0x11) aparece en una fuente como bypass/standby: no mapeado."
+  },
+  {
+   "clave": "pv.1.tension",
+   "funcion": 4,
+   "direccion": 1,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 1",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.potencia",
+   "funcion": 4,
+   "direccion": 7,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 1",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.corriente",
+   "funcion": 4,
+   "direccion": 72,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "A",
+   "descripcion": "Corriente FV 1",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "dudosa",
+   "notas": "CONFLICTO: el documento del fabricante describe 71-75 como datos de autotest; pylxpweb los lee como corrientes. Comparar con la pantalla (o P/V)."
+  },
+  {
+   "clave": "pv.2.tension",
+   "funcion": 4,
+   "direccion": 2,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 2",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.potencia",
+   "funcion": 4,
+   "direccion": 8,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 2",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.corriente",
+   "funcion": 4,
+   "direccion": 73,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "A",
+   "descripcion": "Corriente FV 2",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "dudosa",
+   "notas": "CONFLICTO: el documento del fabricante describe 71-75 como datos de autotest; pylxpweb los lee como corrientes. Comparar con la pantalla (o P/V)."
+  },
+  {
+   "clave": "pv.3.tension",
+   "funcion": 4,
+   "direccion": 3,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 3",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "notas": "Solo en equipos con 3 MPPT."
+  },
+  {
+   "clave": "pv.3.potencia",
+   "funcion": 4,
+   "direccion": 9,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 3",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "dudosa",
+   "notas": "Solo en equipos con 3 MPPT (LXP-LB-US 12K, GEN-LB-US 16K). La documentación es ambigua sobre si I9 es PV3 o total; pylxpweb lo trata como PV3."
+  },
+  {
+   "clave": "pv.3.corriente",
+   "funcion": 4,
+   "direccion": 74,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "A",
+   "descripcion": "Corriente FV 3",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "dudosa",
+   "notas": "CONFLICTO: el documento del fabricante describe 71-75 como datos de autotest; pylxpweb los lee como corrientes. Comparar con la pantalla (o P/V)."
+  },
+  {
+   "clave": "bateria.tension",
+   "funcion": 4,
+   "direccion": 4,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de batería medida por el inversor",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.soc",
+   "funcion": 4,
+   "direccion": 5,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": "bajo",
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "Estado de carga (byte bajo)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.soh",
+   "funcion": 4,
+   "direccion": 5,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": "alto",
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "Salud (byte alto)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    0
+   ],
+   "notas": "Si la batería no informa SOH puede leer 0: tratar 0 como ausente."
+  },
+  {
+   "clave": "crudo.bateria.potenciaCarga",
+   "funcion": 4,
+   "direccion": 10,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia de carga (siempre positiva)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.bateria.potenciaDescarga",
+   "funcion": 4,
+   "direccion": 11,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia de descarga (siempre positiva)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.corriente",
+   "funcion": 4,
+   "direccion": 98,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": -0.1,
+   "unidad": "A",
+   "descripcion": "Corriente que informa el BMS",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/nicolaERTT/ESP32-luxpower"
+   ],
+   "confianza": "dudosa",
+   "notas": "Escala en conflicto: documento 0,01 A; pylxpweb y ESP32-luxpower 0,1 A (usado). Signo sin documentar: se supone positivo al cargar (por eso escala negativa). Solo válido con BMS comunicando."
+  },
+  {
+   "clave": "bateria.temperatura",
+   "funcion": 4,
+   "direccion": 67,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura de batería",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias",
+   "notas": "Con batería sin comunicación puede leer 0."
+  },
+  {
+   "clave": "bateria.ciclos",
+   "funcion": 4,
+   "direccion": 106,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "ciclos",
+   "descripcion": "Ciclos según el BMS",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.celda.max",
+   "funcion": 4,
+   "direccion": 101,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "V",
+   "descripcion": "Celda más alta (BMS)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "bateria.celda.min",
+   "funcion": 4,
+   "direccion": 102,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "V",
+   "descripcion": "Celda más baja (BMS)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "red.tension",
+   "funcion": 4,
+   "direccion": 12,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red (fase R)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "notas": "En equipos de fase partida puede ser L1-L2; ver 193/194."
+  },
+  {
+   "clave": "red.1.tension",
+   "funcion": 4,
+   "direccion": 193,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión red L1-N",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "ausente": [
+    0
+   ],
+   "notas": "Algunos equipos devuelven 0."
+  },
+  {
+   "clave": "red.2.tension",
+   "funcion": 4,
+   "direccion": 194,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión red L2-N",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "red.frecuencia",
+   "funcion": 4,
+   "direccion": 15,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia de red",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.red.exportada.potencia",
+   "funcion": 4,
+   "direccion": 26,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia vertida a la red",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "notas": "Ptogrid. Necesita CT o medidor bien colocado."
+  },
+  {
+   "clave": "crudo.red.importada.potencia",
+   "funcion": 4,
+   "direccion": 27,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia tomada de la red",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "notas": "Ptouser. pylxpweb la usa también como consumo en algunos casos."
+  },
+  {
+   "clave": "inversor.potencia",
+   "funcion": 4,
+   "direccion": 16,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia del inversor (Pinv)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.inversor.rectificada",
+   "funcion": 4,
+   "direccion": 17,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia rectificada desde AC (Prec)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "respaldo.tension",
+   "funcion": 4,
+   "direccion": 20,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de la salida de respaldo (EPS)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "respaldo.frecuencia",
+   "funcion": 4,
+   "direccion": 23,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia de respaldo",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "respaldo.potencia",
+   "funcion": 4,
+   "direccion": 24,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia de la salida de respaldo (EPS)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "carga.potencia",
+   "funcion": 4,
+   "direccion": 170,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Consumo (Pload)",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "notas": "Salida de carga con red. Comparar con la pantalla."
+  },
+  {
+   "clave": "inversor.temperatura",
+   "funcion": 4,
+   "direccion": 64,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura interna",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.disipador.temperatura",
+   "funcion": 4,
+   "direccion": 65,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura del radiador 1",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.bus.tension",
+   "funcion": 4,
+   "direccion": 38,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión del bus DC",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "generador.tension",
+   "funcion": 4,
+   "direccion": 121,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión del generador",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.generador.frecuencia",
+   "funcion": 4,
+   "direccion": 122,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia del generador",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "generador.potencia",
+   "funcion": 4,
+   "direccion": 123,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia del generador",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias",
+   "notas": "En off-grid (SNA/XP) esta dirección significa otra cosa."
+  },
+  {
+   "clave": "crudo.energia.hoy.pv.1",
+   "funcion": 4,
+   "direccion": 28,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV1 hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.hoy.pv.2",
+   "funcion": 4,
+   "direccion": 29,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV2 hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.hoy.pv.3",
+   "funcion": 4,
+   "direccion": 30,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV3 hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.exportada",
+   "funcion": 4,
+   "direccion": 36,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Vertido a red hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.importada",
+   "funcion": 4,
+   "direccion": 37,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Tomado de red hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.cargaBateria",
+   "funcion": 4,
+   "direccion": 33,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Cargado en batería hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.descargaBateria",
+   "funcion": 4,
+   "direccion": 34,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Descargado de batería hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.hoy.inversor",
+   "funcion": 4,
+   "direccion": 31,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Salida del inversor hoy (Einv)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.hoy.cargaAC",
+   "funcion": 4,
+   "direccion": 32,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Carga desde AC hoy (Erec)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.hoy.respaldo",
+   "funcion": 4,
+   "direccion": 35,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Salida de respaldo hoy",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.carga",
+   "funcion": 4,
+   "direccion": 171,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Consumo hoy",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "notas": "Contrastar con la pantalla."
+  },
+  {
+   "clave": "crudo.energia.total.pv1",
+   "funcion": 4,
+   "direccion": 40,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV1 total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.total.pv2",
+   "funcion": 4,
+   "direccion": 42,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV2 total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.total.pv3",
+   "funcion": 4,
+   "direccion": 44,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "FV3 total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.exportada",
+   "funcion": 4,
+   "direccion": 56,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Vertido a red total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.importada",
+   "funcion": 4,
+   "direccion": 58,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Tomado de red total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.cargaBateria",
+   "funcion": 4,
+   "direccion": 50,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Cargado en batería total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.descargaBateria",
+   "funcion": 4,
+   "direccion": 52,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Descargado total",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.carga",
+   "funcion": 4,
+   "direccion": 172,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Consumo total",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "falla.codigo",
+   "funcion": 4,
+   "direccion": 60,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas (un bit por falla)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Fallo de comunicación interna 1",
+    "1": "Fallo de modelo",
+    "8": "Fallo CAN en paralelo",
+    "9": "Falta el equipo maestro",
+    "10": "Potencia nominal inconsistente en paralelo",
+    "11": "Ajustes de AC o seguridad inconsistentes",
+    "12": "Cortocircuito en la salida de respaldo",
+    "13": "Corriente inversa en la salida de respaldo",
+    "14": "Cortocircuito del bus",
+    "15": "Anomalía de fases en trifásico",
+    "16": "Fallo de relé",
+    "17": "Fallo de comunicación interna 2",
+    "18": "Fallo de comunicación interna 3",
+    "19": "Sobretensión del bus",
+    "20": "Error de conexión en la salida de respaldo",
+    "21": "Sobretensión FV",
+    "22": "Protección por sobrecorriente",
+    "23": "Fallo de neutro",
+    "24": "Cortocircuito FV",
+    "25": "Temperatura del disipador o sensor fuera de rango",
+    "26": "Fallo interno",
+    "27": "Fallo de coherencia entre procesadores",
+    "28": "Conexión de generador inconsistente en paralelo",
+    "29": "Pérdida de sincronismo en paralelo",
+    "31": "Fallo de comunicación interna 4"
+   },
+   "notas": "tipo u32le usado como campo de bits: las claves de enums son números de bit."
+  },
+  {
+   "clave": "alarma.codigo",
+   "funcion": 4,
+   "direccion": 62,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos (un bit por aviso)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/celsworth/lxp-bridge"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Sin comunicación con la batería",
+    "1": "Sin comunicación AFCI",
+    "2": "AFCI alto o batería fría",
+    "3": "Sin comunicación con el medidor",
+    "4": "La batería no admite carga ni descarga",
+    "5": "Autotest fallido",
+    "6": "Apagado rápido (RSD) activo",
+    "7": "Sin comunicación con la pantalla",
+    "8": "Versiones de software incompatibles",
+    "9": "Ventilador atascado",
+    "10": "Sobrecarga de red o dirección de paralelo repetida",
+    "11": "Demasiados secundarios en paralelo",
+    "12": "MOS inverso de batería anómalo / pérdida de fase",
+    "13": "Temperatura del radiador fuera de rango / falta primario",
+    "14": "Varios primarios en paralelo",
+    "15": "Batería con polaridad invertida",
+    "16": "Sin red",
+    "17": "Tensión de red fuera de rango",
+    "18": "Frecuencia de red fuera de rango",
+    "20": "Aislamiento FV bajo",
+    "21": "Corriente de fuga alta",
+    "22": "Componente DC alta en la inyección",
+    "23": "Cortocircuito FV",
+    "25": "Sobretensión de batería",
+    "26": "Baja tensión de batería",
+    "27": "Batería en circuito abierto",
+    "28": "Sobrecarga de respaldo",
+    "29": "Tensión de respaldo alta",
+    "30": "Medidor invertido",
+    "31": "Componente DC en tensión alta"
+   },
+   "notas": "Campo de bits, igual que falla.codigo."
+  },
+  {
+   "clave": "alarma.bms.falla",
+   "funcion": 4,
+   "direccion": 99,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Código de falla del BMS",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "notas": "Significado del código depende del fabricante de la batería."
+  },
+  {
+   "clave": "alarma.bms.aviso",
+   "funcion": 4,
+   "direccion": 100,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Código de aviso del BMS",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/"
+   ],
+   "confianza": "una",
+   "enums": {
+    "1": "Sobretensión de celda",
+    "2": "Baja tensión de celda",
+    "3": "Sobretensión del pack",
+    "4": "Baja tensión del pack",
+    "5": "Temperatura alta en carga",
+    "6": "Temperatura baja en carga",
+    "7": "Temperatura alta en descarga",
+    "8": "Temperatura baja",
+    "9": "Sobrecorriente de carga",
+    "10": "Sobrecorriente de descarga",
+    "11": "Cortocircuito",
+    "12": "MOSFET caliente",
+    "13": "Desbalance de celdas",
+    "14": "Sobrecapacidad"
+   }
+  },
+  {
+   "clave": "identidad.serie",
+   "funcion": 4,
+   "direccion": 115,
+   "palabras": 5,
+   "tipo": "ascii",
+   "byte": "intercambiado",
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Número de serie del inversor (10 caracteres)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb",
+    "https://github.com/f-garofalo/openlux"
+   ],
+   "confianza": "varias",
+   "notas": "En Modbus RTU estándar el primer carácter viene en el byte bajo."
+  },
+  {
+   "clave": "identidad.tipoEquipo",
+   "funcion": 3,
+   "direccion": 19,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Código de tipo de equipo",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "enums": {
+    "12": "LXP-EU / LXP-LB-EU",
+    "20": "GEN-LB-EU",
+    "38": "6000XP (plataforma SNA-US 6K)",
+    "44": "LXP-LB (BR/US)",
+    "54": "SNA-US 12K / 12000XP",
+    "2092": "EG4 12kPV/18kPV",
+    "10284": "FlexBOSS",
+    "16390": "SNA PRO-EU"
+   }
+  },
+  {
+   "clave": "identidad.firmware.letras",
+   "funcion": 3,
+   "direccion": 7,
+   "palabras": 2,
+   "tipo": "ascii",
+   "byte": "intercambiado",
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Prefijo del firmware (p. ej. CCAA)",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.firmware.version",
+   "funcion": 3,
+   "direccion": 9,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": "alto",
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión de firmware",
+   "fuentes": [
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "notas": "La segunda parte de la versión está en el byte bajo del registro 10."
+  },
+  {
+   "clave": "config.direccionModbus",
+   "funcion": 3,
+   "direccion": 15,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Dirección Modbus configurada",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.tipoComunicacion",
+   "funcion": 4,
+   "direccion": 80,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Tipo de batería y comunicación",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.bateria.limiteCargaBms",
+   "funcion": 4,
+   "direccion": 81,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Límite de carga del BMS",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "dudosa",
+   "notas": "Documento: 0,01 A; pylxpweb: 0,1 A."
+  },
+  {
+   "clave": "config.bateria.limiteDescargaBms",
+   "funcion": 4,
+   "direccion": 82,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Límite de descarga del BMS",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "dudosa"
+  },
+  {
+   "clave": "config.bateria.capacidad",
+   "funcion": 4,
+   "direccion": 97,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "Ah",
+   "descripcion": "Capacidad informada",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.paralelo",
+   "funcion": 4,
+   "direccion": 96,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Baterías en paralelo",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.funciones",
+   "funcion": 3,
+   "direccion": 21,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Funciones activas (bits)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Respaldo (EPS)",
+    "7": "Carga desde AC",
+    "9": "Encendido",
+    "10": "Descarga forzada",
+    "11": "Carga forzada",
+    "15": "Vertido a red"
+   },
+   "notas": "Campo de bits. En off-grid el bit 7 se guarda pero no se usa."
+  },
+  {
+   "clave": "config.carga.potencia",
+   "funcion": 3,
+   "direccion": 64,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "Potencia de carga",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.descarga.potencia",
+   "funcion": 3,
+   "direccion": 65,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "Potencia de descarga",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.cargaAC.potencia",
+   "funcion": 3,
+   "direccion": 66,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Potencia de carga desde AC (crudo)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "dudosa",
+   "notas": "Unidad discutida: % o pasos de 100 W según familia."
+  },
+  {
+   "clave": "config.cargaAC.socLimite",
+   "funcion": 3,
+   "direccion": 67,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "SOC de parada de carga desde AC",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.plomo.tensionCarga",
+   "funcion": 3,
+   "direccion": 99,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de carga (plomo o sin BMS)",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.plomo.tensionCorte",
+   "funcion": 3,
+   "direccion": 100,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de corte de descarga",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.corrienteCarga",
+   "funcion": 3,
+   "direccion": 101,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Corriente máxima de carga",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.corrienteDescarga",
+   "funcion": 3,
+   "direccion": 102,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Corriente máxima de descarga",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.bateria.socMinimo",
+   "funcion": 3,
+   "direccion": 105,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "SOC de fin de descarga",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "config.salida.prioridad",
+   "funcion": 3,
+   "direccion": 145,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Prioridad de salida",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "Batería primero",
+    "1": "FV primero",
+    "2": "AC primero"
+   }
+  },
+  {
+   "clave": "config.modoRed",
+   "funcion": 3,
+   "direccion": 146,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Modo de línea",
+   "fuentes": [
+    "https://diysolarforum.com/attachments/updated-luxpower-modus-pdf.286362/",
+    "https://github.com/joyfulhouse/pylxpweb"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "Electrodomésticos (APL)",
+    "1": "UPS",
+    "2": "Generador"
+   }
+  }
+ ],
+ "derivados": [
+  {
+   "clave": "pv.potencia",
+   "terminos": [
+    {
+     "clave": "pv.1.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "pv.2.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "pv.3.potencia",
+     "factor": 1
+    }
+   ],
+   "descripcion": "Suma de strings"
+  },
+  {
+   "clave": "bateria.potencia",
+   "terminos": [
+    {
+     "clave": "crudo.bateria.potenciaDescarga",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.bateria.potenciaCarga",
+     "factor": -1
+    }
+   ],
+   "descripcion": "Positiva al descargar"
+  },
+  {
+   "clave": "red.potencia",
+   "terminos": [
+    {
+     "clave": "crudo.red.importada.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.red.exportada.potencia",
+     "factor": -1
+    }
+   ],
+   "descripcion": "Positiva al importar"
+  },
+  {
+   "clave": "energia.hoy.pv",
+   "terminos": [
+    {
+     "clave": "crudo.energia.hoy.pv.1",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.energia.hoy.pv.2",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.energia.hoy.pv.3",
+     "factor": 1
+    }
+   ],
+   "descripcion": "Suma de strings"
+  },
+  {
+   "clave": "energia.total.pv",
+   "terminos": [
+    {
+     "clave": "crudo.energia.total.pv1",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.energia.total.pv2",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.energia.total.pv3",
+     "factor": 1
+    }
+   ],
+   "descripcion": "Suma de strings"
+  }
+ ],
+ "notas": [
+  "Solo lectura: usar únicamente las funciones 03 y 04.",
+  "Nada verificado en equipo real por este proyecto.",
+  "Pedir bloques alineados de 40 registros (0-39, 40-79, ...). El bloque 160-199 puede dar excepción en equipos antiguos.",
+  "Código de tipo de GEN-LB-US 16K desconocido: anotar el que devuelva."
+ ]
+}

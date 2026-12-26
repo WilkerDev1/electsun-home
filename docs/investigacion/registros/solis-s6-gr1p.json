@@ -1,0 +1,969 @@
+{
+ "familia": "solis-inyeccion-inv3000",
+ "modelos": [
+  "S6-GR1P2.5K",
+  "S6-GR1P3K",
+  "S6-GR1P3.6K",
+  "S6-GR1P4K",
+  "S6-GR1P4.6K",
+  "S6-GR1P5K",
+  "S6-GR1P6K",
+  "S5-GC (25-60K)"
+ ],
+ "comunicacion": {
+  "baudios": [
+   9600
+  ],
+  "paridad": "N",
+  "bitsParada": 1,
+  "id": 1,
+  "funcionTelemetria": 4,
+  "maxRegistros": 50,
+  "pausaMs": 350,
+  "notas": "El documento exige más de 300 ms entre tramas y recomienda 50 registros como máximo. Telemetría con 04, ajustes con 03. Las direcciones de este archivo ya son las de la trama (base 0). Sin verificar con equipo real.",
+  "funciones": [
+   4
+  ],
+  "esperaMs": 2000
+ },
+ "identificacion": [
+  {
+   "funcion": 4,
+   "direccion": 35000,
+   "cantidad": 1,
+   "regla": "byte alto 0x11 y byte bajo 0x10/0x11 (monofásico) o 0x20-0x24 (trifásico); 0 o excepción = sin definir"
+  },
+  {
+   "funcion": 4,
+   "direccion": 2999,
+   "cantidad": 1,
+   "regla": "distinto de 0"
+  },
+  {
+   "funcion": 4,
+   "direccion": 3002,
+   "cantidad": 2,
+   "regla": "tipo de salida (0 = monofásico) y entradas CC; el modelo exacto lo elige el usuario"
+  }
+ ],
+ "registros": [
+  {
+   "clave": "identidad.tipoEquipo",
+   "funcion": 4,
+   "direccion": 2999,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Código de modelo (reg. 3000)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias",
+   "notas": "Dirección en trama = registro del documento − 1. Solis no publica la tabla de códigos."
+  },
+  {
+   "clave": "identidad.firmware.dsp",
+   "funcion": 4,
+   "direccion": 3000,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión DSP (hex)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "identidad.tipoSalida",
+   "funcion": 4,
+   "direccion": 3002,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Tipo de salida CA",
+   "enums": {
+    "0": "Monofásica",
+    "1": "Trifásica 4 hilos",
+    "2": "Bifásica 3 hilos"
+   },
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.entradasCc",
+   "funcion": 4,
+   "direccion": 3003,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Número de entradas CC menos 1",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.serie",
+   "funcion": 4,
+   "direccion": 3060,
+   "palabras": 4,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "Número de serie (no guardar en ejemplos ni repo)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias",
+   "notas": "El documento dice invertir los 4 nibbles de cada palabra; hn intercambia los nibbles dentro de cada byte. Verificar contra la placa.",
+   "decodificacion": "cada palabra en hex con los 4 nibbles en orden inverso"
+  },
+  {
+   "clave": "identidad.versionProtocolo",
+   "funcion": 4,
+   "direccion": 35000,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión de protocolo (byte alto) y tipo de máquina (byte bajo)",
+   "enums": {
+    "4368": "Monofásico de string (1110H)",
+    "4369": "Microinversor monofásico (1111H)",
+    "4384": "Trifásico 5-30K (1120H)",
+    "4385": "Trifásico 25-136K / 3-30K K3 (1121H)"
+   },
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias",
+   "notas": "Aquí la dirección es el número del documento, sin restar 1."
+  },
+  {
+   "clave": "inversor.potencia",
+   "funcion": 4,
+   "direccion": 3004,
+   "palabras": 2,
+   "tipo": "s32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia activa CA",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias",
+   "notas": "Dirección en trama = registro del documento − 1. El documento la marca S32; hn y Pho3niX la leen sin signo."
+  },
+  {
+   "clave": "pv.potencia",
+   "funcion": 4,
+   "direccion": 3006,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia total CC",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.total.pv",
+   "funcion": 4,
+   "direccion": 3008,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "kWh",
+   "descripcion": "Energía total",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias",
+   "notas": "Decimales opcionales en 3116 (0,001 kWh)."
+  },
+  {
+   "clave": "crudo.energia.mes.pv",
+   "funcion": 4,
+   "direccion": 3010,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "kWh",
+   "descripcion": "Energía del mes",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.mesAnterior.pv",
+   "funcion": 4,
+   "direccion": 3012,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "kWh",
+   "descripcion": "Energía del mes anterior",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "energia.hoy.pv",
+   "funcion": 4,
+   "direccion": 3014,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Energía de hoy",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.ayer.pv",
+   "funcion": 4,
+   "direccion": 3015,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "kWh",
+   "descripcion": "Energía de ayer",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.anio.pv",
+   "funcion": 4,
+   "direccion": 3016,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "kWh",
+   "descripcion": "Energía del año",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.energia.anioAnterior.pv",
+   "funcion": 4,
+   "direccion": 3018,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "kWh",
+   "descripcion": "Energía del año anterior",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.tension",
+   "funcion": 4,
+   "direccion": 3021,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión CC 1",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.corriente",
+   "funcion": 4,
+   "direccion": 3022,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente CC 1",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.tension",
+   "funcion": 4,
+   "direccion": 3023,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión CC 2",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.corriente",
+   "funcion": 4,
+   "direccion": 3024,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente CC 2",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.3.tension",
+   "funcion": 4,
+   "direccion": 3025,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión CC 3",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias",
+   "notas": "S5-GC (4 MPPT). En S6-GR1P no hay entrada 3 ni 4."
+  },
+  {
+   "clave": "pv.3.corriente",
+   "funcion": 4,
+   "direccion": 3026,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente CC 3",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias",
+   "notas": "S5-GC (4 MPPT). En S6-GR1P no hay entrada 3 ni 4."
+  },
+  {
+   "clave": "pv.4.tension",
+   "funcion": 4,
+   "direccion": 3027,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión CC 4",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias",
+   "notas": "S5-GC (4 MPPT). En S6-GR1P no hay entrada 3 ni 4."
+  },
+  {
+   "clave": "pv.4.corriente",
+   "funcion": 4,
+   "direccion": 3028,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente CC 4",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias",
+   "notas": "S5-GC (4 MPPT). En S6-GR1P no hay entrada 3 ni 4."
+  },
+  {
+   "clave": "alarma.subcodigo",
+   "funcion": 4,
+   "direccion": 3029,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Subcódigo (0-4) que acompaña a inversor.estado",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una",
+   "notas": "Ej.: estado 1020H + subcódigo 3 = fuga PV a tierra."
+  },
+  {
+   "clave": "inversor.bus.tension",
+   "funcion": 4,
+   "direccion": 3031,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión del bus CC",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "red.1.tension",
+   "funcion": 4,
+   "direccion": 3033,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Fase A o línea AB (solo trifásico)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.2.tension",
+   "funcion": 4,
+   "direccion": 3034,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Fase B o línea BC (solo trifásico)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.tension",
+   "funcion": 4,
+   "direccion": 3035,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red (monofásico); en trifásico es la fase C o línea CA",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.inversor.1.corriente",
+   "funcion": 4,
+   "direccion": 3036,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente fase A (trifásico)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.inversor.2.corriente",
+   "funcion": 4,
+   "direccion": 3037,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente fase B (trifásico)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.inversor.corriente",
+   "funcion": 4,
+   "direccion": 3038,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente de salida (monofásico); en trifásico fase C",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "una",
+   "notas": "Que en monofásico la corriente esté aquí se deduce de la tensión; verificar."
+  },
+  {
+   "clave": "inversor.temperatura",
+   "funcion": 4,
+   "direccion": 3041,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "°C",
+   "descripcion": "Temperatura del inversor",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.frecuencia",
+   "funcion": 4,
+   "direccion": 3042,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia de red",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus",
+    "https://github.com/hn/ginlong-solis"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.estado",
+   "funcion": 4,
+   "direccion": 3043,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Estado o código de falla (se muestra en hex)",
+   "enums": {
+    "0": "espera",
+    "1": "comprobando",
+    "2": "comprobando",
+    "3": "en_red",
+    "4100": "espera",
+    "4111": "falla",
+    "4112": "falla",
+    "4113": "falla",
+    "4114": "falla",
+    "4115": "falla",
+    "4116": "falla",
+    "4117": "falla",
+    "4118": "falla",
+    "4119": "falla",
+    "4120": "falla",
+    "4121": "falla",
+    "4122": "falla",
+    "4124": "falla",
+    "4128": "falla",
+    "4129": "falla",
+    "4130": "falla",
+    "4131": "falla",
+    "4132": "falla",
+    "4133": "falla",
+    "4134": "falla",
+    "4135": "falla",
+    "4136": "falla",
+    "4137": "falla",
+    "4138": "falla",
+    "4144": "falla",
+    "4145": "falla",
+    "4146": "falla",
+    "4147": "falla",
+    "4148": "falla",
+    "4149": "falla",
+    "4150": "falla",
+    "4151": "falla",
+    "4152": "falla",
+    "4153": "falla",
+    "4154": "falla",
+    "4157": "falla",
+    "4158": "falla",
+    "4160": "falla",
+    "4161": "falla",
+    "4166": "falla",
+    "4167": "falla",
+    "4168": "falla",
+    "4176": "falla",
+    "4177": "falla",
+    "4178": "falla",
+    "4184": "falla",
+    "4185": "falla",
+    "4186": "falla",
+    "8208": "falla",
+    "8209": "falla",
+    "8212": "falla",
+    "8216": "falla",
+    "8217": "falla",
+    "8256": "falla",
+    "61456": "en_red",
+    "61457": "en_red",
+    "61459": "en_red",
+    "61460": "en_red",
+    "61461": "en_red",
+    "61462": "en_red",
+    "61463": "en_red"
+   },
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "varias",
+   "notas": "El 0 es «Waiting» en el documento (serie 4G y posteriores) y «Normal» en Pho3niX.",
+   "enumsOriginal": {
+    "0": "En espera",
+    "1": "Lazo abierto",
+    "2": "Arranque suave",
+    "3": "Generando",
+    "4100": "Red desconectada / parada controlada [1004]",
+    "4111": "Falla de isla [100F]",
+    "4112": "Tensión de red alta (OV-G-V) [1010]",
+    "4113": "Tensión de red baja (UN-G-V) [1011]",
+    "4114": "Frecuencia de red alta (OV-G-F) [1012]",
+    "4115": "Frecuencia de red baja (UN-G-F) [1013]",
+    "4116": "Impedancia de red alta / retorno [1014]",
+    "4117": "Sin red (NO-Grid) [1015]",
+    "4118": "Red desequilibrada [1016]",
+    "4119": "Frecuencia de red fluctuante [1017]",
+    "4120": "Sobrecorriente de red [1018]",
+    "4121": "Error de seguimiento de corriente [1019]",
+    "4122": "Fase de red anormal [101A]",
+    "4124": "Falla de desplazamiento IGBT [101C]",
+    "4128": "Sobretensión CC [1020]",
+    "4129": "Sobretensión del bus CC [1021]",
+    "4130": "Bus CC desequilibrado [1022]",
+    "4131": "Tensión de bus CC baja [1023]",
+    "4132": "Bus CC desequilibrado 2 [1024]",
+    "4133": "Sobrecorriente CC canal A [1025]",
+    "4134": "Sobrecorriente CC canal B [1026]",
+    "4135": "Interferencia CC [1027]",
+    "4136": "Polaridad CC invertida [1028]",
+    "4137": "Punto medio PV a tierra [1029]",
+    "4138": "Muestreo de bus incoherente [102A]",
+    "4144": "Perturbación de red [1030]",
+    "4145": "Falla de inicio del DSP [1031]",
+    "4146": "Sobretemperatura [1032]",
+    "4147": "Aislamiento PV [1033]",
+    "4148": "Corriente de fuga [1034]",
+    "4149": "Falla de relé [1035]",
+    "4150": "Falla del DSP B [1036]",
+    "4151": "Inyección de CC [1037]",
+    "4152": "Baja tensión de 12 V [1038]",
+    "4153": "Autoprueba de fuga [1039]",
+    "4154": "Temperatura baja [103A]",
+    "4157": "Falla L-PE [103D]",
+    "4158": "Sobretemperatura NTC [103E]",
+    "4160": "Autoprueba de arco (AFCI) [1040]",
+    "4161": "Arco eléctrico [1041]",
+    "4166": "Perturbación de red 02 [1046]",
+    "4167": "Muestreo de corriente de red [1047]",
+    "4168": "Sobrecorriente IGBT [1048]",
+    "4176": "Sobrecorriente instantánea de red [1050]",
+    "4177": "Sobretensión de bus (hardware) [1051]",
+    "4178": "Sobrecorriente LLC [1052]",
+    "4184": "Falla de autoprueba DSP [1058]",
+    "4185": "Error de muestreo de red [1059]",
+    "4186": "Hardware DSP incompatible [105A]",
+    "8208": "Modo seguro [2010]",
+    "8209": "Modo seguro [2011]",
+    "8212": "Falla de comunicación DSP [2014]",
+    "8216": "Falla de conexión DRM [2018]",
+    "8217": "Selección de medidor anormal [2019]",
+    "8256": "Límite duro de exportación [2040]",
+    "61456": "Aviso: pico de red [F010]",
+    "61457": "Aviso: ventilador [F011]",
+    "61459": "Aviso: protector de sobretensión CA [F013]",
+    "61460": "Aviso: protector de sobretensión CC [F014]",
+    "61461": "Aviso: ventilador externo [F015]",
+    "61462": "Aviso: fusible [F016]",
+    "61463": "Aviso: fase CA a tierra [F017]"
+   }
+  },
+  {
+   "clave": "crudo.inversor.potenciaReactiva",
+   "funcion": 4,
+   "direccion": 3055,
+   "palabras": 2,
+   "tipo": "s32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "var",
+   "descripcion": "Potencia reactiva",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "crudo.inversor.potenciaAparente",
+   "funcion": 4,
+   "direccion": 3057,
+   "palabras": 2,
+   "tipo": "s32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "VA",
+   "descripcion": "Potencia aparente",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "crudo.red.ct.corriente",
+   "funcion": 4,
+   "direccion": 3082,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente del CT",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una",
+   "notas": "Solo con CT instalado."
+  },
+  {
+   "clave": "crudo.red.ct.potencia",
+   "funcion": 4,
+   "direccion": 3083,
+   "palabras": 2,
+   "tipo": "s32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia medida por el CT",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "dudosa",
+   "notas": "El documento no da el signo; no usar como red.potencia hasta verificar."
+  },
+  {
+   "clave": "config.medidor_posicion",
+   "funcion": 4,
+   "direccion": 3249,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "Ubicación del medidor",
+   "enums": {
+    "0": "Lado de la carga",
+    "1": "Lado de la red",
+    "2": "Solo medir consumo 24 h"
+   },
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "crudo.red.medidor.tension",
+   "funcion": 4,
+   "direccion": 3250,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión fase A en el medidor",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "una",
+   "notas": "Solo con medidor conectado."
+  },
+  {
+   "clave": "crudo.red.medidor.corriente",
+   "funcion": 4,
+   "direccion": 3251,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "A",
+   "descripcion": "Corriente fase A en el medidor",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "red.potencia",
+   "funcion": 4,
+   "direccion": 3262,
+   "palabras": 2,
+   "tipo": "s32be",
+   "byte": null,
+   "escala": -1,
+   "unidad": "W",
+   "descripcion": "Potencia en la acometida, positiva al importar",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf",
+    "https://github.com/Pho3niX90/solis_modbus"
+   ],
+   "confianza": "una",
+   "notas": "En el equipo positivo = exportando; la escala -1 ya lo invierte (0,001 kW = 1 W). Solo con medidor."
+  },
+  {
+   "clave": "crudo.red.medidor.frecuencia",
+   "funcion": 4,
+   "direccion": 3281,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia en el medidor",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "energia.total.importada",
+   "funcion": 4,
+   "direccion": 3282,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "kWh",
+   "descripcion": "Energía tomada de la red (medidor)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "dudosa",
+   "notas": "El documento la llama «grid power total active energy»; verificar el sentido."
+  },
+  {
+   "clave": "energia.total.exportada",
+   "funcion": 4,
+   "direccion": 3284,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "kWh",
+   "descripcion": "Energía entregada a la red (medidor)",
+   "fuentes": [
+    "https://www.haiercondizionatori.it/media/12153/d-1/t-file/RS485_MODBUS-PV-Grid-Connected-Inverter.pdf"
+   ],
+   "confianza": "dudosa",
+   "notas": "«grid transmission total active energy»; verificar el sentido."
+  }
+ ],
+ "derivados": [
+  {
+   "clave": "carga.potencia",
+   "terminos": [
+    {
+     "clave": "inversor.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "red.potencia",
+     "factor": 1
+    }
+   ],
+   "descripcion": "Consumo = inversor + importación (solo con medidor)"
+  }
+ ],
+ "notas": [
+  "Solo lectura: funciones 04 y 03. 05, 06, 10 están prohibidas (3000-3xxx holding incluye encendido y límite de potencia).",
+  "Nada verificado en equipo real por este proyecto.",
+  "La potencia de cada entrada no tiene registro: es tensión × corriente."
+ ]
+}

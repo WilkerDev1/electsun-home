@@ -1,0 +1,918 @@
+{
+ "familia": "fronius-sunspec-datamanager",
+ "modelos": [
+  "Primo 3.0-1",
+  "Primo 3.5-1",
+  "Primo 3.6-1",
+  "Primo 4.0-1",
+  "Primo 4.6-1",
+  "Primo 5.0-1",
+  "Primo 6.0-1",
+  "Primo 8.2-1"
+ ],
+ "comunicacion": {
+  "baudios": [
+   9600
+  ],
+  "paridad": "N",
+  "bitsParada": 1,
+  "id": 1,
+  "funcionTelemetria": 3,
+  "maxRegistros": 125,
+  "pausaMs": 500,
+  "noDisponible": {
+   "u16": 65535,
+   "s16": -32768,
+   "u32": 4294967295,
+   "f32": "NaN",
+   "acc": 0
+  },
+  "tiposExtra": [
+   "f32be",
+   "u64be"
+  ],
+  "notas": "Requiere tarjeta Datamanager 2.0 (terminales D+/D-); el inversor solo no habla Modbus. Solo lectura con 03. ID = número del inversor en Solar Net (00 significa 100). Peticiones en serie, sin paralelo. Direcciones del modo float (fábrica); en modo int+SF cambian. Sin verificar con equipo real.",
+  "funciones": [
+   3
+  ],
+  "esperaMs": 10000
+ },
+ "identificacion": [
+  {
+   "funcion": 3,
+   "direccion": 40000,
+   "cantidad": 2,
+   "regla": "0x5375 0x6E53 ('SunS')"
+  },
+  {
+   "funcion": 3,
+   "direccion": 40004,
+   "cantidad": 16,
+   "regla": "ascii empieza por 'Fronius'"
+  },
+  {
+   "funcion": 3,
+   "direccion": 40020,
+   "cantidad": 16,
+   "regla": "ascii contiene 'Primo'"
+  },
+  {
+   "funcion": 3,
+   "direccion": 40069,
+   "cantidad": 1,
+   "regla": "111 = mapa float de este archivo; 101 = int+SF (no usar estas direcciones)"
+  }
+ ],
+ "registros": [
+  {
+   "clave": "identidad.fabricante",
+   "funcion": 3,
+   "direccion": 40004,
+   "palabras": 16,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "Fabricante (Common.Mn)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "identidad.modelo",
+   "funcion": 3,
+   "direccion": 40020,
+   "palabras": 16,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "Modelo (Common.Md)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "identidad.serie",
+   "funcion": 3,
+   "direccion": 40052,
+   "palabras": 16,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "Número de serie (no guardar en ejemplos ni repo)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "Puede ser el del controlador, no el de la placa."
+  },
+  {
+   "clave": "identidad.modeloSunspec",
+   "funcion": 3,
+   "direccion": 40069,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "ID del modelo de inversor",
+   "enums": {
+    "111": "Monofásico float",
+    "112": "Fase dividida float",
+    "113": "Trifásico float",
+    "101": "Monofásico int+SF",
+    "102": "Fase dividida int+SF",
+    "103": "Trifásico int+SF"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "identidad.potenciaNominal",
+   "funcion": 3,
+   "direccion": 40134,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "W",
+   "descripcion": "Potencia nominal (Nameplate.WRtg)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "escalaRegistro": {
+    "direccion": 40135,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   }
+  },
+  {
+   "clave": "crudo.inversor.corriente",
+   "funcion": 3,
+   "direccion": 40071,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Corriente CA total",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "float32 big-endian, palabra alta primero; NaN (0x7FC00000) = no disponible.",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "red.tension",
+   "funcion": 3,
+   "direccion": 40085,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "V",
+   "descripcion": "Tensión CA fase-neutro (medida por el inversor)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "inversor.potencia",
+   "funcion": 3,
+   "direccion": 40091,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia activa CA",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "red.frecuencia",
+   "funcion": 3,
+   "direccion": 40093,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "crudo.inversor.potenciaAparente",
+   "funcion": 3,
+   "direccion": 40095,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "VA",
+   "descripcion": "Potencia aparente",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "crudo.inversor.potenciaReactiva",
+   "funcion": 3,
+   "direccion": 40097,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "var",
+   "descripcion": "Potencia reactiva",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "crudo.energia.total.pv",
+   "funcion": 3,
+   "direccion": 40101,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Energía de vida (float)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "Fronius: «may be imprecise». Preferir energia.total.pv.",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "pv.potencia",
+   "funcion": 3,
+   "direccion": 40107,
+   "palabras": 2,
+   "tipo": "f32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia CC total",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    "NaN"
+   ]
+  },
+  {
+   "clave": "inversor.estado",
+   "funcion": 3,
+   "direccion": 40117,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Estado SunSpec (St)",
+   "enums": {
+    "1": "espera",
+    "2": "espera",
+    "3": "comprobando",
+    "4": "en_red",
+    "5": "en_red",
+    "6": "espera",
+    "7": "falla",
+    "8": "espera"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    65535
+   ],
+   "enumsOriginal": {
+    "1": "Apagado",
+    "2": "Dormido",
+    "3": "Arrancando",
+    "4": "Siguiendo el punto de potencia",
+    "5": "Potencia limitada",
+    "6": "Apagándose",
+    "7": "Falla",
+    "8": "En espera"
+   }
+  },
+  {
+   "clave": "crudo.inversor.estadoFronius",
+   "funcion": 3,
+   "direccion": 40118,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Estado del fabricante (StVnd)",
+   "enums": {
+    "1": "Apagado",
+    "2": "Dormido",
+    "3": "Arrancando",
+    "4": "Siguiendo el punto de potencia",
+    "5": "Potencia limitada",
+    "6": "Apagándose",
+    "7": "Falla",
+    "8": "En espera",
+    "9": "Sin comunicación Solar Net",
+    "10": "Sin comunicación con el inversor",
+    "11": "Sobrecorriente en Solar Net",
+    "12": "Actualizando",
+    "13": "Arco (AFCI)"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "varias",
+   "ausente": [
+    65535
+   ]
+  },
+  {
+   "clave": "alarma.sunspec",
+   "funcion": 3,
+   "direccion": 40119,
+   "palabras": 2,
+   "tipo": "bits",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "Eventos SunSpec (Evt1)",
+   "enums": {
+    "0": "Falla a tierra",
+    "1": "Sobretensión CC",
+    "2": "Seccionador CA abierto",
+    "3": "Seccionador CC abierto",
+    "4": "Desconexión de red",
+    "5": "Gabinete abierto",
+    "6": "Apagado manual",
+    "7": "Sobretemperatura",
+    "8": "Frecuencia alta",
+    "9": "Frecuencia baja",
+    "10": "Tensión CA alta",
+    "11": "Tensión CA baja",
+    "12": "Fusible de string fundido",
+    "13": "Temperatura baja",
+    "14": "Error de memoria o comunicación interna",
+    "15": "Falla de hardware"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "falla.fabricante.1",
+   "funcion": 3,
+   "direccion": 40123,
+   "palabras": 2,
+   "tipo": "bits",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "EvtVnd1",
+   "enums": {
+    "0": "Falla de aislamiento CC (códigos 447;459;474;475;502)",
+    "1": "Error de red (códigos 107;108)",
+    "2": "Sobrecorriente CA (códigos 301)",
+    "3": "Sobrecorriente CC (códigos 302)",
+    "4": "Sobretemperatura (códigos 303;304)",
+    "5": "Potencia baja (códigos 306)",
+    "6": "Tensión CC baja (códigos 307)",
+    "7": "Error del circuito intermedio (códigos 308;426)",
+    "8": "Frecuencia CA alta (códigos 105)",
+    "9": "Frecuencia CA baja (códigos 106)",
+    "10": "Tensión CA alta (códigos 102;112)",
+    "11": "Tensión CA baja (códigos 103)",
+    "12": "Inyección de CC (códigos 408)",
+    "13": "Problema de relé (códigos 457)",
+    "14": "Error interno de potencia (códigos 417;419;421;427;428;431;436;437;438;445;450;462;516)",
+    "15": "Problema de control",
+    "16": "Controlador de guarda: tensión CA (códigos 453)",
+    "17": "Controlador de guarda: frecuencia CA (códigos 454)",
+    "18": "No puede transferir energía (códigos 443)",
+    "19": "Fuente de referencia CA fuera de tolerancia",
+    "20": "Error en prueba anti-isla (códigos 456)",
+    "21": "Tensión fija menor que la MPP (códigos 412)",
+    "22": "Falla de memoria (códigos 451;721)",
+    "23": "Pantalla",
+    "24": "Error de comunicación interna (códigos 401;416;425;452)",
+    "25": "Sensores de temperatura (códigos 406;407)",
+    "26": "Falla de placa CC o CA (códigos 460;461)",
+    "27": "Error ENS (códigos 415)",
+    "28": "Ventilador",
+    "29": "Fusible defectuoso",
+    "30": "Choque de salida mal conectado",
+    "31": "Relé del convertidor no abre"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "falla.fabricante.2",
+   "funcion": 3,
+   "direccion": 40125,
+   "palabras": 2,
+   "tipo": "bits",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "EvtVnd2",
+   "enums": {
+    "0": "Sin comunicación Solar Net",
+    "1": "Dirección de inversor incorrecta",
+    "2": "24 h sin inyectar (códigos 509)",
+    "3": "Sin comunicación con el filtro (códigos 515)",
+    "4": "Asignación de fase incorrecta",
+    "5": "Conductor de red abierto o fase perdida",
+    "6": "Software incompatible o antiguo (códigos 558)",
+    "7": "Potencia reducida por temperatura (códigos 517)",
+    "8": "Puente mal puesto",
+    "9": "Función incompatible",
+    "10": "Rejillas obstruidas",
+    "11": "Potencia reducida por error (códigos 560)",
+    "12": "Arco eléctrico (códigos 240)",
+    "13": "Falló autoprueba AFCI (códigos 245)",
+    "14": "Sensor de corriente (códigos 247)",
+    "15": "Seccionador CC",
+    "16": "AFCI defectuoso (códigos 249)",
+    "17": "Prueba manual AFCI correcta",
+    "18": "Alimentación de la etapa de potencia (códigos 476)",
+    "19": "Sin comunicación AFCI",
+    "20": "Prueba manual AFCI fallida",
+    "21": "Polaridad CA invertida (códigos 463)",
+    "22": "Equipo CA defectuoso",
+    "23": "Falla de flash",
+    "24": "Error general",
+    "25": "Puesta a tierra",
+    "26": "Límite de potencia (códigos 766)",
+    "27": "Contacto abierto",
+    "28": "Protector de sobretensión",
+    "29": "Estado del programa",
+    "30": "Problema de Solar Net (códigos 705)",
+    "31": "Tensión de alimentación"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "falla.fabricante.3",
+   "funcion": 3,
+   "direccion": 40127,
+   "palabras": 2,
+   "tipo": "bits",
+   "byte": null,
+   "escala": null,
+   "unidad": null,
+   "descripcion": "EvtVnd3",
+   "enums": {
+    "0": "Reloj (códigos 751;752;757;758)",
+    "1": "Memoria USB (códigos 731;732;733;734;735;736;738;743;745)",
+    "2": "Tensión CC alta (códigos 309;313)",
+    "3": "Asistente de instalación interrumpido (códigos 482)"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "falla.codigo",
+   "funcion": 3,
+   "direccion": 213,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Código de estado activo (F_Active_State_Code, reg. 214)",
+   "enums": {
+    "102": "Tensión CA alta",
+    "103": "Tensión CA baja",
+    "105": "Frecuencia CA alta",
+    "106": "Frecuencia CA baja",
+    "107": "Sin red CA",
+    "108": "Isla detectada",
+    "112": "Corriente residual",
+    "240": "Arco detectado",
+    "245": "Falló autoprueba AFCI",
+    "247": "Sensor de corriente AFCI",
+    "249": "Medida AFCI no plausible",
+    "301": "Sobrecorriente CA",
+    "302": "Sobrecorriente CC",
+    "303": "Sobretemperatura canal 1",
+    "304": "Sobretemperatura canal 2",
+    "305": "Circuito intermedio bajo",
+    "306": "Potencia baja",
+    "307": "Tensión CC baja",
+    "308": "Circuito intermedio alto",
+    "309": "Sobretensión CC 1",
+    "313": "Sobretensión CC 2",
+    "401": "Comunicación con la etapa de potencia",
+    "406": "Sensor de temperatura CC",
+    "407": "Sensor de temperatura CA",
+    "408": "CC en la red",
+    "412": "Tensión fija CC fuera de rango",
+    "415": "Apagado por contacto cableado",
+    "416": "Comunicación con la etapa de potencia",
+    "417": "Choque de ID de hardware",
+    "419": "Choque de ID único",
+    "421": "Secuencia de ID de hardware",
+    "425": "Tiempo de intercambio de datos agotado",
+    "426": "Carga del circuito intermedio agotada",
+    "427": "Etapa de potencia no lista",
+    "428": "Posible falla de hardware",
+    "431": "Etapa de potencia en modo arranque",
+    "436": "Mapa de bits no válido",
+    "437": "Eventos de la etapa de potencia",
+    "438": "Incompatibilidad funcional",
+    "443": "Falla de transferencia CC/CC",
+    "445": "Parámetros no válidos",
+    "447": "Error de aislamiento",
+    "450": "Controlador de guarda: comunicación",
+    "451": "Error de memoria",
+    "452": "Comunicación etapa-filtro",
+    "453": "Guarda: tensión CA",
+    "454": "Guarda: frecuencia CA",
+    "456": "Guarda: autoprueba anti-isla",
+    "457": "Relé de red",
+    "459": "Guarda: autoprueba de aislamiento",
+    "460": "Tensión de referencia",
+    "461": "Error de RAM / falla colectiva",
+    "462": "Guarda: CC inyectada a la red",
+    "463": "Polos CA invertidos",
+    "474": "Sensor de corriente residual",
+    "475": "Aislamiento demasiado bajo",
+    "476": "Falta alimentación de la etapa",
+    "482": "Asistente de instalación interrumpido",
+    "502": "Aviso: aislamiento bajo",
+    "509": "24 h sin inyectar",
+    "515": "Sin comunicación con el filtro",
+    "516": "EEPROM de la etapa",
+    "517": "Potencia reducida por temperatura",
+    "558": "Software de etapa incompatible",
+    "560": "Potencia reducida por frecuencia alta",
+    "705": "Conflicto de nodos Solar Net",
+    "721": "EEPROM reiniciada",
+    "731": "USB: error al iniciar",
+    "732": "USB: sobrecorriente",
+    "733": "No hay memoria USB",
+    "734": "Sin actualización en USB",
+    "735": "Sin actualización compatible en USB",
+    "736": "USB: error de lectura/escritura",
+    "738": "No se puede crear el registro en USB",
+    "743": "Actualización fallida",
+    "745": "Suma de verificación errónea",
+    "751": "Reloj: hora perdida",
+    "752": "Reloj: falla de hardware",
+    "757": "Reloj: falla de hardware",
+    "758": "Reloj: modo de emergencia",
+    "766": "Límite de potencia no encontrado"
+   },
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una",
+   "notas": "0 = ninguno."
+  },
+  {
+   "clave": "energia.total.pv",
+   "funcion": 3,
+   "direccion": 40196,
+   "palabras": 4,
+   "tipo": "u64be",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Energía activa de vida (Model 122 ActWh, acc64 en Wh)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "0 = no disponible.",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "energia.hoy.pv",
+   "funcion": 3,
+   "direccion": 501,
+   "palabras": 4,
+   "tipo": "u64be",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Energía de hoy de todos los inversores de este Datamanager (F_Site_Energy_Day)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una",
+   "notas": "Es del sitio, no de un inversor. Con un solo inversor coincide.",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "crudo.energia.anio.pv",
+   "funcion": 3,
+   "direccion": 505,
+   "palabras": 4,
+   "tipo": "u64be",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Energía del año (sitio)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "crudo.energia.total.sitio",
+   "funcion": 3,
+   "direccion": 509,
+   "palabras": 4,
+   "tipo": "u64be",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Energía total (sitio)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "crudo.inversor.potenciaSitio",
+   "funcion": 3,
+   "direccion": 499,
+   "palabras": 2,
+   "tipo": "u32be",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia total del sitio (F_Site_Power)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "pv.1.corriente",
+   "funcion": 3,
+   "direccion": 40282,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "A",
+   "descripcion": "Corriente CC entrada 1 (Model 160)",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "valor × 10^factor; leer el registro de factor (s16) en la misma petición.",
+   "escalaRegistro": {
+    "direccion": 40265,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   },
+   "ausente": [
+    65535
+   ]
+  },
+  {
+   "clave": "pv.1.tension",
+   "funcion": 3,
+   "direccion": 40283,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "V",
+   "descripcion": "Tensión CC entrada 1",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "valor × 10^factor; leer el registro de factor (s16) en la misma petición.",
+   "escalaRegistro": {
+    "direccion": 40266,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   },
+   "ausente": [
+    65535
+   ]
+  },
+  {
+   "clave": "pv.1.potencia",
+   "funcion": 3,
+   "direccion": 40284,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "W",
+   "descripcion": "Potencia CC entrada 1",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "valor × 10^factor; leer el registro de factor (s16) en la misma petición.",
+   "escalaRegistro": {
+    "direccion": 40267,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   },
+   "ausente": [
+    65535
+   ]
+  },
+  {
+   "clave": "pv.2.corriente",
+   "funcion": 3,
+   "direccion": 40302,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "A",
+   "descripcion": "Corriente CC entrada 2",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "valor × 10^factor; leer el registro de factor (s16) en la misma petición.",
+   "escalaRegistro": {
+    "direccion": 40265,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   },
+   "ausente": [
+    65535
+   ]
+  },
+  {
+   "clave": "pv.2.tension",
+   "funcion": 3,
+   "direccion": 40303,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "V",
+   "descripcion": "Tensión CC entrada 2",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "valor × 10^factor; leer el registro de factor (s16) en la misma petición.",
+   "escalaRegistro": {
+    "direccion": 40266,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   },
+   "ausente": [
+    65535
+   ]
+  },
+  {
+   "clave": "pv.2.potencia",
+   "funcion": 3,
+   "direccion": 40304,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": null,
+   "unidad": "W",
+   "descripcion": "Potencia CC entrada 2",
+   "fuentes": [
+    "https://www.fronius.com/~/downloads/Solar%20Energy/Operating%20Instructions/42,0410,2049.pdf",
+    "http://www.fronius.com/QR-link/0006",
+    "https://github.com/sunspec/models"
+   ],
+   "confianza": "varias",
+   "notas": "valor × 10^factor; leer el registro de factor (s16) en la misma petición.",
+   "escalaRegistro": {
+    "direccion": 40267,
+    "tipo": "s16",
+    "formula": "valor * 10^sf"
+   },
+   "ausente": [
+    65535
+   ]
+  }
+ ],
+ "derivados": [],
+ "notas": [
+  "Solo lectura: función 03. 06 y 10 escriben y están prohibidas.",
+  "Nada verificado en equipo real por este proyecto.",
+  "Primo no da temperatura por Modbus (TmpCab no soportado) ni batería.",
+  "Red en la acometida: el medidor no se lee por RTU (usar Modbus TCP, ID 240, o Solar API)."
+ ]
+}

@@ -1,0 +1,1500 @@
+{
+ "familia": "WeCo XT 6-10K (hipótesis: Megarevo REVO R6-10KLNA)",
+ "modelos": [
+  "XT-6K",
+  "XT-8K",
+  "XT-10K"
+ ],
+ "comunicacion": {
+  "baudios": [
+   9600,
+   19200
+  ],
+  "paridad": "N",
+  "bitsParada": 1,
+  "id": 1,
+  "idRango": [
+   1,
+   99
+  ],
+  "funcionTelemetria": 3,
+  "funciones": [
+   3
+  ],
+  "maxRegistros": 40,
+  "pausaMs": 300,
+  "esperaMs": 2000,
+  "trama": "Modbus RTU estándar."
+ },
+ "identificacion": [
+  {
+   "funcion": 3,
+   "direccion": 12606,
+   "cantidad": 1,
+   "regla": "Responde; 400-600 (40-60 V según BMS; 0 sin comunicación de batería)."
+  },
+  {
+   "funcion": 3,
+   "direccion": 12613,
+   "cantidad": 1,
+   "regla": "0-1000 (SOC en décimas)."
+  },
+  {
+   "funcion": 3,
+   "direccion": 12569,
+   "cantidad": 1,
+   "regla": "5900-6100 o 4900-5100 (frecuencia de red en centésimas)."
+  },
+  {
+   "funcion": 3,
+   "direccion": 4636,
+   "cantidad": 10,
+   "regla": "Texto ASCII del modelo, si el firmware lo implementa."
+  },
+  {
+   "funcion": 3,
+   "direccion": 4660,
+   "cantidad": 6,
+   "regla": "Número de serie ASCII. No guardar en el repo."
+  }
+ ],
+ "bloques": [
+  {
+   "funcion": 3,
+   "direccion": 12544,
+   "cantidad": 13
+  },
+  {
+   "funcion": 3,
+   "direccion": 12560,
+   "cantidad": 12
+  },
+  {
+   "funcion": 3,
+   "direccion": 12576,
+   "cantidad": 8
+  },
+  {
+   "funcion": 3,
+   "direccion": 12589,
+   "cantidad": 1
+  },
+  {
+   "funcion": 3,
+   "direccion": 12592,
+   "cantidad": 12
+  },
+  {
+   "funcion": 3,
+   "direccion": 12606,
+   "cantidad": 17
+  },
+  {
+   "funcion": 3,
+   "direccion": 12624,
+   "cantidad": 3
+  },
+  {
+   "funcion": 3,
+   "direccion": 12627,
+   "cantidad": 6
+  },
+  {
+   "funcion": 3,
+   "direccion": 12645,
+   "cantidad": 12
+  },
+  {
+   "funcion": 3,
+   "direccion": 12669,
+   "cantidad": 6
+  }
+ ],
+ "registros": [
+  {
+   "clave": "inversor.estado",
+   "funcion": 3,
+   "direccion": 12548,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Estado del sistema (bits 0-4)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "comprobando",
+    "1": "espera",
+    "2": "en_red",
+    "3": "descargando",
+    "4": "autoconsumo",
+    "5": "cargando",
+    "6": "cargando",
+    "7": "en_red",
+    "8": "falla",
+    "9": "comprobando",
+    "10": "actualizando",
+    "11": "actualizando",
+    "12": "espera",
+    "13": "espera",
+    "14": "espera",
+    "15": "espera",
+    "16": "espera"
+   },
+   "mascara": 31,
+   "enumsOriginal": {
+    "0": "Inicio",
+    "1": "Standby",
+    "2": "FV a red",
+    "3": "Batería a red",
+    "4": "Mixto",
+    "5": "Carga desde red",
+    "6": "Carga FV",
+    "7": "Bypass",
+    "8": "Falla",
+    "9": "Autocomprobación",
+    "10": "Actualizando DSP",
+    "11": "Actualizando ARM",
+    "12": "Servicio"
+   },
+   "notas": "Aplicar máscara 0x1F. Bits 5-7: inversor (0 standby, 1 aislado, 2 en red); bits 8-10: DC/DC (1 carga, 2 descarga)."
+  },
+  {
+   "clave": "pv.1.tension",
+   "funcion": 3,
+   "direccion": 12592,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.corriente",
+   "funcion": 3,
+   "direccion": 12593,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.1.potencia",
+   "funcion": 3,
+   "direccion": 12594,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.tension",
+   "funcion": 3,
+   "direccion": 12595,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.corriente",
+   "funcion": 3,
+   "direccion": 12596,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.2.potencia",
+   "funcion": 3,
+   "direccion": 12597,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.3.tension",
+   "funcion": 3,
+   "direccion": 12598,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 3",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.3.corriente",
+   "funcion": 3,
+   "direccion": 12599,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 3",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.3.potencia",
+   "funcion": 3,
+   "direccion": 12600,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 3",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.4.tension",
+   "funcion": 3,
+   "direccion": 12601,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión FV 4",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.4.corriente",
+   "funcion": 3,
+   "direccion": 12602,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "A",
+   "descripcion": "Corriente FV 4",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "pv.4.potencia",
+   "funcion": 3,
+   "direccion": 12603,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia FV 4",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.tension",
+   "funcion": 3,
+   "direccion": 12608,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de batería medida por el inversor",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.corriente",
+   "funcion": 3,
+   "direccion": 12609,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": -0.1,
+   "unidad": "A",
+   "descripcion": "Corriente de batería (crudo positivo al cargar)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias",
+   "notas": "Escala negativa para cumplir «positivo al descargar». En modelos 7,6-11,4 kW hay además corrientes parciales en 12610-12612."
+  },
+  {
+   "clave": "bateria.potencia",
+   "funcion": 3,
+   "direccion": 12618,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": -1,
+   "unidad": "W",
+   "descripcion": "Potencia de batería (crudo negativo al descargar)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/mjolnirgs/megarevo-monitor/blob/main/etc/config.example.yaml"
+   ],
+   "confianza": "varias",
+   "notas": "Dirección confirmada en R8KLNA real; el signo solo se observó descargando. Comprobar cargando."
+  },
+  {
+   "clave": "bateria.soc",
+   "funcion": 3,
+   "direccion": 12613,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "%",
+   "descripcion": "Estado de carga",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/mjolnirgs/megarevo-monitor/blob/main/etc/config.example.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.temperatura",
+   "funcion": 3,
+   "direccion": 12614,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "°C",
+   "descripcion": "Temperatura que informa el BMS",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "bateria.celda.max",
+   "funcion": 3,
+   "direccion": 12619,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "V",
+   "descripcion": "Celda más alta",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "dudosa",
+   "ausente": [
+    0
+   ],
+   "notas": "MegarevoSolarman usa 0,1: comprobar."
+  },
+  {
+   "clave": "bateria.celda.min",
+   "funcion": 3,
+   "direccion": 12620,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "V",
+   "descripcion": "Celda más baja",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "dudosa",
+   "ausente": [
+    0
+   ]
+  },
+  {
+   "clave": "crudo.bateria.bms.tension",
+   "funcion": 3,
+   "direccion": 12606,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión según el BMS",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/mjolnirgs/megarevo-monitor/blob/main/etc/config.example.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.bateria.bms.corriente",
+   "funcion": 3,
+   "direccion": 12607,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": -0.1,
+   "unidad": "A",
+   "descripcion": "Corriente según el BMS (crudo positivo al cargar)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/mjolnirgs/megarevo-monitor/blob/main/etc/config.example.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.bateria.celda.temperaturaMax",
+   "funcion": 3,
+   "direccion": 12621,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura máxima de celda",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "dudosa"
+  },
+  {
+   "clave": "crudo.bateria.celda.temperaturaMin",
+   "funcion": 3,
+   "direccion": 12622,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura mínima de celda",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "dudosa"
+  },
+  {
+   "clave": "red.tension",
+   "funcion": 3,
+   "direccion": 12560,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.1.tension",
+   "funcion": 3,
+   "direccion": 12560,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L1 (fase A)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.2.tension",
+   "funcion": 3,
+   "direccion": 12563,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión de red L2 (fase B)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "red.frecuencia",
+   "funcion": 3,
+   "direccion": 12569,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.01,
+   "unidad": "Hz",
+   "descripcion": "Frecuencia de red",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.red.1.potencia",
+   "funcion": 3,
+   "direccion": 12562,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia de red L1 (crudo)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección confirmada; signo sin comprobar (el documento dice que en corriente lo positivo es vertido)."
+  },
+  {
+   "clave": "crudo.red.2.potencia",
+   "funcion": 3,
+   "direccion": 12565,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Potencia de red L2 (crudo)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa"
+  },
+  {
+   "clave": "crudo.carga.1.potencia",
+   "funcion": 3,
+   "direccion": 12578,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Consumo L1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "crudo.carga.2.potencia",
+   "funcion": 3,
+   "direccion": 12582,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "W",
+   "descripcion": "Consumo L2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "respaldo.tension",
+   "funcion": 3,
+   "direccion": 12576,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión del lado carga L1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "generador.tension",
+   "funcion": 3,
+   "direccion": 12589,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión en el puerto de generador A",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "inversor.temperatura",
+   "funcion": 3,
+   "direccion": 12570,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura del inversor",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.disipador.temperatura",
+   "funcion": 3,
+   "direccion": 12626,
+   "palabras": 1,
+   "tipo": "s16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "°C",
+   "descripcion": "Temperatura DC/DC",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias"
+  },
+  {
+   "clave": "inversor.bus.tension",
+   "funcion": 3,
+   "direccion": 12624,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 0.1,
+   "unidad": "V",
+   "descripcion": "Tensión del bus positivo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "energia.hoy.pv",
+   "funcion": 3,
+   "direccion": 12627,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "FV hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.hoy.exportada",
+   "funcion": 3,
+   "direccion": 12629,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Vertido hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.hoy.carga",
+   "funcion": 3,
+   "direccion": 12631,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Consumo hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.hoy.importada",
+   "funcion": 3,
+   "direccion": 12651,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Comprado hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.hoy.cargaBateria",
+   "funcion": 3,
+   "direccion": 12653,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Cargado hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.hoy.descargaBateria",
+   "funcion": 3,
+   "direccion": 12655,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Descargado hoy",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.total.pv",
+   "funcion": 3,
+   "direccion": 12645,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "FV total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.total.exportada",
+   "funcion": 3,
+   "direccion": 12647,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Vertido total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.total.carga",
+   "funcion": 3,
+   "direccion": 12649,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Consumo total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.total.importada",
+   "funcion": 3,
+   "direccion": 12669,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Comprado total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.total.cargaBateria",
+   "funcion": 3,
+   "direccion": 12671,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Cargado total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "energia.total.descargaBateria",
+   "funcion": 3,
+   "direccion": 12673,
+   "palabras": 2,
+   "tipo": "u32le",
+   "byte": null,
+   "escala": 0.001,
+   "unidad": "kWh",
+   "descripcion": "Descargado total",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml",
+    "https://github.com/roshajudia/MegarevoSolarman"
+   ],
+   "confianza": "dudosa",
+   "notas": "Dirección y orden de palabras confirmados; la escala (crudo en Wh) no está en el documento: comparar con la pantalla."
+  },
+  {
+   "clave": "alarma.1",
+   "funcion": 3,
+   "direccion": 12544,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos DSP 1 (códigos 0-15)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "Sobrecorriente de descarga",
+    "1": "Sobrecarga",
+    "2": "Batería no conectada",
+    "3": "Batería con baja tensión",
+    "4": "Capacidad de batería baja",
+    "5": "Sobretensión de batería",
+    "6": "Tensión de red baja",
+    "7": "Tensión de red alta",
+    "8": "Frecuencia de red baja",
+    "9": "Frecuencia de red alta",
+    "10": "Corriente de fuga (GFCI)",
+    "11": "Sin comunicación CAN en paralelo",
+    "12": "CT de red invertido",
+    "13": "Bus DC bajo",
+    "14": "Bus DC alto",
+    "15": "Sobrecorriente del inversor"
+   }
+  },
+  {
+   "clave": "alarma.2",
+   "funcion": 3,
+   "direccion": 12545,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos DSP 2 (códigos 16-31)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "Sobrecorriente de carga",
+    "1": "Oscilación del bus",
+    "2": "Inversor con baja tensión",
+    "3": "Inversor con sobretensión",
+    "4": "Frecuencia del inversor anómala",
+    "5": "IGBT demasiado caliente",
+    "6": "Error del sistema BMS",
+    "7": "Batería caliente",
+    "8": "Batería fría",
+    "9": "Celdas desbalanceadas",
+    "10": "Batería invertida",
+    "11": "Sin comunicación con el BMS",
+    "12": "Fallo de ventilador",
+    "13": "Sobrecarga de red",
+    "14": "Secuencia de fases de red incorrecta",
+    "15": "Arco eléctrico (ARC)"
+   }
+  },
+  {
+   "clave": "falla.1",
+   "funcion": 3,
+   "direccion": 12546,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas DSP 1 (códigos 32-47)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "Arranque suave del bus",
+    "1": "Arranque suave del inversor",
+    "2": "Cortocircuito del bus",
+    "3": "Cortocircuito de salida",
+    "4": "Ventilador bloqueado",
+    "5": "Aislamiento FV bajo",
+    "6": "Relé del bus",
+    "7": "Relé de red",
+    "8": "Relé de respaldo",
+    "9": "Sensor GFCI",
+    "10": "Sensor de corriente",
+    "11": "Cortocircuito FV",
+    "12": "Relé de bypass",
+    "13": "Fallo permanente del sistema",
+    "14": "Componente DC en corriente",
+    "15": "Componente DC en tensión"
+   },
+   "notas": "El manual XT de WeCo numera estos códigos desplazados en uno."
+  },
+  {
+   "clave": "falla.2",
+   "funcion": 3,
+   "direccion": 12547,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas DSP 2 (reservado)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "alarma.arm.1",
+   "funcion": 3,
+   "direccion": 12549,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos ARM 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "alarma.arm.2",
+   "funcion": 3,
+   "direccion": 12550,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos ARM 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "falla.arm.1",
+   "funcion": 3,
+   "direccion": 12551,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas ARM 1",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "falla.arm.2",
+   "funcion": 3,
+   "direccion": 12552,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Fallas ARM 2",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "alarma.bms.proteccion",
+   "funcion": 3,
+   "direccion": 12554,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Protecciones del BMS",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "alarma.bms.aviso",
+   "funcion": 3,
+   "direccion": 12555,
+   "palabras": 1,
+   "tipo": "bits",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Avisos del BMS",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.modelo",
+   "funcion": 3,
+   "direccion": 12288,
+   "palabras": 4,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Nombre del convertidor («RxxKxL1»)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "dudosa",
+   "notas": "El propio documento lo marca como «sin usar»."
+  },
+  {
+   "clave": "identidad.descripcion",
+   "funcion": 3,
+   "direccion": 4636,
+   "palabras": 10,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Descripción del equipo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.serie",
+   "funcion": 3,
+   "direccion": 4660,
+   "palabras": 6,
+   "tipo": "ascii",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Número de serie",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.firmware.lcd",
+   "funcion": 3,
+   "direccion": 4629,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión LCD (10001 = V1.00.01)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.firmware.dsp",
+   "funcion": 3,
+   "direccion": 4630,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión DSP",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "identidad.versionProtocolo",
+   "funcion": 3,
+   "direccion": 4633,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Versión de protocolo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.modoTrabajo",
+   "funcion": 3,
+   "direccion": 13312,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Modo de trabajo",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Autoconsumo",
+    "1": "Recorte de picos",
+    "2": "Prioridad batería"
+   }
+  },
+  {
+   "clave": "config.bateria.profundidadDescargaRed",
+   "funcion": 3,
+   "direccion": 13313,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "%",
+   "descripcion": "DOD con red",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.bateria.corrienteCarga",
+   "funcion": 3,
+   "direccion": 13314,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": "A",
+   "descripcion": "Corriente de carga",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.bateria.tipo",
+   "funcion": 3,
+   "direccion": 13327,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Tipo de batería",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx",
+    "https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml"
+   ],
+   "confianza": "varias",
+   "enums": {
+    "0": "Fuente DC",
+    "1": "Plomo",
+    "2": "Litio"
+   }
+  },
+  {
+   "clave": "config.bateria.comunicacion",
+   "funcion": 3,
+   "direccion": 13323,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Comunicación con la batería",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "1": "CAN",
+    "2": "RS485"
+   }
+  },
+  {
+   "clave": "config.respaldo.activo",
+   "funcion": 3,
+   "direccion": 13333,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Salida de respaldo habilitada",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.red.tipo",
+   "funcion": 3,
+   "direccion": 13349,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Tipo de red",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "220 V monofásica",
+    "1": "120/240 V",
+    "2": "120/208 V",
+    "3": "120 V monofásica"
+   }
+  },
+  {
+   "clave": "config.direccionModbus",
+   "funcion": 3,
+   "direccion": 13369,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Dirección Modbus (1-99)",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una"
+  },
+  {
+   "clave": "config.velocidadModbus",
+   "funcion": 3,
+   "direccion": 13416,
+   "palabras": 1,
+   "tipo": "u16",
+   "byte": null,
+   "escala": 1,
+   "unidad": null,
+   "descripcion": "Velocidad Modbus",
+   "fuentes": [
+    "https://github.com/user-attachments/files/20112528/Hybrid.Inverter_Modbus.Protocol.xlsx"
+   ],
+   "confianza": "una",
+   "enums": {
+    "0": "9600",
+    "1": "19200"
+   }
+  }
+ ],
+ "derivados": [
+  {
+   "clave": "pv.potencia",
+   "terminos": [
+    {
+     "clave": "pv.1.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "pv.2.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "pv.3.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "pv.4.potencia",
+     "factor": 1
+    }
+   ],
+   "descripcion": "Suma de strings"
+  },
+  {
+   "clave": "carga.potencia",
+   "terminos": [
+    {
+     "clave": "crudo.carga.1.potencia",
+     "factor": 1
+    },
+    {
+     "clave": "crudo.carga.2.potencia",
+     "factor": 1
+    }
+   ],
+   "descripcion": "L1 + L2"
+  },
+  {
+   "clave": "red.potencia",
+   "terminos": [
+    {
+     "clave": "crudo.red.1.potencia",
+     "factor": -1
+    },
+    {
+     "clave": "crudo.red.2.potencia",
+     "factor": -1
+    }
+   ],
+   "descripcion": "L1 + L2 cambiando el signo (supuesto: crudo positivo al verter). COMPROBAR con la pantalla."
+  }
+ ],
+ "notas": [
+  "NINGÚN registro está verificado en un WeCo. El mapa es el de Megarevo; que WeCo XT sea un Megarevo se deduce de fichas y manuales.",
+  "Solo lectura: función 03. No usar 06 ni 10 (0x1400 apaga el equipo; 0x3600 es ajuste interno de fábrica).",
+  "No cubre XT 12-16K, XTS ni XTE.",
+  "Si un bloque da excepción, partirlo: en algún equipo falla todo el bloque si incluye un registro no implementado."
+ ]
+}

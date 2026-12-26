@@ -53,7 +53,7 @@ Razones:
 2. **Laboratorio, Link y emulador comparten el paquete `modbus`.** Lo que lea bien mañana el laboratorio lo leerá igual el Link. El firmware del ESP32 vendrá después y se comprobará con las mismas capturas grabadas y los mismos perfiles.
 3. **Contrato OpenAPI y tokens en JSON** para que el paso a nativo reutilice API, modelo de datos y diseño.
 4. **MQTT** porque aguanta cortes y LTE.
-5. La Legion no tiene Docker. PGlite (PostgreSQL dentro del proceso, mismo SQL) y un broker MQTT dentro de la API para la demo; `compose.yaml` con PostgreSQL para pve01.
+5. PostgreSQL 18 en Docker, el mismo en la Legion y en pve01 (`compose.yaml`). PGlite solo para pruebas rápidas. El broker MQTT va dentro de la API.
 
 ## 4. Emulador de planta
 
@@ -118,6 +118,7 @@ El cliente ve salud, último reporte, historial, alertas, cotización de reparac
 ## 9. Reglas del equipo Legion Go
 
 - 16 GB de RAM compartidos con la GPU, el navegador del dueño y otros hilos. Linux reparte la memoria entre CPU y GPU según haga falta, así que cuenta la columna «disponible» de `free -h`, no la «libre». Un solo render de Blender o emulador de Android a la vez; de 4 a 6 agentes simultáneos.
+- **Herramientas (decidido por el dueño):** se instala lo que haga falta, sin limitarse. Ya hay Docker con Compose, ImageMagick, CMake y Ninja. Docker arranca solo al usarlo; hasta reiniciar la sesión, sus órdenes van con `newgrp docker`. Los contenedores publican puertos solo en 127.0.0.1. Para instalar con pacman, pedir la clave con la tarjeta y juntar todo en una sola vez.
 - No matar procesos ajenos. Hay otro hilo que a veces usa la máquina (proyecto Cuadra).
 - Blender: `~/render/opt/blender/blender`. Modelos de la casa: `~/render/teaser/escenas/casa*.py` y `~/Proyectos/electsun-home-material/3d/casa.blend`. No borrar los originales.
 - Los servicios escuchan solo en local y Tailscale, nunca abiertos a internet.
