@@ -51,6 +51,10 @@ Lo siguiente, por orden:
 2. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
 3. Lo esperado usa la irradiancia de Santo Domingo en todo el país: falta la de cada provincia. PVGIS estaba fuera de servicio el 26-dic (anunciaban hasta el 4 de enero); volver a probarlo entonces y comparar con PVWatts y NASA POWER, siempre con un punto genérico.
 
+Mejora para más adelante:
+
+- **La cola del Link al volver de un corte.** Cada lectura guardada cuesta 9 consultas, unos 4 ms, y se confirma una a una. Tres días de corte a una lectura cada 5 s son unas 52.000: entre tres y cuatro minutos, calculado, no visto. Con un solo sistema vale. Contaría tras un apagón general, con muchos volviendo a la vez: entonces, que el Link mande varias lecturas por mensaje (cambia el protocolo). Números en `docs/api-cambios-11c.md`.
+
 ## Visto en la demo, para la segunda auditoría
 
 - Lista de sistemas: el inversor de inyección dormido sale como «Sin datos» en ámbar; de noche eso es normal.

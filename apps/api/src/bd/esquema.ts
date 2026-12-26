@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Hecho, Semana } from '@electsun/agenda'
 import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
 
@@ -7,12 +7,30 @@ const id = () => uuid().primaryKey().defaultRandom()
 const ts = () => timestamp({ withTimezone: true, mode: 'date' })
 const sistemaRef = () => uuid().notNull().references(() => sistemas.id, { onDelete: 'cascade' })
 
+/** El cliente es también su contacto principal: su teléfono y su correo son los de esta fila. */
 export const clientes = pgTable('clientes', {
   id: id(),
   nombre: text().notNull(),
   correo: text(),
   telefono: text(),
+  /** Quién contesta, si no es el propio cliente: la persona de una empresa. */
+  contacto: text(),
+  contactoQue: text(),
+  /** Desde cuándo es cliente. Nulo: no se anotó. */
+  desde: date(),
 })
+
+/** A quién más se llama. El principal no está aquí. */
+export const contactos = pgTable('contactos', {
+  id: id(),
+  clienteId: uuid().notNull().references(() => clientes.id, { onDelete: 'cascade' }),
+  nombre: text().notNull(),
+  que: text(),
+  telefono: text(),
+  correo: text(),
+  sistemaId: uuid().references((): AnyPgColumn => sistemas.id, { onDelete: 'set null' }),
+  orden: integer().notNull(),
+}, (t) => [index().on(t.clienteId)])
 
 export const usuarios = pgTable('usuarios', {
   id: id(),
@@ -23,6 +41,8 @@ export const usuarios = pgTable('usuarios', {
   clienteId: uuid().references(() => clientes.id),
   /** Cuándo puso su clave. Nulo: la cuenta nació con una al azar y nadie la sabe. */
   clavePuesta: ts(),
+  /** La última vez que usó la app, con una hora de margen. */
+  ultimaEntrada: ts(),
   /** De un técnico: de dónde sale y qué horas trabaja. Nulos mientras no se diga. */
   baseLatitud: doublePrecision(),
   baseLongitud: doublePrecision(),
@@ -426,6 +446,9 @@ const importes = () => ({
 export const cotizaciones = pgTable('cotizaciones', {
   id: id(),
   ...importes(),
+  /** O es de un sistema, o de un cliente que aún no lo tiene: nunca de los dos. */
+  sistemaId: uuid().references(() => sistemas.id, { onDelete: 'cascade' }),
+  clienteId: uuid().references(() => clientes.id, { onDelete: 'cascade' }),
   motivo: text().notNull(),
   estado: text().$type<Api.Cotizacion['estado']>().notNull(),
   vence: date().notNull(),
@@ -436,7 +459,7 @@ export const cotizaciones = pgTable('cotizaciones', {
   enviada: ts(),
   /** Lo que ocupa el trabajo, para agendarlo. */
   duracionMin: integer(),
-}, (t) => [index().on(t.sistemaId)])
+}, (t) => [index().on(t.sistemaId), index().on(t.clienteId), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
 
 export const facturas = pgTable('facturas', {
   id: id(),

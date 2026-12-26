@@ -34,7 +34,11 @@ describe('la demostración', () => {
     const emuladas = readFileSync(new URL('../../emulador/plantas.json', import.meta.url), 'utf8')
     expect(series.filter((s) => !s.startsWith('DEMO') && !emuladas.includes(`"${s}"`))).toEqual([])
     const clientes = await e.ctx.bd.select().from(t.clientes)
-    expect(clientes.every((c) => c.telefono!.includes('-555-') && c.correo!.endsWith('@demo.electsun.test'))).toBe(true)
+    // Quien aún no tiene sistema no ha dado su correo.
+    for (const c of [...clientes, ...(await e.ctx.bd.select().from(t.contactos))]) {
+      expect(c.telefono, c.nombre).toContain('-555-')
+      if (c.correo !== null) expect(c.correo).toMatch(/@demo\.electsun\.test$/)
+    }
   })
 
   it('trae historia de sobra, cortes, agenda, cotizaciones y contratos', async () => {

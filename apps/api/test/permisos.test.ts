@@ -12,7 +12,7 @@ const tokens: Record<string, string> = {}
 /** El `:id` de cada ruta, según su primer tramo. */
 const TRAMOS = {
   sistemas: 'sistema', visitas: 'visita', hallazgos: 'hallazgo', cotizaciones: 'cotizacion', escaneos: 'escaneo', fotos: 'foto',
-  equipos: 'equipo', facturas: 'factura', solicitudes: 'solicitud', cambios: 'cambio',
+  equipos: 'equipo', facturas: 'factura', solicitudes: 'solicitud', cambios: 'cambio', clientes: 'cliente',
 } as const
 type Cosa = (typeof TRAMOS)[keyof typeof TRAMOS]
 const ids = { propio: {} as Record<Cosa, string>, ajeno: {} as Record<Cosa, string> }
@@ -38,7 +38,8 @@ beforeAll(async () => {
       cambio, solicitud,
       equipo: (await e.ctx.bd.select({ id: t.equipos.id }).from(t.equipos).where(eq(t.equipos.sistemaId, sistema)))[0]!.id,
       factura: (await e.ctx.bd.select({ id: t.facturas.id }).from(t.facturas).where(eq(t.facturas.sistemaId, sistema)))[0]!.id,
-      sistema, visita: idDemo(`${letra}:preventiva`), hallazgo: idDemo(letra === 'a' ? 'a:mejora' : 'c:aves'),
+      sistema, cliente: (await e.ctx.bd.select({ id: t.sistemas.clienteId }).from(t.sistemas).where(eq(t.sistemas.id, sistema)))[0]!.id,
+      visita: idDemo(`${letra}:preventiva`), hallazgo: idDemo(letra === 'a' ? 'a:mejora' : 'c:aves'),
       cotizacion: idDemo(`cot:${letra}`), escaneo,
       foto: (await e.ctx.bd.select({ id: t.fotos.id }).from(t.fotos).where(eq(t.fotos.visitaId, idDemo(`${letra}:preventiva`))))[0]!.id,
     }

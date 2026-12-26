@@ -336,3 +336,28 @@ describe('migración 0013', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0014', () => {
+  it('el contacto que había queda de principal y las cotizaciones siguen en su sistema', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(13))
+    const cliente = id(1), casa = id(2), cot = id(3)
+    const hacer = (q: string) => x.bd.execute(sql.raw(q))
+    await hacer(`insert into clientes (id, nombre, correo, telefono) values ('${cliente}', 'Cliente Ficticio', 'ficticio@ejemplo.test', '809-555-0100')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud, instalado) values ('${casa}', '${cliente}', 'Casa', 'hibrido', 'Naco', 18.47, -69.93, '2025-03-01')`)
+    await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash, cliente_id) values ('${id(4)}', 'Cliente Ficticio', 'ficticio@ejemplo.test', 'cliente', 'x', '${cliente}')`)
+    await hacer(`insert into cotizaciones (id, numero, sistema_id, moneda, lineas, subtotal, impuesto, total, motivo, estado, vence) values ('${cot}', 'COT-0001', '${casa}', 'DOP', '[]', 0, 0, 0, 'Prueba', 'enviada', '2026-12-31')`)
+    await x.migrar(todas)
+    const filas = async (q: string) => (await hacer(q)).rows as Record<string, unknown>[]
+    expect(await filas('select nombre, correo, telefono, contacto, contacto_que, desde from clientes')).toEqual([
+      { nombre: 'Cliente Ficticio', correo: 'ficticio@ejemplo.test', telefono: '809-555-0100', contacto: null, contacto_que: null, desde: null },
+    ])
+    expect(await filas('select sistema_id, cliente_id, estado from cotizaciones')).toEqual([{ sistema_id: casa, cliente_id: null, estado: 'enviada' }])
+    // Cuándo entró antes de esto no se sabe: no se inventa.
+    expect(await filas('select ultima_entrada from usuarios')).toEqual([{ ultima_entrada: null }])
+    // Una cotización es de un sistema o de un cliente: ni de los dos ni de nadie.
+    for (const [s, c] of [['null', 'null'], [`'${casa}'`, `'${cliente}'`]]) await expect(hacer(`update cotizaciones set sistema_id = ${s}, cliente_id = ${c}`)).rejects.toThrow()
+    await hacer(`update cotizaciones set sistema_id = null, cliente_id = '${cliente}'`)
+    await x.cerrar()
+  })
+})

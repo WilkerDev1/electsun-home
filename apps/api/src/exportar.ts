@@ -144,6 +144,13 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
       ['Alertas', (f) => f.alertas],
       ['Próxima visita', (f) => t(f.proximaVisita)],
       ['Con cuenta', (f) => f.cuenta],
+      ['Contacto', (f) => f.contacto?.nombre],
+      ['Última visita', (f) => t(f.ultimaVisita ?? null)],
+      ['Planes vigentes', (f) => f.planes && `${f.planes.vigentes} de ${f.planes.de}`],
+      ...(s.filas.some((f) => f.debe) ? (['DOP', 'USD'] as const).flatMap((m): Columna<Api.FilaCliente>[] => [
+        [`Debe (${m})`, (f) => f.debe?.find((d) => d.moneda === m)?.total], [`Debe desde (${m})`, (f) => f.debe?.find((d) => d.moneda === m)?.desde],
+      ]) : []),
+      ['Cliente desde', (f) => f.desde],
     ], s.filas)
   },
   listaVisitas: (s, l) => {
@@ -191,6 +198,16 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
   listaCotizaciones: (s, l) => archivo(`cotizaciones-${l.hoy}`, [
     ['Número', (f) => f.numero],
     ['Sistema', (f) => f.sistema],
+    s.filas.some((f) => f.cliente !== null) && ['Cliente', (f) => f.cliente],
+    ['Motivo', (f) => f.motivo],
+    ['Estado', (f) => etiqueta(f.estado)],
+    ['Vence', (f) => f.vence],
+    ['Moneda', (f) => f.moneda],
+    ['Total', (f) => f.total],
+  ], s.filas),
+  listaCotizacionesTodas: (s, l) => archivo(`cotizaciones-${l.hoy}`, [
+    ['Número', (f) => f.numero],
+    ['Sistema', (f) => f.sistema ?? 'Sin sistema'],
     s.filas.some((f) => f.cliente !== null) && ['Cliente', (f) => f.cliente],
     ['Motivo', (f) => f.motivo],
     ['Estado', (f) => etiqueta(f.estado)],

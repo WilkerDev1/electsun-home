@@ -604,6 +604,8 @@ export const EntradaString = z.strictObject({
 })
 export const EntradaSistema = z.strictObject({
   cliente: z.strictObject({ nombre: z.string().min(2), correo: z.email().nullable(), telefono: z.string().nullable() }),
+  /** El sistema es de este cliente, que ya existe: entonces de `cliente` no se usa nada. Solo el administrador. */
+  clienteId: id.optional(),
   nombre: z.string().min(2),
   tipo: TipoSistema,
   escena: Escena.default('casa'),

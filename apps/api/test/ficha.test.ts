@@ -344,3 +344,40 @@ describe('lecturas que llegan', () => {
     await link.cerrar()
   })
 })
+
+describe('lo que lee un inversor de verdad', () => {
+  /** Tres horas de un día nuevo, cada cinco minutos, con contadores que suben. */
+  const madrugada = async (dia: string, tambien: (h: number) => Record<string, number>) => {
+    const cero = Date.parse(`${dia}T04:00:00Z`)
+    for (let t = cero; t <= cero + 180 * MINUTO; t += 5 * MINUTO) {
+      const h = (t - cero) / (60 * MINUTO)
+      e.reloj.t = t
+      await guardarLectura(e.ctx, casa, new Date(t), 'real', {
+        'bateria.soc': 60, 'bateria.celda.max': 3.342, 'bateria.celda.min': 3.311, 'bateria.temperatura': 27,
+        'energia.hoy.pv': 0, 'energia.hoy.importada': h, 'energia.hoy.exportada': 0, 'energia.hoy.cargaBateria': 0, 'energia.hoy.descargaBateria': h, ...tambien(h),
+      }, [])
+    }
+    const x = await ficha(tecnico), historia = await e.ok<Api.Historia>('GET', `/sistemas/${casa}/historia?periodo=dia&fecha=${dia}`, { token: tecnico })
+    return { x, totales: historia.totales }
+  }
+
+  it('las celdas y la temperatura de la batería van como medidas; el consumo sale de la cuenta mientras el equipo no lo cuente', async () => {
+    const { x, totales } = await madrugada('2027-01-05', () => ({}))
+    const lecturas = x.equipos[x.sistema.equipos.findIndex((q) => q.tipo === 'bateria')]!.lecturas
+    for (const [clave, valor] of [['bateria.celda.max', 3.342], ['bateria.celda.min', 3.311], ['bateria.temperatura', 27]] as const) {
+      expect(lecturas.find((l) => l.clave === clave)!.valor, clave).toEqual({ valor, tipo: 'medido' })
+    }
+    const { ahora } = await e.ok<Api.Bateria>('GET', `/sistemas/${casa}/bateria`, { token: tecnico })
+    expect([ahora.celdaMaxV, ahora.celdaMinV, ahora.temperaturaC, ahora.diferenciaCeldasMv]).toEqual([
+      { valor: 3.342, tipo: 'medido' }, { valor: 3.311, tipo: 'medido' }, { valor: 27, tipo: 'medido' }, { valor: 31, tipo: 'calculado' },
+    ])
+    expect(totales).toMatchObject({ carga: 6, cargaCalculada: true })
+  })
+
+  it('si el equipo cuenta el consumo, manda su contador y va como medido', async () => {
+    const { totales } = await madrugada('2027-01-07', (h) => ({ 'energia.hoy.carga': h * 1.9 }))
+    expect(totales).toMatchObject({ carga: 5.7, cargaCalculada: false })
+    const { actual } = await e.ok<Api.Ahorro>('GET', `/sistemas/${casa}/ahorro?periodo=dia&fecha=2027-01-07`, { token: tecnico })
+    expect(actual.consumoKwh).toMatchObject({ valor: 5.7, tipo: 'medido' })
+  })
+})

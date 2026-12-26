@@ -4,19 +4,20 @@
  * desplegables, ni en las cuentas. El buscador de texto corre sobre lo ya recortado: con una serie entera, un cliente
  * no encuentra lo que solo ve enmascarada.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
 import { alertaApi, leToca } from '../alertas.ts'
-import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, sistemas, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
-import { diaLocal, ZONA } from '../dominio/tiempo.ts'
+import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { ESTADO_SISTEMA, etiqueta, GRAVEDAD } from '../etiquetas.ts'
 import { armarPerfil, enmascarar, estadoGarantia } from './equipos.ts'
+import { accesosDe, contactosDe, resumenDe } from './clientes.ts'
 import { imagenDe } from './ficha.ts'
 import { flota } from './flota.ts'
-import { sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
+import { conSistema, sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
 import { conceptoDe, periodoDe } from '../rutas/servicios.ts'
 import { armarResumen } from './visitas.ts'
 
@@ -31,6 +32,9 @@ export function coincide(q: string | undefined, textos: (string | null | undefin
   const todo = normal(textos.filter(Boolean).join(' '))
   return normal(q).split(/\s+/).every((p) => todo.includes(p))
 }
+
+/** Ningún identificador: para un `in` que no debe encontrar nada. */
+const NINGUNO = '00000000-0000-0000-0000-000000000000'
 
 type Orden = string | number | null | undefined
 interface Consulta { q?: string; orden?: string; pagina: number; porPagina: number; formato: 'json' | 'csv' }
@@ -92,11 +96,11 @@ const siNo = (x: boolean): Opcion => (x ? ['true', 'Sí'] : ['false', 'No'])
 const opcion = (x: string | null): Opcion => (x === null ? null : [x, etiqueta(x)])
 const propia = (x: string | null): Opcion => (x === null ? null : [x, x])
 
-/** Los sistemas de la cuenta, por id, con sus ids listos para un `in`. */
-async function alcance(ctx: Ctx, u: Quien) {
-  const lista = await sistemasDe(ctx, u)
+/** Los sistemas de la cuenta, o solo los de un cliente, por id, con sus ids listos para un `in`. */
+async function alcance(ctx: Ctx, u: Quien, clienteId?: string) {
+  const lista = await sistemasDe(ctx, u, clienteId)
   const porId = new Map(lista.map((s) => [s.id, s]))
-  return { lista, porId, ids: lista.length ? [...porId.keys()] : ['00000000-0000-0000-0000-000000000000'] }
+  return { lista, porId, ids: lista.length ? [...porId.keys()] : [NINGUNO] }
 }
 /** Los nombres de cliente solo van a quien atiende: al cliente no le hace falta el suyo en cada fila. */
 async function nombresCliente(ctx: Ctx, u: Quien): Promise<Map<string, string>> {
@@ -139,56 +143,71 @@ export async function listaSistemas(ctx: Ctx, u: Quien, c: Api.ConsultaSistemas)
 }
 
 // ── Clientes ───────────────────────────────────────────────────────────────
-export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes): Promise<Api.PaginaClientes> {
-  const { lista, ids } = await alcance(ctx, u)
-  const [todos, filasEquipos, abiertas, agenda, cuentas] = await Promise.all([
-    ctx.bd.select().from(clientes),
+const ACCESO: Record<Api.AccesoCliente['estado'], string> = { entra: 'Entra', invitado: 'Invitado', sin: 'Sin acceso' }
+
+/** Con `clienteId`, solo ese. */
+export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes, clienteId?: string): Promise<Api.PaginaClientes> {
+  if (c.debeDias !== undefined && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'Lo que se debe lo ve la oficina.')
+  const { lista, ids } = await alcance(ctx, u, clienteId)
+  const suyos = new Map<string, Sistema[]>()
+  for (const s of lista) suyos.get(s.clienteId)?.push(s) ?? suyos.set(s.clienteId, [s])
+  // La oficina ve también al que aún no tiene sistema o se quedó sin él; el técnico, solo a quien atiende.
+  const todos = (await ctx.bd.select().from(clientes).where(clienteId ? eq(clientes.id, clienteId) : undefined)).filter((x) => u.rol === 'administrador' || suyos.has(x.id))
+  const deTodos = todos.map((x) => x.id)
+  const [filasEquipos, abiertas, agenda, acceso, demas, resumen] = await Promise.all([
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, ids), isNull(equipos.retirado))),
     ctx.bd.select({ s: alertas.sistemaId }).from(alertas).where(and(inArray(alertas.sistemaId, ids), isNull(alertas.hasta))),
     ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), inArray(visitas.estado, [...VISITA_ABIERTA]))).then((v) => conHora(ctx, v)),
-    ctx.bd.select({ cliente: usuarios.clienteId }).from(usuarios).where(and(eq(usuarios.rol, 'cliente'), isNotNull(usuarios.clavePuesta))),
+    accesosDe(ctx, deTodos), contactosDe(ctx, deTodos), resumenDe(ctx, u, lista),
   ])
-  const suyos = new Map<string, Sistema[]>()
-  for (const s of lista) suyos.get(s.clienteId)?.push(s) ?? suyos.set(s.clienteId, [s])
-  const conCuenta = new Set(cuentas.map((x) => x.cliente))
   const hoy = diaLocal(ctx.ahora(), ZONA)
 
-  const filas: Api.FilaCliente[] = todos
-    // La oficina ve también al que se quedó sin sistema; el técnico, solo a quien atiende.
-    .filter((x) => u.rol === 'administrador' || suyos.has(x.id))
-    .map((x) => {
-      const sus = suyos.get(x.id) ?? []
-      const de = new Set(sus.map((s) => s.id))
-      const kwp = sus.map((s) => armarPerfil({ equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: [] }).potenciaKwp).filter((k) => k !== null)
-      const proxima = agenda.filter((v) => de.has(v.sistemaId) && diaLocal(v.programada, ZONA) >= hoy).sort((a, b) => a.programada.getTime() - b.programada.getTime())[0]
-      return {
-        id: x.id, nombre: x.nombre, correo: x.correo, telefono: x.telefono,
-        sistemas: sus.map((s) => ({ id: s.id, nombre: s.nombre })),
-        provincias: [...new Set(sus.map((s) => s.provincia).filter((p) => p !== null))],
-        potenciaKwp: kwp.length ? redondo(kwp.reduce((a, b) => a + b, 0)) : null,
-        alertas: abiertas.filter((a) => de.has(a.s)).length,
-        proximaVisita: proxima?.programada.toISOString() ?? null,
-        cuenta: conCuenta.has(x.id),
-      }
-    })
+  const filas: Api.FilaCliente[] = todos.map((x) => {
+    const sus = suyos.get(x.id) ?? []
+    const de = new Set(sus.map((s) => s.id))
+    const kwp = sus.map((s) => armarPerfil({ equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: [] }).potenciaKwp).filter((k) => k !== null)
+    const proxima = agenda.filter((v) => de.has(v.sistemaId) && diaLocal(v.programada, ZONA) >= hoy).sort((a, b) => a.programada.getTime() - b.programada.getTime())[0]
+    const entra = acceso(x.id)
+    return {
+      id: x.id, nombre: x.nombre, correo: x.correo, telefono: x.telefono,
+      sistemas: sus.map((s) => ({ id: s.id, nombre: s.nombre })),
+      provincias: [...new Set(sus.map((s) => s.provincia).filter((p) => p !== null))],
+      potenciaKwp: kwp.length ? redondo(kwp.reduce((a, b) => a + b, 0)) : null,
+      alertas: abiertas.filter((a) => de.has(a.s)).length,
+      proximaVisita: proxima?.programada.toISOString() ?? null,
+      cuenta: entra.estado === 'entra', acceso: entra,
+      contacto: x.contacto ? { nombre: x.contacto, que: x.contactoQue } : null,
+      ...resumen.deCliente(x, sus),
+    }
+  })
+  const debeDesde = (x: Api.FilaCliente) => x.debe?.map((d) => d.desde).sort()[0] ?? null
+  const limite = c.debeDias === undefined ? null : sumarDias(hoy, -c.debeDias)
   const { filtradas: _, ...p } = paginar(filas, c, {
     clave: (x) => x.id,
     porDefecto: 'nombre',
-    orden: { nombre: (x) => x.nombre, sistemas: (x) => x.sistemas.length, potenciaKwp: (x) => x.potenciaKwp, alertas: (x) => x.alertas, proximaVisita: (x) => x.proximaVisita },
-    texto: (x) => [x.nombre, x.correo, x.telefono, ...x.sistemas.map((s) => s.nombre), ...x.provincias],
+    orden: {
+      nombre: (x) => x.nombre, sistemas: (x) => x.sistemas.length, potenciaKwp: (x) => x.potenciaKwp, alertas: (x) => x.alertas, proximaVisita: (x) => x.proximaVisita,
+      ultimaVisita: (x) => x.ultimaVisita, esperaDesde: (x) => x.esperaDesde, desde: (x) => x.desde, acceso: (x) => ['sin', 'invitado', 'entra'].indexOf(x.acceso!.estado),
+      // Dos monedas no se suman: se ordena por lo que más lleva sin pagarse.
+      debe: debeDesde,
+    },
+    texto: (x) => [x.nombre, x.correo, x.telefono, x.contacto?.nombre, ...(demas.get(x.id) ?? []).flatMap((k) => [k.nombre, k.telefono, k.correo]), ...x.sistemas.map((s) => s.nombre), ...x.provincias],
     filtros: [
       c.provincia !== undefined && ((x) => x.provincias.includes(c.provincia!)),
       c.cuenta !== undefined && ((x) => x.cuenta === c.cuenta),
+      igual(c.acceso, (x) => x.acceso!.estado),
+      limite !== null && ((x) => { const d = debeDesde(x); return d !== null && d <= limite }),
+      c.sinPlan !== undefined && ((x) => (x.planes!.vigentes < x.planes!.de) === c.sinPlan),
     ],
     // Un cliente con sistemas en dos provincias cuenta en la primera: el desplegable filtra por cualquiera.
-    opciones: { provincia: (x) => propia(x.provincias[0] ?? null), cuenta: (x) => siNo(x.cuenta) },
+    opciones: { provincia: (x) => propia(x.provincias[0] ?? null), cuenta: (x) => siNo(x.cuenta), acceso: (x) => [x.acceso!.estado, ACCESO[x.acceso!.estado]] },
   })
   return p
 }
 
 // ── Visitas ────────────────────────────────────────────────────────────────
 export async function listaVisitas(ctx: Ctx, u: Quien, c: Api.ConsultaVisitas): Promise<Api.PaginaVisitas> {
-  const { porId, ids } = await alcance(ctx, u)
+  const { porId, ids } = await alcance(ctx, u, c.cliente)
   const [todas, nombres, deTecnicos] = await Promise.all([
     ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), u.rol === 'cliente' ? ne(visitas.estado, 'cancelada') : SIN_DESHACER)).then((v) => conHora(ctx, v)),
     nombresCliente(ctx, u),
@@ -337,14 +356,19 @@ const sumas = (filas: { moneda: 'DOP' | 'USD'; total: number }[]) => (['DOP', 'U
   return de.length ? [{ moneda, total: redondo(de.reduce((a, f) => a + f.total, 0)), n: de.length }] : []
 })
 
-export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones): Promise<Api.PaginaCotizaciones> {
-  const { porId, ids } = await alcance(ctx, u)
+/** Las de sus sistemas y, si se piden, las de un cliente que aún no tiene ninguno. */
+async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, sinSistema: boolean): Promise<Api.PaginaCotizacionesTodas> {
+  const { porId, ids } = await alcance(ctx, u, c.cliente)
+  // Lo ajeno no entra ni pidiéndolo por su nombre.
+  const suCliente = u.rol === 'cliente' ? eq(cotizaciones.clienteId, u.clienteId ?? NINGUNO) : isNotNull(cotizaciones.clienteId)
   const [todas, nombres] = await Promise.all([
-    ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, ids), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)),
+    ctx.bd.select().from(cotizaciones).where(and(
+      or(inArray(cotizaciones.sistemaId, ids), sinSistema ? and(suCliente, c.cliente ? eq(cotizaciones.clienteId, c.cliente) : undefined) : undefined),
+      u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)),
     nombresCliente(ctx, u),
   ])
   // La visita con la que se hace lo aceptado: la última que no se canceló, sea por su hallazgo o porque va por ella.
-  const aceptadas = todas.filter((x) => x.estado === 'aceptada' && x.hallazgoId)
+  const aceptadas = conSistema(todas).filter((x) => x.estado === 'aceptada' && x.hallazgoId)
   const suyas = !aceptadas.length ? [] : await conHora(ctx, await ctx.bd.select().from(visitas)
     .where(and(inArray(visitas.sistemaId, aceptadas.map((x) => x.sistemaId)), ne(visitas.estado, 'cancelada'))))
   suyas.sort((a, b) => a.programada.getTime() - b.programada.getTime())
@@ -352,11 +376,11 @@ export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotiz
     const v = suyas.findLast((o) => o.hallazgoId === x.hallazgoId || o.motivos.includes(`cotizacion:${x.id}`))
     return v ? [[x.id, { id: v.id, programada: v.programada.toISOString() }] as const] : []
   }))
-  const filas = todas.map((x): Api.FilaCotizacion => {
-    const s = porId.get(x.sistemaId)!
+  const filas = todas.map((x): Api.FilaCotizacionTodas => {
+    const s = x.sistemaId ? porId.get(x.sistemaId)! : null, clienteId = s?.clienteId ?? x.clienteId!
     return {
-      id: x.id, numero: x.numero, sistemaId: s.id, sistema: s.nombre, cliente: nombres.get(s.clienteId) ?? null, motivo: x.motivo,
-      estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s.zonaHoraria) ? 'vencida' : x.estado,
+      id: x.id, numero: x.numero, sistemaId: s?.id ?? null, sistema: s?.nombre ?? null, clienteId, cliente: nombres.get(clienteId) ?? null, motivo: x.motivo,
+      estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA) ? 'vencida' : x.estado,
       vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
       enviada: x.enviada?.toISOString() ?? null, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, hallazgoId: x.hallazgoId,
       visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin,
@@ -367,15 +391,22 @@ export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotiz
     porDefecto: '-numero',
     orden: { numero: (x) => x.numero, sistema: (x) => x.sistema, cliente: (x) => x.cliente, motivo: (x) => x.motivo, estado: (x) => x.estado, vence: (x) => x.vence, total: (x) => x.total },
     texto: (x) => [x.numero, x.sistema, x.cliente, x.motivo, x.estado],
-    filtros: [igual(c.estado, (x) => x.estado), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaCotizacion) => x.vence)],
-    opciones: { estado: (x) => opcion(x.estado), sistema: (x) => [x.sistemaId, x.sistema] },
+    filtros: [igual(c.estado, (x) => x.estado), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaCotizacionTodas) => x.vence)],
+    opciones: { estado: (x) => opcion(x.estado), sistema: (x) => (x.sistemaId ? [x.sistemaId, x.sistema!] : null) },
   })
   return { ...p, sumas: sumas(filtradas) }
 }
 
+export const listaCotizacionesTodas = (ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones) => cotizacionesDe(ctx, u, c, true)
+
+export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones): Promise<Api.PaginaCotizaciones> {
+  const p = await cotizacionesDe(ctx, u, c, false)
+  return { ...p, filas: conSistema(p.filas).map(({ clienteId: _, sistema, ...x }) => ({ ...x, sistema: sistema! })) }
+}
+
 export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas): Promise<Api.PaginaFacturas> {
   if (c.anuladas && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'Lo anulado lo ve la oficina.')
-  const { porId, ids } = await alcance(ctx, u)
+  const { porId, ids } = await alcance(ctx, u, c.cliente)
   const [todas, nombres] = await Promise.all([
     ctx.bd.select().from(facturas).where(and(inArray(facturas.sistemaId, ids), c.anuladas ? isNotNull(facturas.anulada) : isNull(facturas.anulada))),
     nombresCliente(ctx, u),
@@ -402,7 +433,7 @@ export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas)
 
 // ── Solicitudes ────────────────────────────────────────────────────────────
 export async function listaSolicitudes(ctx: Ctx, u: Quien, c: Api.ConsultaSolicitudes): Promise<Api.PaginaSolicitudes> {
-  const { porId, ids } = await alcance(ctx, u)
+  const { porId, ids } = await alcance(ctx, u, c.cliente)
   const [todas, nombres] = await Promise.all([ctx.bd.select().from(solicitudes).where(inArray(solicitudes.sistemaId, ids)), nombresCliente(ctx, u)])
   const conVisita = todas.flatMap((x) => (x.visitaId ? [x.visitaId] : []))
   const suyas = !conVisita.length ? [] : await ctx.bd
@@ -452,8 +483,8 @@ export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promi
     return hallados.sort((a, b) => Number(!normal(nombre(a)).startsWith(q)) - Number(!normal(nombre(b)).startsWith(q)) || comparar.compare(nombre(a), nombre(b)))
   }
   const deSistemas = ordenados(lista.filter((s) => coincide(c.q, [s.nombre, s.sector, s.provincia, s.direccion, clienteDe.get(s.clienteId)?.nombre])), (s) => s.nombre)
-  const conSistema = new Set(lista.map((s) => s.clienteId))
-  const deClientes = ordenados(filasClientes.filter((x) => (u.rol === 'administrador' || conSistema.has(x.id)) && coincide(c.q, [x.nombre, x.correo, x.telefono])), (x) => x.nombre)
+  const atendidos = new Set(lista.map((s) => s.clienteId))
+  const deClientes = ordenados(filasClientes.filter((x) => (u.rol === 'administrador' || atendidos.has(x.id)) && coincide(c.q, [x.nombre, x.correo, x.telefono])), (x) => x.nombre)
   const deEquipos = ordenados(todosEquipos.filter((e) => coincide(c.q, [e.marca, e.modelo, e.serie, e.tipo])), (e) => `${e.marca} ${e.modelo}`)
   const deVisitas = filasVisitas
     .filter((v) => {

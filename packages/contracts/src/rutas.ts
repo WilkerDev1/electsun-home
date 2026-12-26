@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import * as n from './analisis.ts'
 import * as l from './listas.ts'
+import * as c from './clientes.ts'
 import * as f from './ficha.ts'
 import * as g from './agenda.ts'
 import * as k from './campo.ts'
@@ -95,6 +96,14 @@ export const RUTAS = {
   cotizarHallazgo: { metodo: 'POST', ruta: '/hallazgos/:id/cotizacion', resumen: 'Cotizar un hallazgo', roles: admin, params: ID, entrada: a.EntradaCotizacion, salida: a.Cotizacion },
   responderCotizacion: { metodo: 'POST', ruta: '/cotizaciones/:id/respuesta', resumen: 'Aceptar o rechazar', roles: ['cliente'], params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: a.Cotizacion },
 
+  crearCliente: { metodo: 'POST', ruta: '/clientes', resumen: 'Anotar un cliente que todavía no tiene sistema', roles: admin, entrada: c.EntradaCliente, salida: c.FichaCliente },
+  fichaCliente: { metodo: 'GET', ruta: '/clientes/:id', resumen: 'Todo lo de un cliente, de una vez. El técnico, de los que atiende y sin importes', roles: campo, params: ID, salida: c.FichaCliente },
+  editarCliente: { metodo: 'PUT', ruta: '/clientes/:id', resumen: 'Nombre, desde cuándo es cliente y sus contactos', roles: admin, params: ID, entrada: c.EditarCliente, salida: c.FichaCliente },
+  invitarCliente: { metodo: 'POST', ruta: '/clientes/:id/acceso', resumen: 'Enlace de un solo uso (72 h) para que ponga su clave, tenga o no sistema. Anula el anterior', roles: admin, params: ID, salida: a.Acceso },
+  cotizarCliente: { metodo: 'POST', ruta: '/clientes/:id/cotizaciones', resumen: 'Cotizar sin hallazgo, también a quien todavía no tiene sistema', roles: admin, params: ID, entrada: c.EntradaCotizacionCliente, salida: c.CotizacionCliente },
+  anotarRespuesta: { metodo: 'POST', ruta: '/cotizaciones/:id/dicho', resumen: 'Aceptar o rechazar la de quien aún no tiene sistema: él mismo, o la oficina si lo dijo por teléfono', roles: precios, params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: c.CotizacionCliente },
+  asignarCotizacion: { metodo: 'PUT', ruta: '/cotizaciones/:id/sistema', resumen: 'Ya tiene sistema: la cotización pasa a él y, si estaba aceptada, nace su cobro', roles: admin, params: ID, entrada: z.strictObject({ sistemaId: z.uuid() }), salida: c.CotizacionCliente },
+
   solicitar: { metodo: 'POST', ruta: '/sistemas/:id/solicitudes', resumen: 'Pedir un servicio y abrir WhatsApp', roles: todos, params: ID, entrada: a.EntradaSolicitud, salida: a.SolicitudCreada },
   solicitudes: { metodo: 'GET', ruta: '/sistemas/:id/solicitudes', resumen: 'Mis solicitudes', roles: todos, params: ID, salida: z.array(a.Solicitud) },
 
@@ -129,6 +138,7 @@ export const RUTAS = {
   listaAlertas: { metodo: 'GET', ruta: '/listas/alertas', resumen: 'Tabla de alertas, abiertas y pasadas', roles: todos, consulta: l.ConsultaAlertas, salida: l.PaginaAlertas },
   listaEquipos: { metodo: 'GET', ruta: '/listas/equipos', resumen: 'Tabla de equipos instalados', roles: todos, consulta: l.ConsultaEquipos, salida: l.PaginaEquipos },
   listaCotizaciones: { metodo: 'GET', ruta: '/listas/cotizaciones', resumen: 'Tabla de cotizaciones, con lo que suman', roles: precios, consulta: l.ConsultaCotizaciones, salida: l.PaginaCotizaciones },
+  listaCotizacionesTodas: { metodo: 'GET', ruta: '/listas/cotizaciones/todas', resumen: 'Como la anterior, con las de quien todavía no tiene sistema', roles: precios, consulta: l.ConsultaCotizaciones, salida: c.PaginaCotizacionesTodas },
   listaFacturas: { metodo: 'GET', ruta: '/listas/facturas', resumen: 'Tabla de facturas, con lo que suman', roles: precios, consulta: l.ConsultaFacturas, salida: l.PaginaFacturas },
   listaSolicitudes: { metodo: 'GET', ruta: '/listas/solicitudes', resumen: 'Todas las solicitudes, abiertas y atendidas', roles: admin, consulta: l.ConsultaSolicitudes, salida: l.PaginaSolicitudes },
   cobros: { metodo: 'GET', ruta: '/dinero', resumen: 'Por cobrar y cobrado por mes, una lista por moneda', roles: admin, salida: l.Cobros },
@@ -171,6 +181,7 @@ export const POR_ADOPTAR = [
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita', 'campoVisita', 'guardarCampo',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
+  'crearCliente', 'fichaCliente', 'editarCliente', 'invitarCliente', 'cotizarCliente', 'anotarRespuesta', 'asignarCotizacion', 'listaCotizacionesTodas',
   'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
   'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
   'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',

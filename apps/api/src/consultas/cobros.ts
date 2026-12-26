@@ -7,8 +7,8 @@ import { redondo } from '../dominio/dato.ts'
 import { diaLocal, diasHasta, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { sistemasDe, type Quien } from './sistemas.ts'
 
-export async function cobros(ctx: Ctx, u: Quien): Promise<Api.Cobros> {
-  const ids = (await sistemasDe(ctx, u)).map((s) => s.id)
+export async function cobros(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api.Cobros> {
+  const ids = (await sistemasDe(ctx, u, clienteId)).map((s) => s.id)
   const todas = !ids.length ? [] : await ctx.bd
     .select({ moneda: facturas.moneda, total: facturas.total, estado: facturas.estado, emitida: facturas.emitida, pagada: facturas.pagada })
     .from(facturas).where(and(inArray(facturas.sistemaId, ids), isNull(facturas.anulada)))

@@ -24,7 +24,7 @@ import { EQUIPO_DISTINTO } from './inversor.ts'
 import { proximosMantenimientos } from './motivos.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
-import { fotosDeSistemas, sistemasDe, VISITA_ABIERTA, visitasDelPlan, type Quien, type Sistema } from './sistemas.ts'
+import { conSistema, fotosDeSistemas, sistemasDe, VISITA_ABIERTA, visitasDelPlan, type Quien, type Sistema } from './sistemas.ts'
 import { armarResumen } from './visitas.ts'
 import { armarMonitoreo, lecturaDesde } from './vivo.ts'
 
@@ -64,8 +64,8 @@ async function conLeidos(ctx: Ctx, usuarioId: string, avisos: (Api.Flota['alerta
   return avisos.map(({ peso: _, veces, ...x }) => ({ ...x, leido: (hasta.get(x.alerta.id) ?? 0) >= veces }))
 }
 
-export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
-  const lista = await sistemasDe(ctx, u)
+export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api.Flota> {
+  const lista = await sistemasDe(ctx, u, clienteId)
   const ids = lista.map((s) => s.id)
   const ahora = ctx.ahora()
   // Todos en la misma zona horaria de la demostración; el día local se calcula por sistema donde importa.
@@ -324,7 +324,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente' || f.anulada).map((f) => f.cotizacionId))
   const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente' && !f.anulada)
     .map((f) => ({ id: f.id, numero: f.numero, sistemaId: f.sistemaId, sistema: nombreDe(f.sistemaId), moneda: f.moneda, total: f.total, emitida: f.emitida }))
-  const cobros: Api.Flota['cotizaciones'] = cotizadas.filter((c) => !saldadas.has(c.id)).map((c) => ({
+  const cobros: Api.Flota['cotizaciones'] = conSistema(cotizadas).filter((c) => !saldadas.has(c.id)).map((c) => ({
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total, estado: c.estado, vence: c.vence,
   })).sort((a, b) => a.vence.localeCompare(b.vence))
 

@@ -10,7 +10,11 @@ import { situacionDe } from './situacion.ts'
 import { alertasActivas, leToca } from '../alertas.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
+export type Cliente = typeof clientes.$inferSelect
 export type Quien = { id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string }
+
+/** Una cotización puede ser de quien aún no tiene sistema: esas no cuelgan de ninguno. */
+export const conSistema = <T extends { sistemaId: string | null }>(filas: T[]) => filas.filter((f): f is T & { sistemaId: string } => f.sistemaId !== null)
 
 /** Por hacer, en marcha o esperando validación. */
 export const VISITA_ABIERTA = ['programada', 'en_curso', 'pendiente_validacion'] as const
@@ -40,11 +44,20 @@ async function cuentaDe(ctx: Ctx, clienteId: string, rol: Api.Rol): Promise<NonN
   }
 }
 
-/** El cliente ve los suyos; el técnico, los que atiende; el administrador, todos. */
-export async function sistemasDe(ctx: Ctx, u: Quien): Promise<Sistema[]> {
-  if (u.rol === 'administrador') return ctx.bd.select().from(sistemas).orderBy(sistemas.nombre)
-  if (u.rol === 'cliente') return u.clienteId ? ctx.bd.select().from(sistemas).where(eq(sistemas.clienteId, u.clienteId)).orderBy(sistemas.nombre) : []
-  return ctx.bd.select().from(sistemas).where(deTecnico(ctx, u.id)).orderBy(sistemas.nombre)
+/** El cliente ve los suyos; el técnico, los que atiende; el administrador, todos. Con `clienteId`, solo los de ese cliente. */
+export async function sistemasDe(ctx: Ctx, u: Quien, clienteId?: string): Promise<Sistema[]> {
+  if (u.rol === 'cliente' && !u.clienteId) return []
+  return ctx.bd.select().from(sistemas).where(and(
+    u.rol === 'administrador' ? undefined : u.rol === 'cliente' ? eq(sistemas.clienteId, u.clienteId!) : deTecnico(ctx, u.id),
+    clienteId ? eq(sistemas.clienteId, clienteId) : undefined,
+  )).orderBy(sistemas.nombre)
+}
+
+/** El suyo; el técnico, los de los sistemas que atiende; el administrador, todos. */
+export async function puedeVerCliente(ctx: Ctx, u: Quien, clienteId: string): Promise<Cliente | null> {
+  const [c] = await ctx.bd.select().from(clientes).where(eq(clientes.id, clienteId))
+  if (!c || (u.rol === 'cliente' && u.clienteId !== c.id)) return null
+  return u.rol !== 'tecnico' || (await sistemasDe(ctx, u, c.id)).length ? c : null
 }
 
 export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<Sistema | null> {

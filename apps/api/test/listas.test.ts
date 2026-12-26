@@ -117,8 +117,9 @@ describe('las tablas', () => {
 
   it('clientes: la oficina los ve todos; el técnico, los que atiende', async () => {
     const todos = await lista<Api.PaginaClientes>('clientes', admin, '?orden=-potenciaKwp&porPagina=200')
-    expect(todos.totalFilas).toBe(12)
-    expect(todos.filas.every((f) => f.sistemas.length === 1)).toBe(true)
+    // Los doce de la flota y uno que todavía no tiene sistema.
+    expect(todos.totalFilas).toBe(13)
+    expect(todos.filas.map((f) => f.sistemas.length).sort()).toEqual([0, ...Array(12).fill(1)])
     const delTecnico = await lista<Api.PaginaClientes>('clientes', tecnico, '?porPagina=200')
     const atendidos = (await e.ok<Api.SistemaResumen[]>('GET', '/sistemas', { token: tecnico })).map((s) => s.id).sort()
     expect(delTecnico.filas.flatMap((f) => f.sistemas.map((s) => s.id)).sort()).toEqual(atendidos)

@@ -20,7 +20,7 @@ import { consolidar, purgar } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
-import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
+import { puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
 import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
 import { diaLocal, ZONA } from './dominio/tiempo.ts'
@@ -29,6 +29,7 @@ import { MAX_BYTES } from './fotos.ts'
 import { alimentarFlota } from './datos/flota-demo.ts'
 import { agendaRutas } from './rutas/agenda.ts'
 import { analisisRutas } from './rutas/analisis.ts'
+import { clientesRutas } from './rutas/clientes.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { listasRutas } from './rutas/listas.ts'
 import { fichaRutas } from './rutas/ficha.ts'
@@ -52,7 +53,12 @@ function tokenDe(req: FastifyRequest): string | null {
 async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
   if (token) {
     const [f] = await ctx.bd.select().from(sesiones).innerJoin(usuarios, eq(sesiones.usuarioId, usuarios.id)).where(eq(sesiones.tokenHash, huella(token)))
-    if (f && f.sesiones.vence > ctx.ahora()) return f.usuarios
+    if (f && f.sesiones.vence > ctx.ahora()) {
+      // Una sesión dura un mes: la última vez que la usó, no cuándo la abrió. Una escritura por hora como mucho.
+      const vista = f.usuarios.ultimaEntrada, ahora = ctx.ahora()
+      if (!vista || ahora.getTime() - vista.getTime() >= 3_600_000) await ctx.bd.update(usuarios).set({ ultimaEntrada: ahora }).where(eq(usuarios.id, f.usuarios.id))
+      return f.usuarios
+    }
   }
   throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
 }
@@ -72,8 +78,17 @@ async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
   const tabla = { visitas, cotizaciones, escaneos, equipos, facturas, solicitudes }[ruta.split('/')[1]!]
   if (!tabla) return undefined
   const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
-  return f?.s
+  return f?.s ?? undefined
 }
+
+/** De qué cliente es, si no cuelga de un sistema: él mismo, o lo cotizado a quien aún no tiene. */
+async function clienteDeId(ctx: Ctx, ruta: string, id: string): Promise<string | undefined> {
+  if (ruta.startsWith('/clientes/')) return id
+  if (!ruta.startsWith('/cotizaciones/')) return undefined
+  return (await ctx.bd.select({ c: cotizaciones.clienteId }).from(cotizaciones).where(eq(cotizaciones.id, id)))[0]?.c ?? undefined
+}
+/** Las que atienden una cotización sin sistema. */
+const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion']
 
 const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): Promise<Sistema> => {
   const s = sistemaId && z.uuid().safeParse(sistemaId).success ? await puedeVer(ctx, u, sistemaId) : null
@@ -116,7 +131,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -128,10 +143,15 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         const u = r.roles === 'publica' ? undefined : await quien(ctx, token)
         if (u && r.roles !== 'publica' && !r.roles.includes(u.rol)) throw new ErrorHttp(403, 'sin_permiso', 'Tu cuenta no puede hacer esto.')
         const id = (req.params as { id?: string }).id
-        const s = id !== undefined ? await exigirAcceso(ctx, u!, z.uuid().safeParse(id).success ? await sistemaDeId(ctx, r.ruta, id) : undefined) : undefined
+        const valido = id !== undefined && z.uuid().safeParse(id).success ? id : undefined
+        const deCliente = valido && await clienteDeId(ctx, r.ruta, valido)
+        const c = deCliente ? await puedeVerCliente(ctx, u!, deCliente) : null
+        if (deCliente && !c) throw noExiste()
+        if (c && r.ruta.startsWith('/cotizaciones/') && !SIN_SISTEMA.includes(nombre)) throw new ErrorHttp(409, 'sin_sistema', 'Esta cotización todavía no es de un sistema.')
+        const s = id !== undefined && !c ? await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
         const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
         const salida = await manejar({
-          ctx, u: u!, s: s!, id: id!, req, token: token!,
+          ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,
           consulta: consulta as never,
           entrada: entrada(r.entrada, req.body) as never,
           ponerCookie: (t) => void res.header('set-cookie', galleta(t)),

@@ -78,6 +78,7 @@ describe('el técnico no recibe importes', () => {
     const flota = await pide<Api.Flota>('flota')
     await pide('avisosLeidos', '', { cuerpo: { ids: [flota.alertas[0]!.alerta.id] } })
     for (const n of ['listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos'] as const) await pide(n)
+    await pide('fichaCliente', idDemo('cliente:casa-hibrida'))
     await pide('buscar', '', { consulta: '?q=casa' })
     await pide('editarSistema', casa, { cuerpo: { sector: 'Naco' } })
     await pide('editarEquipo', sistema.equipos[0]!.id, { cuerpo: { notas: 'Revisado' } })

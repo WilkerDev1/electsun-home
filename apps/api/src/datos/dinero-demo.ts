@@ -108,7 +108,7 @@ export async function sembrarDinero(ctx: Ctx, o: { idDe: (clave: string) => stri
       concepto: 'Cambio de conectores de los paneles', estado: 'pagada', emitida: sumarDias(hoy, -50), pagada: sumarDias(hoy, -44), formaPago: 'efectivo',
     },
     // Lo aceptado deja su cobro pendiente.
-    ...(sanjuan ? [{
+    ...(sanjuan?.sistemaId ? [{
       numero: 'FAC-DEMO-0103', sistemaId: sanjuan.sistemaId, cotizacionId: sanjuan.id, moneda: sanjuan.moneda, lineas: sanjuan.lineas,
       subtotal: sanjuan.subtotal, impuesto: sanjuan.impuesto, total: redondo(sanjuan.total), concepto: sanjuan.motivo, estado: 'pendiente' as const, emitida: sumarDias(hoy, -9),
     }] : []),

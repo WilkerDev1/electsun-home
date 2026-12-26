@@ -92,7 +92,8 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
     .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, eq(facturas.cotizacionId, cotizaciones.id))
     .where(or(and(eq(cotizaciones.estado, 'aceptada'), notInArray(hallazgos.estado, ['resuelto', 'descartado'])), aceptadas ? inArray(cotizaciones.id, aceptadas) : undefined))
   for (const c of cotizado) {
-    if (conCotizacion.has(c.hallazgoId)) continue
+    // Lo que nace de un hallazgo siempre tiene sistema.
+    if (!c.sistemaId || conCotizacion.has(c.hallazgoId)) continue
     conCotizacion.add(c.hallazgoId)
     pon(`cotizacion:${c.id}`, c.sistemaId, 'cotizacion', c.motivo, c.emitida ? inicioDia(c.emitida, ZONA) : c.enviada ?? ahora, { minutos: c.duracionMin ?? DURACION_MIN.correctiva, techo: EN_EL_TECHO.includes(c.tipo), resuelto: c.estado === 'resuelto' || c.estado === 'descartado' })
   }

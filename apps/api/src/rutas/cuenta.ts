@@ -18,6 +18,7 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
   const vence = new Date(p.ctx.ahora().getTime() + DIAS_SESION * 86_400_000)
   await p.ctx.bd.delete(sesiones).where(lt(sesiones.vence, p.ctx.ahora()))
   await p.ctx.bd.insert(sesiones).values({ tokenHash: huella(token), usuarioId: u.id, vence })
+  await p.ctx.bd.update(usuarios).set({ ultimaEntrada: p.ctx.ahora() }).where(eq(usuarios.id, u.id))
   p.ponerCookie(token)
   return { token, vence: vence.toISOString(), usuario: usuarioApi(u) }
 }

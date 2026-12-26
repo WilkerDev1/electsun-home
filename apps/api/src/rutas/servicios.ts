@@ -84,13 +84,22 @@ const facturaApi = (f: FilaDeFactura): Api.Factura => ({
 const importesApi = (x: { moneda: 'DOP' | 'USD'; lineas: Api.Factura['lineas']; subtotal: number; impuesto: number; total: number }) =>
   ({ moneda: x.moneda, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, total: x.total })
 
-function cotizacionApi(c: typeof cotizaciones.$inferSelect, hoy: string, visita: Api.Cotizacion['visita'] = null): Api.Cotizacion {
+type FilaDeCotizacion = typeof cotizaciones.$inferSelect
+export function cotizacionApi<C extends FilaDeCotizacion>(c: C, hoy: string, visita: Api.Cotizacion['visita'] = null): Omit<Api.Cotizacion, 'sistemaId'> & Pick<C, 'sistemaId'> {
   return {
     visita,
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, visitaId: c.visitaId, ...importesApi(c), motivo: c.motivo,
     estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence, retornoAnios: c.retornoAnios,
     hallazgoId: c.hallazgoId, cubierto: c.cubierto, enviada: c.enviada?.toISOString() ?? null, duracionMin: c.duracionMin,
   }
+}
+
+/** Lo aceptado deja su cobro. */
+export async function facturar(tx: Ctx, x: FilaDeCotizacion & { sistemaId: string }, hoy: string): Promise<void> {
+  await tx.bd.insert(facturas).values({
+    numero: await numerar(tx, facturas, 'FAC'), sistemaId: x.sistemaId, visitaId: x.visitaId, cotizacionId: x.id,
+    ...importesApi(x), estado: x.cubierto ? 'cubierta' : 'pendiente', emitida: hoy, concepto: x.motivo,
+  })
 }
 
 async function hallazgoDe(ctx: Ctx, id: string) {
@@ -118,7 +127,7 @@ export const serviciosRutas: Manejadores<
     const filas = await ctx.bd.select().from(cotizaciones)
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-    return Promise.all(filas.map(async (c) => cotizacionApi(c, hoy, await visitaDe(ctx, c))))
+    return Promise.all(filas.map(async (c) => cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c))))
   },
   async facturas({ ctx, s }) {
     const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
@@ -192,7 +201,7 @@ export const serviciosRutas: Manejadores<
       }).returning()
       return c!
     })
-    return cotizacionApi(c, hoy)
+    return cotizacionApi({ ...c, sistemaId: s.id }, hoy)
   },
   async responderCotizacion({ ctx, s, id, entrada }) {
     const [c] = await ctx.bd.select().from(cotizaciones).where(eq(cotizaciones.id, id))
@@ -202,15 +211,11 @@ export const serviciosRutas: Manejadores<
       const [x] = await tx.update(cotizaciones).set({ estado: entrada.acepta ? 'aceptada' : 'rechazada' })
         .where(and(eq(cotizaciones.id, id), eq(cotizaciones.estado, 'enviada'))).returning()
       if (!x) throw new ErrorHttp(409, 'no_pendiente', 'Esta cotización ya no se puede responder.')
-      if (entrada.acepta) {
-        await tx.insert(facturas).values({
-          numero: await numerar({ ...ctx, bd: tx }, facturas, 'FAC'), sistemaId: x.sistemaId, visitaId: x.visitaId, cotizacionId: x.id,
-          ...importesApi(x), estado: x.cubierto ? 'cubierta' : 'pendiente', emitida: hoy, concepto: x.motivo,
-        })
-      } else if (x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(eq(hallazgos.id, x.hallazgoId))
+      if (entrada.acepta) await facturar({ ...ctx, bd: tx }, { ...x, sistemaId: s.id }, hoy)
+      else if (x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(eq(hallazgos.id, x.hallazgoId))
       return x
     })
-    return cotizacionApi(nueva, diaLocal(ctx.ahora(), s.zonaHoraria), await visitaDe(ctx, nueva))
+    return cotizacionApi({ ...nueva, sistemaId: s.id }, diaLocal(ctx.ahora(), s.zonaHoraria), await visitaDe(ctx, nueva))
   },
   async solicitar({ ctx, u, s, entrada }) {
     const p = await perfilDe(ctx, s.id)

@@ -1,10 +1,10 @@
 /** Las tablas del escritorio y el buscador. Solo leen, y cada una se recorta a lo que la cuenta puede ver. */
-import { buscar, listaAlertas, listaClientes, listaCotizaciones, listaEquipos, listaFacturas, listaSistemas, listaSolicitudes, listaVisitas } from '../consultas/listas.ts'
+import { buscar, listaAlertas, listaClientes, listaCotizaciones, listaCotizacionesTodas, listaEquipos, listaFacturas, listaSistemas, listaSolicitudes, listaVisitas } from '../consultas/listas.ts'
 import { cobros } from '../consultas/cobros.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const listasRutas: Manejadores<
-  'listaSistemas' | 'listaClientes' | 'listaVisitas' | 'listaAlertas' | 'listaEquipos' | 'listaCotizaciones' | 'listaFacturas' | 'listaSolicitudes' | 'cobros' | 'buscar'
+  'listaSistemas' | 'listaClientes' | 'listaVisitas' | 'listaAlertas' | 'listaEquipos' | 'listaCotizaciones' | 'listaCotizacionesTodas' | 'listaFacturas' | 'listaSolicitudes' | 'cobros' | 'buscar'
 > = {
   async listaSistemas({ ctx, u, consulta }) {
     return listaSistemas(ctx, u, consulta)
@@ -23,6 +23,9 @@ export const listasRutas: Manejadores<
   },
   async listaCotizaciones({ ctx, u, consulta }) {
     return listaCotizaciones(ctx, u, consulta)
+  },
+  async listaCotizacionesTodas({ ctx, u, consulta }) {
+    return listaCotizacionesTodas(ctx, u, consulta)
   },
   async listaFacturas({ ctx, u, consulta }) {
     return listaFacturas(ctx, u, consulta)

@@ -1,12 +1,12 @@
-import { randomBytes, randomUUID } from 'node:crypto'
-import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { accesos, alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, visitas, type GarantiaGuardada } from '../bd/esquema.ts'
+import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, visitas, type GarantiaGuardada } from '../bd/esquema.ts'
 import { alertaApi, cerrarAlerta, leToca, revisarGrupos } from '../alertas.ts'
 import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consultas/agenda.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
-import { cifrar, huella } from '../claves.ts'
+import { CORREO_CON_CUENTA, CORREO_DE_EQUIPO, cuentaNueva, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
@@ -40,14 +40,6 @@ export async function exigirTecnico(ctx: Ctx, id: string): Promise<void> {
   if (!t) throw new ErrorHttp(400, 'no_es_tecnico', 'Esa cuenta no es de un técnico.')
 }
 
-const CORREO_DE_EQUIPO = () => new ErrorHttp(409, 'correo_de_equipo', 'Ese correo es de una cuenta de Electsun. Usa el del cliente.')
-/** Con solo saber un correo, un técnico no se asigna el cliente de otro ni ve sus datos. */
-const CORREO_CON_CUENTA = () => new ErrorHttp(409, 'correo_con_cuenta', 'Ese correo ya tiene cuenta. Pide a la oficina que te lo asigne.')
-
-/** Cuenta sin clave utilizable hasta que se use un enlace de acceso. */
-const cuentaNueva = async (tx: Ctx, nombre: string, correo: string, clienteId: string) =>
-  tx.bd.insert(usuarios).values({ nombre, correo, rol: 'cliente', clienteId, claveHash: await cifrar(randomUUID()) })
-
 type Datos = NonNullable<Api.EditarSistema['cliente']>
 
 /** Los datos del cliente. El correo es con el que entra: cambiarlo no puede darle a nadie lo de otro. */
@@ -56,10 +48,7 @@ async function editarCliente(tx: Ctx, u: Quien, s: Sistema, d: Datos, unir: bool
   const correo = d.correo?.toLowerCase()
   if (correo && correo !== cliente!.correo?.toLowerCase()) {
     if (u.rol === 'tecnico' && cliente!.correo) throw new ErrorHttp(403, 'solo_oficina', 'El cliente ya tiene correo. Solo la oficina lo cambia.')
-    const [cuenta] = await tx.bd.select().from(usuarios).where(eq(usuarios.correo, correo))
-    if (cuenta && cuenta.rol !== 'cliente') throw CORREO_DE_EQUIPO()
-    const [otro] = await tx.bd.select().from(clientes).where(and(eq(clientes.correo, correo), ne(clientes.id, cliente!.id))).limit(1)
-    const duenio = otro?.id ?? (cuenta && cuenta.clienteId !== cliente!.id ? cuenta.clienteId : null)
+    const duenio = await duenoDelCorreo(tx, correo, cliente!.id)
     if (duenio) {
       if (u.rol === 'tecnico') throw CORREO_CON_CUENTA()
       const [de] = await tx.bd.select().from(clientes).where(eq(clientes.id, duenio))
@@ -67,13 +56,7 @@ async function editarCliente(tx: Ctx, u: Quien, s: Sistema, d: Datos, unir: bool
       await tx.bd.update(sistemas).set({ clienteId: duenio }).where(eq(sistemas.id, s.id))
       return
     }
-    await tx.bd.update(clientes).set({ correo }).where(eq(clientes.id, cliente!.id))
-    const [suya] = await tx.bd.select().from(usuarios).where(and(eq(usuarios.clienteId, cliente!.id), eq(usuarios.rol, 'cliente'))).limit(1)
-    if (suya) {
-      await tx.bd.update(usuarios).set({ correo }).where(eq(usuarios.id, suya.id))
-      // El enlace que hubiera salió para las señas de antes.
-      await tx.bd.delete(accesos).where(eq(accesos.usuarioId, suya.id))
-    } else await cuentaNueva(tx, d.nombre ?? cliente!.nombre, correo, cliente!.id)
+    await ponerCorreo(tx, cliente!, correo, d.nombre ?? cliente!.nombre)
   }
   if (d.nombre === undefined && d.telefono === undefined) return
   await tx.bd.update(clientes).set({ nombre: d.nombre, telefono: d.telefono }).where(eq(clientes.id, cliente!.id))
@@ -137,7 +120,8 @@ export const sistemasRutas: Manejadores<
   },
   async crearSistema({ ctx, u, entrada: e }) {
     const avisos = avisosDe(e)
-    const correo = e.cliente.correo?.toLowerCase() ?? null
+    if (e.clienteId && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La oficina es quien pone un sistema a un cliente que ya existe.')
+    const correo = e.clienteId ? null : e.cliente.correo?.toLowerCase() ?? null
     if (e.tecnicoId && u.rol === 'tecnico' && e.tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
     const tecnicoId = u.rol === 'tecnico' ? u.id : e.tecnicoId
     if (e.tecnicoId) await exigirTecnico(ctx, e.tecnicoId)
@@ -150,18 +134,19 @@ export const sistemasRutas: Manejadores<
       const [ocupado] = correo ? await tx.select({ rol: usuarios.rol }).from(usuarios).where(eq(usuarios.correo, correo)) : []
       if (ocupado && ocupado.rol !== 'cliente') throw CORREO_DE_EQUIPO()
       // Mismo correo, mismo cliente.
-      let [cliente] = correo ? await tx.select().from(clientes).where(eq(clientes.correo, correo)) : []
+      let [cliente] = e.clienteId || correo ? await tx.select().from(clientes).where(e.clienteId ? eq(clientes.id, e.clienteId) : eq(clientes.correo, correo!)) : []
+      if (e.clienteId && !cliente) throw new ErrorHttp(400, 'cliente_desconocido', 'Ese cliente no existe.')
       // Con solo saber un correo, un técnico no se asigna el cliente de otro ni ve sus datos.
       if (cliente && u.rol === 'tecnico') {
         const [suyo] = await tx.select({ id: sistemas.id }).from(asignaciones).innerJoin(sistemas, eq(asignaciones.sistemaId, sistemas.id))
           .where(and(eq(asignaciones.tecnicoId, u.id), eq(sistemas.clienteId, cliente.id))).limit(1)
         if (!suyo) throw CORREO_CON_CUENTA()
       }
-      if (cliente && (cliente.nombre !== e.cliente.nombre || (e.cliente.telefono && cliente.telefono !== e.cliente.telefono))) {
+      if (cliente && !e.clienteId && (cliente.nombre !== e.cliente.nombre || (e.cliente.telefono && cliente.telefono !== e.cliente.telefono))) {
         avisos.push({ codigo: 'cliente_existente', gravedad: 'aviso', texto: `Ese correo ya era de ${cliente.nombre}: el sistema queda a su nombre, con sus datos de antes.` })
       }
       if (!cliente) {
-        ;[cliente] = await tx.insert(clientes).values({ nombre: e.cliente.nombre, correo, telefono: e.cliente.telefono }).returning()
+        ;[cliente] = await tx.insert(clientes).values({ nombre: e.cliente.nombre, correo, telefono: e.cliente.telefono, desde: hoy }).returning()
         if (correo && !ocupado) await cuentaNueva({ ...ctx, bd: tx }, e.cliente.nombre, correo, cliente!.id)
       }
       const [s] = await tx.insert(sistemas).values({
@@ -198,17 +183,7 @@ export const sistemasRutas: Manejadores<
     return resumenSistema(ctx, nuevo!, u.rol)
   },
   async crearAcceso({ ctx, u, s }) {
-    // Solo la cuenta de cliente de este sistema: nunca una de técnico o de oficina que tenga su correo.
-    const [cuenta] = await ctx.bd.select({ id: usuarios.id, clavePuesta: usuarios.clavePuesta }).from(usuarios)
-      .where(and(eq(usuarios.clienteId, s.clienteId), eq(usuarios.rol, 'cliente'))).limit(1)
-    if (!cuenta) throw new ErrorHttp(409, 'sin_cuenta', 'Este cliente no tiene cuenta: le falta un correo propio.')
-    // Quien va a la casa no puede quedarse con una cuenta que ya es de alguien.
-    if (u.rol === 'tecnico' && cuenta.clavePuesta) throw new ErrorHttp(409, 'clave_ya_puesta', 'Este cliente ya puso su clave. Pide el enlace nuevo a la oficina.')
-    const codigo = randomBytes(24).toString('base64url')
-    const vence = new Date(ctx.ahora().getTime() + 72 * 3_600_000)
-    const fila = { usuarioId: cuenta.id, huella: huella(codigo), vence, creadoPor: u.id, creado: ctx.ahora() }
-    await ctx.bd.insert(accesos).values(fila).onConflictDoUpdate({ target: accesos.usuarioId, set: fila })
-    return { enlace: `${ctx.config.urlApp}/acceso?c=${codigo}`, vence: vence.toISOString() }
+    return invitar(ctx, u, s.clienteId)
   },
   async editarSistema({ ctx, u, s, entrada }) {
     const { cliente, strings: cadenas, unir, red, ...propios } = entrada

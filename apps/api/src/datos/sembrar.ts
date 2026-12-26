@@ -31,6 +31,7 @@ import { filaEquipo } from '../rutas/sistemas.ts'
 import { programarVisita } from '../rutas/visitas.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
+import { sembrarClientes } from './clientes-demo.ts'
 import { sembrarDinero } from './dinero-demo.ts'
 import { borrarFlota, rellenarCasa, sembrarFlota, type OpcionesFlota } from './flota-demo.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
@@ -346,6 +347,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   })
   // Los contratos con su cuota, un año de cobros y lo que falta para ver todos los estados.
   await sembrarDinero(ctx, { idDe: idDemo, flota: !!flota, oficina: 'Marta Demo' })
+  if (flota) await sembrarClientes(ctx, { idDe: idDemo })
 
   for (const v of vinculos) await ctx.bd.update(t.links).set({ sistemaId: v.sistemaId, metodo: v.metodo }).where(eq(t.links.linkId, v.linkId))
   for (const id of demo) await revisarVencimientos(ctx, id)

@@ -24,9 +24,15 @@ const comun = {
 const texto = z.string().max(80).optional()
 
 export const ConsultaSistemas = z.strictObject({ ...comun, estado: EstadoFlota.optional(), tipo: TipoSistema.optional(), provincia: texto, tecnico: id.optional() })
-export const ConsultaClientes = z.strictObject({ ...comun, provincia: texto, cuenta: z.stringbool().optional() })
+export const ConsultaClientes = z.strictObject({
+  ...comun, provincia: texto, cuenta: z.stringbool().optional(), acceso: z.enum(['entra', 'invitado', 'sin']).optional(),
+  /** Los que deben algo desde hace al menos estos días; 0, los que deben algo. */
+  debeDias: z.coerce.number().int().min(0).max(10_000).optional(),
+  /** Los que tienen algún sistema sin plan vigente. */
+  sinPlan: z.stringbool().optional(),
+})
 export const ConsultaVisitas = z.strictObject({
-  ...comun, estado: EstadoVisita.optional(), tipo: VisitaResumen.shape.tipo.optional(), sistema: id.optional(), tecnico: id.optional(), provincia: texto,
+  ...comun, estado: EstadoVisita.optional(), tipo: VisitaResumen.shape.tipo.optional(), sistema: id.optional(), cliente: id.optional(), tecnico: id.optional(), provincia: texto,
   desde: dia.optional(), hasta: dia.optional(),
 })
 export const ConsultaAlertas = z.strictObject({
@@ -35,15 +41,15 @@ export const ConsultaAlertas = z.strictObject({
 export const ConsultaEquipos = z.strictObject({
   ...comun, tipo: EquipoInstalado.shape.tipo.optional(), marca: texto, sistema: id.optional(), garantia: z.enum(['vigente', 'por_vencer', 'vencida', 'sin_garantia']).optional(),
 })
-export const ConsultaCotizaciones = z.strictObject({ ...comun, estado: Cotizacion.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional() })
+export const ConsultaCotizaciones = z.strictObject({ ...comun, estado: Cotizacion.shape.estado.optional(), sistema: id.optional(), cliente: id.optional(), desde: dia.optional(), hasta: dia.optional() })
 export const ConsultaFacturas = z.strictObject({
-  ...comun, estado: Factura.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
+  ...comun, estado: Factura.shape.estado.optional(), sistema: id.optional(), cliente: id.optional(), desde: dia.optional(), hasta: dia.optional(),
   /** Solo para el administrador: ver las anuladas en vez de las que valen. */
   anuladas: z.stringbool().optional(),
 })
 /** `desde` y `hasta` van por el día en que se pidió. */
 export const ConsultaSolicitudes = z.strictObject({
-  ...comun, estado: Solicitud.shape.estado.optional(), tipo: TipoSolicitud.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
+  ...comun, estado: Solicitud.shape.estado.optional(), tipo: TipoSolicitud.optional(), sistema: id.optional(), cliente: id.optional(), desde: dia.optional(), hasta: dia.optional(),
 })
 
 /** Para los desplegables: lo que hay entre todo lo que esa cuenta ve, con cuántas filas tiene cada valor. */
@@ -54,6 +60,19 @@ const pagina = <T extends z.ZodType>(fila: T) => z.strictObject({ filas: z.array
 const Sumas = z.array(z.strictObject({ moneda: z.enum(['DOP', 'USD']), total: z.number(), n: z.int() }))
 
 export const FilaSistema = SistemaFlota.extend({ instalado: dia.nullable() })
+/** Si el cliente usa la app. */
+export const AccesoCliente = z.strictObject({
+  /** `entra`: ya puso su clave. `invitado`: se le hizo un enlace y no la ha puesto. `sin`: nadie lo ha invitado. */
+  estado: z.enum(['entra', 'invitado', 'sin']),
+  /** Con el que entra. Nulo: no tiene cuenta, le falta un correo. */
+  correo: z.string().nullable(),
+  /** La última vez que usó la app, con una hora de margen. Nulo: nunca, o de antes de anotarlo. */
+  ultimaEntrada: ts.nullable(),
+  /** El enlace sin usar: cuándo se hizo y hasta cuándo sirve, aunque ya haya vencido. */
+  enlace: z.strictObject({ creado: ts.nullable(), vence: ts, vencido: z.boolean() }).nullable(),
+})
+/** Lo pendiente de cobro en una moneda, y la fecha de la factura más vieja. */
+export const Debe = z.strictObject({ moneda: z.enum(['DOP', 'USD']), total: z.number(), facturas: z.int(), desde: dia })
 export const FilaCliente = z.strictObject({
   id, nombre: z.string(), correo: z.string().nullable(), telefono: z.string().nullable(),
   /** Solo los que esa cuenta atiende. */
@@ -64,6 +83,19 @@ export const FilaCliente = z.strictObject({
   proximaVisita: ts.nullable(),
   /** Ya puso su clave. */
   cuenta: z.boolean(),
+  /** A quién se llama, si no es el propio cliente. */
+  contacto: z.strictObject({ nombre: z.string(), que: z.string().nullable() }).nullable().optional(),
+  acceso: AccesoCliente.optional(),
+  /** La última que se cerró en cualquiera de los suyos. */
+  ultimaVisita: ts.nullable().optional(),
+  /** Desde cuándo espera el que más lleva sin visita; si no tuvo ninguna, desde que se instaló. Nulo: sin sistemas o sin fecha. */
+  esperaDesde: dia.nullable().optional(),
+  /** Una entrada por moneda; vacía, no debe nada. Al técnico, nulo. */
+  debe: z.array(Debe).nullable().optional(),
+  /** De `de` sistemas, cuántos tienen contrato vigente. */
+  planes: z.strictObject({ vigentes: z.int(), de: z.int() }).optional(),
+  /** Lo anotado o, si es antes, la primera instalación. Nulo: no se sabe. */
+  desde: dia.nullable().optional(),
 })
 export const FilaVisita = VisitaResumen.extend({ provincia: z.string().nullable(), cliente: z.string().nullable() })
 export const FilaAlerta = z.strictObject({ sistemaId: id, sistema: z.string(), provincia: z.string().nullable(), alerta: Alerta })
@@ -154,6 +186,8 @@ export type ConsultaSolicitudes = S<typeof ConsultaSolicitudes>
 export type ConsultaBusqueda = S<typeof ConsultaBusqueda>
 export type FilaSistema = S<typeof FilaSistema>
 export type FilaCliente = S<typeof FilaCliente>
+export type AccesoCliente = S<typeof AccesoCliente>
+export type Debe = S<typeof Debe>
 export type FilaVisita = S<typeof FilaVisita>
 export type FilaAlerta = S<typeof FilaAlerta>
 export type FilaEquipo = S<typeof FilaEquipo>
