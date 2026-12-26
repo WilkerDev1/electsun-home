@@ -99,7 +99,7 @@ Catorce preguntas, catorce respuestas, hasta 34 registros en cada una. El sol ha
 | Cargado hoy en la batería | 0,97 kWh | con Noor |
 | Producido en total | 2.788 kWh | falta Noor |
 | Batería en total: cargado · usado | 150,14 · 42,12 kWh | falta Noor |
-| Modo de trabajo, 0x2100 = 3 | reserva | falta Noor |
+| Modo de trabajo, 0x2100 = 3 | prioridad a la batería | con Noor, a las 2:09 pm |
 | Versiones | `050400`, 10140-02 · `050200`, 10141-01 | **iguales a las de Noor** |
 
 Registros que se aclaran:
@@ -167,6 +167,14 @@ A la 1:55 las potencias no suman: los paneles cayeron 540 W en 3 s, dentro de la
 A las 2:00 la casa encendió algo grande y el respaldo lo marcó en las dos fases: 744 y 825 W. 0x130A siguió en 0.
 
 0x139B dio 891 W con la fase 1 vendiendo 1.242: probable que sea lo vendido por esa fase, leído en otro instante.
+
+### Más de Noor, 26-dic-2026, 2:09 pm
+
+- **0x2100 = 3 es «Battery Priority».** Según el manual, la batería se carga con los paneles y la calle, y solo se usa cuando no hay otra fuente. Encaja: en seis días salieron de ella 0,6 kWh. No es el modo «reserva» que decía el mapa de los gemelos.
+- **La hoja semanal confirma las dos restas.** Seis días: los paneles, siempre en kWh enteros y lo demás con décimas; y el consumo sale exacto como paneles + comprado − vendido − cargado + usado.
+- A las 2:10 el inversor llevaba 13,757 kWh y Noor decía 13.
+- La calle vuelve a ser paneles menos casa: 5,27 − 1,35 = 3,92 kW.
+- La luz del frente es el logo: azul fijo en espera o bypass, verde con la calle, verde lento sin ella, rojo parpadeando con aviso y rojo fijo con falla (manual).
 
 ### Qué hay publicado
 
