@@ -22,7 +22,7 @@ Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servic
 
 La copia está en el commit a3141d8: consola nueva y API de la quinta tanda, pero la app sigue con el diseño viejo.
 
-El prototipo del diseño nuevo (segunda entrega, con la ficha de cada sistema) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-2`. La primera entrega queda en `prototipo-1`. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
+El prototipo del diseño nuevo (segunda entrega, con la ficha de cada sistema) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-2`. La primera entrega queda en `prototipo-1`. El dueño aprobó las dos (26-dic): la ficha marca el nivel para el resto de pantallas. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
 
 - Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
 - Actualizar: en la copia, `git checkout <commit>`, `pnpm install`, `pnpm --filter @electsun/consola montar` y volver a arrancar (`--sembrar` al final de `scripts/demo.ts` rehace los datos de ejemplo):
