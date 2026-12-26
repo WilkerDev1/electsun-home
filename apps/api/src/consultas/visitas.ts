@@ -1,8 +1,10 @@
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { fotos, hallazgos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, fotos, hallazgos, links, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
+import { DURACION_MIN } from '../dominio/agenda.ts'
+import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, type Contexto } from '@electsun/contratos/visita'
 import { armarPerfil, enmascarar, equipoApi, perfilDe, type Perfil } from './equipos.ts'
@@ -19,6 +21,20 @@ export const contextoDe = (tipo: Api.TipoSistema, p: Perfil): Contexto => ({
 
 /** Cómo era el sistema en esa visita: lo que guardó al empezar, o lo de hoy si aún no empezó o es anterior. */
 export const perfilVisita = async (ctx: Ctx, v: Visita): Promise<Perfil> => (v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfilDe(ctx, v.sistemaId))
+
+/** La lista guardada o, si nadie la ha tocado, la que se propone. De una cerrada o cancelada sin lista no se inventa una. */
+export async function llevarDe(ctx: Ctx, v: Visita): Promise<Api.ItemLlevar[] | null> {
+  if (v.llevar) return v.llevar
+  if (v.estado === 'cerrada' || v.estado === 'cancelada') return null
+  const p = await perfilVisita(ctx, v)
+  const [aviso] = v.alertaId ? await ctx.bd.select({ asunto: alertas.asunto }).from(alertas).where(eq(alertas.id, v.alertaId)) : []
+  const [hallazgo] = v.hallazgoId ? await ctx.bd.select({ tipo: hallazgos.tipo }).from(hallazgos).where(eq(hallazgos.id, v.hallazgoId)) : []
+  const [link] = await ctx.bd.select({ id: links.linkId }).from(links).where(eq(links.sistemaId, v.sistemaId))
+  return proponerLlevar({
+    tipo: v.tipo, asunto: aviso?.asunto, hallazgo: hallazgo?.tipo,
+    baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: !!link,
+  })
+}
 
 /** La próxima visita es la de la agenda: el mantenimiento periódico que está por hacer. */
 export async function proximoPreventivo(ctx: Ctx, sistemaId: string, salvo?: string): Promise<Visita | undefined> {
@@ -87,6 +103,7 @@ export function armarResumen(ctx: Ctx, v: Visita, rol: Api.Rol, x: {
     portada: portada ? fotoApi(portada).url : null,
     contacto: x.contacto,
     motivo: v.motivo, alertaId: v.alertaId, solicitudId: v.solicitudId, hallazgoId: v.hallazgoId,
+    duracionMin: v.duracionMin ?? DURACION_MIN[v.tipo],
     avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1
       : x.perfil ? avance(v.plantilla, contextoDe(x.s.tipo, x.perfil), v.respuestas, x.fotos.map((f) => f.campo)) : 0,
   }
@@ -113,6 +130,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
     lecturasAnteriores: v.lecturasAnteriores.map((l) => lecturaPara(l, rol)),
+    llevar: rol === 'cliente' ? null : await llevarDe(ctx, v),
     // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
     cambios: rol === 'cliente' ? v.cambios.map((c) => (c.serie ? { ...c, serie: enmascarar(c.serie)! } : c)) : v.cambios,
     proxima,

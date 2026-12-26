@@ -58,8 +58,14 @@ afterAll(async () => {
 })
 
 describe('la ficha del monitoreo', () => {
-  it('sin Link vinculado no hay ficha ni órdenes', async () => {
-    for (const r of [await e.pedir('GET', `/sistemas/${casa}/monitoreo`, { token: admin }), await pedirRitmo(admin), await pedirIdentificar(admin)]) {
+  it('sin Link vinculado la ficha llega vacía, sin ser un error, y no hay a quién dar órdenes', async () => {
+    for (const token of [admin, cliente]) {
+      expect(await ficha(token)).toEqual({
+        sistemaId: casa, monitoreo: null, imagen: 'electsun-link', senalDbm: { valor: null, motivo: 'sin_datos' },
+        disponibilidad: { fraccion: { valor: null, motivo: 'sin_historia' }, desde: null, dias: 0 }, cortes: [], totalCortes: 0, diagnostico: null, ajustes: null,
+      })
+    }
+    for (const r of [await pedirRitmo(admin), await pedirIdentificar(admin)]) {
       expect([r.estado, (r.cuerpo as unknown as { codigo: string }).codigo]).toEqual([409, 'sin_link'])
     }
   })
@@ -127,7 +133,7 @@ describe('la ficha del monitoreo', () => {
     const total = e.reloj.t - Date.parse(x.disponibilidad.desde!)
     expect(x.disponibilidad.fraccion.valor).toBeCloseTo(1 - (HORA + 30_000) / total, 3)
     expect(x.disponibilidad.dias).toBe(0.8)
-    expect(x.monitoreo.desde).toBe(new Date(e.reloj.t - 30_000).toISOString())
+    expect(x.monitoreo!.desde).toBe(new Date(e.reloj.t - 30_000).toISOString())
   })
 
   it('cerrarse la conexión también abre un corte, y la telemetría lo cierra', async () => {
@@ -139,7 +145,7 @@ describe('la ficha del monitoreo', () => {
     await atender()
     await link.telemetria({ 'bateria.soc': 60 })
     expect(await abiertos()).toBe(0)
-    expect((await ficha(admin)).monitoreo.enLinea).toBe(true)
+    expect((await ficha(admin)).monitoreo!.enLinea).toBe(true)
   })
 
   it('un corte que nadie avisó lo apunta la vigilancia, desde la última vez que se vio', async () => {
@@ -196,6 +202,17 @@ describe('las órdenes al Link', () => {
     expect(ordenes).toHaveLength(antes)
   })
 
+  it('de un enlace que se cae sin parar da los últimos cortes y cuántos hubo', async () => {
+    const [l] = await e.ctx.bd.select().from(t.links).where(eq(t.links.linkId, link.linkId))
+    const desde = e.reloj.t - 6 * HORA
+    await e.ctx.bd.update(t.links).set({ registradoDesde: new Date(desde - HORA), vinculado: new Date(desde - HORA) }).where(eq(t.links.linkId, link.linkId))
+    await e.ctx.bd.insert(t.linkCortes).values(Array.from({ length: 70 }, (_, i) => ({ linkId: link.linkId, sistemaId: l!.sistemaId!, desde: new Date(desde + i * 5 * MINUTO), hasta: new Date(desde + i * 5 * MINUTO + 2 * MINUTO) })))
+    const x = await ficha(admin)
+    expect(x.cortes).toHaveLength(50)
+    expect(x.totalCortes).toBeGreaterThanOrEqual(70)
+    expect(Date.parse(x.cortes[0]!.desde)).toBeGreaterThan(Date.parse(x.cortes[49]!.desde))
+  })
+
   it('al desvincular se cierra lo suyo y en otra casa empieza de cero', async () => {
     await e.ok('DELETE', `/sistemas/${casa}/vinculo`, { token: admin })
     expect(await e.ctx.bd.select().from(t.linkCortes).where(and(eq(t.linkCortes.linkId, link.linkId), isNull(t.linkCortes.hasta)))).toEqual([])
@@ -219,14 +236,14 @@ describe('la demostración', () => {
 
     // El callado está fuera desde la última lectura, con un solo corte abierto.
     const bavaro = await ficha(admin, flota('bavaro'))
-    expect(bavaro.monitoreo.enLinea).toBe(false)
-    expect(bavaro.cortes[0]).toMatchObject({ desde: bavaro.monitoreo.ultimaLectura, hasta: null })
+    expect(bavaro.monitoreo!.enLinea).toBe(false)
+    expect(bavaro.cortes[0]).toMatchObject({ desde: bavaro.monitoreo!.ultimaLectura, hasta: null })
     expect(bavaro.cortes.filter((c) => c.hasta === null)).toHaveLength(1)
     expect(bavaro.diagnostico!.fase).toBeNull()
 
     expect((await ficha(admin, flota('lavega'))).senalDbm).toEqual({ valor: -58, tipo: 'medido' })
     // Sin perfil que lo reconozca no hay confianza que enseñar.
     expect((await ficha(admin, flota('romana'))).diagnostico!.confianza).toBeNull()
-    expect((await e.pedir('GET', `/sistemas/${flota('barahona')}/monitoreo`, { token: admin })).estado).toBe(409)
+    expect((await ficha(admin, flota('barahona'))).monitoreo).toBeNull()
   })
 })

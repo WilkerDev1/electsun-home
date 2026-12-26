@@ -338,15 +338,18 @@ export const DiagnosticoMonitoreo = z.strictObject({
 })
 export const FichaMonitoreo = z.strictObject({
   sistemaId: id,
-  monitoreo: Monitoreo,
+  /** Nulo: el sistema no tiene monitoreo, y todo lo demás llega vacío. */
+  monitoreo: Monitoreo.nullable(),
   /** La pieza del juego de imágenes. */
   imagen: z.string(),
   /** dBm. Solo si el equipo la da. */
   senalDbm: Dato,
   /** Parte del tiempo conectado en los últimos 30 días, o desde que se registra si es menos (`dias`). */
   disponibilidad: z.strictObject({ fraccion: Dato, desde: ts.nullable(), dias: z.number().min(0) }),
-  /** Los de esos días, el más reciente primero. `hasta` nulo: sigue sin conexión. */
+  /** Los últimos 50 de esos días, el más reciente primero. `hasta` nulo: sigue sin conexión. */
   cortes: z.array(Corte),
+  /** Cuántos hubo en esos días, se devuelvan o no. */
+  totalCortes: z.int().min(0),
   /** Nulos para el cliente. */
   diagnostico: DiagnosticoMonitoreo.nullable(),
   ajustes: z.array(AjusteMonitoreo).nullable(),
@@ -471,9 +474,9 @@ export const Flota = z.strictObject({
     mantenimientos: z.array(z.strictObject(Vence)),
     contratos: z.array(z.strictObject({ ...Vence, nombre: z.string() })),
   }),
-  /** Enviadas sin respuesta y aceptadas sin cobrar. Al técnico le llega nulo. */
+  /** Enviadas sin respuesta y aceptadas sin cobrar. Al técnico le llegan sin borradores, con `moneda` y `total` nulos. */
   cotizaciones: z.array(z.strictObject({
-    id, numero: z.string(), sistemaId: id, sistema: z.string(), moneda: z.enum(['DOP', 'USD']), total: z.number(),
+    id, numero: z.string(), sistemaId: id, sistema: z.string(), moneda: z.enum(['DOP', 'USD']).nullable(), total: z.number().nullable(),
     estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
   })).nullable(),
   /** Facturas sin cobrar, la más antigua primero. Al técnico le llega nulo. */

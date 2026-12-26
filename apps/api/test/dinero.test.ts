@@ -85,6 +85,7 @@ describe('el técnico no recibe importes', () => {
     await pide('empezarVisita', v.id)
     await guardarLectura(e.ctx, casa, e.ctx.ahora(), 'emulado', { 'pv.potencia': 1800, 'bateria.soc': 64 }, [])
     await pide('releerVisita', v.id)
+    await pide('prepararVisita', v.id, { cuerpo: { llevar: { multimetro: { listo: true } } } })
     await pide('responder', v.id, { cuerpo: { respuestas: { resumen_cliente: 'Revisado.' } } })
     const archivo = new FormData()
     for (const [k, x] of Object.entries({ tipo: 'antes', campo: 'antes_paneles' })) archivo.set(k, x)

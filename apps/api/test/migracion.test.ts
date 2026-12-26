@@ -144,3 +144,20 @@ describe('migración 0006', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0007', () => {
+  it('las visitas que ya había quedan sin duración ni lista guardadas', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(7))
+    const [cliente, sistema, visita] = [id(1), id(2), id(3)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into visitas (id, sistema_id, tipo, estado, programada, plantilla) values ('${visita}', '${sistema}', 'preventiva', 'programada', '2026-02-01', '{}')`)
+
+    await x.migrar(todas)
+
+    expect((await x.bd.execute(sql.raw(`select duracion_min, llevar from visitas`))).rows[0]).toEqual({ duracion_min: null, llevar: null })
+    await x.cerrar()
+  })
+})

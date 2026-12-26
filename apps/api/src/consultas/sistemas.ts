@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { accesosUsados, asignaciones, clientes, sistemas, usuarios, visitas } from '../bd/esquema.ts'
+import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { equipoApi, perfilDe } from './equipos.ts'
@@ -63,6 +63,18 @@ export async function contactoDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Ap
   return c ? { nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud } : null
 }
 
+/** De más a menos parecido a «una foto de la instalación». Ni pantallas, ni etiquetas, ni daños. */
+const PARA_MINIATURA = ['despues_paneles', 'antes_paneles', 'despues_equipos', 'antes_inversor']
+
+/** De la última visita cerrada que tenga una: las de una visita cerrada las puede ver cualquiera que vea el sistema. */
+export async function fotoDeSistema(ctx: Ctx, sistemaId: string): Promise<string | null> {
+  const filas = await ctx.bd.select({ id: fotos.id, campo: fotos.campo, visita: visitas.id }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id))
+    .where(and(eq(visitas.sistemaId, sistemaId), eq(visitas.estado, 'cerrada'), inArray(fotos.campo, PARA_MINIATURA))).orderBy(desc(visitas.cerrada), desc(fotos.tomada))
+  const orden = (campo: string | null) => PARA_MINIATURA.indexOf(campo!)
+  const mejor = filas.filter((f) => f.visita === filas[0]!.visita).sort((a, b) => orden(a.campo) - orden(b.campo))[0]
+  return mejor ? `/api/fotos/${mejor.id}` : null
+}
+
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)
   const activas = await alertasActivas(ctx, s.id)
@@ -77,6 +89,7 @@ export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     averiado: s.averia,
     monitoreo,
     cliente: cliente?.n ?? null,
+    foto: await fotoDeSistema(ctx, s.id),
   }
 }
 

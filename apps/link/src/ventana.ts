@@ -21,8 +21,13 @@ export interface Vista {
   /** Lo último que dijo del inversor o del cable, en palabras. */
   dice: string | null
   adaptador: { ruta: string; chip: string | null } | null
-  /** La serie, solo con sus cuatro últimas cifras. */
-  equipo: EquipoLeido | null
+  /**
+   * El último que contestó, también mientras se vuelve a buscar: `visto` dice de cuándo es lo suyo y `fase`, si sigue ahí.
+   * La serie, solo con sus cuatro últimas cifras.
+   */
+  equipo: (EquipoLeido & { visto: string }) | null
+  /** Mientras busca: lo que va a probar, por orden, y por cuál va (`lista[van]`). `id` null: la trama de Luxpower, que no necesita dirección. */
+  busqueda?: { van: number; lista: { baudios: number; id: number | null }[] } | null
   ritmoS: number
   servidor: { conectado: boolean; enCola: number }
   /** Vueltas de lectura desde que arrancó. */

@@ -75,6 +75,45 @@ function tramos(desde: Date, hasta: Date, lugar: Lugar | null): number {
   return n
 }
 
+/**
+ * De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura: hoy y en los últimos treinta
+ * días. Son los mismos tramos de la cobertura de cada día, así que sin batería la noche no cuenta. `desde`: cuándo llegó el
+ * equipo a este sistema; lo de antes no es suyo.
+ */
+export async function llegadasDesde(ctx: Ctx, sistemaId: string, desde: Date | null): Promise<{ hoy: number | null; dias30: number | null }> {
+  if (!desde) return { hoy: null, dias30: null }
+  const s = await datosDe(ctx, sistemaId)
+  const lugar = s.conBateria ? null : s
+  const dia = diaLocal(ctx.ahora(), s.zonaHoraria), medianoche = inicioDia(dia, s.zonaHoraria)
+  // El tramo en curso todavía puede llegar.
+  const hasta = new Date(Math.floor(ctx.ahora().getTime() / CUBO_MS) * CUBO_MS)
+  const arranca = new Date(Math.max(medianoche.getTime(), Math.ceil(desde.getTime() / CUBO_MS) * CUBO_MS))
+  const esperados = tramos(arranca, hasta, lugar)
+  const llegados = !esperados ? 0 : (await ctx.bd.select({ ts: cubos.ts }).from(cubos)
+    .where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, arranca), lt(cubos.ts, hasta)))).filter((c) => seEsperan(c.ts.getTime(), lugar)).length
+  // Con menos de un cuarto de hora, un porcentaje no dice nada.
+  const hoy = esperados >= 3 ? Math.min(1, llegados / esperados) : null
+
+  // Los días enteros que lleva; el de su llegada, a medias, no cuenta.
+  const llegada = diaLocal(desde, s.zonaHoraria)
+  let primero = sumarDias(dia, -29)
+  if (llegada >= primero) primero = desde.getTime() > inicioDia(llegada, s.zonaHoraria).getTime() ? sumarDias(llegada, 1) : llegada
+  let suma = 0, peso = 0
+  if (primero < dia) {
+    const filas = await ctx.bd.select({ cobertura: diarios.cobertura }).from(diarios).where(and(eq(diarios.sistemaId, sistemaId), gte(diarios.dia, primero), lt(diarios.dia, dia)))
+    // Un día sin fila es un día del que no llegó nada.
+    suma = filas.reduce((a, f) => a + f.cobertura, 0)
+    peso = rangoDias(primero, sumarDias(dia, -1)).length
+  }
+  if (hoy !== null) {
+    const parte = esperados / Math.max(tramos(medianoche, inicioDia(sumarDias(dia, 1), s.zonaHoraria), lugar), 1)
+    suma += hoy * parte
+    peso += parte
+  }
+  const corto = (x: number) => Math.round(Math.min(1, x) * 1000) / 1000
+  return { hoy: hoy === null ? null : corto(hoy), dias30: peso ? corto(suma / peso) : null }
+}
+
 /** Sin cubos no toca el día: puede venir de una importación o ser anterior a la retención. */
 export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): Promise<void> {
   const s = await datosDe(ctx, sistemaId)

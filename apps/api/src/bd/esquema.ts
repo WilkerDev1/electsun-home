@@ -269,6 +269,10 @@ export const visitas = pgTable('visitas', {
   lectura: jsonb().$type<Api.Lectura>(),
   /** Las que se tomaron antes en esta misma visita. */
   lecturasAnteriores: jsonb().$type<Api.Lectura[]>().notNull().default([]),
+  /** Minutos previstos. Nulo: los de su tipo. */
+  duracionMin: integer(),
+  /** Qué llevar, desde que alguien lo toca. Nulo: la propuesta del momento. */
+  llevar: jsonb().$type<Api.ItemLlevar[]>(),
   /** Respuestas que puso una lectura y nadie ha tocado: solo esas cambia la siguiente. Nulo en las visitas de antes. */
   delInversor: jsonb().$type<string[]>(),
   proxima: date(),

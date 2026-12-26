@@ -87,6 +87,12 @@ export const Monitoreo = z.strictObject({
   /** Por dónde sale a internet y qué versión tiene. Nulo: no lo ha dicho. */
   salida: SalidaInternet.nullable().optional(),
   version: z.string().nullable().optional(),
+  /** Señal del Wi-Fi en dBm, si el equipo la da y está conectado. */
+  senalDbm: z.number().nullable().optional(),
+  /** Mensajes que el Link guarda esperando salir. Nulo sin conexión: no se sabe. */
+  enCola: z.int().min(0).nullable().optional(),
+  /** De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura (0 a 1). */
+  llegaron: z.strictObject({ hoy: z.number().min(0).max(1).nullable(), dias30: z.number().min(0).max(1).nullable() }).optional(),
 })
 
 /**
@@ -132,6 +138,8 @@ export const SistemaResumen = z.strictObject({
   monitoreo: Monitoreo.nullable(),
   /** Solo para técnicos y administradores. */
   cliente: z.string().nullable(),
+  /** Foto de la instalación para la miniatura, de la última visita cerrada que tenga una. */
+  foto: z.string().nullable().optional(),
 })
 
 /** Contrato de mantenimiento. */
@@ -365,6 +373,21 @@ export const VisitaResumen = z.strictObject({
   porConfirmar: z.boolean().optional(),
   /** Si se canceló: cuándo y por qué. Al cliente no le llegan las canceladas. */
   cancelada: z.strictObject({ motivo: z.string(), fecha: ts }).nullable().optional(),
+  /** Lo que se prevé que dure. Sin decirlo, el de su tipo. */
+  duracionMin: z.int().optional(),
+  /** Solo en la agenda: desde la parada anterior del mismo técnico ese día. En línea recta con un factor, no es una ruta. */
+  tramo: z.strictObject({ desdeVisitaId: id, km: z.number().min(0), estimado: z.literal(true) }).nullable().optional(),
+})
+export const TipoCosa = z.enum(['pieza', 'herramienta'])
+export const ItemLlevar = z.strictObject({
+  /** Fijo en las propuestas (`multimetro`, `mc4`…); el de quien lo añade, un uuid. */
+  id: z.string().max(80),
+  tipo: TipoCosa,
+  nombre: z.string().max(120),
+  cantidad: z.int().min(1).max(999),
+  listo: z.boolean(),
+  /** De dónde salió: el tipo de visita, lo que la motivó, el equipo instalado o alguien. */
+  por: z.enum(['visita', 'aviso', 'equipo', 'mano']),
 })
 export const Visita = VisitaResumen.extend({
   plantilla: Plantilla,
@@ -374,6 +397,8 @@ export const Visita = VisitaResumen.extend({
   lecturaInversor: Lectura.nullable(),
   /** Las que la vigente dejó atrás al volver a leer, de la más vieja a la más nueva. */
   lecturasAnteriores: z.array(Lectura).optional(),
+  /** Qué llevar. Es de campo: al cliente le llega nulo, y también de una cerrada sin lista. */
+  llevar: z.array(ItemLlevar).nullable().optional(),
   cambios: z.array(CambioEquipo),
   proxima: dia.nullable(),
   /** Lo que se publicará si el administrador no lo cambia. Solo mientras la visita no esté cerrada; al cliente nunca. */
@@ -450,6 +475,14 @@ export const EntradaVisita = z.strictObject({
   alertaId: id.optional(), solicitudId: id.optional(), hallazgoId: id.optional(),
   /** Quién irá. Solo lo elige el administrador; sin él, el técnico del sistema. */
   tecnicoId: id.optional(),
+  duracionMin: z.int().min(15).max(720).optional(),
+})
+/** Duración y qué llevar. Todo se mezcla y repetirlo no cambia nada: se puede mandar cuando vuelva la señal. */
+export const EntradaPreparacion = z.strictObject({
+  duracionMin: z.int().min(15).max(720).optional(),
+  /** Por identificador: solo lo que cambia. */
+  llevar: z.record(z.string().max(80), z.strictObject({ listo: z.boolean().optional(), cantidad: z.int().min(1).max(999).optional(), quitar: z.literal(true).optional() })).optional(),
+  nuevos: z.array(z.strictObject({ id: z.uuid(), tipo: TipoCosa, nombre: z.string().trim().min(2).max(120), cantidad: z.int().min(1).max(999).default(1), listo: z.boolean().default(false) })).max(50).optional(),
 })
 /** Cambiar fecha o técnico (esto, solo el administrador) de una visita sin trabajo hecho. */
 export const EntradaMoverVisita = z.strictObject({ programada: ts.optional(), tecnicoId: id.nullable().optional() })
@@ -585,6 +618,8 @@ export const EntradaEmulador = z.strictObject({
 })
 
 type S<T extends z.ZodType> = z.infer<T>
+export type ItemLlevar = S<typeof ItemLlevar>
+export type EntradaPreparacion = S<typeof EntradaPreparacion>
 export type Rol = S<typeof Rol>
 export type TipoSistema = S<typeof TipoSistema>
 export type Escena = S<typeof Escena>

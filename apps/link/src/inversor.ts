@@ -1,5 +1,5 @@
 import type { MsgEquipo, MsgEvento, Perfil } from '@electsun/contratos'
-import { abridor, type Actividad, adaptadores, AJUSTES, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, oirCable, type OpcionesCable, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
+import { abridor, type Actividad, adaptadores, AJUSTES, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, oirCable, type OpcionesBusqueda, type OpcionesCable, sigueSiendo, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
 
 export type Evento = Omit<MsgEvento, 'v' | 'ts'>
 export type EquipoLeido = Omit<MsgEquipo, 'v' | 'ts' | 'origen'>
@@ -30,6 +30,8 @@ export class Inversor {
   readonly #lector: LectorPerfil | null
   readonly #maestro: Maestro
   readonly #t: Transporte
+  /** La serie leída al reconocerlo, para saber más tarde si sigue siendo él. */
+  readonly #serie: string | null
   /** Lo que solo se lee una vez al conectar. */
   readonly fijos: Vuelta | null
 
@@ -37,6 +39,7 @@ export class Inversor {
     this.#t = h.transporte
     this.#maestro = maestro
     this.#lector = lector
+    this.#serie = h.serie
     this.perfil = h.perfil
     this.fijos = fijos
     this.direccion = { ajustes: h.ajustes, id: h.id, dialecto: h.dialecto }
@@ -52,8 +55,8 @@ export class Inversor {
     }
   }
 
-  static async conectar(destino: string, perfiles: readonly Perfil[], conocida: Direccion | null, senal: AbortSignal, o: OpcionesCable): Promise<Inversor | null> {
-    const { hallazgo: h } = await buscar(abridor(destino, o), { perfiles, red: esDeRed(destino), senal, ...(conocida && { conocida }) })
+  static async conectar(destino: string, perfiles: readonly Perfil[], conocida: Direccion | null, senal: AbortSignal, o: OpcionesCable, busqueda: Pick<OpcionesBusqueda, 'otrosIds' | 'alListar' | 'alProbar'> = {}): Promise<Inversor | null> {
+    const { hallazgo: h } = await buscar(abridor(destino, o), { ...busqueda, perfiles, red: esDeRed(destino), senal, ...(conocida && { conocida }) })
     if (!h) return null
     try {
       const c = h.perfil?.comunicacion
@@ -66,6 +69,10 @@ export class Inversor {
   async leer(...ritmos: Parameters<LectorPerfil['leer']>): Promise<Vuelta> {
     if (!this.#lector) throw new Error('No conozco este equipo: no hay perfil para leerlo')
     return this.#lector.leer(...ritmos)
+  }
+  /** false: en la misma dirección contesta otra cosa. null: no se pudo saber. */
+  esElMismo(): Promise<boolean | null> {
+    return this.perfil ? sigueSiendo(this.#maestro, this.direccion.id, this.perfil, this.#serie) : Promise.resolve(null)
   }
   /** Cuántas tramas de otro equipo se han colado. Si sube durante una vuelta, esa vuelta no es de fiar. */
   get ajenas() { return this.#maestro.ajenas }

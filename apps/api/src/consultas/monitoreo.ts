@@ -58,12 +58,17 @@ export const ajusteApi = (o: typeof ordenesLink.$inferSelect): Api.AjusteMonitor
 })
 
 export async function fichaMonitoreo(ctx: Ctx, sistemaId: string, rol: Api.Rol): Promise<Api.FichaMonitoreo> {
-  const l = await linkDe(ctx, sistemaId)
+  // No tener monitoreo es normal: la ficha lo dice vacía. El 409 queda para darle órdenes a lo que no está.
+  const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, sistemaId))
+  if (!l) return {
+    sistemaId, monitoreo: null, imagen: IMAGEN, senalDbm: falta('sin_datos'),
+    disponibilidad: { fraccion: falta('sin_historia'), desde: null, dias: 0 }, cortes: [], totalCortes: 0, diagnostico: null, ajustes: null,
+  }
   const campo = rol !== 'cliente'
   const senal = l.estado?.senal
   return {
     sistemaId,
-    monitoreo: (await monitoreoDe(ctx, sistemaId))!,
+    monitoreo: await monitoreoDe(ctx, sistemaId),
     imagen: IMAGEN,
     // Una señal de cuando estaba conectado no dice nada de ahora.
     senalDbm: !l.enLinea ? falta('sin_datos') : medido(senal, 'sin_medida', 0),

@@ -116,13 +116,15 @@ describe('la flota', () => {
         ...f.alertas, ...f.solicitudes, ...f.actividad, ...f.vencimientos.garantias, ...f.vencimientos.contratos, ...f.vencimientos.mantenimientos,
       ].map((x) => x.sistemaId).concat(f.agenda.map((v) => v.sistemaId))
       expect(mencionados.filter((id) => !suyos.has(id))).toEqual([])
-      expect([f.cotizaciones, f.facturas]).toEqual([null, null])
+      // De las cotizaciones, las de sus sistemas y sin importes; las facturas son cosa de la oficina.
+      expect(f.cotizaciones!.filter((c) => !suyos.has(c.sistemaId) || c.total !== null || c.moneda !== null)).toEqual([])
+      expect(f.facturas).toBeNull()
       expect(f.tecnicos).toBeNull()
       const texto = JSON.stringify(f)
       for (const ajeno of SITIOS.filter((s) => s.tecnico !== numero)) expect(texto).not.toContain(ajeno.cliente)
     }
     const vacia = await flota(sinNada)
-    expect([vacia.sistemas, vacia.alertas, vacia.agenda, vacia.actividad, vacia.solicitudes]).toEqual([[], [], [], [], []])
+    expect([vacia.sistemas, vacia.alertas, vacia.agenda, vacia.actividad, vacia.solicitudes, vacia.cotizaciones]).toEqual([[], [], [], [], [], []])
     expect(vacia.resumen.produccionW).toEqual({ valor: null, motivo: expect.any(String) })
   })
 

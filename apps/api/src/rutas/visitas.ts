@@ -16,7 +16,8 @@ import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consulta
 import { lecturaDe } from '../consultas/vivo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
-import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, perfilVisita, propuestaDe, proximoPreventivo, resumenVisita, type Visita } from '../consultas/visitas.ts'
+import { conTramos } from '../dominio/agenda.ts'
+import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, proximoPreventivo, resumenVisita, type Visita } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto } from '../fotos.ts'
 import { exigirTecnico, filaEquipo, TIPO_EQUIPO } from './sistemas.ts'
@@ -118,7 +119,7 @@ async function enlazar(tx: Ctx, v: Visita, alertaId: string | undefined, solicit
 
 /** Nace sabiendo el porqué: de la alerta, la solicitud o el hallazgo que la originó. Un aviso no tiene dos visitas abiertas. */
 export async function programarVisita(
-  ctx: Ctx, s: Sistema, e: { tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null },
+  ctx: Ctx, s: Sistema, e: { tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null; duracionMin?: number },
 ): Promise<Visita> {
   const ajeno = () => new ErrorHttp(400, 'origen_ajeno', 'Ese origen no es de este sistema.')
   let { motivo, alertaId } = e
@@ -157,6 +158,7 @@ export async function programarVisita(
     v ??= (await tx.insert(visitas).values({
       sistemaId: s.id, tipo: e.tipo, estado: 'programada', programada: e.programada, tecnicoId,
       plantilla: PLANTILLA, motivo: motivo ?? null, alertaId: alertaId ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null,
+      duracionMin: e.duracionMin ?? null,
     }).returning())[0]!
     await enlazar(enTx, v, alertaId, e.solicitudId)
     return v
@@ -249,7 +251,7 @@ async function cerrarAvisos(tx: Ctx, s: Sistema, v: Visita, sustituidos: Set<str
 }
 
 export const visitasRutas: Manejadores<
-  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'releerVisita' | 'responder' | 'subirFoto' | 'borrarFoto' |
+  'visitas' | 'crearVisita' | 'visita' | 'pendientes' | 'moverVisita' | 'cancelarVisita' | 'empezarVisita' | 'releerVisita' | 'prepararVisita' | 'responder' | 'subirFoto' | 'borrarFoto' |
   'anotarHallazgo' | 'agregarCambio' | 'quitarCambio' | 'guardarCambios' | 'enviarVisita' | 'cerrarVisita'
 > = {
   async visitas({ ctx, u, s }) {
@@ -277,7 +279,8 @@ export const visitasRutas: Manejadores<
     return detalleVisita(ctx, v, u.rol)
   },
   async pendientes({ ctx, u }) {
-    const mios = (await sistemasDe(ctx, u)).map((s) => s.id)
+    const suyos = await sistemasDe(ctx, u)
+    const mios = suyos.map((s) => s.id)
     if (!mios.length) return []
     const estados = u.rol === 'administrador' ? VISITA_ABIERTA : (['programada', 'en_curso'] as const)
     const filas = await ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, mios), inArray(visitas.estado, [...estados]))).orderBy(asc(visitas.programada))
@@ -285,7 +288,8 @@ export const visitasRutas: Manejadores<
     const asignados = new Set((await ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, u.id))).map((a) => a.id))
     const lista = []
     for (const v of filas) if (u.rol === 'administrador' || v.tecnicoId === u.id || (!v.tecnicoId && asignados.has(v.sistemaId))) lista.push(await resumenVisita(ctx, v, u.rol))
-    return lista
+    const lugares = new Map(suyos.map((s) => [s.id, s]))
+    return conTramos(lista, (id) => lugares.get(id))
   },
   async moverVisita({ ctx, u, s, id, entrada }) {
     const v = await cargarVisita(ctx, id)
@@ -345,6 +349,29 @@ export const visitasRutas: Manejadores<
       }
     }
     const nueva = await guardar(ctx, id, { estado: empezada, tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
+    return detalleVisita(ctx, nueva, u.rol)
+  },
+  async prepararVisita({ ctx, u, id, entrada }) {
+    const nueva = await ctx.bd.transaction(async (tx) => {
+      // La fila queda tomada: las marcas de un teléfono que vuelve a tener señal llegan seguidas.
+      const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
+      if (v!.estado === 'cerrada' || v!.estado === 'cancelada') throw new ErrorHttp(409, 'bloqueada', 'La visita ya está cerrada y no admite cambios.')
+      let llevar = v!.llevar
+      if (entrada.llevar || entrada.nuevos) {
+        const lista = [...(await llevarDe({ ...ctx, bd: tx }, v!))!]
+        for (const [clave, x] of Object.entries(entrada.llevar ?? {})) {
+          const i = lista.findIndex((y) => y.id === clave)
+          // Lo que ya no está (se quitó, o dejó de proponerse) no vuelve por una marca atrasada.
+          if (i < 0) continue
+          if (x.quitar) lista.splice(i, 1)
+          else lista[i] = { ...lista[i]!, ...(x.listo !== undefined && { listo: x.listo }), ...(x.cantidad !== undefined && { cantidad: x.cantidad }) }
+        }
+        for (const n of entrada.nuevos ?? []) if (!lista.some((y) => y.id === n.id)) lista.push({ ...n, por: 'mano' })
+        if (lista.length > 100) throw new ErrorHttp(400, 'datos_invalidos', 'Son demasiadas cosas para una visita.')
+        llevar = lista
+      }
+      return (await tx.update(visitas).set({ llevar, ...(entrada.duracionMin !== undefined && { duracionMin: entrada.duracionMin }) }).where(eq(visitas.id, id)).returning())[0]!
+    })
     return detalleVisita(ctx, nueva, u.rol)
   },
   async releerVisita({ ctx, u, s, id }) {

@@ -153,6 +153,80 @@ describe('Link contra un broker real y un inversor por pty', () => {
     expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
   }, 40_000)
 
+  /** Para las pruebas en que cambia lo que hay al otro lado del cable. */
+  const conAvisos = async (extra: object = {}) => {
+    const dicho: string[] = [], vistas: Vista[] = []
+    await agente.parar()
+    agente = crear({ aviso: (t: string) => dicho.push(t), alCambiar: () => vistas.push(agente.vista()), ...extra })
+    agente.arrancar()
+    return { dicho, vistas, busquedas: () => dicho.filter((t) => t.startsWith('Buscando')).length }
+  }
+
+  it('un inversor en otra dirección lo encuentra solo, después de probar la de fábrica', async () => {
+    e.o = { ...e.o, id: 5 }
+    const { vistas, busquedas } = await conAvisos()
+    await hasta(() => b.de('telemetria').length >= 1, 40_000)
+    expect(agente.vista()).toMatchObject({ busqueda: null, equipo: { perfil: 'deye', puerto: { idModbus: 5 } } })
+    expect(busquedas()).toBe(2)
+    const listas = vistas.flatMap((v) => (v.busqueda ? [v.busqueda.lista] : []))
+    // La primera vuelta solo pregunta donde vienen de fábrica; la segunda empieza igual y sigue con las otras.
+    expect(listas[0]!.every((d) => d.id === 1)).toBe(true)
+    expect(listas.at(-1)!.slice(0, listas[0]!.length)).toEqual(listas[0])
+    expect(listas.at(-1)!.some((d) => d.id === 5)).toBe(true)
+    expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
+  }, 60_000)
+
+  it('callado un rato lo vuelve a buscar sin esperar veinte vueltas, y sigue diciendo de quién son los valores', async () => {
+    const { busquedas } = await conAvisos({ silencioS: 1 })
+    await hasta(() => b.de('telemetria').length >= 2)
+    const antes = agente.vista().equipo!
+    e.o = { ...e.o, callaCada: 1 }
+    await hasta(() => busquedas() === 2, 8000)
+    const v = agente.vista()
+    expect(v.equipo).toMatchObject({ perfil: 'deye', serie: antes.serie })
+    expect(Date.parse(v.equipo!.visto)).toBeLessThan(Date.now() - 900)
+    expect(v.valores['bateria.soc']).toBeDefined()
+    e.o = { ...e.o, callaCada: 0 }
+    const n = b.de('telemetria').length
+    await hasta(() => b.de('telemetria').length > n, 30_000)
+  }, 60_000)
+
+  it('un corte corto no lo hace buscar de nuevo: comprueba que es el mismo y sigue', async () => {
+    const { busquedas } = await conAvisos()
+    await hasta(() => b.de('telemetria').length >= 2)
+    e.o = { ...e.o, callaCada: 1 }
+    await hasta(() => agente.vista().vueltas.mudas >= 2)
+    e.o = { ...e.o, callaCada: 0 }
+    const n = b.de('telemetria').length
+    await hasta(() => b.de('telemetria').length > n + 1)
+    expect(busquedas()).toBe(1)
+  }, 40_000)
+
+  it('otro equipo del mismo modelo se distingue por la serie', async () => {
+    const { busquedas } = await conAvisos({ lentaS: 0.5 })
+    await hasta(() => b.de('telemetria').length >= 2)
+    // 2600000999
+    ;[0x3236, 0x3030, 0x3030, 0x3039, 0x3939].forEach((x, i) => { e.o.registros[3]![3 + i] = x })
+    // Lo que llega al servidor va un momento detrás de lo que ya sabe el Link.
+    await hasta(() => b.de('equipo').at(-1)?.serie === '2600000999')
+    expect(agente.vista().equipo).toMatchObject({ perfil: 'deye', serie: '…0999' })
+    expect(busquedas()).toBe(2)
+  }, 40_000)
+
+  it('si pasan el cable a un inversor de otra marca, no cuenta lo que lee con el mapa del anterior', async () => {
+    const perfiles = cargarPerfiles().filter((p) => p.id === 'deye' || p.id === 'luxpower-sna').map((p) => ({ ...p, comunicacion: { ...p.comunicacion, pausaMs: 2, esperaMs: 300 } }))
+    const { busquedas } = await conAvisos({ perfiles })
+    await hasta(() => b.de('telemetria').length >= 2)
+    // Contesta a todo, como algunos equipos: con el mapa de Deye se leería la calle a cero.
+    e.o = { ...e.o, huecos: 'cero', registros: imitar(perfiles.find((p) => p.id === 'luxpower-sna')!) }
+    await hasta(() => agente.vista().equipo?.perfil === 'luxpower-sna', 30_000)
+    const n = b.de('telemetria').length
+    await hasta(() => b.de('telemetria').length >= n + 3)
+    expect(b.de('evento').filter((x) => x.codigo === 'sin_red')).toEqual([])
+    expect(b.de('telemetria').map((x) => x.valores['red.tension']).filter((v) => v !== undefined && v < 100)).toEqual([])
+    expect(busquedas()).toBe(2)
+  }, 60_000)
+
   it('una alarma avisa al aparecer y al irse, no en cada lectura', async () => {
     agente.arrancar()
     await hasta(() => b.de('telemetria').length >= 2)

@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
 import type { FaseLink, MsgEstado, MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
-import { adaptadores, type Direccion, type Grabador, type TramaVista, type Vuelta } from '@electsun/modbus'
+import { adaptadores, type Direccion, type Grabador, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
 import { Cola } from './cola.ts'
 import { guardarPrivado, type Identidad } from './identidad.ts'
 import { Alarmas, type Evento, Inversor, oir, puertoUsb, seCerro, VigiaRed } from './inversor.ts'
@@ -31,6 +31,8 @@ export interface OpcionesAgente {
   red?: typeof salidaAInternet
   /** Al arrancar, cuánto se espera al inversor antes de dar por perdida la comunicación. */
   graciaS?: number
+  /** Cuánto se le aguanta callado antes de volver a buscarlo. */
+  silencioS?: number
   /** Cuánto se oye el cable antes de la primera pregunta. 5 s con un inversor real; 0 = no se oye. */
   escuchaS?: number
   /** Preguntar aunque se oiga a otro. Las lecturas mezcladas se siguen descartando. */
@@ -57,6 +59,8 @@ const SIN_RESPUESTA = 'comunicacion.inversor_sin_respuesta'
 /** Lo que el lector anota cuando llegan bytes que no se entienden. */
 const ILEGIBLE = /no forman una respuesta|eco de la pregunta/
 const OTRO_PREGUNTA = 'Otro equipo pregunta por el mismo cable'
+/** Direcciones que se prueban cuando en las de fábrica no contesta nadie. */
+const OTRAS_DIRECCIONES = Array.from({ length: 10 }, (_, i) => i + 1)
 
 /** Lee el inversor y lo cuenta. Aguanta que falte cualquiera de los dos extremos, en cualquier orden. */
 export class Agente {
@@ -79,6 +83,12 @@ export class Agente {
   #nacio = 0
   #repeticion: NodeJS.Timeout | undefined
   #reidentificar = false
+  /** El último que contestó, para quien mira mientras se busca otra vez. */
+  #equipo: Vista['equipo'] = null
+  #serie: string | null = null
+  #busqueda: Vista['busqueda'] = null
+  /** Búsquedas seguidas sin encontrar a nadie. */
+  #sinHallar = 0
   /** La última lectura tuvo respuesta. */
   #contesta = false
   #despertar = new AbortController()
@@ -139,12 +149,11 @@ export class Agente {
   }
 
   vista(): Vista {
-    const e = this.#inversor?.equipo
     return {
       v: 1, ts: new Date().toISOString(), origen: this.#o.origen, link: this.#o.identidad.linkId, version: VERSION,
       fase: this.#fase, desde: this.#desde, dice: this.#dice,
       adaptador: this.#ruta ? { ruta: this.#ruta, chip: adaptadores().find((a) => a.ruta === this.#ruta)?.chip ?? null } : null,
-      equipo: e ? { ...e, serie: e.serie && `…${e.serie.slice(-4)}` } : null,
+      equipo: this.#equipo, busqueda: this.#busqueda,
       ritmoS: this.#ritmoS, servidor: { conectado: this.#servidor.conectado, enCola: this.#cola.largo },
       vueltas: { ...this.#vueltas }, ultima: this.#ultima, valores: this.#valores,
       avisos: [...this.#activos.values()].map(({ registro: _, ...a }) => a),
@@ -255,11 +264,21 @@ export class Agente {
     }
     this.#pasar('buscando')
     this.#di(`Buscando el inversor en ${destino}…`)
-    this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), ...(this.#o.mirar && { mirar: this.#o.mirar }) })
-    if (!this.#inversor) { this.#di('No contesta ningún inversor. Sigo probando.'); await this.#callado(); return false }
+    try {
+      this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), ...(this.#o.mirar && { mirar: this.#o.mirar }) }, {
+        // Lo probable va solo la primera vez: las direcciones raras, en la segunda y una de cada tres desde ahí.
+        ...(this.#sinHallar % 3 === 1 && { otrosIds: OTRAS_DIRECCIONES }),
+        alListar: (l) => { this.#busqueda = { van: 0, lista: l.map((d) => ({ baudios: d.ajustes.baudios, id: d.dialecto === 'lux' ? null : d.id })) } },
+        alProbar: (_, van) => { if (this.#busqueda) this.#busqueda = { ...this.#busqueda, van }; this.#o.alCambiar?.() },
+      })
+    } finally { this.#busqueda = null; this.#o.alCambiar?.() }
+    if (!this.#inversor) { this.#sinHallar++; this.#di('No contesta ningún inversor. Sigo probando.'); await this.#callado(); return false }
+    this.#sinHallar = 0
     const e = this.#inversor.equipo
     // Lo del equipo anterior no se enseña con el nombre del nuevo.
-    if (this.#perfil?.id !== this.#inversor.perfil?.id) this.#valores = {}
+    if (this.#perfil?.id !== this.#inversor.perfil?.id || (this.#serie && e.serie && this.#serie !== e.serie)) this.#valores = {}
+    this.#serie = e.serie
+    this.#equipo = { ...e, serie: e.serie && `…${e.serie.slice(-4)}`, visto: new Date().toISOString() }
     this.#perfil = this.#inversor.perfil
     this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil })
     this.#contesta = true
@@ -274,15 +293,33 @@ export class Agente {
     return false
   }
 
+  /** Lo que cambiaría lo que se cuenta: un aviso que no estaba o la calle que se va. */
+  #novedad(v: Vuelta) {
+    const red = v.valores['red.tension']
+    return v.avisos.some((a) => this.#alarmas.registro(a.codigo) === undefined) || (typeof red === 'number' && red <= SIN_RED_V && !this.#activos.has('red.sin_red'))
+  }
+
   async #leerSinParar() {
     const inversor = this.#inversor!
     let lenta = 0, mudas = 0, ajenas = 0, mezcladas = 0, limpias = 0
+    let callaDesde = 0, comprobado = Date.now(), dudas = 0
     while (!this.#fin.signal.aborted && !this.#reidentificar) {
       const t0 = Date.now()
       const tocaLenta = t0 - lenta >= (this.#o.lentaS ?? 60) * 1000
       const v = await inversor.leer('rapida', ...(tocaLenta ? ['lenta' as const] : []))
       const ms = Date.now() - t0
       this.#contesta = v.huboRespuesta
+      // Tras un silencio, cada minuto y antes de dar una novedad: que no sea otro equipo leído con el mapa del anterior.
+      let dudoso = false
+      if (v.huboRespuesta && (mudas || dudas || t0 - comprobado >= (this.#o.lentaS ?? 60) * 1000 || this.#novedad(v))) {
+        const mismo = await inversor.esElMismo()
+        if (mismo) { dudas = 0; comprobado = Date.now() }
+        else if (mismo === false || dudas) {
+          // Dos seguidas, para no rehacerlo todo por una lectura torcida.
+          if (++dudas >= 2) { this.#di('Contesta otro equipo. Lo identifico de nuevo.'); this.#reidentificar = true; return }
+          dudoso = true
+        }
+      }
       // La respuesta buena puede llegar justo detrás de la que se tomó por ella.
       await dormir(60)
       if (inversor.ajenas > ajenas) {
@@ -293,6 +330,8 @@ export class Agente {
         if (++mezcladas === 1) this.#di(`${OTRO_PREGUNTA}: descarto esta lectura.`)
         // Se suelta el cable; al volver se oye antes de preguntar.
         if (mezcladas >= 3 && !this.#o.compartido) { this.#pasar('cable_ocupado'); return await this.#comunicacion(false, OTRO_PREGUNTA) }
+      } else if (dudoso) {
+        // Hasta saber quién es, no se anota ni se cuenta.
       } else if (v.huboRespuesta) {
         if (++limpias >= 20) { mezcladas = 0; this.#otroEquipo = false }
         mudas = 0
@@ -306,9 +345,10 @@ export class Agente {
       } else {
         this.#vueltas.mudas++
         if (Object.values(v.motivos).some((m) => ILEGIBLE.test(m))) this.#ruidosas++
+        if (!mudas) callaDesde = t0
         if (++mudas === 3) await this.#callado()
-        // Mucho rato mudo: quizá cambiaron el equipo o sus ajustes. Se vuelve a empezar.
-        else if (mudas >= 20) return
+        // Un rato mudo: quizá cambiaron el equipo o sus ajustes. Se vuelve a buscar, empezando por donde estaba.
+        else if (mudas >= 20 || (mudas > 3 && !this.#dormido && Date.now() - callaDesde >= (this.#o.silencioS ?? 30) * 1000)) return
       }
       await this.#pausa(Math.max(100, this.#ritmoS * 1000 - (Date.now() - t0)))
     }
@@ -318,6 +358,7 @@ export class Agente {
     const ts = new Date().toISOString()
     this.#vueltas.buenas++
     this.#ultima = { ts, ms, fallidas: v.fallidas, ausentes: v.ausentes }
+    if (this.#equipo) this.#equipo = { ...this.#equipo, visto: ts }
     this.#valores = { ...this.#valores, ...Object.fromEntries(Object.entries(sinIdentidad(v.valores)).map(([k, valor]) => [k, { valor, ts }])) }
     // El equipo dice que ahora no tiene ese dato: el anterior ya no vale.
     for (const k of v.ausentes) delete this.#valores[k]
@@ -362,6 +403,11 @@ export class Agente {
       const v = await inversor.leer('rapida', 'lenta', 'unica', 'profunda')
       await dormir(60)
       if (inversor.ajenas > ajenas) return await responder({ ok: false, error: OTRO_PREGUNTA })
+      if (v.huboRespuesta && (await inversor.esElMismo()) === false) {
+        this.#reidentificar = true
+        this.#despertar.abort()
+        return await responder({ ok: false, error: 'Contesta otro equipo: lo estoy identificando' })
+      }
       await responder(v.huboRespuesta ? { ok: true, valores: v.valores, fallidas: v.fallidas } : { ok: false, error: 'El inversor no contesta' })
     } catch (e) { await responder({ ok: false, error: (e as Error).message }) }
   }

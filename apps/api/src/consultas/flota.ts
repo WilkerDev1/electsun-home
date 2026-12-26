@@ -4,6 +4,7 @@
  */
 import { and, asc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
+import { conTramos } from '../dominio/agenda.ts'
 import { alertas, asignaciones, clientes, cotizaciones, cubos, diarios, equipos, facturas, fotos, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi } from '../alertas.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
@@ -142,7 +143,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const fotosVivas = vivas.length ? await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, vivas.map((v) => v.id))).orderBy(asc(fotos.tomada)) : []
   const tecnicos = await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.rol, 'tecnico')).orderBy(asc(usuarios.nombre))
   const nombreTecnico = new Map(tecnicos.map((t) => [t.id, t.nombre]))
-  const agenda = vivas.map((v) => {
+  const enFila = vivas.map((v) => {
     const s = porId.get(v.sistemaId)!
     const c = clienteDe.get(s.clienteId)
     return armarResumen(ctx, v, u.rol, {
@@ -151,6 +152,8 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       perfil: v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfiles.get(s.id),
     })
   })
+
+  const agenda = conTramos(enFila, (id) => porId.get(id))
 
   const garantias: Api.Flota['vencimientos']['garantias'] = []
   for (const e of filasEquipos) {
@@ -185,20 +188,18 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     if (v.estado === 'cerrada' && v.cerrada && v.cerrada.getTime() >= ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000) actividad.push({ ts: v.cerrada.toISOString(), tipo: 'visita', sistemaId: v.sistemaId, sistema: nombreDe(v.sistemaId), texto: v.resumen ?? 'Visita cerrada' })
   }
 
-  // Al técnico no le llega ningún importe.
-  let cobros: Api.Flota['cotizaciones'] = null, porCobrar: Api.Flota['facturas'] = null
-  if (u.rol === 'administrador') {
-    const [cotizadas, emitidas] = await Promise.all([
-      ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, ['borrador', 'enviada', 'aceptada']))),
-      ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
-    ])
-    const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente').map((f) => f.cotizacionId))
-    porCobrar = emitidas.filter((f) => f.estado === 'pendiente')
-      .map((f) => ({ id: f.id, numero: f.numero, sistemaId: f.sistemaId, sistema: nombreDe(f.sistemaId), moneda: f.moneda, total: f.total, emitida: f.emitida }))
-    cobros = cotizadas.filter((c) => !saldadas.has(c.id)).map((c) => ({
-      id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: c.moneda, total: c.total, estado: c.estado, vence: c.vence,
-    })).sort((a, b) => a.vence.localeCompare(b.vence))
-  }
+  // Al técnico no le llega ningún importe: de las cotizaciones, en qué van y hasta cuándo valen.
+  const oficina = u.rol === 'administrador'
+  const [cotizadas, emitidas] = await Promise.all([
+    ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, oficina ? ['borrador', 'enviada', 'aceptada'] : ['enviada', 'aceptada']))),
+    ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
+  ])
+  const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente').map((f) => f.cotizacionId))
+  const porCobrar: Api.Flota['facturas'] = !oficina ? null : emitidas.filter((f) => f.estado === 'pendiente')
+    .map((f) => ({ id: f.id, numero: f.numero, sistemaId: f.sistemaId, sistema: nombreDe(f.sistemaId), moneda: f.moneda, total: f.total, emitida: f.emitida }))
+  const cobros: Api.Flota['cotizaciones'] = cotizadas.filter((c) => !saldadas.has(c.id)).map((c) => ({
+    id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: oficina ? c.moneda : null, total: oficina ? c.total : null, estado: c.estado, vence: c.vence,
+  })).sort((a, b) => a.vence.localeCompare(b.vence))
 
   const cargaDe = u.rol !== 'administrador' ? null : await (async () => {
     const todas = await ctx.bd.select({ tecnicoId: asignaciones.tecnicoId }).from(asignaciones)

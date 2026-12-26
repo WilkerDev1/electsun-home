@@ -969,6 +969,58 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "senalDbm": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "enCola": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "llegaron": {
+                                "type": "object",
+                                "properties": {
+                                  "hoy": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "dias30": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "hoy",
+                                  "dias30"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -987,6 +1039,12 @@
                         ]
                       },
                       "cliente": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "foto": {
                         "type": [
                           "string",
                           "null"
@@ -1654,6 +1712,58 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "senalDbm": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "enCola": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "llegaron": {
+                                  "type": "object",
+                                  "properties": {
+                                    "hoy": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dias30": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "hoy",
+                                    "dias30"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -1672,6 +1782,12 @@
                           ]
                         },
                         "cliente": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "foto": {
                           "type": [
                             "string",
                             "null"
@@ -2880,6 +2996,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -2898,6 +3066,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -3862,6 +4036,58 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "senalDbm": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "enCola": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "llegaron": {
+                                  "type": "object",
+                                  "properties": {
+                                    "hoy": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dias30": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "hoy",
+                                    "dias30"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -3880,6 +4106,12 @@
                           ]
                         },
                         "cliente": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "foto": {
                           "type": [
                             "string",
                             "null"
@@ -4720,6 +4952,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -4738,6 +5022,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -5240,6 +5530,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -5258,6 +5600,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -6119,6 +6467,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -6137,6 +6537,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -7454,6 +7860,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -7472,6 +7930,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -8274,6 +8738,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -8292,6 +8808,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -9535,6 +10057,42 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "duracionMin": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "tramo": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "desdeVisitaId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "km": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "estimado": {
+                                "type": "boolean",
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "desdeVisitaId",
+                              "km",
+                              "estimado"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -9665,6 +10223,11 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "duracionMin": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 720
                   }
                 },
                 "required": [
@@ -9885,6 +10448,42 @@
                           "required": [
                             "motivo",
                             "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
                           ],
                           "additionalProperties": false
                         },
@@ -10189,6 +10788,42 @@
                           "required": [
                             "motivo",
                             "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
                           ],
                           "additionalProperties": false
                         },
@@ -10736,6 +11371,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -11440,6 +12131,42 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -11729,6 +12456,42 @@
                             "required": [
                               "motivo",
                               "fecha"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "duracionMin": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "tramo": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "desdeVisitaId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "km": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "estimado": {
+                                "type": "boolean",
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "desdeVisitaId",
+                              "km",
+                              "estimado"
                             ],
                             "additionalProperties": false
                           },
@@ -12062,6 +12825,42 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -12359,6 +13158,42 @@
                           "required": [
                             "motivo",
                             "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
                           ],
                           "additionalProperties": false
                         },
@@ -12906,6 +13741,1455 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cambios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accion": {
+                            "type": "string",
+                            "enum": [
+                              "agregado",
+                              "reemplazado",
+                              "retirado"
+                            ]
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "catalogoId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cantidad": {
+                            "default": 1,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "serie": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nota": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "garantias": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "concepto": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 80
+                                },
+                                "vence": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "condiciones": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 300
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "concepto",
+                                "vence",
+                                "condiciones"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "required": [
+                          "accion",
+                          "equipoId",
+                          "catalogoId",
+                          "cantidad",
+                          "serie",
+                          "nota",
+                          "descripcion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "proxima": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "propuesta": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "resumen": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "salud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "resumen",
+                            "salud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sistemaInicial": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "equipos": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "catalogoId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "tipo": {
+                                    "type": "string",
+                                    "enum": [
+                                      "panel",
+                                      "inversor",
+                                      "bateria",
+                                      "monitoreo",
+                                      "otro"
+                                    ]
+                                  },
+                                  "marca": {
+                                    "type": "string"
+                                  },
+                                  "modelo": {
+                                    "type": "string"
+                                  },
+                                  "cantidad": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "serie": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "instalado": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "garantias": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "concepto": {
+                                          "type": "string"
+                                        },
+                                        "vence": {
+                                          "type": "string",
+                                          "format": "date",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        "condiciones": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "estado": {
+                                          "type": "string",
+                                          "enum": [
+                                            "vigente",
+                                            "por_vencer",
+                                            "vencida"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "concepto",
+                                        "vence",
+                                        "condiciones",
+                                        "estado"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "ficha": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "etiqueta": {
+                                          "type": "string"
+                                        },
+                                        "valor": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "etiqueta",
+                                        "valor"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "notas": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "catalogoId",
+                                  "tipo",
+                                  "marca",
+                                  "modelo",
+                                  "cantidad",
+                                  "serie",
+                                  "instalado",
+                                  "garantias",
+                                  "ficha",
+                                  "notas"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "strings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "mppt": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "nombre": {
+                                    "type": "string"
+                                  },
+                                  "panelId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "enSerie": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "azimut": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "inclinacion": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "mppt",
+                                  "nombre",
+                                  "panelId",
+                                  "enSerie",
+                                  "azimut",
+                                  "inclinacion"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "equipos",
+                            "strings"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sistemaId",
+                    "sistema",
+                    "sector",
+                    "tipo",
+                    "estado",
+                    "programada",
+                    "cerrada",
+                    "tecnico",
+                    "resumen",
+                    "salud",
+                    "portada",
+                    "contacto",
+                    "motivo",
+                    "alertaId",
+                    "solicitudId",
+                    "hallazgoId",
+                    "avance",
+                    "plantilla",
+                    "respuestas",
+                    "fotos",
+                    "hallazgos",
+                    "lecturaInversor",
+                    "cambios",
+                    "proxima",
+                    "propuesta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visitas/{id}/preparacion": {
+      "put": {
+        "operationId": "prepararVisita",
+        "summary": "Duración prevista y qué llevar: se mezcla, para poder mandarlo al volver la señal",
+        "description": "Roles: tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "duracionMin": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 720
+                  },
+                  "llevar": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "listo": {
+                          "type": "boolean"
+                        },
+                        "cantidad": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 999
+                        },
+                        "quitar": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "nuevos": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "tipo": {
+                          "type": "string",
+                          "enum": [
+                            "pieza",
+                            "herramienta"
+                          ]
+                        },
+                        "nombre": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 120
+                        },
+                        "cantidad": {
+                          "default": 1,
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 999
+                        },
+                        "listo": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tipo",
+                        "nombre"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "sistemaId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "sistema": {
+                      "type": "string"
+                    },
+                    "sector": {
+                      "type": "string"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "puesta_en_marcha",
+                        "preventiva",
+                        "correctiva"
+                      ]
+                    },
+                    "estado": {
+                      "type": "string",
+                      "enum": [
+                        "programada",
+                        "en_curso",
+                        "pendiente_validacion",
+                        "cerrada",
+                        "cancelada"
+                      ]
+                    },
+                    "programada": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "cerrada": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tecnico": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "resumen": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "salud": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "portada": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "contacto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "telefono": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "direccion": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "latitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "longitud": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "nombre",
+                            "telefono",
+                            "direccion",
+                            "latitud",
+                            "longitud"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "motivo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alertaId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "solicitudId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hallazgoId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "avance": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "tecnicoId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "porConfirmar": {
+                      "type": "boolean"
+                    },
+                    "cancelada": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "fecha": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "motivo",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "plantilla": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "titulo": {
+                          "type": "string"
+                        },
+                        "pasos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "titulo": {
+                                "type": "string"
+                              },
+                              "ayuda": {
+                                "type": "string"
+                              },
+                              "aplicaA": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "inyeccion",
+                                    "hibrido",
+                                    "aislado"
+                                  ]
+                                }
+                              },
+                              "campos": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "etiqueta": {
+                                      "type": "string"
+                                    },
+                                    "ayuda": {
+                                      "type": "string"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "si_no",
+                                        "numero",
+                                        "opcion",
+                                        "texto",
+                                        "foto",
+                                        "medicion_inversor"
+                                      ]
+                                    },
+                                    "repetirPor": {
+                                      "type": "string",
+                                      "enum": [
+                                        "string",
+                                        "bateria"
+                                      ]
+                                    },
+                                    "unidad": {
+                                      "type": "string"
+                                    },
+                                    "min": {
+                                      "type": "number"
+                                    },
+                                    "max": {
+                                      "type": "number"
+                                    },
+                                    "opciones": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "string"
+                                          },
+                                          "etiqueta": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "etiqueta"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "minimo": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "metrica": {
+                                      "type": "string"
+                                    },
+                                    "obligatorio": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "siFalla": {
+                                      "default": [],
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "hallazgo",
+                                          "foto",
+                                          "nota"
+                                        ]
+                                      }
+                                    },
+                                    "hallazgo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "titulo": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "tipo": {
+                                          "type": "string",
+                                          "enum": [
+                                            "averia",
+                                            "suciedad",
+                                            "sombra",
+                                            "aves",
+                                            "danio_fisico",
+                                            "monitoreo",
+                                            "inversor",
+                                            "bateria",
+                                            "mejora",
+                                            "expansion",
+                                            "otro"
+                                          ]
+                                        },
+                                        "severidad": {
+                                          "type": "string",
+                                          "enum": [
+                                            "baja",
+                                            "media",
+                                            "alta"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "tipo",
+                                        "severidad"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "fallaCon": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "siCampo": {
+                                      "type": "object",
+                                      "properties": {
+                                        "campo": {
+                                          "type": "string"
+                                        },
+                                        "valores": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "campo",
+                                        "valores"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "etiqueta",
+                                    "tipo",
+                                    "obligatorio",
+                                    "siFalla"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "titulo",
+                              "aplicaA",
+                              "campos"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "titulo",
+                        "pasos"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "respuestas": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "noMedido": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "noMedido"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fotos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "antes",
+                              "despues",
+                              "danio",
+                              "otro"
+                            ]
+                          },
+                          "rotulo": {
+                            "type": "string"
+                          },
+                          "tomada": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "campo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "url",
+                          "tipo",
+                          "rotulo",
+                          "tomada",
+                          "sha256",
+                          "campo"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "hallazgos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "enum": [
+                              "averia",
+                              "suciedad",
+                              "sombra",
+                              "aves",
+                              "danio_fisico",
+                              "monitoreo",
+                              "inversor",
+                              "bateria",
+                              "mejora",
+                              "expansion",
+                              "otro"
+                            ]
+                          },
+                          "severidad": {
+                            "type": "string",
+                            "enum": [
+                              "baja",
+                              "media",
+                              "alta"
+                            ]
+                          },
+                          "titulo": {
+                            "type": "string"
+                          },
+                          "descripcion": {
+                            "type": "string"
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "abierto",
+                              "en_cotizacion",
+                              "resuelto",
+                              "descartado"
+                            ]
+                          },
+                          "fotos": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "antes",
+                                    "despues",
+                                    "danio",
+                                    "otro"
+                                  ]
+                                },
+                                "rotulo": {
+                                  "type": "string"
+                                },
+                                "tomada": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "sha256": {
+                                  "type": "string"
+                                },
+                                "campo": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "url",
+                                "tipo",
+                                "rotulo",
+                                "tomada",
+                                "sha256",
+                                "campo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "equipoId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "motivoDescarte": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tipo",
+                          "severidad",
+                          "titulo",
+                          "descripcion",
+                          "estado",
+                          "fotos"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "lecturaInversor": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ts": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "origen": {
+                              "type": "string",
+                              "enum": [
+                                "real",
+                                "emulado",
+                                "grabado"
+                              ]
+                            },
+                            "valores": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "number",
+                                  "string"
+                                ]
+                              }
+                            },
+                            "fallidas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "antigua": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "ts",
+                            "origen",
+                            "valores",
+                            "fallidas",
+                            "antigua"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lecturasAnteriores": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ts": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "origen": {
+                            "type": "string",
+                            "enum": [
+                              "real",
+                              "emulado",
+                              "grabado"
+                            ]
+                          },
+                          "valores": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "number",
+                                "string"
+                              ]
+                            }
+                          },
+                          "fallidas": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "antigua": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "ts",
+                          "origen",
+                          "valores",
+                          "fallidas",
+                          "antigua"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -13583,6 +15867,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -14122,6 +16442,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -14850,6 +17226,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -15389,6 +17801,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -16513,6 +18981,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -17052,6 +19556,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -17844,6 +20404,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -18383,6 +20979,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -19171,6 +21823,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -19710,6 +22398,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -20387,6 +23131,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -20926,6 +23706,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -21643,6 +24479,42 @@
                         }
                       ]
                     },
+                    "duracionMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tramo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "desdeVisitaId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "km": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "estimado": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "desdeVisitaId",
+                            "km",
+                            "estimado"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "plantilla": {
                       "type": "object",
                       "properties": {
@@ -22182,6 +25054,62 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "llevar": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "tipo": {
+                                "type": "string",
+                                "enum": [
+                                  "pieza",
+                                  "herramienta"
+                                ]
+                              },
+                              "nombre": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "cantidad": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              "listo": {
+                                "type": "boolean"
+                              },
+                              "por": {
+                                "type": "string",
+                                "enum": [
+                                  "visita",
+                                  "aviso",
+                                  "equipo",
+                                  "mano"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tipo",
+                              "nombre",
+                              "cantidad",
+                              "listo",
+                              "por"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cambios": {
                       "type": "array",
@@ -25096,6 +28024,58 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "senalDbm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "enCola": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "llegaron": {
+                      "type": "object",
+                      "properties": {
+                        "hoy": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "dias30": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "hoy",
+                        "dias30"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -26168,6 +29148,58 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -26186,6 +29218,12 @@
                       ]
                     },
                     "cliente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "foto": {
                       "type": [
                         "string",
                         "null"
@@ -34216,6 +37254,42 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "duracionMin": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "tramo": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "desdeVisitaId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "km": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "estimado": {
+                                    "type": "boolean",
+                                    "const": true
+                                  }
+                                },
+                                "required": [
+                                  "desdeVisitaId",
+                                  "km",
+                                  "estimado"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -34393,14 +37467,24 @@
                                 "type": "string"
                               },
                               "moneda": {
-                                "type": "string",
-                                "enum": [
-                                  "DOP",
-                                  "USD"
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "DOP",
+                                      "USD"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ]
                               },
                               "total": {
-                                "type": "number"
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               },
                               "estado": {
                                 "type": "string",
@@ -36748,6 +39832,42 @@
                               }
                             ]
                           },
+                          "duracionMin": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "tramo": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "desdeVisitaId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "km": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "estimado": {
+                                    "type": "boolean",
+                                    "const": true
+                                  }
+                                },
+                                "required": [
+                                  "desdeVisitaId",
+                                  "km",
+                                  "estimado"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "provincia": {
                             "type": [
                               "string",
@@ -38290,95 +41410,154 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "monitoreo": {
-                      "type": "object",
-                      "properties": {
-                        "linkId": {
-                          "type": "string",
-                          "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
-                        },
-                        "enLinea": {
-                          "type": "boolean"
-                        },
-                        "origen": {
-                          "type": "string",
-                          "enum": [
-                            "real",
-                            "emulado",
-                            "grabado"
-                          ]
-                        },
-                        "metodo": {
-                          "type": "string",
-                          "enum": [
-                            "qr",
-                            "usb",
-                            "wifi",
-                            "bluetooth",
-                            "manual"
-                          ]
-                        },
-                        "inversorDetectado": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "ultimaLectura": {
-                          "anyOf": [
-                            {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "linkId": {
                               "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                             },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "desde": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            "enLinea": {
+                              "type": "boolean"
                             },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "salida": {
-                          "anyOf": [
-                            {
+                            "origen": {
                               "type": "string",
                               "enum": [
-                                "ethernet",
-                                "wifi",
-                                "movil",
-                                "otra"
+                                "real",
+                                "emulado",
+                                "grabado"
                               ]
                             },
-                            {
-                              "type": "null"
+                            "metodo": {
+                              "type": "string",
+                              "enum": [
+                                "qr",
+                                "usb",
+                                "wifi",
+                                "bluetooth",
+                                "manual"
+                              ]
+                            },
+                            "inversorDetectado": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "ultimaLectura": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "desde": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "salida": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ethernet",
+                                    "wifi",
+                                    "movil",
+                                    "otra"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "version": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "senalDbm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "enCola": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "llegaron": {
+                              "type": "object",
+                              "properties": {
+                                "hoy": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dias30": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "hoy",
+                                "dias30"
+                              ],
+                              "additionalProperties": false
                             }
-                          ]
+                          },
+                          "required": [
+                            "linkId",
+                            "enLinea",
+                            "origen",
+                            "metodo",
+                            "inversorDetectado",
+                            "ultimaLectura"
+                          ],
+                          "additionalProperties": false
                         },
-                        "version": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
+                        {
+                          "type": "null"
                         }
-                      },
-                      "required": [
-                        "linkId",
-                        "enLinea",
-                        "origen",
-                        "metodo",
-                        "inversorDetectado",
-                        "ultimaLectura"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "imagen": {
                       "type": "string"
@@ -38559,6 +41738,11 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "totalCortes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "diagnostico": {
                       "anyOf": [
@@ -39007,6 +42191,7 @@
                     "senalDbm",
                     "disponibilidad",
                     "cortes",
+                    "totalCortes",
                     "diagnostico",
                     "ajustes"
                   ],

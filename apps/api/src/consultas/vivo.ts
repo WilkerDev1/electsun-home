@@ -4,6 +4,7 @@ import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
+import { llegadasDesde } from './historia.ts'
 import { desdeCuando } from './conexion.ts'
 
 let cargados: Perfil[] | undefined
@@ -70,5 +71,9 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string): Promise<Api.Moni
     desde: (await desdeCuando(ctx, l))?.toISOString() ?? null,
     salida: l.estado?.red ?? null,
     version: l.estado?.firmware ?? null,
+    // De un equipo que no contesta no se sabe la señal ni lo que guarda.
+    senalDbm: l.enLinea ? l.estado?.senal ?? null : null,
+    enCola: l.enLinea ? l.estado?.enCola ?? null : null,
+    llegaron: await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde),
   }
 }

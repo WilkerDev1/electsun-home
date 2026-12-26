@@ -60,6 +60,7 @@ export const RUTAS = {
   moverVisita: { metodo: 'PUT', ruta: '/visitas/:id', resumen: 'Cambiar fecha o técnico de una visita sin trabajo hecho', roles: campo, params: ID, entrada: a.EntradaMoverVisita, salida: a.VisitaResumen },
   cancelarVisita: { metodo: 'POST', ruta: '/visitas/:id/cancelar', resumen: 'Cancelar con motivo', roles: campo, params: ID, entrada: a.EntradaCancelar, salida: a.VisitaResumen },
   empezarVisita: { metodo: 'POST', ruta: '/visitas/:id/empezar', resumen: 'Empezar o retomar', roles: campo, params: ID, salida: a.Visita },
+  prepararVisita: { metodo: 'PUT', ruta: '/visitas/:id/preparacion', resumen: 'Duración prevista y qué llevar: se mezcla, para poder mandarlo al volver la señal', roles: campo, params: ID, entrada: a.EntradaPreparacion, salida: a.Visita },
   releerVisita: { metodo: 'POST', ruta: '/visitas/:id/lectura', resumen: 'Volver a leer el inversor: no pisa lo anotado a mano ni borra la lectura anterior', roles: campo, params: ID, salida: a.Visita },
   responder: { metodo: 'PUT', ruta: '/visitas/:id/respuestas', resumen: 'Guardar borrador (se mezcla con lo anterior)', roles: campo, params: ID, entrada: a.EntradaRespuestas, salida: a.Visita },
   subirFoto: { metodo: 'POST', ruta: '/visitas/:id/fotos', resumen: 'Subir foto (multipart: archivo, tipo, rotulo, campo, clienteId). Repetir el mismo clienteId devuelve la foto ya guardada. Se borra la ubicación', roles: campo, params: ID, salida: a.Foto },
@@ -131,7 +132,7 @@ export const POR_ADOPTAR = [
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
   'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'equipo', 'flota',
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
-  'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita',
+  'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

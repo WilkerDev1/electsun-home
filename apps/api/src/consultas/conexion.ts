@@ -12,6 +12,8 @@ const DIA = 86_400_000
 export const VENTANA_DIAS = 30
 /** Menos que esto es un parpadeo al reconectar, no un corte que enseñar. */
 const PARPADEO_MS = 60_000
+/** Los que se devuelven; el total va aparte. */
+const MAX_CORTES = 50
 /** Con menos de una hora anotada, un porcentaje no dice nada. */
 const MINIMO_MS = 3_600_000
 
@@ -41,10 +43,10 @@ export async function desdeCuando(ctx: Ctx, l: Link): Promise<Date | null> {
 }
 
 /** La disponibilidad y los cortes de los últimos días, contando solo lo que se ha podido ver. */
-export async function disponibilidadDe(ctx: Ctx, l: Link): Promise<{ disponibilidad: Api.FichaMonitoreo['disponibilidad']; cortes: Api.Corte[] }> {
+export async function disponibilidadDe(ctx: Ctx, l: Link): Promise<Pick<Api.FichaMonitoreo, 'disponibilidad' | 'cortes' | 'totalCortes'>> {
   const ahora = ctx.ahora().getTime()
   const registro = l.registradoDesde?.getTime()
-  if (!l.sistemaId || registro === undefined) return { disponibilidad: { fraccion: falta('sin_historia'), desde: null, dias: 0 }, cortes: [] }
+  if (!l.sistemaId || registro === undefined) return { disponibilidad: { fraccion: falta('sin_historia'), desde: null, dias: 0 }, cortes: [], totalCortes: 0 }
   // Lo de antes de llegar a este sistema es de otra casa.
   const desde = Math.max(ahora - VENTANA_DIAS * DIA, registro, l.vinculado?.getTime() ?? 0)
   const filas = await ctx.bd.select().from(linkCortes).where(suyos(l, new Date(desde))).orderBy(desc(linkCortes.desde))
@@ -62,6 +64,6 @@ export async function disponibilidadDe(ctx: Ctx, l: Link): Promise<{ disponibili
       fraccion: total < MINIMO_MS ? falta('sin_historia') : calculado(Math.max(0, 1 - fuera / total), 'sin_historia', 4),
       desde: new Date(desde).toISOString(), dias: Math.round((total / DIA) * 10) / 10,
     },
-    cortes,
+    cortes: cortes.slice(0, MAX_CORTES), totalCortes: cortes.length,
   }
 }

@@ -32,6 +32,10 @@ export interface OpcionesBusqueda {
   conocida?: Direccion
   /** Barrido largo de velocidades, paridades e ID, para cuando lo probable no funcionó. */
   exhaustiva?: boolean
+  /** Direcciones que ningún perfil trae de fábrica: se preguntan detrás de todo lo demás, a la velocidad de cada perfil. */
+  otrosIds?: number[]
+  /** Lo que se va a probar, por orden: `alProbar` dice por cuál va. */
+  alListar?: (lista: readonly Direccion[]) => void
   /** Restringe la búsqueda. */
   baudios?: number[]
   paridades?: AjustesPuerto['paridad'][]
@@ -55,7 +59,7 @@ const claveDireccion = (d: Direccion) => `${textoAjustes(d.ajustes)} ${d.id} ${d
 
 /** Combinaciones por orden de probabilidad: cuantos más perfiles las usan, y más arriba en su lista, antes van. */
 export function candidatos(o: OpcionesBusqueda, dialectos: readonly Dialecto[] = ['rtu', 'lux']): Candidato[] {
-  const mapa = new Map<string, Candidato & { peso: number }>()
+  const mapa = new Map<string, Candidato & { peso: number; soloPerfil?: boolean }>()
   const sumar = (d: Direccion, peso: number, sondas: Sonda[], esperaMs: number, pausaMs: number) => {
     if (o.baudios && !o.red && !o.baudios.includes(d.ajustes.baudios)) return
     if (o.paridades && !o.red && !o.paridades.includes(d.ajustes.paridad)) return
@@ -85,6 +89,24 @@ export function candidatos(o: OpcionesBusqueda, dialectos: readonly Dialecto[] =
       sumar({ ajustes: { baudios, paridad: c.paridad, bitsParada: c.bitsParada }, id: 0, dialecto: 'lux' }, 0.01 / (1 + i), sondas, c.esperaMs, c.pausaMs)
     })
   }
+  // Alguien cambió la dirección, o hay varios en paralelo. Luxpower no hace falta: su trama contesta sin saberla.
+  const deFabrica = new Set(mapa.keys())
+  if (o.otrosIds) for (const p of o.perfiles) {
+    const c = p.comunicacion
+    if (c.tramaPropia === 'lux' && dialectos.includes('lux')) continue
+    const sonda = p.identificacion.pruebas.find((x) => x.puntos > 0 && x.regla.tipo !== 'excepcion')
+    c.baudios.forEach((baudios, i) => {
+      if (o.red && i > 0) return
+      for (const id of o.otrosIds!) {
+        // Por red la velocidad no cuenta: una sola pregunta por dirección.
+        const d = { ajustes: { baudios: o.red ? 9600 : baudios, paridad: c.paridad, bitsParada: c.bitsParada }, id, dialecto: normal }
+        if (deFabrica.has(claveDireccion(d))) continue
+        sumar(d, 1e-5 / (id * (1 + i)), sonda ? [{ funcion: sonda.funcion, direccion: sonda.direccion, cantidad: sonda.cantidad }] : [], c.esperaMs, 100)
+        const puesto = mapa.get(claveDireccion(d))
+        if (puesto) puesto.soloPerfil = true
+      }
+    })
+  }
   if (o.exhaustiva) {
     const baudios = o.red ? [9600] : o.baudios ?? [9600, 19200, 115200, 38400, 4800, 57600, 2400]
     const paridades = o.red ? ['N' as const] : o.paridades ?? (['N', 'E'] as const)
@@ -95,10 +117,14 @@ export function candidatos(o: OpcionesBusqueda, dialectos: readonly Dialecto[] =
     }
   }
   const lista = [...mapa.values()].sort((a, b) => b.peso - a.peso)
-  for (const c of lista) for (const s of GENERICAS) if (!c.sondas.some((x) => claveSonda(x) === claveSonda(s))) c.sondas.push(s)
+  // En las direcciones raras se pregunta solo lo de cada perfil: cada pregunta sin respuesta es medio segundo.
+  for (const c of lista) if (!c.soloPerfil || !c.sondas.length) for (const s of GENERICAS) if (!c.sondas.some((x) => claveSonda(x) === claveSonda(s))) c.sondas.push(s)
   if (o.conocida) {
     const k = claveDireccion(o.conocida)
-    const primero = mapa.get(k) ?? { ...o.conocida, sondas: GENERICAS, esperaMs: 1000, pausaMs: 50 }
+    // En una dirección que no es de fábrica se pregunta lo mismo que en las de fábrica: hay equipos que ante un hueco callan.
+    const iguales = lista.filter((c) => c.dialecto === o.conocida!.dialecto && textoAjustes(c.ajustes) === textoAjustes(o.conocida!.ajustes))
+    const sondas = new Map([...GENERICAS, ...iguales.flatMap((c) => c.sondas)].map((s) => [claveSonda(s), s]))
+    const primero = mapa.get(k) ?? { ...o.conocida, sondas: [...sondas.values()], esperaMs: 1000, pausaMs: 50 }
     return [primero, ...lista.filter((c) => c !== primero)]
   }
   return lista
@@ -110,6 +136,7 @@ export async function buscar(abrir: Abrir, o: OpcionesBusqueda): Promise<Busqued
   let lista = candidatos(o)
   const primero = await abrir((o.conocida ?? lista[0])?.ajustes ?? { baudios: 9600, paridad: 'N', bitsParada: 1 })
   lista = candidatos(o, primero.dialectos)
+  o.alListar?.(lista)
   let transporte: Transporte | null = primero
   let ajustes = (o.conocida ?? lista[0])?.ajustes
   let probadas = 0
@@ -194,6 +221,31 @@ export async function reconocer(m: Maestro, d: Direccion, perfiles: readonly Per
   const perfil = a && (empatados.length === 1 || mismaMarca) ? a.perfil : null
   const serie = perfil ? await leerSerie(m, d.id, perfil) : null
   return { ...d, transporte: m.transporte, serie, perfil, puntajes, explicacion: explicar(puntajes, perfil, empatados) }
+}
+
+/**
+ * ¿Sigue al otro lado el equipo que se reconoció? Pasar el cable de un inversor a otro no cierra el puerto, y el nuevo puede
+ * contestar en la misma dirección. Se mira la serie y, si no hay con qué compararla, las pruebas de su perfil. Solo lee.
+ * null: no contestó lo bastante para saberlo.
+ */
+export async function sigueSiendo(m: Maestro, id: number, perfil: Perfil, serie: string | null): Promise<boolean | null> {
+  if (serie) {
+    const ahora = await leerSerie(m, id, perfil)
+    if (ahora) return ahora === serie
+  }
+  let puntos = 0, sinRespuesta = false
+  for (const p of perfil.identificacion.pruebas) {
+    const r = await m.leer({ id, funcion: p.funcion, direccion: p.direccion, cantidad: p.cantidad }).then(
+      (palabras): Resultado => ({ palabras }),
+      (e: unknown): Resultado => {
+        if (!(e instanceof ErrorModbus) || e.fallo === 'cerrado') throw e
+        return e.fallo === 'excepcion' ? { excepcion: e.codigo ?? 0 } : { fallo: e.message }
+      },
+    )
+    if ('fallo' in r) sinRespuesta = true
+    else if (cumple(p.regla, r)) puntos += p.puntos
+  }
+  return puntos >= perfil.identificacion.umbral ? true : sinRespuesta ? null : false
 }
 
 async function leerSerie(m: Maestro, id: number, perfil: Perfil): Promise<string | null> {

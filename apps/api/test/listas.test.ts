@@ -393,8 +393,8 @@ describe('el cliente ve su sistema a fondo', () => {
     let vistas = 0
     for (const ruta of rutas) {
       const r = await e.pedir('GET', ruta, { token: cliente })
-      // Las visitas sin cerrar y lo que no existe para el cliente contestan 404; sin Link no hay ficha que mirar.
-      if (r.estado === 404 || (r.estado === 409 && r.cuerpo.codigo === 'sin_link')) continue
+      // Las visitas sin cerrar y lo que no existe para el cliente contestan 404.
+      if (r.estado === 404) continue
       expect(r.estado, ruta).toBe(200)
       vistas++
       for (const x of prohibido) expect(r.respuesta.body.includes(x), `${ruta} enseña ${x}`).toBe(false)

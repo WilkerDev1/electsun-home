@@ -1,6 +1,6 @@
 import { cargarPerfiles } from '@electsun/perfiles'
 import { describe, expect, it } from 'vitest'
-import { buscar, LectorPerfil, Maestro } from '../src/index.ts'
+import { buscar, candidatos, LectorPerfil, Maestro, sigueSiendo } from '../src/index.ts'
 import { Esclavo } from './esclavo.ts'
 import { imitar } from './imitadores.ts'
 
@@ -56,4 +56,46 @@ it.each([['todo ceros', () => 0], ['ruido fijo', () => 0x1234], ['contador', (d:
   const { hallazgo } = await buscar(new Esclavo({ registros: { 3: mapa, 4: mapa } }).abridor(), { perfiles, esperaMs: 40 })
   expect(hallazgo?.perfil ?? null).toBeNull()
   expect(hallazgo?.explicacion).toContain('no lo conozco')
+})
+
+describe('direcciones que no son de fábrica', () => {
+  const otrosIds = Array.from({ length: 10 }, (_, i) => i + 1)
+  it('van detrás de todo lo probable, sin cambiar su orden ni sus preguntas', () => {
+    const base = candidatos({ perfiles: reales }), con = candidatos({ perfiles: reales, otrosIds })
+    expect(con.slice(0, base.length)).toEqual(base)
+    const extra = con.slice(base.length)
+    expect(extra[0]).toMatchObject({ id: 2, ajustes: { baudios: 9600 }, dialecto: 'rtu' })
+    expect(new Set(extra.map((c) => c.id))).toEqual(new Set(otrosIds.slice(1)))
+    expect(extra.every((c) => c.dialecto === 'rtu' && c.sondas.length >= 1)).toBe(true)
+  })
+  it('por red se pregunta una vez por dirección, también por Luxpower: allí no hay trama suya', () => {
+    const extra = candidatos({ perfiles: reales, otrosIds, red: true }, ['tcp']).filter((c) => c.id > 1)
+    expect(extra).toHaveLength(9)
+  })
+  it('la dirección recordada se pregunta como las de fábrica, aunque el equipo calle ante un hueco', async () => {
+    const solis = perfiles.find((p) => p.id === 'solis-s6-gr1p')!
+    const e = new Esclavo({ registros: imitar(solis), id: 5, huecos: 'silencio' })
+    const conocida = { ajustes: { baudios: 9600, paridad: 'N' as const, bitsParada: 1 as const }, id: 5, dialecto: 'rtu' as const }
+    const r = await buscar(e.abridor(), { perfiles, conocida, baudios: [9600], esperaMs: 20 })
+    expect(r.hallazgo).toMatchObject({ id: 5, perfil: { id: 'solis-s6-gr1p' } })
+    expect(r.probadas).toBe(1)
+    await r.hallazgo!.transporte.cerrar()
+  }, 30_000)
+  it('lo encuentra, y si luego contesta otro en la misma dirección se da cuenta', async () => {
+    const deye = perfiles.find((p) => p.id === 'deye')!, solis = perfiles.find((p) => p.id === 'solis-s6-gr1p')!
+    const e = new Esclavo({ registros: imitar(deye), id: 7 })
+    // Sin Luxpower: este esclavo parte lo que le llega de ocho en ocho y su trama larga lo descuadra.
+    const { hallazgo: h } = await buscar(e.abridor(), { perfiles: perfiles.filter((p) => !p.comunicacion.tramaPropia), otrosIds, baudios: [9600], esperaMs: 20 })
+    expect(h).toMatchObject({ id: 7, perfil: { id: 'deye' }, serie: '2600000008' })
+    const m = new Maestro(h!.transporte, { esperaMs: 20, pausaMs: 0, reintentos: 0 })
+    try {
+      expect(await sigueSiendo(m, 7, h!.perfil!, h!.serie)).toBe(true)
+      e.o = { ...e.o, registros: imitar(solis) }
+      expect(await sigueSiendo(m, 7, h!.perfil!, h!.serie)).toBe(false)
+      // Callado no se sabe quién es: ni el mismo ni otro.
+      e.o = { ...e.o, callaCada: 1 }
+      expect(await sigueSiendo(m, 7, h!.perfil!, h!.serie)).toBeNull()
+      expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
+    } finally { await h!.transporte.cerrar() }
+  }, 30_000)
 })
