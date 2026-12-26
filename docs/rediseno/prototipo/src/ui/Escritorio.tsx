@@ -9,11 +9,11 @@ import { BotonIcono, Insignia } from './base'
 import { BarraPanel } from '../panel/Panel'
 import type { PanelVivo } from '../panel/usePanel'
 import { Emblema, Logo } from './Marca'
-import { CUENTA, irA, navega, OTROS, useMenu, type Destino } from './Navegacion'
+import { CUENTA, enMenu, irA, navega, OTROS, useMenu, type Destino } from './Navegacion'
 
 /** Armazón del escritorio: barra que se recoge a iconos, buscador, y el tablero a todo el ancho. */
 export function Escritorio({ titulo, barra, centro, recogida, panel, children }: { titulo: ReactNode; barra?: ReactNode; centro?: ReactNode; recogida?: boolean; panel?: PanelVivo; children: ReactNode }) {
-  const c = usar(), { papel, sistema, ponerSistema, avisar, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = CUENTA[papel], menu = useMenu(papel), donde = c.ver.id === 'sistema' ? 'sistemas' : c.ver.id
+  const c = usar(), { papel, sistema, ponerSistema, avisar, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = CUENTA[papel], menu = useMenu(papel), donde = enMenu(c.ver.id)
   useEffect(() => abrir(cabe), [cabe])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === '[' && !(e.target as Element).matches('input')) abrir((x) => !x) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
   useEffect(() => { if (!elige) return; const f = (e: Event) => { if (!(e.target as Element).closest('.l-sis')) elegir(false) }, t = (e: KeyboardEvent) => e.key === 'Escape' && elegir(false); addEventListener('pointerdown', f); addEventListener('keydown', t); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', t) } }, [elige])

@@ -11,6 +11,8 @@ import { TecnicoEscritorio } from './pantallas/TecnicoEscritorio'
 import { AdminEscritorio } from './pantallas/AdminEscritorio'
 import { AdminMovil } from './pantallas/AdminMovil'
 import { Agenda, Cobros, Contratos, Cotizaciones, Rendimiento, Solicitudes, Tecnicos } from './pantallas/admin/Pantallas'
+import { Cliente } from './pantallas/admin/Cliente'
+import { Clientes } from './pantallas/admin/Clientes'
 import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
@@ -20,7 +22,7 @@ import { Visita } from './pantallas/visita/Visita'
 import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
-const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
+const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, clientes: Clientes, cliente: Cliente }
 
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar()

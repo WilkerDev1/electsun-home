@@ -2,7 +2,7 @@ import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNod
 import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
 import { balance, ETA, fraccionDia, sol, type Dia } from './datos/modelo.ts'
-import { quieto, regreso } from './movimiento'
+import { quieto, regreso, useMedia } from './movimiento'
 
 export type Papel = 'cliente' | 'tecnico' | 'admin'
 export type Foco = 'paneles' | 'inversor' | 'bateria' | 'medidor' | 'casa' | 'red' | null
@@ -26,7 +26,10 @@ interface Contexto {
   buscador: boolean; ponerBuscador: (v: boolean) => void
   /** El aviso de abajo. Con `deshacer`, lleva su botón y dura más. */
   aviso: { t: string; deshacer?: () => void } | null; avisar: (t: string | null, deshacer?: () => void) => void
+  /** Barra al lado y tablas: escritorio y, para la oficina, también la tableta. */
   ancha: boolean
+  /** La oficina en una tableta de pie: la lista entera a lo ancho y el detalle encima, por la derecha. */
+  pie: boolean
 }
 const C = createContext<Contexto>(null!)
 export const usar = () => use(C)
@@ -53,12 +56,14 @@ const vuelveA = (y: number, veces = 6) => { scrollTo(0, y); const q = scrollY; i
 const verDe = (p: URLSearchParams): Ver => ({ id: p.get('ver') ?? 'inicio', de: p.get('de') ?? undefined, eq: p.get('eq') ?? undefined })
 const horaInicial = () => { const v = q.get('hora'); return v ? (HORAS[v as keyof typeof HORAS] ?? +v) : HORAS.dia }
 
-export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boolean }) {
+export function Proveedor({ children, ancha: grande }: { children: ReactNode; ancha: boolean }) {
   const [papel, ponerPapel] = useState<Papel>((q.get('papel') as Papel) ?? 'cliente'), [sid, ponerSistema] = useState(q.get('sistema') ?? 'villa')
   const [ahora, ponerAhora] = useState(horaInicial), [estado, ponerEstado] = useState<Estado>((q.get('estado') as Estado) ?? 'normal')
   const [mirada, mirar] = useState<number | null>(null), [foco, enfocar] = useState<Foco>(null), [panel, abrir] = useState<Panel>(null)
   const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => ponerAviso(t ? { t, deshacer } : null), [latido, latir] = useState(0)
-  const [ver, ponerVer] = useState<Ver>(() => verDe(q))
+  const [ver, ponerVer] = useState<Ver>(() => verDe(q)), media = useMedia('(min-width: 720px)'), acostada = useMedia('(min-width: 960px)')
+  // La oficina trabaja con tablas: en tableta lleva la barra de iconos, no el menú del teléfono. La ficha de un sistema se queda como la del técnico.
+  const oficina = papel === 'admin' && media && ver.id !== 'sistema', ancha = grande || oficina, pie = oficina && !acostada
   useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { regreso.ya = true; const v = verDe(new URLSearchParams(location.search)), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
   const verAhora = useRef(ver); verAhora.current = ver
@@ -79,7 +84,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   }, [dia, h, ahora, est, latido, mirada, sistema])
   const tema = sol(h).altura < -0.6 ? 'noche' : 'dia'
   useEffect(() => { document.documentElement.dataset.tema = tema }, [tema])
-  return <C value={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora, estado: est, ponerEstado, mirada, mirar, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha }}>{children}</C>
+  return <C value={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora, estado: est, ponerEstado, mirada, mirar, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha, pie }}>{children}</C>
 }
 /** Lo que varias piezas necesitan del día, calculado una vez. */
 export function useResumen() {

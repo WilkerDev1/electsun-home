@@ -4,7 +4,7 @@
  * Las formas siguen a la API (`/flota`, `/listas/…`, `moverVisita`, `cancelarVisita`, `atenderSolicitud`, `pagarFactura`, `editarContrato`).
  */
 import { azar, dia } from './modelo.ts'
-import { diaFlota, enlace, FLOTA, JORNADA, kmEntre, MANANA, rindeHasta, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
+import { diaFlota, enlace, FLOTA, JORNADA, POR_INSTALAR, kmEntre, MANANA, rindeHasta, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { HOY, nubesDia } from './sistemas.ts'
 import { alrededor, enPunto, MANANA as PORLAMANANA, TARDE, type Tramo } from './dicho.ts'
 
@@ -27,7 +27,7 @@ export const TECNICOS: Tecnico[] = [
   { id: 't4', nombre: 'Ramona Díaz', ini: 'RD', zona: 'Sur', forma: 'gema', base: { lat: 18.45, lon: -70.73 }, provincias: ['Peravia', 'Azua', 'Barahona', 'San Juan'] },
 ]
 export const tecnico = (id: string) => TECNICOS.find((t) => t.id === id)!
-export const itemDe = (id: string) => FLOTA.find((x) => x.id === id)!
+export const itemDe = (id: string) => (FLOTA.find((x) => x.id === id) ?? POR_INSTALAR.find((x) => x.id === id))!
 
 // ── Visitas ──
 export type TipoVisita = 'Preventiva' | 'Correctiva' | 'Puesta en marcha'
@@ -98,10 +98,12 @@ export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 
 // ── Cotizaciones ──
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number }
+/** Sin decirlo, pesos. Pesos y dólares nunca se suman. */
+export type Moneda = 'DOP' | 'USD'
+export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda }
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
 export const subtotalDe = (L: Linea[]) => redondo(L.reduce((a, l) => a + l.cantidad * l.precio, 0)), impuestoDe = (L: Linea[]) => redondo(subtotalDe(L) * ITBIS), totalDe = (L: Linea[]) => redondo(subtotalDe(L) + impuestoDe(L))
-const Q: [n: number, s: number, motivo: string, e: EstadoCotizacion, enviada: number | null, vence: number, dura: number, lineas: [string, number, number][]][] = [
+const Q: [n: number, s: number, motivo: string, e: EstadoCotizacion, enviada: number | null, vence: number, dura: number, lineas: [string, number, number][], moneda?: Moneda][] = [
   [118, 12, 'Ventilador del inversor 3', 'aceptada', -12, 3, 2, [['Ventilador de repuesto', 1, 8200], ['Mano de obra', 2, 2500]]],
   [119, 17, 'Seis paneles más', 'vencida', -34, -4, 6, [['Panel 590 W', 6, 9800], ['Estructura', 1, 9500], ['Mano de obra', 1, 18000]]],
   [120, 19, 'Segunda batería', 'rechazada', -21, 9, 3, [['Batería 14.3 kWh', 1, 198000], ['Instalación', 1, 14000]]],
@@ -115,26 +117,29 @@ const Q: [n: number, s: number, motivo: string, e: EstadoCotizacion, enviada: nu
   [128, 28, 'Protector trifásico', 'aceptada', -5, 25, 2, [['Protector trifásico clase II', 1, 28500], ['Mano de obra', 1, 6500]]],
   [129, 4, 'Conectores y fusibles del string 3', 'enviada', 0, 15, 2, [['Par de conectores MC4', 6, 450], ['Fusible gPV 15 A', 2, 650], ['Mano de obra', 1, 6000]]],
   [130, 5, 'Medir el consumo por piso', 'borrador', null, 30, 4, [['Medidor con pinza', 9, 7400], ['Mano de obra', 1, 21000]]],
+  [131, 40, 'Sistema de 11.8 kWp', 'enviada', -6, 9, 20, [['Panel 590 W', 20, 165], ['Inversor híbrido 12 kW', 1, 3150], ['Batería 14.3 kWh', 2, 3400], ['Estructura y protecciones', 1, 1850], ['Instalación', 1, 2900]], 'USD'],
+  [132, 14, 'Tercera batería', 'enviada', -2, 13, 3, [['Batería 14.3 kWh', 1, 3400], ['Instalación', 1, 320]], 'USD'],
 ]
-const COTIZACIONES: Cotizacion[] = Q.map(([n, s, motivo, estado, enviada, vence, dura, l]) => { const lineas = l.map(([concepto, cantidad, precio]) => ({ concepto, cantidad, precio })); return { id: `c${n}`, numero: `COT-0${n}`, sistema: `s${s}`, motivo, estado, enviada, vence, lineas, total: totalDe(lineas), dura, visita: n === 118 ? 'v30' : n === 121 ? 'v12' : undefined } })
+const COTIZACIONES: Cotizacion[] = Q.map(([n, s, motivo, estado, enviada, vence, dura, l, moneda]) => { const lineas = l.map(([concepto, cantidad, precio]) => ({ concepto, cantidad, precio })); return { id: `c${n}`, numero: `COT-0${n}`, sistema: s >= 40 ? `n${s}` : `s${s}`, motivo, estado, enviada, vence, lineas, total: totalDe(lineas), dura, moneda, visita: n === 118 ? 'v30' : n === 121 ? 'v12' : undefined } })
 export const NOMBRE_COTIZACION: Record<EstadoCotizacion, string> = { borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida' }
 
 // ── Contratos ──
-export interface Contrato { sistema: string; nombre: string; /** Días hasta que vence; negativo si ya venció. */ vence: number; /** RD$ al mes, con ITBIS. */ cuota: number }
+export interface Contrato { sistema: string; nombre: string; /** Días hasta que vence; negativo si ya venció. */ vence: number; /** Al mes, con ITBIS. */ cuota: number; moneda?: Moneda }
 const CUOTA = (k: number) => (k > 60 ? 17700 : k > 25 ? 9440 : k > 13 ? 4720 : 2400)
 const SIN_PLAN = [3, 9, 13, 20, 21, 24, 26, 29, 30, 32, 33, 34], VENCEN: Record<number, number> = { 0: 29, 31: -6, 11: 12, 1: 21, 14: 46, 5: 68 }
-const CONTRATOS: Contrato[] = FLOTA.flatMap((x, i) => (SIN_PLAN.includes(i) ? [] : [{ sistema: x.id, nombre: 'Plan Cuidado', vence: VENCEN[i] ?? Math.round(80 + azar(i * 37 + 3) * 270), cuota: CUOTA(x.kwp) }]))
+const CONTRATOS: Contrato[] = FLOTA.flatMap((x, i) => (SIN_PLAN.includes(i) ? [] : [{ sistema: x.id, nombre: 'Plan Cuidado', vence: VENCEN[i] ?? Math.round(80 + azar(i * 37 + 3) * 270), ...(i === 14 ? { cuota: 85, moneda: 'USD' as const } : { cuota: CUOTA(x.kwp) }) }]))
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null }
+export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 /** Sin cobrar: [sistema, meses atrás]. */
 const DEBEN: [number, number][] = [[31, 0], [31, 1], [31, 2], [22, 0], [22, 1], [5, 0], [17, 0], [18, 0], [28, 0], [12, 0], [25, 0], [16, 0]]
 const FACTURAS: Factura[] = (() => {
   const r: Omit<Factura, 'id' | 'numero'>[] = []
-  for (let k = 11; k >= 0; k--) { const e = Math.round((Date.UTC(2027, -k, 2) - Date.UTC(2027, 0, 12)) / 864e5); for (const c of CONTRATOS) { const i = +c.sistema.slice(1), a = azar(i * 13 + k * 7); if (k > 1 + Math.round(azar(i * 41) * 16)) continue; const debe = DEBEN.some(([s, m]) => s === i && m === k), dias = Math.round(Math.pow(a, 1.6) * 24); r.push({ sistema: c.sistema, concepto: `Plan Cuidado, ${NOMBRE_MES(k)}`, total: c.cuota, emitida: e, pagada: debe ? null : Math.min(0, i === 0 ? e : e + dias), forma: debe ? null : a < 0.62 ? 'transferencia' : a < 0.84 ? 'tarjeta' : 'efectivo' }) } }
+  for (let k = 11; k >= 0; k--) { const e = Math.round((Date.UTC(2027, -k, 2) - Date.UTC(2027, 0, 12)) / 864e5); for (const c of CONTRATOS) { const i = +c.sistema.slice(1), a = azar(i * 13 + k * 7); if (k > 1 + Math.round(azar(i * 41) * 16)) continue; const debe = DEBEN.some(([s, m]) => s === i && m === k), dias = Math.round(Math.pow(a, 1.6) * 24); r.push({ sistema: c.sistema, concepto: `Plan Cuidado, ${NOMBRE_MES(k)}`, total: c.cuota, moneda: c.moneda, emitida: e, pagada: debe ? null : Math.min(0, i === 0 ? e : e + dias), forma: debe ? null : a < 0.62 ? 'transferencia' : a < 0.84 ? 'tarjeta' : 'efectivo' }) } }
   for (const [s, concepto, total, emitida, pagada] of [[7, 'Batería nueva', 233640, -204, -190], [4, 'Ampliación de 20 paneles', 318600, -148, -120], [23, 'Inversor de repuesto', 141600, -262, -251], [12, 'Lavado de toda la nave', 38940, -96, -80], [15, 'Protector de sobretensión', 10620, -61, -57], [2, 'Puesta en marcha', 59000, -301, -289], [28, 'Cambio de breakers', 24780, -74, null], [12, 'Revisión termográfica', 45430, -38, null], [29, 'Instalación, último pago', 186000, -1, null], [10, 'Estructura reforzada', 29500, -7, -2]] as const) r.push({ sistema: `s${s}`, concepto, total, emitida, pagada, forma: pagada === null ? null : total > 100000 ? 'cheque' : 'transferencia' })
+  for (const [s, concepto, total, emitida, pagada] of [[17, 'Inversor nuevo', 3965, -143, -131], [15, 'Batería nueva', 4390, -36, null], [19, 'Protector de sobretensión', 210, -83, -80]] as const) r.push({ sistema: `s${s}`, concepto, total, emitida, pagada, forma: pagada === null ? null : 'transferencia', moneda: 'USD' })
   return r.sort((a, b) => a.emitida - b.emitida || +a.sistema.slice(1) - +b.sistema.slice(1)).map((f, i) => ({ ...f, id: `f${i}`, numero: `FAC-${String(301 + i).padStart(4, '0')}` }))
 })()
 export const TRAMOS = [{ id: 'nueva', nombre: '30 días o menos', hasta: 30 }, { id: 'mes', nombre: '31 a 60', hasta: 60 }, { id: 'dos', nombre: 'más de 60', hasta: 1e9 }] as const
@@ -168,8 +173,13 @@ export const mediaRinde = (r: (number | null)[]) => { const n = r.slice(-7).filt
 export const perdidoHoy = (x: Item, ahora: number) => { const v = vivoDe(x, ahora); return v.rinde !== null && v.hoy !== null && v.rinde < 0.95 ? v.hoy / v.rinde - v.hoy : 0 }
 
 // ── Estado y lo que se puede hacer ──
-export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[] }
-export const inicial = (): Negocio => ({ visitas: VISITAS, solicitudes: SOLICITUDES, cotizaciones: COTIZACIONES, facturas: FACTURAS, contratos: CONTRATOS })
+export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[]; /** Enlaces mandados desde aquí, por cliente: el acceso que traía ya no vale. */ accesos?: Record<string, { estado: 'invitado'; hace: number }> }
+/** `?oficina=vacia`: el primer día, con sistemas y sin un solo papel. */
+const VACIA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('oficina') === 'vacia'
+export const inicial = (): Negocio => (VACIA ? { visitas: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] } : { visitas: VISITAS, solicitudes: SOLICITUDES, cotizaciones: COTIZACIONES, facturas: FACTURAS, contratos: CONTRATOS })
+export const restaura = () => cambia({ visitas: VISITAS, solicitudes: SOLICITUDES, cotizaciones: COTIZACIONES, facturas: FACTURAS, contratos: CONTRATOS })
+/** Deja la oficina sin nada que enseñar, para ver sus pantallas vacías. */
+export const vacia = () => cambia({ visitas: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] })
 let E = inicial(); const oyen = new Set<() => void>()
 export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
@@ -213,6 +223,8 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
   const v: Visita = { id: `n${++n}`, sistema: q.sistema, tecnico: a.tecnico, dia: a.dia, hora: h, dura: q.dura, tipo: q.tipo, motivo: q.motivo, porConfirmar: true }
   return { hora: h, visita: v.id, deshacer: cambia({ visitas: [...E.visitas, v], ...(q.de === 'solicitud' ? { solicitudes: en(E.solicitudes, id, { visita: v.id, estado: 'en_proceso' }) } : q.de === 'cotizacion' ? { cotizaciones: en(E.cotizaciones, id, { visita: v.id }) } : {}) }) }
 }
+/** Manda el enlace para que el cliente ponga su clave. El anterior deja de servir. */
+export const invitar = (cliente: string) => cambia({ accesos: { ...E.accesos, [cliente]: { estado: 'invitado', hace: 0 } } })
 export const atender = (id: string, nota: string) => cambia({ solicitudes: en(E.solicitudes, id, { estado: 'cerrada', nota: nota.trim() || undefined }) })
 export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || dia > 0 || dia < f.emitida ? null : cambia({ facturas: en(E.facturas, id, { pagada: dia, forma }) }) }
 /** Renovar suma un año desde que vence, o desde hoy si ya venció. */

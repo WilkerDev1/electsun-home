@@ -7,6 +7,7 @@ import './sistema.css'
 import './panel.css'
 import './admin.css'
 import './visita.css'
+import './clientes.css'
 
 /** tokens.ts manda: de aquí salen las variables CSS de los dos temas, las curvas y los estilos de texto. */
 const vars = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';')

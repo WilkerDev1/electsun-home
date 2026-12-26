@@ -13,6 +13,8 @@ export interface Item {
   garantia: number; proxima: number
   /** Tiene foto de su instalación. En el prototipo la hace una toma cercana de la escena; en la app, `portada` de la última visita. */
   foto: boolean
+  /** Vendido o cotizado, sin montar todavía: no tiene lecturas ni ficha. */
+  porInstalar?: boolean
 }
 const F: [string, string, string, number, number, EscenaId, Tipo, number, string, string?][] = [
   ['Villa Naco', 'Naco', 'Distrito Nacional', 18.478, -69.932, 'villa', 'hibrido', 11.8, 'Laura Méndez'],
@@ -30,11 +32,11 @@ const F: [string, string, string, number, number, EscenaId, Tipo, number, string
   ['Fábrica Gurabo', 'Gurabo', 'Santiago', 19.49, -70.67, 'fabrica', 'inyeccion', 118, 'Empaques Cibao'],
   ['Casa Cerros', 'Cerros de Gurabo', 'Santiago', 19.476, -70.65, 'casa', 'hibrido', 9.4, 'Pablo Núñez'],
   ['Villa Punta Cana', 'Punta Cana', 'La Altagracia', 18.58, -68.4, 'villa', 'hibrido', 18.9, 'Costa Este'],
-  ['Villa Bávaro', 'Bávaro', 'La Altagracia', 18.69, -68.45, 'villa', 'hibrido', 15.3, 'Marta Ureña'],
+  ['Villa Bávaro', 'Bávaro', 'La Altagracia', 18.69, -68.45, 'villa', 'hibrido', 15.3, 'Costa Este'],
   ['Farmacia Higüey', 'Higüey', 'La Altagracia', 18.615, -68.71, 'comercio', 'hibrido', 21.2, 'Farmacia Central'],
-  ['Villa La Romana', 'La Romana', 'La Romana', 18.43, -68.97, 'villa', 'hibrido', 16.5, 'Henri Castel'],
+  ['Villa La Romana', 'La Romana', 'La Romana', 18.43, -68.97, 'villa', 'hibrido', 16.5, 'Costa Este'],
   ['Colmado Quisqueya', 'San Pedro', 'San Pedro de Macorís', 18.46, -69.3, 'comercio', 'hibrido', 11.8, 'Ana Pimentel'],
-  ['Casa Boca Chica', 'Boca Chica', 'Santo Domingo', 18.45, -69.61, 'casa', 'hibrido', 7.1, 'José Tejada'],
+  ['Casa Boca Chica', 'Boca Chica', 'Santo Domingo', 18.45, -69.61, 'casa', 'hibrido', 7.1, 'Costa Este'],
   ['Finca Bayaguana', 'Bayaguana', 'Monte Plata', 18.75, -69.64, 'finca', 'aislado', 5.9, 'Rosa Báez'],
   ['Casa Baní', 'Baní', 'Peravia', 18.28, -70.33, 'casa', 'hibrido', 8.3, 'Félix Soto'],
   ['Finca Azua', 'Azua', 'Azua', 18.45, -70.73, 'finca', 'aislado', 12.4, 'Plátanos Azua'],
@@ -44,7 +46,7 @@ const F: [string, string, string, number, number, EscenaId, Tipo, number, string
   ['Colmado Mao', 'Mao', 'Valverde', 19.55, -71.08, 'comercio', 'hibrido', 10.6, 'Yanet Polanco'],
   ['Casa Moca', 'Moca', 'Espaillat', 19.39, -70.52, 'casa', 'hibrido', 7.7, 'Inés Taveras'],
   ['Clínica Duarte', 'San Francisco', 'Duarte', 19.3, -70.25, 'edificio', 'hibrido', 47.2, 'Clínica Duarte'],
-  ['Villa Cabrera', 'Cabrera', 'María Trinidad Sánchez', 19.64, -69.9, 'villa', 'hibrido', 13, 'Olga Prince'],
+  ['Villa Cabrera', 'Cabrera', 'María Trinidad Sánchez', 19.64, -69.9, 'villa', 'hibrido', 13, 'Costa Este'],
   ['Casa Alma Rosa', 'Alma Rosa', 'Santo Domingo', 18.49, -69.85, 'casa', 'hibrido', 9.4, 'Kelvin Ramos', 'aviso'],
   ['Taller Herrera', 'Herrera', 'Santo Domingo', 18.485, -69.98, 'fabrica', 'inyeccion', 29.5, 'Metales Herrera'],
   ['Casa Bonao', 'Bonao', 'Monseñor Nouel', 18.94, -70.41, 'casa', 'hibrido', 8.3, 'Raúl Germán'],
@@ -73,6 +75,8 @@ export const FLOTA: Item[] = F.map((f, i) => {
     planta: propio?.planta ?? { kwp, inversorKw: M.kw * n, bateriaKwh: +(b * (M.bat?.[2] ?? 0)).toFixed(1), tipo, consumo: kwp * (0.085 + 0.05 * azar(i)), semilla: i * 3 + 4, nubes: 0.12 + 0.42 * azar(i * 7 + 1), negocio: grande || escena === 'comercio' },
   }
 })
+/** Lo cotizado a quien todavía no tiene sistema. Sale en las cotizaciones y en la ficha de su cliente; en la flota no, porque aún no existe. */
+export const POR_INSTALAR: Item[] = [{ id: 'n40', nombre: 'Villa Juan Dolio', sector: 'Juan Dolio', provincia: 'San Pedro de Macorís', lat: 18.42, lon: -69.42, escena: 'villa', tipo: 'hibrido', kwp: 11.8, cliente: 'Rosario Almonte', estado: 'bien', inversor: 'LXP-LB-US 12K', salud: null, garantia: 0, proxima: 0, foto: false, porInstalar: true, planta: { kwp: 11.8, inversorKw: 12, bateriaKwh: 28.6, tipo: 'hibrido', consumo: 1.2, semilla: 124, nubes: 0.2 } }]
 const memoria = new Map<string, ReturnType<typeof dia>>()
 export function diaFlota(x: Item, ahora: number) {
   const k = x.id + ahora.toFixed(2), previsto = ahora + 0.09; let d = memoria.get(k)
@@ -170,4 +174,4 @@ export { claridad, num, pos, balance }
 /** Días que faltan para la próxima visita: la de la agenda manda sobre el mantenimiento que toca. */
 export const proximaDe = (x: Item) => enlace.proxima?.(x) ?? (JORNADA.some((p) => p.item.id === x.id) ? 0 : MANANA.some((p) => p.item.id === x.id) ? 1 : x.proxima)
 /** La agenda de la oficina se conecta aquí al cargar (`negocio.ts`), para que la próxima visita sea la misma en todas partes. */
-export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null; /** El día con lo que ya marcó el técnico. */ jornada?: ((ahora: number) => ReturnType<typeof agendaDe>) | null } = { proxima: null, tipo: null, hecha: null, jornada: null }
+export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null; /** El día con lo que ya marcó el técnico. */ jornada?: ((ahora: number) => ReturnType<typeof agendaDe> | null) | null } = { proxima: null, tipo: null, hecha: null, jornada: null }

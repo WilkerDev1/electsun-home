@@ -22,14 +22,16 @@ export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
   ],
   admin: [
     { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'agenda', n: 'calendario', nombre: 'Agenda' }, { id: 'tecnicos', n: 'personas', nombre: 'Técnicos' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'rendimiento', n: 'grafica', nombre: 'Rendimiento' }] },
-    { grupo: 'Negocio', de: [{ id: 'solicitudes', n: 'ayuda', nombre: 'Solicitudes' }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones' }, { id: 'cobros', n: 'billete', nombre: 'Cobros' }, { id: 'contratos', n: 'documento', nombre: 'Contratos' }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
+    { grupo: 'Negocio', de: [{ id: 'clientes', n: 'cliente', nombre: 'Clientes' }, { id: 'solicitudes', n: 'ayuda', nombre: 'Solicitudes' }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones' }, { id: 'cobros', n: 'billete', nombre: 'Cobros' }, { id: 'contratos', n: 'documento', nombre: 'Contratos' }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
   ],
 }
 const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }]
 export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora' } }
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+/** Qué renglón del menú se marca en cada pantalla: una ficha marca su lista. */
+export const enMenu = (id: string) => (id === 'sistema' ? 'sistemas' : id === 'cliente' ? 'clientes' : id)
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
 export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) } else irA(c.avisar, id, nombre) }
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
@@ -53,7 +55,7 @@ export function MenuMovil() {
   const c = usar(), { menu, ponerMenu, papel, sistema, ponerSistema, avisar, ahora } = c, M = useMenu(papel), u = CUENTA[papel], cierra = () => ponerMenu(false)
   return <Capa abierta={menu} cerrar={cierra} lado="izq" nombre="Menú"><div className="menu"><div className="fila entre" style={{ padding: '4px 4px 14px 8px' }}><Logo alto={38} /><BotonIcono n="cerrar" nombre="Cerrar el menú" onClick={cierra} /></div>
     {papel === 'cliente' && <div className="menu-sis" role="group" aria-label="Tus sistemas">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); cierra() }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.25} /><span>{s.nombre}</span></button>)}</div>}
-    {M.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g">{g.grupo}</p>{g.de.filter((d) => d.id !== 'calle' || sistema.tipo !== 'aislado').map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === c.ver.id ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span className="crece">{d.nombre}</span>{d.cuenta && <b className={d.mal ? 'mal' : ''}>{d.cuenta}</b>}</button>)}</nav>)}
+    {M.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g">{g.grupo}</p>{g.de.filter((d) => d.id !== 'calle' || sistema.tipo !== 'aislado').map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === enMenu(c.ver.id) ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span className="crece">{d.nombre}</span>{d.cuenta && <b className={d.mal ? 'mal' : ''}>{d.cuenta}</b>}</button>)}</nav>)}
     <nav aria-label="Más" className="menu-fin"><button type="button" className="menu-i" onClick={() => { cierra(); if (c.ver.id !== 'inicio') c.ir({ id: 'inicio' }); setTimeout(() => dispatchEvent(new Event('ordenar-inicio')), 260) }}><Icono n="personalizar" /><span>Ordenar el inicio</span></button>{OTROS.map((d) => <button type="button" key={d.id} className="menu-i" onClick={() => { cierra(); irA(avisar, d.id, d.nombre) }}><Icono n={d.n} /><span>{d.nombre}</span></button>)}</nav>
     <button type="button" className="menu-c" onClick={() => { cierra(); irA(avisar, 'cuenta', 'Tu cuenta') }}><Insignia de="galleta9" a="flor" t={48} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span><Icono n="derecha" t={20} /></button>
   </div></Capa>

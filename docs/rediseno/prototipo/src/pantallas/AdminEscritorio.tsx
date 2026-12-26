@@ -10,7 +10,7 @@ import { useOperacion } from './TecnicoEscritorio'
 const B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, N = 'Negocio', E = 'Equipo', F = 'Flota'
 /** Lo propio de la oficina. Lo demás —mapa, tabla, ficha, avisos— es lo mismo que usa el técnico. */
 function useTarjetas() {
-  const c = usar(), { ir, tocarSistema, panel } = c, { tarjetas: O, doblada } = useOperacion(false), va = (id: string) => (de?: string) => ir({ id, de })
+  const c = usar(), { ir, tocarSistema, panel, pie } = c, { tarjetas: O, doblada } = useOperacion(false), va = (id: string) => (de?: string) => ir({ id, de })
   const mias = useMemo<Tarjeta[]>(() => [
     { id: 'equipo', nombre: 'El equipo', n: 'personas', grupo: E, tallas: [{ w: 13, h: 6 }, { w: 16, h: 6 }, { w: 24, h: 6 }], pinta: () => B(<EquipoHoy abrir={va('agenda')} />) },
     { id: 'dinero', nombre: 'Dinero', n: 'billete', grupo: N, tallas: [{ w: 8, h: 6 }, { w: 11, h: 6 }], pinta: () => B(<CeldaDinero al={(q) => ir({ id: q })} />, 'ad-din-b') },
@@ -21,7 +21,9 @@ function useTarjetas() {
     { id: 'rinde', nombre: 'Rendimiento', n: 'grafica', grupo: F, tallas: [{ w: 12, h: 8 }, { w: 16, h: 8 }, { w: 24, h: 10 }], pinta: () => B(<CeldaRinde sel={panel?.id} elegir={(id) => tocarSistema(id)} />) },
     { id: 'cargaeq', nombre: 'Carga del equipo', n: 'reloj', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 10, h: 5 }], pinta: () => B(<CeldaCargaEquipo abrir={va('tecnicos')} />) },
   ], [ir, tocarSistema, panel?.id]) // eslint-disable-line
-  return { tarjetas: [...mias, ...O.filter((t) => !['agenda', 'ruta', 'carga', 'atajos'].includes(t.id))], doblada }
+  // En tableta de pie las tarjetas van a media página o a página entera; el orden que cada quien guardó no cambia.
+  const T = [...mias, ...O.filter((t) => !['agenda', 'ruta', 'carga', 'atajos'].includes(t.id))]
+  return { tarjetas: pie ? T.map((t) => ({ ...t, tallas: t.tallas.map((q) => ({ ...q, w: q.w <= 11 ? 12 : 24 })) })) : T, doblada: doblada && !pie }
 }
 const FABRICA: Puesta[] = [['equipo', 1], ['dinero', 0], ['mapa', 0], ['solicitudes', 0], ['cotizado', 0], ['necesitan', 1], ['rinde', 1], ['contratos', 0], ['tabla', 1], ['cobros', 0], ['links', 0], ['cargaeq', 1], ['flota', 1], ['actividad', 1], ['vence', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 export function AdminEscritorio() {

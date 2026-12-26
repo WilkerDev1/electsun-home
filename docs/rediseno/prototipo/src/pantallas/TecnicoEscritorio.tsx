@@ -52,6 +52,8 @@ const COLS: Col[] = [
   { id: 'llegan', t: 'Llegan', largo: 'Lecturas que llegan, %', w: 70, der: true, desde: 9999, val: (f) => f.k.llegan, pinta: ({ k }) => `${num(k.llegan, 1)} %` },
   { id: 'inversor', t: 'Inversor', largo: 'Inversor', w: 150, desde: 9999, al: 1, val: (f) => f.x.inversor, pinta: ({ x }) => <span className="corta" style={{ display: 'block' }}>{x.inversor}</span> },
 ]
+/** Las que salen solas a este ancho. Si aun así no caben, se van las últimas en llegar: ninguna queda cortada por la mitad. */
+const solas = (w: number, mide: (L: Col[]) => number) => { const L = COLS.filter((q) => !q.desde || w >= q.desde); while (mide(L) > w && L.some((q) => q.desde)) L.splice(L.findLastIndex((q) => q.desde), 1); return L }
 const guarda = (k: string, v: unknown) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacén */ } }, saca = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? d } catch { return d } }
 /** Selector de columnas: lo elegido se recuerda en este equipo. */
 function Columnas({ ve, poner, propio }: { ve: string[]; poner: (v: string[] | null) => void; propio: boolean }) {
@@ -62,7 +64,7 @@ function Columnas({ ve, poner, propio }: { ve: string[]; poner: (v: string[] | n
 /** Tabla de sistemas: ordena, filtra, elige varios y se recorre con las flechas; la ficha de al lado va siguiendo. */
 function Tabla({ marcados, marcar, prov }: { marcados: string[]; marcar: (m: string[]) => void; prov: string | null }) {
   const c = usar(), { ahora, panel, abrir } = c, [o, ordenar] = useRecuerdo<{ k: string; al: 1 | -1 }>('tec-orden-por', { k: 'estado', al: 1 }), [f, filtrar] = useRecuerdo<(typeof VEN)[number][0]>('tec-filtro', 'todos'), caja = useRef<HTMLDivElement>(null), [ref, { w }] = useAncho<HTMLDivElement>(700), [propias, elegir] = useState<string[] | null>(() => saca('tec-columnas', null))
-  const amplia = w >= 720, ve = propias ?? COLS.filter((q) => !q.desde || w >= q.desde).map((q) => q.id), C = COLS.filter((q) => ve.includes(q.id)), an = (q: Col) => (amplia ? q.wa ?? q.w : q.w), min = 34 + (amplia ? 210 : 152) + C.reduce((a, q) => a + an(q), 0)
+  const amplia = w >= 720, an = (q: Col) => (amplia ? q.wa ?? q.w : q.w), mide = (L: Col[]) => 34 + (amplia ? 210 : 152) + L.reduce((a, q) => a + an(q), 0), ve = propias ?? solas(w, mide).map((q) => q.id), C = COLS.filter((q) => ve.includes(q.id)), min = mide(C)
   const F = useMemo(() => new Map<string, Fila>(FLOTA.map((x) => [x.id, { x, v: vivoDe(x, ahora), k: linkDeItem(x), ahora, amplia }])), [ahora, amplia]), val = (x: Item) => (o.k === 'nombre' ? x.nombre : COLS.find((q) => q.id === o.k)!.val(F.get(x.id)!))
   const L = FLOTA.filter((x) => (!prov || x.provincia === prov) && (f === 'todos' || (f === 'mal' ? x.estado !== 'bien' : x.tipo === f))).sort((a, b) => { const p = val(a), q = val(b); return (typeof p === 'string' ? p.localeCompare(q as string, 'es') : p - (q as number)) * o.al || b.kwp - a.kwp })
   recordar('tec-orden', L.map((x) => x.id))
@@ -126,6 +128,6 @@ export function TecnicoEscritorio() {
 }
 /** La tabla entera con la ficha al lado: la pantalla «Sistemas» del técnico y del administrador. */
 export function SistemasEscritorio() {
-  const { tarjetas } = useOperacion(), de = (id: string, h: number) => tarjetas.find((t) => t.id === id)!.pinta({ w: 900, h, t: 1 })
-  return <Escritorio titulo="Sistemas"><div className="adm si tj">{de('tabla', 900)}<div style={{ position: 'relative' }}>{de('ficha', 900)}</div></div></Escritorio>
+  const { pie } = usar(), { tarjetas } = useOperacion(), de = (id: string, h: number) => tarjetas.find((t) => t.id === id)!.pinta({ w: 900, h, t: 1 })
+  return <Escritorio titulo="Sistemas"><div className="adm si tj">{de('tabla', 900)}{!pie && <div style={{ position: 'relative' }}>{de('ficha', 900)}</div>}</div></Escritorio>
 }

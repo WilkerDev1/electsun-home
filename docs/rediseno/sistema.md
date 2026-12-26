@@ -185,6 +185,18 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 - **Dinero.** Por edad: celeste hasta 30 días, ámbar hasta 60 y rojo desde ahí. Es el otro sitio donde vale el rojo.
 - **Rendimiento.** Una fila por sistema y una celda por día, contra lo que ese día permitía. Los días sin lectura van a rayas.
 - **Tablas en el móvil:** pasan a filas con el nombre entero y la cifra a la derecha. No hay tablas que se arrastren de lado.
+- **Tablas estrechas:** una columna que ya no cabe se va entera (`cede`), nunca queda cortada. La primera y el dinero no se van.
+- **Dos monedas.** Nunca se suman ni se convierten. `Total` pone la de más peso en grande y la otra debajo; Cobros tiene una celda por moneda, y la gráfica de meses enseña una y se cambia. Con una sola moneda no se nota que existe la otra.
+- **Sin nada que enseñar.** `Nada`: el dibujo de esa pantalla y qué falta, en tres o cuatro palabras. Se van la cabecera de la tabla, la descarga y las barras en cero. Un anillo o un eje vacío se queda, porque enseña dónde caerá lo primero. `oficina=vacia` abre la oficina sin un papel.
+
+### Clientes
+
+- **La cara de un cliente son sus sistemas**, juntos en un mosaico de una a cinco vistas. Lo cotizado y sin montar sale desteñido. Sin sistema, sus iniciales en un marco por llenar.
+- **Lista.** Arriba, un punto por cliente en los días que lleva sin visita, tan grande como su potencia: rojo si debe hace más de 30 días, ámbar si pide algo, celeste el resto. Los cuatro contadores son filtros.
+- **Por hacer.** Todo lo que la oficina puede hacer hoy por él, lo grave primero y cada cosa con su botón. Lo que se resuelve ahí mismo se hace y deja «Deshacer»; lo demás abre su pantalla con eso elegido. Es la misma cuenta que lleva el menú.
+- **El año.** Doce meses atrás y seis adelante, con hoy marcado. Un carril por sistema; si solo tiene uno, un carril por cosa. El plan es una barra con una cuenta por cuota: llena si se pagó, hueca si se debe. Se lee con el ratón, el dedo o las flechas, e Intro abre lo elegido.
+- **Según cuántos tenga.** Uno: la casa en grande con sus seis datos. De dos a cinco: una columna por sistema. Solo cotizado: la casa desteñida, la propuesta entera y los cuatro pasos hasta estar en línea. Ninguno: crear su sistema, y nada más que no exista.
+- **Acceso.** Entra, invitado o sin acceso. Lo que falta de un contacto sale como «—»; el botón de un canal que no tiene, no sale.
 
 ## Tamaños
 
@@ -193,6 +205,8 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 | Hasta 719 | Una columna y barra flotante |
 | 720 a 1119 | Escena a sangre y dos columnas |
 | Desde 1120 | Otro producto: barra lateral, buscador, tablero a todo el ancho y detalle al lado |
+| Administrador, 720 a 959 | El escritorio en una tableta de pie: barra de iconos, la lista a todo el ancho y el detalle en una hoja a la derecha. Agenda, técnicos y solicitudes se parten arriba y abajo |
+| Administrador, 960 a 1119 | Lista y detalle lado a lado, con columnas más justas |
 
 En escritorio el tablero llena el alto de la ventana. A partir de 1360 la barra lateral empieza abierta.
 

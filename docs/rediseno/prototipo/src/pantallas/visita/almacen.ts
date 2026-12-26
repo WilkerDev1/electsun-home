@@ -69,6 +69,7 @@ export function trabajoDe(id: string, ahora: number): Trabajo {
 // El inicio, la ruta y el buscador preguntan por el día a `agendaDe`: desde aquí contesta lo que marcó el técnico.
 enlace.jornada = (ahora) => {
   const hoy = diaDe(0, ahora), a = tocaDe(hoy), D = a ? hoy : diaDe(1, 8), p = a ?? D[0]!, manana = !a
+  if (!p) return null
   const lista: Parada[] = D.map((q) => ({ item: q.item, hora: q.h, dura: q.dura, tipo: q.tipo, km: q.km, lleva: q.lleva, id: q.id, real: q.real, estado: q.estado, tarde: q.tarde, dicho: q.dicho })), k = D.indexOf(p)
   return { lista, k, p: lista[k]!, manana, enCurso: p.estado === 'sitio', faltan: p.h + (manana ? 24 : 0) - ahora }
 }
