@@ -11,10 +11,11 @@ const oyen = new Set<() => void>(), pon = (n: Partial<Motor>) => { E = { ...E, .
 export const useMotor = () => useSyncExternalStore(oye, () => E)
 export const ponerAhora = (ahora: number) => pon({ ahora }), ponerPapel = (papel: Papel) => pon({ papel }), ponerEstado = (estado: Estado) => pon({ estado })
 export const refrescar = () => {}, seguir = (_id: string | null) => {}
-const DENTRO: Entrada = { fase: 'dentro', usuario: null, vencida: false, bloqueada: false, demo: false }
+const DENTRO: Entrada = { fase: 'dentro', usuario: null, vencida: false, bloqueada: false, demo: false, acceso: null }
 export const useEntrada = () => DENTRO
 export const mirarDemo = async () => {}, entrarComo = async (_p: Papel): Promise<string | null> => null
 export const abrir = async () => {}, entrar = async (_c: string, _k: string): Promise<string | null> => null, salir = async () => {}, otraCuenta = async () => {}
+export const ponerClave = async (_k: string): Promise<{ mal: string; gastado: boolean } | null> => null, dejarEnlace = () => {}, soporte = async (): Promise<string | null> => null
 /** Las direcciones del prototipo: todo va en la consulta. */
 export const verDe = (d: { search: string }): Ver => { const p = new URLSearchParams(d.search); return { id: p.get('ver') ?? 'inicio', de: p.get('de') ?? undefined, eq: p.get('eq') ?? undefined } }
 export const dirDe = (v: Ver) => { const p = new URLSearchParams(location.search); for (const [k, x] of [['ver', v.id === 'inicio' ? undefined : v.id], ['de', v.de], ['eq', v.eq]] as const) x ? p.set(k, x) : p.delete(k); return `?${p}` }

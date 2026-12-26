@@ -8,6 +8,7 @@ const servidor = vi.hoisted(() => ({ demo: false, red: true, n: 0, pedidos: [] a
 vi.stubGlobal('fetch', async (ruta: string, init: RequestInit = {}) => {
   servidor.pedidos.push({ ruta, init }); if (!servidor.red) throw new TypeError('sin red')
   if (init.method === 'DELETE') return new Response(null, { status: 204 })
+  if (ruta === '/api/soporte') return new Response(JSON.stringify({ whatsapp: null, telefono: null, demo: servidor.demo }))
   if (ruta !== '/api/sesion/demo') return new Promise<Response>(() => {})
   if (!servidor.demo) return new Response(JSON.stringify({ codigo: 'sin_demo', mensaje: 'La entrada de demostración está apagada.' }), { status: 403 })
   const { rol } = JSON.parse(init.body as string) as { rol: string }
@@ -24,8 +25,8 @@ describe('entrar en la demostración', () => {
   it('sin respuesta del servidor tampoco se ofrece', async () => { servidor.red = false; const E = await nueva(); await E.mirarDemo(); expect(E.leeEntrada().demo).toBe(false) })
   it('dentro de ella sí, y preguntarlo no deja a nadie dentro', async () => {
     servidor.demo = true; const E = await nueva(); await E.mirarDemo(); expect(E.leeEntrada()).toMatchObject({ demo: true, usuario: null }); expect([...tel.keys()]).toEqual([])
-    const [pregunta, cierre] = servidor.pedidos; expect(pregunta!.init.credentials).toBe('omit'); expect(cierre).toMatchObject({ ruta: '/api/sesion', init: { method: 'DELETE', headers: { authorization: 'Bearer t-1' }, credentials: 'omit' } })
-    await E.mirarDemo(); expect(servidor.pedidos).toHaveLength(2)
+    expect(servidor.pedidos.map((q) => q.ruta)).toEqual(['/api/soporte'])
+    await E.mirarDemo(); expect(servidor.pedidos).toHaveLength(1)
   })
   it('se entra con el papel que se toca', async () => { servidor.demo = true; const E = await nueva(); expect(await E.entrarDemo('tecnico')).toBeNull(); expect(E.leeEntrada()).toMatchObject({ fase: 'dentro', usuario: { rol: 'tecnico' }, vencida: false }); expect(tel.get('electsun.sesion')).toBe('t-1'); await E.salir() })
 })

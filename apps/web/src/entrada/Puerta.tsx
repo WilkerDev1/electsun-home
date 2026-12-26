@@ -11,7 +11,7 @@ import { FLOTA } from '../datos/flota.ts'
 import { sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
-import { abrir, decir, demo, entrar, entrarComo, mirarDemo, otraCuenta, refrescar, salir, useEntrada, useMotor, verDe, type Papel } from '../fuentes/motor.ts'
+import { abrir, decir, dejarEnlace, demo, entrar, entrarComo, mirarDemo, otraCuenta, ponerClave, refrescar, salir, soporte, useEntrada, useMotor, verDe, type Papel } from '../fuentes/motor.ts'
 import { Icono } from '../iconos'
 import { useMedia } from '../movimiento'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
@@ -34,6 +34,17 @@ function Formulario({ de }: { de?: string }) {
     <button type="submit" className="bt" disabled={va || !correo.trim() || !clave}>{va ? 'Entrando' : 'Entrar'}</button>
     {E.demo && <div className="pu-d" role="group" aria-label="Demostración, sin clave"><span className="etiqueta tinta2">Demostración, sin clave</span>{PAPELES.map(([p, t]) => <button type="button" key={p} className="bt chico tono" disabled={va} onClick={() => void intenta(() => entrarComo(p))}>{t}</button>)}</div>}
   </form>
+}
+/** La página del enlace que mandó la oficina o el técnico: una clave nueva y dentro. */
+function PonerClave({ sin }: { sin: boolean }) {
+  const [clave, poner] = useState(''), [ve, verla] = useState(false), [mal, fallar] = useState<string | null>(null), [gastado, gastar] = useState(sin), [va, ir] = useState(false), [wa, ponerWa] = useState<string | null>(null), campo = useRef<HTMLInputElement>(null), E = useEntrada(), corta = clave.length < 8
+  useEffect(() => campo.current?.focus({ preventScroll: true }), []); useEffect(() => { if (gastado) void soporte().then(ponerWa) }, [gastado])
+  const manda = async (e: FormEvent) => { e.preventDefault(); if (va) return; if (corta) return fallar('Usa 8 caracteres o más.'); ir(true); fallar(null); const r = await ponerClave(clave); if (!r) return void setTimeout(() => decir(`Listo. Para entrar: ${cuentaDe('cliente').correo}`), 400); ir(false); if (r.gastado) gastar(true); else fallar(r.mal) }
+  if (gastado) return <><h1 className="titular">{sin ? 'Falta el enlace' : 'Ese enlace ya no sirve'}</h1><p className="tinta2">{sin ? 'Abre otra vez el que te mandaron.' : 'Venció o ya se usó. Si ya pusiste tu clave, entra con ella; si no, pide otro.'}</p><button type="button" className="bt" onClick={dejarEnlace}>Entrar</button>{wa && <a className="bt tono" href={`https://wa.me/${wa}?text=${encodeURIComponent('Hola. Necesito un enlace nuevo para entrar a la app de Electsun.')}`} target="_blank" rel="noreferrer">Pedir otro por WhatsApp</a>}</>
+  return <><h1 className="titular">Pon tu clave</h1>{E.usuario && <p className="tinta2">En este aparato está abierta la cuenta de {E.usuario.nombre}. Al seguir, sale.</p>}<form className="pu-f" onSubmit={(e) => void manda(e)} noValidate>
+    <label className="pu-c"><span>Clave nueva, 8 caracteres o más</span><input ref={campo} type={ve ? 'text' : 'password'} name="clave-nueva" autoComplete="new-password" minLength={8} maxLength={200} required value={clave} onChange={(e) => { poner(e.target.value); fallar(null) }} aria-invalid={!!mal} /><BotonIcono n={ve ? 'ojono' : 'ojo'} nombre={ve ? 'Ocultar la clave' : 'Ver la clave'} chico claro onClick={() => verla(!ve)} /></label>
+    <p className="pu-m" role="alert">{mal && <><Icono n="alerta" t={18} />{mal}</>}</p>
+    <button type="submit" className="bt" disabled={va || !clave}>{va ? 'Guardando' : 'Guardar y entrar'}</button></form></>
 }
 /** Cielo de esta hora con la casa, y lo que haga falta delante. */
 function Portal({ children }: { children: ReactNode }) {
@@ -69,6 +80,7 @@ export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()
   useEffect(() => { if (!abierta) { abierta = true; void abrir() } }, [])
   if (E.fase === 'abriendo') return <main className="pu-espera"><Carga t={64} /></main>
+  if (E.acceso) return <Portal><PonerClave sin={E.acceso === 'sin'} /></Portal>
   if (E.fase === 'fuera') return <Portal><h1 className="oculto">Entrar</h1><Formulario /></Portal>
   const vuelve = <><h1 className="titular">Vuelve a entrar</h1><p className="tinta2">Tu sesión venció. Todo sigue como estaba.</p><Formulario key="v" de={E.usuario?.correo} /><button type="button" className="bt tono" onClick={() => void otraCuenta()}>Usar otra cuenta</button></>
   if (E.vencida && E.bloqueada) return <Portal>{vuelve}</Portal>

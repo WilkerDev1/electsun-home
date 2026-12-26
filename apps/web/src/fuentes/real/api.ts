@@ -41,12 +41,6 @@ export function fuenteApi(base: string): Fuente {
       // Sin galletas: la de este navegador puede ser ya la de quien entró después.
       await leer(() => fetch(base + RUTAS.salir.ruta, { method: RUTAS.salir.metodo, headers: { authorization: `Bearer ${t}` }, credentials: 'omit' }))
     },
-    async hayDemo() {
-      // Fuera de la demostración esa entrada contesta 403. Dentro abre una sesión: se cierra y no se guarda, ni aquí ni en una galleta.
-      const r = await fetch(base + RUTAS.entrarDemo.ruta, { method: RUTAS.entrarDemo.metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rol: 'cliente' }), credentials: 'omit' })
-      if (!r.ok) return false
-      const s = RUTAS.entrarDemo.salida.parse(await r.json()); void this.cerrarSesion(s.token).catch(() => {}); return true
-    },
     async pedir(nombre, p = {}) {
       const r: Ruta = RUTAS[nombre]
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')

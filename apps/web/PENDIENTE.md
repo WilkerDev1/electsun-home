@@ -68,7 +68,6 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | Enviar un borrador y reenviar una vencida, `POST /cotizaciones/:id/enviar` con `{ "vence": "2027-01-15" }` | Cotizaciones | El botón no sale |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
 | `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
-| `demo: true` en una ruta sin sesión | Entrar | Se abre y se cierra una sesión de cliente |
 
 **Anular un cobro y anotar su comprobante** ya están conectados (diseño 8). Las anuladas se piden con `anuladas=true` y no cuentan como dinero.
 
@@ -103,6 +102,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Avisos** del cliente y **anotar la tarifa o el costo** (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
 - «Ver consejos» en un apagón: el prototipo solo enseña un aviso. En la app el botón no sale.
 - Dónde anotar la reserva de la batería.
+- **Dar acceso al cliente** (`pantallas/sistema/Acceso.tsx`, en «Servicio») y **«Pon tu clave»** (`entrada/Puerta.tsx`): hechos con piezas del sistema.
+  Un cliente sin sistema no tiene dónde recibirlo hasta que llegue la pantalla de Clientes; la API ya lo da (`POST /clientes/:id/acceso`).
 - **Validar una visita**, en la oficina: hecho aquí con piezas del sistema, como pestaña de Solicitudes y fila en el inicio. Con tres pestañas o más,
   la última queda cortada a 1440.
 - **Qué quedó sin resolver**, en el Cierre del técnico: por cada motivo, «Resuelto» o «Sin resolver» y qué faltó (`.vi-motivo`).
@@ -115,6 +116,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 **No va bien**
 
 - **«Todavía no se puede cerrar»** salía pegado a «Faltan 33 cosas». Corregido aquí (`.vi-antes`); falta en el prototipo.
+- **El plano de un string de un solo panel** dibujaba con «NaN». Corregido aquí en `Unifilar`; falta en el prototipo.
 - **«La calle, 7 días»** no tenía cómo decir «ese día no se leyó»: aquí la pista va vacía con «Sin leer», y la cifra dice de cuántos días sale.
 - **«Energía propia»** enseña solo los periodos que suman días: con un día leído, solo «Hoy». **«Tu inversión»** no sale mientras falte la tarifa.
 - **Dos modelos de panel**, en la tarjeta y en la tabla del cliente: una línea por modelo con su cantidad.

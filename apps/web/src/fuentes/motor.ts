@@ -25,7 +25,7 @@ export const useMotor = () => useSyncExternalStore(oye, lee)
 /** La hora, el papel y el estado los pone el servidor. */
 export const ponerAhora = (_h: number) => {}, ponerPapel = (_p: Papel) => {}, ponerEstado = (_e: Estado) => {}
 export { refrescar, seguir }
-export { abrir, entrar, mirarDemo, otraCuenta, salir, type Entrada } from './real/entrada.ts'
+export { abrir, dejarEnlace, entrar, mirarDemo, otraCuenta, ponerClave, salir, soporte, type Entrada } from './real/entrada.ts'
 export const entrarComo = (p: Papel) => entrarDemo(p === 'admin' ? 'administrador' : p)
 export const useEntrada = () => useSyncExternalStore(oyeEntrada, leeEntrada)
 /** Las direcciones de la app: `/`, `/sistemas`, `/sistemas/<id>/<equipo>` y `/<pantalla>/<elegido>`. Se pueden compartir. */

@@ -1,5 +1,6 @@
 /** Quién está dentro, para la puerta de la app. La lógica está en `sesion.ts`; esto la une a la tienda y a la cola. */
 import type { Api } from '@electsun/contratos'
+import { tomaCodigo } from './acceso.ts'
 import { fuenteApi } from './api.ts'
 import { purgarCopias } from './copias.ts'
 import { ErrorDatos } from './fuente.ts'
@@ -15,8 +16,11 @@ const partes = { fuente, cola: subidas.cola }
 let estabaSin = false
 alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin && subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); estabaSin = sin })
 
-export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean }
-let E: Entrada = { fase: 'abriendo', usuario: null, vencida: false, bloqueada: false, demo: false }
+export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null }
+// Lo primero de todo: antes de que nada mire la dirección, el código sale de ella.
+const llega = typeof location === 'undefined' ? { es: false, codigo: null } : tomaCodigo(location, history)
+let codigo = llega.codigo
+let E: Entrada = { fase: 'abriendo', usuario: null, vencida: false, bloqueada: false, demo: false, acceso: !llega.es ? null : codigo ? 'pone' : 'sin' }
 const oyen = new Set<() => void>()
 const pon = (n: Partial<Entrada>) => { E = { ...E, ...n }; oyen.forEach((f) => f()) }
 export const leeEntrada = () => E
@@ -41,8 +45,21 @@ export async function entrar(correo: string, clave: string): Promise<string | nu
     const s = await fuente.pedir('entrar', { entrada: { correo, clave } }); await abrirSesion(partes, s); dentro(s.usuario); return null
   } catch (e) { return porque(e) }
 }
+/** Pone la clave con el código del enlace y entra. Quien estuviera dentro en este aparato sale. Devuelve el motivo si no se pudo; `gastado`: ese enlace ya no va a servir. */
+export async function ponerClave(clave: string): Promise<{ mal: string; gastado: boolean } | null> {
+  if (!codigo) return { mal: 'Abre otra vez el enlace que te mandaron.', gastado: true }
+  try {
+    const s = await fuente.pedir('usarAcceso', { entrada: { codigo, clave } }); codigo = null
+    if (E.fase === 'dentro') parar()
+    await abrirSesion(partes, s); dejarEnlace(); dentro(s.usuario); return null
+  } catch (e) { const gastado = e instanceof ErrorDatos && e.estado === 410; if (gastado) codigo = null; return { mal: porque(e), gastado } }
+}
+/** Deja la página del enlace y sigue como siempre. */
+export const dejarEnlace = () => { codigo = null; history.replaceState(null, '', '/'); pon({ acceso: null }) }
+/** El WhatsApp de la empresa, para pedir otro enlace. Nulo: no hay, o no hay señal. */
+export const soporte = async (): Promise<string | null> => fuente.pedir('soporte').then((r) => r.whatsapp?.replace(/\D/g, '') || null, () => null)
 /** Se pregunta al enseñar el formulario. Sin respuesta clara, no es la demostración. */
-export const mirarDemo = async () => { if (!E.demo && (await fuente.hayDemo().catch(() => false))) pon({ demo: true }) }
+export const mirarDemo = async () => { if (!E.demo && (await fuente.pedir('soporte').then((r) => !!r.demo, () => false))) pon({ demo: true }) }
 /** Entra sin clave con uno de los papeles de la demostración. Fuera de ella el servidor no deja. */
 export async function entrarDemo(rol: Api.Rol): Promise<string | null> {
   try {
