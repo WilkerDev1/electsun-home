@@ -1,6 +1,6 @@
 # Estado
 
-26 de diciembre de 2026, 10:00 am.
+26 de diciembre de 2026, 1:40 pm.
 
 | Pieza | Estado |
 | --- | --- |
@@ -13,14 +13,19 @@
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| En curso | Rediseño: resto de pantallas de cliente y técnico, entrada y estados. API: monitoreo como un equipo más y detalle único del sistema |
+| La app con el diseño nuevo (`apps/web`) | Entrar, inicio del técnico y ficha, con datos en vivo (6e5e143). Falta: `apps/web/PENDIENTE.md` |
+| Agenda (`packages/agenda`) | Lógica hecha y probada. En curso, su parte en el servidor |
+| Inversor real | El WeCo XTS-8K de la casa del dueño. Lo cablea un técnico de Electsun con `docs/cable-weco-xts.md`. Primero escuchar; la primera lectura, con el sí del dueño |
+| En curso | Diseño: corte de la visita (`prototipo-5`) y después `docs/instalacion.md`. App: administrador. API: 08, 08b y 09. `packages/instalacion`. Laboratorio: WeCo XTS |
 
 ## La demo en marcha
 
 Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
 
-La copia está en el commit a3141d8: consola nueva y API de la quinta tanda, pero la app sigue con el diseño viejo.
+La copia está en el commit 6e5e143. En el 8090 sigue la app con el diseño viejo, porque es la única con cliente y administrador. **La nueva está en http://100.70.170.119:8092**, servicio `electsun-app`: solo técnico, con la API de la misma demo. `~/.cache/electsun-limpio/publica-app.sh <commit>` actualiza las dos.
+
+La revisión del técnico (pasos del corte y formulario) está en http://100.70.170.119:8094, servicio `electsun-revision`, fuera de git: `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
 
 El prototipo del diseño nuevo (tercera entrega: ficha de cada sistema, paneles editables y administrador) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-3`. Las anteriores quedan en `prototipo-1` y `prototipo-2`; el dueño aprobó las dos (26-dic): la ficha marca el nivel para el resto de pantallas. Para publicar otra: `npx vite build --outDir <carpeta>` en `docs/rediseno/prototipo`, copiar `packages/escenas/salida` como `<carpeta>/escenas` y relanzar el servicio con esa carpeta.
 
