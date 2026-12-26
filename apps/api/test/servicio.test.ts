@@ -189,7 +189,7 @@ describe('alta de un cliente con contrato y dirección', () => {
       cliente: { nombre: 'Cliente con Contrato', correo: null, telefono: null }, nombre: 'Casa con contrato', tipo: 'inyeccion', sector: 'Naco', latitud: 18.47, longitud: -69.93,
       equipos: [{ catalogoId: 'eq-inv-solis-s6-gr1p3k', cantidad: 1 }], direccion: 'Calle de Ejemplo 9 (ficticia)', contrato,
     } })
-    expect((await detalle(sistema.id)).contrato).toEqual({ ...contrato, visitas: null })
+    expect((await detalle(sistema.id)).contrato).toEqual({ ...contrato, visitas: null, cuota: null })
     const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${sistema.id}/visitas`, { token: admin, cuerpo: { tipo: 'preventiva', programada: manana() } })
     expect(v.contacto?.direccion).toBe('Calle de Ejemplo 9 (ficticia)')
   })

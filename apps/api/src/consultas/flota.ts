@@ -15,7 +15,7 @@ import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/d
 import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
-import { diaLocal, inicioDia, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
+import { diaLocal, diasHasta, inicioDia, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
@@ -23,7 +23,7 @@ import { contarLlegadas } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
-import { fotosDeSistemas, sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
+import { fotosDeSistemas, sistemasDe, VISITA_ABIERTA, visitasDelPlan, type Quien, type Sistema } from './sistemas.ts'
 import { armarResumen } from './visitas.ts'
 import { armarMonitoreo, lecturaDesde } from './vivo.ts'
 
@@ -36,7 +36,6 @@ const porSistema = <T extends { sistemaId: string }>(filas: T[]) => {
   for (const f of filas) m.get(f.sistemaId)?.push(f) ?? m.set(f.sistemaId, [f])
   return m
 }
-const diasHasta = (dia: string, hoy: string) => Math.round((Date.parse(dia) - Date.parse(hoy)) / 86_400_000)
 
 const sumaPorPunto = (listas: number[][], puntos: number) =>
   Array.from({ length: puntos }, (_, i) => { const s = sumar(listas[i] ?? []); return s === null ? null : redondo(s) })
@@ -234,6 +233,11 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       }),
       dia: { pvKw: pvKw.map((v) => (v === null ? null : redondo(v))), esperadoKw: Array.from({ length: puntos }, (_, i) => (esperadoKw ? redondo(esperadoKw[i]!) : null)) },
       puesta: reciente ? { instalado: s.instalado, primeraLectura: primeras.get(s.id)?.toISOString() ?? null } : null,
+      // Al técnico no le llega ningún importe, y con la cuota iría uno.
+      contrato: u.rol === 'tecnico' || !s.contrato ? null : {
+        nombre: s.contrato.nombre, desde: s.contrato.desde ?? null, vence: s.contrato.vence, cubreMantenimiento: s.contrato.cubreMantenimiento,
+        visitas: visitasDelPlan(s, mapaVisitas.get(s.id) ?? []), cuota: s.contrato.cuota ?? null,
+      },
     }
   })
 
@@ -315,8 +319,9 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, oficina ? ['borrador', 'enviada', 'aceptada'] : ['enviada', 'aceptada']))),
     ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
   ])
-  const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente').map((f) => f.cotizacionId))
-  const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente')
+  // Lo anulado tampoco se va a cobrar: no está ni entre lo pendiente ni entre lo que espera cobro.
+  const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente' || f.anulada).map((f) => f.cotizacionId))
+  const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente' && !f.anulada)
     .map((f) => ({ id: f.id, numero: f.numero, sistemaId: f.sistemaId, sistema: nombreDe(f.sistemaId), moneda: f.moneda, total: f.total, emitida: f.emitida }))
   const cobros: Api.Flota['cotizaciones'] = cotizadas.filter((c) => !saldadas.has(c.id)).map((c) => ({
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total, estado: c.estado, vence: c.vence,

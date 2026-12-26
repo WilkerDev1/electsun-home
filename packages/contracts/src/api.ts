@@ -146,6 +146,19 @@ export const SistemaResumen = z.strictObject({
   foto: z.string().nullable().optional(),
 })
 
+export const Moneda = z.enum(['DOP', 'USD'])
+/** Cada cuánto se cobra un plan. Es un dato de cada contrato, no una regla del programa. */
+export const Cada = z.enum(['mes', 'trimestre', 'semestre', 'anio'])
+/** Lo que se cobra por el plan. Con ella el servidor apunta un cobro pendiente por período, que no es una factura fiscal. */
+export const Cuota = z.strictObject({
+  moneda: Moneda,
+  /** Lo que se cobra cada período, con los impuestos que lleve. */
+  total: z.number().positive().max(100_000_000),
+  cada: Cada,
+  /** El primer período que se cobra. Sin él lo pone el servidor, desde el mes en que se anota: lo de antes no se inventa. */
+  desde: dia.nullable().optional(),
+})
+
 /** Contrato de mantenimiento. */
 export const Contrato = z.strictObject({
   nombre: z.string().trim().min(2).max(120), vence: dia, cubreMantenimiento: z.boolean(),
@@ -153,6 +166,8 @@ export const Contrato = z.strictObject({
   desde: dia.nullable().optional(),
   /** Visitas de mantenimiento que entran en el plan. Nulo: no se anotó. */
   visitasIncluidas: z.int().min(0).max(100).nullable().optional(),
+  /** Nula: no se cobra por período. Al editar, si no se manda se queda la que había. Al técnico no le llega. */
+  cuota: Cuota.nullable().optional(),
 })
 
 export const Sistema = SistemaResumen.extend({
@@ -248,6 +263,8 @@ export const Historia = z.strictObject({
   totales: z.strictObject({
     pv: z.number().nullable(), carga: z.number().nullable(), importada: z.number().nullable(), exportada: z.number().nullable(),
     cargaBateria: z.number().nullable(), descargaBateria: z.number().nullable(),
+    /** `carga` no la contó el equipo, sale de los demás totales: restarla de ellos no da las pérdidas, da cero. */
+    cargaCalculada: z.boolean().nullable().optional(),
     /** Porción del consumo cubierta sin comprar a la red, 0 a 1. */
     autonomia: z.number().nullable(),
     ahorroEstimado: z.number().nullable(),
@@ -441,6 +458,8 @@ export const Cotizacion = z.strictObject({
   enviada: ts.nullable().optional(),
   /** La visita que quedó en la agenda al aceptarla. */
   visita: z.strictObject({ id, programada: ts, porConfirmar: z.boolean() }).nullable().optional(),
+  /** Lo que ocupa el trabajo, para agendarlo. Nulo: no se anotó. */
+  duracionMin: z.int().nullable().optional(),
 })
 export const Factura = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
@@ -449,6 +468,14 @@ export const Factura = z.strictObject({
   /** Cuándo y cómo se cobró. */
   pagada: dia.nullable().optional(),
   formaPago: z.enum(['efectivo', 'transferencia', 'tarjeta', 'cheque', 'otro']).nullable().optional(),
+  /** Lo que se cobra, en una línea: «Plan Cuidado, enero 2027» o el motivo de la cotización. */
+  concepto: z.string().optional(),
+  /** Solo en los cobros del plan. */
+  periodo: z.strictObject({ desde: dia, hasta: dia }).nullable().optional(),
+  /** El número de comprobante fiscal que alguien anotó: la app no lo emite. */
+  comprobante: z.string().nullable().optional(),
+  /** Se quitó: no se cobra ni suma, y solo se ve pidiéndola. */
+  anulada: z.strictObject({ ts, motivo: z.string() }).nullable().optional(),
 })
 
 // ── Servicios ──────────────────────────────────────────────────────────────
@@ -505,6 +532,8 @@ export const EntradaPreparacion = z.strictObject({
 /** Cambiar fecha o técnico (esto, solo el administrador) de una visita sin trabajo hecho. */
 export const EntradaMoverVisita = z.strictObject({ programada: ts.optional(), tecnicoId: id.nullable().optional() })
 export const EntradaCotizacion = z.strictObject({
+  /** Lo que ocupa el trabajo. */
+  duracionMin: z.int().min(15).max(720).optional(),
   moneda: z.enum(['DOP', 'USD']).default('DOP'),
   lineas: z.array(z.strictObject({ concepto: z.string().min(1), cantidad: z.number().positive(), precio: z.number().min(0) })).min(1),
 })
@@ -544,6 +573,8 @@ export const Acometida = z.strictObject({
   origen: z.enum(['anotada', 'propuesta']),
   anotadaPor: z.string().nullable(),
   fecha: dia.nullable(),
+  /** Solo en una propuesta: qué otra cosa podría ser, y cómo salir de dudas. */
+  duda: z.string().optional(),
 })
 export const EntradaAcometida = z.strictObject({ ...SERVICIO, frecuenciaHz: Frecuencia.default(60) })
   .refine((x) => x.tensionFasesV !== null || x.tensionNeutroV !== null, 'Hace falta al menos una de las dos tensiones.')
@@ -624,6 +655,8 @@ export const EditarHallazgo = z.strictObject({
 export const EntradaCancelar = z.strictObject({ motivo: z.string().trim().min(3).max(500) })
 export const EntradaPago = z.strictObject({ fecha: dia, forma: z.enum(['efectivo', 'transferencia', 'tarjeta', 'cheque', 'otro']) })
 export const EntradaAtender = z.strictObject({ nota: z.string().trim().max(500).optional() })
+/** `null` lo borra. */
+export const EntradaComprobante = z.strictObject({ comprobante: z.string().trim().min(1).max(40).nullable() })
 
 // ── Emulador (solo en la demo) ─────────────────────────────────────────────
 export const EstadoEmulador = z.strictObject({
@@ -696,6 +729,8 @@ export type VisitaResumen = S<typeof VisitaResumen>
 export type Visita = S<typeof Visita>
 export type CambioEquipo = S<typeof CambioEquipo>
 export type EntradaCambioEquipo = S<typeof EntradaCambioEquipo>
+export type Cuota = S<typeof Cuota>
+export type Contrato = S<typeof Contrato>
 export type Cotizacion = S<typeof Cotizacion>
 export type Factura = S<typeof Factura>
 export type Solicitud = S<typeof Solicitud>

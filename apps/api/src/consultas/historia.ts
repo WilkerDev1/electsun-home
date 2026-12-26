@@ -193,7 +193,7 @@ export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): P
   })
   const lugar = s.conBateria ? null : s
   const fila = {
-    sistemaId, dia, origen, pv: r.pv, carga: r.carga, importada: r.importada, exportada: r.exportada,
+    sistemaId, dia, origen, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada,
     cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
     origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null,
     // Sobre el día entero: así un día que se cortó a media mañana no parece completo.

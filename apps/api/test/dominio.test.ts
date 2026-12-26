@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { propuesta } from '../src/dominio/acometida.ts'
 import { revisar } from '../src/dominio/compatibilidad.ts'
 import { deContadorDiario, deContadorTotal, origenDe, resumirDia, sumarTotales, type Cubo } from '../src/dominio/energia.ts'
 import * as i from '../src/dominio/indice.ts'
@@ -79,6 +80,18 @@ describe('balance del día', () => {
     expect(o.solar + o.bateria + o.red).toBeCloseTo(d.carga!, 9)
     expect(o.red).toBeLessThanOrEqual(d.importada!)
   })
+  it('el consumo solo es medido si lo contó el equipo, y un día calculado basta para que la suma no lo sea', () => {
+    const con = (contadores: Record<string, number>) => resumirDia(cubos.map((c) => ({ ...c, contadores })), inicio, 3)
+    const contado = con({ 'energia.hoy.carga': 1.001 }), calculado = con({})
+    expect([contado.cargaCalculada, calculado.cargaCalculada]).toEqual([false, true])
+    // Así sale de los demás totales: restarlo de ellos da cero, no las pérdidas.
+    expect(calculado.pv! + calculado.importada! + calculado.descargaBateria! - calculado.exportada! - calculado.cargaBateria! - calculado.carga!).toBeCloseTo(0, 9)
+    expect(resumirDia([cubo(0, { pv: 1000 })], inicio, 1).cargaCalculada).toBeNull()
+    const dia = (d: ReturnType<typeof con>, cargaCalculada = d.cargaCalculada) =>
+      ({ ...d, cargaCalculada, dia: '2026-06-01', origenSolar: d.origen!.solar, origenBateria: d.origen!.bateria, origenRed: d.origen!.red })
+    const suma = (...x: ReturnType<typeof dia>[]) => sumarTotales(x, null).totales.cargaCalculada
+    expect([suma(dia(contado)), suma(dia(contado), dia(calculado)), suma(dia(contado, null)), suma()]).toEqual([false, true, true, null])
+  })
   it('sin consumo medido no hay balance ni ceros inventados', () => {
     const d = resumirDia([cubo(0, { pv: 1000 })], inicio, 1)
     expect(d).toMatchObject({ carga: null, importada: null, descargaBateria: null, origen: null })
@@ -148,5 +161,27 @@ describe('WhatsApp', () => {
   it('sin número configurado no hay enlace', () => expect(enlaceWhatsapp(undefined, o)).toBeNull())
   it('escribe solo lo que hay', () => {
     expect(new URL(enlaceWhatsapp('18090000000', o)!).searchParams.get('text')).toBe('Hola, Electsun. Quiero una revisión.\nSistema: Casa.')
+  })
+})
+
+describe('propuesta del servicio de la calle', () => {
+  const de = (v: number, x: Parameters<typeof propuesta>[2] = {}) => {
+    const p = propuesta(v, 60, x)
+    return p && [p.tensionFasesV, p.tensionNeutroV, p.fases, p.duda ?? null]
+  }
+  it('propone con un diez por ciento, y con dos fases de 120 dice fase partida', () => {
+    // Lo que da el inversor de la casa: de 129,0 a 130,6 V en cada fase.
+    expect(de(129.8, { segundaV: 130.6 })).toEqual([240, 120, 1, 'Mide entre L1 y L2: también podría ser 120/208 o 127/220.'])
+    expect(de(121, { segundaV: 120 })).toEqual([240, 120, 1, 'Mide entre L1 y L2: también podría ser 120/208.'])
+    expect(de(120)).toEqual([null, 120, 1, null])
+    expect(de(240)).toEqual([240, 120, 1, null])
+    expect(de(121, { trifasico: true, segundaV: 121 })).toEqual([null, 120, 3, null])
+  })
+  it('cuando hay dos lecturas posibles lo dice, y fuera de todas no propone', () => {
+    expect(de(130)).toEqual([null, 120, 1, 'Podría ser 127 V: compruébalo en la casa.'])
+    expect(de(220)).toEqual([208, 120, 1, 'Podría ser 208 V o 240 V: compruébalo en la casa.'])
+    expect(de(100)).toBeNull()
+    expect(de(150)).toBeNull()
+    expect(propuesta(null, 60)).toBeNull()
   })
 })

@@ -208,3 +208,35 @@ describe('migración 0010', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0011', () => {
+  it('los cobros de antes toman el nombre de su cotización, sin período, y nada queda anulado ni duplicado', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(10))
+    const [cliente, sistema, cotizacion, deCotizacion, suelta, solicitud] = [id(1), id(2), id(3), id(4), id(5), id(6)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud, contrato) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69, '{"nombre":"Plan","vence":"2027-01-01","cubreMantenimiento":true}')`)
+    await hacer(`insert into cotizaciones (id, numero, sistema_id, moneda, lineas, subtotal, impuesto, total, motivo, estado, vence) values ('${cotizacion}', 'COT-1', '${sistema}', 'DOP', '[]', 1, 0, 1, 'Cambio de cable', 'aceptada', '2026-01-01')`)
+    for (const [f, numero, de] of [[deCotizacion, 'FAC-1', `'${cotizacion}'`], [suelta, 'FAC-2', 'null']]) {
+      await hacer(`insert into facturas (id, numero, sistema_id, moneda, lineas, subtotal, impuesto, total, estado, emitida, cotizacion_id) values ('${f}', '${numero}', '${sistema}', 'DOP', '[]', 1, 0, 1, 'pendiente', '2026-01-01', ${de})`)
+    }
+    await hacer(`insert into solicitudes (id, sistema_id, tipo, detalle, creada, estado) values ('${solicitud}', '${sistema}', 'otro', '', '2026-01-01', 'cerrada')`)
+    await hacer(`insert into diarios (sistema_id, dia, carga, cobertura) values ('${sistema}', '2026-01-01', 12, 1)`)
+
+    await x.migrar(todas)
+
+    const filas = async (consulta: string) => (await x.bd.execute(sql.raw(consulta))).rows
+    expect(await filas('select concepto, periodo_desde, anulada, comprobante from facturas order by numero')).toEqual([
+      { concepto: 'Cambio de cable', periodo_desde: null, anulada: null, comprobante: null }, { concepto: null, periodo_desde: null, anulada: null, comprobante: null }])
+    expect(await filas('select cerrada from solicitudes')).toEqual([{ cerrada: null }])
+    expect(await filas('select duracion_min from cotizaciones')).toEqual([{ duracion_min: null }])
+    // De lo guardado antes no se sabe si lo contó el equipo.
+    expect(await filas('select carga, carga_calculada from diarios')).toEqual([{ carga: 12, carga_calculada: null }])
+    // Varios sin período no chocan; dos cobros del mismo período, sí.
+    const periodo = (n: number) => `update facturas set periodo_desde = '2026-01-01' where id = '${[deCotizacion, suelta][n]}'`
+    await hacer(periodo(0))
+    await expect(hacer(periodo(1))).rejects.toThrow()
+    await x.cerrar()
+  })
+})

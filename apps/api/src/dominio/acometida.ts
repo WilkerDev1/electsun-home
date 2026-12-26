@@ -11,16 +11,36 @@ export function anotada(e: Api.EntradaAcometida, u: { nombre: string }, hoy: str
   return igual ? antes : { ...e, origen: 'anotada', anotadaPor: u.nombre, fecha: hoy }
 }
 
+/** Cuánto puede apartarse lo que suele medirse de una tensión de servicio, como en la plantilla de la visita. */
+const MARGEN = 0.1
+/** Las tensiones de servicio que se reconocen, con lo que se propone por cada una. */
+const SERVICIOS: [medida: number, fases: number | null, neutro: number | null][] =
+  [[120, null, 120], [208, 208, 120], [240, 240, 120], [277, 480, 277], [480, 480, 277]]
+
 /**
  * Lo que sugiere lo medido estos días, para que alguien lo confirme en la casa. `medidaV`: la tensión de la calle que
- * suele haber. Los equipos no dicen si miden entre fases o a neutro, así que solo se rellena la que se ve.
+ * suele haber; `segundaV`, la de la segunda fase, si el equipo da dos. Los equipos no siempre dicen si miden entre fases
+ * o a neutro, así que solo se rellena lo que se ve. Cuando hay otra lectura posible, se dice en `duda`.
  */
-export function propuesta(medidaV: number | null, hz: number | null, trifasico: boolean): Api.Acometida | null {
+export function propuesta(medidaV: number | null, hz: number | null, x: { trifasico?: boolean; segundaV?: number | null } = {}): Api.Acometida | null {
   if (medidaV === null || medidaV < SIN_CALLE_V) return null
-  const cerca = (n: number) => Math.abs(medidaV - n) <= n * 0.08
-  const [tensionFasesV, tensionNeutroV] = cerca(120) ? [null, 120] : cerca(277) ? [480, 277] : cerca(208) ? [208, 120] : cerca(240) ? [240, 120] : cerca(480) ? [480, 277] : [null, null]
-  if (tensionFasesV === null && tensionNeutroV === null) return null
-  return { tensionFasesV, tensionNeutroV, fases: trifasico || tensionFasesV === 480 ? 3 : 1, frecuenciaHz: hz !== null && hz < 55 ? 50 : 60, origen: 'propuesta', anotadaPor: null, fecha: null }
+  const de = (v: number) => SERVICIOS.filter(([n]) => Math.abs(v - n) <= n * MARGEN).sort((a, b) => Math.abs(v - a[0]) - Math.abs(v - b[0]))
+  const posibles = de(medidaV)
+  if (!posibles.length) return null
+  let [medida, tensionFasesV, tensionNeutroV] = posibles[0]!
+  // Entre 120 y 127 V manda el de aquí, pero más cerca de 127 que de 120 no se calla.
+  const alta = medida === 120 && medidaV > 123.5
+  let duda = posibles.length > 1 ? `Podría ser ${posibles.map(([n]) => `${n} V`).join(' o ')}: compruébalo en la casa.`
+    : alta && !x.segundaV ? 'Podría ser 127 V: compruébalo en la casa.' : undefined
+  // Dos fases que dan 120 cada una a neutro: fase partida. En una red de 120/208 dan lo mismo, y eso no se ve desde aquí.
+  if (!x.trifasico && medida === 120 && x.segundaV && de(x.segundaV)[0]?.[0] === 120) {
+    tensionFasesV = 240
+    duda = `Mide entre L1 y L2: también podría ser 120/208${alta ? ' o 127/220' : ''}.`
+  }
+  return {
+    tensionFasesV, tensionNeutroV, fases: x.trifasico || tensionFasesV === 480 ? 3 : 1, frecuenciaHz: hz !== null && hz < 55 ? 50 : 60,
+    origen: 'propuesta', anotadaPor: null, fecha: null, ...(duda ? { duda } : null),
+  }
 }
 
 /** Amperios por conductor. Nulo si la tensión medida no es ninguna de las dos de esa red: no se sabe qué está midiendo. */

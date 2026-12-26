@@ -3,7 +3,7 @@
  * Cualquiera se puede pedir como CSV con `formato=csv` (entonces salen todas las filas que pasan el filtro).
  */
 import { z } from 'zod'
-import { Alerta, Asunto, Cotizacion, EstadoVisita, EquipoInstalado, Factura, Gravedad, TipoSistema, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, Cotizacion, EstadoVisita, EquipoInstalado, Factura, Gravedad, Linea, Solicitud, TipoSistema, TipoSolicitud, VisitaResumen } from './api.ts'
 import { EstadoFlota, SistemaFlota } from './analisis.ts'
 
 const id = z.uuid()
@@ -36,7 +36,15 @@ export const ConsultaEquipos = z.strictObject({
   ...comun, tipo: EquipoInstalado.shape.tipo.optional(), marca: texto, sistema: id.optional(), garantia: z.enum(['vigente', 'por_vencer', 'vencida', 'sin_garantia']).optional(),
 })
 export const ConsultaCotizaciones = z.strictObject({ ...comun, estado: Cotizacion.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional() })
-export const ConsultaFacturas = z.strictObject({ ...comun, estado: Factura.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional() })
+export const ConsultaFacturas = z.strictObject({
+  ...comun, estado: Factura.shape.estado.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
+  /** Solo para el administrador: ver las anuladas en vez de las que valen. */
+  anuladas: z.stringbool().optional(),
+})
+/** `desde` y `hasta` van por el día en que se pidió. */
+export const ConsultaSolicitudes = z.strictObject({
+  ...comun, estado: Solicitud.shape.estado.optional(), tipo: TipoSolicitud.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
+})
 
 /** Para los desplegables: lo que hay entre todo lo que esa cuenta ve, con cuántas filas tiene cada valor. */
 const Opciones = z.record(z.string(), z.array(z.strictObject({ valor: z.string(), etiqueta: z.string(), n: z.int() })))
@@ -73,10 +81,31 @@ export const FilaEquipo = z.strictObject({
 export const FilaCotizacion = z.strictObject({
   id, numero: z.string(), sistemaId: id, sistema: z.string(), cliente: z.string().nullable(), motivo: z.string(),
   estado: Cotizacion.shape.estado, vence: dia, moneda: z.enum(['DOP', 'USD']), total: z.number(), cubierto: Cotizacion.shape.cubierto,
+  enviada: ts.nullable().optional(),
+  lineas: z.array(Linea).optional(),
+  subtotal: z.number().optional(),
+  impuesto: z.number().optional(),
+  hallazgoId: id.nullable().optional(),
+  /** La que quedó en la agenda al aceptarla. */
+  visita: z.strictObject({ id, programada: ts }).nullable().optional(),
+  duracionMin: z.int().nullable().optional(),
 })
 export const FilaFactura = z.strictObject({
   id, numero: z.string(), sistemaId: id, sistema: z.string(), cliente: z.string().nullable(), estado: Factura.shape.estado,
   emitida: dia, moneda: z.enum(['DOP', 'USD']), total: z.number(), pagada: dia.nullable(), formaPago: Factura.shape.formaPago,
+  concepto: Factura.shape.concepto,
+  cotizacionId: id.nullable().optional(),
+  periodo: Factura.shape.periodo,
+  comprobante: Factura.shape.comprobante,
+  anulada: Factura.shape.anulada,
+})
+export const FilaSolicitud = z.strictObject({
+  id, sistemaId: id, sistema: z.string(), sector: z.string(), cliente: z.string().nullable(), tipo: TipoSolicitud, detalle: z.string(), creada: ts,
+  estado: Solicitud.shape.estado, alertaId: id.nullable(), equipoId: id.nullable(), nota: z.string().nullable(),
+  /** La visita con la que se resuelve. */
+  visita: z.strictObject({ id, programada: ts, tecnico: z.string().nullable() }).nullable(),
+  /** Cuándo se cerró y quién. Nula: sigue abierta, o se cerró antes de anotarlo. */
+  cerrada: z.strictObject({ ts, por: z.string().nullable() }).nullable(),
 })
 
 export const PaginaSistemas = pagina(FilaSistema)
@@ -86,6 +115,21 @@ export const PaginaAlertas = pagina(FilaAlerta)
 export const PaginaEquipos = pagina(FilaEquipo)
 export const PaginaCotizaciones = pagina(FilaCotizacion).extend({ sumas: Sumas })
 export const PaginaFacturas = pagina(FilaFactura).extend({ sumas: Sumas })
+export const PaginaSolicitudes = pagina(FilaSolicitud)
+
+/** Lo que falta por cobrar y lo cobrado, una entrada por moneda: pesos y dólares no se suman. */
+export const Cobros = z.strictObject({
+  monedas: z.array(z.strictObject({
+    moneda: z.enum(['DOP', 'USD']),
+    porCobrar: z.number(),
+    /** Cuántos cobros suman `porCobrar`. */
+    facturas: z.int(),
+    /** `porCobrar` repartido por los días que llevan emitidos. */
+    tramos: z.strictObject({ hasta30: z.number(), de31a60: z.number(), masDe60: z.number() }),
+    /** Doce meses, el último es el que corre. `facturado` va por el día de emisión y `cobrado` por el del pago. Nulo: antes del primer cobro anotado. */
+    meses: z.array(z.strictObject({ mes: z.string().regex(/^[0-9]{4}-[0-9]{2}$/), facturado: z.number().nullable(), cobrado: z.number().nullable() })),
+  })),
+})
 
 export const ConsultaBusqueda = z.strictObject({ q: z.string().trim().max(100).default(''), limite: z.coerce.number().int().min(1).max(20).default(6) })
 /** Vacío con menos de dos letras. `totales` cuenta también lo que no cupo. */
@@ -106,6 +150,7 @@ export type ConsultaAlertas = S<typeof ConsultaAlertas>
 export type ConsultaEquipos = S<typeof ConsultaEquipos>
 export type ConsultaCotizaciones = S<typeof ConsultaCotizaciones>
 export type ConsultaFacturas = S<typeof ConsultaFacturas>
+export type ConsultaSolicitudes = S<typeof ConsultaSolicitudes>
 export type ConsultaBusqueda = S<typeof ConsultaBusqueda>
 export type FilaSistema = S<typeof FilaSistema>
 export type FilaCliente = S<typeof FilaCliente>
@@ -114,6 +159,7 @@ export type FilaAlerta = S<typeof FilaAlerta>
 export type FilaEquipo = S<typeof FilaEquipo>
 export type FilaCotizacion = S<typeof FilaCotizacion>
 export type FilaFactura = S<typeof FilaFactura>
+export type FilaSolicitud = S<typeof FilaSolicitud>
 export type PaginaSistemas = S<typeof PaginaSistemas>
 export type PaginaClientes = S<typeof PaginaClientes>
 export type PaginaVisitas = S<typeof PaginaVisitas>
@@ -121,4 +167,6 @@ export type PaginaAlertas = S<typeof PaginaAlertas>
 export type PaginaEquipos = S<typeof PaginaEquipos>
 export type PaginaCotizaciones = S<typeof PaginaCotizaciones>
 export type PaginaFacturas = S<typeof PaginaFacturas>
+export type PaginaSolicitudes = S<typeof PaginaSolicitudes>
+export type Cobros = S<typeof Cobros>
 export type Busqueda = S<typeof Busqueda>

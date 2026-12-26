@@ -81,6 +81,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
       sistemaId, dia, origen: de, ...suma,
       origenSolar: origen?.solar ?? null, origenBateria: origen?.bateria ?? null, origenRed: origen?.red ?? null,
       cobertura: previo?.cobertura ?? 1,
+      cargaCalculada: leidos.carga !== undefined ? false : previo?.cargaCalculada ?? null,
     }
     await ctx.bd.insert(diarios).values(fila).onConflictDoUpdate({ target: [diarios.sistemaId, diarios.dia], set: fila })
   }

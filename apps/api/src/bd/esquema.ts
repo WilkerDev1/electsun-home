@@ -219,6 +219,8 @@ export const diarios = pgTable('diarios', {
   dia: date().notNull(),
   pv: doublePrecision(),
   carga: doublePrecision(),
+  /** Falso solo si `carga` la contó el equipo. Nulo en lo guardado antes de anotarlo: no se sabe, y no se da por medida. */
+  cargaCalculada: boolean(),
   importada: doublePrecision(),
   exportada: doublePrecision(),
   cargaBateria: doublePrecision(),
@@ -365,6 +367,8 @@ export const cotizaciones = pgTable('cotizaciones', {
   cubierto: text().$type<NonNullable<Api.Cotizacion['cubierto']>>(),
   /** La pone el servidor al enviarla. */
   enviada: ts(),
+  /** Lo que ocupa el trabajo, para agendarlo. */
+  duracionMin: integer(),
 }, (t) => [index().on(t.sistemaId)])
 
 export const facturas = pgTable('facturas', {
@@ -375,7 +379,14 @@ export const facturas = pgTable('facturas', {
   cotizacionId: uuid().references(() => cotizaciones.id, { onDelete: 'set null' }),
   pagada: date(),
   formaPago: text().$type<NonNullable<Api.Factura['formaPago']>>(),
-}, (t) => [index().on(t.sistemaId)])
+  /** Solo en los cobros del plan: su concepto y el período que cobran. */
+  concepto: text(),
+  periodoDesde: date(),
+  periodoHasta: date(),
+  comprobante: text(),
+  /** No se cobra ni suma. La fila se queda: su período no se vuelve a generar. */
+  anulada: jsonb().$type<NonNullable<Api.Factura['anulada']> & { por: string }>(),
+}, (t) => [index().on(t.sistemaId), uniqueIndex().on(t.sistemaId, t.periodoDesde)])
 
 export const solicitudes = pgTable('solicitudes', {
   id: id(),
@@ -389,6 +400,8 @@ export const solicitudes = pgTable('solicitudes', {
   /** La visita con la que se resuelve. */
   visitaId: uuid().references(() => visitas.id, { onDelete: 'set null' }),
   nota: text(),
+  /** Al darla por atendida sin visita; con visita, lo dice ella. */
+  cerrada: jsonb().$type<NonNullable<Api.FilaSolicitud['cerrada']>>(),
 }, (t) => [index().on(t.sistemaId)])
 
 export const escaneos = pgTable('escaneos', {

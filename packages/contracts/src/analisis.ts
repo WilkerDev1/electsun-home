@@ -6,7 +6,7 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Asunto, Escena, EquipoInstalado, ItemLlevar, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, Cuota, Escena, EquipoInstalado, ItemLlevar, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
 import { FaseLink, Origen } from './mensajes.ts'
 
 const id = z.uuid()
@@ -480,6 +480,12 @@ export const SistemaFlota = z.strictObject({
   dia: z.strictObject({ pvKw: z.array(numero), esperadoKw: z.array(numero) }).optional(),
   /** Solo si está recién instalado. */
   puesta: z.strictObject({ instalado: dia.nullable(), primeraLectura: ts.nullable() }).nullable().optional(),
+  /** El contrato de mantenimiento. Nulo: no hay, o quien pide es técnico. */
+  contrato: z.strictObject({
+    nombre: z.string(), desde: dia.nullable(), vence: dia, cubreMantenimiento: z.boolean(),
+    visitas: z.strictObject({ incluidas: z.int(), usadas: z.int() }).nullable(),
+    cuota: Cuota.nullable(),
+  }).nullable().optional(),
 })
 const Vence = { sistemaId: id, sistema: z.string(), vence: dia, /** Negativo: ya venció. */ dias: z.int() }
 export const Flota = z.strictObject({

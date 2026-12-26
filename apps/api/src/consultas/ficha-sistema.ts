@@ -46,7 +46,8 @@ async function redDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Acometida 
     return x[x.length >> 1] ?? null
   }
   const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, s.id))
-  return propuesta(suele('red.tension'), suele('red.frecuencia'), !!u?.v['red.3.tension'])
+  const segunda = suele('red.2.tension') ?? u?.v['red.2.tension']
+  return propuesta(suele('red.tension'), suele('red.frecuencia'), { trifasico: !!u?.v['red.3.tension'], segundaV: typeof segunda === 'number' ? segunda : null })
 }
 
 /** Solo si el perfil con el que el Link lee ese inversor tiene registros de generador. */

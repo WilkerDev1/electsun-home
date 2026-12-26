@@ -58,7 +58,8 @@ describe('I16: el vivo se corta al salir o al perder el acceso', () => {
     p.on('response', (r) => r.on('data', (d) => { x.texto += d }).on('close', () => { x.cerrado = true }))
     p.on('error', () => { x.cerrado = true })
     p.end()
-    await hasta(() => x.texto.includes('event: '))
+    // La lectura sale antes que la situación, y pueden llegar por separado.
+    await hasta(() => x.texto.includes('event: situacion'))
     return Object.assign(x, { fin: () => p.destroy() })
   }
   it('cerrar sesión corta la conexión; quitar la asignación también', async () => {

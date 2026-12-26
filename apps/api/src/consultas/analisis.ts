@@ -127,7 +127,7 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
     if (delDia.length) {
       const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: (await perfilDe(ctx, s.id)).conBateria, fin })
       const parcial: DiaGuardado = {
-        dia: corte, pv: r.pv, carga: r.carga, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
+        dia: corte, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
         origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null, cobertura: r.cobertura,
       }
       filas = [...filas.filter((f) => f.dia !== corte), parcial]
@@ -137,13 +137,16 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
   return { primero, corte, filas, hastaHora, dias: rangoDias(primero, corte).length }
 }
 
+/** Es una medida solo si la contó el equipo todos los días. */
+const consumo = (t: { carga: number | null; cargaCalculada: boolean | null }) => (t.cargaCalculada === false ? medido : calculado)(t.carga)
+
 function balance(filas: DiaGuardado[], desde: string, hasta: string, hastaHora: Date | null, cobertura: number, tarifa: number | null | 'oculta'): Api.Balance {
   const { totales: t, origenConsumo: o } = sumarTotales(filas, null)
   const propio = o ? o.solar + o.bateria : null
   return {
     desde, hasta, hastaHora: hastaHora?.toISOString() ?? null, cobertura,
     generacionKwh: medido(t.pv),
-    consumoKwh: medido(t.carga),
+    consumoKwh: consumo(t),
     compradoKwh: medido(t.importada),
     entregadoKwh: medido(t.exportada),
     autoconsumo: calculado(t.pv && t.exportada !== null ? Math.min(1, Math.max(0, (t.pv - t.exportada) / t.pv)) : null, 'sin_datos', 3),
@@ -230,7 +233,7 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
       return {
         fecha: clave,
         generacionKwh: medido(t.pv),
-        consumoKwh: medido(t.carga),
+        consumoKwh: consumo(t),
         propioKwh: calculado(propio),
         co2Kg: estimado(t.pv === null ? null : t.pv * FACTOR_CO2.kgPorKwh, 'sin_datos', 1),
         ahorro: tarifa === 'oculta' ? null : tarifa === null ? falta('sin_tarifa') : estimado(propio === null ? null : propio * tarifa),

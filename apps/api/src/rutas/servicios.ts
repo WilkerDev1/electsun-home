@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, like, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
 import { alertas, cotizaciones, equipos, facturas, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
@@ -8,6 +8,7 @@ import { tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.t
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
+import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
 import { programarVisita } from './visitas.ts'
@@ -70,9 +71,14 @@ export async function cobertura(ctx: Ctx, s: Sistema, h: typeof hallazgos.$infer
   return porContrato
 }
 
-const facturaApi = (f: typeof facturas.$inferSelect): Api.Factura => ({
+type FilaDeFactura = typeof facturas.$inferSelect
+/** Los cobros de antes de anotarlo se llaman como su primera línea. */
+export const conceptoDe = (f: Pick<FilaDeFactura, 'concepto' | 'lineas'>) => f.concepto ?? f.lineas[0]?.concepto ?? ''
+export const periodoDe = (f: Pick<FilaDeFactura, 'periodoDesde' | 'periodoHasta'>) => (f.periodoDesde && f.periodoHasta ? { desde: f.periodoDesde, hasta: f.periodoHasta } : null)
+const facturaApi = (f: FilaDeFactura): Api.Factura => ({
   id: f.id, numero: f.numero, sistemaId: f.sistemaId, visitaId: f.visitaId, ...importesApi(f),
   estado: f.estado, emitida: f.emitida, cotizacionId: f.cotizacionId, pagada: f.pagada, formaPago: f.formaPago,
+  concepto: conceptoDe(f), periodo: periodoDe(f), comprobante: f.comprobante, anulada: f.anulada && { ts: f.anulada.ts, motivo: f.anulada.motivo },
 })
 
 const importesApi = (x: { moneda: 'DOP' | 'USD'; lineas: Api.Factura['lineas']; subtotal: number; impuesto: number; total: number }) =>
@@ -83,17 +89,8 @@ function cotizacionApi(c: typeof cotizaciones.$inferSelect, hoy: string, visita:
     visita,
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, visitaId: c.visitaId, ...importesApi(c), motivo: c.motivo,
     estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence, retornoAnios: c.retornoAnios,
-    hallazgoId: c.hallazgoId, cubierto: c.cubierto, enviada: c.enviada?.toISOString() ?? null,
+    hallazgoId: c.hallazgoId, cubierto: c.cubierto, enviada: c.enviada?.toISOString() ?? null, duracionMin: c.duracionMin,
   }
-}
-
-export async function numerar(ctx: Ctx, tabla: typeof cotizaciones | typeof facturas, prefijo: string): Promise<string> {
-  // Dentro de una transacción: dos a la vez no pueden tomar el mismo número.
-  await ctx.bd.execute(sql`select pg_advisory_xact_lock(7001)`)
-  // Sigue al mayor del año, no a la cuenta: así un hueco no repite un número.
-  const serie = `${prefijo}-${ctx.ahora().getUTCFullYear()}-`
-  const usados = await ctx.bd.select({ n: tabla.numero }).from(tabla).where(like(tabla.numero, `${serie}%`))
-  return `${serie}${String(Math.max(0, ...usados.map((x) => Number(x.n.slice(serie.length)) || 0)) + 1).padStart(4, '0')}`
 }
 
 async function hallazgoDe(ctx: Ctx, id: string) {
@@ -137,8 +134,8 @@ async function programarReparacion(ctx: Ctx, s: Sistema, c: typeof cotizaciones.
 }
 
 export const serviciosRutas: Manejadores<
-  'cotizaciones' | 'facturas' | 'pagarFactura' | 'editarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' | 'responderCotizacion' | 'solicitar' |
-  'solicitudes' | 'atenderSolicitud' | 'soporte'
+  'cotizaciones' | 'facturas' | 'pagarFactura' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
+  'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'soporte'
 > = {
   async soporte({ ctx }) {
     return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null }
@@ -150,15 +147,27 @@ export const serviciosRutas: Manejadores<
     return Promise.all(filas.map(async (c) => cotizacionApi(c, hoy, await visitaDe(ctx, c))))
   },
   async facturas({ ctx, s }) {
-    const filas = await ctx.bd.select().from(facturas).where(eq(facturas.sistemaId, s.id)).orderBy(desc(facturas.emitida), desc(facturas.numero))
+    const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
     return filas.map(facturaApi)
   },
   async pagarFactura({ ctx, s, id, entrada }) {
     if (entrada.fecha > diaLocal(ctx.ahora(), s.zonaHoraria)) throw new ErrorHttp(400, 'fecha_futura', 'No se cobra en una fecha que no ha llegado.')
     // Solo pasa a pagada la que está pendiente.
     const [f] = await ctx.bd.update(facturas).set({ estado: 'pagada', pagada: entrada.fecha, formaPago: entrada.forma })
-      .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'))).returning()
+      .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
     if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Esta factura no tiene nada que cobrar.')
+    return facturaApi(f)
+  },
+  async anularFactura({ ctx, u, id, entrada }) {
+    // Solo lo pendiente: un cobro hecho no se borra con un motivo.
+    const [f] = await ctx.bd.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: entrada.motivo, por: u.nombre } })
+      .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
+    if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Solo se anula un cobro pendiente.')
+    return facturaApi(f)
+  },
+  async anotarComprobante({ ctx, id, entrada }) {
+    const [f] = await ctx.bd.update(facturas).set({ comprobante: entrada.comprobante }).where(and(eq(facturas.id, id), isNull(facturas.anulada))).returning()
+    if (!f) throw new ErrorHttp(409, 'anulada', 'Ese cobro está anulado.')
     return facturaApi(f)
   },
   async editarHallazgo({ ctx, u, s, id, entrada }) {
@@ -205,7 +214,7 @@ export const serviciosRutas: Manejadores<
       const [c] = await tx.insert(cotizaciones).values({
         numero: await numerar({ ...ctx, bd: tx }, cotizaciones, 'COT'), sistemaId: s.id, visitaId: v.id, hallazgoId: h.id,
         moneda: entrada.moneda, lineas: entrada.lineas, ...importesDe(entrada.lineas, Boolean(cubierto)),
-        motivo: h.titulo, estado: 'enviada', enviada: ctx.ahora(), vence: sumarDias(hoy, 30), cubierto,
+        motivo: h.titulo, estado: 'enviada', enviada: ctx.ahora(), vence: sumarDias(hoy, 30), cubierto, duracionMin: entrada.duracionMin ?? null,
       }).returning()
       return c!
     })
@@ -222,7 +231,7 @@ export const serviciosRutas: Manejadores<
       if (entrada.acepta) {
         await tx.insert(facturas).values({
           numero: await numerar({ ...ctx, bd: tx }, facturas, 'FAC'), sistemaId: x.sistemaId, visitaId: x.visitaId, cotizacionId: x.id,
-          ...importesApi(x), estado: x.cubierto ? 'cubierta' : 'pendiente', emitida: hoy,
+          ...importesApi(x), estado: x.cubierto ? 'cubierta' : 'pendiente', emitida: hoy, concepto: x.motivo,
         })
       } else if (x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(eq(hallazgos.id, x.hallazgoId))
       return x
@@ -273,7 +282,8 @@ export const serviciosRutas: Manejadores<
     if (x!.estado === 'cerrada') return solicitudApi(x!, u.rol)
     const [v] = x!.visitaId ? await ctx.bd.select({ estado: visitas.estado }).from(visitas).where(eq(visitas.id, x!.visitaId)) : []
     if (v && (VISITA_ABIERTA as readonly string[]).includes(v.estado)) throw new ErrorHttp(409, 'con_visita', 'Tiene una visita abierta: se resuelve con ella.')
-    const [nueva] = await ctx.bd.update(solicitudes).set({ estado: 'cerrada', nota: entrada.nota || null }).where(eq(solicitudes.id, id)).returning()
+    const [nueva] = await ctx.bd.update(solicitudes).set({ estado: 'cerrada', nota: entrada.nota || null, cerrada: { ts: ctx.ahora().toISOString(), por: u.nombre } })
+      .where(eq(solicitudes.id, id)).returning()
     return solicitudApi(nueva!, u.rol)
   },
 }

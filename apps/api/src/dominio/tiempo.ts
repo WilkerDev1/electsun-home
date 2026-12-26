@@ -74,4 +74,6 @@ export const rangoDias = (desde: string, hasta: string): string[] => {
 }
 
 export const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+/** Cuántos días van de `hoy` a `dia`; negativo si ya pasó. */
+export const diasHasta = (dia: string, hoy: string) => Math.round((Date.parse(dia) - Date.parse(hoy)) / 86_400_000)
 export const fechaCorta = (dia: string) => `${Number(dia.slice(8))} ${MESES[Number(dia.slice(5, 7)) - 1]}`

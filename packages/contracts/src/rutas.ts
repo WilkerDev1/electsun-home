@@ -81,6 +81,8 @@ export const RUTAS = {
 
   cotizaciones: { metodo: 'GET', ruta: '/sistemas/:id/cotizaciones', resumen: 'Cotizaciones de reparación', roles: precios, params: ID, salida: z.array(a.Cotizacion) },
   facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
+  anularFactura: { metodo: 'POST', ruta: '/facturas/:id/anular', resumen: 'Quitar un cobro pendiente, diciendo por qué', roles: admin, params: ID, entrada: a.EntradaCancelar, salida: a.Factura },
+  anotarComprobante: { metodo: 'PUT', ruta: '/facturas/:id/comprobante', resumen: 'Anotar el número de comprobante fiscal. La app no lo emite', roles: admin, params: ID, entrada: a.EntradaComprobante, salida: a.Factura },
   pagarFactura: { metodo: 'POST', ruta: '/facturas/:id/pago', resumen: 'Marcar una factura como pagada', roles: admin, params: ID, entrada: a.EntradaPago, salida: a.Factura },
   editarHallazgo: { metodo: 'PUT', ruta: '/hallazgos/:id', resumen: 'Decir de qué equipo es, o descartarlo con motivo', roles: campo, params: ID, entrada: a.EditarHallazgo, salida: a.Hallazgo },
   coberturaHallazgo: { metodo: 'GET', ruta: '/hallazgos/:id/cobertura', resumen: 'Si contrato o garantía cubren el hallazgo', roles: campo, params: ID, salida: a.Cobertura },
@@ -121,6 +123,8 @@ export const RUTAS = {
   listaEquipos: { metodo: 'GET', ruta: '/listas/equipos', resumen: 'Tabla de equipos instalados', roles: todos, consulta: l.ConsultaEquipos, salida: l.PaginaEquipos },
   listaCotizaciones: { metodo: 'GET', ruta: '/listas/cotizaciones', resumen: 'Tabla de cotizaciones, con lo que suman', roles: precios, consulta: l.ConsultaCotizaciones, salida: l.PaginaCotizaciones },
   listaFacturas: { metodo: 'GET', ruta: '/listas/facturas', resumen: 'Tabla de facturas, con lo que suman', roles: precios, consulta: l.ConsultaFacturas, salida: l.PaginaFacturas },
+  listaSolicitudes: { metodo: 'GET', ruta: '/listas/solicitudes', resumen: 'Todas las solicitudes, abiertas y atendidas', roles: admin, consulta: l.ConsultaSolicitudes, salida: l.PaginaSolicitudes },
+  cobros: { metodo: 'GET', ruta: '/dinero', resumen: 'Por cobrar y cobrado por mes, una lista por moneda', roles: admin, salida: l.Cobros },
   monitoreo: { metodo: 'GET', ruta: '/sistemas/:id/monitoreo', resumen: 'El monitoreo como un equipo: conexión, disponibilidad y, en campo, diagnóstico', roles: todos, params: ID, salida: n.FichaMonitoreo },
   ritmoMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/ritmo', resumen: 'Cada cuánto lee el Link. No toca el inversor', roles: campo, params: ID, entrada: n.EntradaRitmo, salida: n.AjusteMonitoreo },
   identificarMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/identificar', resumen: 'El Link vuelve a reconocer el inversor. Solo lee', roles: campo, params: ID, salida: n.AjusteMonitoreo },
@@ -141,6 +145,7 @@ export const POR_ADOPTAR = [
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita',
   'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
+  'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

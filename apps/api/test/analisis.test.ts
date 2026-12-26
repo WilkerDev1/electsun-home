@@ -3,7 +3,7 @@
  * cuyas cuentas se saben: diez días de 16 kWh (4 kW de 10 a 14) y 500 W de consumo constante.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import { deEvento } from '../src/alertas.ts'
@@ -94,6 +94,20 @@ describe('ahorro', () => {
     // Noviembre no tiene datos: no se compara contra el vacío.
     expect(a.cambio.generacion).toEqual({ valor: null, motivo: 'incompleto' })
     expect(a.anterior.generacionKwh.valor).toBeNull()
+  })
+
+  it('el consumo que no contó el equipo va como calculado, también en los totales de la historia', async () => {
+    const dia = () => pedir<Api.Ahorro>('ahorro?periodo=dia&fecha=2026-12-25')
+    const totales = async () => (await pedir<Api.Historia>('historia?periodo=dia&fecha=2026-12-25')).totales
+    const a = await dia()
+    expect([a.actual.consumoKwh, a.puntos[0]!.consumoKwh]).toMatchObject([{ valor: 12, tipo: 'calculado' }, { valor: 12, tipo: 'calculado' }])
+    expect((await totales()).cargaCalculada).toBe(true)
+    const contar = (cargaCalculada: boolean) => e.ctx.bd.update(t.diarios).set({ cargaCalculada }).where(and(eq(t.diarios.sistemaId, casa), eq(t.diarios.dia, '2026-12-25')))
+    await contar(false)
+    expect((await dia()).actual.consumoKwh).toMatchObject({ valor: 12, tipo: 'medido' })
+    expect((await totales()).cargaCalculada).toBe(false)
+    expect((await pedir<Api.Ahorro>('ahorro')).actual.consumoKwh).toMatchObject({ valor: 120, tipo: 'calculado' })
+    await contar(true)
   })
 
   it('compara con el día anterior hasta la misma hora', async () => {

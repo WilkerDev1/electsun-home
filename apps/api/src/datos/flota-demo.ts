@@ -77,7 +77,7 @@ export const SITIOS: Sitio[] = [
     strings: [[1, 16, 180, 8], [2, 16, 180, 8], [3, 16, 180, 8], [4, 16, 180, 8], [5, 16, 180, 8], [6, 16, 180, 8]], consumo: 520, factor: 0.93, tarifa: 9.8, costo: 3_900_000, meses: 11,
     contrato: { nombre: 'Mantenimiento industrial (demo)', venceEnDias: 210 }, estado: 'falla', tecnico: 1 },
   { clave: 'samana', nombre: 'Finca El Limón', cliente: 'Julio Demo Reyes', tipo: 'aislado', escena: 'finca', sector: 'El Limón', provincia: 'Samaná', latitud: 19.214, longitud: -69.342,
-    inversor: 'eq-inv-weco-xts-8k', identidad: { perfil: 'weco-xt', marca: 'WeCo', modelo: 'XTS 8K' }, panel: PANEL,
+    inversor: 'eq-inv-weco-xts-8k', identidad: { perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS 8K' }, panel: PANEL,
     strings: [[1, 8, 175, 18], [2, 8, 185, 18]], bateria: ['eq-bat-weco-16k0-lv', 2], consumo: 24, factor: 0.92, tarifa: 11.5, costo: 1_050_000, meses: 17, estado: 'bien', tecnico: 2 },
   { clave: 'bavaro', nombre: 'Villa Coral Bávaro', cliente: 'Marie Demo Laurent', tipo: 'hibrido', escena: 'villa', sector: 'Bávaro', provincia: 'La Altagracia', latitud: 18.689, longitud: -68.449,
     inversor: 'eq-inv-deye-sun-12k-sg05lp2-us-sm3', identidad: { perfil: 'deye', marca: 'Deye', modelo: 'SUN-12K-SG05LP2-US-SM3' }, panel: PANEL,
@@ -238,6 +238,9 @@ function segunEstado(s: Sitio, valores: Record<string, number>, ahora: boolean):
 /** Cuánto hace que no contesta el que está sin conexión. */
 const CALLADO_MS = 50 * HORA
 
+/** El XTS de verdad no lleva contador de consumo: el de la demostración tampoco, y su consumo sale calculado. */
+const sinContador = (s: Sitio) => s.identidad.perfil === 'weco-xts'
+
 export interface OpcionesFlota { /** Días con detalle de cinco minutos (solo la flota). */ detalle?: number; /** Días de historia. */ historia?: number }
 
 /** Lo antiguo, solo en totales por día, calculado de media en media hora. */
@@ -264,7 +267,7 @@ async function totalesDiarios(ctx: Ctx, p: Planta, sistemaId: string, fechas: st
     const red = r3(Math.min(origen.red, acumulado.carga)), bateria = r3(Math.min(origen.bateria, acumulado.carga - red))
     const conCalle = s.tipo !== 'aislado'
     dias.push({
-      sistemaId, dia, origen: 'emulado', cobertura: 1, pv: r3(acumulado.pv), carga: r3(acumulado.carga),
+      sistemaId, dia, origen: 'emulado', cobertura: 1, pv: r3(acumulado.pv), carga: r3(acumulado.carga), cargaCalculada: sinContador(s),
       importada: conCalle ? r3(acumulado.importada) : null, exportada: conCalle ? r3(acumulado.exportada) : null,
       cargaBateria: p.capacidad ? r3(acumulado.cargaBateria) : null, descargaBateria: p.capacidad ? r3(acumulado.descargaBateria) : null,
       origenSolar: r3(acumulado.carga - red - bateria), origenBateria: bateria, origenRed: red,
@@ -379,6 +382,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     for (let ts = Math.max(desdeDetalle, inicioDia(primero, ZONA).getTime()); ts + CUBO_MS <= fin; ts += CUBO_MS) {
       const averiado = s.estado === 'falla' && ts > fin - 26 * HORA
       const v = segunEstado(s, muestra(p, ts, 5, acumulado, averiado), averiado)
+      if (sinContador(s)) delete v['energia.hoy.carga']
       lineas.push({ ts: new Date(ts).toISOString(), valores: v })
       ultima = v
       cuando = ts

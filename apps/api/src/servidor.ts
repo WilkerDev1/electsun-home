@@ -14,6 +14,7 @@ import { cabecerasDeSeguridad } from './cabeceras.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
+import { cargarCuotas } from './consultas/cuotas.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { consolidar, purgar } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
@@ -246,6 +247,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   async function mantener() {
     await revisarVencimientos(ctx)
+    await cargarCuotas(ctx)
     await purgar(ctx)
   }
   const avisar = (e: Error) => console.error('tarea periódica:', e.message)

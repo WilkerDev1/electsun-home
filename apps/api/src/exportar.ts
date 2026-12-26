@@ -198,10 +198,29 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
     ['Moneda', (f) => f.moneda],
     ['Total', (f) => f.total],
   ], s.filas),
+  listaSolicitudes: (s, l) => {
+    const t = con(l.zona)
+    return archivo(`solicitudes-${l.hoy}`, [
+      ['Pedida', (f) => t(f.creada)],
+      ['Sistema', (f) => f.sistema],
+      ['Sector', (f) => f.sector],
+      ['Cliente', (f) => f.cliente],
+      ['Tipo', (f) => etiqueta(f.tipo)],
+      ['Detalle', (f) => f.detalle],
+      ['Estado', (f) => etiqueta(f.estado)],
+      ['Visita', (f) => (f.visita ? t(f.visita.programada) : null)],
+      ['Técnico', (f) => f.visita?.tecnico ?? null],
+      ['Cerrada', (f) => (f.cerrada ? t(f.cerrada.ts) : null)],
+      ['Atendida por', (f) => f.cerrada?.por ?? null],
+      ['Nota', (f) => f.nota],
+    ], s.filas)
+  },
   listaFacturas: (s, l) => archivo(`facturas-${l.hoy}`, [
     ['Número', (f) => f.numero],
     ['Sistema', (f) => f.sistema],
     s.filas.some((f) => f.cliente !== null) && ['Cliente', (f) => f.cliente],
+    ['Concepto', (f) => f.concepto ?? null],
+    s.filas.some((f) => f.comprobante) && ['Comprobante', (f) => f.comprobante ?? null],
     ['Estado', (f) => etiqueta(f.estado)],
     ['Emitida', (f) => f.emitida],
     ['Moneda', (f) => f.moneda],

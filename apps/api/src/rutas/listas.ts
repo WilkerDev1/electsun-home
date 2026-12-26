@@ -1,9 +1,10 @@
 /** Las tablas del escritorio y el buscador. Solo leen, y cada una se recorta a lo que la cuenta puede ver. */
-import { buscar, listaAlertas, listaClientes, listaCotizaciones, listaEquipos, listaFacturas, listaSistemas, listaVisitas } from '../consultas/listas.ts'
+import { buscar, listaAlertas, listaClientes, listaCotizaciones, listaEquipos, listaFacturas, listaSistemas, listaSolicitudes, listaVisitas } from '../consultas/listas.ts'
+import { cobros } from '../consultas/cobros.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const listasRutas: Manejadores<
-  'listaSistemas' | 'listaClientes' | 'listaVisitas' | 'listaAlertas' | 'listaEquipos' | 'listaCotizaciones' | 'listaFacturas' | 'buscar'
+  'listaSistemas' | 'listaClientes' | 'listaVisitas' | 'listaAlertas' | 'listaEquipos' | 'listaCotizaciones' | 'listaFacturas' | 'listaSolicitudes' | 'cobros' | 'buscar'
 > = {
   async listaSistemas({ ctx, u, consulta }) {
     return listaSistemas(ctx, u, consulta)
@@ -25,6 +26,12 @@ export const listasRutas: Manejadores<
   },
   async listaFacturas({ ctx, u, consulta }) {
     return listaFacturas(ctx, u, consulta)
+  },
+  async listaSolicitudes({ ctx, u, consulta }) {
+    return listaSolicitudes(ctx, u, consulta)
+  },
+  async cobros({ ctx, u }) {
+    return cobros(ctx, u)
   },
   async buscar({ ctx, u, consulta }) {
     return buscar(ctx, u, consulta)

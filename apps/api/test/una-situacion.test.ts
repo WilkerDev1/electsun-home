@@ -22,7 +22,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   // Cada prueba, su día: lo de una no se agrupa con lo de la otra.
-  e.reloj.t = local(`2026-12-${27 + dia++}`, '09:00').getTime()
+  e.reloj.t = local('2026-12-27', '09:00').getTime() + dia++ * 24 * 60 * MIN
   await vaciar(e, casa)
 })
 let dia = 0
@@ -136,5 +136,23 @@ describe('una falla del equipo que va y viene', () => {
     await falla(false)
     const todas = await e.ok<Api.Alerta[]>('GET', `/sistemas/${casa}/alertas`, { token: tecnico })
     expect(todas.filter((a) => a.codigo === 'falla.F18')).toHaveLength(1)
+  })
+})
+
+describe('las potencias de una lectura no son del mismo instante', () => {
+  it('una nube entre un registro y otro no es una avería, y lo que falta no se saca restando', async () => {
+    await pasan(10, { ...entradas(false), 'red.potencia': -1600, 'bateria.potencia': 0 })
+    // Los strings se leyeron antes de la nube y el total después: 540 W menos en tres segundos. Y sin el consumo.
+    for (const pv of [2500, 1960, 2500, 1960]) {
+      e.reloj.t += 3000
+      await l.telemetria({ 'red.tension': 121, 'pv.potencia': pv, 'red.potencia': -1600, 'bateria.potencia': 0, 'bateria.soc': 70, ...entradas(false) })
+    }
+    expect(await lista()).toEqual([])
+    const f = await ficha()
+    expect(f.casos).toEqual([])
+    expect(f.lectura!.valores).toMatchObject({ 'pv.potencia': 1960 })
+    expect(f.lectura!.valores).not.toHaveProperty(['carga.potencia'])
+    const suyo = (await flota()).sistemas.find((s) => s.id === casa)!
+    expect([suyo.estado, suyo.consumoW.valor]).toEqual(['bien', null])
   })
 })

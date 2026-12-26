@@ -30,6 +30,7 @@ import { CORREOS_DEMO } from '../rutas/cuenta.ts'
 import { filaEquipo } from '../rutas/sistemas.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
+import { sembrarDinero } from './dinero-demo.ts'
 import { borrarFlota, rellenarCasa, sembrarFlota, type OpcionesFlota } from './flota-demo.ts'
 import { fijarUltimo, importarHistoria, leerJsonl, type Linea } from './historico.ts'
 import { idDemo } from './id-demo.ts'
@@ -334,7 +335,12 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
 
   const [alerta] = await ctx.bd.select().from(t.alertas).where(eq(t.alertas.sistemaId, b))
   const [inversorB] = (await perfilDe(ctx, b)).equipos
-  await ctx.bd.insert(t.solicitudes).values({ sistemaId: b, tipo: 'revision', detalle: 'Quiero que revisen el inversor.', creada: hace(15, 9), estado: 'cerrada', alertaId: alerta?.id ?? null, equipoId: inversorB?.id ?? null })
+  await ctx.bd.insert(t.solicitudes).values({
+    sistemaId: b, tipo: 'revision', detalle: 'Quiero que revisen el inversor.', creada: hace(15, 9), estado: 'cerrada', alertaId: alerta?.id ?? null, equipoId: inversorB?.id ?? null,
+    nota: 'Se reinició el equipo de monitoreo.', cerrada: { ts: hace(14, 11).toISOString(), por: INSTALADOR },
+  })
+  // Los contratos con su cuota, un año de cobros y lo que falta para ver todos los estados.
+  await sembrarDinero(ctx, { idDe: idDemo, flota: !!flota, oficina: 'Marta Demo' })
 
   for (const v of vinculos) await ctx.bd.update(t.links).set({ sistemaId: v.sistemaId, metodo: v.metodo }).where(eq(t.links.linkId, v.linkId))
   for (const id of demo) await revisarVencimientos(ctx, id)

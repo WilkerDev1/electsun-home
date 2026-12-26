@@ -12,6 +12,7 @@ const ETIQUETAS: Record<string, string> = {
   programada: 'Programada', en_curso: 'En curso', pendiente_validacion: 'Por validar', cerrada: 'Cerrada', cancelada: 'Cancelada',
   vigente: 'Vigente', por_vencer: 'Por vencer', vencida: 'Vencida', sin_garantia: 'Sin garantía anotada',
   borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', pendiente: 'Pendiente', pagada: 'Pagada', cubierta: 'Cubierta',
+  problema: 'Problema', revision: 'Revisión', mantenimiento: 'Mantenimiento', expansion: 'Ampliación', en_proceso: 'En proceso',
   efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', cheque: 'Cheque',
 }
 /** Estas dos comparten palabras con otras listas y dicen otra cosa. */

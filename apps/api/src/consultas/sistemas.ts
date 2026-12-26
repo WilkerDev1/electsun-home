@@ -102,13 +102,15 @@ export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle
 }
 
 /** Las que entran en el plan y las preventivas ya hechas en su periodo; sin periodo anotado, el año que termina al vencer. */
-async function visitasDelPlan(ctx: Ctx, s: Sistema): Promise<{ incluidas: number; usadas: number } | null> {
+export function visitasDelPlan(s: Sistema, suyas: { tipo: string; estado: string; cerrada: Date | null }[]): { incluidas: number; usadas: number } | null {
   const c = s.contrato
   if (!c || c.visitasIncluidas === null || c.visitasIncluidas === undefined) return null
   const desde = c.desde ?? sumarMeses(c.vence, -12)
-  const hechas = await ctx.bd.select({ cerrada: visitas.cerrada }).from(visitas)
-    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(visitas.tipo, 'preventiva')))
-  const usadas = hechas.filter((v) => { const d = diaLocal(v.cerrada!, s.zonaHoraria); return d > desde && d <= c.vence }).length
+  const usadas = suyas.filter((v) => {
+    if (v.estado !== 'cerrada' || v.tipo !== 'preventiva' || !v.cerrada) return false
+    const d = diaLocal(v.cerrada, s.zonaHoraria)
+    return d > desde && d <= c.vence
+  }).length
   return { incluidas: c.visitasIncluidas, usadas }
 }
 
@@ -121,7 +123,10 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
     almacenamientoKwh: p.almacenamientoKwh, potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),
     strings: p.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
-    contrato: s.contrato && { ...s.contrato, visitas: await visitasDelPlan(ctx, s) },
+    contrato: s.contrato && {
+      ...s.contrato, cuota: rol === 'tecnico' ? null : s.contrato.cuota ?? null,
+      visitas: visitasDelPlan(s, await ctx.bd.select({ tipo: visitas.tipo, estado: visitas.estado, cerrada: visitas.cerrada }).from(visitas).where(eq(visitas.sistemaId, s.id))),
+    },
     contacto: await contactoDe(ctx, s, rol),
     tarifaKwh: rol === 'tecnico' ? null : s.tarifaKwh,
     instalado: s.instalado,

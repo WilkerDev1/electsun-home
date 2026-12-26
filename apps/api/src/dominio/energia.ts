@@ -17,7 +17,7 @@ export interface Cubo {
 
 export type Totales = Record<Cantidad, number | null>
 export interface Origen { solar: number; bateria: number; red: number }
-export interface Dia extends Totales { origen: Origen | null; cobertura: number }
+export interface Dia extends Totales { origen: Origen | null; cobertura: number; /** Si `carga` no viene de un contador del equipo. Nulo: no hay `carga`. */ cargaCalculada: boolean | null }
 
 export const CUBO_MS = 5 * 60_000
 const HORAS_CUBO = 5 / 60
@@ -208,11 +208,12 @@ export function resumirDia(cubos: Cubo[], inicio: Date, transcurridos: number, o
   const t = Object.fromEntries(CANTIDADES.map((c) => [c, total(cubos, c, inicio.getTime(), transcurridos, o)])) as Totales
   // Lo que ningún contador da se suma de las potencias, solo si no hay huecos. El sol es la excepción: de noche no hay.
   for (const c of CANTIDADES) if (c !== 'carga') t[c] ??= c === 'pv' || completo(cubos, c, transcurridos) ? integrar(cubos, c) : null
+  const contada = t.carga !== null
   t.carga ??= balance(t, conBateria) ?? (completo(cubos, 'carga', transcurridos) ? integrar(cubos, 'carga') : null)
-  return { ...t, origen: origenDe(cubos, t, completo(cubos, 'carga', transcurridos)), cobertura: transcurridos > 0 ? Math.min(1, cubos.length / transcurridos) : 0 }
+  return { ...t, cargaCalculada: t.carga === null ? null : !contada, origen: origenDe(cubos, t, completo(cubos, 'carga', transcurridos)), cobertura: transcurridos > 0 ? Math.min(1, cubos.length / transcurridos) : 0 }
 }
 
-export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number }
+export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null }
 
 /** Suma varios días ya consolidados. Un dato que ningún día tiene queda nulo. */
 export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
@@ -221,6 +222,7 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
     return v.length ? redondear(v.reduce((a, b) => a + b, 0)) : null
   }
   const conOrigen = dias.filter((d) => d.origenRed !== null)
+  const conCarga = (conOrigen.length ? conOrigen : dias).filter((d) => d.carga !== null)
   const origen = conOrigen.length
     ? (() => {
         const carga = redondear(conOrigen.reduce((s, d) => s + d.carga!, 0))
@@ -234,6 +236,8 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
     totales: {
       pv: suma('pv'), carga: origen?.carga ?? suma('carga'), importada: suma('importada'), exportada: suma('exportada'),
       cargaBateria: suma('cargaBateria'), descargaBateria: suma('descargaBateria'),
+      // Basta un día calculado, o del que no se sabe, para que la suma no sea una medida.
+      cargaCalculada: conCarga.length ? conCarga.some((d) => d.cargaCalculada !== false) : null,
       autonomia: origen && origen.carga > 0 ? redondear(Math.min(1, Math.max(0, propio! / origen.carga))) : null,
       ahorroEstimado: propio !== null && tarifa !== null ? Math.round(propio * tarifa * 100) / 100 : null,
     },

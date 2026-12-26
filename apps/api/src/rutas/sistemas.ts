@@ -14,6 +14,7 @@ import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
 import { calcularSalud } from '../consultas/salud.ts'
+import { cargarCuotas, conCuota } from '../consultas/cuotas.ts'
 import { detalleSistema, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
 import type { Manejadores } from './tipos.ts'
@@ -139,6 +140,10 @@ export const sistemasRutas: Manejadores<
     if (e.tecnicoId && u.rol === 'tecnico' && e.tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
     const tecnicoId = u.rol === 'tecnico' ? u.id : e.tecnicoId
     if (e.tecnicoId) await exigirTecnico(ctx, e.tecnicoId)
+    // Los importes son cosa de la oficina.
+    if (e.contrato?.cuota && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La cuota la anota la oficina.')
+    const hoy = diaLocal(ctx.ahora(), 'America/Santo_Domingo')
+    const contrato = e.contrato && conCuota(e.contrato, null, hoy)
     const sistema = await ctx.bd.transaction(async (tx) => {
       // Sin esto, el cliente se quedaría sin cuenta y sin que nadie lo sepa.
       const [ocupado] = correo ? await tx.select({ rol: usuarios.rol }).from(usuarios).where(eq(usuarios.correo, correo)) : []
@@ -161,7 +166,7 @@ export const sistemasRutas: Manejadores<
       const [s] = await tx.insert(sistemas).values({
         clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
         latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
-        direccion: e.direccion || null, contrato: e.contrato, provincia: e.provincia || null,
+        direccion: e.direccion || null, contrato, provincia: e.provincia || null,
         red: e.red ? anotada(e.red, u, diaLocal(ctx.ahora(), 'America/Santo_Domingo'), null) : null,
       }).returning()
       const filas = e.equipos.map((x, n) => filaEquipo(s!.id, x, n))
@@ -181,6 +186,7 @@ export const sistemasRutas: Manejadores<
       return s!
     })
     await revisarVencimientos(ctx, sistema.id)
+    await cargarCuotas(ctx, sistema.id)
     return { sistema: await detalleSistema(ctx, sistema, u.rol), avisos }
   },
   async sistema({ ctx, u, s }) {
@@ -226,10 +232,15 @@ export const sistemasRutas: Manejadores<
     return { sistema: await detalleSistema(ctx, nuevo!, u.rol), avisos }
   },
   async editarContrato({ ctx, u, s, entrada }) {
-    const [nuevo] = await ctx.bd.update(sistemas).set({ contrato: entrada.contrato }).where(eq(sistemas.id, s.id)).returning()
+    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+    const contrato = entrada.contrato && conCuota(entrada.contrato, s.contrato, hoy)
+    // Lo que estaba pendiente de apuntar con el contrato de antes se apunta antes de cambiarlo.
+    await cargarCuotas(ctx, s.id)
+    const [nuevo] = await ctx.bd.update(sistemas).set({ contrato }).where(eq(sistemas.id, s.id)).returning()
     // Renovado o quitado: el aviso del anterior termina. Si el nuevo también está por vencer, sale el suyo.
     if (s.contrato && s.contrato.vence !== entrada.contrato?.vence) await cerrarAlerta(ctx, s.id, 'contrato', ctx.ahora())
     await revisarVencimientos(ctx, s.id)
+    await cargarCuotas(ctx, s.id)
     await emitirSituacion(ctx, s.id)
     return detalleSistema(ctx, nuevo!, u.rol)
   },
