@@ -1,0 +1,36 @@
+import type { Perfil } from '@electsun/contratos'
+import { type Consulta, Maestro, type OpcionesMaestro, type Rango, type Transporte } from '@electsun/modbus'
+import { Aviso } from './consola.ts'
+
+interface Vedado { funcion: number; desde: number; hasta: number; que: string; perfil?: string }
+/**
+ * Lo que no se pregunta nunca, ni a mano: en los Senergy (WeCo XTS) aquí están la clave del Wi-Fi en texto claro y la red del módulo.
+ * Desde 0x3100 solo cuenta para el XTS: ahí mismo tiene un Megarevo sus datos de siempre.
+ */
+export const VEDADOS: readonly Vedado[] = [
+  { funcion: 3, desde: 0x3060, hasta: 0x307f, que: 'el nombre y la clave del Wi-Fi' },
+  { funcion: 3, desde: 0x30c0, hasta: 0x30ff, que: 'la red del módulo Wi-Fi' },
+  { funcion: 3, desde: 0x3100, hasta: 0x310f, que: 'la red del módulo Wi-Fi', perfil: 'weco-xts' },
+]
+const deEste = (perfil: Perfil | null) => VEDADOS.filter((x) => !x.perfil || x.perfil === perfil?.id)
+
+export const vedado = (funcion: number, direccion: number, cantidad: number, perfil: Perfil | null): Vedado | undefined =>
+  deEste(perfil).find((x) => x.funcion === funcion && direccion <= x.hasta && direccion + cantidad > x.desde)
+
+/** Quita de unos rangos lo que no se pregunta, partiéndolos si hace falta. */
+export function sinVedados(rangos: readonly Rango[], perfil: Perfil | null): Rango[] {
+  return deEste(perfil).reduce<Rango[]>((rs, x) => rs.flatMap((r) => {
+    if (r.funcion !== x.funcion || r.hasta < x.desde || r.desde > x.hasta) return [r]
+    return [{ ...r, hasta: x.desde - 1 }, { ...r, desde: x.hasta + 1 }].filter((y) => y.hasta >= y.desde)
+  }), [...rangos])
+}
+
+/** El Maestro de siempre, que además se niega a preguntar por lo vedado, venga de donde venga la petición. */
+export class MaestroLab extends Maestro {
+  readonly #perfil: Perfil | null
+  constructor(t: Transporte, perfil: Perfil | null, o: OpcionesMaestro = {}) { super(t, o); this.#perfil = perfil }
+  override leer(c: Consulta): Promise<number[]> {
+    const v = vedado(c.funcion, c.direccion, c.cantidad, this.#perfil)
+    return v ? Promise.reject(new Aviso(`${c.funcion}:${c.direccion} no se lee: ahí guarda ${v.que}.`)) : super.leer(c)
+  }
+}

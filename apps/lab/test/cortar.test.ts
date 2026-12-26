@@ -10,7 +10,7 @@ afterAll(() => b.desmontar())
 describe('cortar a mitad', () => {
   it('Ctrl-C a mitad del volcado conserva lo leído', async () => {
     let cortado = false
-    const p = b.lab(['--segundos', '60'], (h, t) => { if (!cortado && /Grabando todos los registros/.test(t)) { cortado = true; setTimeout(() => h.kill('SIGINT'), 700) } })
+    const p = b.lab(['--segundos', '60', '--preguntar'], (h, t) => { if (!cortado && /Grabando todos los registros/.test(t)) { cortado = true; setTimeout(() => h.kill('SIGINT'), 700) } })
     const g = await p
     expect(g.codigo).toBe(130)
     expect(g.out).toMatch(/Lo grabado hasta aquí está guardado/)

@@ -68,6 +68,14 @@ describe('lector', () => {
       expect(e.peticiones.length - antes).toBe(3)
     }
   })
+  it('derivados: con `ceroSinMedir`, un 0 justo queda ausente, y cualquier otro valor sale', async () => {
+    const derivados = [{ clave: 'carga.potencia', descripcion: '', ceroSinMedir: true, terminos: [{ clave: 'pv.potencia', factor: 1 }, { clave: 'red.potencia', factor: 1 }] }]
+    const leer = (pv: number, red: number, d = derivados) => lector({ registros: { 4: { 0: 1, 1: 1, 2: 0, 3: 0, 4: 0, 5: pv, 60: red } } }, { registros, derivados: d }).then((x) => x.l.leer('rapida'))
+    const cero = await leer(0, 0)
+    expect([cero.valores['carga.potencia'], cero.ausentes.includes('carga.potencia'), cero.fallidas, cero.motivos['carga.potencia']]).toEqual([undefined, true, [], 'da 0: no se está midiendo'])
+    expect((await leer(3000, 0)).valores['carga.potencia']).toBeGreaterThan(0)
+    expect((await leer(0, 0, derivados.map(({ ceroSinMedir: _, ...d }) => d as typeof derivados[number]))).valores['carga.potencia']).toBe(0)
+  })
   it('derivados: suma, y ausente si falta un término', async () => {
     const derivados = [{ clave: 'carga.potencia', descripcion: '', terminos: [{ clave: 'pv.potencia', factor: 1 }, { clave: 'red.potencia', factor: 1 }] }]
     const a = await lector({ registros: { 4: { 0: 1, 1: 1, 2: 0, 3: 0, 4: 0, 5: 3000, 60: 0xff38 } } }, { registros, derivados })

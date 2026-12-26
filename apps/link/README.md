@@ -5,6 +5,7 @@ El dispositivo que lee el inversor y lo cuenta al servidor. Hoy vive en la Legio
 ```sh
 pnpm run link --origen real                                             # el adaptador USB-RS485
 pnpm run link --origen emulado --puerto datos-locales/puertos/casa-deye # emulador
+pnpm run link --origen real --puerto ble                                # el Bluetooth de un WeCo XTS
 ```
 
 Con `run`: `pnpm link` a secas es otra orden de pnpm. `--puerto` acepta también `modbus-tcp://ip` (los adaptadores RS485 por red, en su modo Modbus TCP). `--origen` es obligatorio: el Link no adivina si los datos son reales.
@@ -42,6 +43,21 @@ Para que el QR sirva desde un teléfono, `URL_APP` tiene que ser la dirección d
 - Órdenes: `identificar`, `escaneo_profundo`, `ritmo`. No existe ninguna de escritura.
 - El número de serie va en `equipo` y en el escaneo profundo, no en cada lectura.
 - Si contesta un equipo sin perfil, no inventa valores: publica `perfil: null` y deja libre el puerto.
+
+## Por Bluetooth
+
+`--puerto ble` lee un WeCo XTS por su propio Bluetooth, sin cable ni emparejar. Si se oye más de uno, `--puerto ble:NOMBRE`.
+
+- **A ratos:** cada 60 s como mínimo busca, conecta, hace 7 preguntas y suelta. Entre medias cualquiera puede conectarse. `--ritmo` y la orden `ritmo` no bajan de ahí, y `identificar` y `escaneo_profundo` no abren conexiones.
+- **Solo lee:** función 03, escribiendo solo en `FF11` dentro de `FF10` (`packages/modbus/src/bluetooth.ts`).
+- **Si no lo oye** (lejos, apagado, o con un teléfono conectado) no publica nada y prueba al minuto, a los 2 y cada 5. A la tercera lo cuenta como falta de comunicación. El hueco se queda como hueco.
+- **Si se corta a mitad**, tira la vuelta entera.
+- **Los 7 bloques no son del mismo instante:** entre el primero y el último pasan unos 4 s, y con nubes las potencias pueden no cuadrar.
+- **Si otro programa de esta máquina ya está conectado**, ni lo usa ni lo corta.
+- La serie se lee una vez para comprobar que es la del nombre. No se manda, no se guarda en el registro y sus tramas no salen en la ventana. Con `--grabar` sí queda en el archivo.
+- Para pararlo, Ctrl-C una vez: tarda unos segundos en soltar. Con `kill -9` la conexión se queda abierta; `bluetoothctl disconnect` la cierra.
+
+Pide un Linux con BlueZ, encendido y cerca. Sirve para ver el equipo en vivo, no como instalación fija.
 
 ## La ventana
 

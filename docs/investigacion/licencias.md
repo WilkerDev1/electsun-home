@@ -10,6 +10,21 @@ Revisado el 26 de diciembre de 2026 sobre `pnpm-lock.yaml`. Se repite con `pnpm 
 
 No hay dependencias que sean solo GPL o AGPL.
 
+## Lectura de inversores
+
+| Qué | Licencia | Dónde |
+| --- | --- | --- |
+| `@jellybrick/dbus-next` 0.11.4, con `fast-xml-parser` y `fast-xml-builder` | MIT | `packages/modbus/src/bluetooth.ts`: Bluetooth por BlueZ. Lo cargan el laboratorio y, solo con `--puerto ble`, el Link |
+
+Mapa del WeCo XTS (`packages/profiles/perfiles/weco-xts.json`): se tomaron los números de registro, que son hechos; ni código ni tablas copiadas. Enlaces y certeza, en [weco-xts.md](weco-xts.md).
+
+| Consultado | Licencia | Uso |
+| --- | --- | --- |
+| [iPeel/HA-Skyline](https://github.com/iPeel/HA-Skyline) | CC BY-NC 4.0, **no comercial** | Solo hechos |
+| [evcc](https://github.com/evcc-io/evcc), [Polycab-Senergy](https://github.com/pankajsammal/Polycab-Senergy-Solar-Inverter-Modbus-TCP-Integration-for-Home-Assistant), [HH-Modbus](https://github.com/ZaviiNet/HH-Modbus) | MIT | Solo hechos |
+| [ha-weco-noor](https://github.com/sanfy89/ha-weco-noor) | Sin licencia | Solo consultado |
+| Foro de Home Assistant y ayuda de SolarAssistant | Sin licencia de reutilización | Solo hechos, citados |
+
 ## Material del diseño nuevo
 
 | Qué | Licencia | Dónde |

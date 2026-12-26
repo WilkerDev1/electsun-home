@@ -9,8 +9,8 @@ export const esDudoso = (p: Perfil, clave: string): boolean => {
   const terminos = p.derivados.find((d) => d.clave === clave)?.terminos.map((t) => t.clave) ?? [clave]
   return terminos.some((t) => p.registros.find((r) => r.clave === t)?.confianza === 'dudosa')
 }
-/** El mapa entero es una suposición (hoy, WeCo): se dice antes que cualquier valor. */
-export const mapaDudoso = (p: Perfil) => p.registros.every((r) => r.confianza === 'dudosa')
+/** El mapa viene de equipos de otra marca y nadie lo ha probado en este (hoy, WeCo): se dice antes que cualquier valor. */
+export const mapaDudoso = (p: Perfil) => /sin confirmar/.test(p.familia) || p.registros.every((r) => r.confianza === 'dudosa')
 
 /** El signo no se compara de un vistazo con la pantalla: se dice en palabras. [positivo, negativo] */
 const SENTIDO: Record<string, [string, string]> = { 'bateria.potencia': ['descargando', 'cargando'], 'red.potencia': ['comprando', 'vendiendo'] }

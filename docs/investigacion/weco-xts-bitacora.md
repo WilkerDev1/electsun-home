@@ -61,14 +61,14 @@ Diez lecturas con 1 s de pausa, todas contestadas a la primera. Ninguna hizo fal
 | 0x1018, string 3 | 0 | sin nada conectado | |
 | 0x101C, temperatura | 58 | 58 °C | |
 | 0x101D, estado | 3 | en red | |
-| 0x1027, producido hoy | 11965 | 11,965 kWh | falta Noor |
+| 0x1027, producido hoy | 11965 | 11,965 kWh | con Noor, que quita los decimales |
 | 0x1300 y 0x1302, calle por fase | −9570 · −8670 | −957 W · −867 W | |
 | 0x1306, comprado en total | 212248 | 2.122,48 kWh | falta Noor |
 | 0x1308, vendido en total | 183665 | 1.836,65 kWh | falta Noor |
 | 0x130A, casa | 0 | 0 W | ver abajo |
 | 0x131A y 0x1338, calle | 1290 · 5995 | 129,0 V · 59,95 Hz | |
 | 0x1353 y 0x1359, respaldo por fase | 1480 · 1600 | 148 W · 160 W | |
-| 0x2000, batería | 98 | 98 % | falta Noor |
+| 0x2000, batería | 98 | 98 % | con Noor |
 | 0x2006, batería | 532 | 53,2 V | falta Noor |
 | 0x2007 y 0x2009, batería | 0 · 0 | 0 A · 0 W: llena y en reposo | |
 
@@ -95,8 +95,8 @@ Catorce preguntas, catorce respuestas, hasta 34 registros en cada una. El sol ha
 | Respaldo (la casa) | 147 + 334 W | calle + respaldo = 5.242 W; paneles, 5.241 |
 | Producido hoy | 12,234 kWh | 0,27 más que a la 1:42: lo que tocaba con ese sol |
 | Vendido en total | 1.836,90 kWh | 0,25 más que a la 1:42 |
-| Comprado hoy · vendido hoy | 11,07 · 8,34 kWh | falta Noor |
-| Cargado hoy en la batería | 0,97 kWh | falta Noor |
+| Comprado hoy · vendido hoy | 11,07 · 8,34 kWh | con Noor |
+| Cargado hoy en la batería | 0,97 kWh | con Noor |
 | Producido en total | 2.788 kWh | falta Noor |
 | Batería en total: cargado · usado | 150,14 · 42,12 kWh | falta Noor |
 | Modo de trabajo, 0x2100 = 3 | reserva | falta Noor |
@@ -116,7 +116,7 @@ Registros que se aclaran:
 | 0x2016 | Salud de la batería: 100 % | probable |
 | 0x200F-0x2010 | Usado hoy de la batería: 0 | como temperatura serían 0 °C, imposible aquí |
 
-**La cifra de la calle parece calculada, no medida** (probable). Paneles menos respaldo da la calle con 1 W de diferencia en las dos lecturas, como si el inversor no perdiera nada. La salida del inversor, 0x1037, marca 4.661 W, un 98 % de lo que daban los paneles unos segundos antes: eso sí es normal. Vendiendo 4,7 kW, 0x1300 + 0x1302 diría unos 100 W de más. Se comprueba con el contador de la calle.
+**La cifra de la calle parece calculada, no medida** (probable). Paneles menos respaldo da la calle con 1 W de diferencia en las dos lecturas, como si el inversor no perdiera nada. Lo que entrega a la calle según 0x1037, 4.661 W, más los 481 de la casa, es un 98 % de lo que daban los paneles: eso sí es normal. Vendiendo 4,7 kW, 0x1300 + 0x1302 diría unos 100 W de más. Se comprueba con el contador de la calle.
 
 El signo de la calle tiene mejor prueba que esa suma: entre las dos lecturas el total vendido subió 0,25 kWh y el comprado no se movió.
 
@@ -125,6 +125,48 @@ Lo que gastó la casa hoy, por balance: producido + comprado − vendido − car
 Ceros que engañan: 0x130A (casa ahora) y 0x1336 (casa hoy) dan **0 con la casa encendida**, porque su consumo sale por el respaldo. El total de casa, 0x1310 = 1.280,81 kWh, no cuadra con la cuenta de los demás totales (unos 2.965): sin explicar.
 
 Sin saber: 0x2002 = 192, igual en las dos lecturas. 0x139B = 24970, que ÷10 se parece a lo vendido por la fase 1.
+
+### Comparación con Noor, 26-dic-2026, 1:55 y 1:56 pm
+
+Capturas del dueño junto a la lectura de la 1:55:11. Noor redondea a una décima.
+
+| | Leído | Noor | |
+|---|---|---|---|
+| Comprado hoy, 0x1332 | 11,07 kWh | 11,1 | **igual** |
+| Vendido hoy, 0x1334 | 8,96 kWh | 9 | **igual** |
+| Cargado hoy en la batería, 0x200B | 0,97 kWh | 1 | **igual** |
+| Usado hoy de la batería, 0x200F | 0 | 0 | igual, pero solo se ha visto el cero |
+| Batería, 0x2000 | 98 % | 98 % | **igual** |
+| Salud de la batería, 0x2016 | 100 % | 100 % | **igual** |
+| Potencia de la batería, 0x2009 | 0 W | 0 kW | igual, pero solo se ha visto el cero: **falta el signo** |
+| La casa, 0x1353 + 0x1359 | 434 W | 0,43 kW | **igual** |
+| Corriente de la casa, 0x1351 y 0x1357 | 1,00 y 2,36 A | 1,0 y 2,3 A | **igual** |
+| Producido hoy, 0x1027 | 12,929 kWh | 12 | ver abajo |
+| Paneles, 0x1048 | 2.822 a 3.365 W | 4,50 kW | un minuto después y con nubes: no se compara |
+
+- **Lo producido hoy: Noor quita los decimales.** Parece restar el total de los paneles, 0x1021, que solo cuenta kWh enteros: marcaba 2.788, y pasó a 2.789 cuando lo de hoy llegó a 13. El registro 0x1027 es más fino. Probable.
+- **Por eso su consumo de hoy también queda corto.** Noor lo saca por balance: 12 + 11,1 − 9 − 1 = 13,1 kWh. Con 0x1027 salen **14,07**. Confirma que el equipo no da ese dato y que hay que calcularlo.
+- **La calle también es una resta en Noor:** en los tres puntos de su gráfica, paneles menos casa da la calle (2,49 − 0,47 = 2,02 y marca 2,03).
+- «Inverter Power» de Noor es lo que sale hacia la calle, 0x1037, no lo que convierte el inversor: con 4,50 kW de paneles y 0,43 de casa marca 3,91. Probable.
+- **El reloj de Noor va una hora atrás:** a la 1:55 pm su gráfica acaba en las 12:55, y la subida de la 1:46 sale antes de la 1. Al comparar curvas hay que sumarle una hora.
+- La descarga de «Energy» trae una sola fila con los totales del día, y salió casi vacía (0,3 kWh): no sirve. La que haría falta es la de «Power».
+- El dibujo de reparto de Noor dice «a la calle: 0» mientras otra tarjeta dice 9 kWh. El reparto es de la app, no del equipo: no copiarlo.
+
+### Tercera y cuarta lectura, 26-dic-2026, 1:55 y 2:00 pm
+
+| | 1:55 pm | 2:00 pm |
+|---|---|---|
+| Paneles | 3.365 W | 1.909 W |
+| Calle | −2.228 W | −420 W |
+| La casa | 434 W | 1.569 W |
+| Producido hoy | 12,929 kWh | 13,246 kWh |
+| Vendido hoy | 8,96 kWh | 9,23 kWh |
+
+A la 1:55 las potencias no suman: los paneles cayeron 540 W en 3 s, dentro de la misma lectura. **Los bloques no son del mismo instante**, así que con nubes una lectura suelta puede no cuadrar. No es una avería ni un fallo del mapa.
+
+A las 2:00 la casa encendió algo grande y el respaldo lo marcó en las dos fases: 744 y 825 W. 0x130A siguió en 0.
+
+0x139B dio 891 W con la fase 1 vendiendo 1.242: probable que sea lo vendido por esa fase, leído en otro instante.
 
 ### Qué hay publicado
 
@@ -153,3 +195,6 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 1:33 pm. El dueño autoriza leer los datos por esa vía.
 - 1:42 pm. **Primera lectura real:** diez preguntas, diez respuestas, 30 s conectado. Antes se revisó el bloqueo de escritura y se repitieron sus pruebas. Los datos en crudo, fuera de git.
 - 1:46 pm. Lectura completa: 14 de 14. Las versiones coinciden con las de Noor.
+- 1:55 pm. Tercera lectura completa, a la vez que el dueño captura Noor: energía, batería y consumo coinciden.
+- 2:00 pm. Cuarta lectura completa.
+- 2:05 pm. **El Link lo lee en vivo** por Bluetooth, una vuelta por minuto, y se ve en la consola como «Real». Está conectado unos 27 s de cada 60, con la máquina muy cargada.

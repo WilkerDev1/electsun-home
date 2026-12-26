@@ -56,6 +56,8 @@ export const Derivado = z.strictObject({
   clave: z.string().refine(claveValida),
   terminos: z.array(z.strictObject({ clave: z.string(), factor: z.number() })).min(1),
   descripcion: z.string(),
+  /** Un total de 0 justo no es «no gasta nada», es que no se está midiendo (casa en bypass, falta la pinza): queda ausente. */
+  ceroSinMedir: z.boolean().optional(),
 })
 
 export const Regla = z.discriminatedUnion('tipo', [

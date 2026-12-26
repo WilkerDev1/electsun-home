@@ -10,14 +10,14 @@ const NODE = fileURLToPath(new URL('../node_modules/.bin/node', import.meta.url)
 const LAB = fileURLToPath(new URL('../src/index.ts', import.meta.url))
 const INVERSOR = fileURLToPath(new URL('./inversor.ts', import.meta.url))
 
-/** Un puerto serie virtual y una carpeta propios, con un Deye de mentira al otro lado si se pide. */
-export async function montar(conInversor = true) {
+/** Un puerto serie virtual y una carpeta propios, con un inversor de mentira al otro lado si se pide. */
+export async function montar(conInversor: boolean | string = true) {
   const par = await parPty()
   const carpeta = mkdtempSync(join(tmpdir(), 'electsun-lab-'))
-  const inversor = conInversor ? spawn(NODE, [INVERSOR, par.esclavo, 'deye', 'cero'], { stdio: ['ignore', 'pipe', 'inherit'] }) : null
+  const inversor = conInversor ? spawn(NODE, [INVERSOR, par.esclavo, ...(conInversor === true ? ['deye', 'cero'] : [conInversor, 'excepcion'])], { stdio: ['ignore', 'pipe', 'inherit'] }) : null
   if (inversor) await once(inversor.stdout!, 'data')
   return {
-    carpeta,
+    carpeta, puerto: par.maestro, otroLado: par.esclavo,
     sesion: () => join(carpeta, readdirSync(carpeta).find((d) => /-deye$/.test(d))!),
     async lab(args: string[], alSalir?: (p: ChildProcess, texto: string) => void) {
       const p = spawn(NODE, [LAB, ...args, '--carpeta', carpeta, ...(args[0] === 'reproducir' || args[0] === 'comparar' ? [] : ['--puerto', par.maestro])], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -33,7 +33,7 @@ export async function montar(conInversor = true) {
       inversor!.stdout!.on('data', (d) => { t += d })
       inversor!.kill('SIGTERM')
       await once(inversor!, 'exit')
-      return JSON.parse(t.trim()) as { malas: number; preguntas: number }
+      return JSON.parse(t.trim()) as { malas: number; preguntas: number; lista: string[] }
     },
     desmontar() { inversor?.kill('SIGKILL'); par.cerrar(); rmSync(carpeta, { recursive: true, force: true }) },
   }

@@ -2,20 +2,22 @@ import type { Perfil } from '@electsun/contratos'
 import { abridor, abridorVolcado, type AjustesPuerto, AJUSTES, esDeRed, type Grabador, Maestro, reconocer, Separador, textoAjustes, type TramaOida, type Volcado } from '@electsun/modbus'
 import { cargarPerfiles } from '@electsun/perfiles'
 import type { Consola } from './consola.ts'
+import { Dialogo, type Repetida } from './dialogo.ts'
 
-export interface Oido { ajustes: AjustesPuerto | null; tramas: number; bytes: number; sinReconocer: number; resumen: string[]; volcado: Volcado | null; perfil: Perfil | null; escrituras: number }
+export interface Oido { ajustes: AjustesPuerto | null; tramas: number; bytes: number; sinReconocer: number; resumen: string[]; volcado: Volcado | null; perfil: Perfil | null; escrituras: number; lecturas: Repetida[]; sueltas: number }
 
 /** Bus callado durante este tiempo = trama terminada. Holgado, porque los adaptadores FTDI entregan cada 16 ms. */
 const CORTE = 60
 
 /** Solo recibe: abre el puerto en modo escucha, que rechaza cualquier envío, también de lectura. */
-export async function escuchar(destino: string, o: { ajustes?: AjustesPuerto; segundos: number; grabador: Grabador; senal: AbortSignal; c: Consola; alOir?: (t: TramaOida) => void }): Promise<Oido> {
+export async function escuchar(destino: string, o: { ajustes?: AjustesPuerto; perfil?: Perfil; segundos: number; grabador: Grabador; senal: AbortSignal; c: Consola; alOir?: (t: TramaOida) => void }): Promise<Oido> {
   const abrir = abridor(destino, { grabador: o.grabador, soloEscucha: true })
-  const probar = o.ajustes || esDeRed(destino) ? [o.ajustes ?? AJUSTES] : [19200, 9600, 115200].map((baudios) => ({ ...AJUSTES, baudios }))
-  const total: Oido = { ajustes: null, tramas: 0, bytes: 0, sinReconocer: 0, resumen: [], volcado: null, perfil: null, escrituras: 0 }
+  // Con el perfil dicho no se va saltando de velocidad: un módulo que pregunta cada minuto pasaría desapercibido.
+  const velocidades = o.perfil?.comunicacion.baudios ?? [19200, 9600, 115200]
+  const probar = o.ajustes || esDeRed(destino) ? [o.ajustes ?? AJUSTES] : velocidades.map((baudios) => ({ ...AJUSTES, baudios, ...(o.perfil && { paridad: o.perfil.comunicacion.paridad, bitsParada: o.perfil.comunicacion.bitsParada }) }))
+  const total: Oido = { ajustes: null, tramas: 0, bytes: 0, sinReconocer: 0, resumen: [], volcado: null, perfil: null, escrituras: 0, lecturas: [], sueltas: 0 }
   const cuenta = new Map<string, number>()
-  const registros: Volcado['registros'] = {}
-  let idOido = 1
+  const dialogo = new Dialogo()
   const fin = Date.now() + o.segundos * 1000
 
   while (Date.now() < fin && !o.senal.aborted && !total.ajustes) {
@@ -28,11 +30,7 @@ export async function escuchar(destino: string, o: { ajustes?: AjustesPuerto; se
         total.ajustes = ajustes
         total.tramas++
         cuenta.set(x.texto, (cuenta.get(x.texto) ?? 0) + 1)
-        if (x.tipo === 'escritura') total.escrituras++
-        if (x.tipo === 'respuesta' && x.direccion !== null) {
-          idOido = x.id
-          x.palabras.forEach((w, i) => { (registros[x.funcion] ??= {})[x.direccion! + i] = w })
-        }
+        dialogo.oir(x)
         o.alOir?.(x)
       }
       let ultimo = 0
@@ -53,13 +51,15 @@ export async function escuchar(destino: string, o: { ajustes?: AjustesPuerto; se
     }
   }
   total.resumen = [...cuenta].sort((a, b) => b[1] - a[1]).map(([x, n]) => `${n} × ${x}`)
-  if (Object.keys(registros).length) {
-    total.volcado = { esquema: 1, ts: new Date().toISOString(), puerto: destino, baudios: total.ajustes!.baudios, paridad: total.ajustes!.paridad, id: idOido, dialecto: 'rtu', perfil: null, registros, huecos: [], completo: false }
+  Object.assign(total, { escrituras: dialogo.escrituras, lecturas: dialogo.lecturas, sueltas: dialogo.sueltas })
+  const oido = dialogo.registros(o.perfil?.comunicacion.ids)
+  if (oido) {
+    const { id, registros } = oido, ajustes = total.ajustes!
+    total.volcado = { esquema: 1, ts: new Date().toISOString(), puerto: destino, baudios: ajustes.baudios, paridad: ajustes.paridad, id, dialecto: 'rtu', perfil: null, registros, huecos: [], completo: false }
     // Lo oído se pregunta como si fuera el equipo, sin tocar el bus.
-    const m = new Maestro(await abridorVolcado(total.volcado)(total.ajustes!), { dialecto: 'rtu' })
-    const h = await reconocer(m, { ajustes: total.ajustes!, id: idOido, dialecto: 'rtu' }, cargarPerfiles())
-    total.perfil = h.perfil
-    total.volcado.perfil = h.perfil?.id ?? null
+    const m = new Maestro(await abridorVolcado(total.volcado)(ajustes), { dialecto: 'rtu' })
+    total.perfil = (await reconocer(m, { ajustes, id, dialecto: 'rtu' }, cargarPerfiles())).perfil
+    total.volcado.perfil = total.perfil?.id ?? null
   }
   return total
 }

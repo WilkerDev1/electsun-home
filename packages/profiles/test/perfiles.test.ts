@@ -5,13 +5,28 @@ import { cargarPerfiles } from '../src/index.ts'
 
 const perfiles = cargarPerfiles()
 it('están las marcas que pide el proyecto', () => {
-  expect(perfiles.map((p) => p.id)).toEqual(expect.arrayContaining(['deye', 'huawei-sun2000', 'luxpower-lxp', 'luxpower-sna', 'solis-s6-gr1p', 'weco-xt']))
+  expect(perfiles.map((p) => p.id)).toEqual(expect.arrayContaining(['deye', 'huawei-sun2000', 'luxpower-lxp', 'luxpower-sna', 'solis-s6-gr1p', 'weco-xt', 'weco-xts']))
 })
 
 describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
-  it('no presume de haberse probado con un equipo real', () => {
+  it('no presume de haberse probado con un equipo real: solo lo que está en su bitácora', () => {
     expect(p.estado).toBe('documentado')
-    expect(p.registros.filter((r) => r.confianza === 'equipo_real')).toEqual([])
+    const reales = p.registros.filter((r) => r.confianza === 'equipo_real')
+    expect(reales.map((r) => r.clave).sort()).toEqual(p.id !== 'weco-xts' ? [] : [
+      'bateria.soc', 'bateria.soh', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.frecuencia',
+      'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente',
+      'crudo.red.2.potencia', 'crudo.respaldo.1.corriente', 'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension',
+      'energia.hoy.cargaBateria', 'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal',
+      'identidad.firmware.secundario', 'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal',
+      'inversor.potencia', 'pv.1.corriente', 'pv.1.potencia', 'pv.1.tension', 'pv.2.corriente', 'pv.2.potencia',
+      'pv.2.tension', 'red.1.tension', 'red.2.tension', 'red.tension', 'respaldo.frecuencia', 'respaldo.tension',
+    ])
+    // Lo que falta por comprobar no se cuela, y el consumo del día no lo da el equipo: lo calcula la API y lo dice.
+    if (p.id === 'weco-xts') {
+      for (const k of ['bateria.potencia', 'bateria.corriente', 'energia.hoy.descargaBateria']) expect(p.registros.find((r) => r.clave === k)!.notas).toMatch(/solo se ha visto a 0/)
+      expect([...p.registros, ...p.derivados].filter((r) => /^energia\.(hoy|total)\.carga$/.test(r.clave))).toEqual([])
+    }
+    for (const r of reales) expect(r.fuentes[0]).toMatch(/^docs\/investigacion\/.*bitacora\.md$/)
   })
   it('«byte» solo acompaña a los tipos que lo usan', () => {
     for (const r of p.registros) {
@@ -59,7 +74,8 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     son(/tensión de (la )?(red|línea)|sobretensión transitoria/i, 'red', 'voltaje_calle')
     for (const a of avisos(p).filter((x) => x.asunto === 'apagon' || x.asunto === 'voltaje_calle')) expect([a.texto, a.clase]).toEqual([a.texto, 'red'])
     for (const a of de(/frecuencia.*(de red|AC)|(sobre|sub)frecuencia|red desequilibrada|anti-isla/i)) expect([a.texto, a.clase]).toEqual([a.texto, 'red'])
-    if (id !== 'weco-xt') expect(de(/sin red/i).length).toBeGreaterThan(0)
+    // El XT solo avisa por voltaje. Del XTS no se sabe qué significa cada bit: van en crudo.
+    if (!id.startsWith('weco-')) expect(de(/sin red/i).length).toBeGreaterThan(0)
   })
   it('lo de la batería es de la batería, y se sabe cuándo el inversor no la lee', () => {
     son(/comunicaci[oó]n con (el )?(bms|la batería)|batería (perdida|no conectada|en circuito abierto)/i, 'bateria', 'bateria_sin_lectura')
@@ -69,6 +85,12 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
   it('lo que cambia al instante se lee en cada vuelta: nada de corrientes que aparecen y desaparecen', () => {
     const lentas = p.registros.filter((r) => r.ritmo === 'lenta' && metricaDe(r.clave)).map((r) => r.clave)
     expect(lentas.filter((k) => !/^energia\.|temperatura$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual([])
+  })
+  it('ninguna lectura toca la clave del Wi-Fi ni la red del módulo de Senergy', () => {
+    if (id !== 'weco-xts') return
+    const lecturas = [...p.registros.map((r) => [r.direccion, r.palabras]), ...p.bloques.map((b) => [b.direccion, b.cantidad]), ...p.identificacion.pruebas.map((x) => [x.direccion, x.cantidad])] as [number, number][]
+    for (const [d, n] of lecturas) expect([d, d + n - 1 < 0x3060 || d > 0x310f]).toEqual([d, true])
+    expect(p.comunicacion.funciones).toEqual([3])
   })
   it('el de inyección declara que sin sol se apaga', () => expect(p.comunicacion.duermeSinSol).toBe(p.tipoSistema === 'inyeccion'))
   it('lo que es de la calle no pone el estado en falla', () => {

@@ -270,7 +270,7 @@ H200 tipo (0 plomo, 1 litio) · H201-203 tensiones · H204 Ah · H210/211 A máx
 EG4 8kEXP y Vestwoods SK-8LNA-A también son de esa familia.
 
 - **XT 12/14/16K:** se parece al Megarevo R12-R16KLNA-P6 (4 MPPT, ~260-280 A), pero las cifras no coinciden del todo. **Sin confirmar.**
-- **XTS 8/10/12K:** otra plataforma (3 MPPT, 600 V, 44 kg). **OEM desconocido: no hay mapa.**
+- **XTS 8/10/12K:** otra plataforma, **de Senergy**, con otro mapa. Todo en [weco-xts.md](weco-xts.md): lo de esta sección no le vale.
 - **XTE** (europeo): sin mapa confirmado.
 
 ### 3.2 Puerto físico (lo más incierto)
@@ -362,7 +362,8 @@ Con el enlace ya probado (hay respuesta o excepción), leer sin escribir, en est
 | Vía | Qué lleva | Solo lectura / pasiva | Material | Riesgo | Plan B |
 |---|---|---|---|---|---|
 | Puerto Wi-Fi (sin el módulo) | datos + 5 V; pinout dudoso (§3.2) | Lectura con FC03 | cable/conector según el puerto | Quita Noor; 5 V | **Sí, midiendo antes** |
-| Módulo Wi-Fi (Noor) por red | protocolo desconocido. En Megarevo suele ser logger Solarman (TCP 8899) | sin confirmar | Solo red | bajo al sondear el puerto | Probar `nc -zv IP 8899` y `502` |
+| Módulo Wi-Fi (Noor) por red | protocolo desconocido. En Megarevo suele ser logger Solarman (TCP 8899) | sin confirmar | Solo red | bajo al sondear el puerto | Probar `nc -zv IP 8899` y `502`. En un XTS, los dos cerrados |
+| Bluetooth del inversor (**solo XTS**) | Modbus RTU normal | Lectura con FC03 | nada | bajo | **Sí:** probado, [weco-xts.md](weco-xts.md) |
 | CAN de la batería WeCo | ver abajo | Pasiva | Adaptador CAN | Puede cortar el BMS | No con RS485 |
 | Type-C | actualización y mantenimiento | — | — | Puede alterar el firmware | **No usar** |
 | Contactos secos (DO, GEN) | on/off | — | multímetro | bajo | No |

@@ -1,0 +1,38 @@
+export interface Paso { direccion: number; cantidad: number; que: string }
+/** El primer contacto con un equipo que nunca se ha leído: una pregunta de cada cosa, en este orden y una sola vez. */
+export const PRIMER_CONTACTO: Record<string, { sonda: Paso; identidad: Paso[]; datos: Paso[]; completa: Paso[] }> = {
+  'weco-xts': {
+    // Por Bluetooth nadie ha hablado antes con él: va sola y por delante, un registro que se reconoce a simple vista.
+    sonda: { direccion: 0x131a, cantidad: 1, que: 'tensión de red' },
+    identidad: [
+      { direccion: 0x1a00, cantidad: 8, que: 'modelo' },
+      { direccion: 0x1a10, cantidad: 8, que: 'número de serie' },
+      { direccion: 0x1a18, cantidad: 1, que: 'versión del protocolo' },
+    ],
+    datos: [
+      { direccion: 0x1010, cantidad: 14, que: 'paneles, temperatura y estado' },
+      { direccion: 0x2000, cantidad: 11, que: 'batería' },
+      { direccion: 0x1300, cantidad: 12, que: 'red y casa' },
+      { direccion: 0x131a, cantidad: 1, que: 'tensión de red' },
+      { direccion: 0x1338, cantidad: 1, que: 'frecuencia de red' },
+      { direccion: 0x1353, cantidad: 8, que: 'salida de respaldo' },
+      { direccion: 0x1027, cantidad: 2, que: 'producido hoy' },
+    ],
+    // Una vez que se sabe que contesta: todo lo que interesa y lo que aún no se entiende. Sin la serie ni la red del módulo.
+    completa: [
+      { direccion: 0x1001, cantidad: 34, que: 'inversor, paneles, fallas y total producido' },
+      { direccion: 0x1027, cantidad: 2, que: 'producido hoy' },
+      { direccion: 0x1037, cantidad: 2, que: 'potencia del inversor' },
+      { direccion: 0x1048, cantidad: 2, que: 'potencia de paneles según el equipo' },
+      { direccion: 0x1300, cantidad: 18, que: 'calle, casa y totales' },
+      { direccion: 0x131a, cantidad: 32, que: 'tensión, corriente y energía de hoy' },
+      { direccion: 0x1350, cantidad: 11, que: 'salida de respaldo' },
+      { direccion: 0x139b, cantidad: 2, que: 'potencia de la calle, según el Dura-i5' },
+      { direccion: 0x2000, cantidad: 23, que: 'batería' },
+      { direccion: 0x1a00, cantidad: 8, que: 'modelo' },
+      { direccion: 0x1a1c, cantidad: 24, que: 'versiones' },
+      { direccion: 0x1a34, cantidad: 21, que: 'datos nominales' },
+      { direccion: 0x2100, cantidad: 1, que: 'modo de trabajo' },
+    ],
+  },
+}

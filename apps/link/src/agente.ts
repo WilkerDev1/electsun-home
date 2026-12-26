@@ -3,7 +3,8 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
 import type { FaseLink, MsgEstado, MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
-import { adaptadores, type Direccion, type Grabador, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
+import { adaptadores, bluetoothDe, type Direccion, type Grabador, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
+import type { AjustesBluetooth, InversorBluetooth } from './bluetooth.ts'
 import { Cola } from './cola.ts'
 import { guardarPrivado, type Identidad } from './identidad.ts'
 import { Alarmas, type Evento, Inversor, oir, puertoUsb, seCerro, VigiaRed } from './inversor.ts'
@@ -37,6 +38,8 @@ export interface OpcionesAgente {
   escuchaS?: number
   /** Preguntar aunque se oiga a otro. Las lecturas mezcladas se siguen descartando. */
   compartido?: boolean
+  /** Con `destino: 'ble'`. `minimoS`: lo menos que pasa entre el principio de una vuelta y el de la siguiente. */
+  bluetooth?: Omit<AjustesBluetooth, 'nombre'> & { minimoS?: number }
   ahora?: () => Date
   grabador?: Grabador
   aviso?: (t: string) => void
@@ -58,6 +61,9 @@ const claveDe = (e: Evento) => `${e.tipo}.${e.codigo}`
 const SIN_RESPUESTA = 'comunicacion.inversor_sin_respuesta'
 /** Lo que el lector anota cuando llegan bytes que no se entienden. */
 const ILEGIBLE = /no forman una respuesta|eco de la pregunta/
+/** Por Bluetooth se lee a ratos y se suelta. Al fallar, se espera cada vez más: 1, 2 y 5 veces esto. */
+const MINIMO_BLUETOOTH_S = 60
+const ESPERAS = [1, 2, 5]
 const OTRO_PREGUNTA = 'Otro equipo pregunta por el mismo cable'
 /** Direcciones que se prueban cuando en las de fábrica no contesta nadie. */
 const OTRAS_DIRECCIONES = Array.from({ length: 10 }, (_, i) => i + 1)
@@ -73,6 +79,9 @@ export class Agente {
   readonly #red: VigiaRed
   readonly #archivo: (n: string) => string
   #inversor: Inversor | null = null
+  /** Solo con `--puerto ble`: entonces no hay `#inversor`. */
+  readonly #ble: { nombre?: string } | null
+  #porBluetooth: InversorBluetooth | null = null
   /** El del último inversor reconocido, también tras un reinicio: de noche hay que saberlo sin hablar con él. */
   #perfil: Perfil | null
   #ritmoS: number
@@ -110,9 +119,11 @@ export class Agente {
   constructor(o: OpcionesAgente) {
     this.#o = o
     this.#archivo = (n) => join(o.datos, n)
+    this.#ble = bluetoothDe(o.destino)
     // Sin decirlo al arrancar, vale el último que se le puso desde el servidor: un reinicio no lo deshace.
     const puesto = leer<{ ritmoS?: number }>(this.#archivo('ajustes.json'))?.ritmoS
     this.#ritmoS = o.ritmoS ?? (puesto && puesto >= 2 && puesto <= 300 ? puesto : 5)
+    if (this.#ble) this.#ritmoS = Math.max(this.#ritmoS, this.#minimoS)
     this.#cola = new Cola(this.#archivo('cola'))
     const previos = leer<Activo[]>(this.#archivo('activos.json')) ?? []
     this.#activos = new Map(previos.map((a) => [claveDe(a), a]))
@@ -126,6 +137,7 @@ export class Agente {
       alDia: () => this.#repetir(),
     })
   }
+  get #minimoS() { return this.#o.bluetooth?.minimoS ?? MINIMO_BLUETOOTH_S }
   /** Cómo está el propio Link. Va en `estado`, retenido: el último que se mandó es lo que el servidor enseña. */
   #estado(): MsgEstado {
     const ip = ipLocal(), v = this.#vueltas
@@ -160,7 +172,7 @@ export class Agente {
     }
   }
   /** Con el que se está leyendo, para descifrar las tramas. */
-  get perfil() { return this.#inversor?.perfil ?? null }
+  get perfil() { return this.#inversor?.perfil ?? (this.#porBluetooth?.equipo ? this.#porBluetooth.perfil : null) }
   /** Memoria para el próximo arranque. Si el disco falla se pierde el recuerdo, no la lectura. */
   #recordar(archivo: string, datos: unknown) {
     try { guardarPrivado(this.#archivo(archivo), datos) } catch (e) { this.#di(`No puedo guardar ${archivo}: ${(e as Error).message}`) }
@@ -171,7 +183,7 @@ export class Agente {
     this.#nacio = Date.now()
     this.#repeticion = setInterval(() => this.#repetir(), (this.#o.repetirS ?? 60) * 1000)
     this.#cadaTanto = setInterval(() => this.#servidor.anunciarEstado(), (this.#o.estadoS ?? 60) * 1000)
-    this.#bucle = this.#correr()
+    this.#bucle = this.#ble ? this.#correrBluetooth(this.#ble) : this.#correr()
   }
   async parar() {
     clearInterval(this.#repeticion)
@@ -183,7 +195,10 @@ export class Agente {
     await this.#servidor.cerrar()
   }
 
-  #anunciarEquipo() { if (this.#inversor) this.#servidor.anunciarEquipo({ ...sobre(), origen: this.#o.origen, ...this.#inversor.equipo }) }
+  #anunciarEquipo() {
+    const e = this.#inversor?.equipo ?? this.#porBluetooth?.equipo
+    if (e) this.#servidor.anunciarEquipo({ ...sobre(), origen: this.#o.origen, ...e })
+  }
   async #evento(e: Evento, registro?: string) {
     const ts = new Date().toISOString()
     if (e.activo) this.#activos.set(claveDe(e), { ...e, ts, ...(registro && { registro }) })
@@ -237,6 +252,56 @@ export class Agente {
       if (!this.#reidentificar) await this.#pausa(espera)
       this.#reidentificar = false
     }
+  }
+
+  /** Por Bluetooth: una vuelta corta cada minuto como mucho, y entre una y otra el inversor queda libre. */
+  async #correrBluetooth({ nombre }: { nombre?: string }) {
+    // Solo quien lo usa carga la librería de Bluetooth.
+    const { InversorBluetooth, textoFallo } = await import('./bluetooth.ts')
+    const { minimoS: _, ...ajustes } = this.#o.bluetooth ?? {}
+    const inversor = this.#porBluetooth = new InversorBluetooth(this.#o.perfiles, { ...ajustes, ...(nombre && { nombre }) })
+    this.#ruta = 'bluetooth'
+    let fallos = 0, vueltas = 0
+    while (!this.#fin.signal.aborted) {
+      const t0 = Date.now(), nuevo = !inversor.equipo
+      if (nuevo && !fallos) this.#pasar('buscando')
+      let mal: string | null = null
+      try {
+        const { vuelta: v, ms, ajenas } = await inversor.ronda(this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), ...(this.#o.mirar && { mirar: this.#o.mirar }) })
+        if (ajenas) { this.#vueltas.mezcladas++; mal = `${OTRO_PREGUNTA}: descarto esta lectura` }
+        else if (!v.huboRespuesta) { this.#vueltas.mudas++; mal = 'El inversor conecta por Bluetooth, pero no contesta' }
+        else {
+          fallos = 0
+          if (nuevo) this.#presentar(inversor.equipo!)
+          this.#respondio = this.#contesta = true
+          this.#anotar(v, ms)
+          this.#pasar('leyendo')
+          await this.#comunicacion(true)
+          await this.#contar(v, inversor.perfil)
+          const c = inversor.conectado, media = c.reduce((a, b) => a + b, 0) / c.length / 1000
+          if (++vueltas === 1 || vueltas === 5 || vueltas % 60 === 0) this.#di(`Vuelta ${vueltas}: ${(c.at(-1)! / 1000).toFixed(1)} s conectado (media ${media.toFixed(1)} s) de cada ${this.#ritmoS}`)
+        }
+      } catch (e) {
+        if (this.#fin.signal.aborted) break
+        this.#vueltas.mudas++
+        mal = textoFallo(e)
+      }
+      if (mal) {
+        this.#contesta = false
+        if (mal !== this.#dice) this.#di(mal)
+        // Una vuelta perdida no es una avería: la siguiente suele salir.
+        if (++fallos === 3) { this.#pasar('no_contesta'); await this.#comunicacion(false, mal) }
+      }
+      const espera = Math.max(this.#ritmoS, mal ? this.#minimoS * ESPERAS[Math.min(fallos, ESPERAS.length) - 1]! : 0) * 1000
+      // Una orden puede despertarlo antes, pero nunca por debajo del mínimo.
+      await this.#pausa(Math.max(0, espera - (Date.now() - t0)))
+      while (!this.#fin.signal.aborted && Date.now() - t0 < this.#minimoS * 1000) await this.#pausa(this.#minimoS * 1000 - (Date.now() - t0))
+    }
+  }
+  #presentar(e: Inversor['equipo']) {
+    this.#equipo = { ...e, serie: e.serie && `…${e.serie.slice(-4)}`, visto: new Date().toISOString() }
+    this.#di(`Reconocido: ${e.marca} (${e.perfil})`)
+    this.#anunciarEquipo()
   }
 
   async #conectar(): Promise<boolean> {
@@ -382,11 +447,17 @@ export class Agente {
     this.#di(`Orden: ${o.orden}`)
     try {
       if (o.orden === 'ritmo') {
-        this.#ritmoS = o.segundos
+        this.#ritmoS = this.#ble ? Math.max(o.segundos, this.#minimoS) : o.segundos
         this.#recordar('ajustes.json', { ritmoS: o.segundos })
         this.#despertar.abort()
         this.#servidor.anunciarEstado()
         return await responder({ ok: true })
+      }
+      if (this.#ble) {
+        // Aquí no se conecta por encargo: se lee cuando toca y se suelta.
+        this.#anunciarEquipo()
+        this.#repetir()
+        return await responder(o.orden === 'identificar' && this.#contesta ? { ok: true } : { ok: false, error: this.#contesta ? 'Por Bluetooth solo se lee cada minuto' : 'El inversor no contesta por Bluetooth' })
       }
       if (o.orden === 'identificar') {
         // Buscar deja un buen rato sin datos: solo se empieza de cero si lo que había dejó de contestar, o si alguien lo pide.

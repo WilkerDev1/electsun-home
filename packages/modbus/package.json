@@ -3,8 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./pruebas": "./test/esclavo.ts" },
-  "scripts": { "test": "vitest run", "tipos": "tsc -p ." },
-  "dependencies": { "@electsun/contratos": "workspace:*", "serialport": "13.0.0" },
-  "devDependencies": { "@electsun/perfiles": "workspace:*" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./bluetooth": "./src/bluetooth.ts",
+    "./pruebas": "./test/esclavo.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  },
+  "dependencies": {
+    "@electsun/contratos": "workspace:*",
+    "@jellybrick/dbus-next": "0.11.4",
+    "serialport": "13.0.0"
+  },
+  "devDependencies": {
+    "@electsun/perfiles": "workspace:*"
+  }
 }

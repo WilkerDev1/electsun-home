@@ -68,13 +68,12 @@
       },
       {
         "combinacion": "weco",
-        "perfil": ["weco-xt"],
+        "perfil": ["weco-xts"],
         "modelo": "XTS-12K",
         "serie": "DEMOXTS012",
         "firmware": "V1.0",
-        "inversor": { "catalogoId": "eq-inv-weco-xts-12k", "corrienteMpptA": [ 14, 14, 14 ], "tensionArranqueV": 90, "consumoPropioW": 60, "comprobacionS": 300, "notas": "14 A por MPPT, como los XTS-8K y 10K del catálogo: la ficha del 12K no se ha visto. Tensión de arranque y consumo propio supuestos. 300 s por UL 1741." },
-        "bateria": { "catalogoId": "eq-bat-weco-16k0-lv", "cantidad": 1, "reserva": 0.2, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1 },
-        "modbus": { "baudios": 19200 }
+        "inversor": { "catalogoId": "eq-inv-weco-xts-12k", "corrienteMpptA": [ 30, 22, 22 ], "tensionArranqueV": 90, "consumoPropioW": 60, "corrienteBateriaA": 210, "comprobacionS": 300, "notas": "Corriente por MPPT, tensión de arranque y corriente de batería de la ficha XTS para Latinoamérica del 10-jul-2026; el consumo propio es supuesto. 300 s por UL 1741." },
+        "bateria": { "catalogoId": "eq-bat-weco-16k0-lv", "cantidad": 1, "reserva": 0.2, "minimo": 0.1, "cargaRedW": 0, "respaldada": 1 }
       }
     ]
   },

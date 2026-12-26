@@ -142,7 +142,7 @@ describe('por la consola', () => {
       expect(Math.abs(Date.parse(d.hora) - Date.parse(antes.hora))).toBeLessThan(10_000)
       expect(await reconocer()).toEqual({ perfil: c.perfil[0], baudios: d.puerto!.baudios, serie: c.serie })
     }
-    expect(new Set([antes.puerto!.baudios, (await ver()).puerto!.baudios]).size).toBe(1) // WeCo también está a 19200
+    expect([antes.puerto!.baudios, (await ver()).puerto!.baudios]).toEqual([19200, 9600]) // el WeCo XTS solo habla a 9600
     await manda(RUTA, { combinacion: 'luxpower-hinaess' })
     const despues = await ver()
     // Cada cambio adelanta la planta un segundo, aun en pausa: con sol pleno son unos vatios hora, y nada más.

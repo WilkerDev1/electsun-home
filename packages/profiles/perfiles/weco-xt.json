@@ -6,10 +6,7 @@
   "familia": "XT (mapa Megarevo, sin confirmar)",
   "modelos": ["XT-6K", "XT-8K", "XT-10K"],
   "catalogo": [
-    {"id": "eq-inv-weco-xt-6k"},
-    {"id": "eq-inv-weco-xts-8k"},
-    {"id": "eq-inv-weco-xts-10k"},
-    {"id": "eq-inv-weco-xts-12k"}
+    {"id": "eq-inv-weco-xt-6k"}
   ],
   "tipoSistema": "hibrido",
   "estado": "documentado",
@@ -116,5 +113,5 @@
     {"clave": "carga.potencia", "terminos": [{"clave": "crudo.carga.1.potencia", "factor": 1}, {"clave": "crudo.carga.2.potencia", "factor": 1}], "descripcion": "L1 + L2"},
     {"clave": "red.potencia", "terminos": [{"clave": "crudo.red.1.potencia", "factor": -1}, {"clave": "crudo.red.2.potencia", "factor": -1}], "descripcion": "L1 + L2 cambiando el signo (supuesto: crudo positivo al verter). COMPROBAR con la pantalla."}
   ],
-  "notas": ["Responde como un Megarevo; que el WeCo XT lo sea es una deducción nuestra. Compara cada valor con la pantalla.", "NINGÚN registro está verificado en un WeCo. El mapa es el de Megarevo; que WeCo XT sea un Megarevo se deduce de fichas y manuales.", "Solo lectura: función 03. No usar 06 ni 10 (0x1400 apaga el equipo; 0x3600 es ajuste interno de fábrica).", "No cubre XT 12-16K, XTS ni XTE.", "Si un bloque da excepción, partirlo: en algún equipo falla todo el bloque si incluye un registro no implementado."]
+  "notas": ["Responde como un Megarevo; que el WeCo XT lo sea es una deducción nuestra. Compara cada valor con la pantalla.", "NINGÚN registro está verificado en un WeCo. El mapa es el de Megarevo; que WeCo XT sea un Megarevo se deduce de fichas y manuales.", "Solo lectura: función 03. No usar 06 ni 10 (0x1400 apaga el equipo; 0x3600 es ajuste interno de fábrica).", "No cubre XT 12-16K ni XTE. Los XTS son de otro fabricante: perfil weco-xts.", "Si un bloque da excepción, partirlo: en algún equipo falla todo el bloque si incluye un registro no implementado."]
 }

@@ -169,6 +169,7 @@ export class LectorPerfil {
         continue
       }
       const total = Number((xs as number[]).reduce((a, b) => a + b, 0).toFixed(6))
+      if (d.ceroSinMedir && total === 0) { v.ausentes.push(d.clave); v.motivos[d.clave] = 'da 0: no se está midiendo'; continue }
       const mal = fueraDeRango(d.clave, total)
       if (mal) { v.fallidas.push(d.clave); v.motivos[d.clave] = mal } else v.valores[d.clave] = total
     }

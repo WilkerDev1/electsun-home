@@ -114,14 +114,20 @@ describe('bloqueo de escritura: disfraces', () => {
     const de = (c: string) => (readdirSync(new URL(c, raiz), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => ({ f, s: readFileSync(new URL(c + f, raiz), 'utf8') }))
     const archivos = ['packages/modbus/src/', 'apps/lab/src/', 'apps/link/src/'].flatMap(de)
     // Nadie más puede abrir un cable, sea cual sea la forma de escribir en él.
-    const abren = /(?:from|import|import\(|require\()\s*['"`](?:node:)?(?:net|tty|dgram|tls|worker_threads|serialport|@serialport\/[^'"`]+)['"`]/
-    for (const x of ["import x from 'serialport'", "await import('serialport')", 'require("node:net")']) expect(x).toMatch(abren)
-    expect(archivos.filter((a) => abren.test(a.s)).map((a) => a.f)).toEqual(['transporte.ts'])
+    const abren = /(?:from|import|import\(|require\()\s*['"`](?:node:)?(?:net|tty|dgram|tls|worker_threads|serialport|@serialport\/[^'"`]+|(?:[^'"`]*\/)?(?:dbus-\w+|node-ble|noble))['"`]/
+    for (const x of ["import x from 'serialport'", "await import('serialport')", 'require("node:net")', "import { systemBus } from '@jellybrick/dbus-next'"]) expect(x).toMatch(abren)
+    expect(archivos.filter((a) => abren.test(a.s)).map((a) => a.f).sort()).toEqual(['bluetooth.ts', 'transporte.ts'])
     // El laboratorio solo consulta el estado de un servicio: nada de lanzar programas que hablen por el puerto.
     const lanzan = archivos.flatMap((a) => (/child_process/.test(a.s) ? [...a.s.matchAll(/\b(?:exec\w*|spawn\w*|fork)\(([^)]*)/g)].map((m) => `${a.f}: ${m[1]}`) : []))
     expect(lanzan).toEqual(["puertos.ts: 'systemctl', ['is-active', 'ModemManager'], { stdio: ['ignore', 'pipe', 'ignore'] }"])
     const { s } = archivos.find((a) => a.f === 'transporte.ts')!
     expect(s.match(/\.(write|end|pipe|cork|_write|writev)\(/g)).toEqual(['.write('])
+    // Por Bluetooth no se escribe en un flujo, se le pide a BlueZ: una sola escritura, justo detrás de su comprobación, y a la vista.
+    const ble = archivos.find((a) => a.f === 'bluetooth.ts')!.s
+    expect(ble.match(/WriteValue/g)).toHaveLength(1)
+    expect(ble).toMatch(/try \{ exigirLecturaBluetooth\(trama\) \} catch \(e\) \{ listo\(e as Error\); return \}\n\s+b\.pedir\(preguntar, GATT \+ 'Characteristic1', 'WriteValue'/)
+    expect(ble.match(/\.(call|send)\(/g)).toEqual(['.call('])
+    expect(ble).not.toMatch(/ReadValue|AcquireWrite|AcquireNotify|'Pair'|'Set'/)
     // El emulador crea puertos virtuales con socat y los lee con este mismo paquete: nunca abre uno por su cuenta.
     const emulador = de('apps/emulador/src/')
     // La excepción es el «router» que corta el internet del Link emulado: una sola conexión, a esta máquina y solo si

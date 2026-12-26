@@ -173,6 +173,11 @@ export function abridor(destino: string, o: OpcionesCable = {}): Abrir {
   return () => abrirModbusTcp(host, Number(red[2] ?? 502), o)
 }
 export const esDeRed = (destino: string) => destino.includes('://')
+/** `ble` o `ble:NOMBRE`: el Bluetooth del propio inversor (`@electsun/modbus/bluetooth`). */
+export function bluetoothDe(destino: string | undefined): { nombre?: string } | null {
+  const m = /^ble(?::(.+))?$/i.exec(destino ?? '')
+  return m && (m[1] ? { nombre: m[1] } : {})
+}
 
 type Respuestas = Map<string, { respuestas: Buffer[]; i: number }>
 /** Lo último que se supo de cada registro, para contestar preguntas que aquel día no se hicieron igual. */

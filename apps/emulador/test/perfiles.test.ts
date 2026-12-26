@@ -135,7 +135,8 @@ describe.each(PERFILES.map((p) => [p.id, p] as const))('apagón en %s', (id, p) 
       if (!pl.foto.encendido) continue
       const x = dicho(p, pl)
       // El WeCo no tiene aviso de «sin red»: se queja de la tensión baja. El «normal» del Deye no distingue el respaldo (lo resuelve el lector).
-      expect(x.avisos.map((a) => [a.clase, a.asunto])).toEqual([['red', id === 'weco-xt' ? 'voltaje_calle' : 'apagon']])
+      // Del WeCo XTS no se sabe qué significa cada bit de falla: el apagón se nota en el estado, sin aviso.
+      expect(x.avisos.map((a) => [a.clase, a.asunto])).toEqual(id === 'weco-xts' ? [] : [['red', id === 'weco-xt' ? 'voltaje_calle' : 'apagon']])
       expect(x.estado).toMatch(p.tipoSistema === 'inyeccion' ? /^(espera|comprobando)$/ : id === 'deye' ? /^en_red$/ : /^(respaldo|aislado)$/)
     }
   })

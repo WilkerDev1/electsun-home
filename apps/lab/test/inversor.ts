@@ -12,6 +12,6 @@ let n = 0
 setInterval(() => { n++; if (id === 'deye') { registros[3]![186] = 2000 + (n % 50) * 7; registros[3]![109] = 3500 + (n % 9) } }, 300)
 process.on('SIGTERM', () => {
   // Si alguna vez llega algo que no sea una lectura, la prueba tiene que enterarse.
-  process.stdout.write(JSON.stringify({ malas: e.recibido.filter((x) => x[1] !== 3 && x[1] !== 4).length, preguntas: e.peticiones.length }) + '\n', () => process.exit(0))
+  process.stdout.write(JSON.stringify({ malas: e.recibido.filter((x) => x[1] !== 3 && x[1] !== 4).length, preguntas: e.peticiones.length, lista: e.peticiones.map((p) => `${p.funcion}:${p.direccion}+${p.cantidad}`) }) + '\n', () => process.exit(0))
 })
 process.stdout.write('listo\n')

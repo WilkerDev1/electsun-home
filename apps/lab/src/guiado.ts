@@ -2,13 +2,14 @@ import { appendFileSync, existsSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { setTimeout as dormir } from 'node:timers/promises'
-import { type Busqueda, Grabador, type Hallazgo, LectorPerfil, planificar, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
+import { type Busqueda, esDeRed, Grabador, type Hallazgo, LectorPerfil, planificar, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
 import { nombres, RANGOS_DESCONOCIDO, rangosDe, tramosVivos, vigilar } from './analisis.ts'
 import { buscarInversor, elegirDestino, explicarApertura, guardarJson, lugar, marcaTiempo, nuevoVolcado, type Opciones, recordar, usar } from './conexion.ts'
 import { Aviso } from './consola.ts'
 import { escuchar } from './escuchar.ts'
 import { mapaDudoso, mostrarValores, resumenLectura } from './lectura.ts'
 import { listarPuertos, modemManagerActivo, PARAR_MODEM_MANAGER, porQueNoAparece } from './puertos.ts'
+import { sinVedados } from './vedados.ts'
 
 const conocidos = (v: Volcado) => Object.values(v.registros).reduce((a, r) => a + Object.keys(r).length, 0)
 
@@ -30,6 +31,13 @@ async function preguntar(o: Opciones, texto: string): Promise<string> {
   // Con una pregunta abierta, Ctrl-C se lo queda readline: se devuelve al programa para que cierre bien.
   rl.on('SIGINT', () => process.kill(process.pid, 'SIGINT'))
   try { return (await rl.question(texto, { signal: o.senal })).trim().toLowerCase() } finally { rl.close() }
+}
+
+/** Pasar de escuchar a preguntar lo decide la persona. Sin nadie delante hace falta haberlo dicho con --preguntar. */
+export async function decide(o: Opciones, texto: string): Promise<boolean> {
+  if (o.preguntar) return true
+  if (!process.stdin.isTTY || o.c.json) throw new Aviso('No pregunto sin permiso. Si lo has decidido, repite con --preguntar.', 2)
+  return /^(si|sí)$/.test(await preguntar(o, `${texto} Escribe «sí»: `))
 }
 
 async function esperarAdaptador(o: Opciones): Promise<string> {
@@ -67,18 +75,24 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
   nota(`Laboratorio RS485 · ${new Date().toLocaleString('es-DO')} · ${destino}`)
   let hallazgo: Hallazgo | null = null
   try {
-    // 1. Oír antes de hablar: si otro equipo ya pregunta en este bus, es el dongle o es el puerto equivocado.
-    const oido = await escuchar(destino, { segundos: 6, grabador: g, senal: o.senal, c }).catch((e: unknown) => { throw explicarApertura(e, destino) })
-    o.senal.throwIfAborted()
-    if (oido.tramas) {
-      c.ojo('En este bus ya habla otro equipo:')
-      oido.resumen.slice(0, 4).forEach((x) => c.di(`    ${x}`))
-      c.di('  Si es el dongle Wi-Fi, quítalo. Si no hay dongle, este es el puerto del medidor o de la batería: cambia de puerto.')
-      nota('Bus ocupado: ' + oido.resumen.slice(0, 10).join(' | '))
-      if (oido.volcado) guardarJson(join(carpeta, 'oido.json'), oido.volcado)
-      if (!interactivo) throw new Aviso('No transmito en un bus ocupado. Usa «pnpm lab escuchar».', 2)
-      if (await preguntar(o, '  Enter para preguntar igualmente, «s» para salir: ') === 's') return 2
-    } else c.bien(oido.bytes ? `Se oyen ${oido.bytes} bytes sueltos, sin tramas claras.` : 'Bus en silencio: se puede preguntar.')
+    // 1. Oír antes de hablar: si otro equipo ya pregunta en este bus, es el dongle o es el puerto equivocado. Por red no hay nada que oír.
+    for (let segundos = 6; !esDeRed(destino); segundos = 60) {
+      const oido = await escuchar(destino, { segundos, grabador: g, senal: o.senal, c, ...(o.perfilElegido && { perfil: o.perfilElegido }) }).catch((e: unknown) => { throw explicarApertura(e, destino) })
+      o.senal.throwIfAborted()
+      if (oido.tramas) {
+        c.ojo('En este bus ya habla otro equipo:')
+        oido.resumen.slice(0, 4).forEach((x) => c.di(`    ${x}`))
+        c.di('  Si es el dongle Wi-Fi, quítalo. Si no hay dongle, este es el puerto del medidor o de la batería: cambia de puerto.')
+        nota('Bus ocupado: ' + oido.resumen.slice(0, 10).join(' | '))
+        if (oido.volcado) guardarJson(join(carpeta, 'oido.json'), oido.volcado)
+        if (!interactivo) throw new Aviso('No transmito en un bus ocupado. Usa «pnpm lab escuchar».', 2)
+      } else c.bien(oido.bytes ? `Se oyen ${oido.bytes} bytes sueltos, sin tramas claras.` : `Bus en silencio durante ${segundos} s.`)
+      if (!interactivo) { await decide(o, ''); break }
+      let r = ''
+      while (!/^(si|sí|e|s)$/.test(r)) r = await preguntar(o, '  ¿Pregunto al inversor? «sí» · e: escuchar 1 min más · s: salir › ')
+      if (r === 's') return 2
+      if (r !== 'e') break
+    }
 
     // 2. Buscar.
     let exhaustiva = o.exhaustiva ?? false
@@ -148,7 +162,7 @@ export async function guiado(o: Opciones, segundosVigilando: number): Promise<nu
     const archivo = join(carpeta, 'volcado.json')
     const guardar = () => guardarJson(archivo, volcado)
     try {
-      await volcar(x.maestro, volcado, x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO, {
+      await volcar(x.maestro, volcado, sinVedados(x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO, x.perfil), {
         maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, senal: o.senal, prisa: !x.perfil,
         conocidas: new Set(nombres(x.perfil).keys()), ...(x.perfil && { primero: planificar(x.perfil, x.perfil.registros) }),
         alAvanzar: (_, hechos, total) => {

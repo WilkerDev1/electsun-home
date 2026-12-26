@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Origen } from '@electsun/contratos'
-import { Grabador } from '@electsun/modbus'
+import { bluetoothDe, Grabador } from '@electsun/modbus'
 import { cargarPerfiles } from '@electsun/perfiles'
 import qr from 'qrcode'
 import { Agente } from './agente.ts'
@@ -19,6 +19,7 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
   pnpm run link --origen real                          Primer adaptador USB
   pnpm run link --origen emulado --puerto <ruta>       Emulador
   --puerto acepta /dev/… y modbus-tcp://ip
+  pnpm run link --origen real --puerto ble             El Bluetooth del inversor (WeCo XTS): conecta, lee y suelta cada minuto
   --ritmo 5      Segundos entre lecturas (2 a 300). Sin él, el último puesto desde el servidor
   --grabar DIR   Guarda además cada trama
   --compartido   Pregunta aunque oiga a otro equipo en el cable
@@ -81,7 +82,9 @@ async function alta() {
 
 let saliendo = false
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => {
-  if (saliendo) process.exit(130)
+  // Una conexión Bluetooth es del sistema y seguiría abierta: ahí se espera a soltarla.
+  if (saliendo && !bluetoothDe(f.puerto)) process.exit(130)
+  if (saliendo) return
   saliendo = true
   fin.abort()
   void Promise.all([agente.parar(), ventana?.cerrar()]).finally(() => { grabador?.cerrar(); process.exit(0) })

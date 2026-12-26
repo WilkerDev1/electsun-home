@@ -1,16 +1,22 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { type AjustesPuerto, abridorGrabacion, abridorVolcado, buscar, type Funcion, LectorPerfil, leerGrabacion, Maestro, planificar, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
+import { type AjustesPuerto, abridorGrabacion, abridorVolcado, bluetoothDe, buscar, esDeRed, type Funcion, LectorPerfil, leerGrabacion, Maestro, planificar, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
+import { mirarBluetooth } from '@electsun/modbus/bluetooth'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { adivinar, comparar, cruzar, leerRango, nombres, RANGOS_DESCONOCIDO, rangosDe, tramosVivos, vigilar } from './analisis.ts'
 import { comprobarLimpio, imagenDeGrabacion, imagenDeVolcado, limpiarGrabacion, limpiarVolcado, registrosSensibles, textosOriginales } from './anonimizar.ts'
 import { buscarInversor, CARPETA, conectar, elegirDestino, explicarApertura, grabadorSuelto, guardarJson, leerJson, lugar, marcaTiempo, nuevoVolcado, type Opciones, perfilPorId, recordar } from './conexion.ts'
 import { Aviso, Consola } from './consola.ts'
+import { contacto, taparSerie } from './contacto.ts'
+import { valoresDe } from './dialogo.ts'
+import { anotarEscucha, MINIMO_ESCUCHA, veredicto } from './escucha.ts'
 import { escuchar } from './escuchar.ts'
-import { causas, guiado } from './guiado.ts'
+import { causas, decide, guiado } from './guiado.ts'
 import { mapaDudoso, mostrarValores, resumenLectura } from './lectura.ts'
+import { PRIMER_CONTACTO } from './pasos.ts'
 import { comoDarPermiso, listarPuertos, modemManagerActivo, PARAR_MODEM_MANAGER, porQueNoAparece } from './puertos.ts'
+import { sinVedados } from './vedados.ts'
 
 const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en un inversor.
 
@@ -23,6 +29,10 @@ const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en
   pnpm lab volcar [--rango 4:0-199] Registros en bruto a un archivo
   pnpm lab vigilar [--segundos 60]  Qué registros cambian y cuánto
   pnpm lab escuchar                 Oír un bus donde ya habla otro, sin transmitir
+  pnpm lab contacto --perfil X      Primera lectura de un equipo nuevo: lo justo, una vez
+  pnpm lab leer --puerto ble --perfil weco-xts [--todo]
+                                    Lo mismo, por el Bluetooth del inversor
+  pnpm lab mirar                    Qué servicios tiene ese Bluetooth, sin preguntar nada
   pnpm lab adivinar "53.2 V" [volcado] ["52.8 V" volcado2]
                                     Qué registro es ese número de la pantalla
   pnpm lab comparar a.json b.json   Diferencias entre dos volcados
@@ -30,8 +40,9 @@ const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en
   pnpm lab reproducir bus.jsonl     Una grabación o volcado contra los perfiles
   pnpm lab anonimizar <carpeta>     Copia sin números de serie
 
-Opciones: --puerto /dev/ttyUSB0 | modbus-tcp://ip
+Opciones: --puerto /dev/ttyUSB0 | modbus-tcp://ip | ble | ble:NOMBRE
           --baudios 9600  --paridad N|E|O  --id 1  --lux  --perfil deye
+          --preguntar (sin nadie delante: da permiso para preguntar)
           --exhaustiva  --segundos 60  --carpeta DIR  --json`
 
 const { values: f, positionals: [orden, ...resto] } = (() => {
@@ -40,7 +51,7 @@ const { values: f, positionals: [orden, ...resto] } = (() => {
       allowPositionals: true,
       options: {
         puerto: { type: 'string', short: 'p' }, baudios: { type: 'string', short: 'b' }, paridad: { type: 'string' }, id: { type: 'string' }, lux: { type: 'boolean' }, perfil: { type: 'string' },
-        rango: { type: 'string', multiple: true }, segundos: { type: 'string', short: 's' }, exhaustiva: { type: 'boolean' }, todo: { type: 'boolean' }, carpeta: { type: 'string' }, salida: { type: 'string', short: 'o' },
+        rango: { type: 'string', multiple: true }, segundos: { type: 'string', short: 's' }, exhaustiva: { type: 'boolean' }, preguntar: { type: 'boolean' }, todo: { type: 'boolean' }, carpeta: { type: 'string' }, salida: { type: 'string', short: 'o' },
         json: { type: 'boolean' }, ayuda: { type: 'boolean', short: 'h' }, help: { type: 'boolean' },
       },
     })
@@ -53,7 +64,9 @@ const { values: f, positionals: [orden, ...resto] } = (() => {
 const c = new Consola(f.json ?? false)
 const corte = new AbortController()
 let cortes = 0
-process.on('SIGINT', () => { if (++cortes > 1) process.exit(130); c.di('\nCortando y guardando… (Ctrl-C otra vez para salir ya)'); corte.abort() })
+// Una conexión Bluetooth es del sistema y seguiría abierta si se sale de golpe: ahí se espera a soltarla, que tarda segundos.
+const sinPrisa = Boolean(bluetoothDe(f.puerto)) || orden === 'mirar'
+process.on('SIGINT', () => { if (++cortes > 1 && !sinPrisa) process.exit(130); c.di(sinPrisa ? '\nSoltando el inversor…' : '\nCortando y guardando… (Ctrl-C otra vez para salir ya)'); corte.abort() })
 process.on('SIGTERM', () => corte.abort())
 
 /** `pnpm lab` puede ejecutarse desde otra carpeta: las rutas son las de quien escribe. */
@@ -71,7 +84,7 @@ function opciones(): Opciones {
   return {
     carpeta: f.carpeta ? ruta(f.carpeta) : CARPETA, senal: corte.signal, c,
     ...(f.puerto && { puerto: f.puerto }), ...(baudios && { baudios }), ...(f.paridad && { paridad: f.paridad as AjustesPuerto['paridad'] }), ...(id !== undefined && { id }),
-    ...(f.lux && { lux: true }), ...(f.perfil && { perfil: perfilPorId(f.perfil).id }), ...(f.exhaustiva && { exhaustiva: true }),
+    ...(f.lux && { lux: true }), ...(f.perfil && { perfil: f.perfil, perfilElegido: perfilPorId(f.perfil) }), ...(f.exhaustiva && { exhaustiva: true }), ...(f.preguntar && { preguntar: true }), ...(f.todo && { todo: true }),
   }
 }
 
@@ -109,6 +122,7 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
   async identificar(o) { return localizar(o, true) },
 
   async leer(o) {
+    if (bluetoothDe(o.puerto)) return contacto(o, (texto) => decide(o, texto))
     const x = await conectar(o, 'leer')
     try {
       if (!x.perfil) throw new Aviso('No conozco este equipo. Usa «volcar», o elige un perfil con --perfil.')
@@ -116,6 +130,9 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
       if (!v.huboRespuesta) throw new Aviso('No contesta. Si cambió algo, repite «pnpm lab identificar --exhaustiva».', 2)
       if (mapaDudoso(x.perfil)) c.ojo(x.perfil.notas[0] ?? 'Mapa sin confirmar.')
       mostrarValores(c, x.perfil, v, f.todo ?? false)
+      const descifrado = x.grabacion.replace(/\.jsonl$/, '-descifrado.json')
+      guardarJson(descifrado, { ts: new Date().toISOString(), ...resumenLectura(x.perfil, v) })
+      c.di(`Guardado: ${x.grabacion} (crudo) y ${descifrado}`)
       c.resultado(resumenLectura(x.perfil, v))
       return 0
     } finally { await x.cerrar() }
@@ -123,7 +140,7 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
 
   async volcar(o) {
     const x = await conectar(o, 'volcar')
-    const rangos = f.rango?.map(leerRango) ?? (x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO)
+    const rangos = sinVedados(f.rango?.map(leerRango) ?? (x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO), x.perfil)
     const archivo = f.salida ? ruta(f.salida) : join(o.carpeta, 'sueltas', `${marcaTiempo()}-volcado.json`)
     const v = nuevoVolcado(x)
     try {
@@ -143,9 +160,9 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
     const n = nombres(x.perfil), archivo = join(o.carpeta, 'sueltas', `${marcaTiempo()}-cambios.jsonl`)
     mkdirSync(join(o.carpeta, 'sueltas'), { recursive: true, mode: 0o700 })
     try {
-      let tramos = f.rango?.map(leerRango).flatMap((r) => Array.from({ length: Math.ceil((r.hasta - r.desde + 1) / 40) }, (_, i) => ({ funcion: r.funcion, direccion: r.desde + i * 40, cantidad: Math.min(40, r.hasta - r.desde - i * 40 + 1) })))
+      let tramos = f.rango && sinVedados(f.rango.map(leerRango), x.perfil).flatMap((r) => Array.from({ length: Math.ceil((r.hasta - r.desde + 1) / 40) }, (_, i) => ({ funcion: r.funcion, direccion: r.desde + i * 40, cantidad: Math.min(40, r.hasta - r.desde - i * 40 + 1) })))
       if (!tramos) {
-        const v = await volcar(x.maestro, nuevoVolcado(x), x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO, { maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, senal: o.senal, alAvanzar: (_, h, t) => c.progreso(`Viendo qué contesta: ${Math.round((h / t) * 100)} %`) })
+        const v = await volcar(x.maestro, nuevoVolcado(x), sinVedados(x.perfil ? rangosDe(x.perfil) : RANGOS_DESCONOCIDO, x.perfil), { maxRegistros: x.perfil?.comunicacion.maxRegistros ?? 40, senal: o.senal, alAvanzar: (_, h, t) => c.progreso(`Viendo qué contesta: ${Math.round((h / t) * 100)} %`) })
         tramos = tramosVivos(v, x.perfil, 40)
       }
       const s = await vigilar(x.maestro, x.id, tramos, (entero(f.segundos, '--segundos', 1, 86400) ?? 60) * 1000, o.senal, (k) => {
@@ -161,22 +178,58 @@ const ORDENES: Record<string, (o: Opciones) => Promise<number>> = {
   },
 
   async escuchar(o) {
-    const destino = elegirDestino(o), g = grabadorSuelto(o, 'escuchar')
+    const destino = elegirDestino(o), segundos = entero(f.segundos, '--segundos', 1, 86400) ?? (o.perfil ? 300 : 60)
+    if (esDeRed(destino)) throw new Aviso('Por red no hay nada que oír: cada conexión es de uno solo.')
+    const g = grabadorSuelto(o, 'escuchar'), t0 = Date.now()
     c.di('Solo recibo: no sale ni un byte por el cable.')
+    if (modemManagerActivo()) c.ojo(`ModemManager sí puede escribir en el puerto. Páralo antes: ${PARAR_MODEM_MANAGER}`)
     try {
       const r = await escuchar(destino, {
-        segundos: entero(f.segundos, '--segundos', 1, 86400) ?? 60, grabador: g, senal: o.senal, c, alOir: (t) => c.di(`${new Date().toISOString().slice(11, 23)}  ${t.texto}`),
-        ...(o.baudios && { ajustes: { baudios: o.baudios, paridad: o.paridad ?? 'N', bitsParada: 1 as const } }),
+        segundos, grabador: g, senal: o.senal, c, alOir: (t) => c.di(`${new Date().toISOString().slice(11, 23)}  ${t.texto}`),
+        ...(o.perfilElegido && { perfil: o.perfilElegido }), ...(o.baudios && { ajustes: { baudios: o.baudios, paridad: o.paridad ?? 'N', bitsParada: 1 as const } }),
       }).catch((e: unknown) => { throw explicarApertura(e, destino) })
-      c.titulo(r.tramas ? `Se habla a ${textoAjustes(r.ajustes!)}` : r.bytes ? `${r.bytes} bytes, pero ninguna trama conocida` : 'Silencio')
-      r.resumen.slice(0, 20).forEach((x) => c.di('  ' + x))
+      const que = veredicto(r), oidos = Math.round((Date.now() - t0) / 1000)
+      anotarEscucha(o, { destino, ts: new Date().toISOString(), segundos: oidos, ajustes: r.ajustes, veredicto: que })
+      c.titulo({ ocupado: `HAY ALGUIEN HABLANDO, a ${r.ajustes ? textoAjustes(r.ajustes) : ''}`, ruido: `HAY SEÑAL, pero no se entiende: ${r.bytes} bytes sin ninguna trama conocida`, silencio: `SILENCIO durante ${oidos} s` }[que])
+      if (r.lecturas.length) c.tabla(r.lecturas.slice(0, 40).map((l) => [`ID ${l.id}`, `${l.funcion}:${l.direccion}`, `0x${l.direccion.toString(16).toUpperCase()}`, `× ${l.cantidad}`, `${l.veces} ${l.veces === 1 ? 'vez' : 'veces'}`, l.cadaMs ? `cada ${(l.cadaMs / 1000).toFixed(1)} s` : '', l.rechazo ?? (l.contestadas ? '' : 'sin respuesta')]))
       if (r.escrituras) c.ojo(`${r.escrituras} órdenes de escritura de otro equipo. No son nuestras.`)
+      const v = r.volcado
+      const perfil = o.perfilElegido ?? r.perfil
       if (r.perfil) c.bien(`Por lo oído, el equipo parece ${r.perfil.marca} ${r.perfil.familia}.`)
-      if (r.volcado) { const a = g.archivo.replace(/\.jsonl$/, '-volcado.json'); guardarJson(a, r.volcado); c.bien(`Registros oídos en ${a}`) }
+      const cruce = v && perfil ? await valoresDe(v, perfil) : null
+      if (cruce) {
+        c.bien(`${cruce.conocidos} de los ${cruce.total} registros oídos están en el mapa ${perfil!.id}.`)
+        if (cruce.conocidos) { if (mapaDudoso(perfil!)) c.ojo(perfil!.notas[0]!); mostrarValores(c, perfil!, cruce.vuelta, f.todo ?? false) }
+      }
+      if (cruce) guardarJson(g.archivo.replace(/\.jsonl$/, '-descifrado.json'), { ts: v!.ts, lecturas: r.lecturas, ...resumenLectura(perfil!, cruce.vuelta) })
+      if (v) { const a = g.archivo.replace(/\.jsonl$/, '-volcado.json'); guardarJson(a, { ...v, perfil: perfil?.id ?? null }); c.bien(`Registros oídos en ${a}`) }
+      if (que === 'ocupado') c.di('No preguntes por este cable: se mezclarían las respuestas.')
+      if (que === 'ruido') c.di('Hay señal. Prueba a cambiar A y B entre sí, o con otra velocidad (--baudios 19200).')
+      if (que === 'silencio' && o.perfil && PRIMER_CONTACTO[o.perfil]) c.di(oidos < MINIMO_ESCUCHA ? `Es poco rato: escucha al menos ${MINIMO_ESCUCHA} s antes de preguntar.` : `Si decides preguntar: pnpm lab contacto --perfil ${o.perfil}`)
       c.di(`Grabación: ${g.archivo}`)
-      c.resultado({ archivo: g.archivo, ajustes: r.ajustes, bytes: r.bytes, tramas: r.tramas, sinReconocer: r.sinReconocer, escrituras: r.escrituras, resumen: r.resumen, perfil: r.perfil?.id ?? null })
-      return r.tramas ? 0 : 2
+      const { 'identidad.serie': serie, ...valores } = cruce?.vuelta.valores ?? {}
+      c.resultado({
+        archivo: g.archivo, veredicto: que, segundos: oidos, ajustes: r.ajustes, bytes: r.bytes, tramas: r.tramas, sinReconocer: r.sinReconocer, escrituras: r.escrituras, sueltas: r.sueltas, lecturas: r.lecturas, resumen: r.resumen, perfil: r.perfil?.id ?? null,
+        ...(cruce && { mapa: perfil!.id, conocidos: cruce.conocidos, oidos: cruce.total, valores: { ...valores, ...(typeof serie === 'string' && { 'identidad.serie': taparSerie(serie) }) } }),
+      })
+      // El silencio es un buen resultado, no un error.
+      return que === 'ruido' ? 2 : 0
     } finally { g.cerrar() }
+  },
+
+  async contacto(o) {
+    if (!bluetoothDe(o.puerto) && modemManagerActivo()) throw new Aviso(`ModemManager puede escribir en el puerto. Páralo antes: ${PARAR_MODEM_MANAGER}`)
+    return contacto(o, (texto) => decide(o, texto))
+  },
+
+  async mirar(o) {
+    const m = await mirarBluetooth({ ...bluetoothDe(o.puerto), senal: o.senal, alPaso: (t) => c.di(`  ${t}…`) })
+    for (const s of m.servicios) { c.titulo(s.uuid); c.tabla(s.caracteristicas.map((x) => [x.uuid, x.permisos.join(', ')])) }
+    const archivo = join(o.carpeta, 'sueltas', `${marcaTiempo()}-mirar.json`)
+    guardarJson(archivo, m)
+    c.di(`\nSoltado. Guardado: ${archivo}`)
+    c.resultado({ archivo, servicios: m.servicios, emparejado: m.emparejado })
+    return 0
   },
 
   async adivinar(o) {

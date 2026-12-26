@@ -1,22 +1,26 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import type { Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import {
-  abridor, type AjustesPuerto, buscar, type Busqueda, type Dialecto, type Direccion, esDeRed, Grabador, type Hallazgo, Maestro, type OpcionesBusqueda, textoAjustes, type Volcado,
+  abridor, type AjustesPuerto, bluetoothDe, buscar, type Busqueda, type Dialecto, type Direccion, esDeRed, Grabador, type Hallazgo, type Maestro, type OpcionesBusqueda, textoAjustes, type Volcado,
 } from '@electsun/modbus'
 import { Aviso, type Consola } from './consola.ts'
+import { HABLA_OTRO, ultimaEscucha } from './escucha.ts'
+import { PRIMER_CONTACTO } from './pasos.ts'
 import { comoDarPermiso, listarPuertos, porQueNoAparece } from './puertos.ts'
+import { MaestroLab } from './vedados.ts'
 
 export interface Opciones {
-  puerto?: string; baudios?: number; paridad?: AjustesPuerto['paridad']; id?: number; lux?: boolean; perfil?: string
-  carpeta: string; exhaustiva?: boolean; senal: AbortSignal; c: Consola
+  puerto?: string; baudios?: number; paridad?: AjustesPuerto['paridad']; id?: number; lux?: boolean; perfil?: string; perfilElegido?: Perfil
+  carpeta: string; exhaustiva?: boolean; preguntar?: boolean; todo?: boolean; senal: AbortSignal; c: Consola
 }
 export interface Ultimo extends Direccion { destino: string; perfil: string | null; carpeta: string; ts: string }
-export interface Conexion extends Direccion { maestro: Maestro; perfil: Perfil | null; destino: string; cerrar(): Promise<void> }
+export interface Conexion extends Direccion { maestro: Maestro; perfil: Perfil | null; destino: string; grabacion: string; cerrar(): Promise<void> }
 
-export const CARPETA = fileURLToPath(new URL('../../../capturas-rs485/', import.meta.url))
+/** Fuera del repositorio, siempre: lo que se lee de una casa lleva números de serie. */
+export const CARPETA = join(homedir(), 'Proyectos', 'electsun-home-material', 'capturas-rs485')
 export const marcaTiempo = (d = new Date()) => {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
@@ -43,6 +47,8 @@ export function perfilPorId(id: string): Perfil {
 
 /** El puerto pedido o el único enchufado, con los permisos comprobados. */
 export function elegirDestino(o: Opciones): string {
+  // Por ahí solo se mira y se lee lo justo: el resto de órdenes son del cable.
+  if (bluetoothDe(o.puerto)) throw new Aviso('Por Bluetooth solo se puede: mirar, y leer --perfil weco-xts.')
   if (o.puerto) return o.puerto
   const puertos = listarPuertos()
   if (!puertos.length) throw new Aviso(porQueNoAparece() ?? 'No hay ningún adaptador USB-RS485 enchufado.')
@@ -90,10 +96,13 @@ export const lugar = (destino: string, d: Direccion) =>
 /** Para las órdenes sueltas: usa lo indicado o lo último que funcionó; si no hay nada, busca. */
 export async function conectar(o: Opciones, orden: string): Promise<Conexion> {
   const destino = elegirDestino(o)
-  const g = grabadorSuelto(o, orden)
+  if (!esDeRed(destino) && ultimaEscucha(o, destino)?.veredicto === 'ocupado') throw new Aviso(HABLA_OTRO, 2)
   const u = leerUltimo(o.carpeta)
   const previo = u && u.destino === destino && !o.exhaustiva ? u : null
   const forzado = o.baudios !== undefined && o.id !== undefined
+  // A un equipo que nunca se ha leído no se le busca probando velocidades e ID.
+  if (!forzado && o.perfil && PRIMER_CONTACTO[o.perfil] && previo?.perfil !== o.perfil) throw new Aviso(`Primero: pnpm lab contacto --perfil ${o.perfil}`, 2)
+  const g = grabadorSuelto(o, orden)
   if (previo || forzado) {
     const dialecto: Dialecto = o.lux ? 'lux' : forzado ? (destino.startsWith('modbus-tcp') ? 'tcp' : 'rtu') : previo!.dialecto
     const ajustes: AjustesPuerto = { baudios: o.baudios ?? previo!.ajustes.baudios, paridad: o.paridad ?? previo?.ajustes.paridad ?? 'N', bitsParada: 1 }
@@ -101,20 +110,20 @@ export async function conectar(o: Opciones, orden: string): Promise<Conexion> {
     const perfilId = o.perfil ?? (forzado ? null : previo!.perfil)
     const perfil = perfilId ? perfilPorId(perfilId) : null
     const t = await abridor(destino, { grabador: g })(ajustes).catch((e: unknown) => { throw explicarApertura(e, destino) })
-    const maestro = new Maestro(t, { dialecto, pausaMs: perfil?.comunicacion.pausaMs ?? 300, esperaMs: perfil?.comunicacion.esperaMs ?? 1500 })
-    return { ajustes, id, dialecto, maestro, perfil, destino, cerrar: async () => { await t.cerrar(); g.cerrar() } }
+    const maestro = new MaestroLab(t, perfil, { dialecto, pausaMs: perfil?.comunicacion.pausaMs ?? 300, esperaMs: perfil?.comunicacion.esperaMs ?? 1500 })
+    return { ajustes, id, dialecto, maestro, perfil, destino, grabacion: g.archivo, cerrar: async () => { await t.cerrar(); g.cerrar() } }
   }
   const { hallazgo } = await buscarInversor(o, destino, g)
   if (!hallazgo) { g.cerrar(); throw new Aviso('No contesta nadie. Prueba «pnpm lab» para ver las causas probables.', 2) }
   recordar(o, destino, hallazgo, join(o.carpeta, 'sueltas'))
-  return { ...usar(hallazgo, o.perfil ? perfilPorId(o.perfil) : hallazgo.perfil), destino, cerrar: async () => { await hallazgo.transporte.cerrar(); g.cerrar() } }
+  return { ...usar(hallazgo, o.perfil ? perfilPorId(o.perfil) : hallazgo.perfil), destino, grabacion: g.archivo, cerrar: async () => { await hallazgo.transporte.cerrar(); g.cerrar() } }
 }
 
 export const recordar = (o: Opciones, destino: string, h: Hallazgo, carpeta: string) =>
   guardarUltimo(o.carpeta, { destino, ajustes: h.ajustes, id: h.id, dialecto: h.dialecto, perfil: h.perfil?.id ?? null, carpeta, ts: new Date().toISOString() })
 
 export function usar(h: Hallazgo, perfil = h.perfil) {
-  const maestro = new Maestro(h.transporte, { dialecto: h.dialecto, pausaMs: perfil?.comunicacion.pausaMs ?? 300, esperaMs: perfil?.comunicacion.esperaMs ?? 1500 })
+  const maestro = new MaestroLab(h.transporte, perfil, { dialecto: h.dialecto, pausaMs: perfil?.comunicacion.pausaMs ?? 300, esperaMs: perfil?.comunicacion.esperaMs ?? 1500 })
   return { ajustes: h.ajustes, id: h.id, dialecto: h.dialecto, maestro, perfil }
 }
 

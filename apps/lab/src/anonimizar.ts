@@ -1,5 +1,6 @@
 import type { Perfil } from '@electsun/contratos'
 import { buscarRespuesta, construirPeticion, construirRespuesta, type Dialecto, type Funcion, hex, leerPeticion, type Linea, type Peticion, Separador, textoAscii, type Volcado } from '@electsun/modbus'
+import { vedado } from './vedados.ts'
 
 /** Tapa conservando la forma (letras → X, cifras → 0): así las reglas de identidad se siguen pudiendo probar. */
 export const tapar = (t: string) => t.replace(/[0-9]/g, '0').replace(/[a-z]/g, 'x').replace(/[A-Z]/g, 'X')
@@ -8,10 +9,11 @@ const taparPalabra = (n: number) => { const t = tapar(String.fromCharCode(n >> 8
 type Imagen = Map<string, number>
 const clave = (f: number, d: number) => `${f}:${d}`
 
-/** Registros que parecen un número de serie: los que dice el perfil y cualquier texto de 8 o más letras y cifras. */
+/** Registros que parecen un número de serie: los que dice el perfil y cualquier texto de 8 o más letras y cifras. Y la clave del Wi-Fi, siempre. */
 export function registrosSensibles(imagen: Imagen, perfil: Perfil | null): Map<string, (n: number) => number> {
   const s = new Map<string, (n: number) => number>()
   const publicos = new Set<string>()
+  for (const k of imagen.keys()) { const [f, d] = k.split(':').map(Number) as [number, number]; if (vedado(f, d, 1, perfil)) s.set(k, () => 0) }
   for (const r of perfil?.registros ?? []) {
     const ks = Array.from({ length: r.palabras }, (_, i) => clave(r.funcion, r.direccion + i))
     if (/^identidad\.serie/.test(r.clave)) ks.forEach((k) => s.set(k, r.tipo === 'ascii' ? taparPalabra : () => 0))

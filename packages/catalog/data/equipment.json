@@ -1524,7 +1524,22 @@
     "maxPvPowerKW": 18,
     "maxEfficiencyPct": 98,
     "inverterType": "hibrido",
-    "family": "XTS"
+    "family": "XTS",
+    "powerW": 12000,
+    "voltageV": 51.2,
+    "voc": 600,
+    "maxChargeCurrentA": 210,
+    "maxDischargeCurrentA": 210,
+    "maxPvCurrentsA": [
+      30,
+      22,
+      22
+    ],
+    "maxPvShortCircuitCurrentsA": [
+      40,
+      30,
+      30
+    ]
   },
   {
     "id": "eq-inv-weco-xt-6k",
@@ -1558,21 +1573,31 @@
     "displayName": "Inversor WeCo XTS-8K (8.0 kW)",
     "powerW": 8000,
     "powerKW": 8,
-    "voltageV": 48,
+    "voltageV": 51.2,
     "category": "Inversor híbrido de fase dividida 120/240 V",
     "voltageMPPT": "70-540V",
-    "isc": 14,
-    "voc": 520,
+    "voc": 600,
     "weightKg": 44,
     "chemistry": "Li-Ion",
     "mpptCount": 3,
     "dimensions": "450×846×280 mm",
     "maxAcPowerKW": 8.8,
-    "maxPvPowerKW": 16,
+    "maxPvPowerKW": 15,
     "maxEfficiencyPct": 98,
-    "maxChargeCurrentA": 190,
+    "maxChargeCurrentA": 210,
     "inverterType": "hibrido",
-    "family": "XTS"
+    "family": "XTS",
+    "maxDischargeCurrentA": 180,
+    "maxPvCurrentsA": [
+      30,
+      22,
+      22
+    ],
+    "maxPvShortCircuitCurrentsA": [
+      40,
+      30,
+      30
+    ]
   },
   {
     "id": "eq-inv-weco-xts-10k",
@@ -1582,11 +1607,10 @@
     "displayName": "Inversor WeCo XTS-10K (10.0 kW)",
     "powerW": 10000,
     "powerKW": 10,
-    "voltageV": 48,
+    "voltageV": 51.2,
     "category": "Inversor híbrido de fase dividida 120/240 V",
     "voltageMPPT": "70-540V",
-    "isc": 14,
-    "voc": 520,
+    "voc": 600,
     "weightKg": 44,
     "chemistry": "Li-Ion",
     "mpptCount": 3,
@@ -1594,9 +1618,20 @@
     "maxAcPowerKW": 11,
     "maxPvPowerKW": 15,
     "maxEfficiencyPct": 98,
-    "maxChargeCurrentA": 190,
+    "maxChargeCurrentA": 210,
     "inverterType": "hibrido",
-    "family": "XTS"
+    "family": "XTS",
+    "maxDischargeCurrentA": 210,
+    "maxPvCurrentsA": [
+      30,
+      22,
+      22
+    ],
+    "maxPvShortCircuitCurrentsA": [
+      40,
+      30,
+      30
+    ]
   },
   {
     "id": "eq-bat-hinaess-hi-5",

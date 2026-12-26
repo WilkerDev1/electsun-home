@@ -10,8 +10,16 @@ beforeAll(async () => { b = await montar() })
 afterAll(() => b.desmontar())
 
 describe('laboratorio de punta a punta por un puerto serie virtual', () => {
+  it('modo guiado: escucha, y sin permiso no pregunta', async () => {
+    const r = await b.lab([])
+    expect(r.codigo).toBe(2)
+    expect(r.out).toMatch(/Bus en silencio/)
+    expect(r.out).toMatch(/--preguntar/)
+    expect(readdirSync(b.carpeta).filter((x) => /-deye$/.test(x))).toEqual([])
+  }, 30_000)
+
   it('modo guiado: encuentra, reconoce, lee, vuelca, vigila y guarda', async () => {
-    const r = await b.lab(['--segundos', '3'])
+    const r = await b.lab(['--segundos', '3', '--preguntar'])
     expect(r.err).toBe('')
     expect(r.codigo).toBe(0)
     expect(r.out).toMatch(/Bus en silencio/)
