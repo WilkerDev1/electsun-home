@@ -519,3 +519,18 @@ describe('migración 0021', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0022', () => {
+  it('los días ya sumados se quedan como estaban: nadie contó lo que fue de la calle a la batería', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(21))
+    const [cliente, sistema] = [id(1), id(2)]
+    const hacer = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    await hacer(`insert into diarios (sistema_id, dia, pv, carga_bateria, cobertura) values ('${sistema}', '2026-02-01', 10, 4, 1)`)
+    await x.migrar(todas)
+    expect(await hacer('select pv, carga_bateria, bateria_de_calle, cobertura from diarios')).toEqual([{ pv: 10, carga_bateria: 4, bateria_de_calle: null, cobertura: 1 }])
+    await x.cerrar()
+  })
+})

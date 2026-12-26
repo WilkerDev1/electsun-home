@@ -118,8 +118,9 @@ export async function sembrarDinero(ctx: Ctx, o: { idDe: (clave: string) => stri
   // ── Solicitudes atendidas y en marcha ──
   const pedida = (dias: number) => a(-dias, 9)
   const atendida = (dias: number) => ({ ts: a(-dias, 15).toISOString(), por: o.oficina })
+  const deBavaro = o.idDe('flota:bavaro:correctiva'), [callado] = await ctx.bd.select({ alertaId: t.visitas.alertaId }).from(t.visitas).where(eq(t.visitas.id, deBavaro))
   await ctx.bd.insert(t.solicitudes).values([
-    { sistemaId: o.idDe('flota:bavaro'), tipo: 'problema', detalle: 'Desde ayer no veo datos.', creada: pedida(1), estado: 'en_proceso', visitaId: o.idDe('flota:bavaro:correctiva') },
+    { sistemaId: o.idDe('flota:bavaro'), tipo: 'problema', detalle: 'Desde ayer no veo datos.', creada: pedida(1), estado: 'en_proceso', visitaId: deBavaro, alertaId: callado?.alertaId ?? null },
     { sistemaId: o.idDe('flota:santiago'), tipo: 'mantenimiento', detalle: 'Toca la limpieza.', creada: pedida(100), estado: 'cerrada', visitaId: o.idDe('flota:santiago:revision') },
     {
       sistemaId: o.idDe('flota:lavega'), tipo: 'garantia', detalle: '¿La garantía cubre la batería?', creada: pedida(8), estado: 'cerrada',

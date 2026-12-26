@@ -53,21 +53,6 @@ function* diasDeInyeccion(dias: string[]) {
   }
 }
 
-describe('de los paneles a la casa, si el equipo lo cuenta', () => {
-  const contadores = { 'energia.hoy.pv': 3, 'energia.hoy.carga': 5, 'energia.hoy.importada': 4, 'energia.hoy.exportada': 1 }
-  it('se usa en vez de deducirlo, y el de siempre no entra en ninguna cuenta', async () => {
-    const dia = '2026-12-24', potencias = { 'pv.potencia': 1200, 'carga.potencia': 625, 'red.potencia': -575, 'red.tension': 122 }
-    await lectura(inyeccion, local(dia, '12:00'), { ...potencias, ...contadores, 'crudo.energia.total.autoconsumoKwh': 700 })
-    const deducido = await historia(inyeccion, 'dia', dia)
-    expect(deducido.origenConsumo).toEqual({ solar: 1, bateria: 0, red: 4 })
-    await lectura(inyeccion, local(dia, '12:06'), { ...potencias, ...contadores, 'crudo.energia.hoy.autoconsumoKwh': 2, 'crudo.energia.total.autoconsumoKwh': 702 })
-    const contado = await historia(inyeccion, 'dia', dia)
-    expect(contado.origenConsumo).toEqual({ solar: 2, bateria: 0, red: 3 })
-    expect(contado.destinoSolar).toMatchObject({ casa: 2, calle: 1 })
-    await vaciar(e, inyeccion)
-  })
-})
-
 describe('C3: inyección, consumo y autonomía del balance del día', () => {
   it('no suma solo las horas de sol: cuenta lo comprado de noche', async () => {
     e.reloj.t = local('2026-12-22', '08:00').getTime()

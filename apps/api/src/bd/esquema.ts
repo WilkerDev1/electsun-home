@@ -311,6 +311,8 @@ export const diarios = pgTable('diarios', {
   exportada: doublePrecision(),
   cargaBateria: doublePrecision(),
   descargaBateria: doublePrecision(),
+  /** De la calle a la batería, solo si el equipo lo cuenta. Nulo: se deduce de los demás. */
+  bateriaDeCalle: doublePrecision(),
   origenSolar: doublePrecision(),
   origenBateria: doublePrecision(),
   origenRed: doublePrecision(),

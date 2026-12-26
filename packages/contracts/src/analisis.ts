@@ -331,6 +331,11 @@ export const Calle = z.strictObject({
   motivo: z.enum(['sin_calle']).nullable(),
   horasSinLuz: Dato,
   apagones: Dato,
+  /**
+   * De cuántas horas leídas salen `horasSinLuz` y `apagones`, y cuántas lleva el periodo. `diasSinTramos`: días con totales de
+   * los que no se guarda a qué horas se leyó; no suman en `horas`. Falta en un aislado.
+   */
+  leidas: z.strictObject({ horas: z.number(), de: z.number(), diasSinTramos: z.int().min(0) }).optional(),
   masLargoMin: Dato,
   /**
    * En cuántos de esos cortes la casa siguió con luz. `noSeSabe`: no quedó ninguna medida entera de mientras tanto, o duró
@@ -344,7 +349,13 @@ export const Calle = z.strictObject({
   tensionMediaV: Dato,
   frecuenciaMinHz: Dato,
   frecuenciaMaxHz: Dato,
-  puntos: z.array(z.strictObject({ fecha: dia, minutosSinLuz: z.int().nullable(), cortes: z.int().nullable() })),
+  puntos: z.array(z.strictObject({
+    fecha: dia, minutosSinLuz: z.int().nullable(), cortes: z.int().nullable(),
+    /** Horas leídas del punto. Falta si hay algún día sin tramos: no se sabe. */
+    horasLeidas: z.number().optional(),
+    /** Los ratos leídos del día, en orden y sin tocarse. Vacía: no se leyó nada. Falta en `anio` y en un día sin tramos. */
+    leido: z.array(z.strictObject({ desde: ts, hasta: ts })).optional(),
+  })),
 })
 
 // ── El monitoreo, como un equipo más ───────────────────────────────────────

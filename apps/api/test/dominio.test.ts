@@ -101,17 +101,9 @@ describe('balance del día', () => {
     const suma = (...x: ReturnType<typeof dia>[]) => sumarTotales(x, null).totales.cargaCalculada
     expect([suma(dia(contado)), suma(dia(contado), dia(calculado)), suma(dia(contado, null)), suma()]).toEqual([false, true, true, null])
   })
-  it('lo que el equipo cuenta de los paneles a la casa manda sobre lo deducido, sin pasar de lo que hubo', () => {
-    const con = (directo: number, mas: Record<string, number> = {}) => resumirDia(cubos.map((c) => ({ ...c, contadores: { [SOL_A_CASA]: directo, ...mas } })), inicio, 3).origen!
-    // Se consumieron 0,3 · se compraron 0,1 · la batería dio 0,1.
-    expect(con(0.15)).toEqual({ solar: 0.15, bateria: 0.075, red: 0.075 })
-    expect(con(0.3)).toEqual({ solar: 0.3, bateria: 0, red: 0 })
-    // Menos de lo que la calle y la batería dejan sin explicar, o más de lo consumido: no puede ser.
-    expect(con(0.02)).toEqual({ solar: 0.1, bateria: 0.1, red: 0.1 })
-    expect(con(9)).toEqual({ solar: 0.3, bateria: 0, red: 0 })
-    // El de siempre no entra en ninguna cuenta.
-    const total = resumirDia(cubos.map((c, i) => ({ ...c, contadores: { 'crudo.energia.total.autoconsumoKwh': 900 + i } })), inicio, 3)
-    expect(total.origen).toEqual({ red: 0.1, bateria: 0.1, solar: 0.1 })
+  it('lo que el equipo cuenta de los paneles a la casa no cambia el reparto', () => {
+    const con = resumirDia(cubos.map((c) => ({ ...c, contadores: { [SOL_A_CASA]: 0.15, 'crudo.energia.total.autoconsumoKwh': 900 } })), inicio, 3)
+    expect(con).toEqual(resumirDia(cubos, inicio, 3))
   })
   it('sin consumo medido no hay balance ni ceros inventados', () => {
     const d = resumirDia([cubo(0, { pv: 1000 })], inicio, 1)

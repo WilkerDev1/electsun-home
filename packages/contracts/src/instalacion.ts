@@ -106,8 +106,8 @@ export const ComoEs = z.strictObject({
 })
 
 // ── Dónde va cada cosa en el dibujo ────────────────────────────────────────
-/** `alta`: el teléfono. `ancha`: la pantalla ancha. */
-export const FormaDibujo = z.enum(['alta', 'ancha'])
+/** `alta`: el teléfono. `ancha`: la pantalla ancha. `montaje`: la de los equipos grandes, en escritorio. */
+export const FormaDibujo = z.enum(['alta', 'ancha', 'montaje'])
 /** La esquina de cada tarjeta, en pasos de rejilla. Lo que no está se ordena solo. */
 const paso = z.number().min(-5000).max(5000)
 export const Disposicion = z.record(Id, z.tuple([paso, paso])).refine((x) => Object.keys(x).length <= 400, 'Son demasiadas piezas.')
@@ -117,9 +117,9 @@ export const Disposicion = z.record(Id, z.tuple([paso, paso])).refine((x) => Obj
  */
 export const EntradaDibujo = z.strictObject({ forma: FormaDibujo, sitios: Disposicion.nullable(), cuando: ts.optional() })
 export const Dibujo = z.strictObject({
-  alta: Disposicion, ancha: Disposicion,
+  alta: Disposicion, ancha: Disposicion, montaje: Disposicion.optional(),
   /** Verdadero: es la del propio cliente, no la del técnico. */
-  propio: z.strictObject({ alta: z.boolean(), ancha: z.boolean() }),
+  propio: z.strictObject({ alta: z.boolean(), ancha: z.boolean(), montaje: z.boolean().optional() }),
 })
 
 // ── Cambios ────────────────────────────────────────────────────────────────

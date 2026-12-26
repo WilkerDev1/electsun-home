@@ -5,12 +5,10 @@
 import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { eq, inArray } from 'drizzle-orm'
-import sharp from 'sharp'
 import { z } from 'zod'
 import { importesDe, type Api, type MsgEvento } from '@electsun/contratos'
 import { abrirBd } from '../bd/conexion.ts'
@@ -19,18 +17,19 @@ import { deEvento, evaluarReglas } from '../alertas.ts'
 import { cifrar } from '../claves.ts'
 import { leerConfig } from '../config.ts'
 import type { Ctx } from '../contexto.ts'
-import { campos, PLANTILLA } from '@electsun/contratos/visita'
+import { PLANTILLA } from '@electsun/contratos/visita'
 import { RED_DEMO } from '../dominio/acometida.ts'
 import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
-import { calculoDe, contextoDe } from '../consultas/visitas.ts'
-import { guardarFoto } from '../fotos.ts'
+import { calculoDe } from '../consultas/visitas.ts'
 import { CORREOS_DEMO } from '../rutas/cuenta.ts'
 import { programarVisita } from '../rutas/visitas.ts'
 import { crearVivo } from '../vivo.ts'
 import { generar } from './generador.ts'
 import { sembrarClientes } from './clientes-demo.ts'
+import { contestar, fotoEjemplo } from './hoja-demo.ts'
+import { sembrarPorValidar } from './por-validar-demo.ts'
 import { sembrarInstalacion } from './instalacion-demo.ts'
 import { sembrarDinero } from './dinero-demo.ts'
 import { borrarFlota, rellenarCasa, sembrarFlota, type OpcionesFlota } from './flota-demo.ts'
@@ -75,53 +74,6 @@ const CASAS = [
   },
 ] as const
 
-/** Las fotos ficticias de la demostración de la app, por campo. Si no están, un cartel que lo dice. */
-const FOTOS_DEMO = fileURLToPath(new URL('../../../app/assets/demo/', import.meta.url))
-const FOTO_DE: Record<string, string> = {
-  antes_paneles: 'paneles-antes', antes_inversor: 'inversor-antes', antes_tablero: 'tablero-antes', despues_paneles: 'paneles-despues',
-  despues_equipos: 'equipos-despues', foto_pantalla: 'pantalla', foto_bateria: 'bateria',
-}
-
-async function fotoEjemplo(datos: string, campo: string, rotulo: string, fondo: string) {
-  const archivo = join(FOTOS_DEMO, `${FOTO_DE[campo.split('#')[0]!] ?? 'equipos-despues'}.webp`)
-  if (existsSync(archivo)) return guardarFoto(datos, readFileSync(archivo))
-  const seguro = rotulo.replace(/[<>&]/g, '')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720">
-    <rect width="960" height="720" fill="${fondo}"/>
-    <text x="480" y="340" font-family="sans-serif" font-size="56" fill="#fff" text-anchor="middle">Foto de ejemplo</text>
-    <text x="480" y="410" font-family="sans-serif" font-size="34" fill="#cfe6f7" text-anchor="middle">${seguro}</text>
-  </svg>`
-  return guardarFoto(datos, await sharp(Buffer.from(svg)).png().toBuffer())
-}
-
-const MEDIDAS: Record<string, number> = {
-  'energia.hoy.pv': 24.6, 'energia.total.pv': 8450, 'inversor.temperatura': 46, 'red.frecuencia': 60.01,
-  'bateria.soc': 82, 'bateria.soh': 99, 'bateria.ciclos': 184, 'bateria.temperatura': 31,
-}
-
-/** Respuestas de una visita en la que todo está bien, salvo lo que se indique. */
-async function contestar(ctx: Ctx, sistemaId: string, tipo: Api.TipoSistema, cambios: Record<string, Api.Respuesta>) {
-  const p = await perfilDe(ctx, sistemaId)
-  const r: Record<string, Api.Respuesta> = {}
-  const fotos: { clave: string; rotulo: string }[] = []
-  for (const h of campos(PLANTILLA, contextoDe(tipo, p))) {
-    const { campo, clave } = h
-    const cadena = p.strings.find((s) => clave.endsWith(`#${s.id}`))
-    if (campo.tipo === 'foto') fotos.push({ clave, rotulo: `${h.paso.titulo}: ${h.etiqueta}` })
-    else if (campo.tipo === 'si_no') r[clave] = true
-    else if (campo.tipo === 'opcion') r[clave] = campo.opciones![0]!.valor
-    else if (campo.id === 'string_corriente') r[clave] = Math.round((cadena?.imp ?? 13) * 0.82 * 10) / 10
-    else if (campo.id === 'string_voltaje' && cadena?.vmp) r[clave] = Math.round(cadena.vmp * cadena.enSerie * 0.93 * 10) / 10
-    else if (campo.id === 'pico_potencia') r[clave] = Math.round(Math.min((p.potenciaKwp ?? 0) * 0.77, p.inversorKw ?? 99) * 100) / 100
-    else if (campo.id === 'potencia_fv') r[clave] = Math.round((p.potenciaKwp ?? 0) * 0.71 * 100) / 100
-    else if (campo.id === 'irradiancia') r[clave] = 850
-    else if (campo.metrica && campo.metrica in MEDIDAS) r[clave] = MEDIDAS[campo.metrica]!
-    else if (campo.id === 'v_l1_l2') r[clave] = 238
-    else if (campo.id === 'v_l1_n' || campo.id === 'v_l2_n') r[clave] = 119
-  }
-  return { respuestas: { ...r, ...cambios }, fotos, perfil: p }
-}
-
 /** El técnico de la demostración: instaló las tres casas. */
 const INSTALADOR = 'Rafael Demo'
 
@@ -131,7 +83,10 @@ interface VisitaDemo {
   tipo: 'hibrido' | 'inyeccion'
   clase: Api.VisitaResumen['tipo']
   cerrada: Date
-  proxima: string
+  /** Una reparación no mueve el calendario. */
+  proxima: string | null
+  motivo?: string
+  motivos?: string[]
   resumen: string
   respuestas?: Record<string, Api.Respuesta>
   hallazgos?: (Pick<Api.Hallazgo, 'tipo' | 'severidad' | 'titulo' | 'descripcion' | 'estado' | 'queda'> & { clave: string })[]
@@ -147,7 +102,7 @@ async function visitaCerrada(ctx: Ctx, v: VisitaDemo) {
     empezada: new Date(v.cerrada.getTime() - minutos * 60_000), enviada: v.cerrada,
     id, sistemaId: v.sistemaId, tipo: v.clase, estado: 'cerrada', programada: v.cerrada, cerrada: v.cerrada, tecnicoId: v.tecnicoId,
     plantilla: PLANTILLA, respuestas, resumen: v.resumen, saludCalculada: calculo, salud: calculo.puntaje, proxima: v.proxima,
-    motivo: v.clase === 'puesta_en_marcha' ? 'Puesta en marcha' : 'Mantenimiento periódico',
+    motivo: v.motivo ?? (v.clase === 'puesta_en_marcha' ? 'Puesta en marcha' : 'Mantenimiento periódico'), motivos: v.motivos ?? [],
   })
   for (const [i, f] of fotos.entries()) {
     const despues = f.clave.startsWith('despues')
@@ -171,12 +126,10 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   if (flota) await borrarFlota(ctx)
   const demo = CASAS.map((c) => idDemo(c.planta))
   const vinculos = await ctx.bd.select({ linkId: t.links.linkId, sistemaId: t.links.sistemaId, metodo: t.links.metodo }).from(t.links).where(inArray(t.links.sistemaId, demo))
-  const viejas = await ctx.bd.select({ archivo: t.fotos.archivo }).from(t.fotos).innerJoin(t.visitas, eq(t.fotos.visitaId, t.visitas.id)).where(inArray(t.visitas.sistemaId, demo))
   const limpiar = await archivosDe(ctx, demo)
   // Lo que cuelga de cada sistema se va con él.
   await ctx.bd.delete(t.sistemas).where(inArray(t.sistemas.id, demo))
   await limpiar()
-  for (const f of viejas) await rm(join(ctx.config.datos, 'fotos', f.archivo), { force: true })
 
   const claveHash = await cifrar(o.claveDemo)
   const tecnicoId = idDemo('tecnico')
@@ -297,6 +250,9 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
       { clave: 'c:terminal', tipo: 'bateria', severidad: 'media', titulo: 'Terminal de batería flojo', descripcion: 'Se cambió y se apretó a su par.', estado: 'resuelto', queda: 'aqui' }],
   })
 
+  // La malla que aceptó y pagó se puso en otra visita.
+  await visitaCerrada(ctx, { clave: 'c:malla', sistemaId: c, tipo: 'hibrido', clase: 'correctiva', cerrada: dia('2026-10-20'), proxima: null, tecnicoId: tecnico, motivo: 'Aves anidando bajo los paneles', motivos: [`cotizacion:${idDemo('cot:c')}`], resumen: 'Pusimos la malla alrededor de los paneles. Ya no pueden anidar.' })
+
   // Solo la que alguien puso. El próximo mantenimiento de las otras dos se calcula de la última cerrada.
   const [casaB] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, b))
   await programarVisita(ctx, casaB!, { id: idDemo('b:pendiente'), tipo: 'preventiva', programada: dia(sumarDias(hoy, 2), 9), motivo: 'Mantenimiento periódico atrasado', tecnicoId: tecnico })
@@ -355,7 +311,10 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   })
   // Los contratos con su cuota, un año de cobros y lo que falta para ver todos los estados.
   await sembrarDinero(ctx, { idDe: idDemo, flota: !!flota, oficina: 'Marta Demo' })
-  if (flota) await sembrarClientes(ctx, { idDe: idDemo })
+  if (flota) {
+    await sembrarClientes(ctx, { idDe: idDemo })
+    await sembrarPorValidar(ctx, { rafael: tecnico, daniela: segundo!, oficina })
+  }
 
   for (const v of vinculos) await ctx.bd.update(t.links).set({ sistemaId: v.sistemaId, metodo: v.metodo }).where(eq(t.links.linkId, v.linkId))
   for (const id of demo) await revisarVencimientos(ctx, id)

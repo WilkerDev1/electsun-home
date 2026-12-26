@@ -328,6 +328,20 @@ export const Historia = z.strictObject({
    * días con todo medido; nulo si no hay ninguno.
    */
   destinoSolar: z.strictObject({ casa: z.number(), bateria: z.number(), calle: z.number(), resto: z.number() }).nullable().optional(),
+  /**
+   * De dónde vino y adónde fue toda la energía, en kWh. Cada origen suma lo que dio (`sol` = `pv`, `calle` = `importada`,
+   * `bateria` = `descargaBateria`) y cada destino, con su `sinOrigen`, lo que recibió (`casa` = `carga`, `bateria` =
+   * `cargaBateria`, `calle` = `exportada`). `resto`: entró y no aparece, por pérdidas o porque las medidas no cuadran.
+   * `sinOrigen`: salió más de lo que entró. `diasFuera`: días con datos a los que les falta alguno de esos; con 0, las sumas
+   * son las de `totales`. Nulo si no hay ningún día con todo.
+   */
+  repartoEnergia: z.strictObject({
+    sol: z.strictObject({ casa: z.number(), bateria: z.number(), calle: z.number(), resto: z.number() }),
+    calle: z.strictObject({ casa: z.number(), bateria: z.number(), resto: z.number() }),
+    bateria: z.strictObject({ casa: z.number(), calle: z.number(), resto: z.number() }),
+    sinOrigen: z.strictObject({ casa: z.number(), bateria: z.number(), calle: z.number() }),
+    diasFuera: z.int().min(0),
+  }).nullable().optional(),
   /** Porción del periodo con datos, 0 a 1. Por debajo de 0.9 la app lo avisa. */
   cobertura: z.number().min(0).max(1),
 })

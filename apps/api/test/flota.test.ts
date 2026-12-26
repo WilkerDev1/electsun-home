@@ -113,6 +113,25 @@ describe('la demostración', () => {
 })
 
 describe('la flota', () => {
+  it('en toda casa el reparto de la energía suma lo que dicen los totales, y su autonomía es la misma', async () => {
+    let conReparto = 0
+    for (const s of (await flota(admin)).sistemas) {
+      for (const periodo of ['dia', 'mes', 'anio']) {
+        const h = await e.ok<Api.Historia>('GET', `/sistemas/${s.id}/historia?periodo=${periodo}`, { token: admin }), r = h.repartoEnergia
+        if (!r) continue
+        conReparto++
+        const suma = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0), t = h.totales, donde = `${s.nombre}, ${periodo}`
+        for (const x of [r.sol, r.calle, r.bateria, r.sinOrigen]) for (const v of Object.values(x)) expect(v, donde).toBeGreaterThanOrEqual(0)
+        if (r.diasFuera) continue
+        expect(h.destinoSolar, donde).toEqual(r.sol)
+        expect([suma(r.sol), suma(r.calle), suma(r.bateria)].map((v) => v.toFixed(3)), donde).toEqual([t.pv, t.importada, t.descargaBateria].map((v) => (v ?? 0).toFixed(3)))
+        expect([r.sol.casa + r.calle.casa + r.bateria.casa + r.sinOrigen.casa, r.sol.bateria + r.calle.bateria + r.sinOrigen.bateria, r.sol.calle + r.bateria.calle + r.sinOrigen.calle].map((v) => v.toFixed(3)), donde)
+          .toEqual([t.carga, t.cargaBateria, t.exportada].map((v) => (v ?? 0).toFixed(3)))
+        if (s.tipo !== 'aislado' && t.carga) expect(1 - r.calle.casa / t.carga, donde).toBeCloseTo(t.autonomia!, 2)
+      }
+    }
+    expect(conReparto).toBeGreaterThan(20)
+  })
   it('cuenta cada sistema una vez y suma solo lo que tiene datos', async () => {
     const f = await flota(admin)
     expect(Object.values(f.estados).reduce((a, b) => a + b, 0)).toBe(f.sistemas.length)

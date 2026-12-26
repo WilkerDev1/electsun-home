@@ -339,7 +339,7 @@ describe('el medidor', () => {
 describe('el dibujo', () => {
   it('lo que mueve el cliente es suyo y no cambia el del técnico', async () => {
     const pon = (x: object, token: string) => e.ok<Api.Dibujo>('PUT', `/sistemas/${casa}/instalacion/dibujo`, { token, cuerpo: x })
-    expect((await lee(casa)).dibujo).toEqual({ alta: {}, ancha: {}, propio: { alta: false, ancha: false } })
+    expect((await lee(casa)).dibujo).toEqual({ alta: {}, ancha: {}, montaje: {}, propio: { alta: false, ancha: false, montaje: false } })
     await pon({ forma: 'alta', sitios: { salida: [1, 2] } }, tecnico)
     expect((await lee(casa, cliente)).dibujo).toMatchObject({ alta: { salida: [1, 2] }, propio: { alta: false } })
     expect(await pon({ forma: 'alta', sitios: { salida: [9, 9] } }, cliente)).toMatchObject({ alta: { salida: [9, 9] }, propio: { alta: true, ancha: false } })
@@ -347,6 +347,12 @@ describe('el dibujo', () => {
     // Vacía es «ordenar solo», también para él; nula, volver a la del técnico.
     expect((await pon({ forma: 'alta', sitios: {} }, cliente))).toMatchObject({ alta: {}, propio: { alta: true } })
     expect((await pon({ forma: 'alta', sitios: null }, cliente))).toMatchObject({ alta: { salida: [1, 2] }, propio: { alta: false } })
+    // Cada forma guarda lo suyo, también la del montaje.
+    await pon({ forma: 'montaje', sitios: { salida: [4, 5] } }, tecnico)
+    expect(await pon({ forma: 'montaje', sitios: { salida: [7, 7] } }, cliente)).toEqual({
+      alta: { salida: [1, 2] }, ancha: {}, montaje: { salida: [7, 7] }, propio: { alta: false, ancha: false, montaje: true },
+    })
+    expect((await lee(casa)).dibujo).toMatchObject({ alta: { salida: [1, 2] }, montaje: { salida: [4, 5] } })
     // Una de antes que llega tarde no pisa.
     expect((await pon({ forma: 'alta', sitios: { salida: [0, 0] }, cuando: iso(e.reloj.t - HORA) }, tecnico)).alta).toEqual({ salida: [1, 2] })
     // Mover una pieza no es anotar nada.

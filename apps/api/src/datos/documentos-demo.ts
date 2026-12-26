@@ -1,10 +1,10 @@
 /** Los documentos ficticios de la demostración, y borrar los archivos de los sistemas que se rehacen. */
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray, or } from 'drizzle-orm'
 import sharp from 'sharp'
 import type { Api } from '@electsun/contratos'
-import { documentos } from '../bd/esquema.ts'
+import { documentos, fotos, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { guardarDocumento } from '../fotos.ts'
 import { idDemo } from './id-demo.ts'
@@ -44,6 +44,9 @@ export async function sembrarDocumentos(ctx: Ctx, sistemaId: string, tecnicoId: 
 
 /** Antes de borrar los sistemas: sus filas se van con ellos, los archivos no. */
 export async function archivosDe(ctx: Ctx, sistemas: string[]): Promise<() => Promise<void>> {
-  const viejos = await ctx.bd.select({ archivo: documentos.archivo }).from(documentos).where(inArray(documentos.sistemaId, sistemas))
-  return async () => { for (const d of viejos) await rm(join(ctx.config.datos, 'documentos', d.archivo), { force: true }) }
+  const papeles = await ctx.bd.select({ archivo: documentos.archivo }).from(documentos).where(inArray(documentos.sistemaId, sistemas))
+  const suyas = await ctx.bd.select({ archivo: fotos.archivo }).from(fotos).leftJoin(visitas, eq(fotos.visitaId, visitas.id)).where(or(inArray(visitas.sistemaId, sistemas), inArray(fotos.sistemaId, sistemas)))
+  return async () => {
+    for (const [carpeta, lista] of [['documentos', papeles], ['fotos', suyas]] as const) for (const { archivo } of lista) await rm(join(ctx.config.datos, carpeta, archivo), { force: true })
+  }
 }

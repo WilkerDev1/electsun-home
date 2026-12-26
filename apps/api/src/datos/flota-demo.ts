@@ -503,8 +503,10 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
     const [aviso] = await ctx.bd.select({ id: t.alertas.id }).from(t.alertas).where(and(eq(t.alertas.sistemaId, sistemaId), isNull(t.alertas.hasta), ne(t.alertas.clase, 'garantia')))
     const programada = (clave: string, tipo: Api.VisitaResumen['tipo'], dias: number, hora: number, motivo: string) =>
       programarVisita(ctx, sistema!, { id: idDemo(`flota:${s.clave}:${clave}`), tipo, programada: a(dias, hora), tecnicoId, motivo, alertaId: tipo === 'correctiva' ? aviso?.id : undefined })
+    // [hace cuánto, salud, cuándo toca la siguiente]. A la de Samaná le toca hoy.
+    const [hace, salud, toca] = ({ sanjuan: [230, 78, -48], samana: [183, 96, 0] } as Record<string, [number, number, number]>)[s.clave] ?? [70 + s.meses, 96, null]
     const proximas: Record<string, [number, number]> = { santiago: [5, 9], puertoplata: [9, 10], romana: [12, 9] }, proxima = proximas[s.clave]
-    if (s.meses >= 6) await cerrada('revision', 'preventiva', s.clave === 'sanjuan' ? 230 : 70 + s.meses, 'Paneles limpios y conexiones revisadas.', s.clave === 'sanjuan' ? 78 : 96, sumarDias(hoy, s.clave === 'sanjuan' ? -48 : proxima?.[0] ?? 90))
+    if (s.meses >= 6) await cerrada('revision', 'preventiva', hace, 'Paneles limpios y conexiones revisadas.', salud, sumarDias(hoy, toca ?? proxima?.[0] ?? 90))
     else if (s.meses === 0) await programada('alta', 'puesta_en_marcha', 1, 9, 'Puesta en marcha')
     if (s.estado === 'falla') await programada('correctiva', 'correctiva', 0, 15, 'Falla de aislamiento en el inversor')
     if (s.estado === 'sin_conexion') await programada('correctiva', 'correctiva', 2, 10, 'El equipo dejó de reportar')
@@ -530,13 +532,15 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
   await ctx.bd.insert(t.hallazgos).values({ id: flojo, visitaId: idDemo('flota:sanjuan:revision'), tipo: 'suciedad', severidad: 'media', titulo: 'Limpieza y ajuste de estructura', descripcion: 'Tierra pegada y dos abrazaderas flojas.', estado: 'en_cotizacion' })
   await cotizar('sanjuan', 'COT-DEMO-0102', 'Limpieza y ajuste de estructura', 9800, 'aceptada', flojo)
   await ctx.bd.insert(t.facturas).values({
-    numero: 'FAC-DEMO-0101', sistemaId: idDemo('flota:santiago'), moneda: 'DOP', lineas: [{ concepto: 'Mantenimiento preventivo', cantidad: 1, precio: 8500 }],
+    numero: 'FAC-DEMO-0101', sistemaId: idDemo('flota:santiago'), moneda: 'DOP', lineas: [{ concepto: 'Informe del sistema para el seguro', cantidad: 1, precio: 8500 }],
     subtotal: 8500, impuesto: 1530, total: 10_030, estado: 'pendiente', emitida: sumarDias(hoy, -12),
   }).onConflictDoNothing()
-  const solicitar = (clave: string, tipo: Api.Solicitud['tipo'], detalle: string, hace: number) =>
-    ctx.bd.insert(t.solicitudes).values({ sistemaId: idDemo(`flota:${clave}`), tipo, detalle, creada: new Date(ahora.getTime() - hace * HORA) })
+  const solicitar = (clave: string, tipo: Api.Solicitud['tipo'], detalle: string, hace: number, x: Partial<typeof t.solicitudes.$inferInsert> = {}) =>
+    ctx.bd.insert(t.solicitudes).values({ sistemaId: idDemo(`flota:${clave}`), tipo, detalle, creada: new Date(ahora.getTime() - hace * HORA), ...x })
   await solicitar('puertoplata', 'expansion', 'Quiero agregar otra batería.', 30)
-  await solicitar('haina', 'problema', 'La nave no está produciendo.', 20)
+  // La pidió con la falla ya abierta, y por ella va la visita de hoy: es el mismo trabajo.
+  const correctiva = idDemo('flota:haina:correctiva'), [falla] = await ctx.bd.select({ alertaId: t.visitas.alertaId }).from(t.visitas).where(eq(t.visitas.id, correctiva))
+  await solicitar('haina', 'problema', 'La nave no está produciendo.', 20, { alertaId: falla!.alertaId, visitaId: correctiva, estado: 'en_proceso' })
 }
 
 /** Lo que `sembrarFlota` creó, y nada más. */

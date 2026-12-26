@@ -9,7 +9,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import { CANTIDADES, CUBO_MS, origenDe, SOL_A_CASA, type Cantidad, type Totales } from '../dominio/energia.ts'
+import { CANTIDADES, CUBO_MS, esContador, origenDe, type Cantidad, type Totales } from '../dominio/energia.ts'
 import { inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { COLUMNAS, consolidar, cubosEntre, marcarDia, zonaDe } from '../consultas/historia.ts'
 import { filtrarValores } from '../ingesta.ts'
@@ -45,7 +45,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
     if (l.ts && !Number.isNaN(Date.parse(l.ts))) {
       const v = filtrarValores(l.valores ?? {})
       const n = (k: string) => (typeof v[k] === 'number' ? (v[k] as number) : null)
-      const contadores = Object.fromEntries(Object.entries(v).filter(([k, x]) => (k.startsWith('energia.') || k === SOL_A_CASA) && typeof x === 'number')) as Record<string, number>
+      const contadores = Object.fromEntries(Object.entries(v).filter(([k, x]) => esContador(k) && typeof x === 'number')) as Record<string, number>
       lote.push({
         sistemaId, ts: new Date(Math.floor(Date.parse(l.ts) / CUBO_MS) * CUBO_MS), origen: l.origen ?? 'emulado', contadores,
         pv: n('pv.potencia'), carga: n('carga.potencia'), red: n('red.potencia'), bateria: n('bateria.potencia'), soc: n('bateria.soc'),
@@ -76,7 +76,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
     const vacio = Object.fromEntries(CANTIDADES.map((c) => [c, null])) as Totales
     const { origen: de, ...leidos } = t
     const suma: Totales = { ...vacio, ...(previo ? Object.fromEntries(CANTIDADES.map((c) => [c, previo[c]])) : {}), ...leidos }
-    const origen = origenDe(filas, suma)
+    const origen = origenDe(filas, suma, true, previo?.bateriaDeCalle ?? null)
     const fila = {
       sistemaId, dia, origen: de, ...suma,
       origenSolar: origen?.solar ?? null, origenBateria: origen?.bateria ?? null, origenRed: origen?.red ?? null,

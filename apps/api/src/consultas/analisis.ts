@@ -142,7 +142,7 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
     if (delDia.length) {
       const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: (await perfilDe(ctx, s.id)).conBateria, fin })
       const parcial: DiaGuardado = {
-        dia: corte, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
+        dia: corte, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria, bateriaDeCalle: r.bateriaDeCalle,
         origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null, cobertura: r.cobertura,
       }
       filas = [...filas.filter((f) => f.dia !== corte), parcial]
@@ -392,6 +392,24 @@ async function cubiertos(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | n
   return x
 }
 
+/** Los ratos seguidos en que se leyó el equipo, de los tramos guardados: [desde, hasta]. */
+async function ratosLeidos(ctx: Ctx, sistemaId: string, origen: Api.Lectura['origen'] | null, inicio: Date, fin: Date): Promise<[number, number][]> {
+  if (origen === null) return []
+  const enOrden = ctx.bd.select({
+    ts: cubos.ts, grupo: sql`${cubos.ts} - row_number() over (order by ${cubos.ts}) * interval '5 minutes'`.as('grupo'),
+  }).from(cubos).where(and(eq(cubos.sistemaId, sistemaId), eq(cubos.origen, origen), gte(cubos.ts, inicio), lt(cubos.ts, fin))).as('en_orden')
+  const filas = await ctx.bd.select({
+    desde: sql<number>`extract(epoch from min(${enOrden.ts})) * 1000`, hasta: sql<number>`extract(epoch from max(${enOrden.ts})) * 1000`,
+  }).from(enOrden).groupBy(enOrden.grupo).orderBy(sql`1`)
+  // El tramo de ahora mismo va a medias.
+  return filas.map((f) => [Number(f.desde), Math.min(Number(f.hasta) + CUBO_MS, Math.max(ctx.ahora().getTime(), Number(f.hasta)))])
+}
+
+/** La parte de esos ratos que cae entre dos momentos. */
+const entre = (ratos: [number, number][], desde: number, hasta: number) =>
+  ratos.flatMap(([a, b]): [number, number][] => { const de = Math.max(a, desde), al = Math.min(b, hasta); return al > de ? [[de, al]] : [] })
+const horasDe = (ratos: [number, number][]) => redondo(ratos.reduce((s, [a, b]) => s + b - a, 0) / 3_600_000)
+
 export async function calle(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: string, corridos?: boolean): Promise<Api.Calle> {
   const q = await periodoDe(ctx, s, periodo, fecha, corridos)
   const ahora = ctx.ahora()
@@ -415,9 +433,13 @@ export async function calle(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: 
     .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, q.primero), lt(diarios.dia, sumarDias(q.ultimo, 1)), eq(diarios.origen, q.origen ?? 'emulado'))))
     .flatMap((f) => (f.medidas?.['red.frecuencia'] ? [f.medidas['red.frecuencia']] : []))
   const num = (x: number | null | undefined) => (x === null || x === undefined ? null : Number(x))
+  const ratos = await ratosLeidos(ctx, s.id, q.origen, inicio, fin)
+  // Días importados o de antes de lo que se guarda: hay totales, pero no a qué horas se leyó.
+  const sinTramos = new Set(q.filas.filter((f) => !entre(ratos, inicioDia(f.dia, q.zona).getTime(), inicioDia(sumarDias(f.dia, 1), q.zona).getTime()).length).map((f) => f.dia))
 
   return {
     periodo, desde: q.primero, hasta: q.ultimo, motivo: null,
+    leidas: { horas: horasDe(ratos), de: redondo(Math.max(0, Math.min(ahora.getTime(), fin.getTime()) - inicio.getTime()) / 3_600_000), diasSinTramos: sinTramos.size },
     horasSinLuz: medido(seSabe ? cortes.reduce((a, e) => a + minutos(e), 0) / 60 : null),
     apagones: medido(seSabe ? cortes.length : null),
     masLargoMin: medido(seSabe && cortes.length ? Math.max(...cortes.map(minutos)) : null),
@@ -433,7 +455,12 @@ export async function calle(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?: 
       const desde = inicioDia(clave, q.zona), hasta = inicioDia(siguiente, q.zona)
       const conDatos = delPunto(periodo, q.filas, clave).length > 0
       const suyos = cortes.filter((e) => e.desde >= desde && e.desde < hasta)
-      return { fecha: clave, minutosSinLuz: conDatos ? sinLuz(avisos, desde, hasta, ahora) : null, cortes: conDatos ? suyos.length : null }
+      const leido = entre(ratos, desde.getTime(), hasta.getTime()), seSabeCuando = !q.filas.some((f) => sinTramos.has(f.dia) && delPunto(periodo, [f], clave).length)
+      return {
+        fecha: clave, minutosSinLuz: conDatos ? sinLuz(avisos, desde, hasta, ahora) : null, cortes: conDatos ? suyos.length : null,
+        horasLeidas: seSabeCuando ? horasDe(leido) : undefined,
+        leido: seSabeCuando && periodo !== 'anio' ? leido.map(([a, b]) => ({ desde: new Date(a).toISOString(), hasta: new Date(b).toISOString() })) : undefined,
+      }
     }),
   }
 }

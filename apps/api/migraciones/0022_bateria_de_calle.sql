@@ -1,0 +1,1 @@
+ALTER TABLE "diarios" ADD COLUMN "bateria_de_calle" double precision;

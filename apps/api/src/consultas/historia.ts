@@ -5,7 +5,7 @@ import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
-import { CUBO_MS, destinoDe, repartir, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { CUBO_MS, destinoDe, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
@@ -275,7 +275,7 @@ export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): P
   const lugar = s.conBateria ? null : s
   const fila = {
     sistemaId, dia, origen, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada,
-    cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria,
+    cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria, bateriaDeCalle: r.bateriaDeCalle,
     origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null,
     // Sobre el día entero: así un día que se cortó a media mañana no parece completo.
     cobertura: Math.min(1, filas.filter((c) => seEsperan(c.ts.getTime(), lugar)).length / Math.max(tramos(desde, hasta, lugar), 1)),
@@ -395,6 +395,7 @@ export async function historia(
   const desde = inicioDia(primero, zona), hasta = inicioDia(sumarDias(ultimo, 1), zona)
   const cobertura = await coberturaDe(ctx, s, filas, primero, ultimo)
 
+  const hay = { bateria: (await datosDe(ctx, s.id)).conBateria, calle: s.tipo !== 'aislado' }
   const avisos = await avisosEntre(ctx, s.id, desde, hasta)
   let puntos: Api.Punto[]
   if (periodo === 'dia') {
@@ -427,7 +428,7 @@ export async function historia(
     unidad: periodo === 'dia' ? 'W' : 'kWh', puntos,
     // El técnico no recibe importes: tampoco el ahorro.
     ...sumarTotales(filas, rol === 'tecnico' ? null : tarifaDe(s)),
-    destinoSolar: destinoDe(filas, { bateria: (await datosDe(ctx, s.id)).conBateria, calle: s.tipo !== 'aislado' }), cobertura,
+    destinoSolar: destinoDe(filas, hay), repartoEnergia: repartoDe(filas, hay), cobertura,
   }
 }
 

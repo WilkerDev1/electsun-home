@@ -16838,6 +16838,32 @@
                             "maxItems": 2
                           }
                         },
+                        "montaje": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number",
+                                "minimum": -5000,
+                                "maximum": 5000
+                              },
+                              {
+                                "type": "number",
+                                "minimum": -5000,
+                                "maximum": 5000
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
                         "propio": {
                           "type": "object",
                           "properties": {
@@ -16845,6 +16871,9 @@
                               "type": "boolean"
                             },
                             "ancha": {
+                              "type": "boolean"
+                            },
+                            "montaje": {
                               "type": "boolean"
                             }
                           },
@@ -19621,6 +19650,32 @@
                             "maxItems": 2
                           }
                         },
+                        "montaje": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number",
+                                "minimum": -5000,
+                                "maximum": 5000
+                              },
+                              {
+                                "type": "number",
+                                "minimum": -5000,
+                                "maximum": 5000
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
                         "propio": {
                           "type": "object",
                           "properties": {
@@ -19628,6 +19683,9 @@
                               "type": "boolean"
                             },
                             "ancha": {
+                              "type": "boolean"
+                            },
+                            "montaje": {
                               "type": "boolean"
                             }
                           },
@@ -23511,6 +23569,32 @@
                                     "maxItems": 2
                                   }
                                 },
+                                "montaje": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "additionalProperties": {
+                                    "type": "array",
+                                    "prefixItems": [
+                                      {
+                                        "type": "number",
+                                        "minimum": -5000,
+                                        "maximum": 5000
+                                      },
+                                      {
+                                        "type": "number",
+                                        "minimum": -5000,
+                                        "maximum": 5000
+                                      }
+                                    ],
+                                    "items": false,
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                  }
+                                },
                                 "propio": {
                                   "type": "object",
                                   "properties": {
@@ -23518,6 +23602,9 @@
                                       "type": "boolean"
                                     },
                                     "ancha": {
+                                      "type": "boolean"
+                                    },
+                                    "montaje": {
                                       "type": "boolean"
                                     }
                                   },
@@ -26654,7 +26741,8 @@
                     "type": "string",
                     "enum": [
                       "alta",
-                      "ancha"
+                      "ancha",
+                      "montaje"
                     ]
                   },
                   "sitios": {
@@ -26765,6 +26853,32 @@
                         "maxItems": 2
                       }
                     },
+                    "montaje": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number",
+                            "minimum": -5000,
+                            "maximum": 5000
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -5000,
+                            "maximum": 5000
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
                     "propio": {
                       "type": "object",
                       "properties": {
@@ -26772,6 +26886,9 @@
                           "type": "boolean"
                         },
                         "ancha": {
+                          "type": "boolean"
+                        },
+                        "montaje": {
                           "type": "boolean"
                         }
                       },
@@ -33370,6 +33487,115 @@
                             "bateria",
                             "calle",
                             "resto"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "repartoEnergia": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sol": {
+                              "type": "object",
+                              "properties": {
+                                "casa": {
+                                  "type": "number"
+                                },
+                                "bateria": {
+                                  "type": "number"
+                                },
+                                "calle": {
+                                  "type": "number"
+                                },
+                                "resto": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "casa",
+                                "bateria",
+                                "calle",
+                                "resto"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "calle": {
+                              "type": "object",
+                              "properties": {
+                                "casa": {
+                                  "type": "number"
+                                },
+                                "bateria": {
+                                  "type": "number"
+                                },
+                                "resto": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "casa",
+                                "bateria",
+                                "resto"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "bateria": {
+                              "type": "object",
+                              "properties": {
+                                "casa": {
+                                  "type": "number"
+                                },
+                                "calle": {
+                                  "type": "number"
+                                },
+                                "resto": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "casa",
+                                "calle",
+                                "resto"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "sinOrigen": {
+                              "type": "object",
+                              "properties": {
+                                "casa": {
+                                  "type": "number"
+                                },
+                                "bateria": {
+                                  "type": "number"
+                                },
+                                "calle": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "casa",
+                                "bateria",
+                                "calle"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "diasFuera": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "sol",
+                            "calle",
+                            "bateria",
+                            "sinOrigen",
+                            "diasFuera"
                           ],
                           "additionalProperties": false
                         },
@@ -79305,6 +79531,28 @@
                         }
                       ]
                     },
+                    "leidas": {
+                      "type": "object",
+                      "properties": {
+                        "horas": {
+                          "type": "number"
+                        },
+                        "de": {
+                          "type": "number"
+                        },
+                        "diasSinTramos": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "horas",
+                        "de",
+                        "diasSinTramos"
+                      ],
+                      "additionalProperties": false
+                    },
                     "masLargoMin": {
                       "anyOf": [
                         {
@@ -79764,6 +80012,32 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "horasLeidas": {
+                            "type": "number"
+                          },
+                          "leido": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "desde": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "hasta": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "desde",
+                                "hasta"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [

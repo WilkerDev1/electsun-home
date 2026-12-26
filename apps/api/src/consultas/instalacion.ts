@@ -274,8 +274,8 @@ export const fotoPiezaApi = (f: typeof fotos.$inferSelect): Api.FotoPieza => ({
 export async function dibujoDe(ctx: Ctx, u: Pick<Quien, 'id' | 'rol'>, sistemaId: string): Promise<Api.Dibujo> {
   const cliente = u.rol === 'cliente', filas = await ctx.bd.select().from(dibujos).where(and(eq(dibujos.sistemaId, sistemaId), cliente ? or(isNull(dibujos.usuarioId), eq(dibujos.usuarioId, u.id)) : isNull(dibujos.usuarioId)))
   const de = (forma: Api.FormaDibujo) => { const suyo = filas.find((f) => f.forma === forma && f.usuarioId && f.sitios); return { sitios: (suyo ?? filas.find((f) => f.forma === forma && !f.usuarioId))?.sitios ?? {}, propio: !!suyo } }
-  const alta = de('alta'), ancha = de('ancha')
-  return { alta: alta.sitios, ancha: ancha.sitios, propio: { alta: alta.propio, ancha: ancha.propio } }
+  const alta = de('alta'), ancha = de('ancha'), montaje = de('montaje')
+  return { alta: alta.sitios, ancha: ancha.sitios, montaje: montaje.sitios, propio: { alta: alta.propio, ancha: ancha.propio, montaje: montaje.propio } }
 }
 
 /** Lo que falta en la ficha para que el dibujo esté entero. */

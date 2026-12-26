@@ -3,7 +3,7 @@
  * cuyas cuentas se saben: diez días de 16 kWh (4 kW de 10 a 14) y 500 W de consumo constante.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, gte, lt } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import { deEvento } from '../src/alertas.ts'
@@ -139,6 +139,46 @@ describe('la calle', () => {
     expect(c.puntos.find((p) => p.fecha === '2026-12-20')).toMatchObject({ cortes: 1, minutosSinLuz: 95 })
     expect(c.puntos.find((p) => p.fecha === '2026-12-21')).toMatchObject({ cortes: 0, minutosSinLuz: 0 })
     expect(c.puntos.find((p) => p.fecha === '2026-12-02')).toMatchObject({ cortes: null, minutosSinLuz: null })
+  })
+
+  it('dice qué ratos se leyeron: un día callado seis horas no parece entero con luz', async () => {
+    const de = async (dia: string, ruta = 'calle') => (await pedir<Api.Calle>(ruta)).puntos.find((p) => p.fecha === dia)!
+    const entero = { horasLeidas: 24, leido: [{ desde: local('2026-12-23', '00:00').toISOString(), hasta: local('2026-12-24', '00:00').toISOString() }] }
+    expect(await de('2026-12-23')).toMatchObject(entero)
+    // Seguidos, dos días leídos enteros no se funden en uno.
+    expect((await de('2026-12-24')).leido).toHaveLength(1)
+    const antes = (await pedir<Api.Calle>('calle')).leidas!
+    const callado = and(eq(t.cubos.sistemaId, casa), gte(t.cubos.ts, local('2026-12-23', '09:00')), lt(t.cubos.ts, local('2026-12-23', '15:00')))
+    const quitados = await e.ctx.bd.delete(t.cubos).where(callado).returning()
+    const roto = {
+      cortes: 0, minutosSinLuz: 0, horasLeidas: 18,
+      leido: [{ desde: local('2026-12-23', '00:00').toISOString(), hasta: local('2026-12-23', '09:00').toISOString() }, { desde: local('2026-12-23', '15:00').toISOString(), hasta: local('2026-12-24', '00:00').toISOString() }],
+    }
+    expect(await de('2026-12-23')).toEqual({ fecha: '2026-12-23', ...roto })
+    expect(await de('2026-12-23', 'calle?periodo=dia&fecha=2026-12-23')).toEqual({ fecha: '2026-12-23', ...roto })
+    expect((await pedir<Api.Calle>('calle')).leidas).toEqual({ ...antes, horas: antes.horas - 6 })
+    await e.ctx.bd.insert(t.cubos).values(quitados)
+
+    // Sin una lectura, la lista va vacía; hasta ahora, y no hasta la medianoche que viene.
+    expect(await de('2026-12-02')).toMatchObject({ cortes: null, horasLeidas: 0, leido: [] })
+    const transcurridas = (e.reloj.t - local('2026-12-01', '00:00').getTime()) / 3_600_000
+    expect(antes).toEqual({ horas: expect.any(Number), de: expect.closeTo(transcurridas, 1), diasSinTramos: 0 })
+    expect(antes.horas).toBeCloseTo((await pedir<Api.Calle>('calle')).puntos.reduce((a, p) => a + p.horasLeidas!, 0), 6)
+  })
+
+  it('de un día con totales y sin tramos no se dice a qué horas se leyó, y en el año van solo las horas', async () => {
+    const suyo = and(eq(t.cubos.sistemaId, casa), gte(t.cubos.ts, local('2026-12-18', '00:00')), lt(t.cubos.ts, local('2026-12-19', '00:00')))
+    const antes = (await pedir<Api.Calle>('calle')).leidas!
+    const anio = await pedir<Api.Calle>('calle?periodo=anio')
+    expect(anio.leidas).toEqual({ ...antes, de: anio.leidas!.de })
+    expect(anio.puntos[11]).toMatchObject({ horasLeidas: antes.horas })
+    expect(anio.puntos.some((p) => 'leido' in p)).toBe(false)
+    const quitados = await e.ctx.bd.delete(t.cubos).where(suyo).returning()
+    const c = await pedir<Api.Calle>('calle'), p = c.puntos.find((x) => x.fecha === '2026-12-18')!
+    expect(p).toEqual({ fecha: '2026-12-18', minutosSinLuz: 0, cortes: 0 })
+    expect(c.leidas).toEqual({ ...antes, horas: antes.horas - 24, diasSinTramos: 1 })
+    expect((await pedir<Api.Calle>('calle?periodo=anio')).puntos[11]).not.toHaveProperty('horasLeidas')
+    await e.ctx.bd.insert(t.cubos).values(quitados)
   })
 
   it('a un aislado no se le habla de la calle', async () => {

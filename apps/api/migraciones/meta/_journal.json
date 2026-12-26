@@ -148,6 +148,13 @@
       "when": 1798329000000,
       "tag": "0021_instalacion",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798332000000,
+      "tag": "0022_bateria_de_calle",
+      "breakpoints": true
     }
   ]
 }
