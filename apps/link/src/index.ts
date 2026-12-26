@@ -17,7 +17,7 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
 
   pnpm run link --origen real                          Primer adaptador USB
   pnpm run link --origen emulado --puerto <ruta>       Emulador
-  --puerto acepta /dev/…, tcp://ip:puerto y modbus-tcp://ip
+  --puerto acepta /dev/… y modbus-tcp://ip
   --ritmo 5      Segundos entre lecturas (2 a 300)
   --grabar DIR   Guarda además cada trama`
 

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { duplexPair } from 'node:stream'
 import { describe, expect, it } from 'vitest'
-import { abridorGrabacion, AJUSTES, cablear, conCrc, construirPeticion, type Dialecto, EscrituraBloqueada, exigirLectura, Maestro } from '../src/index.ts'
+import { abridor, abridorGrabacion, AJUSTES, ambigua, cablear, conCrc, construirPeticion, type Dialecto, EscrituraBloqueada, exigirLectura, Maestro } from '../src/index.ts'
 
 const FUNCIONES_PROHIBIDAS = [0x05, 0x06, 0x0f, 0x10, 0x16, 0x17, 0x2b]
 const rtu = (id: number, f: number, resto = [0, 1, 0, 1]) => conCrc(Buffer.from([id, f, ...resto]))
@@ -91,13 +91,35 @@ describe('bloqueo de escritura: disfraces', () => {
     const t = await abridorGrabacion([])(AJUSTES)
     await expect(t.enviar(escritura)).rejects.toThrow(EscrituraBloqueada)
   })
+  it('no existe RTU crudo por TCP: un servidor Modbus TCP puede leer una lectura como escritura', () => {
+    // Auditoría interna 1, C1: esta lectura legítima acababa escribiendo 53 en la dirección 260.
+    expect(() => abridor('tcp://127.0.0.1:15021')).toThrow('modbus-tcp://')
+    const t = construirPeticion({ id: 1, funcion: 4, direccion: 53, cantidad: 6 })
+    expect(() => exigirLectura(t, ['tcp'])).toThrow(EscrituraBloqueada)
+  })
+  it('una petición Modbus TCP tampoco puede leerse como escritura RTU detrás de una pasarela transparente', async () => {
+    const pregunta = (transaccion: number) => construirPeticion({ id: 1, funcion: 3, direccion: 0, cantidad: 1, dialecto: 'tcp', transaccion })
+    const malas = Array.from({ length: 65536 }, (_, i) => i).filter((i) => ambigua(pregunta(i)))
+    expect(malas.length).toBeGreaterThan(0)
+    for (const i of malas) expect(() => exigirLectura(pregunta(i), ['tcp'])).toThrow(EscrituraBloqueada)
+    // El Maestro las salta: atraviesa la primera sin fallar y sin que salga.
+    const { t, salio } = banco(['tcp'])
+    const m = new Maestro(t, { esperaMs: 1, reintentos: 0, pausaMs: 0 })
+    const primera = malas[0]!
+    for (let i = 0; i < Math.min(primera + 2, 40); i++) await m.leer({ id: 1, funcion: 3, direccion: 0, cantidad: 1 }).catch(() => {})
+    expect(salio.some((x) => ambigua(x))).toBe(false)
+  })
   it('hay un único punto de escritura en todo el código que toca un cable', () => {
     const raiz = new URL('../../../', import.meta.url)
-    const sitios = ['packages/modbus/src/', 'apps/lab/src/', 'apps/link/src/'].flatMap((c) =>
-      readdirSync(new URL(c, raiz)).flatMap((f) => {
-        const s = readFileSync(new URL(c + f, raiz), 'utf8')
-        return [...s.matchAll(/(\S+)\.write\(/g)].filter((m) => !/process\.(stdout|stderr)$/.test(m[1]!) && !/^b$/.test(m[1]!)).map(() => f)
-      }))
-    expect(sitios).toEqual(['transporte.ts'])
+    const archivos = ['packages/modbus/src/', 'apps/lab/src/', 'apps/link/src/'].flatMap((c) =>
+      readdirSync(new URL(c, raiz)).map((f) => ({ f, s: readFileSync(new URL(c + f, raiz), 'utf8') })))
+    // Nadie más puede abrir un cable, sea cual sea la forma de escribir en él.
+    const abren = /from '(?:node:)?(?:net|tty|dgram|tls|worker_threads|serialport|@serialport\/[^']+)'/
+    expect(archivos.filter((a) => abren.test(a.s)).map((a) => a.f)).toEqual(['transporte.ts'])
+    // El laboratorio solo consulta el estado de un servicio: nada de lanzar programas que hablen por el puerto.
+    const lanzan = archivos.flatMap((a) => (/child_process/.test(a.s) ? [...a.s.matchAll(/\b(?:exec\w*|spawn\w*|fork)\(([^)]*)/g)].map((m) => `${a.f}: ${m[1]}`) : []))
+    expect(lanzan).toEqual(["puertos.ts: 'systemctl', ['is-active', 'ModemManager'], { stdio: ['ignore', 'pipe', 'ignore'] }"])
+    const { s } = archivos.find((a) => a.f === 'transporte.ts')!
+    expect(s.match(/\.(write|end|pipe|cork|_write|writev)\(/g)).toEqual(['.write('])
   })
 })

@@ -7,7 +7,7 @@ pnpm run link --origen real                                             # primer
 pnpm run link --origen emulado --puerto datos-locales/puertos/casa-deye # emulador
 ```
 
-Con `run`: `pnpm link` a secas es otra orden de pnpm. `--puerto` acepta también `tcp://ip:puerto` (RS485 por red) y `modbus-tcp://ip`. `--origen` es obligatorio: el Link no adivina si los datos son reales.
+Con `run`: `pnpm link` a secas es otra orden de pnpm. `--puerto` acepta también `modbus-tcp://ip` (los adaptadores RS485 por red, en su modo Modbus TCP). `--origen` es obligatorio: el Link no adivina si los datos son reales.
 
 ## Variables (`.env`)
 

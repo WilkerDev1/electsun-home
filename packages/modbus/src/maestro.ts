@@ -1,5 +1,5 @@
 import { setTimeout as dormir } from 'node:timers/promises'
-import { EscrituraBloqueada } from './bloqueo.ts'
+import { ambigua, EscrituraBloqueada } from './bloqueo.ts'
 import { buscarRespuesta, construirPeticion, type Dialecto, type Funcion, hex, textoExcepcion } from './trama.ts'
 import type { Transporte } from './transporte.ts'
 
@@ -99,6 +99,7 @@ export class Maestro {
   async #una(c: Consulta): Promise<number[]> {
     if (!this.transporte.abierto) throw new ErrorModbus('cerrado', 'El puerto está cerrado')
     const p = { dialecto: this.dialecto, serie: this.serie, ...c, transaccion: ++this.#transaccion }
+    while (p.dialecto === 'tcp' && ambigua(construirPeticion(p))) p.transaccion = ++this.#transaccion
     const v = this.#pendiente
     // RTU no dice a qué dirección corresponde una respuesta. Si la anterior se quedó colgada y esta tiene la misma forma,
     // se le da tiempo a aparecer para no tomarla por buena.

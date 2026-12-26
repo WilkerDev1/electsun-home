@@ -131,27 +131,26 @@ async function abrirSocket(host: string, puerto: number, esperaMs: number) {
   })
 }
 
-/** RTU dentro de un TCP crudo: adaptadores RS485 por Wi-Fi o Ethernet. La velocidad se ajusta en el adaptador. */
-export async function abrirTcpCrudo(host: string, puerto: number, o: OpcionesCable & { esperaMs?: number } = {}): Promise<Transporte> {
-  return new Cable(`tcp://${host}:${puerto}`, null, ['rtu', 'lux'], await abrirSocket(host, puerto, o.esperaMs ?? 4000), o)
-}
-
+/**
+ * No hay transporte de RTU crudo por TCP, a propósito. Un servidor Modbus TCP lee esos bytes corridos y una lectura legítima
+ * se convierte en escritura: le basta con que la cantidad (6, 16…) o el CRC caiga donde espera la función. No se puede saber
+ * quién hay al otro lado sin mandarle nada, así que un adaptador RS485 por red se usa en su modo Modbus TCP.
+ */
 /** Modbus TCP: inversores o dongles con red local. */
 export async function abrirModbusTcp(host: string, puerto = 502, o: OpcionesCable & { esperaMs?: number } = {}): Promise<Transporte> {
   return new Cable(`modbus-tcp://${host}:${puerto}`, null, ['tcp'], await abrirSocket(host, puerto, o.esperaMs ?? 4000), o)
 }
 
-/** De una dirección escrita por una persona al transporte: `/dev/ttyUSB0`, `tcp://ip:puerto` o `modbus-tcp://ip[:502]`. */
+/** De una dirección escrita por una persona al transporte: `/dev/ttyUSB0` o `modbus-tcp://ip[:502]`. */
 export function abridor(destino: string, o: OpcionesCable = {}): Abrir {
-  const red = /^(tcp|modbus-tcp):\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?\/?$/.exec(destino)
+  const red = /^modbus-tcp:\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?\/?$/.exec(destino)
   if (!red) {
+    if (destino.startsWith('tcp://')) throw new Error('tcp:// no se admite: podría acabar en una escritura. Pon el adaptador en modo Modbus TCP y usa modbus-tcp://ip:puerto')
     if (destino.includes('://')) throw new Error(`Dirección no válida: ${destino}`)
     return (a) => abrirSerie(destino, a, o)
   }
-  const host = red[2]!.replace(/^\[|\]$/g, '')
-  if (red[1] === 'modbus-tcp') return () => abrirModbusTcp(host, Number(red[3] ?? 502), o)
-  if (!red[3]) throw new Error('Falta el puerto: tcp://ip:puerto')
-  return () => abrirTcpCrudo(host, Number(red[3]), o)
+  const host = red[1]!.replace(/^\[|\]$/g, '')
+  return () => abrirModbusTcp(host, Number(red[2] ?? 502), o)
 }
 export const esDeRed = (destino: string) => destino.includes('://')
 

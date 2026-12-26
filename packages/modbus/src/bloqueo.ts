@@ -1,7 +1,22 @@
-import { hex, leerPeticion, type Dialecto } from './trama.ts'
+import { FUNCIONES_LECTURA } from '@electsun/contratos'
+import { crcCorrecto, hex, leerPeticion, type Dialecto, type Funcion } from './trama.ts'
 
 export class EscrituraBloqueada extends Error {
   override name = 'EscrituraBloqueada'
+}
+
+/**
+ * Una petición Modbus TCP que, vista por un equipo RTU detrás de una pasarela transparente, contendría otra cosa que una lectura.
+ * Depende solo del número de transacción y del contenido: el Maestro salta los que caen aquí.
+ */
+export function ambigua(trama: Uint8Array): boolean {
+  for (let i = 0; i < trama.length - 3; i++) {
+    for (let fin = i + 4; fin <= trama.length; fin++) {
+      const t = trama.subarray(i, fin)
+      if (crcCorrecto(t) && !FUNCIONES_LECTURA.includes(t[1] as Funcion)) return true
+    }
+  }
+  return false
 }
 
 /**
@@ -15,7 +30,7 @@ export class EscrituraBloqueada extends Error {
 export function exigirLectura(trama: Uint8Array, dialectos: readonly Dialecto[]): void {
   for (const d of dialectos) {
     const p = leerPeticion(trama, d)
-    if (p && p.id <= 247 && (p.id !== 0 || d === 'lux')) return
+    if (p && p.id <= 247 && (p.id !== 0 || d === 'lux') && (d !== 'tcp' || !ambigua(trama))) return
   }
   throw new EscrituraBloqueada(`Bloqueado: solo se permiten lecturas 03 y 04 dirigidas a un equipo. Trama: ${hex(trama)}`)
 }

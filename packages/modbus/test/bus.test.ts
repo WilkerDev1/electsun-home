@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  abridorGrabacion, abrirModbusTcp, abrirSerie, abrirTcpCrudo, AJUSTES, buscarRespuesta, conCrc, construirPeticion, crc16, Grabador, leerGrabacion, Maestro, Separador, volcar, type Volcado,
+  abridorGrabacion, abrirModbusTcp, abrirSerie, AJUSTES, buscarRespuesta, conCrc, construirPeticion, crc16, Grabador, leerGrabacion, Maestro, Separador, volcar, type Volcado,
 } from '../src/index.ts'
 import { Esclavo, esclavoEnPty, type OpcionesEsclavo, type ParPty, parPty } from './esclavo.ts'
 
@@ -116,14 +116,13 @@ describe('puerto serie de verdad (pty)', () => {
 })
 
 describe('por red', () => {
-  it.each(['rtu', 'tcp'] as const)('%s', async (dialecto) => {
-    const e = new Esclavo({ registros, dialecto })
+  it('Modbus TCP', async () => {
+    const e = new Esclavo({ registros, dialecto: 'tcp' })
     const srv = createServer((s) => e.atender(s))
     await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok))
-    const puerto = (srv.address() as { port: number }).port
-    const t = await (dialecto === 'tcp' ? abrirModbusTcp : abrirTcpCrudo)('127.0.0.1', puerto)
+    const t = await abrirModbusTcp('127.0.0.1', (srv.address() as { port: number }).port)
     const m = new Maestro(t)
-    expect(m.dialecto).toBe(dialecto)
+    expect(m.dialecto).toBe('tcp')
     expect(await m.leer(c)).toEqual(esperado)
     await t.cerrar(); srv.close()
   })

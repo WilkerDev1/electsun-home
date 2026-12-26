@@ -86,7 +86,7 @@ export function limpiarGrabacion(lineas: Linea[], s: ReadonlyMap<string, (n: num
   const salida: Linea[] = []
   for (const g of grupos(lineas)) {
     if (g.tipo === 'linea') {
-      if (g.l.s === 'abre') salida.push({ ...g.l, puerto: g.l.puerto.startsWith('modbus-tcp') ? 'modbus-tcp://equipo' : g.l.puerto.startsWith('tcp') ? 'tcp://equipo' : 'adaptador' })
+      if (g.l.s === 'abre') salida.push({ ...g.l, puerto: g.l.puerto.startsWith('modbus-tcp') ? 'modbus-tcp://equipo' : 'adaptador' })
       continue
     }
     if (g.tipo === 'par') {

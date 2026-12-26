@@ -30,7 +30,7 @@ const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en
   pnpm lab reproducir bus.jsonl     Una grabación o volcado contra los perfiles
   pnpm lab anonimizar <carpeta>     Copia sin números de serie
 
-Opciones: --puerto /dev/ttyUSB0 | tcp://ip:puerto | modbus-tcp://ip
+Opciones: --puerto /dev/ttyUSB0 | modbus-tcp://ip
           --baudios 9600  --paridad N|E|O  --id 1  --lux  --perfil deye
           --exhaustiva  --segundos 60  --carpeta DIR  --json`
 
