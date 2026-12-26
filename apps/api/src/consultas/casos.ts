@@ -2,21 +2,21 @@
  * Lo que hay que atender en un sistema, con las lecturas que lo prueban. Sale de los avisos abiertos, de lo medido y de la
  * ficha de sus equipos; lo que hay que medir, de la ficha y de la plantilla de visita. Nada de pasos de trabajo.
  */
-import { and, desc, eq, gte, isNotNull, ne } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, ne } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
-import { alertas, diarios, links, ultimos } from '../bd/esquema.ts'
-import { alertaApi, episodiosDe, REGLAS, SIN_CORRIENTE, type Alerta, type Momento } from '../alertas.ts'
+import { alertas, links } from '../bd/esquema.ts'
+import { alertaApi, episodiosDe, REGLAS, type Alerta, type Momento } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
+import { enElBreaker } from '../dominio/acometida.ts'
 import { distanciaKm } from '../dominio/agenda.ts'
 import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
-import { corriente, entradasDe, muertas, type Entrada } from '../dominio/entradas.ts'
+import { entradasDe, type Entrada } from '../dominio/entradas.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
-import { SIN_CALLE_V } from '../dominio/situacion.ts'
-import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
+import { diaLocal, inicioDia } from '../dominio/tiempo.ts'
 import type { Perfil } from './equipos.ts'
-import { cubosEntre, origenActual } from './historia.ts'
+import { delOrigen, stringsCaidos } from './caidos.ts'
 import { diasComparables } from './salud.ts'
 import { sistemasDe, type Quien, type Sistema } from './sistemas.ts'
 import { situacionDe } from './situacion.ts'
@@ -81,20 +81,12 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       valor: medido(typeof v === 'number' ? v : null, de ? 'sin_medida' : 'sin_datos', m.decimales), ts: de?.ts ?? null,
     }
   }
-  let breaker: Promise<Api.Medicion> | undefined
-  /**
-   * Qué debe dar el breaker depende de la red de ese sistema: se mira lo que ha medido estos días (no lo de ahora, que
-   * puede ser la falla). Sin historia, o en trifásico, se mide sin decir cuánto.
-   */
-  const calle = () => (breaker ??= (async () => {
-    const triples = !!(await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, s.id)))[0]?.v['red.3.tension']
-    const dias = triples ? [] : await ctx.bd.select({ medidas: diarios.medidas }).from(diarios)
-      .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, sumarDias(diaLocal(ahora, s.zonaHoraria), -30))))
-    const medias = dias.flatMap((d) => { const t = d.medidas?.['red.tension']; return t && t[1] >= SIN_CALLE_V ? [t[1]] : [] }).sort((a, b) => a - b)
-    const suele = medias[medias.length >> 1]
-    const [fases, esperado] = suele === undefined ? ['', sinEsperado] : suele < 160 ? [', L1-N', deVisita('v_l1_n')] : [', L1-L2', deVisita('v_l1_l2')]
-    return medicion('tension_calle', `Tensión en el breaker de entrada${fases}`, 'V', esperado)
-  })())
+  /** Qué debe dar el breaker depende del servicio anotado de ese sistema. Sin anotar, se mide y se dice que falta. */
+  const calle = (): Api.Medicion[] => {
+    const que = 'Tensión en el breaker de entrada'
+    return enElBreaker(s.red, (campo) => deVisita(campo).esperado)?.map((m) => medicion(m.id, `${que}, ${m.nombre}`, 'V', { esperado: m.esperado, segun: 'plantilla' }))
+      ?? [{ ...medicion('tension_calle', `${que} (falta anotar la red)`, 'V', sinEsperado), falta: 'red' }]
+  }
   const aislamientos = () => entradas.map((e) => medicion(`aislamiento:${e.mppt}`, `Aislamiento a tierra, ${e.nombre}`, 'MΩ', deVisita('string_aislamiento')))
   const deString = (e: Entrada) => [
     medicion(`voc:${e.mppt}`, `Tensión en vacío, ${e.nombre}`, 'V', deFicha(e.vocV)),
@@ -120,24 +112,25 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
 
   const casos: Caso[] = []
 
-  // ── Un string que no da corriente mientras otros sí ───────────────────────
-  const caidos = await stringsCaidos(ctx, s.id, entradas, ahora)
-  const nombrados = new Map<number, Alerta>()
-  for (const a of activas) {
-    const lista = a.clase === 'equipo' && a.tecnico?.includes(SIN_CORRIENTE) ? a.tecnico.split(SIN_CORRIENTE)[1]!.split(' · ')[0]!.split(', ') : []
-    for (const e of entradas) if (e.nombre.split(' y ').some((n) => lista.includes(n))) nombrados.set(e.mppt, a)
-  }
-  const sinCorriente = entradas.filter((e) => caidos?.mppts.includes(e.mppt) || nombrados.has(e.mppt))
-  const delString = sinCorriente.map((e) => nombrados.get(e.mppt)).find((a) => a)
-  if (sinCorriente.length) {
-    const desde = delString?.desde ?? caidos!.desde
-    const sanas = entradas.filter((e) => !sinCorriente.includes(e))
-    const visto = caidos ? { valores: caidos.medidas, ts: caidos.ts.toISOString() } : lectura
+  // ── Los strings que no dan corriente: un caso por cada aviso que los nombra ─
+  const deStrings = new Set<string>()
+  const caidas = new Set<number>()
+  const conStrings = activas.filter((a) => a.strings?.length).sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])
+  // Solo para enseñar lo último que se pudo comparar: que haya caso lo decide el aviso.
+  const comparado = conStrings.length ? await stringsCaidos(ctx, s.id, entradas.map((e) => e.mppt), ahora) : null
+  const nombradas = (a: Alerta) => entradas.filter((e) => e.nombre.split(' y ').some((n) => a.strings!.includes(n)))
+  const sanas = entradas.filter((e) => !conStrings.some((a) => nombradas(a).includes(e)))
+  for (const a of conStrings) {
+    const sinCorriente = nombradas(a).filter((e) => !caidas.has(e.mppt))
+    if (!sinCorriente.length) continue
+    deStrings.add(a.id)
+    for (const e of sinCorriente) caidas.add(e.mppt)
+    const visto = comparado ? { valores: comparado.medidas, ts: comparado.ts.toISOString() } : lectura
     const nombre = sinCorriente.map((e) => e.nombre).join(', ')
     const claves = [...sinCorriente, ...sanas].map((e) => `pv.${e.mppt}.corriente`).slice(0, 8)
     casos.push(caso({
-      clave: 'string_sin_corriente', alertaId: delString?.id ?? null, gravedad: delString?.gravedad ?? 'aviso',
-      titulo: `${nombre} sin corriente`, desde: desde.toISOString(), equipoId: sinCorriente[0]!.panelId,
+      clave: 'string_sin_corriente', alertaId: a.id, gravedad: a.gravedad,
+      titulo: alertaApi(a, u.rol, momento).titulo, desde: a.desde.toISOString(), equipoId: sinCorriente[0]!.panelId,
       string: { mppt: sinCorriente[0]!.mppt, ids: sinCorriente.flatMap((e) => e.ids), nombre },
       pruebas: [
         ...sinCorriente.flatMap((e) => [
@@ -146,9 +139,9 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
         ]),
         ...sanas.slice(0, 6).map((e) => prueba(`pv.${e.mppt}.corriente`, null, visto)),
       ],
-      grafica: { claves, desde: new Date(desde.getTime() - 6 * 3_600_000).toISOString() },
-      perdidaKwh: await perdidoPorStrings(ctx, s.id, sinCorriente, sanas, desde, ahora),
-      antes: delString ? await antesDe(delString.codigo, delString.id, (a) => !!a.tecnico?.includes(SIN_CORRIENTE)) : [],
+      grafica: { claves, desde: new Date(a.desde.getTime() - 6 * 3_600_000).toISOString() },
+      perdidaKwh: await perdidoPorStrings(ctx, s.id, sinCorriente, sanas, a.desde, ahora),
+      antes: await antesDe(a.codigo, a.id, (x) => !!x.strings?.length),
       toca: ['continua'], medir: sinCorriente.flatMap(deString), llevar: llevar('falla_equipo'),
     }))
   }
@@ -156,7 +149,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
   // ── Los avisos abiertos ───────────────────────────────────────────────────
   for (const a of activas) {
     const clave = a.clase === 'garantia' ? undefined : CLAVES[a.asunto]
-    if (!clave || a.id === delString?.id) continue
+    if (!clave || deStrings.has(a.id)) continue
     const desde = a.desde
     const grafica = (...claves: string[]) => ({ claves, desde: new Date(desde.getTime() - 6 * 3_600_000).toISOString() })
     const base = { clave, alertaId: a.id, gravedad: a.gravedad, titulo: alertaApi(a, u.rol, momento).titulo, desde: desde.toISOString(), llevar: llevar(a.asunto) }
@@ -164,7 +157,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     const conBateria = perfil.conBateria
     if (clave === 'sin_red') {
       casos.push(caso({
-        ...base, antes, toca: ['alterna'], medir: [await calle()],
+        ...base, antes, toca: ['alterna'], medir: calle(),
         pruebas: [prueba('red.tension'), ...(conBateria ? [prueba('bateria.soc')] : [])],
         grafica: grafica('red.tension', ...(conBateria ? ['bateria.soc', 'carga.potencia'] : ['pv.potencia'])),
         vecinos: campo ? await vecinosDe(ctx, u, s) : null,
@@ -172,7 +165,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     } else if (clave === 'voltaje_calle') {
       casos.push(caso({
         ...base, antes, toca: ['alterna'], grafica: grafica('red.tension', 'red.frecuencia'),
-        medir: [await calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia'))],
+        medir: [...calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia'))],
         pruebas: [prueba('red.tension'), prueba('red.frecuencia')],
       }))
     } else if (clave === 'sin_comunicacion') {
@@ -208,14 +201,14 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       casos.push(caso({
         ...base, antes, equipoId: deBateria ? bateria : inversor, toca: deBateria ? ['bateria', 'continua'] : ['continua', 'alterna'],
         pruebas: deBateria ? [prueba('bateria.tension'), prueba('bateria.soc')] : [prueba('inversor.temperatura', umbral('inversor.temperatura'))],
-        medir: deBateria ? [medicion('tension_bateria', 'Tensión en los bornes de la batería', 'V', sinEsperado)] : [await calle(), ...aislamientos()],
+        medir: deBateria ? [medicion('tension_bateria', 'Tensión en los bornes de la batería', 'V', sinEsperado)] : [...calle(), ...aislamientos()],
       }))
     }
   }
 
   // ── Produce menos de lo esperado: la misma cuenta que el componente de salud ──
   const produce = x.salud.componentes.find((c) => c.clave === 'produccion')?.puntaje
-  if (!sinCorriente.length && !casos.some((c) => c.clave === 'sin_comunicacion') && typeof produce === 'number' && produce < 75) {
+  if (!deStrings.size && !casos.some((c) => c.clave === 'sin_comunicacion') && typeof produce === 'number' && produce < 75) {
     const dias = await diasComparables(ctx, s, perfil, diaLocal(ahora, s.zonaHoraria))
     if (dias.length) {
       const real = dias.reduce((t, d) => t + d.real, 0), esperado = dias.reduce((t, d) => t + d.esperado, 0)
@@ -245,37 +238,6 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
   }
 
   return casos.sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad] || Number(b.clave === 'averiado') - Number(a.clave === 'averiado') || (b.desde ?? '').localeCompare(a.desde ?? ''))
-}
-
-/** Sin mezclar: lo emulado no dice nada de lo real. */
-async function delOrigen(ctx: Ctx, sistemaId: string, desde: Date, hasta: Date) {
-  const origen = await origenActual(ctx, sistemaId)
-  return (await cubosEntre(ctx, sistemaId, desde, hasta)).filter((c) => c.origen === origen)
-}
-
-/**
- * Las entradas que llevan al menos media hora de sol sin dar corriente mientras otras sí, y siguen así en lo último que se
- * pudo comparar. Los tramos de noche no dicen nada y se saltan.
- */
-async function stringsCaidos(ctx: Ctx, sistemaId: string, entradas: Entrada[], ahora: Date) {
-  if (entradas.length < 2) return null
-  const mppts = entradas.map((e) => e.mppt)
-  const conSol = async (ms: number) => (await delOrigen(ctx, sistemaId, new Date(ahora.getTime() - ms), ahora))
-    .filter((c) => mppts.some((m) => (corriente(c.medidas, m) ?? 0) >= 2))
-  // Más de un día sin nada que comparar: ya no se sabe cómo está. Y casi siempre no hay ninguna caída: no se mira más atrás.
-  const ultimo = (await conSol(DIA)).at(-1)
-  if (!ultimo || !muertas(ultimo.medidas, mppts).length) return null
-  const semana = await conSol(7 * DIA)
-  const caidas: number[] = []
-  let desde = ultimo.ts
-  for (const m of muertas(ultimo.medidas, mppts)) {
-    let n = 0, primero = ultimo.ts
-    for (let i = semana.length - 1; i >= 0 && muertas(semana[i]!.medidas, mppts).includes(m); i--) { n++; primero = semana[i]!.ts }
-    if (n < 6) continue
-    caidas.push(m)
-    if (primero < desde) desde = primero
-  }
-  return caidas.length ? { mppts: caidas, desde, ts: ultimo.ts, medidas: ultimo.medidas as Medidas } : null
 }
 
 /** Lo que han dado por panel las sanas (las iguales, si las hay), por los paneles de las caídas. */

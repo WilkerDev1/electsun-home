@@ -33,7 +33,7 @@ export function* historico(config: ConfigPlanta, desde: number, hasta: number): 
     const e = planta.estado
     const v: Record<string, number | string> = {
       'pv.potencia': p.pv, 'carga.potencia': p.carga, 'red.potencia': p.red, 'red.tension': r(f.red.tension, 1), 'red.frecuencia': r(f.red.frecuencia, 2),
-      'inversor.estado': f.estado, 'inversor.disipador.temperatura': r(e.disipador, 1),
+      'inversor.estado': f.estado, 'inversor.temperatura': r(e.interior, 1), 'inversor.disipador.temperatura': r(e.disipador, 1),
     }
     f.pv.forEach((s, k) => { v[`pv.${k + 1}.tension`] = r(s.v, 1); v[`pv.${k + 1}.corriente`] = r(s.i, 2); v[`pv.${k + 1}.potencia`] = Math.round(s.p) })
     if (f.pila && e.bateria) Object.assign(v, { 'bateria.potencia': p.bateria!, 'bateria.soc': p.soc!, 'bateria.soh': r(e.bateria.soh * 100, 1), 'bateria.tension': r(f.pila.v, 2), 'bateria.temperatura': r(e.bateria.temperatura, 1) })

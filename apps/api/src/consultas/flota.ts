@@ -6,7 +6,8 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conTramos } from '../dominio/agenda.ts'
-import { alertas, asignaciones, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
+import { proponerLlevar } from '../dominio/llevar.ts'
+import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi } from '../alertas.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
@@ -53,6 +54,14 @@ async function primerasLecturas(ctx: Ctx, lista: Sistema[]): Promise<Map<string,
     .groupBy(crudo.sistemaId)
   for (const e of exactas) primeras.set(e.sistemaId, new Date(e.ts))
   return primeras
+}
+
+/** Visto, si quien pide ya lo marcó y desde entonces no ha vuelto a pasar. */
+async function conLeidos(ctx: Ctx, usuarioId: string, avisos: (Api.Flota['alertas'][number] & { peso: number; veces: number })[]): Promise<Api.Flota['alertas']> {
+  const vistos = !avisos.length ? [] : await ctx.bd.select().from(avisosLeidos)
+    .where(and(eq(avisosLeidos.usuarioId, usuarioId), inArray(avisosLeidos.alertaId, avisos.map((a) => a.alerta.id))))
+  const hasta = new Map(vistos.map((x) => [x.alertaId, x.veces]))
+  return avisos.map(({ peso: _, veces, ...x }) => ({ ...x, leido: (hasta.get(x.alerta.id) ?? 0) >= veces }))
 }
 
 export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
@@ -108,7 +117,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const perfiles = new Map<string, Perfil>(lista.map((s) => [s.id, armarPerfil({ equipos: mapaEquipos.get(s.id) ?? [], strings: mapaStrings.get(s.id) ?? [] })]))
 
   const provincias = new Map<string | null, { sistemas: number; kwp: (number | null)[]; hoy: (number | null)[] }>()
-  const avisos: (Api.Flota['alertas'][number] & { peso: number })[] = []
+  const avisos: (Api.Flota['alertas'][number] & { peso: number; veces: number })[] = []
   const actividad: Api.Flota['actividad'] = []
   const estados = { bien: 0, aviso: 0, falla: 0, sin_conexion: 0, sin_datos: 0 }
   const potencias: (number | null)[] = [], hoyKwh: (number | null)[] = [], mesKwh: (number | null)[] = []
@@ -190,8 +199,12 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     const prov = provincias.get(s.provincia) ?? { sistemas: 0, kwp: [], hoy: [] }
     provincias.set(s.provincia, { sistemas: prov.sistemas + 1, kwp: [...prov.kwp, p.potenciaKwp], hoy: [...prov.hoy, hoyPv] })
 
+    // La semana solo dice cómo va si llega hasta ayer y no está averiado ahora: si no, el número engaña.
+    const sinDecir = !semana.some((d) => d.dia === sumarDias(elHoy, -1)) ? 'sin_datos'
+      : s.averia || activas.some((a) => a.gravedad === 'critica' && a.clase === 'equipo') ? 'averiado' : null
+
     const momento = { s: situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
-    for (const a of activas) avisos.push({ sistemaId: s.id, sistema: s.nombre, alerta: alertaApi(a, u.rol, momento), peso: PESO[a.gravedad] })
+    for (const a of activas) avisos.push({ sistemaId: s.id, sistema: s.nombre, alerta: alertaApi(a, u.rol, momento), peso: PESO[a.gravedad], veces: a.veces })
     for (const a of suyas) {
       if (a.desde.getTime() < ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000 || a.clase === 'garantia') continue
       actividad.push({ ts: a.desde.toISOString(), tipo: 'alerta', sistemaId: s.id, sistema: s.nombre, texto: alertaApi(a, u.rol, momento).titulo, asunto: a.asunto })
@@ -205,7 +218,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       produccionW: medido(produccion, viva ? 'sin_medida' : 'sin_datos', 0),
       consumoW: medido(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
       hoyKwh: medido(hoyPv),
-      rendimiento: !p.potenciaKwp ? falta('sin_potencia') : estimado(esperado && semana.length >= 4 ? sumar(semana.map((d) => d.pv))! / esperado : null, 'sin_historia', 3),
+      rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && semana.length >= 4 ? sumar(semana.map((d) => d.pv))! / esperado : null, 'sin_historia', 3),
       chispa,
       ultimaLectura: link?.ultimaLectura?.toISOString() ?? lectura?.ts ?? null,
       tecnico: !esCliente && mapaTecnicos.get(s.id)?.[0] ? { id: mapaTecnicos.get(s.id)![0]!.id, nombre: mapaTecnicos.get(s.id)![0]!.nombre } : null,
@@ -247,7 +260,21 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const enFila = vivas.map(resumida)
 
   // La distancia es desde la visita anterior de esa persona: al cliente le hablaría de la casa de otro.
-  const agenda = esCliente ? enFila : conTramos(enFila, (id) => porId.get(id))
+  const agenda: Api.Flota['agenda'] = esCliente ? enFila : conTramos(enFila, (id) => porId.get(id))
+  // Qué llevar es cosa de quien va: lo mismo que `llevarDe` da en la visita, con lo de todas leído de una vez.
+  if (!esCliente) {
+    const deAvisos = vivas.flatMap((v) => v.alertaId ?? []), deHallazgos = vivas.flatMap((v) => v.hallazgoId ?? [])
+    const asuntos = new Map((deAvisos.length ? await ctx.bd.select({ id: alertas.id, asunto: alertas.asunto }).from(alertas).where(inArray(alertas.id, deAvisos)) : []).map((a) => [a.id, a.asunto]))
+    const tipos = new Map((deHallazgos.length ? await ctx.bd.select({ id: hallazgos.id, tipo: hallazgos.tipo }).from(hallazgos).where(inArray(hallazgos.id, deHallazgos)) : []).map((h) => [h.id, h.tipo]))
+    for (const [i, v] of vivas.entries()) {
+      const p = v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfiles.get(v.sistemaId)!
+      const llevar = v.llevar ?? proponerLlevar({
+        tipo: v.tipo, asunto: v.alertaId ? asuntos.get(v.alertaId) : undefined, hallazgo: v.hallazgoId ? tipos.get(v.hallazgoId) : undefined,
+        baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: linkDe.has(v.sistemaId),
+      })
+      agenda[i] = { ...agenda[i]!, llevar }
+    }
+  }
 
   const garantias: Api.Flota['vencimientos']['garantias'] = []
   for (const e of filasEquipos) {
@@ -328,7 +355,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       provincia, sistemas: x.sistemas, potenciaKwp: sumar(x.kwp) === null ? null : redondo(sumar(x.kwp)!), hoyKwh: sumar(x.hoy) === null ? null : redondo(sumar(x.hoy)!, 1),
     })).sort((a, b) => b.sistemas - a.sistemas || (a.provincia ?? '~').localeCompare(b.provincia ?? '~', 'es')),
     sistemas,
-    alertas: avisos.sort((a, b) => b.peso - a.peso || b.alerta.desde.localeCompare(a.alerta.desde)).slice(0, 50).map(({ peso, ...x }) => x),
+    alertas: await conLeidos(ctx, u.id, avisos.sort((a, b) => b.peso - a.peso || b.alerta.desde.localeCompare(a.alerta.desde)).slice(0, 50)),
     agenda,
     hechas: hechas.map(resumida),
     vencimientos: {

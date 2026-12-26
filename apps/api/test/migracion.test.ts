@@ -186,3 +186,25 @@ describe('migración 0008', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0010', () => {
+  it('la red queda sin anotar y los strings que un aviso nombraba pasan a su columna', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(9))
+    const [cliente, sistema, con, sin] = [id(1), id(2), id(3), id(4)]
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    for (const [a, tecnico] of [[con, 'PV1: Pérdida de string · Sin corriente: String 1, String 3'], [sin, 'red.tension = 0']]) {
+      await hacer(`insert into alertas (id, sistema_id, codigo, clase, gravedad, titulo, detalle, desde, tecnico) values ('${a}', '${sistema}', '${a}', 'equipo', 'aviso', 't', 'd', '2026-01-01', '${tecnico}')`)
+    }
+
+    await x.migrar(todas)
+
+    const filas = async (consulta: string) => (await x.bd.execute(sql.raw(consulta))).rows
+    expect(await filas('select red from sistemas')).toEqual([{ red: null }])
+    expect(await filas('select strings from alertas order by id')).toEqual([{ strings: ['String 1', 'String 3'] }, { strings: null }])
+    expect(await filas('select * from avisos_leidos')).toEqual([])
+    await x.cerrar()
+  })
+})

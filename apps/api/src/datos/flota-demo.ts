@@ -14,6 +14,7 @@ import * as t from '../bd/esquema.ts'
 import { deEvento, evaluarReglas } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { lugarDe } from '../clima/index.ts'
+import { RED_DEMO } from '../dominio/acometida.ts'
 import { CUBO_MS, repartir } from '../dominio/energia.ts'
 import { kwEn, type Paneles } from '../dominio/modelo.ts'
 import { diaLocal, horaDelDia, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
@@ -340,6 +341,8 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     const instalado = s.meses ? sumarMeses(hoy, -s.meses) : sumarDias(hoy, -4)
     await ctx.bd.insert(t.sistemas).values({
       id, clienteId, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia, latitud: s.latitud, longitud: s.longitud,
+      // La de sin Link queda sin anotar: aún no la ha mirado nadie.
+      red: s.estado === 'sin_link' ? null : s.escena === 'fabrica' || s.escena === 'edificio' ? RED_DEMO.industria : RED_DEMO.casa,
       instalado, tarifaKwh: s.tarifa, costoInstalacion: s.costo, direccion: `Calle de Ejemplo ${ids.length + 3}, ${s.sector} (dirección ficticia)`,
       contrato: s.contrato ? { nombre: s.contrato.nombre, vence: sumarDias(hoy, s.contrato.venceEnDias), cubreMantenimiento: true, visitasIncluidas: 2 } : null,
       averia: s.estado === 'falla' ? { motivo: 'El inversor marca falla de aislamiento', desde: new Date(ahora.getTime() - 26 * HORA).toISOString() } : null,

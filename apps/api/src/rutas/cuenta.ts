@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq, gt, lt } from 'drizzle-orm'
+import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { accesos, accesosUsados, sesiones, usuarios } from '../bd/esquema.ts'
+import { accesos, accesosUsados, alertas, avisosLeidos, sesiones, usuarios } from '../bd/esquema.ts'
+import { sistemasDe } from '../consultas/sistemas.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
-import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
 
 export const DIAS_SESION = 30
@@ -20,7 +21,7 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
   return { token, vence: vence.toISOString(), usuario: usuarioApi(u) }
 }
 
-export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcceso' | 'salir' | 'yo'> {
+export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos'> {
   const intentos = limitador(5, 15 * 60_000, ctx.ahora)
   const porIp = limitador(30, 15 * 60_000, ctx.ahora)
   // Se compara contra algo aunque el correo no exista, para que tarde lo mismo.
@@ -75,6 +76,17 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
     },
     async yo(p) {
       return usuarioApi(p.u)
+    },
+    async avisosLeidos({ ctx, u, entrada }) {
+      const ids = [...new Set(entrada.ids)]
+      const suyos = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
+      const filas = await ctx.bd.select({ id: alertas.id, sistemaId: alertas.sistemaId, veces: alertas.veces }).from(alertas).where(inArray(alertas.id, ids))
+      // Uno ajeno o que no existe y no se marca ninguno.
+      if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId))) throw noExiste()
+      const leido = ctx.ahora()
+      await ctx.bd.insert(avisosLeidos).values(filas.map((a) => ({ usuarioId: u.id, alertaId: a.id, veces: a.veces, leido })))
+        .onConflictDoUpdate({ target: [avisosLeidos.usuarioId, avisosLeidos.alertaId], set: { veces: sql`excluded.veces`, leido } })
+      return { marcados: filas.length }
     },
   }
 }

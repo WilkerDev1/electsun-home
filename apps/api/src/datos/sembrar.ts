@@ -20,6 +20,7 @@ import { cifrar } from '../claves.ts'
 import { leerConfig } from '../config.ts'
 import type { Ctx } from '../contexto.ts'
 import { campos, PLANTILLA } from '@electsun/contratos/visita'
+import { RED_DEMO } from '../dominio/acometida.ts'
 import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
@@ -197,7 +198,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     await ctx.bd.insert(t.sistemas).values({
       id: sistemaId, clienteId, nombre: casa.nombre, tipo: casa.tipo, escena: casa.escena, sector: casa.sector,
       latitud: planta.latitud, longitud: planta.longitud, instalado: planta.instalada, tarifaKwh: 11.5, provincia: 'Distrito Nacional',
-      costoInstalacion: casa.costo, contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion,
+      costoInstalacion: casa.costo, contrato: casa.contrato, plantaEmulada: planta.nombre, direccion: casa.direccion, red: RED_DEMO.casa,
     })
     await ctx.bd.insert(t.asignaciones).values({ sistemaId, tecnicoId: tecnico })
 

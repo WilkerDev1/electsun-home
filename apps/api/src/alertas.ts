@@ -4,12 +4,13 @@ import type { Api, MsgEvento } from '@electsun/contratos'
 import { alertas, equipos, sistemas, strings, ultimos } from './bd/esquema.ts'
 import { porRehacer, type Ctx } from './contexto.ts'
 import { calleSegun, textoAlerta } from './dominio/situacion.ts'
-import { muertas } from './dominio/entradas.ts'
+import { corriente, muertas } from './dominio/entradas.ts'
 import { diaLocal } from './dominio/tiempo.ts'
+import { stringsCaidos } from './consultas/caidos.ts'
 import { momentoDe } from './consultas/situacion.ts'
 
 export type Alerta = typeof alertas.$inferSelect
-type Nueva = Pick<Alerta, 'codigo' | 'clase' | 'gravedad' | 'asunto' | 'tecnico'> & Partial<Pick<Alerta, 'titulo' | 'detalle' | 'accion'>>
+type Nueva = Pick<Alerta, 'codigo' | 'clase' | 'gravedad' | 'asunto' | 'tecnico'> & Partial<Pick<Alerta, 'titulo' | 'detalle' | 'accion' | 'strings'>>
 
 /** Cada corte de un apagón por separado; el que sigue abierto termina cuando termine la alerta. */
 export const episodiosDe = (a: Pick<Alerta, 'episodios' | 'desde' | 'hasta'>): { desde: Date; hasta: Date | null }[] =>
@@ -21,7 +22,10 @@ export interface Momento { s: Api.Situacion; zona: string; momento: Date; escena
 /** Un calentamiento es un solo aviso, lo diga la temperatura medida o el inversor con sus propios códigos. */
 const CALOR: Partial<Record<Api.Asunto, 'equipo' | 'bateria'>> = { inversor_caliente: 'equipo', bateria_caliente: 'bateria' }
 const PESO = { info: 1, aviso: 2, critica: 3 } as const
-export const SIN_CORRIENTE = ' · Sin corriente: '
+const SIN_CORRIENTE = ' · Sin corriente: '
+/** El aviso que sale de las lecturas, sin esperar a que el equipo diga nada. */
+export const STRING_CAIDO = 'string_sin_corriente'
+const iguales = (a: string[], b: string[] | null) => !!b && a.length === b.length && a.every((x) => b.includes(x))
 
 /** Lo que ve cada rol: el cliente nunca recibe el texto del fabricante. */
 export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
@@ -59,11 +63,14 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
     // Al calentamiento ya abierto se le suma lo que añada el otro que lo cuenta, y manda el más grave.
     if (ultima.asunto in CALOR && nueva.tecnico && !ultima.tecnico?.includes(nueva.tecnico) && cambios.fuentes) cambios.tecnico = [ultima.tecnico, nueva.tecnico].filter(Boolean).join(' · ')
     if (ultima.asunto in CALOR && PESO[nueva.gravedad] > PESO[ultima.gravedad]) cambios.gravedad = nueva.gravedad
-    // Qué string es puede saberse una lectura más tarde.
-    if (nueva.tecnico?.includes(SIN_CORRIENTE) && !ultima.tecnico?.includes(SIN_CORRIENTE)) cambios.tecnico = nueva.tecnico
+    // Qué string es puede saberse una lectura más tarde, y puede caer otro.
+    if (nueva.strings?.length && (nueva.codigo === STRING_CAIDO ? !iguales(nueva.strings, ultima.strings) : !ultima.strings?.length)) {
+      cambios.strings = nueva.strings
+      cambios.tecnico = nueva.tecnico
+    }
     if (!Object.keys(cambios).length) return
     const [a] = await ctx.bd.update(alertas).set(cambios).where(eq(alertas.id, ultima.id)).returning()
-    if (cambios.tecnico || cambios.gravedad) await emitir(ctx, a!)
+    if (cambios.tecnico || cambios.gravedad || cambios.strings) await emitir(ctx, a!)
     return
   }
   // Se dio por resuelto y sigue, contado desde la misma hora: es el mismo aviso, que vuelve a estar abierto.
@@ -71,15 +78,18 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
     const [a] = await ctx.bd.update(alertas).set({ hasta: null, fuentes }).where(eq(alertas.id, ultima.id)).returning()
     return emitir(ctx, a!)
   }
-  // Los cortes de la red que se repiten en el día se agrupan en una sola alerta.
-  if (ultima && nueva.clase === 'red') {
+  // Lo que se va y vuelve el mismo día es un solo hecho con su número de veces, no un aviso en cada vuelta.
+  if (ultima) {
     const [s] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId))
     if (diaLocal(ultima.desde, s!.zona) === diaLocal(desde, s!.zona)) {
-      // Un evento reenviado que ya se contó no suma.
-      if (desde <= ultima.hasta!) return
-      const episodios: [string, string | null][] | null = nueva.asunto !== 'apagon' ? null
-        : [...episodiosDe(ultima).map((e): [string, string | null] => [e.desde.toISOString(), e.hasta?.toISOString() ?? null]), [desde.toISOString(), null]]
-      const [a] = await ctx.bd.update(alertas).set({ hasta: null, veces: ultima.veces + 1, fuentes, episodios }).where(eq(alertas.id, ultima.id)).returning()
+      // Un evento reenviado que ya se contó no suma. Fuera de la calle, un silencio puede empezar justo donde acabó el otro.
+      if (desde < ultima.hasta! || (nueva.clase === 'red' && desde.getTime() === ultima.hasta!.getTime())) return
+      const episodios: [string, string | null][] = [
+        ...episodiosDe(ultima).map((e): [string, string | null] => [e.desde.toISOString(), e.hasta?.toISOString() ?? null]), [desde.toISOString(), null],
+      ]
+      // De la calle solo cambia la cuenta. De lo demás vale cómo está ahora, no lo más grave que llegó a estar.
+      const ahora: Partial<Alerta> = nueva.clase === 'red' ? {} : { asunto: nueva.asunto, gravedad: nueva.gravedad, tecnico: nueva.tecnico, strings: nueva.strings ?? null }
+      const [a] = await ctx.bd.update(alertas).set({ ...ahora, hasta: null, veces: ultima.veces + 1, fuentes, episodios }).where(eq(alertas.id, ultima.id)).returning()
       return emitir(ctx, a!)
     }
   }
@@ -122,15 +132,53 @@ async function habiaCalle(ctx: Ctx, sistemaId: string, ts: Date): Promise<boolea
   return calleSegun(Object.fromEntries(cerca.map(([k, [v]]) => [k, v]))) === true
 }
 
-/** Qué strings no dan corriente mientras otros sí. Con todos a cero es de noche y no se señala a ninguno. */
-async function stringsSinCorriente(ctx: Ctx, sistemaId: string, ts: Date): Promise<string> {
+const cadenasDe = (ctx: Ctx, sistemaId: string) =>
+  ctx.bd.select({ mppt: strings.mppt, nombre: strings.nombre }).from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(strings.mppt, strings.nombre)
+/** Solo las entradas con strings: una libre marca cero sin que le pase nada. */
+const mpptsDe = (cadenas: { mppt: number }[]) => [...new Set(cadenas.map((c) => c.mppt))].sort((a, b) => a - b)
+const nombresDe = (cadenas: { mppt: number; nombre: string }[], mppts: number[]) => mppts.flatMap((m) => cadenas.filter((c) => c.mppt === m).map((c) => c.nombre))
+
+/** Qué strings no dan corriente en lo que el equipo midió junto a su aviso. */
+async function stringsSinCorriente(ctx: Ctx, sistemaId: string, ts: Date): Promise<string[]> {
   const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   const cerca = Object.fromEntries(Object.entries(u?.v ?? {}).filter(([, [, t]]) => Math.abs(t - ts.getTime()) < 10 * 60_000).map(([k, [v]]) => [k, v]))
-  const cadenas = await ctx.bd.select({ mppt: strings.mppt, nombre: strings.nombre }).from(strings).where(eq(strings.sistemaId, sistemaId))
-  // Solo las entradas con strings: una libre marca cero sin que le pase nada.
-  const sin = muertas(cerca, [...new Set(cadenas.map((c) => c.mppt))].sort((a, b) => a - b))
-  if (!sin.length) return ''
-  return SIN_CORRIENTE + sin.flatMap((m) => cadenas.filter((c) => c.mppt === m).map((c) => c.nombre)).join(', ')
+  const cadenas = await cadenasDe(ctx, sistemaId)
+  return nombresDe(cadenas, muertas(cerca, mpptsDe(cadenas)))
+}
+
+/**
+ * El string que lleva media hora de sol sin dar corriente: de este aviso salen el caso de la ficha, la lista, la campana y
+ * la frase del sistema. Si el equipo ya lo dice con el suyo, no se abre otro.
+ */
+async function vigilarStrings(ctx: Ctx, sistemaId: string, valores: Record<string, number | string>, ts: Date): Promise<void> {
+  // De noche, o sin medidas por entrada, no se sabe nada: lo abierto se queda como está.
+  if (!Object.keys(valores).some((k) => /^pv\.\d+\.corriente$/.test(k) && Number(valores[k]) >= 1)) return
+  const cadenas = await cadenasDe(ctx, sistemaId)
+  const mppts = mpptsDe(cadenas)
+  const abiertas = (await alertasActivas(ctx, sistemaId)).filter((a) => a.strings?.length)
+  const propia = abiertas.find((a) => a.codigo === STRING_CAIDO)
+  const vuelve = (nombre: string) => cadenas.some((c) => c.nombre === nombre && (corriente(valores, c.mppt) ?? 0) >= 0.5)
+  // Uno que ya no está en la ficha, por cambiarle el nombre o quitarlo, tampoco lo sostiene.
+  const siguen = propia?.strings!.filter((n) => cadenas.some((c) => c.nombre === n) && !vuelve(n)) ?? []
+  if (propia && !siguen.length) return cerrarAlerta(ctx, sistemaId, STRING_CAIDO, ts, 'lectura')
+
+  const dicho = new Set(abiertas.flatMap((a) => a.strings!))
+  const nuevas = muertas(valores, mppts).filter((m) => nombresDe(cadenas, [m]).some((n) => !dicho.has(n)))
+  // Mirar la media hora de atrás cuesta: solo cuando hay algo que aún no dice ningún aviso.
+  const caidos = nuevas.length ? await stringsCaidos(ctx, sistemaId, mppts, ts) : null
+  const todos = [...new Set([...siguen, ...nombresDe(cadenas, caidos?.mppts.filter((m) => nuevas.includes(m)) ?? [])])]
+  if (!todos.length || (propia && iguales(todos, propia.strings))) return
+  let desde = propia?.desde ?? caidos!.desde
+  if (!propia) {
+    const [antes] = await ctx.bd.select({ hasta: alertas.hasta }).from(alertas)
+      .where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, STRING_CAIDO))).orderBy(desc(alertas.desde)).limit(1)
+    // Volvió y se ha vuelto a ir: cuenta desde después de lo ya contado.
+    if (antes?.hasta && desde <= antes.hasta) desde = ts
+  }
+  await abrirAlerta(ctx, sistemaId, {
+    codigo: STRING_CAIDO, clase: 'equipo', gravedad: 'aviso', asunto: 'aviso_equipo', strings: todos,
+    tecnico: `Corriente 0 A${SIN_CORRIENTE}${todos.join(', ')}`,
+  }, desde, 'lectura')
 }
 
 export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promise<void> {
@@ -153,8 +201,29 @@ export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promi
   }
   if (!e.activo) return cerrarAlerta(ctx, sistemaId, origen, ts)
   const clase = asunto === 'sin_conexion' ? 'comunicacion' : e.clase === 'bateria' || asunto === 'bateria_sin_lectura' ? 'bateria' : 'equipo'
-  const cual = clase === 'equipo' ? await stringsSinCorriente(ctx, sistemaId, ts) : ''
-  await abrirAlerta(ctx, sistemaId, { codigo: origen, clase, gravedad: asunto === 'sin_conexion' ? 'aviso' : e.gravedad, asunto, tecnico: tecnico + cual }, ts)
+  const cuales = clase === 'equipo' ? await stringsSinCorriente(ctx, sistemaId, ts) : []
+  const nueva: Nueva = {
+    codigo: origen, clase, gravedad: asunto === 'sin_conexion' ? 'aviso' : e.gravedad, asunto,
+    tecnico: cuales.length ? tecnico + SIN_CORRIENTE + cuales.join(', ') : tecnico, strings: cuales.length ? cuales : null,
+  }
+  if (cuales.length && (await absorber(ctx, sistemaId, nueva))) return
+  await abrirAlerta(ctx, sistemaId, nueva, ts)
+}
+
+/** Lo que ya decían las lecturas pasa a ser este aviso del equipo: una situación, un aviso. */
+async function absorber(ctx: Ctx, sistemaId: string, nueva: Nueva): Promise<boolean> {
+  const abiertas = await alertasActivas(ctx, sistemaId)
+  const propia = abiertas.find((a) => a.codigo === STRING_CAIDO && a.strings?.some((n) => nueva.strings!.includes(n)))
+  if (!propia) return false
+  // El equipo ya tenía el suyo abierto: el de las lecturas sobra.
+  if (abiertas.some((a) => a.codigo === nueva.codigo)) {
+    await cerrarAlerta(ctx, sistemaId, STRING_CAIDO, ctx.ahora())
+    return false
+  }
+  const gravedad = PESO[propia.gravedad] > PESO[nueva.gravedad] ? propia.gravedad : nueva.gravedad
+  const [a] = await ctx.bd.update(alertas).set({ ...nueva, gravedad, fuentes: [] }).where(eq(alertas.id, propia.id)).returning()
+  await emitir(ctx, a!)
+  return true
 }
 
 /** Las temperaturas, con histéresis: se abren en un umbral y se cierran en otro. */
@@ -197,6 +266,7 @@ export async function evaluarReglas(
     if (v >= r.abre) await abrirAlerta(ctx, sistemaId, { codigo: r.codigo, clase: r.clase, gravedad: 'aviso', asunto: r.codigo, tecnico: `${r.clave} = ${v} (umbral ${r.abre})` }, ts, 'lectura')
     else if (v <= r.cierra) await cerrarAlerta(ctx, sistemaId, r.codigo, ts, 'lectura')
   }
+  await vigilarStrings(ctx, sistemaId, valores, ts)
 }
 
 export const SIN_COMUNICACION = 'sin_comunicacion'

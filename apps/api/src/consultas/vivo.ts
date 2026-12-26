@@ -4,6 +4,8 @@ import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
+import { amperios } from '../dominio/acometida.ts'
+import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { llegadasDesde } from './historia.ts'
 import { desdeCuando } from './conexion.ts'
 
@@ -30,7 +32,19 @@ export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectur
   const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   if (!u) return null
   const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
-  return lecturaDesde(u, l?.equipo, ctx.ahora())
+  const [s] = await ctx.bd.select({ red: sistemas.red }).from(sistemas).where(eq(sistemas.id, sistemaId))
+  const lectura = lecturaDesde(u, l?.equipo, ctx.ahora())
+  return s?.red ? { ...lectura, corrientesCalculadas: corrientesDe(s.red, u) } : lectura
+}
+
+/** Solo con potencia y tensión de la misma lectura: una de hace un rato con otra de ahora no es una medida. */
+function corrientesDe(red: Api.Acometida, u: typeof ultimos.$inferSelect): NonNullable<Api.Lectura['corrientesCalculadas']> {
+  const n = (k: string) => { const x = u.valores[k]; return x && x[1] === u.ts.getTime() && typeof x[0] === 'number' ? x[0] : null }
+  const calle = n('red.tension')
+  // Sin luz de la calle, lo que alimenta la casa es la salida de respaldo.
+  const casa = calle !== null && calle >= SIN_CALLE_V ? calle : n('respaldo.tension')
+  const de = (w: number | null, v: number | null) => (w === null || v === null ? null : amperios(red, w, v))
+  return { calle: de(n('red.potencia'), calle), casa: de(n('carga.potencia'), casa), inversor: de(n('inversor.potencia'), casa) }
 }
 
 /** La lectura que sale de lo último guardado y de lo que dijo ser el equipo. */

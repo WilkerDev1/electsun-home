@@ -229,6 +229,66 @@ describe('lo que pinta el inicio', () => {
   })
 })
 
+describe('lo que faltaba en el inicio', () => {
+  const de = (f: Api.Flota, clave: string) => f.sistemas.find((s) => s.id === sitio(clave))!
+
+  it('el rendimiento no se da de un averiado ni de quien no manda desde hace días', async () => {
+    const f = await flota(admin)
+    expect(de(f, 'haina').rendimiento).toEqual({ valor: null, motivo: 'averiado' })
+    expect(de(f, 'bavaro').rendimiento).toEqual({ valor: null, motivo: 'sin_datos' })
+    expect(de(f, 'santiago').rendimiento.valor).toBeGreaterThan(0.3)
+  })
+
+  it('cada visita de la agenda dice qué llevar, lo mismo que ella; al cliente no', async () => {
+    const f = await flota(rafael)
+    expect(f.agenda.length).toBeGreaterThan(0)
+    for (const v of f.agenda) expect(v.llevar, v.sistema).toEqual((await e.ok<Api.Visita>('GET', `/visitas/${v.id}`, { token: rafael })).llevar)
+    expect((await flota(cliente)).agenda.every((v) => v.llevar === undefined)).toBe(true)
+  })
+
+  it('un aviso visto queda visto para quien lo vio, hasta que vuelva a pasar', async () => {
+    const de0 = async (token: string) => (await flota(token)).alertas
+    const [uno] = await de0(rafael)
+    expect(uno!.leido).toBe(false)
+    const marcar = (token: string, ids: string[]) => e.pedir('POST', '/yo/avisos/leidos', { token, cuerpo: { ids } })
+    expect((await marcar(rafael, [uno!.alerta.id, uno!.alerta.id])).cuerpo).toEqual({ marcados: 1 })
+    expect((await de0(rafael)).find((a) => a.alerta.id === uno!.alerta.id)!.leido).toBe(true)
+    expect((await de0(admin)).find((a) => a.alerta.id === uno!.alerta.id)!.leido).toBe(false)
+    await e.ctx.bd.update(t.alertas).set({ veces: 2 }).where(eq(t.alertas.id, uno!.alerta.id))
+    expect((await de0(rafael)).find((a) => a.alerta.id === uno!.alerta.id)!.leido).toBe(false)
+    // Lo ajeno no se marca, ni junto a lo propio.
+    expect((await marcar(sinNada, [uno!.alerta.id])).estado).toBe(404)
+    expect((await marcar(admin, [uno!.alerta.id, idDemo('nada')])).estado).toBe(404)
+    expect((await de0(admin)).find((a) => a.alerta.id === uno!.alerta.id)!.leido).toBe(false)
+  })
+
+  it('los amperios salen de la potencia y la tensión de la misma lectura, solo con la red anotada', async () => {
+    const ficha = (clave: string) => e.ok<Api.FichaSistema>('GET', `/sistemas/${sitio(clave)}/ficha`, { token: admin })
+    const casa = await ficha('santiago')
+    const v = casa.lectura!.valores as Record<string, number>
+    // Trifásico 120/208 midiendo una fase al neutro: la potencia repartida entre tres.
+    expect(casa.red).toMatchObject({ tensionFasesV: 208, tensionNeutroV: 120, fases: 3, origen: 'anotada' })
+    expect(casa.lectura!.corrientesCalculadas!.casa).toBeCloseTo(v['carga.potencia']! / (3 * v['red.tension']!), 0)
+    await e.ctx.bd.update(t.sistemas).set({ red: null }).where(eq(t.sistemas.id, sitio('santiago')))
+    expect((await ficha('santiago')).lectura!.corrientesCalculadas).toBeUndefined()
+  })
+
+  it('un corte del Link no sale a la vez como recibido a su hora', async () => {
+    const { monitoreo } = await e.ok<Api.FichaSistema>('GET', `/sistemas/${sitio('haina')}/ficha`, { token: admin })
+    const media = 30 * 60_000
+    let miradas = 0
+    for (const dia of monitoreo.llegadas.dias) {
+      const inicio = Date.parse(`${dia.fecha}T00:00:00-04:00`)
+      for (const [i, tramo] of dia.tramos.entries()) {
+        if (!monitoreo.cortes.some((c) => c.hasta && inicio + i * media >= Date.parse(c.desde) && inicio + (i + 1) * media <= Date.parse(c.hasta))) continue
+        miradas++
+        expect(tramo, `${dia.fecha} ${i}`).not.toBe('llego')
+      }
+    }
+    expect(miradas).toBeGreaterThan(0)
+  })
+})
+
 describe('las rutas de cada sistema no cruzan clientes ni técnicos', () => {
   const RUTAS = ['clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series']
   it('un cliente o un técnico ajeno reciben 404', async () => {

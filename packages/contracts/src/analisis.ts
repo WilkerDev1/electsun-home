@@ -6,7 +6,7 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Asunto, Escena, EquipoInstalado, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, Escena, EquipoInstalado, ItemLlevar, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
 import { FaseLink, Origen } from './mensajes.ts'
 
 const id = z.uuid()
@@ -18,6 +18,8 @@ const numero = z.number().nullable()
 export const Motivo = z.enum([
   /** No hay lecturas de ese momento o periodo. */
   'sin_datos',
+  /** Está averiado: lo de los días buenos no dice cómo está ahora. */
+  'averiado',
   /** El equipo no informa esa medida. */
   'sin_medida',
   /** Aún no hay días suficientes para calcularlo sin fingir. */
@@ -513,9 +515,11 @@ export const Flota = z.strictObject({
   provincias: z.array(z.strictObject({ provincia: z.string().nullable(), sistemas: z.int(), potenciaKwp: numero, hoyKwh: numero })),
   sistemas: z.array(SistemaFlota),
   /** Las abiertas, las más graves primero. */
-  alertas: z.array(z.strictObject({ sistemaId: id, sistema: z.string(), alerta: Alerta })),
+  /** `leido`: quien lo pide ya lo vio y no ha vuelto a pasar. */
+  alertas: z.array(z.strictObject({ sistemaId: id, sistema: z.string(), alerta: Alerta, leido: z.boolean().optional() })),
   /** Visitas abiertas, por fecha. Al cliente, sin contacto ni distancias, y de las que no se han validado, ni salud ni resumen. */
-  agenda: z.array(VisitaResumen),
+  /** `llevar`: solo al técnico y al administrador, lo mismo que dice la visita. */
+  agenda: z.array(VisitaResumen.extend({ llevar: z.array(ItemLlevar).nullable().optional() })),
   /** Las de hoy que ya se cerraron: la jornada con lo hecho. No están en `agenda`. */
   hechas: z.array(VisitaResumen).optional(),
   vencimientos: z.strictObject({

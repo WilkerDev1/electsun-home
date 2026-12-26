@@ -27,7 +27,7 @@ export function calleSegun(valores: Record<string, number | string>): boolean | 
   return llega ? null : false
 }
 
-export interface AlertaViva { id: string; asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string }
+export interface AlertaViva { id: string; asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string; strings?: string[] | null }
 
 export interface Entrada {
   tipo: Api.TipoSistema
@@ -98,6 +98,10 @@ function desde(e: Entrada, t: Date): string {
   if (dia === sumarDias(hoy, -1)) return `desde ayer a ${aLas(t, e.zona)}`
   return `desde el ${fechaCorta(dia)}`
 }
+
+/** Un aviso que nombra strings se dice igual en la lista, la ficha, la campana y el titular. Lo crítico del equipo conserva su frase. */
+const porStrings = (a: { gravedad: Gravedad; strings?: string[] | null }, campo: boolean): string | null =>
+  a.gravedad === 'critica' || !a.strings?.length ? null : campo ? `${a.strings.join(', ')} sin corriente` : 'Parte de tus paneles no produce'
 
 const quienDe = (a: { clase: string }) => (a.clase === 'bateria' ? 'La batería' : 'El inversor')
 
@@ -215,7 +219,7 @@ export function situacion(e: Entrada): Api.Situacion {
   // 6. Lo que conviene mirar.
   const aviso = e.alertas.filter((a) => a.gravedad === 'aviso' && AVISOS[a.asunto]).concat(e.alertas.filter((a) => a.asunto === 'voltaje_calle'))
     .sort((a, b) => PRIORIDAD.indexOf(a.asunto) - PRIORIDAD.indexOf(b.asunto))[0]
-  if (aviso) return di((v) => AVISOS[aviso.asunto]!(aviso, v), 'aviso', aviso)
+  if (aviso) return di((v) => porStrings(aviso, !v.tu) ?? AVISOS[aviso.asunto]!(aviso, v), 'aviso', aviso)
 
   // 7. Todo en marcha.
   if (casa === 'sin_dato') return di('Conectado, sin lecturas por ahora', 'sin_datos')
@@ -237,7 +241,7 @@ export function situacion(e: Entrada): Api.Situacion {
 
 /** Lo que dice una alerta. Si sigue abierta, con la situación de `ahora`, para que no contradiga al titular. */
 export function textoAlerta(
-  a: { asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string },
+  a: { asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string; strings?: string[] | null },
   escena: Api.Escena = 'casa',
   ahora?: { s: Api.Situacion; zona: string; momento: Date },
   campo = false,
@@ -254,6 +258,8 @@ export function textoAlerta(
   const min = ahora?.s.autonomiaMin ?? null
   const hasta = ahora && min !== null && min > 0 && min <= LEJOS_MIN ? `${campo ? 'Alcanza' : 'Te alcanza'} hasta ${aLas(new Date(Math.round((ahora.momento.getTime() + min * 60_000) / 600_000) * 600_000), ahora.zona)}.` : ''
   const la = a.clase === 'bateria' ? 'la' : 'lo'
+  const caidos = porStrings(a, campo)
+  if (caidos) return t(caidos, y('Los demás sí producen.', 'Escríbenos y lo revisamos.'), 'contactar')
   if (a.codigo === 'equipo.distinto') {
     return campo ? t('El equipo detectado no es el registrado', 'Revisa cuál está instalado y corrige la ficha.')
       : t('Detectamos un inversor distinto', 'No es el que tenemos anotado. Escríbenos para actualizarlo.', 'contactar')

@@ -64,6 +64,13 @@
       "when": 1798299236144,
       "tag": "0008_ficha_de_sistema",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798307066827,
+      "tag": "0010_avisos_y_red",
+      "breakpoints": true
     }
   ]
 }

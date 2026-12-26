@@ -73,6 +73,8 @@ export const sistemas = pgTable('sistemas', {
   inversorVisto: jsonb().$type<IdentidadInversor>(),
   /** Calibre, conductores y protección de cada tramo, tal como los anotó quien instaló. */
   circuito: jsonb().$type<Api.TramoAnotado[]>(),
+  /** La luz de la calle que le llega, anotada por alguien en la casa. Parte de «cómo está conectada» (docs/instalacion.md). */
+  red: jsonb().$type<Api.Acometida>(),
 }, (t) => [index().on(t.clienteId)])
 
 export interface IdentidadInversor { perfil: string | null; marca: string | null; modelo: string | null; serie: string | null }
@@ -249,11 +251,22 @@ export const alertas = pgTable('alertas', {
   veces: integer().notNull().default(1),
   /** En los apagones, cada corte por separado [desde, hasta]: el aviso los agrupa por día. Nulo: uno solo. */
   episodios: jsonb().$type<[string, string | null][]>(),
+  /** Los strings que este aviso da por sin corriente. Nulo: no va de eso. */
+  strings: jsonb().$type<string[]>(),
 }, (t) => [
   index().on(t.sistemaId, t.codigo),
   // Nunca dos abiertas con el mismo código, aunque se evalúen a la vez.
   uniqueIndex('alertas_abierta_unica').on(t.sistemaId, t.codigo).where(sql`hasta is null`),
 ])
+
+/** Los avisos que cada uno ya vio en la campana. */
+export const avisosLeidos = pgTable('avisos_leidos', {
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  alertaId: uuid().notNull().references(() => alertas.id, { onDelete: 'cascade' }),
+  /** Cuántas veces había pasado al verlo: si vuelve a pasar, está otra vez sin leer. */
+  veces: integer().notNull(),
+  leido: ts().notNull(),
+}, (t) => [primaryKey({ columns: [t.usuarioId, t.alertaId] })])
 
 export interface SistemaGuardado { equipos: (typeof equipos.$inferSelect)[]; strings: (typeof strings.$inferSelect)[] }
 

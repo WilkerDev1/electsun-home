@@ -36,6 +36,7 @@ export const RUTAS = {
   usarAcceso: { metodo: 'POST', ruta: '/acceso', resumen: 'Poner la clave con el código del enlace y entrar', roles: 'publica', entrada: a.EntradaAcceso, salida: a.Sesion },
   salir: { metodo: 'DELETE', ruta: '/sesion', resumen: 'Cerrar la sesión', roles: todos, salida: nada },
   yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
+  avisosLeidos: { metodo: 'POST', ruta: '/yo/avisos/leidos', resumen: 'Dar por vistos los avisos de la campana', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
 
   sistemas: { metodo: 'GET', ruta: '/sistemas', resumen: 'Sistemas que puedo ver', roles: todos, salida: z.array(a.SistemaResumen) },
   crearSistema: { metodo: 'POST', ruta: '/sistemas', resumen: 'Crear el perfil de un cliente a mano', roles: campo, entrada: a.EntradaSistema, salida: z.strictObject({ sistema: a.Sistema, avisos: z.array(a.AvisoCompatibilidad) }) },
@@ -139,7 +140,7 @@ export const POR_ADOPTAR = [
   'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'equipo', 'flota',
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
   'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita',
-  'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito',
+  'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'editarCircuito', 'avisosLeidos',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

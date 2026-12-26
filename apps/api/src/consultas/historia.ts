@@ -278,7 +278,7 @@ async function situacionesDe(ctx: Ctx, sistemaId: string, avisos: Aviso[]) {
       tipo: s.tipo, escena: s.escena, zona: s.zonaHoraria, ahora: c.ts, monitoreo: { enLinea: true }, dormido: false, cielo: null,
       bateria: s.conBateria ? { kwh: null, soh: null } : null,
       lectura: { ts: c.ts, antigua: false, valores: Object.fromEntries(Object.entries(medidas).filter((x): x is [string, number] => x[1] !== null)) },
-      alertas: avisos.filter((a) => (a.asunto === 'apagon' ? episodiosDe(a) : [a]).some((e) => e.desde.getTime() < c.ts.getTime() + CUBO_MS && (!e.hasta || e.hasta > c.ts))),
+      alertas: avisos.filter((a) => episodiosDe(a).some((e) => e.desde.getTime() < c.ts.getTime() + CUBO_MS && (!e.hasta || e.hasta > c.ts))),
       averiado: !!s.averia && Date.parse(s.averia.desde) <= c.ts.getTime(),
       socBajo: ctx.config.socBajo, socMinimo: ctx.config.socMinimo,
     })

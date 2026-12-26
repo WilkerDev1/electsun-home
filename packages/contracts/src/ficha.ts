@@ -6,7 +6,7 @@
  * pasos de trabajo: son lecturas, límites y datos, cada uno con de dónde sale.
  */
 import { z } from 'zod'
-import { Alerta, Cotizacion, Foto, Gravedad, Hallazgo, ItemLlevar, Lectura, Salud, Sistema, Situacion, VisitaResumen } from './api.ts'
+import { Acometida, Alerta, Cotizacion, Foto, Gravedad, Hallazgo, ItemLlevar, Lectura, Salud, Sistema, Situacion, VisitaResumen } from './api.ts'
 import { Dato, FichaMonitoreo, LecturaEquipo } from './analisis.ts'
 import { Origen } from './mensajes.ts'
 
@@ -73,6 +73,8 @@ export const Medicion = z.strictObject({
    * puede presentar como «ya cortado» el sitio de una de estas medidas. `docs/investigacion/corte-seguro.md`.
    */
   conTension: z.boolean().optional(),
+  /** No se da rango porque falta anotar ese dato del sistema. `red`: el servicio de la calle. */
+  falta: z.literal('red').optional(),
 })
 export const Caso = z.strictObject({
   clave: ClaveCaso,
@@ -150,6 +152,8 @@ export const FichaSistema = z.strictObject({
   /** Nulo: el inversor de este sistema no lee generador. */
   generador: z.strictObject({ potenciaW: Dato, tensionV: Dato }).nullable(),
   circuito: z.array(TramoAnotado),
+  /** La anotada. Si no la hay, al técnico y al administrador les llega la propuesta por lo medido, para confirmarla. */
+  red: Acometida.nullable().optional(),
   /** Las abiertas. */
   alertas: z.array(Alerta),
   /** Lo que hay que atender, lo más grave primero. Vacío: todo bien. */

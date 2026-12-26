@@ -178,6 +178,11 @@ describe('histórico', () => {
     for (let i = 1; i < puntos.length; i++) expect(Date.parse(puntos[i]!.ts!) - Date.parse(puntos[i - 1]!.ts!)).toBe(300_000)
   })
 
+  it('guarda las dos temperaturas del inversor, la de dentro y la del disipador', () => {
+    const puntos = filas.filter((f) => f.tipo === 'punto')
+    expect(puntos.every((f) => Number.isFinite(f.valores['inversor.temperatura']) && Number.isFinite(f.valores['inversor.disipador.temperatura']))).toBe(true)
+  })
+
   it('los puntos suman lo que dice el total del día, y los totales cuadran entre sí', () => {
     const dias = filas.filter((f) => f.tipo === 'dia')
     for (const [i, d] of dias.entries()) {

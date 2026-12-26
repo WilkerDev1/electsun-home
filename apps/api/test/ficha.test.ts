@@ -89,7 +89,7 @@ describe('diagnóstico', () => {
 
     const [mio, campo] = [(await ficha(cliente)).casos, (await ficha(tecnico)).casos]
     const caso = campo.find((c) => c.clave === 'string_sin_corriente')!
-    expect(caso).toMatchObject({ alertaId: null, gravedad: 'aviso', toca: ['continua'], string: { mppt: caido } })
+    expect(caso).toMatchObject({ alertaId: expect.any(String), gravedad: 'aviso', titulo: 'String 1 sin corriente', toca: ['continua'], string: { mppt: caido } })
     expect(caso.string!.ids.length).toBeGreaterThan(0)
     expect(caso.pruebas.find((p) => p.clave === `pv.${caido}.corriente`)).toMatchObject({ valor: { valor: 0 }, limite: { de: 'ficha' } })
     expect(caso.pruebas.length).toBeGreaterThan(2)
@@ -135,19 +135,38 @@ describe('diagnóstico', () => {
     expect(caso.vecinos![0]).toMatchObject({ km: expect.any(Number), calle: expect.any(String) })
     expect((await ficha(cliente)).casos.find((c) => c.clave === 'sin_red')!.vecinos).toBeNull()
 
-    // Lo que debe dar el breaker sale de lo que esa casa suele medir, no de ahora: estos días, 122 V.
-    const breaker = async () => (await ficha(tecnico)).casos.find((c) => c.clave === 'sin_red')!.medir![0]
-    expect(await breaker()).toMatchObject({ id: 'tension_calle', que: 'Tensión en el breaker de entrada, L1-N', esperado: { min: 108, max: 132 }, conTension: true })
+    // Sin el servicio anotado no se dice cuánto debe dar, por mucho que haya medido: estos días, 122 V.
+    const anotar = (red: unknown, token = tecnico) => e.ok('PUT', `/sistemas/${casa}`, { token, cuerpo: { red } })
+    await anotar(null)
+    const medir = async () => (await ficha(tecnico)).casos.find((c) => c.clave === 'sin_red')!.medir!
+    expect(await medir()).toEqual([{ id: 'tension_calle', que: 'Tensión en el breaker de entrada (falta anotar la red)', unidad: 'V', esperado: { min: null, max: null }, segun: null, conTension: true, falta: 'red' }])
+    // Lo medido solo sirve para proponerlo, y solo a quien puede confirmarlo.
+    expect((await ficha(tecnico)).red).toEqual({ tensionFasesV: null, tensionNeutroV: 120, fases: 1, frecuenciaHz: 60, origen: 'propuesta', anotadaPor: null, fecha: null })
+    expect((await ficha(cliente)).red).toBeNull()
+
+    await anotar({ tensionFasesV: 240, tensionNeutroV: 120, fases: 1 })
+    const anotada = { tensionFasesV: 240, tensionNeutroV: 120, fases: 1, frecuenciaHz: 60, origen: 'anotada', anotadaPor: expect.any(String), fecha: '2026-12-26' }
+    expect((await ficha(cliente)).red).toEqual(anotada)
+    const rangos = async () => (await medir()).map((m) => [m.id, m.que, m.esperado, m.falta])
+    const de240 = [
+      ['tension_calle', 'Tensión en el breaker de entrada, L1-L2', { min: 208, max: 252 }, undefined],
+      ['tension_calle_ln', 'Tensión en el breaker de entrada, L1-N', { min: 108, max: 132 }, undefined],
+    ]
+    expect(await rangos()).toEqual(de240)
+    // Un mes con la calle baja no baja lo que se espera.
     const dias = await e.ctx.bd.select().from(t.diarios).where(eq(t.diarios.sistemaId, casa))
-    const con = async (v: number) => {
-      for (const d of dias) {
-        const { 'red.tension': _, ...resto } = d.medidas ?? {}
-        await e.ctx.bd.update(t.diarios).set({ medidas: { ...resto, 'red.tension': [v - 3, v, v + 3] } }).where(and(eq(t.diarios.sistemaId, casa), eq(t.diarios.dia, d.dia)))
-      }
-    }
-    await con(241)
-    expect(await breaker()).toMatchObject({ que: 'Tensión en el breaker de entrada, L1-L2', esperado: { min: 208, max: 252 } })
+    await e.ctx.bd.update(t.diarios).set({ medidas: { 'red.tension': [88, 92, 95] } }).where(eq(t.diarios.sistemaId, casa))
+    expect(await rangos()).toEqual(de240)
     for (const d of dias) await e.ctx.bd.update(t.diarios).set({ medidas: d.medidas }).where(and(eq(t.diarios.sistemaId, casa), eq(t.diarios.dia, d.dia)))
+    // Trifásico de 208 y solo fase y neutro.
+    await anotar({ tensionFasesV: 208, tensionNeutroV: 120, fases: 3 })
+    expect((await medir())[0]!.esperado).toEqual({ min: 187, max: 229 })
+    await anotar({ tensionFasesV: null, tensionNeutroV: 120, fases: 1 })
+    expect(await rangos()).toEqual([['tension_calle', 'Tensión en el breaker de entrada, L1-N', { min: 108, max: 132 }, undefined]])
+    expect((await e.pedir('PUT', `/sistemas/${casa}`, { token: tecnico, cuerpo: { red: { tensionFasesV: null, tensionNeutroV: null, fases: 1 } } })).estado).toBe(400)
+    expect((await e.pedir('PUT', `/sistemas/${casa}`, { token: cliente, cuerpo: { red: null } })).estado).toBe(403)
+    await anotar(null)
+    expect((await medir())[0]).toMatchObject({ falta: 'red' })
   })
 
   it('cuando la salud dice que produce poco, sale como caso con lo que faltó, estimado', async () => {

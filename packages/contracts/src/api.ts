@@ -189,6 +189,11 @@ export const Lectura = z.strictObject({
   fallidas: z.array(z.string()),
   /** Pasó más tiempo del esperado desde la última lectura: la app la muestra como antigua. */
   antigua: z.boolean(),
+  /**
+   * Amperios por conductor, calculados con la potencia y la tensión de esta misma lectura, suponiendo fases parejas y factor
+   * de potencia 1. Solo con la red anotada; nulo: falta uno de los dos datos o la tensión no es la de esa red.
+   */
+  corrientesCalculadas: z.strictObject({ calle: z.number().nullable(), casa: z.number().nullable(), inversor: z.number().nullable() }).optional(),
 })
 
 /** De qué trata una alerta. La app decide icono y comportamiento con esto, nunca con el texto ni con `codigo`. */
@@ -521,6 +526,29 @@ export const EntradaEquipo = z.strictObject({
   instaladoPor: z.string().trim().min(2).max(120).nullable().optional(),
   garantias: Garantias.default([]),
 })
+const voltios = (min: number, max: number) => z.number().int().min(min).max(max).nullable()
+/** Cómo llega la luz de la calle a la casa, en valores nominales. */
+const SERVICIO = {
+  /** Voltios entre fases (240, 208, 480). Nulo: solo hay una fase y el neutro. */
+  tensionFasesV: voltios(100, 600),
+  /** Voltios de una fase al neutro (120, 277). Nulo: no hay neutro. */
+  tensionNeutroV: voltios(90, 350),
+  fases: z.union([z.literal(1), z.literal(3)]),
+}
+const Frecuencia = z.union([z.literal(50), z.literal(60)])
+/** El servicio de la calle. Es un trozo de «cómo está conectada la casa» (`docs/instalacion.md`). */
+export const Acometida = z.strictObject({
+  ...SERVICIO,
+  frecuenciaHz: Frecuencia,
+  /** `anotada`: la puso alguien que la vio. `propuesta`: deducida de lo medido estos días, para confirmarla; nunca sirve de valor esperado. */
+  origen: z.enum(['anotada', 'propuesta']),
+  anotadaPor: z.string().nullable(),
+  fecha: dia.nullable(),
+})
+export const EntradaAcometida = z.strictObject({ ...SERVICIO, frecuenciaHz: Frecuencia.default(60) })
+  .refine((x) => x.tensionFasesV !== null || x.tensionNeutroV !== null, 'Hace falta al menos una de las dos tensiones.')
+export type Acometida = z.infer<typeof Acometida>
+export type EntradaAcometida = z.infer<typeof EntradaAcometida>
 export const EntradaString = z.strictObject({
   mppt: z.int().min(1).max(12), nombre: z.string().max(40), panelCatalogoId: z.string(), enSerie: z.int().min(1).max(30),
   azimut: z.number().min(0).max(360).nullable().default(null), inclinacion: z.number().min(0).max(90).nullable().default(null),
@@ -539,6 +567,7 @@ export const EntradaSistema = z.strictObject({
   /** Para llegar y para la visita: calle, número y referencia. */
   direccion: z.string().trim().max(300).nullable().default(null),
   contrato: Contrato.nullable().default(null),
+  red: EntradaAcometida.nullable().optional(),
   /** Quién lo atenderá. Solo lo elige el administrador; a quien crea como técnico le queda asignado. */
   tecnicoId: id.optional(),
   provincia: z.string().trim().max(60).nullable().optional(),
@@ -570,6 +599,7 @@ export const EditarSistema = z.strictObject({
   tarifaKwh: z.number().positive().max(200).nullable().optional(),
   /** RD$ que costó la instalación. Solo el administrador. */
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
+  red: EntradaAcometida.nullable().optional(),
   strings: z.array(EntradaString.omit({ panelCatalogoId: true }).extend({ id: id.optional(), panelId: id })).max(36).optional(),
   /** El correo lo cambia el administrador; el técnico, solo si no tenía. */
   cliente: z.strictObject({

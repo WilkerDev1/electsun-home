@@ -680,6 +680,103 @@
         }
       }
     },
+    "/yo/avisos/leidos": {
+      "post": {
+        "operationId": "avisosLeidos",
+        "summary": "Dar por vistos los avisos de la campana",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "marcados": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "marcados"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/sistemas": {
       "get": {
         "operationId": "sistemas",
@@ -1450,6 +1547,73 @@
                           "nombre",
                           "vence",
                           "cubreMantenimiento"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "red": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "tensionFasesV": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 100,
+                                "maximum": 600
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tensionNeutroV": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 90,
+                                "maximum": 350
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fases": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 1
+                              },
+                              {
+                                "type": "number",
+                                "const": 3
+                              }
+                            ]
+                          },
+                          "frecuenciaHz": {
+                            "default": 60,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 50
+                              },
+                              {
+                                "type": "number",
+                                "const": 60
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tensionFasesV",
+                          "tensionNeutroV",
+                          "fases"
                         ],
                         "additionalProperties": false
                       },
@@ -2766,6 +2930,73 @@
                       }
                     ]
                   },
+                  "red": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "tensionFasesV": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 100,
+                                "maximum": 600
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tensionNeutroV": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 90,
+                                "maximum": 350
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fases": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 1
+                              },
+                              {
+                                "type": "number",
+                                "const": 3
+                              }
+                            ]
+                          },
+                          "frecuenciaHz": {
+                            "default": 60,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 50
+                              },
+                              {
+                                "type": "number",
+                                "const": 60
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tensionFasesV",
+                          "tensionNeutroV",
+                          "fases"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "tecnicoId": {
                     "type": "string",
                     "format": "uuid",
@@ -3905,6 +4136,73 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "red": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "tensionFasesV": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 100,
+                                "maximum": 600
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tensionNeutroV": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 90,
+                                "maximum": 350
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fases": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 1
+                              },
+                              {
+                                "type": "number",
+                                "const": 3
+                              }
+                            ]
+                          },
+                          "frecuenciaHz": {
+                            "default": 60,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 50
+                              },
+                              {
+                                "type": "number",
+                                "const": 60
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tensionFasesV",
+                          "tensionNeutroV",
+                          "fases"
+                        ],
+                        "additionalProperties": false
                       },
                       {
                         "type": "null"
@@ -6548,6 +6846,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -6654,6 +6981,7 @@
                                           "type": "string",
                                           "enum": [
                                             "sin_datos",
+                                            "averiado",
                                             "sin_medida",
                                             "sin_historia",
                                             "sin_clima",
@@ -6935,6 +7263,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -6992,6 +7321,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -7049,6 +7379,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -7120,6 +7451,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -7177,6 +7509,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -7314,6 +7647,101 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "red": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "tensionFasesV": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 100,
+                                  "maximum": 600
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tensionNeutroV": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 90,
+                                  "maximum": 350
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "fases": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "const": 1
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 3
+                                }
+                              ]
+                            },
+                            "frecuenciaHz": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "const": 50
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 60
+                                }
+                              ]
+                            },
+                            "origen": {
+                              "type": "string",
+                              "enum": [
+                                "anotada",
+                                "propuesta"
+                              ]
+                            },
+                            "anotadaPor": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fecha": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "tensionFasesV",
+                            "tensionNeutroV",
+                            "fases",
+                            "frecuenciaHz",
+                            "origen",
+                            "anotadaPor",
+                            "fecha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "alertas": {
                       "type": "array",
@@ -7560,6 +7988,7 @@
                                           "type": "string",
                                           "enum": [
                                             "sin_datos",
+                                            "averiado",
                                             "sin_medida",
                                             "sin_historia",
                                             "sin_clima",
@@ -7709,6 +8138,7 @@
                                         "type": "string",
                                         "enum": [
                                           "sin_datos",
+                                          "averiado",
                                           "sin_medida",
                                           "sin_historia",
                                           "sin_clima",
@@ -7837,6 +8267,10 @@
                                     },
                                     "conTension": {
                                       "type": "boolean"
+                                    },
+                                    "falta": {
+                                      "type": "string",
+                                      "const": "red"
                                     }
                                   },
                                   "required": [
@@ -8482,6 +8916,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -8542,6 +8977,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -8824,6 +9260,7 @@
                                                   "type": "string",
                                                   "enum": [
                                                     "sin_datos",
+                                                    "averiado",
                                                     "sin_medida",
                                                     "sin_historia",
                                                     "sin_clima",
@@ -10275,6 +10712,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -13014,6 +13452,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -14805,6 +15244,35 @@
                         },
                         "antigua": {
                           "type": "boolean"
+                        },
+                        "corrientesCalculadas": {
+                          "type": "object",
+                          "properties": {
+                            "calle": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "casa": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "inversor": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "calle",
+                            "casa",
+                            "inversor"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -17168,6 +17636,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -17222,6 +17719,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -19544,6 +20070,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -19598,6 +20153,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -20943,6 +21527,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -20997,6 +21610,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -22257,6 +22899,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -22311,6 +22982,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -23622,6 +24322,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -23676,6 +24405,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -25383,6 +26141,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -25437,6 +26224,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -26812,6 +27628,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -26866,6 +27711,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -28237,6 +29111,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -28291,6 +29194,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -29551,6 +30483,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -29605,6 +30566,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -30905,6 +31895,35 @@
                             },
                             "antigua": {
                               "type": "boolean"
+                            },
+                            "corrientesCalculadas": {
+                              "type": "object",
+                              "properties": {
+                                "calle": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "casa": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "inversor": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "calle",
+                                "casa",
+                                "inversor"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -30959,6 +31978,35 @@
                           },
                           "antigua": {
                             "type": "boolean"
+                          },
+                          "corrientesCalculadas": {
+                            "type": "object",
+                            "properties": {
+                              "calle": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "casa": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "inversor": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "calle",
+                              "casa",
+                              "inversor"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -36450,6 +37498,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -36507,6 +37556,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -36564,6 +37614,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -36621,6 +37672,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -36743,6 +37795,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -36831,6 +37884,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -36907,6 +37961,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -37133,6 +38188,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -37190,6 +38246,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -37247,6 +38304,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -37304,6 +38362,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -37361,6 +38420,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -37689,6 +38749,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -37746,6 +38807,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -37803,6 +38865,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -37860,6 +38923,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -37917,6 +38981,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -37974,6 +39039,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38031,6 +39097,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38090,6 +39157,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -38199,6 +39267,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38256,6 +39325,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38313,6 +39383,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38370,6 +39441,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38427,6 +39499,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38484,6 +39557,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38541,6 +39615,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38600,6 +39675,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -38682,6 +39758,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38739,6 +39816,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38796,6 +39874,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -38893,6 +39972,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -38950,6 +40030,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -39007,6 +40088,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -39064,6 +40146,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -39123,6 +40206,7 @@
                                         "type": "string",
                                         "enum": [
                                           "sin_datos",
+                                          "averiado",
                                           "sin_medida",
                                           "sin_historia",
                                           "sin_clima",
@@ -39202,6 +40286,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39259,6 +40344,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39328,6 +40414,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39385,6 +40472,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39442,6 +40530,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39499,6 +40588,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39553,6 +40643,7 @@
                                       "type": "string",
                                       "enum": [
                                         "sin_datos",
+                                        "averiado",
                                         "sin_medida",
                                         "sin_historia",
                                         "sin_clima",
@@ -39823,6 +40914,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -39893,6 +40985,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -39950,6 +41043,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40007,6 +41101,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40064,6 +41159,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40121,6 +41217,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40178,6 +41275,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40235,6 +41333,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40292,6 +41391,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40349,6 +41449,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40406,6 +41507,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40463,6 +41565,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40521,6 +41624,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40599,6 +41703,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40656,6 +41761,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40713,6 +41819,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -40770,6 +41877,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -41023,6 +42131,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41080,6 +42189,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41137,6 +42247,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41233,6 +42344,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41290,6 +42402,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41347,6 +42460,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41404,6 +42518,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41461,6 +42576,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -41952,6 +43068,7 @@
                                 "type": "string",
                                 "enum": [
                                   "sin_datos",
+                                  "averiado",
                                   "sin_medida",
                                   "sin_historia",
                                   "sin_clima",
@@ -42186,6 +43303,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42243,6 +43361,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42300,6 +43419,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42357,6 +43477,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42414,6 +43535,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42471,6 +43593,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42528,6 +43651,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -42944,6 +44068,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -43001,6 +44126,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -43058,6 +44184,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -43115,6 +44242,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -43172,6 +44300,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -43667,6 +44796,9 @@
                               "hasta"
                             ],
                             "additionalProperties": false
+                          },
+                          "leido": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -43921,6 +45053,62 @@
                                   "estimado"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "llevar": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "maxLength": 80
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "pieza",
+                                        "herramienta"
+                                      ]
+                                    },
+                                    "nombre": {
+                                      "type": "string",
+                                      "maxLength": 120
+                                    },
+                                    "cantidad": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 999
+                                    },
+                                    "listo": {
+                                      "type": "boolean"
+                                    },
+                                    "por": {
+                                      "type": "string",
+                                      "enum": [
+                                        "visita",
+                                        "aviso",
+                                        "equipo",
+                                        "mano"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "tipo",
+                                    "nombre",
+                                    "cantidad",
+                                    "listo",
+                                    "por"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               },
                               {
                                 "type": "null"
@@ -44866,6 +46054,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -44923,6 +46112,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -44992,6 +46182,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -45049,6 +46240,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -45106,6 +46298,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -45163,6 +46356,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -45217,6 +46411,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -45672,6 +46867,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -45729,6 +46925,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -45786,6 +46983,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -45843,6 +47041,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -45900,6 +47099,7 @@
                                     "type": "string",
                                     "enum": [
                                       "sin_datos",
+                                      "averiado",
                                       "sin_medida",
                                       "sin_historia",
                                       "sin_clima",
@@ -48841,6 +50041,7 @@
                               "type": "string",
                               "enum": [
                                 "sin_datos",
+                                "averiado",
                                 "sin_medida",
                                 "sin_historia",
                                 "sin_clima",
@@ -48901,6 +50102,7 @@
                                   "type": "string",
                                   "enum": [
                                     "sin_datos",
+                                    "averiado",
                                     "sin_medida",
                                     "sin_historia",
                                     "sin_clima",
@@ -49183,6 +50385,7 @@
                                               "type": "string",
                                               "enum": [
                                                 "sin_datos",
+                                                "averiado",
                                                 "sin_medida",
                                                 "sin_historia",
                                                 "sin_clima",

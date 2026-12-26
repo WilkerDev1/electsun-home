@@ -1,12 +1,13 @@
 /** Todo lo que pinta la ficha de un sistema, de una vez. Cada cosa se calcula donde ya se calculaba; aquí se junta. */
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { cotizaciones, diarios, fotos, hallazgos, links, visitas } from '../bd/esquema.ts'
+import { cotizaciones, diarios, fotos, hallazgos, links, ultimos, visitas } from '../bd/esquema.ts'
 import { alertaApi, alertasActivas } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
+import { propuesta } from '../dominio/acometida.ts'
 import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
-import { diaLocal } from '../dominio/tiempo.ts'
+import { diaLocal, sumarDias } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
 import { casosDe } from './casos.ts'
 import { perfilDe, type Perfil } from './equipos.ts'
@@ -33,6 +34,19 @@ async function hoyDe(ctx: Ctx, s: Sistema, perfil: Perfil): Promise<Api.FichaSis
     fecha, pvKwh: calculado(fila?.pv, 'sin_datos', 2), consumoKwh: calculado(fila?.carga, 'sin_datos', 2),
     esperadoKwh: grupos.length ? estimado(esperadoDia(fecha, grupos), 'sin_potencia', 1) : falta('sin_potencia'),
   }
+}
+
+/** La anotada; y si no la hay, lo que sugiere lo medido en 30 días, para confirmarlo en la casa. */
+async function redDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Acometida | null> {
+  if (s.red || rol === 'cliente') return s.red
+  const dias = await ctx.bd.select({ medidas: diarios.medidas }).from(diarios)
+    .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, sumarDias(diaLocal(ctx.ahora(), s.zonaHoraria), -30))))
+  const suele = (clave: string) => {
+    const x = dias.flatMap((d) => { const m = d.medidas?.[clave]; return m ? [m[1]] : [] }).sort((a, b) => a - b)
+    return x[x.length >> 1] ?? null
+  }
+  const [u] = await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, s.id))
+  return propuesta(suele('red.tension'), suele('red.frecuencia'), !!u?.v['red.3.tension'])
 }
 
 /** Solo si el perfil con el que el Link lee ese inversor tiene registros de generador. */
@@ -111,6 +125,7 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
     generador: generadorDe(link, lectura),
     // Lo anotado de un string que ya no está no se enseña.
     circuito: (s.circuito ?? []).filter((t) => t.stringId === null || perfil.strings.some((x) => x.id === t.stringId)),
+    red: await redDe(ctx, s, rol),
     alertas: activas.map((a) => alertaApi(a, rol, momento)),
     casos: await casosDe({ ctx, u, s, perfil, activas, lectura, momento, link, salud }),
     proximaVisita: await proximaDe(ctx, s, rol),

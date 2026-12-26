@@ -7,8 +7,9 @@ import { alertaApi, cerrarAlerta } from '../alertas.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { cifrar, huella } from '../claves.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { anotada } from '../dominio/acometida.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
-import { sumarMeses } from '../dominio/tiempo.ts'
+import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
@@ -161,6 +162,7 @@ export const sistemasRutas: Manejadores<
         clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
         latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
         direccion: e.direccion || null, contrato: e.contrato, provincia: e.provincia || null,
+        red: e.red ? anotada(e.red, u, diaLocal(ctx.ahora(), 'America/Santo_Domingo'), null) : null,
       }).returning()
       const filas = e.equipos.map((x, n) => filaEquipo(s!.id, x, n))
       // Un panel que solo aparece en un string también es un equipo del sistema.
@@ -202,7 +204,7 @@ export const sistemasRutas: Manejadores<
     return { enlace: `${ctx.config.urlApp}/acceso?c=${codigo}`, vence: vence.toISOString() }
   },
   async editarSistema({ ctx, u, s, entrada }) {
-    const { cliente, strings: cadenas, unir, ...propios } = entrada
+    const { cliente, strings: cadenas, unir, red, ...propios } = entrada
     // Los importes son cosa de la oficina.
     if (u.rol !== 'administrador' && (propios.tarifaKwh !== undefined || propios.costoInstalacion !== undefined)) {
       throw new ErrorHttp(403, 'solo_oficina', 'La tarifa y el costo los anota la oficina.')
@@ -210,8 +212,11 @@ export const sistemasRutas: Manejadores<
     const avisos = await ctx.bd.transaction(async (tx) => {
       const enTx = { ...ctx, bd: tx }
       if (cliente) await editarCliente(enTx, u, s, cliente, unir ?? false)
-      if (Object.values(propios).some((v) => v !== undefined)) {
-        await tx.update(sistemas).set({ ...propios, direccion: propios.direccion === undefined ? undefined : propios.direccion || null }).where(eq(sistemas.id, s.id))
+      if (Object.values(propios).some((v) => v !== undefined) || red !== undefined) {
+        await tx.update(sistemas).set({
+          ...propios, direccion: propios.direccion === undefined ? undefined : propios.direccion || null,
+          red: red === undefined ? undefined : red && anotada(red, u, diaLocal(ctx.ahora(), s.zonaHoraria), s.red),
+        }).where(eq(sistemas.id, s.id))
       }
       return cadenas ? editarStrings(enTx, s, cadenas) : []
     })
