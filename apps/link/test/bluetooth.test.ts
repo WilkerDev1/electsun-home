@@ -238,7 +238,8 @@ describe('Link por Bluetooth', () => {
       expect([veces('Connect'), bz.conectados()]).toEqual([1, 0])
       await hasta(() => de('evento').length === 1)
       expect(de('evento')[0]).toMatchObject({ codigo: 'inversor_sin_respuesta', activo: true })
-      expect(dicho.at(-1)).toMatch(/no contesta\. Lo suelto y vuelvo a una lectura por minuto/)
+      // Primero avisa del suceso y enseguida dice qué hace: un instante después.
+      await hasta(() => /no contesta\. Lo suelto y vuelvo a una lectura por minuto/.test(dicho.at(-1)!))
       expect(a.vista()).toMatchObject({ fase: 'no_contesta', ritmoS: 2 })
       expect(a.vista().enlace).toMatchObject({ desde: null, cortes: 0, reciente: [{ contestadas: TODO }, { hechas: 1, contestadas: 0 }, { hechas: 1, contestadas: 0 }, { hechas: 1, contestadas: 0 }] })
       // Al volver a contestar, vueltas sueltas: conecta y suelta en cada una.
