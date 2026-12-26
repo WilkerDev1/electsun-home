@@ -24,6 +24,6 @@ export function circuito(s: Sistema, d: Dia, h: number, estado: Estado, m: Momen
     generador: { id: 'generador', nombre: 'Generador', kw: sin ? null : 0, v: q(0), a: q(0), hz: q(0), ca: true, conductor: para(tope * 0.8, 'THHN') },
     datos: { id: 'datos', nombre: 'RS485', kw: null, v: null, a: null, ca: false, conductor: { calibre: '22 AWG', tipo: 'Par trenzado', proteccion: 0 } },
   }
-  return { strings, T, L, red, tri, baterias: n, link: linkDe(s, estado), limites: limitesDe(s), perdida, modo: sin ? null : m.sinLuz || s.tipo === 'aislado' ? (m.sinLuz ? 'Respaldo' : 'Aislado') : (m.bateria ?? 0) > 0.05 ? 'Con la batería' : (m.pv ?? 0) > 0.05 ? ((m.calle ?? 0) < -0.05 ? 'Entregando' : 'Autoconsumo') : 'Con la calle' }
+  return { strings, T, L, red, tri, baterias: n, link: linkDe(s, estado), limites: limitesDe(s), perdida, sin, /** Lo que el equipo dice de sí mismo. Nulo si no lo dice: entonces no hay etiqueta. */ modo: sin || s.equipos.find((e) => e.id === 'inversor')?.marca === 'Fronius' && !(s.averia && estado === 'falla') ? null : s.averia && estado === 'falla' && h > 9.67 ? 'Parado' : m.sinLuz || s.tipo === 'aislado' ? (m.sinLuz ? 'Respaldo' : 'Aislado') : s.equipos.find((e) => e.id === 'inversor')?.marca === 'WeCo' && (m.bateria ?? 0) < -0.05 ? 'Prioridad a la batería' : (m.bateria ?? 0) > 0.05 ? 'Con la batería' : (m.pv ?? 0) > 0.05 ? ((m.calle ?? 0) < -0.05 ? 'Entregando' : 'Autoconsumo') : 'Con la calle' }
 }
 export type Circuito = ReturnType<typeof circuito>

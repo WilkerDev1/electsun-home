@@ -1,3 +1,5 @@
+import { CASO } from '../../datos/casos.ts'
+import { useAtras } from '../../ui/atras'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { num, reloj } from '../../datos/modelo.ts'
 import type { FotoV } from '../../datos/visita.ts'
@@ -30,7 +32,7 @@ export function Pizarra({ w, h, L, poner, lapiz = 'fino', clase, nombre }: { w: 
 export function Camara({ campo, cola, nombres, cerrar, ir, marcar, d, hacer }: Vis & { campo: string; /** Las fotos que pide este puesto, en orden. */ cola: string[]; nombres: Record<string, string>; ir: (campo: string) => void; cerrar: () => void; marcar: (id: string) => void }) {
   const F = d.t.fotos.filter((f) => f.campo === campo), [fogonazo, poner] = useState(0), [linterna, luz] = useState(false), sig = cola.slice(cola.indexOf(campo) + 1).concat(cola).find((q) => q !== campo && !d.t.fotos.some((f) => f.campo === q)), hechas = cola.filter((q) => d.t.fotos.some((f) => f.campo === q)).length, u = F.at(-1), ref = useRef<HTMLDivElement>(null), toma = () => { hacer.foto(campo); poner((n) => n + 1) }
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
-  const vivo = useRef({ toma, cerrar }); vivo.current = { toma, cerrar }; useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); vivo.current.cerrar() } else if (e.key === ' ' && !(e.target as Element).closest('button')) { e.preventDefault(); vivo.current.toma() } }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true) }, [])
+  useAtras(true, cerrar); const vivo = useRef({ toma, cerrar }); vivo.current = { toma, cerrar }; useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); vivo.current.cerrar() } else if (e.key === ' ' && !(e.target as Element).closest('button')) { e.preventDefault(); vivo.current.toma() } }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true) }, [])
   return <div ref={ref} className="vi-cam" data-luz={linterna} role="dialog" aria-modal="true" aria-label={`Cámara: ${nombres[campo] ?? 'foto'}`} tabIndex={-1}>
     <div className="vi-cam-v"><div className="vi-cam-i"><Marco campo={campo} x={d.item} equipos={d.equipos} n={F.length} hora={d.ahora} /></div><i className="vi-cam-g" aria-hidden />{fogonazo > 0 && <i key={fogonazo} className="vi-cam-f" aria-hidden />}
       <div className="vi-cam-t"><BotonIcono n="cerrar" nombre="Cerrar la cámara" onClick={cerrar} /><b>{nombres[campo] ?? 'Foto'}</b>{cola.length > 1 && <span>{hechas} de {cola.length}</span>}</div></div>
@@ -44,6 +46,7 @@ export function Camara({ campo, cola, nombres, cerrar, ir, marcar, d, hacer }: V
 }
 /** Lo que comparten marcar una foto y escribir a mano: el dibujo a pantalla completa, deshacer y listo. */
 function Mesa({ titulo, L, poner, listo, cerrar, otro, children }: { titulo: string; L: Trazo[]; poner: (L: Trazo[]) => void; listo: () => void; cerrar: () => void; otro: ReactNode; children: ReactNode }) {
+  useAtras(true, cerrar)
   return <div className="vi-cam marca" role="dialog" aria-modal="true" aria-label={titulo} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }}><div className="vi-cam-v"><div className="vi-cam-i quieta">{children}</div><div className="vi-cam-t"><BotonIcono n="cerrar" nombre="Cerrar sin guardar" onClick={cerrar} /><b>{titulo}</b></div></div>
     <div className="vi-cam-c"><div className="vi-cam-b"><button type="button" disabled={!L.length} onClick={() => poner(L.slice(0, -1))}><Icono n="deshacer" t={28} />Deshacer</button>{otro}</div><button type="button" autoFocus className="bt en-sol vi-cam-s" onClick={listo}>Listo</button></div></div>
 }
@@ -61,6 +64,11 @@ export function Mano({ puesto, nombre, d, hacer, cerrar }: Vis & { puesto: strin
 }
 /** Leer la serie de un equipo con la cámara. Si no se deja leer, se escribe. */
 export function Escaner({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar: () => void }) {
+  // Sin lector no se abre una cámara que no va a leer nada: se dice dónde está la serie y se escribe.
+  return CASO === 'sinlector' ? <div className="vi-esc sin"><Etiqueta /><span>Este aparato no lee códigos</span><small>La serie está debajo de las barras, después de S/N</small><button type="button" className="bt en-sol" onClick={cerrar}>Escribirla</button></div> : <Lector hecho={hecho} cerrar={cerrar} />
+}
+const Etiqueta = () => <svg viewBox="0 0 240 110" aria-hidden><rect x="22" y="14" width="196" height="82" rx="8" fill="#F4F6FA" />{Array.from({ length: 46 }, (_, i) => <rect key={i} x={34 + i * 3.7} y="24" width={1 + ((i * 7) % 4) * 0.62} height="46" fill="#0A1B3D" />)}<text x="120" y="87" textAnchor="middle" fontSize="12" fontWeight="600" fill="#0A1B3D">S/N de ejemplo</text></svg>
+function Lector({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar: () => void }) {
   const [v, poner] = useState(false); useEffect(() => { const a = setTimeout(() => poner(true), 1500), b = setTimeout(() => hecho(`DEMO-${num(1000 + ((Date.now() / 1000) % 8999), 0).replace(/\D/g, '')}-27`), 2300); return () => { clearTimeout(a); clearTimeout(b) } }, []) // eslint-disable-line
-  return <div className="vi-esc" data-leido={v}><svg viewBox="0 0 240 110" aria-hidden><rect x="22" y="14" width="196" height="82" rx="8" fill="#F4F6FA" />{Array.from({ length: 46 }, (_, i) => <rect key={i} x={34 + i * 3.700} y="24" width={1 + ((i * 7) % 4) * 0.620} height="46" fill="#0A1B3D" />)}<text x="120" y="87" textAnchor="middle" fontSize="12" fontWeight="600" fill="#0A1B3D">S/N de ejemplo</text></svg><i /><span role="status">{v ? 'Leída' : 'Acerca la etiqueta'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirla</button></div>
+  return <div className="vi-esc" data-leido={v}><Etiqueta /><i /><span role="status">{v ? 'Leída' : 'Acerca la etiqueta'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirla</button></div>
 }

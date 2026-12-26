@@ -2,11 +2,12 @@ import { animate, AnimatePresence, motion, useMotionValue, useTransform, type An
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as PE, type ReactNode, type RefObject } from 'react'
 import { muelles } from '../../../tokens'
 import { quieto } from '../movimiento'
+import { useAtras } from './atras'
 import { destino, paradasDe, type Paradas } from './paradas.ts'
 
 /** Mientras hay algo encima de la página: el foco no se escapa, Escape cierra y lo de detrás no se desplaza. */
 export function useAtrapa(abierta: boolean, ref: RefObject<HTMLElement | null>, cerrar: () => void) {
-  const cierra = useRef(cerrar); cierra.current = cerrar
+  const cierra = useRef(cerrar); cierra.current = cerrar; useAtras(abierta, cerrar)
   useEffect(() => {
     if (!abierta) return
     const antes = document.activeElement as HTMLElement | null, tecla = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
@@ -36,7 +37,7 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
   const caja = useRef<HTMLDivElement>(null), pasa = useRef<HTMLDivElement>(null), dentro = useRef<HTMLDivElement>(null), asa = useRef<HTMLDivElement>(null)
   const [P, medir] = useState<Paradas>({ alto: 0, media: null, baja: 0 }), [entera, abrir] = useState(false), y = useMotionValue(4000), r = useRef({ P, entera, mano: null as Mano | null, va: null as AnimationPlaybackControls | null, mide: false }), lleno = !fija || abierta
   r.current.P = P; r.current.entera = entera; const cierra = useRef(cerrar); cierra.current = cerrar
-  useAtrapa(!fija && abierta, caja, cerrar)
+  useAtrapa(!fija && abierta, caja, cerrar); useAtras(!!fija && abierta, cerrar)
   const lleva = (a: number, v = 0) => { const s = r.current; s.va?.stop(); if (quieto()) { y.set(a); return } s.va = animate(y, a, { type: 'spring', stiffness: 380, damping: 36, velocity: v }) }
   /** A qué altura se queda. Cerrarla es cosa de quien la abrió. */
   const ve = (a: number, v = 0) => { const { P } = r.current; if (a >= P.baja && P.baja > 0) { if (fija) lleva(P.baja, v); cierra.current(); return } const sube = a < 1 && P.media !== null; if (!sube && pasa.current) pasa.current.scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }); abrir(sube); lleva(a, v) }

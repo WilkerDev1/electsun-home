@@ -104,6 +104,8 @@ Una sola pieza para todo lo que sube desde abajo (`ui/Hoja.tsx`); las cuentas, p
 
 Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos salen en foto de estudio con sus capas (pantalla, luz de estado, interior y carga). Si una foto no existe se usa el recorte de la escena o el dibujo.
 
+**Atrás** (el botón o el gesto de Android) cierra lo que está encima, de lo último a lo primero, y solo cuando no queda nada sale de la pantalla. Todo lo que se pone encima se apunta con `useAtras(abierta, cerrar)` de `ui/atras.ts`; una pieza nueva que tape la pantalla tiene que hacerlo también.
+
 ## Gráficas
 
 - Un solo eje de valores. Si las unidades son distintas, carriles separados con el mismo eje de tiempo.
@@ -138,6 +140,35 @@ El circuito va al centro y todo lo demás cuelga de él.
 - **Qué ver primero.** La chincheta de cada sección la sube justo debajo del diagrama, en todos los sistemas, y su pestaña cambia de sitio con ella. El diagrama y el diagnóstico no se mueven.
 
 Quien la construya: lo que cambia al desplazar (barra, secciones, acciones) vive aparte del diagrama y las gráficas. Junto, cada cambio de sección volvía a dibujarlo todo y daba tirones de 200 ms.
+
+### La red de la casa
+
+Qué tensión llega de la calle (120/240, 120/208, 277/480 o 120) y con cuántas fases. Va en la hoja de «La calle» (`sistema/Red.tsx`), dibujada con sus fases.
+
+- **Anotada:** alguien la confirmó. Es la única que juzga una lectura de tensión.
+- **Propuesta:** la dedujo el servidor. Va a rayas, con «≈», y pide confirmarla en la casa. La lectura se enseña, pero sin zona buena ni mala.
+- **Sin anotar:** se dice, y la revisión de la calle queda «por confirmar».
+- El editor reconoce la red con lo que marcó el multímetro. Si cuadra con dos, dice cuál medida falta; no escoge.
+
+### Lo que dice el inversor
+
+- **A la vista del cliente:** «Energía propia» (`CeldaPropia`): qué parte de su consumo no vino de la calle y qué parte de su sol se quedó en casa, hoy, mes, año y total. Las ocho cifras a la vez, sin selector.
+- **Reserva:** lo que la batería guarda en un apagón (`planta.reserva`, en %). La franja buena de «Carga» empieza ahí. Sin ese dato no hay franja ni números: no se supone un 20.
+- **Batería:** la aguja es la temperatura del paquete y el tramo oscuro va de la celda más fría a la más caliente. Los límites del BMS van abajo, con los datos fijos.
+- **Inversor:** pico de hoy y horas de trabajo entre los datos. Los ajustes del instalador van en su propia hoja (`sistema/Ajustes.tsx`), con «Solo lectura»: el horario en 24 horas, la batería en un riel de 0 a 100 % y las protecciones de red en una escala de voltios.
+- **La etiqueta del inversor** en el diagrama es el modo que dice el equipo. Si no lo dice, no hay etiqueta. Si pasa de 15 letras, va en dos líneas.
+- «≈» lleva lo que se calcula. Si el equipo da la cifra (WeCo da autoconsumo, pico y horas), va sin él (`loDice`).
+
+### Cuando falta algo
+
+| Falta | Qué se ve |
+|---|---|
+| Electsun Link | El dibujo sin él, todo en «—», «Vincular un Link» y lo que hay por medir. Análisis es un solo aviso, no diez gráficas vacías |
+| Garantía, contrato, historial | «Sin anotar», «Sin contrato», «Sin visitas ni cambios anotados». Nunca «Vencida» |
+| Un registro en el escaneo | «—» en su fila. Lo que cambió desde el anterior sale primero, con el valor de antes |
+| Conexión | La pastilla de la hora dice «Sin conexión» y la hora de los últimos datos; en el teléfono, bajo el nombre. Nada flota encima |
+
+Dos modelos de panel son dos filas en «Equipos», cada una con sus strings. Los strings que miran a lados distintos se dibujan en grupos y solo se comparan dentro del suyo.
 
 ## La visita
 
@@ -177,6 +208,15 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 
 **Datos.** Todo sale de un objeto (`DatosVisita`) y vuelve por otro (`hacer`). Solo `pantallas/visita/datos.ts` y `almacen.ts` saben de dónde vienen.
 
+### Lo que puede salir mal
+
+- **«No entró»:** lo que el servidor rechazó no se borra solo. La pastilla de «Guardado» se pone roja y abre la lista: qué era, el mensaje entero, «Corregir» (lleva al puesto) y «Descartar».
+- **«Sin espacio»:** lo anotado sigue guardado; lo que no cabe son fotos nuevas. Se dice eso y qué hacer.
+- **Visita sin bajar:** lo que se sabe por la agenda alcanza para llegar. Con señal se baja sola.
+- **Aparato que no lee códigos:** no se abre una cámara que no va a leer; enseña dónde está la serie en la etiqueta y se escribe.
+- **Corte sin revisar:** nadie ha aprobado el orden. El puesto sigue en su sitio, dice que no se abra nada y lista lo que queda «Para otra visita», que tampoco impide cerrar. No se ofrece un orden sin aprobar.
+- **En vertical**, la barra de avance no se aprieta: cede el nombre.
+
 ## Tablero propio
 
 **Escritorio, «Personalizar».** Vale para los tres papeles. Al entrar, la barra se apaga, asoma la rejilla y sube la galería con las tarjetas que faltan, dibujadas con sus datos.
@@ -207,6 +247,11 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 - **Tablas estrechas:** una columna que ya no cabe se va entera (`cede`), nunca queda cortada. La primera y el dinero no se van.
 - **Dos monedas.** Nunca se suman ni se convierten. `Total` pone la de más peso en grande y la otra debajo; Cobros tiene una celda por moneda, y la gráfica de meses enseña una y se cambia. Con una sola moneda no se nota que existe la otra.
 - **Sin nada que enseñar.** `Nada`: el dibujo de esa pantalla y qué falta, en tres o cuatro palabras. Se van la cabecera de la tabla, la descarga y las barras en cero. Un anillo o un eje vacío se queda, porque enseña dónde caerá lo primero. `oficina=vacia` abre la oficina sin un papel.
+
+- **Mover de día** quita la confirmación del cliente, y se dice antes de moverla. Cambiar solo la hora no la quita.
+- **Cobros:** el comprobante fiscal se anota, la app no lo emite. Solo se anula lo pendiente y con un motivo; lo anulado no suma y solo se ve en su pestaña.
+- **Un equipo de dos** llena el mismo espacio que uno de cinco: los carriles y las tarjetas se reparten el alto.
+- **En la regla del día**, dos visitas cortas y seguidas bajan hasta caber (`enRegla`); solo van en columnas si coinciden a la vez.
 
 ### Clientes
 

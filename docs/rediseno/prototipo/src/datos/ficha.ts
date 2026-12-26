@@ -2,6 +2,7 @@ import { azar, balance, dia, duracion, en, ETA, horaDe, N, num, reloj, sol, suma
 import { pasosFicha } from './corte.ts'
 import { calladoHace, diaFlota, estadoDe, FLOTA, kmEntre, linkDeItem, sistemaDe, vivoDe, type Item } from './flota.ts'
 import { TECNICOS } from './negocio.ts'
+import { nombreRed, rangoCalle, redDe, type Red } from './red.ts'
 import { ayerDe, caidoDe, calleDe, historiaDe, HOY, lecturas, limitesDe, PANEL, stringsDe, type Equipo, type Sistema } from './sistemas.ts'
 
 /** Todo lo que la ficha de un sistema enseña además de sus lecturas. Las fechas se cuentan hacia atrás desde hoy, 12 de enero de 2027. */
@@ -29,25 +30,26 @@ export type TipoPaso = 'corta' | 'cero' | 'mide'
 export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
 const pasos = (L: (Omit<Paso, 'n' | 'tipo' | 'rot'> & { tipo?: TipoPaso })[]): Paso[] => { let q = 0; return L.map((p, i) => ({ ...p, n: i + 1, tipo: p.tipo ?? 'mide', rot: !p.tipo || p.tipo === 'mide' ? String(++q) : p.tipo === 'cero' ? '0' : '' })) }
 const CANDADO = { id: 'candado', nombre: 'Candado', n: 1 }, GUANTES = { id: 'guantes', nombre: 'Guantes', n: 1 }
-export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number }[] }
+export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'sinlink'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number }[] }
 
 /** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
 export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
 /** Última hora con lecturas. */
 export const corteDe = (x: Item, ahora: number) => (x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora)
-export function revisionesDe(x: Item, ahora: number): Revision[] {
+export function revisionesDe(x: Item, ahora: number, anotada: Red | null = redDe(x)): Revision[] {
   const s = sistemaDe(x), d = diaFlota(x, ahora), e = estadoDe(x), H = corteDe(x, ahora), ht = Math.min(H, horaTecho(ahora) === ahora ? H : 12), L = lecturas(s, d, H, e), T = lecturas(s, d, ht, e), v = vivoDe(x, ahora), lim = limitesDe(s), k = linkDeItem(x), P = s.planta, iny = s.tipo === 'inyeccion'
   const pp = T.strings.map((q) => q.kw / q.n), med = [...pp].sort((a, b) => a - b)[Math.floor(pp.length / 2)] || 1, peor = Math.max(...pp.map((q) => Math.abs(q / med - 1))) * 100, malo = T.strings.findIndex((q) => q.caido), vMin = Math.min(...T.strings.filter((q) => !q.caido).map((q) => q.v)), red = calleDe(s, H, x.estado === 'sinluz'), noche = ht !== H, delta = L.celdaMax && L.celdaMin ? (L.celdaMax - L.celdaMin) * 1000 : null, sin = x.estado === 'sindatos'
   const n = (val: number, bien: boolean, casi?: boolean): Nota => (Number.isNaN(val) ? 'sin' : bien ? 'bien' : casi ? 'aviso' : 'mal'), pie = noche ? 'a las 12 pm' : sin ? 'a las 10:52 am' : undefined
   const R: Revision[] = [
-    { id: 'strings', nombre: malo >= 0 ? `String ${malo + 1}, contra los demás` : 'Strings parejos', nota: n(peor, peor < 5, peor < 15), v: malo >= 0 ? -100 : peor, dec: malo >= 0 ? 0 : 1, u: '%', a: malo >= 0 ? -100 : 0, b: malo >= 0 ? 20 : 20, ok: malo >= 0 ? [-5, 5] : [0, 5], eq: malo >= 0 ? `s${malo}` : 's0', pie },
+    ...(x.averia ? [] : [{ id: 'strings', nombre: malo >= 0 ? `String ${malo + 1}, contra los demás` : 'Strings parejos', nota: n(peor, peor < 5, peor < 15), v: malo >= 0 ? -100 : peor, dec: malo >= 0 ? 0 : 1, u: '%', a: malo >= 0 ? -100 : 0, b: malo >= 0 ? 20 : 20, ok: malo >= 0 ? [-5, 5] : [0, 5], eq: malo >= 0 ? `s${malo}` : 's0', pie } as Revision]),
     { id: 'rinde', nombre: 'Contra lo esperado hoy', nota: v.rinde === null ? 'sin' : n(v.rinde, v.rinde > 0.85, v.rinde > 0.7), v: v.rinde === null ? null : v.rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: [85, 115], eq: 'inversor' },
     { id: 'mppt', nombre: 'Tensión de los strings', nota: n(vMin, vMin > lim.mppt[0] && vMin < lim.mppt[1]), v: vMin, dec: 0, u: 'V', a: 0, b: lim.vMax, ok: lim.mppt, eq: 's0', pie },
-    { id: 'inversor', nombre: 'Inversor', nota: n(L.inversorTemp, L.inversorTemp < 65, L.inversorTemp < 75), v: L.inversorTemp, dec: 0, u: '°C', a: 0, b: 90, ok: [0, 65], eq: 'inversor' },
+    { id: 'inversor', nombre: x.averia ? 'Inversor parado' : 'Inversor', nota: x.averia ? 'mal' : n(L.inversorTemp, L.inversorTemp < 65, L.inversorTemp < 75), v: L.inversorTemp, dec: 0, u: '°C', a: 0, b: 90, ok: [0, 65], eq: 'inversor' },
     ...(P.bateriaKwh ? [
       { id: 'bateria', nombre: 'Batería', nota: n(L.bateriaTemp, L.bateriaTemp < 40, L.bateriaTemp < 45.01), v: L.bateriaTemp, dec: 0, u: '°C', a: 0, b: 60, ok: [0, 45] as [number, number], eq: 'bateria' },
       { id: 'celdas', nombre: 'Diferencia entre celdas', nota: delta === null ? 'sin' as Nota : n(delta, delta < 30, delta < 60), v: delta, dec: 0, u: 'mV', a: 0, b: 60, ok: [0, 30] as [number, number], eq: 'bateria' }] : []),
-    ...(s.tipo === 'aislado' ? [] : [{ id: 'calle', nombre: 'Tensión de la calle', nota: n(red.tension, red.tension > 216 && red.tension < 254, red.tension > 200), v: iny && P.kwp > 25 ? red.tension * 2 : red.tension, dec: 0, u: 'V', a: iny && P.kwp > 25 ? 400 : x.estado === 'sinluz' ? 0 : 200, b: iny && P.kwp > 25 ? 540 : 270, ok: (iny && P.kwp > 25 ? [432, 508] : [216, 254]) as [number, number], eq: 'medidor' }]),
+    // Sin saber qué red es, la tensión se enseña pero no se juzga.
+    ...(s.tipo === 'aislado' ? [] : [(() => { const r = rangoCalle(anotada), v = iny && P.kwp > 25 ? red.tension * 2 : red.tension; return { id: 'calle', nombre: 'Tensión de la calle', nota: r ? n(v, v > r.bueno[0] && v < r.bueno[1], v > r.a) : 'sin' as Nota, v, dec: 0, u: 'V', a: r && x.estado !== 'sinluz' ? r.a : 0, b: r?.b ?? 600, ok: r?.bueno ?? [0, 0] as [number, number], eq: 'medidor', pie: r ? undefined : anotada ? 'red sin confirmar' : 'red sin anotar' } })()]),
     { id: 'link', nombre: 'Lecturas que llegan', nota: sin ? 'mal' : n(k.llegan, k.llegan > 97, true), v: k.llegan, dec: 1, u: '%', a: 80, b: 100, ok: [97, 100], eq: 'link' },
   ]
   return R.sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
@@ -55,8 +57,20 @@ export function revisionesDe(x: Item, ahora: number): Revision[] {
 const ORDEN = { mal: 0, aviso: 1, sin: 2, bien: 3 }
 const dcs = (v: string, t: string, u?: string) => ({ v, t, u })
 /** El problema abierto: desde cuándo, cuánto cuesta y qué hay que mirar, con lo que debería marcar cada medida. */
+/** El inversor no convierte: los paneles tienen tensión y no dan corriente. Se mira qué le llega y qué dice él antes de abrir nada. */
+export function casoInversor(x: Item, ahora: number): Caso {
+  const s = sistemaDe(x), S = stringsDe(s), d = diaFlota(x, ahora), i = Math.round(ahora * 6), i0 = Math.round(9.67 * 6), perdido = suma(d.esperado.map((v, k) => (k >= i0 && k <= i ? v : 0))), red = redDe(x), ais = x.tipo === 'aislado'
+  return { titulo: 'Inversor parado', desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'inversor', datos: [dcs(`≈ ${num(perdido, 0)}`, 'sin producir hoy', 'kWh'), dcs(`${num(Math.max(...S) * PANEL.voc * 0.97, 0)}`, 'en los paneles, sin corriente', 'V')], pasos: pasos([
+    { en: 'inversor!', k: 0.5, j: 0.3, que: 'Código en la pantalla, y foto', espera: 'El de su manual' },
+    ...(ais ? [] : [{ en: 'calle', k: 0.4, que: 'Tensión en el breaker de entrada', espera: red?.origen === 'anotada' ? `${rangoCalle(red)!.bueno.join(' a ')} V` : 'Red sin anotar', peligro: true }]),
+    { en: 's0', k: 0.97, que: 'Tensión de cada string', espera: `≈ ${num(Math.max(...S) * PANEL.voc * 0.97, 0)} V`, peligro: true },
+    ...pasosFicha(['bornes_calle', 'mc4_1'], x, ENTRA),
+    { en: 'inversor!', k: 0.5, j: 0.8, que: 'Aislamiento de cada string a tierra', espera: 'Más de 1 MΩ', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, CANDADO, GUANTES] }
+}
 export function casoDe(x: Item, ahora: number): Caso | null {
   const s = sistemaDe(x), d = diaFlota(x, ahora), i = Math.round(ahora * 6)
+  if (x.sinLink) return { titulo: 'Sin monitoreo', desde: '', hace: '', tono: 'cal', prueba: 'sinlink', datos: [], pasos: [], lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }] }
+  if (x.averia === 'inversor') return casoInversor(x, ahora)
   if (x.estado === 'falla') {
     const S = stringsDe(s), c = caidoDe(s), i0 = Math.round(9.67 * 6), perdido = suma(d.pv.map((v, k) => (k >= i0 && k <= i ? (v ?? 0) / (S.length - 1) : 0))), T = lecturas(s, d, horaTecho(ahora), 'falla'), v = Math.max(...T.strings.map((q) => q.v / q.n)) * S[c]!
     return { titulo: `String ${c + 1} sin corriente`, desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'strings', datos: [dcs(num(perdido, 0), 'perdidos hoy', 'kWh'), dcs(num((S[c]! / S.reduce((a, q) => a + q, 0)) * 100, 0), 'del techo', '%')], antes: 'Mismo string: conector MC4 quemado, 6 may 2026',
@@ -85,8 +99,11 @@ export function casoDe(x: Item, ahora: number): Caso | null {
   if (x.desde) return { titulo: 'Recién instalado', desde: reloj(x.desde), hace: duracion(ahora - x.desde), tono: 'bat', prueba: 'puesta', datos: [], pasos: [], lleva: [] }
   return null
 }
+/** Lo que nadie ha medido todavía en un sistema sin Electsun Link. */
+export const porMedirDe = (x: Item, red: Red | null = redDe(x)) => [...(x.tipo === 'aislado' ? [] : [{ t: 'Red de la casa', on: red?.origen === 'anotada', eq: 'medidor' }]), { t: 'Tensión y corriente de cada string', on: false, eq: 's0' }, { t: 'Aislamiento y tierra', on: false, eq: 'inversor' }, ...(x.planta.bateriaKwh ? [{ t: 'Batería y respaldo', on: false, eq: 'bateria' }] : [])]
 /** Lo que falta para dar por terminada una puesta en marcha. */
-export const puestaDe = (x: Item, ahora: number) => { const soc = en(diaFlota(x, ahora).soc, ahora) ?? 0; return [
+export const puestaDe = (x: Item, ahora: number, red: Red | null = redDe(x)) => { const soc = en(diaFlota(x, ahora).soc, ahora) ?? 0; return [
+  ...(x.tipo === 'aislado' ? [] : [{ t: 'Red de la casa', on: red?.origen === 'anotada', v: !red ? 'Sin anotar' : `${red.origen === 'propuesta' ? '≈ ' : ''}${nombreRed(red)}`, f: undefined as number | undefined, eq: 'medidor' }]),
   { t: 'Link en línea', on: true, v: reloj(x.desde ?? 9) }, { t: 'Strings medidos', on: true, v: 'Parejos' }, { t: 'Aislamiento y tierra', on: true, v: '> 20 MΩ, 4.1 Ω' }, { t: 'Respaldo probado', on: true, v: '12 ms' },
   { t: 'Primera carga completa', on: soc > 99, v: `${num(soc, 0)} %`, f: soc / 100 }, { t: 'Primer día entero', on: false, v: 'Mañana, 9:10 am', f: Math.min(1, (ahora - (x.desde ?? 9)) / 24) }, { t: 'Siete días, para la salud', on: false, v: '19 ene', f: (ahora - (x.desde ?? 9)) / 168 }, { t: 'Firma del cliente', on: false, v: 'Falta' }] }
 /** Los vecinos dicen si el apagón es de la calle o de la casa. */
@@ -133,21 +150,26 @@ export function extremosDe(x: Item, id: string, n: number, f: (l: ReturnType<typ
 }
 
 // ── Equipos ──
-export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; firmware?: string; nota?: string; nuevo?: boolean }
+export interface Puesto { /** Con más de un modelo de panel, los strings que llevan este. */ strings?: number[]; id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; /** Nadie anotó cuánto dura: no es que haya vencido. */ sinGarantia?: boolean; firmware?: string; nota?: string; nuevo?: boolean }
 /** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. Las series son inventadas y van tapadas. */
 export function puestosDe(x: Item): Puesto[] {
   const s = sistemaDe(x), i = nDe(x), edad = edadDe(x), pronto = venceDe(x), cambio = historialDe(x).find((q) => q.que === 'cambio' && q.eq)
-  return s.equipos.map((e, k) => { const cambiado = cambio?.eq === e.id, dias = cambiado ? cambio!.hace : e.id === 'link' ? Math.max(0, edad - 3) : edad, de = e.de; return { id: e.id, e, serie: `•••• ${1000 + ((i * 977 + k * 1613) % 8999)}`, dias, quien: cambiado ? cambio!.quien : quien(x, i * 3 + 1), garantia: { dias: pronto === e.id && x.garantia <= 90 ? x.garantia : de * 365 - dias, de }, firmware: e.id === 'inversor' ? `v${2 + (i % 3)}.${(i * 7) % 10}` : e.id === 'link' ? '1.4.2' : e.id === 'bateria' ? `BMS ${3 + (i % 2)}.1` : undefined, nuevo: cambiado } })
+  return s.equipos.map((e, k) => { const cambiado = cambio?.eq === e.id, dias = cambiado ? cambio!.hace : e.id === 'link' ? Math.max(0, edad - 3) : edad, de = e.de; return { id: e.id, e, serie: `•••• ${1000 + ((i * 977 + k * 1613) % 8999)}`, dias, quien: cambiado ? cambio!.quien : quien(x, i * 3 + 1), garantia: { dias: pronto === e.id && x.garantia <= 90 ? x.garantia : de * 365 - dias, de }, firmware: e.id === 'inversor' ? `v${2 + (i % 3)}.${(i * 7) % 10}` : e.id === 'link' ? '1.4.2' : e.id === 'bateria' ? `BMS ${3 + (i % 2)}.1` : undefined, nuevo: cambiado, sinGarantia: x.sinLink && e.id === 'bateria' || undefined } }).filter((p) => !(x.sinLink && p.id === 'link')).flatMap((p) => { // Dos modelos de panel son dos equipos, cada uno con sus strings
+    if (p.id !== 'paneles' || x.nombre !== 'Hotel Samaná') return [p]
+    const S = stringsDe(s), a = Math.ceil(S.length / 2), n = S.slice(0, a).reduce((q, v) => q + v, 0), todos = S.map((_, j) => j)
+    return [{ ...p, e: { ...p.e, cantidad: n }, strings: todos.slice(0, a) }, { ...p, e: { ...p.e, marca: 'JA Solar', modelo: 'JAM72S30-550', cantidad: p.e.cantidad - n }, serie: '•••• 5520', strings: todos.slice(a) }]
+  })
 }
 export const venceDe = (x: Item): Equipo['id'] => { const L = (['inversor', 'bateria', 'medidor'] as const).filter((q) => !(q === 'bateria' && x.tipo === 'inyeccion') && !(q === 'medidor' && x.tipo === 'aislado')); return L[Math.floor(x.kwp) % L.length]! }
 
 // ── Historial ──
 export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
 export interface Foto { t: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
-export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string }
+export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string }
 const memoria = new Map<string, Hecho[]>()
 export function historialDe(x: Item): Hecho[] {
   let L = memoria.get(x.id); if (L) return L
+  if (x.sinLink) { L = []; memoria.set(x.id, L); return L }
   const s = sistemaDe(x), i = nDe(x), edad = edadDe(x), S = stringsDe(s), haina = x.nombre === 'Nave Haina', tri = /277\/480/.test(JSON.stringify(s.equipos)), A = (k: number, m = -1) => S.map((_, j) => (j === m ? 6.1 : 11.4 + 0.5 * azar(i * 5 + k * 3 + j))), F = (k: number): Foto[] => [{ t: 'Paneles, antes', antes: true, pieza: 'panel-grupo' }, { t: 'Paneles, después', pieza: 'panel-grupo' }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Instalación', escena: [azar(i + k) - 0.5, azar(i * 2 + k) - 0.5] }]
   const med = (k: number) => [{ t: 'Aislamiento', v: `${20 + Math.round(azar(i + k) * 30)} MΩ` }, { t: 'Tierra', v: `${num(3 + azar(i * 2 + k) * 3)} Ω` }, { t: 'Calle', v: `${(234 + Math.round(azar(i * 3 + k) * 9)) * (tri ? 2 : 1)} V` }]
   L = [{ id: 'puesta', hace: edad, que: 'puesta', titulo: 'Puesta en marcha', quien: quien(x, i * 3 + 1), dura: 6.5, medidas: med(9), strings: A(9), fotos: [{ t: 'Instalación', escena: [0.1, 0] }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Paneles', pieza: 'panel-grupo' }], hallazgos: [] }]
@@ -155,13 +177,20 @@ export function historialDe(x: Item): Hecho[] {
   if (haina) L.push({ id: 'corr', hace: 251, que: 'visita', titulo: 'Conector quemado en el string 3', quien: 'Rafael Peña', dura: 1.8, salud: 86, medidas: med(4), strings: A(4), fotos: [{ t: 'Conector, antes', pieza: 'panel-bifacial', estado: 'dorso', antes: true }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Paneles', pieza: 'panel-grupo' }], hallazgos: [{ titulo: 'MC4 recalentado, mal apretado', gravedad: 'alta', estado: 'resuelto', eq: 's2' }] }, { id: 'c1', hace: 251, que: 'cambio', titulo: '2 conectores MC4', quien: 'Rafael Peña', de: 'MC4 genérico', a: 'MC4 original' })
   else if (edad > 260 && azar(i * 6) > 0.3) L.push({ id: 'c1', hace: Math.round(edad * 0.4), que: 'cambio', titulo: 'Electsun Link', eq: 'link', quien: quien(x, i * 8), de: 'Link, serie •••• 2204', a: `Link, serie •••• ${1000 + ((i * 977 + s.equipos.findIndex((q) => q.id === 'link') * 1613) % 8999)}` })
   if (edad > 60) L.push({ id: 'av1', hace: 24 + Math.round(azar(i * 12) * 30), que: 'aviso', titulo: s.tipo === 'aislado' ? 'Batería por debajo de 20 %' : `Tensión de la calle alta, ${tri ? '512' : '256'} V`, quien: 'Duró 42 min' })
+  if (x.nombre === 'Hotel Samaná') { // Dos aguas de techo y una medición completa
+    const media = Math.ceil(S.length / 2), caras = S.map((_, j) => (j < media ? 'Este' : 'Oeste'))
+    for (const q of L) if (q.strings) { q.caras = caras; q.strings = q.strings.map((v, j) => (j < media ? v : v * 0.62)) }
+    const u = L.filter((q) => q.que === 'visita').sort((a, b) => a.hace - b.hace)[0]; if (u) u.medidas = [...(u.medidas ?? []), { t: 'Neutro a tierra', v: '0.8 V' }, { t: 'L1', v: '119 V' }, { t: 'L2', v: '120 V' }, { t: 'Frecuencia', v: '60.01 Hz' }, { t: 'Respaldo', v: '240 V' }, { t: 'Inversor', v: '48 °C' }, { t: 'Batería', v: '53.4 V' }, { t: 'Salud batería', v: '97 %' }, { t: 'Celdas', v: '11 mV' }]
+  }
   L.sort((a, b) => a.hace - b.hace); memoria.set(x.id, L); return L
 }
 export const abiertosDe = (x: Item) => historialDe(x).flatMap((q) => (q.hallazgos ?? []).filter((z) => z.estado !== 'resuelto').map((z) => ({ ...z, hace: q.hace })))
 
 // ── Servicio ──
 export function servicioDe(x: Item) {
-  const i = nDe(x), edad = edadDe(x), queda = x.desde ? 365 : 20 + Math.round(azar(i * 31) * 330), plan = x.planta.negocio ? 'Plan Negocio' : 'Plan Cuidado', usadas = x.desde ? 0 : 1 + Math.floor(azar(i * 14) * 2)
+  const i = nDe(x), edad = edadDe(x)
+  if (x.sinLink) return { plan: null, queda: 0, vence: '', visitas: 0, usadas: 0, cotizaciones: [], documentos: [{ t: 'Plano unifilar', d: edad, n: 'plano' as const }] }
+  const queda = x.desde ? 365 : 20 + Math.round(azar(i * 31) * 330), plan = x.planta.negocio ? 'Plan Negocio' : 'Plan Cuidado', usadas = x.desde ? 0 : 1 + Math.floor(azar(i * 14) * 2)
   return { plan, queda, vence: fechaHace(-queda), visitas: x.planta.negocio ? 4 : 2, usadas,
     cotizaciones: x.desde ? [] : [{ n: `COT-${1200 + i * 3}`, t: ['Limpieza de paneles', x.tipo === 'inyeccion' ? 'Un string más' : 'Una batería más', 'Protector de tensión'][i % 3]!, estado: (['enviada', 'aceptada', 'vencida'] as const)[i % 3]!, hace: 6 + (i * 5) % 60, monto: 8500 + Math.round(azar(i * 16) * 90) * 500 }],
     documentos: [{ t: 'Plano unifilar', d: edad, n: 'plano' as const }, { t: 'Garantías de los equipos', d: edad, n: 'escudo' as const }, ...(x.tipo === 'aislado' ? [] : [{ t: 'Permiso de medición neta', d: Math.max(0, edad - 41), n: 'documento' as const }]), ...(historialDe(x).filter((q) => q.que === 'visita').slice(0, 2).map((q) => ({ t: `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const })))] }
@@ -184,9 +213,9 @@ export const NOMBRE_CORTE = { luz: 'Sin luz', internet: 'Sin internet', inversor
 export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean }
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const L: Suceso[] = []
-  if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: `String ${caidoDe(sistemaDe(x)) + 1} cae`, mal: true })
+  if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: x.averia ? 'Se para el inversor' : `String ${caidoDe(sistemaDe(x)) + 1} cae`, mal: true })
   if (x.estado === 'sinluz') L.push({ h: Math.max(0, ahora - 1.2), hasta: 24, n: 'sinluz', t: 'Sin luz', mal: true })
-  if (x.estado === 'sindatos') L.push({ h: 10.87, hasta: 24, n: 'sindatos', t: 'Sin datos', mal: true })
+  if (x.estado === 'sindatos' && !x.sinLink) L.push({ h: 10.87, hasta: 24, n: 'sindatos', t: 'Sin datos', mal: true })
   if (x.nombre === 'Finca Constanza') L.push({ h: 10.5, n: 'termometro', t: 'Pasa de 40 °C', mal: true })
   if (x.desde) L.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
   return L.filter((q) => q.h <= ahora)

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ANTES, conTension, diceCero, diceTension, dondes, esString, hayCorte, lista, mayus, marca, minutosDe, nombreDe, previosHechos, probado, quedaEspera, sitioDe, unidadDe, type Donde, type PlanCorte } from '../../datos/corte.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { bloqueado, faltaHueco, MOTIVOS, pasosDelCorte, visible, type Puesto } from '../../datos/visita.ts'
+import { bloqueado, faltaHueco, MOTIVOS, pasosDelCorte, visible, type Puesto, type PuestoId } from '../../datos/visita.ts'
 import { DibujoEquipo } from '../../dibujos/equipos'
 import { Icono } from '../../iconos'
 import { Grupo } from '../../ui/base'
@@ -76,3 +76,9 @@ function Vuelve({ d, hacer }: Vis) {
     {b && a && <div className="vi-comp">{M.map(([k, n, u, dec]) => <div className="celda" key={k}><small className="tinta2">{n}</small><span><s>{num(a[k]!, dec)}</s><b>{b[k] === undefined ? '—' : num(b[k], dec)}</b><span className="u">{u}</span></span></div>)}</div>}</section>
 }
 export { Grupo, MOTIVOS }
+
+/** Nadie ha aprobado el orden del corte de este sistema. No se improvisa uno: se dice qué queda para otra visita y se sigue con lo demás. */
+export function CorteSinRevisar({ L, ir }: { L: { puesto: PuestoId; nombre: string; que: string[] }[]; ir: (p: PuestoId) => void }) {
+  return <><div className="bloque"><div className="celda vi-nocorte"><Icono n="peligro" t={40} style={{ ['--rayo' as string]: 'var(--solCaja)' }} /><span className="crece"><b className="titular">El corte no está revisado</b><small>No abras nada. La oficina tiene que aprobar el orden primero.</small></span></div></div>
+    <div className="bloque">{L.map((q) => <button type="button" key={q.puesto} className="celda vi-ir" onClick={() => ir(q.puesto)}><span className="crece"><b>{q.nombre}</b><small className="tinta2">{q.que.join(', ')}</small></span><Icono n="derecha" t={22} /></button>)}</div></>
+}

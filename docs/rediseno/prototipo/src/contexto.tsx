@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { enCapa } from './ui/atras'
 import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
 import { balance, ETA, fraccionDia, sol, type Dia } from './datos/modelo.ts'
@@ -67,14 +68,14 @@ export function Proveedor({ children, ancha: grande }: { children: ReactNode; an
   useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { regreso.ya = true; const v = verDe(new URLSearchParams(location.search)), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
   const verAhora = useRef(ver); verAhora.current = ver
-  const ir = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = new URLSearchParams(location.search); for (const [k, x] of [['ver', v.id === 'inicio' ? undefined : v.id], ['de', v.de], ['eq', v.eq]] as const) x ? p.set(k, x) : p.delete(k); if (cambia) history.replaceState(history.state, '', `?${p}`); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', `?${p}`) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
+  const ir = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = new URLSearchParams(location.search); for (const [k, x] of [['ver', v.id === 'inicio' ? undefined : v.id], ['de', v.de], ['eq', v.eq]] as const) x ? p.set(k, x) : p.delete(k); if (cambia) history.replaceState(history.state, '', `?${p}`); else if (enCapa()) history.replaceState(null, '', `?${p}`); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', `?${p}`) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
   /** La ficha de un sistema de la flota. `de` es la miniatura que se convierte en la cabecera. */
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
   const tocarSistema = (id: string, en?: Element | null) => (!ancha || !document.querySelector('.t-lado') || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
   useEffect(() => { if (quieto() || q.get('fijo')) return; const x = setInterval(() => { if (!document.hidden) latir((n) => n + 1) }, 3200); return () => clearInterval(x) }, [])
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
-  const sistema = SISTEMAS.find((s) => s.id === sid)!, est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
+  const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = sistema.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
   const m = useMemo(() => {
     const m = momentoDe(dia, h, ahora, est)
@@ -89,7 +90,7 @@ export function Proveedor({ children, ancha: grande }: { children: ReactNode; an
 /** Lo que varias piezas necesitan del día, calculado una vez. */
 export function useResumen() {
   const { sistema: s, dia, ahora, h, m, estado } = usar()
-  return useMemo(() => { const corte = estado === 'sindatos' ? ahora - 0.95 : ahora, i = Math.round(corte * 6), b = balance(dia, i), resta = dia.esperado.slice(i).reduce((a, x) => a + x, 0) / 6; return { b, previsto: b.sol + resta, esperado: (dia.esperado.slice(0, i).reduce((a, x) => a + x, 0)) / 6, esperadoDia: dia.esperado.reduce((a, x) => a + x, 0) / 6, autonomia: m.soc === null ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado]) // eslint-disable-line
+  return useMemo(() => { const corte = estado === 'sindatos' ? ahora - 0.95 : ahora, i = Math.round(corte * 6), b = balance(dia, i), resta = dia.esperado.slice(i).reduce((a, x) => a + x, 0) / 6; return { b, previsto: b.sol + resta, esperado: (dia.esperado.slice(0, i).reduce((a, x) => a + x, 0)) / 6, esperadoDia: dia.esperado.reduce((a, x) => a + x, 0) / 6, /* Con el inversor parado nadie saca la energía de la batería: no hay respaldo que prometer. */ autonomia: m.soc === null || (s.averia === 'inversor' && estado === 'falla') ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado]) // eslint-disable-line
 }
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */

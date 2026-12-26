@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useSigue } from '../../ui/foco'
 import { usar } from '../../contexto'
 import { num, reloj } from '../../datos/modelo.ts'
-import { agendar, atender, cancelar, confirmar, cosaDe, cuando, enviar, invitar, itemDe, lee, mover, oye, pagar, pideHoy, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
+import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, enviar, invitar, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
 import { trazo } from '../../formas'
 import { Icono, type NombreIcono } from '../../iconos'
 import { useAncho } from '../../movimiento'
@@ -25,6 +25,8 @@ export function useOficina() {
     agendar: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const q = cosaDe(lee(), id)!, r = agendar(id, a, ahora); if (r) avisar(`${itemDe(q.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}, con ${tecnico(a.tecnico).nombre}`, r.deshacer); return r },
     confirmar: (id: string) => avisar('Confirmada con el cliente', confirmar(id)),
     atender: (id: string, nota: string) => avisar('Solicitud atendida', atender(id, nota)),
+    anular: (id: string, motivo: string) => { const f = lee().facturas.find((q) => q.id === id)!, d = anular(id, motivo); if (d) avisar(`${f.numero} anulada`, d); return d },
+    comprobante: (id: string, v: string) => { const d = ponerComprobante(id, v); if (d) avisar(v.trim() ? 'Comprobante anotado' : 'Comprobante quitado', d); return d },
     pagar: (id: string, dia: number, forma: Forma) => { const f = lee().facturas.find((q) => q.id === id)!, d = pagar(id, dia, forma); if (d) avisar(`${rd(f.total, f.moneda)} cobrados`, d); return d },
     renovar: (s: string) => avisar(`${itemDe(s).nombre}, renovado por un año`, renovar(s)),
     enviar: (id: string) => { const d = enviar(id); if (d) avisar('Cotización enviada', d) },

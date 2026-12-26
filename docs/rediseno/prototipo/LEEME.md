@@ -24,6 +24,7 @@ El botón «Demo» del borde derecho cambia papel, sistema, hora, estado y movim
 | `ver=…` con `papel=admin` | `clientes`, `cliente`, `agenda`, `tecnicos`, `solicitudes`, `cotizaciones`, `cobros`, `contratos`, `rendimiento`; `de=` abre uno concreto |
 | `ver=agenda` con `papel=tecnico` | Los días del técnico |
 | `ver=visita&de=v3` con `papel=tecnico` | La visita. `en=` la pone en `llegada`, `medias`, `cortado`, `firma` o `enviada`; `puesto=` abre un equipo (`paneles`, `strings`, `inversor`, `link`, `bateria`, `tablero`, `medidor`, `corte`, `cierre`); `senal=no`, sin señal |
+| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar` |
 | `todo=1`, `pleno=1` | En la ficha del móvil: diagrama a pantalla completa y «Pleno sol» |
 | `oficina=vacia` | La oficina sin un papel: ni visitas, ni cotizaciones, ni facturas, ni contratos |
 | `demo=0` | Esconde el mando |
@@ -49,6 +50,8 @@ node herramientas/prueba.mjs <carpeta> buscar tabla cursor tab movil tecnico flu
 node herramientas/ficha.mjs <carpeta> lista mapa diagrama analisis resto movil   # la ficha de un sistema, de principio a fin
 node herramientas/marcas.mjs                                                       # que ningún paso de «Qué revisar» tape a otro, ni una pieza o una cifra
 node herramientas/gestos.mjs <carpeta> hojas|zoom|grande|raton|plano 360           # toques y pellizco de verdad: hojas, gráficas y diagrama en el teléfono (DE=s0,s1 para plano)
+node herramientas/atras.mjs 390                                                   # el Atrás de Android: cierra lo de encima, no la pantalla
+node herramientas/errores.mjs "390:844:papel=cliente&caso=inversor" …              # consola, desborde y pantallas que salen en blanco
 node herramientas/panel.mjs <carpeta> cliente tecnico admin                        # «Personalizar» con ratón y teclado (ANCHO, ALTO, HORA, QUIETO)
 node herramientas/tallas.mjs <carpeta> admin:0 admin:1:1120:20.5                   # todas las tarjetas en una talla: qué se corta
 node herramientas/orden.mjs <carpeta> cliente tecnico admin ficha                  # ordenar y esconder en el móvil, fijar en la ficha

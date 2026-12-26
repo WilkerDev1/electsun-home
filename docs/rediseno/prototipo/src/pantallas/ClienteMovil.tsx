@@ -1,3 +1,5 @@
+import { useSenal } from './visita/almacen.ts'
+import { reloj } from '../datos/modelo.ts'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { muelles } from '../../../tokens'
@@ -8,7 +10,7 @@ import { quieto } from '../movimiento'
 import { BotonIcono, Brota, Carga, Cifra, Insignia } from '../ui/base'
 import { Bloques } from '../panel/Bloques'
 import { Capa, irA } from '../ui/Navegacion'
-import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaIndependencia, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldaSemana, CeldasHoy, CeldaTension, CeldaVisita } from './bloques'
+import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaPropia, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldaSemana, CeldasHoy, CeldaTension, CeldaVisita } from './bloques'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
 
 const DE: Record<string, 'paneles' | 'inversor' | 'bateria' | 'medidor' | null> = { paneles: 'paneles', inversor: 'inversor', bateria: 'bateria', red: 'medidor', medidor: 'medidor', casa: null }
@@ -29,12 +31,12 @@ export function useTirar(al: () => void) {
   return { y, cargando, eventos: { onPointerDown: baja, onPointerMove: mueve, onPointerUp: suelta, onPointerCancel: suelta } }
 }
 export function ClienteMovil() {
-  const { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado } = usar(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0)
+  const { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = usar(), { senal } = useSenal(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0)
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   useEffect(() => enfocar(null), [s.id]) // eslint-disable-line
   return (
     <div className="movil" {...tirar.eventos}>
-      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><button type="button" className="m-sis" onClick={() => ponerMenu(true)}><span className="corta">{s.nombre}</span><Icono n="abajo" t={18} /></button><BotonIcono n="campana" nombre="Avisos: 2 sin leer" aviso={2} onClick={() => irA(avisar, 'avisos', 'Avisos')} /></header>
+      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><button type="button" className="m-sis" onClick={() => ponerMenu(true)}><span className="corta">{s.nombre}{!senal && <small><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</span><Icono n="abajo" t={18} /></button><BotonIcono n="campana" nombre="Avisos: 2 sin leer" aviso={2} onClick={() => irA(avisar, 'avisos', 'Avisos')} /></header>
       {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
         <h1 className="oculto">{s.nombre}, inicio</h1>
@@ -43,7 +45,7 @@ export function ClienteMovil() {
           {estado !== 'normal' && <Brota><AvisoEstado /></Brota>}
           <Bloques L={[
             { id: 'hoy', nombre: 'Hoy', n: 'grafica', ve: <section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div></section> },
-            { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance /><div className="dos-ancho"><CeldaIndependencia /><div className="pila"><CeldaCO2 /><CeldaRetorno /></div></div></section> },
+            { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance /><CeldaPropia /><div className="dos-ancho"><CeldaRetorno /><CeldaCO2 /></div></section> },
             { id: 'bateria', nombre: 'Batería', n: 'bateria', ve: <section className="bloque"><CeldaBateria /><div className="tres"><CeldasBateria /></div></section> },
             { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', ve: <section aria-label="Tus equipos"><h2 className="titular m-t">Tus equipos</h2><CarruselEquipos /></section> },
             { id: 'clima', nombre: 'Clima', n: 'sol', ve: <section className="bloque"><CeldaClima /><CeldaHoras /><div className="cuatro"><CeldasClima /></div><CeldaSemana /></section> },

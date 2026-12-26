@@ -15,7 +15,7 @@ import type { Puesta } from '../panel/rejilla.ts'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { BotonIcono, Cifra, Grupo, Insignia, Llena } from '../ui/base'
 import { bajarCsv } from '../ui/csv'
-import { horaParada } from '../datos/jornada.ts'
+import { enRegla, horaParada } from '../datos/jornada.ts'
 import { Escritorio } from '../ui/Escritorio'
 import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
@@ -23,12 +23,12 @@ import { Atajos, CeldaActividad, CeldaEnLinea, CeldasLinks, CeldaVence, Comparar
 
 /** El día en vertical: horas a la izquierda, visitas a su altura real y el sol bajando por la regla. Los nombres ocupan las líneas que pidan. */
 function Agenda() {
-  const { ahora, abrir, panel, verSistema } = usar(), { lista, k, p, manana, enCurso, faltan } = agendaDe(ahora), a = 8, b = 18, y = (h: number) => `${((h - a) / (b - a)) * 100}%`, sola = lista[k]!
-  return <section className="bloque agenda" aria-label="Agenda"><div className="celda ag-c"><div className="cabeza"><h2>{manana ? 'Mañana' : 'Hoy'}</h2><Guardado /><span className="etiqueta tinta2">≈ {num(lista.reduce((x, q) => x + q.km, 0), 0)} km</span></div>
-    <div className="regla">{[8, 10, 12, 14, 16, 18].map((h) => <span key={h} className="regla-h" style={{ top: y(h) }}>{reloj(h, false)}</span>)}
-      {lista.map((q, i) => { const hecho = !manana && i < k, toca = i === k; return <button type="button" key={q.item.id} className={`cita ${hecho ? 'hecho' : toca ? 'toca' : ''}`} aria-pressed={panel?.id === q.item.id} style={{ top: y(q.hora), minHeight: `${(q.dura / (b - a)) * 100}%` }} onDoubleClick={() => verSistema(q.item.id, document.querySelector('.fsis-e'))} onClick={() => abrir({ tipo: 'sistema', id: q.item.id })}><span className="crece"><b>{q.item.nombre}</b><small>{q.estado === 'no' ? 'No se hizo' : horaParada(q.hora, q.real)}</small></span>{hecho ? <Icono n="hecho" t={18} /> : <PildoraMini x={q.item} />}</button> })}
+  const { ahora, abrir, panel, verSistema } = usar(), { lista, k, p, manana, enCurso, faltan, cuando = 'Mañana', nada } = agendaDe(ahora), [regla, { h: alto }] = useAncho<HTMLDivElement>(300), C = useMemo(() => enRegla(lista.map((q) => ({ h: q.hora, fin: q.hora + q.dura })), (49 / Math.max(200, alto)) * 10), [lista, alto]), a = 8, b = 18, y = (h: number) => `${((h - a) / (b - a)) * 100}%`, sola = lista[k]!
+  return <section className="bloque agenda" aria-label="Agenda"><div className="celda ag-c"><div className="cabeza"><h2>{nada || !manana ? 'Hoy' : cuando[0]!.toUpperCase() + cuando.slice(1)}</h2><Guardado />{!nada && <span className="etiqueta tinta2">≈ {num(lista.reduce((x, q) => x + q.km, 0), 0)} km</span>}</div>
+    <div className="regla" ref={regla}>{nada && <p className="b-nada regla-n"><Icono n="calendario" t={26} />Sin visitas</p>}{[8, 10, 12, 14, 16, 18].map((h) => <span key={h} className="regla-h" style={{ top: y(h) }}>{reloj(h, false)}</span>)}
+      {lista.map((q, i) => { const hecho = !manana && i < k, toca = i === k; return <button type="button" key={q.item.id} className={`cita ${hecho ? 'hecho' : toca ? 'toca' : ''}`} aria-pressed={panel?.id === q.item.id} data-corta={q.dura < 1 || undefined} style={{ top: y(C[i]!.h), minHeight: `${(q.dura / (b - a)) * 100}%`, ...(C[i]!.de > 1 ? { left: `calc(8px + ${C[i]!.col} * (100% - 8px) / ${C[i]!.de})`, right: 'auto', width: `calc((100% - 8px) / ${C[i]!.de} - 3px)` } : null) }} onDoubleClick={() => verSistema(q.item.id, document.querySelector('.fsis-e'))} onClick={() => abrir({ tipo: 'sistema', id: q.item.id })}><span className="crece"><b>{q.item.nombre}</b><small>{q.estado === 'no' ? 'No se hizo' : horaParada(q.hora, q.real)}</small></span>{hecho ? <Icono n="hecho" t={18} /> : <PildoraMini x={q.item} />}</button> })}
       {!manana && ahora > a && ahora < b && <span className="regla-s" style={{ top: y(ahora) }}><Insignia de="galleta12" a="flor" t={24} fondo="var(--sol)" /></span>}</div></div>
-    <div className="celda ag-p"><div><b className="subtitulo" style={{ display: 'block' }}>{sola.item.nombre}</b><span className="etiqueta tinta2">{enCurso ? `Llegaste a las ${reloj(p.hora)}` : p.estado === 'camino' ? `Llegas ${horaParada(p.hora)}` : manana ? `Mañana, ${horaParada(p.hora)}` : `En ${Math.floor(faltan)} h ${Math.round((faltan % 1) * 60)}, ${sola.item.sector}`}</span></div>{!enCurso && <Lleva p={p} />}<Empezar p={p} /></div><EnPausa /></section>
+    {!nada && <div className="celda ag-p"><div><b className="subtitulo" style={{ display: 'block' }}>{sola.item.nombre}</b><span className="etiqueta tinta2">{enCurso ? `Llegaste a las ${reloj(p.hora)}` : p.estado === 'camino' ? `Llegas ${horaParada(p.hora)}` : manana ? `${cuando[0]!.toUpperCase() + cuando.slice(1)}, ${horaParada(p.hora)}` : `En ${Math.floor(faltan)} h ${Math.round((faltan % 1) * 60)}, ${sola.item.sector}`}</span></div>{!enCurso && <Lleva p={p} />}<Empezar p={p} /></div>}<EnPausa /></section>
 }
 const PildoraMini = ({ x }: { x: Item }) => x.estado === 'bien' ? null : <Icono n={x.estado === 'sinluz' ? 'sinluz' : x.estado === 'sindatos' ? 'sindatos' : 'alerta'} t={18} />
 

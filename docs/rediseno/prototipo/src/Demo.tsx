@@ -6,6 +6,7 @@ import { ponerQuieto, useQuieto } from './movimiento'
 import { Icono } from './iconos'
 import { restaura, vacia } from './datos/negocio.ts'
 import { useNegocio } from './pantallas/admin/comun'
+import { CASO, CASOS, ponerCaso } from './datos/casos.ts'
 import { RUTAS } from './ui/Navegacion'
 import { Grupo } from './ui/base'
 import { olvida, ponerSenal, prepara, useSenal, useTrabajos } from './pantallas/visita/almacen.ts'
@@ -32,6 +33,7 @@ export function Demo() {
       {c.papel === 'cliente' && <Grupo bajo nombre="Estado" v={c.estado} poner={c.ponerEstado} de={[['normal', 'Normal'], ['sinluz', 'Sin luz'], ['falla', 'Falla'], ['sindatos', 'Sin datos']]} />}
       {c.papel === 'tecnico' && <DemoVisita />}
       {c.papel === 'admin' && <DemoOficina />}
+      <label className="fila demo-caso"><span className="etiqueta crece">Caso</span><select value={CASO ?? ''} onChange={(e) => ponerCaso(e.target.value)}>{CASOS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
       <Grupo bajo nombre="Movimiento" v={q ? 'no' : 'si'} poner={(v) => ponerQuieto(v === 'no')} de={[['si', 'Con movimiento'], ['no', 'Reducido']]} />
     </div>}</div>
 }
