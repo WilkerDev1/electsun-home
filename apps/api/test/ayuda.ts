@@ -1,0 +1,76 @@
+/** Un servidor completo por archivo de pruebas, con su base y su carpeta temporales. */
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import pg from 'pg'
+import type { Api } from '@electsun/contratos'
+import { leerConfig } from '../src/config.ts'
+import { sembrar } from '../src/datos/sembrar.ts'
+import { crearServidor } from '../src/servidor.ts'
+
+export const CLAVE = 'clave-de-prueba-123'
+export const ALTA = 'alta-de-prueba'
+
+/** Con `PRUEBAS_PG` se crea una base por archivo en ese servidor; sin ella, PGlite en memoria. */
+async function baseTemporal() {
+  const admin = process.env.PRUEBAS_PG
+  if (!admin) return { url: undefined, borrar: async () => {} }
+  const nombre = `prueba_${randomBytes(6).toString('hex')}`
+  const ejecutar = async (sql: string) => {
+    const c = new pg.Client({ connectionString: admin })
+    await c.connect()
+    await c.query(sql).finally(() => c.end())
+  }
+  await ejecutar(`create database ${nombre}`)
+  const url = new URL(admin)
+  url.pathname = `/${nombre}`
+  return { url: url.href, borrar: () => ejecutar(`drop database ${nombre} with (force)`) }
+}
+
+export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, string>; ahora?: string } = {}) {
+  const carpeta = mkdtempSync(join(tmpdir(), 'electsun-'))
+  const base = await baseTemporal()
+  const config = {
+    ...leerConfig({ DATOS_DIR: carpeta, MQTT_PUERTO: '0', MODO_DEMO: '1', CLAVE_ALTA: ALTA, WHATSAPP_SOPORTE: '1 (809) 000-0000', ESPERA_ESCANEO_MS: '3000', ...o.env }),
+    databaseUrl: base.url,
+  }
+  // El reloj arranca donde se diga y avanza solo si la prueba lo pide.
+  const reloj = { t: Date.parse(o.ahora ?? '2026-12-26T16:00:00Z') }
+  const s = await crearServidor(config, { ahora: () => new Date(reloj.t), bdEnMemoria: true, tareas: false })
+  if (o.sembrar ?? true) await sembrar(s.ctx, { claveDemo: CLAVE, dias: 26 })
+
+  async function pedir<T = any>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', ruta: string, x: { token?: string; cuerpo?: unknown; cabeceras?: Record<string, string> } = {}) {
+    const esFormulario = x.cuerpo instanceof FormData
+    const formulario = esFormulario ? new Request('http://x', { method: 'POST', body: x.cuerpo as FormData }) : null
+    const r = await s.app.inject({
+      method: metodo, url: `/api${ruta}`,
+      headers: {
+        ...(x.token ? { authorization: `Bearer ${x.token}` } : {}),
+        ...(formulario ? { 'content-type': formulario.headers.get('content-type')! } : x.cuerpo === undefined ? {} : { 'content-type': 'application/json' }),
+        ...x.cabeceras,
+      },
+      payload: formulario ? Buffer.from(await formulario.arrayBuffer()) : x.cuerpo === undefined ? undefined : JSON.stringify(x.cuerpo),
+    })
+    const json = String(r.headers['content-type']).includes('json')
+    return { estado: r.statusCode, cuerpo: (json ? r.json() : null) as T, respuesta: r }
+  }
+  /** Como `pedir`, pero falla si la respuesta no es un 200. */
+  async function ok<T = any>(...a: Parameters<typeof pedir>): Promise<T> {
+    const r = await pedir<T>(...a)
+    if (r.estado !== 200) throw new Error(`${a[0]} ${a[1]} → ${r.estado} ${JSON.stringify(r.cuerpo)}`)
+    return r.cuerpo
+  }
+  const entrar = async (rol: Api.Rol) => (await ok<Api.Sesion>('POST', '/sesion/demo', { cuerpo: { rol } })).token
+
+  return {
+    ...s, config, carpeta, reloj, pedir, ok, entrar,
+    async cerrar() {
+      await s.cerrar()
+      await base.borrar()
+      await rm(carpeta, { recursive: true, force: true })
+    },
+  }
+}
+export type Entorno = Awaited<ReturnType<typeof crearEntorno>>

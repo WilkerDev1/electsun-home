@@ -1,0 +1,79 @@
+/** Presenta un escaneo profundo por secciones y deduce qué hay, para completar o corregir el perfil. */
+import { CATALOGO, type EquipoCatalogo } from '@electsun/catalogo'
+import { metricaDe, type Api, type MsgEquipo, type MsgRespuesta, type Perfil as PerfilRegistros } from '@electsun/contratos'
+import { REGLAS } from '../alertas.ts'
+import type { Perfil } from './equipos.ts'
+import { nombreEquipo } from './vivo.ts'
+
+const SECCIONES: [string, (clave: string) => boolean][] = [
+  ['Paneles', (k) => k.startsWith('pv.')],
+  ['Batería', (k) => k.startsWith('bateria.')],
+  ['Red', (k) => k.startsWith('red.')],
+  ['Casa', (k) => k.startsWith('carga.')],
+  ['Respaldo', (k) => k.startsWith('respaldo.')],
+  ['Generador', (k) => k.startsWith('generador.')],
+  ['Inversor', (k) => k.startsWith('inversor.')],
+  ['Energía', (k) => k.startsWith('energia.')],
+  ['Alarmas y fallas', (k) => k.startsWith('alarma.') || k.startsWith('falla.')],
+  ['Identidad', (k) => k.startsWith('identidad.')],
+  ['Configuración', (k) => k.startsWith('config.')],
+  ['Sin procesar', (k) => k.startsWith('crudo.')],
+]
+
+function fila(clave: string, v: number | string | undefined, perfil: PerfilRegistros | undefined): Api.Escaneo['secciones'][number]['filas'][number] {
+  const m = metricaDe(clave)
+  const numero = clave.match(/^\w+\.(\d+)\./)?.[1]
+  const registro = perfil?.registros.find((r) => r.clave === clave)
+  const etiqueta = m ? `${m.etiqueta}${numero ? ` ${numero}` : ''}` : (registro?.descripcion ?? clave.slice(clave.indexOf('.') + 1))
+  const unidad = m?.unidad ?? registro?.unidad ?? null
+  const valor = v === undefined ? null : typeof v === 'number' && m ? `${v.toFixed(m.decimales)}${unidad ? ` ${unidad}` : ''}` : `${v}${unidad && typeof v === 'number' ? ` ${unidad}` : ''}`
+  const activa = v !== undefined && v !== 0 && v !== ''
+  let nivel: 'normal' | 'aviso' | 'critica' = activa && clave.startsWith('falla.') ? 'critica' : activa && clave.startsWith('alarma.') ? 'aviso' : 'normal'
+  const regla = REGLAS.find((r) => r.clave === clave)
+  if (regla && typeof v === 'number' && (v - regla.abre) * regla.sentido >= 0) nivel = 'aviso'
+  return { clave, etiqueta, valor, nivel }
+}
+
+export function secciones(r: MsgRespuesta, perfil: PerfilRegistros | undefined): Api.Escaneo['secciones'] {
+  const valores = r.valores ?? {}
+  const claves = [...new Set([...Object.keys(valores), ...(r.fallidas ?? [])])].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
+  return SECCIONES.map(([titulo, es]) => ({ titulo, filas: claves.filter(es).map((k) => fila(k, valores[k], perfil)) })).filter((s) => s.filas.length)
+}
+
+const plano = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** El equipo del catálogo que corresponde a lo que dice el inversor. */
+export function enCatalogo(marcaModelo: string): EquipoCatalogo | undefined {
+  const t = plano(marcaModelo)
+  return CATALOGO.filter((c) => c.type === 'inverter' && t.includes(plano(c.modelSeries)))
+    .sort((a, b) => b.modelSeries.length - a.modelSeries.length)[0]
+}
+
+export const CAMPO_MODELO = 'Modelo del inversor'
+export const CAMPO_SERIE = 'Serie del inversor'
+
+export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil): Api.Escaneo['deducido'] {
+  const valores = r.valores ?? {}
+  const inversor = p.equipos.find((e) => e.tipo === 'inversor')
+  const deducido: Api.Escaneo['deducido'] = []
+  const detectado = nombreEquipo(equipo)
+  if (detectado) {
+    const c = enCatalogo(detectado)
+    const coincide = inversor ? (c ? c.id === inversor.catalogoId : plano(detectado).includes(plano(inversor.marca))) : null
+    deducido.push({ campo: CAMPO_MODELO, valor: detectado, coincide, aplicable: !!c && c.id !== inversor?.catalogoId })
+  }
+  const serie = equipo?.serie ?? (typeof valores['identidad.serie'] === 'string' ? valores['identidad.serie'] : null)
+  if (serie) {
+    const coincide = inversor?.serie ? inversor.serie === serie : null
+    deducido.push({ campo: CAMPO_SERIE, valor: serie, coincide, aplicable: !!inversor && coincide !== true })
+  }
+  const tension = valores['bateria.tension']
+  if (typeof tension === 'number') {
+    const hay = tension > 10
+    deducido.push({ campo: 'Batería', valor: hay ? `Detectada (${tension.toFixed(1)} V)` : 'No detectada', coincide: hay === p.conBateria, aplicable: false })
+  }
+  const activos = Object.entries(valores).filter(([k, v]) => /^pv\.\d+\.tension$/.test(k) && typeof v === 'number' && v > 50).length
+  // De noche no hay tensión en los paneles: no se puede contar.
+  if (activos) deducido.push({ campo: 'Strings con tensión', valor: String(activos), coincide: activos === p.strings.length, aplicable: false })
+  return deducido
+}

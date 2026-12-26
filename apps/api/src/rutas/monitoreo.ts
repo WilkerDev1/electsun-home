@@ -1,0 +1,129 @@
+import { randomUUID } from 'node:crypto'
+import { and, eq, isNull } from 'drizzle-orm'
+import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
+import { cargarPerfiles } from '@electsun/perfiles'
+import { equipos, escaneos, links } from '../bd/esquema.ts'
+import { huella, iguales, limitador } from '../claves.ts'
+import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
+import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
+import { perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { detalleSistema } from '../consultas/sistemas.ts'
+import { monitoreoDe, nombreEquipo } from '../consultas/vivo.ts'
+import { filaEquipo } from './sistemas.ts'
+import type { Manejadores } from './tipos.ts'
+
+export const huellaCodigo = (linkId: string, codigo: string) => huella(`${linkId}:${codigo}`)
+
+async function cargarEscaneo(ctx: Ctx, id: string) {
+  const [e] = await ctx.bd.select().from(escaneos).where(eq(escaneos.id, id))
+  if (!e) throw noExiste()
+  return e
+}
+
+export function monitoreoRutas(ctx: Ctx): Manejadores<
+  'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador'
+> {
+  const intentos = limitador(5, 3_600_000, ctx.ahora)
+  let perfiles: ReturnType<typeof cargarPerfiles> | undefined
+
+  async function emulador(planta: string | null, cuerpo?: unknown): Promise<Api.EstadoEmulador> {
+    if (!planta) throw new ErrorHttp(404, 'no_emulado', 'Este sistema no es emulado.')
+    const respuesta = await fetch(`${ctx.config.emuladorUrl}/plantas/${encodeURIComponent(planta)}`, {
+      ...(cuerpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}),
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => null)
+    const estado = respuesta?.ok ? Api.EstadoEmulador.strip().safeParse(await respuesta.json().catch(() => null)) : null
+    if (!estado?.success) throw new ErrorHttp(503, 'emulador_apagado', 'El emulador no responde.')
+    return estado.data
+  }
+
+  return {
+    async linksCercanos({ ctx }) {
+      const libres = await ctx.bd.select().from(links).where(and(isNull(links.sistemaId), eq(links.enLinea, true)))
+      return libres.map((l) => ({
+        linkId: l.linkId, metodo: 'wifi' as const, senal: l.estado?.senal ?? null,
+        inversor: nombreEquipo(l.equipo), simulado: l.equipo?.origen !== 'real',
+      }))
+    },
+    async vincular({ ctx, s, entrada }) {
+      const { linkId, codigo, metodo } = entrada
+      if (intentos.agotado(linkId)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos con este equipo. Espera una hora.')
+      const [l] = await ctx.bd.select().from(links).where(eq(links.linkId, linkId))
+      if (!l || !iguales(l.codigoHash, huellaCodigo(linkId, codigo))) {
+        intentos.anotar(linkId)
+        throw new ErrorHttp(400, 'codigo_incorrecto', 'El equipo o el código no coinciden.')
+      }
+      if (l.sistemaId && l.sistemaId !== s.id) throw new ErrorHttp(409, 'ya_vinculado', 'Ese equipo ya está vinculado a otro sistema.')
+      const [otro] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+      if (otro && otro.linkId !== linkId) throw new ErrorHttp(409, 'sistema_con_link', 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
+      await ctx.bd.update(links).set({ sistemaId: s.id, metodo }).where(eq(links.linkId, linkId))
+      intentos.limpiar(linkId)
+      const monitoreo = (await monitoreoDe(ctx, s.id))!
+      ctx.vivo.emitir(s.id, { event: 'monitoreo', data: monitoreo })
+      return monitoreo
+    },
+    async desvincular({ ctx, s }) {
+      await ctx.bd.update(links).set({ sistemaId: null, metodo: null }).where(eq(links.sistemaId, s.id))
+      ctx.vivo.emitir(s.id, { event: 'monitoreo', data: null })
+      return null
+    },
+    async escanear({ ctx, s }) {
+      const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+      if (!l) throw new ErrorHttp(409, 'sin_link', 'El sistema no tiene monitoreo.')
+      const id = randomUUID(), pedido = ctx.ahora()
+      let respuesta: MsgRespuesta | null = null
+      if (l.enLinea) {
+        const espera = new Promise<MsgRespuesta | null>((resolver) => {
+          const corte = setTimeout(() => resolver(null), ctx.config.esperaEscaneoMs)
+          ctx.esperas.set(id, { linkId: l.linkId, resolver: (r) => { clearTimeout(corte); resolver(r) } })
+        })
+        const orden: MsgOrden = { v: 1, ts: pedido.toISOString(), id, orden: 'escaneo_profundo' }
+        await ctx.publicar(tema(l.linkId, 'orden'), JSON.stringify(orden))
+        respuesta = await espera
+        ctx.esperas.delete(id)
+      }
+      perfiles ??= cargarPerfiles()
+      const perfil = perfiles.find((p) => p.id === l.equipo?.perfil)
+      const resultado: Api.Escaneo = {
+        id, sistemaId: s.id, pedido: pedido.toISOString(),
+        estado: respuesta?.ok ? 'listo' : 'error',
+        duracionMs: respuesta ? (respuesta.duracionMs ?? ctx.ahora().getTime() - pedido.getTime()) : null,
+        error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
+        secciones: respuesta?.ok ? secciones(respuesta, perfil) : [],
+        deducido: respuesta?.ok ? deducir(respuesta, l.equipo, await perfilDe(ctx, s.id)) : [],
+      }
+      await ctx.bd.insert(escaneos).values({ id, sistemaId: s.id, resultado })
+      return resultado
+    },
+    async escaneo({ ctx, id }) {
+      return (await cargarEscaneo(ctx, id)).resultado
+    },
+    async aplicarEscaneo({ ctx, u, s, id, entrada }) {
+      const { resultado } = await cargarEscaneo(ctx, id)
+      const elegidos = resultado.deducido.filter((d) => d.aplicable && entrada.campos.includes(d.campo))
+      if (elegidos.length !== entrada.campos.length) throw new ErrorHttp(400, 'no_aplicable', 'Algún dato elegido no se puede aplicar.')
+      const inversor = (await perfilDe(ctx, s.id)).equipos.find((e) => e.tipo === 'inversor')
+      const serie = elegidos.find((d) => d.campo === CAMPO_SERIE)?.valor
+      const modelo = elegidos.find((d) => d.campo === CAMPO_MODELO)?.valor
+      await ctx.bd.transaction(async (tx) => {
+        let destino = inversor?.id
+        if (modelo) {
+          const c = enCatalogo(modelo)!
+          // Cambia el modelo, pero la instalación (serie, fecha) es la misma.
+          const { id: nuevoId, ...fila } = filaEquipo(s.id, { catalogoId: c.id, cantidad: inversor?.cantidad ?? 1, serie: inversor?.serie ?? null, instalado: inversor?.instalado ?? null }, inversor?.orden ?? 99)
+          if (destino) await tx.update(equipos).set(fila).where(eq(equipos.id, destino))
+          else { await tx.insert(equipos).values({ id: nuevoId, ...fila }); destino = nuevoId }
+        }
+        if (serie && destino) await tx.update(equipos).set({ serie }).where(eq(equipos.id, destino))
+      })
+      await revisarVencimientos(ctx, s.id)
+      return detalleSistema(ctx, s, u.rol)
+    },
+    async emulador({ s }) {
+      return emulador(s.plantaEmulada)
+    },
+    async ajustarEmulador({ s, entrada }) {
+      return emulador(s.plantaEmulada, entrada)
+    },
+  }
+}

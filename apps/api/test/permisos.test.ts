@@ -1,0 +1,151 @@
+/** Permisos de cada ruta por rol y por pertenencia. La tabla sale de RUTAS: una ruta nueva queda cubierta sola. */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Api, RUTAS, type NombreRuta, type Ruta } from '@electsun/contratos'
+import * as t from '../src/bd/esquema.ts'
+import { cifrar } from '../src/claves.ts'
+import { idDemo } from '../src/datos/sembrar.ts'
+import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
+
+let e: Entorno
+const tokens: Record<string, string> = {}
+const ids = {
+  propio: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '' },
+  ajeno: { sistema: '', visita: '', hallazgo: '', cotizacion: '', escaneo: '' },
+}
+const acceder = async (correo: string) => (await e.ok('POST', '/sesion', { cuerpo: { correo, clave: CLAVE } })).token as string
+
+beforeAll(async () => {
+  e = await crearEntorno()
+  // «Propio» es la casa del cliente demo; «ajeno», la de otro cliente.
+  for (const [quien, sistema] of [['propio', idDemo('casa-hibrida')], ['ajeno', idDemo('casa-deye')]] as const) {
+    const escaneo = idDemo(`escaneo:${quien}`)
+    await e.ctx.bd.insert(t.escaneos).values({
+      id: escaneo, sistemaId: sistema,
+      resultado: { id: escaneo, sistemaId: sistema, estado: 'listo', pedido: e.ctx.ahora().toISOString(), duracionMs: 1, error: null, secciones: [], deducido: [] },
+    })
+    const letra = quien === 'propio' ? 'a' : 'c'
+    ids[quien] = {
+      sistema, visita: idDemo(`${letra}:preventiva`), hallazgo: idDemo(letra === 'a' ? 'a:mejora' : 'c:aves'),
+      cotizacion: idDemo(`cot:${letra}`), escaneo,
+    }
+  }
+  // Un técnico sin ningún sistema asignado.
+  await e.ctx.bd.insert(t.usuarios).values({ nombre: 'Sin Asignar', correo: 'otro@demo.electsun.test', rol: 'tecnico', claveHash: await cifrar(CLAVE) })
+  for (const rol of Api.Rol.options) tokens[rol] = await e.entrar(rol)
+  tokens.sinAsignar = await acceder('otro@demo.electsun.test')
+})
+afterAll(() => e.cerrar())
+
+const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
+  const tipo = ruta.startsWith('/visitas/:id') ? 'visita' : ruta.startsWith('/hallazgos/') ? 'hallazgo'
+    : ruta.startsWith('/cotizaciones/') ? 'cotizacion' : ruta.startsWith('/escaneos/') ? 'escaneo' : 'sistema'
+  return ruta.replace(':id', ids[quien][tipo]) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
+}
+const rutas = Object.entries(RUTAS) as [NombreRuta, Ruta][]
+const privadas = rutas.filter(([, r]) => r.roles !== 'publica')
+
+async function llamar(r: Ruta, quien: 'propio' | 'ajeno', token: string | undefined) {
+  return (await e.pedir(r.metodo, conId(r.ruta, quien), { token, cuerpo: r.metodo === 'GET' || r.metodo === 'DELETE' ? undefined : {} })).estado
+}
+
+describe('permisos', () => {
+  it.each(privadas)('%s exige sesión', async (_n, r) => {
+    expect(await llamar(r, 'propio', undefined)).toBe(401)
+    expect(await llamar(r, 'propio', 'token-inventado')).toBe(401)
+  })
+
+  const casos = privadas.flatMap(([n, r]) => Api.Rol.options.map((rol) => [n, rol, r] as const)).filter(([n]) => n !== 'salir')
+  it.each(casos)('%s como %s', async (_n, rol, r) => {
+    const permitido = (r.roles as readonly string[]).includes(rol)
+    const propio = await llamar(r, 'propio', tokens[rol])
+    if (!permitido) return expect(propio).toBe(403)
+    expect([401, 403, 404]).not.toContain(propio)
+    expect(propio).toBeLessThan(600)
+  })
+
+  const deUnSistema = privadas.filter(([, r]) => r.ruta.includes(':id'))
+  it.each(deUnSistema)('%s: lo ajeno no existe', async (_n, r) => {
+    const roles = r.roles as readonly string[]
+    if (roles.includes('cliente')) expect(await llamar(r, 'ajeno', tokens.cliente)).toBe(404)
+    if (roles.includes('tecnico')) expect(await llamar(r, 'propio', tokens.sinAsignar)).toBe(404)
+  })
+
+  it('cada rol solo lista lo suyo', async () => {
+    expect((await e.ok('GET', '/sistemas', { token: tokens.cliente })).map((s: any) => s.nombre)).toEqual(['Villa Naco'])
+    expect(await e.ok('GET', '/sistemas', { token: tokens.tecnico })).toHaveLength(3)
+    expect(await e.ok('GET', '/sistemas', { token: tokens.administrador })).toHaveLength(3)
+    expect(await e.ok('GET', '/sistemas', { token: tokens.sinAsignar })).toEqual([])
+    expect(await e.ok('GET', '/visitas/pendientes', { token: tokens.sinAsignar })).toEqual([])
+  })
+
+  it('el técnico no llega a los precios ni aunque el sistema sea suyo', async () => {
+    for (const r of [RUTAS.cotizaciones, RUTAS.facturas, RUTAS.responderCotizacion, RUTAS.cotizarHallazgo]) {
+      expect(await llamar(r, 'propio', tokens.tecnico)).toBe(403)
+    }
+  })
+
+  it('el cliente recibe la serie enmascarada, sin textos técnicos ni visitas sin cerrar', async () => {
+    const s = await e.ok('GET', `/sistemas/${ids.propio.sistema}`, { token: tokens.cliente })
+    const serie = s.equipos.find((x: any) => x.tipo === 'inversor').serie
+    expect(serie).toMatch(/^••••.{4}$/)
+    expect(s.cliente).toBeNull()
+    const delTecnico = await e.ok('GET', `/sistemas/${ids.propio.sistema}`, { token: tokens.tecnico })
+    expect(delTecnico.equipos.find((x: any) => x.tipo === 'inversor').serie).not.toContain('•')
+
+    const alertas = await e.ok('GET', `/sistemas/${ids.propio.sistema}/alertas`, { token: tokens.cliente })
+    expect(alertas.length).toBeGreaterThan(0)
+    expect(alertas.every((a: any) => a.tecnico === null)).toBe(true)
+    expect((await e.ok('GET', `/sistemas/${ids.propio.sistema}/alertas`, { token: tokens.tecnico })).some((a: any) => a.tecnico)).toBe(true)
+
+    const visitas = await e.ok('GET', `/sistemas/${ids.propio.sistema}/visitas`, { token: tokens.cliente })
+    expect(visitas.filter((v: any) => v.estado !== 'cerrada')).toHaveLength(1)
+    const programada = visitas.find((v: any) => v.estado === 'programada')
+    expect((await e.pedir('GET', `/visitas/${programada.id}`, { token: tokens.cliente })).estado).toBe(404)
+
+    const ahora = await e.ok('GET', `/sistemas/${ids.propio.sistema}/ahora`, { token: tokens.cliente })
+    expect(Object.keys(ahora.valores)).toContain('pv.potencia')
+    expect(Object.keys(ahora.valores).some((k) => k.startsWith('energia.total.') && k !== 'energia.total.pv')).toBe(false)
+  })
+
+  it('no existe ninguna ruta para escribir en un inversor', () => {
+    const escriben = rutas.filter(([, r]) => r.metodo !== 'GET' && /inversor|registro|modbus|config/i.test(r.ruta))
+    expect(escriben).toEqual([])
+  })
+})
+
+describe('sesiones', () => {
+  it('entra con correo y clave, deja la cookie y la acepta', async () => {
+    const r = await e.pedir('POST', '/sesion', { cuerpo: { correo: 'cliente@demo.electsun.test', clave: CLAVE } })
+    const galleta = String(r.respuesta.headers['set-cookie'])
+    expect(galleta).toContain('HttpOnly; SameSite=Lax')
+    const cookie = galleta.split(';')[0]!
+    expect((await e.pedir('GET', '/yo', { cabeceras: { cookie } })).cuerpo.rol).toBe('cliente')
+    const [guardada] = (await e.ctx.bd.select().from(t.sesiones)).slice(-1)
+    expect(guardada!.tokenHash).not.toContain(r.cuerpo.token)
+    await e.ok('DELETE', '/sesion', { token: r.cuerpo.token })
+    expect((await e.pedir('GET', '/yo', { token: r.cuerpo.token })).estado).toBe(401)
+  })
+
+  it('vence', async () => {
+    const token = await e.entrar('cliente')
+    const antes = e.reloj.t
+    e.reloj.t += 31 * 86_400_000
+    expect((await e.pedir('GET', '/yo', { token })).estado).toBe(401)
+    e.reloj.t = antes
+  })
+
+  it('frena los intentos fallidos', async () => {
+    const intento = (clave: string) => e.pedir('POST', '/sesion', { cuerpo: { correo: 'admin@demo.electsun.test', clave } })
+    for (let i = 0; i < 5; i++) expect((await intento('mala')).estado).toBe(401)
+    expect((await intento(CLAVE)).estado).toBe(429)
+    e.reloj.t += 16 * 60_000
+    expect((await intento(CLAVE)).estado).toBe(200)
+  })
+
+  it('sin MODO_DEMO no hay entrada de demostración', async () => {
+    const config = e.config as { modoDemo: boolean }
+    config.modoDemo = false
+    expect((await e.pedir('POST', '/sesion/demo', { cuerpo: { rol: 'administrador' } })).estado).toBe(403)
+    config.modoDemo = true
+  })
+})

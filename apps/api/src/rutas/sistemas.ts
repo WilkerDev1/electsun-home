@@ -1,0 +1,124 @@
+import { randomUUID } from 'node:crypto'
+import { and, desc, eq, isNull } from 'drizzle-orm'
+import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
+import type { Api } from '@electsun/contratos'
+import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios, type GarantiaGuardada } from '../bd/esquema.ts'
+import { alertaApi } from '../alertas.ts'
+import { cifrar } from '../claves.ts'
+import { ErrorHttp } from '../contexto.ts'
+import { revisar } from '../dominio/compatibilidad.ts'
+import { sumarMeses } from '../dominio/tiempo.ts'
+import { revisarVencimientos } from '../consultas/equipos.ts'
+import { historia } from '../consultas/historia.ts'
+import { calcularSalud } from '../consultas/salud.ts'
+import { detalleSistema, resumenSistema, sistemasDe } from '../consultas/sistemas.ts'
+import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
+import type { Manejadores } from './tipos.ts'
+
+function exigir(catalogoId: string, tipo?: EquipoCatalogo['type']) {
+  const c = delCatalogo(catalogoId)
+  if (!c || (tipo && c.type !== tipo)) throw new ErrorHttp(400, 'equipo_desconocido', `No está en el catálogo${tipo ? ' como panel' : ''}: ${catalogoId}`)
+  return c
+}
+
+function avisosDe(e: Api.EntradaSistema) {
+  const lista = e.equipos.map((x) => ({ equipo: exigir(x.catalogoId), cantidad: x.cantidad }))
+  return revisar({
+    inversores: lista.filter((x) => x.equipo.type === 'inverter'),
+    paneles: lista.filter((x) => x.equipo.type === 'panel'),
+    strings: e.strings.map((s) => ({ nombre: s.nombre, mppt: s.mppt, enSerie: s.enSerie, panel: exigir(s.panelCatalogoId, 'panel') })),
+  })
+}
+
+const TIPO_EQUIPO = { panel: 'panel', inverter: 'inversor', battery: 'bateria' } as const
+
+/** La fila de un equipo del catálogo; la garantía sale de la ficha y la fecha de instalación. */
+export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad: number; serie: string | null; instalado: string | null }, orden: number) {
+  const c = exigir(x.catalogoId)
+  const anios = typeof c.warrantyYears === 'number' ? c.warrantyYears : null
+  const garantias: GarantiaGuardada[] = anios && x.instalado ? [{ concepto: 'Garantía de producto', vence: sumarMeses(x.instalado, anios * 12), condiciones: null }] : []
+  return {
+    id: randomUUID(), sistemaId, catalogoId: c.id, tipo: TIPO_EQUIPO[c.type], marca: c.brand, modelo: c.modelSeries,
+    cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, orden,
+    garantias,
+  }
+}
+
+export const sistemasRutas: Manejadores<
+  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
+> = {
+  async sistemas({ ctx, u }) {
+    const lista = []
+    for (const s of await sistemasDe(ctx, u)) lista.push(await resumenSistema(ctx, s, u.rol))
+    return lista
+  },
+  async revisarSistema({ entrada }) {
+    return avisosDe(entrada)
+  },
+  async crearSistema({ ctx, u, entrada: e }) {
+    const avisos = avisosDe(e)
+    const correo = e.cliente.correo?.toLowerCase() ?? null
+    const sistema = await ctx.bd.transaction(async (tx) => {
+      // Mismo correo, mismo cliente.
+      let [cliente] = correo ? await tx.select().from(clientes).where(eq(clientes.correo, correo)) : []
+      if (!cliente) {
+        ;[cliente] = await tx.insert(clientes).values({ nombre: e.cliente.nombre, correo, telefono: e.cliente.telefono }).returning()
+        if (correo && !(await tx.select().from(usuarios).where(eq(usuarios.correo, correo))).length) {
+          // Cuenta sin clave utilizable hasta que se le asigne una.
+          await tx.insert(usuarios).values({ nombre: e.cliente.nombre, correo, rol: 'cliente', clienteId: cliente!.id, claveHash: await cifrar(randomUUID()) })
+        }
+      }
+      const [s] = await tx.insert(sistemas).values({
+        clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
+        latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
+      }).returning()
+      const filas = e.equipos.map((x, n) => filaEquipo(s!.id, x, n))
+      // Un panel que solo aparece en un string también es un equipo del sistema.
+      for (const c of new Set(e.strings.map((x) => x.panelCatalogoId))) {
+        if (filas.some((f) => f.catalogoId === c)) continue
+        const cantidad = e.strings.filter((x) => x.panelCatalogoId === c).reduce((n, x) => n + x.enSerie, 0)
+        filas.push(filaEquipo(s!.id, { catalogoId: c, cantidad, serie: null, instalado: e.instalado }, filas.length))
+      }
+      await tx.insert(equipos).values(filas)
+      if (e.strings.length) {
+        await tx.insert(strings).values(e.strings.map(({ panelCatalogoId, ...x }) => ({
+          ...x, sistemaId: s!.id, panelId: filas.find((f) => f.catalogoId === panelCatalogoId)!.id,
+        })))
+      }
+      if (u.rol === 'tecnico') await tx.insert(asignaciones).values({ sistemaId: s!.id, tecnicoId: u.id })
+      return s!
+    })
+    await revisarVencimientos(ctx, sistema.id)
+    return { sistema: await detalleSistema(ctx, sistema, u.rol), avisos }
+  },
+  async sistema({ ctx, u, s }) {
+    return detalleSistema(ctx, s, u.rol)
+  },
+  async cambiarEscena({ ctx, u, s, entrada }) {
+    const [nuevo] = await ctx.bd.update(sistemas).set({ escena: entrada.escena }).where(eq(sistemas.id, s.id)).returning()
+    return resumenSistema(ctx, nuevo!, u.rol)
+  },
+  async ahora({ ctx, u, s }) {
+    const l = await lecturaDe(ctx, s.id)
+    return l && lecturaPara(l, u.rol)
+  },
+  async historia({ ctx, s, consulta }) {
+    return historia(ctx, s, consulta.periodo, consulta.fecha)
+  },
+  async salud({ ctx, s }) {
+    return calcularSalud(ctx, s)
+  },
+  async alertas({ ctx, u, s, consulta }) {
+    const filas = await ctx.bd.select().from(alertas)
+      .where(and(eq(alertas.sistemaId, s.id), consulta.activas ? isNull(alertas.hasta) : undefined))
+      .orderBy(desc(alertas.desde)).limit(200)
+    // Activas primero; `activas=false` deja solo las pasadas.
+    return filas.filter((a) => consulta.activas !== false || a.hasta)
+      .sort((a, b) => Number(!!a.hasta) - Number(!!b.hasta))
+      .map((a) => alertaApi(a, u.rol))
+  },
+  async catalogo({ consulta }) {
+    const q = consulta.q?.toLowerCase()
+    return CATALOGO.filter((c) => (!consulta.tipo || c.type === consulta.tipo) && (!q || c.displayName.toLowerCase().includes(q)))
+  },
+}

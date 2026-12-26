@@ -36,6 +36,7 @@ export const RUTAS = {
   alertas: { metodo: 'GET', ruta: '/sistemas/:id/alertas', resumen: 'Alertas activas y pasadas', roles: todos, params: ID, consulta: z.strictObject({ activas: z.stringbool().optional() }), salida: z.array(a.Alerta) },
 
   visitas: { metodo: 'GET', ruta: '/sistemas/:id/visitas', resumen: 'Historial de mantenimiento. El cliente solo ve las cerradas y la próxima', roles: todos, params: ID, salida: z.array(a.VisitaResumen) },
+  crearVisita: { metodo: 'POST', ruta: '/sistemas/:id/visitas', resumen: 'Programar una visita, también desde una alerta, solicitud o hallazgo', roles: campo, params: ID, entrada: a.EntradaVisita, salida: a.VisitaResumen },
   visita: { metodo: 'GET', ruta: '/visitas/:id', resumen: 'Visita o informe completo', roles: todos, params: ID, salida: a.Visita },
   pendientes: { metodo: 'GET', ruta: '/visitas/pendientes', resumen: 'Mis visitas por hacer', roles: campo, salida: z.array(a.VisitaResumen) },
   empezarVisita: { metodo: 'POST', ruta: '/visitas/:id/empezar', resumen: 'Empezar o retomar', roles: campo, params: ID, salida: a.Visita },
@@ -47,6 +48,8 @@ export const RUTAS = {
 
   cotizaciones: { metodo: 'GET', ruta: '/sistemas/:id/cotizaciones', resumen: 'Cotizaciones de reparación', roles: precios, params: ID, salida: z.array(a.Cotizacion) },
   facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
+  coberturaHallazgo: { metodo: 'GET', ruta: '/hallazgos/:id/cobertura', resumen: 'Si contrato o garantía cubren el hallazgo', roles: campo, params: ID, salida: a.Cobertura },
+  cotizarHallazgo: { metodo: 'POST', ruta: '/hallazgos/:id/cotizacion', resumen: 'Cotizar un hallazgo', roles: admin, params: ID, entrada: a.EntradaCotizacion, salida: a.Cotizacion },
   responderCotizacion: { metodo: 'POST', ruta: '/cotizaciones/:id/respuesta', resumen: 'Aceptar o rechazar', roles: ['cliente'], params: ID, entrada: z.strictObject({ acepta: z.boolean() }), salida: a.Cotizacion },
 
   solicitar: { metodo: 'POST', ruta: '/sistemas/:id/solicitudes', resumen: 'Pedir un servicio y abrir WhatsApp', roles: todos, params: ID, entrada: a.EntradaSolicitud, salida: a.SolicitudCreada },
@@ -60,6 +63,7 @@ export const RUTAS = {
   escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, salida: a.Escaneo },
   escaneo: { metodo: 'GET', ruta: '/escaneos/:id', resumen: 'Resultado del escaneo', roles: campo, params: ID, salida: a.Escaneo },
 
+  aplicarEscaneo: { metodo: 'POST', ruta: '/escaneos/:id/aplicar', resumen: 'Confirmar datos detectados para el perfil', roles: campo, params: ID, entrada: z.strictObject({ campos: z.array(z.string()).min(1) }), salida: a.Sistema },
   emulador: { metodo: 'GET', ruta: '/sistemas/:id/emulador', resumen: 'Estado de la planta emulada. 404 si no es emulada', roles: campo, params: ID, salida: a.EstadoEmulador },
   ajustarEmulador: { metodo: 'POST', ruta: '/sistemas/:id/emulador', resumen: 'Provocar apagón, nubes o fallas en la planta emulada', roles: campo, params: ID, entrada: a.EntradaEmulador, salida: a.EstadoEmulador },
 } as const satisfies Record<string, Ruta>

@@ -14,7 +14,11 @@ export const Gravedad = z.enum(['info', 'aviso', 'critica'])
 
 export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(), rol: Rol })
 export const Sesion = z.strictObject({ token: z.string(), vence: ts, usuario: Usuario })
-export const ErrorApi = z.strictObject({ codigo: z.string(), mensaje: z.string() })
+export const ErrorApi = z.strictObject({
+  codigo: z.string(), mensaje: z.string(),
+  /** En una visita incompleta: qué falta y el campo al que saltar. */
+  faltan: z.array(z.strictObject({ campo: z.string(), texto: z.string() })).optional(),
+})
 
 // ── Sistema ────────────────────────────────────────────────────────────────
 export const Garantia = z.strictObject({
@@ -228,6 +232,11 @@ export const VisitaResumen = z.strictObject({
   resumen: z.string().nullable(),
   salud: z.number().nullable(),
   portada: z.string().nullable(),
+  /** Por qué se abrió y de dónde nació. */
+  motivo: z.string().nullable(),
+  alertaId: id.nullable(),
+  solicitudId: id.nullable(),
+  hallazgoId: id.nullable(),
   /** 0 a 1, para retomar un borrador. */
   avance: z.number().min(0).max(1),
 })
@@ -248,15 +257,23 @@ export const Cotizacion = z.strictObject({
   motivo: z.string(), estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
   /** Siempre rotulado como estimación. */
   retornoAnios: z.number().nullable(),
+  hallazgoId: id.nullable(),
+  /** Quién paga. Si no es nulo, `total` es 0. */
+  cubierto: z.enum(['contrato', 'garantia']).nullable(),
 })
 export const Factura = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
   estado: z.enum(['pagada', 'pendiente', 'cubierta']), emitida: dia,
+  cotizacionId: id.nullable(),
 })
 
 // ── Servicios ──────────────────────────────────────────────────────────────
 export const TipoSolicitud = z.enum(['problema', 'revision', 'mantenimiento', 'expansion', 'garantia', 'otro'])
-export const Solicitud = z.strictObject({ id, tipo: TipoSolicitud, detalle: z.string(), creada: ts, estado: z.enum(['enviada', 'en_proceso', 'cerrada']) })
+export const Solicitud = z.strictObject({
+  id, tipo: TipoSolicitud, detalle: z.string(), creada: ts, estado: z.enum(['enviada', 'en_proceso', 'cerrada']),
+  /** La alerta que estaba activa y el equipo del que se habla. */
+  alertaId: id.nullable(), equipoId: id.nullable(),
+})
 export const SolicitudCreada = z.strictObject({ solicitud: Solicitud, /** Nulo si no hay número configurado. */ whatsapp: z.url().nullable() })
 
 // ── Escaneo profundo del técnico ───────────────────────────────────────────
@@ -268,12 +285,31 @@ export const Escaneo = z.strictObject({
     filas: z.array(z.strictObject({ clave: z.string(), etiqueta: z.string(), valor: z.string().nullable(), nivel: z.enum(['normal', 'aviso', 'critica']) })),
   })),
   /** Lo que se deduce del escaneo: equipo, batería, strings activos… para completar el perfil. */
-  deducido: z.array(z.strictObject({ campo: z.string(), valor: z.string(), coincide: z.boolean().nullable() })),
+  deducido: z.array(z.strictObject({
+    campo: z.string(), valor: z.string(), coincide: z.boolean().nullable(),
+    /** Si el técnico puede confirmarlo para que pase al perfil. */
+    aplicable: z.boolean(),
+  })),
 })
 
 // ── Entradas ───────────────────────────────────────────────────────────────
 export const EntradaSesion = z.strictObject({ correo: z.email(), clave: z.string().min(1) })
-export const EntradaSolicitud = z.strictObject({ tipo: TipoSolicitud, detalle: z.string().max(1000).default('') })
+export const EntradaSolicitud = z.strictObject({
+  tipo: TipoSolicitud, detalle: z.string().max(1000).default(''),
+  /** Si no se mandan, el servidor elige la alerta activa más grave y el equipo relacionado. */
+  alertaId: id.optional(), equipoId: id.optional(),
+})
+export const EntradaVisita = z.strictObject({
+  tipo: z.enum(['puesta_en_marcha', 'preventiva', 'correctiva']), programada: ts,
+  motivo: z.string().max(500).optional(),
+  alertaId: id.optional(), solicitudId: id.optional(), hallazgoId: id.optional(),
+})
+export const EntradaCotizacion = z.strictObject({
+  moneda: z.enum(['DOP', 'USD']).default('DOP'),
+  lineas: z.array(z.strictObject({ concepto: z.string().min(1), cantidad: z.number().positive(), precio: z.number().min(0) })).min(1),
+})
+/** Se consulta antes de poner precio. */
+export const Cobertura = z.strictObject({ cubierto: z.enum(['contrato', 'garantia']).nullable(), explicacion: z.string() })
 export const EntradaVinculo = z.strictObject({
   linkId: LinkId,
   codigo: z.string().regex(/^[0-9]{6}$/),
@@ -312,13 +348,18 @@ export const EstadoEmulador = z.strictObject({
   marca: z.string(),
   /** Segundos simulados por segundo real. */
   velocidad: z.number(),
+  pausado: z.boolean(),
   horaSimulada: ts,
   nubes: z.number().min(0).max(1),
   redPresente: z.boolean(),
   fallas: z.array(z.string()),
 })
 export const EntradaEmulador = z.strictObject({
+  /** Fuera de 1 la planta deja la hora real; para volver a ella, `hora: null`. */
   velocidad: z.number().min(1).max(3600).optional(),
+  pausado: z.boolean().optional(),
+  /** Salta a ese momento. Nulo: vuelve a la hora real, a velocidad 1 y sin pausa. */
+  hora: ts.nullable().optional(),
   nubes: z.number().min(0).max(1).optional(),
   redPresente: z.boolean().optional(),
   fallas: z.array(z.enum(['string_caido', 'aislamiento', 'sobretemperatura', 'bms_sin_comunicacion', 'panel_sucio'])).optional(),
@@ -356,4 +397,5 @@ export type Escaneo = S<typeof Escaneo>
 export type LinkCercano = S<typeof LinkCercano>
 export type EntradaSistema = S<typeof EntradaSistema>
 export type AvisoCompatibilidad = S<typeof AvisoCompatibilidad>
+export type Cobertura = S<typeof Cobertura>
 export type EstadoEmulador = S<typeof EstadoEmulador>

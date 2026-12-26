@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+# Traen binarios ya compilados: no hace falta ejecutar sus guiones de instalación.
+allowBuilds:
+  '@serialport/bindings-cpp': false
+  esbuild: false

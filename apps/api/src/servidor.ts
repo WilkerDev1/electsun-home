@@ -1,0 +1,207 @@
+import { createReadStream, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import multipart from '@fastify/multipart'
+import estaticos from '@fastify/static'
+import { eq } from 'drizzle-orm'
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import { z, ZodError } from 'zod'
+import { LinkId, RUTAS, type NombreRuta, type Ruta } from '@electsun/contratos'
+import { abrirBd } from './bd/conexion.ts'
+import { cotizaciones, escaneos, fotos, hallazgos, links, sesiones, usuarios, visitas } from './bd/esquema.ts'
+import { abrirSinComunicacion, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
+import { abrirBroker } from './broker.ts'
+import { cifrar, huella, iguales, limitador } from './claves.ts'
+import type { Config } from './config.ts'
+import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
+import { revisarVencimientos } from './consultas/equipos.ts'
+import { consolidar, purgar } from './consultas/historia.ts'
+import { puedeVer, type Quien, type Sistema } from './consultas/sistemas.ts'
+import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
+import { MAX_BYTES } from './fotos.ts'
+import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
+import { huellaCodigo, monitoreoRutas } from './rutas/monitoreo.ts'
+import { serviciosRutas } from './rutas/servicios.ts'
+import { sistemasRutas } from './rutas/sistemas.ts'
+import { visitasRutas } from './rutas/visitas.ts'
+import type { Manejadores, Peticion } from './rutas/tipos.ts'
+import { crearVivo } from './vivo.ts'
+
+const COOKIE = 'sesion'
+
+function tokenDe(req: FastifyRequest): string | null {
+  const cabecera = req.headers.authorization
+  if (cabecera?.startsWith('Bearer ')) return cabecera.slice(7)
+  return req.headers.cookie?.split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) || null
+}
+
+async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
+  if (token) {
+    const [f] = await ctx.bd.select().from(sesiones).innerJoin(usuarios, eq(sesiones.usuarioId, usuarios.id)).where(eq(sesiones.tokenHash, huella(token)))
+    if (f && f.sesiones.vence > ctx.ahora()) return f.usuarios
+  }
+  throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
+}
+
+/** A qué sistema pertenece el `:id` de una ruta, según su primer tramo. */
+async function sistemaDeId(ctx: Ctx, ruta: string, id: string): Promise<string | undefined> {
+  if (ruta.startsWith('/sistemas/')) return id
+  if (ruta.startsWith('/hallazgos/')) {
+    const [f] = await ctx.bd.select({ s: visitas.sistemaId }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(eq(hallazgos.id, id))
+    return f?.s
+  }
+  const tabla = ruta.startsWith('/visitas/') ? visitas : ruta.startsWith('/cotizaciones/') ? cotizaciones : ruta.startsWith('/escaneos/') ? escaneos : null
+  if (!tabla) return undefined
+  const [f] = await ctx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id))
+  return f?.s
+}
+
+const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): Promise<Sistema> => {
+  const s = sistemaId && z.uuid().safeParse(sistemaId).success ? await puedeVer(ctx, u, sistemaId) : null
+  // Lo ajeno se contesta igual que lo que no existe.
+  if (!s) throw noExiste()
+  return s
+}
+
+export async function crearServidor(config: Config, o: { ahora?: () => Date; bdEnMemoria?: boolean; registro?: boolean; tareas?: boolean } = {}) {
+  const base = await abrirBd(config.databaseUrl ? { url: config.databaseUrl } : { carpeta: o.bdEnMemoria ? undefined : join(config.datos, 'bd') })
+  const parcial = { bd: base.bd, config, vivo: crearVivo(), ahora: o.ahora ?? (() => new Date()), esperas: new Map() }
+  // Al arrancar nadie está conectado todavía.
+  await base.bd.update(links).set({ enLinea: false })
+  const broker = await abrirBroker(parcial, config.mqttPuerto)
+  const ctx: Ctx = Object.assign(parcial, { publicar: broker.publicar })
+
+  const app = Fastify({ logger: o.registro ? { level: 'warn' } : false, bodyLimit: 1024 * 1024, forceCloseConnections: true })
+  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 5 } })
+  // Un DELETE o un POST sin cuerpo no es un error.
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, cuerpo, listo) => {
+    try { listo(null, cuerpo ? JSON.parse(cuerpo as string) : undefined) } catch { listo(new ErrorHttp(400, 'json_invalido', 'El cuerpo no es JSON.'), undefined) }
+  })
+
+  app.setErrorHandler((e: Error & { statusCode?: number; code?: string }, req, res) => {
+    if (e instanceof ErrorHttp) return res.code(e.estado).send({ codigo: e.codigo, mensaje: e.message, ...(e.faltan ? { faltan: e.faltan } : {}) })
+    if (e.code === 'FST_REQ_FILE_TOO_LARGE') return res.code(413).send({ codigo: 'foto_grande', mensaje: 'La foto pasa de 15 MB.' })
+    if (e.statusCode && e.statusCode < 500) return res.code(e.statusCode).send({ codigo: 'peticion_invalida', mensaje: 'Petición inválida.' })
+    console.error(`${req.method} ${req.url}:`, e)
+    return res.code(500).send({ codigo: 'error', mensaje: 'Algo falló en el servidor.' })
+  })
+
+  const entrada = <T>(esquema: z.ZodType<T> | undefined, dato: unknown): T => {
+    if (!esquema) return undefined as T
+    try { return esquema.parse(dato) } catch (e) {
+      if (!(e instanceof ZodError)) throw e
+      throw new ErrorHttp(400, 'datos_invalidos', e.issues.map((i) => `${i.path.join('.') || 'cuerpo'}: ${i.message}`).join('; ').slice(0, 500))
+    }
+  }
+  const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
+
+  const manejadores: Manejadores<NombreRuta> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...monitoreoRutas(ctx) }
+
+  for (const [nombre, r] of Object.entries(RUTAS) as [NombreRuta, Ruta][]) {
+    const manejar = manejadores[nombre] as (p: Peticion<NombreRuta>) => Promise<unknown>
+    app.route({
+      method: r.metodo,
+      url: `/api${r.ruta}`,
+      async handler(req: FastifyRequest, res: FastifyReply) {
+        const token = tokenDe(req)
+        const u = r.roles === 'publica' ? undefined : await quien(ctx, token)
+        if (u && r.roles !== 'publica' && !r.roles.includes(u.rol)) throw new ErrorHttp(403, 'sin_permiso', 'Tu cuenta no puede hacer esto.')
+        const id = (req.params as { id?: string }).id
+        const s = id !== undefined ? await exigirAcceso(ctx, u!, z.uuid().safeParse(id).success ? await sistemaDeId(ctx, r.ruta, id) : undefined) : undefined
+        const salida = await manejar({
+          ctx, u: u!, s: s!, id: id!, req, token: token!,
+          consulta: entrada(r.consulta, req.query) as never,
+          entrada: entrada(r.entrada, req.body) as never,
+          ponerCookie: (t) => void res.header('set-cookie', galleta(t)),
+        })
+        // La salida pasa por el contrato: un campo de más es un error, no una fuga.
+        return res.type('application/json').header('cache-control', 'no-store').send(JSON.stringify(r.salida.parse(salida)))
+      },
+    })
+  }
+
+  app.get('/api/sistemas/:id/vivo', async (req, res) => {
+    const u = await quien(ctx, tokenDe(req))
+    const s = await exigirAcceso(ctx, u, (req.params as { id: string }).id)
+    res.hijack()
+    res.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
+    const enviar = (event: string, data: unknown) => res.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    const dejar = ctx.vivo.escuchar(s.id, (a) => {
+      if (a.event === 'lectura') enviar(a.event, lecturaPara(a.data, u.rol))
+      else if (a.event === 'alerta') enviar(a.event, u.rol === 'cliente' ? { ...a.data, tecnico: null } : a.data)
+      else enviar(a.event, a.data)
+    })
+    const latido = setInterval(() => res.raw.write(': vivo\n\n'), 25_000)
+    req.raw.on('close', () => { clearInterval(latido); dejar() })
+    const lectura = await lecturaDe(ctx, s.id)
+    res.raw.write('retry: 3000\n\n')
+    if (lectura) enviar('lectura', lecturaPara(lectura, u.rol))
+  })
+
+  app.get('/api/fotos/:id', async (req, res) => {
+    const u = await quien(ctx, tokenDe(req))
+    const id = (req.params as { id: string }).id
+    const [f] = z.uuid().safeParse(id).success
+      ? await ctx.bd.select().from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
+      : []
+    if (!f || (u.rol === 'cliente' && f.visitas.estado !== 'cerrada')) throw noExiste()
+    await exigirAcceso(ctx, u, f.visitas.sistemaId)
+    return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')
+      .send(createReadStream(join(config.datos, 'fotos', f.fotos.archivo)))
+  })
+
+  // Registro de un Link nuevo: quien conoce CLAVE_ALTA puede dar de alta equipos.
+  const Alta = z.strictObject({ linkId: LinkId, clave: z.string().min(8).max(200), codigo: z.string().regex(/^[0-9]{6}$/), claveAlta: z.string().optional() })
+  const altasFallidas = limitador(10, 15 * 60_000, ctx.ahora)
+  app.post('/api/links/alta', async (req) => {
+    if (altasFallidas.agotado(req.ip)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos.')
+    const datos = entrada(Alta, req.body)
+    const presentada = datos.claveAlta ?? (req.headers['x-clave-alta'] as string | undefined) ?? tokenDe(req)
+    if (!config.claveAlta || !presentada || !iguales(presentada, config.claveAlta)) {
+      altasFallidas.anotar(req.ip)
+      throw new ErrorHttp(403, 'alta_no_permitida', 'Alta no permitida.')
+    }
+    const fila = { claveHash: await cifrar(datos.clave), codigoHash: huellaCodigo(datos.linkId, datos.codigo) }
+    await ctx.bd.insert(links).values({ linkId: datos.linkId, ...fila }).onConflictDoUpdate({ target: links.linkId, set: fila })
+    return { linkId: datos.linkId }
+  })
+
+  const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
+  if (web) await app.register(estaticos, { root: web, extensions: ['html'] })
+  app.setNotFoundHandler((req, res) => {
+    const ruta = req.url.split('?')[0]!
+    // Las rutas de la app caen en index.html; un archivo o una ruta de la API que no existen son 404.
+    if (web && req.method === 'GET' && !ruta.startsWith('/api') && !/\.\w+$/.test(ruta)) return res.sendFile('index.html')
+    return res.code(404).send({ codigo: 'no_existe', mensaje: 'No existe.' })
+  })
+
+  /** Lo que no depende de que llegue nada: silencios, vencimientos y limpieza. */
+  async function vigilar() {
+    for (const l of await ctx.bd.select().from(links)) {
+      if (l.sistemaId && l.ultimaLectura && ctx.ahora().getTime() - l.ultimaLectura.getTime() > MINUTOS_SIN_COMUNICACION * 60_000) {
+        await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
+      }
+    }
+    await consolidar(ctx)
+  }
+  async function mantener() {
+    await revisarVencimientos(ctx)
+    await purgar(ctx)
+  }
+  const avisar = (e: Error) => console.error('tarea periódica:', e.message)
+  const relojes: NodeJS.Timeout[] = []
+  if (o.tareas ?? true) {
+    await mantener().catch(avisar)
+    relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000))
+  }
+
+  return {
+    app, ctx, broker, vigilar,
+    async cerrar() {
+      relojes.forEach(clearInterval)
+      await app.close()
+      await broker.cerrar()
+      await consolidar(ctx)
+      await base.cerrar()
+    },
+  }
+}

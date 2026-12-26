@@ -1,0 +1,25 @@
+# Base de datos de Electsun Home: la misma en la Legion y en pve01. `pnpm base` la levanta.
+name: electsun-home
+services:
+  bd:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: electsun
+      POSTGRES_DB: electsun
+      POSTGRES_PASSWORD: ${BD_CLAVE:?Falta BD_CLAVE en .env (pnpm base la crea)}
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30"]
+    ports:
+      # Solo local. Nunca abierto a la red.
+      - "127.0.0.1:${BD_PUERTO:-5432}:5432"
+    volumes:
+      - bd:/var/lib/postgresql
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "electsun", "-d", "electsun"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  bd:
+    name: electsun-home-bd

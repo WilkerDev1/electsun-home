@@ -1,0 +1,87 @@
+/** El perfil del sistema leído una sola vez: equipos con su ficha del catálogo, strings, potencias y garantías. */
+import { and, asc, eq } from 'drizzle-orm'
+import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
+import type { Api } from '@electsun/contratos'
+import { equipos, sistemas, strings } from '../bd/esquema.ts'
+import type { Ctx } from '../contexto.ts'
+import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
+import { diaLocal, fechaCorta, inicioDia, sumarDias } from '../dominio/tiempo.ts'
+
+export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
+
+export async function perfilDe(ctx: Ctx, sistemaId: string) {
+  const filas = await ctx.bd.select().from(equipos).where(eq(equipos.sistemaId, sistemaId)).orderBy(asc(equipos.orden))
+  const todos: Equipo[] = filas.map((e) => ({ ...e, ficha: e.catalogoId ? delCatalogo(e.catalogoId) : undefined }))
+  const cadenas = (await ctx.bd.select().from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(asc(strings.mppt), asc(strings.nombre)))
+    .map((s) => {
+      const panel = todos.find((e) => e.id === s.panelId)
+      return { ...s, wp: (panel?.ficha?.powerW ?? 0) * s.enSerie, imp: panel?.ficha?.imp ?? null, catalogoId: panel?.catalogoId ?? null }
+    })
+  const suma = (tipo: Equipo['tipo'], f: (c: EquipoCatalogo) => number | undefined) => {
+    const v = todos.filter((e) => e.tipo === tipo && e.ficha && f(e.ficha) !== undefined)
+    return v.length ? Math.round(v.reduce((s, e) => s + f(e.ficha!)! * e.cantidad, 0) * 100) / 100 : null
+  }
+  const wp = suma('panel', (c) => c.powerW)
+  return {
+    equipos: todos,
+    strings: cadenas,
+    potenciaKwp: wp === null ? null : Math.round(wp / 10) / 100,
+    inversorKw: suma('inversor', (c) => c.powerKW),
+    almacenamientoKwh: suma('bateria', (c) => c.capacityKWh),
+    conBateria: todos.some((e) => e.tipo === 'bateria'),
+  }
+}
+export type Perfil = Awaited<ReturnType<typeof perfilDe>>
+
+const DIAS_AVISO = 90
+export function estadoGarantia(vence: string, hoy: string): Api.EquipoInstalado['garantias'][number]['estado'] {
+  return vence < hoy ? 'vencida' : vence <= sumarDias(hoy, DIAS_AVISO) ? 'por_vencer' : 'vigente'
+}
+
+function fichaApi(c: EquipoCatalogo | undefined): Api.EquipoInstalado['ficha'] {
+  if (!c) return []
+  const filas: [string, unknown, string][] = [
+    ['Potencia', c.type === 'panel' ? c.powerW : c.powerKW, c.type === 'panel' ? 'W' : 'kW'],
+    ['Capacidad', c.capacityKWh, 'kWh'],
+    ['Tensión', c.voltageV, 'V'],
+    ['Eficiencia', c.maxEfficiencyPct ?? c.efficiencyPct, '%'],
+    ['MPPT', c.mpptCount, ''],
+    ['Rango MPPT', c.voltageMPPT, ''],
+    ['Ciclos', c.cycles, ''],
+  ]
+  return filas.flatMap(([etiqueta, v, u]) => (v === undefined ? [] : [{ etiqueta, valor: `${v} ${u}`.trim() }]))
+}
+
+export const enmascarar = (serie: string | null) => (serie === null ? null : `••••${serie.slice(-4)}`)
+
+export function equipoApi(e: Equipo, rol: Api.Rol, hoy: string): Api.EquipoInstalado {
+  return {
+    id: e.id, catalogoId: e.catalogoId, tipo: e.tipo, marca: e.marca, modelo: e.modelo, cantidad: e.cantidad,
+    serie: rol === 'cliente' ? enmascarar(e.serie) : e.serie,
+    instalado: e.instalado,
+    garantias: e.garantias.map((g) => ({ ...g, estado: estadoGarantia(g.vence, hoy) })),
+    ficha: fichaApi(e.ficha),
+    notas: e.notas,
+  }
+}
+
+/** Avisa antes de que venzan garantías y contrato. Es informativo: no toca la salud. */
+export async function revisarVencimientos(ctx: Ctx, sistemaId?: string): Promise<void> {
+  const todos = await ctx.bd.select().from(sistemas).where(sistemaId ? eq(sistemas.id, sistemaId) : undefined)
+  for (const s of todos) {
+    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+    const lista = await ctx.bd.select().from(equipos).where(eq(equipos.sistemaId, s.id))
+    const cosas = lista.flatMap((e) => e.garantias.map((g, i) => ({
+      codigo: `garantia.${e.id}.${i}`, vence: g.vence, titulo: `Garantía por vencer: ${e.marca} ${e.modelo}`,
+      detalle: `${g.concepto} vence el ${fechaCorta(g.vence)} ${g.vence.slice(0, 4)}.`,
+    })))
+    if (s.contrato) cosas.push({ codigo: 'contrato', vence: s.contrato.vence, titulo: 'Tu contrato está por vencer', detalle: `${s.contrato.nombre} vence el ${fechaCorta(s.contrato.vence)} ${s.contrato.vence.slice(0, 4)}.` })
+    for (const c of cosas) {
+      if (estadoGarantia(c.vence, hoy) === 'por_vencer') {
+        await abrirAlerta(ctx, s.id, {
+          codigo: c.codigo, clase: 'garantia', gravedad: 'info', titulo: c.titulo, detalle: c.detalle, accion: 'contactar', tecnico: null,
+        }, inicioDia(sumarDias(c.vence, -DIAS_AVISO), s.zonaHoraria))
+      } else await cerrarAlerta(ctx, s.id, c.codigo, inicioDia(c.vence, s.zonaHoraria))
+    }
+  }
+}

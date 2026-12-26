@@ -2,12 +2,20 @@
   "name": "electsun-home",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "test": "pnpm -r --if-present test",
     "tipos": "pnpm -r --if-present tipos",
-    "contratos": "pnpm --filter @electsun/contratos generar"
+    "lab": "apps/lab/node_modules/.bin/node apps/lab/src/index.ts",
+    "link": "apps/link/node_modules/.bin/node apps/link/src/index.ts",
+    "emulador": "pnpm --filter @electsun/emulador inicio",
+    "contratos": "pnpm --filter @electsun/contratos generar",
+    "base": "node scripts/base.ts",
+    "api": "pnpm --filter @electsun/api api",
+    "sembrar": "pnpm --filter @electsun/api sembrar"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",

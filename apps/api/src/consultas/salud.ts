@@ -1,0 +1,98 @@
+/** La salud del sistema, calculada en un solo sitio. */
+import { and, asc, between, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import type { Api } from '@electsun/contratos'
+import { alertas, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import type { Ctx } from '../contexto.ts'
+import { SIN_COMUNICACION } from '../alertas.ts'
+import * as i from '../dominio/indice.ts'
+import { esperadoDia } from '../dominio/produccion.ts'
+import { diaLocal, horaDelDia, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { cubosEntre, diasEntre } from './historia.ts'
+import { perfilDe, type Perfil } from './equipos.ts'
+
+type Sistema = typeof sistemas.$inferSelect
+
+/** Días de los últimos 30 que sirven para juzgar la producción. */
+async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
+  const desde = sumarDias(hoy, -30), hasta = sumarDias(hoy, -1)
+  const grupos = p.strings.length
+    ? p.strings.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
+    : p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
+  if (!grupos.length) return []
+  const filas = (await diasEntre(ctx, s.id, desde, hasta)).filter((d) => d.pv !== null && d.cobertura >= 0.8)
+
+  const excluidos = new Set<string>()
+  const inicio = inicioDia(desde, s.zonaHoraria), fin = inicioDia(hoy, s.zonaHoraria)
+  if (p.conBateria) {
+    // Batería llena sin exportar: el inversor recorta los paneles y parecería una falla.
+    const recortes = new Map<string, number>()
+    for (const c of await cubosEntre(ctx, s.id, inicio, fin)) {
+      if ((c.soc ?? 0) < 99 || c.red === null || c.red < -50) continue
+      const h = horaDelDia(c.ts, s.zonaHoraria)
+      if (h < 10 || h >= 16) continue
+      const d = diaLocal(c.ts, s.zonaHoraria)
+      recortes.set(d, (recortes.get(d) ?? 0) + 1)
+    }
+    for (const [d, n] of recortes) if (n >= 24) excluidos.add(d)
+  } else {
+    // Sin batería, un apagón largo detiene la producción.
+    const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.clase, 'red'), between(alertas.desde, inicio, fin)))
+    for (const c of cortes) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
+  }
+  return filas.filter((d) => !excluidos.has(d.dia)).map((d) => ({ real: d.pv!, esperado: esperadoDia(d.dia, grupos) }))
+}
+
+/** `momento` permite reconstruir la gráfica hacia atrás. */
+export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora()): Promise<Api.Salud> {
+  const p = await perfilDe(ctx, s.id)
+  const hoy = diaLocal(momento, s.zonaHoraria)
+  const actual = Math.abs(ctx.ahora().getTime() - momento.getTime()) < 60_000
+
+  const activas = await ctx.bd.select().from(alertas).where(and(
+    eq(alertas.sistemaId, s.id), lte(alertas.desde, momento), or(isNull(alertas.hasta), gt(alertas.hasta, momento))))
+  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.codigo !== 'bateria_baja' && a.codigo !== SIN_COMUNICACION && a.clase !== 'red')
+  const deEquipo = fallas.filter((a) => a.clase !== 'bateria')
+  const peor = deEquipo.some((a) => a.gravedad === 'critica') ? 'critica' : deEquipo.length ? 'aviso' : null
+
+  const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+  const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, s.id))
+  const visto = actual
+    ? Math.max(u?.ts.getTime() ?? 0, link?.ultimaLectura?.getTime() ?? 0)
+    : (await cubosEntre(ctx, s.id, new Date(momento.getTime() - 86_400_000), momento)).at(-1)?.ts.getTime() ?? 0
+  const hayDatos = momento.getTime() - visto <= 86_400_000
+
+  const [ultima] = await ctx.bd.select().from(visitas)
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
+  const vence = ultima ? (ultima.proxima ?? sumarMeses(diaLocal(ultima.cerrada!, s.zonaHoraria), 6)) : null
+
+  const componentes = [i.produccion(await diasComparables(ctx, s, p, hoy)), i.equipos(hayDatos, peor)]
+  if (p.conBateria) {
+    const soh = u?.valores['bateria.soh']
+    componentes.push(i.bateria(soh && momento.getTime() - soh[1] < 7 * 86_400_000 ? Number(soh[0]) : null, fallas.some((a) => a.clase === 'bateria')))
+  }
+  componentes.push(i.mantenimiento(vence, hoy))
+
+  const graves = await ctx.bd.select({ id: hallazgos.id }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
+    .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), eq(hallazgos.severidad, 'alta'), or(eq(hallazgos.estado, 'abierto'), eq(hallazgos.estado, 'en_cotizacion'))))
+    .limit(1)
+  const total = i.indice(componentes, fallas.some((a) => a.gravedad === 'critica') || graves.length > 0)
+
+  if (total.puntaje !== null) {
+    const fila = { sistemaId: s.id, dia: hoy, puntaje: total.puntaje }
+    await ctx.bd.insert(saludes).values(fila).onConflictDoUpdate({ target: [saludes.sistemaId, saludes.dia], set: fila })
+  }
+  const historial = (await ctx.bd.select().from(saludes).where(and(eq(saludes.sistemaId, s.id), lte(saludes.dia, hoy))).orderBy(asc(saludes.dia)))
+    .map((f) => ({ fecha: f.dia, puntaje: f.puntaje }))
+
+  return {
+    ...total,
+    calculada: momento.toISOString(),
+    ultimaVisita: ultima
+      ? {
+          visitaId: ultima.id, fecha: diaLocal(ultima.cerrada!, s.zonaHoraria), puntaje: ultima.salud,
+          parcial: ultima.saludCalculada?.parcial ?? true, concluyente: ultima.saludCalculada?.concluyente ?? false,
+        }
+      : null,
+    historial,
+  }
+}
