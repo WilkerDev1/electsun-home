@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { LinkId } from '@electsun/contratos'
 import { z } from 'zod'
@@ -38,14 +38,22 @@ const arranque = (pid: number) => { try { return readFileSync(`/proc/${pid}/stat
 export function tomarTurno(archivo: string): boolean {
   mkdirSync(dirname(archivo), { recursive: true, mode: 0o700 })
   for (let intento = 0; intento < 2; intento++) {
-    try {
-      writeFileSync(archivo, `${process.pid} ${arranque(process.pid)}`, { flag: 'wx', mode: 0o600 })
-      return true
-    } catch {
+    let fd: number
+    try { fd = openSync(archivo, 'wx', 0o600) } catch (e) {
+      // Solo «ya existe» habla de otra copia: sin permiso o sin sitio se dice como es.
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
       const [pid, desde] = readFileSync(archivo, 'utf8').split(' ')
       if (desde && arranque(Number(pid)) === desde) return false
       rmSync(archivo, { force: true })
+      continue
     }
+    try {
+      writeSync(fd, `${process.pid} ${arranque(process.pid)}`)
+      return true
+    } catch (e) {
+      rmSync(archivo, { force: true })
+      throw e
+    } finally { closeSync(fd) }
   }
   return false
 }

@@ -38,7 +38,9 @@ const datos = join(resolve(RAIZ, env('DATOS_DIR', './datos-locales')), 'link')
 const ahora = () => new Date().toLocaleTimeString('es-DO', { hour12: false })
 const aviso = (t: string) => console.log(`${ahora()}  ${t}`)
 
-if (!tomarTurno(join(datos, 'turno'))) morir(`Ya hay otro Link en marcha con esta identidad (carpeta ${datos}). Páralo antes, o usa otra con DATOS_DIR.`)
+let turno = false
+try { turno = tomarTurno(join(datos, 'turno')) } catch (e) { morir(`No se puede escribir en ${datos}: ${(e as Error).message}`) }
+if (!turno) morir(`Ya hay otro Link en marcha con esta identidad (carpeta ${datos}). Páralo antes, o usa otra con DATOS_DIR.`)
 const identidad = cargarIdentidad(join(datos, 'identidad.json'))
 const enlace = `${env('URL_APP', web)}/vincular?l=${identidad.linkId}&c=${identidad.codigo}`
 console.log(await qr.toString(enlace, { type: 'terminal', small: true }))
