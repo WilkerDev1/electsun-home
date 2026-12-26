@@ -224,7 +224,8 @@ export const Lectura = z.strictObject({
 
 /** De qué trata una alerta. La app decide icono y comportamiento con esto, nunca con el texto ni con `codigo`. */
 export const Asunto = z.enum([
-  'apagon', 'voltaje_calle', 'sin_conexion', 'bateria_baja', 'bateria_caliente', 'bateria_sin_lectura', 'inversor_caliente',
+  // `suelto_de_calle`: hay luz en la calle, pero el inversor lleva un rato sin tomarla y la casa va con lo suyo.
+  'apagon', 'voltaje_calle', 'suelto_de_calle', 'sin_conexion', 'bateria_baja', 'bateria_caliente', 'bateria_sin_lectura', 'inversor_caliente',
   'falla_equipo', 'aviso_equipo', 'garantia', 'contrato',
 ])
 /** Lo que llega por SSE en `/sistemas/:id/vivo`: `event: lectura | situacion | alerta | monitoreo`. */

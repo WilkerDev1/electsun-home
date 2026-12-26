@@ -33,6 +33,7 @@ const POR_ASUNTO: Partial<Record<Api.Asunto, Cosa[]>> = {
   inversor_caliente: [TERMOMETRO, p('ventilador', 'Ventilador')],
   falla_equipo: [h('aislamiento', 'Medidor de aislamiento'), mc4(2)],
   voltaje_calle: [h('registrador', 'Registrador de voltaje')],
+  suelto_de_calle: [h('registrador', 'Registrador de voltaje')],
   garantia: [h('garantia', 'Papeles de la garantía')],
 }
 

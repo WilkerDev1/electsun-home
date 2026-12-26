@@ -8448,6 +8448,7 @@
                             "enum": [
                               "apagon",
                               "voltaje_calle",
+                              "suelto_de_calle",
                               "sin_conexion",
                               "bateria_baja",
                               "bateria_caliente",
@@ -8536,6 +8537,7 @@
                               "aviso_equipo",
                               "sin_red",
                               "voltaje_calle",
+                              "suelto_de_calle",
                               "sin_comunicacion",
                               "bateria_caliente",
                               "inversor_caliente",
@@ -17221,6 +17223,7 @@
                         "enum": [
                           "apagon",
                           "voltaje_calle",
+                          "suelto_de_calle",
                           "sin_conexion",
                           "bateria_baja",
                           "bateria_caliente",
@@ -41464,6 +41467,7 @@
                                 "enum": [
                                   "apagon",
                                   "voltaje_calle",
+                                  "suelto_de_calle",
                                   "sin_conexion",
                                   "bateria_baja",
                                   "bateria_caliente",
@@ -44212,6 +44216,7 @@
                                 "enum": [
                                   "apagon",
                                   "voltaje_calle",
+                                  "suelto_de_calle",
                                   "sin_conexion",
                                   "bateria_baja",
                                   "bateria_caliente",
@@ -47063,6 +47068,7 @@
                                 "enum": [
                                   "apagon",
                                   "voltaje_calle",
+                                  "suelto_de_calle",
                                   "sin_conexion",
                                   "bateria_baja",
                                   "bateria_caliente",
@@ -61984,6 +61990,7 @@
                                 "enum": [
                                   "apagon",
                                   "voltaje_calle",
+                                  "suelto_de_calle",
                                   "sin_conexion",
                                   "bateria_baja",
                                   "bateria_caliente",
@@ -63225,6 +63232,7 @@
                             "enum": [
                               "apagon",
                               "voltaje_calle",
+                              "suelto_de_calle",
                               "sin_conexion",
                               "bateria_baja",
                               "bateria_caliente",
@@ -66402,6 +66410,7 @@
               "enum": [
                 "apagon",
                 "voltaje_calle",
+                "suelto_de_calle",
                 "sin_conexion",
                 "bateria_baja",
                 "bateria_caliente",
@@ -66488,6 +66497,7 @@
                                 "enum": [
                                   "apagon",
                                   "voltaje_calle",
+                                  "suelto_de_calle",
                                   "sin_conexion",
                                   "bateria_baja",
                                   "bateria_caliente",

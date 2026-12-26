@@ -23,7 +23,7 @@ export interface Nodo {
 export interface Unifilar { arriba: Nodo[]; inversor: Nodo; abajo: Nodo[] }
 
 const DE_QUE: Record<Parte, readonly Api.Asunto[]> = {
-  strings: [], inversor: ['falla_equipo', 'aviso_equipo', 'inversor_caliente'], bateria: ['bateria_baja', 'bateria_caliente', 'bateria_sin_lectura'], casa: [], calle: ['apagon', 'voltaje_calle'], generador: [],
+  strings: [], inversor: ['falla_equipo', 'aviso_equipo', 'inversor_caliente'], bateria: ['bateria_baja', 'bateria_caliente', 'bateria_sin_lectura'], casa: [], calle: ['apagon', 'voltaje_calle', 'suelto_de_calle'], generador: [],
 }
 const GRAVEDAD: Record<Api.Alerta['gravedad'], number> = { critica: 3, aviso: 2, info: 1 }
 export const alertaDe = (parte: Parte, alertas: readonly Api.Alerta[]) =>

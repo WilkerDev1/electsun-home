@@ -5,7 +5,7 @@ import type { NombreIcono } from './trazos'
 
 /** El icono de una alerta sale de su asunto, nunca del texto. */
 export const ICONO_ASUNTO: Record<Api.Asunto, NombreIcono> = {
-  apagon: 'torre', voltaje_calle: 'torre', sin_conexion: 'sinConexion', bateria_baja: 'bateria', bateria_caliente: 'bateria', bateria_sin_lectura: 'bateria', inversor_caliente: 'inversor', falla_equipo: 'critica', aviso_equipo: 'aviso', garantia: 'documento', contrato: 'documento',
+  apagon: 'torre', voltaje_calle: 'torre', suelto_de_calle: 'torre', sin_conexion: 'sinConexion', bateria_baja: 'bateria', bateria_caliente: 'bateria', bateria_sin_lectura: 'bateria', inversor_caliente: 'inversor', falla_equipo: 'critica', aviso_equipo: 'aviso', garantia: 'documento', contrato: 'documento',
 }
 export interface Renglon { icono: NombreIcono; color: ColorTema; texto: string; segundo: string | null; /** Calmado: solo dice. Aviso: hay algo que hacer. Urgente: hay que escribirnos ya. */ clase: 'calmado' | 'aviso' | 'urgente' }
 

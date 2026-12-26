@@ -38,6 +38,8 @@ function de(c: Caso): Api.Situacion {
 
 const sobra = { 'pv.potencia': 4000, 'carga.potencia': 900, 'red.potencia': -3000, 'red.tension': 122, 'bateria.soc': 100, 'bateria.potencia': 0 }
 const sinLuz = { 'red.tension': 0, 'red.potencia': 0 }
+const suelto = alerta('suelto_de_calle', 'aviso', 'red', 'red.suelto')
+const suelta = { 'inversor.estado': 'respaldo', 'red.tension': 126.4, 'red.2.tension': 126.4, 'red.frecuencia': 59.9, 'red.potencia': 0, 'pv.potencia': 95, 'carga.potencia': 260, 'bateria.potencia': 165, 'bateria.soc': 96 }
 
 const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion>?][] = [
   // Lo urgente manda, aunque el sol esté de sobra.
@@ -90,6 +92,18 @@ const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion
   ['inversor caliente', { v: sobra, alertas: [alerta('inversor_caliente')] }, 'El inversor está muy caliente', 'aviso'],
   ['batería caliente', { v: sobra, alertas: [alerta('bateria_caliente', 'aviso', 'bateria')] }, 'La batería está muy caliente', 'aviso'],
   ['el Link no logra leer', { v: sobra, alertas: [alerta('sin_conexion', 'aviso', 'comunicacion')] }, 'No podemos leer el inversor', 'aviso'],
+  // Hay calle y el inversor no la toma: la frase espera al aviso, y la batería se cuenta como en un apagón.
+  ['suelto con sol y batería', { v: suelta, alertas: [suelto] }, 'Hay luz en la calle, pero tu casa va con el sol y la batería', 'aviso', { calle: 'con_luz', casa: 'encendida', fuentes: ['bateria', 'sol'], autonomiaMin: 3127, alertaId: 'id-suelto_de_calle' }],
+  ['suelto de noche', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay luz en la calle, pero tu casa va con la batería', 'aviso', { autonomiaMin: 300 }],
+  ['suelto con la reserva anotada', { hora: '21:00', reserva: { pct: 30, supuesta: false }, v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay luz en la calle, pero tu casa va con la batería', 'aviso', { autonomiaMin: 180, reservaSupuesta: false }],
+  ['suelto y parte de la casa sigue con la calle', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'red.potencia': 400, 'carga.potencia': 1400, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay luz en la calle, pero el inversor va por su cuenta', 'aviso', { autonomiaMin: 300 }],
+  ['suelto y con poca batería', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18 }, alertas: [suelto] }, 'Hay luz en la calle, pero queda poca batería: te alcanza hasta las 10:40 pm', 'urgente'],
+  ['suelto y sin batería', { hora: '23:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10 }, alertas: [suelto] }, 'Hay luz en la calle, pero no queda batería', 'urgente', { calle: 'con_luz', casa: 'apagada' }],
+  ['suelto con poca batería y el inversor calla', { hora: '23:00', hace: 5, v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1500, 'bateria.potencia': 1500, 'bateria.soc': 13 }, alertas: [suelto] }, 'Parece que se acabó la batería', 'urgente', { calle: 'sin_dato', casa: 'apagada' }],
+  ['las mismas medidas sin el aviso: aún no se dice', { v: suelta }, 'El sol y la batería mueven tu casa', 'bien', { autonomiaMin: null }],
+  ['suelto y se va la luz: es un apagón', { v: { ...suelta, ...sinLuz, 'red.2.tension': 0, 'red.frecuencia': 0 }, alertas: [suelto] }, 'Se fue la luz. Vas con el sol y la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
+  ['suelto y se deja de leer la tensión: no se afirma', { v: { 'pv.potencia': 95, 'carga.potencia': 260, 'bateria.potencia': 165, 'bateria.soc': 96 }, alertas: [suelto] }, 'El sol y la batería mueven tu casa', 'bien', { calle: 'sin_dato', autonomiaMin: null }],
+  ['suelto porque el voltaje llega mal: primero, con qué va la casa', { v: suelta, alertas: [alerta('voltaje_calle', 'info', 'red'), suelto] }, 'Hay luz en la calle, pero tu casa va con el sol y la batería', 'aviso'],
   // Todo en marcha.
   ['sol de sobra', { v: sobra }, 'El sol cubre tu casa y sobra', 'bien'],
   ['el sol carga la batería', { v: { 'pv.potencia': 3000, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': -2200, 'bateria.soc': 50 } }, 'El sol cubre tu casa y carga la batería', 'bien'],

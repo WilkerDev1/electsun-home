@@ -39,7 +39,7 @@ export interface Mirando {
 }
 
 const CLAVES: Partial<Record<Api.Asunto, Api.ClaveCaso>> = {
-  apagon: 'sin_red', voltaje_calle: 'voltaje_calle', sin_conexion: 'sin_comunicacion', bateria_baja: 'bateria_baja',
+  apagon: 'sin_red', voltaje_calle: 'voltaje_calle', suelto_de_calle: 'suelto_de_calle', sin_conexion: 'sin_comunicacion', bateria_baja: 'bateria_baja',
   bateria_caliente: 'bateria_caliente', bateria_sin_lectura: 'bateria_sin_lectura', inversor_caliente: 'inversor_caliente',
   falla_equipo: 'falla_equipo', aviso_equipo: 'aviso_equipo',
 }
@@ -55,7 +55,7 @@ const deVisita = (campo: string) => {
 }
 const sinEsperado = { esperado: { min: null, max: null }, segun: null }
 /** Las que se leen en una pantalla o con un termómetro, sin tocar nada vivo. Todo lo demás se mide con tensión. */
-const SIN_TENSION = new Set(['temperatura_bateria', 'temperatura_inversor'])
+const SIN_TENSION = new Set(['temperatura_bateria', 'temperatura_inversor', 'alarmas_inversor', 'limites_red'])
 const medicion = (id: string, que: string, unidad: string | null, x: Pick<Api.Medicion, 'esperado' | 'segun'>): Api.Medicion =>
   ({ id, que, unidad, ...x, conTension: !SIN_TENSION.has(id) })
 const deFicha = (max: number | null) => ({ esperado: { min: null, max }, segun: max === null ? null : 'ficha' as const })
@@ -176,7 +176,17 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
         grafica: grafica('red.tension', ...(conBateria ? ['bateria.soc', 'carga.potencia'] : ['pv.potencia'])),
         vecinos: campo ? await vecinosDe(ctx, u, s) : null,
       }))
-    } else if (clave === 'voltaje_calle') {
+    } else if (clave === 'suelto_de_calle') {
+      // Solo mirar: no toca nada, así que la ficha no propone cortar.
+      casos.push(caso({
+        ...base, antes, equipoId: inversor, grafica: grafica('red.tension', 'red.frecuencia', ...(conBateria ? ['bateria.soc'] : [])),
+        medir: [
+          ...calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia')),
+          medicion('alarmas_inversor', 'Lista de alarmas del inversor', null, sinEsperado), medicion('limites_red', 'Límites de red que tiene puestos', null, sinEsperado),
+        ],
+        pruebas: [prueba('red.tension'), prueba('red.frecuencia'), ...(conBateria ? [prueba('bateria.soc')] : [])],
+      }))
+    } else if (clave === 'voltaje_calle' || (clave === 'aviso_equipo' && a.clase === 'red')) {
       casos.push(caso({
         ...base, antes, toca: ['alterna'], grafica: grafica('red.tension', 'red.frecuencia'),
         medir: [...calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia'))],

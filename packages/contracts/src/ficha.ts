@@ -50,7 +50,7 @@ export const EntradaCircuito = z.strictObject({
 // ── Diagnóstico ────────────────────────────────────────────────────────────
 /** Estable: con ella se enlazan después los pasos que revise un técnico de Electsun. */
 export const ClaveCaso = z.enum([
-  'averiado', 'string_sin_corriente', 'falla_equipo', 'aviso_equipo', 'sin_red', 'voltaje_calle', 'sin_comunicacion',
+  'averiado', 'string_sin_corriente', 'falla_equipo', 'aviso_equipo', 'sin_red', 'voltaje_calle', 'suelto_de_calle', 'sin_comunicacion',
   'bateria_caliente', 'inversor_caliente', 'bateria_baja', 'bateria_sin_lectura', 'produccion_baja',
 ])
 /** Una lectura que prueba el caso, con su límite. */

@@ -13,9 +13,9 @@ import { corta, deTs, diaDe } from './tiempo.ts'
 export const PASOS_REVISADOS = false
 
 type C = Api.FichaSistema['casos'][number]
-const PRUEBA: Record<C['clave'], Caso['prueba']> = { string_sin_corriente: 'strings', sin_red: 'apagon', sin_comunicacion: 'mudo', bateria_caliente: 'calor', produccion_baja: 'dias', falla_equipo: 'curva', aviso_equipo: 'curva', averiado: 'curva', voltaje_calle: 'curva', inversor_caliente: 'curva', bateria_baja: 'curva', bateria_sin_lectura: 'curva' }
+const PRUEBA: Record<C['clave'], Caso['prueba']> = { string_sin_corriente: 'strings', sin_red: 'apagon', sin_comunicacion: 'mudo', bateria_caliente: 'calor', produccion_baja: 'dias', falla_equipo: 'curva', aviso_equipo: 'curva', averiado: 'curva', voltaje_calle: 'curva', suelto_de_calle: 'curva', inversor_caliente: 'curva', bateria_baja: 'curva', bateria_sin_lectura: 'curva' }
 /** Qué línea se dibuja en los casos que no tienen dibujo propio. */
-const LINEA: Partial<Record<C['clave'], string[]>> = { voltaje_calle: ['vca'], sin_red: ['vca'], inversor_caliente: ['tinv'], bateria_baja: ['soc'], bateria_sin_lectura: ['soc'] }
+const LINEA: Partial<Record<C['clave'], string[]>> = { voltaje_calle: ['vca'], suelto_de_calle: ['vca'], sin_red: ['vca'], inversor_caliente: ['tinv'], bateria_baja: ['soc'], bateria_sin_lectura: ['soc'] }
 const uni = (u: string | null) => (u === null || u === '' ? undefined : u === 'W' ? 'kW' : u)
 const valorDe = (v: number, u: string | null) => (u === 'W' ? num(v / 1000, 1) : num(v, u === 'V' || u === '%' || u === '°C' || u === 'dBm' ? 0 : Math.abs(v) >= 100 ? 0 : 1))
 /** «120 a 500 V», «hasta 75 °C», «más de 1 MΩ» o «—». */

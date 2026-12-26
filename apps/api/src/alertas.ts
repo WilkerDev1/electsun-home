@@ -3,10 +3,11 @@ import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { Api, MsgEvento } from '@electsun/contratos'
 import { alertas, equipos, sistemas, strings, ultimos } from './bd/esquema.ts'
 import { porRehacer, type Ctx } from './contexto.ts'
-import { calleSegun, textoAlerta } from './dominio/situacion.ts'
+import { calleSegun, textoAlerta, vaPorSuCuenta } from './dominio/situacion.ts'
 import { corriente, daAlgo, entradasDe, GRUPO_SIN_VER, muertas, textoGrupos } from './dominio/entradas.ts'
 import { diaLocal } from './dominio/tiempo.ts'
 import { nuncaVistas, stringsCaidos } from './consultas/caidos.ts'
+import { esSuModo, sueltoDesde } from './consultas/suelto.ts'
 import { perfilDe } from './consultas/equipos.ts'
 import { momentoDe } from './consultas/situacion.ts'
 
@@ -26,6 +27,14 @@ const PESO = { info: 1, aviso: 2, critica: 3 } as const
 const SIN_CORRIENTE = ' · Sin corriente: '
 /** El aviso que sale de las lecturas, sin esperar a que el equipo diga nada. */
 export const STRING_CAIDO = 'string_sin_corriente'
+/** El inversor va por su cuenta habiendo calle. */
+const SUELTO = 'red.suelto'
+/** Lo que el inversor dice de la calle sin decir de qué se trata: no se le pone nombre. */
+const DE_LA_CALLE = 'red.aviso'
+/** Después de cada apagón el inversor espera unos cinco minutos antes de volver: hasta aquí es lo normal. */
+const ESPERA_VOLVER_MS = 10 * 60_000
+/** Los que juntan en un solo aviso lo que cuentan varios. */
+const suma = (a: { asunto: Api.Asunto; codigo: string }) => a.asunto in CALOR || a.codigo === SUELTO || a.codigo === DE_LA_CALLE
 const iguales = (a: string[], b: string[] | null) => !!b && a.length === b.length && a.every((x) => b.includes(x))
 
 /** Lo que ve cada rol: el cliente nunca recibe el texto del fabricante. */
@@ -68,7 +77,7 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
     const cambios: Partial<Alerta> = {}
     if (fuente && !ultima.fuentes.includes(fuente)) cambios.fuentes = [...ultima.fuentes, fuente]
     // Al calentamiento ya abierto se le suma lo que añada el otro que lo cuenta, y manda el más grave.
-    if (ultima.asunto in CALOR && nueva.tecnico && !ultima.tecnico?.includes(nueva.tecnico) && cambios.fuentes) cambios.tecnico = [ultima.tecnico, nueva.tecnico].filter(Boolean).join(' · ')
+    if (suma(ultima) && nueva.tecnico && !ultima.tecnico?.includes(nueva.tecnico) && cambios.fuentes) cambios.tecnico = [ultima.tecnico, nueva.tecnico].filter(Boolean).join(' · ')
     if (ultima.asunto in CALOR && PESO[nueva.gravedad] > PESO[ultima.gravedad]) cambios.gravedad = nueva.gravedad
     // Qué string es puede saberse una lectura más tarde, y puede caer otro.
     if (nueva.strings?.length && (nueva.codigo === STRING_CAIDO ? !iguales(nueva.strings, ultima.strings) : !ultima.strings?.length)) {
@@ -127,7 +136,7 @@ export async function cerrarComunicacion(ctx: Ctx, sistemaId: string, hasta: Dat
 
 function asuntoDe(e: MsgEvento): Api.Asunto {
   if (e.asunto !== 'otro') return e.asunto
-  if (e.tipo === 'red' || e.clase === 'red') return e.codigo === 'sin_red' ? 'apagon' : 'voltaje_calle'
+  if (e.tipo === 'red' || e.clase === 'red') return e.codigo === 'sin_red' ? 'apagon' : 'aviso_equipo'
   if (e.tipo === 'comunicacion' || e.clase === 'comunicacion') return 'sin_conexion'
   return e.gravedad === 'critica' ? 'falla_equipo' : 'aviso_equipo'
 }
@@ -223,7 +232,21 @@ export async function deEvento(ctx: Ctx, sistemaId: string, e: MsgEvento): Promi
     const codigo = asunto === 'apagon' ? 'red.apagon' : 'red.voltaje'
     if (!e.activo) return cerrarAlerta(ctx, sistemaId, codigo, ts, origen)
     if (asunto === 'apagon' && (await habiaCalle(ctx, sistemaId, ts))) return
-    return abrirAlerta(ctx, sistemaId, { codigo, clase: 'red', gravedad: 'info', asunto, tecnico }, ts, origen)
+    await abrirAlerta(ctx, sistemaId, { codigo, clase: 'red', gravedad: 'info', asunto, tecnico }, ts, origen)
+    if (asunto === 'apagon') await cerrarAlerta(ctx, sistemaId, SUELTO, ts)
+    return
+  }
+  // De la calle, sin decir qué: la frecuencia, las fases o algo sin documentar. No es el voltaje.
+  if (asunto === 'aviso_equipo' && (e.tipo === 'red' || e.clase === 'red')) {
+    // Antes caía ahí: lo que siga abierto por este aviso se suelta en cuanto el Link lo repite.
+    await cerrarAlerta(ctx, sistemaId, 'red.voltaje', ts, origen)
+    if (!e.activo) {
+      await cerrarAlerta(ctx, sistemaId, SUELTO, ts, origen)
+      return cerrarAlerta(ctx, sistemaId, DE_LA_CALLE, ts, origen)
+    }
+    // Si ya se sabe que va suelto, es lo mismo contado por el inversor: lo sostiene, no abre otro.
+    const suelto = (await alertasActivas(ctx, sistemaId)).some((a) => a.codigo === SUELTO)
+    return abrirAlerta(ctx, sistemaId, { codigo: suelto ? SUELTO : DE_LA_CALLE, clase: 'red', gravedad: suelto ? 'aviso' : 'info', asunto: suelto ? 'suelto_de_calle' : asunto, tecnico }, ts, origen)
   }
   const calor = CALOR[asunto]
   if (calor) {
@@ -264,6 +287,45 @@ export const REGLAS = [
   { clave: 'inversor.temperatura', abre: 75, cierra: 68, codigo: 'inversor_caliente', clase: 'equipo' },
 ] as const
 
+/**
+ * El inversor que no vuelve a la calle habiéndola. Devuelve si va suelto ahora. Solo habla cuando lleva un rato seguido, y
+ * se calla al volver, al irse la luz o cuando deja de poder comprobarse.
+ */
+async function vigilarSuelto(ctx: Ctx, sistemaId: string, valores: Record<string, number | string>, ts: Date): Promise<boolean> {
+  const va = vaPorSuCuenta(valores)
+  if (va === false) {
+    // Una sola lectura sin calle puede ser ruido: de eso se ocupa el apagón, que lo cierra.
+    if (calleSegun(valores)) await cerrarAlerta(ctx, sistemaId, SUELTO, ts)
+    return false
+  }
+  const abiertas = await alertasActivas(ctx, sistemaId)
+  const abierta = abiertas.some((a) => a.codigo === SUELTO)
+  if (va === null) {
+    if (!abierta || (await sueltoDesde(ctx, sistemaId, ts, 0))) return abierta
+    await cerrarAlerta(ctx, sistemaId, SUELTO, ts)
+    return false
+  }
+  if (abierta) return true
+  const yaDura = (d: Date | null) => !!d && ts.getTime() - d.getTime() >= ESPERA_VOLVER_MS
+  if (!yaDura(await sueltoDesde(ctx, sistemaId, ts, ESPERA_VOLVER_MS)) || (await esSuModo(ctx, sistemaId))) return false
+  const [antes] = await ctx.bd.select({ hasta: alertas.hasta }).from(alertas)
+    .where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, SUELTO))).orderBy(desc(alertas.desde)).limit(1)
+  let desde = (await sueltoDesde(ctx, sistemaId, ts))!
+  // Alguien lo dio por terminado y sigue: cuenta desde después de lo ya contado.
+  if (antes?.hasta && desde <= antes.hasta) desde = new Date(antes.hasta.getTime() + 1)
+  if (!yaDura(desde)) return false
+  // Lo que el inversor ya decía de la calle pasa a sostener este.
+  const dicho = abiertas.find((a) => a.codigo === DE_LA_CALLE)
+  const medido = `inversor.estado = ${valores['inversor.estado']}, red.tension = ${valores['red.tension']}`
+  const nueva: Nueva = { codigo: SUELTO, clase: 'red', gravedad: 'aviso', asunto: 'suelto_de_calle', tecnico: [medido, dicho?.tecnico].filter(Boolean).join(' · ') }
+  await abrirAlerta(ctx, sistemaId, nueva, desde, 'lectura')
+  if (dicho) {
+    for (const f of dicho.fuentes) await abrirAlerta(ctx, sistemaId, { ...nueva, tecnico: null }, desde, f)
+    await cerrarAlerta(ctx, sistemaId, DE_LA_CALLE, ts)
+  }
+  return true
+}
+
 /** Lo que dicen las medidas, sin esperar a que el Link lo cuente. `yaFaltaba`: la lectura anterior tampoco tenía calle. */
 export async function evaluarReglas(
   ctx: Ctx, sistemaId: string, valores: Record<string, number | string>, ts: Date, yaFaltaba = false,
@@ -271,21 +333,23 @@ export async function evaluarReglas(
   const [s] = await ctx.bd.select({ tipo: sistemas.tipo }).from(sistemas).where(eq(sistemas.id, sistemaId))
   const aislado = s!.tipo === 'aislado'
   const calle = calleSegun(valores)
+  // Suelto, la calle no le sirve a la batería aunque esté.
+  const suelto = !aislado && (await vigilarSuelto(ctx, sistemaId, valores, ts))
   const conCalle = !aislado && calle === true
-  const sinCalle = aislado || calle === false
+  const sinCalle = aislado || calle === false || suelto
 
   if (conCalle) await cerrarAlerta(ctx, sistemaId, 'red.apagon', ts)
   // Dos lecturas seguidas: una sola en cero puede ser ruido.
   else if (!aislado && calle === false && yaFaltaba) {
     await abrirAlerta(ctx, sistemaId, { codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon', tecnico: `red.tension = ${valores['red.tension']}` }, ts, 'lectura')
-    await cerrarAlerta(ctx, sistemaId, 'red.voltaje', ts)
+    for (const codigo of ['red.voltaje', DE_LA_CALLE, SUELTO]) await cerrarAlerta(ctx, sistemaId, codigo, ts)
   }
 
   // Con la calle puesta, una batería baja no le quita nada a la casa.
   const soc = valores['bateria.soc']
   if (typeof soc === 'number') {
     const { socBajo } = ctx.config
-    if (conCalle || soc >= socBajo + 10) await cerrarAlerta(ctx, sistemaId, 'bateria_baja', ts)
+    if ((conCalle && !suelto) || soc >= socBajo + 10) await cerrarAlerta(ctx, sistemaId, 'bateria_baja', ts)
     else if (sinCalle && soc <= socBajo) {
       const [hay] = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'bateria'), isNull(equipos.retirado))).limit(1)
       if (hay) await abrirAlerta(ctx, sistemaId, { codigo: 'bateria_baja', clase: 'bateria', gravedad: 'aviso', asunto: 'bateria_baja', tecnico: `bateria.soc = ${soc} (umbral ${socBajo})` }, ts)

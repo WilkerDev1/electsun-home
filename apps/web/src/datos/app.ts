@@ -82,7 +82,7 @@ export function donde(x: Item): ['paneles' | 'red' | 'inversor' | 'bateria', str
   const c = casoDe(x, hora.h), t = c?.titulo ?? (DATOS && alertaDe(DATOS, x.id) ? corto(alertaDe(DATOS, x.id)!) : x.asunto ?? '')
   if (x.estado === 'sinluz') return ['red', 'Sin luz']
   if (x.estado === 'sindatos') return ['inversor', 'Link callado']
-  const sitio = c?.prueba === 'strings' || c?.prueba === 'dias' ? 'paneles' : c?.clave === 'voltaje_calle' ? 'red' : c?.clave?.startsWith('bateria') && x.planta.bateriaKwh ? 'bateria' : 'inversor'
+  const sitio = c?.prueba === 'strings' || c?.prueba === 'dias' ? 'paneles' : c?.clave === 'voltaje_calle' || c?.clave === 'suelto_de_calle' ? 'red' : c?.clave?.startsWith('bateria') && x.planta.bateriaKwh ? 'bateria' : 'inversor'
   return t ? [sitio, t] : null
 }
 const DIBUJO: Record<string, NombreEquipo> = { multimetro: 'multimetro', pinza: 'multimetro', candado: 'candado', guantes: 'guantes', mc4: 'mc4', cepillo: 'cepillo', limpieza: 'cepillo', 'link-repuesto': 'link', link: 'link', panel: 'panel', protector: 'protector', bateria: 'bateria', inversor: 'inversor', medidor: 'medidor' }
