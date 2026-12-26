@@ -88,7 +88,7 @@ Un string de una nave de la demostración que deja de dar corriente (se le manda
 - `produccion_baja` no tiene aviso: sale cuando la parte de producción de la salud baja de 75.
 - Un string sin corriente necesita media hora seguida con sol.
 
-**Arreglado de paso:** el aviso de string muerto nunca se disparaba, porque buscaba `pv.mppt.N.corriente` y los equipos mandan `pv.N.corriente`.
+**Arreglado de paso:** el aviso de falla del inversor nunca decía qué string estaba sin corriente, porque buscaba `pv.mppt.N.corriente` y los equipos mandan `pv.N.corriente`. Ojo: eso solo completa un aviso que manda el equipo. Un string que se cae sin que el inversor avise sale como caso en la ficha, pero **no abre aviso** ni cambia el estado en `/flota`.
 
 ## Puesta en marcha
 

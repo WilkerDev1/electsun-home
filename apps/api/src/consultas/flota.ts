@@ -1,26 +1,32 @@
 /**
- * Todos los sistemas de un vistazo. Se lee cada tabla una vez para todos y se arma en memoria: cien sistemas cuestan
- * las mismas consultas que tres. Lo que aquí es «de hoy» va como mucho con la ronda de medio minuto de retraso.
+ * Todos los sistemas de un vistazo: el inicio de la oficina, del técnico y del cliente, cada uno con lo suyo. Se lee cada
+ * tabla una vez para todos y se arma en memoria: cien sistemas cuestan las mismas consultas que tres. Lo que aquí es «de
+ * hoy» va como mucho con la ronda de medio minuto de retraso.
  */
-import { and, asc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conTramos } from '../dominio/agenda.ts'
-import { alertas, asignaciones, clientes, cotizaciones, cubos, diarios, equipos, facturas, fotos, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi } from '../alertas.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
+import { CUBO_MS } from '../dominio/energia.ts'
+import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia } from '../dominio/produccion.ts'
-import { diaLocal, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
+import { diaLocal, inicioDia, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
+import { desdeSegun } from './conexion.ts'
 import { armarPerfil, type Perfil } from './equipos.ts'
+import { contarLlegadas } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
+import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
-import { sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
+import { fotosDeSistemas, sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
 import { armarResumen } from './visitas.ts'
-import { lecturaDesde } from './vivo.ts'
+import { armarMonitoreo, lecturaDesde } from './vivo.ts'
 
-const HORA = 3_600_000
+const HORA = 3_600_000, MEDIA_HORA = HORA / 2
 const PESO = { info: 0, aviso: 1, critica: 2 } as const
 const DIAS_GARANTIA = 90, DIAS_CONTRATO = 60, DIAS_MANTENIMIENTO = 30, DIAS_ACTIVIDAD = 14
 
@@ -31,6 +37,24 @@ const porSistema = <T extends { sistemaId: string }>(filas: T[]) => {
 }
 const diasHasta = (dia: string, hoy: string) => Math.round((Date.parse(dia) - Date.parse(hoy)) / 86_400_000)
 
+const sumaPorPunto = (listas: number[][], puntos: number) =>
+  Array.from({ length: puntos }, (_, i) => { const s = sumar(listas[i] ?? []); return s === null ? null : redondo(s) })
+
+/** La primera lectura desde que se instaló, con su hora exacta mientras se conserve lo crudo. */
+async function primerasLecturas(ctx: Ctx, lista: Sistema[]): Promise<Map<string, Date>> {
+  if (!lista.length) return new Map()
+  const tramos = await ctx.bd.select({ sistemaId: cubos.sistemaId, ts: sql<string>`min(${cubos.ts})` }).from(cubos)
+    .where(or(...lista.map((s) => and(eq(cubos.sistemaId, s.id), s.instalado ? gte(cubos.ts, inicioDia(s.instalado, s.zonaHoraria)) : undefined))))
+    .groupBy(cubos.sistemaId)
+  const primeras = new Map(tramos.map((t) => [t.sistemaId, new Date(t.ts)]))
+  if (!primeras.size) return primeras
+  const exactas = await ctx.bd.select({ sistemaId: crudo.sistemaId, ts: sql<string>`min(${crudo.ts})` }).from(crudo)
+    .where(or(...[...primeras].map(([id, ts]) => and(eq(crudo.sistemaId, id), gte(crudo.ts, ts), lt(crudo.ts, new Date(ts.getTime() + CUBO_MS))))))
+    .groupBy(crudo.sistemaId)
+  for (const e of exactas) primeras.set(e.sistemaId, new Date(e.ts))
+  return primeras
+}
+
 export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const lista = await sistemasDe(ctx, u)
   const ids = lista.map((s) => s.id)
@@ -39,11 +63,13 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const hoyDe = (s: Sistema) => diaLocal(ahora, s.zonaHoraria)
   const hoy = diaLocal(ahora, lista[0]?.zonaHoraria ?? ZONA)
   const mes = `${hoy.slice(0, 7)}-01`
-  const desdeDias = [mes, sumarDias(hoy, -7)].sort()[0]!
+  // Treinta días para lo que llega de cada Link; el mes, para la energía.
+  const desdeDias = [mes, sumarDias(hoy, -29)].sort()[0]!
+  const medianoche = new Date(Math.min(ahora.getTime(), ...lista.map((s) => inicioDia(hoyDe(s), s.zonaHoraria).getTime())))
   const hace24 = Math.floor(ahora.getTime() / HORA) - 23
 
   const de = ids.length ? ids : ['00000000-0000-0000-0000-000000000000']
-  const [filasEquipos, filasStrings, filasLinks, filasUltimos, filasClientes, filasSaludes, abiertas, filasAsignaciones, filasVisitas, filasDiarios, filasHoras] = await Promise.all([
+  const [filasEquipos, filasStrings, filasLinks, filasUltimos, filasClientes, filasSaludes, abiertas, filasAsignaciones, filasVisitas, filasDiarios, filasHoras, filasCubos, portadas] = await Promise.all([
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, de), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
     ctx.bd.select().from(strings).where(inArray(strings.sistemaId, de)).orderBy(asc(strings.mppt), asc(strings.nombre)),
     ctx.bd.select().from(links).where(inArray(links.sistemaId, de)),
@@ -60,9 +86,20 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     ctx.bd.select({
       sistemaId: cubos.sistemaId, origen: cubos.origen, hora: sql<number>`floor(extract(epoch from ${cubos.ts}) / 3600)::int`, pv: sql<number | null>`avg(${cubos.pv})`,
     }).from(cubos).where(and(inArray(cubos.sistemaId, de), gte(cubos.ts, new Date(hace24 * HORA)))).groupBy(cubos.sistemaId, cubos.origen, sql`floor(extract(epoch from ${cubos.ts}) / 3600)::int`),
+    // Los tramos de hoy, para el día por medias horas y lo que llega.
+    ctx.bd.select({ sistemaId: cubos.sistemaId, origen: cubos.origen, ts: cubos.ts, pv: cubos.pv, carga: cubos.carga })
+      .from(cubos).where(and(inArray(cubos.sistemaId, de), gte(cubos.ts, medianoche))),
+    fotosDeSistemas(ctx, ids),
   ])
-  const [mapaEquipos, mapaStrings, mapaDiarios, mapaHoras, mapaVisitas, mapaAlertas, mapaTecnicos] = [
-    porSistema(filasEquipos), porSistema(filasStrings), porSistema(filasDiarios), porSistema(filasHoras), porSistema(filasVisitas), porSistema(abiertas), porSistema(filasAsignaciones),
+  const enlaces = filasLinks.map((l) => l.linkId)
+  // El último corte de cada Link en donde está ahora: dice desde cuándo está como está.
+  const cortes = !enlaces.length ? [] : await ctx.bd.selectDistinctOn([linkCortes.linkId, linkCortes.sistemaId]).from(linkCortes)
+    .where(inArray(linkCortes.linkId, enlaces)).orderBy(linkCortes.linkId, linkCortes.sistemaId, desc(linkCortes.desde))
+  const corteDe = new Map(cortes.map((c) => [`${c.linkId}|${c.sistemaId}`, c]))
+  const instalando = lista.filter((s) => enPuestaEnMarcha(s.instalado, hoyDe(s), filasVisitas.filter((v) => v.sistemaId === s.id)))
+  const primeras = await primerasLecturas(ctx, instalando)
+  const [mapaEquipos, mapaStrings, mapaDiarios, mapaHoras, mapaVisitas, mapaAlertas, mapaTecnicos, mapaCubos] = [
+    porSistema(filasEquipos), porSistema(filasStrings), porSistema(filasDiarios), porSistema(filasHoras), porSistema(filasVisitas), porSistema(abiertas), porSistema(filasAsignaciones), porSistema(filasCubos),
   ]
   const linkDe = new Map(filasLinks.map((l) => [l.sistemaId!, l]))
   const ultimoDe = new Map(filasUltimos.map((x) => [x.sistemaId, x]))
@@ -76,6 +113,9 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
   const estados = { bien: 0, aviso: 0, falla: 0, sin_conexion: 0, sin_datos: 0 }
   const potencias: (number | null)[] = [], hoyKwh: (number | null)[] = [], mesKwh: (number | null)[] = []
   let conDatos = 0
+  const delDia = { pv: [] as number[][], consumo: [] as number[][], esperado: [] as number[][], comparable: [] as number[][], conDatos: [] as number[], puntos: 48 }
+  const consumos: (number | null)[] = [], capacidades: (number | null)[] = [], almacenados: (number | null)[] = [], leidas: (number | null)[] = []
+  const esCliente = u.rol === 'cliente'
 
   const sistemas = lista.map((s): Api.SistemaFlota => {
     const p = perfiles.get(s.id)!
@@ -101,6 +141,41 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       if (i >= 0 && i < 24 && (origen === null || h.origen === origen) && h.pv !== null) chispa[i] = Math.round(Number(h.pv))
     }
 
+    // Hoy, por medias horas.
+    const inicio = inicioDia(elHoy, s.zonaHoraria).getTime()
+    const puntos = Math.round((inicioDia(sumarDias(elHoy, 1), s.zonaHoraria).getTime() - inicio) / MEDIA_HORA)
+    const cubosHoy = (mapaCubos.get(s.id) ?? []).filter((c) => c.ts.getTime() >= inicio && c.ts.getTime() < inicio + puntos * MEDIA_HORA)
+    const porMediaHora = (k: 'pv' | 'carga') => {
+      const cubetas = Array.from({ length: puntos }, () => [] as number[])
+      for (const c of cubosHoy) if (c[k] !== null && (origen === null || c.origen === origen)) cubetas[Math.floor((c.ts.getTime() - inicio) / MEDIA_HORA)]!.push(c[k]! / 1000)
+      return cubetas.map((x) => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : null))
+    }
+    const pvKw = porMediaHora('pv'), consumoKw = porMediaHora('carga')
+    const esperadoKw = paneles.grupos.length ? kwNormal(paneles, inicio, puntos, esperadoDia(elHoy, paneles.grupos)) : null
+    delDia.puntos = puntos
+    for (let i = 0; i < puntos; i++) {
+      const suma = (lista: number[][], v: number | null | undefined) => { if (v !== null && v !== undefined) (lista[i] ??= []).push(v) }
+      suma(delDia.pv, pvKw[i])
+      suma(delDia.consumo, consumoKw[i])
+      suma(delDia.esperado, esperadoKw?.[i])
+      if (pvKw[i] !== null) suma(delDia.comparable, esperadoKw?.[i])
+      if (pvKw[i] !== null || consumoKw[i] !== null) delDia.conDatos[i] = (delDia.conDatos[i] ?? 0) + 1
+    }
+
+    consumos.push(n('carga.potencia'))
+    if (p.conBateria) {
+      const soc = n('bateria.soc'), cabe = p.almacenamientoKwh
+      capacidades.push(cabe)
+      if (soc !== null && cabe !== null) {
+        almacenados.push((cabe * soc) / 100)
+        leidas.push(cabe)
+      }
+    }
+
+    const desdeQueLlego = link ? link.vinculado ?? link.registradoDesde : null
+    const inversor = p.equipos.find((e) => e.tipo === 'inversor')
+    const reciente = instalando.includes(s)
+
     const critica = activas.some((a) => a.gravedad === 'critica')
     const estado: Api.EstadoFlota = s.averia || critica || situacion.tono === 'urgente' ? 'falla'
       : !link ? 'sin_datos'
@@ -119,11 +194,11 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     for (const a of activas) avisos.push({ sistemaId: s.id, sistema: s.nombre, alerta: alertaApi(a, u.rol, momento), peso: PESO[a.gravedad] })
     for (const a of suyas) {
       if (a.desde.getTime() < ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000 || a.clase === 'garantia') continue
-      actividad.push({ ts: a.desde.toISOString(), tipo: 'alerta', sistemaId: s.id, sistema: s.nombre, texto: alertaApi(a, u.rol, momento).titulo })
+      actividad.push({ ts: a.desde.toISOString(), tipo: 'alerta', sistemaId: s.id, sistema: s.nombre, texto: alertaApi(a, u.rol, momento).titulo, asunto: a.asunto })
     }
 
     return {
-      id: s.id, nombre: s.nombre, cliente: clienteDe.get(s.clienteId)?.nombre ?? null, sector: s.sector, provincia: s.provincia,
+      id: s.id, nombre: s.nombre, cliente: esCliente ? null : clienteDe.get(s.clienteId)?.nombre ?? null, sector: s.sector, provincia: s.provincia,
       latitud: s.latitud, longitud: s.longitud, tipo: s.tipo, escena: s.escena, estado, situacion,
       potenciaKwp: p.potenciaKwp, salud: saludDe.get(s.id) ?? null, alertas: activas.length, equipoDistinto,
       socPct: !p.conBateria ? falta('sin_bateria') : medido(n('bateria.soc'), viva ? 'sin_medida' : 'sin_datos', 0),
@@ -133,27 +208,46 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       rendimiento: !p.potenciaKwp ? falta('sin_potencia') : estimado(esperado && semana.length >= 4 ? sumar(semana.map((d) => d.pv))! / esperado : null, 'sin_historia', 3),
       chispa,
       ultimaLectura: link?.ultimaLectura?.toISOString() ?? lectura?.ts ?? null,
-      tecnico: mapaTecnicos.get(s.id)?.[0] ? { id: mapaTecnicos.get(s.id)![0]!.id, nombre: mapaTecnicos.get(s.id)![0]!.nombre } : null,
+      tecnico: !esCliente && mapaTecnicos.get(s.id)?.[0] ? { id: mapaTecnicos.get(s.id)![0]!.id, nombre: mapaTecnicos.get(s.id)![0]!.nombre } : null,
+      zonaHoraria: s.zonaHoraria,
+      almacenamientoKwh: p.almacenamientoKwh,
+      inversor: inversor ? { marca: inversor.marca, modelo: inversor.modelo, potenciaKw: p.inversorKw } : null,
+      foto: portadas.get(s.id) ?? null,
+      monitoreo: !link ? null : armarMonitoreo(link, {
+        origen: ultimo?.origen, planta: s.plantaEmulada, desde: desdeSegun(link, corteDe.get(`${link.linkId}|${s.id}`)),
+        llegaron: desdeQueLlego
+          ? contarLlegadas({ ...s, conBateria: p.conBateria }, desdeQueLlego, ahora, (mapaCubos.get(s.id) ?? []).map((c) => c.ts), mapaDiarios.get(s.id) ?? [])
+          : { hoy: null, dias30: null },
+      }),
+      dia: { pvKw: pvKw.map((v) => (v === null ? null : redondo(v))), esperadoKw: Array.from({ length: puntos }, (_, i) => (esperadoKw ? redondo(esperadoKw[i]!) : null)) },
+      puesta: reciente ? { instalado: s.instalado, primeraLectura: primeras.get(s.id)?.toISOString() ?? null } : null,
     }
   })
 
   const porId = new Map(lista.map((s) => [s.id, s]))
   const nombreDe = (id: string) => porId.get(id)!.nombre
   const vivas = filasVisitas.filter((v) => (VISITA_ABIERTA as readonly string[]).includes(v.estado)).sort((a, b) => a.programada.getTime() - b.programada.getTime())
-  const fotosVivas = vivas.length ? await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, vivas.map((v) => v.id))).orderBy(asc(fotos.tomada)) : []
+  const hechas = filasVisitas.filter((v) => { const s = porId.get(v.sistemaId)!; return v.estado === 'cerrada' && diaLocal(v.programada, s.zonaHoraria) === hoyDe(s) })
+    .sort((a, b) => a.programada.getTime() - b.programada.getTime())
+  const conFotos = [...vivas, ...hechas].map((v) => v.id)
+  const fotosVivas = conFotos.length ? await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, conFotos)).orderBy(asc(fotos.tomada)) : []
   const tecnicos = await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.rol, 'tecnico')).orderBy(asc(usuarios.nombre))
   const nombreTecnico = new Map(tecnicos.map((t) => [t.id, t.nombre]))
-  const enFila = vivas.map((v) => {
+  const resumida = (v: (typeof filasVisitas)[number]) => {
     const s = porId.get(v.sistemaId)!
     const c = clienteDe.get(s.clienteId)
-    return armarResumen(ctx, v, u.rol, {
+    const resumen = armarResumen(ctx, v, u.rol, {
       s, tecnico: v.tecnicoId ? nombreTecnico.get(v.tecnicoId) ?? null : null, fotos: fotosVivas.filter((f) => f.visitaId === v.id),
-      contacto: c ? { nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud } : null,
+      contacto: esCliente || !c ? null : { nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud },
       perfil: v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfiles.get(s.id),
     })
-  })
+    // Lo que aún no se ha validado, para el cliente solo existe (como en `/visitas`).
+    return esCliente && v.estado !== 'cerrada' ? { ...resumen, salud: null, resumen: null, avance: 0, portada: null } : resumen
+  }
+  const enFila = vivas.map(resumida)
 
-  const agenda = conTramos(enFila, (id) => porId.get(id))
+  // La distancia es desde la visita anterior de esa persona: al cliente le hablaría de la casa de otro.
+  const agenda = esCliente ? enFila : conTramos(enFila, (id) => porId.get(id))
 
   const garantias: Api.Flota['vencimientos']['garantias'] = []
   for (const e of filasEquipos) {
@@ -188,17 +282,17 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     if (v.estado === 'cerrada' && v.cerrada && v.cerrada.getTime() >= ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000) actividad.push({ ts: v.cerrada.toISOString(), tipo: 'visita', sistemaId: v.sistemaId, sistema: nombreDe(v.sistemaId), texto: v.resumen ?? 'Visita cerrada' })
   }
 
-  // Al técnico no le llega ningún importe: de las cotizaciones, en qué van y hasta cuándo valen.
-  const oficina = u.rol === 'administrador'
+  // Al técnico no le llega ningún importe: de las cotizaciones, en qué van y hasta cuándo valen. Los borradores, solo a la oficina.
+  const oficina = u.rol === 'administrador', sinImportes = u.rol === 'tecnico'
   const [cotizadas, emitidas] = await Promise.all([
     ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, oficina ? ['borrador', 'enviada', 'aceptada'] : ['enviada', 'aceptada']))),
     ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
   ])
   const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente').map((f) => f.cotizacionId))
-  const porCobrar: Api.Flota['facturas'] = !oficina ? null : emitidas.filter((f) => f.estado === 'pendiente')
+  const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente')
     .map((f) => ({ id: f.id, numero: f.numero, sistemaId: f.sistemaId, sistema: nombreDe(f.sistemaId), moneda: f.moneda, total: f.total, emitida: f.emitida }))
   const cobros: Api.Flota['cotizaciones'] = cotizadas.filter((c) => !saldadas.has(c.id)).map((c) => ({
-    id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: oficina ? c.moneda : null, total: oficina ? c.total : null, estado: c.estado, vence: c.vence,
+    id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total, estado: c.estado, vence: c.vence,
   })).sort((a, b) => a.vence.localeCompare(b.vence))
 
   const cargaDe = u.rol !== 'administrador' ? null : await (async () => {
@@ -218,6 +312,16 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
       produccionW: medido(sumar(potencias), 'sin_datos', 0),
       hoyKwh: medido(sumar(hoyKwh), 'sin_datos', 1),
       mesKwh: medido(sumar(mesKwh), 'sin_datos', 1),
+      consumoW: medido(sumar(consumos), 'sin_datos', 0),
+      almacenadoKwh: calculado(sumar(almacenados), capacidades.length ? 'sin_datos' : 'sin_bateria'),
+      capacidadKwh: calculado(sumar(capacidades), 'sin_bateria'),
+      capacidadLeidaKwh: sumar(leidas),
+    },
+    dia: {
+      fecha: hoy, intervaloMin: MEDIA_HORA / 60_000,
+      pvKw: sumaPorPunto(delDia.pv, delDia.puntos), consumoKw: sumaPorPunto(delDia.consumo, delDia.puntos), esperadoKw: sumaPorPunto(delDia.esperado, delDia.puntos),
+      esperadoConDatosKw: sumaPorPunto(delDia.comparable, delDia.puntos),
+      conDatos: Array.from({ length: delDia.puntos }, (_, i) => delDia.conDatos[i] ?? 0),
     },
     estados,
     provincias: [...provincias].map(([provincia, x]) => ({
@@ -226,6 +330,7 @@ export async function flota(ctx: Ctx, u: Quien): Promise<Api.Flota> {
     sistemas,
     alertas: avisos.sort((a, b) => b.peso - a.peso || b.alerta.desde.localeCompare(a.alerta.desde)).slice(0, 50).map(({ peso, ...x }) => x),
     agenda,
+    hechas: hechas.map(resumida),
     vencimientos: {
       garantias: garantias.sort((a, b) => a.dias - b.dias),
       mantenimientos: mantenimientos.sort((a, b) => a.dias - b.dias),

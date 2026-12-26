@@ -64,18 +64,28 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = tru
   if (!l) return null
   const [u] = await ctx.bd.select({ origen: ultimos.origen }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   const [s] = await ctx.bd.select({ planta: sistemas.plantaEmulada }).from(sistemas).where(eq(sistemas.id, sistemaId))
+  return armarMonitoreo(l, {
+    origen: u?.origen, planta: s?.planta, desde: await desdeCuando(ctx, l),
+    llegaron: conLlegaron ? await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde) : undefined,
+  })
+}
+
+/** Con lo ya leído: para quien arma muchos a la vez. */
+export function armarMonitoreo(l: typeof links.$inferSelect, x: {
+  origen: Api.Lectura['origen'] | undefined; planta: string | null | undefined; desde: Date | null; llegaron: Api.Monitoreo['llegaron']
+}): Api.Monitoreo {
   return {
     linkId: l.linkId, enLinea: l.enLinea, metodo: l.metodo ?? 'manual',
-    origen: l.equipo?.origen ?? u?.origen ?? (s?.planta ? 'emulado' : 'real'),
+    origen: l.equipo?.origen ?? x.origen ?? (x.planta ? 'emulado' : 'real'),
     inversorDetectado: nombreEquipo(l.equipo),
     ultimaLectura: l.ultimaLectura?.toISOString() ?? null,
-    desde: (await desdeCuando(ctx, l))?.toISOString() ?? null,
+    desde: x.desde?.toISOString() ?? null,
     salida: l.estado?.red ?? null,
     version: l.estado?.firmware ?? null,
     // De un equipo que no contesta no se sabe la señal ni lo que guarda.
     senalDbm: l.enLinea ? l.estado?.senal ?? null : null,
     enCola: l.enLinea ? l.estado?.enCola ?? null : null,
     ultimaSenal: !l.enLinea && typeof l.estado?.senal === 'number' && l.visto ? { dbm: l.estado.senal, ts: l.visto.toISOString() } : null,
-    llegaron: conLlegaron ? await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde) : undefined,
+    llegaron: x.llegaron,
   }
 }

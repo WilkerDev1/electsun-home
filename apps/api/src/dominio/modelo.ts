@@ -20,6 +20,17 @@ export function kwEn(p: Paneles, t: number, nubes: number): number {
   return p.inversorKw === null ? kw : Math.min(kw, p.inversorKw)
 }
 
+/**
+ * Un día normal de la época, por medias horas, en kW: la forma del sol sin nubes repartiendo los kWh de ese día normal.
+ * Nulo sin saber qué paneles hay.
+ */
+export function kwNormal(p: Paneles, inicio: number, puntos: number, kwhDelDia: number): number[] | null {
+  if (!p.grupos.length) return null
+  const forma = Array.from({ length: puntos }, (_, i) => kwEn(p, inicio + (i + 0.5) * HORA / 2, 0))
+  const area = forma.reduce((a, b) => a + b, 0) / 2
+  return area > 0 ? forma.map((kw) => (kw * kwhDelDia) / area) : null
+}
+
 /** kWh de las 24 horas desde `inicio` sin una sola nube. */
 export function kwhDespejado(p: Paneles, inicio: number): number {
   let suma = 0

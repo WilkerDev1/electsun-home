@@ -6,7 +6,7 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Escena, EquipoInstalado, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, Escena, EquipoInstalado, Monitoreo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
 import { FaseLink, Origen } from './mensajes.ts'
 
 const id = z.uuid()
@@ -463,7 +463,21 @@ export const SistemaFlota = z.strictObject({
   /** Potencia solar media de cada una de las últimas 24 horas, la última al final. */
   chispa: z.array(numero),
   ultimaLectura: ts.nullable(),
+  /** Al cliente le llega nulo, como `cliente`. */
   tecnico: z.strictObject({ id, nombre: z.string() }).nullable(),
+  zonaHoraria: z.string().optional(),
+  /** Lo que caben sus baterías. Nulo: sin batería, o la ficha no lo dice. */
+  almacenamientoKwh: numero.optional(),
+  /** El de la ficha; con varios, el primero, y la potencia de todos. */
+  inversor: z.strictObject({ marca: z.string().nullable(), modelo: z.string().nullable(), potenciaKw: numero }).nullable().optional(),
+  /** La de su instalación, de la última visita cerrada que la tenga. */
+  foto: z.string().nullable().optional(),
+  /** El mismo de `/sistemas`, con `llegaron`. Nulo: sin Electsun Link. */
+  monitoreo: Monitoreo.nullable().optional(),
+  /** Hoy por medias horas desde su medianoche, en kW. `esperadoKw` es un día normal de esta época y va entero. */
+  dia: z.strictObject({ pvKw: z.array(numero), esperadoKw: z.array(numero) }).optional(),
+  /** Solo si está recién instalado. */
+  puesta: z.strictObject({ instalado: dia.nullable(), primeraLectura: ts.nullable() }).nullable().optional(),
 })
 const Vence = { sistemaId: id, sistema: z.string(), vence: dia, /** Negativo: ya venció. */ dias: z.int() }
 export const Flota = z.strictObject({
@@ -476,29 +490,52 @@ export const Flota = z.strictObject({
     produccionW: Dato,
     hoyKwh: Dato,
     mesKwh: Dato,
+    /** Lo que están gastando ahora los que tienen lectura. */
+    consumoW: Dato.optional(),
+    /** En las baterías ahora, de las que dicen su carga. */
+    almacenadoKwh: Dato.optional(),
+    capacidadKwh: Dato.optional(),
+    /** De esa capacidad, la que tiene la carga leída: el porcentaje de la flota es `almacenadoKwh` entre esta. */
+    capacidadLeidaKwh: numero.optional(),
   }),
+  /**
+   * El día de todos, sumado por medias horas desde la medianoche de cada uno. Lo que aún no ha pasado, o no tiene a nadie
+   * que lo diga, es nulo. `conDatos`: cuántos sistemas hay en la suma de cada punto.
+   *
+   * `esperadoKw` es un día normal de toda la flota, entero. `esperadoConDatosKw`, solo el de los que dieron producción en
+   * ese punto: con este se compara `pvKw`, porque de un sistema callado no se sabe si produce menos.
+   */
+  dia: z.strictObject({
+    fecha: dia, intervaloMin: z.int(), pvKw: z.array(numero), consumoKw: z.array(numero), esperadoKw: z.array(numero),
+    esperadoConDatosKw: z.array(numero), conDatos: z.array(z.int()),
+  }).optional(),
   estados: z.strictObject({ bien: z.int(), aviso: z.int(), falla: z.int(), sin_conexion: z.int(), sin_datos: z.int() }),
   provincias: z.array(z.strictObject({ provincia: z.string().nullable(), sistemas: z.int(), potenciaKwp: numero, hoyKwh: numero })),
   sistemas: z.array(SistemaFlota),
   /** Las abiertas, las más graves primero. */
   alertas: z.array(z.strictObject({ sistemaId: id, sistema: z.string(), alerta: Alerta })),
-  /** Visitas abiertas, por fecha. */
+  /** Visitas abiertas, por fecha. Al cliente, sin contacto ni distancias, y de las que no se han validado, ni salud ni resumen. */
   agenda: z.array(VisitaResumen),
+  /** Las de hoy que ya se cerraron: la jornada con lo hecho. No están en `agenda`. */
+  hechas: z.array(VisitaResumen).optional(),
   vencimientos: z.strictObject({
     garantias: z.array(z.strictObject({ ...Vence, equipoId: id, equipo: z.string(), concepto: z.string() })),
     mantenimientos: z.array(z.strictObject(Vence)),
     contratos: z.array(z.strictObject({ ...Vence, nombre: z.string() })),
   }),
-  /** Enviadas sin respuesta y aceptadas sin cobrar. Al técnico le llegan sin borradores, con `moneda` y `total` nulos. */
+  /**
+   * Enviadas sin respuesta y aceptadas sin cobrar; a la oficina, también los borradores. Al técnico le llegan con `moneda`
+   * y `total` nulos.
+   */
   cotizaciones: z.array(z.strictObject({
     id, numero: z.string(), sistemaId: id, sistema: z.string(), moneda: z.enum(['DOP', 'USD']).nullable(), total: z.number().nullable(),
     estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
   })).nullable(),
-  /** Facturas sin cobrar, la más antigua primero. Al técnico le llega nulo. */
+  /** Facturas sin cobrar, la más antigua primero; al cliente, las suyas. Al técnico le llega nulo. */
   facturas: z.array(z.strictObject({ id, numero: z.string(), sistemaId: id, sistema: z.string(), moneda: z.enum(['DOP', 'USD']), total: z.number(), emitida: dia })).nullable(),
   /** Solicitudes que nadie ha atendido. */
   solicitudes: z.array(z.strictObject({ sistemaId: id, sistema: z.string(), solicitud: Solicitud })),
-  actividad: z.array(z.strictObject({ ts, tipo: z.enum(['alerta', 'visita', 'solicitud']), sistemaId: id, sistema: z.string(), texto: z.string() })),
+  actividad: z.array(z.strictObject({ ts, tipo: z.enum(['alerta', 'visita', 'solicitud']), sistemaId: id, sistema: z.string(), texto: z.string(), /** De un aviso. */ asunto: Asunto.optional() })),
   /** La carga de cada técnico. Solo el administrador. */
   tecnicos: z.array(z.strictObject({ id, nombre: z.string(), sistemas: z.int(), visitas: z.int(), proxima: ts.nullable() })).nullable(),
 })

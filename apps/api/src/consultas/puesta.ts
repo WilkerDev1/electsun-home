@@ -12,6 +12,9 @@ import type { Sistema } from './sistemas.ts'
 
 /** Cuánto tiempo se sigue enseñando tras instalar. */
 const DIAS_RECIEN = 14
+/** O recién instalado, o con la puesta en marcha todavía sin cerrar. `suyas`: sus visitas. */
+export const enPuestaEnMarcha = (instalado: string | null, hoy: string, suyas: { tipo: string; estado: string }[]) =>
+  (!!instalado && hoy < sumarDias(instalado, DIAS_RECIEN)) || suyas.some((v) => v.tipo === 'puesta_en_marcha' && v.estado !== 'cerrada' && v.estado !== 'cancelada')
 const aislamientoMinimo = PLANTILLA.pasos.flatMap((p) => p.campos).find((c) => c.id === 'string_aislamiento')?.min ?? 1
 const si = (v: unknown) => v === true || v === 'si'
 
@@ -19,9 +22,7 @@ export async function puestaDe(ctx: Ctx, s: Sistema, p: Perfil, link: typeof lin
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const suyas = await ctx.bd.select().from(visitas)
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.tipo, 'puesta_en_marcha'), ne(visitas.estado, 'cancelada'))).orderBy(desc(visitas.programada))
-  const recien = !!s.instalado && hoy < sumarDias(s.instalado, DIAS_RECIEN)
-  // O recién instalado, o con la puesta en marcha todavía sin cerrar.
-  if (!recien && suyas.every((v) => v.estado === 'cerrada')) return null
+  if (!enPuestaEnMarcha(s.instalado, hoy, suyas)) return null
 
   const r = suyas.find((v) => v.estado !== 'programada')?.respuestas ?? {}
   const desde = s.instalado ? inicioDia(s.instalado, s.zonaHoraria) : new Date(0)

@@ -67,13 +67,21 @@ export async function contactoDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Ap
 const PARA_MINIATURA = ['despues_paneles', 'antes_paneles', 'despues_equipos', 'antes_inversor']
 
 /** De la última visita cerrada que tenga una: las de una visita cerrada las puede ver cualquiera que vea el sistema. */
-export async function fotoDeSistema(ctx: Ctx, sistemaId: string): Promise<string | null> {
-  const filas = await ctx.bd.select({ id: fotos.id, campo: fotos.campo, visita: visitas.id }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id))
-    .where(and(eq(visitas.sistemaId, sistemaId), eq(visitas.estado, 'cerrada'), inArray(fotos.campo, PARA_MINIATURA))).orderBy(desc(visitas.cerrada), desc(fotos.tomada))
+export async function fotosDeSistemas(ctx: Ctx, sistemaIds: string[]): Promise<Map<string, string>> {
+  if (!sistemaIds.length) return new Map()
+  const filas = await ctx.bd.select({ id: fotos.id, campo: fotos.campo, visita: visitas.id, sistemaId: visitas.sistemaId }).from(fotos)
+    .innerJoin(visitas, eq(fotos.visitaId, visitas.id))
+    .where(and(inArray(visitas.sistemaId, sistemaIds), eq(visitas.estado, 'cerrada'), inArray(fotos.campo, PARA_MINIATURA))).orderBy(desc(visitas.cerrada), desc(fotos.tomada))
   const orden = (campo: string | null) => PARA_MINIATURA.indexOf(campo!)
-  const mejor = filas.filter((f) => f.visita === filas[0]!.visita).sort((a, b) => orden(a.campo) - orden(b.campo))[0]
-  return mejor ? `/api/fotos/${mejor.id}` : null
+  const elegidas = new Map<string, (typeof filas)[number]>()
+  for (const f of filas) {
+    const antes = elegidas.get(f.sistemaId)
+    if (!antes || (antes.visita === f.visita && orden(f.campo) < orden(antes.campo))) elegidas.set(f.sistemaId, f)
+  }
+  return new Map([...elegidas].map(([sistema, f]) => [sistema, `/api/fotos/${f.id}`]))
 }
+
+export const fotoDeSistema = async (ctx: Ctx, sistemaId: string): Promise<string | null> => (await fotosDeSistemas(ctx, [sistemaId])).get(sistemaId) ?? null
 
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)

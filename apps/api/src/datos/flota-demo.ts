@@ -6,7 +6,7 @@
  * Todo es inventado: nombres, direcciones, teléfonos (555) y series (DEMO…).
  */
 import { randomBytes } from 'node:crypto'
-import { and, asc, eq, gte, inArray, lt } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, or } from 'drizzle-orm'
 import type { Api, MsgEvento } from '@electsun/contratos'
 import { azar } from '../../../emulador/src/azar.ts'
 import { clima } from '../../../emulador/src/clima.ts'
@@ -141,8 +141,11 @@ function equiposDe(s: Sitio) {
 export interface Acumulado { dia: string; soc: number; pv: number; carga: number; importada: number; exportada: number; cargaBateria: number; descargaBateria: number }
 export const acumuladoNuevo = (soc = 55): Acumulado => ({ dia: '', soc, pv: 0, carga: 0, importada: 0, exportada: 0, cargaBateria: 0, descargaBateria: 0 })
 
-/** Lo que mide el sitio en el tramo de `minutos` que empieza en `ts`, y lo que lleva de día. */
-export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado): Record<string, number> {
+/**
+ * Lo que mide el sitio en el tramo de `minutos` que empieza en `ts`, y lo que lleva de día. `parado`: el inversor no
+ * entrega nada aunque haya sol; las entradas siguen con tensión.
+ */
+export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, parado = false): Record<string, number> {
   const s = p.sitio, medio = ts + (minutos * 60_000) / 2
   const dia = diaLocal(new Date(ts), ZONA), hora = horaDelDia(new Date(medio), ZONA)
   if (a.dia !== dia) Object.assign(a, { ...acumuladoNuevo(a.soc), dia })
@@ -151,7 +154,7 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado): R
   const corte = corteDe(s, dia)
   const sinLuz = !!corte && medio >= corte[0] && medio < corte[1]
   const sucio = 0.96 + 0.08 * azar(semilla, 140, tramo)
-  let pv = kwEn(p.paneles, medio, cielo.nubes) * s.factor * sucio * 1000
+  let pv = parado ? 0 : kwEn(p.paneles, medio, cielo.nubes) * s.factor * sucio * 1000
   const tabla = s.escena === 'casa' || s.escena === 'villa' || s.escena === 'finca' || s.escena === 'edificio' ? CASA : NEGOCIO
   // Con más calor, más aire; los fines de semana el negocio gasta menos.
   const calor = 1 + (cielo.temperatura - 27) * 0.025
@@ -217,7 +220,7 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado): R
   const total = [...entradas.values()].reduce((x, y) => x + y.kw, 0)
   for (const [mppt, x] of entradas) {
     const w = total > 0 ? Math.round((pv * x.kw) / total) : 0
-    const v = w > 0 ? Math.round(x.serie * 43.6 * (0.93 + 0.05 * rizo(150 + mppt)) * 10) / 10 : 0
+    const v = w > 0 || (parado && x.kw > 0) ? Math.round(x.serie * 43.6 * (0.93 + 0.05 * rizo(150 + mppt)) * 10) / 10 : 0
     Object.assign(valores, { [`pv.${mppt}.potencia`]: w, [`pv.${mppt}.tension`]: v, [`pv.${mppt}.corriente`]: v > 0 ? Math.round((w / v) * 100) / 100 : 0 })
   }
   return valores
@@ -371,7 +374,8 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     const lineas: { ts: string; valores: Record<string, number> }[] = []
     let ultima: Record<string, number> | undefined, cuando = 0
     for (let ts = Math.max(desdeDetalle, inicioDia(primero, ZONA).getTime()); ts + CUBO_MS <= fin; ts += CUBO_MS) {
-      const v = segunEstado(s, muestra(p, ts, 5, acumulado), s.estado === 'falla' && ts > fin - 26 * HORA)
+      const averiado = s.estado === 'falla' && ts > fin - 26 * HORA
+      const v = segunEstado(s, muestra(p, ts, 5, acumulado, averiado), averiado)
       lineas.push({ ts: new Date(ts).toISOString(), valores: v })
       ultima = v
       cuando = ts
@@ -452,6 +456,9 @@ async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId:
   const filas = cortes.filter((c) => c.hasta < visto.getTime()).map((c) => ({ linkId, sistemaId: id, desde: new Date(c.desde), hasta: new Date(c.hasta) as Date | null }))
   if (callado) filas.push({ linkId, sistemaId: id, desde: visto, hasta: null })
   if (filas.length) await ctx.bd.insert(t.linkCortes).values(filas)
+  // Lo medido mientras no había conexión llegó después, de la cola del Link.
+  const cerrados = filas.flatMap((c) => (c.hasta ? [and(gte(t.cubos.ts, c.desde), lt(t.cubos.ts, c.hasta))] : []))
+  if (cerrados.length) await ctx.bd.update(t.cubos).set({ tarde: true }).where(and(eq(t.cubos.sistemaId, id), or(...cerrados)))
 
   const pedido = s.clave === 'santiago' ? { accion: 'ritmo' as const, segundos: 5, hace: 9 * 24 } : s.clave === 'lavega' ? { accion: 'identificar' as const, segundos: null, hace: 40 * 24 } : null
   if (!pedido) return
@@ -529,11 +536,11 @@ export async function alimentarFlota(ctx: Ctx): Promise<void> {
     if (!a || a.dia !== diaLocal(ahora, ZONA)) {
       // Se rehace lo que lleva de día, para que los contadores sigan donde iban.
       a = acumuladoNuevo(a?.soc)
-      for (let ts = inicioDia(diaLocal(ahora, ZONA), ZONA).getTime(); ts + CUBO_MS <= ahora.getTime(); ts += CUBO_MS) muestra(p, ts, 5, a)
+      for (let ts = inicioDia(diaLocal(ahora, ZONA), ZONA).getTime(); ts + CUBO_MS <= ahora.getTime(); ts += CUBO_MS) muestra(p, ts, 5, a, s.estado === 'falla')
       estados.set(id, a)
     }
     // La lectura de ahora no avanza el día: mediría el mismo tramo muchas veces.
-    const v = segunEstado(s, muestra(p, ahora.getTime() - 30_000, 0.5, a), true)
+    const v = segunEstado(s, muestra(p, ahora.getTime() - 30_000, 0.5, a, s.estado === 'falla'), true)
     await guardarLectura(ctx, id, ahora, 'emulado', v, [])
     // Si se había dado por fuera (un servidor apagado un rato), su corte se cierra.
     if (!link.enLinea) await anotarConexion(ctx, link, true, ahora)

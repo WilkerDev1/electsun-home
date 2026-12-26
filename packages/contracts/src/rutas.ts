@@ -110,7 +110,7 @@ export const RUTAS = {
   calor: { metodo: 'GET', ruta: '/sistemas/:id/calor', resumen: 'Mapa de calor: energía por día y hora (30 días si no se dice; 92 como mucho)', roles: todos, params: ID, consulta: z.strictObject({ dato: n.DatoCalor.default('pv'), desde: z.iso.date().optional(), hasta: z.iso.date().optional(), formato: l.Formato }), salida: n.Calor },
   series: { metodo: 'GET', ruta: '/sistemas/:id/series', resumen: 'Cualquier parámetro en el tiempo. `claves` separadas por comas (8 como mucho); las últimas 24 h si no se dice', roles: todos, params: ID, consulta: z.strictObject({ claves: z.string().max(400).optional(), desde: instante.optional(), hasta: instante.optional(), intervalo: z.literal('dia').optional(), formato: l.Formato }), salida: n.Series },
   equipo: { metodo: 'GET', ruta: '/equipos/:id', resumen: 'Un equipo: lecturas con su límite de ficha, imagen e historial', roles: todos, params: ID, salida: n.EquipoDetalle },
-  flota: { metodo: 'GET', ruta: '/flota', resumen: 'Todos los sistemas que atiendo, de un vistazo', roles: campo, salida: n.Flota },
+  flota: { metodo: 'GET', ruta: '/flota', resumen: 'El inicio: los sistemas de cada cuenta de un vistazo. El cliente, los suyos; el técnico, sin importes', roles: todos, salida: n.Flota },
 
   editarDinero: { metodo: 'PUT', ruta: '/sistemas/:id/dinero', resumen: 'Tarifa de la luz y lo que costó el sistema: lo pone el cliente o la oficina', roles: precios, params: ID, entrada: a.EntradaDinero, salida: n.Dinero },
   listaSistemas: { metodo: 'GET', ruta: '/listas/sistemas', resumen: 'Tabla de sistemas: filtrar, ordenar, paginar; `formato=csv`', roles: todos, consulta: l.ConsultaSistemas, salida: l.PaginaSistemas },

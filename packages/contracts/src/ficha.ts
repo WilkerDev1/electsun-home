@@ -68,6 +68,11 @@ export const Medicion = z.strictObject({
   esperado: z.strictObject({ min: numero, max: numero }),
   /** `ficha`: el fabricante del equipo instalado. `plantilla`: el rango de la visita. `seguridad`: el umbral del aviso. */
   segun: z.enum(['ficha', 'plantilla', 'seguridad']).nullable(),
+  /**
+   * Se mide sobre algo vivo, o que hay que dar por vivo. Que esté en la lista no dice que lo demás esté cortado: la app no
+   * puede presentar como «ya cortado» el sitio de una de estas medidas. `docs/investigacion/corte-seguro.md`.
+   */
+  conTension: z.boolean().optional(),
 })
 export const Caso = z.strictObject({
   clave: ClaveCaso,

@@ -97,6 +97,8 @@ describe('diagnóstico', () => {
     expect(caso.perdidaKwh!.valor).toBeGreaterThan(0.5)
     expect(caso.medir!.find((m) => m.id === `voc:${caido}`)).toMatchObject({ segun: 'ficha', esperado: { max: expect.any(Number) } })
     expect(caso.medir!.find((m) => m.id === `aislamiento:${caido}`)).toMatchObject({ segun: 'plantilla', esperado: { min: 1 } })
+    // Las dos se miden sobre algo vivo: la app no puede darlas por cortadas.
+    expect(caso.medir!.map((m) => m.conTension)).toEqual(caso.medir!.map(() => true))
     expect(caso.llevar!.length).toBeGreaterThan(3)
     expect(caso.grafica!.claves[0]).toBe(`pv.${caido}.corriente`)
     const delCliente = mio.find((c) => c.clave === 'string_sin_corriente')!
@@ -132,6 +134,20 @@ describe('diagnóstico', () => {
     expect(caso.vecinos!.length).toBeGreaterThan(0)
     expect(caso.vecinos![0]).toMatchObject({ km: expect.any(Number), calle: expect.any(String) })
     expect((await ficha(cliente)).casos.find((c) => c.clave === 'sin_red')!.vecinos).toBeNull()
+
+    // Lo que debe dar el breaker sale de lo que esa casa suele medir, no de ahora: estos días, 122 V.
+    const breaker = async () => (await ficha(tecnico)).casos.find((c) => c.clave === 'sin_red')!.medir![0]
+    expect(await breaker()).toMatchObject({ id: 'tension_calle', que: 'Tensión en el breaker de entrada, L1-N', esperado: { min: 108, max: 132 }, conTension: true })
+    const dias = await e.ctx.bd.select().from(t.diarios).where(eq(t.diarios.sistemaId, casa))
+    const con = async (v: number) => {
+      for (const d of dias) {
+        const { 'red.tension': _, ...resto } = d.medidas ?? {}
+        await e.ctx.bd.update(t.diarios).set({ medidas: { ...resto, 'red.tension': [v - 3, v, v + 3] } }).where(and(eq(t.diarios.sistemaId, casa), eq(t.diarios.dia, d.dia)))
+      }
+    }
+    await con(241)
+    expect(await breaker()).toMatchObject({ que: 'Tensión en el breaker de entrada, L1-L2', esperado: { min: 208, max: 252 } })
+    for (const d of dias) await e.ctx.bd.update(t.diarios).set({ medidas: d.medidas }).where(and(eq(t.diarios.sistemaId, casa), eq(t.diarios.dia, d.dia)))
   })
 
   it('cuando la salud dice que produce poco, sale como caso con lo que faltó, estimado', async () => {

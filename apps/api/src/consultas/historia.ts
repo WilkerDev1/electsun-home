@@ -75,34 +75,41 @@ function tramos(desde: Date, hasta: Date, lugar: Lugar | null): number {
   return n
 }
 
-/**
- * De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura: hoy y en los últimos treinta
- * días. Son los mismos tramos de la cobertura de cada día, así que sin batería la noche no cuenta. `desde`: cuándo llegó el
- * equipo a este sistema; lo de antes no es suyo.
- */
-export async function llegadasDesde(ctx: Ctx, sistemaId: string, desde: Date | null): Promise<{ hoy: number | null; dias30: number | null }> {
-  if (!desde) return { hoy: null, dias30: null }
-  const s = await datosDe(ctx, sistemaId)
-  const lugar = s.conBateria ? null : s
-  const dia = diaLocal(ctx.ahora(), s.zonaHoraria), medianoche = inicioDia(dia, s.zonaHoraria)
-  // El tramo en curso todavía puede llegar.
-  const hasta = new Date(Math.floor(ctx.ahora().getTime() / CUBO_MS) * CUBO_MS)
-  const arranca = new Date(Math.max(medianoche.getTime(), Math.ceil(desde.getTime() / CUBO_MS) * CUBO_MS))
-  const esperados = tramos(arranca, hasta, lugar)
-  const llegados = !esperados ? 0 : (await ctx.bd.select({ ts: cubos.ts }).from(cubos)
-    .where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, arranca), lt(cubos.ts, hasta)))).filter((c) => seEsperan(c.ts.getTime(), lugar)).length
-  // Con menos de un cuarto de hora, un porcentaje no dice nada.
-  const hoy = esperados >= 3 ? Math.min(1, llegados / esperados) : null
+interface DeDonde { conBateria: boolean; latitud: number; longitud: number; zonaHoraria: string }
 
+/** El periodo que cuenta para un equipo que llegó a ese sistema en `desde`. */
+function ventana(s: DeDonde, desde: Date, ahora: Date) {
+  const dia = diaLocal(ahora, s.zonaHoraria), medianoche = inicioDia(dia, s.zonaHoraria)
+  // El tramo en curso todavía puede llegar.
+  const hasta = new Date(Math.floor(ahora.getTime() / CUBO_MS) * CUBO_MS)
+  const arranca = new Date(Math.max(medianoche.getTime(), Math.ceil(desde.getTime() / CUBO_MS) * CUBO_MS))
   // Los días enteros que lleva; el de su llegada, a medias, no cuenta.
   const llegada = diaLocal(desde, s.zonaHoraria)
   let primero = sumarDias(dia, -29)
   if (llegada >= primero) primero = desde.getTime() > inicioDia(llegada, s.zonaHoraria).getTime() ? sumarDias(llegada, 1) : llegada
+  return { dia, medianoche, hasta, arranca, primero }
+}
+
+/**
+ * De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura: hoy y en los últimos treinta
+ * días. Son los mismos tramos de la cobertura de cada día, así que sin batería la noche no cuenta. `desde`: cuándo llegó el
+ * equipo a este sistema; lo de antes no es suyo. Con lo ya leído: `tramosHoy`, los de hoy que trajeron lectura, y `dias`,
+ * la cobertura de los anteriores (de sobra: aquí se recorta).
+ */
+export function contarLlegadas(
+  s: DeDonde, desde: Date, ahora: Date, tramosHoy: Date[], dias: { dia: string; cobertura: number }[],
+): { hoy: number | null; dias30: number | null } {
+  const lugar = s.conBateria ? null : s
+  const { dia, medianoche, hasta, arranca, primero } = ventana(s, desde, ahora)
+  const esperados = tramos(arranca, hasta, lugar)
+  const llegados = !esperados ? 0 : tramosHoy.filter((t) => t >= arranca && t < hasta && seEsperan(t.getTime(), lugar)).length
+  // Con menos de un cuarto de hora, un porcentaje no dice nada.
+  const hoy = esperados >= 3 ? Math.min(1, llegados / esperados) : null
+
   let suma = 0, peso = 0
   if (primero < dia) {
-    const filas = await ctx.bd.select({ cobertura: diarios.cobertura }).from(diarios).where(and(eq(diarios.sistemaId, sistemaId), gte(diarios.dia, primero), lt(diarios.dia, dia)))
     // Un día sin fila es un día del que no llegó nada.
-    suma = filas.reduce((a, f) => a + f.cobertura, 0)
+    suma = dias.filter((d) => d.dia >= primero && d.dia < dia).reduce((a, d) => a + d.cobertura, 0)
     peso = rangoDias(primero, sumarDias(dia, -1)).length
   }
   if (hoy !== null) {
@@ -112,6 +119,18 @@ export async function llegadasDesde(ctx: Ctx, sistemaId: string, desde: Date | n
   }
   const corto = (x: number) => Math.round(Math.min(1, x) * 1000) / 1000
   return { hoy: hoy === null ? null : corto(hoy), dias30: peso ? corto(suma / peso) : null }
+}
+
+/** Lo mismo, leyendo lo de un sistema. */
+export async function llegadasDesde(ctx: Ctx, sistemaId: string, desde: Date | null): Promise<{ hoy: number | null; dias30: number | null }> {
+  if (!desde) return { hoy: null, dias30: null }
+  const s = await datosDe(ctx, sistemaId)
+  const { arranca, hasta, primero, dia } = ventana(s, desde, ctx.ahora())
+  const hoy = arranca >= hasta ? [] : await ctx.bd.select({ ts: cubos.ts }).from(cubos)
+    .where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, arranca), lt(cubos.ts, hasta)))
+  const dias = primero >= dia ? [] : await ctx.bd.select({ dia: diarios.dia, cobertura: diarios.cobertura }).from(diarios)
+    .where(and(eq(diarios.sistemaId, sistemaId), gte(diarios.dia, primero), lt(diarios.dia, dia)))
+  return contarLlegadas(s, desde, ctx.ahora(), hoy.map((c) => c.ts), dias)
 }
 
 const TRAMO_MS = 30 * 60_000

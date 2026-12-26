@@ -38,6 +38,11 @@ const suyos = (l: Link, desde?: Date) => and(
 export async function desdeCuando(ctx: Ctx, l: Link): Promise<Date | null> {
   if (!l.sistemaId) return null
   const [ultimo] = await ctx.bd.select().from(linkCortes).where(suyos(l)).orderBy(desc(linkCortes.desde)).limit(1)
+  return desdeSegun(l, ultimo)
+}
+
+/** Lo mismo, con su último corte ya leído. */
+export function desdeSegun(l: Link, ultimo: { desde: Date; hasta: Date | null } | undefined): Date | null {
   if (l.enLinea) return ultimo?.hasta ?? l.registradoDesde
   return ultimo && !ultimo.hasta ? ultimo.desde : (l.visto ?? l.ultimaLectura)
 }

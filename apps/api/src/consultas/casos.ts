@@ -2,10 +2,10 @@
  * Lo que hay que atender en un sistema, con las lecturas que lo prueban. Sale de los avisos abiertos, de lo medido y de la
  * ficha de sus equipos; lo que hay que medir, de la ficha y de la plantilla de visita. Nada de pasos de trabajo.
  */
-import { and, desc, eq, isNotNull, ne } from 'drizzle-orm'
+import { and, desc, eq, gte, isNotNull, ne } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
-import { alertas, links, ultimos } from '../bd/esquema.ts'
+import { alertas, diarios, links, ultimos } from '../bd/esquema.ts'
 import { alertaApi, episodiosDe, REGLAS, SIN_CORRIENTE, type Alerta, type Momento } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { distanciaKm } from '../dominio/agenda.ts'
@@ -13,7 +13,8 @@ import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
 import { corriente, entradasDe, muertas, type Entrada } from '../dominio/entradas.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
-import { diaLocal, inicioDia } from '../dominio/tiempo.ts'
+import { SIN_CALLE_V } from '../dominio/situacion.ts'
+import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import type { Perfil } from './equipos.ts'
 import { cubosEntre, origenActual } from './historia.ts'
 import { diasComparables } from './salud.ts'
@@ -53,7 +54,10 @@ const deVisita = (campo: string) => {
   return { esperado, segun: esperado.min === null && esperado.max === null ? null : 'plantilla' as const }
 }
 const sinEsperado = { esperado: { min: null, max: null }, segun: null }
-const medicion = (id: string, que: string, unidad: string | null, x: Pick<Api.Medicion, 'esperado' | 'segun'>): Api.Medicion => ({ id, que, unidad, ...x })
+/** Las que se leen en una pantalla o con un termómetro, sin tocar nada vivo. Todo lo demás se mide con tensión. */
+const SIN_TENSION = new Set(['temperatura_bateria', 'temperatura_inversor'])
+const medicion = (id: string, que: string, unidad: string | null, x: Pick<Api.Medicion, 'esperado' | 'segun'>): Api.Medicion =>
+  ({ id, que, unidad, ...x, conTension: !SIN_TENSION.has(id) })
 const deFicha = (max: number | null) => ({ esperado: { min: null, max }, segun: max === null ? null : 'ficha' as const })
 const umbral = (clave: string): Api.Prueba['limite'] => {
   const r = REGLAS.find((x) => x.clave === clave)
@@ -77,8 +81,20 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       valor: medido(typeof v === 'number' ? v : null, de ? 'sin_medida' : 'sin_datos', m.decimales), ts: de?.ts ?? null,
     }
   }
-  const triples = !!(await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, s.id)))[0]?.v['red.3.tension']
-  const calle = medicion('tension_calle', 'Tensión en el breaker de entrada', 'V', triples ? sinEsperado : deVisita('v_l1_l2'))
+  let breaker: Promise<Api.Medicion> | undefined
+  /**
+   * Qué debe dar el breaker depende de la red de ese sistema: se mira lo que ha medido estos días (no lo de ahora, que
+   * puede ser la falla). Sin historia, o en trifásico, se mide sin decir cuánto.
+   */
+  const calle = () => (breaker ??= (async () => {
+    const triples = !!(await ctx.bd.select({ v: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, s.id)))[0]?.v['red.3.tension']
+    const dias = triples ? [] : await ctx.bd.select({ medidas: diarios.medidas }).from(diarios)
+      .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, sumarDias(diaLocal(ahora, s.zonaHoraria), -30))))
+    const medias = dias.flatMap((d) => { const t = d.medidas?.['red.tension']; return t && t[1] >= SIN_CALLE_V ? [t[1]] : [] }).sort((a, b) => a - b)
+    const suele = medias[medias.length >> 1]
+    const [fases, esperado] = suele === undefined ? ['', sinEsperado] : suele < 160 ? [', L1-N', deVisita('v_l1_n')] : [', L1-L2', deVisita('v_l1_l2')]
+    return medicion('tension_calle', `Tensión en el breaker de entrada${fases}`, 'V', esperado)
+  })())
   const aislamientos = () => entradas.map((e) => medicion(`aislamiento:${e.mppt}`, `Aislamiento a tierra, ${e.nombre}`, 'MΩ', deVisita('string_aislamiento')))
   const deString = (e: Entrada) => [
     medicion(`voc:${e.mppt}`, `Tensión en vacío, ${e.nombre}`, 'V', deFicha(e.vocV)),
@@ -148,7 +164,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     const conBateria = perfil.conBateria
     if (clave === 'sin_red') {
       casos.push(caso({
-        ...base, antes, toca: ['alterna'], medir: [calle],
+        ...base, antes, toca: ['alterna'], medir: [await calle()],
         pruebas: [prueba('red.tension'), ...(conBateria ? [prueba('bateria.soc')] : [])],
         grafica: grafica('red.tension', ...(conBateria ? ['bateria.soc', 'carga.potencia'] : ['pv.potencia'])),
         vecinos: campo ? await vecinosDe(ctx, u, s) : null,
@@ -156,7 +172,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     } else if (clave === 'voltaje_calle') {
       casos.push(caso({
         ...base, antes, toca: ['alterna'], grafica: grafica('red.tension', 'red.frecuencia'),
-        medir: [calle, medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia'))],
+        medir: [await calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia'))],
         pruebas: [prueba('red.tension'), prueba('red.frecuencia')],
       }))
     } else if (clave === 'sin_comunicacion') {
@@ -192,7 +208,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       casos.push(caso({
         ...base, antes, equipoId: deBateria ? bateria : inversor, toca: deBateria ? ['bateria', 'continua'] : ['continua', 'alterna'],
         pruebas: deBateria ? [prueba('bateria.tension'), prueba('bateria.soc')] : [prueba('inversor.temperatura', umbral('inversor.temperatura'))],
-        medir: deBateria ? [medicion('tension_bateria', 'Tensión en los bornes de la batería', 'V', sinEsperado)] : [calle, ...aislamientos()],
+        medir: deBateria ? [medicion('tension_bateria', 'Tensión en los bornes de la batería', 'V', sinEsperado)] : [await calle(), ...aislamientos()],
       }))
     }
   }

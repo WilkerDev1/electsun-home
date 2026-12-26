@@ -128,8 +128,104 @@ describe('la flota', () => {
     expect(vacia.resumen.produccionW).toEqual({ valor: null, motivo: expect.any(String) })
   })
 
-  it('el cliente no la tiene', async () => {
-    expect((await e.pedir('GET', '/flota', { token: cliente })).estado).toBe(403)
+  it('el cliente ve solo lo suyo, sin nada de campo ni de otros', async () => {
+    const mios = (await e.ok<Api.SistemaResumen[]>('GET', '/sistemas', { token: cliente })).map((s) => s.id)
+    expect(mios.length).toBeGreaterThan(0)
+    const [cotizacion] = await e.ctx.bd.select().from(t.cotizaciones).where(eq(t.cotizaciones.numero, 'COT-DEMO-0001'))
+    const { id: _, ...copia } = cotizacion!
+    await e.ctx.bd.insert(t.cotizaciones).values({ ...copia, numero: 'COT-DEMO-0901', estado: 'borrador' })
+    const f = await flota(cliente)
+    await e.ctx.bd.delete(t.cotizaciones).where(eq(t.cotizaciones.numero, 'COT-DEMO-0901'))
+    expect(new Set(f.sistemas.map((s) => s.id))).toEqual(new Set(mios))
+    expect(f.resumen.sistemas).toBe(mios.length)
+    expect(f.sistemas.every((s) => s.cliente === null && s.tecnico === null)).toBe(true)
+    expect(f.tecnicos).toBeNull()
+    const mencionados = [
+      ...f.alertas, ...f.solicitudes, ...f.actividad, ...f.vencimientos.garantias, ...f.vencimientos.contratos, ...f.vencimientos.mantenimientos,
+      ...f.cotizaciones!, ...f.facturas!,
+    ].map((x) => x.sistemaId).concat(f.agenda.map((v) => v.sistemaId))
+    expect(mencionados.filter((id) => !mios.includes(id))).toEqual([])
+    expect(f.alertas.every((a) => a.alerta.tecnico === null)).toBe(true)
+    expect(f.agenda.length).toBeGreaterThan(0)
+    for (const v of f.agenda) expect([v.contacto, v.tecnicoId, v.tramo, v.salud, v.resumen, v.avance, v.portada]).toEqual([null, null, undefined, null, null, 0, null])
+    // Lo que debe y lo que le han cotizado, con sus importes; los borradores no existen para él.
+    expect(f.cotizaciones!.map((c) => c.numero)).toContain('COT-DEMO-0001')
+    expect(f.cotizaciones!.every((c) => c.estado !== 'borrador' && c.total! > 0)).toBe(true)
+    const texto = JSON.stringify(f)
+    for (const ajeno of await e.ctx.bd.select().from(t.sistemas)) if (!mios.includes(ajeno.id)) expect(texto).not.toContain(ajeno.id)
+  })
+})
+
+describe('lo que pinta el inicio', () => {
+  it('de cada sistema, lo mismo que dicen su detalle y su ficha', async () => {
+    const f = await flota(admin)
+    let conLink = 0, conFoto = 0, nuevos = 0
+    for (const s of f.sistemas) {
+      const uno = await e.ok<Api.FichaSistema>('GET', `/sistemas/${s.id}/ficha`, { token: admin })
+      expect(s.monitoreo, s.nombre).toEqual(uno.sistema.monitoreo)
+      expect([s.zonaHoraria, s.almacenamientoKwh, s.inversor?.potenciaKw ?? null, s.foto], s.nombre)
+        .toEqual([uno.sistema.zonaHoraria, uno.sistema.almacenamientoKwh, uno.sistema.potenciaInversorKw ?? null, uno.sistema.foto ?? null])
+      expect(s.inversor?.modelo, s.nombre).toBe(uno.sistema.equipos.find((q) => q.tipo === 'inversor')?.modelo)
+      expect(s.puesta, s.nombre).toEqual(uno.puesta && { instalado: uno.puesta.instalado, primeraLectura: uno.puesta.primeraLectura })
+      if (s.monitoreo) conLink++
+      if (s.foto) conFoto++
+      if (s.puesta) nuevos++
+    }
+    expect([conLink > 3, conFoto > 0, nuevos > 0]).toEqual([true, true, true])
+    expect(f.sistemas.some((s) => s.monitoreo?.llegaron?.dias30 !== null && s.monitoreo?.llegaron?.dias30 !== undefined)).toBe(true)
+  })
+
+  it('lo hecho hoy va aparte de la agenda', async () => {
+    const antes = await flota(admin)
+    const hoy = antes.agenda.find((v) => v.sistemaId === sitio('haina'))!
+    expect(antes.hechas!.map((v) => v.id)).not.toContain(hoy.id)
+    await e.ctx.bd.update(t.visitas).set({ estado: 'cerrada', cerrada: new Date(e.reloj.t) }).where(eq(t.visitas.id, hoy.id))
+    const f = await flota(admin)
+    await e.ctx.bd.update(t.visitas).set({ estado: 'programada', cerrada: null }).where(eq(t.visitas.id, hoy.id))
+    expect(f.agenda.map((v) => v.id)).not.toContain(hoy.id)
+    expect(f.hechas!.find((v) => v.id === hoy.id)).toMatchObject({ estado: 'cerrada', avance: 1 })
+  })
+
+  it('un inversor parado no acumula producción', async () => {
+    const haina = sitio('haina')
+    const cubos = await e.ctx.bd.select().from(t.cubos).where(eq(t.cubos.sistemaId, haina))
+    const deHoy = cubos.filter((c) => c.ts.getTime() >= Date.parse('2026-12-26T04:00:00Z'))
+    expect(deHoy.length).toBeGreaterThan(50)
+    expect(deHoy.every((c) => !c.pv && !c.contadores['energia.hoy.pv'])).toBe(true)
+  })
+
+  it('el día va por medias horas: lo que ha pasado y un día normal entero', async () => {
+    const f = await flota(admin)
+    const dia = f.dia!, ahora = Math.floor((e.reloj.t - Date.parse(`${dia.fecha}T04:00:00Z`)) / 1_800_000)
+    expect([dia.intervaloMin, dia.pvKw.length, dia.consumoKw.length, dia.esperadoKw.length, dia.esperadoConDatosKw.length, dia.conDatos.length]).toEqual([30, 48, 48, 48, 48, 48])
+    // Lo comparable es lo esperado de los que dicen algo: nunca más que lo de todos, y nada donde nadie ha producido.
+    dia.esperadoConDatosKw.forEach((v, i) => {
+      expect(v === null).toBe(dia.pvKw[i] === null)
+      if (v !== null) expect(v).toBeLessThanOrEqual(dia.esperadoKw[i]!)
+    })
+    expect(dia.esperadoConDatosKw[ahora - 1]!).toBeLessThan(dia.esperadoKw[ahora - 1]!)
+    expect(dia.pvKw.slice(ahora + 1).every((v) => v === null)).toBe(true)
+    expect(dia.pvKw[ahora - 1]).toBeGreaterThan(0)
+    // De noche no se esperan paneles; el total del día normal es el de la ficha de cada uno.
+    expect(dia.esperadoKw[2]).toBe(0)
+    let esperado = 0
+    for (const s of f.sistemas) {
+      const uno = await e.ok<Api.FichaSistema>('GET', `/sistemas/${s.id}/ficha`, { token: admin })
+      const suyo = s.dia!.esperadoKw.reduce((a: number, v) => a + (v ?? 0), 0) / 2
+      if (uno.hoy.esperadoKwh.valor !== null) expect(Math.abs(suyo - uno.hoy.esperadoKwh.valor), s.nombre).toBeLessThan(0.02 * uno.hoy.esperadoKwh.valor + 0.3)
+      esperado += suyo
+    }
+    expect(dia.esperadoKw.reduce((a: number, v) => a + (v ?? 0), 0) / 2).toBeCloseTo(esperado, -1)
+    for (const i of [ahora - 6, ahora - 1]) {
+      const suman = f.sistemas.filter((s) => s.dia!.pvKw[i] !== null)
+      expect(dia.pvKw[i]).toBeCloseTo(suman.reduce((a, s) => a + s.dia!.pvKw[i]!, 0), 0)
+      expect(dia.conDatos[i]).toBeGreaterThanOrEqual(suman.length)
+    }
+    const r = f.resumen
+    expect(r.consumoW!.valor).toBeGreaterThan(0)
+    expect(r.almacenadoKwh!.valor).toBeGreaterThan(0)
+    expect(r.almacenadoKwh!.valor).toBeLessThanOrEqual(r.capacidadLeidaKwh!)
+    expect(r.capacidadLeidaKwh!).toBeLessThanOrEqual(r.capacidadKwh!.valor!)
   })
 })
 
