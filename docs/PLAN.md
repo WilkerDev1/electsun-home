@@ -115,7 +115,7 @@ El cliente ve salud, último reporte, historial, alertas, cotización de reparac
 - No matar procesos ajenos. Hay otro hilo que a veces usa la máquina (proyecto Cuadra).
 - Blender: `~/render/opt/blender/blender`. Modelos de la casa: `~/render/teaser/escenas/casa*.py` y `~/Proyectos/electsun-home-material/3d/casa.blend`. No borrar los originales.
 - Los servicios escuchan solo en local y Tailscale, nunca abiertos a internet.
-- **3D (decidido por el dueño):** usar el MCP de Blender de la Legion para ajustar modelos y el MCP de Google Colab para alquilar GPU en los renders; tiene un plan pagado de unos US$10. También sirve el CLI `colab` con `~/render/teaser/kit/nube.sh`. La sesión gasta unidades aunque esté parada: cerrarla siempre al terminar y mirar el saldo antes de abrir otra.
+- **3D (decidido por el dueño):** ajustar modelos con el MCP de Blender y alquilar GPU en Google Colab para los renders; tiene un plan pagado de unos US$10. El MCP de este proyecto es `blender_home`, puerto 9885: antes hay que abrir Blender en la Legion con el complemento `blender_mcp` escuchando en ese puerto (del 9881 al 9884 son de los teasers, no usarlos). Colab se maneja con el CLI `~/.local/bin/colab`, ya autenticado, y `~/render/teaser/kit/nube.sh` sirve de ejemplo. La sesión gasta unidades aunque esté parada: mirar el saldo antes de abrirla y cerrarla siempre al terminar.
 - pve01 responde desde la PC principal, pero la Legion todavía no tiene su clave autorizada. No hace falta para la demo; pedir permiso antes de autorizarla.
 
 ## 10. Privacidad
