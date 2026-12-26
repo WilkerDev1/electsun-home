@@ -40,6 +40,24 @@ Nombre: `BLE` y las 6 últimas de la serie del inversor. Dirección de tipo *ran
 - A un metro, −61 dBm; en el teléfono del dueño, −74 cerca y −86 a unos 5 m. Desde otra parte de la casa no se ve.
 - Conectar tarda 3 o 4 s y los servicios salen a los 5. Si se para el escáner antes de tener su señal, la conexión no llega a completarse.
 
+### Qué hay publicado
+
+**Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
+
+| Lo que cuenta | En el XTS |
+|---|---|
+| Se anuncia como `BLE` y 6 caracteres | igual: visto |
+| Servicio `FF10`, pregunta en `FF11`, respuesta en `FF12` | igual: visto |
+| Tramas Modbus con su CRC; funciones 03 y 04. La respuesta llega a trozos y hay que juntarla | por probar |
+| Espera 2,5 s después de conectar, 0,5 s entre preguntas y hasta 3 s por respuesta | se usará igual |
+| Pidió 57 registros seguidos sin problema | por probar, empezando por pocos |
+| 0x131A, voltaje de la calle ÷10 · 0x1338, frecuencia ÷100 | primera pregunta |
+| 0x2008, corriente de batería ÷100 · 0x2010, su temperatura ÷10 · 0x2016, su salud en % · 0x139B, potencia de la calle | por probar |
+
+WeCo tuvo una app para esto, [Noor BT](https://apps.apple.com/tw/app/noor-bt/id6471074791?l=en-GB): ver el sistema y cambiar el modo de trabajo por Bluetooth. O sea, **por aquí también se puede escribir**: por eso el bloqueo es obligatorio. En otras marcas (Renogy) hay que «despertar» el Bluetooth antes de preguntar; si el XTS no contesta, puede ser eso.
+
+El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos encontrado.
+
 ## Bitácora
 
 **26-dic-2026**
