@@ -6,7 +6,7 @@ let fila: Promise<void> = Promise.resolve()
 /** De uno en uno y detrás de lo demás, para no quitarle la señal a lo que se está mirando. */
 const trae = (clave: string, lista: () => Promise<string[]>) => {
   if (ya.has(clave)) return; ya.add(clave)
-  fila = fila.then(async () => { for (const u of await lista()) await fetch(u, { priority: 'low' } as RequestInit).then((r) => r.blob()) }).catch(() => { ya.delete(clave) })
+  fila = fila.then(async () => { let falta = false; for (const u of await lista()) await fetch(u, { priority: 'low' } as RequestInit).then((r) => r.blob()).catch(() => { falta = true }); if (falta) ya.delete(clave) }).catch(() => { ya.delete(clave) })
 }
 const json = (u: string) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json() })
 export function traeDibujos(casas: readonly { escena: string; tipo: string }[]) {

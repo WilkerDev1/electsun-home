@@ -3,3 +3,5 @@
 .alto-l { flex: 1 1 auto; display: flex; flex-direction: column; }
 /* ── Historial ── */
 .ab-t { white-space: pre; }
+/* Sin su foto (no se bajó y no hay señal), el hueco se cierra. */
+.vi-p-f:empty, .inf-e:has(.vista[data-sin]) { display: none; }
