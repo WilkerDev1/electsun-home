@@ -140,7 +140,7 @@ describe('I17: con la clave se sigue donde se estaba', () => {
   it('sesión cerrada en el servidor con fotos y respuestas: la clave mala no toca nada y con la buena llega todo', async () => {
     const m = telefono(); await abrirSesion(m.partes, ana); await copiar(); m.red(false)
     await responder(m.partes); await foto(m.partes)
-    m.red(true); m.matar('t-1'); await m.partes.cola.vaciar()
+    await vi.waitFor(() => expect(m.partes.cola.estado().enviando).toBe(false)); m.red(true); m.matar('t-1'); await m.partes.cola.vaciar()
     expect(m.partes.cola.estado()).toMatchObject({ vencida: true })
     await expect(reentrar(m.partes, ana.usuario.correo, 'mala')).rejects.toMatchObject({ estado: 401 })
     expect(m.partes.cola.estado().pendientes).toHaveLength(2)

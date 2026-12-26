@@ -1,6 +1,6 @@
 /**
- * Lo que el técnico anota y la API todavía no guarda: las averías fuera de una pregunta, con sus fotos, y los cambios por un modelo que no está en el catálogo.
- * Vive en el aparato, por persona y por visita, hasta que se envía. Lo que sí tiene sitio en el servidor va por la cola.
+ * Lo que este aparato recuerda de cada visita, por persona: por dónde iba y de qué puesto cuelga cada cosa. No hay trabajo aquí: todo lo anotado va por la cola.
+ * Lo de antes de la API 13 (averías sueltas con sus fotos, cambios fuera del catálogo) se pasa a la cola la primera vez que se abre.
  */
 import type { Trazo } from '../../lapiz.ts'
 import type { Trabajo } from '../../datos/visita.ts'
@@ -16,8 +16,14 @@ export interface Libreta extends Partial<Extra> {
   fotos?: FotoSuelta[]
   /** A qué puesto pertenece una foto que no es de ninguna pregunta. */
   campos?: Record<string, string>
+  /** De qué puesto cuelga una avería suelta: el servidor sabe el equipo, no el puesto. */
+  puestos?: Record<string, string>
   /** El identificador del servidor → el que le puso el aparato. */
   nombres?: Record<string, string>
+  /** Con qué nombre la tiene el servidor, si lo de aquí se guardó en una visita aparte. */
+  alla?: string
+  /** La oficina la canceló o se la dio a otro mientras se hacía. Se dice hasta que se da por leído. */
+  llego?: { porque: 'cancelada' | 'reasignada'; motivo: string | null; visto?: boolean }
   /** Cuándo se envió. A las dos semanas se tira. */
   enviada?: number
 }

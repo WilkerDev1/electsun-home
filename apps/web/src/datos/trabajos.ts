@@ -59,44 +59,73 @@ subidas.alEnviar((p, r) => {
     case 'foto': { const f = r as Api.Foto; if (u) anota(u, id, (l) => ({ ...l, nombres: { ...l.nombres, [f.id]: p.foto.clienteId } })); suya((v) => ({ ...v, fotos: [...v.fotos.filter((q) => q.id !== f.id), f] })); break }
     case 'campo': if ((r as Api.GuardadoCampo).atrasadas.length || !retocar('campoVisita', { id }, (c) => junta(c, conNombres(p.datos, alla(id)), p.hecho))) caduca('campoVisita', id); break
     case 'quitarFoto': suya((v) => ({ ...v, fotos: v.fotos.filter((q) => q.id !== p.id) })); break
-    case 'hallazgo': suya((v) => ({ ...v, hallazgos: [...v.hallazgos.filter((h) => h.id !== (r as Api.Hallazgo).id), r as Api.Hallazgo] })); break
+    case 'hallazgo': case 'editarHallazgo': { const h = r as Api.Hallazgo; if (u && p.tipo === 'hallazgo' && h.id !== p.hallazgo.clienteId) anota(u, id, (l) => ({ ...l, puestos: { ...l.puestos, [h.id]: l.puestos?.[p.hallazgo.clienteId] ?? '' } })); suya((v) => ({ ...v, hallazgos: v.hallazgos.some((q) => q.id === h.id) ? v.hallazgos.map((q) => (q.id === h.id ? h : q)) : [...v.hallazgos, h] })); break }
+    case 'quitarHallazgo': suya((v) => ({ ...v, hallazgos: v.hallazgos.filter((h) => h.id !== p.id) })); break
     case 'hecho': mia((m) => conHecho(m, p.hecho)); caduca('flota'); break
     case 'desmarcar': mia((m) => ({ ...m, agenda: { ...m.agenda, hechos: m.agenda.hechos.filter((h) => h.id !== p.id) } })); caduca('flota'); break
     case 'noPuedo': mia((m) => dejadoElDia(m, p.ausencia)); caduca('flota'); break
     default: {
       if (r) recibir('visita', { id }, r as Api.Visita); else caduca('visita', id)
+      if (r && u) {
+        const v = r as Api.Visita, q = v.llego
+        // Lo suyo puede haberse guardado en otra visita: aquí sigue llamándose igual, y el servidor entiende los dos nombres.
+        if (v.id !== id || (q && !libretaDe(u, id).llego)) anota(u, id, (l) => ({ ...l, ...(v.id !== id ? { alla: v.id } : {}), ...(q ? { llego: l.llego ?? { porque: q.porque, motivo: q.motivo } } : {}) }))
+      }
       if (p.tipo === 'preparar') { const v = r as Api.Visita; mia((m) => conPreparado({ ...m, visitas: m.visitas.map((q) => (q.id === id ? { ...q, llevar: v.llevar ?? q.llevar } : q)) }, id, p.entrada)); caduca('flota') }
       if (p.tipo === 'enviar') { mia((m) => conHecho(m, p.termine)); if (u) anota(u, id, (l) => ({ ...l, enviada: Date.now() })); caduca('flota'); caduca('historial') }
     }
   }
 })
+/** Lo mandó otra pestaña: se da por hecho aquí también, y se pregunta de nuevo. */
+subidas.alSalir((L) => {
+  for (const id of new Set(L.map((p) => p.visitaId))) {
+    retocar('visita', { id }, (v) => conPendientes(v, L, new Date(ahoraMs()).toISOString(), id)); caduca('visita', id)
+    retocar('campoVisita', { id }, (c) => L.reduce((q, p) => (p.tipo === 'campo' && p.visitaId === id ? junta(q, p.datos, p.hecho) : q), c)); caduca('campoVisita', id)
+  }
+  retocar('miAgenda', {}, (m) => L.reduce((q, p) => (p.tipo === 'hecho' ? conHecho(q, p.hecho) : p.tipo === 'enviar' ? conHecho(q, p.termine) : q), m)); caduca('miAgenda'); caduca('flota')
+})
 /** Para la demo del prototipo. Aquí no hacen nada: la señal es la que hay y lo anotado no se borra de un toque. */
 export const olvida = () => {}, ponerSenal = (_v: boolean) => {}, prepara = (_id: string, _ahora: number, _punto: string) => {}
 
 /** Lo que el servidor no aceptó: qué era, por qué, y a dónde ir a corregirlo. Se queda aquí hasta que alguien decide. */
-export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string }
-export interface Senal { senal: boolean; cola: number; rechazos: Rechazo[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ lleno: boolean; /** Hay algo que sube al enviar la visita, no antes. */ aqui?: boolean }
+export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string; /** Lo que se va con ella y no se puede rehacer de un toque: se pregunta antes de descartarlo. */ pierde?: string; /** La foto que no entró. */ foto?: string }
+export interface Senal { senal: boolean; cola: number; rechazos: Rechazo[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ lleno: boolean; /** La oficina la canceló o se la dio a otro mientras se hacía, y lo hecho ya está guardado. */ llego?: { id: string; que: string; dice: string }[] }
 let foto: { de: object; s: Senal } | null = null
-const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', noPuedo: 'Devolver el día' }
+const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', noPuedo: 'Devolver el día' }
 function senalDe(): Senal {
-  if (foto?.de !== V) { const e = subidas.cola.estado(); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, rechazos: e.rechazos.map(rechazoDe), lleno: e.sinDisco || libretaSinDisco(), aqui: Object.values(yo() ? libretasDe(yo()!) : {}).some((l) => !l.enviada && !!(l.hallazgos?.length || l.cambios?.length)) || undefined } } }
+  if (foto?.de !== V) { const e = subidas.cola.estado(); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, rechazos: e.rechazos.map(rechazoDe), lleno: e.sinDisco || libretaSinDisco(), llego: llegosDe() } } }
   return foto.s
 }
+function llegosDe(): Senal['llego'] {
+  const L = Object.entries(yo() ? libretasDe(yo()!) : {}).flatMap(([id, l]) => { if (!l.llego || l.llego.visto) return []; const x = abiertaDe(id)?.x.nombre, c = l.llego.porque === 'cancelada'; return [{ id, que: c ? 'Visita cancelada' : 'Visita de otro técnico', dice: `La oficina ${c ? 'canceló la visita' : 'le dio a otro técnico la visita'}${x ? ` a ${x}` : ''}${c && l.llego.motivo ? ` (${l.llego.motivo})` : ''}. Lo que hiciste ya está guardado.` }] })
+  return L.length ? L : undefined
+}
+/** Ya lo leyó. */
+export const vistoLlego = (id: string) => { const u = yo(); if (u) anota(u, id, (l) => ({ ...l, llego: l.llego && { ...l.llego, visto: true } })); cambio() }
 export const useSenal = () => useSyncExternalStore(oye, senalDe)
-/** Cada rechazo con un nombre fijo mientras está en pantalla. */
-const NOMBRE = new WeakMap<RechazoCola, string>()
+/** El servidor ya no deja tocar esa visita: se dice qué pasó, no el código. */
+const AJENA = new Set(['no_existe', 'no_es_tu_visita', 'sin_permiso'])
+/** Lo que se perdería al descartarla. */
+function pierde(p: Pendiente): string | undefined {
+  if (p.tipo === 'foto') return 'La foto solo está en este aparato. Si la descartas, se pierde.'
+  if (p.tipo === 'campo') return 'firma' in p.datos && p.datos.firma ? 'La firma solo está en este aparato. Si la descartas, el cliente tiene que firmar otra vez.' : Object.keys(p.datos).some((k) => k.startsWith('manos.')) ? 'Lo escrito a mano solo está en este aparato. Si lo descartas, se pierde.' : undefined
+  if (p.tipo === 'enviar') return 'La visita se queda sin enviar y la oficina no la ve.'
+  if (p.tipo === 'hallazgo') return 'La avería solo está en este aparato. Si la descartas, se pierde.'
+  const n = p.tipo === 'respuestas' ? Object.keys(p.respuestas).length : 0; return n > 1 ? `Son ${n} respuestas y solo están en este aparato. Si las descartas, se pierden.` : undefined
+}
 function rechazoDe(r: RechazoCola): Rechazo {
   const p = r.que, v = p.visitaId, a = v ? abiertaDe(v) : null, k = p.tipo === 'respuestas' ? Object.keys(p.respuestas)[0]?.replace(/:nota$/, '') : p.tipo === 'foto' ? p.foto.campo : p.tipo === 'campo' ? Object.keys(p.datos)[0] : undefined
   const H = a?.P.flatMap((q) => camposDe(q, a.c)).find((q) => q.clave === k), S = a && H ? puestosDe(a.P, a.c).find((q) => [...q.H, ...q.V, ...q.K].some((z) => z.clave === k)) : undefined, t = Date.parse(r.cuando ?? '')
-  let id = NOMBRE.get(r); if (!id) NOMBRE.set(r, (id = uuid()))
   return {
-    id, visita: v || undefined, dice: r.motivo, h: Number.isFinite(t) ? local(t, hora.zona).h : null,
+    id: p.n!, visita: v || undefined, pierde: pierde(p), foto: p.tipo === 'foto' ? p.foto.uri : undefined, dice: AJENA.has(r.codigo ?? '') && v ? 'La oficina ya no te tiene en esta visita. Lo tuyo sigue guardado aquí.' : r.motivo, h: Number.isFinite(t) ? local(t, hora.zona).h : null,
     que: H ? H.etiqueta : p.tipo === 'foto' ? p.foto.rotulo || QUE.foto : p.tipo === 'hallazgo' ? p.hallazgo.titulo : p.tipo === 'cambio' ? p.descripcion : p.tipo === 'campo' && k === 'firma' ? 'La firma' : p.tipo === 'campo' && /^(notas|manos)/.test(k ?? '') ? 'Una nota' : QUE[p.tipo],
     // Con la visita ya enviada no hay dónde corregir.
     puesto: !a || ENVIADA(a.v.estado) ? undefined : S?.id ?? (p.tipo === 'campo' && k === 'firma' || p.tipo === 'enviar' ? 'cierre' : p.tipo === 'campo' && /^(notas|manos)\./.test(k ?? '') ? k!.split('.')[1] : undefined),
   }
 }
-const elRechazo = (id: string) => subidas.cola.estado().rechazos.find((r) => NOMBRE.get(r) === id)
+const elRechazo = (id: string) => subidas.cola.estado().rechazos.find((r) => r.que.n === id)
+/** Vuelve a mandar lo que no entró; sin decir cuál, todo, en el orden en que se hizo. */
+export const reintenta = (id?: string) => void subidas.cola.reintentar(subidas.cola.estado().rechazos.filter((r) => !id || r.que.n === id))
 /** Descarta uno, y ningún otro. */
 export const quitaRechazo = (id: string) => { const r = elRechazo(id); if (r) void subidas.olvidarRechazo(r) }
 /** Deja la visita en el puesto donde se corrige. */
@@ -117,6 +146,9 @@ const dejadoElDia = (m: Api.MiAgenda, x: Api.EntradaNoPuedo): Api.MiAgenda => ({
 function mia(): Api.MiAgenda | null {
   if (!yo()) return null
   let m = leer('miAgenda', {}, 60_000); if (!m) return null
+  // La que se guardó aparte se sigue llamando como aquí.
+  const N = new Map(Object.entries(libretasDe(yo()!)).flatMap(([id, l]) => (l.alla ? [[l.alla, id] as const] : []))), de = (id: string) => N.get(id) ?? id
+  if (N.size) m = { ...m, visitas: m.visitas.map((v) => ({ ...v, id: de(v.id) })), agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => ({ ...v, id: de(v.id) })), hechos: m.agenda.hechos.map((h) => ({ ...h, visita: de(h.visita) })) } }
   const P = pendientes(), fuera = new Set(P.flatMap((p) => (p.tipo === 'desmarcar' ? [p.id] : [])))
   for (const p of P) m = p.tipo === 'hecho' ? conHecho(m, p.hecho) : p.tipo === 'enviar' ? conHecho(m, p.termine) : p.tipo === 'preparar' ? conPreparado(m, p.visitaId, p.entrada) : p.tipo === 'noPuedo' ? dejadoElDia(m, p.ausencia) : m
   return { ...m, visitas: m.visitas.map((v) => ({ ...v, llevar: conMarcas(v.llevar, P, v.id) })), agenda: { ...m.agenda, ahora: ahoraMs(), hechos: m.agenda.hechos.filter((h) => !fuera.has(h.id)) } }
@@ -169,6 +201,8 @@ export function usePausadas(_ahora: number): string[] {
 export const quedanHoy = () => diaDe(0).filter((p) => p.estado !== 'hecha' && p.estado !== 'no').length
 /** Los motivos por los que se va: al enviar el informe, quedan resueltos. */
 export const motivosDe = (id: string): string[] => [...(agenda()?.agenda.visitas.find((v) => v.id === id)?.motivos ?? [])]
+/** Los mismos, en palabras. */
+export const porQueVa = (id: string): { id: string; texto: string }[] => { const m = agenda(); return motivosDe(id).flatMap((k) => { const q = m!.agenda.motivos.find((z) => z.id === k); return q ? [{ id: k, texto: q.texto }] : [] }) }
 /** ¿Ya se sabe mi agenda? */
 export const hayAgenda = () => !!agenda()
 // El inicio, la ruta y el buscador preguntan por el día a `agendaDe`: al técnico le contesta su agenda, con lo que acaba de marcar.
@@ -187,7 +221,7 @@ export interface Abierta { v: Api.Visita; x: Item; P: PasoV[]; /** Lo que toca b
 export function abiertaDe(id: string): Abierta | null {
   let r = abiertas.get(id); if (r !== undefined) return r
   const de = leer('visita', { id }, 5 * 60_000); r = null
-  if (de) { const v = conPendientes(de, pendientes(), new Date(ahoraMs()).toISOString()), x = itemDeCasa(v.sistemaId, undefined), s = v.sistemaInicial ?? fichaDe(v.sistemaId)?.sistema ?? null, y = x.nombre === '—' ? { ...x, nombre: v.sistema, sector: v.sector, cliente: v.contacto?.nombre ?? '' } : x
+  if (de) { const v = { ...conPendientes(de, pendientes(), new Date(ahoraMs()).toISOString(), id), id }, x = itemDeCasa(v.sistemaId, undefined), s = v.sistemaInicial ?? fichaDe(v.sistemaId)?.sistema ?? null, y = x.nombre === '—' ? { ...x, nombre: v.sistema, sector: v.sector, cliente: v.contacto?.nombre ?? '' } : x
     // Sin la ficha no se sabe cuántos strings hay: con menos preguntas de las que son, parecería lista antes de tiempo.
     if (s) { const c = contextoDe(y.tipo, s), pl = plantillaDe(v.plantilla, y); r = { v, x: y, c, ...aplaza(pasosDe(pl, c), c, v.respuestas as Trabajo['r']), titulo: pl.titulo.replace(/ \(demo\)$/, ''), strings: s.strings, equipos: s.equipos } } }
   abiertas.set(id, r); return r
@@ -195,6 +229,12 @@ export function abiertaDe(id: string): Abierta | null {
 const EQ: Record<string, string> = { bateria: 'bateria', inversor: 'inversor', monitoreo: 'link' }
 /** La avería anotada fuera de una pregunta: cuelga de un puesto, no de la plantilla. */
 const suelta = (h: Pick<HallazgoV, 'campo'>) => !h.campo || h.campo.startsWith('+') || h.campo === 'flojo'
+const DE_TIPO: Partial<Record<Api.Hallazgo['tipo'], string>> = { inversor: 'inversor', bateria: 'bateria', monitoreo: 'link' }
+/** De qué puesto cuelga. Lo recuerda el aparato donde se anotó; en otro se saca del equipo del que habla. */
+function puestoDeH(h: Api.Hallazgo, a: Pick<Abierta, 'equipos'>, L: Libreta): { eq: string; campo: string } {
+  const eq = NOMBRE_TIPO[a.equipos.find((e) => e.id === h.equipoId)?.tipo ?? '']?.[0] ?? DE_TIPO[h.tipo] ?? 'paneles', k = L.puestos?.[h.id]
+  return k ? { eq: k.startsWith('+') ? k.slice(1).split(':')[0]! : eq, campo: k } : /^(El string \d|Los strings )/.test(h.titulo) ? { eq: 'paneles', campo: 'flojo' } : { eq, campo: `+${eq}:${h.id}` }
+}
 const CARGA = uuid().slice(0, 8), salidas = new Map<string, number>(), saliendo = new Map<string, ReturnType<typeof setTimeout>>()
 const sesionDe = (id: string) => `${CARGA}-${salidas.get(id) ?? 0}`
 /** Lo medido en el corte vale mientras no se salga de la visita. El aviso de salida espera un instante por si la pantalla solo se volvió a montar. */
@@ -228,23 +268,25 @@ export function trabajoDe(id: string): Trabajo | null {
   const { v, c, P } = a, L = libretaDe(u, id), C = campoDe(id), enviada = ENVIADA(v.estado) || enviando.has(id), M = marcasDe(agenda(), id, enviada), { resumen_cliente: resumen, ...r } = v.respuestas as Trabajo['r'], H = P.flatMap((p) => camposDe(p, c))
   const lecturas = [...(v.lecturasAnteriores ?? []), ...(v.lecturaInversor ? [v.lecturaInversor] : [])], del = H.filter((h) => { const x = r[h.clave]; return typeof x === 'number' && x === deLaLectura(h, a.strings, c.bateria.length, v.lecturaInversor) }).map((h) => h.clave)
   const n = new Map<string, number>(), deFoto = (q: { id: string; campo: string; url: string; tomada: number }): FotoV => { const i = n.get(q.campo) ?? 0; n.set(q.campo, i + 1); return { id: q.id, campo: q.campo, h: enHoras(q.tomada), n: i, marcas: L.marcas?.[q.id] ?? C.marcas[q.id] ?? C.marcas[alla(id)(q.id)], url: q.url } }
-  const fotos = [...v.fotos.map((f) => { const suyo = L.nombres?.[f.id] ?? f.id; return deFoto({ id: suyo, campo: f.campo ?? L.campos?.[suyo] ?? '+', url: f.url.startsWith('blob:') ? f.url : urlDe(f.id, f.url, cambio), tomada: Date.parse(f.tomada) }) }), ...(L.fotos ?? []).filter((f) => !v.fotos.some((q) => (L.nombres?.[q.id] ?? q.id) === f.id)).map((f) => deFoto({ ...f, url: urlDe(f.id, '', cambio) }))]
+  const mejora = (h: Api.Hallazgo) => h.tipo === 'mejora' || h.tipo === 'expansion', titulos = H.filter((h) => h.campo.siFalla?.includes('hallazgo')).map((h) => h.campo.hallazgo?.titulo)
+  // Las que alguien anotó por su cuenta. Las de una pregunta las abre el servidor y aquí salen de su respuesta; una visita de antes no dice de dónde salió cada una, y se mira el título.
+  const otras = v.hallazgos.filter((h) => h.estado !== 'descartado' && (h.campo === undefined ? !titulos.some((t) => t && h.titulo.startsWith(t.slice(0, 24))) : !h.campo)), sueltas = otras.filter((h) => !mejora(h)).map((h): HallazgoV => ({ id: h.id, tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, nota: h.descripcion, ...puestoDeH(h, a, L), queda: h.queda ?? (h.estado === 'resuelto' ? 'aqui' : h.queda === undefined ? 'pendiente' : null) }))
+  const deAveria = (k: string | null) => (k?.startsWith('hallazgo:') ? (sueltas.find((h) => h.id === k.slice(9).replace('@', ''))?.campo ?? null) : k)
+  const fotos = [...v.fotos.map((f) => { const suyo = L.nombres?.[f.id] ?? f.id; return deFoto({ id: suyo, campo: deAveria(f.campo) ?? L.campos?.[suyo] ?? '+', url: f.url.startsWith('blob:') ? f.url : urlDe(f.id, f.url, cambio), tomada: Date.parse(f.tomada) }) })]
   const malas = H.filter((h) => h.campo.siFalla?.includes('hallazgo') && visible(h, r) && esMala(h.campo, r[h.clave])), deRespuesta = malas.flatMap((h) => { const z = averiaDe(h, r[`${h.clave}:nota`], EQ[h.campo.hallazgo?.tipo ?? ''] ?? 'paneles'); return z ? [z] : [] })
-  // Desde otro aparato, lo que ya subió: las averías sueltas y las propuestas, sin las que el servidor abre por cada respuesta mala.
-  const titulos = new Set(malas.map((h) => h.campo.hallazgo?.titulo)), otras = v.hallazgos.filter((h) => !L.hallazgos?.some((q) => q.titulo === h.titulo) && ![...titulos].some((t) => t && h.titulo.startsWith(t.slice(0, 24)))), mejora = (h: Api.Hallazgo) => h.tipo === 'mejora' || h.tipo === 'expansion'
   const t: Trabajo = {
     ...nuevo(id), ...delCampo(C, L, sesionDe(id)), r, resumen: typeof resumen === 'string' ? resumen : undefined, fotos, lecturas: lecturas.map((l) => ({ h: enHoras(Date.parse(l.ts)), valores: Object.fromEntries(Object.entries(l.valores).flatMap(([k, x]) => (typeof x === 'number' ? [[k, k === 'pv.potencia' ? x / 1000 : x]] : []))) })), del,
-    lleva: (v.llevar ?? []).filter((l) => l.listo).map((l) => l.id), cambios: [...v.cambios.map((q) => cambioV(q, a)), ...(L.cambios ?? [])],
-    hallazgos: [...deRespuesta, ...(L.hallazgos ?? []), ...otras.filter((h) => !mejora(h)).map((h): HallazgoV => ({ id: h.id, tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, nota: h.descripcion, eq: 'paneles', queda: h.estado === 'resuelto' ? 'aqui' : 'pendiente' }))],
-    propuestas: Object.keys(C.propuestas).length ? Object.entries(C.propuestas).map(([k, q]) => ({ id: k, ...q })) : otras.filter(mejora).map((h) => ({ id: h.id, tipo: h.tipo as 'mejora' | 'expansion', que: h.titulo, n: 1, por: h.descripcion })),
+    lleva: (v.llevar ?? []).filter((l) => l.listo).map((l) => l.id), cambios: v.cambios.map((q) => cambioV(q, a)),
+    hallazgos: [...deRespuesta, ...sueltas],
+    propuestas: Object.keys(C.propuestas).length ? Object.entries(C.propuestas).map(([k, q]) => ({ id: k, ...q })) : v.hallazgos.filter((h) => mejora(h) && h.estado !== 'descartado').map((h) => ({ id: h.id, tipo: h.tipo as 'mejora' | 'expansion', que: h.titulo, n: 1, por: h.descripcion })),
     ...M, fase: enviada ? 'enviada' : M.llego !== undefined ? 'sitio' : M.salio !== undefined ? 'camino' : 'lista',
   }
   const w = alVolver(t, sesionDe(id)); hechosAqui.set(id, w); return w
 }
 const NOMBRE_TIPO: Record<string, [string, string]> = { panel: ['paneles', 'Paneles'], inversor: ['inversor', 'Inversor'], bateria: ['bateria', 'Batería'], monitoreo: ['link', 'Electsun Link'] }
 function cambioV(q: Api.CambioEquipo, a: Abierta): CambioV {
-  const e = a.equipos.find((z) => z.id === q.equipoId), [eq, que] = NOMBRE_TIPO[e?.tipo ?? ''] ?? ['paneles', 'Equipo'], C = leer('catalogo', {}, 864e5)?.find((z) => z.id === q.catalogoId)
-  return { id: q.id ?? q.descripcion, eq, que, sale: e ? `${e.marca} ${e.modelo}` : '—', entra: C?.displayName ?? q.descripcion.split('→').at(-1)!.trim(), serie: q.serie ?? '—', h: 0 }
+  const e = a.equipos.find((z) => z.id === q.equipoId), [eq, que] = NOMBRE_TIPO[e?.tipo ?? q.tipo ?? ''] ?? ['paneles', 'Equipo'], C = leer('catalogo', {}, 864e5)?.find((z) => z.id === q.catalogoId)
+  return { id: q.id ?? q.descripcion, eq, que, sale: e ? `${e.marca} ${e.modelo}` : '—', entra: C?.displayName ?? (q.modelo ? [q.marca, q.modelo].filter(Boolean).join(' ') : undefined) ?? q.descripcion.split('→').at(-1)!.trim(), serie: q.serie ?? '—', h: 0 }
 }
 
 // ── Cambiarla ──
@@ -270,6 +312,22 @@ function anotado(id: string, a: Trabajo, b: Trabajo): Datos {
   return D
 }
 const apuntaCampo = (id: string, datos: Datos) => mete({ tipo: 'campo', visitaId: id, hecho: new Date(ahoraMs()).toISOString(), datos })
+const contestaAhora = (id: string, respuestas: Record<string, Api.Respuesta>) => mete({ tipo: 'respuestas', visitaId: id, hecho: new Date(ahoraMs()).toISOString(), respuestas })
+/** Las averías sueltas suben al anotarlas, una a una: ninguna espera al envío. */
+const dichoDe = (id: string, h: HallazgoV) => ({ tipo: h.tipo, severidad: h.severidad, titulo: h.titulo.slice(0, 200), descripcion: h.nota.trim().slice(0, 2000), queda: h.queda, equipoId: (abiertaDe(id)?.equipos ?? []).find((e) => NOMBRE_TIPO[e.tipo]?.[0] === (h.eq === 'strings' ? 'paneles' : h.eq))?.id ?? null })
+const nuevaH = (id: string, h: HallazgoV, clienteId: string): Accion => { const { queda, equipoId, ...z } = dichoDe(id, h); return { tipo: 'hallazgo', visitaId: id, hallazgo: { ...z, clienteId, ...(queda ? { queda } : {}), ...(equipoId ? { equipoId } : {}) } } }
+function repartePor(id: string, antes: readonly HallazgoV[], ahora: readonly HallazgoV[]) {
+  const u = yo(), cuelga = (clave: string, h: HallazgoV) => { if (u && h.campo) anota(u, id, (l) => ({ ...l, puestos: { ...l.puestos, [clave]: h.campo! } })) }
+  const manda = (clienteId: string, h: HallazgoV) => { cuelga(clienteId, h); void mete(nuevaH(id, h, clienteId)) }
+  for (const h of ahora) {
+    const q = antes.find((z) => z.id === h.id)
+    // Vuelve una que se acababa de quitar. Si ya no está en el servidor no revive: es otra igual.
+    if (!q && pendientes().some((p) => p.tipo === 'quitarHallazgo' && p.id === h.id)) void subidas.cola.retirar((p) => p.tipo === 'quitarHallazgo' && p.id === h.id).then((si) => { if (!si) manda(uuid(), h) })
+    else if (!q) manda(h.id, h)
+    else { const x = dichoDe(id, q), y = dichoDe(id, h), cambios = Object.fromEntries(Object.entries(y).filter(([k, v]) => v !== x[k as keyof typeof x])); if (q.campo !== h.campo) cuelga(h.id, h); if (Object.keys(cambios).length) void mete({ tipo: 'editarHallazgo', visitaId: id, id: h.id, cambios }) }
+  }
+  for (const h of antes) if (!ahora.some((z) => z.id === h.id)) void mete({ tipo: 'quitarHallazgo', visitaId: id, id: h.id, desde: Date.now() + LUEGO })
+}
 /** Cada diferencia entre lo que había y lo que queda, a su sitio. */
 function reparte(id: string, a: Trabajo, b: Trabajo) {
   const u = yo(); if (!u) return
@@ -279,12 +337,11 @@ function reparte(id: string, a: Trabajo, b: Trabajo) {
   for (const h of b.hallazgos) if (!suelta(h) && !igual(h, a.hallazgos.find((q) => q.id === h.id))) r[`${h.campo}:nota`] = notaDe(h)
   for (const h of a.hallazgos) if (!suelta(h) && !b.hallazgos.some((q) => q.campo === h.campo)) r[`${h.campo}:nota`] = null
   const l: Partial<Libreta> = {}, D = anotado(id, a, b); if (a.paso !== b.paso) l.paso = b.paso; if (a.abiertoMs !== b.abiertoMs) l.abiertoMs = b.abiertoMs
-  const S = b.hallazgos.filter(suelta); if (!igual(a.hallazgos.filter(suelta), S)) l.hallazgos = S
-  // La foto de una avería suelta aún no está en el servidor: lo marcado encima la espera aquí.
-  const solas = new Set(libretaDe(u, id).fotos?.map((f) => f.id)), M = b.fotos.filter((f) => !igual(f.marcas, a.fotos.find((q) => q.id === f.id)?.marcas)), marcas = M.filter((f) => solas.has(f.id)); for (const f of M) if (!solas.has(f.id)) D[`marcas.${f.id}`] = f.marcas ?? null
-  if (Object.keys(l).length || marcas.length) anota(u, id, (q) => { const m = { ...q.marcas }; for (const f of marcas) f.marcas ? (m[f.id] = f.marcas) : delete m[f.id]; return { ...q, ...l, marcas: m } })
+  for (const f of b.fotos) if (!igual(f.marcas, a.fotos.find((q) => q.id === f.id)?.marcas)) D[`marcas.${f.id}`] = f.marcas ?? null
+  if (Object.keys(l).length) anota(u, id, (q) => ({ ...q, ...l }))
   const lleva: Record<string, { listo: boolean }> = {}; for (const k of new Set([...a.lleva, ...b.lleva])) if (a.lleva.includes(k) !== b.lleva.includes(k)) lleva[k] = { listo: b.lleva.includes(k) }
-  if (Object.keys(r).length) void mete({ tipo: 'respuestas', visitaId: id, respuestas: r })
+  if (Object.keys(r).length) contestaAhora(id, r)
+  repartePor(id, a.hallazgos.filter(suelta), b.hallazgos.filter(suelta))
   if (Object.keys(lleva).length) void mete({ tipo: 'preparar', visitaId: id, entrada: { llevar: lleva } })
   if (Object.keys(D).length && a.fase !== 'enviada') apuntaCampo(id, D)
   cambio()
@@ -300,7 +357,7 @@ export function marcaHecho(id: string, que: Api.EntradaHecho['que'], o: Pick<Api
   const hecho: Api.EntradaHecho = { id: uuid(), visita: id, que, cuando: new Date(ahoraMs()).toISOString(), ...o }; void mete({ tipo: 'hecho', visitaId: id, hecho })
   return () => void mete({ tipo: 'desmarcar', visitaId: id, id: hecho.id })
 }
-export const empieza = (id: string) => void mete({ tipo: 'empezar', visitaId: id })
+export const empieza = (id: string) => void mete({ tipo: 'empezar', visitaId: id, cuando: new Date(ahoraMs()).toISOString() })
 export const dura = (id: string, min: number) => void mete({ tipo: 'preparar', visitaId: id, entrada: { duracionMin: Math.min(720, Math.max(15, Math.round(min))) } })
 /** Hoy no puede seguir. Lo que no ha empezado vuelve a la oficina; hasta que pasa el «Deshacer» no sale. */
 export function noPuedo(id: string): () => void {
@@ -319,21 +376,21 @@ export function suponDejada(id: string, que: 'nadie' | 'termine'): ParadaDia[] {
 
 // ── Las fotos ──
 const tipoDe = (campo: string): Api.Foto['tipo'] => (/^antes/.test(campo) ? 'antes' : /^despues/.test(campo) ? 'despues' : /^(\+.*:|flojo)/.test(campo) ? 'danio' : 'otro')
-/** Una foto recién hecha. La de una avería suelta espera a que suba la avería; las demás salen ya. */
+/** Una foto recién hecha. Sale ya; la de una avería, detrás de ella. */
 export async function guardaFoto(id: string, campo: string, rotulo: string, url: string): Promise<void> {
   const u = yo(), f = uuid(), tomada = ahoraMs(); if (!u) return
   ponUrl(f, url); const cabe = await almacen.guardar(f, url).then(() => true, () => false)
-  if (campo === 'flojo' || /^\+.*:/.test(campo)) { anota(u, id, (l) => ({ ...l, fotos: [...(l.fotos ?? []), { id: f, campo, rotulo, tomada }] })); return cambio() }
-  if (campo.startsWith('+')) anota(u, id, (l) => ({ ...l, campos: { ...l.campos, [f]: campo } }))
+  const propia = campo.startsWith('+') || campo === 'flojo', h = propia ? trabajoDe(id)?.hallazgos.find((q) => q.campo === campo) : undefined
+  if (propia && !h) anota(u, id, (l) => ({ ...l, campos: { ...l.campos, [f]: campo } }))
   if (!cabe) subidas.cola.fotoSinDisco(f)
   // Se había dicho que no se podía.
-  if (noMedido(trabajoDe(id)?.r[campo])) void mete({ tipo: 'respuestas', visitaId: id, respuestas: { [campo]: null } })
-  await mete({ tipo: 'foto', visitaId: id, foto: { uri: url, tipo: tipoDe(campo), rotulo, campo: campo.startsWith('+') ? '' : campo, clienteId: f, tomada: new Date(tomada).toISOString() } })
+  if (noMedido(trabajoDe(id)?.r[campo])) void contestaAhora(id, { [campo]: null })
+  await mete({ tipo: 'foto', visitaId: id, foto: { uri: url, tipo: tipoDe(campo), rotulo, campo: h ? `${DE_AQUI}${h.id}` : propia ? '' : campo, clienteId: f, tomada: new Date(tomada).toISOString() } })
 }
 /** Quita una foto. No sale hasta que pasa el «Deshacer»: después ya no habría de dónde recuperarla. */
 export function quitaFoto(id: string, foto: string): () => void {
   const u = yo(); if (!u) return () => {}
-  const L = libretaDe(u, id), sola = L.fotos?.find((f) => f.id === foto); if (sola) { anota(u, id, (l) => ({ ...l, fotos: l.fotos?.filter((f) => f.id !== foto) })); cambio(); return () => { anota(u, id, (l) => ({ ...l, fotos: [...(l.fotos ?? []), sola] })); cambio() } }
+  const L = libretaDe(u, id)
   const suyo = Object.entries(L.nombres ?? {}).find(([, c]) => c === foto)?.[0], p = subidas.cola.estado().pendientes.find((q) => q.tipo === 'foto' && q.foto.clienteId === foto)
   if (p && !suyo) {
     const marcas = trabajoDe(id)?.fotos.find((f) => f.id === foto)?.marcas
@@ -348,45 +405,53 @@ export function quitaFoto(id: string, foto: string): () => void {
 const API_TIPO: Record<string, string> = { paneles: 'panel', inversor: 'inverter', bateria: 'battery' }
 /** Los modelos por los que se puede cambiar ese equipo. */
 export const modelosDe = (eq: string): string[] => (leer('catalogo', {}, 864e5) ?? []).filter((c) => c.type === API_TIPO[eq]).map((c) => c.displayName)
-/** Sale uno y entra otro. El que está en el catálogo se cambia en la ficha al validar; el que no, se cuenta en las notas: la API no admite un modelo que no conoce. */
-export function cambiaEquipo(id: string, z: CambioV): void {
-  const a = abiertaDe(id), u = yo(); if (!a || !u) return
-  const e = a.equipos.find((q) => NOMBRE_TIPO[q.tipo]?.[0] === z.eq), C = leer('catalogo', {}, 864e5) ?? [], cat = z.entra === z.sale ? e?.catalogoId : C.find((c) => c.displayName.toLowerCase() === z.entra.toLowerCase())?.id
-  if (e && cat) void mete({ tipo: 'cambio', visitaId: id, cambio: { accion: 'reemplazado', equipoId: e.id, catalogoId: cat, cantidad: 1, serie: z.serie.slice(0, 60), nota: null, clienteId: z.id }, descripcion: `${z.sale} → ${z.entra}` })
-  else { anota(u, id, (l) => ({ ...l, cambios: [...(l.cambios ?? []).filter((q) => q.id !== z.id), z] })); cambio() }
+const TIPO_EQ: Record<string, 'panel' | 'inversor' | 'bateria'> = { paneles: 'panel', inversor: 'inversor', bateria: 'bateria' }
+/** Sale uno y entra otro. El que no está en el catálogo va con lo que dice su placa. La ficha cambia al validar. */
+export function cambiaEquipo(id: string, z: CambioV): void { const x = yo() && accionCambio(id, z); if (x) void mete(x) }
+function accionCambio(id: string, z: CambioV): Accion | null {
+  const a = abiertaDe(id); if (!a) return null
+  const e = a.equipos.find((q) => NOMBRE_TIPO[q.tipo]?.[0] === z.eq), C = leer('catalogo', {}, 864e5) ?? [], cat = (z.entra === z.sale ? e?.catalogoId : null) ?? C.find((c) => c.displayName.toLowerCase() === z.entra.toLowerCase())?.id ?? null
+  const cambio = { accion: e ? 'reemplazado' as const : 'agregado' as const, equipoId: e?.id ?? null, catalogoId: cat, ...(cat ? {} : { modelo: z.entra.trim().slice(0, 120) }), ...(e ? {} : { tipo: TIPO_EQ[z.eq] ?? 'otro' as const }), cantidad: 1, serie: z.serie.slice(0, 60), nota: null, clienteId: z.id }
+  return { tipo: 'cambio', visitaId: id, cambio, descripcion: e ? `${z.sale} → ${z.entra}` : z.entra }
 }
 export function quitaCambio(id: string, cual: string): () => void {
-  const u = yo(), z = trabajoDe(id)?.cambios.find((q) => q.id === cual); if (!u || !z) return () => {}
-  if (libretaDe(u, id).cambios?.some((q) => q.id === cual)) { anota(u, id, (l) => ({ ...l, cambios: l.cambios?.filter((q) => q.id !== cual) })); cambio() } else void mete({ tipo: 'quitarCambio', visitaId: id, id: cual })
+  const z = trabajoDe(id)?.cambios.find((q) => q.id === cual); if (!yo() || !z) return () => {}
+  void mete({ tipo: 'quitarCambio', visitaId: id, id: cual })
   return () => cambiaEquipo(id, { ...z, id: uuid() })
+}
+/** Lo que una versión anterior guardaba solo en el aparato pasa a la cola en cuanto se conoce la visita, una vez. Se borra de aquí cuando ya está escrito allí. */
+const mudando = new Set<string>()
+async function muda(u: string) {
+  for (const [id, L] of Object.entries(libretasDe(u))) {
+    if (L.enviada || mudando.has(id) || !(L.hallazgos?.length || L.cambios?.length || L.fotos?.length)) continue
+    const a = abiertaDe(id); if (!a || ENVIADA(a.v.estado)) continue
+    mudando.add(id)
+    try {
+      const hay = new Set(a.v.hallazgos.map((h) => h.id)), F = L.fotos ?? [], de = (f: { campo: string }) => L.hallazgos?.find((q) => q.campo === f.campo), M = Object.entries(L.marcas ?? {})
+      anota(u, id, (l) => ({ ...l, puestos: { ...l.puestos, ...Object.fromEntries((L.hallazgos ?? []).flatMap((h) => (h.campo ? [[h.id, h.campo]] : []))) }, campos: { ...l.campos, ...Object.fromEntries(F.filter((f) => !de(f)).map((f) => [f.id, f.campo])) } }))
+      const T: (Accion | null)[] = [
+        ...(L.hallazgos ?? []).filter((h) => !hay.has(h.id)).map((h) => nuevaH(id, h, h.id)), ...(L.cambios ?? []).map((z) => accionCambio(id, z)),
+        ...F.map((f): Accion => { const h = de(f); return { tipo: 'foto', visitaId: id, foto: { uri: urlDe(f.id, '', cambio), tipo: 'danio', rotulo: f.rotulo, campo: h ? `${DE_AQUI}${h.id}` : '', clienteId: f.id, tomada: new Date(f.tomada).toISOString() } } }),
+        ...(M.length ? [{ tipo: 'campo' as const, visitaId: id, hecho: new Date(ahoraMs()).toISOString(), datos: Object.fromEntries(M.map(([k, m]) => [`marcas.${k}`, m])) }] : []),
+      ]
+      for (const x of T) if (x) await subidas.cola.agregar(x)
+      if (!subidas.cola.estado().sinDisco) anota(u, id, (l) => ({ ...l, hallazgos: undefined, cambios: undefined, fotos: undefined, marcas: undefined }))
+    } catch { // sin sesión: sigue en la libreta, y se prueba a la siguiente
+      mudando.delete(id)
+    }
+  }
 }
 
 // ── Enviar ──
-/** Lo que solo está en este aparato y sube al enviar. */
-export const soloAqui = (t: Trabajo) => t.hallazgos.some(suelta) || t.cambios.some((q) => q.h > 0)
-const NOTAS = 'trabajo_notas'
-/** El cambio por un modelo que no está en el catálogo, en palabras. Repetir el envío no lo repite. */
-export function notasDe(t: Trabajo): string {
-  const de = typeof t.r[NOTAS] === 'string' ? (t.r[NOTAS] as string) : '', X = t.cambios.filter((q) => q.h > 0).map((q) => `Cambiado ${q.que.toLowerCase()}: ${q.entra}, serie ${q.serie}`)
-  return [de, ...X.filter((x) => !de.includes(x))].filter(Boolean).join('. ').slice(0, 2000)
-}
-/**
- * Manda la visita. Antes sube lo que solo estaba en el aparato: las averías sueltas, con sus fotos y lo marcado en ellas, y las propuestas como hallazgos,
- * que es como la oficina las cotiza. Todo por la cola y en orden: sin señal, espera.
- */
-export async function envia(id: string, o: { resumen: string; resueltos: string[] }): Promise<void> {
+/** Por qué no quedó resuelto uno de los motivos de la visita, apuntado como una nota más: `sin:<motivo>`. */
+export const SIN = 'sin:'
+/** Manda la visita. Las averías, los cambios y las fotos ya salieron al anotarlos; las propuestas salen ahora, como hallazgos, que es como la oficina las cotiza. Sin señal, todo espera en orden. */
+export async function envia(id: string, o: { resumen: string; resueltos: string[]; /** Qué faltó para lo que no quedó resuelto. */ nota?: string }): Promise<void> {
   const u = yo(), t = trabajoDe(id), a = abiertaDe(id); if (!u || !t || !a || enviando.has(id)) return
-  const termine: Api.EntradaHecho = { id: uuid(), visita: id, que: 'termine', cuando: new Date(ahoraMs()).toISOString(), resueltos: o.resueltos }
+  const termine: Api.EntradaHecho = { id: uuid(), visita: id, que: 'termine', cuando: new Date(ahoraMs()).toISOString(), resueltos: o.resueltos, ...(o.nota?.trim() ? { nota: o.nota.trim().slice(0, 500) } : {}) }
   enviando.add(id); cambio()
-  const equipo = (eq: string) => a.equipos.find((e) => NOMBRE_TIPO[e.tipo]?.[0] === (eq === 'strings' ? 'paneles' : eq))?.id
   try {
-    const notas = notasDe(t); await mete({ tipo: 'respuestas', visitaId: id, respuestas: { resumen_cliente: o.resumen, ...Object.fromEntries((a.aplazado ?? []).flatMap((q) => q.claves).map((k) => [k, { noMedido: SIN_CORTE }])), ...(notas && notas !== t.r[NOTAS] ? { [NOTAS]: notas } : {}) } })
-    const L = libretaDe(u, id)
-    for (const h of L.hallazgos ?? []) {
-      await mete({ tipo: 'hallazgo', visitaId: id, hallazgo: { tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, descripcion: notaDe(h), clienteId: h.id, equipoId: equipo(h.eq) } })
-      for (const f of (L.fotos ?? []).filter((q) => q.campo === h.campo)) await mete({ tipo: 'foto', visitaId: id, foto: { uri: urlDe(f.id, '', cambio) || await almacen.leer(f.id, ''), tipo: 'danio', rotulo: f.rotulo, campo: `${DE_AQUI}${h.id}`, clienteId: f.id, tomada: new Date(f.tomada).toISOString() } })
-    }
-    const marcas = Object.entries(L.marcas ?? {}); if (marcas.length) await apuntaCampo(id, Object.fromEntries(marcas.map(([k, m]) => [`marcas.${k}`, m])))
+    await contestaAhora(id, { resumen_cliente: o.resumen, ...Object.fromEntries((a.aplazado ?? []).flatMap((q) => q.claves).map((k) => [k, { noMedido: SIN_CORTE }])) })
     for (const p of t.propuestas) await mete({ tipo: 'hallazgo', visitaId: id, hallazgo: { tipo: p.tipo, severidad: 'baja', titulo: p.que, descripcion: p.por, clienteId: p.id } })
     // Si antes la había dejado a medias, eso ya no vale.
     const antes = agenda()?.agenda.hechos.find((h) => h.visita === id && h.que === 'termine'); if (antes) await mete({ tipo: 'desmarcar', visitaId: id, id: antes.id })
@@ -402,5 +467,5 @@ function preve() {
   for (const p of [...hoy.filter((q) => q.estado !== 'hecha'), ...otro]) { leer('visita', { id: p.id }, 5 * 60_000); leer('campoVisita', { id: p.id }, 5 * 60_000); if (p.item.id && fichaDe(p.item.id) && p.item.nombre) historialDe(p.item) }
   if (hoy.length || otro.length) { leer('catalogo', {}, 864e5); traeDibujos([...hoy, ...otro].map((p) => p.item)) }
 }
-alPublicar(() => { cambio(); if (yo()) preve() })
+alPublicar(() => { cambio(); if (yo()) { preve(); void muda(yo()!) } })
 export type { Hueco }

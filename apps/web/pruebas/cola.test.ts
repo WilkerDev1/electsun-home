@@ -128,7 +128,7 @@ describe('I2: una respuesta que el servidor no acepta', () => {
     const otra = montar(m.disco()); otra.cola.sesion('beto'); await quieto(otra); await otra.cola.vaciar()
     expect(otra.cola.estado().rechazos).toEqual([])
     otra.cola.sesion('ana'); await vi.waitFor(() => expect(otra.cola.estado().rechazos).toMatchObject([{ motivo: 'No vale.' }]))
-    expect(await otra.cola.olvidarRechazos()).toHaveLength(1); expect(otra.disco().rechazos).toEqual([])
+    expect(await otra.cola.olvidarRechazo(otra.cola.estado().rechazos[0]!)).toBe(true); expect(otra.disco().rechazos).toEqual([])
   })
   it('descartar uno deja los demás, también en el disco', async () => {
     const m = montar(); m.cola.sesion('ana'); await m.cola.agregar(hallazgo); await m.cola.agregar(r({ 'no-existe': 1 })); await vi.waitFor(() => expect(m.cola.estado().rechazos).toHaveLength(2))

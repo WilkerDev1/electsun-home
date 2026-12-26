@@ -40,9 +40,12 @@ export function prepara(id: string, ahora: number, punto: Punto) { const v = neg
 // ── La señal y lo que espera por ella ──
 let senal = typeof location === 'undefined' || new URLSearchParams(location.search).get('senal') !== 'no', cola = +(typeof localStorage === 'undefined' ? 0 : (localStorage.getItem('cola') ?? 0)), reloj: ReturnType<typeof setTimeout> | undefined
 /** Lo que el servidor no aceptó: qué era, por qué, y a dónde ir a corregirlo. Se queda aquí hasta que alguien decide. */
-export interface Rechazo { id: string; que: string; dice: string; h: number; puesto?: string }
+export interface Rechazo { id: string; que: string; dice: string; h: number; puesto?: string; visita?: string; pierde?: string; foto?: string }
 let rechazos: Rechazo[] = CASO === 'noentro' ? [{ id: 'r1', que: 'Tensión del string 2', dice: '4170 V no es posible en este sistema. El máximo es 600 V.', h: 10.7, puesto: 'strings' }, { id: 'r2', que: 'Cambio de batería', dice: 'La serie •••• 2204 ya está puesta en otro sistema.', h: 10.9, puesto: 'bateria' }] : []
 const lleno = CASO === 'sinespacio'
+/** Aquí, lo que se vuelve a mandar entra. */
+export const reintenta = (id?: string) => { rechazos = id ? rechazos.filter((r) => r.id !== id) : []; dice() }
+export const vistoLlego = (_id: string) => {}
 export const quitaRechazo = (id: string) => { rechazos = rechazos.filter((r) => r.id !== id); dice() }
 let foto = { senal, cola, rechazos, lleno }; const oyenS = new Set<() => void>()
 const dice = () => { foto = { senal, cola, rechazos, lleno }; try { localStorage.setItem('cola', String(cola)) } catch { /* sin almacén */ } oyenS.forEach((f) => f()) }

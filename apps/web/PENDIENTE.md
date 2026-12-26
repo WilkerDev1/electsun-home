@@ -31,19 +31,20 @@ día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuand
 
 ## Para la API: la visita
 
-`PUT /visitas/:id/campo` (11b) está conectado: nada de lo anotado depende ya de un solo aparato, salvo las dos primeras filas.
+Con la API 13 y la auditoría 3, todo lo anotado sube solo: averías (corregir y quitar), cambios fuera de catálogo, la hora de cada cosa y qué quedó sin
+resolver.
 
 | Dato | Forma que serviría | Mientras no esté |
 | --- | --- | --- |
-| Avería: si quedó arreglada, y poder corregirla o quitarla | `queda: 'aqui' \| 'pendiente'` y `PUT` y `DELETE /hallazgos/:id` | La que no sale de una pregunta espera en ese aparato hasta enviar. Se escribe en su nota: «Grave. Arreglada. Flojo» |
-| Cambio por un modelo que no está en el catálogo | `modelo` en texto, con `catalogoId` nulo | Se cuenta en las notas; la ficha no cambia |
-| De qué pregunta salió un hallazgo | `campo` en la respuesta | Se empareja por el título |
 | Qué respuestas puso el inversor | `delInversor` en la visita | Se compara con la última lectura |
 | Soltar otra visita del día porque esta se alarga | `POST /visitas/:id/soltar` para quien la lleva | «Soltarla» no sale; la oficina ve el retraso |
 | Por qué no puede seguir hoy | `nota` en `EntradaNoPuedo` | Solo llega si ya estaba en el sitio |
 
-**Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`. Sale
-con el informe del cliente y con la validación de la oficina.
+**Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`.
+
+**Dos pestañas a la vez** se turnan con `navigator.locks`, que solo existe con https. Sin él se escribe igual, y repetir un envío no duplica nada.
+
+**Validar** (`pantallas/admin/Validar.tsx`) no deja cambiar la salud propuesta: la API pide un motivo y falta dónde escribirlo.
 
 **`POST /cotizaciones/:id/vista`** se llama al abrir una cotización en la app del cliente, que aún no tiene esa pantalla. Mientras, la oficina ve
 «Entregada» pero nunca «Vista».
@@ -103,6 +104,10 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Avisos** del cliente y **anotar la tarifa o el costo** (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
 - «Ver consejos» en un apagón: el prototipo solo enseña un aviso. En la app el botón no sale.
 - Dónde anotar la reserva de la batería.
+- **Validar una visita**, en la oficina: hecho aquí con piezas del sistema, como pestaña de Solicitudes y fila en el inicio. Con tres pestañas o más,
+  la última queda cortada a 1440.
+- **Qué quedó sin resolver**, en el Cierre del técnico: por cada motivo, «Resuelto» o «Sin resolver» y qué faltó (`.vi-motivo`).
+- **«No entró»** con Reintentar, Corregir y Descartar, y el aviso de visita cancelada o reasignada (`pantallas/visita/Guardado.tsx`).
 - La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».
 - Herramientas: destornilladores, escalera, arnés, crimpadora, fusibles, medidor de aislamiento, USB a RS485. Hoy salen con un icono; pinza
   y multímetro comparten dibujo. Y qué hacer cuando son diez o más: en escritorio la lista se desplaza.
@@ -110,6 +115,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **No va bien**
 
+- **«Todavía no se puede cerrar»** salía pegado a «Faltan 33 cosas». Corregido aquí (`.vi-antes`); falta en el prototipo.
+- **«El equipo»**, en el inicio de la oficina: una visita antes de las 8 tapa el nombre del técnico.
 - **Inicio del cliente, a 1440:** «Tu plan», «Sin la calle» y «Clima» dejan huecos en la rejilla. Es igual en el prototipo.
 - **La tarjeta del clima** era de día si llovía de noche. Corregido aquí: manda la hora, no el cielo.
 - **«Dentro de su límite»** salía lleno si la lectura estaba por debajo del tramo, y la batería al 100 %, en ámbar. Corregido en `TablaEquipos`.

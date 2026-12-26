@@ -12,7 +12,7 @@ import { efectos, tocaDe, type CasoProblema, type Efecto, type ParadaDia } from 
 import { num, reloj } from './modelo.ts'
 import { cuando, mediaRinde, rindeDe } from './negocio.ts'
 import { diasDeEnergia, fichaDe, ultimaDe, type Equipo } from './sistemas.ts'
-import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, quitaCambio, quitaFoto, saleDe, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta } from './trabajos.ts'
+import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, porQueVa, quitaCambio, quitaFoto, saleDe, SIN, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta } from './trabajos.ts'
 import { avance, borradorDe, camposDe, contesta, corteDePlantilla, corteEn, cuentaDe, propuestasPara, puestosCon, sugiere, type Aplazado, type CambioV, type Contexto, type Cuenta, type EstadoCorte, type Falta, type HallazgoV, type PasoV, type PropuestaV, type Puesto, type PuestoId, type Respuesta, type Trabajo } from './visita.ts'
 
 /** Todo lo que enseña una visita, en un solo objeto. La pantalla no llama a nadie más. */
@@ -37,6 +37,8 @@ export interface DatosVisita {
   antes: Record<string, { v: number; t: string }>
   /** El inversor contesta: hay Link y señal. */
   lee: 'si' | 'sin-senal' | 'sin-link'; leyendo: boolean
+  /** Por qué se va. Con `sin`, no quedó resuelto; dentro, qué faltó. */
+  motivos: { id: string; texto: string; sin: string | null }[]
   propuestas: { tipo: 'mejora' | 'expansion'; que: string; por: string }[]; piezas: { valor: string; etiqueta: string }[]; borrador: string
   senal: boolean; cola: number
 }
@@ -80,14 +82,15 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   if (!a || !t || !fijo) return null
   const { v, x: item } = a, cual = diaVisita(id), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
   const corte = corteDePlantilla(fijo.P), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = !!fichaDe(item.id)?.sistema.monitoreo || t.lecturas.length > 0, tipo = TIPO[v.tipo]
-  const d: DatosVisita = { id, item, tipo, motivo: v.motivo ?? '', ...fijo, tecnico: quien.yo?.nombre ?? '', ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: cual > 0 ? cuando(cual) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: corte ? vivosDe(item, t.abierto, t.cerrado, ahora) : [], cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(fijo.c, t, fijo.aplazado), senal: S.senal, cola: S.cola }
+  const motivos = porQueVa(id).map((q) => ({ ...q, sin: t.notas[SIN + q.id] ?? null })), faltan = motivos.filter((q) => q.sin !== null)
+  const d: DatosVisita = { motivos, id, item, tipo, motivo: v.motivo ?? '', ...fijo, tecnico: quien.yo?.nombre ?? '', ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: cual > 0 ? cuando(cual) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: corte ? vivosDe(item, t.abierto, t.cerrado, ahora) : [], cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: [borradorDe(fijo.c, t, fijo.aplazado), faltan.length && `Queda sin resolver: ${faltan.map((q) => q.texto.toLowerCase()).join('; ')}.`].filter(Boolean).join(' '), senal: S.senal, cola: S.cola }
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f), P = fijo.P, rotulo = (campo: string) => P.flatMap((p) => camposDe(p, fijo.c)).find((h) => h.clave === campo)?.etiqueta ?? fijo.L.find((q) => campo.startsWith(`+${q.id}`))?.nombre ?? 'Foto'
   const lectura = async () => { if (d.lee !== 'si' || leyendo) return; lee(true); try { recibir('visita', { id }, await mandar('releerVisita', { id })) } catch (e) { avisar(e instanceof Error ? e.message : 'El inversor no contesta') } finally { lee(false) } }
   const hacer: AccionesVisita = {
     salgo: () => avisar(`En camino a ${item.nombre}`, marcaHecho(id, 'salgo')),
     // Al empezar, el servidor pone solo lo que ya dice el inversor.
     llegue: () => { const u = marcaHecho(id, 'llegue'); empieza(id); pon((q) => ({ ...q, paso: 'llegada' })); avisar(`Llegada a las ${reloj(ahora)}`, u) },
-    envia: () => { void envia(id, { resumen: t.resumen || d.borrador, resueltos: motivosDe(id) }) },
+    envia: () => { void envia(id, { resumen: t.resumen || d.borrador, resueltos: motivos.filter((q) => q.sin === null).map((q) => q.id), nota: faltan.map((q) => [q.texto, q.sin?.trim()].filter(Boolean).join(': ')).join('. ') }) },
     paso: (p) => { pon((q) => ({ ...q, paso: p })) },
     responde: (k, x) => { pon((q) => contesta(q, P, k, x)) },
     leer: () => void lectura(),

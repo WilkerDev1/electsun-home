@@ -13,13 +13,15 @@ import { BotonIcono } from '../../ui/base'
 import { Informe } from '../informe/Informe'
 import { Pizarra } from './Camara'
 import { Trazos } from './dibujos'
-import { Campos, Piezas, type Vis } from './Campos'
+import { Campos, Frases, Piezas, type Vis } from './Campos'
 
+const FALTO = ['Falta una pieza', 'Falta tiempo', 'Hay que volver con otro técnico', 'Lo decide el cliente']
 /** Lo último: cómo queda, qué lee el cliente, qué se cotiza y la firma. Al lado, el informe tal como le va a llegar. */
 export function Cierre(o: Vis) {
   const { d, hacer, abre } = o, t = d.t, q = d.L.find((z) => z.id === 'cierre')!, fuera = d.faltan.filter((f) => f.puesto !== 'cierre'), n = new Set(fuera.map((f) => f.puesto)).size, texto = t.resumen ?? d.borrador
   return <>
     {fuera.length > 0 && <button type="button" className="celda vi-antes" onClick={() => abre({ q: 'faltan' })}><span className="crece"><b className="titular">Todavía no se puede cerrar</b><small>{fuera.length === 1 ? 'Falta una cosa' : `Faltan ${fuera.length} cosas`} en {n === 1 ? 'un equipo' : `${n} equipos`}</small></span><Icono n="derecha" /></button>}
+    {d.motivos.length > 0 && <section className="bloque" data-clave="motivos">{d.motivos.map((m) => <div className="celda vi-motivo" key={m.id}><h2 className="vi-p">{m.texto}</h2><div className="vi-queda" role="group" aria-label={m.texto}><button type="button" className="aqui" aria-pressed={m.sin === null} onClick={() => hacer.nota(`sin:${m.id}`, '')}><Icono n="hecho" t={26} />Resuelto</button><button type="button" className="pendiente" aria-pressed={m.sin !== null} onClick={() => hacer.nota(`sin:${m.id}`, m.sin || ' ')}><Icono n="reloj" t={26} />Sin resolver</button></div>{m.sin !== null && <Frases L={FALTO} v={m.sin.trimStart()} poner={(v) => hacer.nota(`sin:${m.id}`, v || ' ')} nombre="Qué faltó" />}</div>)}</section>}
     <Campos H={q.H.filter((h) => !/^despues/.test(h.campo.id))} {...o} /><Campos H={q.H.filter((h) => /^despues/.test(h.campo.id))} {...o} />
     <section className="bloque" data-clave="resumen_cliente"><div className="celda"><div className="cabeza"><h2 className="vi-p">Lo que lee el cliente</h2>{t.resumen !== undefined && <button type="button" className="bt chico tono" onClick={() => hacer.resumen(undefined)}><Icono n="deshacer" t={18} />Volver al borrador</button>}</div><Crece v={texto} poner={(v) => hacer.resumen(v)} /></div>
       <button type="button" className="celda vi-ir" onClick={() => abre({ q: 'propuesta' })}><Icono n="factura" t={26} /><span className="crece"><b>Para cotizar</b><small>{t.propuestas.length ? t.propuestas.map((p) => p.que).join(', ') : 'Nada todavía'}</small></span><Icono n={t.propuestas.length ? 'derecha' : 'mas'} /></button></section>

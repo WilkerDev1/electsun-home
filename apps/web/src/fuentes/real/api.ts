@@ -52,18 +52,20 @@ export function fuenteApi(base: string): Fuente {
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
       const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
-      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal }), usado)
+      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined) }), usado)
       return entiende(r.salida, cuerpo, nombre) as never
     },
-    async subirFoto(id, f) {
+    async subirFoto(id, f, senal) {
       // La sesión se toma antes de esperar nada: la foto sale a nombre de quien la mandó.
       const usado = token, cab = cabeceras(), d = new FormData()
       const archivo = await fetch(f.uri).then((r) => r.blob()).catch(() => null)
       // Sin el archivo no hay nada que reintentar: se dice.
       if (!archivo) throw new ErrorDatos(410, 'foto_perdida', `La foto «${f.rotulo}» ya no está en el teléfono.`)
-      d.append('archivo', archivo, 'foto.jpg')
       for (const k of ['tipo', 'rotulo', 'campo', 'clienteId'] as const) d.append(k, f[k])
-      return entiende(RUTAS.subirFoto.salida, await leer(() => fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cab, body: d }), usado), 'subirFoto') as Api.Foto
+      // La hora en que se hizo, no la de cuando hubo señal. Antes del archivo: el servidor lee el formulario en orden.
+      if (f.tomada) d.append('tomada', f.tomada)
+      d.append('archivo', archivo, 'foto.jpg')
+      return entiende(RUTAS.subirFoto.salida, await leer(() => fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cab, body: d, signal: senal }), usado), 'subirFoto') as Api.Foto
     },
     foto(url) {
       // El mismo objeto para la misma foto: en la web, uno nuevo la vuelve a descargar en cada dibujo.
@@ -109,6 +111,8 @@ export function fuenteApi(base: string): Fuente {
   }
 }
 
+/** Una lectura que no contesta en esto se da por perdida: si no, ocupa su sitio para siempre y lo demás espera. */
+const MUDA = 60_000
 /** El servidor late cada 25 s. */
 const SILENCIO = 60_000
 /** Espera, o hasta que el teléfono diga que volvió la red. */

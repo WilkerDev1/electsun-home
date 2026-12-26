@@ -4,6 +4,7 @@ import { type Papel, usar } from '../../contexto'
 import { cuentasMenu, AGENDA, seDeshace } from '../../datos/app.ts'
 import { num, reloj } from '../../datos/modelo.ts'
 import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, enviar, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
+import { porValidar } from '../../datos/validar.ts'
 import { trazo } from '../../formas'
 import { Icono, type NombreIcono } from '../../iconos'
 import { BotonIcono, Carga, Cifra } from '../../ui/base'
@@ -14,7 +15,7 @@ import { useTrabajos } from '../visita/almacen.ts'
 
 export const useNegocio = (): Negocio => useSyncExternalStore(oye, lee)
 /** Lo que pide hacer algo hoy. Alimenta los contadores del menú: bajan solos al resolver. El técnico cuenta lo suyo; la oficina, lo de todos. */
-export function useCuentas(papel: Papel): Partial<Record<string, number>> { const S = useNegocio(), { ahora } = usar(); useTrabajos(); const n = cuentasMenu(papel, ahora); return papel !== 'admin' ? n : { ...n, agenda: porAgendar(S).length, solicitudes: S.solicitudes.filter(pideHoy.solicitud).length, cotizaciones: S.cotizaciones.filter(pideHoy.cotizacion).length, cobros: S.facturas.filter(pideHoy.factura).length, contratos: S.contratos.filter(pideHoy.contrato).length } }
+export function useCuentas(papel: Papel): Partial<Record<string, number>> { const S = useNegocio(), { ahora } = usar(); useTrabajos(); const n = cuentasMenu(papel, ahora); return papel !== 'admin' ? n : { ...n, agenda: porAgendar(S).length, solicitudes: S.solicitudes.filter(pideHoy.solicitud).length + porValidar().length, cotizaciones: S.cotizaciones.filter(pideHoy.cotizacion).length, cobros: S.facturas.filter(pideHoy.factura).length, contratos: S.contratos.filter(pideHoy.contrato).length } }
 /** Las acciones de la oficina, cada una con su aviso y su «Deshacer». */
 export function useOficina() {
   const { ahora, avisar } = usar()

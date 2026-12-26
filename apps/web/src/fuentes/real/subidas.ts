@@ -1,5 +1,6 @@
 /** La cola de verdad: lo que el técnico hizo, guardado en el teléfono y subido cuando se puede. Base de las visitas. */
 import type { Api } from '@electsun/contratos'
+import { deNota } from '../../datos/visita.ts'
 import { almacen } from './almacen.ts'
 import { entradaDe } from './campo.ts'
 import { claseDeFallo, crearCola, type Pendiente, type Rechazo } from './cola.ts'
@@ -8,63 +9,86 @@ import { disco } from './disco.ts'
 import { ErrorDatos, type Fuente } from './fuente.ts'
 
 const COLA = 'electsun.cola', RECHAZOS = 'electsun.rechazos', NOMBRES = 'electsun.hallazgos'
-/** Una lista guardada. Si está rota se aparta, no se pisa: ahí puede haber trabajo recuperable a mano. */
-async function lista<T>(clave: string): Promise<T[]> {
+/** Una lista guardada. Si está rota se aparta, no se pisa: ahí puede haber trabajo recuperable a mano. Nula: no hay nada que leer. */
+async function lista<T>(clave: string): Promise<T[] | null> {
   const t = await disco.getItem(clave)
-  if (!t) return []
-  try { return JSON.parse(t) as T[] } catch { await escribir(`${clave}.rota`, t); return [] }
+  if (!t) return null
+  try { return JSON.parse(t) as T[] } catch { await escribir(`${clave}.rota`, t); return null }
 }
-const conArchivo = async (p: Pendiente): Promise<Pendiente> => (p.tipo === 'foto' ? { ...p, foto: { ...p.foto, uri: await almacen.leer(p.foto.clienteId, p.foto.uri) } } : p)
-
+const conArchivo = async (p: Pendiente): Promise<Pendiente> => { if (p.tipo !== 'foto') return p; const uri = await almacen.leer(p.foto.clienteId, p.foto.uri); return uri === p.foto.uri ? p : { ...p, foto: { ...p.foto, uri } } }
+/** Una pestaña a la vez. `navigator.locks` solo existe con https: sin él se escribe igual, y dos envíos a la vez no duplican nada. */
+async function solo(que: 'escribir' | 'enviar', f: () => Promise<void>): Promise<boolean> {
+  const L = globalThis.navigator?.locks; if (!L) { await f(); return true }
+  return L.request(`electsun.cola.${que}`, { ifAvailable: que === 'enviar' }, async (q) => { if (!q) return false; await f(); return true })
+}
 /** Cómo se llama en el servidor lo que nació en este aparato. Se guardan los últimos: solo hace falta mientras quede algo suyo en la cola. */
 const apuntados = async () => JSON.parse((await disco.getItem(NOMBRES)) ?? '{}') as Record<string, string>
-const apunta = async (aqui: string, alli: string) => { if (aqui !== alli) await disco.setItem(NOMBRES, JSON.stringify(Object.fromEntries([...Object.entries(await apuntados()), [aqui, alli]].slice(-400)))) }
+const apunta = async (aqui: string, alli: string) => { await disco.setItem(NOMBRES, JSON.stringify(Object.fromEntries([...Object.entries(await apuntados()), [aqui, alli]].slice(-400)))) }
 /** La foto de una avería suelta se hace antes de que el servidor le ponga nombre: se guarda con el del teléfono, y al subir se cambia por el suyo. */
 export const DE_AQUI = 'hallazgo:@'
-async function conNombre(p: Pendiente & { tipo: 'foto' }): Promise<Pendiente & { tipo: 'foto' }> {
+async function conNombre(p: Pendiente & { tipo: 'foto' }, noEntro: (hallazgo: string) => boolean): Promise<Pendiente & { tipo: 'foto' }> {
   if (!p.foto.campo.startsWith(DE_AQUI)) return p
-  const id = (await apuntados())[p.foto.campo.slice(DE_AQUI.length)]
+  const suya = p.foto.campo.slice(DE_AQUI.length)
   // Su avería no entró: la foto sube igual, sin ella.
-  return { ...p, foto: { ...p.foto, campo: id ? `hallazgo:${id}` : '' } }
+  return { ...p, foto: { ...p.foto, campo: noEntro(suya) ? '' : `hallazgo:${(await apuntados())[suya] ?? suya}` } }
 }
-/** Ya estaba enviada: un envío que llegó pero cuya respuesta se perdió. */
-const yaEnviada = (e: unknown) => { if (!(e instanceof ErrorDatos && e.codigo === 'enviada')) throw e; return null }
+const siDice = (...codigos: (string | number)[]) => (e: unknown) => { if (!(e instanceof ErrorDatos && codigos.some((q) => q === e.codigo || q === e.estado))) throw e; return null }
+/** Ya estaba enviada, o la oficina ya la cerró: un envío que llegó pero cuya respuesta se perdió. */
+const yaEnviada = siDice('enviada', 'bloqueada'), /** Quitar lo que ya no está es haberlo quitado. */ yaNo = siDice(404)
 
 export function crearSubidas(fuente: Fuente) {
-  const oyeEnvio = new Set<(p: Pendiente, r: unknown) => void>()
+  /** El servidor abre solo la avería de una pregunta contestada mal, sin saber lo que el técnico dijo de ella: va en la nota, en palabras. Se le dice con sus campos. */
+  async function conLoDicho(v: Api.Visita, senal: AbortSignal): Promise<Api.Visita> {
+    let L = v.hallazgos
+    for (const h of v.hallazgos) {
+      const n = h.campo && h.estado === 'abierto' ? v.respuestas[`${h.campo}:nota`] : null; if (typeof n !== 'string' || !n) continue
+      const z = deNota(n), entrada = { ...(z.queda !== (h.queda ?? null) ? { queda: z.queda } : {}), ...(z.severidad && z.severidad !== h.severidad ? { severidad: z.severidad } : {}), ...(z.nota && z.nota !== h.descripcion ? { descripcion: z.nota.slice(0, 2000) } : {}) }
+      if (!Object.keys(entrada).length) continue
+      // Si no se puede corregir, la respuesta ya entró con su nota: no se aparta por esto.
+      const x = await fuente.pedir('editarHallazgo', { id: h.id, senal, entrada }).catch((e: unknown) => { if (['red', 'sesion'].includes(claseDeFallo(e))) throw e; return null }); if (x) L = L.map((q) => (q.id === x.id ? x : q))
+    }
+    return { ...v, hallazgos: L }
+  }
+  const oyeEnvio = new Set<(p: Pendiente, r: unknown) => void>(), oyeSalida = new Set<(L: Pendiente[]) => void>()
   const cola = crearCola({
-    async enviar(p) {
+    async enviar(p, senal) {
       const id = p.visitaId; let r: unknown = null
       switch (p.tipo) {
-        case 'respuestas': r = await fuente.pedir('responder', { id, entrada: { respuestas: p.respuestas } }); break
-        case 'campo': r = await fuente.pedir('guardarCampo', { id, entrada: entradaDe(p.datos, p.hecho) }); break
-        case 'foto': { const f = await fuente.subirFoto(id, (await conNombre(p)).foto); await almacen.pasar(p.foto.clienteId, f.id).catch(() => {}); await apunta(p.foto.clienteId, f.id); r = f; break }
-        case 'quitarFoto': await fuente.pedir('borrarFoto', { id: (await apuntados())[p.id] ?? p.id }); break
-        case 'cambios': r = await fuente.pedir('guardarCambios', { id, entrada: p.cambios.map(({ descripcion: _d, ...c }) => c) }); break
-        case 'cambio': r = await fuente.pedir('agregarCambio', { id, entrada: p.cambio }); break
-        case 'quitarCambio': r = await fuente.pedir('quitarCambio', { id: p.id }); break
-        case 'hecho': await fuente.pedir('marcar', { entrada: p.hecho }); break
-        case 'desmarcar': await fuente.pedir('desmarcar', { id: p.id }); break
-        case 'empezar': r = await fuente.pedir('empezarVisita', { id }); break
-        case 'preparar': r = await fuente.pedir('prepararVisita', { id, entrada: p.entrada }); break
-        case 'noPuedo': await fuente.pedir('noPuedo', { entrada: p.ausencia }); break
-        // Primero el informe: si le falta algo, la visita no se da por terminada. La hora es la del técnico, no la de cuando hubo señal.
-        case 'enviar': r = await fuente.pedir('enviarVisita', { id }).catch(yaEnviada); await fuente.pedir('marcar', { entrada: p.termine }); break
-        case 'hallazgo': { const h = await fuente.pedir('anotarHallazgo', { id, entrada: p.hallazgo }); await apunta(p.hallazgo.clienteId, h.id); r = h }
+        case 'respuestas': r = await fuente.pedir('responder', { id, senal, entrada: { hecho: p.hecho, respuestas: p.respuestas } }); if (Object.keys(p.respuestas).some((k) => k.endsWith(':nota'))) r = await conLoDicho(r as Api.Visita, senal); break
+        case 'campo': r = await fuente.pedir('guardarCampo', { id, senal, entrada: entradaDe(p.datos, p.hecho) }); break
+        case 'foto': { const q = await conArchivo(p) as typeof p, f = await fuente.subirFoto(id, (await conNombre(q, (h) => cola.estado().rechazos.some((x) => x.que.tipo === 'hallazgo' && x.que.hallazgo.clienteId === h))).foto, senal).finally(() => { if (q !== p) URL.revokeObjectURL(q.foto.uri) }); await almacen.pasar(p.foto.clienteId, f.id).catch(() => {}); await apunta(p.foto.clienteId, f.id); r = f; break }
+        case 'quitarFoto': await fuente.pedir('borrarFoto', { id: (await apuntados())[p.id] ?? p.id, senal }).catch(yaNo); break
+        case 'cambios': r = await fuente.pedir('guardarCambios', { id, senal, entrada: p.cambios.map(({ descripcion: _d, ...c }) => c) }); break
+        case 'cambio': r = await fuente.pedir('agregarCambio', { id, senal, entrada: p.cambio }); break
+        case 'quitarCambio': r = await fuente.pedir('quitarCambio', { id: p.id, senal }).catch(yaNo); break
+        case 'hecho': await fuente.pedir('marcar', { senal, entrada: p.hecho }); break
+        case 'desmarcar': await fuente.pedir('desmarcar', { id: p.id, senal }).catch(yaNo); break
+        case 'empezar': r = await fuente.pedir('empezarVisita', { id, senal, entrada: { cuando: p.cuando } }); break
+        // Qué llevar a una visita que ya es de otro no es trabajo hecho: no hay nada que guardar.
+        case 'preparar': r = await fuente.pedir('prepararVisita', { id, senal, entrada: p.entrada }).catch(siDice('no_es_tu_visita')); break
+        case 'noPuedo': await fuente.pedir('noPuedo', { senal, entrada: p.ausencia }); break
+        // La hora y lo que quedó sin resolver son los del técnico, no los de cuando hubo señal. Si ya estaba enviada, se dice aparte.
+        case 'enviar': r = await fuente.pedir('enviarVisita', { id, senal, entrada: { termine: p.termine } }).catch(yaEnviada); if (!r) await fuente.pedir('marcar', { senal, entrada: p.termine }); break
+        case 'hallazgo': { const h = await fuente.pedir('anotarHallazgo', { id, senal, entrada: p.hallazgo }); await apunta(p.hallazgo.clienteId, h.id); r = h; break }
+        case 'editarHallazgo': r = await fuente.pedir('editarHallazgo', { id: (await apuntados())[p.id] ?? p.id, senal, entrada: p.cambios }); break
+        case 'quitarHallazgo': await fuente.pedir('quitarHallazgo', { id: (await apuntados())[p.id] ?? p.id, senal }).catch(yaNo)
       }
       // Ya está en el servidor: un fallo al refrescar la pantalla no lo devuelve a la cola.
       await Promise.all([...oyeEnvio].map((f) => f(p, r))).catch(() => {})
     },
-    async guardar({ pendientes, rechazos }) { await escribir(COLA, JSON.stringify(pendientes)); await escribir(RECHAZOS, JSON.stringify(rechazos)) },
-    async leer() {
-      const [pendientes, rechazos] = await Promise.all([lista<Pendiente>(COLA), lista<Rechazo>(RECHAZOS)])
-      return { pendientes: await Promise.all(pendientes.map(conArchivo)), rechazos }
-    },
+    // Lo apartado, antes: si la app se cierra entre las dos, está dos veces y no ninguna.
+    async guardar({ pendientes, rechazos }) { await escribir(RECHAZOS, JSON.stringify(rechazos)); await escribir(COLA, JSON.stringify(pendientes)) },
+    async leer() { const [p, r] = await Promise.all([lista<Pendiente>(COLA), lista<Rechazo>(RECHAZOS)]); return { pendientes: p ?? [], rechazos: r ?? [], nada: !p } },
+    abrir: conArchivo, solo,
+    alCambiar(f) { if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === COLA || e.key === RECHAZOS) f() }) },
+    salieron: (L) => oyeSalida.forEach((f) => f(L)),
   })
   return {
     cola,
     /** Avisa de cada envío que llegó, para traer la versión del servidor antes de que lo pendiente deje de verse. */
     alEnviar(f: (p: Pendiente, r: unknown) => void) { oyeEnvio.add(f); return () => { oyeEnvio.delete(f) } },
+    /** Lo que mandó otra pestaña: aquí ya no espera, y lo que se sabe del servidor es de antes. */
+    alSalir(f: (L: Pendiente[]) => void) { oyeSalida.add(f); return () => { oyeSalida.delete(f) } },
     /** La visita del servidor, guardada en el teléfono; sin señal, la copia. */
     async pedirVisita(id: string): Promise<Api.Visita> {
       try { const v = await fuente.pedir('visita', { id }); void guardarCopia(COPIA_VISITA + id, v); return v } catch (e) {
@@ -73,11 +97,8 @@ export function crearSubidas(fuente: Fuente) {
         throw e
       }
     },
-    /** Da por vistos los rechazos; las fotos que no entraron ya no se guardan. */
+    /** Alguien decidió perderlo: la foto que no entró ya no se guarda. */
     async olvidarRechazo(r: Rechazo): Promise<void> { if (await cola.olvidarRechazo(r) && r.que.tipo === 'foto') await almacen.borrar(r.que.foto.clienteId) },
-    async olvidarRechazos(): Promise<void> {
-      for (const { que } of await cola.olvidarRechazos()) if (que.tipo === 'foto') await almacen.borrar(que.foto.clienteId)
-    },
   }
 }
 /** Sin señal, o con la sesión vencida, vale lo guardado en el teléfono. */

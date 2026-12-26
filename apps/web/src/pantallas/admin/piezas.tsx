@@ -1,3 +1,4 @@
+import { AvisoValidar } from './Validar'
 import { useId, useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
 import { usar } from '../../contexto'
@@ -48,7 +49,7 @@ export function ListaSolicitudes({ sel, abrir, estado = 'enviada' }: { sel?: str
   const { ahora } = usar(), S = useNegocio(), L = S.solicitudes.filter((q) => q.estado === estado).sort((a, b) => b.espera - a.espera)
   return <ul className="ad-sol">{L.map((q) => { const x = itemDe(q.sistema), h = llevaEsperando(q, ahora); return <li key={q.id}><button type="button" aria-pressed={sel === q.id} data-id={q.id} onClick={() => abrir(q.id)}><span className="fil-v"><VistaItem x={x} zoom={1.3} ancho={360} /><i><Icono n={N_SOL[q.tipo]} t={15} /></i></span><span className="crece"><b>{x.nombre}</b><small className="tinta2">{q.detalle}</small></span><span className={`pildora ${estado !== 'enviada' ? 'gris' : h >= 24 ? 'aviso' : 'gris'}`}>{estado === 'cerrada' ? 'Lista' : espera(h)}</span></button></li> })}{!L.length && <li><Vacio sabe={llego('solicitudes')} t="Todo atendido" /></li>}</ul>
 }
-export const CeldaSolicitudes = ({ abrir }: { abrir: (id: string) => void }) => { const n = useNegocio().solicitudes.filter((q) => q.estado === 'enviada').length; return <div className="celda ad-sol-c"><div className="cabeza"><Insignia n="ayuda" de="galleta6" a="galleta9" t={36} /><h2>Solicitudes</h2><span className="cifra-s"><Cifra v={llego('solicitudes') ? n : null} dec={0} /></span></div><ListaSolicitudes abrir={abrir} /></div> }
+export const CeldaSolicitudes = ({ abrir }: { abrir: (id: string) => void }) => { const n = useNegocio().solicitudes.filter((q) => q.estado === 'enviada').length; return <div className="celda ad-sol-c"><div className="cabeza"><Insignia n="ayuda" de="galleta6" a="galleta9" t={36} /><h2>Solicitudes</h2><span className="cifra-s"><Cifra v={llego('solicitudes') ? n : null} dec={0} /></span></div><AvisoValidar abrir={abrir} /><ListaSolicitudes abrir={abrir} /></div> }
 
 // ── Cotizaciones ──
 /** Cada cotización enviada es un punto: a la derecha, las que tienen más días; el tamaño, lo que vale. */

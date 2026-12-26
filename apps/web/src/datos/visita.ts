@@ -206,10 +206,15 @@ export function deLaLectura(h: Hueco, strings: readonly Api.StringPV[], baterias
 const NIVEL: [Severidad, string][] = [['baja', 'Leve'], ['media', 'Media'], ['alta', 'Grave']], QUEDA: ['aqui' | 'pendiente', string][] = [['aqui', 'Arreglada'], ['pendiente', 'Queda pendiente']]
 /** Las de una pregunta contestada mal: el servidor abre su avería solo, con el título de la plantilla. Lo que dice el técnico viaja en la nota de esa pregunta, en palabras: «Grave. Queda pendiente. Flojo». */
 export const notaDe = (h: HallazgoV) => [NIVEL.find((q) => q[0] === h.severidad)![1], QUEDA.find((q) => q[0] === h.queda)?.[1], h.nota.trim()].filter(Boolean).join('. ')
+/** Lo que dice esa nota: qué tan grave, cómo queda y lo demás. */
+export function deNota(nota: string): { severidad?: Severidad; queda: HallazgoV['queda']; nota: string } {
+  const L = nota.split('. '), n = NIVEL.find((q) => q[1] === L[0]); if (n) L.shift(); const k = QUEDA.find((q) => q[1] === L[0]); if (k) L.shift()
+  return { severidad: n?.[0], queda: k?.[0] ?? null, nota: L.join('. ') }
+}
 export function averiaDe(h: Hueco, nota: Respuesta | undefined, eq: string): HallazgoV | null {
   if (typeof nota !== 'string' || !nota) return null
-  const L = nota.split('. '), n = NIVEL.find((q) => q[1] === L[0]); if (n) L.shift(); const k = QUEDA.find((q) => q[1] === L[0]); if (k) L.shift()
-  return { id: `h-${h.clave}`, campo: h.clave, tipo: h.campo.hallazgo?.tipo ?? 'averia', severidad: n?.[0] ?? h.campo.hallazgo?.severidad ?? 'media', titulo: h.campo.hallazgo?.titulo ?? `${h.etiqueta}, fuera de lo normal`, nota: L.join('. '), eq, queda: k?.[0] ?? null }
+  const z = deNota(nota)
+  return { id: `h-${h.clave}`, campo: h.clave, tipo: h.campo.hallazgo?.tipo ?? 'averia', severidad: z.severidad ?? h.campo.hallazgo?.severidad ?? 'media', titulo: h.campo.hallazgo?.titulo ?? `${h.etiqueta}, fuera de lo normal`, nota: z.nota, eq, queda: z.queda }
 }
 
 export const MOTIVOS = ['Sin luz de la calle', 'Sin sol', 'Sin acceso', 'No era seguro', 'Faltó el equipo', 'No aplica'] as const
