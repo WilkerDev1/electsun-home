@@ -7,6 +7,9 @@ import { lecturasDia, parametrosDe, pistaDe, serie } from '../../datos/parametro
 import { HOY, lecturas, limitesDe, PANEL } from '../../datos/sistemas.ts'
 import { circuito, type Tramo } from '../../diagrama/circuito'
 import { Traza, type Linea } from '../../graficas/Traza'
+import { useFinas } from '../../graficas/useZoom'
+import { DIA, valorEn, type Ventana } from '../../graficas/ventana.ts'
+import { BotonGrande } from '../../graficas/Zoom'
 import { Apagones, Rango } from '../../graficas/Varias'
 import { Icono } from '../../iconos'
 import { BotonIcono, Cifra, Grupo } from '../../ui/base'
@@ -19,8 +22,9 @@ interface Medida { n: string; v: number | null; dec: number; u: string; r?: { a:
 const Medidas = ({ m }: { m: Medida[] }) => <div className="bloque">{m.map((l) => <div className="celda lectura" key={l.n}><div className="fila entre"><span className="etiqueta tinta2">{l.n}</span><span className="cifra-s"><Cifra v={l.v} dec={l.dec} u={l.u} /></span></div>{l.r && <Rango v={l.v} {...l.r} u={l.u} dec={l.r.b - l.r.a < 4 ? 1 : 0} />}</div>)}</div>
 /** Gráfica del equipo: un botón por medida, una sola a la vez. */
 function Curva({ x, ids, abrirAnalisis }: { x: Item; ids: [string, string][]; abrirAnalisis: (ids: string[]) => void }) {
-  const { sistema: s, dia, ahora, estado, h } = usar(), [k, poner] = useState(ids[0]![0]), id = ids.some((q) => q[0] === k) ? k : ids[0]![0], P = parametrosDe(s, estado), p = P.find((q) => q.id === id)!, t = pistaDe(s, p.pista), L = useMemo<Linea[]>(() => [{ id: p.id, nombre: p.nombre, v: serie(p, lecturasDia(s, dia, estado, `hoy${ahora}`), dia), color: p.fina ? 'var(--solTrazo)' : p.color, relleno: t.desde === undefined || t.desde === 0 }], [s, dia, estado, ahora, id]) // eslint-disable-line
-  return <div className="bloque"><div className="celda pru"><div className="fila entre">{ids.length > 1 ? <Grupo bajo nombre="Medida" v={id} poner={poner} de={ids} /> : <h3 className="etiqueta tinta2">{t.nombre}</h3>}<span className="cifra-s"><Cifra v={h > (estado === 'sindatos' ? ahora - 0.95 : ahora) + 0.09 ? null : en(L[0]!.v, h)} dec={t.dec} u={t.u} /></span></div><Traza L={L} {...t} alto={150} nombre={t.nombre} sucesos={sucesosDe(x, ahora).filter((q) => (q.n === 'alerta' ? p.color === 'var(--fallaViva)' || id === 'pv' : q.n === 'termometro' ? id === 'tbat' : true))} /><button type="button" className="enlace" onClick={() => abrirAnalisis([id])}>Llevar al análisis<Icono n="abajo" t={16} /></button></div></div>
+  const { sistema: s, dia, ahora, estado, h } = usar(), [k, poner] = useState(ids[0]![0]), id = ids.some((q) => q[0] === k) ? k : ids[0]![0], P = parametrosDe(s, estado), p = P.find((q) => q.id === id)!, t = pistaDe(s, p.pista), [v, acerca] = useState<Ventana>(DIA), fin = estado === 'sindatos' ? ahora - 0.95 : ahora, L0 = useMemo<Linea[]>(() => [{ id: p.id, nombre: p.nombre, v: serie(p, lecturasDia(s, dia, estado, `hoy${ahora}`), dia), color: p.fina ? 'var(--solTrazo)' : p.color, relleno: t.desde === undefined || t.desde === 0 }], [s, dia, estado, ahora, id]), finas = useFinas(x.id, useMemo(() => ({ [id]: L0[0]!.v }), [L0]), v, fin), L = L0.map((q) => ({ ...q, detalle: finas[q.id] })) // eslint-disable-line
+  const cifra = <span className="cifra-s"><Cifra v={h > fin + 0.09 ? null : valorEn(L[0]!.v, L[0]!.detalle, h)} dec={t.dec} u={t.u} /></span>, traza = (alto: number) => <Traza L={L} {...t} alto={alto} nombre={t.nombre} vista={v} acercar={acerca} sucesos={sucesosDe(x, ahora).filter((q) => (q.n === 'alerta' ? p.color === 'var(--fallaViva)' || id === 'pv' : q.n === 'termometro' ? id === 'tbat' : true))} />
+  return <div className="bloque"><div className="celda pru"><div className="fila entre">{ids.length > 1 ? <Grupo bajo nombre="Medida" v={id} poner={poner} de={ids} /> : <h3 className="etiqueta tinta2">{t.nombre}</h3>}{cifra}</div>{traza(150)}<button type="button" className="enlace" onClick={() => abrirAnalisis([id])}>Llevar al análisis<Icono n="abajo" t={16} /></button><span className="pru-b pru-pie"><BotonGrande titulo={t.nombre} lectura={cifra}>{traza}</BotonGrande></span></div></div>
 }
 /** Curva del string a este sol: dónde trabaja y dónde debería. */
 function CurvaIV({ t, g }: { t: Tramo; g: number }) {

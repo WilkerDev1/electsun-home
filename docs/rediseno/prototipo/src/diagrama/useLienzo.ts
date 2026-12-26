@@ -7,16 +7,16 @@ export interface Margen { t: number; r: number; b: number; l: number }
  * React solo se entera cuando cambia el `nivel` de detalle. En nativo: las mismas cuentas en un gesto de Gesture Handler.
  */
 export function useLienzo(W: number, H: number, m: Margen, cortes: [number, number]) {
-  const caja = useRef<HTMLDivElement>(null), mundo = useRef<HTMLDivElement>(null), visor = useRef<SVGRectElement>(null), e = useRef({ x: 0, y: 0, k: 0.4, min: 0.3, id: 0, tocado: false, quieta: 0 }), [nivel, ponerNivel] = useState(0), [lejos, ponerLejos] = useState(true), /** La escala con todo a la vista: lo que mide un píxel de una marca, en el plano. */ [escala, ponerEscala] = useState(0)
+  const caja = useRef<HTMLDivElement>(null), mundo = useRef<HTMLDivElement>(null), visor = useRef<SVGRectElement>(null), e = useRef({ x: 0, y: 0, k: 0.4, min: 0.3, id: 0, tocado: false, quieta: 0 }), [nivel, ponerNivel] = useState(0), [lejos, ponerLejos] = useState(true), /** La escala con todo a la vista: lo que mide un píxel de una marca, en el plano. */ [escala, ponerEscala] = useState(0), /** Cuánto se ha acercado, en saltos de un 15 %: los rótulos se recolocan al pasar de uno a otro, no en cada fotograma. */ [salto, ponerSalto] = useState(0)
   const M = useRef(m); M.current = m
   const pinta = useCallback(() => {
     const s = e.current, n = mundo.current, c = caja.current; if (!n || !c) return
     n.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) scale(${s.k})`; n.style.setProperty('--z', String(1 / s.k))
     n.classList.add('mueve'); clearTimeout(s.quieta); s.quieta = window.setTimeout(() => n.classList.remove('mueve'), 180)
-    const f = s.k / s.min; ponerEscala(s.min); ponerNivel(f > cortes[1] ? 2 : f > cortes[0] ? 1 : 0); ponerLejos(f < 1.12)
+    const f = s.k / s.min; ponerEscala(s.min); ponerNivel(f > cortes[1] ? 2 : f > cortes[0] ? 1 : 0); ponerLejos(f < 1.12); ponerSalto(Math.max(0, Math.floor(Math.log(f) / Math.log(1.15) + 0.02)))
     if (visor.current) { const v = visor.current, a = Math.max(0, -s.x / s.k), b = Math.max(0, -s.y / s.k); v.setAttribute('x', String(a)); v.setAttribute('y', String(b)); v.setAttribute('width', String(Math.min(W, (c.clientWidth - s.x) / s.k) - a)); v.setAttribute('height', String(Math.min(H, (c.clientHeight - s.y) / s.k) - b)) }
   }, [W, H, cortes[0], cortes[1]]) // eslint-disable-line
-  const sujeta = (x: number, y: number, k: number) => { const c = caja.current!, q = M.current, w = c.clientWidth, h = c.clientHeight, aw = w - q.l - q.r, ah = h - q.t - q.b, fx = W * k <= aw, fy = H * k <= ah; return { x: fx ? q.l + (aw - W * k) / 2 : Math.min(q.l + 60, Math.max(w - q.r - W * k - 60, x)), y: fy ? q.t + (ah - H * k) / 2 : Math.min(q.t + 60, Math.max(h - q.b - H * k - 60, y)), k } }
+  const sujeta = (x: number, y: number, k: number) => { const c = caja.current!, q = M.current, w = c.clientWidth, h = c.clientHeight, aw = w - q.l - q.r, ah = h - q.t - q.b, fx = W * k <= aw, fy = H * k <= ah, /** Acercado, lo del borde también puede llegar al centro. */ sx = Math.max(60, aw * 0.42), sy = Math.max(60, ah * 0.46); return { x: fx ? q.l + (aw - W * k) / 2 : Math.min(q.l + sx, Math.max(w - q.r - W * k - sx, x)), y: fy ? q.t + (ah - H * k) / 2 : Math.min(q.t + sy, Math.max(h - q.b - H * k - sy, y)), k } }
   const va = useCallback((x: number, y: number, k: number, suave = true) => {
     if (!caja.current) return
     const s = e.current, z = sujeta(x, y, k); cancelAnimationFrame(s.id); s.id = 0
@@ -48,5 +48,5 @@ export function useLienzo(W: number, H: number, m: Margen, cortes: [number, numb
     return () => { c.removeEventListener('pointerdown', baja); c.removeEventListener('pointermove', mueve); c.removeEventListener('pointerup', sube); c.removeEventListener('pointercancel', sube); c.removeEventListener('click', clic, true); c.removeEventListener('wheel', rueda); c.removeEventListener('dblclick', doble) }
   }, [acerca, encaja, pinta, va]) // eslint-disable-line
   const desplaza = (dx: number, dy: number) => { const s = e.current; va(s.x + dx, s.y + dy, s.k) }
-  return { caja, mundo, visor, nivel, lejos, escala, encaja, acerca, centra, desplaza }
+  return { caja, mundo, visor, nivel, lejos, escala, /** Lo que mide un píxel de rótulo en el plano, a la distancia de ahora. */ z: escala ? 1 / (escala * 1.15 ** salto) : 1, encaja, acerca, centra, desplaza }
 }

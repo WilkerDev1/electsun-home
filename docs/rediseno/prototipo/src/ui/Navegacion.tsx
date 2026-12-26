@@ -1,5 +1,5 @@
-import { AnimatePresence, motion, useDragControls } from 'motion/react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useRef, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
 import { usar, type Papel } from '../contexto'
 import { SISTEMAS } from '../datos/sistemas.ts'
@@ -7,6 +7,7 @@ import { Vista } from '../escena/Escena'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto } from '../movimiento'
 import { BotonIcono, Insignia } from './base'
+import { Hoja, useAtrapa } from './Hoja'
 import { Logo } from './Marca'
 import { useCuentas } from '../pantallas/admin/comun'
 
@@ -37,18 +38,13 @@ export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) =
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
 export function useMenu(papel: Papel) { const n = useCuentas(papel); return papel === 'cliente' ? NAV[papel] : NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
 
-export function Capa({ abierta, cerrar, lado, nombre, children, clase = '' }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string }) {
-  const ref = useRef<HTMLDivElement>(null), tira = useDragControls(), fuera = lado === 'izq' ? { x: '-104%' } : lado === 'der' ? { x: '104%' } : { y: '104%' }, eje = lado === 'abajo' ? 'y' : 'x', q = quieto(), cierra = useRef(cerrar); cierra.current = cerrar
-  useEffect(() => {
-    if (!abierta) return
-    const antes = document.activeElement as HTMLElement | null, tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
-    document.addEventListener('keydown', tecla, true); document.documentElement.style.overflow = 'hidden'; requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
-    return () => { document.removeEventListener('keydown', tecla, true); document.documentElement.style.overflow = ''; antes?.focus?.({ preventScroll: true }) }
-  }, [abierta]) // solo al abrir y al cerrar: si dependiera de `cerrar`, cada redibujo le quitaría el foco a lo que se está usando
+/** Lo que se pone encima de la pantalla: de lado es un panel; de abajo, una `Hoja`, que tiene sus propias alturas. */
+export function Capa({ lado, ...q }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string; /** Desde abajo, abre a toda su altura. */ entera?: boolean }) { return lado === 'abajo' ? <Hoja {...q} /> : <Lateral lado={lado} {...q} /> }
+function Lateral({ abierta, cerrar, lado, nombre, children, clase = '' }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der'; nombre: string; children: ReactNode; clase?: string }) {
+  const ref = useRef<HTMLDivElement>(null), fuera = { x: lado === 'izq' ? '-104%' : '104%' }, q = quieto()
+  useAtrapa(abierta, ref, cerrar)
   return <AnimatePresence>{abierta && <div className="sobre"><motion.div className="velo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: q ? 0 : 0.2 }} onClick={cerrar} />
-    <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={nombre} tabIndex={-1} className={`capa-${lado} ${clase}`} initial={q ? { opacity: 0 } : fuera} animate={q ? { opacity: 1 } : { x: 0, y: 0 }} exit={q ? { opacity: 0 } : { ...fuera, transition: { type: 'spring', ...muelles.efecto.lento } }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-      drag={q ? false : eje} dragListener={false} dragControls={tira} dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }} dragElastic={lado === 'izq' ? { left: 0.9, right: 0.05 } : lado === 'der' ? { right: 0.9, left: 0.05 } : { bottom: 0.9, top: 0.05 }} onDragEnd={(_, i) => { const v = lado === 'izq' ? -i.offset.x : lado === 'der' ? i.offset.x : i.offset.y; if (v > 90) cerrar() }}>
-      {lado === 'abajo' && <div className="asa" onPointerDown={(e) => tira.start(e)}><i /></div>}{children}</motion.div></div>}</AnimatePresence>
+    <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={nombre} tabIndex={-1} className={`capa-${lado} ${clase}`} initial={q ? { opacity: 0 } : fuera} animate={q ? { opacity: 1 } : { x: 0 }} exit={q ? { opacity: 0 } : { ...fuera, transition: { type: 'spring', ...muelles.efecto.lento } }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>{children}</motion.div></div>}</AnimatePresence>
 }
 /** Menú lateral del móvil: sistemas con su vista viva, secciones y cuenta. */
 export function MenuMovil() {

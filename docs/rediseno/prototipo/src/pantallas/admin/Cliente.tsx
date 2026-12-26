@@ -22,17 +22,21 @@ export function Cliente() {
   if (ancha) return <Escritorio recogida titulo={<span className="migas"><BotonIcono n="izquierda" nombre="Volver a la lista" onClick={volver} /><span className="migas-n quieta"><Mosaico L={F.sistemas.map((q) => q.x)} lotes={F.lotes.map((q) => q.x)} nombre={F.c.nombre} /><b>{F.c.nombre}</b></span><span className="migas-v"><BotonIcono n="arriba" nombre="Cliente anterior" chico claro onClick={() => pasa(-1)} /><BotonIcono n="abajo" nombre="Cliente siguiente" chico claro onClick={() => pasa(1)} /></span></span>}><Cuerpo F={F} /></Escritorio>
   return <div className="adm-m cl-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><h1 className={`titular ${F.c.nombre.length > 12 ? 'largo' : 'corta'}`}>{F.c.nombre}</h1><BotonIcono n="telefono" nombre={`Llamar a ${t.nombre}`} onClick={() => c.avisar(`Llamando a ${t.nombre}`)} /><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header><main className="cl-mc"><Cuerpo F={F} /></main></div>
 }
+/** Lo que mide un cuaderno de `n` filas, y las filas que caben en un alto. */
+const papel = (n: number, mas = false) => 74 + n * 57 + (mas ? 40 : 0), caben = (alto: number) => Math.floor((alto - 114) / 57)
 function Cuerpo({ F }: { F: FichaCliente }) {
   const { ir, verSistema } = usar(), haz = useHaz(F.c), abre = (m: Marca) => m.abre && (m.abre.id === 'sistema' ? verSistema(m.abre.de!) : ir(m.abre)), hay = F.sistemas.length > 0
+  // Las tres columnas miden lo suyo: las dos de papeles enseñan las filas que quepan al lado del dinero y los contratos.
+  const cuentas = F.cuentas.filter((k) => k.debe > 0 || k.anio > 0 || k.alMes > 0 || F.cuentas.length === 1), alto = cuentas.length * 334 + papel(F.sistemas.length)
   return <div className="cl-f" data-n={Math.min(5, F.sistemas.length)}>
     <Sistemas F={F} /><Contactos F={F} />
     <section className="bloque cl-a-pen" aria-label="Por hacer"><div className="celda"><div className="cabeza"><Insignia n="alerta" de="galleta6" a="galleta9" t={36} /><h2>Por hacer</h2>{F.P.length > 0 && <span className="cifra-s"><Cifra v={F.P.length} dec={0} /></span>}</div>{F.P.length ? <ListaPendiente P={F.P} haz={haz} /> : <p className="b-nada"><Icono n="hecho" t={26} />Nada por hacer</p>}</div></section>
     {F.lotes[0]?.q && !hay && <Propuesta q={F.lotes[0].q} />}
     {hay && <section className="bloque cl-a-lin" aria-label="El año"><Linea titulo="El año" L={F.linea} abrir={abre} vista={(q) => q.x && <span className="fil-v"><VistaItem x={q.x} zoom={1.4} ancho={360} /></span>} /></section>}
     {hay && <div className="cl-cols">
-      <div>{F.cuentas.map((k) => (k.debe > 0 || k.anio > 0 || k.alMes > 0 || F.cuentas.length === 1) && <CuentaC key={k.moneda} k={k} F={F} />)}<Planes F={F} /></div>
-      <div><Facturas F={F} /></div>
-      <div><Cotizaciones F={F} /><Visitas F={F} /></div></div>}
+      <div>{cuentas.map((k) => <CuentaC key={k.moneda} k={k} F={F} />)}<Planes F={F} /></div>
+      <div><Facturas F={F} tope={Math.max(9, caben(alto))} /></div>
+      <div><Cotizaciones F={F} /><Visitas F={F} tope={Math.max(6, caben(alto - 12 - papel(Math.max(1, Math.min(5, F.cotizaciones.length)), F.cotizaciones.length > 5)))} /></div></div>}
   </div>
 }
 
@@ -80,18 +84,18 @@ function Papeles<T extends { id: string }>({ n, t, L, total, fila, nada, tope = 
   return <section className="bloque cl-pap" aria-label={t}><div className="celda"><div className="cabeza"><Insignia n={n} de="cuadrado" a="galleta4" t={36} /><h2>{t}</h2>{L.length > 0 && (total ?? <span className="cifra-s">{L.length}</span>)}</div>{L.length ? <ul>{(todo ? L : L.slice(0, tope)).map((x) => <li key={x.id}>{fila(x)}</li>)}</ul> : <p className="cl-sin etiqueta tinta2">{nada}</p>}{L.length > tope && <button type="button" className="cl-mas" onClick={() => ver(!todo)}>{todo ? 'Ver menos' : `Ver las ${L.length}`}<Icono n="abajo" t={18} style={{ rotate: todo ? '180deg' : undefined }} /></button>}</div></section>
 }
 const varios = (F: FichaCliente) => F.sistemas.length + F.lotes.length > 1, nom = (F: FichaCliente, id: string) => [...F.sistemas, ...F.lotes].find((q) => q.x.id === id)?.x.nombre
-function Facturas({ F }: { F: FichaCliente }) {
+function Facturas({ F, tope }: { F: FichaCliente; tope: number }) {
   const { ir } = usar(), L = useMemo(() => [...F.facturas].sort((a, b) => +(a.pagada !== null) - +(b.pagada !== null) || (a.pagada === null ? a.emitida - b.emitida : b.emitida - a.emitida)), [F.facturas]), debe = L.filter((q) => q.pagada === null)
-  return <Papeles n="billete" t="Facturas" L={L} tope={9} nada="Ninguna factura" total={debe.length ? <Total L={debe} className="cifra-s" /> : undefined} fila={(f) => <button type="button" onClick={() => ir({ id: 'cobros', de: f.id })}><span className="crece"><b className="corta">{f.concepto}</b><small className="tinta2 corta">{varios(F) ? `${nom(F, f.sistema)}, ` : ''}{f.pagada === null ? enDias(f.emitida) : fecha(f.emitida)}</small></span><span className="cl-imp"><b className="n">{rd(f.total, f.moneda)}</b>{f.pagada === null ? <span className={`pildora ${tramoDe(f) === 2 ? 'mal' : tramoDe(f) === 1 ? 'aviso' : 'gris'}`}>Debe</span> : <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} />}</span></button>} />
+  return <Papeles n="billete" t="Facturas" L={L} tope={tope} nada="Ninguna factura" total={debe.length ? <Total L={debe} className="cifra-s" /> : undefined} fila={(f) => <button type="button" onClick={() => ir({ id: 'cobros', de: f.id })}><span className="crece"><b className="corta">{f.concepto}</b><small className="tinta2 corta">{varios(F) ? `${nom(F, f.sistema)}, ` : ''}{f.pagada === null ? enDias(f.emitida) : fecha(f.emitida)}</small></span><span className="cl-imp"><b className="n">{rd(f.total, f.moneda)}</b>{f.pagada === null ? <span className={`pildora ${tramoDe(f) === 2 ? 'mal' : tramoDe(f) === 1 ? 'aviso' : 'gris'}`}>Debe</span> : <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} />}</span></button>} />
 }
 const T_COT: Record<EstadoCotizacion, string> = { borrador: 'gris', enviada: 'aviso', aceptada: 'bien', rechazada: 'gris', vencida: 'mal' }
 function Cotizaciones({ F }: { F: FichaCliente }) {
   const { ir } = usar()
   return <Papeles n="factura" t="Cotizaciones" L={F.cotizaciones} nada="Ninguna cotización" fila={(q) => <button type="button" onClick={() => ir({ id: 'cotizaciones', de: q.id })}><span className="crece"><b className="corta">{q.motivo}</b><small className="tinta2 corta">{varios(F) ? `${nom(F, q.sistema)}, ` : ''}{q.enviada === null ? 'sin enviar' : fecha(q.enviada)}</small></span><span className="cl-imp"><b className="n">{rd(q.total, q.moneda)}</b><span className={`pildora ${T_COT[q.estado]}`}>{NOMBRE_COTIZACION[q.estado]}</span></span></button>} />
 }
-function Visitas({ F }: { F: FichaCliente }) {
+function Visitas({ F, tope }: { F: FichaCliente; tope: number }) {
   const { ir, verSistema } = usar(), L = useMemo(() => { const V = F.visitas.filter((v) => v.estado !== 'cancelada'), va = V.filter((v) => v.estado !== 'cerrada').reverse(); return [...va, ...V.filter((v) => v.estado === 'cerrada')] }, [F.visitas])
-  return <Papeles n="llave" t="Visitas" L={L} tope={6} nada="Ninguna visita" fila={(v) => <button type="button" onClick={() => (v.enAgenda ? ir({ id: 'agenda', de: v.id }) : verSistema(v.sistema))}><span className="cl-dia" data-e={v.estado}><b>{fecha(v.dia).split(' ')[0]}</b><small>{fecha(v.dia).split(' ')[1]}</small></span><span className="crece"><b className="corta">{v.titulo}</b><small className="tinta2 corta">{fecha(v.dia).split(' ')[2] ? `${fecha(v.dia).split(' ')[2]}, ` : ''}{varios(F) ? `${nom(F, v.sistema)}, ` : ''}{v.quien}{v.porConfirmar ? ', sin confirmar' : ''}</small></span>{v.estado === 'cerrada' ? <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} /> : v.estado === 'en_curso' ? <span className="pildora aviso">En curso</span> : v.tecnico ? <Avatar id={v.tecnico} t={32} /> : null}</button>} />
+  return <Papeles n="llave" t="Visitas" L={L} tope={tope} nada="Ninguna visita" fila={(v) => <button type="button" onClick={() => (v.enAgenda ? ir({ id: 'agenda', de: v.id }) : verSistema(v.sistema))}><span className="cl-dia" data-e={v.estado}><b>{fecha(v.dia).split(' ')[0]}</b><small>{fecha(v.dia).split(' ')[1]}</small></span><span className="crece"><b className="corta">{v.titulo}</b><small className="tinta2 corta">{fecha(v.dia).split(' ')[2] ? `${fecha(v.dia).split(' ')[2]}, ` : ''}{varios(F) ? `${nom(F, v.sistema)}, ` : ''}{v.quien}{v.porConfirmar ? ', sin confirmar' : ''}</small></span>{v.estado === 'cerrada' ? <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} /> : v.estado === 'en_curso' ? <span className="pildora aviso">En curso</span> : v.tecnico ? <Avatar id={v.tecnico} t={32} /> : null}</button>} />
 }
 function Planes({ F }: { F: FichaCliente }) {
   const { ir, avisar } = usar(), sin = F.sistemas.filter((q) => !q.contrato)

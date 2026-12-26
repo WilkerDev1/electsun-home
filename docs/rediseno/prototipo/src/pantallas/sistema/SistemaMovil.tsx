@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useDragControls } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { muelles } from '../../../../tokens'
 import { transita, usar, useResumen } from '../../contexto'
@@ -12,6 +12,7 @@ import { Icono } from '../../iconos'
 import { quieto, useMedia } from '../../movimiento'
 import { BotonIcono, Cifra, Grupo } from '../../ui/base'
 import { usePrimero } from '../../panel/primero'
+import { Hoja } from '../../ui/Hoja'
 import { Capa } from '../../ui/Navegacion'
 import { AroSalud, PildoraEstado } from '../tecnico'
 import { Analisis, Parametros } from './Analisis'
@@ -27,24 +28,15 @@ export function usePleno() {
   useEffect(() => { const r = document.documentElement; if (v) { r.dataset.pleno = 'si'; r.dataset.tema = 'dia' } else { delete r.dataset.pleno; r.dataset.tema = tema } return () => { delete r.dataset.pleno; r.dataset.tema = tema } }, [v, tema])
   return [v, (x: boolean) => { try { localStorage.setItem('pleno', x ? '1' : '0') } catch { /* sin almacén */ } poner(x) }] as const
 }
-/** Hoja con tres alturas: asomada, media y entera. Se tira del asa; con el impulso salta a la que toca. */
-function Hoja({ altura, poner, asoma, cabeza, children }: { altura: 0 | 1 | 2; poner: (a: 0 | 1 | 2) => void; asoma: number; cabeza: ReactNode; children?: ReactNode }) {
-  const tira = useDragControls(), H = typeof innerHeight === 'undefined' ? 800 : innerHeight, alto = Math.round(H * 0.92), Y = [alto - asoma, alto - Math.round(H * 0.5), 0] as const
-  return <motion.div className="hoja-t" style={{ height: alto }} initial={false} animate={{ y: Y[altura] }} transition={quieto() ? { duration: 0 } : { type: 'spring', ...muelles.espacio.normal }} drag="y" dragListener={false} dragControls={tira} dragConstraints={{ top: 0, bottom: Y[0] }} dragElastic={0.06}
-    onDragEnd={(_, i) => { const y = Y[altura] + i.offset.y + i.velocity.y * 0.18, c = [0, 1, 2].reduce((a, k) => (Math.abs(Y[k as 0]! - y) < Math.abs(Y[a as 0]! - y) ? k : a), 0) as 0 | 1 | 2; poner(!children && c > 0 ? 0 : c) }}>
-    <div className="hoja-a" onPointerDown={(e) => { if (!(e.target as Element).closest('button, svg[role=slider], a')) tira.start(e) }}><button type="button" className="asa-b" aria-label={altura === 2 ? 'Bajar la hoja' : 'Subir la hoja'} onClick={() => children && poner(altura === 2 ? 1 : altura === 1 ? 2 : 1)}><i /></button>{cabeza}</div>
-    <div className="hoja-c" style={{ height: altura === 2 ? alto - 26 : Math.round(H * 0.5) - 26 }}>{children}</div></motion.div>
-}
 /** El diagrama a pantalla completa, con la ficha del equipo en una hoja que sube al tocarlo. */
 function PantallaDiagrama({ x, f, cerrar, alta }: { x: Item; f: ReturnType<typeof useFicha>; cerrar: () => void; alta: boolean }) {
-  const [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [altura, subir] = useState<0 | 1 | 2>(0), { sel, elegir } = f, H = typeof innerHeight === 'undefined' ? 800 : innerHeight
+  const [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [tapa, medirTapa] = useState(0), { sel, elegir } = f
   useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && (sel ? elegir(null) : cerrar()); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [sel]) // eslint-disable-line
-  useEffect(() => subir(sel ? 1 : 0), [sel])
   // En el teléfono entra acercado a lo que se tocó, en el hueco que deja la hoja. En la tableta el circuito entero cabe en ese hueco: se encoge y no se corta nada.
-  useEffect(() => { if (!sel) return; const t = setTimeout(() => (alta ? f.mando.current?.centra(f.paso ? `marca${f.paso}` : sel) : f.mando.current?.encaja()), 60); return () => clearTimeout(t) }, [sel, f.paso]) // eslint-disable-line
-  return <div className="dg-todo" role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}><Diagrama alta={alta} margen={{ t: 78, r: 14, b: sel ? Math.round(H * 0.5) : 104, l: 14 }} sel={sel} elegir={(id) => elegir(id)} lente={lente} modo={modo} marcas={f.marcas} mando={(m) => { f.mando.current = m }} />
+  useEffect(() => { if (!sel) return; const t = setTimeout(() => (alta ? f.mando.current?.centra(f.paso ? `marca${f.paso}` : sel) : f.mando.current?.encaja()), 60); return () => clearTimeout(t) }, [sel, f.paso, tapa]) // eslint-disable-line
+  return <div className="dg-todo" role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}><Diagrama alta={alta} margen={{ t: 78, r: 14, b: (sel && tapa) || 104, l: 14 }} sel={sel} elegir={(id) => elegir(id)} lente={lente} modo={modo} marcas={f.marcas} mando={(m) => { f.mando.current = m }} />
     <div className="dg-arriba"><BotonIcono n="cerrar" nombre="Cerrar el diagrama" onClick={cerrar} /><Grupo nombre="Qué leer" v={lente} poner={mirarCon} de={LENTES} /><BotonIcono n={modo === 'real' ? 'plano' : 'equipos'} nombre={modo === 'real' ? 'Ver el plano' : 'Ver los equipos'} onClick={() => ponerModo(modo === 'real' ? 'plano' : 'real')} /></div>
-    <Hoja altura={altura} poner={(a) => { if (!a && sel) elegir(null); subir(a) }} asoma={92} cabeza={sel ? null : <Tiempo compacto />}>{sel ? <Inspector x={x} id={sel} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => irASeccion('analisis')) }} /> : undefined}</Hoja></div>
+    <Hoja abierta={!!sel} cerrar={() => elegir(null)} nombre="Ficha del equipo" fija={{ cabeza: <Tiempo compacto />, asoma: 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? <Inspector x={x} id={sel} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => irASeccion('analisis')) }} /> : null}</Hoja></div>
 }
 /** Lo que cambia al desplazar vive aparte: el diagrama y las gráficas no se vuelven a dibujar por mover la página. */
 function Barra({ x, mas }: { x: Item; mas: () => void }) {
@@ -54,7 +46,7 @@ function Barra({ x, mas }: { x: Item; mas: () => void }) {
     <header className="m-barra"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><AnimatePresence initial={false} mode="popLayout">{lejos ? <motion.button type="button" key="n" className="m-sis" onClick={() => scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' })} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ paddingRight: 20 }}><span className="corta">{x.nombre}</span></motion.button> : <motion.span key="v" className="m-sis m-pasa" initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}><BotonIcono n="izquierda" nombre="Sistema anterior" chico claro onClick={() => pasa(V.antes)} /><span>{V.i + 1} de {V.n}</span><BotonIcono n="derecha" nombre="Sistema siguiente" chico claro onClick={() => pasa(V.luego)} /></motion.span>}</AnimatePresence><BotonIcono n="ajustes" nombre="Más" onClick={mas} /></header></>
 }
 function Chips() {
-  const [O, F] = usePrimero(FIJABLES), IDS = useMemo(() => ['diagrama', 'diagnostico', ...O], [O]), sec = useSeccion(true, IDS, '-130px 0px -60% 0px'), tira = useRef<HTMLDivElement>(null)
+  const [O, F] = usePrimero(FIJABLES), IDS = useMemo(() => ['diagrama', 'diagnostico', ...O], [O]), sec = useSeccion(usar().ver.de ?? true, IDS, 130), tira = useRef<HTMLDivElement>(null)
   useEffect(() => { const n = tira.current?.querySelector<HTMLElement>('[aria-current]'), t = tira.current; if (n && t) t.scrollTo({ left: n.offsetLeft - 60, behavior: quieto() ? 'auto' : 'smooth' }) }, [sec])
   return <nav className="m-chips" aria-label="Secciones" ref={tira}><div>{IDS.map((id) => <button type="button" key={id} className={F.includes(id as 'analisis') ? 'fijada' : ''} aria-current={sec === id ? 'true' : undefined} onClick={() => irASeccion(id)}>{F.includes(id as 'analisis') && <Icono n="chincheta" t={15} />}{id === 'diagnostico' ? 'Qué pasa' : nombreSec(id as 'analisis')}</button>)}</div></nav>
 }
@@ -67,7 +59,7 @@ function Cuerpo({ x }: { x: Item }) {
   const c = usar(), { m, estado, papel, dia, sistema: s, ahora } = c, { b } = useResumen(), f = useFicha(x), a = f.acciones, v = a.visita, hoy = visitaHoy(papel, x.id, ahora), tableta = useMedia('(min-width: 720px)'), [todo, abrirTodo] = useState(() => new URLSearchParams(location.search).get('todo') === '1'), [hoja, abrir] = useState<'visita' | 'mas' | 'params' | 'averia' | null>(null), [pide, pedir] = useState<string | null>(null), [pleno, ponerPleno] = usePleno()
   const [O] = usePrimero(FIJABLES), tocar = (id: string) => { f.elegir(id); transita(() => abrirTodo(true)) }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
-    analisis: <><Analisis x={x} ve={f.ve} poner={f.elegirVe} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
+    analisis: <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
     servicio: <Servicio x={x} llamar={a.llamar} />, monitoreo: <Monitoreo x={x} arranca={a.barrido} />,
   }
   const P = parametrosDe(s, estado), L = lecturasDia(s, dia, estado, `hoy${ahora}`), valores = new Map(P.map((p) => [p.id, serie(p, L, dia)[Math.round(Math.min(ahora, estado === 'sindatos' ? ahora - 0.95 : 24) * 6)] ?? null]))

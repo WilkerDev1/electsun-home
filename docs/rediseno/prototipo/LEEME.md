@@ -48,6 +48,7 @@ node herramientas/revisa.mjs 390:844: 1440:900:papel=tecnico   # contraste, blan
 node herramientas/prueba.mjs <carpeta> buscar tabla cursor tab movil tecnico fluidez
 node herramientas/ficha.mjs <carpeta> lista mapa diagrama analisis resto movil   # la ficha de un sistema, de principio a fin
 node herramientas/marcas.mjs                                                       # que ningún paso de «Qué revisar» tape a otro, ni una pieza o una cifra
+node herramientas/gestos.mjs <carpeta> hojas|zoom|grande|raton|plano 360           # toques y pellizco de verdad: hojas, gráficas y diagrama en el teléfono (DE=s0,s1 para plano)
 node herramientas/panel.mjs <carpeta> cliente tecnico admin                        # «Personalizar» con ratón y teclado (ANCHO, ALTO, HORA, QUIETO)
 node herramientas/tallas.mjs <carpeta> admin:0 admin:1:1120:20.5                   # todas las tarjetas en una talla: qué se corta
 node herramientas/orden.mjs <carpeta> cliente tecnico admin ficha                  # ordenar y esconder en el móvil, fijar en la ficha

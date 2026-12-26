@@ -88,7 +88,19 @@ Muelles «expressive» de `androidx.compose.material3` (`ExpressiveMotionTokens`
 | Barra lateral (escritorio) | 252 abierta, 76 recogida, tecla `[` |
 | Rótulo sobre la casa | Icono, nombre y cifra, unido a su equipo por una línea de puntos |
 | Tabla | Fila de 49 px; elegida en `bateriaCaja`; flechas para moverse, espacio para marcar |
-| Hoja y panel | En móvil sube desde abajo y se arrastra; en escritorio ocupa la columna derecha sin tapar nada |
+| Hoja y panel | En móvil sube desde abajo (ver «La hoja»); en escritorio ocupa la columna derecha sin tapar nada |
+
+### La hoja
+
+Una sola pieza para todo lo que sube desde abajo (`ui/Hoja.tsx`); las cuentas, puras, en `ui/paradas.ts`.
+
+- **Tres alturas:** cerrada, media (la mitad de la pantalla, 300 px como poco) y entera (hasta el 94 %, o hasta la barra de arriba en el diagrama). Si lo que lleva cabe en unos tres cuartos de pantalla, abre entera, sin media altura y **sin asa**: el asa solo sale cuando hay más que ver.
+- **El dedo manda desde cualquier parte.** A media altura, deslizar hacia arriba primero la abre y, sin soltar, sigue desplazando lo que lleva. En lo alto del contenido, tirar hacia abajo la baja. Al soltar decide la posición y la velocidad: un tirón de 420 px/s salta a la siguiente; uno de 2400 hacia abajo la cierra.
+- **La acción principal no se esconde.** `.vi-hb`, `.ad-acc` y `.ad-h-b` se quedan en el pie de lo que se ve, a cualquier altura (`--pie`).
+- **Las que son para llenar** (las de la visita) abren enteras: `entera`.
+- **`fija`:** la del diagrama. No lleva velo; bajada enseña la hora en vez de irse, y avisa cuánto tapa (`alMedir`) para que el equipo elegido quede en medio de lo que queda libre.
+- Asa: tocarla cambia entre media y entera; flechas arriba y abajo con teclado. Escape cierra. Con movimiento reducido, salta sin recorrido.
+- Lo que ya tiene gesto propio (un plano, una firma, un deslizador) no mueve la hoja: `touch-action: none` o `data-propio`.
 
 Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos salen en foto de estudio con sus capas (pantalla, luz de estado, interior y carga). Si una foto no existe se usa el recorte de la escena o el dibujo.
 
@@ -98,6 +110,13 @@ Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos s
 - El tiempo que se mira es uno para toda la pantalla: mover el cursor en una gráfica cambia la casa, las cifras y las demás gráficas.
 - Se leen arrastrando el dedo, con el ratón o con las flechas. La lectura sale en las fichas de arriba, para que el dedo no la tape.
 - Medido: relleno y línea entera. Previsto: puntos, con margen a rayas. Ayer: línea cortada. Apagón: tramo rojo en el eje. Sin lectura: hueco con borde cortado.
+- **Acercar.** Pellizco donde están los dedos, un dedo de lado para correrla cuando está acercada, doble toque para volver. Sin acercar, un dedo lee; hacia arriba o abajo siempre se desplaza la página. Con ratón: Ctrl + rueda, pellizco del panel táctil o recuadro. Con teclado: flechas para leer (si la lectura se sale, la gráfica la sigue), `+` y `−` para acercar, `0` o Inicio para volver. Lo mínimo, 15 minutos.
+- **El tramo es uno por pantalla** (`Tramo`, en `graficas/useZoom.ts`): todas las gráficas se acercan juntas. Se dice en una ficha pequeña dentro de la gráfica («8:36 – 10:36 am ×»; la × vuelve al día) y en la tira de sucesos, donde el marco se arrastra. Vive fuera del estado de la pantalla: al pellizcar solo se redibujan las gráficas.
+- **El eje vertical se ajusta** a lo que se ve.
+- **Acercada enseña más, no lo mismo estirado.** Pide el detalle a `fuenteFina.pide` (`datos/finas.ts`): `{ sistema, ids, desde, hasta, paso }`, con horas del día y `paso` en horas. Mientras llega, o si falla, se queda la línea del día. Un hueco es `null` y se dibuja como hueco.
+- **Un día con poca historia** (recién instalado) abre ajustado al tramo que tiene lecturas; lo demás no se inventa.
+- **Pantalla completa:** botón en cada gráfica. Las series y la lectura van arriba, y al girar el teléfono ocupa todo el ancho.
+- Semana y mes no se acercan: se cambia de periodo.
 - El color va con la energía, nunca con el puesto en la lista. Casa y calle son neutras, así que además cambian de trazo.
 - Un límite se dibuja como tramo: bueno, visto hoy y la aguja.
 
@@ -108,7 +127,7 @@ El circuito va al centro y todo lo demás cuelga de él.
 - **Diagrama.** Cada equipo con la foto de su modelo (`porCatalogo`), a escala entre sí. La energía corre por el cable con el color de su origen. Tocar un equipo abre su ficha al lado (móvil: en una hoja) sin perder el diagrama de vista. Rueda, pellizco, doble toque, arrastre, flechas, `+`, `−` y `0`. El plano es el mismo circuito en símbolos, y se guarda como imagen.
 - **La falla se señala donde ocurre.** Los números rojos del diagrama son los pasos de «Qué revisar», en el orden en que conviene hacerlos. Cada paso dice qué valor esperar.
 - **Primero cortar, después tocar.** El orden es siempre el mismo: mirar y medir sin abrir nada, cortar con candado (cuadro oscuro con el interruptor abierto), comprobar 0 V donde se va a tocar (cuadro blanco con un 0) y solo entonces abrir. Cortar y comprobar no llevan número. Lo que se mide con tensión va antes del corte o dicho aparte. Donde el valor esperado puede matar va un triángulo ámbar y se dice en la fila. Una prueba (`pruebas/seguridad.test.ts`) no deja pasar un caso que se salte ese orden.
-- **Nada tapa una pieza, una cifra ni un texto.** Cada marca busca el hueco más cercano a lo que señala y, si queda lejos, un hilo la une con su punto (`diagrama/coloca.ts`, puro). Vale para los pasos de la ficha y para el corte de la visita. `herramientas/marcas.mjs` y `visita.mjs cajas1 cajas2` lo miden.
+- **Nada tapa una pieza, una cifra ni un texto.** Cada marca busca el hueco más cercano a lo que señala y, si queda lejos, un hilo la une con su punto (`diagrama/coloca.ts`, puro). Vale para los pasos de la ficha y para el corte de la visita. Las cifras se corren por su propio cable y los nombres van abajo, arriba o al lado; un nombre que no cabe espera a que uno se acerque, una cifra siempre sale. Primero se colocan las cifras, luego los pasos y al final los nombres. `herramientas/marcas.mjs`, `gestos.mjs plano` y `visita.mjs cajas1 cajas2` lo miden.
 - **La cuenta cuadra.** `casa = 0,975 × (paneles + batería) + calle`: la pérdida del inversor se resta una vez y en el mismo sitio, así que el diagrama, el análisis y el inicio dan lo mismo. La batería es positiva cuando entrega.
 - **Diagnóstico.** Qué falla, desde cuándo, la gráfica que lo prueba, si ya pasó antes, qué revisar y qué llevar. Si no falla nada, la revisión automática enseña cada medida dentro de su rango.
 - **Análisis.** Una gráfica por unidad, nunca dos ejes. Los sucesos cruzan todas las gráficas en su hora. En varios días, los strings van en un mapa contra la mediana de todos: el que falla se queda solo en rojo. Hoy va siempre incluido, hasta la hora que es.
@@ -229,7 +248,7 @@ En escritorio el tablero llena el alto de la ventana. A partir de 1360 la barra 
 
 ## Paso a React Native
 
-Todo sale de SVG, muelles y gestos. Tres cosas cambian de herramienta:
+Todo sale de SVG, muelles y gestos. La hoja y el zoom usan cuentas puras (`paradas.ts`, `ventana.ts`) que valen dentro de un gesto nativo. Tres cosas cambian de herramienta:
 
 - **Escena con hora:** aquí mezcla las capas de luz con WebGL; en la app, Skia o `expo-gl` con el mismo sombreador.
 - **Carga de la batería:** aquí es un recorte CSS; allí, `ClipPath` de react-native-svg o máscara de Skia.

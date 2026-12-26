@@ -5,6 +5,9 @@ import type { Item } from '../../datos/flota.ts'
 import { en, horaDe, N, num } from '../../datos/modelo.ts'
 import { lecturas } from '../../datos/sistemas.ts'
 import { Traza, type Linea } from '../../graficas/Traza'
+import { useFinas } from '../../graficas/useZoom'
+import { DIA, type Ventana } from '../../graficas/ventana.ts'
+import { BotonGrande } from '../../graficas/Zoom'
 import { Barras } from '../../graficas/Varias'
 import { Icono, type NombreIcono } from '../../iconos'
 import { Insignia } from '../../ui/base'
@@ -14,17 +17,20 @@ import { Cifras, FilaRevision } from './piezas'
 const CARA: Record<Caso['prueba'], NombreIcono> = { strings: 'panel', apagon: 'sinluz', mudo: 'sindatos', calor: 'termometro', dias: 'sol', puesta: 'link' }
 /** Lo que lo prueba, dibujado con las lecturas de hoy. */
 function Prueba({ x, c, alto = 148 }: { x: Item; c: Caso; alto?: number }) {
-  const { sistema: s, dia, ahora, estado } = usar(), [el, elegir] = useState<number | null>(null), suc = useMemo(() => sucesosDe(x, ahora), [x, ahora])
-  const L = useMemo<Linea[]>(() => {
+  const { sistema: s, dia, ahora, estado } = usar(), [el, elegir] = useState<number | null>(null), suc = useMemo(() => sucesosDe(x, ahora), [x, ahora]), [v, acerca] = useState<Ventana>(DIA)
+  const L0 = useMemo<Linea[]>(() => {
     const T = (f: (l: ReturnType<typeof lecturas>, h: number) => number | null) => Array.from({ length: N }, (_, i) => f(lecturas(s, dia, horaDe(i), estado), horaDe(i)))
     if (c.prueba === 'strings') return lecturas(s, dia, 12, estado).strings.map((q, i) => ({ id: `s${i}`, nombre: q.nombre, v: T((l) => l.strings[i]!.a), color: q.caido ? 'var(--fallaViva)' : 'var(--calle)', fina: !q.caido })).sort((a, b) => +b.fina - +a.fina)
     if (c.prueba === 'calor') return [{ id: 'aire', nombre: 'Aire', v: T((_, h) => aireDe(s, h)), color: 'var(--calle)', fina: true }, { id: 'bat', nombre: 'Batería', v: T((l) => l.bateriaTemp), color: 'var(--solTrazo)', relleno: true }]
     if (c.prueba === 'apagon') { const i0 = Math.round(ahora * 6); return [{ id: 'soc', nombre: 'Batería', v: dia.soc, color: 'var(--bateria)', relleno: true }, { id: 'va', nombre: 'Si sigue sin luz', v: dia.soc.map((v, i) => (i < i0 ? null : v)), color: 'var(--bateriaTrazo)', prevista: true }] }
     return [{ id: 'pv', nombre: 'Paneles', v: dia.pv, color: 'var(--solTrazo)', relleno: true }, { id: 'casa', nombre: 'Casa', v: dia.casa, color: 'var(--casa)' }]
   }, [s, dia, ahora, estado, c.prueba])
+  // El detalle, de lo que se lee; lo que se estima (el aire, lo que vendrá) no lo tiene.
+  const suyo = (id: string) => (c.prueba === 'strings' ? id.replace('s', 'a') : id === 'bat' ? 'tbat' : /^(soc|pv|casa)$/.test(id) ? id : ''), finas = useFinas(x.id, useMemo(() => Object.fromEntries(L0.flatMap((q) => (suyo(q.id) ? [[suyo(q.id), q.v]] : []))), [L0]), v, estado === 'sindatos' ? ahora - 0.95 : ahora), L = L0.map((q) => ({ ...q, detalle: finas[suyo(q.id)] })) // eslint-disable-line
   if (c.prueba === 'dias') { const D = diasDe(x, ahora).slice(-14), i = el ?? D.length - 1; return <div className="celda pru"><div className="fila entre"><h3 className="etiqueta tinta2">{D[i]!.t}</h3><span className="cifra-s">{num(D[i]!.v, 0)}<span className="u">de ≈ {num(D[i]!.e, 0)} kWh</span></span></div><Barras d={D.map((q) => ({ t: q.t, v: q.v, e: q.e }))} alto={alto} elegida={el} elegir={elegir} cada={4} /></div> }
   const Q = { strings: ['Corriente por string', 'A', 0], calor: ['Temperatura', '°C', 0], apagon: ['Batería', '%', 0], mudo: ['Lo último que llegó', 'kW', 1], puesta: ['', 'kW', 1] }[c.prueba as 'strings'] as [string, string, number]
-  return <div className="celda pru"><div className="fila entre"><h3 className="etiqueta tinta2">{Q[0]}</h3><span className="etiqueta">{c.prueba === 'strings' ? <span className="ley-2"><i style={{ background: 'var(--fallaViva)' }} />{L.find((q) => !q.fina)?.nombre}<i style={{ background: 'var(--calle)' }} />Los demás</span> : c.prueba === 'calor' ? <span className="ley-2"><i style={{ background: 'var(--solTrazo)' }} />Batería<i style={{ background: 'var(--calle)' }} />Aire</span> : null}</span></div><Traza L={L} u={Q[1]} dec={Q[2]} alto={alto} nombre={Q[0]} sucesos={suc} limite={c.prueba === 'calor' ? [{ v: 45, t: 'Límite, 45 °C' }] : undefined} desde={c.prueba === 'calor' ? 15 : undefined} hasta={c.prueba === 'apagon' ? 100 : c.prueba === 'calor' ? 55 : undefined} /></div>
+  const leyenda = <span className="etiqueta">{c.prueba === 'strings' ? <span className="ley-2"><i style={{ background: 'var(--fallaViva)' }} />{L.find((q) => !q.fina)?.nombre}<i style={{ background: 'var(--calle)' }} />Los demás</span> : c.prueba === 'calor' ? <span className="ley-2"><i style={{ background: 'var(--solTrazo)' }} />Batería<i style={{ background: 'var(--calle)' }} />Aire</span> : null}</span>, traza = (h: number) => <Traza L={L} u={Q[1]} dec={Q[2]} alto={h} nombre={Q[0]} vista={v} acercar={acerca} sucesos={suc} limite={c.prueba === 'calor' ? [{ v: 45, t: 'Límite, 45 °C' }] : undefined} desde={c.prueba === 'calor' ? 15 : undefined} hasta={c.prueba === 'apagon' ? 100 : c.prueba === 'calor' ? 55 : undefined} />
+  return <div className="celda pru"><div className="fila entre"><h3 className="etiqueta tinta2">{Q[0]}</h3><span className="pru-b">{leyenda}<BotonGrande titulo={Q[0]} lectura={leyenda}>{traza}</BotonGrande></span></div>{traza(alto)}</div>
 }
 /** El panel que manda en la ficha: el problema con su prueba y sus pasos, y debajo las comprobaciones que hace el sistema solo. */
 export function Diagnostico({ x, sel, elegir, paso, pisar, agendar, verHistoria, ancha }: { x: Item; sel: string | null; elegir: (id: string) => void; paso: number | null; pisar: (n: number | null) => void; agendar?: () => void; verHistoria: () => void; ancha?: boolean }) {

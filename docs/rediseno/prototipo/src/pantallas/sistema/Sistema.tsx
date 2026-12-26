@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { muelles } from '../../../../tokens'
 import { ConSistema, recordado, transita, usar, useResumen } from '../../contexto'
-import { casoDe, partesDe } from '../../datos/ficha.ts'
+import { casoDe, corteDe, partesDe } from '../../datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, NOMBRE_ESTADO, sistemaDe, type Item } from '../../datos/flota.ts'
 import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
 import { cosaDe, cuando, huecosPara, TECNICOS, tecnico, visitaAbierta, type Hueco, type Negocio } from '../../datos/negocio.ts'
@@ -21,6 +21,8 @@ import { Avatar, useNegocio, useOficina } from '../admin/comun'
 import { Chincheta, usePrimero } from '../../panel/primero'
 import { AroSalud, fechaA, PildoraEstado, tonoSalud, Visitar, VistaItem } from '../tecnico'
 import { Analisis, INICIAL } from './Analisis'
+import { nuevoTramo } from '../../graficas/useZoom'
+import { inicial } from '../../graficas/ventana.ts'
 import { Diagnostico } from './Diagnostico'
 import { Inspector } from './Inspector'
 import { Burbuja } from './piezas'
@@ -31,7 +33,7 @@ export type Seccion = (typeof SECCIONES)[number][0]
 /** Las que se pueden fijar: todas menos el diagrama. */
 export const FIJABLES = SECCIONES.slice(1).map((q) => q[0]) as Exclude<Seccion, 'diagrama'>[]
 export const nombreSec = (id: Seccion) => SECCIONES.find((q) => q[0] === id)![1]
-export const irASeccion = (id: string) => document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: quieto() ? 'auto' : 'smooth', block: 'start' })
+export const irASeccion = (id: string) => { dispatchEvent(new CustomEvent('seccion', { detail: id })); document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: quieto() ? 'auto' : 'smooth', block: 'start' }) }
 
 // ── Lo que comparten el escritorio y el móvil ──
 /** La próxima visita de este sistema: la de la agenda; si no hay, el mantenimiento que le toca con quien lleva su provincia. `nueva`: se puso desde aquí. */
@@ -46,7 +48,8 @@ export function useFicha(x: Item) {
   const elegir = (id: string | null) => { ponerSel(id); pisar((n) => (id && caso?.pasos.find((p) => p.n === n)?.en.replace('!', '') === id ? n : null)) }
   const acciones: Acciones = { visita: visitaDe(x, S, c.ahora), averiado, barrido, agendar: (g) => void O.agendar(x.id, g), averiar: (v) => { averiar(v); c.avisar(v ? 'Marcado como averiado' : 'Ya no está averiado') }, llamar: () => c.avisar(`Llamando a ${x.cliente}`), escanear: () => { irASeccion('monitoreo'); barrer((n) => n + 1) } }
   const marcas: Marca[] | undefined = caso?.pasos.map(({ n, rot, tipo, peligro, en, k, j }) => ({ n, rot, tipo, peligro, en, k, j, on: paso === n }))
-  return { sel, elegir, paso, pisar, ve, elegirVe, acciones, caso, marcas, mando }
+  const tramo = useMemo(() => nuevoTramo(inicial(c.dia.pv, corteDe(x, c.ahora))), [x.id]) // eslint-disable-line
+  return { sel, elegir, paso, pisar, ve, elegirVe, acciones, caso, marcas, mando, tramo }
 }
 /** Cielo de esta hora con la casa del sistema: la misma escena que en la lista, en ancho. El sol pasa por encima a su hora. */
 export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto: number; ancho?: number; techo?: number }) {
@@ -69,10 +72,20 @@ export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {
 export function ConItem({ x, children }: { x: Item; children: ReactNode }) { const { ahora } = usar(); return <ConSistema sistema={sistemaDe(x)} dia={diaFlota(x, ahora)} estado={estadoDe(x)}>{children}</ConSistema> }
 /** Anterior y siguiente en el mismo orden en que estaba la lista. */
 export function useVecinos(id: string) { const L = recordado<string[]>('tec-orden', FLOTA.map((x) => x.id)), O = L.includes(id) ? L : FLOTA.map((x) => x.id), i = O.indexOf(id); return { i, n: O.length, antes: O[(i - 1 + O.length) % O.length]!, luego: O[(i + 1) % O.length]! } }
-/** Qué sección se está viendo. */
-export function useSeccion(activa: boolean, lista: readonly string[], margen: string) {
+/**
+ * Qué sección se está viendo: la que cruza una línea que va arriba y, en la última pantalla, baja hasta el borde de abajo. Así una
+ * última sección corta también se marca. La que se tocó en las pestañas se queda marcada hasta que se desplace a mano.
+ */
+export function useSeccion(activa: string | boolean, lista: readonly string[], arriba: number) {
   const [v, poner] = useState(lista[0]!), k = lista.join()
-  useEffect(() => { if (!activa) return; const ve = new Set<string>(), o = new IntersectionObserver((E) => { for (const e of E) e.isIntersecting ? ve.add(e.target.id) : ve.delete(e.target.id); const p = lista.find((s) => ve.has(`sec-${s}`)); if (p) poner(p) }, { rootMargin: margen }); for (const s of lista) { const n = document.getElementById(`sec-${s}`); if (n) o.observe(n) } return () => o.disconnect() }, [activa, k, margen]) // eslint-disable-line
+  useEffect(() => {
+    if (!activa) return
+    let pedida: string | null = null, cuadro = 0
+    const mide = () => { cuadro = 0; if (pedida) return; const falta = document.documentElement.scrollHeight - innerHeight - scrollY, baja = scrollY > 4 ? Math.min(1, Math.max(0, 1 - falta / innerHeight)) : 0, raya = arriba + 40 + baja * (innerHeight - arriba - 40); let p = lista[0]!; for (const s of lista) { const n = document.getElementById(`sec-${s}`); if (n && n.getBoundingClientRect().top <= raya) p = s } poner(p) }
+    const rueda = () => { cuadro ||= requestAnimationFrame(mide) }, pide = (e: Event) => { pedida = (e as CustomEvent<string>).detail; if (lista.includes(pedida)) poner(pedida); else pedida = null }, suelta = (e: Event) => { if (e.type === 'keydown' && !/^(Arrow|Page|Home|End| )/.test((e as KeyboardEvent).key)) return; pedida = null }
+    mide(); addEventListener('scroll', rueda, { passive: true }); addEventListener('resize', rueda); addEventListener('seccion', pide); for (const t of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(t, suelta, { passive: true })
+    return () => { cancelAnimationFrame(cuadro); removeEventListener('scroll', rueda); removeEventListener('resize', rueda); removeEventListener('seccion', pide); for (const t of ['wheel', 'touchmove', 'keydown', 'pointerdown']) removeEventListener(t, suelta) }
+  }, [activa, k, arriba]) // eslint-disable-line
   return v
 }
 
@@ -104,7 +117,7 @@ export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; ch
 function Cuerpo({ x, cab }: { x: Item; cab: RefObject<HTMLElement | null> }) {
   const f = useFicha(x), [O] = usePrimero(FIJABLES), [pide, pedir] = useState<string | null>(null), tocar = (id: string) => { f.elegir(id); irASeccion('diagrama') }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
-    analisis: <><Analisis x={x} ve={f.ve} poner={f.elegirVe} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={f.sel} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
+    analisis: <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={f.sel} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
     servicio: <Servicio x={x} llamar={f.acciones.llamar} />, monitoreo: <Monitoreo x={x} arranca={f.acciones.barrido} />,
   }
   return <div className="sis"><Cabecera x={x} a={f.acciones} marca={cab} />
@@ -118,11 +131,11 @@ import { otroDia } from '../../datos/ficha.ts'
 /** Los strings entre sí: cada hora del día y lo que da cada panel ahora. */
 export function Strings({ x, f, tocar }: { x: Item; f: ReturnType<typeof useFicha>; tocar: (id: string) => void }) {
   const { sistema: s, dia, h, estado, m, ahora } = usar(), [cual, ver] = useState<'hoy' | 'ayer' | 'mejor'>('hoy'), d = cual === 'hoy' ? dia : otroDia(x, cual), sinSol = sol(h).altura < 8, C = useMemo(() => circuito(s, dia, sinSol ? 12 : h, estado, sinSol && m.pv !== null ? { ...m, pv: 1 } : m), [s, dia, h, estado, m, sinSol])
-  return <div className="strs"><div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings x={x} sel={f.sel} elegir={tocar} d={d} clave={cual} /></div></div>
+  return <div className="strs"><div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings x={x} sel={f.sel} elegir={tocar} d={d} clave={cual} tramo={f.tramo} /></div></div>
     <div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Vatios por panel</h3><span className="etiqueta tinta2">{sinSol ? '12 pm' : h === ahora ? 'ahora' : reloj(h)}</span></div><Parejos S={C.strings} sel={f.sel} elegir={tocar} /></div></div></div>
 }
 export function SistemaEscritorio() {
-  const c = usar(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), [O, F] = usePrimero(FIJABLES), N = useMemo<Seccion[]>(() => ['diagrama', ...O], [O]), s = useSeccion(true, N, '-96px 0px -55% 0px')
+  const c = usar(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), [O, F] = usePrimero(FIJABLES), N = useMemo<Seccion[]>(() => ['diagrama', ...O], [O]), s = useSeccion(x.id, N, 96)
   // La sección que se ve y la barra cambian al desplazar; el contenido no tiene por qué volver a dibujarse con ellas.
   const cuerpo = useMemo(() => <ConItem x={x}><Cuerpo key={x.id} x={x} cab={cab} /></ConItem>, [x])
   const pasa = (id: string) => ir({ id: 'sistema', de: id }, true), volver = () => (history.state === null && history.length < 2 ? ir({ id: 'inicio' }) : history.length > 1 ? history.back() : ir({ id: 'inicio' }))

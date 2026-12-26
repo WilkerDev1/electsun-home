@@ -28,3 +28,16 @@ export function coloca(L: Pide[], piezas: Caja[], cables: { id: string; pts: Pun
   for (let v = 0, toco = true; toco && v < 6; v++) { toco = false; L.forEach((a, i) => L.slice(0, i).forEach((b) => { if (a.w === b.w && a.h === b.h && lejos(a.id, b.id) + lejos(b.id, a.id) < lejos(a.id, a.id) + lejos(b.id, b.id) - 1) { const t = r[a.id]!.at; r[a.id]!.at = r[b.id]!.at; r[b.id]!.at = t; toco = true } })) }
   return r
 }
+/** Un rótulo que mide siempre lo mismo en la pantalla y, por eso, ocupa más o menos plano según lo cerca que se mire. */
+export interface Rotulo { id: string; w: number; h: number; /** Dónde vale ponerlo, del mejor al último. */ sitios: Punto[]; /** Si no cabe en ninguno, mejor no sale. Los demás se quedan donde menos tapan. */ sobra?: boolean }
+/** De uno en uno, el más importante primero: ninguno se pone encima de otro ni de lo que ya está. */
+export function rotula(L: Rotulo[], ocupado: Caja[], aire = 0): Record<string, Punto | null> {
+  const puestos = [...ocupado], r: Record<string, Punto | null> = {}, caja = (q: Rotulo, [x, y]: Punto): Caja => ({ x: x - q.w / 2, y: y - q.h / 2, w: q.w, h: q.h })
+  const pisa = (a: Caja) => puestos.reduce((s, b) => s + (chocan(a, b, aire) ? Math.max(1, (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * (Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))) : 0), 0)
+  for (const q of L) {
+    let mejor: Punto | null = null, menos = Infinity
+    for (const s of q.sitios) { const m = pisa(caja(q, s)); if (m < menos) { menos = m; mejor = s } if (!m) break }
+    r[q.id] = menos && q.sobra ? null : mejor; if (r[q.id]) puestos.push(caja(q, r[q.id]!))
+  }
+  return r
+}
