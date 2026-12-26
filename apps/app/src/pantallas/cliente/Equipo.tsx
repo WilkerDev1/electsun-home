@@ -28,7 +28,7 @@ export function Equipo() {
     </Pagina>
   )
   const porVencer = q.garantias.find((g) => g.estado !== 'vigente')
-  const pedir = (tipo: Api.Solicitud['tipo']) => router.push(`/ayuda/${tipo}?equipo=${q.id}&sistema=${id}` as Href)
+  const pedir = (tipo: Api.Solicitud['tipo']) => `/ayuda/${tipo}?equipo=${q.id}&sistema=${id}`
   const foto = (
     <View onLayout={(ev) => setAncho(Math.round(ev.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
       {ancho ? <Casa sistema={s} ancho={Math.min(ancho, 560)} foco={EQUIPO[q.tipo].vista} resalta={q.tipo === 'panel' ? 'paneles' : q.tipo === 'bateria' ? 'bateria' : null} suave /> : <View style={{ height: 240 }} />}
@@ -54,8 +54,8 @@ export function Equipo() {
         </Superficie>
       </Bloque>
       <View style={{ gap: e[2] }}>
-        <Boton icono="whatsapp" ancho onPress={() => pedir(porVencer?.estado === 'por_vencer' ? 'garantia' : 'problema')}>{porVencer?.estado === 'por_vencer' ? 'Revisar la garantía' : 'Pedir ayuda con este equipo'}</Boton>
-        {porVencer?.estado === 'por_vencer' ? <Boton tono="suave" ancho onPress={() => pedir('problema')}>Tengo un problema</Boton> : null}
+        <Boton icono="whatsapp" ancho href={pedir(porVencer?.estado === 'por_vencer' ? 'garantia' : 'problema')}>{porVencer?.estado === 'por_vencer' ? 'Revisar la garantía' : 'Pedir ayuda con este equipo'}</Boton>
+        {porVencer?.estado === 'por_vencer' ? <Boton tono="suave" ancho href={pedir('problema')}>Tengo un problema</Boton> : null}
       </View>
     </>
   )
@@ -98,7 +98,7 @@ function Garantia({ g, desde }: { g: Api.EquipoInstalado['garantias'][number]; d
 interface Hecho { clave: string; dia: string; icono: NombreIcono; titulo: string; detalle?: string; ir?: string }
 /** Todo lo que le ha pasado a este equipo: avisos, visitas y solicitudes, lo último primero. */
 function Historia({ sistema: s, equipo: q }: { sistema: Api.Sistema; equipo: Api.EquipoInstalado }) {
-  const router = useRouter(), { jornada } = useReloj()
+  const { jornada } = useReloj()
   const alertas = useAlertas(s.id).data, visitas = useVisitas(s.id).data, solicitudes = useSolicitudes(s.id).data
   const { visitas: enteras } = useVisitasEnteras((visitas ?? []).filter((v) => v.estado === 'cerrada').map((v) => v.id))
   const dia = (iso: string) => diaLocal(Date.parse(iso), s.zonaHoraria)
@@ -111,7 +111,7 @@ function Historia({ sistema: s, equipo: q }: { sistema: Api.Sistema; equipo: Api
     ...(solicitudes ?? []).filter((x) => x.equipoId === q.id).map((x) => ({ clave: x.id, dia: dia(x.creada), icono: SOLICITUD[x.tipo].icono, titulo: SOLICITUD[x.tipo].nombre, detalle: x.detalle || 'Lo pediste', ir: '/ayuda' })),
     ...(q.instalado ? [{ clave: 'instalado', dia: q.instalado, icono: 'listo' as const, titulo: 'Instalado' }] : []),
   ].sort((a, b) => b.dia.localeCompare(a.dia))
-  const linea = (h: Hecho): ReactNode => <FilaEnlace key={h.clave} icono={h.icono} titulo={h.titulo} detalle={[mayuscula(fechaLarga(h.dia, jornada.dia)), h.detalle].filter(Boolean).join(', ')} alPulsar={h.ir ? () => router.push(h.ir as Href) : undefined} />
+  const linea = (h: Hecho): ReactNode => <FilaEnlace key={h.clave} icono={h.icono} titulo={h.titulo} detalle={[mayuscula(fechaLarga(h.dia, jornada.dia)), h.detalle].filter(Boolean).join(', ')} href={h.ir} />
   return (
     <Bloque titulo="Lo que le ha pasado">
       <Superficie style={{ paddingVertical: e[2] }}>

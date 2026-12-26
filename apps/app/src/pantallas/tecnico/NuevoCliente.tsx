@@ -2,13 +2,14 @@
  * El perfil de un cliente, por pasos: quién es, dónde está, qué tiene puesto y cómo van los paneles. Se guarda solo en el
  * teléfono para retomarlo. La compatibilidad la dice el servidor mientras se arma; avisa, nunca bloquea.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useRouter, type Href } from 'expo-router'
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Platform, View, type ScrollView } from 'react-native'
 import type { Api } from '@electsun/contratos'
 import { ErrorDatos } from '@/datos/fuente'
-import { useCatalogo, useCrearSistema, useEnLinea, useRevisar } from '@/datos/tecnico'
+import { borradorDe } from '@/datos/borrador'
+import { useSesion } from '@/datos/consultas'
+import { correoAjeno, useCatalogo, useCrearSistema, useEnLinea, useRevisar } from '@/datos/tecnico'
 import { fechaCorta } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
 import { e, radio, useTema } from '@/tema/Tema'
@@ -21,7 +22,6 @@ import { SinSenal } from './comunes'
 import { garantiasDe, type GarantiaEscrita } from '@/garantias'
 import { BORRADOR_VACIO, coordenadas, entradaDe, faltaEnBorrador, paraRevisar, repartir, type Borrador } from './logica'
 
-const CLAVE = 'electsun.alta'
 const PASOS = ['El cliente', 'El sistema', 'Los equipos', 'Los strings', 'Revisar']
 const TIPOS = [
   { valor: 'hibrido', etiqueta: 'Híbrido', ayuda: 'Con batería y con la calle' },
@@ -43,19 +43,19 @@ export function NuevoCliente() {
   const [b, poner] = useState<Borrador | null>(null), [retomado, setRetomado] = useState(false), [intento, setIntento] = useState<number | null>(null)
   const [elegir, setElegir] = useState<Ranura | null>(null), [borrar, setBorrar] = useState(false), [hecho, setHecho] = useState<{ sistema: Api.Sistema; avisos: Api.AvisoCompatibilidad[] } | null>(null)
   const catalogo = useCatalogo(), crear = useCrearSistema(), revision = useRevisar(b && !hecho ? paraRevisar(b) : null)
+  const uid = useSesion().usuario!.id, borrador = useMemo(() => borradorDe('alta', uid), [uid]), [sinDisco, setSinDisco] = useState(false)
+  /** El correo que el servidor no dejó usar, con su motivo. */
+  const [ajeno, setAjeno] = useState<{ correo: string; texto: string } | null>(null)
   const rollo = useRef<ComponentRef<typeof ScrollView>>(null)
 
   useEffect(() => {
-    void AsyncStorage.getItem(CLAVE).then((x) => {
-      const g = x ? { ...BORRADOR_VACIO, ...(JSON.parse(x) as Borrador) } : null
-      poner(g ?? BORRADOR_VACIO); setRetomado(!!g)
-    }).catch(() => poner(BORRADOR_VACIO))
-  }, [])
+    void borrador.leer<Borrador>().then((x) => { poner(x ? { ...BORRADOR_VACIO, ...x } : BORRADOR_VACIO); setRetomado(!!x) })
+  }, [borrador])
   useEffect(() => {
     if (!b || hecho) return
     const algo = JSON.stringify({ ...b, paso: 0 }) !== JSON.stringify(BORRADOR_VACIO)
-    void (algo ? AsyncStorage.setItem(CLAVE, JSON.stringify(b)) : AsyncStorage.removeItem(CLAVE)).catch(() => {})
-  }, [b, hecho])
+    void (algo ? borrador.guardar(b).then(() => setSinDisco(false), () => setSinDisco(true)) : borrador.borrar())
+  }, [b, hecho, borrador])
   useEffect(() => { rollo.current?.scrollTo({ y: 0, animated: false }) }, [b?.paso])
 
   if (!b) return <Panel titulo="Nuevo cliente" volver="/clientes" sinBarra><Superficie><EsqueletoTarjeta lineas={5} /></Superficie></Panel>
@@ -77,8 +77,13 @@ export function NuevoCliente() {
     if (!entrada) { const f = faltan[0]!; setIntento(f.paso); cambiar({ paso: f.paso }); return }
     if (!enLinea) return avisar({ texto: 'Sin señal. El borrador queda guardado; créalo cuando vuelva.', tono: 'critico' })
     crear.mutate(entrada, {
-      onSuccess: (r) => { void AsyncStorage.removeItem(CLAVE).catch(() => {}); setHecho(r) },
-      onError: (x) => avisar({ texto: x instanceof ErrorDatos ? x.message : 'No se pudo crear.', tono: 'critico' }),
+      onSuccess: (r) => { void borrador.borrar(); setHecho(r) },
+      onError: (x) => {
+        const texto = correoAjeno(x)
+        // Junto a su campo, sin perder nada de lo escrito.
+        if (texto) { setAjeno({ correo: b.cliente.correo.trim().toLowerCase(), texto }); return cambiar({ paso: 0 }) }
+        avisar({ texto: x instanceof ErrorDatos ? x.message : 'No se pudo crear.', tono: 'critico' })
+      },
     })
   }
   const ponerEquipo = (ranura: Ranura, x: { catalogoId: string; cantidad: number; serie?: string; garantias?: GarantiaEscrita[] } | null) => {
@@ -95,7 +100,7 @@ export function NuevoCliente() {
         fijo={<Pasos actual={b.paso} alIr={ir} pasos={PASOS.map((titulo, i) => ({ titulo, listo: i < b.paso && !faltan.some((f) => f.paso === i), falta: i < b.paso && faltan.some((f) => f.paso === i) }))} />}
         accion={JSON.stringify({ ...b, paso: 0 }) !== JSON.stringify(BORRADOR_VACIO) ? <BotonIcono plano n="basura" etiqueta="Empezar de cero" onPress={() => setBorrar(true)} /> : undefined}
         pie={(
-          <AccionesFijas arriba={<Fila style={{ gap: 6, justifyContent: 'center' }}><Icono n="nubeLista" tamano={16} color="tinta2" /><Texto tipo="minima" color="tinta2">{retomado ? 'Retomado donde lo dejaste' : 'Se guarda solo mientras escribes'}</Texto></Fila>}>
+          <AccionesFijas arriba={<Fila style={{ gap: 6, justifyContent: 'center' }}><Icono n="nubeLista" tamano={16} color="tinta2" /><Texto tipo="minima" color="tinta2">{sinDisco ? 'El teléfono no pudo guardar. No cierres la app.' : retomado ? 'Retomado donde lo dejaste' : 'Se guarda solo mientras escribes'}</Texto></Fila>}>
             {b.paso ? <BotonIcono n="izquierda" etiqueta="Paso anterior" onPress={() => ir(b.paso - 1)} style={{ minHeight: 52, minWidth: 52 }} /> : null}
             {b.paso < PASOS.length - 1 ? <Boton onPress={seguir} style={{ flex: 1 }}>Siguiente</Boton> : <Boton icono="listo" ocupado={crear.isPending} onPress={guardar} style={{ flex: 1 }}>Crear el perfil</Boton>}
           </AccionesFijas>
@@ -105,8 +110,8 @@ export function NuevoCliente() {
         {b.paso === 0 ? (
           <View style={{ gap: e[4] }}>
             <Entrada etiqueta="Nombre del cliente" value={b.cliente.nombre} onChangeText={(nombre) => cambiar({ cliente: { ...b.cliente, nombre } })} autoComplete="off" autoCapitalize="words" enterKeyHint="next" error={falta('cliente') ? 'Escribe el nombre.' : undefined} />
-            <Entrada etiqueta="Teléfono" opcional value={b.cliente.telefono} onChangeText={(telefono) => cambiar({ cliente: { ...b.cliente, telefono } })} inputMode="tel" autoComplete="off" placeholder="809 000 0000" enterKeyHint="next" />
-            <Entrada etiqueta="Correo" opcional value={b.cliente.correo} onChangeText={(correo) => cambiar({ cliente: { ...b.cliente, correo } })} inputMode="email" autoCapitalize="none" autoComplete="off" autoCorrect={false} ayuda="Con él entra a ver su sistema" error={falta('correo') ? 'Ese correo no está completo.' : undefined} onSubmitEditing={seguir} />
+            <Entrada etiqueta="Teléfono" opcional value={b.cliente.telefono} onChangeText={(telefono) => cambiar({ cliente: { ...b.cliente, telefono } })} inputMode="tel" autoComplete="off" ayuda="Como 809 000 0000" enterKeyHint="next" />
+            <Entrada etiqueta="Correo" opcional value={b.cliente.correo} onChangeText={(correo) => cambiar({ cliente: { ...b.cliente, correo } })} inputMode="email" autoCapitalize="none" autoComplete="off" autoCorrect={false} ayuda="Con él entra a ver su sistema" error={falta('correo') ? 'Ese correo no está completo.' : ajeno && b.cliente.correo.trim().toLowerCase() === ajeno.correo ? ajeno.texto : undefined} onSubmitEditing={seguir} />
           </View>
         ) : null}
 
@@ -118,7 +123,7 @@ export function NuevoCliente() {
               <Opciones etiqueta="Tipo de sistema" opciones={TIPOS} valor={b.tipo} alCambiar={(tipo) => cambiar({ tipo })} />
               {falta('tipo') ? <Texto role="alert" tipo="nota" color="critico">Elige uno.</Texto> : null}
             </View>
-            <Entrada etiqueta="Sector y ciudad" value={b.sector} onChangeText={(sector) => cambiar({ sector })} autoCapitalize="words" placeholder="Gazcue, Santo Domingo" error={falta('sector') ? 'Escribe el sector.' : undefined} />
+            <Entrada etiqueta="Sector y ciudad" value={b.sector} onChangeText={(sector) => cambiar({ sector })} autoCapitalize="words" error={falta('sector') ? 'Escribe el sector.' : undefined} />
             <Entrada etiqueta="Dirección" opcional value={b.direccion} onChangeText={(direccion) => cambiar({ direccion })} autoCapitalize="sentences" placeholder="Calle, número y una referencia" maxLength={300} />
             <Ubicacion valor={b.ubicacion} alCambiar={(ubicacion) => cambiar({ ubicacion })} error={!!falta('ubicacion')} />
             <Fecha valor={b.instalado} alCambiar={(instalado) => cambiar({ instalado })} />
@@ -240,7 +245,7 @@ function ContratoCampos({ valor: c, alCambiar, error }: { valor: Borrador['contr
       <Casilla etiqueta="Tiene contrato de mantenimiento" marcada={!!c} alCambiar={(si) => alCambiar(si ? { nombre: '', vence: null, cubreMantenimiento: true } : null)} />
       {c ? (
         <>
-          <Entrada etiqueta="Nombre del contrato" value={c.nombre} onChangeText={(nombre) => alCambiar({ ...c, nombre })} maxLength={120} placeholder="Plan anual" error={error && c.nombre.trim().length < 2 ? 'Ponle nombre.' : undefined} />
+          <Entrada etiqueta="Nombre del contrato" value={c.nombre} onChangeText={(nombre) => alCambiar({ ...c, nombre })} maxLength={120} error={error && c.nombre.trim().length < 2 ? 'Ponle nombre.' : undefined} />
           <EntradaFecha etiqueta="Vence el" hoy={jornada.dia} valor={c.vence} alCambiar={(vence) => alCambiar({ ...c, vence })} />
           {error && !c.vence ? <Texto role="alert" tipo="nota" color="critico">Escribe cuándo vence.</Texto> : null}
           <Casilla etiqueta="Cubre los mantenimientos" marcada={c.cubreMantenimiento} alCambiar={(cubreMantenimiento) => alCambiar({ ...c, cubreMantenimiento })} />
@@ -294,7 +299,7 @@ function Creado({ r }: { r: { sistema: Api.Sistema; avisos: Api.AvisoCompatibili
     <Panel titulo="Perfil creado" volver="/clientes" sinBarra tope={560}
       pie={(
         <AccionesFijas>
-          <Boton tono="suave" onPress={() => router.replace(`/clientes/${r.sistema.id}` as Href)}>Ver la ficha</Boton>
+          <Boton tono="suave" href={`/clientes/${r.sistema.id}`} onPress={() => router.replace(`/clientes/${r.sistema.id}` as Href)}>Ver la ficha</Boton>
           <Boton icono="monitoreo" onPress={() => router.replace(`/vincular?sistema=${r.sistema.id}` as Href)} style={{ flex: 1 }}>Vincular</Boton>
         </AccionesFijas>
       )}>

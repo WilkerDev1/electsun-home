@@ -18,8 +18,8 @@ export function useAgenda() {
   const dia = (iso: string) => diaLocal(Date.parse(iso), lugar.zonaHoraria)
   return { q, hoy: jornada.dia, agenda: agendar(q.data ?? [], jornada.dia, dia) }
 }
-/** La que toca ahora: para validar (administrador), a medias, atrasada, de hoy o la siguiente. */
-export const laQueToca = (a: Agenda, admin: boolean) => (admin ? a.validar[0] : undefined) ?? a.aMedias[0] ?? a.atrasadas[0] ?? a.hoy[0] ?? a.proximas[0]?.visitas[0] ?? a.validar[0]
+/** La que toca ahora: la avería que urge; si no, para validar (administrador), a medias, atrasada, de hoy o la siguiente. */
+export const laQueToca = (a: Agenda, admin: boolean) => a.urgentes[0] ?? (admin ? a.validar[0] : undefined) ?? a.aMedias[0] ?? a.atrasadas[0] ?? a.hoy[0] ?? a.proximas[0]?.visitas[0] ?? a.validar[0]
 
 export function ListaVisitas({ elegida }: { elegida?: string }) {
   const router = useRouter(), dos = useDosColumnas(), enLinea = useEnLinea(), { usuario } = useSesion(), admin = usuario?.rol === 'administrador'
@@ -29,6 +29,7 @@ export function ListaVisitas({ elegida }: { elegida?: string }) {
   const abrir = (id: string) => router.push(`/visitas/${id}` as Href)
   const manana = a.proximas[0]?.dia === sumar(hoy, 1)
   const grupos: { nombre: string; visitas: Api.VisitaResumen[] }[] = [
+    { nombre: 'Urgente', visitas: a.urgentes },
     ...(admin ? [{ nombre: 'Por validar', visitas: a.validar }] : []),
     { nombre: 'A medias', visitas: a.aMedias },
     { nombre: 'Atrasadas', visitas: a.atrasadas },
@@ -49,7 +50,7 @@ export function ListaVisitas({ elegida }: { elegida?: string }) {
                   <View>
                     {g.visitas.map((v, i) => (
                       <Parada key={v.id} primera={i === 0 || (!dos && g.visitas[i - 1]!.id === toca?.id)} ultima={i === g.visitas.length - 1} grande={!dos && v.id === toca?.id} elegida={dos && v.id === elegida}>
-                        <VisitaDelDia visita={v} destacada={!dos && v.id === toca?.id} alEmpezar={() => abrir(v.id)} />
+                        <VisitaDelDia visita={v} destacada={!dos && v.id === toca?.id} alEmpezar={() => abrir(v.id)} href={`/visitas/${v.id}`} />
                       </Parada>
                     ))}
                   </View>

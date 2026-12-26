@@ -24,7 +24,7 @@ export function Cotizacion() {
             })} />
             {visita ? (
               <Superficie style={{ paddingVertical: e[2] }}>
-                <FilaEnlace icono="documento" titulo="Salió de este informe" detalle={mayuscula(fechaLarga(dia(visita.cerrada ?? visita.programada), jornada.dia))} alPulsar={() => router.push(`/sistema/visita/${visita.id}` as Href)} />
+                <FilaEnlace icono="documento" titulo="Salió de este informe" detalle={mayuscula(fechaLarga(dia(visita.cerrada ?? visita.programada), jornada.dia))} href={`/sistema/visita/${visita.id}`} />
               </Superficie>
             ) : null}
           </>

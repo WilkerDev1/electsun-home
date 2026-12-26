@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ColorTema } from '@electsun/tokens'
 import { e, mov, radio, sombra, useTema } from '@/tema/Tema'
-import { Boton, BotonIcono, Fila, Icono, Texto, Titulo, useCorte, type NombreIcono } from './base'
+import { Boton, BotonIcono, Fila, Icono, Relleno, Texto, Titulo, useCorte, type NombreIcono } from './base'
 import { Hoja } from './hoja'
 
 /** Encabezado de una pantalla a la que se entra desde otra. Volver siempre arriba a la izquierda. */
@@ -26,7 +26,8 @@ const TONO: Record<TonoEtiqueta, { color: ColorTema; icono?: NombreIcono }> = { 
 export function Etiqueta({ children, tono = 'normal', icono }: { children: string; tono?: TonoEtiqueta; icono?: NombreIcono }) {
   const t = useTema(), m = TONO[tono], n = icono ?? m.icono
   return (
-    <Fila style={{ gap: 5, alignSelf: 'flex-start', minHeight: 26, borderRadius: radio.pildora, paddingHorizontal: 10, backgroundColor: t.hundido }}>
+    <Fila style={{ gap: 5, alignSelf: 'flex-start', minHeight: 26, borderRadius: radio.pildora, paddingHorizontal: 10 }}>
+      <Relleno radio={13} />
       {tono === 'viva' ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.luz }} /> : n ? <Icono n={n} tamano={14} color={m.color} /> : null}
       <Texto tipo="minima" color={m.color} numberOfLines={1}>{children}</Texto>
     </Fila>

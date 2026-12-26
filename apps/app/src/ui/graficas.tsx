@@ -95,7 +95,7 @@ export const GraficaBarras = (p: Comun & { series: readonly Serie[] }) => <Marco
 
 export interface Parte { clave: string; etiqueta: string; color: ColorTema; kwh: number }
 /** De dónde salió lo consumido. Las partes vienen del servidor; aquí solo se reparte el ancho. */
-export function BarraOrigen({ partes, titulo }: { partes: readonly Parte[]; titulo: string }) {
+export function BarraOrigen({ partes, titulo, enKwh }: { partes: readonly Parte[]; titulo: string; /** Cuánto, en vez de qué parte. */ enKwh?: boolean }) {
   const t = useTema(), total = useMemo(() => partes.reduce((s, p) => s + p.kwh, 0), [partes])
   const pc = (k: number) => (total > 0 ? Math.round((k / total) * 100) : 0)
   return (
@@ -105,7 +105,7 @@ export function BarraOrigen({ partes, titulo }: { partes: readonly Parte[]; titu
       </Fila>
       <Fila aria-hidden style={{ gap: e[4], flexWrap: 'wrap', rowGap: 6 }}>
         {partes.map((p) => (
-          <Fila key={p.clave} style={{ gap: 7 }}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: t[p.color] }} /><Texto tipo="nota" color="tinta2">{p.etiqueta}</Texto><Texto tipo="nota" tabular>{total > 0 ? `${pc(p.kwh)}%` : '—'}</Texto></Fila>
+          <Fila key={p.clave} style={{ gap: 7 }}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: t[p.color] }} /><Texto tipo="nota" color="tinta2">{p.etiqueta}</Texto><Texto tipo="nota" tabular>{enKwh ? enTexto(energia(p.kwh)) : total > 0 ? `${pc(p.kwh)}%` : '—'}</Texto></Fila>
         ))}
       </Fila>
     </View>

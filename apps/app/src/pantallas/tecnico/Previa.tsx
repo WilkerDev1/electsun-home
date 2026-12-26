@@ -13,20 +13,24 @@ import { Panel, Seccion } from '@/ui/maestro'
 import { Unifilar } from '@/ui/unifilar'
 import { SinSenal } from './comunes'
 import { HiloVisita, useOrigen } from './HiloVisita'
+import { codigoDe, paraCampo, precaucionDe } from './logica'
 import { unifilar } from './unifilarDatos'
 
 export function Previa({ v, alEmpezar, ocupado, aviso }: { v: Api.Visita; alEmpezar: () => void; ocupado?: boolean; aviso?: string | null }) {
   const router = useRouter(), dia = useDia(), { jornada, lugar, ahora } = useReloj(), o = useOrigen(v), grande = useCorte().escala >= LETRA_GRANDE
   const s = useSistemaGuardado(v.sistemaId), lectura = useAhora(v.sistemaId), visitas = useVisitas(v.sistemaId)
   const anteriores = useHallazgosDe(visitas.data).datos.filter((h) => h.visita.id !== v.id && h.hallazgo.estado === 'abierto')
-  const datos = useMemo(() => (s.data ? unifilar(s.data, lectura.data, o.alerta ? [o.alerta] : []) : null), [s.data, lectura.data, o.alerta])
+  const datos = useMemo(() => (s.data ? unifilar(s.data, lectura.data, o.alerta ? [paraCampo(o.alerta)] : []) : null), [s.data, lectura.data, o.alerta])
   const c = v.contacto, curso = v.estado === 'en_curso', d = dia(v.programada)
+  // Con una falla del equipo, lo primero es cuál es y si hay riesgo; el motivo escrito, si dice otra cosa.
+  const falla = o.alerta ? codigoDe(o.alerta.tecnico) : null, cuidado = falla ? precaucionDe(falla.falla) : null
+  const titulo = falla ? paraCampo(o.alerta!).titulo : v.motivo ?? nombreVisita(v.tipo), motivo = falla && v.motivo && v.motivo !== o.alerta!.titulo ? v.motivo : null
   return (
     <Panel titulo={v.sistema} detalle={`${d === jornada.dia ? 'Hoy' : mayuscula(fechaLarga(d, jornada.dia))}, ${horaEn(v.programada, lugar.zonaHoraria)}`} volver="/visitas" sinBarra
       accion={v.tipo === 'correctiva' ? <Etiqueta tono="critico">Reparación</Etiqueta> : null}
       pie={<AccionesFijas aviso={aviso}>
-        {grande ? <BotonIcono n="panel" etiqueta="Ver el sistema" onPress={() => router.push(`/clientes/${v.sistemaId}` as Href)} style={{ minWidth: 52, minHeight: 52 }} />
-          : <Boton tono="suave" icono="panel" onPress={() => router.push(`/clientes/${v.sistemaId}` as Href)} style={{ flex: 1 }}>Sistema</Boton>}
+        {grande ? <BotonIcono n="panel" etiqueta="Ver el sistema" href={`/clientes/${v.sistemaId}`} style={{ minWidth: 52, minHeight: 52 }} />
+          : <Boton tono="suave" icono="panel" href={`/clientes/${v.sistemaId}`} style={{ flex: 1 }}>Sistema</Boton>}
         <Boton ocupado={ocupado} onPress={alEmpezar} style={{ flex: 2 }}>{curso ? 'Continuar' : 'Empezar'}</Boton>
       </AccionesFijas>}>
       <SinSenal />
@@ -36,9 +40,11 @@ export function Previa({ v, alEmpezar, ocupado, aviso }: { v: Api.Visita; alEmpe
           <Fila style={{ gap: e[3], alignItems: 'flex-start' }}>
             <Icono n={o.alerta ? ICONO_ASUNTO[o.alerta.asunto] : v.solicitudId ? 'whatsapp' : v.hallazgoId ? 'llave' : 'calendario'} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Titulo nivel={2} tipo="subtitulo">{v.motivo ?? nombreVisita(v.tipo)}</Titulo>
-              {o.alerta ? <Texto tipo="nota" color="tinta2">{[o.alerta.accion === 'contactar' ? null : o.alerta.detalle, `Empezó ${hace(ahora() - Date.parse(o.alerta.desde))}.`].filter(Boolean).join(' ')}</Texto> : null}
-              {o.alerta?.tecnico ? <Texto tipo="nota">{o.alerta.tecnico}</Texto> : null}
+              <Titulo nivel={2} tipo="subtitulo">{titulo}</Titulo>
+              {cuidado ? <Texto tipo="textoFuerte" color="critico">{cuidado}</Texto> : null}
+              {motivo ? <Texto tipo="nota">{motivo}</Texto> : null}
+              {o.alerta ? <Texto tipo="nota" color="tinta2">{[o.alerta.detalle, `Empezó ${hace(ahora() - Date.parse(o.alerta.desde))}.`].filter(Boolean).join(' ')}</Texto> : null}
+              {o.alerta?.tecnico && !falla ? <Texto tipo="nota" color="tinta2">{o.alerta.tecnico}</Texto> : null}
               {o.solicitud ? <Texto tipo="nota" color="tinta2">{`${SOLICITUD[o.solicitud.tipo].nombre}${o.solicitud.detalle ? `: «${o.solicitud.detalle}»` : ''}`}</Texto> : null}
               {o.hallazgo ? <Texto tipo="nota" color="tinta2">{o.hallazgo.hallazgo.descripcion}</Texto> : null}
             </View>

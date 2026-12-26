@@ -16,7 +16,7 @@ import { useReloj } from '@/reloj/Reloj'
 import { diaLocal } from '@/reloj/sol'
 import { e, radio, useTema } from '@/tema/Tema'
 import {
-  AlertaFicha, AvisoDemo, AvisoVieja, Boton, BotonIcono, Contacto, Entrada, ErrorCarga, EsqueletoTarjeta, Etiqueta, EvolucionSalud, FichaEquipo, Fila, FilaEnlace, FilaEquipo, Hoja, Icono, LineaVisitas,
+  AlertaCampo, AlertaFicha, AvisoDemo, AvisoVieja, Boton, BotonIcono, Contacto, Entrada, ErrorCarga, EsqueletoTarjeta, Etiqueta, EvolucionSalud, FichaEquipo, Fila, FilaEnlace, FilaEquipo, Hoja, Icono, LineaVisitas,
   Lista, METODO, nombreVisita, Seguimiento, SOLICITUD, Superficie, TablaLecturas, TarjetaCotizacion, TarjetaSalud, Texto, Titulo, Tocable, useAviso, Vacio,
 } from '@/ui'
 import { LETRA_GRANDE, useCorte } from '@/ui/base'
@@ -24,7 +24,7 @@ import { Panel, Seccion } from '@/ui/maestro'
 import { Unifilar } from '@/ui/unifilar'
 import { SinSenal } from './comunes'
 import { lecturas } from './lecturas'
-import { visitaDe } from './logica'
+import { codigoDe, paraCampo, visitaDe } from './logica'
 import { NuevaVisita, type Origen } from './NuevaVisita'
 import { Simulacion } from './Simulacion'
 import { unifilar, type Parte } from './unifilarDatos'
@@ -69,7 +69,7 @@ function Dentro({ s }: { s: Api.Sistema }) {
   /** Si ya hay una visita para esto, se abre; si no, se crea. */
   const paso = (origen: Origen, sePuede = true) => {
     const ya = visitaDe(lista, origen)
-    return !ya && !sePuede ? null : ya ? <Boton tono="texto" icono="calendario" onPress={() => abrirVisita(ya.id)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 44 }}>{ya.estado === 'cerrada' ? 'Ver la visita' : `${origen.hallazgoId ? 'Agendada para el' : 'Visita'} ${fechaCorta(diaLocal(Date.parse(ya.programada), s.zonaHoraria))}`}</Boton>
+    return !ya && !sePuede ? null : ya ? <Boton tono="texto" icono="calendario" href={`/visitas/${ya.id}`} style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 44 }}>{ya.estado === 'cerrada' ? 'Ver la visita' : `${origen.hallazgoId ? 'Agendada para el' : 'Visita'} ${fechaCorta(diaLocal(Date.parse(ya.programada), s.zonaHoraria))}`}</Boton>
       : <Boton tono="suave" icono="calendario" onPress={() => setNueva(origen)} style={{ alignSelf: 'flex-start', minHeight: 44 }}>Crear visita</Boton>
   }
 
@@ -82,7 +82,8 @@ function Dentro({ s }: { s: Api.Sistema }) {
       {s.averiado?.motivo || s.monitoreo ? <Titulo nivel={2} tipo="titulo">{s.averiado?.motivo || s.situacion.fraseCampo}</Titulo> : null}
       {s.averiado ? <Texto tipo="nota" color="tinta2">{`Marcado ${hace(ahora - Date.parse(s.averiado.desde))}. ${s.situacion.fraseCampo}`}</Texto> : null}
       <View style={{ alignSelf: 'flex-start' }}><AvisoDemo origen={s.monitoreo?.origen} corto /></View>
-      {l?.antigua ? <AvisoVieja desde={hace(ahora - Date.parse(l.ts))} /> : null}
+      {/* De noche, un inversor dormido no es un dato viejo que avisar. */}
+      {l?.antigua && s.situacion.tono !== 'descanso' ? <AvisoVieja desde={hace(ahora - Date.parse(l.ts))} /> : null}
     </View>
   )
 
@@ -90,10 +91,11 @@ function Dentro({ s }: { s: Api.Sistema }) {
     <Superficie><Vacio compacto icono="monitoreo" titulo="Sin monitoreo conectado" detalle="No hay lecturas en vivo de este sistema." accion={enLinea ? 'Vincular' : undefined} alPulsar={() => router.push(`/vincular?sistema=${s.id}` as Href)} /></Superficie>
   ) : (
     <Seccion titulo="En vivo" accion={l ? <Texto tipo="minima" color="tinta2" tabular>{`Leído ${horaEn(l.ts, s.zonaHoraria)}`}</Texto> : null} suelta>
-      {vivo.isLoading ? <Superficie><EsqueletoTarjeta lineas={5} /></Superficie> : <Unifilar datos={unifilar(s, l, activas)} vieja={l?.antigua} alTocar={(n) => setParte(n.parte)} />}
+      {vivo.isLoading ? <Superficie><EsqueletoTarjeta lineas={5} /></Superficie> : <Unifilar datos={unifilar(s, l, activas.map(paraCampo))} vieja={l?.antigua} alTocar={(n) => setParte(n.parte)} />}
       {codigos?.filas.some((f) => f.nivel !== 'normal') ? <Seccion><TablaLecturas secciones={[codigos]} /></Seccion> : null}
       <Fila style={{ gap: e[2], flexWrap: 'wrap' }}>
-        <Boton icono="buscar" disabled={!enLinea || !s.monitoreo.enLinea} onPress={() => router.push(`/clientes/${s.id}/escaneo` as Href)} style={{ flexGrow: 1 }}>Escaneo profundo</Boton>
+        {/* Apagado no es un enlace: un <a> se abriría igual. */}
+        <Boton icono="buscar" disabled={!enLinea || !s.monitoreo.enLinea} href={enLinea && s.monitoreo.enLinea ? `/clientes/${s.id}/escaneo` : undefined} style={{ flexGrow: 1 }}>Escaneo profundo</Boton>
         <Boton tono="suave" icono="tabla" aria-expanded={todas} onPress={() => setTodas(!todas)} style={{ flexGrow: 1 }}>{todas ? 'Ocultar lecturas' : 'Todas las lecturas'}</Boton>
       </Fila>
       {!s.monitoreo.enLinea ? <Texto tipo="nota" color="tinta2">{`El equipo de monitoreo no responde: el escaneo tiene que esperar${s.monitoreo.ultimaLectura ? `. Última señal ${hace(ahora - Date.parse(s.monitoreo.ultimaLectura))}` : ''}.`}</Texto> : null}
@@ -104,7 +106,7 @@ function Dentro({ s }: { s: Api.Sistema }) {
   const avisos = activas.length || pasadas.length ? (
     <Seccion titulo={activas.length ? 'Avisos activos' : 'Avisos'}>
       <Lista>
-        {activas.map((a) => <View key={a.id} style={{ paddingVertical: e[1] }}><AlertaFicha alerta={a} ahora={ahora} tecnico />{a.gravedad !== 'info' ? <View style={{ paddingLeft: 34 }}>{paso({ tipo: 'correctiva', que: a.titulo, alertaId: a.id })}</View> : null}</View>)}
+        {activas.map((a) => <View key={a.id} style={{ paddingVertical: e[1] }}>{codigoDe(a.tecnico) ? <AlertaCampo alerta={a} ahora={ahora} /> : <AlertaFicha alerta={a} ahora={ahora} tecnico />}{a.gravedad !== 'info' ? <View style={{ paddingLeft: 34 }}>{paso({ tipo: 'correctiva', que: paraCampo(a).titulo, alertaId: a.id })}</View> : null}</View>)}
         {!activas.length ? <Fila style={{ gap: e[3], minHeight: 44 }}><Icono n="listo" color="bien" /><Texto>Ninguno activo</Texto></Fila> : null}
       </Lista>
       {pasadas.length ? (
@@ -112,7 +114,7 @@ function Dentro({ s }: { s: Api.Sistema }) {
           <Tocable aria-expanded={viejas} onPress={() => setViejas(!viejas)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[2], minHeight: 44 }}>
             <Texto tipo="nota" color="tinta2" style={{ flex: 1 }}>{`Anteriores, ${pasadas.length}`}</Texto><Icono n={viejas ? 'abajo' : 'derecha'} tamano={16} color="tinta2" />
           </Tocable>
-          {viejas ? pasadas.slice(0, 12).map((a) => <AlertaFicha key={a.id} alerta={a} ahora={ahora} tecnico />) : null}
+          {viejas ? pasadas.slice(0, 12).map((a) => <AlertaFicha key={a.id} alerta={paraCampo(a)} ahora={ahora} tecnico />) : null}
         </>
       ) : null}
     </Seccion>
@@ -129,10 +131,10 @@ function Dentro({ s }: { s: Api.Sistema }) {
         ))}
         {porAtender.map(({ hallazgo: h, visita }) => (
           <View key={h.id} style={{ gap: e[1], paddingVertical: e[2] }}>
-            <PorCotizar h={h} alCotizar={admin && h.estado === 'abierto' && visita.estado === 'cerrada' ? () => router.push(`/visitas/${visita.id}/cotizar?h=${h.id}` as Href) : undefined} />
+            <PorCotizar h={h} href={admin && h.estado === 'abierto' && visita.estado === 'cerrada' ? `/visitas/${visita.id}/cotizar?h=${h.id}` : undefined} />
             <Fila style={{ gap: e[2], flexWrap: 'wrap' }}>
               {h.estado === 'en_cotizacion' && !visitaDe(lista, { hallazgoId: h.id }) ? <Etiqueta icono="recibo">En cotización</Etiqueta> : null}
-              <Boton tono="texto" onPress={() => abrirVisita(visita.id)} style={{ paddingHorizontal: 0, minHeight: 40 }}>{`${nombreVisita(visita.tipo)} del ${fechaCorta(diaLocal(Date.parse(visita.programada), s.zonaHoraria))}`}</Boton>
+              <Boton tono="texto" href={`/visitas/${visita.id}`} style={{ paddingHorizontal: 0, minHeight: 40 }}>{`${nombreVisita(visita.tipo)} del ${fechaCorta(diaLocal(Date.parse(visita.programada), s.zonaHoraria))}`}</Boton>
               <View style={{ flex: 1 }} />
               {paso({ tipo: 'correctiva', que: h.titulo, hallazgoId: h.id }, h.estado === 'abierto')}
             </Fila>
@@ -154,7 +156,7 @@ function Dentro({ s }: { s: Api.Sistema }) {
 
   const historial = (
     <Seccion titulo="Visitas" accion={<Boton tono="texto" icono="mas" onPress={() => setNueva({ tipo: 'preventiva' })} style={{ minHeight: 40, paddingHorizontal: 0 }}>Programar</Boton>}>
-      {visitas.isLoading ? <EsqueletoTarjeta /> : lista.length ? <View style={{ paddingTop: e[2], marginBottom: -e[3] }}><LineaVisitas visitas={lista.slice(0, 6)} hoy={hoy} alAbrir={abrirVisita} todas /></View>
+      {visitas.isLoading ? <EsqueletoTarjeta /> : lista.length ? <View style={{ paddingTop: e[2], marginBottom: -e[3] }}><LineaVisitas visitas={lista.slice(0, 6)} hoy={hoy} href={(vid) => `/visitas/${vid}`} todas /></View>
         : <Vacio compacto icono="calendario" titulo="Sin visitas todavía" />}
     </Seccion>
   )
@@ -213,7 +215,7 @@ function Dentro({ s }: { s: Api.Sistema }) {
         <TablaLecturas secciones={bloques.filter((b) => b.parte === parte || (parte === 'inversor' && b.parte === 'codigos'))} />
       </Hoja>
       <Hoja abierta={!!equipo} alCerrar={() => setEquipo(null)} titulo="Equipo">{equipo ? <FichaEquipo equipo={equipo} /> : null}</Hoja>
-      <Hoja abierta={!!cotizacion} alCerrar={() => setCotizacion(null)} titulo="Cotización">{cotizacion ? <View style={{ gap: e[3] }}><TarjetaCotizacion cotizacion={cotizacion} />{rep ? <Boton tono="suave" icono="calendario" onPress={() => { setCotizacion(null); abrirVisita(rep.id) }}>{`Reparación del ${fechaDe(rep)}`}</Boton> : null}</View> : null}</Hoja>
+      <Hoja abierta={!!cotizacion} alCerrar={() => setCotizacion(null)} titulo="Cotización">{cotizacion ? <View style={{ gap: e[3] }}><TarjetaCotizacion cotizacion={cotizacion} />{rep ? <Boton tono="suave" icono="calendario" href={`/visitas/${rep.id}`} onPress={() => { setCotizacion(null); abrirVisita(rep.id) }}>{`Reparación del ${fechaDe(rep)}`}</Boton> : null}</View> : null}</Hoja>
       <Averia s={s} abierta={averia} alCerrar={() => setAveria(false)} />
     </>
   )

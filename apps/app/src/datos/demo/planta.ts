@@ -3,7 +3,7 @@ import { alturaEn, type Jornada, type Lugar } from '@/reloj/sol'
 import { dePunto, situar, type Medida } from './situacion'
 
 /** Un día de una casa inventada, para poder diseñar sin servidor. No es el emulador: solo da cifras que cuadran entre sí. */
-export interface Planta { tipo: Api.TipoSistema; kwp: number; inversorKw: number; bateriaKwh: number; base: number; aires: number; semilla: number }
+export interface Planta { tipo: Api.TipoSistema; kwp: number; inversorKw: number; bateriaKwh: number; base: number; aires: number; semilla: number; /** Planta eléctrica conectada al inversor. */ generador?: boolean }
 export interface Dia { puntos: Api.Punto[]; /** 0 despejado, 1 cubierto, en cada punto. */ nubes: number[]; totales: Api.Historia['totales']; origen: NonNullable<Api.Historia['origenConsumo']> }
 
 const PASO = 5

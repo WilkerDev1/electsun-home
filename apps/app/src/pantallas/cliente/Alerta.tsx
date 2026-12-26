@@ -18,7 +18,6 @@ const NOMBRE: Record<Api.Alerta['gravedad'], string> = { info: 'Para que lo sepa
 export function Alerta() {
   const { id: alertaId } = useLocalSearchParams<{ id: string }>(), { id, detalle: s, error } = useSistemaActual()
   const q = useAlertas(id), a = q.data?.find((x) => x.id === alertaId), router = useRouter(), volver = useVolver('/sistema/salud'), { ahora, jornada } = useReloj()
-  const ir = (r: string) => router.push(r as Href)
   if (!a || !s) return (
     <Pagina titulo="Aviso" volver={volver}>
       <Superficie>{error ?? q.error ? <ErrorCarga error={error ?? q.error} reintentar={() => void q.refetch()} /> : q.data && s ? <Vacio icono="listo" titulo="Ese aviso ya no está" accion="Ver la salud" alPulsar={() => router.replace('/sistema/salud' as Href)} /> : <EsqueletoTarjeta />}</Superficie>
@@ -36,7 +35,7 @@ export function Alerta() {
           <Icono n={a.hasta ? 'listo' : ICONO_ASUNTO[a.asunto]} tamano={40} color={a.hasta ? 'tinta2' : COLOR[a.gravedad]} />
           <View style={{ gap: e[2] }}>
             <Titulo nivel={2} tipo="titulo">{a.titulo}</Titulo>
-            <Texto>{a.detalle}</Texto>
+            <Texto tipo={urgente ? 'textoFuerte' : 'texto'}>{a.detalle}</Texto>
           </View>
           <View style={{ gap: 2 }}>
             <Texto tipo="nota" color="tinta2">{`Empezó: ${cuando(desde)}`}</Texto>
@@ -44,13 +43,13 @@ export function Alerta() {
           </View>
           {/* Cuando hay que escribirnos, el botón ya es la indicación. */}
           {!a.hasta && !urgente ? <Fila style={{ gap: e[3] }}><Icono n={a.accion === 'ninguna' ? 'listo' : 'info'} color={a.accion === 'ninguna' ? 'tinta' : COLOR[a.gravedad]} /><Texto tipo="textoFuerte" style={{ flex: 1 }}>{QUE_HACER[a.accion]}</Texto></Fila> : null}
-          {urgente ? <Boton icono="whatsapp" onPress={() => ir(`/ayuda/problema?alerta=${a.id}&sistema=${id}`)}>Escribir a Electsun</Boton> : null}
+          {urgente ? <Boton icono="whatsapp" href={`/ayuda/problema?alerta=${a.id}&sistema=${id}`}>Escribir a Electsun</Boton> : null}
         </Superficie>
         <Superficie style={{ paddingVertical: e[2] }}>
           <Lista>
-            <FilaEnlace icono="energia" titulo="Ver ese día" detalle="Cuánto daba el sol y de dónde salía la luz" alPulsar={() => ir(`/energia?periodo=dia&fecha=${dia}`)} />
-            {q2 ? <FilaEnlace icono={EQUIPO[q2.tipo].icono} titulo={`Ver ${q2.tipo === 'monitoreo' ? 'el monitoreo' : q2.tipo === 'bateria' ? 'la batería' : 'el inversor'}`} detalle={`${q2.marca} ${q2.modelo}`} alPulsar={() => ir(`/sistema/equipo/${q2.id}?sistema=${id}`)} /> : null}
-            {urgente ? null : <FilaEnlace icono="whatsapp" titulo="Pedir ayuda con esto" alPulsar={() => ir(`/ayuda/problema?alerta=${a.id}&sistema=${id}`)} />}
+            <FilaEnlace icono="energia" titulo="Ver ese día" detalle="Cuánto daba el sol y de dónde salía la luz" href={`/energia?periodo=dia&fecha=${dia}`} />
+            {q2 ? <FilaEnlace icono={EQUIPO[q2.tipo].icono} titulo={`Ver ${q2.tipo === 'monitoreo' ? 'el monitoreo' : q2.tipo === 'bateria' ? 'la batería' : 'el inversor'}`} detalle={`${q2.marca} ${q2.modelo}`} href={`/sistema/equipo/${q2.id}?sistema=${id}`} /> : null}
+            {urgente ? null : <FilaEnlace icono="whatsapp" titulo="Pedir ayuda con esto" href={`/ayuda/problema?alerta=${a.id}&sistema=${id}`} />}
           </Lista>
         </Superficie>
       </View>

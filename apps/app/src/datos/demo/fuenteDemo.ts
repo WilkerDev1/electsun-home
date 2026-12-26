@@ -1,13 +1,13 @@
 import type { NombreRuta, Salida } from '@electsun/contratos'
 import { Api, RUTAS } from '@electsun/contratos'
-import { diaLocal, jornadaDe, minutoLocal } from '@/reloj/sol'
-import { horaDe, sitio } from '@/formato'
+import { alturaEn, diaLocal, jornadaDe, minutoLocal } from '@/reloj/sol'
 import { ErrorDatos, type Aviso, type Fuente, type Peticion } from '../fuente'
 import { escenaDemo, estadoDemo, horaFijada, sistemaDemo, type EstadoDemo } from './escenario'
 import { simular, type Dia } from './planta'
+import { componentes, indice } from './salud'
 import { contactoDe, SEMILLAS, uuid, type Semilla } from './semillas'
 import { servicios } from './servicios'
-import { hastaCuando, sinDatos, situar } from './situacion'
+import { descansa, hastaCuando, sinDatos, situar, textoAlerta } from './situacion'
 
 const arranque = Date.now()
 export type Manejo = { [N in NombreRuta]: (p: Peticion<N>) => Salida<N> | Promise<Salida<N>> }
@@ -47,24 +47,37 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
     const e = estadoDe(s), ms = ahora(s), dia = diaLocal(ms, s.sistema.zonaHoraria), j = jornadaDe(dia, s.sistema), min = minutoLocal(ms, s.sistema.zonaHoraria)
     const tramo = Math.floor(min / 5) * 5, escena = escenaDe(s), clave = `${s.sistema.id}/${dia}/${tramo}/${e}/${escena}`
     const apagon: [number, number] | undefined = e === 'apagon' && s.planta.tipo !== 'aislado' ? [min - 47, 1441] : undefined
-    const corte = e === 'sin_conexion' ? Math.max(0, min - 200) : undefined
+    // Se calló con sol (10:40 a más tardar): si no, de noche no se sabría si calla o si descansa.
+    const corte = e === 'sin_conexion' ? Math.max(0, Math.min(min - 200, 640)) : undefined
     let d = memoria.get(clave)
     if (!d) memoria.set(clave, d = simular(s.planta, j, s.sistema, tramo, { apagon, corte, escena }))
-    return { e, d, j, min, ms, apagon, corte }
+    // Sin batería y sin sol, el inversor se apaga: no es una avería ni faltan datos.
+    const dormido = e === 'normal' && s.planta.tipo === 'inyeccion' && alturaEn(j, min, s.sistema) < 0
+    return { e, d, j, min, ms, apagon, corte, dormido }
+  }
+  /** La última lectura con sol: la de esta tarde o, de madrugada, la de ayer. */
+  function ultimaConSol(s: Semilla): Api.Punto | undefined {
+    const { d, j, min } = hoy(s), conSol = (dia: Dia, x: typeof j) => [...dia.puntos].reverse().find((p) => p.carga !== null && alturaEn(x, (Date.parse(p.ts) - x.inicio) / 60_000, s.sistema) >= 0)
+    if (min > 720) return conSol(d, j)
+    const ayer = jornadaDe(diaLocal(j.inicio - 43_200_000, s.sistema.zonaHoraria), s.sistema)
+    return conSol(simular(s.planta, ayer, s.sistema, 1435), ayer)
   }
 
   function lectura(s: Semilla): Api.Lectura | null {
-    const { e, d, j, ms, corte, apagon } = hoy(s)
+    const { e, d, j, ms, corte, apagon, dormido } = hoy(s)
     if (e === 'sin_monitoreo') return null
-    const u = [...d.puntos].reverse().find((p) => p.carga !== null || p.situacion)
+    const u = dormido ? ultimaConSol(s) : [...d.puntos].reverse().find((p) => p.carga !== null || p.situacion)
     if (!u) return null
-    const viva = corte === undefined, seg = Math.floor(ms / 4000), valores: Api.Lectura['valores'] = {}, fallidas: string[] = []
+    const viva = corte === undefined && !dormido, seg = Math.floor(ms / 4000), valores: Api.Lectura['valores'] = {}, fallidas: string[] = []
     if (u.carga === null) fallidas.push('pv.potencia', 'carga.potencia', 'red.potencia')
     else {
       const tiembla = (w: number | null, k: number) => (w === null ? null : viva && w ? Math.round(w * (1 + 0.012 * Math.sin(seg * 1.7 + k))) : w)
       const pv = tiembla(u.pv, 1)!, bat = tiembla(u.bateria, 2)
       Object.assign(valores, { 'pv.potencia': pv, 'inversor.estado': e === 'falla' ? 'falla' : apagon ? 'respaldo' : s.planta.tipo === 'aislado' ? 'aislado' : (bat ?? 0) < 0 ? 'cargando' : 'en_red', 'inversor.temperatura': 47.2, 'red.tension': apagon ? 0 : 238.4, 'red.frecuencia': apagon ? 0 : 60 })
-      if (bat !== null) Object.assign(valores, { 'bateria.potencia': bat, 'bateria.soc': Math.round(u.soc!), 'bateria.soh': 98, 'bateria.temperatura': 31.5, 'bateria.ciclos': 412 })
+      if (bat !== null) Object.assign(valores, { 'bateria.potencia': bat, 'bateria.soc': Math.round(u.soc!), 'bateria.soh': 98, 'bateria.tension': 53.1, 'bateria.temperatura': 31.5, 'bateria.ciclos': 412 })
+      if (s.planta.generador) Object.assign(valores, { 'generador.potencia': 0, 'generador.tension': 0 })
+      // La falla viaja en la lectura: la ficha, todas las lecturas y el escaneo leen lo mismo.
+      if (e === 'falla') valores['falla.1'] = 'E08'
       // Las cuatro cifras cuadran siempre: la calle, o la casa si no hay calle, absorbe el temblor.
       if (s.planta.tipo === 'aislado' || apagon) { valores['carga.potencia'] = Math.max(0, pv + (bat ?? 0)); if (s.planta.tipo !== 'aislado') valores['red.potencia'] = 0 }
       else { valores['carga.potencia'] = u.carga; valores['red.potencia'] = u.carga - pv - (bat ?? 0) }
@@ -78,14 +91,15 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
         Object.assign(valores, { [`pv.${mppt}.potencia`]: w, [`pv.${mppt}.tension`]: v, [`pv.${mppt}.corriente`]: v ? Math.round((w / v) * 100) / 100 : 0 })
       }
     }
-    return { ts: viva ? new Date(ms).toISOString() : new Date(Math.max(j.inicio, Date.parse(u.ts))).toISOString(), origen: 'emulado', valores, fallidas, antigua: !viva }
+    return { ts: viva ? new Date(ms).toISOString() : new Date(dormido ? Date.parse(u.ts) : Math.max(j.inicio, Date.parse(u.ts))).toISOString(), origen: 'emulado', valores, fallidas, antigua: !viva }
   }
 
   const ID = { apagon: uuid(9001), conexion: uuid(9002), falla: uuid(9004), baja: uuid(9005) }
   function situacion(s: Semilla): Api.Situacion {
-    const { e, d, apagon, min } = hoy(s), l = lectura(s), con = s.planta.bateriaKwh > 0
+    const { e, d, apagon, min, dormido } = hoy(s), l = lectura(s), con = s.planta.bateriaKwh > 0
     if (e === 'sin_monitoreo') return sinDatos('Tu sistema aún no está conectado', s.planta.tipo, con, null, 'El sistema aún no está conectado')
     if (!l) return sinDatos('Esperando los primeros datos', s.planta.tipo, con, null)
+    if (dormido) return averias.has(s.sistema.id) ? { ...sinDatos('Tu sistema está averiado. Ya lo sabemos', s.planta.tipo, con, null, 'El sistema está averiado'), tono: 'urgente' } : descansa(s.planta.tipo, con)
     if (l.antigua) return sinDatos(`Sin datos desde${hastaCuando(1e-9, minutoLocal(Date.parse(l.ts), s.sistema.zonaHoraria)).replace(' hasta', '')}`, s.planta.tipo, con, ID.conexion)
     const n = (k: string) => { const v = l.valores[k]; return typeof v === 'number' ? v : null }
     return situar({ pv: n('pv.potencia'), carga: n('carga.potencia'), red: n('red.potencia'), bateria: n('bateria.potencia'), soc: n('bateria.soc') },
@@ -93,31 +107,32 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
   }
 
   function alertas(s: Semilla): Api.Alerta[] {
-    const { e, ms, apagon, j } = hoy(s), a: Api.Alerta[] = [], q = situacion(s), tecnico = usuario?.rol !== 'cliente', L = sitio(escenaDe(s))
-    const una = (id: string, asunto: Api.Asunto, gravedad: Api.Alerta['gravedad'], titulo: string, detalle: string, accion: Api.Alerta['accion'], desde: number, hasta: number | null = null, fabrica: string | null = null): Api.Alerta =>
-      ({ id, codigo: `demo.${asunto}`, asunto, gravedad, titulo, detalle, accion, tecnico: tecnico ? fabrica : null, desde: new Date(desde).toISOString(), hasta: hasta === null ? null : new Date(hasta).toISOString() })
-    if (e === 'falla') a.push(una(ID.falla, 'falla_equipo', 'critica', 'El inversor reporta una falla', 'Escríbenos para revisarlo.', 'contactar', ms - 26 * 60_000, null, 'E08: Isolation fault'))
-    if (q.alertaId === ID.baja) a.push(una(ID.baja, 'bateria_baja', 'aviso', 'Queda poca batería', 'Apaga lo que no necesites.', 'ninguna', ms - 20 * 60_000))
-    if (apagon) a.push(una(ID.apagon, 'apagon', 'info', 'Se fue la luz', q.casa === 'apagada' ? `${L.Suyo} está sin energía hasta que vuelva. No tienes que hacer nada.` : `${L.Suyo} sigue con energía. No tienes que hacer nada.`, 'ninguna', j.inicio + apagon[0] * 60_000))
-    if (e === 'sin_conexion') a.push(una(ID.conexion, 'sin_conexion', 'aviso', 'Sin conexión con tu sistema', `No nos llegan datos. Revisa el internet ${L.deEl}.`, 'revisar_breaker', Date.parse(lectura(s)?.ts ?? new Date(ms).toISOString())))
-    a.push(una(uuid(9003), 'voltaje_calle', 'info', 'El voltaje de la calle estuvo bajo', `Duró 12 minutos. El inversor protegió ${L.del}.`, 'ninguna', ms - 3 * 86_400_000, ms - 3 * 86_400_000 + 720_000))
+    const { e, ms, apagon, j, min } = hoy(s), a: Api.Alerta[] = [], q = situacion(s), tecnico = usuario?.rol !== 'cliente', escena = escenaDe(s)
+    // Los textos son los del servidor: al cliente, además, qué hacer; en el campo, lo que pasa y el código.
+    const una = (id: string, asunto: Api.Asunto, gravedad: Api.Alerta['gravedad'], clase: string, codigo: string, desde: number, dato: string, hasta: number | null = null): Api.Alerta =>
+      ({ id, codigo, asunto, gravedad, ...textoAlerta({ asunto, gravedad, clase, codigo }, escena, hasta === null ? { s: q, minuto: min } : undefined, tecnico)!, tecnico: tecnico ? dato : null, desde: new Date(desde).toISOString(), hasta: hasta === null ? null : new Date(hasta).toISOString() })
+    if (e === 'falla') a.push(una(ID.falla, 'falla_equipo', 'critica', 'equipo', 'falla.E08', ms - 26 * 60_000, 'E08: Falla de aislamiento'))
+    if (q.alertaId === ID.baja) a.push(una(ID.baja, 'bateria_baja', 'aviso', 'bateria', 'bateria_baja', ms - 20 * 60_000, `bateria.soc = ${lectura(s)?.valores['bateria.soc']} (umbral 20)`))
+    if (apagon) a.push(una(ID.apagon, 'apagon', 'info', 'red', 'red.apagon', j.inicio + apagon[0] * 60_000, 'red.tension = 0'))
+    if (e === 'sin_conexion') a.push(una(ID.conexion, 'sin_conexion', 'aviso', 'comunicacion', 'sin_comunicacion', Date.parse(lectura(s)?.ts ?? new Date(ms).toISOString()), `Sin telemetría desde ${lectura(s)?.ts ?? new Date(ms).toISOString()}`))
+    a.push(una(uuid(9003), 'voltaje_calle', 'info', 'red', 'red.voltaje', ms - 3 * 86_400_000, 'red.tension = 96', ms - 3 * 86_400_000 + 720_000))
     return a
   }
 
   const salud = (s: Semilla): Api.Salud => {
-    const { e, ms } = hoy(s), sin = e === 'sin_monitoreo', falla = e === 'falla', rota = averias.get(s.sistema.id), p = falla ? Math.min(55, s.salud) : s.salud
-    const c = (clave: Api.Salud['componentes'][number]['clave'], etiqueta: string, peso: number, puntaje: number | null, explicacion: string) => ({ clave, etiqueta, peso, puntaje, explicacion })
+    const { e, ms, j } = hoy(s), sin = e === 'sin_monitoreo', falla = e === 'falla', rota = averias.get(s.sistema.id), q = situacion(s)
+    const de = { nota: s.salud, conBateria: !!s.planta.bateriaKwh, sinDatos: sin }
+    const normal = indice(componentes({ ...de, peor: null }), false).puntaje
+    let total = indice(componentes({ ...de, peor: falla ? 'critica' : null }), falla)
+    // El resumen no puede decir «todo en orden» mientras la situación de ahora dice otra cosa.
+    if (rota) total = { ...total, puntaje: total.puntaje === null ? null : Math.min(total.puntaje, 74), estado: 'averiado', resumen: `Marcado como averiado: ${rota.motivo || 'sin motivo anotado'}` }
+    else if (q.tono === 'urgente' || q.tono === 'aviso') total = { ...total, estado: q.tono === 'urgente' ? 'revisar' : total.estado === 'bien' ? 'atencion' : total.estado, resumen: usuario?.rol === 'cliente' ? q.frase : q.fraseCampo }
+    const punto = (fecha: string, puntaje: number) => ({ fecha, puntaje: Math.min(100, Math.max(0, puntaje)) })
     return {
-      puntaje: sin ? null : p, estado: rota ? 'averiado' : sin ? 'desconocida' : falla ? 'revisar' : p >= 80 ? 'bien' : p >= 60 ? 'atencion' : 'revisar',
-      resumen: rota ? rota.motivo : sin ? 'Falta conectar el monitoreo para calcularla' : falla ? 'El inversor avisa de una falla' : p >= 80 ? 'Todo trabaja como debe' : 'Los paneles rinden menos de lo esperado',
-      componentes: [
-        c('produccion', 'Producción', 40, sin ? null : Math.min(100, p + 2), sin ? 'Sin datos todavía' : p >= 80 ? 'Produce lo esperado para este mes' : 'Produce menos de lo esperado este mes'),
-        c('equipos', 'Equipos', 25, sin ? null : falla ? 20 : 100, sin ? 'Sin datos todavía' : falla ? 'Hay una falla activa' : 'Sin fallas en 30 días'),
-        ...(s.planta.bateriaKwh ? [c('bateria', 'Batería', 15, sin ? null : 98, sin ? 'Sin datos todavía' : 'Conserva el 98% de su capacidad')] : []),
-        c('mantenimiento', 'Mantenimiento', 20, 82, 'Limpieza de paneles en enero'),
-      ],
+      ...total,
       calculada: lectura(s)?.ts ?? new Date(ms).toISOString(), ultimaVisita: { visitaId: uuid(501), fecha: '2026-09-18', puntaje: 92, parcial: false, concluyente: true },
-      historial: ['2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01'].map((fecha, i) => ({ fecha, puntaje: Math.min(100, p + [-6, -7, -3, 1, 1, 0][i]!) })),
+      // Lo de hoy se ve hoy: una falla reciente no cambia los meses de atrás.
+      historial: normal === null || total.puntaje === null ? [] : [...['2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01'].map((fecha, i) => punto(fecha, normal + [-4, -5, -2, 1, 0][i]!)), punto(j.dia, total.puntaje)],
     }
   }
 
@@ -180,6 +195,12 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
     },
     entrar: () => { throw new ErrorDatos(401, 'credenciales', 'Esta es la demostración: entra con uno de los botones de abajo.') },
     salir: () => { usuario = null; return null },
+    // El enlace de un solo uso, inventado: solo sirve para ver el camino.
+    crearAcceso: (p) => ({ enlace: `https://demo.example.com/acceso?c=demo-${semilla(p.id).sistema.id}`, vence: new Date(Date.now() + 72 * 3_600_000).toISOString() }),
+    usarAcceso: (p) => {
+      if (!p.entrada!.codigo.startsWith('demo-')) throw new ErrorDatos(410, 'enlace_vencido', 'Ese enlace ya no sirve. Pide uno nuevo.')
+      return rutas.entrarDemo!({ entrada: { rol: 'cliente' } })
+    },
     yo: () => { if (!usuario) throw new ErrorDatos(401, 'sin_sesion', 'Inicia sesión.'); return usuario },
     sistemas: () => {
       const t = sistemaDemo(), mios = usuario?.rol === 'cliente' ? todas().filter((s) => s.suyo) : todas()
@@ -193,10 +214,13 @@ export function fuenteDemo({ espera = 1 }: { /** Cuánto dura la red fingida: 0 
     alertas: (p) => alertas(semilla(p.id)).filter((a) => !p.consulta?.activas || !a.hasta),
   }
 
-  const PUBLICAS: NombreRuta[] = ['entrarDemo', 'yo', 'salir', 'entrar']
+  const PUBLICAS: NombreRuta[] = ['entrarDemo', 'yo', 'salir', 'entrar', 'usarAcceso']
   return {
     demo: true,
-    ponerToken(t) { const rol = t?.replace('demo-', '') as Api.Rol | undefined; if (rol && ['cliente', 'tecnico', 'administrador'].includes(rol)) void rutas.entrarDemo({ entrada: { rol } }) },
+    ponerToken(t) { const rol = t?.replace('demo-', '') as Api.Rol | undefined; if (!t) usuario = null; else if (rol && ['cliente', 'tecnico', 'administrador'].includes(rol)) void rutas.entrarDemo({ entrada: { rol } }) },
+    // La demostración no tiene sesiones que venzan ni que cerrar.
+    alVencer() {},
+    async cerrarSesion() {},
     async pedir(nombre, p) {
       const cuenta = PUBLICAS.includes(nombre)
       if (estado === 'cargando' && !cuenta) return new Promise(() => {})

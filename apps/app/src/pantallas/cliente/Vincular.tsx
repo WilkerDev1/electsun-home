@@ -55,7 +55,7 @@ export function Vincular() {
                   <Codigo link={link} valor={codigo} alCambiar={setCodigo} alConectar={() => conectar({ linkId: link.linkId, codigo, metodo: link.metodo })} alCancelar={olvidar} />
                 ) : (
                   <>
-                    <Segmentos etiqueta="Cómo conectar" opciones={VIAS} valor={via === 'manual' ? 'qr' : via} alCambiar={setVia} compacto />
+                    <Segmentos suelto etiqueta="Cómo conectar" opciones={VIAS} valor={via === 'manual' ? 'qr' : via} alCambiar={setVia} compacto />
                     {via === 'qr' ? <PorQR alLeer={(x) => { setLink({ linkId: x.linkId, metodo: 'qr' }); if (x.codigo) { setCodigo(x.codigo); conectar({ linkId: x.linkId, codigo: x.codigo, metodo: 'qr' }) } }} alEscribir={() => setVia('manual')} />
                       : via === 'manual' ? <AMano codigo={codigo} alCambiarCodigo={setCodigo} alConectar={(linkId) => { setLink({ linkId, metodo: 'manual' }); conectar({ linkId, codigo, metodo: 'manual' }) }} alVolver={() => setVia('qr')} />
                         : via === 'wifi' ? <PorWifi alElegir={(l) => setLink({ linkId: l.linkId, metodo: l.metodo, inversor: l.inversor })} />

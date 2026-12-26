@@ -1,5 +1,6 @@
+import { router, type Href } from 'expo-router'
 import { useId, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react'
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { tokens, type ColorTema, type EstiloTexto } from '@electsun/tokens'
 import { e, letra, mov, radio, rem, sombra, useTema } from '@/tema/Tema'
@@ -13,6 +14,8 @@ export const useIdSvg = () => `d${useId().replace(/\W/g, '')}`
 export type Corte = 'movil' | 'tableta' | 'escritorio'
 /** Desde aquí la letra es tan grande que lo que iba en una fila se reparte en varias. */
 export const LETRA_GRANDE = 1.5
+/** Una tableta acostada tiene ancho de sobra y poco alto: el menú va de pie, al lado. */
+const ACOSTADA = 900
 /** Cuánto ha agrandado la letra quien usa la app (o la pantalla grande): 1 es lo normal. */
 const escalaWeb = () => (typeof document === 'undefined' ? 1 : (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16)
 export function useCorte() {
@@ -21,7 +24,7 @@ export function useCorte() {
   // Un teléfono acostado, o un portátil muy ampliado: poco alto, así que todo se reparte a lo ancho.
   const bajo = height < 500, ancha = width >= tokens.corte.escritorio
   const corte: Corte = ancha ? 'escritorio' : width >= tokens.corte.tableta && !bajo ? 'tableta' : 'movil'
-  return { corte, ancho: width, alto: height, amplio: width >= tokens.corte.amplio, bajo, escala, /** El menú va al lado y no abajo. */ lado: ancha || (bajo && width > height) }
+  return { corte, ancho: width, alto: height, amplio: width >= tokens.corte.amplio, bajo, escala, /** El menú va al lado y no abajo. */ lado: ancha || ((bajo || width >= ACOSTADA) && width > height) }
 }
 export const transicion = (props: string, ms: number = mov.breve) =>
   (Platform.OS === 'web' ? { transitionProperty: props, transitionDuration: `${ms}ms`, transitionTimingFunction: `cubic-bezier(${mov.curva.join(',')})` } : {}) as ViewStyle
@@ -46,13 +49,26 @@ export function Superficie({ children, style, alta, relleno = e[5], ...p }: Prop
   return <View {...p} style={[{ backgroundColor: alta ? t.superficieAlta : t.superficie, borderRadius: radio.superficie, padding: relleno, ...sombra(t, alta ? 'flotante' : 'reposo') }, style]}>{children}</View>
 }
 
-type Toque = Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children?: ReactNode; hundir?: number; /** No se toca, pero se lee normal. */ inerte?: boolean }
-/** Todo lo que se toca responde igual: se hunde un poco al pulsar y se aclara al pasar el puntero. */
-export function Tocable({ style, children, hundir = 0.985, disabled, inerte, ...p }: Toque) {
-  const [encima, setEncima] = useState(false)
+type Toque = Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children?: ReactNode; hundir?: number; /** No se toca, pero se lee normal. */ inerte?: boolean; /** Lleva a otra pantalla: en la web es un enlace de verdad. `onPress` solo hace falta si además pasa otra cosa. */ href?: string }
+type Tecla = { key: string; target: unknown; currentTarget: unknown }
+/**
+ * Todo lo que se toca responde igual: se hunde un poco al pulsar y se aclara al pasar el puntero.
+ * Lo que lleva a otra pantalla va con `href`: Intro lo abre, y el clic medio o con Ctrl, en otra pestaña.
+ */
+export function Tocable({ style, children, hundir = 0.985, disabled, inerte, href, onPress, ...p }: Toque) {
+  const [encima, setEncima] = useState(false), web = Platform.OS === 'web'
+  const pulsar = !href ? onPress : (ev: GestureResponderEvent) => {
+    const n = ev.nativeEvent as unknown as Partial<MouseEvent> | undefined
+    if (web && (n?.ctrlKey || n?.metaKey || n?.shiftKey)) return
+    if (web) ev.preventDefault()
+    if (onPress) onPress(ev); else router.push(href as Href)
+  }
+  // Un `role=link` sin dirección no se abre con Intro por sí solo: el navegador solo lo hace con los enlaces de verdad.
+  const tecla = (p as { onKeyDown?: (ev: Tecla) => void }).onKeyDown, conIntro = web && !href && p.role === 'link' && !disabled
+  const extra = { ...(web && href ? { href } : {}), ...(conIntro ? { onKeyDown: (ev: Tecla) => { tecla?.(ev); if (ev.key === 'Enter' && ev.target === ev.currentTarget) onPress?.(ev as never) } } : {}) } as object
   if (inerte) return <View role={p.role} aria-label={p['aria-label']} style={style}>{children}</View>
   return (
-    <Pressable role="button" disabled={disabled} {...p} onHoverIn={() => setEncima(true)} onHoverOut={() => setEncima(false)}
+    <Pressable role={href ? 'link' : 'button'} disabled={disabled} {...p} {...extra} onPress={pulsar} onHoverIn={() => setEncima(true)} onHoverOut={() => setEncima(false)}
       style={({ pressed }) => [transicion('transform, opacity, background-color', pressed ? mov.pulsar : mov.breve), style, { opacity: disabled ? 0.45 : pressed ? 0.8 : encima ? 0.88 : 1, transform: [{ scale: pressed ? hundir : 1 }] }]}>
       {children}
     </Pressable>
@@ -75,12 +91,19 @@ export function useFlechas<T>(valores: readonly T[], valor: T | null, alElegir: 
   }) as object
 }
 
+/** Un gris suave que no deja ver lo de atrás: se lee igual sobre el cielo que sobre una tarjeta. Va primero, dentro de algo con ese mismo radio. */
+export function Relleno({ radio: r }: { radio: number }) {
+  const t = useTema()
+  return <View aria-hidden style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundColor: t.superficieAlta, zIndex: -1, pointerEvents: 'none' }]}><View style={{ flex: 1, borderRadius: r, backgroundColor: t.hundido }} /></View>
+}
+
 export type TonoBoton = 'principal' | 'suave' | 'texto'
 export function Boton({ children, tono = 'principal', icono, ocupado, ancho, disabled, ...p }: Omit<Toque, 'children'> & { children: string; tono?: TonoBoton; icono?: NombreIcono; ocupado?: boolean; ancho?: boolean }) {
   const t = useTema()
   const color: ColorTema = tono === 'principal' ? 'sobreAccion' : 'tinta'
   return (
-    <Tocable {...p} disabled={disabled || ocupado} aria-busy={ocupado} style={[est.boton, tono === 'principal' ? { backgroundColor: t.accion } : tono === 'suave' ? { backgroundColor: t.hundido } : { paddingHorizontal: e[3] }, ancho && { alignSelf: 'stretch' }, p.style]}>
+    <Tocable {...p} disabled={disabled || ocupado} aria-busy={ocupado} style={[est.boton, tono === 'principal' ? { backgroundColor: t.accion } : tono === 'suave' ? null : { paddingHorizontal: e[3] }, ancho && { alignSelf: 'stretch' }, p.style]}>
+      {tono === 'suave' ? <Relleno radio={radio.control} /> : null}
       {ocupado ? <ActivityIndicator size="small" color={t[color]} /> : icono ? <Icono n={icono} tamano={20} color={color} /> : null}
       <Texto tipo="textoFuerte" color={color} numberOfLines={2} centro style={{ flexShrink: 1 }}>{children}</Texto>
     </Tocable>

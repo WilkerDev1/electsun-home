@@ -3,7 +3,8 @@ import { Linking, Modal, Platform, Pressable, ScrollView, TextInput, View } from
 import { Image } from 'expo-image'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Api } from '@electsun/contratos'
-import { AUSENTE, horaEn, mayuscula } from '@/formato'
+import { AUSENTE, hace, horaEn, mayuscula } from '@/formato'
+import { codigoDe, opcionesSiNo, paraCampo, precaucionDe } from '@/pantallas/tecnico/logica'
 import { fuente } from '@/datos/consultas'
 import { useReloj } from '@/reloj/Reloj'
 import { e, letra, radio, rem, sombra, TemaFijo, useTema } from '@/tema/Tema'
@@ -43,16 +44,18 @@ export function estadoSistema(s: Api.SistemaResumen): { texto: string; tono: Ton
   if (!s.monitoreo) return { texto: 'Sin conectar', tono: 'normal', orden: 4 }
   if (s.situacion.tono === 'sin_datos') return { texto: 'Sin datos', tono: 'atencion', icono: 'sinConexion', orden: 2 }
   if (s.situacion.tono === 'aviso' || s.alertasActivas) return { texto: s.situacion.calle === 'sin_luz' ? 'Sin luz' : s.alertasActivas > 1 ? `${s.alertasActivas} avisos` : 'Aviso', tono: 'atencion', orden: 3 }
+  // Dormido de noche es lo normal: ni color ni cuenta entre los que necesitan atención.
+  if (s.situacion.tono === 'descanso') return { texto: 'Descansa', tono: 'normal', icono: 'luna', orden: 5 }
   return { texto: 'Bien', tono: 'normal', icono: 'listo', orden: 5 }
 }
 /** Lo más grave primero; a igualdad, la salud más baja. */
 export const porGravedad = (a: Api.SistemaResumen, b: Api.SistemaResumen) => estadoSistema(a).orden - estadoSistema(b).orden || (a.salud ?? 101) - (b.salud ?? 101)
-export function FilaCliente({ sistema: s, alAbrir, estrecha }: { sistema: Api.SistemaResumen; alAbrir: () => void; /** En una columna angosta, aunque la ventana sea ancha. */ estrecha?: boolean }) {
+export function FilaCliente({ sistema: s, alAbrir, href, estrecha }: { sistema: Api.SistemaResumen; alAbrir: () => void; /** A dónde lleva: en la web, un enlace de verdad. */ href?: string; /** En una columna angosta, aunque la ventana sea ancha. */ estrecha?: boolean }) {
   const x = estadoSistema(s), { corte, escala } = useCorte(), grande = escala >= LETRA_GRANDE, ancho = !estrecha && corte !== 'movil' && !grande, dice = s.averiado?.motivo ?? s.situacion.fraseCampo, rotulo = <Etiqueta tono={x.tono} icono={x.icono}>{x.texto}</Etiqueta>
   // El nombre del sitio y su sector: un mismo cliente puede tener varios.
   const titulo = s.nombre.includes(s.sector) ? s.nombre : `${s.nombre}, ${s.sector}`
   return (
-    <Tocable role="link" onPress={alAbrir} aria-label={`${titulo}${s.cliente ? `, de ${s.cliente}` : ''}. ${x.texto}: ${dice}. Salud ${s.salud ?? 'sin calcular'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 68, paddingVertical: e[2] }}>
+    <Tocable role="link" href={href} onPress={alAbrir} aria-label={`${titulo}${s.cliente ? `, de ${s.cliente}` : ''}. ${x.texto}: ${dice}. Salud ${s.salud ?? 'sin calcular'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 68, paddingVertical: e[2] }}>
       <View style={{ width: rem(40), alignItems: 'center' }}><Texto tipo="cifraChica" tabular color={s.salud === null ? 'tinta2' : 'tinta'}>{s.salud === null ? AUSENTE : Math.round(s.salud)}</Texto><Texto tipo="minima" color="tinta2">salud</Texto></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={ancho ? 1 : 2} style={{ flexShrink: 1 }}>{titulo}</Texto>{ancho ? null : rotulo}</Fila>
@@ -62,6 +65,41 @@ export function FilaCliente({ sistema: s, alAbrir, estrecha }: { sistema: Api.Si
       {ancho ? <Texto tipo="nota" color="tinta2" numberOfLines={1} style={{ flex: 1 }}>{dice}</Texto> : null}
       {ancho ? <View style={{ minWidth: 116, alignItems: 'flex-end' }}>{rotulo}</View> : null}
     </Tocable>
+  )
+}
+
+/** Bien o mal (o sí o no), grande: lo elegido va relleno y con su icono, para que se vea al sol. */
+export function SiONo({ campo, valor, alCambiar, etiqueta }: { campo: Api.Campo; valor: 'si' | 'no' | null; alCambiar: (v: 'si' | 'no') => void; etiqueta: string }) {
+  const t = useTema(), opciones = opcionesSiNo(campo), flechas = useFlechas(opciones.map((o) => o.valor), valor, alCambiar)
+  return (
+    <Fila role="radiogroup" aria-label={etiqueta} style={{ gap: e[2] }}>
+      {opciones.map((o, i) => {
+        const si = o.valor === valor, color = si ? 'sobreAccion' : 'tinta2'
+        return (
+          <Tocable key={o.valor} {...flechas(i)} role="radio" aria-checked={si} aria-label={o.etiqueta} onPress={() => alCambiar(o.valor)}
+            style={{ flex: 1, minHeight: 52, borderRadius: radio.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: e[3], backgroundColor: si ? t.accion : t.hundido }}>
+            <Icono n={o.bueno ? 'listo' : 'cerrar'} tamano={20} color={color} />
+            <Texto tipo="textoFuerte" color={si ? 'sobreAccion' : 'tinta'}>{o.etiqueta}</Texto>
+          </Tocable>
+        )
+      })}
+    </Fila>
+  )
+}
+
+/** Una falla del inversor como la necesita quien va a abrirlo: cuál es, con su código, y la precaución al lado. */
+export function AlertaCampo({ alerta: a, ahora }: { alerta: Api.Alerta; ahora: number }) {
+  const c = codigoDe(a.tecnico), cuidado = c ? precaucionDe(c.falla) : null, color = a.gravedad === 'critica' ? 'critico' : 'atencion'
+  const titulo = paraCampo(a).titulo
+  return (
+    <View role="article" aria-label={`${titulo}${cuidado ? `. ${cuidado}` : ''}`} style={{ flexDirection: 'row', gap: e[3], paddingVertical: e[2] }}>
+      <View style={{ paddingTop: 1 }}><Icono n={a.gravedad === 'critica' ? 'critica' : 'aviso'} color={color} /></View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Texto tipo="textoFuerte">{titulo}</Texto>
+        {cuidado ? <Texto tipo="nota" color={color}>{cuidado}</Texto> : null}
+        <Texto tipo="nota" color="tinta2">{[a.detalle, `Empezó ${hace(ahora - Date.parse(a.desde))}.`].filter(Boolean).join(' ')}</Texto>
+      </View>
+    </View>
   )
 }
 
@@ -76,24 +114,28 @@ export function Contacto({ contacto: c }: { contacto: NonNullable<Api.VisitaResu
   )
 }
 /** La visita que toca: a quién, por qué, cómo llegar y empezar. */
-export function VisitaDelDia({ visita: v, alEmpezar, destacada }: { visita: Api.VisitaResumen; alEmpezar: () => void; /** La siguiente: con todo a la vista. */ destacada?: boolean }) {
-  const { lugar } = useReloj(), hora = horaEn(v.programada, lugar.zonaHoraria), curso = v.estado === 'en_curso', validar = v.estado === 'pendiente_validacion', grande = useCorte().escala >= LETRA_GRANDE
-  const rotulo = v.tipo === 'correctiva' && !curso && !validar ? <Etiqueta tono="critico">Reparación</Etiqueta> : curso ? <Etiqueta tono="viva">{`${Math.round(v.avance * 100)}%`}</Etiqueta> : validar ? <Etiqueta icono="reloj">Por validar</Etiqueta> : null
+export function VisitaDelDia({ visita: v, alEmpezar, href, destacada }: { visita: Api.VisitaResumen; alEmpezar: () => void; href?: string; /** La siguiente: con todo a la vista. */ destacada?: boolean }) {
+  const { lugar, ahora } = useReloj(), atrasada = v.estado === 'programada' && Date.parse(v.programada) < ahora(), hora = horaEn(v.programada, lugar.zonaHoraria), curso = v.estado === 'en_curso', validar = v.estado === 'pendiente_validacion', grande = useCorte().escala >= LETRA_GRANDE
+  const reparacion = v.tipo === 'correctiva' && !curso && !validar ? <Etiqueta tono="critico">Reparación</Etiqueta> : null
+  const rotulo = curso ? <Etiqueta tono="viva">{`${Math.round(v.avance * 100)}%`}</Etiqueta> : validar ? <Etiqueta icono="reloj">Por validar</Etiqueta>
+    : atrasada ? null : reparacion
+  // Atrasada va en su línea: al lado del nombre, dos etiquetas lo dejan en «Casa Los…».
+  const retraso = atrasada ? <Fila style={{ gap: e[2], flexWrap: 'wrap', marginTop: e[2] }}><Etiqueta tono="atencion" icono="reloj">Atrasada</Etiqueta>{reparacion}</Fila> : null
   const cabeza = (
     <Fila style={{ gap: grande ? e[1] : e[3], flexDirection: grande ? 'column' : 'row', alignItems: grande ? 'stretch' : 'flex-start' }}>
       <View style={{ width: grande ? undefined : rem(80), paddingTop: 1 }}><Texto tipo="textoFuerte" tabular numberOfLines={1}>{hora}</Texto></View>
-      <View style={{ flex: grande ? undefined : 1, minWidth: 0 }}><Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={2} style={{ flexShrink: 1 }}>{v.sistema}</Texto>{rotulo}</Fila><Texto tipo="nota" color="tinta2">{[v.contacto?.nombre, v.contacto?.direccion ?? v.sector].filter(Boolean).join(', ')}</Texto><Texto tipo="nota" style={{ marginTop: 2 }}>{v.motivo ?? nombreVisita(v.tipo)}</Texto></View>
+      <View style={{ flex: grande ? undefined : 1, minWidth: 0 }}><Fila style={{ gap: e[2], justifyContent: 'space-between', flexWrap: grande ? 'wrap' : 'nowrap' }}><Texto tipo="textoFuerte" numberOfLines={2} style={{ flexShrink: 1 }}>{v.sistema}</Texto>{rotulo}</Fila><Texto tipo="nota" color="tinta2">{[v.contacto?.nombre, v.contacto?.direccion ?? v.sector].filter(Boolean).join(', ')}</Texto><Texto tipo="nota" style={{ marginTop: 2 }}>{v.motivo ?? nombreVisita(v.tipo)}</Texto>{retraso}</View>
     </Fila>
   )
-  if (!destacada) return <Tocable role="link" onPress={alEmpezar} style={{ minHeight: 64, paddingVertical: e[3] }}>{cabeza}</Tocable>
-  return <Superficie style={{ gap: e[4] }}>{cabeza}{v.contacto ? <Contacto contacto={v.contacto} /> : null}<Boton ancho onPress={alEmpezar}>{curso ? 'Continuar' : validar ? 'Revisar' : 'Empezar'}</Boton></Superficie>
+  if (!destacada) return <Tocable role="link" href={href} onPress={alEmpezar} style={{ minHeight: 64, paddingVertical: e[3] }}>{cabeza}</Tocable>
+  return <Superficie style={{ gap: e[4] }}>{cabeza}{v.contacto ? <Contacto contacto={v.contacto} /> : null}<Boton ancho href={href} onPress={alEmpezar}>{curso ? 'Continuar' : validar ? 'Revisar' : 'Empezar'}</Boton></Superficie>
 }
 
 /** Lo que se toca con el pulgar, siempre abajo y a la vista. Va dentro de una pantalla sin barra de navegación. */
 export function AccionesFijas({ children, aviso, arriba }: PropsWithChildren<{ aviso?: string | null; /** Una línea de estado encima de los botones. */ arriba?: ReactNode }>) {
-  const t = useTema(), borde = useSafeAreaInsets()
+  const t = useTema(), borde = useSafeAreaInsets(), alto = useCorte().bajo ? e[2] : e[3]
   return (
-    <View style={{ paddingHorizontal: e[4], paddingTop: e[3], paddingBottom: Math.max(borde.bottom, e[3]), gap: e[2], backgroundColor: t.superficieAlta, borderTopLeftRadius: radio.superficie, borderTopRightRadius: radio.superficie, ...sombra(t, 'flotante') }}>
+    <View style={{ paddingHorizontal: e[4], paddingTop: alto, paddingBottom: Math.max(borde.bottom, alto), gap: e[2], backgroundColor: t.superficieAlta, borderTopLeftRadius: radio.superficie, borderTopRightRadius: radio.superficie, ...sombra(t, 'flotante') }}>
       {arriba ? <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>{arriba}</View> : null}
       {aviso ? <Texto tipo="nota" color="tinta2" centro>{aviso}</Texto> : null}
       <Fila style={{ gap: e[2], maxWidth: 720, width: '100%', alignSelf: 'center' }}>{children}</Fila>

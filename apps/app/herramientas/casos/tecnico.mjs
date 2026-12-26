@@ -51,5 +51,40 @@ export default (caso, { H }) => {
     await p.getByRole('radiogroup', { name: 'Baterías' }).getByRole('radio').first().click(); await boton(p, /^Añadir garantía:/)
     await p.getByRole('textbox', { name: 'Qué cubre' }).fill('Producto'); await p.getByRole('textbox', { name: 'Vence el' }).fill('14032036'); await p.getByRole('textbox', { name: 'Condiciones' }).scrollIntoViewIfNeeded()
   } }, ['1200'], ['corto', 'tabletaH'])
+  // Segunda auditoría de interfaz (docs/auditorias/02-interfaz.md): `'^t-a2-'`.
+  const arriba = (texto) => async (p) => { await p.getByText(texto, { exact: true }).last().evaluate((el) => el.scrollIntoView({ block: 'start' })) }
+  const pulsar = (nombre, espera = 700) => async (p) => { await boton(p, nombre); await p.waitForTimeout(espera) }
+  const hasta = (radio) => async (p) => { for (let i = 0; i < 9 && !(await p.getByRole('radio', { name: radio, exact: true }).count()); i++) { await boton(p, 'Siguiente'); await p.waitForTimeout(350) } }
+  const marcar = async (p) => {
+    await hasta('Mal')(p)
+    await p.getByRole('radio', { name: 'Bien', exact: true }).first().click(); await p.getByRole('radio', { name: 'Mal', exact: true }).nth(1).click({ timeout: 2000 }).catch(() => {})
+    await p.getByRole('radio', { name: 'Mal', exact: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  }
+  const cobrar = async (p) => {
+    await p.getByRole('textbox', { name: 'Concepto' }).fill('Conector MC4'); await p.getByRole('textbox', { name: 'Cantidad' }).fill('2'); await p.getByRole('textbox', { name: 'Precio de cada uno' }).fill('1500')
+    await p.getByText('Total', { exact: true }).last().evaluate((el) => el.scrollIntoView({ block: 'end' }))
+  }
+  const dia = ['1200', '2200'], sol = ['1200', '1820', '2200']
+  todas('a2-envivo', `/clientes/${id(104)}`, { antes: arriba('En vivo') }, dia, [...TAM, 'grande'])
+  // Con la pantalla más chica o la letra al doble, tres ya no caben en fila.
+  todas('a2-envivo', `/clientes/${id(104)}`, { antes: arriba('En vivo') }, ['1200'], ['chico'])
+  todas('a2-envivo-letra200', `/clientes/${id(104)}`, { letra: 200, antes: arriba('En vivo') }, ['1200'], ['movil'])
+  todas('a2-envivo-falla-letra200', `/clientes/${id(107)}`, { letra: 200, antes: arriba('En vivo') }, ['1200'], ['movil'])
+  todas('a2-ficha-falla', `/clientes/${id(107)}`, {}, dia)
+  todas('a2-ficha-falla-envivo', `/clientes/${id(107)}`, { antes: arriba('En vivo') }, dia)
+  todas('a2-lecturas-falla', `/clientes/${id(107)}`, { antes: pulsar('Todas las lecturas') }, ['1200'])
+  todas('a2-escaneo-falla', `/clientes/${id(107)}/escaneo`, { antes: leer }, ['1200'])
+  todas('a2-escaneo-avisos', `/clientes/${id(107)}/escaneo`, { antes: async (p) => { await leer(p); await p.getByRole('radio', { name: 'Solo avisos' }).click(); await p.waitForTimeout(400); await arriba('Lecturas')(p) } }, ['1200'])
+  todas('a2-salud', `/clientes/${id(107)}`, { antes: arriba('Salud') }, ['1200'], ['movil', 'portatil'])
+  todas('a2-descansa', `/clientes/${id(102)}`, {}, ['2200'])
+  todas('a2-sistemas', '/clientes', {}, dia)
+  todas('a2-visitas', '/visitas', {}, sol)
+  todas('a2-previa', `/visitas/${id(590)}`, {}, sol)
+  todas('a2-bienmal', `/visitas/${id(591)}`, { antes: marcar }, sol)
+  todas('a2-reporte-acostado', `/visitas/${id(591)}`, { antes: siguiente(3) }, dia, ['acostado'])
+  todas('a2-cotizar', `/visitas/${id(511)}/cotizar?h=${id(515)}`, { rol: 'administrador', antes: cobrar }, dia)
+  todas('a2-cotizar-confirmar', `/visitas/${id(511)}/cotizar?h=${id(515)}`, { rol: 'administrador', antes: async (p) => { await cobrar(p); await pulsar('Enviar al cliente')(p) } }, ['1200'], ['movil'])
+  todas('a2-alta-telefono', '/clientes/nuevo', {}, dia)
+
   for (const [n, ruta, o] of [['visitas', '/visitas'], ['previa', `/visitas/${id(590)}`], ['reporte', `/visitas/${id(591)}`, { antes: siguiente(3) }], ['sistemas', '/clientes'], ['ficha', `/clientes/${id(107)}`]]) todas(`letra-200-${n}`, ruta, { letra: 200, ...o }, ['1200'], ['movil'])
 }

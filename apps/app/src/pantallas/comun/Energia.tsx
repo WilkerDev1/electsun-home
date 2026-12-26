@@ -15,6 +15,7 @@ import { puntoEn, tramosDe } from '@/cielo/serie'
 import type { Astros } from '@/cielo/tipos'
 import { useHistoriaSuave } from '@/datos/cliente'
 import { useAhora, useSesion, useSistema } from '@/datos/consultas'
+import { repartoSol } from './sol'
 import { BATERIA, contraElAnterior, energia, enTexto, haciendo, horaDe, horaEn, inicioPeriodo, mayuscula, moverPeriodo, nombrePeriodo, porciento, potencias, rato, RUIDO_W, type Cifra as CifraT, sitio } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
 import { alturaEn, diaLocal, jornadaDe } from '@/reloj/sol'
@@ -131,16 +132,23 @@ export function Energia({ sistemaId, periodo: fuera, fecha: fechaFuera, alCambia
     ...(tipo === 'inyeccion' ? [] : [{ clave: 'bateria', etiqueta: 'Batería', color: 'bateria' as const, kwh: o.bateria }]),
     ...(tipo === 'aislado' ? [] : [{ clave: 'red', etiqueta: 'La calle', color: 'calle' as const, kwh: o.red }]),
   ] : []
+  // Lo que el sol dio de más no se pierde de vista: a la batería o a la calle. «No se aprovechó» no lo mide nadie, así que no se dice.
+  const fue = historia ? repartoSol(historia) : null, mandado = totales?.exportada ?? 0
+  const destinos: Parte[] = fue && fue.bateria + fue.calle > 0.05 ? [
+    { clave: 'casa', etiqueta: L.nombre, color: 'produccion', kwh: fue.casa },
+    ...(tipo === 'inyeccion' ? [] : [{ clave: 'bateria', etiqueta: 'Batería', color: 'bateria' as const, kwh: fue.bateria }]),
+    ...(tipo === 'aislado' ? [] : [{ clave: 'calle', etiqueta: 'La calle', color: 'calle' as const, kwh: fue.calle }]),
+  ] : []
   const nombre = nombrePeriodo(periodo, dia, hoy)
   const resumen = totales ? `${nombre}: el sol ${campo ? 'dio' : 'te dio'} ${enTexto(energia(totales.pv))} y ${elSitio} gastó ${enTexto(energia(totales.carga))}` : nombre
   const voz = minuto !== null ? vozPunto(minuto, punto, L.nombre, campo, tipo) : resumen
-  const vieja = enDia && actual && vivo.data?.antigua && d ? vivo.data.ts : null
+  const vieja = enDia && actual && vivo.data?.antigua && d && d.situacion.tono !== 'descanso' ? vivo.data.ts : null
   const incompleto = !!historia && conDatos && historia.cobertura < 0.9
 
   return (
     <View onLayout={(ev: LayoutChangeEvent) => setAncho(Math.round(ev.nativeEvent.layout.width))} style={{ gap: e[4] }}>
       <View style={{ flexDirection: ancha ? 'row' : 'column', gap: ancha ? e[8] : e[2], alignItems: ancha ? 'center' : 'stretch' }}>
-        <View style={{ width: ancha ? 380 : undefined }}><Segmentos etiqueta="Periodo" opciones={PERIODOS} valor={periodo} alCambiar={(p) => cambiar(p, actual ? undefined : dia)} /></View>
+        <View style={{ width: ancha ? 380 : undefined }}><Segmentos suelto etiqueta="Periodo" opciones={PERIODOS} valor={periodo} alCambiar={(p) => cambiar(p, actual ? undefined : dia)} /></View>
         <View style={{ width: ancha ? 360 : undefined }}><NavegarPeriodo periodo={periodo} fecha={dia} hoy={hoy} desde={d?.instalado} alCambiar={(f) => cambiar(periodo, inicioPeriodo(periodo, f) === inicioPeriodo(periodo, hoy) ? undefined : f)} /></View>
       </View>
 
@@ -151,8 +159,8 @@ export function Energia({ sistemaId, periodo: fuera, fecha: fechaFuera, alCambia
               : elegida ? <LecturaColumna c={elegida} alAbrir={abrir} abrir={periodo === 'anio' ? 'Ver el mes' : 'Ver el día'} />
               : (
                 <Fila style={{ columnGap: ancha ? e[8] : e[4], rowGap: e[3], alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                  <Total kwh={totales!.pv} que={campo ? 'dio el sol' : 'te dio el sol'} color="luz" ancha={ancha}>{previa ? <Comparacion compacta={!ancha} valor={totales!.pv} antes={previa.totales.pv} que={contraElAnterior(periodo, dia)} /> : null}</Total>
-                  <Total kwh={totales!.carga} que={`gastó ${elSitio}`} color="tinta" ancha={ancha}>{previa ? <Comparacion compacta={!ancha} valor={totales!.carga} antes={previa.totales.carga} que={contraElAnterior(periodo, dia)} /> : null}</Total>
+                  <Total kwh={totales!.pv} que={campo ? 'dio el sol' : 'te dio el sol'} color="luz" ancha={ancha} ancho={ancho}>{previa ? <Comparacion compacta={!ancha} valor={totales!.pv} antes={previa.totales.pv} que={contraElAnterior(periodo, dia)} /> : null}</Total>
+                  <Total kwh={totales!.carga} que={`gastó ${elSitio}`} color="tinta" ancha={ancha} ancho={ancho}>{previa ? <Comparacion compacta={!ancha} valor={totales!.carga} antes={previa.totales.carga} que={contraElAnterior(periodo, dia)} /> : null}</Total>
                 </Fila>
               )}
           </View>
@@ -176,13 +184,21 @@ export function Energia({ sistemaId, periodo: fuera, fecha: fechaFuera, alCambia
             { nombre: 'Paneles', color: 'luz' }, { nombre: L.nombre, color: 'tinta', forma: 'linea' },
             ...(tipo === 'inyeccion' ? [] : [{ nombre: 'De la batería', color: 'bateria' as const }]),
             ...(tipo === 'aislado' ? [] : [{ nombre: 'De la calle', color: 'calle' as const }]),
-          ]} /> : null}
+          ]} /> : columnas.some((c) => c.sinLuzMin) ? <Leyenda partes={[{ nombre: 'Se fue la luz de la calle', color: 'tinta', forma: 'linea' }]} /> : null}
           <View style={{ gap: e[5], paddingTop: e[4], maxWidth: 720 }}>
             {o && partes.some((p) => p.kwh > 0) ? (
               <View style={{ gap: e[3] }}>
                 <Titulo nivel={2} tipo="subtitulo">{campo ? 'De dónde salió la luz' : 'De dónde salió tu luz'}</Titulo>
                 <BarraOrigen titulo={campo ? 'De dónde salió la luz' : 'De dónde salió tu luz'} partes={partes} />
               </View>
+            ) : null}
+            {destinos.length ? (
+              <View style={{ gap: e[3] }}>
+                <Titulo nivel={2} tipo="subtitulo">A dónde fue el sol</Titulo>
+                <BarraOrigen enKwh titulo="A dónde fue el sol" partes={destinos} />
+              </View>
+            ) : mandado > 0.05 ? (
+              <Fila style={{ gap: e[3] }}><Icono n="torre" color="calle" /><Texto style={{ flex: 1 }}>{`${campo ? 'Se mandaron' : 'Mandaste'} ${enTexto(energia(mandado))} a la calle`}</Texto></Fila>
             ) : null}
             {/* El técnico no ve dinero en ninguna parte. */}
             {tipo !== 'aislado' && usuario?.rol !== 'tecnico' && totales && totales.ahorroEstimado !== null ? <Ahorro monto={totales.ahorroEstimado} tarifa={d?.tarifaKwh} campo={campo} /> : null}
@@ -195,12 +211,14 @@ export function Energia({ sistemaId, periodo: fuera, fecha: fechaFuera, alCambia
   )
 }
 
-function Total({ kwh, que, color, ancha, children }: { kwh: number | null; que: string; color: 'luz' | 'tinta'; ancha: boolean; children?: ReactNode }) {
-  const t = useTema(), { escala } = useCorte()
+function Total({ kwh, que, color, ancha, ancho, children }: { /** El de la pantalla: las dos cifras se lo reparten. */ ancho: number; kwh: number | null; que: string; color: 'luz' | 'tinta'; ancha: boolean; children?: ReactNode }) {
+  const t = useTema(), { escala } = useCorte(), c = energia(kwh)
+  // Un año son cinco cifras: antes que cortarlas, se achican.
+  const cabe = Math.max(132 * escala, (ancho - e[4]) / 2) / (c.valor.length * 0.5 + 1.15) / escala
   return (
     // En el teléfono se parten el ancho a la mitad; con letra grande no caben y se apilan.
     <View style={{ gap: 2, minWidth: 132 * escala, ...(ancha ? { flexShrink: 1 } : { flexGrow: 1, flexBasis: 0 }) }}>
-      <Cifra c={energia(kwh)} tipo="cifraGrande" />
+      <Cifra c={c} tipo="cifraGrande" tamano={ancha || !ancho ? undefined : Math.min(40, Math.floor(cabe))} />
       <Fila style={{ gap: 7 }}><View aria-hidden style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color === 'luz' ? t.luz : t.tinta, opacity: color === 'tinta' ? 0.55 : 1 }} /><Texto tipo="nota" color="tinta2">{que}</Texto></Fila>
       {children}
     </View>

@@ -32,15 +32,15 @@ export function Entrada({ etiqueta, ayuda, error, opcional, unidad, clave, multi
 
 export interface Opcion<T extends string = string> { valor: T; etiqueta: string; icono?: NombreIcono; ayuda?: string }
 /** Pocas opciones, todas a la vista: Sí/No, periodos, tipo de sistema. */
-export function Segmentos<T extends string>({ opciones, valor, alCambiar, etiqueta, compacto }: { opciones: readonly Opcion<T>[]; valor: T | null; alCambiar: (v: T) => void; etiqueta: string; compacto?: boolean }) {
+export function Segmentos<T extends string>({ opciones, valor, alCambiar, etiqueta, compacto, suelto }: { /** Directo sobre el cielo, sin tarjeta debajo. */ suelto?: boolean; opciones: readonly Opcion<T>[]; valor: T | null; alCambiar: (v: T) => void; etiqueta: string; compacto?: boolean }) {
   const t = useTema(), flechas = useFlechas(opciones.map((o) => o.valor), valor, alCambiar)
   return (
-    <Fila role="radiogroup" aria-label={etiqueta} style={{ backgroundColor: t.hundido, borderRadius: radio.control, padding: 3, alignSelf: compacto ? 'flex-start' : 'stretch', flexWrap: 'wrap' }}>
+    <Fila role="radiogroup" aria-label={etiqueta} style={{ backgroundColor: suelto ? t.superficie : t.hundido, borderRadius: radio.control, padding: 3, alignSelf: compacto ? 'flex-start' : 'stretch', flexWrap: 'wrap' }}>
       {opciones.map((o, i) => {
         const si = o.valor === valor
         return (
           <Tocable key={o.valor} {...flechas(i)} role="radio" aria-checked={si} aria-label={o.etiqueta} onPress={() => alCambiar(o.valor)}
-            style={[ENTERA, { flexGrow: compacto ? 0 : 1, flexBasis: compacto ? 'auto' : 0, minHeight: 44, paddingHorizontal: e[3], borderRadius: radio.control - 3, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, backgroundColor: si ? t.elegido : 'transparent' }, si && { boxShadow: `0px 2px 8px ${t.sombra}` }]}>
+            style={[ENTERA, { flexGrow: compacto ? 0 : 1, flexBasis: compacto ? 'auto' : 0, minHeight: 44, paddingHorizontal: e[3], borderRadius: radio.control - 3, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, backgroundColor: !si ? 'transparent' : suelto ? t.superficieAlta : t.elegido }, si && { boxShadow: `0px 2px 8px ${t.sombra}` }]}>
             {o.icono ? <Icono n={o.icono} tamano={18} color={si ? 'tinta' : 'tinta2'} /> : null}
             <Texto tipo="nota" color={si ? 'tinta' : 'tinta2'} numberOfLines={1}>{o.etiqueta}</Texto>
           </Tocable>
@@ -65,7 +65,7 @@ export function Opciones<T extends string>({ opciones, valor, alCambiar, etiquet
       {opciones.map((o, i) => {
         const si = o.valor === valor
         return (
-          <Tocable key={o.valor} {...flechas(i)} role="radio" aria-checked={si} onPress={() => alCambiar(o.valor)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 60, paddingHorizontal: e[4], paddingVertical: e[3], borderRadius: radio.control + 2, backgroundColor: si ? t.elegido : t.hundido, boxShadow: si ? `inset 0px 0px 0px 2px ${t.accion}` : undefined }}>
+          <Tocable key={o.valor} {...flechas(i)} role="radio" aria-checked={si} onPress={() => alCambiar(o.valor)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 60, paddingHorizontal: e[4], paddingVertical: e[3], borderRadius: radio.control + 2, backgroundColor: si ? t.elegido : t.hundido, boxShadow: si ? `0px 2px 10px ${t.sombra}` : undefined }}>
             {o.icono ? <Icono n={o.icono} /> : null}
             <View style={{ flex: 1 }}><Texto tipo="textoFuerte">{o.etiqueta}</Texto>{o.ayuda ? <Texto tipo="nota" color="tinta2">{o.ayuda}</Texto> : null}</View>
             <View style={[{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: si ? t.accion : t.hundido }, transicion('background-color')]}>{si ? <Icono n="listo" tamano={14} color="sobreAccion" /> : null}</View>

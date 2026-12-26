@@ -14,18 +14,19 @@ import { Boton, Cifra, Fila, Icono, Separador, Superficie, Texto, Titulo, Tocabl
 /** Fecha local del sistema a partir de un instante de la API. */
 export const useDia = () => { const { lugar } = useReloj(); return (iso: string) => diaLocal(Date.parse(iso), lugar.zonaHoraria) }
 
-/** Renglón que lleva a otra parte. */
-export function FilaEnlace({ icono, titulo, detalle, color = 'tinta2', valor, nota, alPulsar }: { icono: NombreIcono; titulo: string; detalle?: string; color?: ColorTema; valor?: ReactNode; /** Debajo del detalle: lo que a un lado dejaría al nombre sin sitio. */ nota?: ReactNode; alPulsar?: () => void }) {
+/** Renglón que lleva a otra parte. Con `href` basta; `alPulsar` es para lo que se abre aquí mismo. */
+export function FilaEnlace({ icono, titulo, detalle, color = 'tinta2', valor, nota, alPulsar, href }: { icono: NombreIcono; titulo: string; detalle?: string; color?: ColorTema; valor?: ReactNode; /** Debajo del detalle: lo que a un lado dejaría al nombre sin sitio. */ nota?: ReactNode; alPulsar?: () => void; href?: string }) {
+  const abre = !!(alPulsar || href)
   const dentro = (
     <>
       <Icono n={icono} color={color === 'tinta2' ? 'tinta' : color} />
       <View style={{ flex: 1, minWidth: 0 }}><Texto tipo="textoFuerte">{titulo}</Texto>{detalle ? <Texto tipo="nota" color="tinta2" numberOfLines={3}>{detalle}</Texto> : null}{nota}</View>
       {valor}
-      {alPulsar ? <Icono n="derecha" tamano={16} color="tinta2" /> : null}
+      {abre ? <Icono n="derecha" tamano={16} color="tinta2" /> : null}
     </>
   )
   const estilo = { flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 56, paddingVertical: e[2] } as const
-  return alPulsar ? <Tocable role="link" onPress={alPulsar} style={estilo}>{dentro}</Tocable> : <View style={estilo}>{dentro}</View>
+  return abre ? <Tocable href={href} onPress={alPulsar} style={estilo}>{dentro}</Tocable> : <View style={estilo}>{dentro}</View>
 }
 /** Renglones separados por una línea fina. */
 export function Lista({ children }: { children: ReactNode }) {
@@ -90,7 +91,7 @@ const GRAVEDAD: Record<Api.Alerta['gravedad'], { icono: NombreIcono; color: Colo
   info: { icono: 'info', color: 'tinta', nombre: 'Para que lo sepas' }, aviso: { icono: 'aviso', color: 'atencion', nombre: 'Aviso' }, critica: { icono: 'critica', color: 'critico', nombre: 'Urgente' },
 }
 /** Qué pasa, desde cuándo y si hay que hacer algo. */
-export function AlertaFicha({ alerta: a, ahora, alPedir, tecnico }: { alerta: Api.Alerta; ahora: number; alPedir?: () => void; tecnico?: boolean }) {
+export function AlertaFicha({ alerta: a, ahora, alPedir, pedirEn, tecnico }: { alerta: Api.Alerta; ahora: number; alPedir?: () => void; /** Lo mismo que `alPedir`, como enlace. */ pedirEn?: string; tecnico?: boolean }) {
   const g = GRAVEDAD[a.gravedad], fin = a.hasta ? Date.parse(a.hasta) : null, edad = ahora - Date.parse(a.desde)
   // Un aviso informativo de hace días (un contrato, una garantía) ya dice su fecha en el detalle.
   const cuando = fin ? `Resuelto ${hace(ahora - fin)}` : a.gravedad === 'info' && edad > 86_400_000 ? null : mayuscula(hace(edad))
@@ -103,7 +104,7 @@ export function AlertaFicha({ alerta: a, ahora, alPedir, tecnico }: { alerta: Ap
         {tecnico && a.accion === 'contactar' ? null : <Texto tipo="nota" color="tinta2">{a.detalle}</Texto>}
         {cuando ? <Texto tipo="minima" color="tinta2">{cuando}</Texto> : null}
         {tecnico && a.tecnico ? <Texto tipo="minima" color="tinta2">{a.tecnico}</Texto> : null}
-        {!fin && a.accion === 'contactar' && alPedir ? <Boton tono="suave" icono="whatsapp" onPress={alPedir} style={{ alignSelf: 'flex-start', marginTop: e[2] }}>Escribir a Electsun</Boton> : null}
+        {!fin && a.accion === 'contactar' && (alPedir || pedirEn) ? <Boton tono="suave" icono="whatsapp" href={pedirEn} onPress={alPedir} style={{ alignSelf: 'flex-start', marginTop: e[2] }}>Escribir a Electsun</Boton> : null}
       </View>
     </View>
   )
@@ -113,9 +114,9 @@ const TIPO_EQUIPO: Record<Api.EquipoInstalado['tipo'], { nombre: string; icono: 
   panel: { nombre: 'Paneles', icono: 'panel' }, inversor: { nombre: 'Inversor', icono: 'inversor' }, bateria: { nombre: 'Batería', icono: 'bateria' }, monitoreo: { nombre: 'Monitoreo', icono: 'monitoreo' }, otro: { nombre: 'Equipo', icono: 'caja' },
 }
 const GARANTIA: Record<Api.EquipoInstalado['garantias'][number]['estado'], { texto: string; color: ColorTema }> = { vigente: { texto: 'Vigente', color: 'bien' }, por_vencer: { texto: 'Por vencer', color: 'atencion' }, vencida: { texto: 'Vencida', color: 'atencion' } }
-export function FilaEquipo({ equipo: q, alPulsar }: { equipo: Api.EquipoInstalado; alPulsar?: () => void }) {
+export function FilaEquipo({ equipo: q, alPulsar, href }: { equipo: Api.EquipoInstalado; alPulsar?: () => void; href?: string }) {
   const m = TIPO_EQUIPO[q.tipo], peor = q.garantias.find((g) => g.estado === 'vencida') ?? q.garantias.find((g) => g.estado === 'por_vencer')
-  return <FilaEnlace icono={m.icono} titulo={q.cantidad > 1 ? `${q.cantidad} ${m.nombre.toLowerCase()}` : m.nombre} detalle={`${q.marca} ${q.modelo}`} alPulsar={alPulsar} nota={peor ? <Fila style={{ gap: 5 }}><Icono n="aviso" tamano={16} color={GARANTIA[peor.estado].color} /><Texto tipo="minima" color={GARANTIA[peor.estado].color}>{peor.estado === 'vencida' ? 'Garantía vencida' : 'Garantía por vencer'}</Texto></Fila> : undefined} />
+  return <FilaEnlace icono={m.icono} titulo={q.cantidad > 1 ? `${q.cantidad} ${m.nombre.toLowerCase()}` : m.nombre} detalle={`${q.marca} ${q.modelo}`} alPulsar={alPulsar} href={href} nota={peor ? <Fila style={{ gap: 5 }}><Icono n="aviso" tamano={16} color={GARANTIA[peor.estado].color} /><Texto tipo="minima" color={GARANTIA[peor.estado].color}>{peor.estado === 'vencida' ? 'Garantía vencida' : 'Garantía por vencer'}</Texto></Fila> : undefined} />
 }
 export const Dato = ({ etiqueta, valor }: { etiqueta: string; valor: string | null }) => (
   <Fila style={{ justifyContent: 'space-between', gap: e[4], paddingVertical: e[2] }}><Texto tipo="nota" color="tinta2">{etiqueta}</Texto><Texto tipo="nota" color={valor === null ? 'tinta2' : 'tinta'} style={{ flexShrink: 1, textAlign: 'right' }}>{valor ?? AUSENTE}</Texto></Fila>
@@ -141,14 +142,14 @@ const VISITA: Record<Api.VisitaResumen['tipo'], string> = { puesta_en_marcha: 'P
 const ESTADO_VISITA: Record<Api.VisitaResumen['estado'], string> = { programada: 'Programada', en_curso: 'En curso', pendiente_validacion: 'Por validar', cerrada: 'Hecha', cancelada: 'Cancelada' }
 export const nombreVisita = (t: Api.VisitaResumen['tipo']) => VISITA[t]
 /** Lo que viene arriba, lo hecho debajo. */
-export function LineaVisitas({ visitas, hoy, alAbrir, todas }: { visitas: readonly Api.VisitaResumen[]; hoy: string; alAbrir?: (id: string) => void; /** El equipo abre cualquiera, no solo las hechas. */ todas?: boolean }) {
+export function LineaVisitas({ visitas, hoy, alAbrir, href, todas }: { visitas: readonly Api.VisitaResumen[]; hoy: string; alAbrir?: (id: string) => void; /** A dónde lleva cada visita. */ href?: (id: string) => string; /** El equipo abre cualquiera, no solo las hechas. */ todas?: boolean }) {
   const t = useTema(), dia = useDia()
   return (
     <View role="list">
       {visitas.map((v, i) => {
-        const hecha = v.estado === 'cerrada'
+        const hecha = v.estado === 'cerrada', abre = !!(alAbrir || href) && (hecha || !!todas)
         return (
-          <Tocable key={v.id} role={alAbrir && (hecha || todas) ? 'link' : 'listitem'} inerte={!(alAbrir && (hecha || todas))} onPress={() => alAbrir?.(v.id)} style={{ flexDirection: 'row', gap: e[4], opacity: 1 }}>
+          <Tocable key={v.id} role={abre ? 'link' : 'listitem'} inerte={!abre} href={abre ? href?.(v.id) : undefined} onPress={alAbrir ? () => alAbrir(v.id) : undefined} style={{ flexDirection: 'row', gap: e[4], opacity: 1 }}>
             <View style={{ width: 14, alignItems: 'center' }}>
               <View style={{ width: 2, height: 9, backgroundColor: i ? t.linea : 'transparent' }} />
               <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: hecha ? t.tinta2 : t.luz }} />
@@ -167,7 +168,7 @@ export function LineaVisitas({ visitas, hoy, alAbrir, todas }: { visitas: readon
 }
 
 /** Un informe publicado. */
-export function TarjetaInforme({ visita: v, hoy, alAbrir }: { visita: Api.VisitaResumen; hoy: string; alAbrir?: () => void }) {
+export function TarjetaInforme({ visita: v, hoy, alAbrir, href }: { visita: Api.VisitaResumen; hoy: string; alAbrir?: () => void; href?: string }) {
   const dia = useDia()
   return (
     <Superficie style={{ gap: e[3] }}>
@@ -177,7 +178,7 @@ export function TarjetaInforme({ visita: v, hoy, alAbrir }: { visita: Api.Visita
         {v.salud !== null ? <View style={{ alignItems: 'flex-end' }}><Cifra c={{ valor: String(v.salud), unidad: '' }} /><Texto tipo="minima" color="tinta2">salud</Texto></View> : null}
       </Fila>
       {v.resumen ? <Texto>{v.resumen}</Texto> : null}
-      {alAbrir ? <Boton tono="suave" onPress={alAbrir} style={{ alignSelf: 'flex-start' }}>Ver el informe</Boton> : null}
+      {alAbrir || href ? <Boton tono="suave" href={href} onPress={alAbrir} style={{ alignSelf: 'flex-start' }}>Ver el informe</Boton> : null}
     </Superficie>
   )
 }
@@ -188,9 +189,9 @@ export function SelectorEdificio({ valor, alCambiar, todos }: { valor: Api.Escen
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} role="radiogroup" aria-label="Edificio" contentContainerStyle={{ gap: e[2], padding: 3 }}>
       {claves.map((k, i) => (
-        <Tocable key={k} {...flechas(i)} role="radio" aria-checked={k === valor} aria-label={EDIFICIOS[k].nombre} onPress={() => alCambiar(k)} style={{ width: 132, borderRadius: radio.superficie - 4, backgroundColor: k === valor ? t.elegido : t.hundido, boxShadow: k === valor ? `inset 0px 0px 0px 2px ${t.accion}` : undefined, padding: e[2], alignItems: 'center', gap: 2 }}>
+        <Tocable key={k} {...flechas(i)} role="radio" aria-checked={k === valor} aria-label={EDIFICIOS[k].nombre} onPress={() => alCambiar(k)} style={{ width: 132, borderRadius: radio.superficie - 4, backgroundColor: k === valor ? t.elegido : t.hundido, boxShadow: k === valor ? `0px 2px 10px ${t.sombra}` : undefined, padding: e[2], alignItems: 'center', gap: 2 }}>
           <EscenaMini escena={k} ancho={116} noche={noche} />
-          <Fila style={{ gap: 5, minHeight: 24 }}>{k === valor ? <Icono n="listo" tamano={15} /> : null}<Texto tipo="nota" color={k === valor ? 'tinta' : 'tinta2'}>{EDIFICIOS[k].nombre}</Texto></Fila>
+          <Fila style={{ gap: 6, minHeight: 24 }}>{k === valor ? <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accion }}><Icono n="listo" tamano={12} color="sobreAccion" /></View> : null}<Texto tipo="nota" color={k === valor ? 'tinta' : 'tinta2'}>{EDIFICIOS[k].nombre}</Texto></Fila>
         </Tocable>
       ))}
     </ScrollView>

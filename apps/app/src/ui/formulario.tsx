@@ -10,9 +10,9 @@ import { useReloj } from '@/reloj/Reloj'
 import { e, letra, radio, rem, useTema } from '@/tema/Tema'
 import { Etiqueta, type TonoEtiqueta } from './avisos'
 import { Boton, BotonIcono, Fila, Icono, Texto, Titulo, Tocable, useFlechas } from './base'
-import { Entrada, Opciones, Segmentos, SI_NO } from './campos'
+import { Entrada, Opciones } from './campos'
 import { Hoja } from './hoja'
-import { VisorFotos } from './tecnico'
+import { SiONo, VisorFotos } from './tecnico'
 
 const noMedido = (v: Api.Respuesta | undefined): v is { noMedido: string } => typeof v === 'object' && v !== null
 export const tipoFoto = (campo: string): Api.Foto['tipo'] => (campo.startsWith('antes') ? 'antes' : campo.startsWith('despues') ? 'despues' : campo.startsWith('foto') ? 'otro' : 'danio')
@@ -85,7 +85,7 @@ export function CampoVisita({ hueco: h, respuestas: r, fotos, lectura, falta, ..
         {falta ? <Fila style={{ gap: 4, marginLeft: 'auto' }}><Icono n="aviso" tamano={15} color="atencion" /><Texto tipo="minima" color="atencion">falta</Texto></Fila> : null}
       </Fila>
       {c.ayuda ? <Texto tipo="nota" color="tinta2">{c.ayuda}</Texto> : null}
-      {c.tipo === 'si_no' ? <Segmentos etiqueta={nombre} opciones={SI_NO} valor={v === true || v === 'si' ? 'si' : v === false || v === 'no' ? 'no' : null} alCambiar={(x) => poner(x === 'si')} />
+      {c.tipo === 'si_no' ? <SiONo campo={c} etiqueta={nombre} valor={v === true || v === 'si' ? 'si' : v === false || v === 'no' ? 'no' : null} alCambiar={(x) => poner(x === 'si')} />
         : c.tipo === 'opcion' ? <Pastillas etiqueta={nombre} opciones={c.opciones ?? []} valor={typeof v === 'string' ? v : null} alCambiar={poner} />
         : c.tipo === 'texto' ? <Parrafo etiqueta={nombre} valor={typeof v === 'string' ? v : ''} alCambiar={(x) => poner(x || null)} />
         : c.tipo === 'foto' ? <FotosCampo fotos={suyas} minimo={c.minimo ?? 1} etiqueta={nombre} alTomar={() => al.fotografiar(clave, nombre, tipoFoto(c.id))} alQuitar={al.quitarFoto} />
@@ -209,9 +209,11 @@ export function EditorHallazgo({ abierta, alCerrar, inicial, alGuardar }: { abie
 }
 
 /** Siempre a la vista: si lo hecho está a salvo. Sin internet no es un error, es lo normal en un techo. */
-export function EstadoGuardado({ estado: s, alReintentar }: { estado: Pick<EstadoCola, 'pendientes' | 'enviando' | 'sinInternet' | 'rechazos'>; alReintentar?: () => void }) {
+export function EstadoGuardado({ estado: s, alReintentar }: { estado: Pick<EstadoCola, 'pendientes' | 'enviando' | 'sinInternet' | 'rechazos'> & Partial<Pick<EstadoCola, 'vencida' | 'sinDisco'>>; alReintentar?: () => void }) {
   const n = s.pendientes.length, fotos = s.pendientes.filter((p) => p.tipo === 'foto').length, que = fotos ? `${fotos} ${fotos === 1 ? 'foto' : 'fotos'}` : 'tus respuestas'
   if (s.rechazos.length) return <Fila role="alert" style={{ gap: 6, minHeight: 44 }}><Icono n="critica" tamano={18} color="critico" /><Texto tipo="nota" style={{ flex: 1 }}>{`No se guardó: ${s.rechazos.at(-1)!.motivo}`}</Texto></Fila>
+  if (s.sinDisco) return <Fila role="alert" style={{ gap: 6, minHeight: 44 }}><Icono n="critica" tamano={18} color="critico" /><Texto tipo="nota" style={{ flex: 1 }}>El teléfono no pudo guardar. No cierres la app.</Texto></Fila>
+  if (n && s.vencida) return <Fila role="status" style={{ gap: 6, minHeight: 44 }}><Icono n="nube" tamano={19} color="tinta2" /><Texto tipo="nota" color="tinta2" style={{ flex: 1 }}>Guardado en el teléfono. Entra de nuevo para subirlo.</Texto></Fila>
   if (!n) return <Fila role="status" style={{ gap: 6, minHeight: 44 }}><Icono n="nubeLista" tamano={19} color="tinta2" /><Texto tipo="nota" color="tinta2">Todo guardado</Texto></Fila>
   if (s.sinInternet) return <Tocable aria-label={`Sin internet. Guardado en el teléfono, falta subir ${que}. Reintentar`} onPress={alReintentar} inerte={!alReintentar} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}><Icono n="sinConexion" tamano={19} color="tinta2" /><Texto tipo="nota" color="tinta2" style={{ flexShrink: 1 }}>{`Guardado en el teléfono. Falta subir ${que}`}</Texto></Tocable>
   return <Fila role="status" style={{ gap: 6, minHeight: 44 }}><Icono n="nube" tamano={19} color="tinta2" /><Texto tipo="nota" color="tinta2">{`Subiendo ${que}…`}</Texto></Fila>
@@ -224,7 +226,7 @@ export function Faltantes({ faltan, alIr }: { faltan: readonly { campo: string; 
   return (
     <View style={{ gap: e[3] }}>
       <Titulo nivel={3}>{faltan.length === 1 ? 'Falta una cosa' : `Faltan ${faltan.length} cosas`}</Titulo>
-      {grupos.map(([g, fs]) => <View key={g}><Texto tipo="nota" color="tinta2">{g}</Texto>{fs.map((f) => <Tocable key={f.campo + f.texto} role="link" onPress={() => alIr(f.campo)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[2], minHeight: 44 }}><Texto style={{ flex: 1 }}>{f.texto.replace(' · ', ', ')}</Texto><Icono n="derecha" tamano={15} color="tinta2" /></Tocable>)}</View>)}
+      {grupos.map(([g, fs]) => <View key={g}><Texto tipo="nota" color="tinta2">{g}</Texto>{fs.map((f) => <Tocable key={f.campo + f.texto} onPress={() => alIr(f.campo)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[2], minHeight: 44 }}><Texto style={{ flex: 1 }}>{f.texto.replace(' · ', ', ')}</Texto><Icono n="derecha" tamano={15} color="tinta2" /></Tocable>)}</View>)}
     </View>
   )
 }

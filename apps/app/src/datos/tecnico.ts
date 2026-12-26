@@ -1,27 +1,29 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import type { Api, Entrada } from '@electsun/contratos'
 import { useVisitasEnteras } from './cliente'
 import { almacen } from './almacen'
-import { fuente, useSesion } from './consultas'
-import { ErrorDatos } from './fuente'
-import { guardarCopiaVisita } from './visita'
+import { useSesion } from './consultas'
+import { COPIA_DATO, COPIA_VISITA, guardarCopia, leerCopia } from './copias'
+import { correoAjeno, ErrorDatos } from './fuente'
+import { fuente } from './origen'
+import { guardarCopiaVisita, valeLaCopia } from './visita'
 
 /** Lo del técnico y el administrador. Lo que hace falta en una azotea se guarda en el teléfono para cuando no haya señal. */
-const COPIA = 'electsun.copia.'
 export async function conCopia<T>(clave: string, pedir: () => Promise<T>): Promise<T> {
   try {
     const v = await pedir()
-    void AsyncStorage.setItem(COPIA + clave, JSON.stringify(v)).catch(() => {})
+    void guardarCopia(COPIA_DATO + clave, v)
     return v
   } catch (e) {
-    const c = e instanceof ErrorDatos && e.estado === 0 ? await AsyncStorage.getItem(COPIA + clave).catch(() => null) : null
-    if (c) return JSON.parse(c) as T
+    const c = valeLaCopia(e) ? await leerCopia<T>(COPIA_DATO + clave) : null
+    if (c) return c
     throw e
   }
 }
+
+export { correoAjeno }
 
 const hayRed = () => Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine !== false
 const escucharRed = (f: () => void) => {
@@ -80,7 +82,7 @@ export function refrescar(qc: QueryClient, sistemaId?: string) {
   void qc.invalidateQueries({ queryKey: ['pendientes'] }); void qc.invalidateQueries({ queryKey: ['sistemas'] })
   if (sistemaId) for (const k of ['sistema', 'sistema-guardado', 'visitas', 'salud', 'alertas', 'cotizaciones', 'facturas', 'solicitudes']) void qc.invalidateQueries({ queryKey: [k, sistemaId] })
 }
-const ponerVisita = (qc: QueryClient, v: Api.Visita) => { qc.setQueryData(['visita', v.id], v); void AsyncStorage.setItem(`electsun.visita.${v.id}`, JSON.stringify(v)).catch(() => {}); refrescar(qc, v.sistemaId) }
+const ponerVisita = (qc: QueryClient, v: Api.Visita) => { qc.setQueryData(['visita', v.id], v); void guardarCopia(COPIA_VISITA + v.id, v); refrescar(qc, v.sistemaId) }
 
 export function useCrearVisita() {
   const qc = useQueryClient()

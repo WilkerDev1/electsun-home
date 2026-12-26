@@ -11,6 +11,8 @@ import { garantiaAMedias, garantiasDe, type GarantiaEscrita } from '../../garant
 export interface Agenda {
   /** Enviadas: esperan al administrador. */
   validar: Api.VisitaResumen[]
+  /** Averías de hoy o atrasadas: van primero, por delante de un mantenimiento a medias. */
+  urgentes: Api.VisitaResumen[]
   /** Empezadas y sin enviar: lo primero. */
   aMedias: Api.VisitaResumen[]
   hoy: Api.VisitaResumen[]
@@ -19,9 +21,10 @@ export interface Agenda {
   proximas: { dia: string; visitas: Api.VisitaResumen[] }[]
 }
 export function agendar(visitas: readonly Api.VisitaResumen[], hoy: string, diaDe: (iso: string) => string): Agenda {
-  const a: Agenda = { validar: [], aMedias: [], hoy: [], atrasadas: [], proximas: [] }
+  const a: Agenda = { validar: [], urgentes: [], aMedias: [], hoy: [], atrasadas: [], proximas: [] }
   for (const v of [...visitas].sort((x, y) => x.programada.localeCompare(y.programada))) {
     if (v.estado === 'pendiente_validacion') a.validar.push(v)
+    else if (urge(v, hoy, diaDe)) a.urgentes.push(v)
     else if (v.estado === 'en_curso') a.aMedias.push(v)
     else if (v.estado === 'programada') {
       const d = diaDe(v.programada)
@@ -34,11 +37,27 @@ export function agendar(visitas: readonly Api.VisitaResumen[], hoy: string, diaD
   return a
 }
 /** Las que conviene tener en el teléfono antes de salir: lo empezado, lo de hoy y lo atrasado. */
-export const paraLlevar = (a: Agenda) => [...a.aMedias, ...a.atrasadas, ...a.hoy]
+export const paraLlevar = (a: Agenda) => [...a.urgentes, ...a.aMedias, ...a.atrasadas, ...a.hoy]
 
 /** Hallazgos y alertas ya tienen visita: se enlaza en vez de crear otra. */
 export const visitaDe = (visitas: readonly Api.VisitaResumen[], origen: { alertaId?: string; solicitudId?: string; hallazgoId?: string }) =>
   visitas.find((v) => v.estado !== 'cancelada' && ((origen.alertaId && v.alertaId === origen.alertaId) || (origen.solicitudId && v.solicitudId === origen.solicitudId) || (origen.hallazgoId && v.hallazgoId === origen.hallazgoId)))
+
+// ── Fallas, dichas para el campo ───────────────────────────────────────────
+/** «E019: Sobretensión del bus» → el código y la falla. Lo de las reglas propias («red.tension = 0») no es un código del equipo. */
+export function codigoDe(tecnico: string | null): { codigo: string; falla: string } | null {
+  const m = /^([A-Z]{1,4}-?\d{1,4}):\s*(.+)$/.exec(tecnico ?? '')
+  return m ? { codigo: m[1]!, falla: m[2]! } : null
+}
+/** Con riesgo de descarga, se dice junto al nombre de la falla. */
+export const precaucionDe = (falla: string) => (/aislamiento|a tierra|arco/i.test(falla) ? 'Riesgo de descarga: no toques paneles, estructura ni cables sin medir.' : null)
+/** La misma alerta titulada con la falla del equipo, que es lo que quien revisa necesita leer primero. */
+export function paraCampo(a: Api.Alerta): Api.Alerta {
+  const c = codigoDe(a.tecnico)
+  return c ? { ...a, titulo: `${c.falla} (${c.codigo})`, tecnico: null } : a
+}
+/** ¿Esta visita no puede esperar? Una reparación de hoy o atrasada, aún sin empezar o a medias. */
+export const urge = (v: Api.VisitaResumen, hoy: string, diaDe: (iso: string) => string) => v.tipo === 'correctiva' && (v.estado === 'programada' || v.estado === 'en_curso') && diaDe(v.programada) <= hoy
 
 // ── Lectura del inversor en el formulario ──────────────────────────────────
 /** Los MPPT que llevan más de un string: el inversor los mide juntos. */
@@ -58,6 +77,18 @@ export function delString(h: Hueco, strings: readonly Api.StringPV[], lectura: A
   if (!clave?.includes('*') || !s || !lectura || !(Number(lectura.valores['pv.potencia']) > RUIDO_W) || (clave.endsWith('.corriente') && strings.filter((x) => x.mppt === s.mppt).length > 1)) return null
   const v = lectura.valores[clave.replace('*', String(s.mppt))]
   return typeof v === 'number' ? Math.round(v * 100) / 100 : null
+}
+
+// ── Preguntas de sí o no ───────────────────────────────────────────────────
+/**
+ * Lo que se lee en una pregunta de sí o no; lo que se guarda sigue siendo verdadero o falso. Una revisión (lo que, si sale
+ * mal, pide hallazgo o foto) se contesta «Bien» o «Mal», sin dobles negaciones: «Mal» es siempre la respuesta que la
+ * plantilla da por mala. Las demás son preguntas, con «Sí» y «No».
+ */
+export function opcionesSiNo(c: Pick<Api.Campo, 'fallaCon' | 'siFalla'>): { valor: 'si' | 'no'; etiqueta: string; bueno: boolean }[] {
+  const malo = c.fallaCon?.[0] === 'si' ? 'si' : c.fallaCon?.[0] === 'no' ? 'no' : null
+  if (malo && c.siFalla.some((x) => x === 'hallazgo' || x === 'foto')) return [{ valor: malo === 'no' ? 'si' : 'no', etiqueta: 'Bien', bueno: true }, { valor: malo, etiqueta: 'Mal', bueno: false }]
+  return [{ valor: 'si', etiqueta: 'Sí', bueno: true }, { valor: 'no', etiqueta: 'No', bueno: false }]
 }
 
 // ── Perfil de un cliente nuevo ─────────────────────────────────────────────

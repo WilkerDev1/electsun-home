@@ -1,14 +1,14 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
+import { AppState, Platform } from 'react-native'
 import type { Api } from '@electsun/contratos'
-import { ErrorDatos, type Fuente } from './fuente'
+import { purgarCopias } from './copias'
+import { ErrorDatos } from './fuente'
+import { fuente } from './origen'
+import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, soltarSesion } from './sesion'
+import { cola } from './visita'
 
-/** El interruptor: con EXPO_PUBLIC_API_URL habla con la API (p. ej. `/api`); sin ella, demostración en memoria. */
-export let fuente: Fuente
-// Con `require` dentro del `if`, al exportar solo viaja la que se usa.
-if (process.env.EXPO_PUBLIC_API_URL) fuente = (require('./api') as typeof import('./api')).fuenteApi(process.env.EXPO_PUBLIC_API_URL)
-else fuente = (require('./demo/fuenteDemo') as typeof import('./demo/fuenteDemo')).fuenteDemo()
+export { fuente }
 
 const cliente = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: (n, e) => n < 2 && !(e instanceof ErrorDatos && (fuente.demo || (e.estado >= 400 && e.estado < 500))) } } })
 export const Datos = ({ children }: PropsWithChildren) => <QueryClientProvider client={cliente}><SesionProv>{children}</SesionProv></QueryClientProvider>
@@ -17,46 +17,49 @@ export const Datos = ({ children }: PropsWithChildren) => <QueryClientProvider c
 interface SesionCtx {
   /** `undefined` mientras se mira si había una guardada. */
   usuario: Api.Usuario | null | undefined
+  /** El servidor ya no acepta la sesión: se puede seguir trabajando, pero nada se sube hasta entrar de nuevo. */
+  vencida: boolean
   entrar: (correo: string, clave: string) => Promise<Api.Usuario>
   entrarDemo: (rol: Api.Rol) => Promise<Api.Usuario>
+  /** Borra del teléfono las copias; lo pendiente se guarda para su dueño. */
   salir: () => Promise<void>
+  /** A la pantalla de entrada sin borrar nada, tras vencer la sesión. */
+  volverAEntrar: () => Promise<void>
 }
 const Sesion = createContext<SesionCtx | null>(null)
 export const useSesion = () => useContext(Sesion)!
-const GUARDADA = 'electsun.sesion', QUIEN = 'electsun.usuario'
-const recordar = (u: Api.Usuario) => AsyncStorage.setItem(QUIEN, JSON.stringify(u)).catch(() => {})
+const partes = { fuente, cola }
 
 function SesionProv({ children }: PropsWithChildren) {
   const qc = useQueryClient()
   const [usuario, setUsuario] = useState<Api.Usuario | null>()
+  const [vencida, setVencida] = useState(false)
   useEffect(() => {
-    void (async () => {
-      const t = await AsyncStorage.getItem(GUARDADA).catch(() => null)
-      if (!t) return setUsuario(null)
-      fuente.ponerToken(t)
-      try { const u = await fuente.pedir('yo'); setUsuario(u); void recordar(u) } catch (e) {
-        // Sin internet no se echa a nadie: el técnico abre la app en azoteas sin señal. Solo cierra la sesión el servidor.
-        const u = !(e instanceof ErrorDatos) || e.estado === 0 || e.estado >= 500 ? await AsyncStorage.getItem(QUIEN).catch(() => null) : null
-        if (u) return setUsuario(JSON.parse(u) as Api.Usuario)
-        fuente.ponerToken(null); setUsuario(null)
-      }
-    })()
+    fuente.alVencer(() => { cola.vencer(); setVencida(true) })
+    void purgarCopias().catch(() => {})
+    void recuperarSesion(partes).then((r) => { setVencida(r.vencida); setUsuario(r.usuario) })
+    // Las sesiones que se cerraron sin señal se cierran en el servidor en cuanto vuelve.
+    const cerrar = () => void cerrarPendientes(fuente).catch(() => {})
+    cerrar()
+    if (Platform.OS === 'web') addEventListener('online', cerrar)
+    const app = AppState.addEventListener('change', (e) => { if (e === 'active') cerrar() })
+    return () => { if (Platform.OS === 'web') removeEventListener('online', cerrar); app.remove() }
   }, [])
   const abrir = useCallback(async (s: Api.Sesion) => {
-    fuente.ponerToken(s.token); qc.clear(); setUsuario(s.usuario)
-    await Promise.all([AsyncStorage.setItem(GUARDADA, s.token).catch(() => {}), recordar(s.usuario)])
+    await abrirSesion(partes, s)
+    qc.clear(); setVencida(false); setUsuario(s.usuario)
     return s.usuario
   }, [qc])
-  const valor = useMemo<SesionCtx>(() => ({
-    usuario,
-    entrar: async (correo, clave) => abrir(await fuente.pedir('entrar', { entrada: { correo, clave } })),
-    entrarDemo: async (rol) => abrir(await fuente.pedir('entrarDemo', { entrada: { rol } })),
-    salir: async () => {
-      await fuente.pedir('salir').catch(() => {})
-      fuente.ponerToken(null); setUsuario(null); qc.clear()
-      await Promise.all([GUARDADA, QUIEN].map((k) => AsyncStorage.removeItem(k).catch(() => {})))
-    },
-  }), [usuario, abrir, qc])
+  const valor = useMemo<SesionCtx>(() => {
+    const fuera = async (como: typeof dejarSesion) => { await como(partes); setUsuario(null); setVencida(false); qc.clear() }
+    return {
+      usuario, vencida,
+      entrar: async (correo, clave) => abrir(await fuente.pedir('entrar', { entrada: { correo, clave } })),
+      entrarDemo: async (rol) => abrir(await fuente.pedir('entrarDemo', { entrada: { rol } })),
+      salir: () => fuera(dejarSesion),
+      volverAEntrar: () => fuera(soltarSesion),
+    }
+  }, [usuario, vencida, abrir, qc])
   return <Sesion value={valor}>{children}</Sesion>
 }
 

@@ -71,6 +71,6 @@ export function TarjetaCotizacion({ cotizacion: c, alResponder, ocupado }: { cot
     </>
   )
 }
-export const TarjetaFactura = ({ factura: f, alPagar }: { factura: Api.Factura; alPagar?: () => void }) => (
-  <Papel titulo={mayuscula(f.lineas[0]?.concepto ?? 'Servicio')} numero={`Factura ${f.numero}, ${fechaCorta(f.emitida)}`} etiqueta={FACTURA[f.estado]} doc={f} cubierto={f.estado === 'cubierta' ? 'Lo cubre tu contrato' : null} pie={f.estado === 'pendiente' && alPagar ? <Boton icono="whatsapp" tono="suave" onPress={alPagar}>Coordinar el pago</Boton> : null} />
+export const TarjetaFactura = ({ factura: f, alPagar, pagarEn }: { factura: Api.Factura; alPagar?: () => void; pagarEn?: string }) => (
+  <Papel titulo={mayuscula(f.lineas[0]?.concepto ?? 'Servicio')} numero={`Factura ${f.numero}, ${fechaCorta(f.emitida)}`} etiqueta={FACTURA[f.estado]} doc={f} cubierto={f.estado === 'cubierta' ? 'Lo cubre tu contrato' : null} pie={f.estado === 'pendiente' && (alPagar || pagarEn) ? <Boton icono="whatsapp" tono="suave" href={pagarEn} onPress={alPagar}>Coordinar el pago</Boton> : null} />
 )

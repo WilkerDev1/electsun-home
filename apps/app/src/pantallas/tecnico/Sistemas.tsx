@@ -26,7 +26,7 @@ export function ListaSistemas({ elegido }: { elegido?: string }) {
   const nuevo = () => router.push('/clientes/nuevo' as Href)
   return (
     <Panel lista titulo="Sistemas" tope={960} detalle={q.data ? (atender ? `${atender} ${atender === 1 ? 'necesita' : 'necesitan'} atención` : 'Todos bien') : undefined}
-      accion={<Boton tono="suave" icono="mas" onPress={nuevo} aria-label="Nuevo cliente" style={{ minHeight: 44 }}>Nuevo</Boton>}>
+      accion={<Boton tono="suave" icono="mas" href="/clientes/nuevo" aria-label="Nuevo cliente" style={{ minHeight: 44 }}>Nuevo</Boton>}>
       <SinSenal />
       <Carga q={q} lineas={6}>
         {(sistemas) => {
@@ -44,7 +44,7 @@ export function ListaSistemas({ elegido }: { elegido?: string }) {
                 <Superficie relleno={dos ? e[2] : e[4]} style={{ paddingVertical: e[1] }}>
                   <Lista>{ver.map((s) => (
                     <View key={s.id} aria-current={dos && s.id === elegido ? 'true' : undefined} style={{ borderRadius: radio.control, paddingHorizontal: dos ? e[2] : 0, backgroundColor: dos && s.id === elegido ? t.hundido : 'transparent' }}>
-                      <FilaCliente sistema={s} estrecha={dos} alAbrir={() => router.push(`/clientes/${s.id}` as Href)} />
+                      <FilaCliente sistema={s} estrecha={dos} alAbrir={() => router.push(`/clientes/${s.id}` as Href)} href={`/clientes/${s.id}`} />
                     </View>
                   ))}</Lista>
                 </Superficie>

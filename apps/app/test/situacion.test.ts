@@ -77,5 +77,10 @@ describe('el renglón de estado', async () => {
     expect(renglonDe(s('aviso', 'apagada', 'sin_luz'), a({}))!.icono).toBe('info')
     expect(renglonDe(s('sin_datos', 'sin_dato'), undefined)).toBeNull()
   })
+  it('en una falla dice lo que manda el servidor sobre la luz, y desde cuándo', () => {
+    expect(renglonDe(s('urgente'), a({ asunto: 'falla_equipo', accion: 'contactar', detalle: 'Tu casa sigue con energía. No lo toques.' }), null, 'hace 26 min')).toMatchObject({ texto: 'Tu casa sigue con energía. No lo toques.', segundo: 'Empezó hace 26 min' })
+  })
+  it('dormido de noche es calma, no falta de datos', () => expect(renglonDe(s('descanso', 'sin_dato'), undefined)).toMatchObject({ clase: 'calmado', icono: 'luna', color: 'tinta' }))
+  it('sin conexión solo queda qué mirar, con el nombre del sitio', () => expect(renglonDe(s('sin_datos', 'sin_dato'), a({ asunto: 'sin_conexion', accion: 'revisar_breaker' }), null, undefined, 'comercio')!.texto).toBe('Revisa el internet del negocio'))
   it('lo averiado dice por qué y no pide escribir', () => expect(renglonDe(s('urgente'), undefined, 'Se quemó el inversor')).toMatchObject({ texto: 'Se quemó el inversor', clase: 'aviso' }))
 })

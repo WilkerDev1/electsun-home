@@ -17,7 +17,7 @@ describe('cifras', () => {
   it('energía en kWh, con miles', () => {
     expect(energia(18.44)).toEqual({ valor: '18.4', unidad: 'kWh' })
     expect(energia(1234)).toEqual({ valor: '1,234', unidad: 'kWh' })
-    expect(energia(12_345)).toEqual({ valor: '12.3', unidad: 'MWh' })
+    expect(energia(12_345)).toEqual({ valor: '12,345', unidad: 'kWh' })
   })
   it('dinero', () => { expect(dinero(12500)).toBe('RD$12,500'); expect(dinero(99.5, 'USD')).toBe('US$99.50') })
 })

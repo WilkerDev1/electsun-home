@@ -1,15 +1,27 @@
 import type { Api } from '@electsun/contratos'
-import { avance, campos, faltantes, PLANTILLA, type Contexto } from '@electsun/contratos/visita'
+import { importesDe, metricaDe } from '@electsun/contratos'
+import { avance, campos, faltantes, PLANTILLA, type Contexto, type Hueco } from '@electsun/contratos/visita'
 import { ErrorDatos, type FotoNueva } from '../fuente'
 import { fotoDemo } from './fotos'
-import { RUIDO_W } from '../../formato.ts'
+import { fechaCorta, RUIDO_W } from '../../formato.ts'
 import type { Manejo, Mundo } from './fuenteDemo'
 import { contactoDe, SEMILLAS, uuid, type Semilla } from './semillas'
 
-type Rutas = Omit<Manejo, 'entrar' | 'entrarDemo' | 'salir' | 'yo' | 'sistemas' | 'sistema' | 'cambiarEscena' | 'ahora' | 'historia' | 'salud' | 'alertas'>
+type Rutas = Omit<Manejo, 'entrar' | 'entrarDemo' | 'salir' | 'yo' | 'crearAcceso' | 'usarAcceso' | 'sistemas' | 'sistema' | 'cambiarEscena' | 'ahora' | 'historia' | 'salud' | 'alertas'>
 const no = (codigo: string, mensaje: string, estado = 409): never => { throw new ErrorDatos(estado, codigo, mensaje) }
 const DIA = 86_400_000
-const ITBIS = 0.18
+
+/** Lo que mediría un técnico en un sistema sano: cada campo con una cifra creíble para su tamaño. */
+function medidaDe(h: Hueco, s: Semilla): number {
+  const { kwp } = s.planta, str = s.sistema.strings.find((q) => h.clave.endsWith(`#${q.id}`)), serie = str?.enSerie ?? 8
+  const r1 = (x: number) => Math.round(x * 10) / 10
+  const M: Record<string, number> = {
+    irradiancia: 860, potencia_fv: r1(kwp * 0.72), energia_hoy: r1(kwp * 3.9), energia_total: Math.round(kwp * 1410 * 1.8), pico_potencia: r1(kwp * 0.84),
+    string_corriente: 10.4, string_voltaje: r1(serie * 39.2), string_voc: r1(serie * 47.6), string_aislamiento: 40, temp_inversor: 47,
+    v_l1_l2: 238, v_l1_n: 119, v_l2_n: 119, frecuencia: 60, soc: 82, soh: 98, ciclos: 412, temp_max_celda: 31, diferencia_celdas: 12, v_respaldo: 237,
+  }
+  return M[h.campo.id] ?? 1
+}
 
 /** Visitas, servicios, vinculación y escaneo de la demostración. Vive en memoria: al recargar vuelve a empezar. */
 export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: string, f: FotoNueva) => Api.Foto } {
@@ -37,9 +49,9 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   const rellenar = (v: Guardada, s: Semilla, hasta: number, buena = true) => {
     const hs = campos(PLANTILLA, ctx(s)), pasos = [...new Set(hs.map((h) => h.paso.id))].slice(0, hasta)
     for (const h of hs.filter((q) => pasos.includes(q.paso.id))) {
-      const c = h.campo, medio = c.id === 'string_corriente' ? 13.1 : c.id === 'v_l1_l2' ? 238 : c.min !== undefined && c.max !== undefined ? Math.round(((c.min + Math.min(c.max, c.min + 100)) / 2) * 10) / 10 : 12
+      const c = h.campo
       if (c.tipo === 'foto') v.fotos.push(foto(h.clave, h.etiqueta, c.id.startsWith('despues') ? 'despues' : 'antes', v.programada))
-      else v.respuestas[h.clave] = c.tipo === 'si_no' ? true : c.tipo === 'opcion' ? c.opciones![0]!.valor : c.tipo === 'texto' ? (c.obligatorio ? 'Paneles limpios y conexiones ajustadas. Todo produce como debe.' : null) : medio
+      else v.respuestas[h.clave] = c.tipo === 'si_no' ? true : c.tipo === 'opcion' ? c.opciones![0]!.valor : c.tipo === 'texto' ? (c.obligatorio ? 'Paneles limpios y conexiones ajustadas. Todo produce como debe.' : null) : medidaDe(h, s)
     }
     if (!buena) { v.respuestas.suciedad = 'excremento_de_aves'; v.fotos.push(foto('suciedad', 'Suciedad', 'danio', v.programada)) }
     v.portada = (v.fotos.find((f) => f.campo === 'despues_paneles') ?? v.fotos.at(-1))?.url ?? null
@@ -52,7 +64,7 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
     h.hallazgos.push({ id: uuid(k + 5), tipo: 'mejora', severidad: 'baja', titulo: 'Falta un protector de sobretensión', descripcion: 'Con él, una subida de la calle no llega al inversor.', estado: i === 0 ? 'en_cotizacion' : 'abierto', fotos: [] })
     if (s.suyo) visita(uuid(k + 2), s, { tipo: 'preventiva', estado: 'programada', programada: '2027-01-14T14:00:00.000Z', motivo: 'Limpieza y revisión' })
   })
-  visita(uuid(590), SEMILLAS[6]!, { tipo: 'correctiva', estado: 'programada', programada: iso(mediodia - 3 * 3_600_000), motivo: 'El inversor avisa de una falla', alertaId: uuid(9004) })
+  visita(uuid(590), SEMILLAS[6]!, { tipo: 'correctiva', estado: 'programada', programada: iso(mediodia - 3 * 3_600_000), motivo: 'El inversor reporta una falla', alertaId: uuid(9004) })
   rellenar(visita(uuid(591), SEMILLAS[3]!, { tipo: 'preventiva', estado: 'en_curso', programada: iso(mediodia + 1.5 * 3_600_000), motivo: 'Produce menos de lo esperado' }), SEMILLAS[3]!, 4, false)
   visita(uuid(592), SEMILLAS[4]!, { tipo: 'preventiva', estado: 'programada', programada: iso(mediodia + DIA), motivo: 'Mantenimiento de seis meses' })
   rellenar(visita(uuid(593), SEMILLAS[5]!, { tipo: 'preventiva', estado: 'pendiente_validacion', programada: iso(mediodia - 2 * DIA), salud: 94 }), SEMILLAS[5]!, 99)
@@ -98,7 +110,8 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   }
   const recientes = (a: { programada: string }, b: { programada: string }) => b.programada.localeCompare(a.programada)
 
-  const precio = (lineas: Api.Cotizacion['lineas'], cubierto: boolean) => { const subtotal = lineas.reduce((a, l) => a + l.cantidad * l.precio, 0), impuesto = cubierto ? 0 : Math.round(subtotal * ITBIS); return { moneda: 'DOP' as const, lineas, subtotal, impuesto, total: cubierto ? 0 : subtotal + impuesto } }
+  // La misma cuenta que el servidor y que la pantalla de cotizar.
+  const precio = (lineas: Api.Cotizacion['lineas'], cubierto: boolean) => ({ moneda: 'DOP' as const, lineas, ...importesDe(lineas, cubierto) })
   const cotizaciones: Api.Cotizacion[] = [
     { id: uuid(8001), numero: 'C-0042', sistemaId: uuid(101), visitaId: uuid(501), hallazgoId: uuid(505), ...precio([{ concepto: 'Protector de sobretensión', cantidad: 1, precio: 8500 }, { concepto: 'Instalación', cantidad: 1, precio: 3500 }], false), motivo: 'Falta un protector de sobretensión', estado: 'enviada', vence: '2027-01-20', retornoAnios: null, cubierto: null },
     { id: uuid(8002), numero: 'C-0031', sistemaId: uuid(101), visitaId: uuid(501), hallazgoId: null, ...precio([{ concepto: 'Cambio de conector dañado', cantidad: 2, precio: 950 }], true), motivo: 'Conector dañado en un panel', estado: 'aceptada', vence: '2026-10-18', retornoAnios: null, cubierto: 'contrato' },
@@ -110,9 +123,18 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   const solicitudes: Api.Solicitud[] = [{ id: uuid(7001), tipo: 'mantenimiento', detalle: 'Quisiera adelantar la limpieza.', creada: iso(t0 - 2 * DIA), estado: 'en_proceso', alertaId: null, equipoId: null }]
   const suyas = new Map(solicitudes.map((x) => [x.id, uuid(101)]))
   const hallazgo = (id?: string) => { for (const v of visitas.values()) { const h = v.hallazgos.find((x) => x.id === id); if (h) return { v, h } } return no('no_existe', 'No existe.', 404) }
+  /** Las reglas del servidor, con sus mismas frases: el contrato cubre el mantenimiento; la garantía, las averías del equipo. */
   const cobertura = (id?: string): Api.Cobertura => {
-    const { v, h } = hallazgo(id), c = sistemaDe(v).sistema.contrato
-    return h.tipo === 'mejora' || h.tipo === 'expansion' ? { cubierto: null, explicacion: 'Es una mejora: el contrato no la cubre.' } : c ? { cubierto: 'contrato', explicacion: `Lo cubre ${c.nombre}, vigente hasta el ${c.vence}.` } : { cubierto: null, explicacion: 'Sin contrato vigente.' }
+    const { v, h } = hallazgo(id), sis = sistemaDe(v).sistema, c = sis.contrato, hoy = dia(m.ahora(sistemaDe(v)))
+    if (h.tipo === 'mejora' || h.tipo === 'expansion') return { cubierto: null, explicacion: 'Las mejoras y ampliaciones no las cubre contrato ni garantía.' }
+    if (h.tipo === 'danio_fisico') return { cubierto: null, explicacion: 'Un daño físico no lo cubre contrato ni garantía.' }
+    if (h.tipo === 'inversor' || h.tipo === 'bateria') {
+      const e = sis.equipos.find((x) => x.tipo === h.tipo), g = e?.garantias.find((x) => x.vence >= hoy)
+      if (e && g) return { cubierto: 'garantia', explicacion: `${g.concepto} de ${e.marca} ${e.modelo}, vigente hasta el ${fechaCorta(g.vence)}. Decide el fabricante.` }
+      return { cubierto: null, explicacion: 'El equipo no tiene garantía vigente registrada.' }
+    }
+    if (c?.cubreMantenimiento && c.vence >= hoy) return { cubierto: 'contrato', explicacion: `Cubierto por ${c.nombre}.` }
+    return { cubierto: null, explicacion: c ? 'El contrato no cubre este trabajo o está vencido.' : 'No hay contrato de mantenimiento.' }
   }
   const escaneos = new Map<string, Api.Escaneo>()
   const emuladores = new Map<string, Api.EstadoEmulador>()
@@ -149,6 +171,8 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   }
 
   const rutas: Rutas = {
+    // Sin número propio, la demostración no inventa uno.
+    soporte: () => { const n = process.env.EXPO_PUBLIC_WHATSAPP?.replace(/\D/g, '') || null; return { whatsapp: n, telefono: n } },
     crearSistema: async (p) => {
       const e = p.entrada!, cat = await catalogo(), id = nuevo()
       // Las garantías que trae el papel del equipo, con la misma regla de aviso que el servidor (90 días).
@@ -161,15 +185,24 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
     revisarSistema: (p) => revisar(p.entrada!),
     marcarAveria: (p) => { const s = m.semilla(p.id), e = p.entrada!; if (e.averiado) m.averias.set(s.sistema.id, { motivo: e.motivo ?? '', desde: iso(m.ahora(s)) }); else m.averias.delete(s.sistema.id); return m.resumen(s) },
 
-    visitas: (p) => [...visitas.values()].filter((v) => v.sistemaId === p.id && (m.usuario()?.rol !== 'cliente' || v.estado === 'cerrada' || v.estado === 'programada')).sort(recientes).map(resumida),
+    // Como el servidor: el cliente ve las cerradas y solo la próxima programada, sin lo que aún no se publicó.
+    visitas: (p) => {
+      const todas = [...visitas.values()].filter((v) => v.sistemaId === p.id).sort((a, b) => -recientes(a, b)), cliente = m.usuario()?.rol === 'cliente'
+      const proxima = todas.find((v) => v.estado === 'programada')
+      return todas.filter((v) => !cliente || v.estado === 'cerrada' || v === proxima).reverse().map(resumida).map((v) => (cliente && v.estado !== 'cerrada' ? { ...v, salud: null, resumen: null, avance: 0, portada: null } : v))
+    },
     crearVisita: (p) => {
       const e = p.entrada!, s = m.semilla(p.id)
       // Como el servidor: sin motivo escrito, lo toma de lo que la originó.
       const motivo = e.motivo ?? (e.alertaId ? m.alertas(s).find((a) => a.id === e.alertaId)?.titulo : e.solicitudId ? solicitudes.find((x) => x.id === e.solicitudId)?.detalle : e.hallazgoId ? hallazgo(e.hallazgoId).h.titulo : null) ?? null
       return resumida(visita(nuevo(), s, { tipo: e.tipo, estado: 'programada', programada: e.programada, motivo, alertaId: e.alertaId ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null }))
     },
-    visita: (p) => entera(una(p.id)),
-    pendientes: () => [...visitas.values()].filter((v) => v.estado !== 'cerrada' && v.estado !== 'cancelada').sort((a, b) => -recientes(a, b)).map(resumida),
+    visita: (p) => { const v = una(p.id); return m.usuario()?.rol === 'cliente' && v.estado !== 'cerrada' ? no('no_existe', 'No existe.', 404) : entera(v) },
+    // Lo enviado ya no está en la agenda del técnico: lo valida administración.
+    pendientes: () => {
+      const estados = ['programada', 'en_curso', ...(m.usuario()?.rol === 'administrador' ? ['pendiente_validacion'] : [])]
+      return [...visitas.values()].filter((v) => estados.includes(v.estado)).sort((a, b) => -recientes(a, b)).map(resumida)
+    },
     empezarVisita: (p) => { const v = editable(p.id); if (v.estado === 'programada') v.estado = 'en_curso'; rellenarDelInversor(v); return entera(v) },
     responder: (p) => {
       const v = editable(p.id); Object.assign(v.respuestas, p.entrada!.respuestas)
@@ -270,20 +303,33 @@ export function servicios(m: Mundo): { rutas: Rutas; subirFoto: (visitaId: strin
   }
 }
 
-/** Escaneo profundo inventado, con la forma del de verdad: secciones, un aviso, un hueco y lo que se deduce. */
+/**
+ * El escaneo profundo de la demostración: las mismas cifras que la ficha y «Todas las lecturas», porque salen de la misma
+ * lectura. Lo que no llegó queda ausente.
+ */
 export function escaneado(l: Api.Lectura | null, s: Semilla): Pick<Api.Escaneo, 'secciones' | 'deducido'> {
-  const v = l?.valores ?? {}, n = (k: string, u: string, d = 0) => (typeof v[k] === 'number' ? `${(v[k] as number).toFixed(d)} ${u}` : null), inv = s.sistema.equipos.find((q) => q.tipo === 'inversor')
-  const f = (clave: string, etiqueta: string, valor: string | null, nivel: 'normal' | 'aviso' | 'critica' = 'normal') => ({ clave, etiqueta, valor, nivel })
+  const v = l?.valores ?? {}, inv = s.sistema.equipos.find((q) => q.tipo === 'inversor')
+  const f = (clave: string, etiqueta: string, nivel: 'normal' | 'aviso' | 'critica' = 'normal') => {
+    const x = v[clave], m = metricaDe(clave)
+    const valor = typeof x !== 'number' ? (typeof x === 'string' && x ? x : null) : `${x.toFixed(m?.decimales ?? 0)}${m?.unidad ? `${m.unidad === '%' ? '' : ' '}${m.unidad}` : ''}`
+    return { clave, etiqueta, valor, nivel }
+  }
+  const mppts = [...new Set(s.sistema.strings.map((q) => q.mppt))].sort((a, b) => a - b)
+  const conTension = mppts.filter((n) => Number(v[`pv.${n}.tension`]) > 0).length, deDia = Number(v['pv.potencia']) > RUIDO_W
+  const falla = typeof v['falla.1'] === 'string' ? v['falla.1'] : null
   return {
     secciones: [
-      { titulo: 'Paneles', filas: [f('pv.potencia', 'Potencia', n('pv.potencia', 'W')), f('pv.1.tension', 'Tensión 1', '312.4 V'), f('pv.1.corriente', 'Corriente 1', '8.1 A'), f('pv.2.tension', 'Tensión 2', '309.8 V'), f('pv.2.corriente', 'Corriente 2', '5.2 A', 'aviso')] },
-      ...(s.planta.bateriaKwh ? [{ titulo: 'Batería', filas: [f('bateria.soc', 'Carga', n('bateria.soc', '%')), f('bateria.soh', 'Salud', n('bateria.soh', '%')), f('bateria.tension', 'Tensión', '53.1 V'), f('bateria.temperatura', 'Temperatura', n('bateria.temperatura', '°C', 1)), f('bateria.ciclos', 'Ciclos', n('bateria.ciclos', '')), f('bateria.celda.max', 'Celda más alta', null)] }] : []),
-      { titulo: 'Red', filas: [f('red.tension', 'Tensión', n('red.tension', 'V', 1)), f('red.frecuencia', 'Frecuencia', n('red.frecuencia', 'Hz', 2))] },
-      { titulo: 'Inversor', filas: [f('inversor.temperatura', 'Temperatura', n('inversor.temperatura', '°C', 1)), f('falla.1', 'Fallas', v['inversor.estado'] === 'falla' ? 'E08' : '0', v['inversor.estado'] === 'falla' ? 'critica' : 'normal')] },
+      { titulo: 'Paneles', filas: [f('pv.potencia', 'Potencia'), ...mppts.flatMap((n) => [f(`pv.${n}.tension`, `Tensión ${n}`), f(`pv.${n}.corriente`, `Corriente ${n}`)])] },
+      ...(s.planta.bateriaKwh ? [{ titulo: 'Batería', filas: [f('bateria.soc', 'Carga'), f('bateria.soh', 'Salud'), f('bateria.tension', 'Tensión'), f('bateria.temperatura', 'Temperatura'), f('bateria.ciclos', 'Ciclos'), f('bateria.celda.max', 'Celda más alta')] }] : []),
+      ...(s.planta.tipo === 'aislado' ? [] : [{ titulo: 'Red', filas: [f('red.tension', 'Tensión'), f('red.frecuencia', 'Frecuencia')] }]),
+      ...(s.planta.generador ? [{ titulo: 'Generador', filas: [f('generador.potencia', 'Potencia'), f('generador.tension', 'Tensión')] }] : []),
+      { titulo: 'Inversor', filas: [f('inversor.temperatura', 'Temperatura'), { clave: 'falla.1', etiqueta: 'Fallas', valor: l ? falla ?? 'Ninguna' : null, nivel: falla ? ('critica' as const) : ('normal' as const) }] },
     ],
     deducido: [
       { campo: 'Modelo del inversor', valor: `${inv?.marca ?? ''} ${inv?.modelo ?? ''}`.trim(), coincide: true, aplicable: false }, { campo: 'Serie del inversor', valor: 'DEMO000012', coincide: null, aplicable: true },
-      { campo: 'Batería', valor: s.planta.bateriaKwh ? 'Detectada (53.1 V)' : 'No detectada', coincide: true, aplicable: false }, { campo: 'Strings con tensión', valor: '2', coincide: s.sistema.strings.length === 2, aplicable: false },
+      { campo: 'Batería', valor: typeof v['bateria.tension'] === 'number' ? `Detectada (${v['bateria.tension'].toFixed(1)} V)` : 'No detectada', coincide: (typeof v['bateria.tension'] === 'number') === !!s.planta.bateriaKwh, aplicable: false },
+      // De noche no hay tensión que contar: no se dice que falten.
+      ...(deDia ? [{ campo: 'Entradas de paneles con tensión', valor: String(conTension), coincide: conTension === mppts.length, aplicable: false }] : []),
     ],
   }
 }

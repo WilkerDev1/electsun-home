@@ -22,6 +22,10 @@ describe('la demostración cumple el contrato', () => {
     await entrar('cliente'); expect((await pedir('sistemas')).every((s) => s.cliente === null)).toBe(true)
     await entrar('tecnico'); expect((await pedir('sistemas')).length).toBeGreaterThan(3)
     expect((await pedir('yo')).rol).toBe('tecnico')
+    await pedir('soporte')
+    const { enlace } = await pedir('crearAcceso', { id: SEMILLAS[0]!.sistema.id })
+    await expect(f.pedir('usarAcceso', { entrada: { codigo: 'otro', clave: 'clave-de-prueba' } })).rejects.toMatchObject({ estado: 410 })
+    expect((await pedir('usarAcceso', { entrada: { codigo: new URL(enlace).searchParams.get('c')!, clave: 'clave-de-prueba' } })).usuario.rol).toBe('cliente')
     await expect(f.pedir('entrar', { entrada: { correo: 'a@example.com', clave: 'x' } })).rejects.toThrow()
   })
   it('todo lo que se lee de cada sistema', async () => {

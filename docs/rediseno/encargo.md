@@ -14,6 +14,10 @@ Encargo común para quien diseña, modela, prepara datos o construye. Sustituye 
 
 > con mínimo texto me refería a evitar el texto slop; en realidad veo bastante texto slop porque intentaste reemplazar gráficas y rejillas por descripciones.
 
+> no le limites al cliente tanta info: está bien que tenga acceso a info detallada; obviamente no a un montón de registros confusos, pero sí a info de su sistema de una forma visual, atractiva y dinámica.
+
+> la versión web debe sentirse, para el cliente, los técnicos y los administradores, como un administrador más profesional que aproveche las ventajas de desktop y el tamaño de la pantalla […] casi como un dashboard/SaaS del sistema y otros servicios.
+
 ## Reglas
 
 1. **Si se puede ver, no se escribe.** Un dato va en una cifra, un medidor, una gráfica, un icono o un diagrama. Una frase solo aparece cuando hay que explicar una falla o pedir una acción. Fuera: subtítulos que repiten el título, saludos con moraleja, «Guarda en la batería y tiene la calle de respaldo», «Todavía nada.», tarjetas cuyo contenido es una oración.
@@ -21,13 +25,15 @@ Encargo común para quien diseña, modela, prepara datos o construye. Sustituye 
 3. **El técnico y el administrador merecen lo mismo** que el cliente: escena 3D del sistema, imágenes de equipos, diagramas detallados, movimiento.
 4. **Todo responde.** Cada toque tiene respuesta visible (forma, color, escala, onda), cada dato que cambia se anima, cada carga tiene su forma. Con «reducir movimiento», sin desplazamientos.
 5. **Nada inventado.** Un valor sin leer se ve como ausente, con su diseño propio; nunca cero. Lo estimado (irradiancia, pronóstico) se distingue a la vista de lo medido.
-6. **Día y noche** con el mismo cuidado; móvil 390×844 y escritorio 1440×900, y que el escritorio aproveche el ancho.
-7. Español dominicano natural, tuteo. «La calle» es la red eléctrica; «se fue la luz», un apagón. Dinero en RD$. Hora de 12 h.
-8. Texto que se lea: 4,5:1 en texto normal, 3:1 en grande e iconos; toque de 44 px; foco visible; teclado completo en web.
+6. **Día y noche** con el mismo cuidado; móvil 390×844 y escritorio 1440×900.
+7. **El escritorio es otro producto, no el móvil estirado**: un panel de trabajo tipo SaaS para los tres papeles (ver «En escritorio»).
+8. **El cliente ve su sistema a fondo.** Voltajes, corrientes, strings, temperaturas, celdas, ciclos, rendimiento, históricos y comparaciones están a su alcance, explorables y bien dibujados. Lo único que no ve son registros crudos, códigos sin traducir y herramientas de campo. Primero lo claro; el detalle, a un toque.
+9. Español dominicano natural, tuteo. «La calle» es la red eléctrica; «se fue la luz», un apagón. Dinero en RD$. Hora de 12 h.
+10. Texto que se lea: 4,5:1 en texto normal, 3:1 en grande e iconos; toque de 44 px; foco visible; teclado completo en web.
 
 ## Referencias
 
-En `~/Proyectos/electsun-home-material/referencias-diseno/`: `ref-01.png` … `ref-13.png` (láminas juntas en `refs-a/b/c.jpg`). La demo vieja está en `demo-vieja/`, para ver de qué nos alejamos. Las capturas de `~/Descargas/electsun home references` (LuxCloud y Noor) son competidores con **datos reales de clientes**: se pueden mirar para saber qué datos enseñan, pero no salen de la máquina ni se copia nada de ellas.
+En `~/Proyectos/electsun-home-material/referencias-diseno/`: `ref-01.png` … `ref-13.png` (láminas juntas en `refs-a/b/c.jpg`) y una segunda tanda, `ref-14.png` … `ref-22.png`. La demo vieja está en `demo-vieja/`, para ver de qué nos alejamos. Las capturas de `~/Descargas/electsun home references` (LuxCloud y Noor) son competidores con **datos reales de clientes**: se pueden mirar para saber qué datos enseñan, pero no salen de la máquina ni se copia nada de ellas.
 
 Lo que tienen y nos falta:
 
@@ -39,6 +45,8 @@ Lo que tienen y nos falta:
 - Ficha de cada equipo con su foto y sus lecturas.
 - Flota: mapa, total de sistemas, reparto por estado, lista con minigráfica por sistema, alertas.
 - Menú lateral con cuenta, sistemas y secciones; barra compacta en escritorio.
+
+De la segunda tanda: la casa en corte como centro del panel con tarjetas alrededor (17); el flujo de energía dibujado sobre la casa y el cable vivo que baja del techo (18); reglas para recorrer el tiempo con el dedo y clima cruzado con generación (19); tarifa elegida con un dial, ahorro, retorno de la inversión y años para recuperarla (20); menú por secciones de datos: producción, rendimiento, ambiente, dinero, consumo (21); tabla de mantenimientos con filtros y estados (22); y el panel de flota con mapa isométrico (15).
 
 El dueño pidió además creatividad: «sorpréndeme, no te estanques en los diseños de ejemplo». Son el listón de acabado y de riqueza, no una plantilla.
 
@@ -56,6 +64,7 @@ Lo que se está añadiendo (el nombre exacto de los campos lo fija `packages/con
 - **Pronóstico de generación**: por horas hoy y mañana, por días la semana, con margen; hoy contra lo esperado.
 - **Rendimiento**: kWh por kWp, rendimiento contra lo posible, horas de sol equivalentes, pico del día y su hora, récord.
 - **Independencia y ahorro**: autoconsumo, autosuficiencia, RD$ ahorrados (con la tarifa del sistema), CO₂ evitado, y comparación con ayer, la semana, el mes y el año anteriores.
+- **Dinero**: tarifa del sistema, ahorro acumulado, retorno de la inversión y tiempo para recuperarla, solo si se conoce lo que costó.
 - **Batería**: energía cargada y usada, ciclos del día, eficiencia, autonomía al consumo actual, hora estimada de llena o vacía, diferencia entre celdas.
 - **La calle**: horas sin luz, número de apagones y su línea de tiempo, tensión mínima y máxima, frecuencia.
 - **Mapa de calor**: energía por hora y día.
@@ -72,6 +81,15 @@ Si a una pantalla le hace falta un dato que no está aquí, se anota en la entre
 **Técnico.** Inicio para descubrir: lo de hoy (próxima visita con la escena del sistema, ruta y qué llevar), sistemas de clientes con vista previa viva, los que piden atención, resumen de la flota, mapa, acciones (nuevo sistema, vincular, escanear, visita, diagnóstico), garantías y mantenimientos por vencer, actividad. Ficha del sistema tan rica como la del cliente, más el diagrama eléctrico animado y las lecturas. Formularios nuevos: por pasos cortos, con tarjetas que se eligen, imágenes de equipos, cámara, medidas con su rango a la vista y avance; funcionan con una mano y sin señal.
 
 **Administrador.** Todo lo del técnico más el negocio: equipo de técnicos y su carga de trabajo, cotizaciones y facturas, contratos por vencer, rendimiento de todos los sistemas, solicitudes sin atender.
+
+## En escritorio
+
+- Barra lateral fija que se recoge a iconos, con secciones y contador de pendientes; barra superior con buscador global (`Ctrl K`) para sistemas, clientes, equipos, visitas y acciones; cambio de sistema, periodo, avisos y cuenta.
+- Rejilla de panel que llena el ancho (1280, 1440, 1920), con la casa 3D como pieza central o lateral siempre viva. Varias cosas a la vista a la vez: ni una columna centrada ni desplazarse para lo esencial.
+- Lista y detalle a la vez, panel lateral para mirar sin perder el sitio, tablas de verdad (ordenar, filtrar, columnas, selección múltiple, exportar CSV), comparar sistemas o periodos en paralelo.
+- Gráficas grandes con varias series, acercar arrastrando, cursor común entre gráficas, descargar datos e imagen.
+- Ratón y teclado: estados al pasar por encima, ayudas emergentes, atajos, menús contextuales.
+- Cliente: panel de su casa más servicios (visitas, informes, cotizaciones, facturas, garantías, documentos). Técnico: centro de operaciones con mapa, agenda y diagnóstico. Administrador: el negocio entero.
 
 ## Técnica
 

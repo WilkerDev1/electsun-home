@@ -1,7 +1,7 @@
 /** Lo que piden las pantallas del cliente, sobre la misma fuente y las mismas claves de caché que el resto. */
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Api } from '@electsun/contratos'
-import { fuente } from './consultas'
+import { fuente } from './origen'
 
 export const useVisita = (id?: string) => useQuery({ queryKey: ['visita', id], queryFn: () => fuente.pedir('visita', { id }), enabled: !!id })
 /** Varias visitas completas: los hallazgos y las fotos no vienen en la lista. */
@@ -18,6 +18,9 @@ export const useFacturas = (sistemaId?: string, puede = true) =>
   useQuery({ queryKey: ['facturas', sistemaId], queryFn: () => fuente.pedir('facturas', { id: sistemaId }), enabled: !!sistemaId && puede })
 export const useSolicitudes = (sistemaId?: string) =>
   useQuery({ queryKey: ['solicitudes', sistemaId], queryFn: () => fuente.pedir('solicitudes', { id: sistemaId }), enabled: !!sistemaId })
+
+/** El número de Electsun. Es público: también sirve antes de entrar. */
+export const useSoporteServidor = () => useQuery({ queryKey: ['soporte'], queryFn: () => fuente.pedir('soporte'), staleTime: 3_600_000 })
 
 export function useResponderCotizacion() {
   const qc = useQueryClient()

@@ -2,7 +2,7 @@
 import { useRouter, type Href } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import type { Api } from '@electsun/contratos'
+import { importesDe, ITBIS, type Api } from '@electsun/contratos'
 import { useCotizaciones } from '@/datos/cliente'
 import { ErrorDatos } from '@/datos/fuente'
 import { useCobertura, useCotizar, useEnLinea } from '@/datos/tecnico'
@@ -32,7 +32,8 @@ export function Cotizar({ visitaId, hallazgoId }: { visitaId: string; hallazgoId
   const hecha = cotizaciones.data?.find((c) => c.hallazgoId === h.id && c.estado !== 'rechazada' && c.estado !== 'vencida')
   const leidas = lineas.map((l) => ({ concepto: l.concepto.trim(), cantidad: aNumero(l.cantidad), precio: aMonto(l.precio) }))
   const buena = (l: (typeof leidas)[number]): l is { concepto: string; cantidad: number; precio: number } => !!l.concepto && typeof l.cantidad === 'number' && l.cantidad > 0 && l.precio !== null
-  const suma = leidas.every(buena) ? leidas.reduce((a, l) => a + (l as { cantidad: number }).cantidad * (l as { precio: number }).precio, 0) : null
+  // La misma cuenta que hará el servidor: se ve el total antes de enviarlo.
+  const cubierto = !!cobertura.data?.cubierto, importes = leidas.every(buena) ? importesDe(leidas.filter(buena), cubierto) : null
   const cambiar = (i: number, x: Partial<Linea>) => setLineas((a) => a.map((l, k) => (k === i ? { ...l, ...x } : l)))
   const revisar = () => {
     setIntento(true)
@@ -75,17 +76,27 @@ export function Cotizar({ visitaId, hallazgoId }: { visitaId: string; hallazgoId
               })}
               <Boton tono="texto" icono="mas" onPress={() => setLineas((a) => [...a, NUEVA])} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}>Otra línea</Boton>
               <Separador />
-              <Fila style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: e[3] }}>
-                <Texto tipo="nota" color="tinta2" style={{ flex: 1 }}>{cobertura.data?.cubierto ? 'Cubierto: no se le cobra' : 'Más ITBIS; el total lo calcula el sistema'}</Texto>
-                <Texto tipo="cifra" tabular color={cobertura.data?.cubierto ? 'tinta2' : 'tinta'} style={cobertura.data?.cubierto && suma !== null ? { textDecorationLine: 'line-through' } : undefined}>{dinero(suma, moneda)}</Texto>
-              </Fila>
+              <View style={{ gap: 2 }}>
+                <Importe etiqueta="Subtotal" valor={dinero(importes?.subtotal, moneda)} tachado={cubierto && !!importes} />
+                {cubierto ? <Importe etiqueta="Cubierto: no se le cobra" valor="" /> : <Importe etiqueta={`ITBIS ${Math.round(ITBIS * 100)} %`} valor={dinero(importes?.impuesto, moneda)} />}
+                <Importe etiqueta="Total" valor={dinero(importes?.total, moneda)} total />
+              </View>
             </View>
           </Seccion>
         )}
       </Panel>
       <Confirmar abierta={duda} alCerrar={() => setDuda(false)} alConfirmar={enviar} ocupado={cotizar.isPending} titulo="Enviar la cotización" accion="Enviar"
-        detalle={cobertura.data?.cubierto ? `${h.titulo}. Sin costo. Si acepta, la reparación se agenda sola.` : `${h.titulo}, ${dinero(suma, moneda)} más ITBIS. Si acepta, la reparación se agenda sola.`} />
+        detalle={cubierto ? `${h.titulo}. Sin costo. Si acepta, la reparación se agenda sola.` : `${h.titulo}. Total ${dinero(importes?.total, moneda)}, con ITBIS. Si acepta, la reparación se agenda sola.`} />
     </>
+  )
+}
+
+function Importe({ etiqueta, valor, total, tachado }: { etiqueta: string; valor: string; total?: boolean; tachado?: boolean }) {
+  return (
+    <Fila style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: e[3], minHeight: total ? 36 : 24 }}>
+      <Texto tipo={total ? 'textoFuerte' : 'nota'} color={total ? 'tinta' : 'tinta2'} style={{ flex: 1 }}>{etiqueta}</Texto>
+      <Texto tipo={total ? 'cifra' : 'nota'} tabular color={tachado ? 'tinta2' : 'tinta'} style={tachado ? { textDecorationLine: 'line-through' } : undefined}>{valor}</Texto>
+    </Fila>
   )
 }
 

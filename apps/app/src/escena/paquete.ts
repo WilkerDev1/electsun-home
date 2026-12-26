@@ -3,6 +3,8 @@ import type { Tramo } from './flujos'
 
 export type Punto2 = readonly [number, number]
 type Trozo = { oculto: boolean; puntos: (readonly number[])[] }
+type Recorte = readonly [number, number, number, number]
+export type Variantes = Partial<Record<string, { recorte?: Recorte; capas?: Partial<Record<Capa, string>> }>>
 /** `escena.json` de packages/escenas. Capas premultiplicadas: lineal = (píxel/255)² · escala. Puntos de 0 a 1, origen arriba a la izquierda. */
 export interface Paquete {
   id: string
@@ -13,7 +15,9 @@ export interface Paquete {
   /** 1 cerca, 0 lejos. */
   profundidad: { archivo: string }
   /** Cada tipo de sistema repinta solo el recorte donde están los equipos. */
-  variantes: Partial<Record<string, { recorte?: readonly [number, number, number, number]; capas?: Partial<Record<Capa, string>> }>>
+  variantes: Variantes
+  /** Los equipos a 2,5×, para cuando la vista se acerca. `recorte` va en píxeles de la imagen entera; el de sus variantes, en los del propio detalle. */
+  detalle?: { recorte: Recorte; ancho: number; alto: number; alfa: string; capas: Partial<Record<Capa, string>>; variantes: Variantes }
   anclajes: Partial<Record<'paneles' | 'inversor' | 'bateria' | 'medidor' | 'casa' | 'red', { x: number; y: number }>>
   flujos: Partial<Record<'paneles_inversor' | 'bateria_inversor' | 'red_inversor' | 'inversor_casa', { tramos: Trozo[] }>>
   /** Pesos de las capas según la hora. */

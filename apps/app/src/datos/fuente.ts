@@ -23,6 +23,10 @@ export interface Fuente {
   /** Vivo por SSE. Devuelve cómo dejar de escuchar. */
   escuchar(sistemaId: string, alLlegar: (a: Aviso) => void): () => void
   ponerToken(t: string | null): void
+  /** Avisa cuando el servidor deja de aceptar la sesión en uso. */
+  alVencer(f: () => void): void
+  /** Cierra en el servidor una sesión que ya no se usa aquí, sin tocar la actual. */
+  cerrarSesion(token: string): Promise<void>
 }
 
 export class ErrorDatos extends Error {
@@ -34,3 +38,6 @@ export class ErrorDatos extends Error {
     this.estado = estado; this.codigo = codigo; this.faltan = faltan
   }
 }
+
+/** El correo del cliente nuevo ya es de alguien que no atiendes: el mensaje del servidor, para ponerlo junto al campo. */
+export const correoAjeno = (e: unknown) => (e instanceof ErrorDatos && e.codigo === 'correo_con_cuenta' ? e.message : null)

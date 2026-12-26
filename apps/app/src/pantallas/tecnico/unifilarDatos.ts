@@ -30,8 +30,10 @@ export const alertaDe = (parte: Parte, alertas: readonly Api.Alerta[]) =>
   alertas.filter((a) => !a.hasta && DE_QUE[parte].includes(a.asunto)).sort((a, b) => GRAVEDAD[b.gravedad] - GRAVEDAD[a.gravedad])[0] ?? null
 
 const num = (l: Api.Lectura | null | undefined, k: string) => { const v = l?.valores[k]; return typeof v === 'number' ? v : null }
-const con = (v: number | null, u: string, dec = 0) => (v === null ? `${AUSENTE} ${u}` : `${v.toFixed(dec)} ${u}`)
-const cifra = (w: number | null) => { const c = potencia(w); return c.valor === AUSENTE ? AUSENTE : `${c.valor} ${c.unidad}` }
+/** Con espacio duro: la cifra y su unidad no se separan al partir un renglón. */
+const NB = '\u00a0'
+const con = (v: number | null, u: string, dec = 0) => `${v === null ? AUSENTE : v.toFixed(dec)}${NB}${u}`
+const cifra = (w: number | null) => { const c = potencia(w); return c.valor === AUSENTE ? AUSENTE : `${c.valor}${NB}${c.unidad}` }
 
 export function unifilar(s: Pick<Api.Sistema, 'tipo' | 'strings' | 'equipos'> & { escena?: Api.Escena }, l: Api.Lectura | null | undefined, alertas: readonly Api.Alerta[]): Unifilar {
   const m = medidasDe(l), f = flujosDe(m, s.tipo)
@@ -45,8 +47,8 @@ export function unifilar(s: Pick<Api.Sistema, 'tipo' | 'strings' | 'equipos'> & 
     return {
       clave: `pv${mppt}`, parte: 'strings' as const,
       titulo: !mppt ? 'Paneles' : suyos.length > 1 ? `MPPT ${mppt}` : suyos[0]!.nombre,
-      principal: mppt ? (i === null ? AUSENTE : `${i.toFixed(1)} A`) : cifra(m.pv),
-      datos: mppt ? [con(v, 'V'), ...(paneles ? [`${paneles} paneles${suyos.length > 1 ? `, ${suyos.length} strings` : ''}`] : [])] : [panel(suyos[0]?.panelId ?? '')?.modelo ?? 'Sin strings cargados'],
+      principal: mppt ? (i === null ? AUSENTE : `${i.toFixed(1)}${NB}A`) : cifra(m.pv),
+      datos: mppt ? [con(v, 'V'), ...(paneles ? [`${paneles}${NB}paneles${suyos.length > 1 ? `, ${suyos.length}${NB}strings` : ''}`] : [])] : [panel(suyos[0]?.panelId ?? '')?.modelo ?? 'Sin strings cargados'],
       alerta: null, flujo: porV ?? f.paneles,
     }
   })
@@ -65,7 +67,7 @@ export function unifilar(s: Pick<Api.Sistema, 'tipo' | 'strings' | 'equipos'> & 
     const c = porciento(soc)
     abajo.push({
       clave: 'bat', parte: 'bateria', titulo: 'Batería', principal: c.valor === AUSENTE ? AUSENTE : `${c.valor}%`,
-      datos: [`${l?.antigua ? BATERIA[que].antes : BATERIA[que].ahora} ${m.bateria === null || que === 'en_reposo' ? '' : cifra(m.bateria)}`.trim(), [con(t, '°C', 0), soh === null ? null : `SOH ${soh.toFixed(0)}%`, v === null ? null : `${v.toFixed(1)} V`].filter(Boolean).join(' · ')],
+      datos: [`${l?.antigua ? BATERIA[que].antes : BATERIA[que].ahora} ${m.bateria === null || que === 'en_reposo' ? '' : cifra(m.bateria)}`.trim(), [con(t, '°C', 0), soh === null ? null : `salud${NB}${soh.toFixed(0)}%`, v === null ? null : `${v.toFixed(1)}${NB}V`].filter(Boolean).join(' · ')],
       alerta: alertaDe('bateria', alertas), flujo: f.bateria,
     })
   }

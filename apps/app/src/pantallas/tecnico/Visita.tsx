@@ -73,13 +73,13 @@ function Publicada({ v }: { v: Api.Visita }) {
   const porCotizar = admin && !enviada ? v.hallazgos.filter((h) => h.estado === 'abierto') : []
   return (
     <Panel titulo={v.sistema} detalle={mayuscula(fechaLarga(dia(v.cerrada ?? v.programada), jornada.dia))} volver="/visitas" tope={920} sinBarra={enviada}
-      accion={<Boton tono="texto" icono="panel" onPress={() => router.push(`/clientes/${v.sistemaId}` as Href)}>Sistema</Boton>}
+      accion={<Boton tono="texto" icono="panel" href={`/clientes/${v.sistemaId}`}>Sistema</Boton>}
       pie={enviada ? <AccionesFijas><Boton tono="suave" style={{ flex: 1 }} onPress={() => router.replace('/visitas' as Href)}>{al ? 'Cerrar' : 'Volver a las visitas'}</Boton></AccionesFijas> : undefined}>
       <HiloVisita v={v} />
       {enviada ? <Fila role="status" style={{ gap: e[3] }}><Icono n="reloj" /><Texto style={{ flex: 1 }}>Enviada. La verá el cliente cuando administración la publique.</Texto></Fila> : null}
       {porCotizar.length ? (
         <Seccion titulo={porCotizar.length === 1 ? 'Un hallazgo sin cotizar' : `${porCotizar.length} hallazgos sin cotizar`}>
-          <Lista>{porCotizar.map((h) => <PorCotizar key={h.id} h={h} alCotizar={() => router.push(`/visitas/${v.id}/cotizar?h=${h.id}` as Href)} />)}</Lista>
+          <Lista>{porCotizar.map((h) => <PorCotizar key={h.id} h={h} href={`/visitas/${v.id}/cotizar?h=${h.id}`} />)}</Lista>
         </Seccion>
       ) : null}
       <InformeVisita id={v.id} />
@@ -88,7 +88,7 @@ function Publicada({ v }: { v: Api.Visita }) {
 }
 
 /** Antes de cotizar se ve si ya está cubierto. */
-export function PorCotizar({ h, alCotizar }: { h: Api.Hallazgo; alCotizar?: () => void }) {
+export function PorCotizar({ h, href }: { h: Api.Hallazgo; /** A la cotización, si quien mira puede hacerla. */ href?: string }) {
   const c = useCobertura(h.id)
   return (
     <Fila style={{ gap: e[3], minHeight: 64, paddingVertical: e[2] }}>
@@ -96,7 +96,7 @@ export function PorCotizar({ h, alCotizar }: { h: Api.Hallazgo; alCotizar?: () =
         <Texto tipo="textoFuerte">{h.titulo}</Texto>
         {c.data ? <Fila style={{ gap: 6 }}><Icono n={c.data.cubierto ? 'escudo' : 'dinero'} tamano={16} color={c.data.cubierto ? 'bien' : 'tinta2'} /><Texto tipo="nota" color="tinta2" style={{ flex: 1 }}>{c.data.cubierto ? `Lo cubre ${c.data.cubierto === 'contrato' ? 'el contrato' : 'la garantía'}` : 'Lo paga el cliente'}</Texto></Fila> : <Texto tipo="nota" color="tinta2">{c.isError ? 'No se pudo consultar la cobertura' : 'Consultando cobertura…'}</Texto>}
       </View>
-      {alCotizar ? <Boton tono="suave" onPress={alCotizar} style={{ minHeight: 44 }}>Cotizar</Boton> : null}
+      {href ? <Boton tono="suave" href={href} style={{ minHeight: 44 }}>Cotizar</Boton> : null}
     </Fila>
   )
 }

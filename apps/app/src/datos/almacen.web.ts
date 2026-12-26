@@ -16,4 +16,9 @@ export const almacen = {
     await con('readwrite', (s) => s.put(b, a)).then(() => con('readwrite', (s) => s.delete(de))).catch(() => {})
   },
   async borrar(id: string): Promise<void> { await con('readwrite', (s) => s.delete(id)).catch(() => {}) },
+  /** Al cambiar de cuenta: fuera todas las fotos menos las que aún esperan para subir. */
+  async vaciar(conservar: ReadonlySet<string>): Promise<void> {
+    const ids = await con<IDBValidKey[]>('readonly', (s) => s.getAllKeys()).catch(() => [] as IDBValidKey[])
+    for (const id of ids) if (!conservar.has(String(id))) await con('readwrite', (s) => s.delete(id)).catch(() => {})
+  },
 }

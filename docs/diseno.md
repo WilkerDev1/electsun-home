@@ -10,8 +10,9 @@ Todo sale de un solo reloj (`apps/app/src/reloj`): la altura del sol en el lugar
 
 De arriba abajo, siempre igual: **qué pasa** (la frase), **qué hay que hacer** (el renglón de estado), la casa y las cifras de ahora. Cabe entera sin desplazarse desde 320×568. Lo que cede sitio es la casa, nunca las palabras: `planoDe` reparte el espacio según el edificio, el alto y la letra.
 
-- **El renglón no repite la frase.** «Se fue la luz. Vas con la batería hasta las 3:10 am» lleva debajo «No tienes que hacer nada». Hay tres clases: *calmado* (sin caja), *aviso* (caja y algo que hacer) y *urgente* (caja y botón de WhatsApp, solo si la alerta trae `accion: contactar`). El rojo es para averías; una batería baja es ámbar.
-- **Tocar una cifra acerca la casa** a esa parte y enciende su cable. Tocar otra vez, o Esc, la suelta. Tocar la casa hace lo mismo.
+- **El renglón no repite la frase.** «Se fue la luz. Vas con la batería hasta las 3:10 am» lleva debajo «No tienes que hacer nada». Hay tres clases: *calmado* (sin caja), *aviso* (caja y algo que hacer) y *urgente* (caja y botón de WhatsApp, solo si la alerta trae `accion: contactar`). El rojo es para averías; una batería baja es ámbar. En una avería el renglón dice lo que manda el servidor en `alerta.detalle` (si hay luz y qué no tocar); si no viene, no se inventa.
+- **El inversor dormido no es una falta de datos.** `tono: 'descanso'` lleva luna, sin caja y con la casa a todo color: «Vuelve solo cuando salga el sol».
+- **Tocar una cifra acerca la casa** a esa parte y enciende su cable. Solo entonces se piden los equipos a 2,5× (`detalle` en `escena.json`), nunca en la primera carga. Tocar otra vez, o Esc, la suelta. Tocar la casa hace lo mismo.
 - **«Hoy» es la misma curva, más abajo:** un río con el sol arriba y el gasto debajo, a la misma escala horizontal que el cielo. Se arrastra igual. Una raya marca los ratos sin luz de la calle.
 - En el inicio solo hay cosas de ahora: otras alertas, la visita si es en menos de 30 días y pedir ayuda.
 
@@ -36,7 +37,7 @@ Verde, ámbar y rojo son solo para salud y alertas, siempre con icono y palabra.
 
 ## Espacio y superficies
 
-Escala de 4. Control 14, superficie 24, hoja 32: el radio dice qué es. Las superficies son vidrio sobre el cielo, sin bordes de color. Lo que va sobre la casa no lleva caja. Toque mínimo, 44 px. Cortes: 744 y 1100.
+Escala de 4. Control 14, superficie 24, hoja 32: el radio dice qué es. Las superficies son vidrio sobre el cielo, sin bordes de color: lo elegido o en alerta se marca con fondo e icono. Lo que lleva texto pequeño sobre el cielo usa `Relleno`, opaco, para que se lea a cualquier hora. Lo que va sobre la casa no lleva caja. Toque mínimo, 44 px. Cortes: 744 y 1100; el menú estrecho de pie, desde 900 apaisado.
 
 ## Movimiento
 
@@ -46,7 +47,7 @@ Se mueve lo que en la realidad se mueve: la energía por el cable, en su direcci
 
 - Como se habla aquí: «la calle», «se fue la luz», «tu casa va con la batería». Sin EPS, SOC ni DOD.
 - El signo se dice: «comprando», «mandando», «cargando». Nunca `-1.6 kW`.
-- kW es ahora; kWh es lo acumulado. No comparten bloque sin decirlo.
+- kW es ahora; kWh es lo acumulado, siempre en kWh, también al año: es la unidad de la factura. No comparten bloque sin decirlo.
 - Las potencias que se leen juntas llevan la misma unidad (`potencias`). Menos de 50 W es ruido: «0» y «sin uso».
 - Sin lectura, «—». Lectura vieja: apagada y en pasado («gastaba»). Emulado: «Datos de demostración».
 - Frases, balances, autonomía y salud vienen del servidor (`Situacion`). La pantalla no los recalcula ni lee textos: decide con `tono`, `casa`, `calle` y el `asunto` de la alerta.
@@ -58,10 +59,11 @@ Fondos planos detrás de una pantalla principal, bordes de color, botones naranj
 ## Cómo se construye otra pantalla
 
 1. Piezas en `@/ui`, todas a la vista en `/muestrario`, de día y de noche. `Pagina` da márgenes, título, cielo y, con `volver`, el encabezado de detalle.
-2. Datos solo por `@/datos/consultas`. Colores con `useTema`, medidas con `e`, cifras con `@/formato` y `Cifra`.
-3. Cubre cargando, vacío, error y lectura vieja con las piezas que ya existen. `useAviso()` para «Guardado»; `Confirmar` para lo que no se deshace.
-4. Prueba con `?hora=18:20&estado=apagon&sistema=aislado` y míralo con `pnpm --filter @electsun/app capturas`. La demostración responde a todas las rutas del contrato y una prueba lo comprueba; el código del Link simulado es `123456`.
-5. Al llegar un edificio nuevo a `packages/escenas/salida`: `pnpm --filter @electsun/app escenas`. Aparece solo en el selector.
+2. Lo que lleva a otra pantalla es un enlace: `href` en `Tocable`, `FilaEnlace`, `TarjetaInforme`… (Intro, clic medio y otra pestaña salen solos). `onPress` es para lo que actúa aquí.
+3. Datos solo por `@/datos/consultas`. Colores con `useTema`, medidas con `e`, cifras con `@/formato` y `Cifra`.
+4. Cubre cargando, vacío, error y lectura vieja con las piezas que ya existen. `useAviso()` para «Guardado»; `Confirmar` para lo que no se deshace.
+5. Prueba con `?hora=18:20&estado=apagon&sistema=aislado` y míralo con `pnpm --filter @electsun/app capturas`. La demostración responde a todas las rutas del contrato y una prueba lo comprueba; el código del Link simulado es `123456`.
+6. Al llegar un edificio nuevo a `packages/escenas/salida`: `pnpm --filter @electsun/app escenas`. Aparece solo en el selector.
 
 ### El lado del técnico
 
@@ -83,12 +85,14 @@ Todo cuelga de algo: nada es una pantalla suelta.
 
 | Desde | Se llega a |
 | --- | --- |
-| Inicio | «Todo bien» → Salud; aviso → hoja → detalle de la alerta → Ayuda con la alerta puesta; «Hoy» → Energía |
+| Inicio | «Todo bien» → Salud; aviso → detalle de la alerta → Ayuda con la alerta puesta; «Hoy» → Energía |
 | Mi sistema (`/sistema`) | cada equipo → su ficha → Ayuda con el equipo puesto; salud; monitoreo → `/vincular?sistema=` |
 | Salud (`/sistema/salud`) | informe (`/sistema/visita/:id`), cotización, alertas, pagos |
 | Alerta (`/sistema/alerta/:id`) | ese día en Energía, el equipo del que habla, Ayuda |
 
 **Energía** es un paisaje: el sol sobre el horizonte, la casa reflejada debajo y teñida de dónde salió la luz (sol, batería, calle). `<Energia sistemaId>` e `<InformeVisita id>` (en `src/pantallas/comun`) las usan cliente y técnico. De dónde salió cada momento y cuánto faltó la luz vienen de la API (`Punto.origen`, `Punto.sinLuzMin`): la app no deduce nada.
+
+**Hablar con Electsun** no depende de los datos: `useSoporte()` da lo que dijo `/soporte`, guardado en el dispositivo, y si nunca hubo, `EXPO_PUBLIC_WHATSAPP`. Sin ninguno se dice, sin inventar un número. **Salud** enseña primero lo que pide algo; lo demás va en `Plegado`. En un informe el cliente lee una línea por parte; las medidas son del equipo técnico.
 
 Cada pantalla guarda en la dirección lo que hace falta para recargarla: periodo y fecha, sistema, alerta o equipo. Lo que la web todavía no hace (USB, Bluetooth) se dice y se ofrece el camino que sí funciona.
 

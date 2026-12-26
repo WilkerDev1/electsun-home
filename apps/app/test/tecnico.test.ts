@@ -134,7 +134,8 @@ describe('sin señal', () => {
   it('de los cambios de equipo solo sale la última lista', async () => {
     const enviados: Pendiente[] = []
     let hayRed = false
-    const cola = crearCola({ enviar: async (p) => { if (!hayRed) throw new Error('red'); enviados.push(p) }, guardar: async () => {}, leer: async () => [], esRed: () => true })
+    const cola = crearCola({ enviar: async (p) => { if (!hayRed) throw new Error('red'); enviados.push(p) }, guardar: async () => {}, leer: async () => ({ pendientes: [], rechazos: [] }) })
+    cola.sesion('yo')
     const cambio = (nota: string): Api.CambioEquipo => ({ accion: 'retirado', equipoId: uuid(1), catalogoId: null, cantidad: 1, serie: null, nota, descripcion: nota })
     await cola.agregar({ tipo: 'cambios', visitaId: 'v', cambios: [cambio('uno')] })
     await cola.agregar({ tipo: 'cambios', visitaId: 'v', cambios: [cambio('uno'), cambio('dos')] })

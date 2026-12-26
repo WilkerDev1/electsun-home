@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Image } from 'react-native'
-import type { Api } from '@electsun/contratos'
+import { importesDe, type Api } from '@electsun/contratos'
 import { EDIFICIOS } from '@/escena/catalogo'
 import { useReloj } from '@/reloj/Reloj'
 import type { Pendiente } from '../cola'
@@ -34,7 +34,7 @@ function crear(jornada: Jornada, lugar: Lugar) {
   }
   const strings = s.sistema.strings, foto = (k: number, campo: string, rotulo: string, tipo: Api.Foto['tipo']): Api.Foto => ({ id: uuid(9300 + k), url: fotoDemo(campo), tipo, rotulo, tomada: hace(30), sha256: '', campo })
   const lectura: Api.Lectura = { ts: hace(2), origen: 'emulado', antigua: false, fallidas: [], valores: { 'pv.potencia': 4210, 'carga.potencia': 1390, 'red.potencia': -640, 'red.tension': 238.4, 'red.frecuencia': 60, 'bateria.soc': 82, 'bateria.soh': 98, 'bateria.temperatura': 31.5, 'bateria.ciclos': 412, 'inversor.temperatura': 47.2, 'inversor.estado': 'falla' } }
-  const papel = (lineas: Api.Factura['lineas'], cubierto = false) => { const subtotal = lineas.reduce((a, l) => a + l.cantidad * l.precio, 0), impuesto = Math.round(subtotal * 0.18); return { moneda: 'DOP' as const, lineas, subtotal, impuesto, total: cubierto ? 0 : subtotal + impuesto } }
+  const papel = (lineas: Api.Factura['lineas'], cubierto = false) => ({ moneda: 'DOP' as const, lineas, ...importesDe(lineas, cubierto) })
   const cliente = (i: number, x: Partial<Api.SistemaResumen>): Api.SistemaResumen => { const q = SEMILLAS[i]!; return { id: q.sistema.id, nombre: q.sistema.nombre, tipo: q.sistema.tipo, escena: q.sistema.escena, sector: q.sistema.sector, potenciaKwp: q.sistema.potenciaKwp, salud: q.salud, alertasActivas: 0, averiado: null, cliente: q.cliente, monitoreo: { linkId: 'EL-DEMO-0001', enLinea: true, origen: 'emulado', metodo: 'qr', inversorDetectado: null, ultimaLectura: hace(1) }, situacion: situar({ pv: 4210, carga: 1390, red: -640, bateria: null, soc: null }, { tipo: q.sistema.tipo, sinLuz: false, bateriaKwh: 0, nube: null, minuto: 1240 }), ...x } }
   const contacto = (nombre: string, sector: string) => ({ nombre, telefono: '809-555-0100', direccion: `Calle de ejemplo, ${sector}`, latitud: lugar.latitud, longitud: lugar.longitud })
   return {
@@ -50,7 +50,7 @@ function crear(jornada: Jornada, lugar: Lugar) {
       cliente(3, { salud: 64, alertasActivas: 1, situacion: { ...situar({ pv: 900, carga: 1390, red: 490, bateria: null, soc: null }, { tipo: 'inyeccion', sinLuz: false, bateriaKwh: 0, nube: null, minuto: 1240 }), tono: 'aviso', frase: 'Produce menos de lo esperado', fraseCampo: 'Produce menos de lo esperado' } }), cliente(5, { salud: null, monitoreo: null, situacion: sinDatos('Tu sistema aún no está conectado', 'inyeccion', false, null, 'El sistema aún no está conectado') }), cliente(0, {}),
     ],
     delDia: [
-      visita(11, { estado: 'programada', tipo: 'correctiva', cerrada: null, programada: hace(-40), motivo: 'El inversor avisa de una falla', contacto: contacto('Cliente de ejemplo 4', 'Los Prados') }), visita(12, { estado: 'en_curso', cerrada: null, programada: hace(-160), avance: 0.42, motivo: 'Produce menos de lo esperado', contacto: contacto('Cliente de ejemplo 1', 'Naco') }), visita(13, { estado: 'pendiente_validacion', cerrada: null, programada: hace(1600), contacto: contacto('Cliente de ejemplo 3', 'Gazcue') }),
+      visita(11, { estado: 'programada', tipo: 'correctiva', cerrada: null, programada: hace(-40), motivo: 'El inversor reporta una falla', contacto: contacto('Cliente de ejemplo 4', 'Los Prados') }), visita(12, { estado: 'en_curso', cerrada: null, programada: hace(-160), avance: 0.42, motivo: 'Produce menos de lo esperado', contacto: contacto('Cliente de ejemplo 1', 'Naco') }), visita(13, { estado: 'pendiente_validacion', cerrada: null, programada: hace(1600), contacto: contacto('Cliente de ejemplo 3', 'Gazcue') }),
     ],
     contexto: { tipo: s.sistema.tipo, string: strings.map((q) => ({ id: q.id, nombre: q.nombre })), bateria: s.sistema.equipos.filter((q) => q.tipo === 'bateria').map((q) => ({ id: q.id, nombre: q.modelo })) },
     respuestas: { cielo: 'despejado', suciedad: 'polvo', tierra_ok: false, terminales_ok: false, v_l1_l2: 256, ...Object.fromEntries(strings.flatMap((q, i) => [[`string_corriente#${q.id}`, i ? 9.8 : 13.1], [`string_voltaje#${q.id}`, i ? 309.8 : 312.4]])) } as Record<string, Api.Respuesta>,

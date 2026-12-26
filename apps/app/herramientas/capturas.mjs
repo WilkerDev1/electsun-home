@@ -39,7 +39,7 @@ const elegidos = casos.filter((c) => filtro.test(c.nombre))
 mkdirSync(salida, { recursive: true })
 const web = process.env.WEB ? { url: process.env.WEB, cerrar() {} } : await servir()
 const nav = await chromium.launch({ executablePath: `${homedir()}/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`, args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] })
-const cola = [...elegidos]
+const cola = [...elegidos].filter((_, i) => i % (+process.env.DE || 1) === (+process.env.PARTE || 0))
 const obrero = async () => {
   for (let c; (c = cola.shift());) {
     const [width, height] = T[c.tam], tacto = Math.min(width, height) < 1000 && width <= 1024

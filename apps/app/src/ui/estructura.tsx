@@ -28,13 +28,15 @@ export const DESTINOS: Record<Api.Rol, readonly Destino[]> = {
   administrador: [{ href: '/clientes', nombre: 'Sistemas', icono: 'sistemas' }, { href: '/visitas', nombre: 'Visitas', icono: 'visitas' }],
 }
 export const MENU = 232, RIEL = 84
-const altoBarra = (alto: number) => (alto < 700 ? 56 : 64)
+/** Con la letra grande la barra crece con ella, hasta donde caben los cuatro nombres. */
+const TOPE_BARRA = 1.25
+const altoBarra = (alto: number, escala: number) => Math.round((alto < 700 ? 56 : 64) * Math.max(1, Math.min(escala, TOPE_BARRA)))
 
 /** Ancho del menú y alto de la barra que hay que respetar en cada pantalla. */
 export function useMargenes() {
   const { corte, lado, alto, escala } = useCorte(), borde = useSafeAreaInsets(), justo = alto < 700
   const menu = !lado ? 0 : corte === 'escritorio' && alto >= 500 ? MENU * Math.min(1.4, escala) : RIEL + borde.left
-  return { menu, barra: altoBarra(alto), pie: Math.max(borde.bottom, justo ? 6 : e[3]), abajo: lado ? e[6] : altoBarra(alto) + Math.max(borde.bottom, justo ? 6 : e[3]) + (justo ? 8 : e[4]), arriba: borde.top }
+  return { menu, barra: altoBarra(alto, escala), pie: Math.max(borde.bottom, justo ? 6 : e[3]), abajo: lado ? e[6] : altoBarra(alto, escala) + Math.max(borde.bottom, justo ? 6 : e[3]) + (justo ? 8 : e[4]), arriba: borde.top }
 }
 
 export function Estructura({ children }: PropsWithChildren) {
@@ -47,19 +49,19 @@ const enlace = (d: Destino, activo: boolean, dentro: ReactNode, estilo: ViewStyl
   <Link key={d.href} href={d.href as Href} asChild><Pressable role="link" aria-label={d.nombre} aria-current={activo ? 'page' : undefined} style={estilo}>{dentro}</Pressable></Link>
 )
 /** El rótulo de la barra crece con la letra solo hasta donde cabe. */
-const Rotulo = ({ si, children }: { si: boolean; children: string }) => { const { escala } = useCorte(); return <Texto tipo="minima" color={si ? 'tinta' : 'tinta2'} numberOfLines={1} tamano={(13 * Math.min(escala, 1.25)) / escala}>{children}</Texto> }
+const Rotulo = ({ si, children }: { si: boolean; children: string }) => { const { escala } = useCorte(); return <Texto tipo="minima" color={si ? 'tinta' : 'tinta2'} numberOfLines={1} tamano={(13 * Math.min(escala, TOPE_BARRA)) / escala}>{children}</Texto> }
 /** La ruta de una pantalla de detalle (`/visitas/…`) deja encendido su destino. */
 const aqui = (ruta: string, d: Destino) => ruta === d.href || ruta.startsWith(`${d.href}/`)
 
 function Barra() {
-  const t = useTema(), ruta = usePathname(), { usuario } = useSesion(), { barra, pie } = useMargenes(), oculta = useBarraOculta()
+  const { escala } = useCorte(), t = useTema(), ruta = usePathname(), { usuario } = useSesion(), { barra, pie } = useMargenes(), oculta = useBarraOculta()
   if (!usuario || oculta) return null
   return (
     <View role="navigation" aria-label="Principal" style={{ position: 'absolute', left: 0, right: 0, bottom: pie, alignItems: 'center', pointerEvents: 'box-none', zIndex: 2 }}>
       <Fila style={{ height: barra, borderRadius: barra / 2, padding: 5, gap: 2, width: '93%', maxWidth: 440, backgroundColor: t.superficie, ...sombra(t, 'flotante'), ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(22px) saturate(1.5)' } as object) : { backgroundColor: t.superficieAlta }) }}>
         {DESTINOS[usuario.rol].map((d) => {
           const si = aqui(ruta, d)
-          return enlace(d, si, <><Icono n={d.icono} lleno={si} color={si ? 'tinta' : 'tinta2'} tamano={barra < 60 ? 21 : 23} /><Rotulo si={si}>{d.nombre}</Rotulo></>,
+          return enlace(d, si, <><Icono n={d.icono} lleno={si} color={si ? 'tinta' : 'tinta2'} tamano={((barra < 60 ? 21 : 23) * Math.min(escala, TOPE_BARRA)) / escala} /><Rotulo si={si}>{d.nombre}</Rotulo></>,
             { flex: 1, minWidth: 0, height: barra - 10, borderRadius: (barra - 10) / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: si ? t.hundido : 'transparent', ...transicion('background-color') })
         })}
       </Fila>
@@ -67,13 +69,13 @@ function Barra() {
   )
 }
 
-/** Teléfono acostado: los mismos destinos, de pie. */
+/** Teléfono o tableta acostados: los mismos destinos, de pie. */
 function Riel({ ancho }: { ancho: number }) {
-  const t = useTema(), ruta = usePathname(), { usuario } = useSesion()
+  const { escala, bajo } = useCorte(), t = useTema(), ruta = usePathname(), { usuario } = useSesion()
   if (!usuario) return null
   return (
-    <View role="navigation" aria-label="Principal" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: ancho, paddingLeft: ancho - RIEL + 6, paddingRight: 2, paddingVertical: e[2], justifyContent: 'center', gap: 2, zIndex: 2 }}>
-      {DESTINOS[usuario.rol].map((d) => { const si = aqui(ruta, d); return enlace(d, si, <><Icono n={d.icono} lleno={si} color={si ? 'tinta' : 'tinta2'} tamano={21} /><Rotulo si={si}>{d.nombre}</Rotulo></>, { height: 56, borderRadius: radio.control, alignItems: 'center', justifyContent: 'center', backgroundColor: si ? t.superficie : 'transparent', ...transicion('background-color') }) })}
+    <View role="navigation" aria-label="Principal" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: ancho, paddingLeft: ancho - RIEL + 6, paddingRight: 2, paddingVertical: bajo ? e[2] : e[6], justifyContent: 'center', gap: bajo ? 2 : e[2], zIndex: 2 }}>
+      {DESTINOS[usuario.rol].map((d) => { const si = aqui(ruta, d); return enlace(d, si, <><Icono n={d.icono} lleno={si} color={si ? 'tinta' : 'tinta2'} tamano={((bajo ? 21 : 24) * Math.min(escala, TOPE_BARRA)) / escala} /><Rotulo si={si}>{d.nombre}</Rotulo></>, { height: (bajo ? 56 : 68) * Math.max(1, Math.min(escala, TOPE_BARRA)), borderRadius: radio.control, alignItems: 'center', justifyContent: 'center', backgroundColor: si ? t.superficie : 'transparent', ...transicion('background-color') }) })}
       <View style={{ alignItems: 'center' }}><Cuenta /></View>
     </View>
   )
@@ -123,7 +125,7 @@ export function Cuenta({ ancho }: { ancho?: boolean }) {
         {usuario.rol === 'cliente' && (sistemas?.length ?? 0) > 1 ? <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">Tus sistemas</Texto><ListaSistemas alElegir={() => abrir(false)} /></View> : null}
         <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">Apariencia</Texto><SelectorTema /></View>
         {usuario.rol === 'cliente' && sistema && edificios > 1 ? <View style={{ gap: e[2] }}><Texto tipo="nota" color="tinta2">{`Dibujo de ${sistema.nombre}`}</Texto><SelectorEdificio valor={cambiar.isPending ? cambiar.variables : sistema.escena} alCambiar={(x) => cambiar.mutate(x)} /></View> : null}
-        {porSubir ? <Fila style={{ gap: e[2] }}><Icono n="sinConexion" color="atencion" /><Texto tipo="nota" style={{ flex: 1 }}>{porSubir === 1 ? 'Falta subir una cosa de tu visita. Espera a tener internet antes de salir.' : `Faltan ${porSubir} cosas de tu visita por subir. Espera a tener internet antes de salir.`}</Texto></Fila> : null}
+        {porSubir ? <Fila style={{ gap: e[2] }}><Icono n="sinConexion" color="atencion" /><Texto tipo="nota" style={{ flex: 1 }}>{porSubir === 1 ? 'Falta subir una cosa. Si sales, se queda en este teléfono y sube cuando vuelvas a entrar.' : `Faltan ${porSubir} cosas por subir. Si sales, se quedan en este teléfono y suben cuando vuelvas a entrar.`}</Texto></Fila> : null}
         <Boton tono="suave" icono="salir" onPress={() => { abrir(false); void salir().then(() => router.replace('/entrar')) }}>Salir</Boton>
       </Hoja>
     </>

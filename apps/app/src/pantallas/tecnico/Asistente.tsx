@@ -35,7 +35,7 @@ export function Asistente({ activa }: { activa: Activa }) {
 function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Sistema }) {
   const { visita: v, guardado, responder, fotografiar, quitarFoto, anotar, cambiarEquipos, reintentar, olvidarRechazos } = activa
   const router = useRouter(), avisar = useAviso(), enLinea = useEnLinea(), enviar = useEnviar(v.id), t = useTema()
-  const rollo = useRef<ComponentRef<typeof ScrollView>>(null), [ancho, setAncho] = useState(0), ancha = ancho >= 740, { ancho: anchoVentana, escala } = useCorte()
+  const rollo = useRef<ComponentRef<typeof ScrollView>>(null), [ancho, setAncho] = useState(0), ancha = ancho >= 740, { ancho: anchoVentana, escala, bajo } = useCorte()
 
   const contexto = useMemo(() => ({
     tipo: s.tipo, string: s.strings.map((x) => ({ id: x.id, nombre: x.nombre })),
@@ -131,13 +131,15 @@ function Formulario({ activa, sistema: s }: { activa: Activa; sistema: Api.Siste
     <View style={{ flex: 1, flexDirection: 'row', minHeight: 0 }} onLayout={(ev) => setAncho(ev.nativeEvent.layout.width)}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Panel rollo={rollo} titulo={v.sistema} detalle={v.contacto?.nombre ?? v.sector} volver="/visitas" sinBarra tope={660}
-          accion={<BotonIcono plano n="panel" etiqueta="Ver el sistema" onPress={() => router.push(`/clientes/${v.sistemaId}` as Href)} />}
+          accion={<BotonIcono plano n="panel" etiqueta="Ver el sistema" href={`/clientes/${v.sistemaId}`} />}
           fijo={ancha ? <View style={{ paddingTop: e[3] }}><Titulo nivel={2} tipo="subtitulo">{titulo}</Titulo></View> : <Pasos pasos={barra} actual={paso} alIr={() => setIndice(true)} />}
           pie={
-            <AccionesFijas arriba={estado}>
-              {paso > 0 ? <BotonIcono n="izquierda" etiqueta="Paso anterior" onPress={() => ponerPaso(paso - 1)} style={{ width: 52, height: 50, borderRadius: radio.control, backgroundColor: t.hundido, boxShadow: undefined }} /> : null}
-              {escala >= LETRA_GRANDE ? <BotonIcono n="nota" punto={!!cuantos} etiqueta={`Anotar un hallazgo${cuantos ? `, van ${cuantos}` : ''}`} onPress={() => setEditando(true)} style={{ width: 52, height: 50, borderRadius: radio.control, backgroundColor: t.hundido, boxShadow: undefined }} />
-                : <Boton tono="suave" icono={anchoVentana < 400 ? undefined : 'nota'} aria-label={`Anotar un hallazgo${cuantos ? `, van ${cuantos}` : ''}`} onPress={() => setEditando(true)} style={{ flex: 1, paddingHorizontal: e[3] }}>{cuantos ? `Hallazgo · ${cuantos}` : 'Hallazgo'}</Boton>}
+            <AccionesFijas arriba={bajo ? undefined : estado}>
+              {/* Con el teléfono acostado, el guardado va en la fila de los botones: el alto es para las preguntas. */}
+              {bajo ? <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>{estado}</View> : null}
+              {paso > 0 ? <BotonIcono n="izquierda" etiqueta="Paso anterior" onPress={() => ponerPaso(paso - 1)} style={{ width: 52, height: 50, borderRadius: radio.control, backgroundColor: t.hundido, boxShadow: 'none' }} /> : null}
+              {escala >= LETRA_GRANDE ? <BotonIcono n="nota" punto={!!cuantos} etiqueta={`Anotar un hallazgo${cuantos ? `, van ${cuantos}` : ''}`} onPress={() => setEditando(true)} style={{ width: 52, height: 50, borderRadius: radio.control, backgroundColor: t.hundido, boxShadow: 'none' }} />
+                : <Boton tono="suave" icono={anchoVentana < 400 ? undefined : 'nota'} aria-label={`Anotar un hallazgo${cuantos ? `, van ${cuantos}` : ''}`} onPress={() => setEditando(true)} style={{ flex: 1, paddingHorizontal: e[3] }}>{cuantos ? `Hallazgo\u00a0·\u00a0${cuantos}` : 'Hallazgo'}</Boton>}
               {final ? <Boton ocupado={enviar.isPending} onPress={alEnviar} style={{ flex: 1.6, paddingHorizontal: e[3] }}>Enviar a validar</Boton>
                 : <Boton onPress={() => ponerPaso(paso + 1)} style={{ flex: 1.6 }}>Siguiente</Boton>}
             </AccionesFijas>

@@ -10,7 +10,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import type { Api } from '@electsun/contratos'
 import { useTema } from '@/tema/Tema'
-import { Texto, useIdSvg } from './base'
+import { Texto, useCorte, useIdSvg } from './base'
 import { trazos } from './graficas'
 import type { Cuartos } from './cuartos'
 
@@ -145,13 +145,18 @@ function Horas({ ancho }: { ancho: number }) {
 
 export interface Columna { clave: string; /** La que se escribe bajo la gráfica; nulo si no toca. */ corta: string | null; pv: number | null; carga: number | null; /** Minutos sin luz de la calle, según el servidor. */ sinLuzMin?: number | null; /** Aún no ha llegado: se ve su hueco, no se elige. */ futura?: boolean }
 
-export function PaisajeColumnas({ columnas, ancho, alto, elegida, etiqueta, voz, alElegir, alSoltar, alAbrir }: {
+/** Sitio a la izquierda para el número del eje: encima de una barra no se leería. */
+const EJE = 44
+export function PaisajeColumnas({ columnas, ancho: todo, alto, elegida, etiqueta, voz, alElegir, alSoltar, alAbrir }: {
   columnas: readonly Columna[]; ancho: number; alto: number; elegida: number | null; etiqueta: string; voz: string
   alElegir: (i: number) => void; alSoltar: () => void; alAbrir?: () => void
 }) {
-  const t = useTema(), n = Math.max(1, columnas.length), w = ancho / n, barra = Math.min(34, Math.max(3, w * 0.62))
+  const { escala } = useCorte(), t = useTema(), eje = EJE * Math.min(escala, 1.6), ancho = todo - eje, n = Math.max(1, columnas.length), w = ancho / n, barra = Math.min(34, Math.max(3, w * 0.62))
   const { h0, k, maximo } = useMemo(() => escalaPaisaje(columnas.map((c) => c.pv), columnas.map((c) => c.carga), alto, 1), [columnas, alto])
   const raya = rayaDe(maximo, 1)
+  // Si los rótulos no caben uno al lado del otro, se salta los que haga falta.
+  const rotulos = columnas.flatMap((c, i) => (c.corta ? [i] : [])), largo = Math.max(0, ...columnas.map((c) => c.corta?.length ?? 0)) * 5.6 * escala + 13
+  const salto = Math.max(1, Math.ceil((largo * rotulos.length) / ancho)), conRotulo = new Set(rotulos.filter((_, j) => j % salto === 0))
   const ultima = columnas.reduce((u, c, i) => (c.futura ? u : i), 0)
   const { gesto, web } = useMando(ancho, n, (i) => alElegir(Math.min(i, ultima)), alSoltar, elegida, { corto: 1, largo: 7 }, alAbrir)
   const col = (i: number, v: number, hacia: 1 | -1) => {
@@ -159,7 +164,7 @@ export function PaisajeColumnas({ columnas, ancho, alto, elegida, etiqueta, voz,
     return `M${f(x)} ${y0}L${f(x)} ${f(y1 - hacia * r)}Q${f(x)} ${f(y1)} ${f(x + r)} ${f(y1)}L${f(x + barra - r)} ${f(y1)}Q${f(x + barra)} ${f(y1)} ${f(x + barra)} ${f(y1 - hacia * r)}L${f(x + barra)} ${y0}Z`
   }
   return (
-    <View>
+    <View style={{ marginLeft: eje }}>
       <GestureDetector gesture={gesto} touchAction="pan-y" userSelect="none">
         <View collapsable={false} {...web} role="slider" aria-label={etiqueta} aria-valuetext={voz} aria-valuemin={1} aria-valuemax={ultima + 1} aria-valuenow={(elegida ?? ultima) + 1} style={{ width: ancho, height: alto }}>
           <Svg width={ancho} height={alto} style={{ pointerEvents: 'none' }}>
@@ -179,9 +184,9 @@ export function PaisajeColumnas({ columnas, ancho, alto, elegida, etiqueta, voz,
           </Svg>
         </View>
       </GestureDetector>
-      {raya ? <Rotulo y={h0 - 2 - raya * k}>{`${raya.toLocaleString('en-US')} kWh`}</Rotulo> : null}
+      {raya ? <View aria-hidden style={{ position: 'absolute', left: -eje, width: eje - 6, top: h0 - 2 - raya * k, transform: [{ translateY: '-50%' }], pointerEvents: 'none' }}><Texto tipo="minima" color="tinta2" tabular style={{ textAlign: 'right' }}>{raya.toLocaleString('en-US')}</Texto><Texto tipo="minima" color="tinta2" style={{ textAlign: 'right' }}>kWh</Texto></View> : null}
       <View aria-hidden style={{ height: 24 }}>
-        {columnas.map((c, i) => (c.corta ? <Texto key={c.clave} tipo="minima" color={elegida === i ? 'tinta' : 'tinta2'} centro numberOfLines={1} style={{ position: 'absolute', top: 4, left: i * w + w / 2 - 40, width: 80 }}>{c.corta}</Texto> : null))}
+        {columnas.map((c, i) => (conRotulo.has(i) ? <Texto key={c.clave} tipo="minima" color={elegida === i ? 'tinta' : 'tinta2'} centro numberOfLines={1} style={{ position: 'absolute', top: 4, left: i * w + w / 2 - 40, width: 80 }}>{c.corta}</Texto> : null))}
       </View>
     </View>
   )

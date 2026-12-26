@@ -6,12 +6,12 @@ import { horaDe, mayuscula, RUIDO_W, sitio } from '@/formato'
  * luces y alerta. `test/situacion.test.ts` compara las dos caso por caso; si el servidor cambia una regla, la prueba lo dice.
  */
 export interface Medida { pv: number | null; carga: number | null; red: number | null; bateria: number | null; soc: number | null }
-const BAJO = 20, MINIMO = 10
+const BAJO = 20, MINIMO = 10, LEJOS_MIN = 720
 
 /** « hasta las 3:10 am», de diez en diez porque es una estimación. */
 export function hastaCuando(min: number | null, minuto: number): string {
   if (!min) return ''
-  if (min > 720) return ' por muchas horas'
+  if (min > LEJOS_MIN) return ' por muchas horas'
   const h = horaDe(Math.round((minuto + min) / 10) * 10)
   return ` hasta ${h.startsWith('1:') ? 'la' : 'las'} ${h}`
 }
@@ -51,4 +51,36 @@ export function situar(m: Medida, o: Contexto): Api.Situacion {
 }
 export const sinDatos = (frase: string, tipo: Api.TipoSistema, conBateria: boolean, alertaId: string | null, fraseCampo = frase): Api.Situacion =>
   ({ frase, fraseCampo, tono: 'sin_datos', calle: tipo === 'aislado' ? 'no_tiene' : 'sin_dato', casa: 'sin_dato', fuentes: [], bateria: conBateria ? 'sin_dato' : 'no_tiene', autonomiaMin: null, nubosidad: null, alertaId })
+/** El inversor duerme sin sol: ni aviso ni falta de datos. */
+export const descansa = (tipo: Api.TipoSistema, conBateria: boolean): Api.Situacion => ({ ...sinDatos('Es de noche. El inversor descansa', tipo, conBateria, null), tono: 'descanso' })
+
+/** Lo que dice una alerta, igual que `textoAlerta` del servidor: al dueño, además, qué hacer; en el campo, solo lo que pasa. */
+export function textoAlerta(
+  a: { asunto: Api.Asunto; gravedad: Api.Alerta['gravedad']; clase: string; codigo: string },
+  escena: Api.Escena = 'casa', ahora?: { s: Api.Situacion; /** Hora local, en minutos. */ minuto: number }, campo = false,
+): Pick<Api.Alerta, 'titulo' | 'detalle' | 'accion'> | null {
+  const t = (titulo: string, detalle: string, accion: Api.Alerta['accion'] = 'ninguna') => ({ titulo, detalle, accion })
+  const quien = a.clase === 'bateria' ? 'La batería' : 'El inversor', la = a.clase === 'bateria' ? 'la' : 'lo', casa = ahora?.s.casa, L = sitio(escena)
+  const lugar = mayuscula(campo ? L.del : L.suyo), min = ahora?.s.autonomiaMin ?? null
+  const conLuz = casa === 'encendida' ? `${lugar} sigue con energía.` : casa === 'apagada' ? `${lugar} está sin energía.` : ''
+  const y = (hecho: string, consejo: string) => (campo ? hecho : `${hecho} ${consejo}`).trim()
+  const nada = 'No tienes que hacer nada.'
+  const hora = ahora && min !== null && min > 0 && min <= LEJOS_MIN ? horaDe(Math.round((ahora.minuto + min) / 10) * 10) : null
+  const hasta = hora ? `${campo ? 'Alcanza' : 'Te alcanza'} hasta ${hora.startsWith('1:') ? 'la' : 'las'} ${hora}.` : ''
+  switch (a.asunto) {
+    case 'apagon': return t('Se fue la luz', casa === 'encendida' && hasta ? `${conLuz} ${hasta}` : y(casa === 'apagada' ? `${lugar} está sin energía hasta que vuelva.` : conLuz, nada))
+    case 'voltaje_calle': return t('La luz de la calle llega mal', y('El voltaje está fuera de lo normal.', nada))
+    case 'sin_conexion': return a.codigo === 'sin_comunicacion'
+      ? t(campo ? 'Sin conexión con el sistema' : 'Sin conexión con tu sistema', campo ? `No llegan datos. Puede ser el internet ${L.deEl}.` : `No nos llegan datos. Revisa el internet ${L.deEl}.`, 'revisar_breaker')
+      : t('No podemos leer el inversor', 'Suele resolverse solo.', 'esperar')
+    case 'bateria_baja': return t('Queda poca batería', y(hasta, 'Apaga lo que no necesites.'))
+    case 'bateria_caliente': return t('La batería está muy caliente', y('', 'Que tenga aire y no le dé el sol.'))
+    case 'bateria_sin_lectura': return t('El inversor no lee la batería', y('', 'Si sigue así, escríbenos.'), 'contactar')
+    case 'inversor_caliente': return t('El inversor está muy caliente', y('', 'Revisa que tenga aire libre.'))
+    case 'falla_equipo': return t(`${quien} reporta una falla`, y(conLuz, ahora ? `No ${la} toques: escríbenos y ${la} revisamos.` : 'Si vuelve a pasar, escríbenos.'), 'contactar')
+    case 'aviso_equipo': return a.gravedad === 'info' ? t(`Aviso ${a.clase === 'bateria' ? 'de la batería' : 'del inversor'}`, y('', nada))
+      : t(`${quien} reporta un aviso`, y('', 'Lo estamos vigilando. Si sigue, escríbenos.'), 'contactar')
+    default: return null
+  }
+}
 export const dePunto = ({ frase, fraseCampo, tono, calle, casa, bateria }: Api.Situacion): NonNullable<Api.Punto['situacion']> => ({ frase, fraseCampo, tono, calle, casa, bateria })

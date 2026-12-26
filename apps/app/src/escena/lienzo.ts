@@ -8,6 +8,8 @@ import { cableDe, type Camara, type Paquete } from './paquete'
  * en cada cuadro solo se copia esa imagen y se dibujan los pulsos. Si no hay pulsos ni cambios, no dibuja.
  */
 const MAX = 7
+/** Aumento desde el que la imagen normal se queda corta y se pide el detalle. */
+const CERCA = 1.4
 /** Distancia entre pulsos, en anchos de imagen. */
 const PASO = 0.052
 const VERT = `#version 300 es
@@ -33,8 +35,10 @@ void main(){ float a = texture(alfa,uv).r; vec3 s=vec3(0.);
   sal = vec4(agx(s)*a,a); }`
 
 const COPIA = `#version 300 es
-precision highp float; in vec2 uv; out vec4 sal; uniform sampler2D img, prof; uniform vec2 mira; uniform vec3 cam; uniform float apagada, opaco;
+precision highp float; in vec2 uv; out vec4 sal; uniform sampler2D img, prof, det; uniform vec4 caja; uniform float cerca; uniform vec2 mira; uniform vec3 cam; uniform float apagada, opaco;
 void main(){ vec2 u = vec2(uv.x,1.-uv.y), q = cam.xy+(u-.5)/cam.z; float z = texture(prof,q).r-.5; vec4 t = texture(img, q+mira*z);
+  // Los equipos, a más resolución y con el borde fundido.
+  if (cerca > 0.) { vec2 r = (q+mira*z-caja.xy)/caja.zw, o = smoothstep(vec2(0.),vec2(.06),min(r,1.-r)); t = mix(t, texture(det,r), o.x*o.y*cerca); }
   float l = dot(t.rgb,vec3(.2126,.7152,.0722)); t.rgb = mix(t.rgb, vec3(l)*vec3(.94,.98,1.06), apagada*.82);
   // Al acercarse, la imagen llega al borde del lienzo: se disuelve en el cielo.
   vec2 b = smoothstep(vec2(0.),vec2(.10,.16),min(u,1.-u)); sal = t*opaco*mix(1.,b.x*b.y,clamp((cam.z-1.)*2.5,0.,1.)); }`
@@ -91,7 +95,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   if (!gl) throw new Error('Sin WebGL 2')
   let cerrado = false
   const e: Estado = { ...inicial }
-  const variante = paquete.variantes[inicial.tipo]
+  const variante = paquete.variantes[inicial.tipo], detalle = paquete.detalle, varianteDet = detalle?.variantes[inicial.tipo]
 
   const programa = (v: string, f: string) => {
     const p = gl.createProgram()
@@ -123,14 +127,14 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   // ── Capas: primero las de esta hora, el resto después ──
   const texturas = new Map<string, WebGLTexture>(), pidiendo = new Map<string, Promise<void>>()
   /** Una capa es su imagen más, si el tipo de sistema lo pide, el recorte con sus equipos. */
-  const cargar = (archivo: string, capa?: Capa) => {
+  const cargar = (archivo: string, capa?: Capa, v = variante) => {
     let p = pidiendo.get(archivo)
     if (!p) {
-      const encima = capa && variante?.recorte ? variante.capas?.[capa] : undefined
+      const encima = capa && v?.recorte ? v.capas?.[capa] : undefined
       pidiendo.set(archivo, p = Promise.all([imagen(`${base}/${archivo}`), encima ? imagen(`${base}/${encima}`) : null]).then(([img, parche]) => {
         if (!cerrado) {
           const t = textura(img)
-          if (parche) gl.texSubImage2D(gl.TEXTURE_2D, 0, variante!.recorte![0], variante!.recorte![1], gl.RGBA, gl.UNSIGNED_BYTE, parche)
+          if (parche) gl.texSubImage2D(gl.TEXTURE_2D, 0, v!.recorte![0], v!.recorte![1], gl.RGBA, gl.UNSIGNED_BYTE, parche)
           texturas.set(archivo, t)
         }
         img.close(); parche?.close()
@@ -141,7 +145,17 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   const pesos = (d: number, nubes = e.nubes, luces = e.luces) => pesosDe(d, nubes, luces, paquete.curva)
   const cargarCapas = (w: Pesos) => (Object.keys(w) as Capa[]).flatMap((k) => { const a = paquete.capas[k]?.archivo; return a ? [cargar(a, k)] : [] })
 
-  let revelada: WebGLTexture | null = null, marco: WebGLFramebuffer | null = null, tam: [number, number] = [0, 0]
+  /** El detalle de los equipos solo se pide al acercarse, y solo con las capas de esa hora. */
+  const cargarDetalle = async () => {
+    if (!detalle || redLenta()) return
+    const faltan = (Object.keys(pesos(e.d).pesos) as Capa[]).flatMap((k) => { const a = detalle.capas[k]; return a && !texturas.has(a) ? [cargar(a, k, varianteDet)] : [] })
+    if (!texturas.has(detalle.alfa)) faltan.push(cargar(detalle.alfa))
+    if (faltan.length) await Promise.all(faltan).catch(() => {})
+    if (faltan.length && !cerrado) { sucia = true; pedir() }
+  }
+
+  type Lamina = { t: WebGLTexture; w: number; h: number }
+  let revelada: Lamina | null = null, ampliada: Lamina | null = null, marco: WebGLFramebuffer | null = null, cerca = 0
   let sucia = true, cuadroPedido = 0, antes = 0, visible = true, listo = false, opaco = 0
   const mira = { x: 0, y: 0, ax: 0, ay: 0 }, cam: { x: number; y: number; k: number } = { ...inicial.camara }
 
@@ -163,29 +177,37 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     return [{ tramo, signo: cable.signo, vao, n: pts.length * 2, largo: s, fase: Math.random(), fuerza: 0, dir: 1 }]
   })
 
-  const componer = () => {
+  /** Suma las capas en una lámina de w × h y la devuelve; reutiliza la anterior si mide igual. */
+  const revelar = (l: Lamina | null, w: number, h: number, archivo: (k: Capa) => string | undefined, alfa: string): Lamina => {
     const { pesos: w0, exposicion } = pesos(e.d)
-    const capas = (Object.entries(w0) as [Capa, number][]).filter(([k]) => { const c = paquete.capas[k]; return c && texturas.has(c.archivo) }).slice(0, MAX)
-    const k = Math.max(1, e.camara.k), w = Math.min(paquete.ancho, Math.round(lona.width * k)), h = Math.min(paquete.alto, Math.round(lona.height * k))
-    if (!revelada || tam[0] !== w || tam[1] !== h) {
-      if (revelada) gl.deleteTexture(revelada)
-      revelada = textura(); tam = [w, h]
+    const capas = (Object.entries(w0) as [Capa, number][]).filter(([k]) => paquete.capas[k] && texturas.has(archivo(k) ?? '')).slice(0, MAX)
+    marco ??= gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, marco)
+    if (l?.w !== w || l.h !== h) {
+      if (l) gl.deleteTexture(l.t)
+      l = { t: textura(), w, h }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      marco ??= gl.createFramebuffer()
-      gl.bindFramebuffer(gl.FRAMEBUFFER, marco)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, revelada, 0)
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, marco); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.useProgram(suma.p); gl.bindVertexArray(cuadro)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, l.t, 0)
+    gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.useProgram(suma.p); gl.bindVertexArray(cuadro)
     capas.forEach(([k, peso], i) => {
       const c = paquete.capas[k]!, t = c.tinte ?? [1, 1, 1]
-      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texturas.get(c.archivo)!)
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texturas.get(archivo(k)!)!)
       gl.uniform1i(suma.u(`c[${i}]`), i); gl.uniform3f(suma.u(`w[${i}]`), t[0] * peso * c.escala, t[1] * peso * c.escala, t[2] * peso * c.escala)
     })
     for (let i = capas.length; i < MAX; i++) gl.uniform1i(suma.u(`c[${i}]`), 0)
-    gl.activeTexture(gl.TEXTURE0 + MAX); gl.bindTexture(gl.TEXTURE_2D, texturas.get(paquete.alfa)!)
+    gl.activeTexture(gl.TEXTURE0 + MAX); gl.bindTexture(gl.TEXTURE_2D, texturas.get(alfa)!)
     gl.uniform1i(suma.u('alfa'), MAX); gl.uniform1i(suma.u('n'), capas.length); gl.uniform1f(suma.u('expo'), exposicion)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    return l
   }
+  const componer = () => {
+    const k = Math.max(1, e.camara.k)
+    revelada = revelar(revelada, Math.min(paquete.ancho, Math.round(lona.width * k)), Math.min(paquete.alto, Math.round(lona.height * k)), (c) => paquete.capas[c]?.archivo, paquete.alfa)
+    if (detalle && hayDetalle()) ampliada = revelar(ampliada, detalle.ancho, detalle.alto, (c) => detalle.capas[c], detalle.alfa)
+  }
+  /** Con una capa a medio llegar el recorte tendría otra luz: se espera a que estén todas. */
+  const hayDetalle = () => !!detalle && e.camara.k > CERCA && texturas.has(detalle.alfa) && (Object.keys(pesos(e.d).pesos) as Capa[]).every((k) => !paquete.capas[k] || !texturas.has(paquete.capas[k]!.archivo) || texturas.has(detalle.capas[k] ?? ''))
 
   const dibujar = (t: number) => {
     cuadroPedido = 0
@@ -199,9 +221,17 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     // La vista se acerca y se aleja a ritmo parejo: el aumento, en escala logarítmica.
     cam.x = e.quieto ? e.camara.x : hacia(cam.x, e.camara.x, 4.2); cam.y = e.quieto ? e.camara.y : hacia(cam.y, e.camara.y, 4.2); cam.k = e.quieto ? e.camara.k : Math.exp(hacia(Math.log(cam.k), Math.log(e.camara.k), 4.2))
     if (sucia) { componer(); sucia = false }
+    const hay = ampliada && hayDetalle() ? 1 : 0
+    cerca = e.quieto ? hay : hacia(cerca, hay, 6)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, lona.width, lona.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
     gl.useProgram(copia.p); gl.bindVertexArray(cuadro)
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, revelada); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texturas.get(paquete.profundidad.archivo)!)
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, revelada!.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texturas.get(paquete.profundidad.archivo)!)
+    if (cerca > 0) {
+      const r = detalle!.recorte
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, ampliada!.t)
+      gl.uniform4f(copia.u('caja'), r[0] / paquete.ancho, r[1] / paquete.alto, r[2] / paquete.ancho, r[3] / paquete.alto)
+    }
+    gl.uniform1i(copia.u('det'), 2); gl.uniform1f(copia.u('cerca'), cerca)
     gl.uniform1i(copia.u('img'), 0); gl.uniform1i(copia.u('prof'), 1); gl.uniform2f(copia.u('mira'), mira.x, mira.y); gl.uniform3f(copia.u('cam'), cam.x, cam.y, cam.k)
     gl.uniform1f(copia.u('apagada'), e.apagada); gl.uniform1f(copia.u('opaco'), opaco)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -253,6 +283,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
       Object.assign(e, n); pedir()
       // Encender las luces o nublarse pide capas que al abrir no hacían falta, no solo cambiar de hora.
       const faltan = !listo ? [] : (Object.keys(pesos(e.d).pesos) as Capa[]).filter((k) => paquete.capas[k] && !texturas.has(paquete.capas[k]!.archivo))
+      if (listo && e.camara.k > CERCA) void cargarDetalle()
       if (faltan.length) void Promise.all(faltan.map((k) => cargar(paquete.capas[k]!.archivo, k))).then(() => { sucia = true; pedir() }).catch(() => {})
     },
     mirar(x, y) { if (!e.quieto) { mira.ax = x; mira.ay = y; pedir() } },

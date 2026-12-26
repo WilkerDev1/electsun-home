@@ -39,27 +39,33 @@ export function Ahorro({ monto, tarifa, campo }: { monto: number | null; tarifa?
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 /** Cómo ha ido la salud. La franja de fondo es «bien»: el número suelto no diría nada. */
 export function EvolucionSalud({ historial }: { historial: Api.Salud['historial'] }) {
-  const t = useTema(), id = useIdSvg(), [w, setW] = useState(0), H = 112, n = historial.length
-  const { linea, puntos } = useMemo(() => {
-    const x = (i: number) => 8 + (i / Math.max(1, n - 1)) * (w - 24), y = (v: number) => 8 + (1 - (Math.max(40, v) - 40) / 60) * (H - 16)
+  const t = useTema(), id = useIdSvg(), [w, setW] = useState(0), H = 96, n = historial.length
+  // El suelo baja con el peor mes: sin meses malos no queda media gráfica vacía.
+  const suelo = Math.max(0, Math.min(70, ...historial.map((h) => h.puntaje - 10))), alturaDe = (v: number) => 8 + (1 - (v - suelo) / (100 - suelo)) * (H - 16)
+  const { linea, puntos, meses } = useMemo(() => {
+    const x = (i: number) => 24 + (i / Math.max(1, n - 1)) * (w - 72), y = (v: number) => alturaDe(v)
     const p = historial.map((h, i) => [x(i), y(h.puntaje)] as const)
-    return { puntos: p, linea: p.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`).join('') }
+    // Un rótulo por mes, no por punto: el índice puede anotarse varias veces en el mismo. Manda lo último.
+    const meses: { i: number; x: number }[] = []
+    for (let i = n - 1; i >= 0; i--) if ((i === 0 || historial[i - 1]!.fecha.slice(0, 7) !== historial[i]!.fecha.slice(0, 7)) && !meses.some((m) => Math.abs(m.x - x(i)) < 42)) meses.push({ i, x: x(i) })
+    return { meses, puntos: p, linea: p.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`).join('') }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historial, w, n])
   if (n < 2) return <Texto tipo="nota" color="tinta2">Aún no hay historia. Se anota una vez al mes.</Texto>
-  const u = historial[n - 1]!, a = historial[0]!, y80 = 8 + (1 - 40 / 60) * (H - 16), paso = Math.ceil(n / Math.max(2, Math.floor(w / 48)))
+  const u = historial[n - 1]!, a = historial[0]!, y80 = alturaDe(80)
   return (
     <View role="img" aria-label={`Salud de ${MES[+a.fecha.slice(5, 7) - 1]} a ${MES[+u.fecha.slice(5, 7) - 1]}: de ${Math.round(a.puntaje)} a ${Math.round(u.puntaje)}. Desde 80 está bien.`} onLayout={(ev) => setW(ev.nativeEvent.layout.width)} style={{ height: H + 22 }}>
       {w > 0 ? <>
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: y80, borderRadius: radio.control, backgroundColor: t.hundido }} />
         <Texto tipo="minima" color="tinta2" style={{ position: 'absolute', left: 2, top: y80 + 3 }}>arriba, bien</Texto>
         <Svg width={w} height={H}>
-          <Defs><LinearGradient id={id} x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={t.tinta2} stopOpacity={0.35} /><Stop offset="1" stopColor={t.tinta} /></LinearGradient></Defs>
+          <Defs>{/* En píxeles: medido sobre la caja del trazo, una línea recta no tiene alto y desaparece. */}<LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={w} y2={0}><Stop offset="0" stopColor={t.tinta2} stopOpacity={0.35} /><Stop offset="1" stopColor={t.tinta} /></LinearGradient></Defs>
           <Line x1={0} x2={w} y1={H - 0.5} y2={H - 0.5} stroke={t.linea} />
           <Path d={linea} fill="none" stroke={`url(#${id})`} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-          {puntos.map(([x, y], i) => (i === n - 1 ? <Circle key={i} cx={x} cy={y} r={5.5} fill={t.tinta} /> : <Circle key={i} cx={x} cy={y} r={2.5} fill={t.tinta2} />))}
+          {puntos.map(([x, y], i) => (i === n - 1 ? <Circle key={i} cx={x} cy={y} r={5.5} fill={t.tinta} /> : n > 12 ? null : <Circle key={i} cx={x} cy={y} r={2.5} fill={t.tinta2} />))}
         </Svg>
-        <Texto tipo="cifraChica" tabular style={{ position: 'absolute', right: 0, top: Math.min(H - 26, puntos[n - 1]![1] + 8) }}>{Math.round(u.puntaje)}</Texto>
-        {historial.map((h, i) => ((n - 1 - i) % paso ? null : <Texto key={h.fecha} tipo="minima" color="tinta2" centro style={{ position: 'absolute', top: H + 3, left: puntos[i]![0] - 24 + (i === n - 1 ? -8 : i === 0 ? 14 : 0), width: 48 }}>{MES[+h.fecha.slice(5, 7) - 1]}</Texto>))}
+        <Texto tipo="cifraChica" tabular style={{ position: 'absolute', left: w - 38, width: 38, top: puntos[n - 1]![1], transform: [{ translateY: '-50%' }] }}>{Math.round(u.puntaje)}</Texto>
+        {meses.map((m) => <Texto key={m.i} tipo="minima" color="tinta2" centro style={{ position: 'absolute', top: H + 3, left: Math.min(w - 48, Math.max(0, m.x - 24)), width: 48 }}>{MES[+historial[m.i]!.fecha.slice(5, 7) - 1]}</Texto>)}
       </> : null}
     </View>
   )

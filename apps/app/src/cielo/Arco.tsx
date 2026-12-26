@@ -114,12 +114,15 @@ export function useArrastreDia(ancho: number) {
 
 const PUNTOS = Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 2 * Math.PI; return [40 + 27 * Math.cos(a), 40 + 27 * Math.sin(a)] as const })
 
+/** Qué se puede hacer con el astro. `abajo`: encima lo cruzaría la línea del día. */
+export interface Pista { texto: string; abajo: boolean }
+
 /**
  * El mando del día. Se arrastra desde cualquier parte del cielo; al soltar vuelve al presente.
  * Tocar el astro enseña con un vaivén que se mueve; tocar la casa la acerca.
  * Teclado: flechas 15 min, Re Pág y Av Pág 1 h, Inicio, Fin o Esc para volver.
  */
-export function ArcoMando({ marco: m, astros, alto, texto, etiqueta, valor, pista, alTocarCasa }: { marco: Marco; astros: SharedValue<Astros>; /** Zona que responde al dedo. */ alto: { desde: number; hasta: number }; texto: string; etiqueta: string; /** Lo que marca el sol o la luna mientras se arrastra, con su nombre. */ valor?: string; pista?: string; alTocarCasa?: () => void }) {
+export function ArcoMando({ marco: m, astros, alto, texto, etiqueta, valor, pista, alTocarCasa }: { marco: Marco; astros: SharedValue<Astros>; /** Zona que responde al dedo. */ alto: { desde: number; hasta: number }; texto: string; etiqueta: string; /** Lo que marca el sol o la luna mientras se arrastra, con su nombre. */ valor?: string; pista?: Pista; alTocarCasa?: () => void }) {
   const t = useTema()
   const { vista, minuto, explorar, soltar, explorando } = useReloj()
   const quieto = useReducedMotion()
@@ -163,7 +166,7 @@ export function ArcoMando({ marco: m, astros, alto, texto, etiqueta, valor, pist
           <View {...(web as object)} role="slider" aria-label={etiqueta} aria-valuemin={0} aria-valuemax={Math.round(minuto)} aria-valuenow={Math.round(vista.value)} aria-valuetext={texto}
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(a) => explorar(vista.value + (a.nativeEvent.actionName === 'increment' ? 30 : -30))}
             style={{ width: 48, height: 48, margin: 16, borderRadius: 24 }} />
-          {pista && !explorando ? <View style={rotulo}><Texto tipo="nota" color="tinta2">{pista}</Texto></View> : null}
+          {pista && !explorando ? <View style={[rotulo, pista.abajo && { bottom: undefined, top: 66 }]}><Texto tipo="nota" color="tinta2">{pista.texto}</Texto></View> : null}
           {explorando && valor ? <View aria-hidden style={rotulo}><View style={{ backgroundColor: t.superficieAlta, borderRadius: radio.pildora, paddingHorizontal: 14, paddingVertical: 5, ...sombra(t) }}><Texto tipo="cifraChica" tabular numberOfLines={1}>{valor}</Texto></View></View> : null}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, rayos]}>
             <Svg width={80} height={80}>{PUNTOS.map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={2.7} fill={t.luz} />)}</Svg>

@@ -8,7 +8,7 @@ import { sistemaDemo } from '@/datos/demo/escenario'
 import { useSistema, useSistemaElegido } from '@/datos/consultas'
 import type { Tramo } from '@/escena/flujos'
 import { useReloj } from '@/reloj/Reloj'
-import { AvisoDemo, CambiarSistema, Fila, useCorte, type NombreIcono } from '@/ui'
+import { AvisoDemo, CambiarSistema, Cuenta, Fila, Titulo, useCorte, useMargenes, type NombreIcono } from '@/ui'
 
 /** El sistema que se está mirando, con su detalle, y el reloj puesto en su lugar. Si la dirección dice `?sistema=`, manda ese. */
 export function useSistemaActual() {
@@ -36,8 +36,21 @@ export function useRecordarSistema() {
   useEffect(() => { if (listo.current && sistema) void AsyncStorage.setItem(ELEGIDO, sistema.id).catch(() => {}) }, [sistema?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** En el teléfono, debajo del título: de qué sistema se habla (en escritorio lo dice el menú) y si los datos son de ejemplo. */
-export function DelSistema({ origen }: { origen?: 'real' | 'emulado' | 'grabado' | null }) {
+type Origen = 'real' | 'emulado' | 'grabado' | null | undefined
+/** El menú ancho dice de qué sistema se habla; el estrecho no, y entonces va junto al título. */
+export function JuntoAlTitulo({ origen }: { origen?: Origen }) {
+  const { lado } = useCorte(), { menu } = useMargenes()
+  return !lado || menu > 150 ? null : <Fila style={{ gap: 12, flexShrink: 1, minWidth: 0 }}><AvisoDemo origen={origen} corto /><View style={{ flexShrink: 1, minWidth: 0 }}><CambiarSistema /></View></Fila>
+}
+/** Título de las pantallas del cliente que llevan su propio cielo. */
+export const Cabecera = ({ titulo, origen }: { titulo: string; origen?: Origen }) => (
+  <>
+    <Fila style={{ justifyContent: 'space-between', gap: 16, minHeight: 44 }}><Titulo nivel={1}>{titulo}</Titulo><JuntoAlTitulo origen={origen} />{useCorte().lado ? null : <Cuenta />}</Fila>
+    <DelSistema origen={origen} />
+  </>
+)
+/** En el teléfono, debajo del título: de qué sistema se habla y si los datos son de ejemplo. */
+export function DelSistema({ origen }: { origen?: Origen }) {
   const { lado, ancho, escala } = useCorte()
   if (lado) return null
   return (

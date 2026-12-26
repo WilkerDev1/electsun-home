@@ -7,6 +7,7 @@ import { e, radio, sombra, useTema } from '@/tema/Tema'
 import { Boton, Entrada, ErrorCarga, Icono, Fila, Pagina, ResumenSolicitud, Seguimiento, SOLICITUD, Superficie, EsqueletoTarjeta, Texto } from '@/ui'
 import { useSistemaActual } from './comun'
 import { useVolver } from './piezas'
+import { Hablar } from './Soporte'
 import { tipoDeSolicitud } from './logica'
 
 const PREGUNTA = { problema: 'Cuéntanos qué pasa', revision: '¿Qué quieres que miremos?', mantenimiento: '¿Algo que debamos saber?', expansion: '¿Qué te gustaría sumar?', garantia: '¿Qué pasó con el equipo?', otro: '¿En qué te ayudamos?' } as const
@@ -28,7 +29,7 @@ export function Pedir() {
   return (
     <Pagina titulo={SOLICITUD[tipo].nombre} volver={volver}>
       <View style={{ maxWidth: 640, gap: e[5] }}>
-        {error && !s ? <Superficie><ErrorCarga error={error} reintentar={reintentar} /></Superficie> : !s ? <Superficie><EsqueletoTarjeta /></Superficie> : hecha ? (
+        {error && !s ? <><Hablar solo mensaje={`Hola. ${SOLICITUD[tipo].nombre}.`} /><Superficie><ErrorCarga compacto error={error} reintentar={reintentar} /></Superficie></> : !s ? <Superficie><EsqueletoTarjeta /></Superficie> : hecha ? (
           <>
             <Superficie relleno={e[6]} style={{ gap: e[4] }}>
               <Fila style={{ gap: e[3] }}><Icono n="listo" tamano={30} color="bien" /><Texto tipo="subtitulo" style={{ flex: 1 }} {...{ role: 'status' }}>{hecha.whatsapp ? 'Lista. Envíala desde WhatsApp.' : 'Recibimos tu solicitud.'}</Texto></Fila>
@@ -47,6 +48,7 @@ export function Pedir() {
             <ResumenSolicitud tipo={tipo} detalle={texto.trim() || undefined} sistema={s.nombre} alerta={alerta} equipo={equipo} />
             {enviar.error ? <Fila style={{ gap: e[2] }}><Icono n="critica" tamano={18} color="critico" /><Texto tipo="nota" role="alert" style={{ flex: 1 }}>{enviar.error instanceof Error ? enviar.error.message : 'No se pudo enviar. Inténtalo otra vez.'}</Texto></Fila> : null}
             <Boton icono="whatsapp" onPress={mandar} ocupado={enviar.isPending}>Enviar por WhatsApp</Boton>
+            {enviar.error ? <Hablar solo mensaje={texto.trim() || undefined} /> : <Hablar />}
           </>
         )}
       </View>

@@ -36,15 +36,16 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   await self.clients.claim()
 })()))
 
+/** La página que llega es de otra versión: se guarda entera por detrás. */
+async function actualizar(r) {
+  if (!r.ok || !r.headers.get('content-type')?.includes('text/html')) return
+  const guardada = await (await caches.open(CAJA)).match('/index.html')
+  if (!guardada || (await guardada.text()) !== (await r.text())) await guardarTodo()
+}
+
 /** La página más nueva si la red contesta pronto; si no, la guardada. En una azotea una señal mala no puede dejarla en blanco. */
-async function pagina(e) {
+async function pagina(red) {
   const caja = await caches.open(CAJA), guardada = await caja.match('/index.html')
-  const red = fetch(e.request).then(async (r) => {
-    if (!r.ok || !r.headers.get('content-type')?.includes('text/html')) return r
-    // Versión nueva: se guarda entera por detrás.
-    if (!guardada || (await guardada.clone().text()) !== (await r.clone().text())) e.waitUntil(guardarTodo().catch(() => {}))
-    return r
-  })
   if (!guardada) return red
   const plazo = new Promise((listo) => setTimeout(() => listo(guardada.clone()), 4000))
   return Promise.race([red.then((r) => (r.ok ? r : guardada.clone())).catch(() => guardada.clone()), plazo])
@@ -66,6 +67,12 @@ async function recurso(peticion, fijo) {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url)
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api')) return
-  if (e.request.mode === 'navigate') return e.respondWith(pagina(e))
+  if (e.request.mode === 'navigate') {
+    const red = fetch(e.request)
+    // Se apunta ya: si la red tarda más que el plazo, cuando llegue el evento ya no admite `waitUntil` y la versión nueva
+    // no se guardaría nunca.
+    e.waitUntil(red.then((r) => actualizar(r.clone())).catch(() => {}))
+    return e.respondWith(pagina(red))
+  }
   if (DE_LA_APP.test(u.pathname)) e.respondWith(recurso(e.request, FIJO.test(u.pathname)))
 })

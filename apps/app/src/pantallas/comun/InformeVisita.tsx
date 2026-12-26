@@ -7,7 +7,6 @@
  *
  * No lleva título ni márgenes de página. Los precios solo se piden si quien mira puede verlos.
  */
-import { useRouter, type Href } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import type { Api } from '@electsun/contratos'
@@ -22,7 +21,7 @@ import {
   type NombreIcono,
 } from '@/ui'
 import type { ColorTema } from '@electsun/tokens'
-import { decir, emparejar } from './informe'
+import { decir, emparejar, partesRevisadas } from './informe'
 
 const SEVERIDAD: Record<Api.Hallazgo['severidad'], { icono: NombreIcono; color: ColorTema; nombre: string }> = {
   baja: { icono: 'info', color: 'tinta2', nombre: 'Leve' }, media: { icono: 'aviso', color: 'atencion', nombre: 'Importante' }, alta: { icono: 'critica', color: 'critico', nombre: 'Urgente' },
@@ -31,7 +30,7 @@ const ESTADO_HALLAZGO: Record<Api.Hallazgo['estado'], string | null> = { abierto
 const COTIZACION: Record<Api.Cotizacion['estado'], string> = { borrador: 'En preparación', enviada: 'Espera tu respuesta', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida' }
 
 export function InformeVisita({ id, borrador }: { id: string; borrador?: { resumen: string | null; salud: number | null } }) {
-  const q = useVisita(id), v = q.data ? { ...q.data, ...q.data.propuesta, ...borrador } : undefined, router = useRouter(), dia = useDia(), { jornada } = useReloj(), { usuario } = useSesion()
+  const q = useVisita(id), v = q.data ? { ...q.data, ...q.data.propuesta, ...borrador } : undefined, dia = useDia(), { jornada } = useReloj(), { usuario } = useSesion()
   const sistema = useSistema(v?.sistemaId), cotizaciones = useCotizaciones(v?.sistemaId, usuario?.rol !== 'tecnico')
   const [ancho, setAncho] = useState(0), ancha = ancho >= 820
   if (q.error && !v) return <ErrorCarga error={q.error} reintentar={() => void q.refetch()} />
@@ -74,7 +73,7 @@ export function InformeVisita({ id, borrador }: { id: string; borrador?: { resum
           </View>
         </Fila>
         {fotos.length ? <Fotos fotos={fotos.map(tituloFoto)} lado={76} /> : null}
-        {c ? <FilaEnlace icono="recibo" titulo={c.cubierto ? 'Cubierto, sin costo' : `Cotización por ${dinero(c.total, c.moneda)}`} detalle={usuario?.rol !== 'cliente' && c.estado === 'enviada' ? 'Espera al cliente' : COTIZACION[c.estado]} alPulsar={() => router.push((usuario?.rol === 'cliente' ? `/sistema/cotizacion/${c.id}?sistema=${v.sistemaId}` : `/clientes/${v.sistemaId}`) as Href)} /> : null}
+        {c ? <FilaEnlace icono="recibo" titulo={c.cubierto ? 'Cubierto, sin costo' : `Cotización por ${dinero(c.total, c.moneda)}`} detalle={usuario?.rol !== 'cliente' && c.estado === 'enviada' ? 'Espera al cliente' : COTIZACION[c.estado]} href={usuario?.rol === 'cliente' ? `/sistema/cotizacion/${c.id}?sistema=${v.sistemaId}` : `/clientes/${v.sistemaId}`} /> : null}
       </View>
     )
   }
@@ -99,7 +98,7 @@ export function InformeVisita({ id, borrador }: { id: string; borrador?: { resum
         </Seccion>
       ) : null}
       {sueltas.length ? <Seccion titulo={pares.length ? 'Más fotos' : 'Fotos'}><Fotos fotos={sueltas.map(tituloFoto)} /></Seccion> : null}
-      <Revisado visita={v} sistema={sistema.data} />
+      <Revisado visita={v} sistema={sistema.data} cliente={usuario?.rol === 'cliente'} />
     </>
   )
   const lado = (
@@ -124,13 +123,28 @@ const Seccion = ({ titulo, children }: { titulo: string; children: ReactNode }) 
   <View style={{ gap: e[3] }}><Titulo nivel={2} tipo="subtitulo">{titulo}</Titulo><Superficie relleno={e[4]} style={{ gap: e[3] }}>{children}</Superficie></View>
 )
 
-/** Todo lo que se revisó, paso a paso, por si alguien quiere el detalle. */
-function Revisado({ visita: v, sistema }: { visita: Api.Visita; sistema?: Api.Sistema }) {
+/** Lo que se revisó: al dueño, una línea por parte; a quien trabaja en ello, la tabla entera paso a paso. */
+function Revisado({ visita: v, sistema, cliente }: { visita: Api.Visita; sistema?: Api.Sistema; cliente: boolean }) {
   const [abierto, abrir] = useState(false), t = useTema()
   if (!sistema) return null
   const huecos = campos(v.plantilla, {
     tipo: sistema.tipo, string: sistema.strings.map((s) => ({ id: s.id, nombre: s.nombre })), bateria: sistema.equipos.filter((q) => q.tipo === 'bateria').map((q) => ({ id: q.id, nombre: `${q.marca} ${q.modelo}` })),
   }).filter((h) => h.campo.tipo !== 'foto' && v.respuestas[h.clave] !== undefined && v.respuestas[h.clave] !== null && v.respuestas[h.clave] !== '')
+  if (cliente) {
+    const partes = partesRevisadas(huecos, v.respuestas, esMala)
+    return !partes.length ? null : (
+      <Seccion titulo="Lo que revisamos">
+        <Lista>
+          {partes.map((p) => (
+            <Fila key={p.clave} style={{ gap: e[3], minHeight: 48, paddingVertical: e[2] }}>
+              <Icono n={p.estado === 'bien' ? 'listo' : p.estado === 'mal' ? 'aviso' : 'info'} tamano={20} color={p.estado === 'bien' ? 'bien' : p.estado === 'mal' ? 'atencion' : 'tinta2'} />
+              <View style={{ flex: 1, minWidth: 0 }}><Texto>{p.estado === 'bien' ? `${p.nombre}: bien` : p.estado === 'mal' ? p.nombre : `${p.nombre}: —`}</Texto>{p.dice.map((x) => <Texto key={x} tipo="nota" color="tinta2">{x}</Texto>)}{p.estado === 'sin_medir' ? <Texto tipo="nota" color="tinta2">Esta vez no se midió</Texto> : null}</View>
+            </Fila>
+          ))}
+        </Lista>
+      </Seccion>
+    )
+  }
   const pasos = v.plantilla.pasos.filter((p) => huecos.some((h) => h.paso.id === p.id))
   if (!pasos.length) return null
   return (

@@ -25,11 +25,11 @@ export function potencias(w: readonly (number | null | undefined)[]): Cifra[] {
   const u = w.some((x) => vale(x) && Math.abs(x) >= 950) ? 'kW' : 'W'
   return w.map((x) => potencia(x, u))
 }
-/** Energía (acumulado). */
+/** Energía (acumulado). Siempre en kWh, como la factura de la luz. */
 export function energia(kwh: number | null | undefined): Cifra {
   if (!vale(kwh)) return NADA
   if (Math.abs(kwh) < 0.05) return { valor: '0', unidad: 'kWh' }
-  return kwh >= 9_950 ? { valor: numero(kwh / 1000, 1), unidad: 'MWh' } : { valor: numero(kwh, kwh < 99.95 ? 1 : 0), unidad: 'kWh' }
+  return { valor: numero(kwh, kwh < 99.95 ? 1 : 0), unidad: 'kWh' }
 }
 export const porciento = (n: number | null | undefined): Cifra => (vale(n) ? { valor: numero(n, 0), unidad: '%' } : NADA)
 export const dinero = (n: number | null | undefined, moneda: 'DOP' | 'USD' = 'DOP') => (vale(n) ? `${moneda === 'DOP' ? 'RD$' : 'US$'}${numero(n, moneda === 'DOP' ? 0 : 2)}` : AUSENTE)

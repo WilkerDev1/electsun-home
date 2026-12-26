@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
-import { PLANTILLA } from '@electsun/contratos/visita'
+import { esMala, PLANTILLA } from '@electsun/contratos/visita'
 import { fotoDemo } from '../src/datos/demo/fotos.ts'
 import { repartir as delServidor } from '../../api/src/dominio/energia.ts'
 import { escribirLink, leerCodigo, tipoDeSolicitud } from '../src/pantallas/cliente/logica.ts'
-import { decir, emparejar } from '../src/pantallas/comun/informe.ts'
+import { decir, emparejar, partesRevisadas } from '../src/pantallas/comun/informe.ts'
+import { repartoSol } from '../src/pantallas/comun/sol.ts'
 import { repartir } from '../src/datos/demo/planta.ts'
 import { contraElAnterior, rato } from '../src/formato.ts'
 import { cuartosDia } from '../src/ui/cuartos.ts'
@@ -73,11 +74,35 @@ describe('el informe de una visita', () => {
     expect(decir(campo({ tipo: 'numero', unidad: 'V' }), 0)).toBe('0 V')
     expect(decir(campo({ tipo: 'si_no' }), false)).toBe('No')
     expect(decir(campo({ tipo: 'opcion', opciones: [{ valor: 'polvo', etiqueta: 'Polvo' }] as Api.Campo['opciones'] }), 'polvo')).toBe('Polvo')
-    expect(decir(campo({ tipo: 'numero', unidad: 'A' }), { noMedido: 'sin pinza' })).toBe('No se midió: sin pinza')
+    expect(decir(campo({ tipo: 'numero', unidad: 'A' }), { noMedido: 'sin pinza' })).toBe('— (sin pinza)')
   })
 })
 
 it('cada campo de foto de la plantilla tiene su propia foto de ejemplo', () => {
   const campos = PLANTILLA.pasos.flatMap((p) => p.campos).filter((c) => c.tipo === 'foto').map((c) => c.id)
   expect(new Set([...campos, 'suciedad'].map(fotoDemo)).size).toBe(campos.length + 1)
+})
+
+describe('lo que se revisó, dicho al dueño', () => {
+  const h = (paso: string, id: string, tipo: Api.Campo['tipo'], extra: Partial<Api.Campo> = {}) => ({ clave: id, paso: { id: paso, titulo: paso }, campo: { id, etiqueta: id, tipo, obligatorio: true, siFalla: ['hallazgo'], ...extra } as Api.Campo })
+  const hojas = [h('bateria', 'bms_comunica', 'si_no', { fallaCon: ['no'] }), h('bateria', 'bornes_ok', 'si_no', { fallaCon: ['no'] }), h('strings', 'string_corriente', 'numero', { min: 5 }), h('paneles', 'suciedad', 'opcion', { opciones: [{ valor: 'mucha', etiqueta: 'Mucha' }], fallaCon: ['mucha'] }), h('respaldo', 'respaldo_ok', 'si_no', { fallaCon: ['no'] }), h('llegada', 'sitio_seguro', 'si_no', { fallaCon: ['no'] })]
+  it('una línea por parte, con lo que se encontró', () => {
+    const p = partesRevisadas(hojas, { bms_comunica: true, bornes_ok: true, string_corriente: 2, suciedad: 'mucha', respaldo_ok: { noMedido: 'sin permiso' }, sitio_seguro: false }, esMala)
+    expect(p).toEqual([
+      { clave: 'bateria', nombre: 'Batería', estado: 'bien', dice: [] },
+      { clave: 'strings', nombre: 'Paneles', estado: 'mal', dice: ['Un grupo de paneles no mide lo normal', 'suciedad: mucha'] },
+      { clave: 'respaldo', nombre: 'Respaldo', estado: 'sin_medir', dice: [] },
+    ])
+  })
+  it('sin respuestas no dice que todo está bien', () => expect(partesRevisadas(hojas, {}, esMala)).toEqual([]))
+})
+
+describe('a dónde fue el sol', () => {
+  const t = { pv: 163, carga: 150.8, importada: 41.2, exportada: 51.9, cargaBateria: 64.4, descargaBateria: 62.7, autonomia: 0.73, ahorroEstimado: null }, o = { solar: 46.9, bateria: 62.7, red: 41.2 }
+  it('las partes salen del servidor', () => expect(repartoSol({ totales: t, origenConsumo: o })).toEqual({ casa: 46.9, bateria: 64.4, calle: 51.9 }))
+  it('si no cuadran, no se reparte a ojo', () => {
+    expect(repartoSol({ totales: { ...t, cargaBateria: 120 }, origenConsumo: o })).toBeNull()
+    expect(repartoSol({ totales: { ...t, exportada: null }, origenConsumo: o })).toBeNull()
+    expect(repartoSol({ totales: { ...t, pv: null }, origenConsumo: o })).toBeNull()
+  })
 })

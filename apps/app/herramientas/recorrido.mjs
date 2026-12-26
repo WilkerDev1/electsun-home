@@ -1,4 +1,4 @@
-/** Prueba el mando del día en el navegador: ratón, dedo, teclado, reposo y movimiento reducido. node herramientas/recorrido.mjs [carpeta de capturas] */
+/** Prueba en el navegador el mando del día (ratón, dedo, teclado, reposo y movimiento reducido) y que cada enlace se abra con Intro y en otra pestaña. node herramientas/recorrido.mjs [carpeta de capturas] */
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { chromium } from 'playwright'
@@ -99,4 +99,30 @@ await Promise.all([
     const p = await abrir({ viewport: { width: 390, height: 844 } }, '12:00'), antes = await h1(p); await p.context().setOffline(true); await p.waitForTimeout(1500); ver('sin internet: la última frase sigue', (await h1(p)) === antes); await p.context().close()
   })(),
 ])
+
+// Los enlaces del contenido: con dirección, se abren con Intro y con Ctrl van a otra pestaña.
+const uno = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const PANTALLAS = [['cliente', '/inicio?hora=12:00'], ['cliente', '/inicio?hora=12:00&estado=falla'], ['cliente', '/ayuda?estado=falla'], ['cliente', '/sistema'], ['cliente', '/sistema/salud'], ['cliente', `/sistema/alerta/${uno(9004)}?estado=falla`], ['cliente', `/sistema/visita/${uno(501)}`], ['tecnico', '/visitas?hora=12:00'], ['tecnico', '/clientes?hora=12:00']]
+const enlaces = (p) => p.locator('[role=main] [role=link], [role=complementary] [role=link]').filter({ visible: true })
+const pendientes = [...PANTALLAS]
+await Promise.all(Array.from({ length: 5 }, async () => {
+  for (let x; (x = pendientes.shift());) {
+    const [rol, ruta] = x, ctx = await nav.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'America/Santo_Domingo' }), p = await ctx.newPage(), malos = []
+    await ctx.addInitScript((r) => localStorage.setItem('electsun.sesion', `demo-${r}`), rol)
+    const abrir = async () => { await p.goto(web.url + ruta); await enlaces(p).first().waitFor({ timeout: 10_000 }).catch(() => {}); await p.waitForTimeout(900) }
+    await abrir(); const n = await enlaces(p).count()
+    for (let i = 0; i < n; i++) {
+      if (i) await abrir()
+      const el = enlaces(p).nth(i), nombre = ((await el.getAttribute('aria-label')) || (await el.innerText())).replace(/\s+/g, ' ').slice(0, 50), href = await el.getAttribute('href')
+      if (!href) malos.push(`sin dirección: ${nombre}`)
+      if (href && !href.startsWith('/')) continue // WhatsApp y teléfono salen de la app
+      const antes = p.url(); await el.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(350)
+      if (p.url() === antes) malos.push(`Intro no lo abre: ${nombre}`)
+      else if (href && !p.url().endsWith(href)) malos.push(`lleva a otra parte: ${nombre} (${href} / ${new URL(p.url()).pathname})`)
+    }
+    if (n) { await abrir(); const [otra] = await Promise.all([ctx.waitForEvent('page', { timeout: 4000 }).catch(() => null), enlaces(p).first().click({ modifiers: ['Control'] })]); if (!otra || new URL(p.url()).pathname !== ruta.split('?')[0]) malos.push('Ctrl y clic no abre otra pestaña') }
+    ver(`enlaces: ${ruta}`, n > 0 && !malos.length, malos.length ? malos.join(' | ') : `${n} con dirección, Intro y otra pestaña`)
+    await ctx.close()
+  }
+}))
 await nav.close(); web.cerrar(); console.log(fallos ? `${fallos} fallos` : 'todo bien'); process.exit(fallos ? 1 : 0)
