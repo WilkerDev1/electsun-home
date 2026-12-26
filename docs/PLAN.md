@@ -132,3 +132,35 @@ Las capturas de LuxCloud y Noor contienen nombres de clientes y números de seri
 
 - Hoja de requisitos de mantenimiento de los jefes.
 - Marca y modelo del inversor de mañana, en cuanto se sepa.
+
+## 12. Una sola app, no pantallas sueltas
+
+Cada dato nace en un sitio y los demás lo reutilizan. Estas conexiones deben existir y funcionar; las auditorías las comprueban una a una.
+
+| Desde | Hacia | Qué pasa |
+| --- | --- | --- |
+| Catálogo | Perfil, avisos de compatibilidad, producción esperada, emulador | La ficha del equipo se escribe una vez |
+| Escaneo del inversor | Perfil del sistema | Lo detectado completa o contradice lo cargado a mano; el técnico confirma |
+| Lectura en vivo | Casa 3D, frase de estado, alertas, salud, formulario del técnico | Una sola lectura para todos; ninguna pantalla recalcula |
+| Alerta | Solicitud por WhatsApp, visita, historial | La solicitud lleva la alerta y el equipo; la visita nace sabiendo el motivo |
+| Visita | Hallazgos, salud, equipos, historial, próxima visita | Al cerrarla se actualiza todo eso sin volver a escribirlo |
+| Hallazgo | Cotización → factura | Con el contrato y la garantía consultados antes de cobrar |
+| Garantía y contrato | Alertas, solicitudes, cotización | Avisa antes de vencer; «cubierto» sale solo |
+| Hora y lugar del sistema | Tema, luz de la casa 3D, gráficas, «hoy» | Un único reloj solar |
+| Perfil de registros | Laboratorio, Link, emulador, escaneo | Se corrige en un archivo y cambia en los cuatro |
+
+Regla: antes de crear un cálculo, texto, componente o tipo, buscar si ya existe. Los compartidos viven en `packages/`.
+
+## 13. Auditorías por fase (decidido por el dueño)
+
+Ninguna fase importante se cierra sin pasarlas. Las hace un agente que no escribió el código, con el encargo original y sin la opinión de quien lo hizo. Los hallazgos se corrigen y se vuelven a revisar.
+
+| Auditoría | Mira | Cuándo |
+| --- | --- | --- |
+| Interfaz | Jerarquía, coherencia visual, día y noche, móvil y escritorio, textos, accesibilidad, estados vacíos, de carga y de error. Usando la app, no leyendo el código | Al terminar el diseño, las pantallas y la integración |
+| Funciones | Recorridos completos por rol, la tabla de la sección 12, datos que se contradicen entre pantallas, callejones sin salida | Al terminar las pantallas y la integración |
+| Interna | Duplicación, límites entre paquetes, una sola fuente por dato, errores, permisos, consumo de memoria, solo lectura hacia el inversor | Al terminar el laboratorio, el emulador, la API y la integración |
+
+## 14. Interfaz del emulador
+
+El emulador tendrá su propia consola visual: la planta en marcha, el sol y las nubes, cada string, la batería, los consumos de la casa y el tráfico Modbus, con controles para mover la hora, cortar la luz y provocar fallas. Usa los tokens, los componentes y los edificios 3D de la app. Se construye cuando el emulador y el sistema de diseño estén listos.
