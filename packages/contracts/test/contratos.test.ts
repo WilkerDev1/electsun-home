@@ -55,7 +55,19 @@ describe('visita', () => {
   it('una respuesta mala sugiere el hallazgo que dice la plantilla, no el código', () => {
     const s = sugeridos(PLANTILLA, c, { tierra_ok: false, sombras: 'vegetacion' })
     expect(s.find((x) => x.campo === 'tierra_ok')).toMatchObject({ tipo: 'averia', severidad: 'alta' })
-    for (const p of PLANTILLA.pasos) for (const f of p.campos) if (f.siFalla.includes('hallazgo')) expect(f.hallazgo).toBeDefined()
+    for (const p of PLANTILLA.pasos) for (const f of p.campos) if (f.siFalla.includes('hallazgo')) {
+      expect(f.hallazgo?.titulo, f.id).toBeTruthy()
+      expect(f.hallazgo!.titulo, f.id).not.toBe(f.etiqueta)
+    }
+  })
+  it('el hallazgo cuenta lo que pasa, no repite la pregunta', () => {
+    const s = sugeridos(PLANTILLA, c, { cables_ok: false, 'string_aislamiento#s2': 0.4, sombras: 'vegetacion' })
+    expect(s.map((x) => x.titulo)).toEqual(['Hay sombras sobre los paneles', 'Cables o conectores en mal estado', 'Aislamiento bajo · String 2'])
+    expect(s.map((x) => x.descripcion)).toEqual(['Paneles y estructura · Sombras: Vegetación', 'Visto en paneles y estructura.', expect.stringContaining('Aislamiento · String 2: 0.4 MΩ')])
+    // Una visita vieja lleva su plantilla, sin títulos.
+    const vieja = structuredClone(PLANTILLA)
+    for (const p of vieja.pasos) for (const f of p.campos) delete f.hallazgo?.titulo
+    expect(sugeridos(vieja, c, { cables_ok: false })[0]!.titulo).toBe('Cables y conectores bien: No')
   })
   it('un campo oculto por su condición no se enseña ni se reclama', () => {
     const p = { id: 'x', version: 1, titulo: 'x', pasos: [{ id: 'p', titulo: 'P', aplicaA: ['hibrido' as const], campos: [

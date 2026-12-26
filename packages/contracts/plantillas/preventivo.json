@@ -163,6 +163,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "El inversor tiene una falla activa",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -256,6 +257,7 @@
             "estructura"
           ],
           "hallazgo": {
+            "titulo": "Hay sombras sobre los paneles",
             "tipo": "sombra",
             "severidad": "media"
           }
@@ -272,6 +274,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Hay paneles dañados",
             "tipo": "danio_fisico",
             "severidad": "media"
           }
@@ -288,6 +291,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "La estructura está floja u oxidada",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -304,6 +308,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Hay filtraciones en el techo",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -320,6 +325,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Cables o conectores en mal estado",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -380,6 +386,7 @@
           ],
           "repetirPor": "string",
           "hallazgo": {
+            "titulo": "Aislamiento bajo",
             "tipo": "averia",
             "severidad": "alta"
           }
@@ -408,6 +415,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Breakers o fusibles en mal estado",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -424,6 +432,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "El protector de sobretensión falta o está dañado",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -440,6 +449,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "La tierra no está conectada",
             "tipo": "averia",
             "severidad": "alta"
           }
@@ -456,6 +466,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Hay calentamiento o marcas de quemado",
             "tipo": "averia",
             "severidad": "alta"
           }
@@ -520,6 +531,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "El inversor hace ruidos u olores raros",
             "tipo": "inversor",
             "severidad": "media"
           }
@@ -537,6 +549,7 @@
           ],
           "metrica": "inversor.temperatura",
           "hallazgo": {
+            "titulo": "El inversor se calienta demasiado",
             "tipo": "inversor",
             "severidad": "media"
           }
@@ -553,6 +566,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "El monitoreo no está en línea",
             "tipo": "monitoreo",
             "severidad": "media"
           }
@@ -580,6 +594,7 @@
             "hallazgo"
           ],
           "hallazgo": {
+            "titulo": "El voltaje de la calle está fuera de lo normal",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -633,6 +648,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Al abrir la red, sigue exportando",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -681,6 +697,7 @@
           "repetirPor": "bateria",
           "metrica": "bateria.soh",
           "hallazgo": {
+            "titulo": "La batería está muy desgastada",
             "tipo": "bateria",
             "severidad": "media"
           }
@@ -709,6 +726,7 @@
           "repetirPor": "bateria",
           "metrica": "bateria.temperatura",
           "hallazgo": {
+            "titulo": "La batería está fuera de temperatura",
             "tipo": "bateria",
             "severidad": "media"
           }
@@ -738,6 +756,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "El inversor no lee la batería",
             "tipo": "bateria",
             "severidad": "media"
           }
@@ -754,6 +773,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Bornes de la batería sucios o flojos",
             "tipo": "bateria",
             "severidad": "media"
           }
@@ -770,6 +790,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "La batería tiene golpes, hinchazón o fugas",
             "tipo": "bateria",
             "severidad": "alta"
           }
@@ -821,6 +842,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "Las cargas se apagaron al faltar la calle",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -837,6 +859,7 @@
             "hallazgo"
           ],
           "hallazgo": {
+            "titulo": "El voltaje de respaldo está fuera de lo normal",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -903,6 +926,7 @@
             "no"
           ],
           "hallazgo": {
+            "titulo": "El sistema no queda funcionando",
             "tipo": "averia",
             "severidad": "media"
           }

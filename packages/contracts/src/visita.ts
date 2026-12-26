@@ -82,12 +82,15 @@ export function sugeridos(p: Api.Plantilla, c: Contexto, r: Respuestas): (Pick<A
     const v = r[h.clave]!
     const opcion = h.campo.opciones?.find((o) => o.valor === v)?.etiqueta
     const dicho = typeof v === 'number' ? `${v} ${h.campo.unidad ?? ''}`.trim() : (opcion ?? 'No')
+    // Las visitas guardan su plantilla: las de antes no traen título.
+    const titulo = h.campo.hallazgo?.titulo
     return {
       campo: h.clave,
       tipo: h.campo.hallazgo?.tipo ?? 'averia',
       severidad: h.campo.hallazgo?.severidad ?? 'media',
-      titulo: h.etiqueta,
-      descripcion: `${h.paso.titulo} · ${h.etiqueta}: ${dicho}`,
+      titulo: titulo ? h.etiqueta.replace(h.campo.etiqueta, titulo) : `${h.etiqueta}: ${dicho}`,
+      // A «Cables y conectores bien: No» hay que darle la vuelta para entenderlo; con el título basta.
+      descripcion: titulo && h.campo.tipo === 'si_no' ? `Visto en ${h.paso.titulo.toLowerCase()}.` : `${h.paso.titulo} · ${h.etiqueta}: ${dicho}`,
     }
   })
 }
