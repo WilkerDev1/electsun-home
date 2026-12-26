@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer, connect, type AddressInfo } from 'node:net'
+import { createServer, connect, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { equipo } from '@electsun/catalogo'
@@ -11,7 +11,7 @@ import { Ventana, type Vista } from '../../link/src/ventana.ts'
 import { cargarLugares, RUTA_PLANTAS, type ConfigPlanta } from '../src/config.ts'
 import type { Detalle, Lugares } from '../src/detalle.ts'
 import { arrancar, type Emulador } from '../src/emulador.ts'
-import { Salida } from '../src/enlace.ts'
+import { Salida, saludaMqtt } from '../src/enlace.ts'
 import { Imagen } from '../src/imagen.ts'
 import { Operacion } from '../src/operacion.ts'
 import { leerRegistro, plantaEn } from './util.ts'
@@ -23,6 +23,8 @@ const datos = mkdtempSync(join(tmpdir(), 'emulador-'))
 afterAll(() => rmSync(datos, { recursive: true }))
 const haceDias = (n: number) => new Date(Date.now() - (n * 24 + 4) * 3_600_000).toISOString().slice(0, 10)
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+/** CONNECT de MQTT 3.1.1, sin usuario, con «EL» de nombre. */
+const SALUDO = Buffer.from([0x10, 14, 0, 4, 0x4d, 0x51, 0x54, 0x54, 4, 2, 0, 60, 0, 2, 0x45, 0x4c])
 const perfilDe = (c: ConfigPlanta) => PERFILES.find((p) => p.id === c.perfil[0])!
 
 describe('lo que se puede elegir', () => {
@@ -80,7 +82,8 @@ describe('pasar de unos equipos a otros', () => {
     expect(b.planta.estado.cortes.at(-1)!.ini).toBeGreaterThan(b.planta.estado.t - 5)
     const antes = structuredClone(a.planta.estado)
     a.seguir(b.momento)
-    expect(a.planta.estado.bateria!.soc).toBeCloseTo(antes.bateria!.soc, 4)
+    // Cada cambio vive un segundo: a los 12 kW del inversor, menos de tres diezmilésimas de una batería de 16 kWh.
+    expect(Math.abs(a.planta.estado.bateria!.soc - antes.bateria!.soc)).toBeLessThan(0.0003)
     expect(a.planta.estado.total.pv).toBeCloseTo(antes.total.pv, 2)
     expect([...a.planta.control.fallas]).toEqual(['string_caido'])
     b.ajustar({ hora: null })
@@ -167,7 +170,7 @@ describe('por la consola', () => {
 
   it('sin internet, el Link se queda sin salida y la recupera', async () => {
     const salida = (e.puestos.get('casa-hibrida')!.salida as unknown as { servidor: { address: () => AddressInfo } }).servidor.address().port
-    const llega = () => new Promise<boolean>((ok) => { const s = connect(salida, '127.0.0.1', () => s.write('hola')); s.on('data', () => { ok(true); s.destroy() }); s.on('error', () => ok(false)); s.on('close', () => ok(false)) })
+    const llega = () => new Promise<boolean>((ok) => { const s = connect(salida, '127.0.0.1', () => s.write(SALUDO)); s.on('data', () => { ok(true); s.destroy() }); s.on('error', () => ok(false)); s.on('close', () => ok(false)) })
     expect(await llega()).toBe(true)
     await manda(RUTA, { internet: false })
     expect(await llega()).toBe(false)
@@ -214,9 +217,53 @@ describe('por la consola', () => {
   }, 40_000)
 })
 
+describe('la salida a internet del Link emulado', () => {
+  const llegado: Buffer[] = []
+  let broker: Server, s: Salida, puerto = 0, abiertas = 0
+  beforeAll(async () => {
+    broker = createServer((x) => { abiertas++; x.on('data', (d: Buffer) => { llegado.push(d); x.write(Buffer.from([0x20, 2, 0, 0])) }).on('error', () => {}) })
+    await new Promise<void>((ok) => broker.listen(0, '127.0.0.1', ok))
+    s = new Salida({ host: '127.0.0.1', port: (broker.address() as AddressInfo).port })
+    puerto = await s.abrir(0)
+  })
+  afterAll(async () => { await s.cerrar(); await new Promise((ok) => broker.close(ok)) })
+
+  it('no pasa nada que no sea MQTT, y ni siquiera llama al otro lado', async () => {
+    const lectura = [1, 4, 0, 0, 0, 40, 0xf0, 0x14], escrituras = [[1, 6, 0, 21, 0, 1, 0x58, 0x0e], [0x10, 0x10, 0, 21, 0, 1, 2, 0, 4, 0xaa, 0xaa], [0, 1, 0, 0, 0, 6, 1, 5, 0, 1, 0xff, 0]]
+    for (const trama of [lectura, ...escrituras]) {
+      await new Promise<void>((ok) => { const x = connect(puerto, '127.0.0.1', () => x.write(Buffer.from(trama))).on('error', () => {}).on('close', () => ok()) })
+    }
+    expect({ abiertas, llegado: llegado.length, conectados: s.conectados }).toEqual({ abiertas: 0, llegado: 0, conectados: 0 })
+  })
+
+  it('el saludo llega entero y en orden, aunque venga a trozos', async () => {
+    const x = connect(puerto, '127.0.0.1').setNoDelay(true)
+    for (const [a, b] of [[0, 1], [1, 5], [5, 9], [9, 16]] as const) { x.write(SALUDO.subarray(a, b)); await espera(20) }
+    expect(await new Promise<Buffer>((ok) => x.once('data', ok))).toEqual(Buffer.from([0x20, 2, 0, 0]))
+    x.write(Buffer.from([0xc0, 0]))
+    for (let i = 0; i < 40 && Buffer.concat(llegado).length < 18; i++) await espera(20)
+    expect(Buffer.concat(llegado)).toEqual(Buffer.concat([SALUDO, Buffer.from([0xc0, 0])]))
+    expect(s.conectados).toBe(1)
+    const fin = new Promise((ok) => x.once('close', ok))
+    s.cortar(true)
+    await fin
+    s.cortar(false)
+    expect(s.conectados).toBe(0)
+  })
+
+  it('solo sale hacia esta máquina', () => {
+    for (const host of ['192.168.1.50', '10.0.0.2', 'inversor.local', '0.0.0.0']) expect(() => new Salida({ host, port: 502 })).toThrow('esta máquina')
+  })
+
+  it('reconoce el saludo con el largo en varios bytes', () => {
+    expect(saludaMqtt(Buffer.from([0x10, 0x80, 0x80, 1, 0, 4, 0x4d, 0x51, 0x54, 0x54]))).toBe(true)
+    expect([saludaMqtt(Buffer.alloc(0)), saludaMqtt(SALUDO.subarray(0, 7)), saludaMqtt(Buffer.from([0x10, 2, 0, 3]))]).toEqual([null, null, false])
+  })
+})
+
 it('si el servidor no está, la salida no se cae', async () => {
   const s = new Salida({ host: '127.0.0.1', port: 1 })
   const puerto = await s.abrir(0)
-  await new Promise<void>((ok) => { connect(puerto, '127.0.0.1').on('error', () => {}).on('close', () => ok()) })
+  await new Promise<void>((ok) => { const x = connect(puerto, '127.0.0.1', () => x.write(SALUDO)).on('error', () => {}).on('close', () => ok()) })
   await s.cerrar()
 })

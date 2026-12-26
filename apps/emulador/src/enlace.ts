@@ -26,9 +26,24 @@ export class LinkVisto {
   }
 }
 
+const LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
+const SALUDO = Buffer.from([0, 4, 0x4d, 0x51, 0x54, 0x54]) // «MQTT», con su largo delante
+/** Si lo primero que se dice es el CONNECT de MQTT. Nulo mientras falten bytes para saberlo. */
+export function saludaMqtt(b: Buffer): boolean | null {
+  if (!b.length) return null
+  if (b[0] !== 0x10) return false
+  let i = 1
+  while (i < 4 && b[i]! & 0x80) i++
+  const dicho = b.subarray(i + 1, i + 1 + SALUDO.length)
+  if (!SALUDO.subarray(0, dicho.length).equals(dicho)) return false
+  return dicho.length === SALUDO.length || null
+}
+
 /**
  * El router de la casa: el Link sale a internet por aquí y desde la consola se le puede cortar.
- * Es un paso TCP que no mira lo que pasa. Solo escucha en esta máquina.
+ *
+ * Es la única conexión cruda del emulador, y no puede servir para llegar a un inversor: solo escucha y solo sale en
+ * esta máquina, y no abre el otro lado ni pasa un byte hasta que quien llama saluda en MQTT.
  */
 export class Salida {
   cortada = false
@@ -37,20 +52,46 @@ export class Salida {
   ultimo: string | null = null
   readonly destino: { host: string; port: number }
   private readonly servidor: Server
-  private readonly pares = new Set<Socket>()
+  /** Los Link que llaman, y lo que se abrió por cada uno que saludó. */
+  private readonly idas = new Set<Socket>()
+  private readonly vueltas = new Set<Socket>()
 
   constructor(destino: { host: string; port: number }) {
+    if (!LOCALES.has(destino.host)) throw new RangeError(`La salida del Link emulado solo va a un broker de esta máquina, no a ${destino.host}`)
     this.destino = destino
     this.servidor = createServer((ida) => {
       if (this.cortada) return ida.destroy()
-      const vuelta = connect(destino)
-      const cerrar = () => { ida.destroy(); vuelta.destroy(); this.pares.delete(ida); this.pares.delete(vuelta) }
-      for (const s of [ida, vuelta]) { this.pares.add(s); s.setNoDelay(true).on('error', cerrar).on('close', cerrar) }
-      ida.on('data', () => { this.ultimo = new Date().toISOString() })
-      ida.pipe(vuelta).pipe(ida)
+      let dicho = Buffer.alloc(0)
+      const soltar = () => { ida.destroy(); this.idas.delete(ida) }
+      this.idas.add(ida)
+      ida.setNoDelay(true).on('error', soltar).on('close', soltar)
+      const oir = (b: Buffer) => {
+        dicho = Buffer.concat([dicho, b])
+        const mqtt = saludaMqtt(dicho)
+        if (mqtt === null) return
+        ida.off('data', oir)
+        if (mqtt) this.unir(ida, dicho); else soltar()
+      }
+      ida.on('data', oir)
     })
   }
-  get conectados() { return this.pares.size / 2 }
+  get conectados() { return this.vueltas.size }
+  private colgar() {
+    for (const s of [...this.idas, ...this.vueltas]) s.destroy()
+    this.idas.clear(); this.vueltas.clear()
+  }
+
+  private unir(ida: Socket, saludo: Buffer): void {
+    ida.pause()
+    ida.unshift(saludo)
+    const vuelta = connect(this.destino)
+    const cerrar = () => { ida.destroy(); vuelta.destroy(); this.vueltas.delete(vuelta) }
+    this.vueltas.add(vuelta)
+    vuelta.setNoDelay(true).on('error', cerrar).on('close', cerrar)
+    ida.on('close', cerrar).on('data', () => { this.ultimo = new Date().toISOString() })
+    ida.pipe(vuelta).pipe(ida)
+  }
+
 
   abrir(puerto: number): Promise<number> {
     return new Promise((ok, no) => {
@@ -62,10 +103,10 @@ export class Salida {
     if (si === this.cortada) return
     this.cortada = si
     this.desde = new Date().toISOString()
-    if (si) for (const s of [...this.pares]) s.destroy()
+    if (si) this.colgar()
   }
   cerrar(): Promise<void> {
-    for (const s of [...this.pares]) s.destroy()
+    this.colgar()
     return new Promise((ok) => { if (this.servidor.listening) this.servidor.close(() => ok()); else ok() })
   }
 }

@@ -124,7 +124,14 @@ describe('bloqueo de escritura: disfraces', () => {
     expect(s.match(/\.(write|end|pipe|cork|_write|writev)\(/g)).toEqual(['.write('])
     // El emulador crea puertos virtuales con socat y los lee con este mismo paquete: nunca abre uno por su cuenta.
     const emulador = de('apps/emulador/src/')
-    expect(emulador.filter((a) => abren.test(a.s)).map((a) => a.f)).toEqual([])
+    // La excepción es el «router» que corta el internet del Link emulado: una sola conexión, a esta máquina y solo si
+    // le hablan en MQTT. Lo que hace con una trama Modbus está probado en apps/emulador/test/combinaciones.test.ts.
+    expect(emulador.filter((a) => abren.test(a.s)).map((a) => a.f)).toEqual(['enlace.ts'])
+    const enlace = emulador.find((a) => a.f === 'enlace.ts')!.s
+    expect(enlace.match(/from ['"](?:node:)?(?:net|tty|dgram|tls|worker_threads|serialport)['"]/g)).toEqual(["from 'node:net'"])
+    expect(enlace.match(/\b(?:connect|createConnection)\([^)]*\)|new Socket\([^)]*\)/g)).toEqual(['connect(this.destino)'])
+    expect(enlace).toContain('if (!LOCALES.has(destino.host)) throw')
+    expect(enlace).toContain('if (mqtt) this.unir(ida, dicho); else soltar()')
     // Un puerto también es un archivo: nadie escribe en /dev.
     for (const a of [...archivos, ...emulador]) expect(a.s, a.f).not.toMatch(/(?:write\w*|append\w*|open\w*|createWriteStream)\([^)]*['"`]\/dev\//)
   })
