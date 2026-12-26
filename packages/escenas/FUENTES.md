@@ -47,4 +47,9 @@ Medidas y rasgos de las variantes, de fichas y catálogos de fabricantes y distr
 | Solis S6-GR1P | [ficha](https://solisinverters.com/uploads/file/Solis_datasheet_S6-GR1P(2,5-6)K_LTU_V1,8_202409.pdf) |
 | HinaESS PowerGem y Hi-5 | [5774](https://www.nkon.nl/amfile/file/download/file/515/product/5774), [5775](https://www.nkon.nl/es/amfile/file/download/file/517/product/5775); aspecto de la Max en [Suministros del Sol](https://suministrosdelsol.com/es/baterias-de-litio-weco/2806-weco-16k0-lv-bateria-litio.html) |
 | WeCo 16K0-LV | [medidas](https://autosolar.es/baterias-de-litio/bateria-litio-solar-weco-16k0-lv), [aspecto](https://nastechsolar.com/solar-storage/weco-16-07kwh-low-voltage-battery/) |
-| Luxpower SNA, Deye SG05LP1, WeCo XT y XTS | Fichas del fabricante en la carpeta de material |
+| Luxpower SNA, Deye SG05LP1, WeCo XT | Fichas del fabricante en la carpeta de material |
+| WeCo XTS | Manual y ficha para Latinoamérica (10 de julio de 2026) y fotos de un equipo instalado, en la carpeta de material |
+
+**WeCo XTS.** Está modelado entero aquí, sin mallas ni imágenes de WeCo; el logotipo está redibujado y es una pieza aparte. La marca y el logotipo WeCo son de WeCo Srl y solo se usan
+para identificar su equipo. El QR del módulo Wi-Fi es de muestra. Las medidas son las del plano del manual (figura 2-2): tapa de 425,4 × 792 mm, 843,2 mm con los prensaestopas y 280 mm
+de fondo, 295 con el soporte. La tabla de la ficha dice 450 × 846 × 280 y su dibujo, 420 × 789 × 255; donde no coinciden, manda el plano. En color y acabado mandan las fotos.

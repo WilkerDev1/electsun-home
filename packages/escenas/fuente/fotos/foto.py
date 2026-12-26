@@ -86,12 +86,12 @@ def proyecta(p, m):
     return [round(r.x, 4), round(1 - r.y, 4)]
 
 
-def luces(m):
+def luces(m, mesa={}):
     """Mesa de luz, en el giro de la cámara: ventana grande arriba a la izquierda, tira de relleno a la derecha, dos contraluces y cenital."""
     for o in [o for o in bpy.data.objects if o.name.startswith("estudio_l")]:
         bpy.data.objects.remove(o)
     k, c = m["R"], m["c"]
-    giro = Matrix.Rotation(m["az"], 4, "Z")
+    giro = Matrix.Rotation(m["az"], 4, "Z") @ Matrix.Rotation(-math.radians(m.get("luz_el", 0)), 4, "X")      # por debajo, la mesa de luz baja con la cámara
     L = {   # nombre: posición, mira, tamaño, vatios por R², apertura
         "ventana": ((-2.3, -2.1, 2.3), (0, 0, .15), (1.8, 1.8), 60, None),
         "relleno": ((3.4, -1.5, .5), (0, 0, 0), (.8, 3.4), 17, None),
@@ -103,6 +103,8 @@ def luces(m):
         "sombra_pared": ((-1.2, -3.4, 2.8), (0, 0, 0), (2.6, 2.6), 60, None),
     }
     for n, (p, a, t, w, ap) in L.items():
+        q, f = mesa.get(n, (None, 1))                                  # una pieza puede mover o graduar sus luces
+        p, w = q or p, w * f
         kit.panel_luz("estudio_l_" + n, c + (giro @ Vector(p)) * k, c + (giro @ Vector(a)) * k, (t[0] * k, t[1] * k), w * k * k * 3.0, (1, .995, .985) if n == "ventana" else (.95, .975, 1) if n.startswith("contra") else (1, 1, 1), apertura=ap)
 
 
@@ -150,7 +152,7 @@ def pasada(n, datos, m):
     for o in bpy.data.objects:
         if o.name.startswith("estudio_l_"):
             o.hide_render = o.name[10:] not in encendidas
-    mundo({"base": .34, "sombra": 1.0}.get(n, 0))
+    mundo({"base": m.get("ambiente", .34), "sombra": 1.0}.get(n, 0))
     est = datos.get("estados_luz", {}).get(n[4:]) if n.startswith("luz-") else None      # un dibujo de luces por estado
     for mt in bpy.data.materials:
         if mt.get("grupo"):
@@ -211,33 +213,39 @@ def main():
         grupos = [g for g in GRUPOS if any(mt.get("grupo") == g and mt.users for mt in bpy.data.materials)]
         if datos.get("estados_luz"):
             grupos = [g for g in grupos if g != "luz"] + ["luz-" + e for e in datos["estados_luz"]]
-        vistas = {k: dict(v) for k, v in VISTAS.items() if (not o.vistas or k in o.vistas.split(",")) and k in datos.get("vistas", VISTAS)}
+        vistas = {k: dict(v) for k, v in {**VISTAS, **datos.get("extra", {})}.items() if (not o.vistas or k in o.vistas.split(",")) and k in {**datos.get("vistas", VISTAS), **datos.get("extra", {})}}
         if o.giro:
             vistas = {f"giro/{i:02d}": dict(VISTAS["tres-cuartos"], az=360 * i / o.giro) for i in range(o.giro)}
         res = {}
         for vn, v in vistas.items():
             v = dict(v, **datos.get("camara", {}).get(vn, {}))
-            fr = vn == "frontal"
+            fr = vn in ("frontal", "detalle", "inferior")
             colgada = datos["apoyo"] == "pared"
-            Q = [Vector(q) for q in datos["marco_frontal"]] if fr and datos.get("marco_frontal") else P
+            Q = [Vector(q) for q in datos["marco_frontal"]] if fr and datos.get("marco_frontal") else [Vector(q) for q in datos["marcos"][vn]] if vn in datos.get("marcos", {}) else P
             if o.giro:                                                 # el giro no cambia de encuadre: se ajusta al cilindro que barre la pieza
                 cx, cy = datos.get("eje", (0, sum(p.y for p in P) / len(P)))
                 r = max(math.hypot(p.x - cx, p.y - cy) for p in P)
                 Q = [Vector((cx + r * math.cos(k * math.pi / 12), cy + r * math.sin(k * math.pi / 12), z)) for k in range(24) for z in (zmin, max(p.z for p in P))]
             m = camara(Q, v, datos.get("margen", {}).get(vn) or ((.06, .08, .09, .04) if colgada and fr else (.08, .09, .09, .03)))
-            m["frontal"], m["muro"], m["base"] = fr, colgada and (fr or datos.get("muro_siempre", False)), zmin - (.03 * m["R"] if colgada and not datos.get("posada") else 0)
-            luces(m)
+            m["frontal"], m["luz_el"] = fr, v["el"] - 13 if v.get("luz_sigue") else 0
+            m["muro"], m["base"] = colgada and (fr or datos.get("muro_siempre", False)), zmin - (.03 * m["R"] if colgada and not datos.get("posada") else 0)
+            mesa = {**datos.get("mesa", {}), **datos.get("mesas", {}).get(vn, {}), **v.get("mesa", {})}
+            m["ambiente"] = mesa.get("ambiente", .34)
+            luces(m, mesa)
+            for ob in bpy.data.objects:                                # piezas que se quitan en alguna vista
+                if ob.get("no_en"):
+                    ob.hide_render = vn in ob["no_en"].split(",")
             brillo(m, v, datos.get("brillo", .06), datos.get("espejo", (0, -1, 0)))
             r = s.render
             r.resolution_x, r.resolution_y = max(8, round(o.lado * m["w"])), max(8, round(o.lado * m["h"]))
             bpy.context.view_layer.update()
             res[vn] = dict(ancho=r.resolution_x, alto=r.resolution_y, mm_por_px=round(m["metros"] / o.lado * 1000, 4),
                            anclas={k: proyecta(p, m) for k, p in datos["anclas"].items() if not (isinstance(p, tuple) and p[0] == "no")},
-                           zonas={k: [proyecta(p, m) for p in ps] for k, ps in datos.get("zonas", {}).items()}, fundido=datos.get("fundido", []))
+                           zonas={k: [proyecta(p, m) for p in ps] for k, ps in datos.get("zonas", {}).items()}, fundido=datos.get("fundido_vista", {}).get(vn, datos.get("fundido", [])))
             d = os.path.join(o.salida, pieza, vn)
             os.makedirs(d, exist_ok=True)
             json.dump(res[vn], open(os.path.join(d, "datos.json"), "w"), indent=1)
-            for n in (o.pasadas.split(",") if o.pasadas else ["base", "sombra"] + grupos):
+            for n in (o.pasadas.split(",") if o.pasadas else ["base", "sombra"] + ([] if v.get("sin_luz") else grupos)):
                 f = os.path.join(d, n + ".exr")
                 if os.path.exists(f) and not o.rehacer:
                     continue
@@ -248,7 +256,7 @@ def main():
                 bpy.ops.render.render(write_still=True)
                 os.replace(f[:-4] + ".tmp.exr", f)
                 print("PASADA", pieza, vn, n, round(time.time() - t, 1), "s", flush=True)
-            json.dump({k: v for k, v in datos.items() if k in ("medidas", "catalogo", "nombre", "variante")}, open(os.path.join(o.salida, pieza, "pieza.json"), "w"), indent=1, ensure_ascii=False)
+            json.dump({k: v for k, v in datos.items() if k in ("medidas", "catalogo", "nombre", "variante", "tintes", "luces")}, open(os.path.join(o.salida, pieza, "pieza.json"), "w"), indent=1, ensure_ascii=False)
         if o.blend:
             pasada("base", datos, m)
             os.makedirs(o.blend, exist_ok=True)

@@ -827,5 +827,5 @@ def rack_hina():
 
 PIEZAS = {"luxpower-lxp": luxpower_lxp, "luxpower-sna": luxpower_sna, "deye-sg05lp1": deye, "deye-sg05lp2-us": lambda: deye(True),
           "luxpower-bateria-pared": lambda: gema("lux"), "luxpower-bateria-rack": rack_lux, "deye-bateria-se-f16": deye_f16, "deye-bateria-rw": deye_rw, "deye-bateria-rack": rack_deye,
-          "weco-xt": weco, "weco-xts": lambda: weco(True), "huawei-l1": huawei_l1, "solis-s6": solis_s6,
+          "weco-xt": weco, "huawei-l1": huawei_l1, "solis-s6": solis_s6,
           "hinaess-bateria-pie": lambda: gema("pie"), "hinaess-bateria-pared": powergem_max, "hinaess-bateria-rack": rack_hina, "weco-bateria-16k": weco_16k}

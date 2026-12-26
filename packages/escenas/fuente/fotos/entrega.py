@@ -34,6 +34,8 @@ MARCAS = ("luxpower-lxp", "luxpower-sna", "deye-sg05lp1", "deye-sg05lp2-us", "we
           "luxpower-bateria-pared", "luxpower-bateria-rack", "deye-bateria-se-f16", "deye-bateria-rw", "deye-bateria-rack",
           "hinaess-bateria-pie", "hinaess-bateria-pared", "hinaess-bateria-rack", "weco-bateria-16k")
 PAQ.update({m: {"normal": m} for m in MARCAS})
+if os.path.exists(f"{EXR}/weco-xts-abierta/tres-cuartos/sombra.exr"):   # `weco-xts-bornes` no se entrega: su interior está sin confirmar
+    PAQ["weco-xts"]["abierta"] = "weco-xts-abierta"
 CAL = 90
 
 
@@ -49,7 +51,18 @@ def caja(a):
     return [round(v, 4) for v in (x.min() / w, y.min() / h, (x.max() + 1) / w, (y.max() + 1) / h)]
 
 
-def vista(d):
+def rotulo_encendido(lin, a, l, t, off):
+    """Letrero que alumbra una tapa blanca: letras casi blancas y halo del color del estado. Sobre blanco, sumar luz no tiñe; aquí el halo cubre."""
+    f = l.max(-1)
+    m = np.clip((f - .9) / 5, 0, 1)
+    c = R.capa_luz(lin, a, np.minimum(l, 22), t, R.EXPO, off)
+    c[..., 3] *= m
+    vivo = R.pantalla(np.array([.055 + .75 * x for x in t], np.float32))
+    h = np.clip(f / .75, 0, 1) ** .8 * .62 * (a > .5)
+    return R.encima(c, np.dstack([np.broadcast_to(vivo, off[..., :3].shape), h]).astype(np.float32))
+
+
+def vista(d, tintes=None):
     b = R.lee(d + "/base.exr")
     lin, a = R.color(b)
     off = np.dstack([R.revela(lin, R.EXPO), a]).astype(np.float32)
@@ -62,8 +75,8 @@ def vista(d):
         if g.startswith("luz-"):                                      # un dibujo y un color por estado
             capas[g] = R.capa_luz(lin, a, l, R.TINTES[g[4:]], R.EXPO, off)
             continue
-        for n, t in {"luz": {"bien": R.TINTES["bien"], "aviso": R.TINTES["aviso"], "falla": R.TINTES["falla"]}, "pantalla": {"": (1, 1, 1)}, "carga": {"": R.TINTES["carga"], "baja": R.TINTES["carga-baja"]}}[g].items():
-            capas[g + ("-" + n if n else "")] = R.capa_luz(lin, a, l, t, R.EXPO, off)
+        for n, t in {"luz": tintes or {k: R.TINTES[k] for k in ("bien", "aviso", "falla")}, "pantalla": {"": (1, 1, 1)}, "carga": {"": R.TINTES["carga"], "baja": R.TINTES["carga-baja"]}}[g].items():
+            capas[g + ("-" + n if n else "")] = rotulo_encendido(lin, a, l, t, off) if g == "luz" and tintes else R.capa_luz(lin, a, l, t, R.EXPO, off)
     s, dt = R.lee(d + "/sombra.exr")[..., 3], json.load(open(d + "/datos.json"))
     im, fu = R.con_sombra(off, s, R.SOMBRA), dt.get("fundido")
     if fu:
@@ -78,11 +91,11 @@ def nombre(estado, primero, vn, capa=""):
 def paquete(p, estados):
     d = os.path.join(SAL, p)
     J, peso = {"estados": {}}, 0
-    T = {e: {v: vista(f"{EXR}/{c}/{v}") for v in ("tres-cuartos", "frontal") if os.path.exists(f"{EXR}/{c}/{v}/base.exr")} for e, c in estados.items()}
+    ficha = json.load(open(f"{EXR}/{next(iter(estados.values()))}/pieza.json"))
+    T = {e: {v: vista(f"{EXR}/{c}/{v}", ficha.get("tintes")) for v in ("tres-cuartos", "frontal", "inferior") if os.path.exists(f"{EXR}/{c}/{v}/sombra.exr")} for e, c in estados.items()}
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d + "/480")
-    ficha = json.load(open(f"{EXR}/{next(iter(estados.values()))}/pieza.json"))
-    J.update(nombre=ficha["nombre"], medidas_mm=ficha["medidas"], catalogo=ficha.get("catalogo", {}), **({"variante": ficha["variante"]} if "variante" in ficha else {}))
+    J.update(nombre=ficha["nombre"], medidas_mm=ficha["medidas"], catalogo=ficha.get("catalogo", {}), **{k: ficha[k] for k in ("variante", "luces") if ficha.get(k)})
     for i, (e, vs) in enumerate(T.items()):
         J["estados"][e] = {}
         for vn, (im, off, capas, dt) in vs.items():

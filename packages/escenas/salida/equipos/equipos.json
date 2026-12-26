@@ -3697,112 +3697,371 @@
     "normal": {
      "tres-cuartos": {
       "archivo": "tres-cuartos.webp",
-      "ancho": 929,
+      "ancho": 884,
       "alto": 1400,
-      "mm_por_px": 0.7376,
+      "mm_por_px": 0.7771,
       "caja": [
-       0.1076,
+       0.1131,
        0.0271,
-       0.8794,
+       0.8722,
        0.9193
       ],
       "capas": {
        "luz-bien": "tres-cuartos-luz-bien.webp",
        "luz-aviso": "tres-cuartos-luz-aviso.webp",
-       "luz-falla": "tres-cuartos-luz-falla.webp"
+       "luz-falla": "tres-cuartos-luz-falla.webp",
+       "luz-espera": "tres-cuartos-luz-espera.webp",
+       "pantalla": "tres-cuartos-pantalla.webp"
       },
       "anclas": {
        "luz": [
-        0.3819,
-        0.273
+        0.3628,
+        0.2598
        ],
        "bateria": [
-        0.2704,
-        0.8894
+        0.3001,
+        0.7855
        ],
        "paneles": [
-        0.3893,
-        0.8711
+        0.386,
+        0.7793
        ],
        "calle": [
-        0.4653,
-        0.8932
+        0.5897,
+        0.7956
        ],
        "casa": [
-        0.5181,
-        0.9014
+        0.6369,
+        0.8144
        ],
        "generador": [
-        0.5718,
-        0.9097
+        0.5374,
+        0.8119
+       ],
+       "comunicacion": [
+        0.5006,
+        0.7835
+       ],
+       "com1": [
+        0.4483,
+        0.7731
+       ],
+       "antena": [
+        0.4329,
+        0.8352
        ],
        "seccionador": [
-        0.1381,
-        0.3841
+        0.183,
+        0.4119
+       ],
+       "encendido": [
+        0.262,
+        0.6205
        ],
        "ventilacion": [
-        0.3081,
-        0.2289
+        0.551,
+        0.4965
+       ],
+       "cierre": [
+        0.6884,
+        0.5423
        ]
       }
      },
      "frontal": {
       "archivo": "frontal.webp",
-      "ancho": 849,
+      "ancho": 746,
       "alto": 1400,
-      "mm_por_px": 0.7511,
+      "mm_por_px": 0.8024,
       "caja": [
-       0.0872,
+       0.0992,
        0.0357,
-       0.8834,
+       0.8673,
        0.92
       ],
       "capas": {
        "luz-bien": "frontal-luz-bien.webp",
        "luz-aviso": "frontal-luz-aviso.webp",
-       "luz-falla": "frontal-luz-falla.webp"
+       "luz-falla": "frontal-luz-falla.webp",
+       "luz-espera": "frontal-luz-espera.webp",
+       "pantalla": "frontal-pantalla.webp"
       },
       "anclas": {
        "luz": [
-        0.494,
-        0.2494
+        0.4794,
+        0.2256
        ],
        "bateria": [
-        0.2499,
-        0.9072
+        0.2421,
+        0.8119
        ],
        "paneles": [
-        0.3933,
-        0.8733
+        0.3708,
+        0.7924
        ],
        "calle": [
-        0.5143,
-        0.8788
+        0.627,
+        0.7939
        ],
        "casa": [
-        0.5836,
-        0.8788
+        0.7337,
+        0.7923
        ],
        "generador": [
-        0.6529,
-        0.8788
+        0.6306,
+        0.7909
+       ],
+       "comunicacion": [
+        0.5002,
+        0.7939
+       ],
+       "com1": [
+        0.5007,
+        0.763
+       ],
+       "antena": [
+        0.5009,
+        0.8241
        ],
        "seccionador": [
-        0.0898,
-        0.3906
+        0.1163,
+        0.4211
+       ],
+       "encendido": [
+        0.1538,
+        0.6522
        ],
        "ventilacion": [
-        0.1513,
-        0.2424
+        0.4795,
+        0.5271
+       ],
+       "cierre": [
+        0.857,
+        0.4898
+       ]
+      }
+     },
+     "inferior": {
+      "archivo": "inferior.webp",
+      "ancho": 1400,
+      "alto": 986,
+      "mm_por_px": 0.417,
+      "caja": [
+       0.0829,
+       0.1278,
+       0.8886,
+       0.7333
+      ],
+      "capas": {},
+      "anclas": {
+       "luz": [
+        0.4876,
+        0.1971
+       ],
+       "bateria": [
+        0.2068,
+        0.4023
+       ],
+       "paneles": [
+        0.3605,
+        0.4043
+       ],
+       "calle": [
+        0.6566,
+        0.4969
+       ],
+       "casa": [
+        0.7772,
+        0.3986
+       ],
+       "generador": [
+        0.657,
+        0.3113
+       ],
+       "comunicacion": [
+        0.5094,
+        0.4969
+       ],
+       "com1": [
+        0.5089,
+        0.3157
+       ],
+       "antena": [
+        0.5102,
+        0.2564
+       ],
+       "seccionador": [
+        0.1915,
+        0.3352
+       ],
+       "encendido": [
+        0.1591,
+        0.4741
+       ],
+       "ventilacion": [
+        0.4868,
+        0.6349
+       ],
+       "cierre": [
+        0.8092,
+        0.2744
+       ]
+      }
+     }
+    },
+    "abierta": {
+     "tres-cuartos": {
+      "archivo": "abierta-tres-cuartos.webp",
+      "ancho": 1359,
+      "alto": 1400,
+      "mm_por_px": 0.7632,
+      "caja": [
+       0.0736,
+       0.0271,
+       0.9169,
+       0.9193
+      ],
+      "capas": {
+       "luz-bien": "abierta-tres-cuartos-luz-bien.webp",
+       "luz-aviso": "abierta-tres-cuartos-luz-aviso.webp",
+       "luz-falla": "abierta-tres-cuartos-luz-falla.webp",
+       "luz-espera": "abierta-tres-cuartos-luz-espera.webp",
+       "pantalla": "abierta-tres-cuartos-pantalla.webp"
+      },
+      "anclas": {
+       "luz": [
+        0.592,
+        0.2621
+       ],
+       "bateria": [
+        0.5377,
+        0.7875
+       ],
+       "paneles": [
+        0.5956,
+        0.7804
+       ],
+       "calle": [
+        0.7302,
+        0.7956
+       ],
+       "casa": [
+        0.7629,
+        0.813
+       ],
+       "generador": [
+        0.6982,
+        0.8107
+       ],
+       "comunicacion": [
+        0.6708,
+        0.7843
+       ],
+       "com1": [
+        0.6391,
+        0.7727
+       ],
+       "antena": [
+        0.6291,
+        0.8347
+       ],
+       "seccionador": [
+        0.4649,
+        0.4126
+       ],
+       "encendido": [
+        0.5122,
+        0.6221
+       ],
+       "ventilacion": [
+        0.7035,
+        0.4972
+       ],
+       "cierre": [
+        0.8015,
+        0.541
+       ]
+      }
+     },
+     "frontal": {
+      "archivo": "abierta-frontal.webp",
+      "ancho": 1041,
+      "alto": 1400,
+      "mm_por_px": 0.7586,
+      "caja": [
+       0.0711,
+       0.0357,
+       0.9049,
+       0.92
+      ],
+      "capas": {
+       "luz-bien": "abierta-frontal-luz-bien.webp",
+       "luz-aviso": "abierta-frontal-luz-aviso.webp",
+       "luz-falla": "abierta-frontal-luz-falla.webp",
+       "luz-espera": "abierta-frontal-luz-espera.webp",
+       "pantalla": "abierta-frontal-pantalla.webp"
+      },
+      "anclas": {
+       "luz": [
+        0.6262,
+        0.2276
+       ],
+       "bateria": [
+        0.4563,
+        0.8132
+       ],
+       "paneles": [
+        0.5482,
+        0.7939
+       ],
+       "calle": [
+        0.7308,
+        0.7959
+       ],
+       "casa": [
+        0.8081,
+        0.7938
+       ],
+       "generador": [
+        0.7351,
+        0.7918
+       ],
+       "comunicacion": [
+        0.6398,
+        0.7959
+       ],
+       "com1": [
+        0.6421,
+        0.764
+       ],
+       "antena": [
+        0.6433,
+        0.8244
+       ],
+       "seccionador": [
+        0.3637,
+        0.4223
+       ],
+       "encendido": [
+        0.3899,
+        0.654
+       ],
+       "ventilacion": [
+        0.6207,
+        0.528
+       ],
+       "cierre": [
+        0.8963,
+        0.4914
        ]
       }
      }
     }
    },
-   "nombre": "Híbrido azul acero grande, línea de luz",
+   "nombre": "WeCo XTS",
    "medidas_mm": [
-    450,
-    846,
+    425,
+    792,
     280
    ],
    "catalogo": {
@@ -3821,6 +4080,37 @@
     ],
     "catalogoIdsAproximados": [],
     "generica": "inversor-hibrido"
+   },
+   "luces": {
+    "luz-bien": {
+     "dice": "Con la calle",
+     "color": "verde",
+     "ritmo": "fija",
+     "sin_calle": {
+      "enciende": 3,
+      "apaga": 1
+     }
+    },
+    "luz-aviso": {
+     "dice": "Aviso",
+     "color": "rojo",
+     "enciende": 1,
+     "apaga": 1
+    },
+    "luz-falla": {
+     "dice": "Falla",
+     "color": "rojo",
+     "ritmo": "fija"
+    },
+    "luz-espera": {
+     "dice": "Espera, bypass o apagado parcial",
+     "color": "azul",
+     "ritmo": "fija",
+     "actualizando": {
+      "enciende": 0.5,
+      "apaga": 0.5
+     }
+    }
    }
   },
   "huawei-l1": {
@@ -5766,6 +6056,11 @@
    "generica": "panel-bifacial"
   },
   "eq-mod-cs-620": {
+   "pieza": "panel-monofacial",
+   "exacta": false,
+   "generica": "panel-monofacial"
+  },
+  "eq-mod-cs6w-595t": {
    "pieza": "panel-monofacial",
    "exacta": false,
    "generica": "panel-monofacial"
