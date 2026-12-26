@@ -17,15 +17,16 @@
 
 ## La demo en marcha
 
-Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con dos servicios de usuario que no sobreviven a un reinicio: `electsun-demo` y `electsun-demo-tailscale`. Enlace: http://100.70.170.119:8090 (solo Tailscale).
+Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
-- Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale`.
+- Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
 - Actualizar: en la copia, `git checkout <commit>`, `pnpm install` y volver a arrancar:
 
 ```sh
 D=~/.t3/worktrees/electsun-home/demo
 systemd-run --user --unit=electsun-demo --working-directory=$D --setenv=PATH="$PATH" -p KillSignal=SIGINT -p KillMode=mixed -p TimeoutStopSec=40 $(command -v node) scripts/demo.ts
 systemd-run --user --unit=electsun-demo-tailscale -p Restart=always -p RestartSec=5 $(command -v socat) TCP-LISTEN:8090,bind=$(tailscale ip -4),fork,reuseaddr TCP:127.0.0.1:8090
+systemd-run --user --unit=electsun-consola-tailscale -p Restart=always -p RestartSec=5 --setenv=PATH="$PATH" $(command -v node) $D/scripts/consola-tailscale.ts
 ```
 
 - Falta el https (`sudo tailscale serve --bg --https=8443 http://127.0.0.1:8090`), que pide la clave del dueño. Sin él no hay cámara en vivo para el QR.
