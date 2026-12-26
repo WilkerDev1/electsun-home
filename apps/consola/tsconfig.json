@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "paths": {
+      "@/*": ["../app/src/*"],
+      "react": ["../app/node_modules/@types/react"],
+      "react/*": ["../app/node_modules/@types/react/*"],
+      "react-native-reanimated": ["../app/node_modules/react-native-reanimated/lib/typescript/index.d.ts"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts", "../app/tipos.d.ts"]
+}

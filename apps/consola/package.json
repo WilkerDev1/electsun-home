@@ -1,0 +1,24 @@
+{
+  "name": "@electsun/consola",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "montar": "vite build",
+    "capturas": "node herramientas/capturas.mjs",
+    "recorrido": "node herramientas/recorrido.mjs",
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  },
+  "dependencies": {
+    "@electsun/app": "workspace:*",
+    "@electsun/contratos": "workspace:*",
+    "@electsun/tokens": "workspace:*"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@electsun/perfiles": "workspace:*",
+    "playwright": "1.66.1",
+    "vite": "^8.4.6"
+  }
+}

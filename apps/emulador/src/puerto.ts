@@ -16,6 +16,7 @@ export interface Trafico {
   direccion: number | null
   cantidad: number | null
   claves: string[]
+  /** Por qué no se contestó, o con qué excepción. */
   nota: string | null
 }
 export interface Cuentas { peticiones: number; respuestas: number; excepciones: number; ilegibles: number; ajenas: number; /** Llegaron sin respetar el ritmo del equipo. */ apuradas: number; escrituras: number; ultimaEscritura: string | null }
@@ -32,6 +33,8 @@ export interface OpcionesPuerto {
   /** Falso cuando el inversor está sin energía. */
   encendido: () => boolean
   alTrafico?: (t: Trafico) => void
+  /** Falso cuando nadie mira: entonces no se arma ningún mensaje. */
+  hayQuienMire?: () => boolean
 }
 
 const espera = (ms: number) => new Promise<void>((ok) => { setTimeout(ok, ms) })
@@ -100,14 +103,14 @@ export class Puerto {
     this.ocupado = true
     try {
       const llego = performance.now()
-      if (!encendido()) return
+      if (!encendido()) return this.anotar('rx', trama, p, 'el inversor está apagado')
       if (!await this.velocidadBuena()) { this.cuentas.ilegibles++; return this.anotar('rx', trama, null, 'velocidad equivocada') }
       this.cuentas.peticiones++
-      this.anotar('rx', trama, p, null)
       const r = esclavo.responder(p)
+      const pronto = llego - this.anterior < this.opciones.ritmoMs * 0.9 // margen para relojes imprecisos
+      this.anotar('rx', trama, p, !r ? `era para el equipo ${p.id}` : pronto ? 'preguntó demasiado pronto' : null)
       if (!r) { this.cuentas.ajenas++; return }
       if (r.escritura) this.denunciar(trama, p.funcion)
-      const pronto = llego - this.anterior < this.opciones.ritmoMs * 0.9 // margen para relojes imprecisos
       this.anterior = llego
       if (pronto) { this.cuentas.apuradas++; return }
       if (!r.trama.length || Math.random() < mal.perdidas) return
@@ -152,6 +155,7 @@ export class Puerto {
   }
 
   private anotar(sentido: 'rx' | 'tx', b: Buffer, p: { funcion: number; direccion: number; cantidad: number } | null, nota: string | null): void {
+    if (this.opciones.hayQuienMire?.() === false) return
     this.opciones.alTrafico?.({
       ts: new Date().toISOString(), sentido, hex: b.toString('hex'), funcion: p?.funcion ?? null, direccion: p?.direccion ?? null, cantidad: p?.cantidad ?? null,
       claves: p && p.cantidad <= 125 ? this.opciones.esclavo.imagen.claves(p.funcion, p.direccion, p.cantidad) : [], nota,

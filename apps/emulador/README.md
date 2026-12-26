@@ -15,23 +15,31 @@ Necesita `socat`. La primera vez simula cada planta desde su instalación (unos 
 | `casa-inyeccion` | Huawei SUN2000-5KTL-L1 | 9600 8N1, ID 1 | 6 kWp, sin batería. De noche se apaga y no contesta, como el real |
 | `casa-deye` | Deye SUN-8K-SG05LP1 | 9600 8N1, ID 1 | 7 kWp, 10 kWh, apagones casi a diario |
 
-Las plantas se describen en `plantas.json` (o el archivo de `EMULADOR_PLANTAS`). Los registros salen de `packages/profiles`: si se corrige un perfil, el emulador contesta con la corrección.
+Las plantas se describen en `plantas.json` (o el archivo de `EMULADOR_PLANTAS`); `escena` es el edificio con que se dibujan. Los registros salen de `packages/profiles`: si se corrige un perfil, el emulador contesta con la corrección.
+
+## Consola
+
+Abre `http://127.0.0.1:8091` con el emulador en marcha: la planta con su cielo, la energía por dentro y el cable con cada trama. El sol se arrastra para mover la hora. Vive en `apps/consola`; se monta sola la primera vez y cuando cambia su código.
+
+Si ningún Electsun Link lee la planta, «Preguntar» arranca un lector con el mismo paquete `modbus`: abre el puerto, pregunta y solo lee. Calla solo cuando nadie mira.
 
 ## Control
 
-En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina.
+En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si es una página, solo desde la propia consola.
 
 | Ruta | Qué da |
 | --- | --- |
 | `GET /plantas`, `GET /plantas/:nombre` | Estado (`EstadoEmulador`) |
 | `POST /plantas/:nombre` | Cambios (`EntradaEmulador`) |
 | `GET /plantas/:nombre/detalle` | Todo lo que sabe el modelo. Tipos en `src/detalle.ts` |
-| `GET /plantas/:nombre/vivo` | SSE dos veces por segundo: `detalle` y `trafico` (tramas Modbus) |
+| `GET /plantas/:nombre/vivo` | SSE: `detalle` dos veces por segundo y tras cada cambio, y `trafico` (tramas Modbus) según pasan |
 | `GET /plantas/:nombre/dia` | Curva del día simulado, cada cinco minutos |
+| `GET /plantas/:nombre/perfil` | El perfil con que contesta |
+| `POST /plantas/:nombre/lector` | `{"activo": true}` pone a alguien a preguntar. 409 si ya lee un Link |
 | `GET /estado` | Memoria y cuentas de cada puerto. **`escrituras` debe ser siempre 0** |
 
 - `velocidad`, `pausado` y `hora` sacan a la planta de la hora real. `{"hora": null}` la devuelve, como si nada hubiera pasado, salvo los totales: nunca retroceden.
-- `nubes` manda hasta la medianoche simulada. `redPresente: false` corta la luz hasta que se devuelva; `true` termina también un apagón natural.
+- `nubes` y `aparatos` (`{"bomba": true}`) mandan hasta la medianoche simulada y viajan con la hora si se mueve; `null` los devuelve a su costumbre. `redPresente: false` corta la luz hasta que se devuelva; `true` termina también un apagón natural.
 - Una planta en otra hora no se guarda al parar: al arrancar vuelve a la hora real.
 
 ## Como un equipo real

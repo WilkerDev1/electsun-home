@@ -7,6 +7,6 @@ for (const [n, p] of e.puestos) {
   const o = p.puerto!.opciones
   console.log(`${n.padEnd(16)} ${p.perfil.id.padEnd(22)} ${o.ruta}  ${o.baudios} 8${o.paridad}1  ID ${o.esclavo.id}`)
 }
-console.log(`Control en http://127.0.0.1:${e.puerto}/plantas`)
+console.log(`Consola en http://127.0.0.1:${e.puerto}`)
 let saliendo = false
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => { if (!saliendo) { saliendo = true; void e.parar().then(() => process.exit(0)) } })

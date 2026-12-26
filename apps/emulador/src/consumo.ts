@@ -12,7 +12,10 @@ export interface Casa {
   escala: number
 }
 
-export type Aparato = 'siempre' | 'nevera' | 'aires' | 'bomba' | 'cocina' | 'calentador' | 'plancha' | 'lavadora' | 'television' | 'luces' | 'abanicos'
+export const TODOS = ['siempre', 'nevera', 'aires', 'bomba', 'cocina', 'calentador', 'plancha', 'lavadora', 'television', 'luces', 'abanicos'] as const
+export type Aparato = (typeof TODOS)[number]
+/** Aparatos que alguien encendió o apagó a mano; los demás siguen la agenda de la casa. */
+export type Mano = Partial<Record<Aparato, boolean>>
 export type Consumos = Partial<Record<Aparato, number>>
 interface Bloque { que: Aparato; ini: number; fin: number; w: number; forma: 'fijo' | 'aire' | 'termostato' }
 /** Cuánto se usa el aire cada mes. */
@@ -61,8 +64,14 @@ function agendaDe(semilla: number, casa: Casa, dia: number): Bloque[] {
   return a
 }
 
+/** Lo que gasta cada aparato encendido a mano (W). Las mismas potencias que en la agenda. */
+export const encendido = (que: Aparato, c: Casa): number => ({
+  siempre: c.base, nevera: 145 * c.neveras, aires: c.aires.reduce((a, b) => a + b, 0) * 0.62, bomba: 780, cocina: 1100 * c.escala, calentador: 1450 * c.escala,
+  plancha: 1200, lavadora: 420 * c.escala, television: 130 * c.escala, luces: 150 * c.escala, abanicos: 150 * c.escala,
+})[que]
+
 /** Lo que pide la casa en el instante `t`, por aparato (W). */
-export function consumo(semilla: number, casa: Casa, t: number, temperatura: number): { total: number; aparatos: Consumos } {
+export function consumo(semilla: number, casa: Casa, t: number, temperatura: number, mano: Mano = {}): { total: number; aparatos: Consumos } {
   const dia = diaLocal(t)
   const aparatos: Consumos = { siempre: casa.base * (1 + 0.06 * ruido(semilla, 200, t, 600)) }
   let total = aparatos.siempre!
@@ -84,6 +93,12 @@ export function consumo(semilla: number, casa: Casa, t: number, temperatura: num
       const sostener = 0.38 + 0.024 * (temperatura - 23) + 0.07 * ruido(semilla, 220, t + b.w * 97, 500)
       suma(b.que, b.w * Math.max(0.18, sostener + (1 - sostener) * enfriando))
     }
+  }
+  for (const k of TODOS) {
+    if (mano[k] === undefined) continue
+    total -= aparatos[k] ?? 0
+    delete aparatos[k]
+    if (mano[k]) suma(k, encendido(k, casa))
   }
   return { total, aparatos }
 }

@@ -4,7 +4,7 @@ import { acotar, azar } from './azar.ts'
 import { bateriaNueva, energiaGuardada, fichaBateria, limites, mover, type EstadoBateria, type FichaBateria, type Pila } from './bateria.ts'
 import { clima, diaDeLluvia, type Clima } from './clima.ts'
 import type { ConfigPlanta } from './config.ts'
-import { consumo, type Consumos } from './consumo.ts'
+import { consumo, type Consumos, type Mano } from './consumo.ts'
 import { curva, mejorPunto, panelDe, puntoRecortado, type LimitesMppt, type Panel, type PuntoPv } from './panel.ts'
 import { apagonEn, red, type Red } from './red.ts'
 import { cieloClaro, enPlano, posicionSolar, turbidez, type Irradiancia, type Sol } from './sol.ts'
@@ -88,8 +88,8 @@ export interface Foto {
   alarmas: Set<Alarma>
 }
 
-export interface Control { nubes: number | null; diaNubes: number; redCortada: boolean; /** Ignora el apagón natural hasta este instante. */ redForzadaHasta: number; fallas: Set<Falla> }
-export const controlNatural = (): Control => ({ nubes: null, diaNubes: 0, redCortada: false, redForzadaHasta: 0, fallas: new Set() })
+export interface Control { nubes: number | null; diaNubes: number; redCortada: boolean; /** Ignora el apagón natural hasta este instante. */ redForzadaHasta: number; fallas: Set<Falla>; /** Aparatos encendidos o apagados a mano, hasta medianoche como las nubes. */ aparatos: Mano; diaAparatos: number }
+export const controlNatural = (): Control => ({ nubes: null, diaNubes: 0, redCortada: false, redForzadaHasta: 0, fallas: new Set(), aparatos: {}, diaAparatos: 0 })
 
 const buscar = (id: string): EquipoCatalogo => { const e = equipo(id); if (!e) throw new Error(`No está en el catálogo: ${id}`); return e }
 const MPPT = 0.993
@@ -178,6 +178,7 @@ export class Planta {
       e.perdidas = 0
       e.guardado = this.energiaBateria()
       if (control.diaNubes !== dia) control.nubes = null
+      if (control.diaAparatos !== dia) control.aparatos = {}
     }
     const falla = control.fallas
 
@@ -190,7 +191,7 @@ export class Planta {
     irr.ghi = irr.dhi + irr.dni * Math.max(0, sol.cosZ)
     const hayRed = !control.redCortada && (t < control.redForzadaHasta || this.apagonNatural(t) === null)
     const lineas = red(c.semilla, t, hayRed)
-    const { total: demanda, aparatos } = consumo(c.semilla, c.casa, t, cl.temperatura)
+    const { total: demanda, aparatos } = consumo(c.semilla, c.casa, t, cl.temperatura, control.aparatos)
     const corte = e.cortes.at(-1)
     if (!hayRed && corte?.fin !== null) e.cortes = [...e.cortes.slice(-19), { ini: t, fin: null }]
     else if (hayRed && corte?.fin === null) corte.fin = t

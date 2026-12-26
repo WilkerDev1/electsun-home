@@ -40,7 +40,7 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
         ruta: resolve(datos, 'puertos', c.nombre), baudios: c.modbus.baudios ?? comunicacion.baudios[0]!, paridad: comunicacion.paridad,
         exigirVelocidad: c.modbus.exigirVelocidad, ritmoMs: comunicacion.pausaMs, imperfecciones: c.modbus.imperfecciones,
         esclavo: new Esclavo(c.modbus.id ?? comunicacion.ids[0]!, new Imagen(perfil, operacion.planta), c.serie),
-        encendido: () => operacion.planta.foto.encendido, alTrafico: (t) => { for (const f of trafico) f(t) },
+        encendido: () => operacion.planta.foto.encendido, alTrafico: (t) => { for (const f of trafico) f(t) }, hayQuienMire: () => trafico.size > 0,
       })
       puestos.set(c.nombre, { operacion, perfil, puerto: cable, trafico })
       await cable.abrir()

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
+import { Api } from '@electsun/contratos'
 
 const Sombra = z.strictObject({ /** Azimut entre el que hay un obstáculo y hasta qué elevación tapa el sol. */ desde: z.number(), hasta: z.number(), elevacion: z.number(), /** Parte de la directa que quita. */ perdida: z.number().min(0).max(1) })
 
@@ -9,6 +10,8 @@ export const ConfigPlanta = z.strictObject({
   /** Id de perfil, o varios por orden de preferencia: se usa el primero que exista. */
   perfil: z.array(z.string()).min(1),
   modelo: z.string(),
+  /** Edificio con el que se dibuja en la consola. */
+  escena: Api.Escena.default('casa'),
   serie: z.string(),
   firmware: z.string(),
   instalada: z.iso.date(),

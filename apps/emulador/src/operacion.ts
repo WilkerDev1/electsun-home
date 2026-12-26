@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ConfigPlanta } from './config.ts'
+import type { Aparato } from './consumo.ts'
 import { CONTADORES, Planta, type Contadores, type Estado, type Falla, type Foto } from './planta.ts'
 import { diaLocal } from './tiempo.ts'
 
@@ -22,7 +23,7 @@ export class Resumen {
   }
 }
 
-export interface Ajustes { velocidad?: number; pausado?: boolean; /** Segundos Unix, o nulo para volver a la hora real. */ hora?: number | null; nubes?: number; redPresente?: boolean; fallas?: Falla[] }
+export interface Ajustes { velocidad?: number; pausado?: boolean; /** Segundos Unix, o nulo para volver a la hora real. */ hora?: number | null; /** Nulo: las que tocan ese día. */ nubes?: number | null; redPresente?: boolean; fallas?: Falla[]; /** Nulo: vuelve a su costumbre. Lo que no se nombra queda como estaba. */ aparatos?: Partial<Record<Aparato, boolean | null>> }
 const ahora = () => Date.now() / 1000
 const ANIO = 366 * 86400
 
@@ -43,6 +44,7 @@ export class Operacion {
     this.archivo = archivo
     const previo = archivo ? recuperar(config, archivo) : null
     this.planta = new Planta(config, previo?.estado)
+    if (previo?.noche) this.noches.set(previo.noche.dia, previo.noche)
     this.puntos = previo?.puntos ?? []
     this.avanzar(ahora() - 1)
     this.planta.paso(1)
@@ -62,13 +64,22 @@ export class Operacion {
     const { control } = this.planta
     if (a.fallas) control.fallas = new Set(a.fallas)
     if (a.nubes !== undefined) { control.nubes = a.nubes; control.diaNubes = diaLocal(this.planta.estado.t) }
+    if (a.aparatos) {
+      for (const [k, x] of Object.entries(a.aparatos) as [Aparato, boolean | null][]) if (x === null) delete control.aparatos[k]; else control.aparatos[k] = x
+      control.diaAparatos = diaLocal(this.planta.estado.t)
+    }
     if (a.redPresente !== undefined) {
       control.redCortada = !a.redPresente
       // Devolver la luz también termina el apagón natural que hubiera en curso.
       control.redForzadaHasta = a.redPresente ? this.planta.apagonNatural(this.planta.estado.t + 1) ?? 0 : 0
     }
     if (a.hora === null) this.volver()
-    else if (a.hora !== undefined) this.saltar(a.hora)
+    else if (a.hora !== undefined) {
+      // Al mover el reloj, lo puesto a mano viaja con él: manda hasta la medianoche del día al que se llega.
+      const { nubes, aparatos } = control
+      this.saltar(a.hora)
+      Object.assign(control, { nubes, aparatos, diaNubes: this.planta.estado.dia, diaAparatos: this.planta.estado.dia })
+    }
     if (a.velocidad !== undefined && a.velocidad !== this.velocidad) { this.salir(); this.velocidad = a.velocidad }
     if (a.pausado !== undefined && a.pausado !== this.pausado) { this.salir(); this.pausado = a.pausado }
     if (this.ancla) this.ancla = { real: ahora(), simulado: this.planta.estado.t }
@@ -140,13 +151,14 @@ export class Operacion {
     const base = this.real ?? { estado: this.planta.estado, puntos: this.puntos }
     const estado = { ...base.estado, total: mayores(this.planta.estado.total, base.estado.total) }
     mkdirSync(dirname(this.archivo), { recursive: true })
-    writeFileSync(`${this.archivo}.tmp`, JSON.stringify({ config: huella(this.planta.config), estado, puntos: base.puntos }))
+    // Con la última medianoche, volver a una hora de hoy no obliga a simular desde la instalación.
+    writeFileSync(`${this.archivo}.tmp`, JSON.stringify({ config: huella(this.planta.config), estado, puntos: base.puntos, noche: this.noches.get(estado.dia) }))
     renameSync(`${this.archivo}.tmp`, this.archivo)
   }
 }
 
 /** Lo guardado de una planta, o nulo si no hay o ya no corresponde a su configuración. */
-export function recuperar(config: ConfigPlanta, archivo: string): { estado: Estado; puntos: PuntoDia[] } | null {
+export function recuperar(config: ConfigPlanta, archivo: string): { estado: Estado; puntos: PuntoDia[]; noche?: Estado } | null {
   if (!existsSync(archivo)) return null
   try {
     const x = JSON.parse(readFileSync(archivo, 'utf8'))

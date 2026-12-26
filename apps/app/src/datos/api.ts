@@ -6,6 +6,7 @@ import { ErrorDatos, type Aviso, type Fuente } from './fuente'
 /** Cliente de la API. Las rutas, los métodos y los tipos salen de RUTAS. */
 export function fuenteApi(base: string): Fuente {
   let token: string | null = null
+  const fotos = new Map<string, ReturnType<Fuente['foto']>>()
   const cabeceras = (extra?: Record<string, string>) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra })
   const leer = async (hacer: () => ReturnType<typeof fetch>) => {
     let res: Awaited<ReturnType<typeof fetch>>
@@ -17,7 +18,7 @@ export function fuenteApi(base: string): Fuente {
 
   return {
     demo: false,
-    ponerToken(t) { token = t },
+    ponerToken(t) { token = t; fotos.clear() },
     async pedir(nombre, p = {}) {
       const r: Ruta = RUTAS[nombre]
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
@@ -32,7 +33,12 @@ export function fuenteApi(base: string): Fuente {
       for (const k of ['tipo', 'rotulo', 'campo', 'clienteId'] as const) d.append(k, f[k])
       return RUTAS.subirFoto.salida.parse(await leer(() => globalThis.fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cabeceras(), body: d }) as never)) as Api.Foto
     },
-    foto(url) { return { uri: url.startsWith('/api') ? base + url.slice(4) : url, headers: Platform.OS === 'web' || !token ? undefined : cabeceras() } },
+    foto(url) {
+      // El mismo objeto para la misma foto: en la web, uno nuevo la vuelve a descargar en cada dibujo.
+      let f = fotos.get(url)
+      if (!f) fotos.set(url, f = { uri: url.startsWith('/api') ? base + url.slice(4) : url, headers: token ? cabeceras() : undefined })
+      return f
+    },
     escuchar(id, alLlegar) {
       const corte = new AbortController()
       void (async () => {

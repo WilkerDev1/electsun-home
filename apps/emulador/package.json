@@ -12,6 +12,7 @@
   "dependencies": {
     "@electsun/catalogo": "workspace:*",
     "@electsun/contratos": "workspace:*",
+    "@electsun/modbus": "workspace:*",
     "@electsun/perfiles": "workspace:*",
     "zod": "^4.6.0"
   },

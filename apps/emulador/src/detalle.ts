@@ -1,6 +1,6 @@
-import type { EstadoInversor } from '@electsun/contratos'
+import type { Api, EstadoInversor } from '@electsun/contratos'
 import { equipo } from '@electsun/catalogo'
-import type { Aparato } from './consumo.ts'
+import { encendido, TODOS, type Aparato } from './consumo.ts'
 import type { Operacion, PuntoDia } from './operacion.ts'
 import type { Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
 import type { Cuentas, Puerto, Trafico } from './puerto.ts'
@@ -11,6 +11,10 @@ export interface Detalle {
   marca: string
   modelo: string
   perfil: string
+  /** Siempre emulado: nada de esto sale de un equipo real. */
+  origen: 'emulado'
+  escena: Api.Escena
+  lugar: { latitud: number; longitud: number; zonaHoraria: string }
   hora: string
   horaReal: boolean
   velocidad: number
@@ -30,7 +34,8 @@ export interface Detalle {
     /** Lo que pide y lo que recibe; difieren en un apagón. */
     pide: number
     recibe: number
-    aparatos: { clave: Aparato; etiqueta: string; w: number }[]
+    /** Todos, también los apagados. `mano`: encendido o apagado a mano; nulo si sigue su costumbre. `nominal`: lo que gasta encendido. */
+    aparatos: { clave: Aparato; etiqueta: string; w: number; mano: boolean | null; nominal: number }[]
   }
   red: {
     presente: boolean
@@ -61,6 +66,8 @@ export interface Detalle {
     disipador: number
     respaldo: { potencia: number; tension: number }
   }
+  /** Lo que alguien cambió a mano. `nubes` nulo: las del día. */
+  mandos: { nubes: number | null; redCortada: boolean }
   fallas: Falla[]
   alarmas: Alarma[]
   /** Alarmas activas que este modelo de inversor no sabe informar. */
@@ -68,7 +75,9 @@ export interface Detalle {
   contadores: { hoy: Contadores; total: Contadores }
   /** kWh de hoy que no cuadran entre lo que entra, sale, se pierde y se guarda. */
   errorBalance: number
-  puerto: { ruta: string; baudios: number; paridad: string; idModbus: number; cuentas: Cuentas } | null
+  /** La propia consola está preguntando por el bus. */
+  lector: boolean
+  puerto: { ruta: string; baudios: number; paridad: string; idModbus: number; ritmoMs: number; cuentas: Cuentas } | null
 }
 
 export interface DetalleString {
@@ -102,6 +111,8 @@ export interface DetalleBateria {
   /** Positiva al descargar. */
   potencia: number
   temperatura: number
+  /** W que se quedan dentro de las celdas. Van contados en `inversor.perdidas.bateria`, pero no pasan por el inversor. */
+  calor: number
   celdas: number
   celdaMax: number
   celdaMin: number
@@ -115,7 +126,7 @@ export interface DetalleBateria {
   comunica: boolean
 }
 
-/** Eventos de GET /plantas/:nombre/vivo: `event: detalle` con un Detalle y `event: trafico` con una lista de Trafico. */
+/** Eventos de GET /plantas/:nombre/vivo: `event: detalle` con un Detalle y `event: trafico` con una lista de Trafico, en cuanto pasan por el puerto. */
 export interface EventosVivo { detalle: Detalle; trafico: Trafico[] }
 /** GET /plantas/:nombre/dia */
 export interface Dia { fecha: string; tramoSegundos: number; puntos: PuntoDia[] }
@@ -129,13 +140,14 @@ const iso = (t: number) => new Date(t * 1000).toISOString()
 const r = (x: number, d = 1) => { const n = Number(x.toFixed(d)); return n === 0 ? 0 : n }
 const redondos = (c: Contadores): Contadores => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, typeof x === 'number' ? r(x, 3) : x.map((y) => r(y, 3))])) as unknown as Contadores
 
-export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perfil: string): Detalle {
+export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perfil: string): Omit<Detalle, 'lector'> {
   const { planta } = o
   const { config: c, foto: f, estado: e, ficha } = planta
   const entra = f.pvW + Math.max(0, f.pila?.p ?? 0) + Math.max(0, -f.inversorW)
   const sale = Math.max(0, f.inversorW) + Math.max(0, -(f.pila?.p ?? 0))
   return {
-    nombre: c.nombre, marca, modelo: c.modelo, perfil,
+    nombre: c.nombre, marca, modelo: c.modelo, perfil, origen: 'emulado', escena: c.escena,
+    lugar: { latitud: c.latitud, longitud: c.longitud, zonaHoraria: 'America/Santo_Domingo' },
     hora: iso(e.t), horaReal: o.enHoraReal, velocidad: o.velocidad, pausado: o.pausado,
     sol: { elevacion: r(f.sol.elevacion, 2), azimut: r(f.sol.azimut, 2), global: r(f.irradiancia.ghi), directaNormal: r(f.irradiancia.dni), difusa: r(f.irradiancia.dhi) },
     clima: { nubes: r(f.clima.nubes, 3), temperatura: r(f.clima.temperatura), viento: r(f.clima.viento) },
@@ -151,14 +163,14 @@ export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perf
     }),
     bateria: ficha && e.bateria && f.pila && c.bateria ? {
       nombre: equipo(c.bateria.catalogoId)!.displayName, soc: r(e.bateria.soc * 100), soh: r(e.bateria.soh * 100), ciclos: r(e.bateria.ciclos),
-      tension: r(f.pila.v, 2), corriente: r(f.pila.i), potencia: r(f.pila.p), temperatura: r(e.bateria.temperatura), celdas: ficha.celdas,
+      tension: r(f.pila.v, 2), corriente: r(f.pila.i), potencia: r(f.pila.p), temperatura: r(e.bateria.temperatura), calor: r(f.pila.perdida), celdas: ficha.celdas,
       celdaMax: r(f.pila.celdaMax, 3), celdaMin: r(f.pila.celdaMin, 3), capacidad: r(ficha.kwh * e.bateria.soh, 2), guardado: r(planta.energiaBateria(), 2),
       reserva: c.bateria.reserva * 100, minimo: c.bateria.minimo * 100, limiteCarga: r(f.limites.carga, 0), limiteDescarga: r(f.limites.descarga, 0),
       comunica: !f.alarmas.has('bms_sin_comunicacion'),
     } : null,
     casa: {
       pide: r(f.demandaW), recibe: r(f.cargaW),
-      aparatos: Object.entries(f.aparatos).filter(([, w]) => w >= 0.5).map(([k, w]) => ({ clave: k as Aparato, etiqueta: APARATOS[k as Aparato], w: r(w) })).sort((a, b) => b.w - a.w),
+      aparatos: TODOS.map((k) => ({ clave: k, etiqueta: APARATOS[k], w: r(f.aparatos[k] ?? 0), mano: planta.control.aparatos[k] ?? null, nominal: r(encendido(k, c.casa), 0) })),
     },
     red: {
       presente: f.red.presente, tension: r(f.red.tension), l1: r(f.red.l1), l2: r(f.red.l2), frecuencia: r(f.red.frecuencia, 2), potencia: r(f.redW),
@@ -170,8 +182,9 @@ export function detalle(o: Operacion, puerto: Puerto | null, marca: string, perf
       perdidas: { seguidor: r(f.perdidas.seguidor), conversion: r(f.perdidas.conversion), propio: r(f.perdidas.propio), bateria: r(f.perdidas.bateria) },
       temperatura: r(e.interior), disipador: r(e.disipador), respaldo: { potencia: r(f.respaldoW), tension: r(f.respaldoV) },
     },
+    mandos: { nubes: planta.control.nubes, redCortada: planta.control.redCortada },
     fallas: [...planta.control.fallas], alarmas: [...f.alarmas], alarmasMudas: puerto?.opciones.esclavo.imagen.mudas() ?? [],
     contadores: { hoy: redondos(e.hoy), total: redondos(e.total) }, errorBalance: r(planta.errorBalance(), 5),
-    puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, cuentas: puerto.cuentas },
+    puerto: puerto && { ruta: puerto.opciones.ruta, baudios: puerto.opciones.baudios, paridad: puerto.opciones.paridad, idModbus: puerto.opciones.esclavo.id, ritmoMs: puerto.opciones.ritmoMs, cuentas: puerto.cuentas },
   }
 }
