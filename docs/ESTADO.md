@@ -1,6 +1,6 @@
 # Estado
 
-26 de diciembre de 2026, 5:40 pm.
+26 de diciembre de 2026, 7:15 pm.
 
 | Pieza | Estado |
 | --- | --- |
@@ -13,10 +13,11 @@
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| La app con el diseño nuevo (`apps/web`) | Técnico y administrador con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. Falta el cliente, la semana de la oficina y lo de `apps/web/PENDIENTE.md` |
+| La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. Del cliente faltan por dentro Energía, La calle, Clima, Ahorro y papeles, y que pueda poner su clave desde un enlace. Falta la semana de la oficina y lo de `apps/web/PENDIENTE.md` |
 | Agenda | Lógica, servidor y pantallas del técnico hechos (`docs/api-cambios-agenda.md`). Falta la semana de la oficina |
 | Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). La batería ya se vio cargar y descargar. El 26-dic, de 5:16 a 5:27 pm, el inversor se soltó de la calle con 130 V presentes (aviso A6, «Red anormal») y volvió solo; no se sabe qué notó. Falta un apagón y una falla de verdad |
-| En curso | App: ficha de la batería, diseño 8 y pantallas del cliente. API: aviso propio para «hay luz, pero el inversor va por su cuenta». Perfil del WeCo con las lecturas de la noche. Diseño: `docs/instalacion.md` |
+| Auditoría interna 3 | Hecha (`docs/auditorias/03-interna.md`). El servidor ya está corregido. A la app le falta su parte: repetir lo que no se pudo mandar y enseñar lo que llegó de una visita cancelada |
+| En curso | App: trabajo sin señal si la oficina cancela, y acceso del cliente. API: instalación guardada. Perfil del WeCo con las lecturas de la noche. Diseño: equipos grandes en escritorio e inicio del cliente sin huecos |
 | Pruebas completas | En GitHub Actions (`.github/workflows/pruebas.yml`), al empujar a `prueba/**`: 8 grupos, unos 7 minutos. En la Legion, solo lo que se toca |
 
 ## La demo en marcha
