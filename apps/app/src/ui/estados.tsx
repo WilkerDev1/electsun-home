@@ -38,22 +38,23 @@ export function ErrorCarga({ error, reintentar, ...p }: { error: unknown; reinte
   const sinRed = error instanceof ErrorDatos && error.estado === 0
   return (
     <View role="alert">
-      <Vacio {...p} icono={sinRed ? 'sinConexion' : 'aviso'} titulo="No pudimos traer tus datos" detalle={sinRed ? 'Revisa tu internet. Tu sistema sigue trabajando.' : error instanceof Error ? error.message : undefined} accion="Reintentar" alPulsar={reintentar} />
+      <Vacio {...p} icono={sinRed ? 'sinConexion' : 'aviso'} titulo="No pudimos traer tus datos" detalle={sinRed ? 'Revisa tu internet. Esto no apaga tu sistema.' : error instanceof Error ? error.message : undefined} accion="Reintentar" alPulsar={reintentar} />
     </View>
   )
 }
 
 /** Aviso corto dentro de una pantalla. */
-export function Nota({ icono, children, tono = 'normal' }: { icono?: NombreIcono; children: string; tono?: 'normal' | 'atencion' }) {
+export function Nota({ icono, children, tono = 'normal', suelta }: { suelta?: boolean; icono?: NombreIcono; children: string; tono?: 'normal' | 'atencion' }) {
   const t = useTema(), color = tono === 'atencion' ? 'atencion' : 'tinta2'
   return (
-    <Fila style={{ gap: 6, alignSelf: 'flex-start', backgroundColor: t.hundido, borderRadius: radio.pildora, paddingLeft: icono ? 8 : 11, paddingRight: 11, paddingVertical: 4 }}>
+    <Fila style={{ gap: 6, alignSelf: suelta ? 'center' : 'flex-start', backgroundColor: suelta ? t.pastilla : t.hundido, borderRadius: radio.pildora, paddingLeft: icono ? 8 : 11, paddingRight: 11, paddingVertical: 4 }}>
       {icono ? <Icono n={icono} tamano={16} color={color} /> : null}
       <Texto tipo="minima" color={color}>{children}</Texto>
     </Fila>
   )
 }
 /** Siempre que los datos no vengan de un equipo real. */
-export const AvisoDemo = ({ origen }: { origen: 'real' | 'emulado' | 'grabado' | null | undefined }) => (!origen || origen === 'real' ? null : <Nota icono="info">{origen === 'grabado' ? 'Datos grabados' : 'Datos de demostración'}</Nota>)
+export const AvisoDemo = ({ origen, corto }: { origen: 'real' | 'emulado' | 'grabado' | null | undefined; corto?: boolean | 'mas' }) => (!origen || origen === 'real' ? null
+  : <Nota suelta={!!corto} icono={corto ? undefined : 'info'}>{origen === 'grabado' ? (corto === 'mas' ? 'Grabado' : 'Datos grabados') : corto === 'mas' ? 'Demo' : corto ? 'Demostración' : 'Datos de demostración'}</Nota>)
 /** La lectura dejó de llegar. */
 export const AvisoVieja = ({ desde }: { desde: string }) => <Nota icono="reloj" tono="atencion">{`Última lectura ${desde}`}</Nota>

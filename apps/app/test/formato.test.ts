@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dinero, energia, enTexto, fechaLarga, hace, horaDe, porciento, potencia } from '../src/formato.ts'
+import { comparar, dinero, energia, enTexto, fechaLarga, hace, horaDe, moverPeriodo, nombrePeriodo, porciento, potencia } from '../src/formato.ts'
 
 describe('cifras', () => {
   it('lo que no se leyó es una raya, nunca cero', () => {
@@ -28,4 +28,13 @@ describe('horas y fechas', () => {
     expect(fechaLarga('2027-01-14', '2026-12-26')).toBe('14 de enero de 2027')
   })
   it('hace', () => { expect([10_000, 240_000, 3 * 3_600_000, 26 * 3_600_000, 50 * 3_600_000].map(hace)).toEqual(['ahora', 'hace 4 min', 'hace 3 h', 'hace 1 día', 'hace 2 días']) })
+})
+describe('periodos', () => {
+  const hoy = '2026-12-26'
+  it('nombres', () => {
+    expect((['dia', 'semana', 'mes', 'anio'] as const).map((p) => nombrePeriodo(p, hoy, hoy))).toEqual(['Hoy', 'Esta semana', 'Este mes', 'Este año'])
+    expect(nombrePeriodo('dia', '2026-12-25', hoy)).toBe('Ayer'); expect(nombrePeriodo('semana', '2026-12-02', hoy)).toBe('30 nov al 6 dic'); expect(nombrePeriodo('mes', '2025-11-10', hoy)).toBe('Noviembre 2025')
+  })
+  it('moverse no se salta meses cortos', () => { expect(moverPeriodo('mes', '2026-01-31', 1)).toBe('2026-02-01'); expect(moverPeriodo('semana', hoy, -1)).toBe('2026-12-14'); expect(moverPeriodo('anio', hoy, -1)).toBe('2025-01-01') })
+  it('comparar no exagera ni inventa', () => { expect(comparar(112, 100)).toEqual({ sentido: 1, texto: '12% más' }); expect(comparar(101, 100)!.sentido).toBe(0); expect(comparar(null, 100)).toBeNull(); expect(comparar(5, 0)).toBeNull() })
 })

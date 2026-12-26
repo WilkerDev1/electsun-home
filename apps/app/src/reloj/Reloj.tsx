@@ -92,6 +92,9 @@ export function RelojSolar({ children }: PropsWithChildren) {
     luz.value = withTiming(f ?? m, o)
   }, [vista, luz, quieto])
 
+  // Al recorrer el día la tinta cambia deprisa, para no quedarse atrás del cielo.
+  useEffect(() => { if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-arrastre', explorando) }, [explorando])
+
   // La fase del tema sale del mismo minuto que ilumina la casa.
   const faseEn = useMemo(() => Array.from({ length: 289 }, (_, i) => faseDe(alturaEn(jornada, i * 5, lugar))), [jornada, lugar])
   const [fase, setFase] = useState<Fase>(() => faseDe(alturaEn(jornada, fijo ?? minuto, lugar)))

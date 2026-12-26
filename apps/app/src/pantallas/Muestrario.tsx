@@ -8,6 +8,7 @@ import { energia, porciento, potencia } from '@/formato'
 import { useReloj } from '@/reloj/Reloj'
 import { e, radio, TemaFijo, useTema } from '@/tema/Tema'
 import * as U from '@/ui'
+import { PiezasServicio } from './MuestrarioServicio'
 
 /** Página interna con todas las piezas, de día y de noche. Solo datos ficticios. */
 export function Muestrario() {
@@ -29,7 +30,7 @@ function Lado({ fase }: { fase: Fase }) {
   )
 }
 
-const Bloque = ({ titulo, children, suelto }: { titulo: string; children: ReactNode; suelto?: boolean }) => (
+export const Bloque = ({ titulo, children, suelto }: { titulo: string; children: ReactNode; suelto?: boolean }) => (
   <View style={{ gap: e[3] }}><U.Titulo nivel={2} tipo="subtitulo" color="tinta2">{titulo}</U.Titulo>{suelto ? children : <U.Superficie style={{ gap: e[5] }}>{children}</U.Superficie>}</View>
 )
 
@@ -84,22 +85,23 @@ function Piezas({ fase }: { fase: Fase }) {
         <U.Opciones etiqueta="Ayuda" valor={op} alCambiar={setOp} opciones={[{ valor: 'problema', etiqueta: 'Tengo un problema', ayuda: 'Algo no funciona como antes', icono: 'aviso' }, { valor: 'mantenimiento', etiqueta: 'Quiero un mantenimiento', ayuda: 'Limpieza y revisión', icono: 'llave' }]} />
       </Bloque>
 
-      <Bloque titulo="Edificio"><U.SelectorEdificio valor={ed} alCambiar={setEd} /></Bloque>
+      <Bloque titulo="Edificio"><U.SelectorEdificio todos valor={ed} alCambiar={setEd} /></Bloque>
 
       <Bloque titulo="Gráficas">
         <U.GraficaArea titulo="Potencia de hoy" unidad="W" etiquetas={horas} cada={48} series={[{ clave: `pv${fase}`, etiqueta: 'Sol', color: 'produccion', valores: col('pv') }, { clave: `c${fase}`, etiqueta: 'Casa', color: 'tinta', valores: col('carga'), forma: 'linea' }]} />
         <U.Segmentos etiqueta="Periodo" opciones={[{ valor: 'dia', etiqueta: 'Día' }, { valor: 'semana', etiqueta: 'Semana' }, { valor: 'mes', etiqueta: 'Mes' }, { valor: 'anio', etiqueta: 'Año' }]} valor={seg} alCambiar={setSeg} />
         <U.GraficaBarras titulo="Energía de la semana" unidad="kWh" etiquetas={['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']} series={[{ clave: 'p', etiqueta: 'Produjo', color: 'produccion', valores: [28.1, 30.4, null, 26.2, 31.8, 13.1, null] }, { clave: 'q', etiqueta: 'Consumió', color: 'calle', valores: [24, 25.3, null, 27.8, 22.4, 13.5, null] }]} />
-        <U.BarraOrigen titulo="De dónde salió lo consumido" partes={[{ clave: 's', etiqueta: 'Sol', color: 'produccion', kwh: 9.1 }, { clave: 'b', etiqueta: 'Batería', color: 'bateria', kwh: 6.4 }, { clave: 'r', etiqueta: 'La calle', color: 'calle', kwh: 2.2 }]} />
+        <U.BarraOrigen titulo="De dónde salió tu luz" partes={[{ clave: 's', etiqueta: 'Sol', color: 'produccion', kwh: 9.1 }, { clave: 'b', etiqueta: 'Batería', color: 'bateria', kwh: 6.4 }, { clave: 'r', etiqueta: 'La calle', color: 'calle', kwh: 2.2 }]} />
       </Bloque>
 
-      <Bloque titulo="Batería"><U.MedidorBateria carga={82} potencia={-1400} /><U.MedidorBateria carga={12} potencia={600} /><U.MedidorBateria carga={null} potencia={null} /></Bloque>
+      <Bloque titulo="Batería"><U.MedidorBateria carga={82} estado="cargando" /><U.MedidorBateria carga={18} baja estado="en_uso" detalle="Te alcanza hasta las 9:40 pm" /><U.MedidorBateria carga={null} estado="sin_dato" /></Bloque>
       <Bloque titulo="Salud"><U.TarjetaSalud salud={m.salud} /></Bloque>
       <Bloque titulo="Alertas"><U.Lista>{m.alertas.map((a) => <U.AlertaFicha key={a.id} alerta={a} ahora={ahora()} alPedir={nada} />)}</U.Lista></Bloque>
       <Bloque titulo="Equipos"><U.Lista>{m.equipos.map((q) => <U.FilaEquipo key={q.id} equipo={q} alPulsar={nada} />)}</U.Lista></Bloque>
       <Bloque titulo="Ficha de equipo"><U.FichaEquipo equipo={m.equipos[2]!} /></Bloque>
       <Bloque titulo="Visitas"><U.LineaVisitas visitas={m.visitas} hoy={jornada.dia} alAbrir={nada} /></Bloque>
       <Bloque titulo="Informe" suelto><U.TarjetaInforme visita={m.visitas[1]!} hoy={jornada.dia} alAbrir={nada} /></Bloque>
+      <PiezasServicio />
       <Bloque titulo="Cargando"><U.EsqueletoTarjeta /></Bloque>
       <Bloque titulo="Vacío"><U.Vacio icono="calendario" titulo="Sin visitas todavía" detalle="Aquí verás cada mantenimiento con su informe." accion="Pedir una visita" alPulsar={nada} /></Bloque>
       <Bloque titulo="Error"><U.ErrorCarga compacto error={null} reintentar={nada} /></Bloque>

@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Datos } from '@/datos/consultas'
 import { RelojSolar } from '@/reloj/Reloj'
 import { useOscuro } from '@/tema/Tema'
+import { Avisos } from '@/ui'
 
 export default function Raiz() {
   const [listas, fallo] = useFonts({
@@ -15,7 +16,7 @@ export default function Raiz() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <RelojSolar><Datos><Barra /><Slot /></Datos></RelojSolar>
+        <RelojSolar><Datos><Avisos><Barra /><Slot /></Avisos></Datos></RelojSolar>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   )

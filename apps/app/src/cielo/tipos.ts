@@ -7,6 +7,8 @@ export interface CieloProps {
   /** Dónde acaba el cielo y empieza el suelo, en píxeles. */
   horizonte: number
   astros?: SharedValue<Astros>
+  /** 0 despejado, 1 cubierto. Sale de lo que de verdad producen los paneles. */
+  nubes?: number
   /** Fija la altura del sol (muestrario); si falta, la del reloj. */
   altura?: number
 }

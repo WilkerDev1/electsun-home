@@ -19,9 +19,12 @@ export const e = tokens.espacio
 export const radio = tokens.radio
 export const mov = tokens.movimiento
 const FAMILIA = { 400: 'Figtree-Normal', 500: 'Figtree-Media', 600: 'Figtree-Fuerte' } as const
-export function letra(n: EstiloTexto): TextStyle {
-  const t = tokens.tipografia.escala[n]
-  return { fontFamily: FAMILIA[t.peso as 400], fontSize: t.tamano, lineHeight: t.linea, letterSpacing: t.tracking }
+/** Medida de letra. En web va en rem: si alguien agranda la letra del navegador, la app la sigue. En nativo ya escala sola. */
+export const rem = (n: number) => (web ? (`${n / 16}rem` as unknown as number) : n)
+/** `tamano` cambia el cuerpo sin perder la proporción de la línea. */
+export function letra(n: EstiloTexto, tamano?: number): TextStyle {
+  const t = tokens.tipografia.escala[n], k = tamano ? tamano / t.tamano : 1
+  return { fontFamily: FAMILIA[t.peso as 400], fontSize: rem(t.tamano * k), lineHeight: rem(Math.round(t.linea * k)), letterSpacing: rem(t.tracking * k) }
 }
 export const sombra = (t: Tema, n: keyof typeof tokens.sombra = 'reposo'): ViewStyle => {
   const s = tokens.sombra[n]
@@ -35,7 +38,10 @@ function css() {
 ${claves.map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:${tokens.fases.dia.color[k]}}`).join('\n')}
 ${FASES.map((f) => `[data-fase=${f}]{${vars(f)};color-scheme:${esOscura(f) ? 'dark' : 'light'}}`).join('\n')}
 :root{transition:${claves.map((k) => `--${k} ${mov.fase}ms cubic-bezier(${a},${b},${c},${d})`).join(',')}}
+[data-arrastre]{transition-duration:150ms!important}
 html,body,#root{height:100%}
+@media (min-width:1920px){html{font-size:112.5%}}
+@media (min-width:2400px){html{font-size:137.5%}}
 body{margin:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 *:focus{outline:none}
 *:focus-visible{outline:2.5px solid var(--foco)!important;outline-offset:3px}

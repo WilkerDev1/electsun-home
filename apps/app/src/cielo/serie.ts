@@ -29,12 +29,22 @@ export function curvasDe(puntos: readonly Api.Punto[], j: Jornada, potenciaKwp: 
     const i = Math.round((Date.parse(p.ts) - j.inicio) / 300_000)
     if (i < 0 || i >= N) continue
     pv[i] = p.pv; soc[i] = p.soc
-    if (p.pv !== null || p.carga !== null) ultimo = Math.max(ultimo, i)
+    if (p.pv !== null || p.carga !== null || p.situacion) ultimo = Math.max(ultimo, i)
   }
   const mayor = Math.max(0, ...pv.filter((x): x is number => x !== null))
   // La última lectura casi nunca cae en un cuarto de hora: la punta usa el dato tal cual.
   const corta = (v: (number | null)[], crudo: (number | null)[]) => v.map((x, i) => (i > ultimo ? null : x ?? crudo[i]!))
   return { pv: corta(tersa(pv), pv), soc: corta(tersa(soc), soc), tope: Math.max(mayor * 1.05, (potenciaKwp ?? 0) * 800, 1), ultimo }
+}
+/** Tramos del día en minutos en los que se cumple algo, para marcarlos sobre la curva. */
+export function tramosDe(puntos: readonly Api.Punto[], j: Jornada, es: (p: Api.Punto) => boolean): [number, number][] {
+  const r: [number, number][] = []
+  for (const p of puntos) {
+    if (!es(p)) continue
+    const m = Math.round((Date.parse(p.ts) - j.inicio) / 60_000), u = r.at(-1)
+    if (u && m - u[1] <= 5) u[1] = m; else r.push([m, m])
+  }
+  return r
 }
 /** Altura del sol de 0 a 1 respecto a la mayor del día. Es el camino del sol cuando no hay producción que seguir. */
 export function caminoSol(j: Jornada, lugar: Lugar): number[] {
@@ -44,4 +54,4 @@ export function caminoSol(j: Jornada, lugar: Lugar): number[] {
 }
 /** Punto de 5 min más cercano, o nulo si ahí no hay datos. */
 export const puntoEn = (puntos: readonly Api.Punto[] | undefined, j: Jornada, minuto: number) =>
-  puntos?.find((p) => Math.abs(Date.parse(p.ts) - (j.inicio + Math.floor(minuto / 5) * 300_000)) < 150_000 && p.carga !== null) ?? null
+  puntos?.find((p) => Math.abs(Date.parse(p.ts) - (j.inicio + Math.floor(minuto / 5) * 300_000)) < 150_000 && (p.carga !== null || !!p.situacion)) ?? null

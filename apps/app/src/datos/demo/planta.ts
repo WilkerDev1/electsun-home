@@ -1,9 +1,10 @@
 import type { Api } from '@electsun/contratos'
 import { alturaEn, type Jornada, type Lugar } from '@/reloj/sol'
+import { dePunto, situar, type Medida } from './situacion'
 
 /** Un día de una casa inventada, para poder diseñar sin servidor. No es el emulador: solo da cifras que cuadran entre sí. */
 export interface Planta { tipo: Api.TipoSistema; kwp: number; inversorKw: number; bateriaKwh: number; base: number; aires: number; semilla: number }
-export interface Dia { puntos: Api.Punto[]; totales: Api.Historia['totales']; origen: NonNullable<Api.Historia['origenConsumo']> }
+export interface Dia { puntos: Api.Punto[]; /** 0 despejado, 1 cubierto, en cada punto. */ nubes: number[]; totales: Api.Historia['totales']; origen: NonNullable<Api.Historia['origenConsumo']> }
 
 const PASO = 5
 const ruido = (s: number) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x) }
@@ -15,11 +16,11 @@ export function simular(p: Planta, j: Jornada, lugar: Lugar, hastaMin: number, o
   let soc = p.bateriaKwh ? 38 + 14 * ruido(semilla) : 0
   const t = { pv: 0, carga: 0, importada: 0, exportada: 0, cargaBateria: 0, descargaBateria: 0 }
   const origen = { solar: 0, bateria: 0, red: 0 }
-  const puntos: Api.Punto[] = []
+  const puntos: Api.Punto[] = [], nubes: number[] = []
   for (let m = 0; m <= Math.min(1435, hastaMin); m += PASO) {
     const ts = new Date(j.inicio + m * 60_000).toISOString()
     // Lo que no llegó ni se dibuja ni se suma.
-    if (o.corte !== undefined && m > o.corte) { puntos.push({ ts, pv: null, carga: null, red: null, bateria: null, soc: null }); continue }
+    if (o.corte !== undefined && m > o.corte) { puntos.push({ ts, pv: null, carga: null, red: null, bateria: null, soc: null }); nubes.push(0); continue }
     const h = m / 60, alt = alturaEn(j, m + PASO / 2, lugar)
     const nube = Math.max(0, suave(h * 1.3, semilla) - 0.66) * 1.35 * (0.7 + 0.3 * suave(h * 5, semilla + 3))
     let pv = alt <= 0 ? 0 : p.kwp * 1000 * 0.98 * Math.pow(Math.sin((alt * Math.PI) / 180), 1.12) * (1 - nube)
@@ -27,7 +28,10 @@ export function simular(p: Planta, j: Jornada, lugar: Lugar, hastaMin: number, o
     let carga = p.base * (0.75 + 0.5 * suave(h * 3, semilla + 1)) + p.base * 1.5 * pico(h, 7.2, 0.9) + p.base * 2.3 * pico(h, 12.4, 1) + p.base * 2.1 * pico(h, 20.3, 1.7)
     carga += p.aires * (h > 21 || h < 6 ? 0.55 + 0.35 * suave(h * 2.2, semilla + 5) : h > 12.5 && h < 16.5 ? 0.45 : 0.04)
     const sinRed = p.tipo === 'aislado' || (o.apagon !== undefined && m >= o.apagon[0] && m < o.apagon[1])
-    if (p.tipo === 'inyeccion' && sinRed) { pv = 0; carga = 0 }
+    nubes.push(Math.round(Math.min(1, nube * 1.7) * 100) / 100)
+    const m0 = m, sit = (m: Medida) => dePunto(situar(m, { tipo: p.tipo, sinLuz: sinRed && p.tipo !== 'aislado', bateriaKwh: p.bateriaKwh, nube, minuto: m0 }))
+    // Sin batería, al irse la luz el inversor se apaga: no hay lectura, que no es lo mismo que cero.
+    if (p.tipo === 'inyeccion' && sinRed) { const m = { pv: null, carga: null, red: null, bateria: null, soc: null }; puntos.push({ ts, ...m, situacion: sit(m) }); continue }
     let bat = 0
     if (p.bateriaKwh) {
       const tope = p.inversorKw * 620, sobra = pv - carga
@@ -41,15 +45,16 @@ export function simular(p: Planta, j: Jornada, lugar: Lugar, hastaMin: number, o
     t.pv += e(pv); t.carga += e(carga); t.importada += e(Math.max(0, red)); t.exportada += e(Math.max(0, -red)); t.cargaBateria += e(Math.max(0, -bat)); t.descargaBateria += e(Math.max(0, bat))
     const deRed = Math.min(carga, Math.max(0, red)), deBat = Math.min(carga - deRed, Math.max(0, bat))
     origen.red += e(deRed); origen.bateria += e(deBat); origen.solar += e(carga - deRed - deBat)
-    puntos.push({
-      ts, pv: Math.round(pv), carga: Math.round(carga), red: p.tipo === 'aislado' ? null : Math.round(red),
+    const q: Medida = {
+      pv: Math.round(pv), carga: Math.round(carga), red: p.tipo === 'aislado' ? null : Math.round(red),
       bateria: p.bateriaKwh ? Math.round(bat) : null, soc: p.bateriaKwh ? Math.round(soc * 10) / 10 : null,
-    })
+    }
+    puntos.push({ ts, ...q, situacion: sit(q) })
   }
   const r = (x: number) => Math.round(x * 100) / 100
   const conBat = p.bateriaKwh > 0, conRed = p.tipo !== 'aislado'
   return {
-    puntos, origen: { solar: r(origen.solar), bateria: r(origen.bateria), red: r(origen.red) },
+    puntos, nubes, origen: { solar: r(origen.solar), bateria: r(origen.bateria), red: r(origen.red) },
     totales: {
       pv: r(t.pv), carga: r(t.carga), importada: conRed ? r(t.importada) : null, exportada: conRed ? r(t.exportada) : null,
       cargaBateria: conBat ? r(t.cargaBateria) : null, descargaBateria: conBat ? r(t.descargaBateria) : null,

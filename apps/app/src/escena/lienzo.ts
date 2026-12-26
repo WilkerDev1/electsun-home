@@ -1,13 +1,15 @@
 import type { Api } from '@electsun/contratos'
 import { pesosDe, type Capa, type Pesos } from './luz'
 import { sentido, TRAMOS, velocidad, type Tramo } from './flujos'
-import { cableDe, type Paquete } from './paquete'
+import { cableDe, type Camara, type Paquete } from './paquete'
 
 /**
  * Visor WebGL de un edificio. Suma las capas de luz una sola vez por cambio de hora y guarda el resultado;
  * en cada cuadro solo se copia esa imagen y se dibujan los pulsos. Si no hay pulsos ni cambios, no dibuja.
  */
 const MAX = 7
+/** Distancia entre pulsos, en anchos de imagen. */
+const PASO = 0.052
 const VERT = `#version 300 es
 in vec2 p; out vec2 uv; void main(){ uv = p*.5+.5; gl_Position = vec4(p,0.,1.); }`
 
@@ -31,22 +33,23 @@ void main(){ float a = texture(alfa,uv).r; vec3 s=vec3(0.);
   sal = vec4(agx(s)*a,a); }`
 
 const COPIA = `#version 300 es
-precision highp float; in vec2 uv; out vec4 sal; uniform sampler2D img, prof; uniform vec2 mira; uniform float apagada, opaco;
-void main(){ vec2 q = vec2(uv.x,1.-uv.y); float z = texture(prof,q).r-.5; vec4 t = texture(img, q+mira*z);
+precision highp float; in vec2 uv; out vec4 sal; uniform sampler2D img, prof; uniform vec2 mira; uniform vec3 cam; uniform float apagada, opaco;
+void main(){ vec2 u = vec2(uv.x,1.-uv.y), q = cam.xy+(u-.5)/cam.z; float z = texture(prof,q).r-.5; vec4 t = texture(img, q+mira*z);
   float l = dot(t.rgb,vec3(.2126,.7152,.0722)); t.rgb = mix(t.rgb, vec3(l)*vec3(.94,.98,1.06), apagada*.82);
-  sal = t*opaco; }`
+  // Al acercarse, la imagen llega al borde del lienzo: se disuelve en el cielo.
+  vec2 b = smoothstep(vec2(0.),vec2(.10,.16),min(u,1.-u)); sal = t*opaco*mix(1.,b.x*b.y,clamp((cam.z-1.)*2.5,0.,1.)); }`
 
 const PULSO_V = `#version 300 es
-in vec2 p; in vec2 n; in vec3 s; uniform float grosor, prop; uniform vec2 mira; out vec3 e;
-void main(){ vec2 q = p + n*grosor*s.y*vec2(1.,prop) - mira*.12; e = s; gl_Position = vec4(q.x*2.-1., 1.-q.y*2., 0., 1.); }`
+in vec2 p; in vec2 n; in vec3 s; uniform float grosor, prop; uniform vec2 mira; uniform vec3 cam; out vec3 e;
+void main(){ vec2 q = (p + n*grosor*s.y*vec2(1.,prop) - mira*.12 - cam.xy)*cam.z + .5; e = s; gl_Position = vec4(q.x*2.-1., 1.-q.y*2., 0., 1.); }`
 const PULSO_F = `#version 300 es
-precision highp float; in vec3 e; out vec4 sal; uniform vec3 color; uniform float fase, largo, fuerza, dir, dia;
+precision highp float; in vec3 e; out vec4 sal; uniform vec3 color; uniform float fase, largo, fuerza, dir, dia, paso;
 void main(){
-  float s = dir>0. ? e.x : largo-e.x, paso = .115;
+  float s = dir>0. ? e.x : largo-e.x;
   float f = fract((s-fase)/paso); f = 1.-f;             // 0 en la cabeza, 1 en la cola
   float cola = pow(1.-f,3.2)*smoothstep(0.,.035,f);
   float r = abs(e.y), nucleo = smoothstep(.30,.10,r), halo = exp(-r*r*5.5);
-  float bordes = smoothstep(0.,.02,e.x)*smoothstep(0.,.02,largo-e.x);
+  float bordes = smoothstep(0.,.008,e.x)*smoothstep(0.,.008,largo-e.x);
   float hilo = smoothstep(.20,.06,r)*mix(.42,.30,dia);
   float a = (hilo + cola*(nucleo + halo*mix(.62,.42,dia)))*bordes*fuerza*e.z;
   vec3 c = mix(color, vec3(1.), cola*nucleo*mix(.62,.38,dia));
@@ -62,6 +65,8 @@ export interface Estado {
   flujos: Partial<Record<Tramo, number | null>>
   colores: Record<Tramo, readonly [number, number, number]>
   resaltado: Tramo | null
+  /** A dónde mira: centro en fracción de la imagen y aumento. */
+  camara: Camara
   quieto: boolean
 }
 export interface Lienzo {
@@ -76,6 +81,9 @@ const imagen = async (url: string) => {
   if (!r.ok) throw new Error(`No se pudo cargar ${url}`)
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
+
+/** Con ahorro de datos o red lenta solo se piden las capas de la hora que se mira. */
+const redLenta = () => { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType ?? '')) }
 
 export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial: Estado, alListo: () => void, alFallar: () => void): Promise<Lienzo> {
   const paquete = (await (await fetch(`${base}/escena.json`)).json()) as Paquete
@@ -135,7 +143,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
 
   let revelada: WebGLTexture | null = null, marco: WebGLFramebuffer | null = null, tam: [number, number] = [0, 0]
   let sucia = true, cuadroPedido = 0, antes = 0, visible = true, listo = false, opaco = 0
-  const mira = { x: 0, y: 0, ax: 0, ay: 0 }
+  const mira = { x: 0, y: 0, ax: 0, ay: 0 }, cam: { x: number; y: number; k: number } = { ...inicial.camara }
 
   // ── Cables ──
   const cintas = TRAMOS.flatMap((tramo) => {
@@ -158,7 +166,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   const componer = () => {
     const { pesos: w0, exposicion } = pesos(e.d)
     const capas = (Object.entries(w0) as [Capa, number][]).filter(([k]) => { const c = paquete.capas[k]; return c && texturas.has(c.archivo) }).slice(0, MAX)
-    const [w, h] = [Math.min(paquete.ancho, lona.width), Math.min(paquete.alto, lona.height)]
+    const k = Math.max(1, e.camara.k), w = Math.min(paquete.ancho, Math.round(lona.width * k)), h = Math.min(paquete.alto, Math.round(lona.height * k))
     if (!revelada || tam[0] !== w || tam[1] !== h) {
       if (revelada) gl.deleteTexture(revelada)
       revelada = textura(); tam = [w, h]
@@ -188,16 +196,18 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     const hacia = (a: number, b: number, k: number) => { const r = Math.abs(b - a) < 0.0015 ? b : a + (b - a) * (1 - Math.exp(-dt * k)); if (r !== b) mueve = true; return r }
     opaco = e.quieto ? 1 : hacia(opaco, 1, 5)
     mira.x = hacia(mira.x, mira.ax, 5); mira.y = hacia(mira.y, mira.ay, 5)
+    // La vista se acerca y se aleja a ritmo parejo: el aumento, en escala logarítmica.
+    cam.x = e.quieto ? e.camara.x : hacia(cam.x, e.camara.x, 4.2); cam.y = e.quieto ? e.camara.y : hacia(cam.y, e.camara.y, 4.2); cam.k = e.quieto ? e.camara.k : Math.exp(hacia(Math.log(cam.k), Math.log(e.camara.k), 4.2))
     if (sucia) { componer(); sucia = false }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, lona.width, lona.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
     gl.useProgram(copia.p); gl.bindVertexArray(cuadro)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, revelada); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texturas.get(paquete.profundidad.archivo)!)
-    gl.uniform1i(copia.u('img'), 0); gl.uniform1i(copia.u('prof'), 1); gl.uniform2f(copia.u('mira'), mira.x, mira.y)
+    gl.uniform1i(copia.u('img'), 0); gl.uniform1i(copia.u('prof'), 1); gl.uniform2f(copia.u('mira'), mira.x, mira.y); gl.uniform3f(copia.u('cam'), cam.x, cam.y, cam.k)
     gl.uniform1f(copia.u('apagada'), e.apagada); gl.uniform1f(copia.u('opaco'), opaco)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pulso.p)
-    gl.uniform1f(pulso.u('grosor'), 0.0095); gl.uniform1f(pulso.u('prop'), paquete.ancho / paquete.alto); gl.uniform2f(pulso.u('mira'), mira.x, mira.y)
+    gl.uniform1f(pulso.u('grosor'), (4.2 + 2.6 * Math.min(2, cam.k - 1)) / (lona.clientWidth || 1) / cam.k); gl.uniform1f(pulso.u('paso'), PASO); gl.uniform3f(pulso.u('cam'), cam.x, cam.y, cam.k); gl.uniform1f(pulso.u('prop'), paquete.ancho / paquete.alto); gl.uniform2f(pulso.u('mira'), mira.x, mira.y)
     const claro = Math.min(1, Math.max(0, Math.min(e.d, 1 - e.d) / 0.12))
     gl.uniform1f(pulso.u('dia'), claro)
     for (const c of cintas) {
@@ -232,13 +242,17 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   await Promise.all([cargar(paquete.alfa), cargar(paquete.profundidad.archivo), ...cargarCapas(pesos(e.d).pesos)])
   if (!cerrado) {
     listo = true; medir(); sucia = true; pedir(); alListo()
-    void (async () => { for (const [k, c] of Object.entries(paquete.capas) as [Capa, { archivo: string }][]) { if (cerrado) return; await cargar(c.archivo, k).catch(() => {}) } sucia = true; pedir() })()
+    // Las demás horas llegan después, sin competir con el arranque; con red lenta, solo cuando se recorren.
+    if (!redLenta()) setTimeout(() => void (async () => { for (const [k, c] of Object.entries(paquete.capas) as [Capa, { archivo: string }][]) { if (cerrado) return; await cargar(c.archivo, k).catch(() => {}) } })(), 2500)
   }
 
   return {
     poner(n) {
       if ((['d', 'nubes', 'luces'] as const).some((k) => n[k] !== undefined && Math.abs(n[k]! - e[k]) > 1e-5)) sucia = true
+      if (n.camara && n.camara.k > e.camara.k) sucia = true
       Object.assign(e, n); pedir()
+      const faltan = n.d === undefined || !listo ? [] : (Object.keys(pesos(e.d).pesos) as Capa[]).filter((k) => paquete.capas[k] && !pidiendo.has(paquete.capas[k]!.archivo))
+      if (faltan.length) void Promise.all(faltan.map((k) => cargar(paquete.capas[k]!.archivo, k))).then(() => { sucia = true; pedir() }).catch(() => {})
     },
     mirar(x, y) { if (!e.quieto) { mira.ax = x; mira.ay = y; pedir() } },
     medir,

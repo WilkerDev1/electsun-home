@@ -3,13 +3,13 @@ import { ScrollView, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import type { Api } from '@electsun/contratos'
 import type { ColorTema } from '@electsun/tokens'
-import { AUSENTE, fechaCorta, fechaLarga, hace, mayuscula, porciento } from '@/formato'
+import { AUSENTE, BATERIA, fechaCorta, fechaLarga, hace, mayuscula, porciento } from '@/formato'
 import { EscenaMini } from '@/escena/EscenaFija'
 import { EDIFICIOS } from '@/escena/catalogo'
 import { useReloj } from '@/reloj/Reloj'
 import { diaLocal } from '@/reloj/sol'
 import { e, mov, radio, useOscuro, useTema } from '@/tema/Tema'
-import { Boton, Cifra, Fila, Icono, Separador, Superficie, Texto, Titulo, Tocable, type NombreIcono } from './base'
+import { Boton, Cifra, Fila, Icono, Separador, Superficie, Texto, Titulo, Tocable, useFlechas, type NombreIcono } from './base'
 
 /** Fecha local del sistema a partir de un instante de la API. */
 export const useDia = () => { const { lugar } = useReloj(); return (iso: string) => diaLocal(Date.parse(iso), lugar.zonaHoraria) }
@@ -45,15 +45,14 @@ export function Barra({ valor, color, alto = 8, etiqueta }: { valor: number | nu
   )
 }
 
-export const estadoBateria = (w: number | null) => (w === null ? null : w < -40 ? 'cargando' : w > 40 ? 'alimentando la casa' : 'en reposo')
 /** Batería: cuánta carga queda y qué está haciendo. */
-export function MedidorBateria({ carga, potencia, detalle, vieja }: { carga: number | null; potencia: number | null; detalle?: string; vieja?: boolean }) {
-  const baja = carga !== null && carga <= 15
+export function MedidorBateria({ carga, estado, baja = false, detalle, vieja }: { carga: number | null; estado: Api.Situacion['bateria']; /** Hay una alerta activa con asunto `bateria_baja`. */ baja?: boolean; detalle?: string | null; vieja?: boolean }) {
+  const haz = BATERIA[estado]
   return (
     <View style={{ gap: e[3] }}>
       <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <Cifra c={porciento(carga)} tipo="cifraGrande" vieja={vieja} />
-        <Fila style={{ gap: 6, paddingBottom: 6 }}>{baja ? <Icono n="aviso" tamano={18} color="atencion" /> : null}<Texto tipo="nota" color="tinta2">{baja ? 'Queda poca carga' : mayuscula(estadoBateria(potencia) ?? 'sin lectura')}</Texto></Fila>
+        <Fila style={{ gap: 6, paddingBottom: 6 }}>{baja ? <Icono n="aviso" tamano={18} color="atencion" /> : null}<Texto tipo="nota" color="tinta2">{baja ? `Queda poca, ${vieja ? haz.antes : haz.ahora}` : mayuscula(vieja ? haz.antes : haz.ahora)}</Texto></Fila>
       </Fila>
       <Barra valor={carga} color={baja ? 'atencion' : 'bateria'} alto={14} etiqueta="Carga de la batería" />
       {detalle ? <Texto tipo="nota" color="tinta2">{detalle}</Texto> : null}
@@ -66,7 +65,7 @@ const SALUD: Record<Api.Salud['estado'], { texto: string; color: ColorTema; icon
   averiado: { texto: 'Avería', color: 'critico', icono: 'critica' }, desconocida: { texto: 'Sin calcular', color: 'tinta2', icono: 'info' },
 }
 export const saludDe = (s: Api.Salud['estado']) => SALUD[s]
-const colorPuntaje = (p: number | null): ColorTema => (p === null ? 'tinta2' : p >= 80 ? 'bien' : p >= 60 ? 'atencion' : 'critico')
+const colorPuntaje = (p: number | null): ColorTema => (p === null ? 'tinta2' : p >= 80 ? 'bien' : 'atencion')
 /** Índice de salud con lo que lo compone, dicho en palabras. */
 export function TarjetaSalud({ salud, resumida }: { salud: Api.Salud; resumida?: boolean }) {
   const m = SALUD[salud.estado]
@@ -112,7 +111,7 @@ export function AlertaFicha({ alerta: a, ahora, alPedir, tecnico }: { alerta: Ap
 const TIPO_EQUIPO: Record<Api.EquipoInstalado['tipo'], { nombre: string; icono: NombreIcono }> = {
   panel: { nombre: 'Paneles', icono: 'panel' }, inversor: { nombre: 'Inversor', icono: 'inversor' }, bateria: { nombre: 'Batería', icono: 'bateria' }, monitoreo: { nombre: 'Monitoreo', icono: 'monitoreo' }, otro: { nombre: 'Equipo', icono: 'caja' },
 }
-const GARANTIA: Record<Api.EquipoInstalado['garantias'][number]['estado'], { texto: string; color: ColorTema }> = { vigente: { texto: 'Vigente', color: 'bien' }, por_vencer: { texto: 'Por vencer', color: 'atencion' }, vencida: { texto: 'Vencida', color: 'critico' } }
+const GARANTIA: Record<Api.EquipoInstalado['garantias'][number]['estado'], { texto: string; color: ColorTema }> = { vigente: { texto: 'Vigente', color: 'bien' }, por_vencer: { texto: 'Por vencer', color: 'atencion' }, vencida: { texto: 'Vencida', color: 'atencion' } }
 export function FilaEquipo({ equipo: q, alPulsar }: { equipo: Api.EquipoInstalado; alPulsar?: () => void }) {
   const m = TIPO_EQUIPO[q.tipo], peor = q.garantias.find((g) => g.estado === 'vencida') ?? q.garantias.find((g) => g.estado === 'por_vencer')
   return <FilaEnlace icono={m.icono} titulo={q.cantidad > 1 ? `${q.cantidad} ${m.nombre.toLowerCase()}` : m.nombre} detalle={`${q.marca} ${q.modelo}`} alPulsar={alPulsar} valor={peor ? <Fila style={{ gap: 5 }}><Icono n="aviso" tamano={16} color={GARANTIA[peor.estado].color} /><Texto tipo="minima" color={GARANTIA[peor.estado].color}>{peor.estado === 'vencida' ? 'Garantía vencida' : 'Garantía por vencer'}</Texto></Fila> : undefined} />
@@ -182,12 +181,12 @@ export function TarjetaInforme({ visita: v, hoy, alAbrir }: { visita: Api.Visita
 }
 
 /** Qué edificio representa al cliente. */
-export function SelectorEdificio({ valor, alCambiar }: { valor: Api.Escena; alCambiar: (v: Api.Escena) => void }) {
-  const t = useTema(), noche = useOscuro()
+export function SelectorEdificio({ valor, alCambiar, todos }: { valor: Api.Escena; alCambiar: (v: Api.Escena) => void; /** También los que aún enseñan la casa. */ todos?: boolean }) {
+  const t = useTema(), noche = useOscuro(), claves = (Object.keys(EDIFICIOS) as Api.Escena[]).filter((k) => todos || EDIFICIOS[k].listo), flechas = useFlechas(claves, valor, alCambiar)
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} role="radiogroup" aria-label="Edificio" contentContainerStyle={{ gap: e[2], padding: 3 }}>
-      {(Object.keys(EDIFICIOS) as Api.Escena[]).map((k) => (
-        <Tocable key={k} role="radio" aria-checked={k === valor} aria-label={EDIFICIOS[k].nombre} onPress={() => alCambiar(k)} style={{ width: 132, borderRadius: radio.superficie - 4, backgroundColor: k === valor ? t.elegido : t.hundido, padding: e[2], alignItems: 'center', gap: 2 }}>
+      {claves.map((k, i) => (
+        <Tocable key={k} {...flechas(i)} role="radio" aria-checked={k === valor} aria-label={EDIFICIOS[k].nombre} onPress={() => alCambiar(k)} style={{ width: 132, borderRadius: radio.superficie - 4, backgroundColor: k === valor ? t.elegido : t.hundido, boxShadow: k === valor ? `inset 0px 0px 0px 2px ${t.accion}` : undefined, padding: e[2], alignItems: 'center', gap: 2 }}>
           <EscenaMini escena={k} ancho={116} noche={noche} />
           <Fila style={{ gap: 5, minHeight: 24 }}>{k === valor ? <Icono n="listo" tamano={15} /> : null}<Texto tipo="nota" color={k === valor ? 'tinta' : 'tinta2'}>{EDIFICIOS[k].nombre}</Texto></Fila>
         </Tocable>

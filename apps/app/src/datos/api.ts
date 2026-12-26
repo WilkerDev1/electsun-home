@@ -1,11 +1,19 @@
 import { fetch } from 'expo/fetch'
-import { RUTAS, type Ruta } from '@electsun/contratos'
+import { RUTAS, type Api, type Ruta } from '@electsun/contratos'
+import { Platform } from 'react-native'
 import { ErrorDatos, type Aviso, type Fuente } from './fuente'
 
 /** Cliente de la API. Las rutas, los métodos y los tipos salen de RUTAS. */
 export function fuenteApi(base: string): Fuente {
   let token: string | null = null
   const cabeceras = (extra?: Record<string, string>) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra })
+  const leer = async (hacer: () => ReturnType<typeof fetch>) => {
+    let res: Awaited<ReturnType<typeof fetch>>
+    try { res = await hacer() } catch { throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
+    const cuerpo = res.status === 204 ? null : await res.json().catch(() => null)
+    if (!res.ok) throw new ErrorDatos(res.status, cuerpo?.codigo ?? 'error', cuerpo?.mensaje ?? 'Algo falló en el servidor.', cuerpo?.faltan)
+    return cuerpo
+  }
 
   return {
     demo: false,
@@ -14,14 +22,17 @@ export function fuenteApi(base: string): Fuente {
       const r: Ruta = RUTAS[nombre]
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
       const url = `${base}${r.ruta.replace(':id', encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
-      let res: Awaited<ReturnType<typeof fetch>>
-      try {
-        res = await fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada) })
-      } catch { throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
-      const cuerpo = res.status === 204 ? null : await res.json().catch(() => null)
-      if (!res.ok) throw new ErrorDatos(res.status, cuerpo?.codigo ?? 'error', cuerpo?.mensaje ?? 'Algo falló en el servidor.', cuerpo?.faltan)
+      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada) }))
       return r.salida.parse(cuerpo) as never
     },
+    async subirFoto(id, f) {
+      const d = new FormData()
+      if (Platform.OS === 'web') d.append('archivo', await (await globalThis.fetch(f.uri)).blob(), 'foto.jpg')
+      else d.append('archivo', { uri: f.uri, name: 'foto.jpg', type: 'image/jpeg' } as unknown as Blob)
+      for (const k of ['tipo', 'rotulo', 'campo', 'clienteId'] as const) d.append(k, f[k])
+      return RUTAS.subirFoto.salida.parse(await leer(() => globalThis.fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cabeceras(), body: d }) as never)) as Api.Foto
+    },
+    foto(url) { return { uri: url.startsWith('/api') ? base + url.slice(4) : url, headers: Platform.OS === 'web' || !token ? undefined : cabeceras() } },
     escuchar(id, alLlegar) {
       const corte = new AbortController()
       void (async () => {
@@ -54,5 +65,5 @@ export function leerEvento(trozo: string): Aviso | null {
     if (l.startsWith('event:')) event = l.slice(6).trim()
     else if (l.startsWith('data:')) data += l.slice(5).trim()
   }
-  return data && (event === 'lectura' || event === 'alerta' || event === 'monitoreo') ? ({ event, data: JSON.parse(data) } as Aviso) : null
+  return data && (event === 'lectura' || event === 'situacion' || event === 'alerta' || event === 'monitoreo') ? ({ event, data: JSON.parse(data) } as Aviso) : null
 }

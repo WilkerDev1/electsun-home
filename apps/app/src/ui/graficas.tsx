@@ -5,7 +5,7 @@ import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-
 import type { ColorTema } from '@electsun/tokens'
 import { enTexto, energia, potencia, type Cifra } from '@/formato'
 import { e, useTema } from '@/tema/Tema'
-import { Fila, Texto } from './base'
+import { Fila, Texto, useIdSvg } from './base'
 
 export interface Serie { clave: string; etiqueta: string; color: ColorTema; valores: readonly (number | null)[]; /** `area` rellena; `linea` solo traza. */ forma?: 'area' | 'linea' }
 interface Comun { etiquetas: readonly string[]; unidad: 'W' | 'kWh'; alto?: number; titulo: string; /** Cada cuántas etiquetas se escribe una. */ cada?: number }
@@ -32,7 +32,7 @@ export function trazos(v: readonly (number | null)[], x: (i: number) => number, 
 
 /** Marco común: ejes discretos, cursor que se arrastra o se mueve con flechas, leyenda con el valor elegido y tabla para lectores de pantalla. */
 function Marco({ series, etiquetas, unidad, alto = 200, titulo, cada, barras }: Comun & { series: readonly Serie[]; barras: boolean }) {
-  const t = useTema(), [w, setW] = useState(0), [sel, setSel] = useState<number | null>(null)
+  const t = useTema(), id = useIdSvg(), [w, setW] = useState(0), [sel, setSel] = useState<number | null>(null)
   const n = etiquetas.length, pie = 26, lado = 40, H = alto - pie, W = Math.max(0, w - lado)
   const tope = topeRedondo(Math.max(1e-6, ...series.flatMap((s) => s.valores.map((v) => v ?? 0))))
   const banda = W / Math.max(1, n), x = (i: number) => (barras ? (i + 0.5) * banda : (i / Math.max(1, n - 1)) * W), y = (v: number) => H - (v / tope) * (H - 10)
@@ -67,13 +67,13 @@ function Marco({ series, etiquetas, unidad, alto = 200, titulo, cada, barras }: 
             <GestureDetector gesture={Gesture.Race(gesto, toque)} touchAction="pan-y">
               <View collapsable={false} {...(web as object)} role="slider" aria-label={titulo} aria-valuetext={texto} aria-valuemin={0} aria-valuemax={n - 1} aria-valuenow={sel ?? n - 1} style={{ width: W, height: H, borderRadius: 6 }}>
                 <Svg width={W} height={H} style={{ pointerEvents: 'none' }}>
-                  <Defs>{series.map((s) => <LinearGradient key={s.clave} id={`g-${s.clave}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={t[s.color]} stopOpacity={0.28} /><Stop offset="1" stopColor={t[s.color]} stopOpacity={0.03} /></LinearGradient>)}</Defs>
+                  <Defs>{series.map((s) => <LinearGradient key={s.clave} id={`${id}-${s.clave}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={t[s.color]} stopOpacity={0.28} /><Stop offset="1" stopColor={t[s.color]} stopOpacity={0.03} /></LinearGradient>)}</Defs>
                   {[0, 0.5, 1].map((k) => <Line key={k} x1={0} x2={W} y1={y(tope * k) - (k ? 0 : 0.5)} y2={y(tope * k) - (k ? 0 : 0.5)} stroke={t.linea} strokeWidth={1} />)}
                   {barras ? series.flatMap((s, j) => s.valores.map((v, i) => {
                     if (v === null) return null
                     const h = Math.max(v > 0 ? 2 : 0, H - y(v)), bx = x(i) + (j - series.length / 2) * (ancho + 2) + 1, r = Math.min(4, h, ancho / 2)
                     return <Path key={`${s.clave}${i}`} opacity={sel === null || sel === i ? 1 : 0.35} fill={t[s.color]} d={`M${bx} ${H}V${H - h + r}Q${bx} ${H - h} ${bx + r} ${H - h}H${bx + ancho - r}Q${bx + ancho} ${H - h} ${bx + ancho} ${H - h + r}V${H}Z`} />
-                  })) : series.map((s) => { const p = trazos(s.valores, x, y, H); return [s.forma !== 'linea' && <Path key="a" d={p.area} fill={`url(#g-${s.clave})`} />, <Path key="l" d={p.linea} fill="none" stroke={t[s.color]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />] })}
+                  })) : series.map((s) => { const p = trazos(s.valores, x, y, H); return [s.forma !== 'linea' && <Path key="a" d={p.area} fill={`url(#${id}-${s.clave})`} />, <Path key="l" d={p.linea} fill="none" stroke={t[s.color]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />] })}
                   {sel !== null && !barras ? <>
                     <Line x1={x(sel)} x2={x(sel)} y1={0} y2={H} stroke={t.tinta2} strokeWidth={1} />
                     {series.map((s) => (s.valores[sel] == null ? null : <Rect key={s.clave} x={x(sel) - 5} y={y(s.valores[sel]!) - 5} width={10} height={10} rx={5} fill={t[s.color]} stroke={t.superficieAlta} strokeWidth={2} />))}

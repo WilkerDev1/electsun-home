@@ -1,6 +1,7 @@
 import type { Api } from '@electsun/contratos'
 import { rgb, type RGB } from '@electsun/tokens'
 import { fuentePrincipal, type Flujos, type Tramo } from './flujos'
+import type { Camara } from './paquete'
 
 export interface EscenaProps {
   escena: Api.Escena
@@ -11,6 +12,12 @@ export interface EscenaProps {
   /** La lectura es vieja: la casa pierde color. */
   apagada?: boolean
   resaltado?: Tramo | null
+  /** A dónde se acerca la vista. Por defecto, la escena entera. */
+  camara?: Camara
+  /** 0 despejado, 1 cubierto. */
+  nubes?: number
+  /** Falso = la casa está sin energía: ni una luz. */
+  luces?: boolean
   /** Descripción para lectores de pantalla. */
   etiqueta: string
 }

@@ -14,7 +14,7 @@ export interface Flujos {
 export type Tramo = keyof Flujos
 export const TRAMOS = ['paneles', 'bateria', 'casa', 'calle'] as const satisfies readonly Tramo[]
 /** Por debajo de esto es ruido del medidor, no un flujo. */
-export const UMBRAL_W = 40
+export const UMBRAL_W = 50
 
 type Medidas = { pv: number | null; bateria: number | null; carga: number | null; red: number | null }
 

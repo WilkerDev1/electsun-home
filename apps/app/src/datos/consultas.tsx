@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import type { Api } from '@electsun/contratos'
-import { fuenteApi } from './api'
-import { fuenteDemo } from './demo/fuenteDemo'
 import { ErrorDatos, type Fuente } from './fuente'
 
 /** El interruptor: con EXPO_PUBLIC_API_URL habla con la API (p. ej. `/api`); sin ella, demostración en memoria. */
-const URL_API = process.env.EXPO_PUBLIC_API_URL
-export const fuente: Fuente = URL_API ? fuenteApi(URL_API) : fuenteDemo()
+export let fuente: Fuente
+// Con `require` dentro del `if`, al exportar solo viaja la que se usa.
+if (process.env.EXPO_PUBLIC_API_URL) fuente = (require('./api') as typeof import('./api')).fuenteApi(process.env.EXPO_PUBLIC_API_URL)
+else fuente = (require('./demo/fuenteDemo') as typeof import('./demo/fuenteDemo')).fuenteDemo()
 
 const cliente = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: (n, e) => n < 2 && !(e instanceof ErrorDatos && (fuente.demo || (e.estado >= 400 && e.estado < 500))) } } })
 export const Datos = ({ children }: PropsWithChildren) => <QueryClientProvider client={cliente}><SesionProv>{children}</SesionProv></QueryClientProvider>
@@ -23,7 +23,8 @@ interface SesionCtx {
 }
 const Sesion = createContext<SesionCtx | null>(null)
 export const useSesion = () => useContext(Sesion)!
-const GUARDADA = 'electsun.sesion'
+const GUARDADA = 'electsun.sesion', QUIEN = 'electsun.usuario'
+const recordar = (u: Api.Usuario) => AsyncStorage.setItem(QUIEN, JSON.stringify(u)).catch(() => {})
 
 function SesionProv({ children }: PropsWithChildren) {
   const qc = useQueryClient()
@@ -33,12 +34,17 @@ function SesionProv({ children }: PropsWithChildren) {
       const t = await AsyncStorage.getItem(GUARDADA).catch(() => null)
       if (!t) return setUsuario(null)
       fuente.ponerToken(t)
-      try { setUsuario(await fuente.pedir('yo')) } catch { fuente.ponerToken(null); setUsuario(null) }
+      try { const u = await fuente.pedir('yo'); setUsuario(u); void recordar(u) } catch (e) {
+        // Sin internet no se echa a nadie: el técnico abre la app en azoteas sin señal. Solo cierra la sesión el servidor.
+        const u = !(e instanceof ErrorDatos) || e.estado === 0 || e.estado >= 500 ? await AsyncStorage.getItem(QUIEN).catch(() => null) : null
+        if (u) return setUsuario(JSON.parse(u) as Api.Usuario)
+        fuente.ponerToken(null); setUsuario(null)
+      }
     })()
   }, [])
   const abrir = useCallback(async (s: Api.Sesion) => {
     fuente.ponerToken(s.token); qc.clear(); setUsuario(s.usuario)
-    await AsyncStorage.setItem(GUARDADA, s.token).catch(() => {})
+    await Promise.all([AsyncStorage.setItem(GUARDADA, s.token).catch(() => {}), recordar(s.usuario)])
     return s.usuario
   }, [qc])
   const valor = useMemo<SesionCtx>(() => ({
@@ -48,7 +54,7 @@ function SesionProv({ children }: PropsWithChildren) {
     salir: async () => {
       await fuente.pedir('salir').catch(() => {})
       fuente.ponerToken(null); setUsuario(null); qc.clear()
-      await AsyncStorage.removeItem(GUARDADA).catch(() => {})
+      await Promise.all([GUARDADA, QUIEN].map((k) => AsyncStorage.removeItem(k).catch(() => {})))
     },
   }), [usuario, abrir, qc])
   return <Sesion value={valor}>{children}</Sesion>
@@ -81,12 +87,13 @@ export function useAhora(id?: string) {
   const qc = useQueryClient()
   useEffect(() => {
     if (!id) return
-    let frase = 0
     return fuente.escuchar(id, (a) => {
       if (a.event === 'lectura') {
         qc.setQueryData(['ahora', id], a.data)
-        // La frase la escribe el servidor: se vuelve a pedir, sin prisa.
-        if (Date.now() - frase > 15_000) { frase = Date.now(); void qc.invalidateQueries({ queryKey: ['sistema', id] }) }
+      } else if (a.event === 'situacion') {
+        // Lo que está pasando lo decide el servidor: aquí solo se reparte.
+        const poner = <T extends { id: string }>(s: T) => (s.id === id ? { ...s, situacion: a.data } : s)
+        qc.setQueryData<Api.Sistema>(['sistema', id], (s) => s && poner(s)); qc.setQueryData<Api.SistemaResumen[]>(['sistemas'], (l) => l?.map(poner))
       } else {
         void qc.invalidateQueries({ queryKey: ['alertas', id] }); void qc.invalidateQueries({ queryKey: ['sistema', id] }); void qc.invalidateQueries({ queryKey: ['sistemas'] })
       }

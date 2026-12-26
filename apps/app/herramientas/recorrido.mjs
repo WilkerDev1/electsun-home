@@ -19,7 +19,7 @@ const abrir = async (o, hora = '21:00', extra = '') => {
   })
   const p = await ctx.newPage()
   p.on('pageerror', (e) => ver('sin errores de página', false, String(e)))
-  await p.goto(`${web.url}/inicio?hora=${hora}${extra}`); await p.waitForSelector('[role=slider]'); await p.waitForTimeout(1200)
+  await p.goto(`${web.url}/inicio?hora=${hora}${extra}`); await p.waitForSelector(extra.includes('sin_monitoreo') ? '[role=heading]' : '[role=slider]'); await p.waitForTimeout(1200)
   return p
 }
 const h1 = (p) => p.locator('[role=heading][aria-level="1"]').first().innerText()
@@ -75,6 +75,28 @@ await Promise.all([
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')) }); await p.waitForTimeout(300)
     const a = await p.evaluate(() => window.dibujos); await p.waitForTimeout(1500); const b = await p.evaluate(() => window.dibujos); ver('pestaña oculta: no dibuja', b - a <= 1, `${b - a}`)
     await p.context().close()
+  })(),
+  (async () => {
+    // Los toques: el astro se mece, la casa se acerca, una cifra acerca a su equipo, y otra vez lo suelta.
+    const p = await abrir({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '12:00'), antes = await h1(p), [x, y] = await centro(p), casa = await p.getByRole('img', { name: /./ }).first().boundingBox()
+    await p.touchscreen.tap(x, y); await p.waitForTimeout(260); const mece = await h1(p); ver('toque: el sol se mece', /^\d+:\d\d [ap]m$/.test(mece), mece); await p.waitForTimeout(1900); ver('toque: y vuelve', (await h1(p)) === antes)
+    const pulsada = () => p.locator('[aria-pressed=true]').count(), foto = async () => (await p.screenshot({ clip: { x: 0, y: casa.y, width: 390, height: Math.min(casa.height, 844 - casa.y) } })).toString('base64')
+    const lejos = await foto(), bat = p.getByLabel(/^Batería: /).first(); await bat.tap(); await p.waitForTimeout(1100); ver('toque: la cifra queda elegida y la casa se acerca', (await pulsada()) === 1 && (await foto()) !== lejos); await p.screenshot({ path: `${salida}/cerca-movil.png` })
+    await bat.tap(); await p.waitForTimeout(900); ver('toque: otra vez la suelta', (await pulsada()) === 0)
+    await p.context().close()
+  })(),
+  (async () => {
+    // Arrastrar «Hoy» recorre el mismo día que el cielo; en los grupos, las flechas eligen y solo hay una parada.
+    const p = await abrir({}, '21:00'), rio = await p.getByRole('img', { name: /^Hoy|kWh/ }).last().boundingBox()
+    await p.mouse.move(rio.x + rio.width * 0.8, rio.y + rio.height / 2); await p.mouse.down(); await p.mouse.move(rio.x + rio.width * 0.4, rio.y + rio.height / 2, { steps: 12 }); await p.waitForTimeout(500)
+    ver('río: arrastrar recorre el día', /^\d+:\d\d [ap]m$/.test(await h1(p)), await h1(p)); await p.screenshot({ path: `${salida}/rio-portatil.png` }); await p.mouse.up()
+    await p.goto(`${web.url}/muestrario`); const g = p.getByRole('radiogroup', { name: 'Periodo' }).first(); await g.waitFor(); ver('grupos: una sola parada', (await g.locator('[role=radio][tabindex="0"]').count()) === 1, `${await g.locator('[role=radio]').count()} opciones`)
+    const el = g.locator('[role=radio][tabindex="0"]'); await el.focus(); const uno = await el.innerText(); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const dos = await g.locator('[aria-checked=true]').innerText(); ver('grupos: la flecha elige la siguiente', uno !== dos, `${uno} → ${dos}`)
+    await p.context().close()
+  })(),
+  (async () => {
+    // Sin internet se avisa, y lo que se ve no se borra.
+    const p = await abrir({ viewport: { width: 390, height: 844 } }, '12:00'), antes = await h1(p); await p.context().setOffline(true); await p.waitForTimeout(1500); ver('sin internet: la última frase sigue', (await h1(p)) === antes); await p.context().close()
   })(),
 ])
 await nav.close(); web.cerrar(); console.log(fallos ? `${fallos} fallos` : 'todo bien'); process.exit(fallos ? 1 : 0)

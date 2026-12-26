@@ -31,7 +31,7 @@ export function cableDe(p: Paquete, t: Tramo): { signo: 1 | -1; puntos: { p: Pun
 }
 
 /** Redondea las esquinas de un recorrido con un radio corto: el pulso sigue el tubo, no ataja. */
-export function suavizar(p: readonly Punto2[], radio = 0.014): Punto2[] {
+export function suavizar(p: readonly Punto2[], radio = 0.007): Punto2[] {
   if (p.length < 3) return [...p]
   const r: Punto2[] = [p[0]!]
   for (let i = 1; i < p.length - 1; i++) {
@@ -42,4 +42,20 @@ export function suavizar(p: readonly Punto2[], radio = 0.014): Punto2[] {
   }
   r.push(p.at(-1)!)
   return r
+}
+
+/** Centro en fracción de la imagen y aumento. */
+export interface Camara { x: number; y: number; k: number }
+export const LEJOS: Camara = { x: 0.5, y: 0.5, k: 1 }
+type Caja = readonly [number, number, number, number]
+/**
+ * A dónde se acerca la vista al tocar una cifra: la pared de equipos, o el techo si se pregunta por los paneles.
+ * @param ventana lo que se ve de la imagen, en fracción de su ancho y de su alto
+ */
+export function encuadre(ed: { caja: Caja; alero: number; equipos: Caja }, foco: Tramo | null, ventana: { ancho: number; alto: number }): Camara {
+  if (!foco) return LEJOS
+  const q = ed.equipos, medio = (ed.caja[0] + ed.caja[2]) / 2
+  const c: Caja = foco === 'paneles' ? [medio - 0.2, ed.alero, Math.max(q[2], medio + 0.2), q[3]] : foco === 'casa' ? [ed.caja[0] + 0.08, q[1] - 0.08, q[2], ed.caja[3]] : q
+  const aire = foco === 'paneles' || foco === 'casa' ? 0.94 : 0.72
+  return { x: (c[0] + c[2]) / 2, y: (c[1] + c[3]) / 2, k: Math.min(3.2, Math.max(1.15, Math.min((ventana.ancho * aire) / (c[2] - c[0]), (ventana.alto * aire) / (c[3] - c[1])))) }
 }

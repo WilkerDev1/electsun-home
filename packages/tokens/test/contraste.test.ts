@@ -26,6 +26,9 @@ describe('contraste AA a cualquier hora', () => {
     expect(peor(c, superficies)).toSatisfy((x: { c: number }) => x.c >= 4.5)
     expect(peor(c, elegidos)).toSatisfy((x: { c: number }) => x.c >= 4.5)
   })
+  it('la pastilla puesta directamente sobre el cielo se lee', () => {
+    expect(peor('tinta2', (a) => cielo(a).map((f) => sobre(temaDe(faseDe(a)).pastilla, f)))).toSatisfy((x: { c: number }) => x.c >= 4.5)
+  })
   it.each(['bien', 'atencion', 'critico'] as const)('%s se lee sobre las superficies', (c) => {
     expect(peor(c, superficies)).toSatisfy((x: { c: number }) => x.c >= 4.5)
   })

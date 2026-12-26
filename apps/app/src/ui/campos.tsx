@@ -1,7 +1,7 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { TextInput, View, type TextInputProps } from 'react-native'
 import { e, letra, radio, useTema } from '@/tema/Tema'
-import { BotonIcono, Fila, Icono, Texto, Tocable, transicion, type NombreIcono } from './base'
+import { BotonIcono, Fila, Icono, Texto, Tocable, transicion, useFlechas, type NombreIcono } from './base'
 
 interface Comun { etiqueta: string; ayuda?: string; error?: string; opcional?: boolean }
 function Marco({ etiqueta, ayuda, error, opcional, id, children }: Comun & { id: string; children: ReactNode }) {
@@ -16,7 +16,7 @@ function Marco({ etiqueta, ayuda, error, opcional, id, children }: Comun & { id:
 }
 
 /** Texto, número con unidad o clave. */
-export function Entrada({ etiqueta, ayuda, error, opcional, unidad, clave, multiline, ...p }: Comun & TextInputProps & { unidad?: string; clave?: boolean }) {
+export function Entrada({ etiqueta, ayuda, error, opcional, unidad, clave, multiline, ...p }: Comun & TextInputProps & { unidad?: string; clave?: boolean; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const t = useTema(), id = useId(), [ver, setVer] = useState(false)
   return (
     <Marco {...{ etiqueta, ayuda, error, opcional, id }}>
@@ -33,13 +33,13 @@ export function Entrada({ etiqueta, ayuda, error, opcional, unidad, clave, multi
 export interface Opcion<T extends string = string> { valor: T; etiqueta: string; icono?: NombreIcono; ayuda?: string }
 /** Pocas opciones, todas a la vista: Sí/No, periodos, tipo de sistema. */
 export function Segmentos<T extends string>({ opciones, valor, alCambiar, etiqueta, compacto }: { opciones: readonly Opcion<T>[]; valor: T | null; alCambiar: (v: T) => void; etiqueta: string; compacto?: boolean }) {
-  const t = useTema()
+  const t = useTema(), flechas = useFlechas(opciones.map((o) => o.valor), valor, alCambiar)
   return (
     <Fila role="radiogroup" aria-label={etiqueta} style={{ backgroundColor: t.hundido, borderRadius: radio.control, padding: 3, alignSelf: compacto ? 'flex-start' : 'stretch' }}>
-      {opciones.map((o) => {
+      {opciones.map((o, i) => {
         const si = o.valor === valor
         return (
-          <Tocable key={o.valor} role="radio" aria-checked={si} aria-label={o.etiqueta} onPress={() => alCambiar(o.valor)}
+          <Tocable key={o.valor} {...flechas(i)} role="radio" aria-checked={si} aria-label={o.etiqueta} onPress={() => alCambiar(o.valor)}
             style={[{ flexGrow: compacto ? 0 : 1, flexBasis: compacto ? 'auto' : 0, minHeight: 44, paddingHorizontal: e[3], borderRadius: radio.control - 3, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, backgroundColor: si ? t.elegido : 'transparent' }, si && { boxShadow: `0px 2px 8px ${t.sombra}` }]}>
             {o.icono ? <Icono n={o.icono} tamano={18} color={si ? 'tinta' : 'tinta2'} /> : null}
             <Texto tipo="nota" color={si ? 'tinta' : 'tinta2'} numberOfLines={1}>{o.etiqueta}</Texto>
@@ -57,13 +57,13 @@ export function CampoSegmentos<T extends string>({ opciones, valor, alCambiar, .
 
 /** Lista de opciones con explicación. */
 export function Opciones<T extends string>({ opciones, valor, alCambiar, etiqueta }: { opciones: readonly Opcion<T>[]; valor: T | null; alCambiar: (v: T) => void; etiqueta: string }) {
-  const t = useTema()
+  const t = useTema(), flechas = useFlechas(opciones.map((o) => o.valor), valor, alCambiar)
   return (
     <View role="radiogroup" aria-label={etiqueta} style={{ gap: e[2] }}>
-      {opciones.map((o) => {
+      {opciones.map((o, i) => {
         const si = o.valor === valor
         return (
-          <Tocable key={o.valor} role="radio" aria-checked={si} onPress={() => alCambiar(o.valor)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 60, paddingHorizontal: e[4], paddingVertical: e[3], borderRadius: radio.control + 2, backgroundColor: si ? t.elegido : t.hundido }}>
+          <Tocable key={o.valor} {...flechas(i)} role="radio" aria-checked={si} onPress={() => alCambiar(o.valor)} style={{ flexDirection: 'row', alignItems: 'center', gap: e[3], minHeight: 60, paddingHorizontal: e[4], paddingVertical: e[3], borderRadius: radio.control + 2, backgroundColor: si ? t.elegido : t.hundido, boxShadow: si ? `inset 0px 0px 0px 2px ${t.accion}` : undefined }}>
             {o.icono ? <Icono n={o.icono} /> : null}
             <View style={{ flex: 1 }}><Texto tipo="textoFuerte">{o.etiqueta}</Texto>{o.ayuda ? <Texto tipo="nota" color="tinta2">{o.ayuda}</Texto> : null}</View>
             <View style={[{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: si ? t.accion : t.hundido }, transicion('background-color')]}>{si ? <Icono n="listo" tamano={14} color="sobreAccion" /> : null}</View>
@@ -96,6 +96,7 @@ export function Pasos({ pasos, actual, alIr }: { pasos: readonly { titulo: strin
         {pasos.map((p, i) => (
           <Tocable key={p.titulo} aria-label={`${p.titulo}: ${i === actual ? 'aquí' : p.falta ? 'falta algo' : p.listo ? 'listo' : 'pendiente'}`} aria-current={i === actual ? 'step' : undefined} disabled={!alIr} onPress={() => alIr?.(i)} style={{ flex: i === actual ? 2.4 : 1, height: 44, justifyContent: 'center' }}>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: i === actual ? t.accion : p.falta ? t.atencion : p.listo ? t.tinta2 : t.linea }} />
+            {p.falta && i !== actual ? <View style={{ position: 'absolute', top: 2, alignSelf: 'center' }}><Icono n="aviso" tamano={14} color="atencion" /></View> : null}
           </Tocable>
         ))}
       </Fila>

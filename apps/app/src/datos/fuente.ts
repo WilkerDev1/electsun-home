@@ -6,13 +6,20 @@ export interface Peticion<N extends NombreRuta> { id?: string; consulta?: De<N, 
 
 export type Aviso =
   | { event: 'lectura'; data: Api.Lectura }
+  | { event: 'situacion'; data: Api.Situacion }
   | { event: 'alerta'; data: Api.Alerta }
   | { event: 'monitoreo'; data: Api.Monitoreo | null }
+
+export interface FotoNueva { uri: string; tipo: Api.Foto['tipo']; rotulo: string; campo: string; clienteId: string }
 
 /** De dónde salen los datos. Las pantallas solo conocen esto. */
 export interface Fuente {
   demo: boolean
   pedir<N extends NombreRuta>(nombre: N, p?: Peticion<N>): Promise<Salida<N>>
+  /** Única ruta que no va en JSON. Repetir el mismo `clienteId` no duplica. */
+  subirFoto(visitaId: string, f: FotoNueva): Promise<Api.Foto>
+  /** Cómo pintar una foto de la API: en nativo hace falta la sesión en la cabecera. */
+  foto(url: string): { uri: string; headers?: Record<string, string> }
   /** Vivo por SSE. Devuelve cómo dejar de escuchar. */
   escuchar(sistemaId: string, alLlegar: (a: Aviso) => void): () => void
   ponerToken(t: string | null): void

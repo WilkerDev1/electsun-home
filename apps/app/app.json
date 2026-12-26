@@ -7,10 +7,40 @@
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/marca/icono.png",
-    "ios": { "bundleIdentifier": "do.electsun.home", "supportsTablet": true },
-    "android": { "package": "do.electsun.home" },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/marca/icono.png" },
-    "plugins": ["expo-router", "expo-font"],
-    "experiments": { "reactCompiler": false }
+    "ios": {
+      "bundleIdentifier": "do.electsun.home",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "do.electsun.home"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/marca/icono.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Para leer el código del Link y tomar las fotos de la visita.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Para leer el código del Link y tomar las fotos de la visita.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "reactCompiler": false
+    }
   }
 }

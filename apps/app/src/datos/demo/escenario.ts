@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
 
 /** Lo que se puede forzar en la demostración desde la dirección: `?hora=22:00&estado=apagon&sistema=hibrido`. */
-export const ESTADOS = ['normal', 'apagon', 'sin_conexion', 'sin_monitoreo', 'cargando', 'error'] as const
+export const ESTADOS = ['normal', 'apagon', 'falla', 'sin_conexion', 'sin_monitoreo', 'cargando', 'error'] as const
 export type EstadoDemo = (typeof ESTADOS)[number]
 
 const leer = (): URLSearchParams => new URLSearchParams(Platform.OS === 'web' && typeof location !== 'undefined' ? location.search : '')
