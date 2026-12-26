@@ -117,15 +117,29 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
   it('los ajustes del inversor se leen, pero solo en el escaneo del técnico', () => {
     if (id !== 'weco-xts') return
     const ajustes = p.registros.filter((r) => r.clave.startsWith('config.'))
-    expect(ajustes.length).toBeGreaterThan(70)
-    expect(ajustes.filter((r) => r.ritmo !== 'profunda' || r.direccion < 0x2100 || r.direccion > 0x217f)).toEqual([])
+    expect(ajustes.length).toBeGreaterThan(100)
+    expect(ajustes.filter((r) => r.ritmo !== 'profunda' || !((r.direccion >= 0x2100 && r.direccion <= 0x217f) || (r.direccion >= 0x5000 && r.direccion <= 0x511f)))).toEqual([])
     // Probados solo los cuatro que dan lo que dice la ficha del XTS-8K, y el modo, que se ve en Noor.
     const ocho = deModelo(perfiles, p, { 'identidad.modelo': 'XTS-8K' }).perfil
     expect(ocho.registros.filter((r) => r.clave.startsWith('config.') && r.confianza === 'equipo_real').map((r) => r.direccion).sort()).toEqual([0x2100, 0x2118, 0x211a, 0x2120, 0x2121])
+    // De las protecciones de red ninguna se ha comparado con una pantalla.
+    expect(ocho.registros.filter((r) => r.direccion >= 0x5000 && r.confianza === 'equipo_real')).toEqual([])
     // Lo que el BMS dice en bruto no enciende avisos: nadie ha visto uno.
     for (const k of ['crudo.bateria.estadoBms', 'crudo.bateria.avisosBms', 'crudo.bateria.permisos']) { const r = p.registros.find((x) => x.clave === k)!; expect([k, r.bits, r.confianza]).toEqual([k, undefined, 'dudosa']) }
     // Dos medidas de la misma batería: la que manda sigue siendo la documentada hasta verla trabajar.
     expect(p.registros.find((r) => r.clave === 'bateria.potencia')!.direccion).toBe(0x2009)
+  })
+  it('de una protección que no cuadra no se dice nada: el número y ya', () => {
+    if ((p.hereda ?? id) !== 'senergy') return
+    // 0x5117 y 0x5118 leen 0, «desactivada» según los documentos, y la ficha dice que el equipo las tiene. 40 y 70 Hz se salen de lo que admiten. 0x211B y 0x214A: no se sabe cuál es con red y cuál sin ella.
+    for (const d of [0x5002, 0x5003, 0x5006, 0x5007, 0x5117, 0x5118, 0x211b, 0x214a]) {
+      const r = p.registros.filter((x) => x.direccion === d), n = `0x${d.toString(16).toUpperCase()}`
+      expect(r.map((x) => [x.clave.startsWith('crudo.'), x.descripcion, x.unidad, x.escala, x.enums, x.bits, x.confianza, x.ritmo])).toEqual([[true, `Registro ${n}, sin interpretar`, null, 1, undefined, undefined, 'dudosa', 'profunda']])
+    }
+    // El umbral de tensión alta no se enseña sin decir si está en marcha: en el visto, no.
+    expect(p.registros.find((r) => r.direccion === 0x511d)!.enums).toEqual({ 0: 'No', 1: 'Sí' })
+    // Sin tercera línea no hay tercera frecuencia, y lo de los trifásicos no se enseña.
+    expect(p.registros.filter((r) => [0x100f, 0x5112, 0x5115].includes(r.direccion))).toEqual([])
   })
   it('el de inyección declara que sin sol se apaga', () => expect(p.comunicacion.duermeSinSol).toBe(p.tipoSistema === 'inyeccion'))
   it('lo que es de la calle no pone el estado en falla', () => {
@@ -166,11 +180,12 @@ describe('una familia y sus modelos', () => {
     const { perfil } = deModelo(perfiles, base, OCHO)
     expect(vistas(perfil).map((r) => r.clave).sort()).toEqual([
       'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
-      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.energia.hoy.autoconsumo',
+      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.carga.calle.1.tension', 'crudo.carga.calle.2.tension', 'crudo.energia.hoy.autoconsumo', 'crudo.energia.hoy.autoconsumoKwh',
       'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autosuficiencia',
-      'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia',
-      'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv',
-      'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.respaldo.1.corriente',
+      'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.2.frecuencia', 'crudo.inversor.calle.potencia',
+      'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.frecuencia', 'crudo.nominal.mppt.tensionMaxima', 'crudo.nominal.mppt.tensionMinima', 'crudo.nominal.mppt1.corriente',
+      'crudo.nominal.mppt2.corriente', 'crudo.nominal.mppt3.corriente', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.nominal.pv.tensionMaxima',
+      'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.red.frecuenciaRepetida', 'crudo.respaldo.1.corriente',
       'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension', 'energia.hoy.cargaBateria',
       'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal', 'identidad.firmware.secundario',
       'identidad.modelo', 'identidad.mppt', 'identidad.potenciaNominal', 'identidad.serie', 'identidad.tensionNominal', 'pv.1.corriente', 'pv.1.potencia',

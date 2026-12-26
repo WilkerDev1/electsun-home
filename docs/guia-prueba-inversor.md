@@ -63,7 +63,7 @@ pnpm lab leer --puerto ble --perfil weco-xts
 
 Enseña lo que va a leer y espera tu «sí». Pregunta primero una sola cosa, la tensión de la calle; si no la contesta bien, para ahí. Si contesta, lee lo demás una vez y suelta el inversor. Con `--todo` lee el mapa entero.
 
-Para ver también lo que aún no tiene nombre, `pnpm lab recorrer --puerto ble --perfil weco-xts`: todo lo que se sabe que existe, en unos 10 segundos, sin la serie. Con una zona detrás (`recorrer 5000-511F`), esa; si no le da tiempo en un minuto, dice por dónde seguir. Para si cambia el estado del inversor o sale una falla. Dos pasadas se comparan con `pnpm lab comparar`.
+Para ver también lo que aún no tiene nombre, `pnpm lab recorrer --puerto ble --perfil weco-xts`: todo lo que se sabe que existe, en unos 15 segundos, sin la serie. Con una zona detrás (`recorrer 5000-511F`), esa; si no le da tiempo en un minuto, dice por dónde seguir. Para si cambia el estado del inversor o sale una falla. Dos pasadas se comparan con `pnpm lab comparar`.
 
 Abre Noor a la vez y **haz una captura en ese momento**.
 

@@ -92,6 +92,10 @@ Fuentes públicas del mapa, todas de la familia Senergy y ninguna del XTS:
 | Capacidad de la batería | 0x2036 | Ah | — | visto: 314, como la ficha de la batería |
 | Reactiva, pico de hoy y factor de potencia | 0x1039, 0x103B (32 bits), 0x103D | 0,1 var · 0,1 W · 0,001 | 19, 20 | visto el factor: 2.609 W y 130,9 var dan 0,9987 y dice 0,999; el pico, varias |
 | Autoconsumo y autosuficiencia: hoy, mes, año, total | 0x2160 … 0x2167, por parejas | % | 9 | visto hoy (33 y 28) y total (34 y 40): salen de los contadores; mes y año, una |
+| Autoconsumo de hoy | 0x1368 (32 bits) | 10 Wh | — | visto: 5,51 y 5,62 kWh en dos pasadas; producido menos vendido, 5,53 y 5,63 |
+| Tensión de las cargas del lado de la calle, L1 y L2 | 0x1323, 0x1324 | 0,1 V | 19, 20 | visto: siguen a las de la red |
+| Frecuencia del inversor, L2 · de la red, repetida | 0x100A · 0x1339 | 0,01 Hz | 19, 20 · — | visto |
+| Límites: paneles, MPPT, corriente de cada entrada, Hz | 0x1A30 · 0x1A36, 0x1A37 · 0x1A3E … 0x1A40 · 0x1A45 | 0,1 V · 0,1 V · 0,01 A · 0,01 Hz | 19, 20 (los Hz) | visto: 600 V, 70-540 V, 30/22/22 A y 60 Hz, como la etiqueta |
 | Horas de trabajo | 0x1023 (32 bits) | h | 19, 20 | varias; el XTS da 2.679, sin nada con que contrastarlo. Viene en el bloque de los paneles: no cuesta otra pregunta |
 | Tipo de equipo | 0x1A5A | 3 = híbrido con carga inteligente | 19, 20 | varias; el XTS da 3 |
 
@@ -104,8 +108,8 @@ Leídos en el XTS el 26-dic-2026 a las 3:35 pm. **Se leen con la 03 y no se camb
 | Modo de trabajo | 0x2100 | visto el 3 |
 | Potencia máxima de carga y de descarga, W | 0x2118, 0x211A | visto: 10.000 y 8.000, como la ficha |
 | Corriente máxima de descarga y de carga, 0,01 A | 0x2120, 0x2121 | visto: 180 y 210, como la ficha |
-| Cargar y descargar hasta, % | 0x2119, 0x211B | varias |
-| **Con red, descargar hasta, %** | 0x214A | una [9]; el manual del XTS también habla de dos límites, con red y sin red |
+| Cargar hasta, % | 0x2119 | varias |
+| Dos límites de descarga | 0x211B, 0x214A | **sin aclarar cuál es cuál**: ver abajo |
 | Carga desde la red: permitida, W, hasta %, hasta V | 0x2115, 0x2116, 0x2117, 0x2148 | varias |
 | Carga forzada: empieza %, termina %, empieza V, termina V, W | 0x2144 … 0x2147, 0x2150 | varias |
 | Respaldo: activo, V, Hz, % para arrancar, V para arrancar | 0x211C … 0x211F, 0x212F | varias; la última, una |
@@ -118,7 +122,56 @@ Leídos en el XTS el 26-dic-2026 a las 3:35 pm. **Se leen con la 03 y no se camb
 | Tipo de batería | 0x2110 | varias, pero la lista llega al 7: el XTS da 52 y un G3 da 51 |
 | Batería de plomo: Ah, V mínima y máxima | 0x2112 … 0x2114 | varias; con litio no cuentan |
 
-Las tensiones de conexión y desconexión de la red no están aquí: van en 0x5000-0x511F [19][20], sin leer todavía.
+**0x211B = 20 y 0x214A = 90: se guardan sin frase.** Uno es para cuando hay red y otro para cuando no, y no está claro cuál.
+
+| Quién | Qué dice |
+|---|---|
+| El dueño del equipo leído | 0x214A = 90 es lo que puede descargarse la batería **cuando se va la luz**: queda un 10 %. **Probable**: lo dice él, falta verlo en Noor o en un apagón |
+| Manual del XTS | Hay dos ajustes, «OnGrid DOD» y «OffGrid DOD». Son lo que se saca, no lo que se queda, y el de sin red tiene que ser al menos 5 puntos mayor |
+| Documentos del fabricante [19][20] | 0x211B es «fin de descarga, %». No dicen si con red o sin ella. 0x214A no está |
+| Dueño de un G3 [9] | 0x214A = 15, «fin de descarga con red»; también tiene 0x211B a 15. Ahí un 15 solo tiene sentido como lo que se queda |
+
+Lo que mejor encaja con el dueño y el manual: 0x214A sería OffGrid DOD, 90, y 0x211B la reserva con red, 20 %, o sea OnGrid DOD 80 (supuesto). El G3 lo contradice. **Se resuelve mirando en Noor los dos DOD:** si dicen 80 y 90, es eso.
+
+### Protecciones de la red, 0x5000-0x511F
+
+Leídas una vez, el 26-dic-2026 a las 4:02 pm. **Solo se miran.** Nada con qué compararlas todavía: valen lo que digan los documentos, «varias» si coinciden los dos [19][20] y «una» si solo lo trae el V1.2 [19]. Las tensiones son de fase a neutro.
+
+| Qué | Leído | Dirección | Certeza |
+|---|---|---|---|
+| Norma de red | 18, IEEE 1547 | 0x5101 | varias; uno lo pone en Estados Unidos y el otro en México |
+| Antiisla | sí | 0x510E | varias |
+| Espera para conectar y para reconectar | 300 s y 300 s | 0x5000, 0x5001 | varias |
+| Subida de potencia al reconectar · al conectar | 20 %/min · 20 % | 0x5019 · 0x5029 | varias · una |
+| Tensión alta | 140,4 V, 13 s · 144,0 V, 0,16 s | 0x5004, 0x5008 · 0x500C, 0x5010 | varias |
+| Tensión baja | 75,6 V, 21 s · 60,0 V, 2 s | 0x5005, 0x5009 · 0x500D, 0x5011 | varias |
+| Mitad alta de los tiempos del primer nivel | 0 y 0 | 0x5025, 0x5026 | varias |
+| Con frecuencia alta baja potencia | de 60,20 a 62,70 Hz | 0x5021, 0x5022 | una |
+| Con frecuencia baja la sube | de 59,80 a 57,30 Hz | 0x5081, 0x5082 | una |
+| Con tensión alta baja potencia | **no**; si se activara, desde 130,8 V | 0x511D, 0x501E | varias |
+| Hueco y subida de tensión: dónde empiezan, qué hace | 105,6 y 132,0 V, deja de entregar corriente | 0x5063 … 0x5065 | una |
+| Reactiva | modo 1, factor de potencia fijo a 1,000; responde en 5 s | 0x5030, 0x5031, 0x5033 | varias |
+| Límite de potencia | 110 % | 0x5104 | varias |
+| Umbral de aislamiento de los paneles | 100 kΩ | 0x501B | varias |
+| Búsqueda con sombras | no; cada 1.800 s | 0x5106, 0x5107 | una |
+
+**Guardados en crudo y sin frase, hasta que lo confirme un técnico:**
+
+| Dirección | Leído | Por qué no se dice |
+|---|---|---|
+| 0x5117, 0x5118 | 0 y 0 | Los documentos los llaman detección de aislamiento y de corriente a tierra, y 0 es «desactivada». La ficha del XTS dice que tiene las dos. Puede ser que el equipo no use estos registros |
+| 0x5002, 0x5003 y sus tiempos 0x5006, 0x5007 | 7000, 4000, 160, 160 | Serían 70 y 40 Hz como primer nivel de frecuencia. El V1.2 solo admite de 60,01 a 65 y de 55 a 59,99, y la ficha da de 55 a 65 Hz. IEEE 1547-2018 trae de fábrica 61,2 y 58,5 Hz, y 62,0 y 56,5 en 0,16 s [28] |
+
+**Fuera del perfil:**
+
+- Segundo nivel de frecuencia, 0x500A y 0x500B: 99,90 Hz y 0, con los tiempos al máximo. En la práctica, sin usar (probable).
+- Media de 10 minutos, 0x5018: 999,9 V, igual (probable).
+- 0x501A = 50 y 0x5083 = 50. El primero sería 5 %/Hz, pero así no se llega a cero de 60,20 a 62,70 Hz. Parecen los dos el estatismo del 5 % de IEEE 1547 (supuesto).
+- 0x5112 = 1 y 0x5115 = 0: el V1.2 dice que solo valen en trifásicos.
+- 0x5110 = 300 mA, fuga máxima: solo lo trae el V4.25, y el V1.2 lo quitó.
+- Curvas de reactiva, 0x503C-0x5061: cargadas, pero en modo 1 no se usan.
+- 0x5012-0x5015, 0x5027, 0x5028, 0x507A, 0x507B: 70 · 40 · 60,20 · 59,80 Hz y 140,4 · 75,6 V. Serían los márgenes para conectar; solo lo dice [23].
+- Sin nombre: 0x5016, 0x501C, 0x501D, 0x5023, 0x502C-0x502E, 0x506A, 0x506B, 0x5070-0x5079, 0x5090-0x509F, 0x5109, 0x510F, 0x511E.
 
 ### Lo que existe y aún no se entiende
 
@@ -126,21 +179,26 @@ Contestan en el XTS, pero no entran en el perfil o entran como dudosos.
 
 | Dirección | Qué da | Qué se cree |
 |---|---|---|
-| 0x209C · 0x209D · 0x209F (los dos últimos, 32 bits) | 53,2 · −0,30 · −15,9 | **La batería medida con decimales** (probable): V × A = W. 0x2007 y 0x2009 daban 0 a la vez. El signo, sin saber: con 16 W no se distingue si entra o sale |
+| 0x209C · 0x209D · 0x209F (los dos últimos, 32 bits) | 53,2 · −0,30 · −15,9, y luego 53,2 · −0,60 · −31,9 | **La batería medida con decimales** (probable): V × A = W. 0x2007 y 0x2009 daban 0 las dos veces. El signo, sin saber: con 16 y 32 W no se distingue si entra o sale |
 | 0x202D-202E y 0x2048-2049 | 0xAAAA 0x02AA | **Alarmas del BMS** (probable): cada dos bits una, 10 = bien, 01 = encendida. Es la primera mitad de la trama CAN 0x35A [21], con sus 13 parejas justas |
 | 0x204A-204B | 0xAAAA 0x06AA | **Avisos del BMS** (probable): la segunda mitad de la misma trama. La pareja de más vale 01: «en línea» (supuesto) |
 | 0x2002 y 0x2046 | 192 | **Permisos** (probable): puede cargar (128) y puede descargar (64), como la trama 0x35C [22] |
 | 0x2080 · 0x2088 | «WECO3507» · «LI» | **Cómo se presenta la batería** (probable): 0x35E, fabricante en 8 letras, y 0x35F, que empieza por el tipo [21] |
 | 0x2091 | 0x88BF | Sin saber. En la 0x35F siguen la versión y los Ah |
-| 0x1380 · 0x1382 (32 bits) | 15,26 · 27,60 en 0,01 kWh | Sin saber. Lo primero se parece a lo producido hoy menos lo cargado, ya en alterna (15,52 × 0,98) |
-| 0x1364 · 0x1366 · 0x1368 (32 bits) | 25,40 · 1.261,53 · 5,51 en 0,01 kWh | Sin saber: hace falta ver cuáles suben, y cuánto |
-| 0x139A · 0x139C (32 bits) | 1.405,0 · 1.312,0 W | L1 y L2 de la calle por otro camino, positivo al vender (probable). 15,0 W más que 0x1300 y 0x1302 en las dos |
+| 0x1380 · 0x1382 (32 bits) | 15,26 → 14,76 · 27,60 → 27,97 | Sin saber. El primero **baja**: no es un contador, ni lo producido menos lo cargado |
+| 0x1364 · 0x1366 (32 bits) | 25,40 → 25,20 · 1.261,53 → 1.261,63 | Sin saber. El primero también baja. El segundo sube lo mismo que la casa: con la batería trabajando se verá cuál es |
+| 0x139A · 0x139C (32 bits) | 1.405,0 · 1.312,0 W | L1 y L2 de la calle por otro camino, positivo al vender (probable). De 15 a 20 W más que 0x1300 y 0x1302 las dos veces |
 | 0x134F | 4287 | ¿Bus de continua, 428,7 V? (supuesto) |
-| 0x104A · 0x1339 · 0x1026 | 299 · 5994 · 16 | ¿Los paneles en decenas de W? · la frecuencia repetida · sin saber |
+| 0x104A · 0x1026 | 299 → 299 · 16 → 17 | Sin saber. El primero **no** son los paneles: bajaron 400 W y no se movió. El segundo subió a la vez que las horas de trabajo |
 | 0x2180 · 0x2181 · 0x2183 · 0x2186 | 565 · 560 · 120 · 30 | ¿Curva de plomo: absorción 56,5 V, flotación 56,0 V, igualación 120 min cada 30 días? (supuesto) |
 | 0x21B4 · 0x21BD | 100 · 3 | Rendimiento de carga y mV/°C de la batería de plomo [23] (probable) |
-| 0x20B0-0x20BB | 7040, 800, 7040, −800, 2, 3, 1404, 756, 5280, 5280, 2047, −1 | Sin saber. 7040 es el 88 % de 8.000 y 800 el 10 % |
+| 0x20B0-0x20BB | 7040, 800, 7040, −800, 2, 3, 1404, 756, 5280, 5280, 2047, −1 | **No son de la batería** (probable): 7.040 W y 5.280 var son los 8.800 VA con factor de potencia 0,8; 1404 y 756, copia de los límites de tensión 0x5004 y 0x5005. Lo demás, sin saber |
 | 0x214B-0x214F, 0x2152-0x215B | 400, 1, 5, 1… | Sin saber; un G3 da los mismos [9]. No son tensiones de conexión |
+| 0x100F | 59,96 | Frecuencia de la línea 3 [19][20]. Repite la de L2 y aquí no hay línea 3: no se enseña |
+| 0x1A34 · 0x1A35 | 70,0 · 580,0 V | Margen de los paneles (probable). La etiqueta solo da 70-540, que es 0x1A36-0x1A37 |
+| 0x1A3C · 0x1A4D | 33 · 980 | Corriente nominal, 33 A, y rendimiento, 98,0 %, como la ficha (probable) |
+| 0x1A23 · 0x1A2D · 0x1A67 | «260611» · «260611» · «260613» | Fecha de cada programa, año-mes-día [20] (probable). Los códigos, en 0x1A1F, 0x1A29 y 0x1A63, son los de Noor |
+| 0x1A19 | «051001» | Otra versión, sin nombre |
 
 
 ### Fallas: qué bit es cada código
@@ -179,9 +237,9 @@ Dos documentos del fabricante, de clientes distintos, dan los mismos bits en las
 - **0x139B** es la mitad baja de 0x139A, 32 bits: ver la tabla de arriba. En el Dura-i5 es positivo al comprar [11]; aquí, al vender.
 - **Descartado:** el Dura-i5 daba 0x1307 como bus de continua y 0x2010 como temperatura de batería [11]. En el XTS son la mitad baja de «comprado en total» y de «usado de batería hoy».
 
-**Zonas ya recorridas:** 0x1000-10FF, 0x1300-13FF, 0x2000-21FF. Existen 0x1001-105F, 0x1300-133F, 0x134C-13FF, 0x2000-203F, 0x2046-205F, 0x2080-20BF, 0x2100-219F y 0x21B4-21BF. `pnpm lab recorrer --puerto ble --perfil weco-xts` las lee todas en unas 25 preguntas.
+**Zonas ya recorridas:** 0x1000-10FF, 0x1300-13FF, 0x1A00-1AFF sin la serie, 0x2000-21FF y 0x5000-511F. Existen 0x1001-105F, 0x1300-133F, 0x134C-13FF, 0x1A00-1A9F, 0x2000-203F, 0x2046-205F, 0x2080-20BF, 0x2100-219F, 0x21B4-21BF, 0x5000-509F y 0x5100-511F. `pnpm lab recorrer --puerto ble --perfil weco-xts` las lee todas de una pasada.
 
-**Por recorrer, en este orden:** 1.º las mismas otra vez, con la batería trabajando: resuelve el signo, los contadores sin nombre y las alarmas. 2.º 0x5000-0x511F, las protecciones de red (documentadas [19][20]). 3.º 0x1A00-0x1AFF sin la serie: versiones que faltan. 4.º 0x1400-0x14FF y 0x1600-0x16FF, que el Dura-i5 usa para los paneles [11]. 5.º, a ver qué hay: 0x1100-0x12FF, 0x2200-0x22FF. **Nunca:** 0x3000-0x31FF y 0x6000-0x60FF, donde se enciende y se apaga.
+**Por recorrer, en este orden:** 1.º las mismas otra vez, de noche y con la batería trabajando: resuelve el signo, los contadores sin nombre y las alarmas. 2.º 0x1400-0x14FF y 0x1600-0x16FF, que el Dura-i5 usa para los paneles [11]. 3.º, a ver qué hay: 0x1100-0x12FF, 0x2200-0x22FF. **Nunca:** 0x3000-0x31FF y 0x6000-0x60FF, donde se enciende y se apaga.
 
 **No leer sin motivo:** 0x3060 y 0x3070 guardan el nombre y la **clave del Wi-Fi en texto claro** [9]. El laboratorio se niega a pedirlas, no las guarda si las oye y las tapa al compartir una grabación. Lo mismo con 0x30C0-0x310F, la red del módulo.
 
@@ -249,6 +307,8 @@ Está dentro, tras la tapa y la cubierta interior: 1 = A, 2 = B (el 3 y el 4 rep
 4. Ver encendida una falla y comprobar que su bit es el documentado.
 5. A qué hora pone a cero el equipo los contadores del día. El reloj de Noor va una hora atrás; si el del inversor también, sería a la 1:00.
 6. Quién hace el módulo.
+7. Cuál de los dos límites de descarga vale con red y cuál sin ella (0x211B y 0x214A). Se ve en Noor: «OnGrid DOD» y «OffGrid DOD».
+8. **Para un técnico de Electsun:** ¿el XTS tiene en marcha la detección de aislamiento y la de fuga a tierra?, ¿dónde se ve? ¿A qué frecuencias se desconecta de la calle? Mientras, 0x5117, 0x5118, 0x5002 y 0x5003 no se interpretan.
 
 ## 6. La familia: qué otros WeCo son de Senergy
 
@@ -332,5 +392,6 @@ De otras marcas, con el mapa leído por sus dueños: Duracell Dura-i y Dura-i G3
 25. [WeCo XTR-3 LV](https://wecobatteries.com/product/xtr-3-lv/): ficha y manual V1.2, apartado de alarmas
 26. [WeCo ESX](https://wecobatteries.com/product/esx/): manual
 27. [STK 10-20 kW](https://wecobatteries.com/product/stk-series-10-15-kw/) y [STK 30-50 kW](https://wecobatteries.com/product/stk-series-30-50-kw/): fichas. Lo demás de WeCo, en su [página de productos](https://wecobatteries.com/products/): manuales de XT, XTE, ESY, H-ESY y TK, y ficha de EK
+28. [Ajustes acordados para IEEE 1547-2018 en Massachusetts](https://www.mass.gov/doc/tsrg-special-meeting-attachment-agreed-upon-settings-capabilities-operational-modes/download): los de frecuencia de fábrica
 
 Manual y ficha del XTS (10-jul-2026): fuera de git, en `~/Proyectos/electsun-home-material/weco-xts/`.

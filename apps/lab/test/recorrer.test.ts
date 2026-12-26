@@ -58,21 +58,21 @@ describe('recorrer zonas', () => {
   })
 
   it('una zona vacía cuesta poco, y en el borde de lo que contesta no se pierde ni un registro', async () => {
-    const vacia = equipo(), a = await correr(vacia, ['5000-50FF'])
-    expect(a.v.huecos).toEqual([{ funcion: 3, desde: 0x5000, hasta: 0x50ff, motivo: 'dirección que no existe' }])
+    const vacia = equipo(), a = await correr(vacia, ['7000-70FF'])
+    expect(a.v.huecos).toEqual([{ funcion: 3, desde: 0x7000, hasta: 0x70ff, motivo: 'dirección que no existe' }])
     expect(vacia.preguntas.length).toBeLessThan(100)
-    const borde = equipo(['5001-5023', '5046-505F', '50A0-50A3']), b = await correr(borde, ['5000-50FF'])
-    expect(b.v.huecos.map((x) => [x.desde, x.hasta])).toEqual([[0x5000, 0x5000], [0x5024, 0x5045], [0x5060, 0x509f], [0x50a4, 0x50ff]])
+    const borde = equipo(['7001-7023', '7046-705F', '70A0-70A3']), b = await correr(borde, ['7000-70FF'])
+    expect(b.v.huecos.map((x) => [x.desde, x.hasta])).toEqual([[0x7000, 0x7000], [0x7024, 0x7045], [0x7060, 0x709f], [0x70a4, 0x70ff]])
     // Algo suelto que no empieza donde se mira solo sale buscando uno a uno.
-    const isla = ['50CD-50CE'], [normal, fino] = [await correr(equipo(isla), ['50C0-50DF']), await correr(equipo(isla), ['50C0-50DF'], 55_000, true)]
+    const isla = ['70CD-70CE'], [normal, fino] = [await correr(equipo(isla), ['70C0-70DF']), await correr(equipo(isla), ['70C0-70DF'], 55_000, true)]
     expect([normal, fino].map((x) => Object.keys(x.v.registros[3]!).length)).toEqual([0, 2])
   })
 
   it('al acabarse el tiempo para, y dice por dónde seguir', async () => {
-    const e = equipo(['5000-52FF']), r = await correr(e, ['5000-52FF'], 5000)
+    const e = equipo(['7000-72FF']), r = await correr(e, ['7000-72FF'], 5000)
     expect(e.reloj.t).toBeLessThan(5500)
     expect([r.parada, r.v.completo]).toEqual([expect.stringMatching(/tiempo/), false])
-    const sigue = equipo(['5000-52FF']), s = await correr(sigue, r.pendiente)
+    const sigue = equipo(['7000-72FF']), s = await correr(sigue, r.pendiente)
     expect(Object.keys({ ...r.v.registros[3], ...s.v.registros[3] })).toHaveLength(0x300)
   })
 
@@ -80,9 +80,9 @@ describe('recorrer zonas', () => {
     ['ya hay una falla', (_, x) => x.set(0x101e, 1), /falla encendida/, 2],
     ['sale una falla a mitad', (n, x) => { if (n === 30) x.set(0x2013, 1) }, /falla encendida/, 62],
     ['cambia el estado', (n, x) => { if (n === 30) x.set(0x101d, 4) }, /Ha cambiado/, 62],
-    ['deja de contestar', (n) => { if (n === 9) throw new ErrorModbus('silencio', 'Sin respuesta') }, /Sin respuesta en 50[\dA-F]{2}\. No insisto/, 9],
+    ['deja de contestar', (n) => { if (n === 9) throw new ErrorModbus('silencio', 'Sin respuesta') }, /Sin respuesta en 70[\dA-F]{2}\. No insisto/, 9],
   ])('si %s, para', async (_, alPedir, dice, tope) => {
-    const e = equipo(['5000-5FFF'], alPedir), r = await correr(e, ['5000-5FFF'])
+    const e = equipo(['7000-7FFF'], alPedir), r = await correr(e, ['7000-7FFF'])
     expect(r.parada).toMatch(dice)
     expect(e.preguntas.length).toBeLessThanOrEqual(tope)
     expect([r.v.completo, r.pendiente.length]).toEqual([false, 1])

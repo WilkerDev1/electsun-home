@@ -21,8 +21,8 @@ export const FUERA: readonly Vedado[] = [
 /** Lo que ya se vio en un equipo real: dónde hay algo y dónde no. */
 export const VISTO: Record<string, { vivas: string[]; huecos: string[] }> = {
   'weco-xts': {
-    vivas: ['1001-105F', '1300-133F', '134C-13FF', '2000-203F', '2046-205F', '2080-20BF', '2100-219F', '21B4-21BF'],
-    huecos: ['1000-1000', '1060-10FF', '1340-134B', '2040-2045', '2060-207F', '20C0-20FF', '21A0-21B3', '21C0-21D2'],
+    vivas: ['1001-105F', '1300-133F', '134C-13FF', '2000-203F', '2046-205F', '2080-20BF', '2100-219F', '21B4-21BF', '1A00-1A0F', '1A18-1A9F', '5000-509F', '5100-511F'],
+    huecos: ['1000-1000', '1060-10FF', '1340-134B', '2040-2045', '2060-207F', '20C0-20FF', '21A0-21B3', '21C0-21D2', '1AA0-1AFF', '50A0-50FF'],
   },
 }
 

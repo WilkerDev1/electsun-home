@@ -208,6 +208,31 @@ Lectura completa, 19 bloques de 19, con la batería en reposo al 98 % y sol fuer
 
 Con esto, el inversor sí cuenta el consumo de la casa: ya no hace falta deducirlo.
 
+### Dos recorridos por zonas, 26-dic-2026, 3:35 y 4:02 pm
+
+En vez de los registros conocidos, zonas enteras, también lo que no tiene nombre. Las dos con la batería parada al 98 %, sol y vendiendo.
+
+| | 3:35 pm | 4:02 pm |
+|---|---|---|
+| Registros que contestan | 658 | 1.009, en 108 preguntas |
+| Producido · vendido hoy | 16,493 · 10,96 kWh | 17,652 · 12,02 kWh |
+| Autoconsumo de hoy, 0x1368 | 5,51 kWh; la resta da 5,53 | 5,62 kWh; la resta da 5,63 |
+| Autoconsumo, 0x2160 | 33 %; la cuenta, 33,4 | 31 %; la cuenta, 31,8: quita los decimales |
+| Autosuficiencia, 0x2161 | 28 %; la cuenta, 28,5 | 29 %; la cuenta, 29,0 |
+| Factor de potencia, 0x103D | 0,999; la cuenta, 0,9987 | 0,999; la cuenta, 0,9979 |
+| Batería, medida fina, 0x209C a 0x20A0 | 53,2 V × −0,30 A = −16,0 W; marca −15,9 | 53,2 V × −0,60 A = −31,9 W; marca −31,9 |
+
+Lo que se aclara:
+
+- **Igual que la ficha o la etiqueta:** batería de 314 Ah (0x2036); carga máxima 10.000 W y 210 A, descarga 8.000 W y 180 A (0x2118, 0x2121, 0x211A, 0x2120); paneles hasta 600 V (0x1A30), MPPT de 70 a 540 V, 30/22/22 A y 60 Hz.
+- **De siempre, autoconsumo 34 % y autosuficiencia 40 %** (0x2166 y 0x2167). Las de mes (0x2162 y 0x2163) dan 35 y 62 %, y las de año, 34 y 40 %: sin comprobar, ni siquiera que sean mes y año.
+- **Repetidos:** 0x1323 y 0x1324 son las tensiones de la calle; 0x1339, su frecuencia; 0x100A, la del inversor. 0x100F es la línea 3, que aquí no existe: no se enseña.
+- **Bajan, así que no son contadores:** 0x1364, de 25,40 a 25,20, y 0x1380, de 15,26 a 14,76.
+- **Protecciones de la red, 0x5000 a 0x511F:** leídas por primera vez. Norma 18, IEEE 1547. Los valores, en [weco-xts.md](weco-xts.md).
+- **No se interpretan** 0x5117 y 0x5118 (los dos a 0) ni 0x5002 y 0x5003 (7000 y 4000): lo que dirían según los documentos no encaja con la ficha. Falta un técnico.
+- **0x214A = 90:** según el dueño, lo que puede descargarse la batería cuando se va la luz, o sea que queda un 10 %. Probable; falta verlo en Noor o en un apagón. 0x211B = 20 es otro límite, sin aclarar.
+- **No contestan:** 0x1AA0 a 0x1AFF y 0x50A0 a 0x50FF.
+
 ### Qué hay publicado
 
 **Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
@@ -241,3 +266,5 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 2:18 pm. Primera lectura comprando de la calle: +553 W.
 - 2:40 pm. **El Link pasa a seguido:** una conexión y una lectura cada 5 s.
 - 3:21 pm. **Lectura completa, 19 de 19**, con la batería en reposo: celdas, temperaturas y límites de la batería, y el consumo de la casa contado por el inversor.
+- 3:35 pm. **Primer recorrido por zonas:** 658 registros, con los ajustes. Solo lectura.
+- 4:02 pm. **Segundo recorrido:** 1.009 registros, con las protecciones de la red y los límites del equipo.

@@ -101,21 +101,21 @@ describe.concurrent('leer por Bluetooth', () => {
 
   it('recorrer: zonas enteras en una pasada, solo con la 03, sin serie ni red del módulo, y suelta', async () => {
     const registros = imitar(XTS)
-    for (let d = 0x5000; d < 0x5040; d++) registros[3]![d] = 7
+    for (let d = 0x7000; d < 0x7040; d++) registros[3]![d] = 7
     const b = await montar({}, { registros })
     try {
-      const RECORRER = ['recorrer', '1A00-1A17', '3000-31FF', '5000-507F', '--puerto', 'ble:BLE000000', '--perfil', 'weco-xts']
+      const RECORRER = ['recorrer', '1A00-1A17', '3000-31FF', '7000-707F', '--puerto', 'ble:BLE000000', '--perfil', 'weco-xts']
       expect([(await b.lab(RECORRER)).codigo, b.bz.llamadas]).toEqual([2, []])
       const r = await b.lab([...RECORRER, '--preguntar'])
-      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/80 registros con \d+ preguntas[^]*Vacío: 5040-507F/)])
+      expect([r.codigo, r.out]).toEqual([0, expect.stringMatching(/80 registros con \d+ preguntas[^]*Vacío: 7040-707F/)])
       expect(b.e.peticiones.filter((p) => p.funcion !== 3 || (p.direccion < 0x1a18 && p.direccion + p.cantidad > 0x1a10) || (p.direccion < 0x3200 && p.direccion + p.cantidad > 0x3000))).toEqual([])
       expect(b.bz.llamadas.slice(-2)).toEqual(SUELTO)
       const todo = readdirSync(join(b.carpeta, 'sueltas')).map((x) => readFileSync(join(b.carpeta, 'sueltas', x), 'utf8')).join('')
       expect(todo).not.toContain('BLE000000')
       // La segunda vez ya sabe qué está vacío.
       const antes = b.e.peticiones.length
-      expect((await b.lab([...RECORRER, '--preguntar'])).out).toMatch(/1A00-1A0F  5000-503F/)
-      expect(b.e.peticiones.slice(antes).filter((p) => p.direccion >= 0x5040)).toEqual([])
+      expect((await b.lab([...RECORRER, '--preguntar'])).out).toMatch(/1A00-1A0F  7000-703F/)
+      expect(b.e.peticiones.slice(antes).filter((p) => p.direccion >= 0x7040)).toEqual([])
     } finally { await b.cerrar() }
   }, 60_000)
 

@@ -12,5 +12,6 @@ Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se co
 | 6 | ¿Nos pasan el formulario de mantenimiento que usan? | Uno ficticio, que se cambia sin tocar la app |
 | 7 | ¿Cuándo estará lista electsun.net? Hoy solo dice «en mantenimiento», con el contacto | Se usa ya para identificarnos ante el servicio del clima. Lo que diga de planes y servicios se copiará cuando esté |
 | 8 | ¿Hay una hoja con lo que la empresa espera de la app? | Seguimos el plan (`docs/PLAN.md`) |
+| 9 | ¿Qué límites de la red eligen al instalar un WeCo, y quién puede confirmarnos qué protecciones lleva activas? | Que se quedan como vienen. La app no dice nada de lo que no cuadra con la ficha |
 
 La seguridad no se supone. Los pasos para cortar la corriente no saldrán como procedimiento de la empresa hasta que los revise un técnico de Electsun; esa revisión va aparte.
