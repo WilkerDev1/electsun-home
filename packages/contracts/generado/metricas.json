@@ -270,6 +270,16 @@
     "max": 1100
   },
   {
+    "clave": "inversor.horas",
+    "grupo": "inversor",
+    "etiqueta": "Horas en marcha",
+    "unidad": "h",
+    "decimales": 0,
+    "cliente": true,
+    "min": 0,
+    "max": 1000000
+  },
+  {
     "clave": "energia.hoy.pv",
     "grupo": "energia",
     "etiqueta": "Producido hoy",

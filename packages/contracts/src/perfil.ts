@@ -35,6 +35,8 @@ export const Registro = z.strictObject({
   ritmo: z.enum(['rapida', 'lenta', 'unica', 'profunda']).default('rapida'),
   /** Valores crudos que significan «no disponible». */
   ausente: z.array(z.int()).default([]),
+  /** Solo cuenta si esa otra lectura no es 0. Una entrada sin tensión no da potencia, diga lo que diga el equipo: vale 0. */
+  soloCon: z.string().optional(),
   /** Códigos → texto. En `inversor.estado` el texto es uno de ESTADOS_INVERSOR. */
   enums: z.record(z.string(), z.string()).optional(),
   /** Bit (0 = menos significativo) → qué significa. */
@@ -124,6 +126,9 @@ export const Perfil = z.strictObject({
     const largo = r.tipo.includes('32') ? 2 : r.tipo === 'ascii' ? r.palabras : 1
     if (r.palabras !== largo) ctx.addIssue({ code: 'custom', message: `${r.clave}: ${r.tipo} no puede ocupar ${r.palabras} palabras` })
     if (!p.comunicacion.funciones.includes(r.funcion)) ctx.addIssue({ code: 'custom', message: `${r.clave}: función ${r.funcion} no declarada` })
+  }
+  for (const r of p.registros) if (r.soloCon && p.registros.find((x) => x.clave === r.soloCon)?.ritmo !== r.ritmo) {
+    ctx.addIssue({ code: 'custom', message: `${r.clave}: ${r.soloCon} no se lee en la misma vuelta` })
   }
   for (const d of p.derivados) for (const t of d.terminos) {
     if (!p.registros.some((r) => r.clave === t.clave)) ctx.addIssue({ code: 'custom', message: `${d.clave}: no existe ${t.clave}` })

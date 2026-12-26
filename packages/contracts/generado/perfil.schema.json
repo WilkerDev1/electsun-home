@@ -457,6 +457,9 @@
               "maximum": 9007199254740991
             }
           },
+          "soloCon": {
+            "type": "string"
+          },
           "enums": {
             "type": "object",
             "propertyNames": {

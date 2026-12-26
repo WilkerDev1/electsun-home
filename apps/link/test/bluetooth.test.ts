@@ -70,8 +70,8 @@ describe('Link por Bluetooth', () => {
     await hasta(() => de('telemetria').length >= 3)
     expect(de('telemetria')[0]).toMatchObject({ fallidas: [], valores: { 'carga.potencia': 460, 'inversor.potencia': 460, 'bateria.soc': 78, 'red.potencia': 60, 'energia.hoy.pv': 7.4, 'inversor.estado': 'en_red' } })
     expect(de('equipo')[0]).toMatchObject({ perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS-8K', serie: null, puerto: null })
-    // 4 de identidad y 7 de datos la primera vez; después, solo las 7.
-    expect([primera, (e.peticiones.length - primera) / (veces('Connect') - 1)]).toEqual([11, 7])
+    // 4 de identidad y 9 de datos la primera vez; después, solo las 9.
+    expect([primera, (e.peticiones.length - primera) / (veces('Connect') - 1)]).toEqual([13, 9])
     expect(e.peticiones.every((p) => p.funcion === 3 && p.cantidad <= 40)).toBe(true)
     // Entre una vuelta y la siguiente el inversor queda libre, y pasan los segundos pedidos.
     const t = msgs.filter((x) => x.canal === 'telemetria').map((x) => x.t)
@@ -105,7 +105,7 @@ describe('Link por Bluetooth', () => {
   }, 40_000)
 
   it('si se corta a mitad, tira la vuelta entera y la siguiente va bien', async () => {
-    await arrancar({ cortaEn: 14 })
+    await arrancar({ cortaEn: 17 })
     await hasta(() => dicho.some((x) => /a mitad: descarto/.test(x)))
     expect(de('telemetria')).toHaveLength(1)
     await hasta(() => de('telemetria').length >= 2)
@@ -151,7 +151,7 @@ describe('Link por Bluetooth', () => {
   }, 30_000)
 
   describe('seguido', () => {
-    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2100], QUIEN = 4
+    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x2100], TODO = MOVIDO.length + LENTO.length, QUIEN = 4
     /** El espacio va de principio a principio de vuelta, y la primera pregunta puede esperar a que pase el aire de la anterior. */
     const AIRE = 320
     const ajustes = { minimoS: 1, buscarMs: 300, conectarMs: 800, reposoMs: 20, esperaMs: 400, espaciosS: [2.2, 3, 4, 5] }
@@ -163,8 +163,8 @@ describe('Link por Bluetooth', () => {
       const a = await seguir()
       await hasta(() => de('telemetria').length >= 4)
       // Primero todo; después, lo que se mueve; lo demás vuelve cuando le toca.
-      expect(direcciones(QUIEN, QUIEN + 18)).toEqual([...MOVIDO, ...LENTO, ...MOVIDO, ...MOVIDO])
-      expect(direcciones(QUIEN + 18, QUIEN + 26)).toEqual([...MOVIDO, ...LENTO])
+      expect(direcciones(QUIEN, QUIEN + 2 * TODO)).toEqual([...MOVIDO, ...LENTO, ...MOVIDO, ...MOVIDO])
+      expect(direcciones(QUIEN + 2 * TODO, QUIEN + 3 * TODO)).toEqual([...MOVIDO, ...LENTO])
       // El modo, suelto: al equipo real no se le ha pedido nunca el bloque entero de ajustes.
       expect(new Set(e.peticiones.filter((p) => p.direccion >= 0x2100).map((p) => p.cantidad))).toEqual(new Set([1]))
       expect([veces('Connect'), veces('Disconnect'), bz.conectados()]).toEqual([1, 0, 1])
@@ -172,10 +172,10 @@ describe('Link por Bluetooth', () => {
       expect(Math.min(...bz.preguntas.slice(QUIEN).map((p) => p.aire!))).toBeGreaterThanOrEqual(300)
       // Ni pidiéndole una por segundo baja de su mínimo.
       const t = msgs.filter((x) => x.canal === 'telemetria').map((x) => x.t)
-      expect(e.peticiones[QUIEN + 13]!.t - e.peticiones[QUIEN + 8]!.t).toBeGreaterThanOrEqual(2200 - AIRE)
+      expect(e.peticiones[QUIEN + TODO + 5]!.t - e.peticiones[QUIEN + TODO]!.t).toBeGreaterThanOrEqual(2200 - AIRE)
       expect(t.length).toBeGreaterThanOrEqual(4)
       // Lo que se mueve sale de cuatro preguntas seguidas: poco más de un segundo entre los paneles y la calle.
-      expect(e.peticiones[QUIEN + 11]!.t - e.peticiones[QUIEN + 8]!.t).toBeLessThan(1500)
+      expect(e.peticiones[QUIEN + TODO + 3]!.t - e.peticiones[QUIEN + TODO]!.t).toBeLessThan(1500)
       const [todo, movido] = de('telemetria')
       expect(movido).toMatchObject({ fallidas: [], valores: { 'pv.potencia': 2147.2, 'inversor.potencia': 460, 'carga.potencia': 460, 'red.potencia': 60, 'bateria.soc': 78, 'inversor.estado': 'en_red' } })
       expect([todo.valores['energia.hoy.pv'], 'energia.hoy.pv' in movido.valores]).toEqual([7.4, false])
@@ -187,8 +187,8 @@ describe('Link por Bluetooth', () => {
       expect(new Set(idas.map((x) => x.direccion))).toEqual(new Set([...MOVIDO, ...LENTO]))
       expect(vueltas.every((x) => x.ms! >= 0)).toBe(true)
       expect(enlace).toMatchObject({ via: 'bluetooth', desde: expect.any(String), cortes: 0, senal: { dbm: -61, ts: expect.any(String) }, preguntas: { ilegibles: 0 }, msPregunta: { ultimo: expect.any(Number) } })
-      expect(enlace!.preguntas.hechas).toBeGreaterThanOrEqual(QUIEN + 18)
-      expect(enlace!.reciente.slice(0, 2)).toMatchObject([{ hechas: 8, contestadas: 8 }, { hechas: 5, contestadas: 5 }])
+      expect(enlace!.preguntas.hechas).toBeGreaterThanOrEqual(QUIEN + 2 * TODO)
+      expect(enlace!.reciente.slice(0, 2)).toMatchObject([{ hechas: TODO, contestadas: TODO }, { hechas: 5, contestadas: 5 }])
     }, 40_000)
 
     it('de fábrica, cada 5 s: ni una orden ni un ajuste lo bajan de ahí', async () => {
@@ -201,8 +201,8 @@ describe('Link por Bluetooth', () => {
       await new Promise<void>((ok) => broker.publish({ cmd: 'publish', topic: tema(identidad().linkId, 'orden'), payload: JSON.stringify({ v: 1, ts: new Date().toISOString(), id: '00000000-0000-4000-8000-000000000001', orden: 'ritmo', segundos: 2 }), qos: 1, retain: false, dup: false }, () => ok()))
       await hasta(() => de('telemetria').length >= 2)
       expect(a.vista().ritmoS).toBe(5)
-      expect(e.peticiones[QUIEN + 8]!.t - t0).toBeGreaterThanOrEqual(5000 - AIRE)
-      expect(e.peticiones[QUIEN + 8]!.t - t0).toBeLessThan(6500)
+      expect(e.peticiones[QUIEN + TODO]!.t - t0).toBeGreaterThanOrEqual(5000 - AIRE)
+      expect(e.peticiones[QUIEN + TODO]!.t - t0).toBeLessThan(6500)
     }, 30_000)
 
     it('si calla no insiste: deja la vuelta, se espacia, y a la tercera suelta y vuelve a la vuelta por minuto', async () => {
@@ -222,7 +222,7 @@ describe('Link por Bluetooth', () => {
       expect(de('evento')[0]).toMatchObject({ codigo: 'inversor_sin_respuesta', activo: true })
       expect(dicho.at(-1)).toMatch(/no contesta\. Lo suelto y vuelvo a una lectura por minuto/)
       expect(a.vista()).toMatchObject({ fase: 'no_contesta', ritmoS: 2 })
-      expect(a.vista().enlace).toMatchObject({ desde: null, cortes: 0, reciente: [{ contestadas: 8 }, { hechas: 1, contestadas: 0 }, { hechas: 1, contestadas: 0 }, { hechas: 1, contestadas: 0 }] })
+      expect(a.vista().enlace).toMatchObject({ desde: null, cortes: 0, reciente: [{ contestadas: TODO }, { hechas: 1, contestadas: 0 }, { hechas: 1, contestadas: 0 }, { hechas: 1, contestadas: 0 }] })
       // Al volver a contestar, vueltas sueltas: conecta y suelta en cada una.
       delete e.o.callaCada
       await hasta(() => a.vista().fase === 'leyendo' && bz.conectados() === 0)
@@ -231,7 +231,7 @@ describe('Link por Bluetooth', () => {
 
     it('si contesta despacio, se espacia; y si mejora, vuelve a apretar', async () => {
       const a = await seguir({}, { retrasoMs: 600 }, { lentaS: 600 }, { esperaMs: 3000, espaciosS: [1, 1.2, 1.4, 1.6] })
-      await hasta(() => a.vista().ritmoS >= 1.4)
+      await hasta(() => a.vista().ritmoS >= 1.4, 25_000)
       expect(dicho.filter((x) => /^Pregunto cada/.test(x))).toEqual(['Pregunto cada 1.2 s', 'Pregunto cada 1.4 s'])
       expect(a.vista().vueltas.mudas).toBe(0)
       e.o.retrasoMs = 0
@@ -240,7 +240,7 @@ describe('Link por Bluetooth', () => {
     }, 60_000)
 
     it('si se cae el enlace, espera y reconecta; si es un teléfono quien entró, no lo confunde con una avería del equipo', async () => {
-      const a = await seguir({ cortaEn: 14 })
+      const a = await seguir({ cortaEn: QUIEN + TODO + 2 })
       await hasta(() => dicho.some((x) => /Se cortó/.test(x)))
       const cayo = Date.now()
       await hasta(() => veces('Connect') === 2)

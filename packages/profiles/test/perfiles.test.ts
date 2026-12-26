@@ -13,7 +13,7 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
     expect(p.estado).toBe('documentado')
     const reales = p.registros.filter((r) => r.confianza === 'equipo_real')
     expect(reales.map((r) => r.clave).sort()).toEqual(p.id !== 'weco-xts' ? [] : [
-      'bateria.soc', 'bateria.soh', 'config.modoTrabajo', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia', 'crudo.inversor.frecuencia',
+      'bateria.celda.max', 'bateria.celda.min', 'bateria.soc', 'bateria.soh', 'config.modoTrabajo', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.calle.potencia', 'crudo.inversor.frecuencia',
       'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente',
       'crudo.red.2.potencia', 'crudo.respaldo.1.corriente', 'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension',
       'energia.hoy.cargaBateria', 'energia.hoy.exportada', 'energia.hoy.importada', 'energia.hoy.pv', 'identidad.fases', 'identidad.firmware.principal',
@@ -94,7 +94,7 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
   it('lo que cambia al instante se lee en cada vuelta: nada de corrientes que aparecen y desaparecen', () => {
     const lentas = p.registros.filter((r) => r.ritmo === 'lenta' && metricaDe(r.clave)).map((r) => r.clave)
     // La frecuencia del XTS cuesta una pregunta para ella sola, y por su Bluetooth se cuentan.
-    expect(lentas.filter((k) => !/^energia\.|temperatura$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual(id === 'weco-xts' ? ['red.frecuencia'] : [])
+    expect(lentas.filter((k) => !/^energia\.|temperatura$|horas$|^bateria\.(soh|ciclos|celda)/.test(k))).toEqual(id === 'weco-xts' ? ['red.frecuencia'] : [])
   })
   it('ninguna lectura toca la clave del Wi-Fi ni la red del módulo de Senergy', () => {
     if (id !== 'weco-xts') return
@@ -114,6 +114,13 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s: avisos y ritmos', (i
     for (const c of ['B4', 'B5']) expect(bits.find((a) => a.codigo === c)!.gravedad).toBe('info')
     // Nadie las ha visto encendidas en un XTS.
     for (const r of p.registros.filter((x) => x.bits)) expect([r.confianza, r.notas]).toEqual(['varias', expect.stringMatching(/ninguno se ha visto encendido/)])
+  })
+  it('en los Senergy una entrada sin tensión no cuenta, y lo de la batería por dentro no va en la vuelta rápida', () => {
+    if (id !== 'weco-xts') return
+    expect([1, 2, 3].map((i) => p.registros.find((r) => r.clave === `pv.${i}.potencia`)!.soloCon)).toEqual([1, 2, 3].map((i) => `pv.${i}.tension`))
+    expect(p.registros.filter((r) => r.direccion >= 0x2017 && r.direccion <= 0x2035 && r.ritmo !== 'lenta').map((r) => r.clave)).toEqual([])
+    // Lo que sale por BACKUP no es el consumo de la casa: en total le falta un cuarto.
+    expect([...p.registros, ...p.derivados].some((r) => r.clave === 'energia.hoy.carga')).toBe(false)
   })
   it('el de inyección declara que sin sol se apaga', () => expect(p.comunicacion.duermeSinSol).toBe(p.tipoSistema === 'inyeccion'))
   it('lo que es de la calle no pone el estado en falla', () => {

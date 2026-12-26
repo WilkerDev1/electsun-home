@@ -98,6 +98,7 @@ export class LectorPerfil {
       siguiente.push(...(Array.isArray(r) ? r : [b]))
     }
     this.#planes.set(clave, siguiente)
+    for (const r of this.perfil.registros) if (r.soloCon && r.clave in v.valores && v.valores[r.soloCon] === 0) v.valores[r.clave] = 0
     this.#derivar(v)
     this.#situar(v)
     return v

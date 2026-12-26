@@ -45,6 +45,20 @@ describe.concurrent.each(perfiles.map((p) => [p.id, p] as const))('un %s de ment
   })
 })
 
+describe('una entrada sin nada conectado', () => {
+  const p = perfiles.find((x) => x.id === 'weco-xts')!
+  const leer = async (extra: Record<number, number>) => {
+    const t = await new Esclavo({ registros: { 3: { ...imitar(p)[3]!, ...extra } }, funciones: [3], maxRegistros: 40 }).abridor()({ baudios: 9600, paridad: 'N', bitsParada: 1 })
+    return (await new LectorPerfil(new Maestro(t), p, 1).leer('rapida')).valores
+  }
+  it('sin tensión no da potencia aunque el equipo diga otra cosa, y no se suma a los paneles', async () => {
+    expect(await leer({ 0x1018: 0, 0x1019: 0, 0x101b: 1580 })).toMatchObject({ 'pv.1.potencia': 2147.2, 'pv.3.tension': 0, 'pv.3.potencia': 0, 'pv.potencia': 2147.2 })
+  })
+  it('con tensión vale lo que diga', async () => {
+    expect(await leer({ 0x1018: 2300, 0x1019: 69, 0x101b: 1580 })).toMatchObject({ 'pv.3.potencia': 158, 'pv.potencia': 2305.2 })
+  })
+})
+
 describe('lo que convierte el WeCo XTS', () => {
   const p = perfiles.find((x) => x.id === 'weco-xts')!
   const leer = async (calle: number, l1: number, l2: number) => {

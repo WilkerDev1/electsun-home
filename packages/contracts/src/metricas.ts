@@ -4,7 +4,7 @@
  *
  * Signos: batería positiva al DESCARGAR, red positiva al IMPORTAR.
  */
-export type Unidad = 'W' | 'V' | 'A' | 'Hz' | '%' | '°C' | 'kWh' | 'VA' | 'Ah' | 's' | 'ciclos' | null
+export type Unidad = 'W' | 'V' | 'A' | 'Hz' | '%' | '°C' | 'kWh' | 'VA' | 'Ah' | 's' | 'h' | 'ciclos' | null
 export type Grupo = 'pv' | 'bateria' | 'red' | 'carga' | 'respaldo' | 'generador' | 'inversor' | 'energia'
 
 export interface Metrica {
@@ -61,6 +61,7 @@ export const METRICAS: readonly Metrica[] = [
   m('inversor.temperatura', 'inversor', 'Temperatura del inversor', '°C', 1, true, -30, 120),
   m('inversor.disipador.temperatura', 'inversor', 'Temperatura del disipador', '°C', 1, true, -30, 130),
   m('inversor.bus.tension', 'inversor', 'Tensión del bus', 'V', 1, false, 0, 1_100),
+  m('inversor.horas', 'inversor', 'Horas en marcha', 'h', 0, true, 0, 1_000_000),
 
   m('energia.hoy.pv', 'energia', 'Producido hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.hoy.carga', 'energia', 'Consumido hoy', 'kWh', 1, true, 0, 2_000),
