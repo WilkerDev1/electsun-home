@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.expo/
+target/
+.venv/
+__pycache__/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+*.blend1
+capturas-rs485/
+datos-locales/

@@ -1,0 +1,129 @@
+# Electsun Home: plan de la primera demo
+
+Escrito el 26 de diciembre de 2026, antes de mover el trabajo a la Legion Go. Lo marcado **decidido** lo dijo el dueño; lo demás es propuesta técnica y puede cambiar si la investigación lo desmiente.
+
+## 1. Qué es
+
+Portal y app de Electsun que gira en torno al sistema solar instalado de cada cliente.
+
+- **Cliente:** al entrar ve su casa en 3D con su tipo de sistema y un panel estético con datos reales si hay monitoreo. Tiene equipos, modelos, garantías, estado de salud, último reporte destacado, historial, alertas y servicios por WhatsApp (problema, revisión, mantenimiento, expansión). No modifica parámetros de la planta. Todo resumido y fácil de entender.
+- **Técnico / administrador:** datos completos de cada parte monitorizable, perfiles de clientes, mantenimientos pendientes y reporte asistido paso a paso (formulario, fotos obligatorias, averías, propuestas de mejora o expansión), con lectura profunda del inversor si hay monitoreo.
+- **Perfil del sistema:** modo manual paso a paso desde un catálogo de equipos como el de SolarSim. A futuro, automático desde cotizaciones y facturas, o deducido desde el inversor y corregido a mano.
+- **Monitoreo propio (Electsun Link):** un ESP32 con RS485, USB, Ethernet, Bluetooth y LTE que lee inversores de cualquier marca sin depender de sus apps. Esta noche es virtual; mañana lo hace la Legion Go con un adaptador USB-RS485.
+- **Vincular un monitoreo:** código QR, USB, Wi-Fi y Bluetooth.
+
+## 2. Decidido por el dueño
+
+| Tema | Decisión |
+| --- | --- |
+| Estilo | «Cambia con el sol»: casa e interfaz claras de día y oscuras de noche según la hora real del sistema |
+| Inversor de mañana | Aún no se sabe. Preparar Luxpower, WeCo y Deye por igual, con escáner que detecte marca, velocidad e ID |
+| Dónde se trabaja | Todo en la Legion Go, también el servidor de la demo, por Tailscale. pve01 está disponible para después |
+| Tecnología de la app | React Native para la demo (web y móvil); al dejar la demo, nativo al 100 % |
+| Modelos | Diseño y tareas difíciles (emulador, firmware): Opus 5.6 high. Grueso del trabajo: Sonnet 5.6 high o xhigh. Los subagentes que hagan falta |
+| Autonomía | No molestarlo hasta tener algo decente |
+| Diseño | Lucirse. No parecerse a LuxCloud ni a Noor; de ellas solo interesa cómo gestionan datos, reportes e información |
+| Referencias | Estudiar proyectos importantes y comunitarios; adaptar lo bueno y arreglar lo malo antes que reinventar |
+
+## 3. Arquitectura propuesta
+
+```
+electsun-home/
+  apps/app          Expo + React Native + React Native Web (expo-router): cliente y técnico
+  apps/api          Node + TypeScript + Fastify, contrato OpenAPI, PostgreSQL, tiempo real por SSE o WebSocket
+  packages/profiles Mapas de registros por marca y modelo, como DATOS (fuente única de verdad)
+  packages/catalog  Catálogo de equipos exportado de SolarSim (88 equipos, sin precios)
+  packages/tokens   Colores, tipografía y espacios en JSON, para generar RN hoy y SwiftUI/Compose mañana
+  link/             Firmware Electsun Link en Rust: núcleo común, binario para Linux (Legion) y ESP32 después
+  emulator/         Emulador de planta fotovoltaica con puerto Modbus virtual
+  tools/rs485-lab   Consola de laboratorio en Python para la prueba con inversor real
+```
+
+Flujo: inversor real o emulado → RS485/Modbus → Electsun Link → MQTT → API → base de datos y tiempo real → app.
+
+Razones:
+
+1. **Los protocolos son datos, no código.** Un perfil describe registros, escala, signo, unidad y cómo reconocer el modelo. Lo leen el firmware, el emulador y el laboratorio. Lo que descifremos mañana se corrige en un archivo, sin recompilar.
+2. **El mismo núcleo de firmware corre en la Legion y en el ESP32.** Por eso Rust y no un script. Confirmar el soporte de ESP-IDF antes de comprometerse; si falla, C++ con ESP-IDF.
+3. **Contrato OpenAPI y tokens en JSON** para que el paso a nativo reutilice API, modelo de datos y diseño.
+4. **MQTT** porque aguanta cortes y LTE.
+5. La Legion no tiene Docker. PostgreSQL embebido (sin sudo) y un broker MQTT dentro de la API para la demo; `compose.yaml` para pve01.
+
+## 4. Emulador de planta
+
+Primero investigar: firmware abierto de inversores híbridos y de inyección que pueda ejecutarse en Linux, y emuladores ya hechos. Si ninguno sirve entero, fabricar el nuestro reutilizando piezas con licencia compatible.
+
+Lo que debe simular:
+
+- Sol de Santo Domingo (posición, nubes, temperatura) con velocidad ajustable, para ver un día en minutos.
+- Strings de paneles tomados del catálogo, seguimiento MPPT, recorte por potencia y sombras.
+- Baterías LFP con curva de tensión, límites de corriente, temperatura, ciclos y salud.
+- Consumo de una casa dominicana (aires, bomba, inversor de noche) y red con **apagones**, voltaje bajo y variación de frecuencia.
+- Modos: inyección, autoconsumo, respaldo, aislado, prioridad de batería.
+- Fallas a pedido: string caído, aislamiento, sobretemperatura, BMS sin comunicación, panel sucio.
+- Salida por un puerto serie virtual, con el mismo mapa de registros que el inversor real. Debe poder responder como Luxpower, WeCo o Deye, además de un inversor de inyección (Huawei, Solis o Fronius).
+
+El firmware no debe poder distinguir si habla con el emulador o con un equipo real.
+
+## 5. Prueba con inversor real
+
+Material según la guía del laboratorio: adaptador Waveshare USB-RS485, breakouts con A y B cruzados, puerto RS485 de monitoreo (no el del BMS ni el del medidor), y en Luxpower el dongle Wi-Fi desconectado durante la prueba.
+
+- **Solo lectura.** Las funciones de escritura Modbus van bloqueadas en el código, no solo por costumbre.
+- El laboratorio debe: buscar velocidad, paridad e ID; reconocer la marca; volcar rangos de registros; vigilar cuáles cambian; comparar con lo que muestra la pantalla del inversor; grabar todo en archivos que luego se puedan reproducir sin el equipo.
+- Los permisos USB de la Legion ya están: usuario en `uucp` y regla `/etc/udev/rules.d/70-electsun-rs485.rules`, que crea `/dev/electsun-rs485`. El grupo se aplica al volver a iniciar sesión; la regla, al conectar el adaptador.
+- La Legion no debe suspenderse mientras esté conectada al inversor. Pendiente de preparar.
+
+Marcas del catálogo: Luxpower (SNA-US 6K, LXP-LB-US 8K/10K/12K, GEN-LB-US 16K), WeCo (XT-6K, XTS-8K/10K/12K), Deye (SG03LP1, SG05LP1, SG05LP2), Ion Energy (ION-LV-12K-US), Huawei SUN2000, Solis S6-GR1P y Fronius Primo.
+
+Pistas por verificar (existencia, vigencia y licencia): lxp-bridge, ha-solarman, kellerza/sunsynk, homeassistant-solax-modbus, huawei-solar-lib, OpenInverterGateway, evcc, OpenEMS, Libre Solar, pymodbus, pvlib.
+
+## 6. Mantenimiento
+
+Los jefes todavía no entregan la hoja de requisitos. La demo usa como base las secciones 9 a 13 de «Electsun Monitor unificado: requerimientos de producto y técnicos» (visita por pasos, fotos antes y después, corriente por string, salud de la planta con sus cuatro casos de prueba, hallazgos, cotización e informe). Los pasos deben ser **datos configurables**, para cambiarlos sin rehacer pantallas cuando llegue la hoja real.
+
+El cliente ve salud, último reporte, historial, alertas, cotización de reparación y factura si no lo cubre el contrato. El técnico ve pendientes y crea reportes. Los técnicos no ven precios ni costos.
+
+## 7. Diseño
+
+- La casa 3D es la protagonista y cambia según el tipo de sistema: inyección, híbrido con baterías, aislado. Flujo de energía visible sobre ella.
+- El tema sigue el amanecer y el atardecer del lugar del sistema, con transición suave y opción manual. Ambos deben leerse igual de bien.
+- Marca: azul marino `#0F2C64`, celeste `#31B6EF`, naranja `#F7A230` (medidos sobre el logo). El manual de marca indica `#3366CC`, `#3F9ED9` y `#FFCC00`; el diseñador elige una base y lo justifica.
+- Gustos conocidos del dueño: interfaz tranquila, texto mínimo, sin bordes de color marcados ni botones chillones, buen contraste, animaciones pulidas, `prefers-reduced-motion` respetado. En 3D: profundidad, reflejos y atmósfera; le molesta lo que parece «3D barato».
+- Español primero. Barra inferior en móvil y menú lateral en escritorio.
+- Skills: `design-taste-frontend`, `frontend-design`, `modern-web-guidance`, `high-end-visual-design`.
+
+## 8. Fases
+
+| Fase | Trabajo | Modelo | Termina cuando |
+| --- | --- | --- | --- |
+| 0 | Investigación en paralelo: protocolos por marca, firmware y emuladores abiertos, apps y proyectos de referencia, 3D en React Native | Sonnet 5.6 high | Hay informes en `docs/investigacion/` con fuentes y licencias |
+| 1 | Contratos: formato de perfil, mensajes MQTT, OpenAPI y modelo de datos | Orquestador | Los demás pueden trabajar sin esperarse |
+| 2a | Diseño: dirección, tokens, pantallas clave y casa 3D | Opus 5.6 high | Capturas revisadas de día y de noche, en móvil y escritorio |
+| 2b | Emulador de planta y perfiles | Opus 5.6 high | Un día simulado cuadra: la energía que entra es la que sale |
+| 2c | Electsun Link y laboratorio RS485 | Opus 5.6 high | Reconoce los tres emuladores sin decirle cuál es |
+| 3 | API, base de datos, roles, catálogo, perfil manual y vinculación | Sonnet 5.6 high | Pruebas en verde |
+| 4 | Pantallas de cliente y técnico, y mantenimiento | Sonnet 5.6 xhigh | Recorrido completo de cada rol |
+| 5 | Integración: emulador → Link → API → app en vivo | Orquestador | Un apagón simulado se ve en la app |
+| 6 | Revisión de código y visual, correcciones y guía para la prueba real | Opus y Sonnet | Demo abierta desde el teléfono por Tailscale |
+
+**Prioridad si el tiempo no alcanza:** laboratorio RS485 y perfiles, luego la vista principal del cliente con datos en vivo, después mantenimiento, y al final el resto.
+
+## 9. Reglas del equipo Legion Go
+
+- 16 GB de RAM compartidos con el navegador del dueño y otros hilos. Mirar la memoria antes de lanzar algo pesado; un solo render de Blender o emulador de Android a la vez; de 3 a 4 agentes simultáneos.
+- No matar procesos ajenos. Hay otro hilo que a veces usa la máquina (proyecto Cuadra).
+- Blender: `~/render/opt/blender/blender`. Modelos de la casa: `~/render/teaser/escenas/casa*.py` y `~/Proyectos/electsun-home-material/3d/casa.blend`. No borrar los originales.
+- Los servicios escuchan solo en local y Tailscale, nunca abiertos a internet.
+- **3D (decidido por el dueño):** usar el MCP de Blender de la Legion para ajustar modelos y el MCP de Google Colab para alquilar GPU en los renders; tiene un plan pagado de unos US$10. También sirve el CLI `colab` con `~/render/teaser/kit/nube.sh`. La sesión gasta unidades aunque esté parada: cerrarla siempre al terminar y mirar el saldo antes de abrir otra.
+- pve01 responde desde la PC principal, pero la Legion todavía no tiene su clave autorizada. No hace falta para la demo; pedir permiso antes de autorizarla.
+
+## 10. Privacidad
+
+Las capturas de LuxCloud y Noor contienen nombres de clientes y números de serie reales. Se quedan en la Legion (`~/Descargas/electsun home references`) y no entran al repo, ni a prompts de servicios externos, ni a datos de ejemplo. La demo usa clientes ficticios, señalados como tales.
+
+## 11. Pendiente del dueño
+
+- Número de WhatsApp de soporte (la demo lo lee de una variable de entorno).
+- Hoja de requisitos de mantenimiento de los jefes.
+- Marca y modelo del inversor de mañana, en cuanto se sepa.

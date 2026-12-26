@@ -1,5 +1,8 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# electsun home
+# Electsun Home
 
-Created in [T3 Code](https://t3.codes).
+Portal y app para los clientes y técnicos de Electsun: el sistema solar de cada cliente, su monitoreo en vivo, su salud y su mantenimiento.
+
+- [Plan de la demo](docs/PLAN.md)
+- [Reglas para agentes](AGENTS.md)
