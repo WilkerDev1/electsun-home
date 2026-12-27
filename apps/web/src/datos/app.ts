@@ -9,6 +9,8 @@ import { conHora, corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes
 import { ahoraMs, caduca, cambiar, falloDe, fallos, hora, leer, mandar, oir, publicar, quien, red, reintentar } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
+import { cuantasAlertas } from './alertas.ts'
+import { cuantoVence } from './vencer.ts'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
 import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { abiertaDe, diaVisita, hayAgenda, modelosDe, ponPuesto, porBajar, quedanHoy } from './trabajos.ts'
@@ -41,7 +43,7 @@ export function cuentasMenu(papel: Papel, _ahora: number): Record<string, number
     return { visitas: cuantas((id) => { const v = leer('proximaVisita', { id }, 5 * 60_000)?.visita; return +(v?.estado === 'puesta' && !v.confirmada) }), cotizaciones: cuantas((id) => (leer('cotizaciones', { id }, 30 * 60_000) ?? []).filter((c) => c.estado === 'enviada').length), facturas: cuantas((id) => (leer('facturas', { id }, 30 * 60_000) ?? []).filter((f) => f.estado === 'pendiente' && !f.anulada).length) }
   }
   if (!f) return { visitas: 0, cotizaciones: 0 }
-  return { agenda: papel === 'tecnico' ? quedanHoy() : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 30).length }
+  return { agenda: papel === 'tecnico' ? quedanHoy() : 0, alertas: cuantasAlertas(), garantias: cuantoVence() }
 }
 /** Alertas abiertas. La API no lleva la cuenta de las leídas. */
 const sinLeer = () => (DATOS?.alertas ?? []).filter((a) => a.alerta.gravedad !== 'info' && a.leido !== true)

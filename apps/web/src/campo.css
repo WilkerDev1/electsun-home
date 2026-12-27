@@ -1,0 +1,34 @@
+/* Alertas, Por vencer, Visitas, Electsun Link, Catálogo, Ayuda y Ajustes. Sobre las piezas de la oficina: aquí solo lo que les faltaba. */
+.ca-fil { display: flex; gap: 6px; flex: 1 1 100%; min-width: 0; order: 9; } .ca-fil:empty { display: none; }
+.ca-elige { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 36px; padding: 0 10px 0 14px; border-radius: 18px; background: var(--celda2); font: 600 13.5px/18px 'Electsun Sans'; transition: background-color var(--efecto), border-radius var(--espacioRapido); } .ca-elige svg { flex: none; } .ca-elige select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; } .ca-elige select option { color: #14171c; background: #fff; }
+.ca-elige:hover { background: var(--celda3); } .ca-elige.on { background: var(--primario); color: var(--sobrePrimario); } .ca-elige:focus-within { box-shadow: 0 0 0 2px var(--primario); }
+.adm.ca .t-herr > .cl-bus { margin-left: auto; flex: 1 1 140px; max-width: 240px; } .adm.ca .t-herr > .crece { display: none; }
+.ca-nom { gap: 12px; min-width: 0; } .ca-nom .corta { min-width: 0; } .ca .tabla td b.corta, .ca .tabla td small.corta { display: block; } .ca .tabla td small { font: 500 13px/17px 'Electsun Sans'; }
+.adm.ca > .adm-d { overflow: hidden auto; scrollbar-width: thin; border-radius: 32px; } .ca-d { align-content: start; height: auto; } .ca-d > .celda { height: auto; }
+.ca-t { gap: 12px; } .ca-t > .fila { gap: 14px; align-items: center; } .ca-t .titular { font-size: 21px; line-height: 26px; overflow-wrap: anywhere; } .ca-t p { margin: 0; } .ca-t.mal, .ca-t.sol { --tinta2: currentColor; } .ca-de { display: grid; gap: 1px; } .ca-cod { font: 500 13px/18px 'Electsun Cifra'; overflow-wrap: anywhere; opacity: .86; }
+.ca-dat { display: grid; margin: 0; } .ca-dat > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font: 500 14.5px/20px 'Electsun Sans'; } .ca-dat > div + div { border-top: 1px solid var(--rejilla); } .ca-dat dt { flex: none; } .ca-dat dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; overflow-wrap: anywhere; } .ca-dat .libre { color: var(--tinta2); } .ca-dat .libre dd { font-weight: 500; }
+.ca-res { margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--celda2); font: 500 14.5px/20px 'Electsun Sans'; }
+.ca-ant { gap: 6px; } .ca-ant .cabeza { align-items: baseline; min-height: 0; margin: 0; padding-bottom: 0; } .ca-ant ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .ca-ant li { display: flex; align-items: center; gap: 10px; font: 500 14px/19px 'Electsun Sans'; } .ca-ant li svg { opacity: .6; } .ca-ant p { margin: 0; }
+.ca-acc { gap: 10px; } .ca-acc > .fila { gap: 8px; } .ca-acc .bt { min-height: 48px; padding: 0 16px; } .ca-acc > .fila > .bt { flex: 1 1 auto; width: auto; } .ca-acc .ic { width: 48px; height: 48px; flex: none; background: var(--celda3); } .ca-acc .burbuja .bt { width: auto; background: var(--celda3); color: var(--tinta); } .ca-vis { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 14px/19px 'Electsun Sans'; }
+.ca-lis { padding: 14px 8px 8px; } .ca-lis .cabeza { padding: 0 10px; align-items: baseline; } .ca-sis button { min-height: 58px; }
+.ca-nada { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 220px; text-align: center; }
+.ca-eje { flex: none; } .ca-eje .celda { padding: 12px 18px 10px; }
+.ca-link { display: flex; flex-direction: row; align-items: center; gap: 12px; } .ca-link .crece { min-width: 0; } .ca-est { display: grid; margin-top: 10px !important; }
+.ca-pdf { margin-top: 12px; justify-self: start; align-self: flex-start; }
+/* Ayuda y Ajustes: una columna, a la medida de lo que se lee. */
+.ca-pag { display: grid; gap: 12px; align-content: start; grid-template-columns: minmax(0, 1fr); } .esc .ca-pag { width: 100%; max-width: 760px; height: auto; } .ca-h { margin: 4px 6px 12px; }
+.ca-hab .celda { flex-direction: row; flex-wrap: wrap; gap: 8px; } .ca-hab .bt { flex: 1 1 150px; min-height: 56px; }
+.ca-sol ul { display: grid; margin: 4px -8px -6px; padding: 0; list-style: none; } .ca-sol li + li { border-top: 1px solid var(--rejilla); } .ca-sol li > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 8px; text-align: left; border-radius: 16px; } .ca-sol li button:hover { background: color-mix(in srgb, var(--tinta) 4.5%, transparent); } .ca-sol .crece { min-width: 0; } .ca-sol .crece > * { display: block; } .ca-sol .crece b { font: 600 15px/20px 'Electsun Sans'; } .ca-sol-d { font: 500 14px/19px 'Electsun Sans'; overflow-wrap: anywhere; } .ca-sol small { font: 500 12.5px/17px 'Electsun Sans'; } .ca-sol .pildora { padding: 0 11px; flex: none; }
+.ca-yo { flex-direction: row; align-items: center; gap: 14px; } .ca-yo .crece { min-width: 0; } .ca-yo .crece > * { display: block; } .ca-yo small { font: 500 13.5px/18px 'Electsun Sans'; } .ca-yo .titular { font-size: 21px; line-height: 26px; } .ca-ini { position: relative; display: grid; place-items: center; flex: none; } .ca-ini b { position: absolute; font: 700 17px/1 'Electsun Cifra'; color: #2B1700; }
+.ca-tema { gap: 12px; } .ca-tema h2, .ca-hor h2 { font-size: 17px; } .ca-temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ca-temas button { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 84px; border-radius: 20px; background: var(--celda2); font: 600 14px/18px 'Electsun Sans'; transition: background-color var(--efecto), border-radius var(--espacioRapido); } .ca-temas button[aria-checked=true] { background: var(--primario); color: var(--sobrePrimario); border-radius: 34px; }
+.adm.cu .ca-mio { flex: none; }
+.menu-i[aria-current=page] b.mal { background: var(--fallaViva); color: #1A0300; }
+@media (max-width: 1119px) {
+  .ca-fil { order: 4; overflow-x: auto; margin: 0 -8px; padding: 2px 8px; scrollbar-width: none; } .ca-fil::-webkit-scrollbar { display: none; } .ca-elige { flex: none; max-width: 210px; min-height: 40px; }
+  .ad-capa .ca-d { margin: 0 12px; } .adm-m:has(> .adm-mc.ca) .adm-mh .grupo { width: 100%; } .adm-m:has(> .adm-mc.ca) .adm-mh .grupo button { flex: 1 1 auto; padding: 0 6px; font-size: 13px; } .adm-m:has(> .adm-mc.ca) .adm-mh .grupo em { margin-left: 4px; padding: 0 5px; }
+  .adm-m .li .ad-tabla .t-herr:has(.cl-bus) { flex-wrap: nowrap; } .adm-m .li .ad-tabla .t-herr:has(.cl-bus) .cl-bus { flex: 1 1 0; order: 0; } .li .cl-nuevo { flex: none; min-height: 44px; }
+}
+.sc.ca-pag { height: auto; min-height: 0; grid-template: none / minmax(0, 1fr); grid-auto-rows: max-content; } .ca-dos { display: grid; justify-items: end; line-height: 1.3; }
+
+/* «Ver más» al pie de una tabla: centrado, como en el teléfono. */
+.t-rollo > .ver-mas { display: flex; }

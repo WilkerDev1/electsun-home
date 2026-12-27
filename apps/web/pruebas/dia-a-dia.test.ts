@@ -23,7 +23,7 @@ describe('lo de hoy', () => {
   it('cotizaciones: lo que falta enviar y lo que vence en cinco días', () => { const c = (estado: string, vence: number) => pideHoy.cotizacion({ estado, vence } as Cotizacion); expect([c('borrador', 20), c('enviada', 5), c('enviada', 6), c('aceptada', 1)]).toEqual([true, true, false, false]) })
   it('facturas: más de 30 días sin pagar', () => { const f = (emitida: number, pagada: number | null) => pideHoy.factura({ emitida, pagada } as Factura); expect([f(-31, null), f(-30, null), f(-90, -2)]).toEqual([true, false, false]) })
   it('contratos: a 30 días de vencer', () => expect([30, 31].map((vence) => pideHoy.contrato({ vence } as Contrato))).toEqual([true, false]))
-  it('el menú cuenta los sistemas que no están bien, y nada antes de que llegue la flota', () => { expect(cuentasMenu('tecnico', 12)).toEqual({ visitas: 0, cotizaciones: 0 }); entra(); expect(cuentasMenu('tecnico', hora.h).alertas).toBe(FLOTA.filter((x) => x.estado !== 'bien').length) })
+  it('el menú cuenta lo que está mal ahora (sin Electsun Link no hay de qué avisar), y nada antes de que llegue la flota', () => { expect(cuentasMenu('tecnico', 12)).toEqual({ visitas: 0, cotizaciones: 0 }); entra(); expect(cuentasMenu('tecnico', hora.h).alertas).toBe(FLOTA.filter((x) => x.estado !== 'bien' && !x.sinLink).length) })
 })
 describe('la media de una semana', () => {
   it('solo con los días leídos', () => expect(mediaRinde([9, 0.8, null, 1, NaN, 0.9, null, null])).toBeCloseTo(0.9))

@@ -35,6 +35,8 @@ import { armarMonitoreo, enlacesApi, lecturaDesde } from './vivo.ts'
 
 const HORA = 3_600_000, MEDIA_HORA = HORA / 2
 const PESO = { info: 0, aviso: 1, critica: 2 } as const
+/** Los avisos abiertos que se mandan a quien atiende: el menú los cuenta y su pantalla los enseña todos. */
+const TOPE_AVISOS = 1000
 const DIAS_GARANTIA = 90, DIAS_CONTRATO = 60, DIAS_MANTENIMIENTO = 30, DIAS_ACTIVIDAD = 14
 
 const porSistema = <T extends { sistemaId: string }>(filas: T[]) => {
@@ -240,6 +242,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       consumoW: medido(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
       hoyKwh: medidoDe(hoyPv, vanHoy),
       ...(viva?.inversores && { inversores: viva.inversores }),
+      ...(!esCliente && { averiado: s.averia }),
       rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && libres.length >= 4 ? sumar(libres.map((d) => d.pv))! / esperado : null, andando.length >= 4 && libres.length < 4 ? 'bateria_llena' : andando.length < semana.length ? 'averiado' : 'sin_historia', 3),
       supuesto: supuestosDe(paneles.grupos),
       chispa,
@@ -384,7 +387,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       provincia, sistemas: x.sistemas, potenciaKwp: sumar(x.kwp) === null ? null : redondo(sumar(x.kwp)!), hoyKwh: sumar(x.hoy) === null ? null : redondo(sumar(x.hoy)!, 1),
     })).sort((a, b) => b.sistemas - a.sistemas || (a.provincia ?? '~').localeCompare(b.provincia ?? '~', 'es')),
     sistemas,
-    alertas: await conLeidos(ctx, u.id, avisos.sort((a, b) => b.peso - a.peso || b.alerta.desde.localeCompare(a.alerta.desde)).slice(0, 50)),
+    alertas: await conLeidos(ctx, u.id, avisos.sort((a, b) => b.peso - a.peso || b.alerta.desde.localeCompare(a.alerta.desde)).slice(0, esCliente ? 50 : TOPE_AVISOS)),
     agenda,
     ...(agendaEntera && { porAgendar: porAgendar(await agendaEntera).length }),
     hechas: hechas.map(resumida),

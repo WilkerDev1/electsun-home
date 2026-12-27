@@ -23,6 +23,7 @@ import './agenda.css'
 import './plantas.css'
 import './alta.css'
 import './cuentas.css'
+import './campo.css'
 import './instalacion/instalacion.css'
 import './repaso.css'
 

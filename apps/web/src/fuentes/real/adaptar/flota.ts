@@ -26,8 +26,8 @@ export function asuntoDe(f: Api.Flota, s: S): string | undefined {
   const e = estadoFlota(s); if (e === 'bien') return undefined
   // «Aún» es no haber leído nunca. Si leyó y calló, lo dice su aviso.
   if (s.estado === 'sin_datos' && !s.ultimaLectura) return 'Aún sin conectar'
-  const a = alertaDe(f, s.id)
-  return a && !(e === 'sinluz' && a.asunto !== 'apagon') ? corto(a) : e === 'sinluz' ? 'Se fue la luz' : e === 'sindatos' ? 'Sin conexión' : e === 'falla' ? 'Marcado como averiado' : undefined
+  const a = alertaDe(f, s.id), marcado = 'Marcado como averiado'; if (s.averiado && a?.gravedad !== 'critica') return marcado
+  return a && !(e === 'sinluz' && a.asunto !== 'apagon') ? corto(a) : e === 'sinluz' ? 'Se fue la luz' : e === 'sindatos' ? 'Sin conexión' : e !== 'falla' ? undefined : s.averiado === null ? s.situacion.fraseCampo : marcado
 }
 /** Con qué corre la casa: lo que más pone. Nulo si no se sabe. */
 export const fuenteFlota = (s: S): Fuente | null => s.situacion.fuentes.find((x): x is Fuente => x !== 'generador') ?? null

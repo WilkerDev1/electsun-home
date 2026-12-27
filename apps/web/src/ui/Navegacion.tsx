@@ -2,8 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useRef, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { usar, type Papel } from '../contexto'
-import { AGENDA, cuentaDe, cuentasMenu } from '../datos/app.ts'
-import { HAY_CUENTAS } from '../datos/cuentas.ts'
+import { AGENDA, cuentaDe, verAvisos } from '../datos/app.ts'
 import { haLeido, hayClima } from '../datos/hogar.ts'
 import { SISTEMAS, type Sistema } from '../datos/sistemas.ts'
 import { Vista } from '../escena/Escena'
@@ -21,22 +20,28 @@ export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
     { grupo: 'Servicio', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas e informes' }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones' }, { id: 'facturas', n: 'billete', nombre: 'Facturas' }, { id: 'garantias', n: 'escudo', nombre: 'Garantías' }, { id: 'documentos', n: 'documento', nombre: 'Documentos' }] },
   ],
   tecnico: [
-    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'agenda', n: 'calendario', nombre: 'Agenda' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'diagnostico', n: 'pulso', nombre: 'Diagnóstico' }, { id: 'links', n: 'link', nombre: 'Electsun Link' }] },
+    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'agenda', n: 'calendario', nombre: 'Agenda' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'links', n: 'link', nombre: 'Electsun Link' }] },
     { grupo: 'Trabajo', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas' }, { id: 'garantias', n: 'escudo', nombre: 'Por vencer' }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
   ],
   admin: [
-    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'clientes', n: 'cliente', nombre: 'Clientes' }, ...(AGENDA ? [{ id: 'agenda', n: 'calendario', nombre: 'Agenda' } as const] : []), { id: 'tecnicos', n: 'personas', nombre: 'Técnicos' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'rendimiento', n: 'grafica', nombre: 'Rendimiento' }] },
+    { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'clientes', n: 'cliente', nombre: 'Clientes' }, ...(AGENDA ? [{ id: 'agenda', n: 'calendario', nombre: 'Agenda' } as const] : []), { id: 'tecnicos', n: 'personas', nombre: 'Técnicos' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'garantias', n: 'escudo', nombre: 'Por vencer' }, { id: 'rendimiento', n: 'grafica', nombre: 'Rendimiento' }] },
     { grupo: 'Negocio', de: [{ id: 'solicitudes', n: 'ayuda', nombre: 'Solicitudes' }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones' }, { id: 'cobros', n: 'billete', nombre: 'Cobros' }, { id: 'contratos', n: 'documento', nombre: 'Contratos' }, { id: 'equipos', n: 'equipos', nombre: 'Catálogo' }] },
   ],
 }
-const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }]
-/** La cuenta se abre encima de lo que haya: la pinta `entrada/Cuenta`. Lo demás lo atiende quien oiga `ir` (`cliente/Capas`); si nadie, aún no está hecho. */
-export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else if (id !== 'inicio' && dispatchEvent(new CustomEvent('ir', { detail: id, cancelable: true }))) avisar(`${nombre} llega en la próxima entrega`) }
-/** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'equipos', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos'], tecnico: ['sistemas', 'taller', 'agenda', 'visita'], admin: ['sistemas', 'taller', 'clientes', 'cliente', 'alta', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos', ...(HAY_CUENTAS ? ['ajustes'] : [])] }
-/** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
-export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) }
-  else irA(c.avisar, id, nombre) }
+const AYUDA: Destino = { id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, AJUSTES: Destino = { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }
+/** Lo del final del menú. La oficina es quien ayuda: no se llama a sí misma. */
+export const OTROS: Record<Papel, Destino[]> = { cliente: [AYUDA, AJUSTES], tecnico: [AYUDA, AJUSTES], admin: [AJUSTES] }
+/** Lo que se encuentra con el buscador: lo mismo que hay en el menú, menos el inicio. */
+export const enBuscador = (papel: Papel): Destino[] => [...NAV[papel].flatMap((g) => g.de), ...OTROS[papel]].filter((d) => d.id !== 'inicio')
+/** Lo que se abre encima de lo que haya y no es una pantalla. La cuenta la pinta `entrada/Puerta` en todos; los avisos y pedir servicio, `cliente/Capas` en el cliente. */
+export type Encima = 'cuenta' | 'avisos' | 'pedir'
+export const irA = (id: Encima) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else dispatchEvent(new CustomEvent('ir', { detail: id, cancelable: true })) }
+/** Las pantallas de cada papel, además del inicio. Las pinta `pantallas/mapa.tsx`; `pruebas/menus.test.ts` comprueba que cada entrada del menú tiene la suya. */
+export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'equipos', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos', 'ayuda', 'ajustes'], tecnico: ['sistemas', 'taller', 'agenda', 'visita', 'alertas', 'links', 'visitas', 'garantias', 'equipos', 'ayuda', 'ajustes'], admin: ['sistemas', 'taller', 'clientes', 'cliente', 'alta', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'alertas', 'garantias', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos', 'equipos', 'ajustes'] }
+/** Ir a una pantalla de ese papel, o abrir lo que va encima. */
+export const navega = (c: ReturnType<typeof usar>, id: string, _nombre?: string) => { if (id === 'pedir' || id === 'cuenta') irA(id); else if (id === 'avisos') abreAvisos(c); else if ((id === 'inicio' || RUTAS[c.papel].includes(id)) && (c.ver.id !== id || c.ver.de)) c.ir({ id }) }
+/** La campana: al cliente, sus avisos encima; a quien atiende, las alertas. */
+export const abreAvisos = (c: ReturnType<typeof usar>): void => { if (c.papel === 'cliente') return irA('avisos'); verAvisos(); navega(c, 'alertas') }
 /** Lo que ese sistema no tiene no sale en el menú: la calle de una casa aislada, la energía de una que nunca se ha leído, el clima de una zona sin él. */
 export const cabeEnMenu = (id: string, s: Sistema) => (id === 'calle' ? s.tipo !== 'aislado' && haLeido(s) : id === 'energia' || id === 'dinero' ? haLeido(s) : id !== 'clima' || hayClima(s))
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
@@ -52,12 +57,11 @@ function Lateral({ abierta, cerrar, lado, nombre, children, clase = '' }: { abie
 }
 /** Menú lateral del móvil: sistemas con su vista viva, secciones y cuenta. */
 export function MenuMovil() {
-  const c = usar(), { menu, ponerMenu, papel, sistema, ponerSistema, avisar, ahora } = c, M = useMenu(papel), u = cuentaDe(papel), cierra = () => ponerMenu(false)
+  const c = usar(), { menu, ponerMenu, papel, sistema, ponerSistema, ahora } = c, M = useMenu(papel), u = cuentaDe(papel), cierra = () => ponerMenu(false)
   return <Capa abierta={menu} cerrar={cierra} lado="izq" nombre="Menú"><div className="menu"><div className="fila entre" style={{ padding: '4px 4px 14px 8px' }}><Logo alto={38} /><BotonIcono n="cerrar" nombre="Cerrar el menú" onClick={cierra} /></div>
     {papel === 'cliente' && <div className="menu-sis" role="group" aria-label="Tus sistemas">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); cierra() }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.25} /><span>{s.nombre}</span></button>)}</div>}
     {M.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g">{g.grupo}</p>{g.de.filter((d) => papel !== 'cliente' || cabeEnMenu(d.id, sistema)).map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === (c.ver.id === 'cliente' ? 'clientes' : c.ver.id) ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span className="crece">{d.nombre}</span>{d.cuenta && <b className={d.mal ? 'mal' : ''}>{d.cuenta}</b>}</button>)}</nav>)}
-    <nav aria-label="Más" className="menu-fin"><button type="button" className="menu-i" onClick={() => { cierra(); if (c.ver.id !== 'inicio') c.ir({ id: 'inicio' }); setTimeout(() => dispatchEvent(new Event('ordenar-inicio')), 260) }}><Icono n="personalizar" /><span>Ordenar el inicio</span></button>{OTROS.map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === c.ver.id ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span>{d.nombre}</span></button>)}</nav>
-    <button type="button" className="menu-c" onClick={() => { cierra(); irA(avisar, 'cuenta', 'Tu cuenta') }}><Insignia de="galleta9" a="flor" t={48} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span><Icono n="derecha" t={20} /></button>
+    <nav aria-label="Más" className="menu-fin"><button type="button" className="menu-i" onClick={() => { cierra(); if (c.ver.id !== 'inicio') c.ir({ id: 'inicio' }); setTimeout(() => dispatchEvent(new Event('ordenar-inicio')), 260) }}><Icono n="personalizar" /><span>Ordenar el inicio</span></button>{OTROS[papel].map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === c.ver.id ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span>{d.nombre}</span></button>)}</nav>
+    <button type="button" className="menu-c" onClick={() => { cierra(); irA('cuenta') }}><Insignia de="galleta9" a="flor" t={48} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span><Icono n="derecha" t={20} /></button>
   </div></Capa>
 }
-export { OTROS }

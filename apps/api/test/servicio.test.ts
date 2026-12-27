@@ -110,6 +110,8 @@ describe('averiado', () => {
     const s = await marcar(true, 'Inversor apagado')
     expect(s.averiado).toMatchObject({ motivo: 'Inversor apagado' })
     expect(s.situacion.tono).toBe('urgente')
+    // En la flota, a quien atiende le llega con su motivo y desde cuándo; al cliente no.
+    for (const [token, quiere] of [[admin, s.averiado], [tecnico, s.averiado], [cliente, undefined]] as const) expect((await e.ok<Api.Flota>('GET', '/flota', { token })).sistemas.find((x) => x.id === finca)?.averiado).toEqual(quiere)
     const salud = await e.ok<Api.Salud>('GET', `/sistemas/${finca}/salud`, { token: admin })
     expect(salud.estado).toBe('averiado')
     expect(salud.resumen).toContain('Inversor apagado')

@@ -15,8 +15,6 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   pendientes: 'las visitas del técnico salen de `miAgenda` y `flota`',
   cobros: 'Cobros se arma con `listaFacturas` y `flota`',
   listaSistemas: 'las tablas se filtran en el aparato, sobre `flota`',
-  listaAlertas: 'las alertas salen de `flota` y de cada ficha',
-  listaEquipos: 'los equipos salen de cada ficha',
   listaCotizaciones: 'la oficina pide `listaCotizacionesTodas`; el cliente, `cotizaciones`',
   buscar: 'el buscador busca en lo que el aparato ya tiene',
   guardarInstalacion: 'el dibujo se guarda pieza a pieza, con `cambiarInstalacion`',

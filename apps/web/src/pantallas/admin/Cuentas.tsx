@@ -8,6 +8,7 @@ import { iniciales } from '../../datos/negocio.ts'
 import { Icono } from '../../iconos'
 import { Carga } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
+import { Mio } from '../campo/Ajustes'
 import { useElegido } from './comun'
 import { Marco } from './Pantallas'
 
@@ -121,6 +122,6 @@ export function Ajustes() {
   const [id, elegir] = useElegido(ancha ? (activas.find((c) => c.yo) ?? activas[0])?.id ?? null : null), c = oficina.find((q) => q.id === id)
   const nueva = HAY_CUENTAS ? <button type="button" className="bt chico en-sol" onClick={() => abreCuenta(null, 'administrador', elegir)}><Icono n="mas" t={18} />Nueva cuenta</button> : undefined
   return <><Marco titulo="Ajustes" nombre="Cuenta" clase="cu" barra={nueva} cerrar={() => ir({ id: ver.id }, true)}
-    lista={<><div className="bloque"><div className="celda cu-lista"><div className="cabeza"><h2>Cuentas de la oficina</h2></div>{!L ? <Carga /> : activas.map((q) => <FilaCuenta key={q.id} c={q} sel={q.id === id} abrir={() => elegir(q.id)} />)}</div></div><SinAcceso L={oficina.filter((q) => q.fuera)} sel={id} abrir={elegir} /></>}
+    lista={<><Mio />{HAY_CUENTAS && <div className="bloque"><div className="celda cu-lista"><div className="cabeza"><h2>Cuentas de la oficina</h2></div>{!L ? <Carga /> : activas.map((q) => <FilaCuenta key={q.id} c={q} sel={q.id === id} abrir={() => elegir(q.id)} />)}</div></div>}<SinAcceso L={oficina.filter((q) => q.fuera)} sel={id} abrir={elegir} /></>}
     detalle={c ? <div className="bloque cu-una"><FichaCuenta c={c} /></div> : null} /></>
 }

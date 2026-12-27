@@ -17,6 +17,7 @@ import { Icono } from '../iconos'
 import { useMedia } from '../movimiento'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { Capa } from '../ui/Navegacion'
+import { temaA, useTema } from '../ui/tema.ts'
 import './entrada.css'
 
 const PAPELES: [Papel, string][] = [['cliente', 'Cliente'], ['tecnico', 'Técnico'], ['admin', 'Administración']]
@@ -52,7 +53,7 @@ function PonerClave({ sin }: { sin: boolean }) {
 }
 /** Cielo de esta hora con la casa, y lo que haga falta delante. */
 function Portal({ children }: { children: ReactNode }) {
-  const { ahora } = useMotor(), noche = sol(ahora).altura < -0.6
+  const { ahora } = useMotor(), noche = temaA(useTema(), ahora) === 'noche'
   useEffect(() => { document.documentElement.dataset.tema = noche ? 'noche' : 'dia' }, [noche])
   return <main className="puerta"><Cielo h={ahora} nubes={0.12} /><div className="pu-e"><Vista escena="villa" tipo="hibrido" hora={ahora} ancho={1100} zoom={1.05} /></div>
     <section className="bloque pu-b"><div className="celda pu-t"><img src={noche ? logoB : logo} alt="Electsun" height={42} />{children}</div></section></main>

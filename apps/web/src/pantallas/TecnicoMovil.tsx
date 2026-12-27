@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { usar } from '../contexto'
-import { avisosDe, donde, sinVisita, tituloDia, verAvisos } from '../datos/app.ts'
+import { avisosDe, donde, sinVisita, tituloDia } from '../datos/app.ts'
 import { agendaDe } from '../datos/flota.ts'
 import { horaParada } from '../datos/jornada.ts'
 import { duracion, fraccionDia, num, sol } from '../datos/modelo.ts'
@@ -12,7 +12,8 @@ import { quieto, useAncho } from '../movimiento'
 import { Bloques } from '../panel/Bloques'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { refrescar } from '../fuentes/motor.ts'
-import { irA, navega } from '../ui/Navegacion'
+import { ponPedido } from '../datos/vinculo.ts'
+import { abreAvisos, navega } from '../ui/Navegacion'
 import type { Item } from '../datos/flota.ts'
 import { useTirar } from './ClienteMovil'
 import { EnPausa } from './visita/Boton'
@@ -38,7 +39,7 @@ export function TecnicoMovil() {
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   return (
     <div className="movil" {...tirar.eventos}>
-      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis">{tituloDia()}</span><Guardado /><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => { verAvisos(); irA(avisar, 'avisos', 'Avisos') }} /></header>
+      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis">{tituloDia()}</span><Guardado /><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => abreAvisos(c)} /></header>
       {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga gira avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
         <h1 className="oculto">Inicio del técnico</h1>
@@ -59,7 +60,7 @@ export function TecnicoMovil() {
         </div>
       </main>
       <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['calendario', 'agenda', 'Agenda'], ['casa', 'sistemas', 'Sistemas']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : navega(c, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>
-        <button type="button" className="flota-f" onClick={() => irA(avisar, 'nuevo', 'Nuevo sistema')} aria-label="Nuevo sistema"><Insignia n="mas" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={28} /></button></nav>
+        <button type="button" className="flota-f" onClick={() => ponPedido({})} aria-label="Vincular un Electsun Link"><Insignia n="link" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={28} /></button></nav>
     </div>
   )
 }
