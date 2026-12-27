@@ -76,7 +76,7 @@ export async function limpiar(cola: Partes['cola']): Promise<void> {
 
 /** Con la sesión vencida: la misma persona da su clave y todo sigue donde estaba. */
 export async function reentrar(partes: Partes, correo: string, clave: string): Promise<Api.Usuario> {
-  const s = await partes.fuente.pedir('entrar', { entrada: { correo, clave } })
+  const s = await partes.fuente.pedir('entrar', { entrada: { correo, clave }, senal: AbortSignal.timeout(20_000) })
   await abrirSesion(partes, s)
   return s.usuario
 }

@@ -29,7 +29,7 @@ export function fuenteApi(base: string): Fuente {
   /** `que`: método y ruta de la tabla, para apuntar el fallo. Sin él, no se apunta. */
   const leer = async (hacer: () => ReturnType<typeof fetch>, usado: string | null = null, que?: [string, string]) => {
     let res: Awaited<ReturnType<typeof fetch>>
-    try { res = await hacer() } catch (e) { if ((e as Error)?.name === 'AbortError') throw e; if (que) anotaPeticion(...que, 0); throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
+    try { res = await hacer() } catch (e) { if ((e as Error)?.name === 'AbortError') throw e; if (que) anotaPeticion(...que, 0); throw new ErrorDatos(0, (e as Error)?.name === 'TimeoutError' ? 'sin_respuesta' : 'sin_internet', 'No hay conexión a internet.') }
     let roto = false
     const cuerpo = res.status === 204 ? null : await res.json().catch((e) => { if ((e as Error)?.name === 'AbortError') throw e; roto = true; return null })
     caducada(res.status, usado)

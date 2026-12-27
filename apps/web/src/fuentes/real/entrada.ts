@@ -67,23 +67,27 @@ export function malDe(e: unknown): Mal {
   return { que: 'otro', t: e.message }
 }
 export const esCorte = (m: Mal | null): Corte | null => (m && (m.que === 'internet' || m.que === 'servidor') ? m.que : null)
+/** Lo que se espera a la entrada antes de decir que algo falla y volver a probar. */
+const limite = () => AbortSignal.timeout(20_000)
+/** La que se quedó sin respuesta no dice de quién es la culpa: se pregunta por algo que Electsun contesta aunque su base esté caída. */
+const deQuien = async (e: unknown): Promise<Mal> => (e instanceof ErrorDatos && e.codigo === 'sin_respuesta' && (await mirarServicio()) === null ? { que: 'servidor', t: 'Electsun no responde' } : malDe(e))
 /** Devuelve el motivo si no se pudo. */
 export async function entrar(correo: string, clave: string): Promise<Mal | null> {
   try {
     if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (mismoAcceso(u, E.usuario)) { pon({ usuario: u, vencida: false, bloqueada: false, sinAcceso: null }); publicar() } else { ponPedido(null); parar(); dentro(u) } return null }
-    const s = await fuente.pedir('entrar', { entrada: { correo, clave } }); await abrirSesion(partes, s); dentro(s.usuario); return null
+    const s = await fuente.pedir('entrar', { entrada: { correo, clave }, senal: limite() }); await abrirSesion(partes, s); dentro(s.usuario); return null
   } catch (e) {
     // Le quitaron el acceso: lo que quedaba a la vista ya no es suyo. Lo que tenía por subir se guarda, por si se lo devuelven.
     if (E.vencida && e instanceof ErrorDatos && e.codigo === 'sin_acceso' && correo.trim().toLowerCase() === E.usuario?.correo.toLowerCase()) { await limpiar(colas); pon({ bloqueada: true, sinAcceso: e.message }) }
-    return malDe(e)
+    return deQuien(e)
   }
 }
 /** Al abrir el enlace, antes de escribir nada: si vale y de quién es. El código va en el cuerpo, nunca en la dirección. */
 export async function mirarAcceso(): Promise<{ nombre: string | null } | { gastado: true } | { corte: Corte }> {
   if (!codigo) return { gastado: true }
-  try { return { nombre: (await fuente.pedir('mirarAcceso', { entrada: { codigo } })).nombre } } catch (e) {
+  try { return { nombre: (await fuente.pedir('mirarAcceso', { entrada: { codigo }, senal: limite() })).nombre } } catch (e) {
     if (e instanceof ErrorDatos && e.estado === 410) { codigo = null; return { gastado: true } }
-    const corte = esCorte(malDe(e)); if (corte) return { corte }
+    const corte = esCorte(await deQuien(e)); if (corte) return { corte }
     // Sin poder saberlo (demasiados intentos, por ejemplo) se deja seguir: al guardar se verá.
     return { nombre: null }
   }
@@ -101,7 +105,7 @@ export async function ponerClave(clave: string): Promise<{ mal: Mal; gastado: bo
 export const dejarEnlace = () => { codigo = null; history.replaceState(null, '', '/'); pon({ acceso: null }) }
 /** Se pregunta al enseñar la entrada: si Electsun atiende, si es la demostración y a qué WhatsApp escribir. Devuelve quién falla, o nulo si contestó. */
 export async function mirarServicio(): Promise<Corte | null> {
-  try { const r = await fuente.pedir('soporte'); pon({ demo: !!r.demo, whatsapp: r.whatsapp?.replace(/\D/g, '') || null }); return null } catch (e) { return esCorte(malDe(e)) }
+  try { const r = await fuente.pedir('soporte', { senal: limite() }); pon({ demo: !!r.demo, whatsapp: r.whatsapp?.replace(/\D/g, '') || null }); return null } catch (e) { return esCorte(malDe(e)) }
 }
 /** Entra sin clave con uno de los papeles de la demostración. Fuera de ella el servidor no deja. */
 export async function entrarDemo(rol: Api.Rol): Promise<Mal | null> {

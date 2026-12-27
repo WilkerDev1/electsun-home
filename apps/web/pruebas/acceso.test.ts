@@ -8,9 +8,11 @@ import { tomaCodigo } from '../src/fuentes/real/acceso.ts'
 const tel = vi.hoisted(() => new Map<string, string>())
 const CODIGO = 'codigo-inventado-de-un-solo-uso', YO = { id: '00000000-0000-4000-8000-000000000001', nombre: 'Persona', correo: 'p@example.com', rol: 'cliente' as const }
 vi.stubGlobal('localStorage', { getItem: (k: string) => tel.get(k) ?? null, setItem: (k: string, v: string) => void tel.set(k, v), removeItem: (k: string) => void tel.delete(k), key: (i: number) => [...tel.keys()][i] ?? null, get length() { return tel.size } })
-const servidor = vi.hoisted(() => ({ dice: 200, vale: 200, pedidos: [] as { ruta: string; cuerpo: unknown }[] }))
+const servidor = vi.hoisted(() => ({ dice: 200, vale: 200, muda: false, pedidos: [] as { ruta: string; cuerpo: unknown }[] }))
 vi.stubGlobal('fetch', async (ruta: string, init: RequestInit = {}) => {
   servidor.pedidos.push({ ruta, cuerpo: init.body ? JSON.parse(init.body as string) : null }); if (servidor.dice === 0) throw new TypeError('sin red')
+  if (servidor.muda && ruta !== '/api/soporte') return new Promise<Response>((_, mal) => init.signal?.addEventListener('abort', () => mal(init.signal!.reason)))
+  if (ruta === '/api/soporte') return new Response(JSON.stringify({ whatsapp: null, telefono: null, demo: false }))
   if (ruta === '/api/acceso/mirar') return new Response(JSON.stringify(servidor.vale === 200 ? { nombre: 'Persona' } : { codigo: 'x', mensaje: 'No.' }), { status: servidor.vale })
   if (ruta === '/api/acceso') return servidor.dice === 200 ? new Response(JSON.stringify({ token: 't-nuevo', vence: '2027-01-01T00:00:00Z', usuario: YO })) : new Response(JSON.stringify({ codigo: 'enlace_vencido', mensaje: 'Ese enlace ya no sirve. Pide uno nuevo.' }), { status: servidor.dice })
   return new Promise<Response>(() => {})
@@ -18,7 +20,7 @@ vi.stubGlobal('fetch', async (ruta: string, init: RequestInit = {}) => {
 const donde = { pathname: '/acceso', search: `?c=${CODIGO}` }, historia: string[] = [], history_ = { replaceState: (_e: unknown, _t: string, u?: string | URL | null) => { historia.push(String(u)); [donde.pathname, donde.search] = [String(u), ''] } }
 vi.stubGlobal('location', donde); vi.stubGlobal('history', history_)
 const abre = async (search = `?c=${CODIGO}`) => { Object.assign(donde, { pathname: '/acceso', search }); vi.resetModules(); return import('../src/fuentes/real/entrada.ts') }
-beforeEach(() => { tel.clear(); historia.length = 0; Object.assign(servidor, { dice: 200, vale: 200, pedidos: [] }) })
+beforeEach(() => { tel.clear(); historia.length = 0; Object.assign(servidor, { dice: 200, vale: 200, muda: false, pedidos: [] }) })
 
 describe('la página del enlace', () => {
   it('el código sale de la dirección al llegar', () => { const h: string[] = [], r = { replaceState: (_: unknown, __: string, u?: string | URL | null) => void h.push(String(u)) }; expect(tomaCodigo({ pathname: '/acceso', search: `?c=${CODIGO}` }, r)).toEqual({ es: true, codigo: CODIGO }); expect(h).toEqual(['/acceso']); expect(tomaCodigo({ pathname: '/acceso/', search: '' }, r)).toEqual({ es: true, codigo: null }); expect(tomaCodigo({ pathname: '/sistemas', search: '?c=x' }, r)).toEqual({ es: false, codigo: null }); expect(h).toHaveLength(1) })
@@ -34,6 +36,11 @@ describe('la página del enlace', () => {
   it('uno que ya no vale no se vuelve a probar; con el servidor caído, el código espera', async () => {
     servidor.vale = 502; const E = await abre(); expect(await E.mirarAcceso()).toEqual({ corte: 'servidor' }); servidor.vale = 429; expect(await E.mirarAcceso()).toEqual({ nombre: null })
     servidor.vale = 410; expect(await E.mirarAcceso()).toEqual({ gastado: true }); expect(await E.ponerClave('una-clave-larga')).toMatchObject({ gastado: true }); expect(servidor.pedidos.some((q) => q.ruta === '/api/acceso')).toBe(false)
+  })
+  it('una respuesta que no llega no deja la página esperando: se dice de quién es y el código sigue valiendo', async () => {
+    const espera = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => { const c = new AbortController(); setTimeout(() => c.abort(new DOMException('', 'TimeoutError')), 5); return c.signal })
+    servidor.muda = true; const E = await abre(); expect(await E.mirarAcceso()).toEqual({ corte: 'servidor' }); expect(await E.entrar('p@example.com', 'x')).toMatchObject({ que: 'servidor' })
+    servidor.muda = false; expect(await E.mirarAcceso()).toEqual({ nombre: 'Persona' }); espera.mockRestore()
   })
   it('al recargar ya no hay código: se pide abrir el enlace otra vez', async () => { const E = await abre(''); expect(E.leeEntrada().acceso).toBe('sin'); E.dejarEnlace(); expect(E.leeEntrada().acceso).toBeNull() })
 })
