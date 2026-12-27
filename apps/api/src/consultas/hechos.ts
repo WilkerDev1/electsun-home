@@ -122,7 +122,7 @@ export async function historial(
       })
     }
   }
-  if (quiere('cotizacion')) {
+  if (quiere('cotizacion') && !u.sinDinero) {
     const suyas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador')))
     await anotarEntregas(ctx, u, suyas)
     // Sin fecha de envío no se sabe dónde va en la línea: no se le pone una.

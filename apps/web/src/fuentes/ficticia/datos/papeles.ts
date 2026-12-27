@@ -1,3 +1,4 @@
+import { mirando } from '../../../ui/mirar.ts'
 import type * as Real from '../../../datos/papeles.ts'
 import type { Moneda } from '../../../datos/negocio.ts'
 import { CASO } from './casos.ts'
@@ -39,7 +40,7 @@ export function vistaVisitas(s: Sistema, S: Negocio, ahora: number): VistaVisita
   // Con el caso sin papeles, esa casa no tiene nada puesto por la oficina: lo que acepte o pida sí sale.
   const proximas = suyas.filter((v) => !sinPapeles || /^n\d/.test(v.id)).sort((a, b) => a.dia - b.dia).map((v) => puesta(v, ahora))
   const hechas = bruto ? [] : CASO === 'nuevo' ? [{ ...deHecho({ id: 'puesta', hace: 1, titulo: 'Puesta en marcha', quien: TECNICOS[0]!.nombre, dura: 6.5, fotos: [{ t: 'Instalación', escena: [0.1, 0] }, { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }, { t: 'Paneles', pieza: 'panel-grupo' }] }) }] : historialDe(x).filter((q) => q.que === 'visita' || q.que === 'puesta').map(deHecho)
-  const c = sinPapeles ? undefined : S.contratos.find((q) => q.sistema === x.id)
+  const c = sinPapeles || mirando?.sinDinero ? undefined : S.contratos.find((q) => q.sistema === x.id)
   return { proximas, hechas, plan: c ? planDe(c, hechas.filter((q) => q.dia > -365 && q.que === 'Mantenimiento').length, proximas.filter((v) => v.que === 'Mantenimiento').length) : null }
 }
 const deHecho = (q: { id: string; hace: number; titulo: string; quien: string; dura?: number; fotos?: Foto[]; hallazgos?: { estado: string }[] }): VisitaC => { const d = -Math.round(q.hace); return { id: q.id, estado: 'hecha', dia: d, mes: mesDe(d), n: diaMes(d), largo: largoDe(d), dicho: null, que: q.titulo, motivo: null, tecnico: q.quien, ini: iniDe(q.quien), dura: q.dura ?? null, fotos: q.fotos ?? [], pendientes: (q.hallazgos ?? []).filter((h) => h.estado !== 'resuelto').length, informe: true } }
@@ -72,7 +73,7 @@ const ANTES: Record<string, { n: string; motivo: string; estado: EstadoCotizacio
 }
 const deCot = (c: Cotizacion, S: Negocio, ahora: number, cubierto: CotizacionC['cubierto'] = null): CotizacionC => { const v = S.visitas.find((q) => q.id === c.visita && !q.cancelada); return { id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado, enviada: c.enviada ?? 0, vence: c.vence, lineas: c.lineas, subtotal: subtotalDe(c.lineas), impuesto: impuestoDe(c.lineas), total: cubierto ? 0 : c.total, moneda: 'DOP', dura: c.dura, cubierto, visita: v ? puesta(v, ahora) : null, pide: c.estado === 'enviada', nota: c.nota } }
 export function cotizacionesD(s: Sistema, S: Negocio, ahora: number): CotizacionC[] {
-  if (sinPapeles) return []
+  if (sinPapeles || mirando?.sinDinero) return []
   const x = itemDelCliente(s), vivas = S.cotizaciones.filter((c) => c.sistema === x.id && c.estado !== 'borrador').map((c) => deCot(c, S, ahora))
   const viejas = (ANTES[x.id] ?? []).map((q) => { const lineas = q.l.map(([concepto, cantidad, precio]) => ({ concepto, cantidad, precio })); return deCot({ id: `a${q.n}`, numero: `COT-${q.n}`, sistema: x.id, motivo: q.motivo, estado: q.estado, enviada: q.e, vence: q.v, lineas, total: subtotalDe(lineas) + impuestoDe(lineas), dura: q.dura }, S, ahora, q.cubierto) })
   return [...vivas, ...viejas].sort((a, b) => +b.pide - +a.pide || b.enviada - a.enviada)
@@ -83,7 +84,7 @@ export interface FacturaC { id: string; numero: string; concepto: string; total:
 /** «Plan Cuidado, enero 2027», como lo manda la API. */
 const deLargo = (t: string, d: number) => t.replace(/, ([a-z]{3})$/, (z, m: string) => (CORTO.includes(m) ? `, ${LARGO[CORTO.indexOf(m)]} ${2027 - (d < -11 ? 1 : 0)}` : z))
 export function facturasD(s: Sistema, S: Negocio): FacturaC[] {
-  if (sinPapeles) return []
+  if (sinPapeles || mirando?.sinDinero) return []
   const x = itemDelCliente(s); return S.facturas.filter((f) => f.sistema === x.id).map((f: Factura): FacturaC => ({ id: f.id, numero: f.numero, concepto: deLargo(f.concepto, f.emitida), total: f.total, moneda: 'DOP', emitida: f.emitida, estado: f.anulada ? 'anulada' : f.pagada !== null ? 'pagada' : 'pendiente', pagada: f.pagada, forma: f.forma, comprobante: f.comprobante ?? null, motivo: f.anulada?.motivo ?? null, mes: mesDe(f.emitida) })).sort((a, b) => b.emitida - a.emitida)
 }
 /** Lo pagado cada mes de los últimos doce. Pesos y dólares nunca se suman: cada moneda, lo suyo. */
@@ -109,7 +110,7 @@ export function documentosD(s: Sistema): DocumentoC[] {
   const edad = Math.round((25 - (s.equipos[0]?.garantia ?? 24)) * 365), inv = s.equipos.find((e) => e.id === 'inversor'), D: [string, TipoDoc, 'pdf' | 'imagen', number, number, string | null, Foto?][] = [
     ['Contrato Plan Cuidado', 'contrato', 'pdf', 214_000, Math.min(edad, 336), 'Marisol Then'], ['Plano eléctrico', 'plano', 'pdf', 684_000, edad, 'Rafael Peña'], ...(s.tipo === 'aislado' ? [] : [['Permiso de medición neta', 'permiso', 'pdf', 392_000, Math.max(0, edad - 41), 'Marisol Then'] as [string, TipoDoc, 'pdf', number, number, string]]),
     ['Garantías de los equipos', 'garantia', 'pdf', 1_240_000, edad, 'Marisol Then'], [`Manual del ${inv?.modelo ?? 'inversor'}`, 'manual', 'pdf', 6_800_000, edad, 'Rafael Peña'], ['El tablero, con sus nombres', 'otro', 'imagen', 2_300_000, edad, 'Rafael Peña', { t: 'Tablero', pieza: 'tablero', estado: 'abierto' }], ['El cuarto de los equipos', 'otro', 'imagen', 3_100_000, edad, null, { t: 'Instalación', escena: [0.1, 0] }]]
-  return D.map(([nombre, tipo, formato, bytes, hace, por, vista], i) => ({ id: `d${i}`, nombre, tipo, formato, bytes, subido: fecha(-hace), hace, por, vista })).sort((a, b) => a.hace - b.hace)
+  return D.map(([nombre, tipo, formato, bytes, hace, por, vista], i) => ({ id: `d${i}`, nombre, tipo, formato, bytes, subido: fecha(-hace), hace, por, vista })).filter((q) => !mirando?.sinDinero || (q.tipo !== 'contrato' && q.tipo !== 'factura')).sort((a, b) => a.hace - b.hace)
 }
 export const pesa = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} kB`)
 

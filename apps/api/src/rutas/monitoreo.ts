@@ -143,7 +143,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
   return {
     async linksCercanos({ ctx, u }) {
       // Un Link sin vincular aún no es de nadie: al cliente no se le enseña ninguno. El suyo lo conecta con el código.
-      if (u.rol === 'cliente') return []
+      if (u.rol === 'cliente' || u.solo) return []
       const libres = await ctx.bd.select().from(links).where(and(isNull(links.sistemaId), eq(links.enLinea, true)))
       return libres.map((l) => ({
         linkId: l.linkId, metodo: 'wifi' as const, senal: l.estado?.senal ?? null,

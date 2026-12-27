@@ -2,7 +2,7 @@
  * Lo que hay antes y alrededor de las pantallas: entrar con cuenta, la sesión que vence, la cuenta y la falta de conexión.
  * No existe en el prototipo; está hecho con sus piezas y es nuestro, así que un parche del diseñador no lo toca.
  */
-import { Component, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import emblema from '../../marca/emblema-color.svg'
 import logoB from '../../marca/logo-blanco.svg'
 import logo from '../../marca/logo-color.svg'
@@ -12,12 +12,13 @@ import { usePedido } from '../datos/vinculo.ts'
 import { sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
-import { abrir, decir, dejarEnlace, demo, entrar, entrarComo, mirarAcceso, mirarServicio, otraCuenta, ponerClave, refrescar, salir, useEntrada, useMotor, verDe, type Mal, type Papel } from '../fuentes/motor.ts'
+import { abrir, decir, dejarDeMirar, dejarEnlace, demo, dirDe, entrar, entrarComo, mirarAcceso, mirarServicio, otraCuenta, ponerClave, refrescar, salir, useEntrada, useMotor, verDe, type Mal, type Papel } from '../fuentes/motor.ts'
 import { Icono } from '../iconos'
 import { quieto, useMedia } from '../movimiento'
 import { Contar } from '../pantallas/problemas/Contar'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { anotaError } from '../ui/errores.ts'
+import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
 import { Capa, RUTAS } from '../ui/Navegacion'
 import type { Corte } from '../ui/reintento.ts'
@@ -112,7 +113,7 @@ function useEnlace(listo: boolean, papel: Papel) {
   if (!listo || visto.current) return
   visto.current = true; if (demo) return
   const v = verDe(location), mal = v.id === 'sistema' ? (FLOTA.some((x) => x.id === v.de) ? null : 'Ese sistema no está en tu lista') : v.id === 'inicio' || RUTAS[papel].includes(v.id) ? null : 'Esa página no existe'
-  if (mal) { history.replaceState(null, '', '/'); setTimeout(() => decir(mal), 400) }
+  if (mal) { history.replaceState(null, '', dirDe({ id: 'inicio' })); setTimeout(() => decir(mal), 400) }
 }
 /** Al pie: no se está hablando con Electsun, o algo no se pudo poner al día. */
 function Rotulo() {
@@ -122,17 +123,34 @@ function Rotulo() {
 }
 /** Para la gente de Electsun, mientras atienda el servidor de respaldo. */
 const Respaldo = () => { const t = respaldo(); return t ? <aside className="pu-resp" aria-label="Servidor de respaldo"><Icono n="escudo" t={16} /><b>Servidor de respaldo</b><span>{t}</span></aside> : null }
+/** «Ver como»: qué planta se está mirando, como quién, y la salida. */
+const Franja = () => mirando ? <aside className="pu-como" aria-label="Ver como"><Icono n="ojo" t={16} /><span><b>{FLOTA.find((x) => x.id === mirando!.sistema)?.nombre ?? 'Mirando'}</b>, como {NOMBRE_COMO[mirando.como]}</span><button type="button" onClick={dejarDeMirar}>Salir</button></aside> : null
+/**
+ * Las franjas fijas de arriba: la de «Ver como» y la del respaldo, una, las dos o ninguna. Su alto de verdad va en
+ * `--franja`, y todo lo que va pegado arriba baja eso.
+ */
+function Franjas({ children }: { children: ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const d = caja.current!, raiz = document.documentElement, mide = () => raiz.style.setProperty('--franja', `${d.offsetHeight}px`)
+    const o = new ResizeObserver(mide)
+    o.observe(d); mide()
+    return () => { o.disconnect(); raiz.style.removeProperty('--franja') }
+  }, [])
+  return <div ref={caja} className="franjas">{children}</div>
+}
 function Dentro({ children }: { children: ReactNode }) {
   const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota()
   useEnlace(hay, papel)
-  if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">{segunFalla(sinRedDe() ? 'Sin internet' : 'No se pudo cargar')}</h1><p className="tinta2">Se vuelve a probar solo.</p></div><button type="button" className="bt tono" onClick={refrescar}>Probar ahora</button></> : <Carga t={64} gira />}</main>
-  return <>{papel !== 'cliente' && <Respaldo />}<Red cuenta={papel !== 'cliente'}>{children}</Red><Cuenta papel={papel} /><Contar papel={papel} /><Rotulo /></>
+  if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">{segunFalla(sinRedDe() ? 'Sin internet' : 'No se pudo cargar')}</h1><p className="tinta2">Se vuelve a probar solo.</p></div><button type="button" className="bt tono" onClick={refrescar}>Probar ahora</button></> : <Carga t={64} gira />}<Franjas><Franja /></Franjas></main>
+  return <><Franjas><Franja />{(papel !== 'cliente' || mirando) && <Respaldo />}</Franjas><Red cuenta={papel !== 'cliente'}>{children}</Red><Cuenta papel={papel} /><Contar papel={papel} /><Rotulo /></>
 }
 export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()
   useEffect(() => { if (!abierta) { abierta = true; void abrir() } }, [])
   if (E.fase === 'abriendo') return <main className="pu-espera"><Carga t={64} /></main>
   if (E.acceso) return <Portal><PonerClave sin={E.acceso === 'sin'} /></Portal>
+  if (E.sinMirar) return <main className="pu-espera"><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">Hace falta señal</h1><p className="tinta2">Ver como otro no funciona sin conexión.</p></div><button type="button" className="bt" onClick={() => location.reload()}>Probar ahora</button><button type="button" className="bt tono" onClick={dejarDeMirar}>Salir</button></main>
   if (E.fase === 'fuera') return <Portal><h1 className="oculto">Entrar</h1><Formulario /></Portal>
   const vuelve = <><h1 className="titular">Vuelve a entrar</h1>{E.sinAcceso ? <p role="alert">{E.sinAcceso}</p> : <p className="tinta2">Tu sesión venció. Todo sigue como estaba.</p>}<Formulario key="v" de={E.usuario?.correo} /><button type="button" className="bt tono" onClick={() => void otraCuenta()}>Usar otra cuenta</button></>
   if (E.vencida && E.bloqueada) return <Portal>{vuelve}</Portal>

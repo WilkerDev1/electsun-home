@@ -7,6 +7,7 @@ import { deTs, diaDe, fechaDe, corta, partes } from '../fuentes/real/adaptar/tie
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, conFuente, falloDe, hora, leer, mandar, quien, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
+import { paraVer } from '../ui/mirar.ts'
 import { DATOS } from './flota.ts'
 import { TECNICOS } from './negocio.ts'
 import { sinEllo, type Falta } from './secciones.ts'
@@ -31,7 +32,7 @@ export const opcionesVe = (): [VeDoc, string][] => (deOficina() ? [['todos', 'El
 export const loVeElCliente = (v: VeDoc) => v === 'todos' || v === 'con_importes'
 export function documentosFicha(sistema: string): { L: DocFicha[] | null; falta: Falta } {
   const p = { id: sistema }, v = sistema ? leer('documentos', p, 5 * 60_000) : undefined; if (!v) return { L: null, falta: sinEllo(falloDe('documentos', p)) }
-  return { falta: null, L: v.map((d) => ({ id: d.id, nombre: d.nombre, tipo: d.tipo, ve: d.ve, foto: d.formato === 'imagen', bytes: d.bytes, hace: cuando(delTs(d.subido)), por: d.subidoPor, editable: d.editable, abre: `${d.url}?ver=1` })) }
+  return { falta: null, L: v.map((d) => ({ id: d.id, nombre: d.nombre, tipo: d.tipo, ve: d.ve, foto: d.formato === 'imagen', bytes: d.bytes, hace: cuando(delTs(d.subido)), por: d.subidoPor, editable: d.editable, abre: paraVer(d.url) })) }
 }
 
 /** Lo que se eligió para subir y aún no está en el servidor. Se guarda aquí: cerrar la hoja o quedarse sin señal no lo pierde. */

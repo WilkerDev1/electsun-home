@@ -374,7 +374,9 @@ const sumas = (filas: { moneda: 'DOP' | 'USD'; total: number }[]) => (['DOP', 'U
 
 /** Las de sus sistemas y, si se piden, las de un cliente que aún no tiene ninguno. */
 async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, sinSistema: boolean): Promise<Api.PaginaCotizacionesTodas> {
-  const { porId, ids } = await alcance(ctx, u, c.cliente)
+  const alcanza = await alcance(ctx, u, c.cliente), { porId } = alcanza, ids = u.sinDinero ? [] : alcanza.ids
+  // Mirando como otro, solo lo de ese sistema: lo cotizado sin sistema tampoco.
+  if (u.solo) sinSistema = false
   // Lo ajeno no entra ni pidiéndolo por su nombre.
   const suCliente = u.rol === 'cliente' ? eq(cotizaciones.clienteId, u.clienteId ?? NINGUNO) : isNotNull(cotizaciones.clienteId)
   const [todas, nombres] = await Promise.all([
@@ -421,7 +423,7 @@ export async function listaCotizaciones(ctx: Ctx, u: Quien, c: Api.ConsultaCotiz
 
 export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas): Promise<Api.PaginaFacturas> {
   if (c.anuladas && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'Lo anulado lo ve la oficina.')
-  const { porId, ids } = await alcance(ctx, u, c.cliente)
+  const alcanza = await alcance(ctx, u, c.cliente), { porId } = alcanza, ids = u.sinDinero ? [] : alcanza.ids
   const [todas, nombres] = await Promise.all([
     ctx.bd.select().from(facturas).where(and(inArray(facturas.sistemaId, ids), c.anuladas ? isNotNull(facturas.anulada) : isNull(facturas.anulada))),
     nombresCliente(ctx, u),

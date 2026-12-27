@@ -1,4 +1,5 @@
 import { segunFalla } from '../../datos/app.ts'
+import { DeElCliente, tapado } from '../../ui/DeElCliente.tsx'
 import { useId, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { usar } from '../../contexto'
@@ -95,6 +96,7 @@ export function DineroVista({ d, ancha, senal, ponTarifa, ponCosto }: DineroP) {
 }
 export function Dinero() {
   const { ancha, sistema: s, dia, ahora, avisar } = usar(), { senal } = useSenal(), [, otra] = useReducer((n: number) => n + 1, 0), { d, falta } = verDinero(s, dia, ahora)
+  if (tapado()) return <Seccion titulo="Ahorro" clase="sc-libre"><DeElCliente /></Seccion>
   if (!d) return <Seccion titulo="Ahorro" clase="sc-libre"><Hueco f={falta ?? 'cargando'} que="Tu ahorro" /></Seccion>
   const pon = async (c: Parameters<typeof anota>[1], t: string) => { const r = await anota(s, c); otra(); if ('mal' in r) avisar(r.mal); else { const { deshace } = r; avisar(t, deshace ? () => void deshace().then((mal) => { otra(); if (mal) avisar(mal) }) : undefined) } }
   return <DineroVista key={s.id} d={d} ancha={ancha} senal={senal} ponTarifa={(v, nota) => void pon({ tarifa: { v, nota } }, 'Precio guardado')} ponCosto={(costo) => void pon({ costo }, costo ? 'Costo guardado' : 'Costo quitado')} />

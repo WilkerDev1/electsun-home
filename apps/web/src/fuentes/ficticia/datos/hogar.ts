@@ -1,4 +1,5 @@
 /** El gemelo ficticio de `datos/hogar.ts`: lo que en el prototipo iba escrito dentro de las tarjetas del cliente. */
+import { mirando, negar, SOLO_MIRAS } from '../../../ui/mirar.ts'
 import type { NombreIcono } from '../../../iconos'
 import { enPalabras } from './dicho.ts'
 import { anotadoDe } from './dinero.ts'
@@ -21,8 +22,9 @@ export function avisoDe(s: Sistema, estado: Estado, ahora: number): AvisoCasa | 
   if (estado === 'sindatos') return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: `Hoy, ${reloj(ahora - 0.95)}, lleva 57 min`, lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   return null
 }
-export const pedirRevision = async (_s: Sistema): Promise<string | null> => null
-export const pedirServicio = async (_s: Sistema, _tipo: string, _detalle: string): Promise<string | null> => null
+export const pedirRevision = async (_s: Sistema): Promise<string | null> => noMirando()
+export const pedirServicio = async (_s: Sistema, _tipo: string, _detalle: string): Promise<string | null> => noMirando()
+const noMirando = () => (mirando ? (negar(), SOLO_MIRAS) : null)
 export const mirarLink = (_s: Sistema) => {}
 
 export interface AvisoLista { id: string; titulo: string; detalle: string; cuando: string; icono: NombreIcono; mal: boolean; pedir: boolean; sistema: string }
@@ -32,9 +34,9 @@ export const avisosAbiertos = (): AvisoLista[] => [
 ]
 export const sistemaDelAviso = (_id: string): string | null => null
 
-export const faltaTarifa = (s: Sistema): { vieja: number | null } | null => (anotadoDe(s).tarifa ? null : { vieja: null })
+export const faltaTarifa = (s: Sistema): { vieja: number | null } | null => (mirando?.sinDinero || anotadoDe(s).tarifa ? null : { vieja: null })
 export interface Inversion { parte: number | null; anios: number | null; falta: 'tarifa' | 'costo' | null }
-export function inversionDe(s: Sistema): Inversion { const M = mesesDe(s), anual = M.slice(0, 11).reduce((a, x) => a + x.ahorro, 0) * (12 / 11); return { parte: s.ahorrado / s.costo, anios: (s.costo - s.ahorrado) / anual, falta: null } }
+export function inversionDe(s: Sistema): Inversion { if (mirando?.sinDinero) return { parte: null, anios: null, falta: null }; const M = mesesDe(s), anual = M.slice(0, 11).reduce((a, x) => a + x.ahorro, 0) * (12 / 11); return { parte: s.ahorrado / s.costo, anios: (s.costo - s.ahorrado) / anual, falta: null } }
 /** kg por kWh: el factor del SENI (2024) que usa la API en `consultas/analisis.ts`. */
 const CO2_KG_KWH = 0.6277
 export const co2De = (s: Sistema): number | null => mesesDe(s).at(-1)!.kwh * CO2_KG_KWH

@@ -1,4 +1,6 @@
 import { azar, balance, claridad, dia, en, N, num, pos, suma, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import '../mirar.ts'
+import { mirando } from '../../../ui/mirar.ts'
 import { DESDE_MUDO, ESPECIALES, type Especial } from './plantas.ts'
 import { equipos, HOY, parteLeida, SISTEMAS, stringsDe, sueltoHoy, type Estado, type Sistema } from './sistemas.ts'
 import { CASO } from './casos.ts'
@@ -201,3 +203,5 @@ export const proximaDe = (x: Item) => enlace.proxima?.(x) ?? (JORNADA.some((p) =
 export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null; /** El día con lo que ya marcó el técnico. */ jornada?: ((ahora: number) => ReturnType<typeof agendaDe>) | null } = { proxima: null, tipo: null, hecha: null, jornada: null }
 export const itemPor = (id: string | null | undefined) => FLOTA.find((x) => x.id === id)
 export const sinSistemas = (): boolean => false
+// «Ver como» cliente: en sus pantallas solo está esa planta.
+if (mirando?.como === 'cliente') SISTEMAS.splice(0, SISTEMAS.length, sistemaDe(FLOTA.find((x) => x.id === mirando!.sistema) ?? FLOTA[0]!))

@@ -1,6 +1,7 @@
-import { RUTAS, type Api, type Ruta } from '@electsun/contratos'
+import { RUTAS, VER_COMO, type Api, type Ruta } from '@electsun/contratos'
 import { anotaPeticion } from '../../ui/errores.ts'
 import { conAzar } from '../../ui/reintento.ts'
+import { SOLO_MIRAS } from '../../ui/mirar.ts'
 import { ErrorDatos, errorDe, type Aviso, type Fuente } from './fuente.ts'
 
 /**
@@ -19,11 +20,21 @@ export function entiende(esquema: Ruta['salida'], cuerpo: unknown, que: string):
   return r.data
 }
 
+/** Lo que un `<img>` o un enlace piden sin cabeceras: mirando como otro, lo lleva en la dirección. */
+const DE_ARCHIVO = /^\/api\/(fotos|documentos)\//
+function firmar(x: unknown, cola: string): unknown {
+  if (typeof x === 'string') return DE_ARCHIVO.test(x) ? `${x}${x.includes('?') ? '&' : '?'}${cola}` : x
+  if (Array.isArray(x)) return x.map((y) => firmar(y, cola))
+  return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, firmar(v, cola)])) : x
+}
+
 /** Cliente de la API. Las rutas, los métodos y los tipos salen de RUTAS. */
-export function fuenteApi(base: string): Fuente {
+export function fuenteApi(base: string): Fuente & { /** «Ver como»: desde aquí todo se pide así y solo se lee. Lo que cambie algo no sale. */ mirar(pedido: string, negar: () => void): void } {
+  let mira: { pedido: string; negar: () => void } | null = null
+  const soloMirar = () => { if (mira) { mira.negar(); throw new ErrorDatos(409, 'solo_mirar', SOLO_MIRAS) } }
   let token: string | null = null, vencio: () => void = () => {}
   const fotos = new Map<string, ReturnType<Fuente['foto']>>()
-  const cabeceras = (extra?: Record<string, string>) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra })
+  const cabeceras = (extra?: Record<string, string>) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...(mira && { [VER_COMO]: mira.pedido }), ...extra })
   /** El 401 de una sesión que ya se cambió no dice nada de la de ahora. */
   const caducada = (estado: number, usado: string | null) => { if (estado === 401 && usado && usado === token) vencio() }
   /** `que`: método y ruta de la tabla, para apuntar el fallo. Sin él, no se apunta. */
@@ -49,6 +60,7 @@ export function fuenteApi(base: string): Fuente {
 
   /** Una foto con sus datos. El archivo va el último: el servidor lee el formulario en orden. */
   const conFoto = async (de: Ruta['ruta'], id: string, f: { uri: string; rotulo: string }, datos: Record<string, string | undefined>, senal?: AbortSignal) => {
+    soloMirar()
     const ruta = de.replace(':id', id)
     // La sesión se toma antes de esperar nada: la foto sale a nombre de quien la mandó.
     const usado = token, cab = cabeceras(), d = new FormData(), archivo = await fetch(f.uri).then((r) => r.blob()).catch(() => null)
@@ -61,6 +73,7 @@ export function fuenteApi(base: string): Fuente {
 
   return {
     demo: false,
+    mirar(pedido, negar) { mira = { pedido, negar }; fotos.clear() },
     ponerToken(t) { token = t; fotos.clear() },
     alVencer(f) { vencio = f },
     async cerrarSesion(t) {
@@ -69,24 +82,27 @@ export function fuenteApi(base: string): Fuente {
     },
     async pedir(nombre, p = {}) {
       const r: Ruta = RUTAS[nombre]
+      if (r.metodo !== 'GET') soloMirar()
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
       const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
       const senal = p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined)
       const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: senal }), usado, [r.metodo, r.ruta], senal)
-      try { return entiende(r.salida, cuerpo, nombre) as never } catch (e) { anotaPeticion(r.metodo, `${r.ruta}: respuesta que no se entiende`, 200); throw e }
+      try { const v = entiende(r.salida, cuerpo, nombre); return (mira ? firmar(v, `${VER_COMO}=${encodeURIComponent(mira.pedido)}`) : v) as never } catch (e) { anotaPeticion(r.metodo, `${r.ruta}: respuesta que no se entiende`, 200); throw e }
     },
     // `tomada`: la hora en que se hizo, no la de cuando hubo señal.
     async subirFoto(id, f, senal) { return entiende(RUTAS.subirFoto.salida, await conFoto(RUTAS.subirFoto.ruta, id, f, { tipo: f.tipo, rotulo: f.rotulo, campo: f.campo, clienteId: f.clienteId, tomada: f.tomada }, senal), 'subirFoto') as Api.Foto },
     async subirFotoPieza(id, f, senal) { return entiende(RUTAS.subirFotoPieza.salida, await conFoto(RUTAS.subirFotoPieza.ruta, id, f, { pieza: f.pieza, que: f.que, rotulo: f.rotulo, clienteId: f.clienteId, tomada: f.tomada, lecturaId: f.lecturaId }, senal), 'subirFotoPieza') as Api.FotoPieza },
     // Como en las fotos, el archivo va el último: el servidor lee el formulario en orden.
     async subirDocumento(id, f, senal) {
+      soloMirar()
       const usado = token, d = new FormData()
       for (const [k, v] of Object.entries({ nombre: f.nombre, tipo: f.tipo, ve: f.ve, clienteId: f.clienteId })) d.append(k, v)
       d.append('archivo', f.archivo, f.nombreArchivo)
       return entiende(RUTAS.subirDocumento.salida, await leer(() => fetch(`${base}/sistemas/${encodeURIComponent(id)}/documentos`, { method: 'POST', headers: cabeceras(), body: d, signal: senal }), usado, ['POST', RUTAS.subirDocumento.ruta]), 'subirDocumento') as Api.Documento
     },
     async contarProblema(datos, foto, senal) {
+      soloMirar()
       // Sin apuntar su fallo: el reintento llenaría la lista con sus propios intentos.
       const usado = token, cab = cabeceras(), d = new FormData(), archivo = await foto?.().catch(() => null)
       d.append('datos', JSON.stringify(datos))

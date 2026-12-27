@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { caduca, leer, mandar, quien, recibir, visto } from '../fuentes/real/tienda.ts'
 import { de, escribe, lee, local, marca, pon, recupera, suya } from '../ui/copiaOrden.ts'
+import { mirando, negar } from '../ui/mirar.ts'
 
 export interface Orden { id: string; t: number }
 const clave = (papel: string) => `inicio-${papel}`
@@ -22,7 +23,7 @@ function envia(papel: string) {
 }
 /** Lo guardado (sin comprobar) y cómo guardarlo. Nulo: el de fábrica. */
 export function useOrdenInicio(papel: string): [unknown, (v: Orden[] | null) => void] {
-  const yo = quien.yo?.id ?? '', P = yo ? leer('preferencias', {}, 60_000) : undefined, [, latir] = useState(0)
+  const yo = mirando ? '' : quien.yo?.id ?? '', P = yo ? leer('preferencias', {}, 60_000) : undefined, [, latir] = useState(0)
   const crudo = suya(papel, yo) ? lee(local(papel)) : null
   const v = useMemo(() => { try { return JSON.parse(crudo ?? 'null') as unknown } catch { return null } }, [crudo])
   useEffect(() => {
@@ -35,6 +36,6 @@ export function useOrdenInicio(papel: string): [unknown, (v: Orden[] | null) => 
     else if (mia && lee(local(papel))) { pon(papel, yo, lee(local(papel)), true); envia(papel) }
     else if (!mia) pon(papel, yo, null, false)
   })
-  const guarda = (n: Orden[] | null) => { const crudo = n ? JSON.stringify(n) : null; if (yo) { pon(papel, yo, crudo, true); esperar.delete(papel); envia(papel) } else escribe(local(papel), crudo); latir((k) => k + 1) }
+  const guarda = (n: Orden[] | null) => { if (mirando) return negar(); const crudo = n ? JSON.stringify(n) : null; if (yo) { pon(papel, yo, crudo, true); esperar.delete(papel); envia(papel) } else escribe(local(papel), crudo); latir((k) => k + 1) }
   return [v, guarda]
 }

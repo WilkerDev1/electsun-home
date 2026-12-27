@@ -13,7 +13,15 @@ import { alertasActivas, leToca } from '../alertas.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
 export type Cliente = typeof clientes.$inferSelect
-export type Quien = { id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string }
+export type Quien = {
+  id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string
+  /** «Ver como»: con ese papel, pero solo este sistema. Lo pone `mirar.ts` y nadie más. */ solo?: string
+  /** Un técnico mirando como cliente: lo de dinero no sale de la base. */ sinDinero?: boolean
+}
+/** Para lo que se calcula según el rol: el dinero, con el papel del que menos ve de los dos. */
+export const rolDelDinero = (u: Pick<Quien, 'rol' | 'sinDinero'>): Api.Rol => (u.sinDinero ? 'tecnico' : u.rol)
+/** Se le quita al leerlo, antes de que nada lo use: así no hay respuesta que se acuerde de taparlo. */
+const comoLoVe = (u: Quien, s: Sistema): Sistema => (u.sinDinero ? { ...s, tarifaKwh: null, tarifaFuente: null, costoInstalacion: null, contrato: null } : s)
 
 /** Una cotización puede ser de quien aún no tiene sistema: esas no cuelgan de ninguno. */
 export const conSistema = <T extends { sistemaId: string | null }>(filas: T[]) => filas.filter((f): f is T & { sistemaId: string } => f.sistemaId !== null)
@@ -49,10 +57,11 @@ async function cuentaDe(ctx: Ctx, clienteId: string, rol: Api.Rol): Promise<NonN
 /** El cliente ve los suyos; el técnico, los que atiende; el administrador, todos. Con `clienteId`, solo los de ese cliente. */
 export async function sistemasDe(ctx: Ctx, u: Quien, clienteId?: string): Promise<Sistema[]> {
   if (u.rol === 'cliente' && !u.clienteId) return []
-  return ctx.bd.select().from(sistemas).where(and(
-    u.rol === 'administrador' ? undefined : u.rol === 'cliente' ? eq(sistemas.clienteId, u.clienteId!) : deTecnico(ctx, u.id),
+  const filas = await ctx.bd.select().from(sistemas).where(and(
+    u.solo ? eq(sistemas.id, u.solo) : u.rol === 'administrador' ? undefined : u.rol === 'cliente' ? eq(sistemas.clienteId, u.clienteId!) : deTecnico(ctx, u.id),
     clienteId ? eq(sistemas.clienteId, clienteId) : undefined,
   )).orderBy(sistemas.nombre)
+  return filas.map((s) => comoLoVe(u, s))
 }
 
 /** El suyo; el técnico, los de los sistemas que atiende; el administrador, todos. */
@@ -65,6 +74,7 @@ export async function puedeVerCliente(ctx: Ctx, u: Quien, clienteId: string): Pr
 export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<Sistema | null> {
   const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, sistemaId))
   if (!s) return null
+  if (u.solo) return s.id === u.solo ? comoLoVe(u, s) : null
   if (u.rol === 'administrador') return s
   if (u.rol === 'cliente') return s.clienteId === u.clienteId ? s : null
   const [suyo] = await ctx.bd.select({ id: sistemas.id }).from(sistemas).where(and(eq(sistemas.id, sistemaId), deTecnico(ctx, u.id)))

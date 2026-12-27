@@ -26,7 +26,8 @@ export const Contacto = z.strictObject({
 })
 export const Gravedad = z.enum(['info', 'aviso', 'critica'])
 
-export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(), rol: Rol })
+/** El correo, vacío solo al mirar como otro: no se suplanta a ninguna cuenta. */
+export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.union([z.email(), z.literal('')]), rol: Rol })
 export const Sesion = z.strictObject({ token: z.string(), vence: ts, usuario: Usuario })
 /** El enlace para que un cliente ponga su clave. Sirve una vez. */
 export const Acceso = z.strictObject({ enlace: z.url(), vence: ts })

@@ -1,3 +1,4 @@
+import { mirando, negar } from '../../../ui/mirar.ts'
 import type * as Real from '../../../datos/dinero.ts'
 import { CASO } from './casos.ts'
 import { ahorroDe, CO2, energiaDe } from './cliente.ts'
@@ -32,13 +33,15 @@ export interface Anotado { tarifa: Tarifa | null; costo: number | null }
 const DE_LA_OFICINA = 'Factura de diciembre'
 const deFabrica = new Map<string, Anotado>()
 const inicial = (s: Sistema): Anotado => { let q = deFabrica.get(s.id); if (!q) { q = deEntrada(s); deFabrica.set(s.id, q) } return q }
-const deEntrada = (s: Sistema): Anotado => (CASO === 'nuevo' || CASO === 'sintarifa' ? { tarifa: null, costo: null } : { tarifa: { v: s.tarifa, quien: 'oficina', nota: DE_LA_OFICINA, anotada: '4 ene' }, costo: s.costo })
+/** Un técnico mirando como cliente no tiene ni tarifa ni costo, como con la API de verdad. */
+const deEntrada = (s: Sistema): Anotado => (mirando?.sinDinero || CASO === 'nuevo' || CASO === 'sintarifa' ? { tarifa: null, costo: null } : { tarifa: { v: s.tarifa, quien: 'oficina', nota: DE_LA_OFICINA, anotada: '4 ene' }, costo: s.costo })
 let A: Record<string, Anotado> = {}; const oyen = new Set<() => void>()
 export const oyeDinero = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 export const todoAnotado = () => A
 export const anotadoDe = (s: Sistema, L = A): Anotado => L[s.id] ?? inicial(s)
 /** Guarda lo que se cambió y devuelve cómo deshacerlo. */
 function anotaD(s: Sistema, c: { tarifa?: { v: number; nota: string | null } | null; costo?: number | null }) {
+  if (mirando) { negar(); return () => {} }
   const antes = A, q = anotadoDe(s), era = { tarifa: s.tarifa, ahorrado: s.ahorrado, costo: s.costo }; A = { ...A, [s.id]: { tarifa: c.tarifa === undefined ? q.tarifa : c.tarifa && { ...c.tarifa, quien: 'cliente', anotada: 'hoy' }, costo: c.costo === undefined ? q.costo : c.costo } }; 
   // El inicio lee del sistema: que diga lo mismo.
   if (c.tarifa) { s.ahorrado *= c.tarifa.v / s.tarifa; s.tarifa = c.tarifa.v } if (c.costo) s.costo = c.costo; oyen.forEach((f) => f())

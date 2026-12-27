@@ -2,6 +2,7 @@
  * Lo que las vistas del prototipo traían escrito a mano: la fecha, quién está dentro, los contadores, qué va con cada problema.
  * Tiene un gemelo en `src/fuentes/ficticia/datos/app.ts` que devuelve lo del prototipo. No llega por parche: es nuestro.
  */
+import { mirando } from '../ui/mirar.ts'
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { bateriaDeFicha, loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
@@ -53,6 +54,8 @@ const sinLeer = () => (DATOS?.alertas ?? []).filter((a) => a.alerta.gravedad !==
 export const avisosDe = (_papel: Papel) => sinLeer().length
 /** Al abrir la campana quedan vistos. Si el servidor no lo acepta, vuelven a contar. */
 export function verAvisos() {
+  // Mirando como otro no se le marca nada como visto.
+  if (mirando) return
   const ids = sinLeer().map((a) => a.alerta.id).slice(0, 200); if (!ids.length) return
   const atras = cambiar('flota', {}, (f) => ({ ...f, alertas: f.alertas.map((a) => (ids.includes(a.alerta.id) ? { ...a, leido: true } : a)) }))
   void mandar('avisosLeidos', { entrada: { ids } }).catch(atras)

@@ -1,4 +1,5 @@
 /** Lo que enseña el inicio del cliente además de su sistema: qué pasa, dinero, calle, papeles y avisos. Lo que no se sabe es nulo. */
+import { mirando } from '../ui/mirar.ts'
 import type { Api } from '@electsun/contratos'
 import type { NombreIcono } from '../iconos'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
@@ -84,7 +85,7 @@ export const sistemaDelAviso = (id: string) => DATOS?.alertas.find((a) => a.aler
 // ── Dinero ──
 const ahorroDe = (s: Sistema) => (s.id ? leer('ahorro', { id: s.id, consulta: { periodo: 'mes' } }, RATO) : undefined)
 /** Qué hay que anotar para poder hablar de pesos. `vieja`: una tarifa guardada que nadie ha confirmado. Nulo: no falta, o aún no se sabe. */
-export function faltaTarifa(s: Sistema): { vieja: number | null } | null { const d = ahorroDe(s)?.dinero; return d && !d.fuenteTarifa ? { vieja: fichaDe(s.id)?.sistema.tarifaKwh ?? leer('sistema', { id: s.id }, RATO)?.tarifaKwh ?? null } : null }
+export function faltaTarifa(s: Sistema): { vieja: number | null } | null { if (mirando?.sinDinero) return null /* la tarifa la hay: es que no llega */; const d = ahorroDe(s)?.dinero; return d && !d.fuenteTarifa ? { vieja: fichaDe(s.id)?.sistema.tarifaKwh ?? leer('sistema', { id: s.id }, RATO)?.tarifaKwh ?? null } : null }
 export interface Inversion { parte: number | null; anios: number | null; falta: 'tarifa' | 'costo' | null }
 export function inversionDe(s: Sistema): Inversion {
   const d = ahorroDe(s)?.dinero; if (!d) return { parte: null, anios: null, falta: null }
