@@ -1,5 +1,5 @@
 /** Cada sistema, día a día, frente a lo que da un día normal de esa época. Las mismas reglas que `/flota` y que el rendimiento de cada uno. */
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { sinVer } from '../alertas.ts'
 import { alertas, diarios, equipos, strings, ultimos } from '../bd/esquema.ts'
@@ -28,7 +28,9 @@ export async function rendimientoFlota(ctx: Ctx, u: Quien, cuantos: number): Pro
   const [filasEquipos, filasStrings, filasUltimos, filasDiarios, filasAlertas, llenos, parados] = await Promise.all([
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, ids), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
     ctx.bd.select().from(strings).where(inArray(strings.sistemaId, ids)).orderBy(asc(strings.mppt), asc(strings.nombre)),
-    ctx.bd.select({ sistemaId: ultimos.sistemaId, origen: ultimos.origen }).from(ultimos).where(inArray(ultimos.sistemaId, ids)),
+    // A mano y con alias: en una consulta de una sola tabla, Drizzle quita el nombre de la tabla y las dos columnas serían la misma.
+    ctx.bd.select({ sistemaId: ultimos.sistemaId, origen: ultimos.origen, desde: sql<string | null>`(select min(d.dia)::text from diarios d where d.sistema_id = "ultimos"."sistema_id" and d.origen = "ultimos"."origen")` })
+      .from(ultimos).where(inArray(ultimos.sistemaId, ids)),
     ctx.bd.select({ sistemaId: diarios.sistemaId, dia: diarios.dia, pv: diarios.pv, cobertura: diarios.cobertura, origen: diarios.origen }).from(diarios)
       .where(and(inArray(diarios.sistemaId, ids), gte(diarios.dia, dias[0]!), lte(diarios.dia, ayer))),
     ctx.bd.select().from(alertas).where(and(inArray(alertas.sistemaId, ids), eq(alertas.clase, 'equipo'), or(isNull(alertas.hasta), gte(alertas.hasta, desde)), lt(alertas.desde, hasta))),
@@ -37,13 +39,13 @@ export async function rendimientoFlota(ctx: Ctx, u: Quien, cuantos: number): Pro
   ])
   const deSistema = <T extends { sistemaId: string }>(filas: T[]) => Map.groupBy(filas, (f) => f.sistemaId)
   const [deEquipos, deStrings, deDiarios, deAlertas] = [deSistema(filasEquipos), deSistema(filasStrings), deSistema(filasDiarios), deSistema(filasAlertas)]
-  const origenDe = new Map(filasUltimos.map((x) => [x.sistemaId, x.origen]))
+  const ultimoDe = new Map(filasUltimos.map((x) => [x.sistemaId, x]))
 
   return {
     dias,
     sistemas: lista.map((s) => {
       const p = armarPerfil({ equipos: deEquipos.get(s.id) ?? [], strings: deStrings.get(s.id) ?? [] }), suyas = deAlertas.get(s.id) ?? []
-      const paneles = panelesDe(s, p, sinVer(suyas)), origen = origenDe.get(s.id) ?? null
+      const paneles = panelesDe(s, p, sinVer(suyas)), origen = ultimoDe.get(s.id)?.origen ?? null
       const leidos = new Map((deDiarios.get(s.id) ?? []).filter((d) => origen === null || d.origen === origen).map((d) => [d.dia, d]))
       const graves = suyas.filter((a) => a.gravedad === 'critica')
       const averiado = (dia: string) => parados.get(s.id)?.has(dia) || graves.some((a) => tapaElDia(dia, s.zonaHoraria, a.desde.getTime(), a.hasta?.getTime() ?? Infinity))
@@ -56,7 +58,7 @@ export async function rendimientoFlota(ctx: Ctx, u: Quien, cuantos: number): Pro
         return { kwh: kwh === null ? null : redondo(kwh), esperado: esperado === null ? null : redondo(esperado), rinde: motivo ? null : redondo(kwh! / esperado!, 3), motivo }
       })
       return {
-        sistemaId: s.id, kwh: filas.map((f) => f.kwh), esperadoKwh: filas.map((f) => f.esperado), rinde: filas.map((f) => f.rinde),
+        sistemaId: s.id, desde: ultimoDe.get(s.id)?.desde ?? null, kwh: filas.map((f) => f.kwh), esperadoKwh: filas.map((f) => f.esperado), rinde: filas.map((f) => f.rinde),
         sinMedir: filas.map((f) => f.motivo), supuesto: supuestosDe(paneles.grupos),
       }
     }),

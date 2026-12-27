@@ -130,6 +130,8 @@ export const amperiosDe = (_s: Sistema, _h: number): { calle: number | null; cas
 export const porQueNoRinde = (_x: Item): string | null => null
 export const rindeQue = () => 'de lo posible, hoy'
 export const conQueCompara = (): string | null => null
+export const esNuevo = (_x: Item) => false
+export const huecoDe = (_x: Item, _i: number): 'antes' | 'medias' | 'sin' => 'sin'
 export const sinRinde = (_x: Item, _i: number, _v: number | null | undefined) => 'sin lecturas'
 export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | null => ({ tecnico: 't2', cotizacion: 'c129', rinde: 's25' })[que]
 export const seDeshace = (d: () => void): (() => void) | undefined => d

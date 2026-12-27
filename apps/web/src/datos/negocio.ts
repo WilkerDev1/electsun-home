@@ -8,6 +8,7 @@ import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts
 import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import type { Tramo } from './dicho.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { num } from './modelo.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, enLinea, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { apuntaVisita, huecosSinRed } from './trabajos.ts'
@@ -146,9 +147,17 @@ const hayLectura = (D: { pvKw: readonly (number | null)[] }) => D.pvKw.some((v) 
 /** Un aislado con la batería llena no tiene dónde meter la energía: no rinde menos. */
 const llenoDe = (q: Api.SistemaFlota) => q.tipo === 'aislado' && (q.socPct.valor ?? 0) > 95
 const SIN_MEDIR: Record<Api.SinMedir, string> = { sin_datos: 'faltan lecturas', bateria_llena: 'batería llena', averia: 'averiado', sin_potencia: 'sin paneles anotados' }
+/** Por qué va vacía una celda. `antes`: aún no estaba conectado, no le falta nada. `medias`: llegó una parte del día, que no se compara con uno entero. */
+export function huecoDe(x: Item, i: number): 'antes' | 'medias' | 'sin' {
+  const q = deFlota(x), f = fechaDe(hora.dia - 14 + i), k = q?.dias.indexOf(f) ?? -1; if (!q?.s) return 'sin'
+  if (i < 14 && (q.s.desde === null || f < q.s.desde)) return 'antes'
+  return q.s.sinMedir[k] === 'sin_datos' && q.s.kwh[k] !== null ? 'medias' : 'sin'
+}
+/** Se conectó hace menos de lo que enseña la tabla: todavía no tiene media. */
+export const esNuevo = (x: Item) => { const d = deFlota(x)?.s?.desde; return !!d && d > fechaDe(hora.dia - 14) }
 /** Lo que se lee en una celda sin porcentaje. `i`: 14 es hoy. */
 export function sinRinde(x: Item, i: number, v: number | null | undefined): string {
-  if (v === null || v === undefined) { const q = i < 14 ? deFlota(x) : null, m = q?.s?.sinMedir[q.dias.indexOf(fechaDe(hora.dia - 14 + i))]; return m && !(m === 'sin_datos' && q!.s!.kwh[q!.dias.indexOf(fechaDe(hora.dia - 14 + i))] === null) ? SIN_MEDIR[m] : 'sin lecturas' }
+  if (v === null || v === undefined) { const q = i < 14 ? deFlota(x) : null, k = q?.dias.indexOf(fechaDe(hora.dia - 14 + i)) ?? -1, m = q?.s?.sinMedir[k], h = huecoDe(x, i); return h === 'antes' ? 'aún sin conectar' : h === 'medias' ? `${num(q!.s!.kwh[k]!, 0)} kWh, faltan lecturas` : m && m !== 'sin_datos' ? SIN_MEDIR[m] : 'sin lecturas' }
   const q = DATOS?.sistemas.find((s) => s.id === x.id); return i < 14 ? 'cargando' : q && llenoDe(q) ? 'batería llena' : 'aún es temprano'
 }
 /** Lo que faltó hoy no se sabe: lo esperado es un día normal, y un día nublado no es una falla. */

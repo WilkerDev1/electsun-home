@@ -1,4 +1,6 @@
 /* Las secciones del cliente: Energía, La calle y Clima. */
+/* Chrome marca cualquier dibujo que se toca, aunque no se haya llegado con el teclado. */
+svg:focus:not(:focus-visible), svg :focus:not(:focus-visible) { outline: none; }
 .gs { display: block; touch-action: pan-y; overflow: visible; border-radius: 12px; cursor: pointer; } .gs[data-dedo]:focus-visible { outline: none; } .gs.redondo { border-radius: 50%; } .eje.fuerte { opacity: 1; font-weight: 650; }
 .sc { display: grid; gap: 12px; height: calc(100dvh - 80px); min-height: 800px; grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: minmax(430px, 1.25fr) minmax(300px, 1fr); }
 .sc .celda, .sc-m .celda { min-height: 0; } .sc-a { grid-template-rows: auto minmax(0, 1fr); } .sc-b { min-height: 0; } .sc-b.bloque { grid-template-rows: minmax(0, 1fr) auto; } .sc-c { grid-column: 1 / -1; min-height: 0; } .sc-pila { display: grid; gap: 12px; grid-template-rows: auto minmax(0, 1fr); }

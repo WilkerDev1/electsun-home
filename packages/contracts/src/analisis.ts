@@ -581,6 +581,8 @@ export const RendimientoFlota = z.strictObject({
   dias: z.array(z.iso.date()),
   sistemas: z.array(z.strictObject({
     sistemaId: z.uuid(),
+    /** Primer día con lecturas. Antes no faltan: no estaba conectado. Nulo: nunca ha leído. */
+    desde: z.iso.date().nullable(),
     /** Lo que produjo. Nulo: no llegó nada. Un día con huecos lleva lo que llegó y `sin_datos`. */
     kwh: z.array(z.number().nullable()),
     /** Estimado. Nulo sin los paneles anotados. */
