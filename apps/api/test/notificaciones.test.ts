@@ -229,6 +229,38 @@ describe('a cada quien lo suyo', () => {
     expect(llegaron().oficina).toBe(1)
     await e.ctx.bd.delete(t.sistemas).where(inArray(t.sistemas.id, mas.map((x) => x.id)))
   })
+
+  it('el que junta varias tampoco suena si ya se leyeron, y leídas en un teléfono se quita de los otros', async () => {
+    const cuatro = ['a', 'b', 'c', 'd']
+    const leer = async (codigos: string[]) => {
+      const L = await e.ctx.bd.select().from(t.alertas).where(inArray(t.alertas.codigo, codigos.map((k) => `prueba.${k}`)))
+      await e.ok('POST', '/yo/avisos/leidos', { token: token.ana, cuerpo: { ids: L.map((x) => x.id) } })
+    }
+    for (const k of cuatro) await falla(casa, `prueba.${k}`)
+    await tras()
+    // Ya juntas, antes de que salga el resumen.
+    await leer(cuatro)
+    await vuelta()
+    expect(llegaron()).not.toHaveProperty('ana')
+    expect(await que('ana')).toEqual([])
+
+    await limpiar()
+    mensajero.enviados.length = 0
+    const tableta = await entrar('ana')
+    await apuntar(tableta, ficha('tableta'))
+    for (const k of cuatro) await falla(casa, `prueba.${k}`)
+    await tras()
+    await vuelta()
+    expect(await que('ana')).toEqual(['falla'])
+    pasa(1)
+    await leer(['a', 'b', 'c'])
+    expect(await que('ana')).toEqual(['falla'])
+    mensajero.enviados.length = 0
+    await leer(['d'])
+    await vuelta()
+    expect(await que('ana')).toEqual([])
+    expect(mensajero.enviados).toEqual([{ ficha: ficha('tableta'), numero: 0, urgente: false }])
+  })
 })
 
 describe('sin molestar y sin repetir', () => {

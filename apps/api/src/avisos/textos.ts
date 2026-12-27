@@ -5,7 +5,7 @@
 import { and, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { episodiosDe, leToca } from '../alertas.ts'
-import { alertas, avisos, cotizaciones, preferencias, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
+import { alertas, avisos, avisosLeidos, cotizaciones, preferencias, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { vanA } from '../consultas/agenda.ts'
 import { daLaCasa } from '../consultas/sistemas.ts'
 import type { Ctx } from '../contexto.ts'
@@ -51,6 +51,10 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
   // Lo que se cuenta entre todos los sistemas, solo si alguien lo pregunta.
   const juntas = filas.some((f) => f.datos.varias), conLuz = filas.filter((f) => f.que === 'luz').flatMap((f) => f.sistemaId ?? [])
   const criticas = juntas ? await ctx.bd.select().from(alertas).where(and(eq(alertas.gravedad, 'critica'), isNull(alertas.hasta))) : []
+  // Las que ya leyó en la campana no cuentan. La que venía en el grupo, solo si la leyó después: antes de ponerse grave no era esta.
+  const leidas = new Map((await leer(criticas.map((a) => a.id), () => ctx.bd.select().from(avisosLeidos)
+    .where(and(inArray(avisosLeidos.usuarioId, [...persona.keys()]), inArray(avisosLeidos.alertaId, criticas.map((a) => a.id)))))).map((x) => [`${x.usuarioId}|${x.alertaId}`, x]))
+  const leyo = (f: FilaAviso, a: { id: string; veces: number }) => { const x = leidas.get(`${f.usuarioId}|${a.id}`); return !!x && x.veces === a.veces && (!f.datos.refs?.includes(a.id) || x.leido >= f.creado) }
   const sinRed = filas.some((f) => f.que === 'apagon_general' || f.que === 'luz')
     ? (await ctx.bd.select({ s: alertas.sistemaId }).from(alertas).where(and(eq(alertas.asunto, 'apagon'), isNull(alertas.hasta)))).map((x) => x.s) : []
   const apagados = new Set(sinRed), aOscuras = new Set(conLuz.filter((s) => apagados.has(s)))
@@ -77,7 +81,7 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
     switch (que) {
       case 'falla': {
         if (f.datos.varias) {
-          const n = new Set(criticas.filter((a) => ve(u.id, a.sistemaId) && leToca(a, u.rol) && (u.rol !== 'administrador' || !conVisita.has(a.sistemaId))).map((a) => a.sistemaId)).size
+          const n = new Set(criticas.filter((a) => !leyo(f, a) && ve(u.id, a.sistemaId) && leToca(a, u.rol) && (u.rol !== 'administrador' || !conVisita.has(a.sistemaId))).map((a) => a.sistemaId)).size
           return n ? sale(`${n} ${n === 1 ? 'sistema' : 'sistemas'} con falla grave`, u.rol === 'administrador' ? 'Sin visita puesta' : '', destino('alertas')) : null
         }
         const a = A.get(f.ref!)

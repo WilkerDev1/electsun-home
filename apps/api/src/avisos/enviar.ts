@@ -3,7 +3,7 @@
  * teléfono con un número. Se apunta como mandado antes de mandarlo: tras un corte a mitad no se repite, y lo que no llegó
  * sigue en la lista para cuando la app pregunte.
  */
-import { and, count, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, sql } from 'drizzle-orm'
+import { and, count, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, aparatos, avisos, avisosLeidos, sesiones } from '../bd/esquema.ts'
 import { aparatosVivos, olvidarFichas, type Aparato } from '../consultas/aparatos.ts'
@@ -67,7 +67,7 @@ export async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
     // Una por hora como mucho: otra oleada por la tarde vuelve a sonar, y sustituye a la de antes.
     const llave = `fallas_varias:${diaLocal(ahora, ZONA)}:${Math.floor(horaDelDia(ahora, ZONA))}`
     if (juntas.length) await bd.update(avisos).set({ descartado: ahora }).where(and(inArray(avisos.usuarioId, juntas.map(([u]) => u)), like(avisos.llave, 'fallas_varias:%'), ne(avisos.llave, llave)))
-    await apuntarAvisos(tx, juntas.map(([usuarioId]) => ({ usuarioId, que: 'falla', llave, datos: { varias: true } })))
+    await apuntarAvisos(tx, juntas.map(([usuarioId, L]) => ({ usuarioId, que: 'falla', llave, datos: { varias: true, refs: L.flatMap((f) => f.ref ?? []) } })))
     if (juntas.length) await bd.update(avisos).set({ para: ahora }).where(and(eq(avisos.llave, llave), isNull(avisos.liberado), inArray(avisos.usuarioId, juntas.map(([u]) => u))))
 
     const libres: number[] = []
@@ -158,12 +158,16 @@ export function despachador(ctx: Ctx, mensajero: Mensajero | null) {
   return Object.assign(despachar, { terminar: () => cola })
 }
 
+/** El que junta varias fallas, cuando ya se leyeron todas las que juntó. */
+const TODAS_LEIDAS = sql`(${avisos.datos} -> 'refs' is not null and not exists (
+  select 1 from jsonb_array_elements_text(${avisos.datos} -> 'refs') r where not exists (
+    select 1 from ${avisosLeidos} where ${avisosLeidos.usuarioId} = ${avisos.usuarioId} and ${avisosLeidos.alertaId}::text = r and ${avisosLeidos.leido} >= ${avisos.creado})))`
 /** Visto en un aparato: se quita de la lista, y a los demás se les despierta para que lo quiten. */
 export async function marcarVistos(ctx: Ctx, usuarioId: string, sesion: string, cuales: { numeros: number[] } | { refs: string[] }): Promise<number> {
   const ahora = ctx.ahora()
   const marcados = await ctx.bd.update(avisos).set({ visto: ahora }).where(and(
     eq(avisos.usuarioId, usuarioId), isNotNull(avisos.liberado), isNull(avisos.visto),
-    'numeros' in cuales ? inArray(avisos.numero, cuales.numeros) : inArray(avisos.ref, cuales.refs),
+    'numeros' in cuales ? inArray(avisos.numero, cuales.numeros) : or(inArray(avisos.ref, cuales.refs), TODAS_LEIDAS),
   )).returning({ n: avisos.numero })
   if (!marcados.length) return 0
   // No es un aviso: es el recado de «vuelve a mirar». No se enseña.

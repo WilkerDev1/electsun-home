@@ -74,6 +74,8 @@ export interface DatosAviso {
   dice?: SuVisita | null
   /** Habla de varias fallas. */
   varias?: boolean
+  /** Las alertas que juntó, para saber si ya se leyeron. */
+  refs?: string[]
   /** La sesión desde la que se marcó visto: a ese aparato no hace falta decírselo. */
   menos?: string
 }
