@@ -15,7 +15,7 @@ export type Nota = Partial<Omit<Pieza, 'id' | 'clase'>> & Partial<Omit<Cable, 'i
 /** Lo que marcaba el medidor. No se corrige: se añade otra. `hace`: días. */
 export interface Lectura { hace: number; kwh: number; entregado: number | null; quien: string }
 export interface Perfil {
-  como: Pick<Modelo, 'tipo' | 'casa' | 'generador' | 'bypass' | 'pinza' | 'monitoreo'>
+  como: Pick<Modelo, 'tipo' | 'casa' | 'generador' | 'bypass' | 'pinza' | 'pinzaDe' | 'monitoreo'>
   servicio: Servicio | null
   equipos: Equipo[]
   strings: StringPV[]

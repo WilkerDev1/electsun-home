@@ -49,6 +49,10 @@ describe('energía', () => {
     poner('rendimiento', { id: ID, consulta: { periodo: 'mes' } }, { ...lee('cliente-rendimiento'), puntos: Array.from({ length: 26 }, (_, i) => ({ fecha: fecha(25 - i), kwh: 40, kwhPorKwp: 3, esperadoKwh: 42, diasLlenos: 0 })) }); publicar()
     const d = energia('mes'); expect(d.hayAntes).toBe(false); expect(d.calor.casa.filas.map((f) => f.t)).toEqual(['24', '25', 'Hoy']); expect(d.tramos.slice(0, 23).every((t) => t.pv === null && t.esperado === null)).toBe(true); expect(d.tramos[24]!.esperado).toBe(42)
   })
+  it('el récord espera a tener una semana leída', () => {
+    const con = (dia: string) => { poner('fichaSistema', { id: ID }, { ...FICHA, puesta: { ...FICHA.puesta, primeraLectura: `${dia}T14:00:00.000Z` } } as unknown as Api.FichaSistema); poner('rendimiento', { id: ID, consulta: { periodo: 'mes' } }, { ...lee('cliente-rendimiento'), record: { kwh: 51, fecha: '2026-12-25' } }); publicar(); return energia('mes').record }
+    expect(con('2026-12-21')).toBeNull(); expect(con('2026-12-20')).toMatchObject({ kwh: 51 })
+  })
 })
 describe('la calle', () => {
   const ve = (estado: 'normal' | 'sinluz' = 'normal') => vistaCalle(yo(), dia(), hora.h, estado, 'semana')!
@@ -60,6 +64,14 @@ describe('la calle', () => {
   it('el corte que acaba de empezar sale antes de que se vuelva a pedir el periodo', () => { poner('flota', {}, flota([aviso({ asunto: 'apagon', desde: '2026-12-26T21:23:06.576Z' })])); publicar(); const d = ve('sinluz'); expect(d.cuantos).toBe(2); expect(d.cortes[0]!.cuando.replace(/\s/g, ' ')).toBe('Hoy, 5:23 pm'); expect(d.cortes[0]).toMatchObject({ abierto: true, dura: '1 h', cubrio: null }); expect(d.ahora).toMatchObject({ estado: 'sinluz', dura: '1 h' }); expect(d.ahora.desde!.replace(/\s/g, ' ')).toBe('Hoy, 5:23 pm') })
   it('lo que no se leyó no cuenta como con luz', () => { const P = calle().puntos.map((p, i) => ({ ...p, leido: i ? [{ desde: `${p.fecha}T14:00:00.000Z`, hasta: `${p.fecha}T20:00:00.000Z` }] : [] })); poner('calle', { id: ID, consulta: SEMANA }, calle({ puntos: P })); publicar(); const C = ve().columnas; expect(C[0]!.leido).toEqual([]); expect(C[1]!.leido).toEqual([{ desde: 10, hasta: 16 }]) })
   it('uno que cruza la medianoche se parte en dos días', () => expect(trozosDe({ k: 1, desde: 22, hasta: 26.5 })).toEqual([{ k: 1, desde: 22, hasta: 24 }, { k: 0, desde: 0, hasta: 2.5 }]))
+  it('soltarse con luz va aparte, con su hora y lo que duró, y no cuenta como corte', () => {
+    const antes = ve(); expect(antes.sueltos).toEqual([]); const a = aviso({ asunto: 'suelto_de_calle', titulo: 'Tu casa va por su cuenta', desde: '2026-12-26T14:10:00.000Z', hasta: '2026-12-26T14:35:00.000Z' })
+    poner('alertas', { id: ID }, [a, aviso({ id: '2', asunto: 'apagon', hasta: TS })] as unknown as Api.Alerta[]); publicar(); const d = ve()
+    expect(d.sueltos.map((q) => [q.cuando.replace(/\s/g, ' '), q.dura, q.abierto])).toEqual([['Hoy, 10:10 a 10:35 am', '25 min', false]]); expect(d.cuantos).toBe(antes.cuantos); expect(d.cortes).toHaveLength(antes.cortes.length)
+  })
+  it('una casa recién conectada no enseña los días de antes de leerla', () => {
+    poner('fichaSistema', { id: ID }, { ...FICHA, puesta: { ...FICHA.puesta, primeraLectura: '2026-12-26T14:00:00.000Z' } } as unknown as Api.FichaSistema); publicar(); expect(ve().titulo).toBe('Desde hoy'); expect(ve().columnas).toHaveLength(7)
+  })
   it('sin pedir aún, se dice que carga', () => expect(faltaCalle(yo(), 'normal', 'anio')).toBe('cargando'))
 })
 it('el clima trae hoy y mañana, y siete días para cada lado', () => { expect(faltaClima(yo())).toBeNull(); const d = vistaClima(yo(), dia(), hora.h, 'normal', true)!; expect(d.ahora!.temp).not.toBeNull(); expect(d.sector).toBe(yo().sector) })

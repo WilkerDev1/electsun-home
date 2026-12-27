@@ -13,6 +13,8 @@ import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas
 
 /** Todo lo que la ficha de un sistema enseña además de sus lecturas. Lo que no se sabe es nulo, `NaN` o «—». */
 export { desdeCuando } from '../fuentes/real/adaptar/tiempo.ts'
+/** Un aviso abierto, igual en todas partes: «Hoy, 9:40 am» y «lleva 1 h 56». */
+export const cuandoCaso = (c: Pick<Caso, 'desde' | 'hace'>) => ({ cuando: c.desde === '—' ? '' : /^\d{1,2}(:\d\d)?\s[ap]m$/.test(c.desde) ? `Hoy, ${c.desde}` : c.desde[0]!.toUpperCase() + c.desde.slice(1), lapso: !c.hace || /seguidos/.test(c.hace) ? c.hace : `lleva ${c.hace}` })
 export const fechaHace = (d: number, anio = true) => (Number.isFinite(d) ? corta(hora.dia - Math.round(d), anio) : '—')
 export const haceTexto = (d: number) => (!Number.isFinite(d) ? '—' : d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
 /** Días que lleva instalado. */
@@ -30,6 +32,7 @@ export interface Medir { id: string; que: string; espera: string }
 export interface Caso {
   titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva' | 'inversor' | 'sinlink' | 'suelto'; /** Hora de hoy en que empezó; 0 si fue antes. */ desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
   /** Los parámetros que se dibujan cuando `prueba` es `curva`. */
+  /** Lo demás que pide ojo en la misma planta, cada cosa en su equipo. */ tambien?: { t: string; en: string }[]; /** Hay pasos guardados hasta que un técnico los revise. */ pendiente?: boolean
   linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso
 }
 /** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */

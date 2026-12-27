@@ -3,11 +3,11 @@ import { muelles } from '../../tokens'
 import { num, reloj } from '../datos/modelo.ts'
 import type { Apagon } from '../datos/modelo.ts'
 import { useAncho, useMuelle, useVisto } from '../movimiento'
-import { horaEje, redondo } from './comun'
+import { horaEje } from './comun'
 
 /** Barras contra lo esperado: la barra es lo medido; la caja a rayas, lo esperado. La elegida se lee arriba. */
 export function Barras({ d, alto = 150, color = 'var(--sol)', u = 'kWh', dec = 0, elegida, elegir, cada = 1 }: { d: { t: string; v: number | null; e?: number | null; largo?: string }[]; alto?: number; color?: string; u?: string; dec?: number; elegida: number | null; elegir: (i: number | null) => void; cada?: number }) {
-  const [ref, { w }] = useAncho<HTMLDivElement>(330), [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento), id = useId().replace(/[^a-z0-9]/gi, ''), n = d.length, H = alto - 24, paso = w / n, a = Math.min(24, paso * 0.74), top = redondo(Math.max(...d.map((x) => Math.max(x.v ?? 0, x.e ?? 0))))
+  const [ref, { w }] = useAncho<HTMLDivElement>(330), [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento), id = useId().replace(/[^a-z0-9]/gi, ''), n = d.length, H = alto - 24, paso = w / n, a = Math.min(24, paso * 0.74), /* Sin eje que redondear: las barras llenan lo que hay. */ top = Math.max(1e-6, ...d.map((x) => Math.max(x.v ?? 0, x.e ?? 0))) * 1.07
   const cual = (e: PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); elegir(Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / paso)))) }
   return <div ref={vis}><div ref={ref} style={{ height: alto }}><svg width={w} height={alto} role="slider" tabIndex={0} aria-label="Barras por periodo" aria-valuemin={0} aria-valuemax={n - 1} aria-valuenow={elegida ?? n - 1} aria-valuetext={`${d[elegida ?? n - 1]!.largo ?? d[elegida ?? n - 1]!.t}: ${num(d[elegida ?? n - 1]!.v, dec)} ${u}`} style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10 }}
     onKeyDown={(e) => { const p = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (p) { e.preventDefault(); elegir(Math.min(n - 1, Math.max(0, (elegida ?? n - 1) + p))) } }} onPointerDown={cual} onPointerMove={(e) => (e.pointerType === 'mouse' || e.buttons) && cual(e)} onPointerLeave={() => elegir(null)}>

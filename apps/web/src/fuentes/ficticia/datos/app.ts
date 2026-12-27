@@ -92,7 +92,7 @@ export const filasDe = (s: Sistema, i: number) => ({ serie: stringsDe(s)[i] ?? 1
 export const solDe = (s: Sistema, _a: (number | null)[], h: number) => irradianciaLimpia(h) * (1 - 0.3 * (s.planta.nubes ?? 0.2))
 export const rangoTemp = (_s: Sistema, k: 'inversor.temperatura' | 'inversor.disipador.temperatura' | 'bateria.temperatura'): { a: number; b: number; bueno: [number, number] } | undefined => ({ 'inversor.temperatura': { a: 0, b: 90, bueno: [0, 65] as [number, number] }, 'inversor.disipador.temperatura': { a: 0, b: 100, bueno: [0, 80] as [number, number] }, 'bateria.temperatura': { a: 0, b: 60, bueno: [0, 45] as [number, number] } })[k]
 export const electricoDe = (_s: Sistema, _i: number): { voc: number; isc: number; vmp: number; imp: number } | null => PANEL
-export const numeroDe = (_nombre: string | undefined, i: number) => `${i + 1}`
+export const numeroDe = (nombre: string | undefined, i: number) => nombre?.match(/[\d.]+$/)?.[0] ?? `${i + 1}`
 export const haceDe = (t: string) => `hace ${t}`
 export const puertoDe = (_x: Item) => '19200, dirección 1'
 export const enlaceDe = (_s: Sistema): string => 'RS485'

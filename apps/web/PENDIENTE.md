@@ -14,6 +14,8 @@ o no sale.
 | Los registros del escaneo por número | | Monitoreo, «Registros» |
 | Ajustes del instalador leídos del inversor, con su nombre | | «Ajustes» de la ficha no sale |
 | Estado del BMS en palabras | | Batería, «Otros datos» |
+| Lo que daba cada inversor y cada string a una hora pasada, `series` por inversor | kW, V, A | Planta de varios inversores: a una hora pasada, «—» en cada uno |
+| Un aviso cuando un string de la planta da mucho menos que los demás. El dibujo lo marca en ámbar; la salud y «Todo bien» no lo saben | | Ficha de la planta |
 
 **La 08b ya está conectada:** avisos leídos, `llevar` en la agenda, la red anotada, `corrientesCalculadas` y el motivo del rendimiento que falta.
 La red de la casa se anota y se confirma en la ficha de «La calle» (diseño 8). Una propuesta sale «Sin confirmar» y no sirve para juzgar la tensión.
@@ -115,8 +117,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Del cliente**: las páginas Equipos, Garantías, Ahorro, Visitas e informes, Cotizaciones, Facturas y Documentos (`pantallas/cliente/Paginas.tsx`) y
   «Pedir servicio» están hechas aquí con piezas del sistema. Faltan los papeles por dentro (una visita, una cotización con su respuesta, una factura).
 - **«Vincular un Link»** (`pantallas/vincular/`): hecha con las piezas de «Dar acceso», la visita y la puesta en marcha.
-- **Energía, La calle y Clima con poco leído:** con un solo día, «Hora a hora» es una fila en una caja alta y «A qué hora gastas» solo dice «Sale con un día
-  entero». Sin lecturas, o en una casa sin calle, la caja del aviso ocupa la columna izquierda y deja vacía la derecha.
 - **«De dónde y adónde»**: una cifra de cinco dígitos (el año) se salía de su caja en el prototipo. Aquí baja a 15 px y la caja gana 8. Lo que no se sabe
   de dónde salió solo sale si pasa del 0.5 %.
 - **Clima sin margen de error todavía** (casa recién conectada): la curva del techo se salía de la gráfica en el prototipo, porque la escala solo miraba el margen.
@@ -202,4 +202,3 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Una hoja que se cierra mientras aún sube** se quedaba puesta y sin poder cerrarse: el muelle de subir ganaba a la despedida. Corregido aquí en `src/ui/Hoja.tsx`; falta en el prototipo.
 - **«4 de 5»** (varios inversores y alguno callado) va en letra de 13 junto a la unidad, y en la tabla de sistemas, debajo. El sitio lo elegí yo: falta dibujarlo.
 - **Los Links de una planta**, uno por inversor, en una fila debajo de la cadena de «Monitoreo»; el elegido es el que se escanea. Falta dibujarlo.
-- **«Vatios por panel» con más de 14 strings** va en filas en vez de una sola. Falta dibujarlo.

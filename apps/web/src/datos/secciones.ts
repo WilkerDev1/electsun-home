@@ -3,6 +3,7 @@ import { contadorDe, diaVacio, valor, vanDe } from '../fuentes/real/adaptar/dia.
 import { corta, deTs, diaDe, fechaDe, larga, conHora, partes, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { enLinea, falloDe, hora, leer } from '../fuentes/real/tienda.ts'
+import { diasLeidos, SEMANA_LEIDA } from './inicio.ts'
 import { loDice, propiaDe, type Parte } from './equipo.ts'
 import { abiertas, diaAtras, haLeido, hayClima, rangoRed, tramosDe } from './hogar.ts'
 import { balance, N, num, PONE, reloj, SALE, suma, sumaEntera, type Dia, type Van } from './modelo.ts'
@@ -101,7 +102,7 @@ export function vistaEnergia(s: Sistema, hoy: Dia, ahora: number, estado: Estado
     total: red(s) ? total : { ...total, comprado: null, vendido: null },
     cambio: c && (c.pv !== null || c.casa !== null) ? { ...c, con: periodo === 'dia' ? (paso ? 'el día antes' : 'ayer a esta hora') : periodo === 'semana' ? 'la semana antes' : periodo === 'anio' ? 'el año antes' : paso ? MESES[partes(hasta).mes]!.toLowerCase() : `el ${corta(hasta, false)}` } : null,
     previsto: resta === null || b.sol === null || b.van ? null : b.sol + resta, frente: valor(R?.frenteALoEsperado), balance: b.sol === null && b.casa === null ? null : b, curvas, tramos,
-    pico: R?.pico ? { kw: R.pico.w / 1000, cuando: cuandoPico(R.pico.ts, periodo) } : null, pleno: valor(R?.kwhPorKwp), record: R?.record ? { kwh: R.record.kwh, cuando: corta(diaDe(R.record.fecha), otroAnio(diaDe(R.record.fecha))) } : null,
+    pico: R?.pico ? { kw: R.pico.w / 1000, cuando: cuandoPico(R.pico.ts, periodo) } : null, pleno: valor(R?.kwhPorKwp), record: R?.record && diasLeidos(s) >= SEMANA_LEIDA ? { kwh: R.record.kwh, cuando: corta(diaDe(R.record.fecha), otroAnio(diaDe(R.record.fecha))) } : null,
     propia: propiaDe(s, balance(hoy, i), sinHoy), dicho: loDice(s), reloj: relojDeCasa(s), calor: { pv: rejillaDe(s, 'pv', d0), casa: rejillaDe(s, 'carga', d0) },
   }
 }
@@ -123,6 +124,8 @@ function rejillaDe(s: Sistema, dato: 'pv' | 'carga', puesta: number): Rejilla {
 
 // ── La calle ──
 export interface CorteV { id: string; /** Días que hace que empezó. */ k: number; desde: number; /** Más de 24 si acabó otro día. */ hasta: number; /** Sigue sin luz. */ abierto: boolean; /** `/calle` → `cortes[].cubrio`: si la casa siguió con luz. Nulo: no se sabe. Sin batería, `no`. */ cubrio: 'si' | 'no' | null; cuando: string; dura: string }
+/** Un rato con luz en la calle en que el inversor se soltó de ella: la casa fue por su cuenta. No es un corte y no cuenta como tal. */
+export interface SueltoV { id: string; k: number; desde: number; hasta: number; abierto: boolean; cuando: string; dura: string; /** El aviso junta varias veces: va de la primera a la última, y no se dibuja. */ varias: boolean }
 export interface ColumnaC { id: string; /** Días o meses que hace. */ k: number; t: string; largo: string; /** `/calle` → `puntos[].minutosSinLuz`. Nulo: no se leyó. */ min: number | null; cortes: number | null; /** `/calle` → `puntos[].leido`: los ratos del día con lecturas; lo demás va vacío, porque ahí no se sabe. Nulo: no consta a qué horas se leyó. */ leido: { desde: number; hasta: number }[] | null }
 export type PeriodoC = 'semana' | 'mes' | 'anio'
 /** Una medida de hoy, con su escala. `bueno`: solo con la red de la casa confirmada. */
@@ -135,6 +138,7 @@ export interface VistaCalle {
   /** `/calle?corridos=true` → `horasSinLuz`, `apagones`, `masLargoMin`, `cubrio`. */
   horas: number | null; cuantos: number | null; largo: number | null; cubrio: { si: number; no: number; noSeSabe: number } | null
   /** `/calle` → `cortes`, del más nuevo al más viejo. */ cortes: CorteV[]
+  /** `/alertas` → `suelto_de_calle`, del más nuevo al más viejo. */ sueltos: SueltoV[]
   columnas: ColumnaC[]; /** Cortes que tocaron cada hora del día, sacados de `cortes`. */ porHora: number[]; /** Solo en el año: cuántos por mes y hora. */ rejilla: number[][] | null
   /** Las curvas de hoy del inversor. */ tension: MedidaC; hz: MedidaC
   /** `/ahorro` → `puntos[].compradoKwh` y `entregadoKwh`. */ compra: { id: string; t: string; largo: string; de: number | null; a: number | null }[]; comprado: number | null; vendido: number | null
@@ -161,19 +165,23 @@ export function vistaCalle(s: Sistema, hoy: Dia, ahora: number, estado: Estado, 
     const a = deTs(c.desde, hora.zona), b = c.hasta ? deTs(c.hasta, hora.zona) : null, ms = (c.hasta ? Date.parse(c.hasta) : hora.ms) - Date.parse(c.desde)
     return { id: c.desde, k: hora.dia - a.dia, desde: a.h, hasta: b ? (b.dia - a.dia) * 24 + b.h : (hora.dia - a.dia) * 24 + ahora, abierto: !b, cubrio: bateria ? c.cubrio ?? null : 'no', cuando: cuandoCorte(a, b), dura: rato(ms) }
   })
+  const vistos = new Set<string>(), sueltos = [...abiertas(id), ...(leer('alertas', { id }, 5 * 60_000) ?? [])].filter((a) => a.asunto === 'suelto_de_calle' && !vistos.has(a.id) && vistos.add(a.id)).sort((x, y) => y.desde.localeCompare(x.desde)).map((c): SueltoV => {
+    const a = deTs(c.desde, hora.zona), b = c.hasta ? deTs(c.hasta, hora.zona) : null, v = / (\d+ veces)/.exec(c.titulo)?.[1]
+    return { id: c.id, k: hora.dia - a.dia, desde: a.h, hasta: b ? (b.dia - a.dia) * 24 + b.h : (hora.dia - a.dia) * 24 + ahora, abierto: !b, cuando: cuandoCorte(a, b), dura: v ?? rato((c.hasta ? Date.parse(c.hasta) : hora.ms) - Date.parse(c.desde)), varias: !!v }
+  }).filter((c) => (anio ? mesesAtras(hora.dia - c.k) < 12 : c.k < (periodo === 'semana' ? 7 : 30)))
   const trozos = cortes.flatMap((c) => trozosDe(c)), llenos = (p: Api.Calle['puntos'][number], dia: number): ColumnaC['leido'] => {
     if (!p.leido) return null; const de = P?.dia === dia ? P.h : 0, a = dia === hora.dia ? ahora : 24
     return p.leido.length ? tramosDe(p.leido, dia, s.tipo === 'inyeccion').flatMap(([x, y]) => (Math.min(a, y) > Math.max(de, x) ? [{ desde: Math.max(de, x), hasta: Math.min(a, y) }] : [])) : []
   }
-  const nuevos = aviso && deTs(aviso, hora.zona).dia === hora.dia ? 1 : 0, columnas = q.puntos.map((p): ColumnaC => { const dia = diaDe(p.fecha), k = anio ? mesesAtras(dia) : hora.dia - dia, mio = nuevos && k === 0; return { id: `${periodo}${k}`, k, t: anio ? MESES[partes(dia).mes]![0]! : periodo === 'mes' ? String(partes(dia).n) : k ? SEM[partes(dia).semana]! : 'hoy', largo: anio ? mesLargo(dia) : diaLargo(k), min: mio ? (p.minutosSinLuz ?? 0) + Math.round((hora.ms - Date.parse(aviso!)) / 60_000) : p.minutosSinLuz, cortes: mio ? (p.cortes ?? 0) + 1 : p.cortes, leido: anio ? null : llenos(p, dia) } }).filter((c) => c.k >= 0)
+  const nuevos = aviso && deTs(aviso, hora.zona).dia === hora.dia ? 1 : 0, columnas = q.puntos.map((p): ColumnaC => { const dia = diaDe(p.fecha), k = anio ? mesesAtras(dia) : hora.dia - dia, mio = nuevos && k === 0; return { id: `${periodo}${k}`, k, t: anio ? MESES[partes(dia).mes]![0]! : periodo === 'mes' ? String(partes(dia).n) : k ? SEM[partes(dia).semana]! : 'hoy', largo: anio ? mesLargo(dia) : diaLargo(k), min: mio ? (p.minutosSinLuz ?? 0) + Math.round((hora.ms - Date.parse(aviso!)) / 60_000) : p.minutosSinLuz, cortes: mio ? (p.cortes ?? 0) + 1 : p.cortes, leido: anio ? null : llenos(p, dia) } }).filter((c) => c.k >= 0 && (anio || !P || c.k <= Math.max(6, hora.dia - P.dia)))
   const porHora = (L: typeof trozos) => Array.from({ length: 24 }, (_, h) => L.filter((c) => c.desde < h + 1 && c.hasta > h).length), l = q.leidas, extra = aviso ? (hora.ms - Date.parse(aviso)) / 36e5 : 0, largo = valor(q.masLargoMin)
   const r = calleDe(s, ahora, sinLuz), hay = r.tension !== null && r.tension > 60, g = rangoRed(s, ahora), F = lecturasDe(s, hoy).map((x, j) => (hoy.sinLuz[j] || (x.calleHz ?? 0) < 40 ? null : x.calleHz!)), f = F.filter((v): v is number => v !== null), nominal = f.length ? (f[f.length >> 1]! < 55 ? 50 : 60) : 60, deA = porFecha(A?.puntos), C = q.cubrio
   const luz = suelto !== null ? 'suelto' as const : sinLuz ? 'sinluz' as const : hay || fichaDe(id)?.sistema.situacion.calle === 'con_luz' ? 'conluz' as const : 'sindato' as const, desde = suelto ?? (sinLuz ? Date.parse(cortes.find((c) => c.abierto)?.id ?? '') : NaN)
   return {
-    periodo, bateria, titulo: periodo === 'semana' ? 'Últimos 7 días' : periodo === 'mes' ? 'Últimos 30 días' : 'Últimos 12 meses', leido: l && l.de > 0 && !l.diasSinTramos ? Math.min(100, (l.horas / l.de) * 100) : null,
+    periodo, bateria, titulo: !anio && P && hora.dia - P.dia < (periodo === 'semana' ? 6 : 29) ? (P.dia === hora.dia ? 'Desde hoy' : `Desde el ${larga(P.dia).toLowerCase()}`) : periodo === 'semana' ? 'Últimos 7 días' : periodo === 'mes' ? 'Últimos 30 días' : 'Últimos 12 meses', leido: l && l.de > 0 && !l.diasSinTramos ? Math.min(100, (l.horas / l.de) * 100) : null,
     ahora: { estado: estado === 'sindatos' ? 'sindato' : luz, desde: Number.isFinite(desde) ? MAY(cuandoEs(desde)) : null, dura: Number.isFinite(desde) ? rato(hora.ms - desde) : null, v: hay && estado !== 'sindatos' ? r.tension : null, hz: hay && estado !== 'sindatos' && (r.frecuencia ?? 0) > 40 ? r.frecuencia : null },
     horas: valor(q.horasSinLuz) === null && !aviso ? null : (valor(q.horasSinLuz) ?? 0) + extra, cuantos: valor(q.apagones) === null && !aviso ? null : (valor(q.apagones) ?? 0) + (aviso ? 1 : 0), largo: largo === null && !aviso ? null : Math.max((largo ?? 0) / 60, extra),
-    cubrio: bateria && C ? { ...C, noSeSabe: C.noSeSabe + (aviso ? 1 : 0) } : null, cortes, columnas, porHora: porHora(trozos), rejilla: anio ? columnas.map((c) => porHora(trozos.filter((t) => mesesAtras(hora.dia - t.k) === c.k))) : null,
+    cubrio: bateria && C ? { ...C, noSeSabe: C.noSeSabe + (aviso ? 1 : 0) } : null, cortes, sueltos, columnas, porHora: porHora(trozos), rejilla: anio ? columnas.map((c) => porHora(trozos.filter((t) => mesesAtras(hora.dia - t.k) === c.k))) : null,
     tension: { v: r.serie.map((v, j) => (hoy.sinLuz[j] || v === null || v < 60 ? null : v)), min: r.min, max: r.max, a: g.a ?? 100, b: g.b ?? 270, bueno: g.bueno ?? null },
     hz: { v: F, min: f.length ? Math.min(...f) : null, max: f.length ? Math.max(...f) : null, a: nominal - 1.6, b: nominal + 1.4, bueno: [nominal - 0.7, nominal + 0.5] },
     compra: columnas.map((c) => { const p = deA.get(anio ? primero(c.k) : hora.dia - c.k); return { id: c.id, t: c.t, largo: c.largo, de: valor(p?.compradoKwh), a: valor(p?.entregadoKwh) } }), comprado: valor(A?.actual.compradoKwh), vendido: valor(A?.actual.entregadoKwh),

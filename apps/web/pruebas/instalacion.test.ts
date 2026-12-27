@@ -50,7 +50,7 @@ describe('lo que pasa por cada línea', () => {
   it('sin luz, de la calle no va ninguna línea; del respaldo, sí', () => { const v = valoresDe({ ...m, sinLuz: true }, nada, L); expect(Object.keys(v).filter((k) => /red\.\d/.test(k))).toEqual([]); expect(v['crudo.respaldo.1.corriente']).toBe(3); expect(v['red.potencia']).toBe(0) })
 })
 describe('lo que es igual en todos los strings se dice una vez', () => {
-  const de = (V: (number | null)[], mal: number[] = []): Fila[] => V.map((v, i) => ({ id: `${i}`, n: i + 1, paneles: 12, v, dec: 1, u: 'kW', mal: mal.includes(i) })), junta = (V: (number | null)[], mal?: number[]) => { const F = de(V, mal), q = juntaStrings(F, 'kw'); return [q.dice.map((c) => c.texto ?? c.v), F.filter(q.calla).map((f) => f.n)] }
+  const de = (V: (number | null)[], mal: number[] = []): Fila[] => V.map((v, i) => ({ id: `${i}`, n: i + 1, nom: String(i + 1), paneles: 12, v, dec: 1, u: 'kW', mal: mal.includes(i) })), junta = (V: (number | null)[], mal?: number[]) => { const F = de(V, mal), q = juntaStrings(F, 'kw'); return [q.dice.map((c) => c.texto ?? c.v), F.filter(q.calla).map((f) => f.n)] }
   it('de noche, el cero de todos', () => expect(junta([0, 0.02, 0])).toEqual([[0], [1, 2, 3]]))
   it('de día, un string en cero entre otros que dan se ve', () => expect(junta([3, 0, 2])).toEqual([[], []]))
   it('a cuántos les falta la lectura; a uno solo se le ve su «—»', () => { expect(junta([3, null, null])).toEqual([['2 sin lectura'], [2, 3]]); expect(junta([null, null])).toEqual([['Sin lectura'], [1, 2]]); expect(junta([3, null])).toEqual([[], []]) })

@@ -103,12 +103,17 @@ los equipos en `TECHO` (`Dibujo.tsx`). A pantalla completa crece hasta donde que
 
 | Ventana | Alto de la caja | Inversor |
 | --- | --- | --- |
-| 1366×768 | 401 px | 119 px |
-| 1440×900 | 480 px | 148 px |
-| 1920×1080 | 588 px | 198 px |
-| 2560×1440 | 660 px | 221 px |
+| 1366×768 | 442 px | 119 px |
+| 1440×900 | 492 px | 148 px |
+| 1920×1080 | 560 px | 198 px |
+| 2560×1440 | 640 px | 221 px |
 
 Con más de 12 strings no va un rótulo por string, y los trazos quedan para lo que no se sabe si existe. Lo que falta por anotar se enciende con «Faltan N».
+
+**Por partes** (`planta.ts`, del diseño 11). Hasta cuatro strings se ve cada panel; hasta doce, un bloque por string; con varios inversores, un bloque por
+inversor, y con más de cinco, en cuadrícula. Tocar uno entra en él y tocar un string, en el string (`Partes.tsx`). La selección se llama `i0…` y `s0…`; el
+puesto sale del orden de la ficha (`inversoresDe`), nunca del nombre de la pieza. Si no está anotado a qué inversor llega cada string, van todos juntos y no se
+entra. Los strings se comparan entre todos los de la planta (`datos/plantas.ts`): por debajo del 78 % de lo normal, en ámbar.
 
 Los pasos del corte no salen, ni en «Qué revisar» ni en el dibujo, mientras `REVISADO` y `PASOS_REVISADOS` sigan vacíos (`pruebas/instalacion.test.ts`).
 

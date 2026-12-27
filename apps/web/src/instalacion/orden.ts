@@ -18,7 +18,9 @@ export interface Orden { w: number; h: number; tarjetas: Tarjeta[]; trazos: Traz
 /** Un string en el lienzo: `pw` es lo que mide un panel de ancho y `baja`, su cable hasta donde se junta con los demás. */
 export interface Cuerda extends Caja { id: Id; n: number; pw: number; paneles: number }
 /** Todo en medidas desde la esquina de la tarjeta. */
-export interface Montado { que: 'foto' | 'casa' | 'strings' | 'carta'; /** Cada equipo de verdad: la foto sin su sombra. */ unidades: Caja[]; cuerdas?: Cuerda[]; /** Ancho de lo que se lee en cada string, y si cabe su nombre entero. */ etiqueta?: number; larga?: boolean }
+/** Los strings de un inversor juntos, o todos si no se sabe de cuál es cada uno. */
+export interface Bloque extends Caja { /** Su inversor. */ id: Id | null; k: number; cuerdas: Cuerda[] }
+export interface Montado { que: 'foto' | 'casa' | 'strings' | 'campo' | 'carta'; /** Los del campo. */ bloques?: Bloque[]; /** La canaleta por donde salen varios inversores en fila. */ bandeja?: Caja; /** Cada equipo de verdad: la foto sin su sombra. */ unidades: Caja[]; cuerdas?: Cuerda[]; /** Ancho de lo que se lee en cada string, y si cabe su nombre entero. */ etiqueta?: number; larga?: boolean }
 
 export const PASO = 8
 export const ANCHO: Record<Forma, number> = { alta: 344, ancha: 688, montaje: 944 }
@@ -206,7 +208,7 @@ export function traza(e: Esquema, T: Tarjeta[], w: number, h: number, O: Trazar 
     if (!llevaSimbolo(f.h)) continue
     let mejor: P | null = null, menos = Infinity; const total = mide(f.pts), [s, sh] = O.s?.(f.h) ?? [SIMBOLO, SIMBOLO]
     for (let d = 0; d <= total; d += 2) {
-      const [x, y] = enTrazo(f.pts, d), c = { x: x - s / 2, y: y - sh / 2, w: s, h: sh }, m = Math.abs(d / total - (O.donde?.(f.h) ?? 0.5)) * 30 + f.pts.slice(1, -1).reduce((a, q) => a + (Math.abs(q[0] - x) + Math.abs(q[1] - y) < s * 0.7 ? 12 : 0), 0) + T.reduce((a, t) => a + (choca(c, t, 3) ? 900 : 0), 0) + puestos.reduce((a, t) => a + (choca(c, t, 6) ? 900 : 0), 0) + F.reduce((a, o) => a + (o !== f && pisa(o.pts, c) ? 300 : 0), 0)
+      const [x, y] = enTrazo(f.pts, d), c = { x: x - s / 2, y: y - sh / 2, w: s, h: sh }, m = Math.abs(d / total - (O.donde?.(f.h) ?? 0.5)) * 30 + f.pts.slice(1, -1).reduce((a, q) => a + (Math.abs(q[0] - x) + Math.abs(q[1] - y) < s * 0.7 ? 12 : 0), 0) + T.reduce((a, t) => a + (choca(c, t, 3) ? 900 + /** Si no hay sitio libre, el que menos tape. */ 12 * Math.max(0, Math.min(c.x + s - t.x, t.x + t.w - c.x, c.y + sh - t.y, t.y + t.h - c.y)) : 0), 0) + puestos.reduce((a, t) => a + (choca(c, t, 6) ? 900 : 0), 0) + F.reduce((a, o) => a + (o !== f && pisa(o.pts, c) ? 300 : 0), 0)
       if (m < menos) { menos = m; mejor = [x, y] }
     }
     f.simbolo = mejor; if (mejor) puestos.push({ x: mejor[0] - s / 2, y: mejor[1] - sh / 2, w: s, h: sh }); if (menos >= 900) f.apretado = true

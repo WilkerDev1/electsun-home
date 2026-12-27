@@ -19,6 +19,7 @@ import './secciones.css'
 import './clientes.css'
 import './inicio.css'
 import './agenda.css'
+import './plantas.css'
 import './alta.css'
 import './instalacion/instalacion.css'
 

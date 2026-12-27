@@ -13,7 +13,7 @@ import { propiaDe, type Parte } from './equipo.ts'
 /** Por qué no hay nada que enseñar: aún llega, o no hay conexión y ese periodo no se guardó. */
 export type Falta = 'cargando' | 'sinred' | 'fallo' | 'nada' | null
 /** Días desde que se encendió. */
-export const edadDe = (s: Sistema) => (CASO === 'nuevo' ? 1 : Math.round((25 - (s.equipos.find((e) => e.id === 'paneles')?.garantia ?? 24)) * 365))
+export const edadDe = (s: Sistema) => (CASO === 'estreno' ? 0 : CASO === 'nuevo' ? 1 : Math.round((25 - (s.equipos.find((e) => e.id === 'paneles')?.garantia ?? 24)) * 365))
 const bat = (s: Sistema) => s.planta.bateriaKwh > 0, red = (s: Sistema) => s.tipo !== 'aislado'
 
 // ── Energía ──
@@ -66,13 +66,15 @@ export function vistaEnergia(s: Sistema, hoy: Dia, ahora: number, estado: Estado
     cambio: q.antes && q.antes.sol > 1 ? { pv: b.sol / q.antes.sol - 1, casa: q.antes.casa > 0.5 ? b.casa / q.antes.casa - 1 : null, con: q.antes.nombre.replace(/ de (\S{3})\S*$/, ' $1') } : null,
     previsto: periodo === 'dia' && !paso && !sinHoy ? b.sol + suma(hoy.esperado.slice(Math.round(corte * 6))) : null, frente: q.esperado > 1 ? b.sol / q.esperado : null, balance: b.casa > 0.05 ? b : null,
     curvas: q.dia, tramos: [...vacios, ...deMes, ...tramos], pico: q.pico ? { kw: q.pico.kw, cuando: periodo === 'dia' ? reloj(q.pico.h) : q.pico.cuando.toLowerCase().replace(/^(\S{3})\S* (\d+)( de (\S{3})\S*)?.*/, (_, d: string, n: string, _m, m?: string) => (m ? `${n} ${m}` : `${d} ${n}`)) } : periodo === 'anio' ? picoDe(s, edad, hoy, Math.round(corte * 6)) : null, pleno: b.sol > 0.05 ? b.sol / kwp : null, record: edad > 6 ? recordDe(s, edad) : null,
-    propia: CASO === 'nuevo' ? propiaDe(s, balance(hoy, Math.round(corte * 6)), sinHoy).map((p, i) => (i ? { ...propiaDe(s, sumaBal([balance(hoy, Math.round(corte * 6)), balance(diaPasado(s, 1))]), sinHoy)[0]!, t: p.t } : p)) : propiaDe(s, balance(hoy, Math.round(corte * 6)), sinHoy), dicho: !calculada,
-    reloj: { dias: Math.min(14, edad), horas: rel }, calor: { pv: rejilla('pv'), casa: rejilla('casa') },
+    propia: CASO === 'estreno' ? propiaDe(s, balance(hoy, Math.round(corte * 6)), sinHoy).slice(0, 1) : CASO === 'nuevo' ? propiaDe(s, balance(hoy, Math.round(corte * 6)), sinHoy).map((p, i) => (i ? { ...propiaDe(s, sumaBal([balance(hoy, Math.round(corte * 6)), balance(diaPasado(s, 1))]), sinHoy)[0]!, t: p.t } : p)) : propiaDe(s, balance(hoy, Math.round(corte * 6)), sinHoy), dicho: !calculada,
+    reloj: { dias: Math.min(14, edad), horas: edad ? rel : Array<null>(24).fill(null) }, calor: { pv: rejilla('pv'), casa: rejilla('casa') },
   }
 }
 
 // ── La calle ──
 export interface CorteV { id: string; /** Días que hace que empezó. */ k: number; desde: number; hasta: number; /** Sigue sin luz. */ abierto: boolean; /** Si la casa siguió con luz. Nulo: no se sabe. Sin batería, `no`. Pedido a la API: hoy solo viene la cuenta (`cubrio`). */ cubrio: 'si' | 'no' | null; cuando: string; dura: string }
+/** Un rato con luz en la calle en que el inversor se soltó de ella: la casa fue por su cuenta. No es un corte y no cuenta como tal. */
+export interface SueltoV { id: string; k: number; desde: number; hasta: number; abierto: boolean; cuando: string; dura: string; /** El aviso junta varias veces: va de la primera a la última, y no se dibuja. */ varias: boolean }
 export interface ColumnaC { id: string; /** Días o meses que hace. */ k: number; t: string; largo: string; /** `/calle` → `puntos[].minutosSinLuz`. Nulo: no se leyó. */ min: number | null; cortes: number | null; /** `/calle` → `puntos[].leido`: los ratos del día con lecturas; lo demás va vacío, porque ahí no se sabe. Nulo: no consta a qué horas se leyó. */ leido: { desde: number; hasta: number }[] | null }
 export type PeriodoC = 'semana' | 'mes' | 'anio'
 export interface VistaCalle {
@@ -83,6 +85,7 @@ export interface VistaCalle {
   /** `/calle?corridos=true` → `horasSinLuz`, `apagones`, `masLargoMin`, `cubrio`. */
   horas: number | null; cuantos: number | null; largo: number | null; cubrio: { si: number; no: number; noSeSabe: number } | null
   /** `/calle` → `cortes`, del más nuevo al más viejo. */ cortes: CorteV[]
+  /** `/alertas` → `suelto_de_calle`, del más nuevo al más viejo. */ sueltos: SueltoV[]
   columnas: ColumnaC[]; /** Cortes que tocaron cada hora del día, sacados de `cortes`. */ porHora: number[]; /** Solo en el año: cuántos por mes y hora. */ rejilla: number[][] | null
   /** `/series?claves=red.tension,red.frecuencia`, con `/calle?periodo=dia` para los extremos. `bueno`: solo con la red de la casa confirmada. */
   tension: { v: (number | null)[]; min: number | null; max: number | null; a: number; b: number; bueno: [number, number] | null }; hz: { v: (number | null)[]; min: number | null; max: number | null; a: number; b: number; bueno: [number, number] | null }
@@ -96,17 +99,19 @@ export function vistaCalle(s: Sistema, hoy: Dia, ahora: number, estado: Estado, 
   const mes = (k: number) => { const f = new Date(Date.UTC(2027, 0, HOY - k)); return (2027 - f.getUTCFullYear()) * 12 - f.getUTCMonth() }, MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
   const columnas: ColumnaC[] = periodo === 'anio'
     ? Array.from({ length: 12 }, (_, i) => { const m = 11 - i, L = cortes.filter((c) => mes(c.k) === m), n = MESES[(12 - m) % 12]!, hay = mes(Math.min(edad, 344)) >= m; return { id: `m${m}`, k: m, t: n[0]!.toUpperCase(), largo: `${n[0]!.toUpperCase()}${n.slice(1)}${m ? ' 2026' : ''}`, min: hay ? mins(L) : null, cortes: hay ? L.length : null, leido: null } })
-    : Array.from({ length: dias }, (_, i) => { const k = dias - 1 - i, L = cortes.filter((c) => c.k === k), hay = k <= edad; return { id: `d${k}`, k, t: periodo === 'semana' ? (k ? diaLargo(k + 7).slice(0, 3).toLowerCase() : 'hoy') : diaCorto(k).split(' ')[0]!, largo: diaLargo(k), min: hay ? mins(L) : null, cortes: hay ? L.length : null, leido: hay ? leidoDe(k, fin) : [] } })
+    : Array.from({ length: dias }, (_, i) => { const k = dias - 1 - i, L = cortes.filter((c) => c.k === k), hay = k <= edad; return { id: `d${k}`, k, t: periodo === 'semana' ? (k ? diaLargo(k + 7).slice(0, 3).toLowerCase() : 'hoy') : diaCorto(k).split(' ')[0]!, largo: diaLargo(k), min: hay ? mins(L) : null, cortes: hay ? L.length : null, leido: hay ? leidoDe(k, fin) : [] } }).filter((c) => c.k <= Math.max(6, edad))
   const porHora = Array.from({ length: 24 }, (_, h) => cortes.filter((c) => c.desde < h + 1 && c.hasta > h).length), r = calleDe(s, ahora, sinLuz, suelto), i = Math.floor(fin * 6)
   const enSerie = (f: (h: number) => number | null) => Array.from({ length: N }, (_, j) => (j > i ? null : f(j / 6))), apagado = (h: number) => sinLuz && h >= ahora - 0.783
   const V = enSerie((h) => (apagado(h) ? null : calleDe(s, h, false, suelto && h >= ahora - s.suelto!).tension)), H = enSerie((h) => (apagado(h) ? null : calleDe(s, h, false).frecuencia)), ext = (L: (number | null)[], f: typeof Math.min) => { const q = L.filter((v): v is number => v !== null); return q.length ? f(...q) : null }
   const e = energiaDe(s, hoy, ahora, periodo === 'anio' ? 'anio' : 'dia', 0, edad), D = periodo === 'anio' ? e.tramos.map((t) => ({ id: t.id, t: t.t, largo: t.largo, de: t.b.calleCasa as number | null, a: t.b.solCalle as number | null })) : columnas.map((c) => { if (c.min === null) return { id: c.id, t: c.t, largo: c.largo, de: null, a: null }; const b = c.k ? balance(diaPasado(s, c.k)) : balance(hoy, Math.round(fin * 6)); return { id: c.id, t: c.t, largo: c.largo, de: b.calleCasa as number | null, a: b.solCalle as number | null } })
+  const S = CASO === 'suelto' ? [{ k: 0, desde: ahora - (s.suelto ?? 0.185), hasta: ahora, abierto: suelto }, { k: 9, desde: 15.2, hasta: 15.95, abierto: false }].filter((c) => c.k < dias) : []
+  const sueltos = S.map((c): SueltoV => ({ ...c, id: `s${c.k}`, varias: false, cuando: `${diaLargo(c.k).replace(/ de .*/, '')}, ${reloj(c.desde)}${c.abierto ? '' : ` a ${reloj(c.hasta)}`}`.replace(/\s(am|pm)( a \S+\s\1)$/, '$2'), dura: duracion(c.hasta - c.desde) }))
   const mas = cortes.reduce((a, c) => Math.max(a, c.hasta - c.desde), 0)
   return {
-    periodo, titulo: periodo === 'semana' ? 'Últimos 7 días' : periodo === 'mes' ? 'Últimos 30 días' : 'Últimos 12 meses', bateria, leido: periodo === 'anio' ? null : (columnas.flatMap((c) => c.leido ?? []).reduce((a, r) => a + r.hasta - r.desde, 0) / (Math.min(dias - 1, edad) * 24 + ahora)) * 100,
-    ahora: { estado: sin ? 'sindato' : sinLuz ? 'sinluz' : suelto ? 'suelto' : 'conluz', desde: sinLuz ? `Desde las ${reloj(ahora - 0.783)}` : suelto ? `Desde las ${reloj(ahora - s.suelto!)}` : null, dura: sinLuz ? '47 min' : suelto ? duracion(s.suelto!) : null, v: sin || sinLuz ? null : r.tension, hz: sin || sinLuz ? null : r.frecuencia },
+    periodo, titulo: periodo !== 'anio' && edad < (periodo === 'semana' ? 6 : 29) ? (edad ? `Desde el ${diaLargo(edad + 7).toLowerCase()}` : 'Desde hoy') : periodo === 'semana' ? 'Últimos 7 días' : periodo === 'mes' ? 'Últimos 30 días' : 'Últimos 12 meses', bateria, leido: periodo === 'anio' ? null : (columnas.flatMap((c) => c.leido ?? []).reduce((a, r) => a + r.hasta - r.desde, 0) / (Math.min(dias - 1, edad) * 24 + ahora)) * 100,
+    ahora: { estado: sin ? 'sindato' : sinLuz ? 'sinluz' : suelto ? 'suelto' : 'conluz', desde: sinLuz ? `Hoy, ${reloj(ahora - 0.783)}` : suelto ? `Hoy, ${reloj(ahora - s.suelto!)}` : null, dura: sinLuz ? '47 min' : suelto ? duracion(s.suelto!) : null, v: sin || sinLuz ? null : r.tension, hz: sin || sinLuz ? null : r.frecuencia },
     horas: mins(cortes) / 60, cuantos: cortes.length, largo: cortes.length ? mas : null, cubrio: bateria ? { si: cortes.filter((c) => c.cubrio === 'si').length, no: cortes.filter((c) => c.cubrio === 'no').length, noSeSabe: cortes.filter((c) => !c.cubrio).length } : null,
-    cortes, columnas, porHora, rejilla: periodo === 'anio' ? columnas.map((c) => Array.from({ length: 24 }, (_, h) => cortes.filter((q) => mes(q.k) === c.k && q.desde < h + 1 && q.hasta > h).length)) : null,
+    cortes, sueltos, columnas, porHora, rejilla: periodo === 'anio' ? columnas.map((c) => Array.from({ length: 24 }, (_, h) => cortes.filter((q) => mes(q.k) === c.k && q.desde < h + 1 && q.hasta > h).length)) : null,
     tension: { v: V, min: ext(V, Math.min), max: ext(V, Math.max), a: 195, b: 275, bueno: [216, 254] }, hz: { v: H, min: ext(H, Math.min), max: ext(H, Math.max), a: 58.4, b: 61.4, bueno: [59.3, 60.5] },
     compra: D, comprado: D.reduce((a, q) => a + (q.de ?? 0), 0), vendido: D.reduce((a, q) => a + (q.a ?? 0), 0),
   }

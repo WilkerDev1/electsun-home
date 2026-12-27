@@ -19,7 +19,7 @@ export interface Hay {
 /** Con menos de una semana, una gráfica de 30 días o de horas por día es un marco vacío. */
 export const SEMANA_LEIDA = 7
 /** Cuándo empezó solo lo dice el servidor de los recién puestos en marcha; los demás llevan tiempo. */
-const diasLeidos = (s: Sistema) => { if (!haLeido(s)) return 0; const p = fichaDe(s.id)?.puesta?.primeraLectura; return p ? Math.max(1, hora.dia - deTs(p, hora.zona).dia + 1) : 345 }
+export const diasLeidos = (s: Sistema) => { if (!haLeido(s)) return 0; const p = fichaDe(s.id)?.puesta?.primeraLectura; return p ? Math.max(1, hora.dia - deTs(p, hora.zona).dia + 1) : 345 }
 export const hayDe = (s: Sistema): Hay => ({ dias: diasLeidos(s), clima: hayClima(s), bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !faltaTarifa(s), plan: !!s.contrato.nombre, visita: !!citaDe(s), papeles: papelesDe(s)?.length ?? 0 })
 
 const P = (...L: [id: string, t: number][]): Puesta[] => L.map(([id, t]) => ({ id, t }))

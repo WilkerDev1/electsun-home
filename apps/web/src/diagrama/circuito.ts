@@ -10,7 +10,7 @@ export interface Tramo { id: string; nombre: string; kw: number | null; v: numbe
 export function circuito(s: Sistema, d: Dia, h: number, estado: Estado, m: Momento) {
   const L = lecturas(s, d, h, estado), sin = m.pv === null, q = (x: number | null) => (sin ? null : x), red = calleDe(s, h, m.sinLuz, m.suelto), P = s.planta, tri = tension480(s), A = conductoresDe(s), R = alternaDe(s, m.sinLuz ? 0 : red.tension), G = generadorDe(s), I = R ? amperiosDe(s, h) : null, M = modoDe(s, h), con = (id: string) => A?.(id) ?? null
   const va = R ? R.v : tri ? (red.tension || 240) * 2 : red.tension || 240, amp = (kw: number | null, v = va) => (R || kw === null || v === null ? null : (Math.abs(kw) * 1000) / (tri ? v * 1.732 : v))
-  const strings: Tramo[] = L.strings.map((x, i) => ({ id: `s${i}`, nombre: x.nombre, kw: q(x.kw), v: q(x.v), a: q(x.a), ca: false, string: x, conductor: con(`s${i}`) }))
+  const strings: Tramo[] = L.strings.map((x, i) => ({ id: `s${i}`, nombre: x.nombre, kw: x.mudo ? null : q(x.kw), v: x.mudo ? null : q(x.v), a: x.mudo ? null : q(x.a), ca: false, string: x, conductor: con(`s${i}`) }))
   // Lo que sale en alterna: lo que gasta la casa menos lo que pone la calle. La diferencia con lo que entra en continua es calor.
   const sale = m.casa === null || (R && !m.sinLuz && m.calle === null && s.tipo !== 'aislado') ? null : m.casa - (m.sinLuz ? 0 : m.calle ?? 0), resto = sale === null || (R && m.pv === null) ? null : (m.pv ?? 0) + (m.bateria ?? 0) - sale, // Con datos de verdad no se dice: los bloques de una lectura no son del mismo instante, y con nubes no suman. La diferencia no es calor ni una falla.
     perdida = R ? null : resto

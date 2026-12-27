@@ -1,5 +1,6 @@
 import { azar, balance, claridad, dia, en, N, num, pos, suma, type EscenaId, type Planta, type Tipo } from './modelo.ts'
-import { equipos, HOY, SISTEMAS, stringsDe, sueltoHoy, type Estado, type Sistema } from './sistemas.ts'
+import { DESDE_MUDO, ESPECIALES, type Especial } from './plantas.ts'
+import { equipos, HOY, parteLeida, SISTEMAS, stringsDe, sueltoHoy, type Estado, type Sistema } from './sistemas.ts'
 import { CASO } from './casos.ts'
 import type { Tramo } from './dicho.ts'
 
@@ -18,6 +19,8 @@ export interface Item {
   averia?: 'inversor'
   /** No tiene Electsun Link: no hay lecturas ni las va a haber hasta que se le ponga uno. */
   sinLink?: boolean
+  /** Una planta de varios inversores, armada a mano. */
+  especial?: Especial
 }
 const F: [string, string, string, number, number, EscenaId, Tipo, number, string, string?][] = [
   ['Villa Naco', 'Naco', 'Distrito Nacional', 18.478, -69.932, 'villa', 'hibrido', 11.8, 'Laura Méndez'],
@@ -82,6 +85,10 @@ export const FLOTA: Item[] = F.map((f, i) => {
     ...delCaso(nombre),
   }
 })
+/** Las plantas grandes de ejemplo. Solo entran en la flota con `?caso=grandes`: no mueven las cuentas de la demo de siempre. */
+const M50: Modelo = { ...GRANDES[1]!, m: 'SUN2000-50KTL-M3', kw: 50 }, grandeDe = (kw: number) => (kw < 80 ? M50 : GRANDES[1]!)
+export const PLANTAS: Item[] = ESPECIALES.map(({ e, kw, ...q }, i) => { const n = e.strings.flat().reduce((a, v) => a + v, 0), kwp = +(n * 0.59).toFixed(1), mal = !!e.bajos || !!e.sinLeer; return { ...q, tipo: 'inyeccion', kwp, estado: mal ? 'aviso' : 'bien', asunto: mal ? (e.sinLeer ? 'Un inversor sin leer' : 'Un string no da') : undefined, inversor: grandeDe(kw).m, salud: mal ? 78 : 96, garantia: 700, proxima: 20 + i * 5, foto: false, especial: e, planta: { kwp, inversorKw: kw * e.strings.length, bateriaKwh: 0, tipo: 'inyeccion', consumo: kwp * 0.11, semilla: 211 + i * 7, nubes: 0.16, negocio: true } } })
+if (CASO === 'grandes') FLOTA.push(...PLANTAS)
 const memoria = new Map<string, ReturnType<typeof dia>>()
 export function diaFlota(x: Item, ahora: number) {
   const k = x.id + ahora.toFixed(2), previsto = ahora + 0.09; let d = memoria.get(k)
@@ -90,6 +97,8 @@ export function diaFlota(x: Item, ahora: number) {
     d = con(sistemaDe(x).flojo ?? 0)
     // La falla es de hoy a las 9:40: antes, el sistema daba lo suyo.
     if (x.estado === 'falla') { const m = con(x.averia ? 1 : 1 / stringsDe(sistemaDe(x)).length), c = Math.round(9.67 * 6), k = (a: (number | null)[], b: (number | null)[]) => a.map((v, i) => (i < c ? v : b[i]!)); d = { ...d, pv: k(d.pv, m.pv), casa: k(d.casa, m.casa), bateria: k(d.bateria, m.bateria), calle: k(d.calle, m.calle), soc: k(d.soc, m.soc) } }
+    // Lo que da una planta es lo que se lee de ella. Con un inversor callado, lo que gasta el sitio no se puede sacar.
+    if (x.especial) { const s = sistemaDe(x), c = Math.ceil(DESDE_MUDO * 6), falta = !!x.especial.sinLeer; d = { ...d, pv: d.pv.map((v, i) => (v === null ? null : v * parteLeida(s, i / 6))), casa: d.casa.map((v, i) => (falta && i >= c ? null : v)), /* Lo esperado es de los mismos que se leen: si no, el que falta parecería una caída. */ esperado: d.esperado.map((v, i) => v * parteLeida(s, i / 6, false)) } }
     // Sin Electsun Link nadie ha leído nada: ni hoy ni ayer.
     if (x.sinLink) { const nada = d.pv.map(() => null); d = { ...d, pv: nada, casa: nada, bateria: nada, calle: nada, soc: nada } }
     if (x.desde) { const c = Math.ceil(x.desde * 6), k = (a: (number | null)[]) => a.map((v, i) => (i < c ? null : v)); d = { ...d, pv: k(d.pv), casa: k(d.casa), bateria: k(d.bateria), calle: k(d.calle), soc: k(d.soc) } }
@@ -164,8 +173,8 @@ export function sistemaDe(x: Item): Sistema {
     const propio = SISTEMAS.find((q) => q.nombre === x.nombre), base = SISTEMAS.find((q) => q.tipo === x.tipo) ?? SISTEMAS[0]!
     s = propio
     if (!s) {
-      const i = +x.id.slice(1), { M, n, b } = modeloDe(i, x.tipo, x.kwp)
-      s = { ...base, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, averia: x.averia, sinLink: x.sinLink, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, flojo: x.nombre === 'Casa Alma Rosa' ? 0.18 : x.nombre === 'Finca Montecristi' ? 0.15 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
+      const i = +x.id.slice(1), { M, n, b } = x.especial ? { M: grandeDe(x.planta.inversorKw / x.especial.strings.length), n: x.especial.strings.length, b: 0 } : modeloDe(i, x.tipo, x.kwp)
+      s = { ...base, especial: x.especial, reparto: x.especial?.strings.flat(), id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: x.planta, desde: x.desde, averia: x.averia, sinLink: x.sinLink, calor: x.nombre === 'Finca Constanza' ? 14.8 : undefined, flojo: x.nombre === 'Casa Alma Rosa' ? 0.18 : x.nombre === 'Finca Montecristi' ? 0.15 : undefined, soh: x.desde ? 100 : 91 + Math.round(azar(i * 8) * 8), ciclos: x.desde ? 0 : 80 + Math.round(azar(i * 11) * 700), apagones: x.desde ? [] : apagonesDe(i, x.tipo), salud: { ...base.salud, total: x.salud ?? 0 },
         equipos: equipos(Math.round(x.kwp / 0.59), 'CS6.1-72TB-590', [M.marca, M.m, M.cat, n], M.bat ? [M.bat[0], M.bat[1], b, M.bat[3]] : null).filter((e) => e.id !== 'medidor' || x.tipo !== 'aislado').map((e) => (e.id === 'medidor' && x.tipo === 'inyeccion' && x.kwp > 25 ? { ...e, modelo: 'Trifásico 277/480 V' } : e.id === 'link' ? { ...e, modelo: x.kwp > 25 ? 'RS485 y cable de red' : x.tipo === 'aislado' ? 'RS485 y LTE' : 'RS485 y wifi' } : e)) }
     }
     hechos.set(x.id, s)

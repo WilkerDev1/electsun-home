@@ -2,7 +2,8 @@ import type { Api } from '@electsun/contratos'
 import { diaDeHistoria, diaVacio, esperadoDe, valor, ahoraDe, aTramos, vanDe } from '../fuentes/real/adaptar/dia.ts'
 import { serieHoy, viva as deLista } from '../fuentes/real/adaptar/flota.ts'
 import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeEntrada, textoPanelesDe, VIA, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
-import { deTs, diaDe, fechaDe, medianoche, msDe, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { rato } from '../fuentes/real/adaptar/historial.ts'
+import { conHora, deTs, diaDe, fechaDe, medianoche, msDe, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, deCampo, hora, leer, vivas } from '../fuentes/real/tienda.ts'
 import type { Tramo } from './dicho.ts'
 import { duracion, en, ETA, horaDe, N, num, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van, type VanAhora, vanEn } from './modelo.ts'
@@ -104,13 +105,34 @@ export function autonomia(s: Sistema, _d: Dia, h: number) { if (!s.id || Math.ab
 export function llena(d: Dia, h: number): number | null { const o = ORIGEN.get(d), s = o && fichaDe(o.id)?.sistema.almacenamientoKwh, soc = en(d.soc, h), kw = en(d.bateria, h); if (!s || soc === null || kw === null || kw > -0.05) return null; const t = h + (((100 - soc) / 100) * s) / (-kw * ETA); return t < 24 ? t : null }
 
 // ── Lecturas ──
-export interface StringL { nombre: string; n: number; serie?: number; /** Vatios de placa. */ placa?: number | null; v: number | null; a: number | null; kw: number | null; caido: boolean }
+export interface StringL { nombre: string; n: number; serie?: number; /** Vatios de placa. */ placa?: number | null; v: number | null; a: number | null; kw: number | null; caido: boolean; /** Su inversor no se está leyendo, o no se sabe cuál es el suyo. */ mudo?: boolean }
 /** Lo que marca cada equipo a una hora. */
 export interface L { strings: StringL[]; inversorTemp: number | null; disipadorTemp: number | null; inversorKw: number | null; bateriaV: number | null; bateriaA: number | null; bateriaTemp: number | null; celdaMax: number | null; celdaMin: number | null; celdaFria?: number | null; celdaCaliente?: number | null; calleV?: number | null; calleHz?: number | null }
 export const entradasDeSistema = (s: Sistema): Entrada[] => s.entradas ?? entradasDe({ strings: [], equipos: [] })
 /** Paneles de cada entrada del inversor. */
 export const stringsDe = (s: Sistema) => entradasDeSistema(s).map((e) => e.n)
 export const nombresDe = (s: Sistema) => entradasDeSistema(s).map((e) => e.nombre)
+/** Los inversores de la ficha, en su orden. Una línea de cinco iguales son cinco, pero sin nombre propio. */
+const inversoresDe = (s: Sistema) => (fichaDe(s.id)?.sistema.equipos ?? []).filter((e) => e.tipo === 'inversor')
+/** De qué inversor es cada entrada, contando desde cero. Nulo: hay varios y no está anotado el de todas. */
+export function deInversor(s: Sistema): number[] | null {
+  const I = inversoresDe(s), E = entradasDeSistema(s); if (I.reduce((a, e) => a + e.cantidad, 0) < 2) return E.map(() => 0)
+  const D = E.map((e) => I.findIndex((q) => q.id === e.inversorId && q.cantidad === 1)); return D.every((k) => k >= 0) ? D : null
+}
+/** A una hora que ya pasó, con varios inversores, solo se guarda lo que sumaron: lo de cada uno no se sabe, y no es que callara. */
+export const sinHoraDe = (s: Sistema, h: number) => inversoresDe(s).length > 1 && Math.abs(h - hora.h) > 0.02
+/** Los que ahora no se leen. Con todo callado, vacío: eso ya lo dice el aviso. */
+export function mudosDe(s: Sistema, h: number): ReadonlySet<number> {
+  const I = inversoresDe(s), u = ultimaDe(s.id), P = u?.vale ? u.l.porInversor : undefined
+  return new Set(I.length < 2 || !P || sinHoraDe(s, h) ? [] : I.flatMap((e, k) => (P[e.id]?.antigua === false ? [] : [k])))
+}
+/** Desde cuándo calla uno: «Hoy, 9:40 am» y «lleva 1 h 56». Nulo si nunca se ha leído. */
+export function mudoDesde(s: Sistema, k: number, _ahora: number): { cuando: string; lapso: string } | null {
+  const e = inversoresDe(s)[k], ts = e && ultimaDe(s.id)?.l.porInversor?.[e.id]?.ts; if (!ts) return null
+  const t = conHora(deTs(ts, hora.zona), hora.dia); return { cuando: t[0]!.toUpperCase() + t.slice(1), lapso: `lleva ${rato(Math.max(0, hora.ms - Date.parse(ts)))}` }
+}
+/** Cuántos se están leyendo. Nulo si es uno solo o están todos: entonces no hay nada que decir. */
+export const leidosDe = (s: Sistema, h: number): { n: number; de: number } | null => { const m = mudosDe(s, h).size, de = inversoresDe(s).length; return m ? { n: de - m, de } : null }
 const casoString = (id: string) => fichaDe(id)?.casos.find((c) => c.clave === 'string_sin_corriente' && c.string)
 /** La entrada que no da corriente, según el servidor; −1 si la falla no es de un string. */
 export function caidoDe(s: Sistema) { const c = casoString(s.id); return c ? entradasDeSistema(s).findIndex((e) => e.ids.some((q) => c.string!.ids.includes(q)) || (e.mppt === c.string!.mppt && !e.inversorId)) : -1 }
