@@ -302,7 +302,7 @@ const enviando = new Set<string>()
 /** Cómo se llama en el servidor una foto hecha aquí. */
 const alla = (id: string) => { const N = Object.entries(yo() ? (libretaDe(yo()!, id).nombres ?? {}) : {}); return (f: string) => N.find(([, c]) => c === f)?.[0] ?? f }
 /** Lo anotado fuera de la hoja: lo que tiene el servidor, también de otro aparato, con lo que aún no ha salido encima. */
-function campoDe(id: string): Api.CampoVisita { const n = alla(id); return pendientes().reduce((c, p) => (p.tipo === 'campo' && p.visitaId === id ? junta(c, conNombres(p.datos, n), p.hecho) : c), leer('campoVisita', { id }, 5 * 60_000) ?? SIN_CAMPO) }
+export function campoDe(id: string): Api.CampoVisita { const n = alla(id); return pendientes().reduce((c, p) => (p.tipo === 'campo' && p.visitaId === id ? junta(c, conNombres(p.datos, n), p.hecho) : c), leer('campoVisita', { id }, 5 * 60_000) ?? SIN_CAMPO) }
 /** Lo que el reloj de este aparato se aparta del del servidor: la espera del corte se cuenta con el de aquí. */
 const deAqui = () => ahoraMs() - Date.now()
 const horas = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, q]) => [k, enHoras(Date.parse(q))]))
@@ -342,7 +342,7 @@ export function trabajoDe(id: string): Trabajo | null {
   const w = alVolver(t, sesionDe(id)); hechosAqui.set(id, w); return w
 }
 const NOMBRE_TIPO: Record<string, [string, string]> = { panel: ['paneles', 'Paneles'], inversor: ['inversor', 'Inversor'], bateria: ['bateria', 'Batería'], monitoreo: ['link', 'Electsun Link'] }
-function cambioV(q: Api.CambioEquipo, a: Abierta): CambioV {
+export function cambioV(q: Api.CambioEquipo, a: Abierta): CambioV {
   const e = a.equipos.find((z) => z.id === q.equipoId), [eq, que] = NOMBRE_TIPO[e?.tipo ?? q.tipo ?? ''] ?? ['paneles', 'Equipo'], C = leer('catalogo', {}, 864e5)?.find((z) => z.id === q.catalogoId)
   return { id: q.id ?? q.descripcion, eq, que, sale: e ? `${e.marca} ${e.modelo}` : '—', entra: C?.displayName ?? (q.modelo ? [q.marca, q.modelo].filter(Boolean).join(' ') : undefined) ?? q.descripcion.split('→').at(-1)!.trim(), serie: q.serie ?? '—', h: 0 }
 }

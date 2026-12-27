@@ -10,6 +10,7 @@ import { ajusta, dDe, type Trazo } from '../../lapiz'
 import { useAtras } from '../../ui/atras.ts'
 import { quieto, useAncho, useMuelle } from '../../movimiento'
 import { BotonIcono } from '../../ui/base'
+import { abreInforme } from '../cerrada/Cerrada'
 import { Informe } from '../informe/Informe'
 import { Pizarra } from './Camara'
 import { Trazos } from './dibujos'
@@ -47,7 +48,7 @@ function PanelLleno({ n }: { n: number }) {
 }
 export function Enviada({ d, informe, sale, siguiente }: { d: Vis['d']; informe: DatosInforme; sale: () => void; siguiente: (id: string) => void }) {
   const [ve, ver] = useState(false), t = d.t, n = d.L.reduce((a, q) => a + d.cuentas[q.id]!.de, 0), s = d.sigue, muestra = 'ausente' in (t.firma ?? {})
-  if (ve) return <div className="vi-fin lee"><div className="vi-fin-b"><BotonIcono n="izquierda" nombre="Volver" onClick={() => ver(false)} /><b className="subtitulo">Lo que recibe {d.item.cliente}</b></div><Informe d={informe} /></div>
+  if (ve) return <div className="vi-fin lee"><div className="vi-fin-b"><BotonIcono n="izquierda" nombre="Volver" onClick={() => ver(false)} /><b className="subtitulo">Lo que recibe {d.item.cliente}</b></div><Informe d={informe} />{d.senal && <button type="button" className="bt tono vi-ancho" onClick={() => abreInforme(d.id)}><Icono n="documento" t={24} />Lo anotado</button>}</div>
   return <div className="vi-fin"><div className="vi-fin-c"><PanelLleno n={n} /><h1 className="titular">{d.senal ? 'Visita enviada' : 'Visita guardada'}</h1><p>{d.senal ? 'La oficina la revisa y le llega al cliente' : 'Sale sola cuando haya señal'}{muestra ? '. Quedó sin firma' : ''}</p>
       <div className="vi-fin-d"><span><b>{duracion(Math.max(1 / 60, (t.termino ?? d.ahora) - (t.llego ?? d.ahora)))}</b><small>en el sitio</small></span><span><b>{t.fotos.length}</b><small>fotos</small></span><span><b>{t.hallazgos.length}</b><small>{t.hallazgos.length === 1 ? 'avería' : 'averías'}</small></span></div>
       <button type="button" className="bt tono vi-ancho" onClick={() => ver(true)}><Icono n="documento" t={24} />Ver el informe</button></div>

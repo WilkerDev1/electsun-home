@@ -161,7 +161,7 @@ export function servicioDe(x: Item) {
   const f = fichaDe(x.id), c = f?.sistema.contrato, queda = c ? diaDe(c.vence) - hora.dia : NaN
   return { plan: c?.nombre ?? null, queda, vence: c ? corta(diaDe(c.vence)) : '—', visitas: c?.visitas?.incluidas ?? null, usadas: c?.visitas?.usadas ?? null,
     cotizaciones: (f?.cotizaciones ?? []).map((q) => ({ n: q.numero, t: q.motivo, estado: q.estado, hace: q.enviada ? hora.dia - deTs(q.enviada, hora.zona).dia : NaN, monto: q.total })),
-    documentos: historialDe(x).filter((q) => q.que === 'visita' || q.que === 'puesta').map((q) => ({ t: q.que === 'puesta' ? 'Informe de la puesta en marcha' : `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const })) }
+    documentos: historialDe(x).filter((q) => q.que === 'visita' || q.que === 'puesta').map((q) => ({ t: q.que === 'puesta' ? 'Informe de la puesta en marcha' : `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const, visita: q.visita ?? null })) }
 }
 /** A quién llamar por este sistema. */
 export const contactoDe = (x: Item) => fichaDe(x.id)?.sistema.contacto ?? null

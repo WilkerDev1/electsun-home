@@ -52,7 +52,9 @@ resolver.
 de la oficina. Para cerrarlo: que `PUT /visitas/:id` acepte cómo se veía (día, lo dicho y si confirmó, como `soltar` con `dia`) y conteste 409, y que
 `POST /sistemas/:id/visitas` acepte un `clienteId` para no crearla dos veces. No se ha probado con un teléfono de verdad sin red.
 
-**Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`.
+**Al cliente, la API le manda de más** de una visita cerrada (`pantallas/cerrada/Cerrada.tsx` enseña lo que llega, sin filtrar): todas las respuestas
+salvo las `:nota`, también las que son de puertas adentro («Otros trabajos», «Cliente informado», lo que reportó, los códigos de falla), y los hallazgos
+descartados, sin el motivo. Además no le llega `llevar`, así que una pieza fuera de las comunes le sale con su identificador en vez de su nombre.
 
 **Dos pestañas a la vez** se turnan con `navigator.locks`, que solo existe con https. Sin él se escribe igual, y repetir un envío no duplica nada.
 
@@ -94,7 +96,9 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 - **Cotizar** (`pantallas/admin/CotizarHoja.tsx`): desde Cotizaciones, la ficha del cliente y la del sistema, también a quien aún no tiene sistema; enviar un
   borrador, reenviar una vencida, anotar lo que contestó quien no tiene sistema y pasar la cotización al que se le dé de alta. Cotizar un hallazgo concreto
   (`POST /hallazgos/:id/cotizacion`) aún no tiene pantalla.
-  Una visita ya cerrada abre la ficha de su sistema hasta que se pueda ver lo guardado.
+- **Una visita ya cerrada** (`pantallas/cerrada/Cerrada.tsx`, `datos/cerrada.ts`): el informe, lo que quedó, las notas, las fotos con sus marcas y lo
+  anotado paso a paso; desde el historial y los documentos del sistema, la ficha del cliente, la agenda, «Visitas e informes» del cliente y la pantalla
+  de enviada. Falta cotizar desde ahí una avería abierta, y la demostración no guarda visitas cerradas.
 - **Agenda de la oficina** (`pantallas/admin/Agenda.tsx`, `AgendaLado.tsx`, `datos/semana.ts`): la semana de todos, por agendar y por decidir. Cada casilla lleva sus visitas en
 - **Alta de un sistema** (`pantallas/alta/`, `datos/alta.ts`, `alta.css`): de quién es, cómo es, dónde queda, qué lleva y quién lo atiende, y `POST /sistemas`. Falta crearlo **sobre el dibujo** (el taller, que está haciendo el diseñador): los strings, la serie, la placa, el servicio de la calle y la pinza se anotan después en la ficha. También falta el alta del técnico en la casa, un solo modelo por clase de equipo (el segundo se añade en la ficha) y los enlaces cortos de Google Maps, que no traen el punto: hace falta que la API los abra.
   orden, no a escala de horas. En el teléfono y en tableta se mueve desde la ficha; arrastrar es solo con ratón. Falta pantalla para de dónde sale cada técnico y su horario

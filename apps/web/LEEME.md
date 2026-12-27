@@ -67,6 +67,8 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
   último de cada dato y se puede seguir desde otro aparato. Una propuesta sube además como hallazgo, que es lo que se cotiza.
 - **En el aparato solo queda** lo que la API no guarda (`fuentes/real/libreta.ts`): las averías que no salen de una pregunta, con sus fotos, y un
   cambio por un modelo fuera del catálogo. Suben al enviar; mientras, arriba pone «Sube al enviar», no «Subido».
+- **Volver a ver una visita** (`abreInforme(id)`, desde cualquier sitio): `datos/cerrada.ts` lee la visita y `campo` y arma el mismo `Informe` que ve
+  el cliente, con lo demás debajo. Lo que la API no manda a un rol, no sale; lo descartado no entra en el informe.
 - **«No se pudo»** contesta con un porqué lo que no se pudo mirar o tocar. No impide enviar, y el informe del cliente dice «No se pudo revisar».
 - **El día se calcula en el aparato** con `@electsun/agenda`, las mismas reglas del servidor. Las horas marcadas son las de cuando se tocó, no las
   de cuando hubo señal.

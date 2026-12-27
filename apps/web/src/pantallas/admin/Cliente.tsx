@@ -13,6 +13,7 @@ import { Dinero, enDias, rd, Total, useNegocio, useOficina, verVisita } from './
 import { ACCESO, Hablar, ListaPendiente, Mosaico, useHaz } from './Clientes'
 import { abreAcceso, abreCliente, HojasCliente } from './ClienteHojas'
 import { abreCotizar } from './CotizarHoja'
+import { abreInforme } from '../cerrada/Cerrada'
 import { MesesDinero } from './piezas'
 import { DE_VISITA } from './Validar'
 
@@ -45,7 +46,7 @@ function Cuerpo({ F }: { F: FichaCliente }) {
 }
 const abreVisita = (c: ReturnType<typeof usar>, F: FichaCliente, id: string) => {
   const v = F.visitas.find((q) => q.id === id); if (!v) return
-  if (v.estado === 'validar') c.ir({ id: 'solicitudes', de: DE_VISITA + id }); else if (v.estado === 'programada') verVisita(c, id); else c.verSistema(v.sistema)
+  if (v.estado === 'validar') c.ir({ id: 'solicitudes', de: DE_VISITA + id }); else if (v.estado === 'programada') verVisita(c, id); else if (v.estado === 'cerrada') abreInforme(id); else c.verSistema(v.sistema)
 }
 
 // ── Sus sistemas ──

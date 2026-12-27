@@ -65,7 +65,7 @@ export interface AccionesVisita {
 export const nuevoId = (_que: string) => uuid()
 
 /** Las de siempre, y las que se cargaron para esta visita. */
-const COMUNES: [string, string][] = [['mc4', 'Conector MC4'], ['fusibles', 'Fusible gPV 15 A'], ['protector', 'Protector de sobretensión']]
+export const COMUNES: [string, string][] = [['mc4', 'Conector MC4'], ['fusibles', 'Fusible gPV 15 A'], ['protector', 'Protector de sobretensión']]
 const piezasDe = (a: Abierta) => { const L = (a.v.llevar ?? []).filter((l) => l.tipo === 'pieza').map((l) => ({ valor: l.id, etiqueta: l.nombre })); return [...L, ...COMUNES.filter(([k]) => !L.some((l) => l.valor === k)).map(([valor, etiqueta]) => ({ valor, etiqueta }))] }
 /** Lo que se midió en la última visita a ese sistema. Los equipos llevan el mismo nombre de una a otra. */
 function anteriores(a: Abierta): Record<string, { v: number; t: string }> {

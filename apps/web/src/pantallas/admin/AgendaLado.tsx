@@ -12,6 +12,7 @@ import { BotonIcono, Carga } from '../../ui/base'
 import { llama, VistaItem } from '../tecnico'
 import { aprox, duracion, horaS, useDecide } from './Agenda'
 import { Avatar } from './comun'
+import { abreInforme } from '../cerrada/Cerrada'
 
 const inicial = (t: string) => t.replace(/^./, (x) => x.toUpperCase())
 /** Lo que trae una opción. Lo primero, a quién hay que volver a preguntar. */
@@ -83,6 +84,7 @@ function DeVisita({ v, k, cambiar, cerrar }: { v: VisitaS; k: number; cambiar: (
   useEffect(() => { medir(null); return () => clearTimeout(espera.current) }, [v.id, mide])
   const tarda = (n: number) => { const m = Math.min(720, Math.max(15, Math.round(n / 15) * 15)); medir(m); clearTimeout(espera.current); espera.current = setTimeout(() => void haz(tardara(v.id, m), `Tardará ${duracion(m)}`), 700) }
   return <><div className="ad-h-f"><Avatar id={v.tecnico} t={46} activo={!v.mueve && v.estado !== 'terminada'} /><span className="crece"><b className="subtitulo">{cuando(v.dia)}, {horaS(v.llega, v.real.llega)}</b><small className="etiqueta tinta2" style={{ display: 'block' }}>{[[t.nombre, ...v.con].join(' y '), v.estado === 'terminada' ? `terminó a las ${reloj(v.termina)}` : v.estado === 'en_curso' ? 'está allí' : v.estado === 'en_camino' ? 'va de camino' : kmTexto(v.km)].filter(Boolean).join(', ')}</small></span></div>
+    {v.estado === 'terminada' && <button type="button" className="bt chico tono" onClick={() => abreInforme(v.id)}><Icono n="documento" t={18} />Informe</button>}
     {v.avisos.map((a) => <div key={a} className="as-ojo"><Icono n="alerta" t={18} /><span className="crece">{a}</span></div>)}{v.avisos.length > 0 && v.mueve && (arregla ? <Opciones clave={v.id} pide={() => arreglosDe(v.id)} nada="No hay arreglo mejor. Se puede mover a mano." hecho={() => arreglar(false)} /> : <button type="button" className="bt chico tono" onClick={() => arreglar(true)}>Ver arreglos</button>)}
     {v.motivos.length > 0 && <Motivos M={v.motivos} nuevo={v.sumados.map((m) => m.id)} />}{v.luego.length > 0 && <p className="etiqueta tinta2">Para otra visita: {v.luego.map((m) => m.texto).join(', ')}</p>}
     {v.mueve && <><div className="as-lin"><span className="crece">Tardará</span><button type="button" className="as-flecha" aria-label="Menos tiempo" onClick={() => tarda((min ?? mide) - 15)}><Icono n="menos" t={18} /></button><b className="n">{duracion(min ?? mide)}</b><button type="button" className="as-flecha" aria-label="Más tiempo" onClick={() => tarda((min ?? mide) + 15)}><Icono n="mas" t={18} /></button></div>
