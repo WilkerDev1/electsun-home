@@ -127,10 +127,11 @@ export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | nul
 export const seDeshace = (d: () => void): (() => void) | undefined => d
 export const kmTexto = (km: number | null) => `≈ ${num(km, 0)} km`
 export const recuerda = (_q: Cotizacion, x: Item): string | null => `Recordatorio listo para ${x.cliente}`
+export const recuerdaA = (_q: Cotizacion, nombre: string, _telefono: string | null): string | null => `Recordatorio listo para ${nombre}`
 export const ofrecePlan = (x: Item): string | null => `Oferta del Plan Cuidado lista para ${x.nombre}`
 export const abre = (_sistema: string) => {}
 export const llego = (_que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => true
 export const lunes = () => -1
-export const PUEDE = { enviar: true, todasLasSolicitudes: true }
+export const PUEDE = { todasLasSolicitudes: true }
 export const SIN_ITEM = FLOTA[0]!
 export const quienAnota = (papel: Papel) => (papel === 'admin' ? 'Oficina' : 'Rafael Peña')

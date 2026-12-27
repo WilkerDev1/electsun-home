@@ -12,6 +12,7 @@ import { AroSalud, VistaItem } from '../tecnico'
 import { Dinero, enDias, rd, Total, useNegocio, useOficina, verVisita } from './comun'
 import { ACCESO, Hablar, ListaPendiente, Mosaico, useHaz } from './Clientes'
 import { abreAcceso, abreCliente, HojasCliente } from './ClienteHojas'
+import { abreCotizar } from './CotizarHoja'
 import { MesesDinero } from './piezas'
 import { DE_VISITA } from './Validar'
 
@@ -74,9 +75,9 @@ function CuentaC({ k }: { k: Cuenta }) {
     <div className="dos"><div className={`celda dato ${k.vencido ? 'sol' : ''}`}><Dinero v={k.debe} de={k.moneda} className="cifra-s" /><span className="etiqueta tinta2">debe</span></div><div className="celda dato"><Dinero v={k.alMes} de={k.moneda} className="cifra-s" /><span className="etiqueta tinta2">en planes, al mes</span></div></div></section>
 }
 /** Un cuaderno de papeles: título, cuántos y las primeras filas; el resto se abre aquí mismo. */
-function Papeles<T extends { id: string }>({ n, t, L, total, hay, fila, nada, tope = 5 }: { n: NombreIcono; t: string; L: T[]; total?: ReactNode; /** En total, si aquí no vienen todas. */ hay?: number; fila: (x: T) => ReactNode; nada: string; tope?: number }) {
+function Papeles<T extends { id: string }>({ n, t, L, total, hay, fila, nada, mas, tope = 5 }: { n: NombreIcono; t: string; L: T[]; total?: ReactNode; /** En total, si aquí no vienen todas. */ hay?: number; /** Poner otro. */ mas?: ReactNode; fila: (x: T) => ReactNode; nada: string; tope?: number }) {
   const [todo, ver] = useState(false)
-  return <section className="bloque cl-pap" aria-label={t}><div className="celda"><div className="cabeza"><Insignia n={n} de="cuadrado" a="galleta4" t={36} /><h2>{t}</h2>{L.length > 0 && (total ?? <span className="cifra-s">{hay ?? L.length}</span>)}</div>{L.length ? <ul>{(todo ? L : L.slice(0, tope)).map((x) => <li key={x.id}>{fila(x)}</li>)}</ul> : <p className="cl-sin etiqueta tinta2">{nada}</p>}{L.length > tope && <button type="button" className="cl-mas" onClick={() => ver(!todo)}>{todo ? 'Ver menos' : `Ver las ${L.length}`}<Icono n="abajo" t={18} style={{ rotate: todo ? '180deg' : undefined }} /></button>}</div></section>
+  return <section className="bloque cl-pap" aria-label={t}><div className="celda"><div className="cabeza"><Insignia n={n} de="cuadrado" a="galleta4" t={36} /><h2>{t}</h2>{L.length > 0 && (total ?? <span className="cifra-s">{hay ?? L.length}</span>)}{mas}</div>{L.length ? <ul>{(todo ? L : L.slice(0, tope)).map((x) => <li key={x.id}>{fila(x)}</li>)}</ul> : <p className="cl-sin etiqueta tinta2">{nada}</p>}{L.length > tope && <button type="button" className="cl-mas" onClick={() => ver(!todo)}>{todo ? 'Ver menos' : `Ver las ${L.length}`}<Icono n="abajo" t={18} style={{ rotate: todo ? '180deg' : undefined }} /></button>}</div></section>
 }
 const varios = (F: FichaCliente) => F.sistemas.length > 1, nom = (F: FichaCliente, id: string) => F.sistemas.find((q) => q.id === id)?.x.nombre
 function Facturas({ F, tope }: { F: FichaCliente; tope: number }) {
@@ -86,7 +87,7 @@ function Facturas({ F, tope }: { F: FichaCliente; tope: number }) {
 const T_COT: Record<EstadoCotizacion, string> = { borrador: 'gris', enviada: 'aviso', aceptada: 'bien', rechazada: 'gris', vencida: 'mal' }
 function Cotizaciones({ F }: { F: FichaCliente }) {
   const { ir } = usar()
-  return <Papeles n="factura" t="Cotizaciones" L={F.cotizaciones} hay={F.totales.cotizaciones} nada="Ninguna cotización" fila={(q) => <button type="button" onClick={() => q.sistema && ir({ id: 'cotizaciones', de: q.id })}><span className="crece"><b className="corta">{q.motivo}</b><small className="tinta2 corta">{varios(F) && q.sistema ? `${nom(F, q.sistema)}, ` : ''}{q.enviada === null ? 'sin enviar' : fecha(q.enviada)}</small></span><span className="cl-imp"><b className="n">{rd(q.total, q.moneda)}</b><span className={`pildora ${T_COT[q.estado]}`}>{NOMBRE_COTIZACION[q.estado]}</span></span></button>} />
+  return <Papeles n="factura" t="Cotizaciones" L={F.cotizaciones} hay={F.totales.cotizaciones} nada="Ninguna cotización" mas={<BotonIcono n="mas" nombre="Cotizar" chico claro onClick={() => abreCotizar({ cliente: F.id })} />} fila={(q) => <button type="button" onClick={() => ir({ id: 'cotizaciones', de: q.id })}><span className="crece"><b className="corta">{q.motivo}</b><small className="tinta2 corta">{varios(F) && q.sistema ? `${nom(F, q.sistema)}, ` : ''}{q.enviada === null ? 'sin enviar' : fecha(q.enviada)}</small></span><span className="cl-imp"><b className="n">{rd(q.total, q.moneda)}</b><span className={`pildora ${T_COT[q.estado]}`}>{NOMBRE_COTIZACION[q.estado]}</span></span></button>} />
 }
 function Visitas({ F, tope }: { F: FichaCliente; tope: number }) {
   const c = usar(), L = useMemo(() => { const V = F.visitas.filter((v) => v.estado !== 'cancelada'), va = V.filter((v) => v.estado !== 'cerrada').reverse(); return [...va, ...V.filter((v) => v.estado === 'cerrada')] }, [F.visitas])

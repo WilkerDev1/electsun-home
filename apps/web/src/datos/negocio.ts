@@ -7,6 +7,7 @@ import type { Api } from '@electsun/contratos'
 import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts'
 import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import type { Tramo } from './dicho.ts'
+import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { apuntaVisita } from './trabajos.ts'
@@ -88,7 +89,9 @@ export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
 export type Moneda = 'DOP' | 'USD'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string }
+export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string; /** De quién es. Sin sistema (`sistema` vacío), su nombre va en `quien`. */ clienteId?: string; quien?: string }
+/** Con qué nombre se ve: su sistema y, si aún no tiene, el cliente. */
+export const deQuien = (c: Cotizacion) => (c.sistema ? itemDe(c.sistema).nombre : c.quien ?? '')
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
 export const subtotalDe = (L: Linea[]) => redondo(L.reduce((a, l) => a + l.cantidad * l.precio, 0)), impuestoDe = (L: Linea[]) => redondo(subtotalDe(L) * ITBIS), totalDe = (L: Linea[]) => redondo(subtotalDe(L) + impuestoDe(L))
 export const NOMBRE_COTIZACION: Record<EstadoCotizacion, string> = { borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida' }
@@ -168,9 +171,10 @@ const CADA = 5 * 60_000
 const LISTA = (pagina: number) => ({ consulta: { pagina, porPagina: 200 } })
 /** Que le llegara no dice que la abriera. Las que se enviaron antes de llevar la cuenta no lo saben, y se dice. */
 export const seguidaDe = (s: Api.Seguimiento | null | undefined, sistema: string): string => { const cuando = (ts: string) => cuandoFue(deTs(ts, zonaDe(sistema)), hora.dia); return !s ? 'Sin dato de entrega' : s.vista ? `Vista ${cuando(s.vista)}` : s.entregada ? `Entregada ${cuando(s.entregada)}` : 'Aún no le ha llegado' }
-const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizaciones', LISTA(n), CADA)) ?? []).map((c) => ({
-  id: c.id, numero: c.numero, sistema: c.sistemaId, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId) : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
-  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, seguida: c.estado === 'borrador' ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
+/** Con las de quien todavía no tiene sistema. */
+const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizacionesTodas', LISTA(n), CADA)) ?? []).map((c) => ({
+  id: c.id, numero: c.numero, sistema: c.sistemaId ?? '', clienteId: c.clienteId, quien: c.cliente ?? '', motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId ?? '') : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
+  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, seguida: c.estado === 'borrador' || !c.sistemaId ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
 }))
 /** Las que cubre el contrato no se cobran: no son dinero. Las anuladas vienen en su propia lista. */
 const NULAS = (pagina: number) => ({ consulta: { pagina, porPagina: 200, anuladas: 'true' } })
@@ -190,7 +194,7 @@ const solicitudesDe = (f: Api.Flota): Solicitud[] => {
 /** Cambia una solicitud en las listas ya bajadas. */
 const enSolicitud = (id: string, e: Partial<Api.FilaSolicitud>) => { const L = [...Array(20).keys()].map((n) => cambiar('listaSolicitudes', LISTA(n + 1), (P) => ({ ...P, filas: P.filas.map((q) => (q.id === id ? { ...q, ...e } : q)) }))); return () => L.reverse().forEach((g) => g()) }
 /** ¿Llegó ya esta lista? Mientras no, una vacía no quiere decir «ninguna». */
-export const llego = (que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => { const p = { consulta: { pagina: 1, porPagina: 200 } }; return que === 'cotizaciones' ? !!leer('listaCotizaciones', p, CADA) : que === 'facturas' ? !!leer('listaFacturas', p, CADA) : que === 'solicitudes' ? !!DATOS : !!DATOS && DATOS.sistemas.every((s) => s.contrato !== undefined || leer('sistema', { id: s.id }, 3_600_000)) }
+export const llego = (que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => { const p = { consulta: { pagina: 1, porPagina: 200 } }; return que === 'cotizaciones' ? !!leer('listaCotizacionesTodas', p, CADA) : que === 'facturas' ? !!leer('listaFacturas', p, CADA) : que === 'solicitudes' ? !!DATOS : !!DATOS && DATOS.sistemas.every((s) => s.contrato !== undefined || leer('sistema', { id: s.id }, 3_600_000)) }
 const mismo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 alPublicar(() => {
   const f = DATOS, soy = admin()
@@ -217,7 +221,7 @@ const falla = (e: unknown) => queja(e instanceof Error ? e.message : 'No se pudo
 /** Lo que el servidor aún no sabe deshacer. Quien lo recibe no ofrece «Deshacer». */
 export const fijo = () => {}
 /** Lo que esta entrega de la API sabe hacer. */
-export const PUEDE = { enviar: false, todasLasSolicitudes: true }
+export const PUEDE = { todasLasSolicitudes: true }
 const manda = (p: Promise<unknown>, atras: () => void, listo: () => void) => void p.then(listo, (e: unknown) => { atras(); falla(e); listo() })
 const conVisita = (id: string, f: (v: Api.VisitaResumen) => Api.VisitaResumen | null) => cambiar('flota', {}, (F) => ({ ...F, agenda: F.agenda.flatMap((v) => { if (v.id !== id) return [v]; const n = f(v); return n ? [n] : [] }) }))
 /** Mueve una visita que no ha empezado. Nulo es «no cabe» o «ya no se puede». */
@@ -269,11 +273,46 @@ export function ponerComprobante(id: string, v: string): (() => void) | null {
   const pon = (comprobante: string | null) => manda(mandar('anotarComprobante', { id, entrada: { comprobante } }), enFactura(id, (q) => ({ ...q, comprobante })), () => { caduca('listaFacturas'); caduca('facturas') }), antes = f.comprobante ?? null
   pon(v.trim() || null); return () => pon(antes)
 }
-export const enviar = (_id: string): (() => void) | null => null, reinicia = () => {}
+export const reinicia = () => {}
+
+// ── Cotizar ──
+/** Lo que se manda al crear una. `sistema` vacío: el cliente aún no tiene. */
+export interface EntradaCotizacion { cliente: string; sistema: string; motivo: string; moneda: Moneda; lineas: Linea[]; /** Día en ISO. */ vence: string; duracionMin: number | null }
+/** El día de aquí a `d`, como lo pide un campo de fecha. */
+export const isoDe = (d: number) => fechaDe(hora.dia + d)
+const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
+/** Lo que hay que volver a pedir cuando cambia una cotización. */
+function cotizado(cliente: string | undefined, sistema: string) {
+  caduca('listaCotizacionesTodas'); caduca('flota'); if (cliente) caduca('fichaCliente', cliente); if (sistema) { caduca('cotizaciones', sistema); caduca('fichaSistema', sistema); caduca('historial', sistema) }
+}
+const deAqui = (id: string) => E.cotizaciones.find((c) => c.id === id)
+/** La crea y la envía: la API no guarda borradores. Devuelve su id, o por qué no. */
+export async function cotizar({ cliente, sistema, motivo, moneda, lineas, vence, duracionMin }: EntradaCotizacion): Promise<{ id: string; deshacer: () => void } | { mal: string }> {
+  try {
+    const r = await mandar('cotizarCliente', { id: cliente, entrada: { sistemaId: sistema || null, motivo: motivo.trim(), moneda, lineas, vence, ...(duracionMin ? { duracionMin } : {}) } })
+    cotizado(cliente, sistema); return { id: r.id, deshacer: retirar(r.id, cliente, sistema) }
+  } catch (e) { return { mal: porque(e) } }
+}
+/** Retirar lo recién enviado: el servidor lo admite 24 h y mientras no la haya abierto. */
+const retirar = (id: string, cliente: string | undefined, sistema: string) => () => void mandar('deshacerEnvio', { id }).then(() => cotizado(cliente, sistema), (e: unknown) => { cotizado(cliente, sistema); falla(e) })
+/** Envía un borrador, o reenvía una vencida con otro plazo. */
+export async function enviar(c: Cotizacion, vence: string): Promise<{ deshacer: () => void } | { mal: string }> {
+  try { await mandar('enviarCotizacion', { id: c.id, entrada: { vence } }); cotizado(c.clienteId, c.sistema); return { deshacer: retirar(c.id, c.clienteId, c.sistema) } } catch (e) { cotizado(c.clienteId, c.sistema); return { mal: porque(e) } }
+}
+/** Lo que contestó quien aún no tiene sistema. Con sistema, la responde él en su app. No se deshace. Nulo: anotado. */
+export async function anotarRespuesta(id: string, acepta: boolean): Promise<string | null> {
+  const c = deAqui(id)
+  try { await mandar('anotarRespuesta', { id, entrada: { acepta } }); cotizado(c?.clienteId, ''); return null } catch (e) { cotizado(c?.clienteId, ''); return porque(e) }
+}
+/** Ya tiene sistema: la cotización pasa a él y, si estaba aceptada, nace su cobro. No se deshace. */
+export async function pasarASistema(id: string, sistema: string): Promise<string | null> {
+  const c = deAqui(id)
+  try { await mandar('asignarCotizacion', { id, entrada: { sistemaId: sistema } }); cotizado(c?.clienteId, sistema); caduca('listaFacturas'); caduca('facturas', sistema); return null } catch (e) { cotizado(c?.clienteId, sistema); return porque(e) }
+}
 /** Lo que espera fecha: solicitudes y cotizaciones aceptadas que aún no tienen visita. */
 export interface PorAgendar { id: string; de: 'solicitud' | 'cotizacion'; sistema: string; motivo: string; dura: number; tipo: TipoVisita }
 export const porAgendar = (S: Negocio): PorAgendar[] => [
-  ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && c.entera && !c.visita).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
+  ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && c.sistema && c.entera && !c.visita).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
   ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, motivo: NOMBRE_SOLICITUD[q.tipo], dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
 ]
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
@@ -299,7 +338,7 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
   const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: solicitudId ?? null, hallazgoId: hallazgoId ?? null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
   puestas.add(provisional)
   const enF = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v], solicitudes: F.solicitudes?.filter((s) => s.solicitud.id !== solicitudId) ?? null })), enL = solicitudId ? enSolicitud(solicitudId, { estado: 'en_proceso', visita: { id: provisional, programada, tecnico: v.tecnico } }) : fijo
-  const atras = () => { enL(); enF() }, al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema); if (hallazgoId) caduca('listaCotizaciones'); if (solicitudId) caduca('listaSolicitudes') }
+  const atras = () => { enL(); enF() }, al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema); if (hallazgoId) caduca('listaCotizacionesTodas'); if (solicitudId) caduca('listaSolicitudes') }
   // El técnico la pone también sin señal: espera en la cola con lo de sus visitas.
   if (quien.yo?.rol === 'tecnico') {
     const fuera = apuntaVisita(provisional, q.sistema, { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId }, E.visitas.filter((z) => z.sistema === q.sistema && !z.cancelada && z.id !== provisional).map((z) => z.id))

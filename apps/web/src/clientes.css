@@ -61,3 +61,6 @@ a.bt, a.ic { text-decoration: none; display: inline-flex; align-items: center; j
 .cl-m .adm-mb h1.largo { font-size: 18px; line-height: 22px; }
 .cl-f[data-n="0"] .cl-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); align-items: stretch; } .cl-f[data-n="0"] .cl-cols > div { display: contents; }
 .cl-acc .crece { min-width: 0; } .cl-acc small { overflow-wrap: anywhere; } .cl-acc .bt { flex: none; }
+.ct-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; } .ct-par .vi-in { min-width: 0; } .ct-h .cl-con-f legend .n { margin-left: auto; margin-right: 8px; } .ct-h .vi-in[aria-invalid=true] { box-shadow: inset 0 0 0 2px var(--falla); } .ct-h .ct-tot { gap: 4px; } .ct-nota { padding: 0 6px; } .ct-pasar { display: grid; gap: 8px; } .cl-pap .cabeza .ic { flex: none; } .ad-acc .fila { gap: 8px; }
+/* En las hojas, un campo mide lo que su hoja, no lo que lleve escrito. */
+.cl-c { grid-template-columns: minmax(0, 1fr); } .cl-c :is(input, select).vi-in { field-sizing: fixed; min-width: 0; text-overflow: ellipsis; } .ct-h { min-width: 0; } .ct-h > * { min-width: 0; } .co .ad-acc { gap: 8px; } .adm-m .co .ad-tabla .t-herr .grupo { flex: 1 1 100%; } .adm-m .co .cl-nuevo { margin-left: auto; }

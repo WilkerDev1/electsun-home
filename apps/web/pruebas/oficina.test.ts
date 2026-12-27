@@ -5,15 +5,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
 import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
-import { abre, agendar, alFallar, atender, cancelar, caminoDe, confirmar, enviar, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { abre, agendar, alFallar, anotarRespuesta, atender, cancelar, caminoDe, confirmar, cotizar, deQuien, enviar, pasarASistema, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
+import { cifraEscrita } from '../src/ui/cifraEscrita.ts'
 import { diaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
 const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
-const COT = J('admin-cotizaciones') as Parameters<typeof poner<'listaCotizaciones'>>[2], F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
+const CLIENTE = '00000000-0000-4000-8000-0000000000c1', GRABADAS = J('admin-cotizaciones') as Api.PaginaCotizaciones, COT: Api.PaginaCotizacionesTodas = { ...GRABADAS, filas: GRABADAS.filas.map((c) => ({ ...c, clienteId: CLIENTE })) }, F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
 type Pedido = { n: NombreApi; id?: string; entrada?: unknown }
 const pedidos: Pedido[] = []; let falla: ErrorDatos | null = null
 const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada }); return p.entrada === undefined ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve({ id: '00000000-0000-4000-8000-0000000000aa' }) }, escuchar: () => () => {} } as unknown as Fuente
@@ -22,7 +23,7 @@ const ROL = { administrador: 'admin', tecnico: 'tecnico', cliente: 'cliente' } a
 function entra(rol: keyof typeof ROL, cambia: (f: Api.Flota) => Api.Flota = (f) => f) {
   pedidos.length = 0; falla = null; const f = cambia(Api.Flota.parse(J(`${ROL[rol]}-flota`))), yo = rol === 'tecnico' ? F0.tecnicos!.find((t) => t.sistemas === 8)!.id : '00000000-0000-4000-8000-000000000001'
   arrancar(fuente, { id: yo, nombre: 'Persona', correo: 'p@example.com', rol }); poner('flota', {}, f)
-  if (rol === 'administrador') { poner('listaCotizaciones', LISTA, J('admin-cotizaciones')); poner('listaFacturas', LISTA, J('admin-facturas')); poner('tecnicos', {}, J('admin-tecnicos')); for (const s of f.sistemas) poner('sistema', { id: s.id }, { ...S0, id: s.id, contrato: s.id === NACO ? S0.contrato : null }) }
+  if (rol === 'administrador') { poner('listaCotizacionesTodas', LISTA, COT); poner('listaFacturas', LISTA, J('admin-facturas')); poner('tecnicos', {}, J('admin-tecnicos')); for (const s of f.sistemas) poner('sistema', { id: s.id }, { ...S0, id: s.id, contrato: s.id === NACO ? S0.contrato : null }) }
   ponerAhora(Date.parse(f.ts) + 1000)
 }
 afterEach(parar)
@@ -105,10 +106,9 @@ describe('lo que se manda', () => {
   it('agendar una solicitud la manda enlazada, con la persona elegida', async () => { entra('administrador'); const q = lee().solicitudes.find((s) => s.tipo === 'expansion')!, t = TECNICOS[0]!.id, r = agendar(q.id, { tecnico: t, dia: 3, hora: 10 }, hora.h)!; expect(r.hora).toBe(10); expect(manda()[0]).toMatchObject({ n: 'crearVisita', id: q.sistema, entrada: { solicitudId: q.id, tecnicoId: t, tipo: 'correctiva', duracionMin: 90 } }); expect(porAgendar(lee()).map((p) => p.id)).not.toContain(q.id); await un() })
   it('renovar: un año más desde que vence, y deshacer lo deja como estaba', async () => { entra('administrador'); const antes = S0.contrato!, d = renovar(NACO); expect(lee().contratos[0]!.vence).toBe(diaDe('2028-02-28') - hora.dia); expect(seDeshace(d)).toBeDefined(); d(); expect(lee().contratos[0]!.vence).toBe(diaDe(antes.vence) - hora.dia); await un(); const { visitas: _v, ...c } = antes; expect(manda().map((p) => p.entrada)).toEqual([{ contrato: { ...c, vence: '2028-02-28' } }, { contrato: c }]); expect(manda().every((p) => Api.EditarContrato.safeParse(p.entrada).success)).toBe(true) })
   it('de una cotización se dice si le llegó y si la abrió, sin confundir las dos', () => {
-    entra('administrador'); const con = (seguimiento: Api.Seguimiento | null) => { poner('listaCotizaciones', LISTA, { ...COT, filas: COT.filas.map((c, i) => (i ? c : { ...c, estado: 'enviada' as const, seguimiento })) }); ponerAhora(hora.ms); return lee().cotizaciones.find((c) => c.id === COT.filas[0]!.id)!.seguida }, ts = new Date(hora.ms - 60_000).toISOString()
+    entra('administrador'); const con = (seguimiento: Api.Seguimiento | null) => { poner('listaCotizacionesTodas', LISTA, { ...COT, filas: COT.filas.map((c, i) => (i ? c : { ...c, estado: 'enviada' as const, seguimiento })) }); ponerAhora(hora.ms); return lee().cotizaciones.find((c) => c.id === COT.filas[0]!.id)!.seguida }, ts = new Date(hora.ms - 60_000).toISOString()
     expect(con(null)).toBe('Sin dato de entrega'); expect(con({ entregada: null, vista: null })).toBe('Aún no le ha llegado'); expect(con({ entregada: ts, vista: null })).toMatch(/^Entregada a la/); expect(con({ entregada: ts, vista: ts })).toMatch(/^Vista a la/)
   })
-  it('enviar una cotización aún no se puede, y no se finge', () => { entra('administrador'); expect(enviar(lee().cotizaciones[0]!.id)).toBeNull(); expect(manda()).toEqual([]) })
 })
 it('la semana empieza el lunes de verdad', () => { entra('administrador'); expect(lunes()).toBe(-5); ponerAhora(Date.parse('2026-12-28T14:00:00Z')); expect(lunes()).toBe(0); ponerAhora(Date.parse('2027-01-03T14:00:00Z')); expect(lunes()).toBe(-6); expect(tecnico('nadie').nombre).toBe('Sin asignar') })
 describe('la agenda decide el día', () => {
@@ -141,4 +141,25 @@ describe('las facturas anuladas', () => {
     poner('listaFacturas', { consulta: { pagina: 1, porPagina: 200, anuladas: 'true' } }, { ...L, filas: [{ ...f, id: '00000000-0000-4000-8000-0000000000ff', pagada: null, anulada: { ts, motivo: 'Duplicada' } }], totalFilas: 1 } as never); publicar()
     expect(lee().facturas.filter((q) => q.anulada).map((q) => q.anulada)).toEqual([{ dia: 0, motivo: 'Duplicada' }]); expect(porCobrar(lee().facturas)).toEqual(antes)
   })
+})
+
+describe('cotizar desde la oficina', () => {
+  const LINEAS = [{ concepto: 'Protector', cantidad: 2, precio: 4500 }], SUELTA = { ...COT.filas[0]!, id: '00000000-0000-4000-8000-0000000000d1', numero: 'COT-SUELTA', sistemaId: null, sistema: null, cliente: 'Cliente sin sistema', clienteId: CLIENTE, estado: 'aceptada' as const, hallazgoId: null, visita: null }
+  const conSuelta = (mas: Partial<typeof SUELTA> = {}) => { entra('administrador'); poner('listaCotizacionesTodas', LISTA, { ...COT, filas: [...COT.filas, { ...SUELTA, ...mas }] as Api.PaginaCotizacionesTodas['filas'] }); ponerAhora(hora.ms + 1000); return lee().cotizaciones.find((c) => c.id === SUELTA.id)! }
+  it('la de quien aún no tiene sistema sale con su nombre, y no va a la agenda', () => { const c = conSuelta(); expect([c.sistema, deQuien(c), c.clienteId]).toEqual(['', 'Cliente sin sistema', CLIENTE]); expect(porAgendar(lee()).map((p) => p.id)).not.toContain(c.id) })
+  it('se manda con sus líneas; sin sistema, con `sistemaId` nulo, y el envío se puede retirar', async () => {
+    entra('administrador'); const r = await cotizar({ cliente: CLIENTE, sistema: '', motivo: '  Cambio de protector ', moneda: 'USD', lineas: LINEAS, vence: '2027-01-30', duracionMin: null })
+    expect('id' in r).toBe(true); expect(manda()).toEqual([{ n: 'cotizarCliente', id: CLIENTE, entrada: { sistemaId: null, motivo: 'Cambio de protector', moneda: 'USD', lineas: LINEAS, vence: '2027-01-30' } }]); expect(Api.EntradaCotizacionCliente.safeParse(manda()[0]!.entrada).success).toBe(true)
+    if ('deshacer' in r) r.deshacer(); await un(); expect(pedidos.some((p) => p.n === 'deshacerEnvio')).toBe(true)
+  })
+  it('lo que no entra se dice; sin señal, que hace falta', async () => {
+    entra('administrador'); falla = new ErrorDatos(400, 'fecha_pasada', 'Esa fecha ya pasó.'); expect(await enviar(lee().cotizaciones[0]!, '2020-01-01')).toEqual({ mal: 'Esa fecha ya pasó.' })
+    falla = new ErrorDatos(0, 'sin_red', 'Sin red'); expect(await cotizar({ cliente: CLIENTE, sistema: NACO, motivo: 'Algo', moneda: 'DOP', lineas: LINEAS, vence: '2027-01-30', duracionMin: 60 })).toEqual({ mal: 'Hace falta señal para esto.' })
+  })
+  it('reenviar manda la fecha nueva', async () => { entra('administrador'); const c = lee().cotizaciones[0]!; await enviar(c, '2027-02-01'); expect(manda()).toEqual([{ n: 'enviarCotizacion', id: c.id, entrada: { vence: '2027-02-01' } }]) })
+  it('lo que contestó, y pasarla a su sistema cuando lo tiene', async () => {
+    const c = conSuelta({ estado: 'enviada' as never }); expect(await anotarRespuesta(c.id, false)).toBeNull(); expect(await pasarASistema(c.id, NACO)).toBeNull()
+    expect(manda().map((p) => [p.n, p.id, p.entrada])).toEqual([['anotarRespuesta', c.id, { acepta: false }], ['asignarCotizacion', c.id, { sistemaId: NACO }]])
+  })
+  it('una cifra escrita: vacío no es cero, y la coma solo separa miles', () => { expect([cifraEscrita(''), cifraEscrita('0'), cifraEscrita('1,500.50'), cifraEscrita(' 12 500 '), cifraEscrita('1,5'), cifraEscrita('-2'), cifraEscrita('abc')]).toEqual([null, 0, 1500.5, 12500, null, null, null]) })
 })

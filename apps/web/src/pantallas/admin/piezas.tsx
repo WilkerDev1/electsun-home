@@ -5,7 +5,7 @@ import { usar } from '../../contexto'
 import { conQueCompara, kmTexto, llego, lunes, mesDeHoy, sinRinde, tecnicoDeItem } from '../../datos/app.ts'
 import { FLOTA, vivoDe, type Item } from '../../datos/flota.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { ABRE, caminoDe, CIERRA, cuando, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mediaRinde, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, sem, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Moneda, type Visita } from '../../datos/negocio.ts'
+import { ABRE, caminoDe, CIERRA, cuando, deQuien, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mediaRinde, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, sem, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Moneda, type Visita } from '../../datos/negocio.ts'
 import { Trama, useIds } from '../../graficas/comun'
 import { Enjambre, type Grano } from '../../graficas/Enjambre'
 import { Icono } from '../../iconos'
@@ -60,9 +60,9 @@ export const CeldaSolicitudes = ({ abrir }: { abrir: (id: string) => void }) => 
 /** Cada cotización enviada es un punto: a la derecha, las que tienen más días; el tamaño, lo que vale. */
 export function CeldaCotizado({ abrir }: { abrir: (id: string) => void }) {
   const S = useNegocio(), L = S.cotizaciones.filter((c) => c.estado === 'enviada').sort((a, b) => a.vence - b.vence), sabe = llego('cotizaciones'), [sel, elegir] = useState<string | null>(null), top = Math.max(1, ...L.map((c) => c.total))
-  const G = useMemo<Grano[]>(() => L.map((c) => ({ id: c.id, v: c.vence, c: c.vence <= 5 ? 'var(--sol)' : 'var(--bateria)', nombre: `${itemDe(c.sistema).nombre}, ${rd(c.total, c.moneda)}, vence ${enDias(c.vence)}`, r: 8 + 24 * Math.sqrt(c.total / top), dentro: `${num(c.total / 1000, 0)} mil` })), [S.cotizaciones]) // eslint-disable-line
-  return <div className="celda vence ad-cz"><div className="cabeza"><Insignia n="factura" de="cuadrado" a="galleta4" t={36} /><h2>Cotizaciones</h2><Total L={L} sabe={sabe} className="cifra-s" /></div><div className="hueco"><Llena min={90}>{(h) => <Enjambre crece d={G} a={0} b={30} alto={h} marcas={[{ v: 0, t: 'Hoy' }, { v: 10, t: '10 días' }, { v: 20, t: '20' }, { v: 30, t: '30' }]} nombre="Cotizaciones por el día en que vencen" sel={sel} elegir={elegir} leer={(g) => { const c = L.find((q) => q.id === g.id)!; return <>{itemDe(c.sistema).nombre}<b>{rd(c.total, c.moneda)}</b></> }} />}</Llena></div>
-    <ul className="pronto">{L.slice(0, 3).map((c) => <li key={c.id}><button type="button" onClick={() => abrir(c.id)}><b className={c.vence <= 5 ? 'ad-ojo' : ''}>{fecha(c.vence)}</b><span className="crece corta">{itemDe(c.sistema).nombre}</span><span className="junto">{rd(c.total, c.moneda)}</span></button></li>)}</ul></div>
+  const G = useMemo<Grano[]>(() => L.map((c) => ({ id: c.id, v: c.vence, c: c.vence <= 5 ? 'var(--sol)' : 'var(--bateria)', nombre: `${deQuien(c)}, ${rd(c.total, c.moneda)}, vence ${enDias(c.vence)}`, r: 8 + 24 * Math.sqrt(c.total / top), dentro: `${num(c.total / 1000, 0)} mil` })), [S.cotizaciones]) // eslint-disable-line
+  return <div className="celda vence ad-cz"><div className="cabeza"><Insignia n="factura" de="cuadrado" a="galleta4" t={36} /><h2>Cotizaciones</h2><Total L={L} sabe={sabe} className="cifra-s" /></div><div className="hueco"><Llena min={90}>{(h) => <Enjambre crece d={G} a={0} b={30} alto={h} marcas={[{ v: 0, t: 'Hoy' }, { v: 10, t: '10 días' }, { v: 20, t: '20' }, { v: 30, t: '30' }]} nombre="Cotizaciones por el día en que vencen" sel={sel} elegir={elegir} leer={(g) => { const c = L.find((q) => q.id === g.id)!; return <>{deQuien(c)}<b>{rd(c.total, c.moneda)}</b></> }} />}</Llena></div>
+    <ul className="pronto">{L.slice(0, 3).map((c) => <li key={c.id}><button type="button" onClick={() => abrir(c.id)}><b className={c.vence <= 5 ? 'ad-ojo' : ''}>{fecha(c.vence)}</b><span className="crece corta">{deQuien(c)}</span><span className="junto">{rd(c.total, c.moneda)}</span></button></li>)}</ul></div>
 }
 
 // ── Cobros ──

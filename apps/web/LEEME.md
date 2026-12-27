@@ -223,8 +223,10 @@ pnpm --filter @electsun/web recorrido:gestos http://127.0.0.1:8141 inicio       
 - **El dinero lleva su moneda** y no se suma con otra.
 - **Rendimiento:** `NaN` es «cargando» y `null` es «sin lecturas». Se pintan distinto.
 - **Deshacer** solo se ofrece si la API sabe deshacerlo (`seDeshace`). Si no, se pregunta antes.
-- `PUEDE` y `AGENDA` (`src/datos/`) apagan lo que la API todavía no hace: enviar cotizaciones, ver las solicitudes ya cerradas y la agenda de la
-  oficina. Al llegar su ruta, se conecta y se enciende.
+- `PUEDE` y `AGENDA` (`src/datos/`) apagan lo que la API todavía no hace: ver las solicitudes ya cerradas y la agenda de la oficina. Al llegar su
+  ruta, se conecta y se enciende.
+- **Las cotizaciones se piden a `/listas/cotizaciones/todas`**: trae también las de quien aún no tiene sistema, con `sistema` vacío. Para su nombre,
+  `deQuien`; lo que vaya a la agenda o a un sistema las deja fuera.
 
 ## Probar la oficina
 

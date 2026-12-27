@@ -76,7 +76,10 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | Dato | Pantalla | Mientras no esté |
 | --- | --- | --- |
 | Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
-| Enviar un borrador y reenviar una vencida, `POST /cotizaciones/:id/enviar` con `{ "vence": "2027-01-15" }` | Cotizaciones | El botón no sale |
+| Corregir un borrador (`PUT /cotizaciones/:id`) y borrarlo | Cotizaciones | Un borrador se puede enviar tal como está, pero no cambiar |
+| Guardar una cotización sin enviarla: `cotizarCliente` la envía al crearla | Hoja de cotizar | El botón dice «Enviar al cliente» |
+| Anotar lo que contestó el cliente de una cotización **con** sistema: `/cotizaciones/:id/dicho` contesta 409 `con_sistema` | Cotizaciones | La responde él en su app; la oficina solo le recuerda |
+| Un `clienteId` en `POST /clientes/:id/cotizaciones`: si se corta la respuesta, repetir crea otra | Hoja de cotizar | Se dice que hace falta señal |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
 | `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
 
@@ -88,7 +91,9 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 - **Comprobante fiscal:** solo un campo para anotar su número.
 - **Pesos y dólares:** no se suman nunca. Cada pantalla lleva un total por moneda (`Total` y `enMoneda` en `pantallas/admin/comun.tsx`).
 - **Clientes** (`pantallas/admin/Clientes.tsx`, `Cliente.tsx`, `ClienteHojas.tsx`): lista y ficha con todo lo suyo, crear, corregir y dar acceso.
-  Falta pantalla para cotizarle a un cliente sin sistema, anotar lo que contestó y enviar un borrador: la API ya lo hace.
+- **Cotizar** (`pantallas/admin/CotizarHoja.tsx`): desde Cotizaciones, la ficha del cliente y la del sistema, también a quien aún no tiene sistema; enviar un
+  borrador, reenviar una vencida, anotar lo que contestó quien no tiene sistema y pasar la cotización al que se le dé de alta. Cotizar un hallazgo concreto
+  (`POST /hallazgos/:id/cotizacion`) aún no tiene pantalla.
   Una visita ya cerrada abre la ficha de su sistema hasta que se pueda ver lo guardado.
 - **Agenda de la oficina** (`pantallas/admin/Agenda.tsx`, `AgendaLado.tsx`, `datos/semana.ts`): la semana de todos, por agendar y por decidir. Cada casilla lleva sus visitas en
 - **Alta de un sistema** (`pantallas/alta/`, `datos/alta.ts`, `alta.css`): de quién es, cómo es, dónde queda, qué lleva y quién lo atiende, y `POST /sistemas`. Falta crearlo **sobre el dibujo** (el taller, que está haciendo el diseñador): los strings, la serie, la placa, el servicio de la calle y la pinza se anotan después en la ficha. También falta el alta del técnico en la casa, un solo modelo por clase de equipo (el segundo se añade en la ficha) y los enlaces cortos de Google Maps, que no traen el punto: hace falta que la API los abra.

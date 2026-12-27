@@ -101,7 +101,8 @@ export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 
 // ── Cotizaciones ──
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number }
+export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; clienteId?: string; quien?: string }
+export const deQuien = (c: Cotizacion) => (c.sistema ? itemDe(c.sistema).nombre : c.quien ?? '')
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
 export const subtotalDe = (L: Linea[]) => redondo(L.reduce((a, l) => a + l.cantidad * l.precio, 0)), impuestoDe = (L: Linea[]) => redondo(subtotalDe(L) * ITBIS), totalDe = (L: Linea[]) => redondo(subtotalDe(L) + impuestoDe(L))
 const Q: [n: number, s: number, motivo: string, e: EstadoCotizacion, enviada: number | null, vence: number, dura: number, lineas: [string, number, number][]][] = [
@@ -224,5 +225,17 @@ export const ponerComprobante = (id: string, v: string) => (E.facturas.some((q) 
 export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || dia > 0 || dia < f.emitida ? null : cambia({ facturas: en(E.facturas, id, { pagada: dia, forma }) }) }
 /** Renovar suma un año desde que vence, o desde hoy si ya venció. */
 export const renovar = (sistema: string) => cambia({ contratos: E.contratos.map((c) => (c.sistema === sistema ? { ...c, vence: Math.max(0, c.vence) + 365 } : c)) })
-export const enviar = (id: string) => { const c = E.cotizaciones.find((q) => q.id === id); return !c || (c.estado !== 'borrador' && c.estado !== 'vencida') ? null : cambia({ cotizaciones: en(E.cotizaciones, id, { estado: 'enviada', enviada: 0, vence: 15 }) }) }
+// ── Cotizar ──
+export interface EntradaCotizacion { cliente: string; sistema: string; motivo: string; moneda: 'DOP' | 'USD'; lineas: Linea[]; vence: string; duracionMin: number | null }
+export const isoDe = (d: number) => FECHA(d).toISOString().slice(0, 10)
+const diasDe = (iso: string) => Math.round((Date.parse(iso) - FECHA(0).getTime()) / 864e5)
+export async function cotizar({ cliente, sistema, motivo, lineas, vence, duracionMin }: EntradaCotizacion): Promise<{ id: string; deshacer: () => void } | { mal: string }> {
+  const n = 200 + E.cotizaciones.length, id = `c${n}`
+  return { id, deshacer: cambia({ cotizaciones: [{ id, numero: `COT-0${n}`, sistema, clienteId: cliente, motivo, estado: 'enviada', enviada: 0, vence: diasDe(vence), lineas, total: totalDe(lineas), dura: duracionMin ? duracionMin / 60 : 2 }, ...E.cotizaciones] }) }
+}
+export async function enviar(c: Cotizacion, vence: string): Promise<{ deshacer: () => void } | { mal: string }> {
+  return c.estado !== 'borrador' && c.estado !== 'vencida' ? { mal: 'Solo se envía un borrador o una vencida.' } : { deshacer: cambia({ cotizaciones: en(E.cotizaciones, c.id, { estado: 'enviada', enviada: 0, vence: diasDe(vence) }) }) }
+}
+export async function anotarRespuesta(id: string, acepta: boolean): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { estado: acepta ? 'aceptada' : 'rechazada' }) }); return null }
+export async function pasarASistema(id: string, sistema: string): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { sistema }) }); return null }
 export { diaFlota }

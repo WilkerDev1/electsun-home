@@ -14,5 +14,7 @@ export const invitaCliente = async (_id: string): Promise<Enlace | string> => 'A
 export const paraLlamar = (t: string | null) => t?.replace(/\D/g, '') || null
 export const refresca = (_id: string) => {}
 export const mesDe = (_d: number) => ''
+export interface ParaCotizar { id: string; nombre: string; telefono: string | null; sistemas: { id: string; nombre: string }[] }
+export const paraCotizar = (): ParaCotizar[] | null => filas()
 export const DESDE = -365, HASTA = 182
 export const mesesLinea = (): { dia: number; t: string; anio?: number }[] => []

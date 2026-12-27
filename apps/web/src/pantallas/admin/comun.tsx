@@ -4,7 +4,7 @@ import { useAncho } from '../../movimiento'
 import { type Papel, usar } from '../../contexto'
 import { cuentasMenu, AGENDA, seDeshace } from '../../datos/app.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, enviar, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
+import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, porAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
 import { porValidar } from '../../datos/validar.ts'
 import { trazo } from '../../formas'
 import { Icono, type NombreIcono } from '../../iconos'
@@ -30,7 +30,6 @@ export function useOficina() {
     comprobante: (id: string, v: string) => { const d = ponerComprobante(id, v); if (d) avisar(v.trim() ? 'Comprobante anotado' : 'Comprobante quitado', d); return d },
     pagar: (id: string, dia: number, forma: Forma) => { const f = lee().facturas.find((q) => q.id === id)!, d = pagar(id, dia, forma); if (d) avisar(`${rd(f.total, f.moneda)} cobrados`, seDeshace(d)); return d },
     renovar: (s: string) => avisar(`${itemDe(s).nombre}, renovado por un año`, seDeshace(renovar(s))),
-    enviar: (id: string) => { const d = enviar(id); if (d) avisar('Cotización enviada', d) },
   }), [ahora, avisar]) // eslint-disable-line
 }
 /** Cada técnico tiene su forma y sus iniciales: se le reconoce sin gastar un color. */

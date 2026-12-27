@@ -259,9 +259,13 @@ export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | nul
 export const seDeshace = (d: () => void) => (d === fijo ? undefined : d)
 /** «≈ 12 km»; nada si no se sabe de dónde sale. */
 export const kmTexto = (km: number | null) => (km === null ? '' : `≈ ${num(km, 0)} km`)
-const escribe = (x: Item, texto: string): string | null => { const t = telefonoDe(x); if (!t) return fichaLista(x) === true ? `${x.cliente} no tiene teléfono anotado` : 'Un momento, aún se carga su teléfono'; open(`https://wa.me/${t}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return null }
+const manda = (t: string, texto: string) => { open(`https://wa.me/${t}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return null }
+const escribe = (x: Item, texto: string): string | null => { const t = telefonoDe(x); if (!t) return fichaLista(x) === true ? `${x.cliente} no tiene teléfono anotado` : 'Un momento, aún se carga su teléfono'; return manda(t, texto) }
+const recordatorio = (q: Cotizacion, nombre: string) => `Hola, ${nombre}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`
 /** Abre WhatsApp con el recordatorio escrito. Devuelve lo que hay que decir, si hay algo. */
-export const recuerda = (q: Cotizacion, x: Item) => escribe(x, `Hola, ${x.cliente}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`)
+export const recuerda = (q: Cotizacion, x: Item) => escribe(x, recordatorio(q, x.cliente))
+/** A quien aún no tiene sistema: con el teléfono de su ficha de cliente. */
+export const recuerdaA = (q: Cotizacion, nombre: string, telefono: string | null): string | null => { const c = telefono?.replace(/\D/g, ''); return c ? manda(c.length === 10 ? `1${c}` : c, recordatorio(q, nombre)) : `${nombre} no tiene teléfono anotado` }
 export const ofrecePlan = (x: Item) => escribe(x, `Hola, ${x.cliente}. Le escribimos de Electsun por el mantenimiento de ${x.nombre}.`)
 export { abre, hayAgenda, llego, lunes, modelosDe, ponPuesto, porBajar, PUEDE }
 export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, textoPaneles, vivaDe }
