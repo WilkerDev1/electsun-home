@@ -4,7 +4,7 @@ import { useAncho } from '../../movimiento'
 import { type Papel, usar } from '../../contexto'
 import { cuentasMenu, AGENDA, seDeshace } from '../../datos/app.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, cuantasPorAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio } from '../../datos/negocio.ts'
+import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, estadoVisita, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, cuantasPorAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio, type TipoVisita, type Visita } from '../../datos/negocio.ts'
 import { porValidar } from '../../datos/validar.ts'
 import { trazo } from '../../formas'
 import { Icono, type NombreIcono } from '../../iconos'
@@ -23,7 +23,7 @@ export function useOficina() {
   return useMemo(() => ({
     mover: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const v = lee().visitas.find((q) => q.id === id)!, r = mover(id, a, ahora); if (r) avisar(`${itemDe(v.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}${a.tecnico !== v.tecnico ? `, con ${tecnico(a.tecnico).nombre}` : ''}`, r.deshacer); return r },
     cancelar: (id: string, motivo: string) => { const v = lee().visitas.find((q) => q.id === id)!, d = cancelar(id, motivo, ahora); if (d) avisar(`Visita a ${itemDe(v.sistema).nombre}, cancelada`, seDeshace(d)); return d },
-    agendar: (id: string, a: { tecnico: string; dia: number; hora: number }) => { const q = cosaDe(lee(), id)!, r = agendar(id, a, ahora); if (r) avisar(`${itemDe(q.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}, con ${tecnico(a.tecnico).nombre}`, seDeshace(r.deshacer)); return r },
+    agendar: (id: string, a: { tecnico: string; dia: number; hora: number; que?: TipoVisita }) => { const q = cosaDe(lee(), id)!, r = agendar(id, a, ahora); if (r) avisar(`${itemDe(q.sistema).nombre}, ${cuando(a.dia).toLowerCase()} a las ${reloj(r.hora)}, con ${tecnico(a.tecnico).nombre}`, seDeshace(r.deshacer)); return r },
     confirmar: (id: string) => avisar('Confirmada con el cliente', seDeshace(confirmar(id))),
     atender: (id: string, nota: string) => avisar('Solicitud atendida', seDeshace(atender(id, nota))),
     anular: (id: string, motivo: string) => { const f = lee().facturas.find((q) => q.id === id)!, d = anular(id, motivo); if (d) avisar(`${f.numero} anulada`, seDeshace(d)); return d },
@@ -57,6 +57,11 @@ export const useHoja = () => useSyncExternalStore((f) => { oyenHoja.add(f); retu
 export const verVisita = (c: Pick<ReturnType<typeof usar>, 'ir'>, id: string) => (AGENDA ? c.ir({ id: 'agenda', de: id }) : ponHoja(id))
 /** Cuánto lleva esperando, en palabras cortas. */
 export const espera = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 24 ? `${Math.round(h)} h` : `${Math.floor(h / 24)} día${h >= 48 ? 's' : ''}`)
+/** Lo de hoy de un técnico. Solo termina quien tenía visitas, ya pasó la hora de la primera y no le queda ninguna. `V`: las de hoy, en orden. */
+export function suHoy(V: Visita[], ahora: number) {
+  const va = V.find((v) => estadoVisita(v, ahora) === 'en_curso'), sig = va ? undefined : (V.find((v) => estadoVisita(v, ahora) === 'programada') ?? (V[0] && ahora < V[0].hora ? V[0] : undefined))
+  return { va, sig, sin: V.length ? 'Terminó por hoy' : 'Sin visitas hoy' }
+}
 export const enDias = (d: number) => (d === 0 ? 'hoy' : d === 1 ? 'mañana' : d === -1 ? 'ayer' : d < 0 ? `hace ${-d} días` : `en ${d} días`)
 
 export interface ColA<T> { id: string; t: string; w?: number; der?: boolean; val: (x: T) => number | string; pinta: (x: T) => ReactNode; /** Lo que va al CSV; sin esto, `val`. */ csv?: (x: T) => string; /** Se guarda si la tabla mide menos de esto: en lo angosto manda el nombre. */ cede?: number }

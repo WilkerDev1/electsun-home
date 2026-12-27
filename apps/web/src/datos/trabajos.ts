@@ -279,8 +279,8 @@ export const quedanHoy = () => diaDe(0).filter((p) => p.estado !== 'hecha' && p.
 export const motivosDe = (id: string): string[] => [...(agenda()?.agenda.visitas.find((v) => v.id === id)?.motivos ?? [])]
 /** Los mismos, en palabras. */
 export const porQueVa = (id: string): { id: string; texto: string }[] => { const m = agenda(); return motivosDe(id).flatMap((k) => { const q = m!.agenda.motivos.find((z) => z.id === k); return q ? [{ id: k, texto: q.texto }] : [] }) }
-/** Lo que se sumó a la visita después de ponérsela: va también por ello, aunque al enviar no se dé por hecho. */
-export const sumadosA = (id: string): string[] => { const m = agenda(); return m ? jornada(m.agenda as AgendaEquipo, yo()!, fechaDe(ahora().dia + diaVisita(id))).paradas.find((p) => p.visita === id)?.sumados.map((q) => q.texto) ?? [] : [] }
+/** Lo que se sumó a la visita después de ponérsela: va también por ello, y al enviar se pregunta si quedó hecho. */
+export const sumadosA = (id: string): { id: string; texto: string }[] => { const m = agenda(); return m ? jornada(m.agenda as AgendaEquipo, yo()!, fechaDe(ahora().dia + diaVisita(id))).paradas.find((p) => p.visita === id)?.sumados.map((q) => ({ id: q.id, texto: q.texto })) ?? [] : [] }
 /** ¿Ya se sabe mi agenda? */
 export const hayAgenda = () => !!agenda()
 // El inicio, la ruta y el buscador preguntan por el día a `agendaDe`: al técnico le contesta su agenda, con lo que acaba de marcar.
@@ -531,6 +531,8 @@ async function muda(u: string) {
 // ── Enviar ──
 /** Por qué no quedó resuelto uno de los motivos de la visita, apuntado como una nota más: `sin:<motivo>`. */
 export const SIN = 'sin:'
+/** Lo contestado de algo que se sumó: `sumado:<motivo>`, «si» o «no». El servidor lee los «no» (`cierreDe`). */
+export const SUMADO = 'sumado:'
 /** Manda la visita. Las averías, los cambios y las fotos ya salieron al anotarlos; las propuestas salen ahora, como hallazgos, que es como la oficina las cotiza. Sin señal, todo espera en orden. */
 export async function envia(id: string, o: { resumen: string; resueltos: string[]; /** Qué faltó para lo que no quedó resuelto. */ nota?: string }): Promise<void> {
   const u = yo(), t = trabajoDe(id), a = abiertaDe(id); if (!u || !t || !a || enviando.has(id)) return

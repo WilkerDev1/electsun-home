@@ -10,6 +10,9 @@ const SUYOS = new Map(PLANTILLA.pasos.flatMap((p) => p.campos).filter((c) => c.c
 export interface DeFoto { campo: string | null; hallazgoId: string | null }
 export interface DeHallazgo { id: string; campo: string | null; estado: Api.Hallazgo['estado'] }
 
+/** La visita de una cotización, para su cliente: cuál es y cuándo. Ni quién va ni por qué más. */
+export const visitaDeCotizacion = (v: { id: string; programada: Date }) => ({ id: v.id, programada: v.programada.toISOString() })
+
 /** `plantilla`: el id de la de la visita. `clave`: un campo o `campo#equipo`; lo que lleva `:` son las notas. */
 const campoSuyo = (plantilla: string, clave: string) =>
   (plantilla === PLANTILLA.id && !clave.includes(':') ? SUYOS.get(clave.split('#')[0]!) : undefined)

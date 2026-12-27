@@ -37,6 +37,7 @@ export interface DatosVisita {
   lee: 'si' | 'sin-senal' | 'sin-link'; leyendo: boolean
   /** En la app, por qué se va y qué no quedó. Aquí no se pregunta. */
   motivos: { id: string; texto: string; sin: string | null }[]
+  sumados: { id: string; texto: string; quedo: boolean | null }[]
   propuestas: { tipo: 'mejora' | 'expansion'; que: string; por: string }[]; piezas: { valor: string; etiqueta: string }[]; borrador: string
   senal: boolean; cola: number
 }
@@ -75,7 +76,7 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   if (!v || !item || !fijo) return null
   const dia = diaDe(diaVisita(v), ahora), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
   const corte = corteDePlantilla(fijo.P), cuentas = Object.fromEntries(fijo.L.map((q) => [q.id, q.id === 'corte' && aplazado ? { hecho: 0, de: 1, ojo: false, candado: true, F: [] } : cuentaDe(q, fijo.P, t)])), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = item.estado !== 'sindatos' || t.lecturas.length > 0
-  const d: DatosVisita = { motivos: [], id, item, tipo: v.tipo, motivo: v.motivo, aplazado, ...fijo, tecnico: tecnico(YO).nombre, ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: diaVisita(v) > 0 ? cuando(v.dia) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: vivosDe(item, t.abierto, t.cerrado, ahora), cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(item, t, v.tipo === 'Correctiva' && item.estado !== 'bien'), senal: S.senal, cola: S.cola }
+  const d: DatosVisita = { motivos: [], sumados: [], id, item, tipo: v.tipo, motivo: v.motivo, aplazado, ...fijo, tecnico: tecnico(YO).nombre, ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: diaVisita(v) > 0 ? cuando(v.dia) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: vivosDe(item, t.abierto, t.cerrado, ahora), cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: borradorDe(item, t, v.tipo === 'Correctiva' && item.estado !== 'bien'), senal: S.senal, cola: S.cola }
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f, t), P = fijo.P, c = fijo.c
   /** Volver a leer no pisa lo escrito a mano; en correctivas, la segunda lectura es la del arreglo. */
   const lectura = (arreglado = false) => { const l = leerInversor(item, ahora, arreglado); if (l) pon((q) => conLectura(q, P, c, l)) }

@@ -39,12 +39,16 @@ const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, cliente
 
 const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC }
 
-/** Con una hoja o un lateral abiertos, el aviso va encima de su fila de acción: nunca la tapa. */
+/** Con un lateral abierto, el aviso va encima de su fila de acción: nunca la tapa. Con una hoja de abajo va arriba: a media hoja también hay botones. */
 function useSobreElPie(hay: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const n = ref.current; if (!hay || !n) return
-    const mide = () => { const p = [...document.querySelectorAll('[role=dialog]:not(.fija) :is(.vi-hb, .ad-acc, .ad-h-b)')].at(-1)?.getBoundingClientRect(); n.style.bottom = p?.height ? `${Math.min(innerHeight - 90, Math.max(96, innerHeight - p.top + 12))}px` : '' }
+    const mide = () => {
+      const hoja = [...document.querySelectorAll('[role=dialog]:not(.fija)')].at(-1)?.classList.contains('capa-abajo')
+      n.style.top = hoja ? 'max(8px, env(safe-area-inset-top))' : ''
+      if (hoja) { n.style.bottom = 'auto'; return }
+      const p = [...document.querySelectorAll('[role=dialog]:not(.fija) :is(.vi-hb, .ad-acc, .ad-h-b)')].at(-1)?.getBoundingClientRect(); n.style.bottom = p?.height ? `${Math.min(innerHeight - 90, Math.max(96, innerHeight - p.top + 12))}px` : '' }
     mide(); const t = setInterval(mide, 150); return () => clearInterval(t)
   }, [hay])
   return ref

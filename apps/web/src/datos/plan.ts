@@ -3,7 +3,7 @@
  * no se le saca dinero a nadie. La oficina lo ve por la flota; el cliente, por la ficha de su sistema.
  */
 import type { Api } from '@electsun/contratos'
-import { deTs, diaDe } from '../fuentes/real/adaptar/tiempo.ts'
+import { deTs, diaDe, fechaDe, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, cambiar, hora, leer, mandar, retocar } from '../fuentes/real/tienda.ts'
 import { DATOS } from './flota.ts'
@@ -67,6 +67,20 @@ export async function guardaCondiciones(sistema: string, x: Condiciones | null):
   const { visitas, cuota: antes, ...resto } = c
   const cuota: Api.Cuota | null = x && { total: x.total, moneda: x.moneda, cada: x.cada, ...(x.desde && x.desde !== antes?.desde ? { desde: x.desde } : {}) }
   try { alDia(await mandar('editarContrato', { id: sistema, entrada: { contrato: { ...resto, ...(visitas ? { visitasIncluidas: visitas.incluidas } : {}), cuota } } })); return null } catch (e) { return porque(e) }
+}
+// ── Un plan nuevo ──
+export interface PlanNuevo { nombre: string; desde: string; vence: string; /** Nulo: no se anotó. */ visitas: number | null; cubre: boolean; cuota: Condiciones | null }
+/** Desde hoy, por un año. */
+export function fechasDePlan(): { desde: string; vence: string } {
+  const p = partes(hora.dia), vence = new Date(Date.UTC(p.anio + 1, p.mes, p.n))
+  return { desde: fechaDe(hora.dia), vence: vence.toISOString().slice(0, 10) }
+}
+/** Lo crea en un sistema que no tiene. Devuelve por qué no, o nulo. */
+export async function creaPlan(sistema: string, x: PlanNuevo): Promise<string | null> {
+  const s = enFlota(sistema); if (!s) return 'Un momento, aún se carga.'
+  if (s.contrato) return 'Ese sistema ya tiene un plan.'
+  const cuota: Api.Cuota | null = x.cuota && { total: x.cuota.total, moneda: x.cuota.moneda, cada: x.cuota.cada, ...(x.cuota.desde ? { desde: x.cuota.desde } : {}) }
+  try { alDia(await mandar('editarContrato', { id: sistema, entrada: { contrato: { nombre: x.nombre.trim(), desde: x.desde, vence: x.vence, cubreMantenimiento: x.cubre, visitasIncluidas: x.visitas, cuota } } })); return null } catch (e) { return porque(e) }
 }
 export async function apuntaCuota(p: PeriodoC): Promise<string | null> {
   try {

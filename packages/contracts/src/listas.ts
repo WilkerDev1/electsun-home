@@ -128,6 +128,7 @@ export const FilaFactura = z.strictObject({
   id, numero: z.string(), sistemaId: id, sistema: z.string(), cliente: z.string().nullable(), estado: Factura.shape.estado,
   emitida: dia, moneda: z.enum(['DOP', 'USD']), total: z.number(), pagada: dia.nullable(), formaPago: Factura.shape.formaPago,
   concepto: Factura.shape.concepto,
+  apuntada: Factura.shape.apuntada,
   cotizacionId: id.nullable().optional(),
   periodo: Factura.shape.periodo,
   comprobante: Factura.shape.comprobante,

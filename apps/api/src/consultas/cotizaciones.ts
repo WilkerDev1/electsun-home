@@ -1,8 +1,9 @@
 /** Lo común a las dos formas de crear una cotización y a las dos de contestarla. */
 import { and, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { cotizaciones, facturas, hallazgos, registro, visitas } from '../bd/esquema.ts'
+import { cotizaciones, facturas, hallazgos, hechosVisita, registro, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { cargar, conHora, puestasDe, terminoDe, type ConHora } from './agenda.ts'
 import { apuntar, deOficina, enPlazo, FUERA_DE_PLAZO, ultimoApunte } from './deshacer.ts'
 import { candadoNumeros, numerar } from './numerar.ts'
 import type { Quien } from './sistemas.ts'
@@ -11,6 +12,33 @@ type Fila = typeof cotizaciones.$inferSelect
 
 export const importesApi = (x: Pick<Fila, 'moneda' | 'lineas' | 'subtotal' | 'impuesto' | 'total'>) =>
   ({ moneda: x.moneda, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, total: x.total })
+
+/**
+ * La visita con la que se hace cada una de lo aceptado: la que está puesta y va por ella, también si se sumó después; si no,
+ * la que la hizo; si no, la última que se guardó por ella. Una que terminó sin hacerlo no cuenta: vuelve a faltar el día.
+ * Todas a la vez: la agenda se lee una sola.
+ */
+export async function visitasDeCotizaciones(ctx: Ctx, filas: Pick<Fila, 'id' | 'sistemaId' | 'hallazgoId' | 'estado'>[]): Promise<Map<string, ConHora<typeof visitas.$inferSelect>>> {
+  const aceptadas = filas.filter((x): x is typeof x & { sistemaId: string } => x.estado === 'aceptada' && !!x.sistemaId && !!x.hallazgoId)
+  if (!aceptadas.length) return new Map()
+  const { agenda } = await cargar(ctx)
+  const puestas = new Map<string, string>()
+  for (const [visita, p] of puestasDe(agenda)) {
+    if (p.parada.estado !== 'terminada') for (const m of p.parada.motivos) puestas.set(m.id, visita)
+  }
+  const suyas = await ctx.bd.select().from(visitas)
+    .where(and(inArray(visitas.sistemaId, [...new Set(aceptadas.map((x) => x.sistemaId))]), ne(visitas.estado, 'cancelada')))
+  const marcas = suyas.length ? await ctx.bd.select().from(hechosVisita).where(and(inArray(hechosVisita.visitaId, suyas.map((v) => v.id)), eq(hechosVisita.que, 'termine'))) : []
+  const resueltos = new Map([...Map.groupBy(marcas, (h) => h.visitaId)].map(([id, L]) => [id, new Set(terminoDe(L)?.resueltos)]))
+  const conSuHora = (await conHora(ctx, suyas, agenda)).sort((a, b) => a.programada.getTime() - b.programada.getTime())
+  return new Map(aceptadas.flatMap((x) => {
+    const motivo = `cotizacion:${x.id}`, puesta = puestas.get(motivo)
+    const v = conSuHora.find((o) => o.id === puesta)
+      ?? conSuHora.findLast((o) => resueltos.get(o.id)?.has(motivo) || resueltos.get(o.id)?.has(`hallazgo:${x.hallazgoId}`))
+      ?? conSuHora.findLast((o) => (o.hallazgoId === x.hallazgoId || o.motivos.includes(motivo)) && !resueltos.has(o.id) && !o.deja?.includes(motivo))
+    return v ? [[x.id, v] as const] : []
+  }))
+}
 
 /** Lo aceptado deja su cobro. */
 export async function facturar(tx: Ctx, x: Fila & { sistemaId: string }, hoy: string): Promise<void> {

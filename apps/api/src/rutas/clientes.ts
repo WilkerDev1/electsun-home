@@ -10,7 +10,7 @@ import { candadoNumeros } from '../consultas/numerar.ts'
 import type { Cliente } from '../consultas/sistemas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
-import { cobertura, cotizacionApi, visitaDe } from './servicios.ts'
+import { cobertura, cotizacionApi, visitasDe } from './servicios.ts'
 import type { Manejadores } from './tipos.ts'
 
 const releer = async (ctx: Ctx, id: string) => (await ctx.bd.select().from(clientes).where(eq(clientes.id, id)))[0]!
@@ -195,7 +195,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
     if (s && !oficina) throw new ErrorHttp(409, 'con_sistema', 'Esta es de un sistema: la responde su dueño.')
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
     const x = await contestar(ctx, id, entrada.acepta, hoy, oficina ? { u, via: entrada.via ?? null } : null)
-    return { ...cotizacionApi(x, hoy, await visitaDe(ctx, x)), clienteId: s?.clienteId ?? c.id, ...(oficina && await paraOficinaDe(ctx, x, hoy)) }
+    return { ...cotizacionApi(x, hoy, (await visitasDe(ctx, [x])).get(x.id) ?? null), clienteId: s?.clienteId ?? c.id, ...(oficina && await paraOficinaDe(ctx, x, hoy)) }
   },
   async deshacerRespuesta({ ctx, u, c, s, id }) {
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)

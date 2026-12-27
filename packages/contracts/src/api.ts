@@ -751,6 +751,8 @@ export const Factura = z.strictObject({
   periodo: z.strictObject({ desde: dia, hasta: dia }).nullable().optional(),
   /** El número de comprobante fiscal que alguien anotó: la app no lo emite. */
   comprobante: z.string().nullable().optional(),
+  /** Cuándo se apuntó un cobro del plan: `emitida` es el primer día de su período. Ausente en los demás y en los de antes de anotarlo. */
+  apuntada: ts.optional(),
   /** Se quitó: no se cobra ni suma, y solo se ve pidiéndola. */
   anulada: z.strictObject({ ts, motivo: z.string() }).nullable().optional(),
 })

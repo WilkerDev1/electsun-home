@@ -23,6 +23,14 @@ No se encontró nada que enseñe datos a quien no debe.
 | Alta | Sin señal, «Cotizar» cargaba sin fin | «Hace falta señal», «Reintentar», y lo escrito no se pierde |
 | Media | Lo que se sumaba a una visita ya puesta (una cotización aceptada) contaba en su duración y el técnico no lo veía | Sale en el motivo, en su día y en la visita |
 | Media | Un dibujo aún sin datos (al salir de la cuenta) rompía la página | No dibuja nada (`montaje.ts`) |
+| Media | Una cotización aceptada que se sumaba a una visita ya puesta le decía al cliente «Falta poner el día» | Le dice qué día es; si la visita se cancela, vuelve a faltar (`docs/api-cambios-33.md`) |
+| Media | Al enviar el informe no se preguntaba por lo que se sumó | «¿Quedó hecho?», uno por uno; sin contestar no se envía y «No» vuelve a lo pendiente por agendar |
+| Media | A un sistema sin contrato no se le podía crear desde la app | «Crear plan» en Contratos («Sin plan») y en su ficha |
+| Media | «Asignar», en la ficha, ponía siempre preventivo | Se elige: puesta en marcha, mantenimiento o reparación |
+| Media | Inicio de la oficina y «Técnicos»: quien aún no había empezado salía como si hubiera terminado | Su primera hora; «Sin visitas hoy» si no tiene |
+| Media | Inicio del técnico a 390: el rótulo de una falla larga se salía de la pantalla | Se recoloca y cabe entero |
+| Baja | Un cobro de cuota recién apuntado decía «emitida hace 26 días» | Dice cuándo se apuntó; los de antes, su período |
+| Baja | El aviso «Deshacer» tapaba botones de la hoja de avería; a 390, «No entró» pisaba el botón de llamar | Sobre una hoja el aviso va arriba; el rótulo se recorta |
 | Baja | El plazo de la cotización de una avería no salía con ella | Se manda `vence` (API 32) |
 | Baja | «Lee desde» sin hora en un Link que aún no ha leído | «Aún no ha leído» |
 | Baja | Tras publicar una visita, la ficha del sistema seguía como antes | Se vuelve a pedir |
@@ -30,16 +38,10 @@ No se encontró nada que enseñe datos a quien no debe.
 
 ## Queda
 
-Ninguno impide las pruebas internas. Los cuatro primeros piden decidir algo.
+Ninguno impide las pruebas internas.
 
 | Gravedad | Qué | Por qué no se tocó |
 | --- | --- | --- |
-| Media | Una cotización aceptada que se suma a una visita ya puesta le sigue diciendo «Falta poner el día» al cliente | `visita` sale de lo guardado en la visita. Hay que decidir si sumarse ya es tener día; se cambia en la API |
-| Media | Al enviar el informe no se pregunta por lo que se sumó; si se hizo, queda pendiente | El servidor solo da por hecho lo que se decidió. Preguntarlo arriesga darlo por hecho sin estarlo |
-| Media | A un sistema sin contrato no se le puede crear desde la app («Ofrecer un plan» es un WhatsApp) | Es una pantalla nueva |
-| Media | La puesta en marcha solo se agenda desde el taller y mientras no haya Link; «Asignar», en la ficha, pone preventivo | Decidir de dónde más |
 | Baja | Un cobro ya pagado no se puede anular | Así está la API |
-| Baja | Un cobro de cuota recién apuntado dice «emitida hace 26 días» (cuenta desde que empezó el período) | Decidir qué fecha enseñar |
 | Baja | El técnico pide la ficha de un sistema que ya no es suyo: un 404 en la consola, sin efecto | |
-| Baja | El aviso «Deshacer» tapa un rato los botones de la hoja de avería; a 390, «No entró» pisa el botón de llamar | Visual |
 | Prueba | `recorrido-gestos … ficha` falla de madrugada (no hay lecturas que acercar) | Pasa de día (`HORA=14`) |

@@ -3,9 +3,9 @@
  * empieza el período; sin ella lo apunta la oficina a mano. Es un cobro pendiente, no una factura fiscal. Cada cuánto se
  * cobra es un dato del contrato, no algo decidido aquí.
  */
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { facturas, sistemas } from '../bd/esquema.ts'
+import { facturas, registro, sistemas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
@@ -147,13 +147,22 @@ export function conCuota(nuevo: Api.Contrato, anterior: Api.Contrato | null, hoy
 export const cobradosDe = (ctx: Ctx, sistemaId: string): Promise<Cobrado[]> =>
   ctx.bd.select({ desde: facturas.periodoDesde, hasta: facturas.periodoHasta }).from(facturas).where(eq(facturas.sistemaId, sistemaId))
 
-/** Con el candado de `numerar` ya tomado. Nulo: ese período ya tenía el suyo. */
-export async function cobrar(tx: Ctx, sistemaId: string, p: Periodo): Promise<typeof facturas.$inferSelect | null> {
+/** Cuándo se apuntó cada cobro del plan. Los de antes de anotarlo no están. */
+export async function apuntadasDe(ctx: Ctx, filas: { id: string; periodoDesde: string | null }[]): Promise<Map<string, string>> {
+  const ids = filas.flatMap((f) => (f.periodoDesde ? [f.id] : []))
+  if (!ids.length) return new Map()
+  const apuntes = await ctx.bd.select({ de: registro.de, cuando: registro.cuando }).from(registro).where(and(inArray(registro.de, ids), eq(registro.que, 'cuota_apuntada')))
+  return new Map(apuntes.map((x) => [x.de, x.cuando.toISOString()]))
+}
+
+/** Con el candado de `numerar` ya tomado. Nulo: ese período ya tenía el suyo. `quien`: el de la oficina; sin él, se apuntó solo. */
+export async function cobrar(tx: Ctx, sistemaId: string, p: Periodo, quien = 'Automático'): Promise<typeof facturas.$inferSelect | null> {
   const [f] = await tx.bd.insert(facturas).values({
     numero: await numerar(tx, facturas, 'CUO'), sistemaId,
     moneda: p.moneda, lineas: [{ concepto: p.concepto, cantidad: 1, precio: p.total }], subtotal: p.total, impuesto: 0, total: p.total,
     estado: 'pendiente', emitida: p.desde, concepto: p.concepto, periodoDesde: p.desde, periodoHasta: p.hasta,
   }).onConflictDoNothing().returning()
+  if (f) await tx.bd.insert(registro).values({ que: 'cuota_apuntada', de: f.id, cuando: tx.ahora(), quien })
   return f ?? null
 }
 

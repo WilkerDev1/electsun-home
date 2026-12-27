@@ -216,11 +216,19 @@ export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: 
   const q = porAgendar(S).find((x) => x.id === id); if (q) return q
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
+/** Cuánto ocupa una visita suelta de cada tipo, en horas. */
+export const DURA_VISITA: Record<TipoVisita, number> = { 'Puesta en marcha': 3, Preventiva: 2, Correctiva: 1.5 }
+/** La de un sistema, del tipo que se eligió al asignarla desde su ficha. Lo demás ya trae el suyo. */
+function pedida(S: Negocio, id: string, que?: TipoVisita) {
+  const q = cosaDe(S, id); if (!q || !que || q.de !== 'sistema') return q
+  const asunto = FLOTA.find((y) => y.id === q.sistema)?.asunto
+  return { ...q, tipo: que, dura: DURA_VISITA[que], motivo: que === P ? MANT : que === C ? asunto ?? 'Reparación' : que }
+}
 /** La próxima visita sin cerrar de un sistema. */
 export const visitaAbierta = (S: Negocio, sistema: string, ahora: number) => activas(S.visitas).filter((v) => v.sistema === sistema && v.dia >= 0 && estadoVisita(v, ahora) !== 'cerrada').sort((a, b) => a.dia - b.dia || a.hora - b.hora)[0] ?? null
 const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id === id && !v.cancelada)
-export function agendar(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
-  const q = cosaDe(E, id); if (!q) return null
+export function agendar(id: string, a: { tecnico: string; dia: number; hora: number; que?: TipoVisita }, ahora: number) {
+  const q = pedida(E, id, a.que); if (!q) return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
   const v: Visita = { id: `n${++n}`, sistema: q.sistema, tecnico: a.tecnico, dia: a.dia, hora: h, dura: q.dura, tipo: q.tipo, motivo: q.motivo, porConfirmar: true }
   return { hora: h, visita: v.id, deshacer: cambia({ visitas: [...E.visitas, v], ...(q.de === 'solicitud' ? { solicitudes: en(E.solicitudes, id, { visita: v.id, estado: 'en_proceso' }) } : q.de === 'cotizacion' ? { cotizaciones: en(E.cotizaciones, id, { visita: v.id }) } : {}) }) }

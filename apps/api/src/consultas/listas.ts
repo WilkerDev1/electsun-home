@@ -7,7 +7,9 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
-import { paraOficina } from './cotizaciones.ts'
+import { paraOficina, visitasDeCotizaciones } from './cotizaciones.ts'
+import { apuntadasDe } from './cuotas.ts'
+import { visitaDeCotizacion } from './para-cliente.ts'
 import { anotarEntregas } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
@@ -370,15 +372,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
     nombresCliente(ctx, u),
   ])
   await anotarEntregas(ctx, u, todas)
-  // La visita con la que se hace lo aceptado: la última que no se canceló, sea por su hallazgo o porque va por ella.
-  const aceptadas = conSistema(todas).filter((x) => x.estado === 'aceptada' && x.hallazgoId)
-  const suyas = !aceptadas.length ? [] : await conHora(ctx, await ctx.bd.select().from(visitas)
-    .where(and(inArray(visitas.sistemaId, aceptadas.map((x) => x.sistemaId)), ne(visitas.estado, 'cancelada'))))
-  suyas.sort((a, b) => a.programada.getTime() - b.programada.getTime())
-  const visitaDe = new Map(aceptadas.flatMap((x) => {
-    const v = suyas.findLast((o) => o.hallazgoId === x.hallazgoId || o.motivos.includes(`cotizacion:${x.id}`))
-    return v ? [[x.id, { id: v.id, programada: v.programada.toISOString() }] as const] : []
-  }))
+  const visitaDe = await visitasDeCotizaciones(ctx, todas)
   const filas = todas.map((x): Api.FilaCotizacionTodas => {
     const s = x.sistemaId ? porId.get(x.sistemaId)! : null, clienteId = s?.clienteId ?? x.clienteId!
     return {
@@ -386,7 +380,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
       estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA) ? 'vencida' : x.estado,
       vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
       enviada: x.enviada?.toISOString() ?? null, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, hallazgoId: x.hallazgoId,
-      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin, ...(x.nota && { nota: x.nota }),
+      visita: visitaDe.has(x.id) ? visitaDeCotizacion(visitaDe.get(x.id)!) : null, duracionMin: x.duracionMin, ...(x.nota && { nota: x.nota }),
     }
   })
   const { filtradas, ...p } = paginar(filas, c, {
@@ -420,6 +414,7 @@ export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas)
     ctx.bd.select().from(facturas).where(and(inArray(facturas.sistemaId, ids), c.anuladas ? isNotNull(facturas.anulada) : isNull(facturas.anulada))),
     nombresCliente(ctx, u),
   ])
+  const apuntadas = await apuntadasDe(ctx, todas)
   const filas = todas.map((x): Api.FilaFactura => {
     const s = porId.get(x.sistemaId)!
     return {
@@ -427,6 +422,7 @@ export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas)
       emitida: x.emitida, moneda: x.moneda, total: x.total, pagada: x.pagada, formaPago: x.formaPago,
       concepto: conceptoDe(x), cotizacionId: x.cotizacionId, periodo: periodoDe(x), comprobante: x.comprobante,
       anulada: x.anulada && { ts: x.anulada.ts, motivo: x.anulada.motivo },
+      ...(apuntadas.has(x.id) && { apuntada: apuntadas.get(x.id)! }),
     }
   })
   const { filtradas, ...p } = paginar(filas, c, {
