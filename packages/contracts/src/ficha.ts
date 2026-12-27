@@ -265,6 +265,34 @@ export const DetalleInversor = InversorSistema.extend({
   cadenas: StringsSistema,
 })
 
+export const ConsultaHistoriaInversores = z.strictObject({
+  /** El día local; hoy si no se dice. */
+  fecha: dia.optional(),
+  /** Solo ese. */
+  inversor: id.optional(),
+  /** Con las curvas de cada entrada. Sin él, solo las de cada inversor, que pesan poco. */
+  strings: z.stringbool().optional(),
+})
+/** El día de cada inversor, con los mismos tramos que `historia?periodo=dia`: un hueco es nulo, nunca cero. */
+export const HistoriaInversores = z.strictObject({
+  fecha: dia,
+  origen: Origen.nullable(),
+  /** El comienzo de cada tramo de 5 minutos. Todas las curvas van a su par. */
+  ts: z.array(ts),
+  inversores: z.array(z.strictObject({
+    id, nombre: z.string(),
+    /** Lo que dan sus paneles, en W. */
+    pv: z.array(numero),
+    /** Lo que saca al cuadro, en W. Sin él, ese día no lo dio. */
+    salida: z.array(numero).optional(),
+    /** Solo con `strings`. Una por entrada del inversor, como en `/strings`. */
+    strings: z.array(z.strictObject({
+      mppt: z.int(), stringIds: z.array(id), nombre: z.string(),
+      potenciaW: z.array(numero), tensionV: z.array(numero), corrienteA: z.array(numero),
+    })).optional(),
+  })),
+})
+
 type S<T extends z.ZodType> = z.infer<T>
 export type TramoCircuito = S<typeof TramoCircuito>
 export type TramoAnotado = S<typeof TramoAnotado>
@@ -284,3 +312,5 @@ export type FotoSistema = S<typeof FotoSistema>
 export type PaginaFotos = S<typeof PaginaFotos>
 export type StringsSistema = S<typeof StringsSistema>
 export type DetalleInversor = S<typeof DetalleInversor>
+export type HistoriaInversores = S<typeof HistoriaInversores>
+export type ConsultaHistoriaInversores = S<typeof ConsultaHistoriaInversores>

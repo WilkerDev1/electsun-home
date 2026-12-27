@@ -1,15 +1,15 @@
 /** Cada inversor de un sistema por su lado: cómo va, su día y sus strings. */
 import { and, eq } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { metricaDe, type Api } from '@electsun/contratos'
 import { diariosInversor } from '../bd/esquema.ts'
 import { abiertos, alertaApi, alertasActivas, leToca, nombresDeInversores, STRING_CAIDO, type Alerta } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { falta, medidoDe } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
-import { GRUPO_SIN_VER, INVERSOR_FLOJO, STRING_FLOJO } from '../dominio/entradas.ts'
+import { entradasDe, GRUPO_SIN_VER, INVERSOR_FLOJO, STRING_FLOJO } from '../dominio/entradas.ts'
 import { pvPropio } from '../dominio/planta.ts'
 import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
-import { cadenas } from './cadenas.ts'
+import { cadenas, punto } from './cadenas.ts'
 import { kwDe, perfilDe, type Perfil } from './equipos.ts'
 import { consolidar, cubosEntre, diasEntre, origenActual } from './historia.ts'
 import { diasDeUno, noEsDeAqui, plantaDe, tramosDeUno, type Planta } from './planta.ts'
@@ -73,4 +73,38 @@ export async function detalleInversor(ctx: Ctx, s: Sistema, inversorId: string, 
     cadenas: await cadenas(ctx, s, 'dia', dia, i.id),
     alertas: activas.filter((a) => leToca(a, rol) && (!varios || abiertos(a)?.some((x) => x.inversorId === i.id))).map((a) => alertaApi(a, rol, momento)),
   }
+}
+
+/**
+ * El día de cada inversor y, si se piden, el de sus entradas. Sale de los tramos que ya se guardan, con los mismos huecos que
+ * la historia del sistema. Con un solo inversor, lo suyo son los tramos del sistema.
+ */
+export async function historiaInversores(ctx: Ctx, s: Sistema, rol: Api.Rol, q: Api.ConsultaHistoriaInversores): Promise<Api.HistoriaInversores> {
+  const p = await plantaDe(ctx, s.id), varios = p.inversores.length > 1, nombres = nombresDeInversores(p)
+  if (q.inversor && !p.inversores.some((i) => i.id === q.inversor)) throw noEsDeAqui()
+  const fecha = q.fecha ?? diaLocal(ctx.ahora(), s.zonaHoraria), desde = inicioDia(fecha, s.zonaHoraria), hasta = inicioDia(sumarDias(fecha, 1), s.zonaHoraria)
+  const instantes = Array.from({ length: Math.round((hasta.getTime() - desde.getTime()) / CUBO_MS) }, (_, n) => desde.getTime() + n * CUBO_MS)
+  const origen = await origenActual(ctx, s.id), entradas = q.strings ? entradasDe(await perfilDe(ctx, s.id)) : []
+  const se = (clave: string) => rol !== 'cliente' || !!metricaDe(clave)?.cliente
+  let hay = false
+  const inversores: Api.HistoriaInversores['inversores'] = []
+  for (const [k, i] of p.inversores.entries()) {
+    if (q.inversor && i.id !== q.inversor) continue
+    const tramos = await (varios ? tramosDeUno(ctx, s.id, i.puesto, desde, hasta) : cubosEntre(ctx, s.id, desde, hasta))
+    const por = new Map(tramos.filter((c) => c.origen === origen).map((c) => [c.ts.getTime(), c])), suyos = instantes.map((t) => por.get(t))
+    hay ||= por.size > 0
+    const salida = se('inversor.potencia') && suyos.some((c) => c?.medidas['inversor.potencia'] !== undefined)
+    inversores.push({
+      id: i.id, nombre: nombres[k]!.nombre, pv: suyos.map((c) => c?.pv ?? null),
+      ...(salida && { salida: suyos.map((c) => c?.medidas['inversor.potencia'] ?? null) }),
+      ...(q.strings && {
+        strings: entradas.filter((e) => !varios || e.inversorId === i.id).map((e) => {
+          const P = suyos.map((c) => (c ? punto([c.medidas], e) : null))
+          const curva = (clave: string, x: 'w' | 'v' | 'a') => P.map((y) => (se(`pv.${e.mppt}.${clave}`) ? y?.[x] ?? null : null))
+          return { mppt: e.mppt, stringIds: e.ids, nombre: e.nombre, potenciaW: curva('potencia', 'w'), tensionV: curva('tension', 'v'), corrienteA: curva('corriente', 'a') }
+        }),
+      }),
+    })
+  }
+  return { fecha, origen: hay ? origen : null, ts: instantes.map((t) => new Date(t).toISOString()), inversores }
 }

@@ -74,6 +74,7 @@ describe('el técnico no recibe importes', () => {
     await pide('ahora', casa)
     await pide('inversorSistema', casa, { inversor: sistema.equipos.find((q) => q.tipo === 'inversor')!.id })
     for (const periodo of ['dia', 'semana', 'mes', 'anio']) await pide('historia', casa, { consulta: `?periodo=${periodo}` })
+    await pide('historiaInversores', casa, { consulta: '?strings=true' })
     await pide('salud', casa)
     await pide('alertas', casa)
     for (const n of ['clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'relojCasa', 'series'] as const) await pide(n, casa)

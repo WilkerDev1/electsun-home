@@ -21,7 +21,8 @@ const media = (x: (number | null)[], decimales: number) => {
   return hay.length ? redondo(hay.reduce((a, b) => a + b, 0) / hay.length, decimales) : null
 }
 
-function punto(filas: Record<string, number>[], e: Entrada): Punto {
+/** Lo que marcó una entrada en esos tramos, de media. Nulo lo que no se leyó. */
+export function punto(filas: Record<string, number>[], e: Entrada): Punto {
   const de = (k: string) => filas.map((f) => f[`pv.${e.mppt}.${k}`] ?? null)
   const potencia = filas.map((f) => {
     const p = f[`pv.${e.mppt}.potencia`], v = f[`pv.${e.mppt}.tension`], a = f[`pv.${e.mppt}.corriente`]
