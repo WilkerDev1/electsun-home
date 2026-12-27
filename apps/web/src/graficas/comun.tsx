@@ -12,6 +12,8 @@ export const area = (v: (number | null)[], x: (i: number) => number, y: (v: numb
 /** Entre qué valores se movió lo que cada punto resume: un pico de una sola lectura se ve aunque la línea sea la media. */
 export const franja = (a: (number | null)[], b: (number | null)[], x: (i: number) => number, y: (v: number) => number) => { let d = '', T: number[] = []; const cierra = () => { if (T.length > 1) d += `M${T.map((i) => `${x(i).toFixed(1)} ${y(b[i]!).toFixed(1)}`).join('L')}L${T.reverse().map((i) => `${x(i).toFixed(1)} ${y(a[i]!).toFixed(1)}`).join('L')}Z`; T = [] }; for (let i = 0; i < a.length; i++) if (a[i] === null || a[i] === undefined || b[i] === null || b[i] === undefined) cierra(); else T.push(i); cierra(); return d }
 export const Trama = ({ id, color, paso = 6, grueso = 2, giro = 45 }: { id: string; color: string; paso?: number; grueso?: number; giro?: number }) => <pattern id={id} width={paso} height={paso} patternUnits="userSpaceOnUse" patternTransform={`rotate(${giro})`}><rect width={grueso} height={paso} fill={color} /></pattern>
+/** A los lados de la hora, cuando la raya se lleva con el dedo. `x`: a cuánto del centro. */
+export const Asas = ({ x, color = 'var(--sobreFlotante)' }: { x: number; color?: string }) => <path d={`M${3.5 - x} -4l-4 4 4 4M${x - 3.5} -4l4 4-4 4`} fill="none" stroke={color} strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" opacity=".7" />
 export const useIds = () => { const b = useId().replace(/[^a-z0-9]/gi, ''); return (s: string) => b + s }
 export const horaEje = (h: number) => (h % 24 === 0 ? '12 am' : h === 12 ? '12 pm' : `${h % 12} ${h < 12 ? 'am' : 'pm'}`)
 /** Escala con cortes redondos que siempre incluye el cero si los datos lo cruzan: [abajo, arriba, cortes]. */

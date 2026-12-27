@@ -12,13 +12,15 @@ export interface Tramo { v: Ventana; pon: (v: Ventana) => void; oye: (f: () => v
 export function nuevoTramo(v: Ventana = DIA): Tramo { const O = new Set<() => void>(), t: Tramo = { v, pon: (z) => { t.v = z; O.forEach((f) => f()) }, oye: (f) => { O.add(f); return () => { O.delete(f) } } }; return t }
 export const useTramo = (t: Tramo) => [useSyncExternalStore(t.oye, () => t.v), t.pon] as const
 
-interface Zoom { v: Ventana; pon: (v: Ventana) => void; /** Margen izquierdo y ancho de lo dibujado, en px. */ izq: number; W: number; /** Leer una hora; nula, dejar de leer. */ mirar: (h: number | null) => void; mirada: number | null; /** Última hora con algo que leer. */ tope: number; ahora: number; /** Cuántas horas se ven, como poco. Depende de lo que haya guardado. */ minimo?: number }
+interface Zoom { v: Ventana; pon: (v: Ventana) => void; /** Margen izquierdo y ancho de lo dibujado, en px. */ izq: number; W: number; /** Leer una hora; nula, dejar de leer. */ mirar: (h: number | null) => void; mirada: number | null; /** La hora donde está la raya. Acercada, se coge con el dedo. */ cursor?: number; /** Última hora con algo que leer. */ tope: number; ahora: number; /** Cuántas horas se ven, como poco. Depende de lo que haya guardado. */ minimo?: number }
+/** A cuántos píxeles de la raya se coge. Es un dedo, no una punta. */
+const DEDO = 28
 /**
- * Los gestos de cualquier gráfica del día. Con el dedo: uno lee el valor; dos acercan donde están; acercada, uno la corre de lado y el doble toque vuelve al día entero (manteniendo el dedo quieto se sigue leyendo).
+ * Los gestos de cualquier gráfica del día. Con el dedo: uno lee el valor; dos acercan donde están. Acercada, la raya se coge y se lleva (al llegar al borde, la gráfica la sigue), en lo demás uno la corre de lado y el doble toque vuelve al día entero.
  * Hacia arriba y hacia abajo siempre se desplaza la página. Con ratón: recuadro, Ctrl + rueda o pellizco del panel, rueda de lado. Con teclado: + y −, flechas, 0.
  */
-export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, tope, ahora, minimo = MINIMO }: Zoom) {
-  const nodo = useRef<E | null>(null), [n, poner] = useState<E | null>(null), ref = useCallback((q: E | null) => { nodo.current = q; poner(q) }, []), [marco, enmarca] = useState<[number, number] | null>(null), q = useRef({ v, pon, izq, W, mirar, tope, minimo, toca: false, cuadro: 0, sig: null as Ventana | null, va: null as { stop: () => void } | null }); Object.assign(q.current, { v: q.current.sig ?? v, pon, izq, W, mirar, tope, minimo })
+export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, cursor, tope, ahora, minimo = MINIMO }: Zoom) {
+  const nodo = useRef<E | null>(null), [n, poner] = useState<E | null>(null), ref = useCallback((q: E | null) => { nodo.current = q; poner(q) }, []), [marco, enmarca] = useState<[number, number] | null>(null), q = useRef({ v, pon, izq, W, mirar, cursor, tope, minimo, toca: false, cuadro: 0, sig: null as Ventana | null, va: null as { stop: () => void } | null }); Object.assign(q.current, { v: q.current.sig ?? v, pon, izq, W, mirar, cursor, tope, minimo })
   const s = q.current, u = (x: number) => (x - nodo.current!.getBoundingClientRect().left - s.izq) / s.W, hora = (x: number) => s.v[0] + Math.min(1, Math.max(0, u(x))) * (s.v[1] - s.v[0]), lee = (x: number) => s.mirar(Math.min(s.tope, Math.max(0.05, hora(x))))
   /** Una vez por fotograma, por muchos toques que lleguen. */
   const da = (z: Ventana) => { s.v = s.sig = z; if (!s.cuadro) s.cuadro = requestAnimationFrame(() => { s.cuadro = 0; const y = s.sig; s.sig = null; if (y) s.pon(y) }) }
@@ -30,19 +32,23 @@ export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, tope
   useEffect(() => { if (!s.toca) holgada() }, [minimo]) // eslint-disable-line
   useEffect(() => {
     if (!n) return
-    let uno: { x: number; y: number; t: number; v: Ventana; quieto: boolean; modo: '' | 'lee' | 'corre' | 'no'; pasos: [number, number][] } | null = null, dos: [number, number] | null = null, antes = { t: 0, x: 0 }, espera = 0
+    let uno: { x: number; y: number; t: number; v: Ventana; quieto: boolean; modo: '' | 'lee' | 'corre' | 'no'; pasos: [number, number][]; /** Se cogió la raya: a cuánto quedó del dedo, para que no salte. */ coge: number | null } | null = null, dos: [number, number] | null = null, antes = { t: 0, x: 0 }, espera = 0, borde = 0, sigue = 0
     const par = (e: TouchEvent) => [e.touches[0]!.clientX, e.touches[1]!.clientX] as [number, number]
+    const raya = (x: number) => { if (esDia(s.v) || s.cursor === undefined || s.cursor < s.v[0] - 0.001 || s.cursor > s.v[1] + 0.001) return null; const d = ((s.cursor - s.v[0]) / (s.v[1] - s.v[0]) - u(x)) * s.W; return Math.abs(d) <= DEDO ? d : null }
+    /** Con la raya en el borde, la gráfica corre sola mientras quede algo que leer. */
+    const empuja = () => { sigue = 0; if (!uno || uno.modo !== 'lee' || !borde || esDia(s.v)) return; const z = corre(s.v, borde * (s.v[1] - s.v[0]) * 0.014); if (z[0] !== s.v[0] && !(borde > 0 && hora(uno.x) >= s.tope)) { da(z); lee(uno.x) } sigue = requestAnimationFrame(empuja) }
+    const lleva1 = (x: number) => { const m = uno!; m.x = x + (m.coge ?? 0); lee(m.x); const q = u(m.x); borde = q < 0.05 ? -1 : q > 0.95 ? 1 : 0; if (borde && !sigue) sigue = requestAnimationFrame(empuja) }
     const baja = (e: Event) => { const t = e as TouchEvent; s.toca = true; s.va?.stop(); clearTimeout(espera)
       if (t.touches.length === 2) { if (t.cancelable) t.preventDefault(); uno = null; const [a, b] = par(t); dos = [hora(a), hora(b)]; s.mirar(null); return }
-      if (t.touches.length !== 1) return; const d = t.touches[0]!; dos = null; uno = { x: d.clientX, y: d.clientY, t: t.timeStamp, v: s.v, quieto: true, modo: '', pasos: [] }
-      if (esDia(s.v)) lee(d.clientX); else espera = window.setTimeout(() => { if (uno && !uno.modo) { uno.modo = 'lee'; lee(uno.x) } }, 260) }
+      if (t.touches.length !== 1) return; const d = t.touches[0]!; dos = null; uno = { x: d.clientX, y: d.clientY, t: t.timeStamp, v: s.v, quieto: true, modo: '', pasos: [], coge: raya(d.clientX) }; borde = 0
+      if (esDia(s.v)) lee(d.clientX); else if (uno.coge === null) espera = window.setTimeout(() => { if (uno && !uno.modo) { uno.modo = 'lee'; lee(uno.x) } }, 260) }
     const anda = (e: Event) => { const t = e as TouchEvent
       if (dos && t.touches.length === 2) { if (t.cancelable) t.preventDefault(); const [a, b] = par(t); da(pellizca(dos, [u(a), u(b)], s.minimo)); return }
       if (!uno || t.touches.length !== 1) return; const d = t.touches[0]!, dx = d.clientX - uno.x, dy = d.clientY - uno.y
       if (Math.abs(dx) + Math.abs(dy) >= 5) uno.quieto = false
-      if (!uno.modo) { if (uno.quieto) return; clearTimeout(espera); uno.modo = Math.abs(dy) > Math.abs(dx) ? 'no' : esDia(s.v) ? 'lee' : 'corre'; if (uno.modo === 'no') { if (esDia(s.v)) s.mirar(null); return } }
+      if (!uno.modo) { if (uno.quieto) return; clearTimeout(espera); uno.modo = Math.abs(dy) > Math.abs(dx) ? 'no' : esDia(s.v) || uno.coge !== null ? 'lee' : 'corre'; if (uno.modo === 'no') { if (esDia(s.v)) s.mirar(null); return } }
       if (uno.modo === 'no') return; if (t.cancelable) t.preventDefault()
-      if (uno.modo === 'lee') lee(d.clientX); else { uno.pasos.push([t.timeStamp, d.clientX]); if (uno.pasos.length > 5) uno.pasos.shift(); da(corre(uno.v, (-dx / s.W) * (uno.v[1] - uno.v[0]))) } }
+      if (uno.modo === 'lee') lleva1(d.clientX); else { uno.pasos.push([t.timeStamp, d.clientX]); if (uno.pasos.length > 5) uno.pasos.shift(); da(corre(uno.v, (-dx / s.W) * (uno.v[1] - uno.v[0]))) } }
     const sube = (e: Event) => { const t = e as TouchEvent; clearTimeout(espera); if (t.touches.length) { uno = null; return } s.toca = false; const m = uno; uno = null; if (dos) { dos = null; if (s.v[1] - s.v[0] > 22.5) lleva(DIA); else holgada(); return } if (!m) return
       // Un toque es corto y no se mueve, aunque la pantalla haya ido lenta y el de «mantener» ya haya saltado.
       if (m.quieto && t.timeStamp - m.t < 250) { const h = hora(m.x); if (t.timeStamp - antes.t < 340 && Math.abs(m.x - antes.x) < 36) { antes.t = 0; doble(h) } else { antes = { t: t.timeStamp, x: m.x }; if (esDia(s.v)) s.mirar(null); else lee(m.x) } return }
@@ -50,7 +56,7 @@ export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, tope
       if (m.modo === 'corre' && m.pasos.length > 1 && !quieto()) { const [a, b] = [m.pasos[0]!, m.pasos.at(-1)!], w = ((b[1] - a[1]) / Math.max(1, b[0] - a[0])) * 1000; if (Math.abs(w) > 160 && t.timeStamp - b[0] < 60) lleva(corre(s.v, (-(w * 0.18) / s.W) * (s.v[1] - s.v[0]))) } }
     const rueda = (e: Event) => { const w = e as WheelEvent; if (w.ctrlKey) { w.preventDefault(); s.va?.stop(); da(acerca(s.v, Math.exp(-Math.max(-40, Math.min(40, w.deltaY)) * 0.012), hora(w.clientX), s.minimo)) } else if (!esDia(s.v) && Math.abs(w.deltaX) > Math.abs(w.deltaY)) { w.preventDefault(); s.va?.stop(); da(corre(s.v, (w.deltaX / s.W) * (s.v[1] - s.v[0]))) } }
     n.addEventListener('touchstart', baja, { passive: false }); n.addEventListener('touchmove', anda, { passive: false }); n.addEventListener('touchend', sube, { passive: false }); n.addEventListener('touchcancel', sube); n.addEventListener('wheel', rueda, { passive: false })
-    return () => { clearTimeout(espera); n.removeEventListener('touchstart', baja); n.removeEventListener('touchmove', anda); n.removeEventListener('touchend', sube); n.removeEventListener('touchcancel', sube); n.removeEventListener('wheel', rueda) }
+    return () => { clearTimeout(espera); cancelAnimationFrame(sigue); n.removeEventListener('touchstart', baja); n.removeEventListener('touchmove', anda); n.removeEventListener('touchend', sube); n.removeEventListener('touchcancel', sube); n.removeEventListener('wheel', rueda) }
   }, [n]) // eslint-disable-line
   useEffect(() => () => { s.va?.stop(); cancelAnimationFrame(s.cuadro); s.cuadro = 0 }, []) // eslint-disable-line
   // Con ratón o lápiz. El dedo va aparte, arriba: así la página sigue desplazándose.

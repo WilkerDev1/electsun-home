@@ -3,8 +3,8 @@ import { muelles } from '../../tokens'
 import { usar } from '../contexto'
 import { horaDe, N, num, PONE, reloj, SALE, type Van } from '../datos/modelo.ts'
 import { trazo } from '../formas'
-import { useAncho, useMuelle } from '../movimiento'
-import { area, franja, horaEje, linea, redondo, Trama, useIds } from './comun'
+import { useAncho, useMedia, useMuelle } from '../movimiento'
+import { area, Asas, franja, horaEje, linea, redondo, Trama, useIds } from './comun'
 import { ponDetalle } from './detalle.ts'
 import { useFinas, useZoom } from './useZoom'
 import { cadaHora, conPuntos, DIA, esDia, hastaFina, horaFina, minimoDe, type Ventana } from './ventana.ts'
@@ -30,7 +30,7 @@ export function FichasDia({ vistas, poner }: { vistas: Serie[]; poner: (v: Serie
     </button>) })}</div>
 }
 export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zonaDe, ponerZona: zonaA, ayer }: { alto?: number; vistas: Serie[]; acercar?: boolean; izq?: number; zona?: [number, number]; ponerZona?: (z: [number, number]) => void; ayer?: (number | null)[] | null }) {
-  const { sistema, dia, ahora, mirada, mirar, h, m, estado, fin: corte } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(340), id = useIds(), [zonaI, zonaP] = useState<Ventana>(DIA), zona = zonaDe ?? zonaI, ponerZona = zonaA ?? zonaP, [A, B] = zona, cerca = !esDia(zona)
+  const { sistema, dia, ahora, mirada, mirar, h, m, estado, fin: corte } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(340), id = useIds(), [zonaI, zonaP] = useState<Ventana>(DIA), zona = zonaDe ?? zonaI, ponerZona = zonaA ?? zonaP, [A, B] = zona, cerca = !esDia(zona), asas = useMedia('(pointer: coarse)') && cerca, pill = asas ? 50 : 36
   const curvas = useMemo(() => Object.fromEntries(SERIES.flatMap((s) => (dia[s.id].some((v) => v !== null) ? [[s.id, dia[s.id]]] : []))), [dia]), finas = useFinas(sistema.id, curvas, zona, corte), hay = Object.keys(finas).length > 0
   useEffect(() => { ponDetalle(sistema.id, hay ? finas : null); return () => ponDetalle(sistema.id, null) }, [sistema.id, finas, hay])
   const izq = margen ?? (acercar ? 34 : 4), der = 6, arr = 30, aba = 24, W = w - izq - der, H = alto - arr - aba
@@ -39,9 +39,9 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
   // Acercada, el alto es para lo que se ve; el cero se queda, porque aquí todo es energía que va o viene.
   const i0 = Math.max(0, Math.floor(A * 6)), i1 = Math.ceil(B * 6) + 1, V = cerca ? [...vistas.flatMap((k) => { const f = conPuntos(finas[k]); return f ? [f.v, f.min ?? [], f.max ?? []].flatMap((L) => L.filter((_, i) => { const q = horaFina(f, i); return q >= A && q <= B })) : dia[k].slice(i0, Math.min(i1, ic + 1)) }), ...(vistas.includes('pv') ? dia.esperado.map((v, i) => (i >= ic - 1 && v !== null ? v + (dia.margen[i] ?? 0) : null)).slice(i0, i1) : [])].filter((v): v is number => v !== null) : [], tope = V.length ? redondo(Math.max(0.2, ...V) * 1.05) : topeD, piso = V.length ? (Math.min(0, ...V) < -0.05 ? -redondo(-Math.min(...V) * 1.05) : 0) : pisoD
   const Y0 = useMuelle(piso, muelles.efecto.lento), Y1 = useMuelle(tope, muelles.efecto.lento), xh = (q: number) => izq + ((q - A) / (B - A)) * W, x = (i: number) => xh(horaDe(i)), y = (v: number) => arr + (1 - (v - Y0) / (Y1 - Y0 || 1)) * H, cero = y(0)
-  const Z = useZoom<SVGSVGElement>({ v: zona, pon: ponerZona, izq, W, mirar, mirada, tope: 23.8, ahora, minimo: minimoDe(vistas.map((k) => finas[k])) }), { marco } = Z
+  const Z = useZoom<SVGSVGElement>({ v: zona, pon: ponerZona, izq, W, mirar, mirada, cursor: h, tope: 23.8, ahora, minimo: minimoDe(vistas.map((k) => finas[k])) }), { marco } = Z
   const paso = cadaHora(zona, W), ini = Math.ceil((A + 0.001) / paso) * paso, horas = Array.from({ length: 48 }, (_, i) => ini + i * paso).filter((q) => q < B - 0.01 && xh(q) > izq + 14 && xh(q) < w - (q % 1 ? 30 : 20)), marcas = [...new Set([tope, tope / 2, 0, ...(piso ? [piso] : [])])]
-  const futuro = dia.esperado.map((v, i) => (i >= ic - 1 ? v : null)), xc = xh(h), cx = Math.min(w - der - 34, Math.max(izq + 34, xc)), ve = (k: Serie) => vistas.includes(k), pvAqui = m.pv
+  const futuro = dia.esperado.map((v, i) => (i >= ic - 1 ? v : null)), xc = xh(h), cx = Math.min(w - der - pill + 2, Math.max(izq + pill - 2, xc)), ve = (k: Serie) => vistas.includes(k), pvAqui = m.pv
   /** La línea del día y, en lo que cubre, el detalle, con la franja de lo que se movió. */
   const tira = (k: Serie, que: typeof linea) => { const f = conPuntos(finas[k]); return f ? que(dia[k], x, y, 0, Math.min(ic, Math.round(f.desde * 6))) + que(f.v, (i) => xh(horaFina(f, i)), y) + (hastaFina(f) * 6 < ic - 0.5 ? que(dia[k], x, y, Math.round(hastaFina(f) * 6), ic) : '') : que(dia[k], x, y, 0, ic) }
   const mueve = (k: Serie, color: string) => { const f = conPuntos(finas[k]); return f?.min && f.max ? <path className="franja" d={franja(f.min, f.max, (i) => xh(horaFina(f, i)), y)} fill={color} opacity=".3" /> : null }
@@ -77,7 +77,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
           <path d={`M${xc} ${arr - 4}V${arr + H}`} stroke="var(--tinta)" strokeWidth="1.500" opacity={mirada === null ? 0.28 : 0.8} />
           {SERIES.filter((s) => ve(s.id) && s.id !== 'pv' && m[s.id] !== null && h <= corte + 0.1).map((s) => <circle key={s.id} cx={xc} cy={y(m[s.id]!)} r="5" fill={s.color} stroke="var(--celda)" strokeWidth="2.500" />)}
           {ve('pv') && pvAqui !== null && <g transform={`translate(${xc} ${y(pvAqui)}) scale(${mirada === null ? 1 : 1.250})`}><path d={GALLETA} fill="var(--sol)" stroke="var(--celda)" strokeWidth="2.500" className="gira" /></g>}
-          <g transform={`translate(${cx} 11)`}><rect x="-36" y="-11" width="72" height="22" rx="11" fill={mirada === null ? 'var(--celda3)' : 'var(--flotante)'} /><text textAnchor="middle" y="4.500" fontSize="12.500" fontWeight="600" fill={mirada === null ? 'var(--tinta)' : 'var(--sobreFlotante)'}>{reloj(h)}</text></g>
+          <g transform={`translate(${cx} 11)`}><rect x={-pill} y="-11" width={pill * 2} height="22" rx="11" fill={mirada === null ? 'var(--celda3)' : 'var(--flotante)'} />{asas && <Asas x={pill - 7} color={mirada === null ? 'var(--tinta)' : undefined} />}<text textAnchor="middle" y="4.500" fontSize="12.500" fontWeight="600" fill={mirada === null ? 'var(--tinta)' : 'var(--sobreFlotante)'}>{reloj(h)}</text></g>
           {marco && <rect x={Math.min(xh(marco[0]), xh(marco[1]))} y={arr} width={Math.abs(xh(marco[1]) - xh(marco[0]))} height={H} rx="6" fill="var(--bateria)" opacity=".22" />}
         </g>
       </svg>
