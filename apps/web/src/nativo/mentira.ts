@@ -11,7 +11,7 @@ export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?
   const M: Mandos = { ordenes: [], atiende: false, fondo: 'claro', salio: 0, atras: (fase, p = 0, borde = 'izq') => { if (!M.atiende) { if (fase === 'hecho') M.salio++; return } manda('atras', { fase, p, borde }) }, bordes: (b) => { Object.assign(B, b); manda('bordes', { ...B }); dibuja() } }
   const hace: Record<string, (c: Record<string, unknown>) => unknown> = {
     capa: () => ({ capa: 1, version: '0.0.0', paquete: null, canal: 'pruebas' }), atras: (c) => { M.atiende = !!c.atiende }, barras: (c) => { M.fondo = String(c.fondo); dibuja() },
-    actualiza_mira: () => ({ pantallas: null, apk: null, fallo: null }), actualiza_instala: () => ({ que: 'nada' }),
+    actualiza_mira: () => (G.__novedad as object | undefined) ?? { pantallas: null, apk: null, fallo: null }, actualiza_instala: () => ({ que: 'nada' }),
     secreto_lee: (c) => caja.get(String(c.clave)) ?? null, secreto_guarda: (c) => { caja.set(String(c.clave), String(c.valor)) }, secreto_borra: (c) => { caja.delete(String(c.clave)) },
   }
   const pide = (orden: string, con: Record<string, unknown> = {}) => { M.ordenes.push({ orden, con }); if (M.ordenes.length > 400) M.ordenes.shift(); return Promise.resolve(hace[orden]?.(con) ?? null) }

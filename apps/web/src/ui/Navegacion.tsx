@@ -10,6 +10,7 @@ import { Icono, type NombreIcono } from '../iconos'
 import { quieto } from '../movimiento'
 import { BotonIcono, Insignia } from './base'
 import { useBarra } from '../nativo/barras.ts'
+import { useApkNuevo } from '../nativo/novedad.ts'
 import { Hoja, useAtrapa } from './Hoja'
 import { abreProblema } from './problema.tsx'
 import { Logo } from './Marca'
@@ -33,6 +34,8 @@ export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
 const AYUDA: Destino = { id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, AJUSTES: Destino = { id: 'ajustes', n: 'ajustes', nombre: 'Ajustes' }
 /** Lo del final del menú. La oficina es quien ayuda: no se llama a sí misma. */
 export const OTROS: Record<Papel, Destino[]> = { cliente: [AYUDA, AJUSTES], tecnico: [AYUDA, AJUSTES], admin: [AJUSTES] }
+/** Lo del final del menú, con la versión de la app que espera un sí. */
+export function useOtros(papel: Papel) { const n = useApkNuevo(); return OTROS[papel].map((d) => (n && d.id === 'ajustes' ? { ...d, cuenta: 1 } : d)) }
 /** Lo que se encuentra con el buscador: lo mismo que hay en el menú, menos el inicio. */
 export const enBuscador = (papel: Papel): Destino[] => [...NAV[papel].flatMap((g) => g.de), ...OTROS[papel]].filter((d) => d.id !== 'inicio')
 /** Lo que se abre encima de lo que haya y no es una pantalla. La cuenta la pinta `entrada/Puerta` en todos; los avisos y pedir servicio, `cliente/Capas` en el cliente. */
@@ -59,11 +62,11 @@ function Lateral({ abierta, cerrar, lado, nombre, children, clase = '' }: { abie
 }
 /** Menú lateral del móvil: sistemas con su vista viva, secciones y cuenta. */
 export function MenuMovil() {
-  const c = usarQuieto(), { menu, ponerMenu, papel, sistema, ponerSistema, ahora } = c, M = useMenu(papel), u = cuentaDe(papel), cierra = () => ponerMenu(false)
+  const c = usarQuieto(), { menu, ponerMenu, papel, sistema, ponerSistema, ahora } = c, M = useMenu(papel), otros = useOtros(papel), u = cuentaDe(papel), cierra = () => ponerMenu(false)
   return <Capa abierta={menu} cerrar={cierra} lado="izq" nombre="Menú"><div className="menu"><div className="fila entre" style={{ padding: '4px 4px 14px 8px' }}><Logo alto={30} /><BotonIcono n="cerrar" nombre="Cerrar el menú" onClick={cierra} /></div>
     {papel === 'cliente' && !!sistema.id && <div className="menu-sis" role="group" aria-label="Tus sistemas">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); cierra() }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.25} /><span>{s.nombre}</span></button>)}</div>}
     {M.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g">{g.grupo}</p>{g.de.filter((d) => papel !== 'cliente' || cabeEnMenu(d.id, sistema)).map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === (c.ver.id === 'cliente' ? 'clientes' : c.ver.id) ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span className="crece">{d.nombre}</span>{d.cuenta && <b className={d.mal ? 'mal' : ''}>{d.cuenta}</b>}</button>)}</nav>)}
-    <nav aria-label="Más" className="menu-fin"><button type="button" className="menu-i" onClick={() => { cierra(); if (c.ver.id !== 'inicio') c.ir({ id: 'inicio' }); setTimeout(() => dispatchEvent(new Event('ordenar-inicio')), 260) }}><Icono n="personalizar" /><span>Ordenar el inicio</span></button>{papel !== 'cliente' && <button type="button" className="menu-i" onClick={() => { cierra(); abreProblema() }}><Icono n="chat" /><span>Reportar problema</span></button>}{OTROS[papel].map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === (c.ver.id === 'problemas' ? 'ajustes' : c.ver.id) ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span>{d.nombre}</span></button>)}</nav>
+    <nav aria-label="Más" className="menu-fin"><button type="button" className="menu-i" onClick={() => { cierra(); if (c.ver.id !== 'inicio') c.ir({ id: 'inicio' }); setTimeout(() => dispatchEvent(new Event('ordenar-inicio')), 260) }}><Icono n="personalizar" /><span>Ordenar el inicio</span></button>{papel !== 'cliente' && <button type="button" className="menu-i" onClick={() => { cierra(); abreProblema() }}><Icono n="chat" /><span>Reportar problema</span></button>}{otros.map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === (c.ver.id === 'problemas' ? 'ajustes' : c.ver.id) ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span>{d.nombre}</span>{!!d.cuenta && <b>{d.cuenta}</b>}</button>)}</nav>
     <button type="button" className="menu-c" onClick={() => { cierra(); irA('cuenta') }}><Insignia de="galleta9" a="flor" t={48} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span><Icono n="derecha" t={20} /></button>
   </div></Capa>
 }
