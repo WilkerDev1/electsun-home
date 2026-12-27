@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Hecho, Semana } from '@electsun/agenda'
 import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
 import type { PorVer, Rato } from '../dominio/golpe.ts'
@@ -871,3 +871,55 @@ export const relevos = pgTable('relevos', {
   /** En cuál de varios fue. Nulo: había uno solo. */
   puesto: uuid(),
 }, (t) => [index().on(t.sistemaId, t.ts)])
+
+/**
+ * Los teléfonos a los que se les avisa. `sesion` es la huella de la sesión con la que se apuntó, sin clave foránea a
+ * propósito: al restaurar una copia se vacían las sesiones y una cascada descuadraría la cuenta de filas. Solo se manda a la
+ * que tiene su sesión viva (`consultas/aparatos.ts`), y la que se cierra se la lleva.
+ */
+export const aparatos = pgTable('aparatos', {
+  /** La ficha con la que el mensajero encuentra el teléfono. De una sola persona. No sale en registros ni en respuestas. */
+  ficha: text().primaryKey(),
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  sesion: text().notNull(),
+  plataforma: text().$type<Api.Plataforma>().notNull(),
+  puesto: ts().notNull(),
+}, (t) => [index().on(t.usuarioId), index().on(t.sesion)])
+
+/**
+ * Qué fila cambió y cómo estaba. Lo apuntan disparadores de la base (migración 0038), en la misma operación que lo provoca:
+ * ningún camino se lo salta. `avisos/anotar.ts` lo convierte en avisos y lo borra.
+ */
+export const sucesos = pgTable('sucesos', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  tabla: text().$type<'alertas' | 'visitas' | 'solicitudes' | 'cotizaciones'>().notNull(),
+  fila: uuid().notNull(),
+  /** Cómo estaba antes. Nulo: es nueva. */
+  antes: jsonb().$type<Record<string, unknown>>(),
+  /** Quién lo hizo, si se sabe (lo de la agenda): a quien lo hace no se le avisa. */
+  autor: text(),
+})
+
+/** Un aviso para una persona, y a la vez su cola de envío. La llave es su causa: repetirla no hace otro. */
+export const avisos = pgTable('avisos', {
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  llave: text().notNull(),
+  /** Sale de la llave y la persona: el mismo tras un reinicio o en el servidor de respaldo, y no dice nada. */
+  numero: bigint({ mode: 'number' }).notNull(),
+  que: text().$type<Api.QueAviso | 'repasar'>().notNull(),
+  sistemaId: uuid().references(() => sistemas.id, { onDelete: 'cascade' }),
+  /** La alerta, visita, cotización o solicitud. Nulo: habla de varias. */
+  ref: uuid(),
+  datos: jsonb().$type<import('../avisos/reglas.ts').DatosAviso>().notNull().default({}),
+  creado: ts().notNull(),
+  /** Antes de esto no se hace nada con él: la espera, las 7 de la mañana o el reintento. */
+  para: ts().notNull(),
+  caduca: ts().notNull(),
+  /** Desde cuándo lo puede pedir la app. Nulo: aún no toca. */
+  liberado: ts(),
+  /** Cuándo se le mandó al mensajero. Se apunta antes de mandar: un corte a mitad no lo repite. */
+  empujado: ts(),
+  intentos: integer().notNull().default(0),
+  visto: ts(),
+  descartado: ts(),
+}, (t) => [primaryKey({ columns: [t.usuarioId, t.llave] }), index().on(t.ref), index().on(t.numero), index().on(t.para).where(sql`empujado is null and descartado is null`)])

@@ -10,6 +10,7 @@ import pg from 'pg'
 import { tema, type Api } from '@electsun/contratos'
 import { eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
+import type { Mensajero } from '../src/avisos/mensajero.ts'
 import { leerConfig } from '../src/config.ts'
 import type { OpcionesFlota } from '../src/datos/flota-demo.ts'
 import { sembrar } from '../src/datos/sembrar.ts'
@@ -34,7 +35,7 @@ export async function baseTemporal() {
   return { url: url.href, borrar: () => ejecutar(`drop database ${nombre} with (force)`) }
 }
 
-export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, string>; ahora?: string; flota?: boolean | OpcionesFlota } = {}) {
+export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, string>; ahora?: string; flota?: boolean | OpcionesFlota; mensajero?: Mensajero } = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'electsun-'))
   const base = await baseTemporal()
   const config = {
@@ -44,7 +45,7 @@ export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, 
   }
   // El reloj arranca donde se diga y avanza solo si la prueba lo pide.
   const reloj = { t: Date.parse(o.ahora ?? '2026-12-26T16:00:00Z') }
-  const s = await crearServidor(config, { ahora: () => new Date(reloj.t), bdEnMemoria: true, tareas: false })
+  const s = await crearServidor(config, { ahora: () => new Date(reloj.t), bdEnMemoria: true, tareas: false, mensajero: o.mensajero })
   if (o.sembrar ?? true) await sembrar(s.ctx, { claveDemo: CLAVE, dias: 26, flota: o.flota })
 
   async function pedir<T = any>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', ruta: string, x: { token?: string; cuerpo?: unknown; cabeceras?: Record<string, string> } = {}) {

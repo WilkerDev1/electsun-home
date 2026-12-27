@@ -3,6 +3,8 @@ import { and, count, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { Api } from '@electsun/contratos'
 import { accesos, accesosUsados, alertas, avisosLeidos, preferencias, sesiones, usuarios } from '../bd/esquema.ts'
 import { leToca } from '../alertas.ts'
+import { marcarVistos } from '../avisos/enviar.ts'
+import { sinSesion } from '../consultas/aparatos.ts'
 import { sistemasDe } from '../consultas/sistemas.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
@@ -21,6 +23,7 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
   const token = randomBytes(32).toString('base64url')
   const vence = new Date(p.ctx.ahora().getTime() + DIAS_SESION * 86_400_000)
   await p.ctx.bd.delete(sesiones).where(lt(sesiones.vence, p.ctx.ahora()))
+  await sinSesion(p.ctx)
   await p.ctx.bd.insert(sesiones).values({ tokenHash: huella(token), usuarioId: u.id, vence })
   await p.ctx.bd.update(usuarios).set({ ultimaEntrada: p.ctx.ahora() }).where(eq(usuarios.id, u.id))
   p.ponerCookie(token)
@@ -81,6 +84,7 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAc
         if (!a) throw GASTADO()
         // Con clave nueva, lo que estuviera abierto se cierra.
         await tx.delete(sesiones).where(eq(sesiones.usuarioId, a.usuarioId))
+        await sinSesion({ ...p.ctx, bd: tx })
         const usado = p.ctx.ahora()
         await tx.insert(accesosUsados).values({ usuarioId: a.usuarioId, creadoPor: a.creadoPor, creado: a.creado, usado })
         const [puesta] = await tx.update(usuarios).set({ claveHash, clavePuesta: usado }).where(and(eq(usuarios.id, a.usuarioId), isNull(usuarios.sinAcceso))).returning()
@@ -95,6 +99,7 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAc
     },
     async salir(p) {
       await p.ctx.bd.delete(sesiones).where(eq(sesiones.tokenHash, huella(p.token)))
+      await sinSesion(p.ctx)
       p.ponerCookie(null)
       await p.ctx.vivo.revisar()
       return null
@@ -115,7 +120,7 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAc
     async yo(p) {
       return usuarioApi(p.u)
     },
-    async avisosLeidos({ ctx, u, entrada }) {
+    async avisosLeidos({ ctx, u, token, entrada }) {
       const ids = [...new Set(entrada.ids)]
       const suyos = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
       const filas = await ctx.bd.select({ id: alertas.id, sistemaId: alertas.sistemaId, codigo: alertas.codigo, veces: alertas.veces }).from(alertas).where(inArray(alertas.id, ids))
@@ -124,6 +129,8 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAc
       const leido = ctx.ahora()
       await ctx.bd.insert(avisosLeidos).values(filas.map((a) => ({ usuarioId: u.id, alertaId: a.id, veces: a.veces, leido })))
         .onConflictDoUpdate({ target: [avisosLeidos.usuarioId, avisosLeidos.alertaId], set: { veces: sql`excluded.veces`, leido } })
+      // Visto en la campana es visto: se quita también de los teléfonos.
+      await marcarVistos(ctx, u.id, huella(token), { refs: ids })
       return { marcados: filas.length }
     },
   }

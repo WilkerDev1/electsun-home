@@ -57,6 +57,11 @@ export const RUTAS = {
   preferencias: { metodo: 'GET', ruta: '/yo/preferencias', resumen: 'Todo lo que guardaron mis pantallas, por clave', roles: todos, salida: z.record(z.string(), a.Preferencia) },
   guardarPreferencia: { metodo: 'PUT', ruta: '/yo/preferencias/:clave', resumen: 'Guardar lo de una pantalla: un objeto de hasta 8 KB, que sustituye al anterior', roles: todos, entrada: a.Preferencia, salida: a.Preferencia },
   avisosLeidos: { metodo: 'POST', ruta: '/yo/avisos/leidos', resumen: 'Dar por vistos los avisos de la campana', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
+  registrarAparato: { metodo: 'POST', ruta: '/yo/aparatos', resumen: 'Apuntar este teléfono para avisarle. Vale mientras viva la sesión; la ficha pasa a quien entró el último', roles: todos, entrada: a.EntradaAparato, salida: nada },
+  avisosNuevos: { metodo: 'GET', ruta: '/yo/avisos/nuevos', resumen: 'Lo que la app pide al despertar: los avisos sin ver, escritos para quien los pide', roles: todos, salida: a.AvisosNuevos },
+  avisosVistos: { metodo: 'POST', ruta: '/yo/avisos/vistos', resumen: 'Dar por vistos avisos del teléfono, por su número: se quitan también de los demás aparatos', roles: todos, entrada: z.strictObject({ numeros: z.array(z.int()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
+  ajustesAvisos: { metodo: 'GET', ruta: '/yo/avisos/ajustes', resumen: 'Qué canales de aviso hay para mi papel y cuáles quiero', roles: todos, salida: a.AjustesAvisos },
+  guardarAjustesAvisos: { metodo: 'PUT', ruta: '/yo/avisos/ajustes', resumen: 'Elegir qué canales callar. Callar las fallas sin `seguro: true` es un 409 `callas_lo_grave`', roles: todos, entrada: a.EntradaAjustesAvisos, salida: a.AjustesAvisos },
 
   sistemas: { metodo: 'GET', ruta: '/sistemas', resumen: 'Sistemas que puedo ver', roles: todos, salida: z.array(a.SistemaResumen) },
   crearSistema: { metodo: 'POST', ruta: '/sistemas', resumen: 'Crear el perfil de un cliente a mano', roles: campo, entrada: a.EntradaSistema, salida: z.strictObject({ sistema: a.Sistema, avisos: z.array(a.AvisoCompatibilidad) }) },
