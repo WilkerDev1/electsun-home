@@ -1,3 +1,4 @@
+import type { Corte } from '../../ui/reintento.ts'
 import type { Api, NombreApi as NombreRuta, RUTAS, Salida } from '@electsun/contratos'
 
 type R<N extends NombreRuta> = (typeof RUTAS)[N]
@@ -43,11 +44,25 @@ export class ErrorDatos extends Error {
   readonly estado: number
   readonly codigo: string
   readonly faltan: { campo: string; texto: string }[]
-  constructor(estado: number, codigo: string, mensaje: string, faltan: { campo: string; texto: string }[] = []) {
+  /** Segundos hasta que el servidor deje probar otra vez, si lo dijo. */
+  readonly espera: number | null
+  constructor(estado: number, codigo: string, mensaje: string, faltan: { campo: string; texto: string }[] = [], espera: number | null = null) {
     super(mensaje)
-    this.estado = estado; this.codigo = codigo; this.faltan = faltan
+    this.estado = estado; this.codigo = codigo; this.faltan = faltan; this.espera = espera
   }
 }
+
+/** Lo contesta quien va delante del servidor (el túnel, Cloudflare) o el de respaldo mientras espera: Electsun no está atendiendo. */
+const SIN_SERVICIO = 'sin_servicio'
+const nadieAtiende = (estado: number) => (estado >= 502 && estado <= 504) || (estado >= 520 && estado <= 530)
+/** Una respuesta mala, ya como error. Un 5xx sin nuestro código (una página en HTML) tampoco es de la API. */
+export function errorDe(estado: number, cuerpo: { codigo?: string; mensaje?: string; faltan?: { campo: string; texto: string }[]; espera?: number } | null, despues: string | null = null): ErrorDatos {
+  if (nadieAtiende(estado) || (estado >= 500 && !cuerpo?.codigo)) return new ErrorDatos(estado, SIN_SERVICIO, 'Electsun no responde. Prueba en un rato.')
+  const espera = cuerpo?.espera ?? Number(despues ?? NaN)
+  return new ErrorDatos(estado, cuerpo?.codigo ?? 'error', cuerpo?.mensaje ?? (estado === 429 ? 'Demasiadas peticiones. Prueba en unos minutos.' : 'Algo falló en el servidor.'), cuerpo?.faltan, espera > 0 ? espera : null)
+}
+/** Quién falla, si es que no se llegó a hablar con Electsun. Un «no» de la API, o un fallo suyo en una sola cosa, no es un corte. */
+export const corteDe = (e: unknown): Corte | null => (!(e instanceof ErrorDatos) ? null : e.estado === 0 ? 'internet' : e.codigo === SIN_SERVICIO ? 'servidor' : null)
 
 /** El correo del cliente nuevo ya es de alguien que no atiendes: el mensaje del servidor, para ponerlo junto al campo. */
 export const correoAjeno = (e: unknown) => (e instanceof ErrorDatos && e.codigo === 'correo_con_cuenta' ? e.message : null)

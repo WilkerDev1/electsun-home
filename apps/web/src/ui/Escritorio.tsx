@@ -2,7 +2,7 @@ import { useSenal } from '../pantallas/visita/almacen.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { usar } from '../contexto'
 import { reloj } from '../datos/modelo.ts'
-import { avisosDe, cuentaDe } from '../datos/app.ts'
+import { avisosDe, cuentaDe, segunFalla } from '../datos/app.ts'
 import { SISTEMAS } from '../datos/sistemas.ts'
 import { Vista } from '../escena/Escena'
 import { Icono } from '../iconos'
@@ -43,5 +43,5 @@ export function Escritorio({ titulo, barra, centro, recogida, panel, children }:
 /** La hora de lo que se está viendo. Sin conexión lo dice aquí mismo, con la hora de los últimos datos: nada flotando encima. */
 function Hora() {
   const { mirada, h } = usar(), { senal } = useSenal()
-  return <span className={`e-hora ${mirada !== null ? 'mirando' : senal ? '' : 'sinred'}`} role="status">{senal || mirada !== null ? <i /> : <Icono n="sindatos" t={16} />}{mirada !== null ? 'Mirando' : senal ? 'Hoy' : 'Sin conexión'}, <b>{reloj(h)}</b></span>
+  return <span className={`e-hora ${mirada !== null ? 'mirando' : senal ? '' : 'sinred'}`} role="status">{senal || mirada !== null ? <i /> : <Icono n="sindatos" t={16} />}{mirada !== null ? 'Mirando' : senal ? 'Hoy' : segunFalla('Sin conexión')}, <b>{reloj(h)}</b></span>
 }

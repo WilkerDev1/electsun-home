@@ -1,3 +1,4 @@
+import { conAzar } from '../../ui/reintento.ts'
 import type { Api } from '@electsun/contratos'
 import type { Parche } from './adaptar/cambios.ts'
 import { sinClaves, type Datos } from './campo.ts'
@@ -195,7 +196,7 @@ export function crearCola(c: Correo) {
         if (mi !== turno) continue
         const clase = claseDeFallo(x)
         if (clase === 'sesion') { poner({ vencida: true }); break }
-        if (clase === 'red') { saliendo = null; poner({ enviando: false, sinInternet: true }); luego(espera); espera = Math.min(60_000, espera * 2); return }
+        if (clase === 'red') { saliendo = null; poner({ enviando: false, sinInternet: true }); luego(conAzar(espera)); espera = Math.min(60_000, espera * 2); return }
         // El servidor rechaza el lote entero si una respuesta no vale: de una en una, y solo se aparta la mala.
         if (clase === 'invalido' && esta.tipo === 'respuestas' && Object.keys(esta.respuestas).length > 1) {
           await cambiar(todos.flatMap((p): Pendiente[] => (p.n !== esta.n ? [p] : Object.entries(esta.respuestas).map(([k, v]) => otra({ ...esta, respuestas: { [k]: v } })))))

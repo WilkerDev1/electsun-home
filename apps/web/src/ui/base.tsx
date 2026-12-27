@@ -63,6 +63,6 @@ export function Carga({ t = 48, avance, gira }: { t?: number; avance?: number; /
   useEffect(() => { if (avance !== undefined || quieto()) return; const x = setInterval(() => poner((n) => n + 1), 650); return () => clearInterval(x) }, [avance])
   const x = useMuelle(avance !== undefined ? avance * 3 : i, muelles.carga, 0.005), b = Math.floor(x), k = x - b, n = CADENA.length
   // Lo que no va a llegar no se queda girando: lo dice y deja probar otra vez.
-  if (mal && avance === undefined && !gira) return <span className="atasco" role="alert"><span>{mal === 'senal' ? 'Hace falta señal' : 'No se pudo cargar'}</span><button type="button" className="bt chico tono" onClick={reintentar}>Reintentar</button></span>
+  if (mal && avance === undefined && !gira) return <span className="atasco" role="alert"><span>{mal === 'senal' ? 'Hace falta señal' : mal === 'servidor' ? 'Electsun no responde' : 'No se pudo cargar'}</span><button type="button" className="bt chico tono" onClick={reintentar}>Reintentar</button></span>
   return <span role="progressbar" aria-label="Cargando" style={{ width: t, height: t, borderRadius: '50%', background: 'var(--solCaja)', color: 'var(--solTrazo)', display: 'grid', placeItems: 'center' }}><svg width={t * 0.79} height={t * 0.79} viewBox="-50 -50 100 100"><path d={trazo(CADENA[((b % n) + n) % n]!, CADENA[(((b + 1) % n) + n) % n]!, k, 44, x * (Math.PI / 2))} fill="currentColor" /></svg></span>
 }

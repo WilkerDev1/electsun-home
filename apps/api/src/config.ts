@@ -10,6 +10,14 @@ const urlDeCompose = (env: NodeJS.ProcessEnv) =>
 /** Un número con su código de país, sin signos. Vacío = no hay. */
 const cifras = (v: string | undefined) => v?.replace(/\D/g, '') || undefined
 
+/** Una fecha con su hora. La que no se entiende se deja aparte y se dice: por eso no se queda sin arrancar el servidor de respaldo. */
+const instante = (nombre: string, v: string | undefined) => {
+  if (!v?.trim()) return undefined
+  const ms = Date.parse(v)
+  if (Number.isNaN(ms)) { console.error(`${nombre} no es una fecha: ${v}`); return undefined }
+  return new Date(ms).toISOString()
+}
+
 export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
   const n = (v: string | undefined, d: number) => (v ? Number(v) : d)
   return {
@@ -32,6 +40,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     whatsapp: cifras(env.WHATSAPP_SOPORTE),
     /** Para llamar. Sin uno propio, el de WhatsApp. */
     telefono: cifras(env.TELEFONO_SOPORTE) ?? cifras(env.WHATSAPP_SOPORTE),
+    /** Es el servidor de respaldo, desde cuándo y con la copia de qué hora. */
+    respaldo: env.RESPALDO_DESDE?.trim() ? { desde: instante('RESPALDO_DESDE', env.RESPALDO_DESDE) ?? new Date().toISOString(), copia: instante('RESPALDO_COPIA', env.RESPALDO_COPIA) ?? null } : undefined,
     emuladorUrl: env.EMULADOR_URL || 'http://127.0.0.1:8091',
     retencionCrudoDias: n(env.RETENCION_CRUDO_DIAS, 3),
     retencionCubosDias: n(env.RETENCION_5MIN_DIAS, 400),

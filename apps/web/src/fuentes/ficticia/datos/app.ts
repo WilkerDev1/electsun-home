@@ -64,9 +64,11 @@ export const hayFlota = () => true
 export const falloFlota = (): string | null => null
 export const sinRedDe = (): string | null => null
 /** Los datos del prototipo no fallan. */
-export const atasco = (): 'senal' | 'fallo' | null => null
+export const atasco = (): 'senal' | 'servidor' | 'fallo' | null => null
 export const servidorMal = (): string | null => null
 export const reintentar = () => {}
+export const segunFalla = (telefono: string, _electsun?: string) => telefono
+export const respaldo = (): string | null => null
 export const oyeDatos = (_f: () => void) => () => {}
 export const garantiasCerca = () => FLOTA.filter((x) => x.garantia <= 90 || +x.id.slice(1) % 5 === 1).map((x) => ({ x, v: x.garantia <= 90 ? x.garantia : (x.garantia % 84) + 4, que: ({ inversor: 'inversor', bateria: 'batería', medidor: 'medidor' } as Record<string, string>)[venceDe(x)] ?? '' }))
 export const rangoV = (_v: number | null): { a: number; b: number; bueno: [number, number] } | undefined => ({ a: 44, b: 58, bueno: [48, 56] })

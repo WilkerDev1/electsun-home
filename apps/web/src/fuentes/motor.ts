@@ -25,11 +25,13 @@ export const useMotor = () => useSyncExternalStore(oye, lee)
 /** La hora, el papel y el estado los pone el servidor. */
 export const ponerAhora = (_h: number) => {}, ponerPapel = (_p: Papel) => {}, ponerEstado = (_e: Estado) => {}
 export { refrescar, seguir }
-export { abrir, dejarEnlace, entrar, mirarDemo, otraCuenta, ponerClave, salir, soporte, type Entrada } from './real/entrada.ts'
+export { abrir, dejarEnlace, entrar, mirarAcceso, mirarServicio, otraCuenta, ponerClave, salir, type Entrada, type Mal } from './real/entrada.ts'
 export const entrarComo = (p: Papel) => entrarDemo(p === 'admin' ? 'administrador' : p)
 export const useEntrada = () => useSyncExternalStore(oyeEntrada, leeEntrada)
+/** Una dirección mal copiada («%zz») no tumba la pantalla: se queda como vino y no será ninguna. */
+const descifra = (t: string) => { try { return decodeURIComponent(t) } catch { return t } }
 /** Las direcciones de la app: `/`, `/sistemas`, `/sistemas/<id>/<equipo>` y `/<pantalla>/<elegido>`. Se pueden compartir. */
-export const verDe = (d: { pathname: string }): Ver => { const [a, de, eq] = d.pathname.split('/').filter(Boolean).map(decodeURIComponent); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de, eq } }
+export const verDe = (d: { pathname: string }): Ver => { const [a, de, eq] = d.pathname.split('/').filter(Boolean).map(descifra); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de, eq } }
 export const dirDe = (v: Ver) => '/' + (v.id === 'inicio' ? [] : v.id === 'sistema' ? ['sistemas', v.de, v.eq] : [v.id, v.de, v.eq]).filter((q): q is string => !!q).map(encodeURIComponent).join('/')
 export { alFallar, decir } from '../datos/negocio.ts'
 /** Hay barra de demostración con hora y estado a elegir. */

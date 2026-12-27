@@ -1,3 +1,4 @@
+import { segunFalla } from '../../datos/app.ts'
 import type { ReactNode } from 'react'
 import { usar } from '../../contexto'
 import { num, reloj, type Van } from '../../datos/modelo.ts'
@@ -24,7 +25,7 @@ export function Seccion({ titulo, barra, clase = '', children }: { titulo: strin
   return <div className="adm-m con-barra sc-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} /><h1 className="titular">{titulo}{!senal && <small className="sc-sinred"><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
     {barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{children}</main><BarraCliente /><Capas /></div>
 }
-const FALTA: Record<Exclude<Falta, null | 'cargando'>, (que: string) => [string, string]> = { sinred: () => ['Sin guardar en este aparato', 'Sale en cuanto vuelva la conexión.'], fallo: () => ['No se pudo cargar', 'Se vuelve a pedir en un minuto.'], nada: () => ['Aún no hay lecturas', ''] }
+const FALTA: Record<Exclude<Falta, null | 'cargando'>, (que: string) => [string, string]> = { sinred: () => ['Sin guardar en este aparato', segunFalla('Sale en cuanto vuelva la conexión.', 'Sale en cuanto Electsun responda.')], fallo: () => ['No se pudo cargar', 'Se vuelve a pedir en un minuto.'], nada: () => ['Aún no hay lecturas', ''] }
 /** Cuando lo que se pide no está: aún viene, sin conexión ese trozo no se guardó, el servidor no lo dio o no hay nada que enseñar. */
 export const Hueco = ({ f, alto = 260, que = 'Este periodo', nada }: { f: Exclude<Falta, null>; alto?: number; que?: string; /** Qué decir si ese sistema no lo tiene. */ nada?: string }) => <div className="bloque"><div className="celda sc-hueco" style={{ minHeight: alto }}>{f === 'cargando' ? <Carga /> : <><Insignia n="sindatos" de="gema" a="galleta6" t={56} fondo="var(--calleCaja)" tinta="var(--sobreCalle)" /><b className="subtitulo">{(f === 'nada' && nada) || FALTA[f](que)[0]}</b>{FALTA[f](que)[1] && <span className="etiqueta tinta2">{FALTA[f](que)[1]}</span>}</>}</div></div>
 /** Lo que se lee de una gráfica: su muestra, su nombre y su cifra. Es la leyenda y la lectura a la vez. */

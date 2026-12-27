@@ -15,6 +15,7 @@
     "recorrido:visita": "node herramientas/recorrido-visita.mjs",
     "recorrido:instalacion": "node herramientas/recorrido-instalacion.mjs",
     "recorrido:taller": "node herramientas/recorrido-taller.mjs",
+    "recorrido:caidas": "node herramientas/recorrido-caidas.mjs",
     "recorrido:secciones": "node herramientas/recorrido-secciones.mjs",
     "recorrido:menus": "node herramientas/recorrido-menus.mjs",
     "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
 import { ConSistema } from '../../contexto'
-import { AL_PAUSAR } from '../../datos/app.ts'
+import { AL_PAUSAR, segunFalla } from '../../datos/app.ts'
 import { conTension, diceCero, diceTension, esCero, esString, hayCorte, impide, marca, nombraVivos, pide, sitioDe, lista, mayus, type Donde, type SitioId } from '../../datos/corte.ts'
 import { ENTRA } from '../../datos/ficha.ts'
 import { diaFlota, estadoDe, sistemaDe } from '../../datos/flota.ts'
@@ -77,7 +77,7 @@ function Trabajo({ o, midiendo }: { o: Vis; midiendo: string | null }) {
   const S = d.sabe[q.id], mano = d.t.manos?.[q.id], aMano = () => abre({ q: 'mano', puesto: q.id, nombre: q.nombre })
   return <>
     {S?.frase?.map((f) => <blockquote key={f.de} className="vi-frase"><p>{f.t}</p><footer>{f.de}</footer></blockquote>)}{!!S?.datos?.length && <dl className="vi-sabe">{S.datos.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl>}
-    {d.lee !== 'sin-link' && q.H.some((h) => h.campo.metrica) && <button type="button" className="celda vi-ir suelta vi-lee" disabled={d.lee !== 'si' || d.leyendo} onClick={() => hacer.leer(d.estadoCorte === 'encendido')}><Icono n="link" t={26} /><span className="crece"><b>{d.leyendo ? 'Leyendo el inversor' : d.t.lecturas.length ? 'Leído del inversor' : 'Leer del inversor'}</b><small>{d.lee === 'sin-senal' ? 'Sin señal: escríbelo de la pantalla' : d.t.lecturas.length ? `${reloj(d.t.lecturas.at(-1)!.h)}. Toca para volver a leer` : 'Pone solas las medidas que da el Link'}</small></span></button>}
+    {d.lee !== 'sin-link' && q.H.some((h) => h.campo.metrica) && <button type="button" className="celda vi-ir suelta vi-lee" disabled={d.lee !== 'si' || d.leyendo} onClick={() => hacer.leer(d.estadoCorte === 'encendido')}><Icono n="link" t={26} /><span className="crece"><b>{d.leyendo ? 'Leyendo el inversor' : d.t.lecturas.length ? 'Leído del inversor' : 'Leer del inversor'}</b><small>{d.lee === 'sin-senal' ? `${segunFalla('Sin señal')}: escríbelo de la pantalla` : d.t.lecturas.length ? `${reloj(d.t.lecturas.at(-1)!.h)}. Toca para volver a leer` : 'Pone solas las medidas que da el Link'}</small></span></button>}
     <Campos key={`${q.id}a`} H={ini} {...z} />
     {q.V.length > 0 && <><h2 className="vi-sec con-tension"><Icono n="peligro" t={26} /><span>Se mide con tensión<small>{d.t.abierto.dc !== undefined && d.t.cerrado.dc === undefined ? 'Seccionador DC abierto' : 'Con el seccionador DC abierto'}</small></span></h2><Campos key={`${q.id}v`} H={q.V} {...z} /></>}
     {llave.length > 0 && <><h2 className="vi-sec"><Icono n="hecho" t={24} style={{ color: 'var(--bien)' }} />{ceros(llave)}</h2><Campos key={`${q.id}k`} H={llave} {...z} /></>}

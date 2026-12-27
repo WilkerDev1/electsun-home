@@ -47,6 +47,7 @@ export const RUTAS = {
   entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
   entrarDemo: { metodo: 'POST', ruta: '/sesion/demo', resumen: 'Entrar como un rol de demostración. Solo con MODO_DEMO=1', roles: 'publica', entrada: z.strictObject({ rol: a.Rol }), salida: a.Sesion },
   soporte: { metodo: 'GET', ruta: '/soporte', resumen: 'WhatsApp y teléfono de soporte', roles: 'publica', salida: a.Soporte },
+  mirarAcceso: { metodo: 'POST', ruta: '/acceso/mirar', resumen: 'Si el código del enlace todavía vale y de quién es, sin gastarlo. 410 si no', roles: 'publica', entrada: a.MirarAcceso, salida: a.AccesoVale },
   usarAcceso: { metodo: 'POST', ruta: '/acceso', resumen: 'Poner la clave con el código del enlace y entrar', roles: 'publica', entrada: a.EntradaAcceso, salida: a.Sesion },
   salir: { metodo: 'DELETE', ruta: '/sesion', resumen: 'Cerrar la sesión', roles: todos, salida: nada },
   yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
