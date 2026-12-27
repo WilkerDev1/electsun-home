@@ -15,7 +15,7 @@ Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se co
 | 9 | ¿Qué límites de la red eligen al instalar un WeCo, y quién puede confirmarnos qué protecciones lleva activas? | Que se quedan como vienen. La app no dice nada de lo que no cuadra con la ficha |
 | 10 | ¿Cuál es el sistema más grande que han montado: cuántos paneles y cuántos inversores? | Hasta unos 600 paneles y 5 inversores. Las pantallas y el servidor se prueban con eso |
 | 11 | ¿Suelen dejar la batería solo de respaldo o para usarla cada noche? | Que depende de la casa. El técnico lo anota en cada una, y sin anotar no se supone |
-| 12 | ¿Quieren que la cuota del plan se apunte sola cada período, y para qué clientes: todos, solo empresas, ninguno? | Que no. La cuota se guarda, pero cada cobro lo apunta la oficina. Se podrá encender contrato por contrato |
+| 12 | ¿La cuota del plan se apunta sola cada período? ¿Para qué clientes? ¿Puede el cliente pararla cuando quiera, o hay contratos con un tiempo mínimo? | En las pruebas, no: la apunta la oficina. La idea es que después sea automática y que el cliente la pueda parar, salvo que su contrato diga que no |
 | 13 | Cuando Odoo funcione, ¿qué se hará allí y qué aquí: cotizaciones de reparaciones, cobros, facturas? | Mientras tanto, cotizaciones y cobros viven en la app; la factura fiscal, fuera, y aquí se anota su número |
 
 La seguridad no se supone. Los pasos para cortar la corriente no saldrán como procedimiento de la empresa hasta que los revise un técnico de Electsun; esa revisión va aparte.
