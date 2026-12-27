@@ -10,8 +10,8 @@ import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
-import { anotarEntregas, apuntar, deshacer, deOficina } from '../consultas/deshacer.ts'
-import { contestar, importesApi, nueva } from '../consultas/cotizaciones.ts'
+import { anotarEntregas, apuntar, deshacer } from '../consultas/deshacer.ts'
+import { contestar, importesApi, nueva, paraOficina, paraOficinaDe } from '../consultas/cotizaciones.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
 import { exigirQueVaya } from '../consultas/quien-va.ts'
@@ -132,8 +132,9 @@ export const serviciosRutas: Manejadores<
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))
     await anotarEntregas(ctx, u, filas)
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+    const oficina = u.rol === 'administrador' ? await paraOficina(ctx, filas, () => hoy) : null
     return Promise.all(filas.map(async (c) => ({
-      ...cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c)), ...(u.rol === 'administrador' && deOficina(c)),
+      ...cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c)), ...oficina?.get(c.id),
     })))
   },
   async apuntarCuota({ ctx, s, entrada: { desde } }) {
@@ -245,13 +246,15 @@ export const serviciosRutas: Manejadores<
     const { hallazgos: h, visitas: v } = await hallazgoDe(ctx, id)
     if (v.estado !== 'cerrada') throw new ErrorHttp(409, 'visita_abierta', 'Cierra la visita antes de cotizar.')
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-    const sale = (c: typeof cotizaciones.$inferSelect) => ({ ...cotizacionApi({ ...c, sistemaId: s.id }, hoy), ...deOficina(c) })
+    const sale = async (c: typeof cotizaciones.$inferSelect) => ({ ...cotizacionApi({ ...c, sistemaId: s.id }, hoy), ...(await paraOficinaDe(ctx, c, hoy)) })
     const { cubierto } = await cobertura(ctx, s, h)
     const c = await ctx.bd.transaction(async (tx) => {
       const enTx = { ...ctx, bd: tx }
       // El repetido se contesta antes de mirar si aún se puede: la primera vez ya lo dejó cotizado.
       const n = await nueva(enTx, entrada.clienteId, (x) => x.hallazgoId === h.id)
       if (n.ya) return n.ya
+      // Después de mirar si es un repetido: el de ayer puede llegar hoy con la fecha ya pasada.
+      if (entrada.vence && entrada.vence < hoy) throw new ErrorHttp(400, 'fecha_pasada', 'Esa fecha ya pasó.')
       // La fila queda tomada: dos a la vez no cotizan el mismo hallazgo.
       const [actual] = await tx.select().from(hallazgos).where(eq(hallazgos.id, h.id)).for('update')
       // Con la cotización vencida se puede volver a cotizar.
@@ -263,7 +266,7 @@ export const serviciosRutas: Manejadores<
       const [c] = await tx.insert(cotizaciones).values({
         numero: n.numero, sistemaId: s.id, visitaId: v.id, hallazgoId: h.id,
         moneda: entrada.moneda, lineas: entrada.lineas, ...importesDe(entrada.lineas, Boolean(cubierto)),
-        motivo: h.titulo, vence: sumarDias(hoy, 30), cubierto, duracionMin: entrada.duracionMin ?? null, nota: entrada.nota || null, reintento: entrada.clienteId,
+        motivo: h.titulo, vence: entrada.vence ?? sumarDias(hoy, 30), cubierto, duracionMin: entrada.duracionMin ?? null, nota: entrada.nota || null, reintento: entrada.clienteId,
         ...(entrada.borrador ? { estado: 'borrador' } : { estado: 'enviada', seguida: true, enviada: ctx.ahora() }),
       }).returning()
       if (!entrada.borrador) await apuntar(enTx, u, 'enviada', c!.id)

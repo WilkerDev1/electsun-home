@@ -1,9 +1,9 @@
 /** Lo común a las dos formas de crear una cotización y a las dos de contestarla. */
-import { and, eq, gte } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { cotizaciones, facturas, hallazgos } from '../bd/esquema.ts'
+import { cotizaciones, facturas, hallazgos, registro, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
-import { apuntar } from './deshacer.ts'
+import { apuntar, deOficina, enPlazo, FUERA_DE_PLAZO, ultimoApunte } from './deshacer.ts'
 import { candadoNumeros, numerar } from './numerar.ts'
 import type { Quien } from './sistemas.ts'
 
@@ -55,3 +55,72 @@ export async function contestar(ctx: Ctx, id: string, acepta: boolean, hoy: stri
     return x
   })
 }
+
+/** Las que llegaron a salir. La que se retiró vuelve a ser borrador, pero no se borra (409 `ya_salio`). */
+export async function salieron(ctx: Ctx, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set()
+  const filas = await ctx.bd.selectDistinct({ de: registro.de }).from(registro).where(and(inArray(registro.de, ids), eq(registro.que, 'enviada')))
+  return new Set(filas.map((x) => x.de))
+}
+
+/** Por qué no se deshace una respuesta: el código y lo que dice el 409. */
+export const NO_SE_DESHACE = {
+  sin_respuesta: 'Esta cotización no está contestada.',
+  la_contesto_el_cliente: 'La contestó el cliente desde su app: no se deshace.',
+  ya_hecha: 'Ya se hizo una visita por ella: la respuesta no se deshace.',
+  con_visita: 'Hay una visita puesta por ella. Cancélala antes.',
+  ya_cotizado: 'Ya hay otra cotización por lo mismo.',
+  ya_cobrado: 'Su cobro ya está pagado: la respuesta no se deshace.',
+  fuera_de_plazo: FUERA_DE_PLAZO,
+}
+
+/**
+ * Qué impide deshacer la respuesta de cada una; nulo: nada. La misma para el 409 y para lo que se le enseña a la oficina,
+ * con las mismas pocas consultas para una que para cientos. `hoyDe`: el día en la zona de su sistema.
+ */
+export async function loQueImpide(ctx: Ctx, filas: Fila[], hoyDe: (x: Fila) => string): Promise<Map<string, keyof typeof NO_SE_DESHACE | null>> {
+  const contestadas = filas.filter((x) => (x.estado === 'aceptada' || x.estado === 'rechazada') && x.anotada), ids = contestadas.map((x) => x.id)
+  const deHallazgo = [...new Set(contestadas.flatMap((x) => x.hallazgoId ?? []))]
+  // Lo que se puso en la agenda por haberla aceptado.
+  const aceptadas = contestadas.filter((x) => x.estado === 'aceptada'), suHallazgo = aceptadas.flatMap((x) => x.hallazgoId ?? [])
+  const agendadas = !aceptadas.length ? [] : await ctx.bd.select({ estado: visitas.estado, hallazgoId: visitas.hallazgoId, motivos: visitas.motivos }).from(visitas).where(and(
+    or(suHallazgo.length ? inArray(visitas.hallazgoId, suHallazgo) : undefined, sql`${visitas.motivos} ?| array[${sql.join(aceptadas.map((x) => sql`${`cotizacion:${x.id}`}`), sql`, `)}]::text[]`),
+    ne(visitas.estado, 'cancelada')))
+  const esperando = !deHallazgo.length ? [] : await ctx.bd.select({ id: cotizaciones.id, hallazgoId: cotizaciones.hallazgoId, vence: cotizaciones.vence }).from(cotizaciones)
+    .where(and(inArray(cotizaciones.hallazgoId, deHallazgo), inArray(cotizaciones.estado, ['enviada', 'aceptada'])))
+  const pagadas = new Set(!ids.length ? [] : (await ctx.bd.select({ id: facturas.cotizacionId }).from(facturas)
+    .where(and(inArray(facturas.cotizacionId, ids), isNull(facturas.anulada), eq(facturas.estado, 'pagada')))).map((f) => f.id))
+  const apuntes = await ultimoApunte(ctx, 'respuesta', ids)
+
+  const porque = (x: Fila): keyof typeof NO_SE_DESHACE | null => {
+    if (x.estado !== 'aceptada' && x.estado !== 'rechazada') return 'sin_respuesta'
+    if (!x.anotada) return 'la_contesto_el_cliente'
+    const suyas = x.estado !== 'aceptada' ? [] : agendadas.filter((v) => (x.hallazgoId !== null && v.hallazgoId === x.hallazgoId) || v.motivos.includes(`cotizacion:${x.id}`))
+    if (suyas.some((v) => v.estado !== 'programada')) return 'ya_hecha'
+    if (suyas.length) return 'con_visita'
+    // Tras un «no» se pudo volver a cotizar: no pueden quedar dos esperando por lo mismo.
+    const hoy = hoyDe(x)
+    if (x.hallazgoId && esperando.some((o) => o.id !== x.id && o.hallazgoId === x.hallazgoId && o.vence >= hoy)) return 'ya_cotizado'
+    if (pagadas.has(x.id)) return 'ya_cobrado'
+    return enPlazo(apuntes.get(x.id), 'respuesta', ctx.ahora()) ? null : 'fuera_de_plazo'
+  }
+  return new Map(filas.map((x) => [x.id, porque(x)]))
+}
+
+type DeOficina = Pick<Api.Cotizacion, 'seguimiento' | 'anotada' | 'salio' | 'noSeDeshace'>
+/** Lo que de unas cotizaciones solo se le dice a la oficina, por identificador. */
+export async function paraOficina(ctx: Ctx, filas: Fila[], hoyDe: (x: Fila) => string): Promise<Map<string, DeOficina>> {
+  const salidas = await salieron(ctx, filas.filter((x) => x.estado === 'borrador').map((x) => x.id))
+  const anotadas = filas.filter((x) => x.anotada), impide = await loQueImpide(ctx, anotadas, hoyDe)
+  return new Map(filas.map((x) => {
+    // Sin anotar no hay nada que deshacer por aquí; y lo que no es respuesta suya, tampoco se dice.
+    const no = impide.get(x.id)
+    return [x.id, {
+      ...deOficina(x),
+      ...(x.estado === 'borrador' && { salio: salidas.has(x.id) }),
+      ...(no !== undefined && no !== 'sin_respuesta' && no !== 'la_contesto_el_cliente' && { noSeDeshace: no }),
+    }]
+  }))
+}
+/** Lo mismo, de una. */
+export const paraOficinaDe = async (ctx: Ctx, x: Fila, hoy: string): Promise<DeOficina> => (await paraOficina(ctx, [x], () => hoy)).get(x.id)!

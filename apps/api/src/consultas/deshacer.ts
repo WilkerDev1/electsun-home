@@ -13,11 +13,22 @@ const CONTRARIO = { cobro: 'cobro_deshecho', atendida: 'atendida_deshecha', envi
 export const apuntar = async (tx: Ctx, u: Quien, que: Que, de: string, antes?: Record<string, unknown>): Promise<void> =>
   void (await tx.bd.insert(registro).values({ que, de, cuando: tx.ahora(), quien: u.nombre, antes: antes ?? null }))
 
+/** De cada uno, lo último que se le apuntó: el hacerlo o el deshacerlo. */
+export async function ultimoApunte(tx: Ctx, que: keyof typeof CONTRARIO, de: string[]): Promise<Map<string, typeof registro.$inferSelect>> {
+  if (!de.length) return new Map()
+  const filas = await tx.bd.selectDistinctOn([registro.de]).from(registro).where(and(inArray(registro.de, de), inArray(registro.que, [que, CONTRARIO[que]]))).orderBy(registro.de, desc(registro.id))
+  return new Map(filas.map((x) => [x.de, x]))
+}
+
+/** ¿Lo último fue hacerlo, y está a tiempo? De lo de antes de apuntarlo no se sabe cuándo fue ni cómo estaba. */
+export const enPlazo = (x: typeof registro.$inferSelect | undefined, que: keyof typeof CONTRARIO, ahora: Date): x is typeof registro.$inferSelect =>
+  !!x && x.que === que && ahora.getTime() - x.cuando.getTime() <= PLAZO_MS
+export const FUERA_DE_PLAZO = 'Ya no se puede deshacer: solo durante las primeras 24 horas.'
+
 /** Cómo estaba antes de lo último que se le hizo, si todavía se puede deshacer; y deja apuntado quién lo deshace. Con la fila ya tomada. */
 export async function deshacer(tx: Ctx, u: Quien, que: keyof typeof CONTRARIO, de: string, nota?: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const [x] = await tx.bd.select().from(registro).where(and(eq(registro.de, de), inArray(registro.que, [que, CONTRARIO[que]]))).orderBy(desc(registro.id)).limit(1)
-  // De lo de antes de apuntarlo no se sabe cuándo fue ni cómo estaba.
-  if (!x || x.que !== que || tx.ahora().getTime() - x.cuando.getTime() > PLAZO_MS) throw new ErrorHttp(409, 'fuera_de_plazo', 'Ya no se puede deshacer: solo durante las primeras 24 horas.')
+  const x = (await ultimoApunte(tx, que, [de])).get(de)
+  if (!enPlazo(x, que, tx.ahora())) throw new ErrorHttp(409, 'fuera_de_plazo', FUERA_DE_PLAZO)
   await apuntar(tx, u, CONTRARIO[que], de, nota)
   return x.antes ?? {}
 }

@@ -7,7 +7,8 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
-import { anotarEntregas, deOficina } from './deshacer.ts'
+import { paraOficina } from './cotizaciones.ts'
+import { anotarEntregas } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -385,7 +386,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
       estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA) ? 'vencida' : x.estado,
       vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
       enviada: x.enviada?.toISOString() ?? null, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, hallazgoId: x.hallazgoId,
-      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin, ...(x.nota && { nota: x.nota }), ...(u.rol === 'administrador' && deOficina(x)),
+      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin, ...(x.nota && { nota: x.nota }),
     }
   })
   const { filtradas, ...p } = paginar(filas, c, {
@@ -396,6 +397,12 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
     filtros: [igual(c.estado, (x) => x.estado), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaCotizacionTodas) => x.vence)],
     opciones: { estado: (x) => opcion(x.estado), sistema: (x) => (x.sistemaId ? [x.sistemaId, x.sistema!] : null) },
   })
+  // Solo de las que se enseñan.
+  if (u.rol === 'administrador') {
+    const porFila = new Map(todas.map((x) => [x.id, x])), suyas = p.filas.map((f) => porFila.get(f.id)!)
+    const oficina = await paraOficina(ctx, suyas, (x) => diaLocal(ctx.ahora(), (x.sistemaId && porId.get(x.sistemaId)?.zonaHoraria) || ZONA))
+    p.filas = p.filas.map((f) => ({ ...f, ...oficina.get(f.id) }))
+  }
   return { ...p, sumas: sumas(filtradas) }
 }
 

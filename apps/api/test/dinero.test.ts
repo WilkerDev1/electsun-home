@@ -141,6 +141,10 @@ describe('el técnico no recibe importes', () => {
     await l.publicar('estado', { enLinea: true })
     await pide('linksCercanos')
     await pide('vincular', otra, { cuerpo: { linkId: l.linkId, codigo: l.codigo, metodo: 'manual' } })
+    // Con dos en el cable se dice quién es cada dirección; luego vuelve a leer uno.
+    await l.publicar('estado', { enLinea: true, inversores: [1, 2] })
+    const suyo = (await e.ok<Api.Sistema>('GET', `/sistemas/${otra}`, { token: tecnico })).equipos.find((q) => q.tipo === 'inversor')!.id
+    await pide('decirCanales', otra, { cuerpo: { canales: [{ idModbus: 1, inversorId: suyo }] } })
     await l.publicar('estado', { enLinea: true })
     await l.cliente.subscribeAsync(`electsun/v1/${l.linkId}/orden`, { qos: 1 })
     let contestado: Promise<void> | undefined

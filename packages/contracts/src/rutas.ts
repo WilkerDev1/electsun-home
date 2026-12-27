@@ -151,6 +151,7 @@ export const RUTAS = {
 
   linksCercanos: { metodo: 'GET', ruta: '/links/cercanos', resumen: 'Links por vincular a la vista del servidor', roles: todos, salida: z.array(a.LinkCercano) },
   vincular: { metodo: 'POST', ruta: '/sistemas/:id/vinculo', resumen: 'Vincular un Link', roles: todos, params: ID, entrada: a.EntradaVinculo, salida: a.Monitoreo },
+  decirCanales: { metodo: 'PUT', ruta: '/sistemas/:id/vinculo/canales', resumen: 'Decir qué inversor es cada dirección de un Link ya vinculado, sin volver a vincularlo. Sustituye lo dicho antes', roles: campo, params: ID, consulta: deUnLink, entrada: a.EntradaCanales, salida: a.Monitoreo },
   desvincular: { metodo: 'DELETE', ruta: '/sistemas/:id/vinculo', resumen: 'Quitar el Link', roles: campo, params: ID, consulta: deUnLink, salida: nada },
   escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, consulta: deUnInversor, salida: a.Escaneo },
   escaneos: { metodo: 'GET', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneos del sistema, el último primero', roles: campo, params: ID, salida: z.array(a.Escaneo) },
