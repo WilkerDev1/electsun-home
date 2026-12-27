@@ -9,7 +9,7 @@ import { insertar, plantilla, quitar, revisar, type Cable, type Equipo, type Id,
 type SinSuyo<T> = T extends unknown ? Omit<T, 'id' | 'cuando'> : never
 export type Que = SinSuyo<Api.CambioInstalacion>
 export interface Hecho<Q = Que> { id: string; cuando: number; quien: string; cambio: Q }
-export interface Como extends Omit<Api.ComoEs, 'tipo'> {}
+export interface Como extends Omit<Api.ComoEs, 'tipo' | 'pinzaDe'> {}
 
 export interface Partida {
   tipo: Api.ComoEs['tipo']
@@ -108,7 +108,7 @@ export function rehacer(p: Partida, hechos: readonly Hecho[]): Rehecha {
   }
   // Cómo es el sistema va antes que nada: de ello sale el dibujo sobre el que se pone lo demás.
   for (const h of valen) {
-    if (h.cambio.que === 'como') { const { tipo: _, ...datos } = h.cambio.datos; mezclar(h, como, datos) }
+    if (h.cambio.que === 'como') { const { tipo: _, pinzaDe: _p, ...datos } = h.cambio.datos; mezclar(h, como, datos) }
     if (h.cambio.que === 'servicio') { mezclar(h, servicio, h.cambio.datos); servicioAnotado = { quien: h.quien, cuando: h.cuando } }
   }
   Object.assign(servicio, { voltaje: p.red?.voltaje ?? null, fases: p.red?.fases ?? null })

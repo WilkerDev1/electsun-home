@@ -19,7 +19,7 @@ import { CUBO_MS, REGLA, repartir } from '../dominio/energia.ts'
 import { kwEn, type Paneles } from '../dominio/modelo.ts'
 import { diaLocal, horaDelDia, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { anotarConexion } from '../consultas/conexion.ts'
-import { armarPerfil, filaEquipo, perfilDe } from '../consultas/equipos.ts'
+import { fijarInversorDelLink, armarPerfil, filaEquipo, perfilDe } from '../consultas/equipos.ts'
 import { perfilDeRegistros } from '../consultas/vivo.ts'
 import { guardarLectura } from '../ingesta.ts'
 import { programarVisita } from '../rutas/visitas.ts'
@@ -123,7 +123,7 @@ export function plantaDe(s: Sitio): Planta {
   const filas = equiposDe(s)
   const p = armarPerfil({
     equipos: filas.map((f) => ({ ...f, retirado: null }) as typeof t.equipos.$inferSelect),
-    strings: s.strings.map(([mppt, enSerie, azimut, inclinacion], i) => ({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: idSitio(s), mppt, nombre: `String ${i + 1}`, panelId: filas.find((f) => f.catalogoId === s.panel)!.id!, enSerie, azimut, inclinacion })),
+    strings: s.strings.map(([mppt, enSerie, azimut, inclinacion], i) => ({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: idSitio(s), mppt, nombre: `String ${i + 1}`, panelId: filas.find((f) => f.catalogoId === s.panel)!.id!, inversorId: filas[0]!.id!, enSerie, azimut, inclinacion })),
   })
   const grupos = p.strings.map((x) => ({ mppt: x.mppt, enSerie: x.enSerie, panel: { kwp: x.wp / 1000, azimut: x.azimut!, inclinacion: x.inclinacion! } }))
   return {
@@ -374,7 +374,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     const suyos = [...filas, ...(s.estado === 'sin_link' ? [] : [{ sistemaId: id, tipo: 'monitoreo' as const, marca: 'Electsun', modelo: 'Link', cantidad: 1, instalado, orden: filas.length }])]
     await ctx.bd.insert(t.equipos).values(suyos.map((f) => ({ ...f, instaladoPor })))
     for (const [i, [mppt, enSerie, azimut, inclinacion]] of s.strings.entries()) {
-      await ctx.bd.insert(t.strings).values({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: id, mppt, nombre: `String ${i + 1}`, panelId: filas[1]!.id!, enSerie, azimut, inclinacion })
+      await ctx.bd.insert(t.strings).values({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: id, mppt, nombre: `String ${i + 1}`, panelId: filas[1]!.id!, inversorId: filas[0]!.id!, enSerie, azimut, inclinacion })
     }
     if (s.estado === 'sin_link') continue
 
@@ -459,6 +459,7 @@ async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId:
       fase: 'leyendo', ritmoS: 5, ...(s.identidad.perfil === 'weco-xts' ? { via: 'bluetooth' as const, adaptador: { puerto: 'bluetooth', chip: null } } : { via: 'rs485' as const, adaptador: { puerto: '/dev/ttyUSB0', chip: 'CH340 · USB Serial' } }), arrancado: arrancado.toISOString(),
       lecturas: { buenas: vueltas - fallidas, fallidas, ilegibles: Math.round(fallidas * 0.2) }, respuestaMs: 140 + Math.round(azar(semilla, 161, n) * 700), otroEquipo: false },
   }).onConflictDoNothing()
+  await fijarInversorDelLink(ctx, id)
 
   // Sin luz se apaga el router de quien no tiene respaldo; y de vez en cuando se cae internet.
   const cortes: { desde: number; hasta: number }[] = []

@@ -3,7 +3,7 @@ import type { Api } from '@electsun/contratos'
 import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
-import { equipoApi, perfilDe } from './equipos.ts'
+import { equipoApi, inversoresDe, perfilDe } from './equipos.ts'
 import { saludDelDia } from './salud.ts'
 import { monitoreoDe } from './vivo.ts'
 import { situacionDe } from './situacion.ts'
@@ -128,7 +128,7 @@ export function visitasDelPlan(s: Sistema, suyas: { tipo: string; estado: string
 }
 
 export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema> {
-  const p = await perfilDe(ctx, s.id)
+  const p = await perfilDe(ctx, s.id), varios = inversoresDe(p).length > 1
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   return {
     ...(await resumenSistema(ctx, s, rol, true)),
@@ -139,6 +139,7 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
       const e = p.equipos.find((y) => y.id === x.panelId)
       return {
         id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion,
+        ...(varios && { inversorId: inversoresDe(p).some((i) => i.id === x.inversorId) ? x.inversorId : null }),
         panel: e ? { marca: e.marca, modelo: e.modelo, potenciaW: e.ficha?.powerW ?? null } : null,
       }
     }),

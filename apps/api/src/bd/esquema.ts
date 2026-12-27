@@ -141,6 +141,8 @@ export const equipos = pgTable('equipos', {
   instaladoPor: text(),
   /** El equipo al que sustituyó. */
   reemplazaA: uuid(),
+  /** Un inversor: la pinza de la entrada es la suya, y su lectura de la calle es la de todos. Como mucho uno por sistema. */
+  conPinza: boolean().notNull().default(false),
 }, (t) => [index().on(t.sistemaId)])
 
 export const strings = pgTable('strings', {
@@ -149,6 +151,8 @@ export const strings = pgTable('strings', {
   mppt: integer().notNull(),
   nombre: text().notNull(),
   panelId: uuid().notNull().references(() => equipos.id, { onDelete: 'cascade' }),
+  /** De qué inversor es. Nulo: del único que hay o, con varios, nadie lo ha dicho. */
+  inversorId: uuid().references(() => equipos.id, { onDelete: 'set null' }),
   enSerie: integer().notNull(),
   azimut: doublePrecision(),
   inclinacion: doublePrecision(),
@@ -224,6 +228,13 @@ export const links = pgTable('links', {
   /** Desde cuándo se anotan sus cortes: antes de eso no se sabe si estuvo conectado. */
   registradoDesde: ts(),
 }, (t) => [uniqueIndex().on(t.sistemaId)])
+
+/** Qué inversor lee cada Link. `canal`: su número en el cable, cuando un Link lea varios; cero, el único que lee. */
+export const linkInversores = pgTable('link_inversores', {
+  linkId: text().notNull().references(() => links.linkId, { onDelete: 'cascade' }),
+  canal: integer().notNull().default(0),
+  inversorId: uuid().notNull().references(() => equipos.id, { onDelete: 'cascade' }),
+}, (t) => [primaryKey({ columns: [t.linkId, t.canal] }), uniqueIndex().on(t.inversorId)])
 
 /** Cada vez que un Link deja de estar conectado. `hasta` nulo: sigue fuera. */
 export const linkCortes = pgTable('link_cortes', {

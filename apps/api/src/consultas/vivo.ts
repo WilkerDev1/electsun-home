@@ -1,8 +1,8 @@
 /** Lo de ahora: la última lectura y el estado del monitoreo. */
-import { and, asc, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, eq, gte, isNull, lt } from 'drizzle-orm'
 import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
-import { crudo, cubos, links, sistemas, ultimos } from '../bd/esquema.ts'
+import { crudo, cubos, equipos, linkInversores, links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { amperios } from '../dominio/acometida.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
@@ -94,7 +94,10 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = tru
   if (!l) return null
   const [u] = await ctx.bd.select({ origen: ultimos.origen }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   const [s] = await ctx.bd.select({ planta: sistemas.plantaEmulada }).from(sistemas).where(eq(sistemas.id, sistemaId))
+  const [lee] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(eq(linkInversores.linkId, l.linkId))
+  const varios = (await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'), isNull(equipos.retirado))).limit(2)).length > 1
   return armarMonitoreo(l, {
+    ...(varios && { inversorId: lee?.id ?? null }),
     origen: u?.origen, planta: s?.planta, desde: await desdeCuando(ctx, l),
     llegaron: conLlegaron ? await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde) : undefined,
   })
@@ -103,9 +106,11 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = tru
 /** Con lo ya leído: para quien arma muchos a la vez. */
 export function armarMonitoreo(l: typeof links.$inferSelect, x: {
   origen: Api.Lectura['origen'] | undefined; planta: string | null | undefined; desde: Date | null; llegaron: Api.Monitoreo['llegaron']
+  /** Solo con varios inversores. */
+  inversorId?: string | null
 }): Api.Monitoreo {
   return {
-    linkId: l.linkId, enLinea: l.enLinea, metodo: l.metodo ?? 'manual',
+    linkId: l.linkId, ...(x.inversorId !== undefined && { inversorId: x.inversorId }), enLinea: l.enLinea, metodo: l.metodo ?? 'manual',
     origen: l.equipo?.origen ?? x.origen ?? (x.planta ? 'emulado' : 'real'),
     inversorDetectado: nombreEquipo(l.equipo),
     ultimaLectura: l.ultimaLectura?.toISOString() ?? null,

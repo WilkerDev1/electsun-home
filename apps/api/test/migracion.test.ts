@@ -14,6 +14,7 @@ import pg from 'pg'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
+import { gemelo } from '../src/consultas/equipos.ts'
 import { baseTemporal } from './ayuda.ts'
 
 const todas = fileURLToPath(new URL('../migraciones', import.meta.url))
@@ -555,6 +556,53 @@ describe('migración 0023', () => {
     expect(Math.abs(Date.parse(filas[1]!.dejaron[u1]!) - Date.now())).toBeLessThan(10 * 60_000)
     expect(filas[2]!.dejaron).toEqual({})
     expect((await hacer('select origen_solar, origen_bateria, origen_red, generador, regla from diarios order by dia')).map((d) => Object.values(d))).toEqual([[2, 3, 1, null, null], [6, 3, 1, null, null], [0, 3, 1, null, null], [null, null, null, null, null]])
+    await x.cerrar()
+  })
+})
+
+describe('migración 0024', () => {
+  it('con un inversor, sus lecturas no se tocan; una línea de doce son doce, y lo anotado de cada uno le sigue', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(23))
+    const hacer = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows as Record<string, unknown>[]
+    const [cliente, casa, nave, inv, panel, viejo, linea, otro, paneles, string, suelto, foto, cambio] = Array.from({ length: 13 }, (_, n) => id(n + 1)) as [string, string, string, string, string, string, string, string, string, string, string, string, string]
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${casa}', '${cliente}', 'Casa', 'hibrido', 'Naco', 18, -69), ('${nave}', '${cliente}', 'Nave', 'inyeccion', 'Haina', 18, -69)`)
+    const equipo = (i: string, s: string, tipo: string, n: number, orden: number, serie: string | null, mas = 'null, null') => `('${i}', '${s}', '${tipo}', 'M', 'X', ${n}, ${serie ? `'${serie}'` : 'null'}, ${orden}, ${mas})`
+    await hacer(`insert into equipos (id, sistema_id, tipo, marca, modelo, cantidad, serie, orden, retirado, reemplaza_a) values ${[
+      equipo(inv, casa, 'inversor', 1, 0, 'S-1'), equipo(panel, casa, 'panel', 12, 1, null),
+      // Doce iguales que un día sustituyeron a otros, y uno distinto detrás.
+      equipo(viejo, nave, 'inversor', 12, 0, null, "'2026-01-01', null"), equipo(linea, nave, 'inversor', 12, 0, 'N-1', `null, '${viejo}'`), equipo(otro, nave, 'inversor', 1, 1, 'N-2'), equipo(paneles, nave, 'panel', 90, 2, null),
+    ].join()}`)
+    await hacer(`insert into strings (id, sistema_id, mppt, nombre, panel_id, en_serie) values ('${string}', '${casa}', 1, 'Uno', '${panel}', 12), ('${suelto}', '${nave}', 1, 'Uno', '${paneles}', 15)`)
+    await hacer(`insert into links (link_id, clave_hash, codigo_hash, sistema_id) values ('EL-AAAA-0001', 'x', 'x', '${casa}'), ('EL-AAAA-0002', 'x', 'x', '${nave}'), ('EL-AAAA-0003', 'x', 'x', null)`)
+    await hacer(`insert into crudo (sistema_id, ts, origen, valores, fallidas) select '${casa}', '2026-02-01T12:00:00Z'::timestamptz + g * interval '5 seconds', 'real', jsonb_build_object('pv.potencia', g, 'pv.1.tension', 300.5), '[]' from generate_series(1, 200) g`)
+    await hacer(`insert into cubos (sistema_id, ts, origen, pv, contadores, medidas) select '${casa}', '2026-02-01T12:00:00Z'::timestamptz + g * interval '5 minutes', 'real', g, jsonb_build_object('energia.hoy.pv', g), '{}' from generate_series(1, 200) g`)
+    await hacer(`insert into ultimos (sistema_id, ts, origen, ritmo, fallidas, valores) values ('${casa}', '2026-02-01T12:30:00Z', 'real', 5, '[]', '{"pv.potencia": [200, 1]}')`)
+    await hacer(`insert into diarios (sistema_id, dia, pv, carga, cobertura, origen) values ('${casa}', '2026-02-01', 20.5, 11, 0.9, 'real')`)
+    const pieza = (k: number) => `inversor:${viejo}:${k}`
+    await hacer(`insert into cambios_instalacion (id, sistema_id, cambio, cuando, recibido, quien) values ('${cambio}', '${nave}', '${JSON.stringify({ que: 'armar', piezas: [1, 2, 12].map((k) => ({ id: pieza(k) })), cables: [{ id: `${pieza(12)}>salidas:respaldo` }] })}', now(), now(), 'X')`)
+    await hacer(`insert into dibujos (sistema_id, forma, cuando, sitios) values ('${nave}', 'alta', now(), '${JSON.stringify({ [pieza(1)]: [0, 0], [pieza(11)]: [1, 1] })}')`)
+    await hacer(`insert into fotos (id, sistema_id, pieza, tipo, rotulo, tomada, sha256, archivo) values ('${foto}', '${nave}', '${pieza(3)}', 'otro', '', now(), 'x', 'a.jpg')`)
+    const leidas = async () => Promise.all(['crudo', 'cubos', 'ultimos', 'diarios'].map((t) => hacer(`select md5(string_agg(x::text, '|' order by x::text)) h, count(*)::int n from ${t} x`)))
+    const antes = await leidas()
+
+    await x.migrar(todas)
+
+    expect(await leidas()).toEqual(antes)
+    expect(antes.map(([f]) => f!.n)).toEqual([200, 200, 1, 1])
+    // El mismo cálculo que hace el servidor.
+    const n = (k: number) => (k === 1 ? linea : gemelo(linea, k)), dibujada = (k: number) => `inversor:${k === 1 ? viejo : n(k)}`
+    expect((await hacer(`select id, tipo, cantidad, serie, orden from equipos where sistema_id = '${nave}' and retirado is null order by orden`)).map((f) => Object.values(f))).toEqual([
+      ...Array.from({ length: 12 }, (_, i) => [n(i + 1), 'inversor', 1, i ? null : 'N-1', i]), [otro, 'inversor', 1, 'N-2', 12], [paneles, 'panel', 90, null, 13],
+    ])
+    expect(await hacer(`select cantidad from equipos where id = '${viejo}'`)).toEqual([{ cantidad: 12 }])
+    expect(await hacer(`select id, inversor_id from strings order by id`)).toEqual([{ id: string, inversor_id: inv }, { id: suelto, inversor_id: null }])
+    expect(await hacer('select link_id, canal, inversor_id from link_inversores')).toEqual([{ link_id: 'EL-AAAA-0001', canal: 0, inversor_id: inv }])
+    expect((await hacer('select cambio from cambios_instalacion'))[0]!.cambio).toEqual({ que: 'armar', piezas: [1, 2, 12].map((k) => ({ id: dibujada(k) })), cables: [{ id: `${dibujada(12)}>salidas:respaldo` }] })
+    expect((await hacer('select sitios from dibujos'))[0]!.sitios).toEqual({ [dibujada(1)]: [0, 0], [dibujada(11)]: [1, 1] })
+    expect(await hacer('select pieza from fotos')).toEqual([{ pieza: dibujada(3) }])
+    expect(await hacer('select bool_or(con_pinza) p from equipos')).toEqual([{ p: false }])
     await x.cerrar()
   })
 })

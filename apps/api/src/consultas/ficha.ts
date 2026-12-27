@@ -10,7 +10,7 @@ import type { Ctx } from '../contexto.ts'
 import { medido, redondo } from '../dominio/dato.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import type { Sistema } from './analisis.ts'
-import { equipoApi, instalado, armarPerfil, type Equipo, type Perfil } from './equipos.ts'
+import { equipoApi, instalado, armarPerfil, inversoresDe, inversorLeido, type Equipo, type Perfil } from './equipos.ts'
 import { lecturaDe, lecturaPara } from './vivo.ts'
 
 type Limite = Api.LecturaEquipo['limite']
@@ -155,7 +155,14 @@ export function tecnicaDe(e: Equipo): Api.Tecnica | null {
 }
 
 /** Las lecturas de un equipo junto a lo que aguanta. `lectura`: la que esa cuenta puede ver. */
-export function lecturasDe(e: Equipo, p: Perfil, lectura: Api.Lectura | null, rol: Api.Rol): Api.LecturaEquipo[] {
+/** Con varios inversores, lo leído es de uno: de los demás, y de sus strings, no se sabe nada. */
+export const lecturaSuya = (e: Equipo, p: Perfil, lectura: Api.Lectura | null, lee: string | null): Api.Lectura | null =>
+  e.tipo === 'inversor' && variosPuestos(p) && e.id !== lee ? null : lectura
+const variosPuestos = (p: Perfil) => inversoresDe(p).filter((x) => !x.retirado).length > 1
+
+export function lecturasDe(e: Equipo, todo: Perfil, cruda: Api.Lectura | null, rol: Api.Rol, lee: string | null): Api.LecturaEquipo[] {
+  const lectura = lecturaSuya(e, todo, cruda, lee)
+  const p = variosPuestos(todo) ? { ...todo, strings: todo.strings.filter((s) => s.inversorId === (e.tipo === 'inversor' ? e.id : lee)) } : todo
   return pedidas(e, p).filter((x) => rol !== 'cliente' || metricaDe(x.clave)!.cliente).map((x): Api.LecturaEquipo => {
     const v = num(lectura?.valores[x.clave])
     const m = metricaDe(x.clave)!
@@ -176,14 +183,14 @@ export async function fichaEquipo(ctx: Ctx, s: Sistema, id: string, rol: Api.Rol
   const p = armarPerfil(fuera ? { equipos: [...filas.equipos, fuera], strings: filas.strings } : filas)
   const e = p.equipos.find((x) => x.id === id)!
   const cruda = fuera ? null : await lecturaDe(ctx, s.id)
-  const lectura = cruda && lecturaPara(cruda, rol)
+  const lee = await inversorLeido(ctx, s.id, p), lectura = lecturaSuya(e, p, cruda && lecturaPara(cruda, rol), lee)
   return {
     sistemaId: s.id,
     equipo: equipoApi(e, rol, diaLocal(ctx.ahora(), s.zonaHoraria)),
     imagen: imagenDe(e),
     ts: lectura?.ts ?? null,
     antigua: lectura?.antigua ?? false,
-    lecturas: lecturasDe(e, p, lectura, rol),
+    lecturas: lecturasDe(e, p, lectura, rol, lee),
     historial: await historialDe(ctx, s, e, rol),
   }
 }

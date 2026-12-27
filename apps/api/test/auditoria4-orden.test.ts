@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterAll(() => e.cerrar())
 
 type C = Record<string, unknown> & { que: string }
-interface Queda { tipo: string; equipos: { id: string; tipo: string; marca: string; modelo: string; cantidad: number; serie: string | null; orden: number }[]; strings: { id: string; nombre: string; mppt: number; enSerie: number; panelId: string }[]; esperan: number[] }
+interface Queda { tipo: string; equipos: { id: string; tipo: string; marca: string; modelo: string; cantidad: number; serie: string | null; orden: number; conPinza: boolean }[]; strings: { id: string; nombre: string; mppt: number; enSerie: number; panelId: string; inversorId: string | null }[]; esperan: number[] }
 const permuta = (n: number): number[][] => (n === 1 ? [[0]] : permuta(n - 1).flatMap((p) => Array.from({ length: n }, (_, i) => [...p.slice(0, i), n - 1, ...p.slice(i)])))
 
 /** Cada cambio en su petición, en todos los órdenes. `deAntes`: un equipo que ya estaba en la ficha desde el alta. */
@@ -33,8 +33,8 @@ async function siempre(L: C[], deAntes?: { id: string; tipo: Api.EquipoInstalado
     const E = await bd.select().from(t.equipos).where(eq(t.equipos.sistemaId, id)), S = await bd.select().from(t.strings).where(eq(t.strings.sistemaId, id)), [s] = await bd.select().from(t.sistemas).where(eq(t.sistemas.id, id))
     const R = await bd.select().from(t.cambiosInstalacion).where(eq(t.cambiosInstalacion.sistemaId, id)), por = <T extends { id: string }>(x: T[]) => x.sort((a, b) => (a.id < b.id ? -1 : 1))
     const queda: Queda = {
-      tipo: s!.tipo, equipos: por(E.map(({ id, tipo, marca, modelo, cantidad, serie, orden }) => ({ id, tipo, marca, modelo, cantidad, serie, orden }))),
-      strings: por(S.map(({ id, nombre, mppt, enSerie, panelId }) => ({ id, nombre, mppt, enSerie, panelId }))),
+      tipo: s!.tipo, equipos: por(E.map(({ id, tipo, marca, modelo, cantidad, serie, orden, conPinza }) => ({ id, tipo, marca, modelo, cantidad, serie, orden, conPinza }))),
+      strings: por(S.map(({ id, nombre, mppt, enSerie, panelId, inversorId }) => ({ id, nombre, mppt, enSerie, panelId, inversorId }))),
       esperan: R.filter((x) => x.aplicado === false).map((x) => D.findIndex((c) => c.id === x.id)).sort(),
     }
     const x = JSON.stringify(queda)
@@ -60,8 +60,8 @@ it('de lo añadido aquí, el tipo es lo último dicho y conserva lo demás', asy
   expect((await siempre([{ que: 'equipo', equipo: q, datos: { es: { tipo: 'bateria', modelo: 'B' } } }, { que: 'equipo', equipo: q, datos: { es: { tipo: 'otro', modelo: 'C' } } }, { que: 'equipo', equipo: q, datos: { es: { tipo: 'inversor', modelo: 'I' } } }])).equipos).toMatchObject([{ tipo: 'inversor', modelo: 'I' }])
 }, 60_000)
 it('uno que estaba desde el alta no cambia de tipo: esa corrección espera entera', async () => {
-  const r = await siempre([{ que: 'equipo', equipo: q, datos: { es: { tipo: 'inversor', modelo: 'Otro' }, cantidad: 2 } }, { que: 'equipo', equipo: q, datos: { es: { tipo: 'bateria', modelo: 'B' }, serie: 'S9' } }, { que: 'equipo', equipo: q, datos: { cantidad: 4 } }], { id: q, tipo: 'inversor' })
-  expect(r).toMatchObject({ equipos: [{ tipo: 'inversor', modelo: 'Otro', cantidad: 4, serie: null }], esperan: [1] })
+  const r = await siempre([{ que: 'equipo', equipo: q, datos: { es: { tipo: 'bateria', modelo: 'Otra' }, cantidad: 2 } }, { que: 'equipo', equipo: q, datos: { es: { tipo: 'inversor', modelo: 'I' }, serie: 'S9' } }, { que: 'equipo', equipo: q, datos: { cantidad: 4 } }], { id: q, tipo: 'bateria' })
+  expect(r).toMatchObject({ equipos: [{ tipo: 'bateria', modelo: 'Otra', cantidad: 4, serie: null }], esperan: [1] })
 }, 60_000)
 it('un panel cambiado por otro, y el tipo del sistema', async () => {
   expect(await siempre([panel(), panel(p2), string(), { que: 'string', string: s, datos: { panelId: p2 } }, sinPanel])).toMatchObject({ equipos: [{ id: p2 }], strings: [{ panelId: p2 }], esperan: [] })
@@ -79,4 +79,15 @@ it('ni deja de ser panel mientras haya un string que lo use', async () => {
   const otro: C = { que: 'equipo', equipo: p, datos: { es: { tipo: 'otro', modelo: 'X' }, serie: 'S3' } }
   expect(await siempre([panel(), string(), otro, { que: 'equipo', equipo: p, datos: { cantidad: 7 } }])).toMatchObject({ equipos: [{ tipo: 'panel', modelo: 'P', cantidad: 7, serie: null }], strings: [{ panelId: p }], esperan: [2] })
   expect(await siempre([panel(), string(), otro, sinString])).toMatchObject({ equipos: [{ tipo: 'otro', modelo: 'X', serie: 'S3' }], strings: [], esperan: [] })
+}, 90_000)
+it('de qué inversor es un string, y de quién es la pinza', async () => {
+  const [a, b] = [randomUUID(), randomUUID()], inversor = (equipo: string): C => ({ que: 'equipo', equipo, datos: { es: { tipo: 'inversor', modelo: 'I' } } }), pinza = (pinzaDe: string | null): C => ({ que: 'como', datos: { pinzaDe } })
+  const suyo = (inversorId: string): C => ({ que: 'string', string: s, datos: { mppt: 1, nombre: 'Uno', panelId: p, enSerie: 9, inversorId } })
+  const con = (r: Queda) => r.equipos.filter((x) => x.conPinza).map((x) => x.id)
+  expect(await siempre([inversor(a), inversor(b), suyo(a), { que: 'string', string: s, datos: { inversorId: b } }], { id: p, tipo: 'panel' })).toMatchObject({ strings: [{ inversorId: b }], esperan: [] })
+  // Se quita el inversor: el string se queda, sin decir de cuál es.
+  expect(await siempre([inversor(a), suyo(a), { que: 'quitar_equipo', equipo: a }], { id: p, tipo: 'panel' })).toMatchObject({ equipos: [{ id: p }], strings: [{ inversorId: null }], esperan: [] })
+  expect(con(await siempre([inversor(a), inversor(b), pinza(a), pinza(b)]))).toEqual([b])
+  expect(con(await siempre([inversor(a), inversor(b), pinza(a), pinza(b), { que: 'quitar_equipo', equipo: b }]))).toEqual([])
+  expect(con(await siempre([inversor(a), pinza(a), pinza(null)]))).toEqual([])
 }, 90_000)

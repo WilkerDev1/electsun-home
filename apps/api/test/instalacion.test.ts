@@ -266,8 +266,8 @@ describe('crear a medias', () => {
     // La serie corregida en la oficina es más nueva que la que sale tarde del teléfono.
     e.reloj.t += 60_000
     await e.ok('PUT', `/equipos/${equipo}`, { token: admin, cuerpo: { serie: 'PRUEBA-3' } })
-    await manda(s.id, con([{ que: 'equipo', equipo, datos: { serie: 'PRUEBA-VIEJA', cantidad: 2 } }], e.reloj.t - 30_000))
-    expect(await de()).toMatchObject({ serie: 'PRUEBA-3', cantidad: 2 })
+    await manda(s.id, con([{ que: 'equipo', equipo, datos: { serie: 'PRUEBA-VIEJA', instalado: '2026-02-02' } }], e.reloj.t - 30_000))
+    expect(await de()).toMatchObject({ serie: 'PRUEBA-3', instalado: '2026-02-02' })
     const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${s.id}/visitas`, { token: admin, cuerpo: { tipo: 'preventiva', programada: iso(e.reloj.t), tecnicoId: idDemo('tecnico') } })
     await e.ok('POST', `/visitas/${v.id}/empezar`, { token: tecnico })
     const r = await manda(s.id, con([{ que: 'quitar_equipo', equipo }]))

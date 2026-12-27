@@ -13,7 +13,7 @@ import { revisar } from '../dominio/compatibilidad.ts'
 import { anotarTarifa } from '../dominio/tarifa.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
-import { exigir, filaEquipo, revisarVencimientos } from '../consultas/equipos.ts'
+import { exigir, filaEquipo, inversoresDe, revisarVencimientos, unoPorUno } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
 import { apuntar, apuntarHecho } from '../consultas/instalacion.ts'
 import { ponerAveria } from '../consultas/averias.ts'
@@ -29,7 +29,7 @@ function avisosDe(e: Api.EntradaSistema) {
   return revisar({
     inversores: lista.filter((x) => x.equipo.type === 'inverter'),
     paneles: lista.filter((x) => x.equipo.type === 'panel'),
-    strings: e.strings.map((s) => ({ nombre: s.nombre, mppt: s.mppt, enSerie: s.enSerie, panel: exigir(s.panelCatalogoId, 'panel') })),
+    strings: e.strings.map((s) => { const i = e.equipos.find((x) => x.id && x.id === s.inversorId); return { nombre: s.nombre, mppt: s.mppt, enSerie: s.enSerie, panel: exigir(s.panelCatalogoId, 'panel'), inversorId: s.inversorId ?? null, inversor: i && exigir(i.catalogoId) } }),
   })
 }
 
@@ -131,7 +131,9 @@ export const sistemasRutas: Manejadores<
       const suyos = [...e.equipos, ...e.strings].flatMap((x) => x.id ?? [])
       const [ajeno] = !suyos.length ? [] : [...await tx.select({ id: equipos.id }).from(equipos).where(inArray(equipos.id, suyos)), ...await tx.select({ id: strings.id }).from(strings).where(inArray(strings.id, suyos))]
       if (ajeno || new Set(suyos).size !== suyos.length) throw new ErrorHttp(409, 'ya_existe', 'Un equipo o un string trae un identificador que ya se usó.')
-      const filas = e.equipos.map((x, n) => ({ ...filaEquipo(s!.id, x, n), ...(x.id && { id: x.id }) }))
+      const filas = unoPorUno(e.equipos.map((x, n) => ({ ...filaEquipo(s!.id, x, n), ...(x.id && { id: x.id }) }))).map((f, orden) => ({ ...f, orden }))
+      const inversores = inversoresDe({ equipos: filas }), unico = inversores.length === 1 ? inversores[0]!.id : null
+      if (e.strings.some((x) => x.inversorId && !inversores.some((i) => i.id === x.inversorId))) throw new ErrorHttp(400, 'inversor_desconocido', 'Un string dice un inversor que no está en la lista.')
       // Un panel que solo aparece en un string también es un equipo del sistema.
       for (const c of new Set(e.strings.map((x) => x.panelCatalogoId))) {
         if (filas.some((f) => f.catalogoId === c)) continue
@@ -141,7 +143,7 @@ export const sistemasRutas: Manejadores<
       if (filas.length) await tx.insert(equipos).values(filas)
       if (e.strings.length) {
         await tx.insert(strings).values(e.strings.map(({ panelCatalogoId, ...x }) => ({
-          ...x, sistemaId: s!.id, panelId: filas.find((f) => f.catalogoId === panelCatalogoId)!.id,
+          ...x, sistemaId: s!.id, inversorId: x.inversorId ?? unico, panelId: filas.find((f) => f.catalogoId === panelCatalogoId)!.id,
         })))
       }
       if (tecnicoId) await tx.insert(asignaciones).values({ sistemaId: s!.id, tecnicoId })

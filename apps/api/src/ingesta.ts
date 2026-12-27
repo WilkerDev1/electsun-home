@@ -1,7 +1,7 @@
 /** Lo que llega del Link por MQTT. Un mensaje inválido se descarta; un valor imposible, también. */
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import { claveValida, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, TEMA } from '@electsun/contratos'
-import { crudo, cubos, links, ordenesLink, ultimos } from './bd/esquema.ts'
+import { crudo, cubos, linkInversores, links, ordenesLink, ultimos } from './bd/esquema.ts'
 import type { Ctx } from './contexto.ts'
 import { cerrarComunicacion, deEvento, evaluarReglas } from './alertas.ts'
 import { CUBO_MS, esContador } from './dominio/energia.ts'
@@ -9,7 +9,7 @@ import { calleSegun } from './dominio/situacion.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { lecturaDe, monitoreoDe } from './consultas/vivo.ts'
 import { duermeAhora, emitirSituacion } from './consultas/situacion.ts'
-import { anotarInversor, revisarEquipoDetectado } from './consultas/inversor.ts'
+import { anotarInversor, inversorQueLee, ponerInversor, revisarEquipoDetectado } from './consultas/inversor.ts'
 import { marcarDia } from './consultas/historia.ts'
 
 /** Deja solo claves conocidas, del tipo correcto y dentro del rango físico. */
@@ -75,6 +75,8 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
       // La hora de cuando lo vio el Link, sin pasar de ahora ni de antes de estar en este sistema.
       const visto = Math.min(Date.parse(m.data.ts), ctx.ahora().getTime())
       await anotarInversor(ctx, sistemaId, m.data, new Date(Math.max(visto, link.vinculado?.getTime() ?? 0)))
+      const [sabe] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(eq(linkInversores.linkId, linkId))
+      if (!sabe) await ponerInversor(ctx, linkId, await inversorQueLee(ctx, sistemaId, { linkId, equipo: m.data }))
       await revisarEquipoDetectado(ctx, sistemaId)
     }
     await avisar()

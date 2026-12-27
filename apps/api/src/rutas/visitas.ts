@@ -7,10 +7,10 @@ import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
-import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
+import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, linkInversores, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
-import { filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQUIPO, type Equipo, type Perfil } from '../consultas/equipos.ts'
+import { filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQUIPO, unoPorUno, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
@@ -247,7 +247,8 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita, instaladoPor: stri
           id: randomUUID(), sistemaId: s.id, catalogoId: null, tipo: sale?.tipo ?? c.tipo!, marca: c.marca ?? '', modelo: c.modelo!, cantidad: c.cantidad, serie: c.serie,
           instalado: diaLocal(ahora, s.zonaHoraria), orden: sale?.orden ?? ++orden, garantias: c.garantias ?? [],
         }
-      await tx.bd.insert(equipos).values({ ...fila, notas: c.nota, instaladoPor, reemplazaA: c.accion === 'reemplazado' ? sale?.id : null })
+      // Dos inversores iguales son dos equipos; lo que se sustituye pasa al primero.
+      await tx.bd.insert(equipos).values(unoPorUno([{ ...fila, notas: c.nota, instaladoPor }]).map((x) => ({ ...x, ...(x.id === fila.id && { reemplazaA: c.accion === 'reemplazado' ? sale?.id : null, conPinza: sale?.conPinza ?? false }) })))
       entra = fila.id
     }
     if (!sale) continue
@@ -256,7 +257,14 @@ async function aplicarCambios(tx: Ctx, s: Sistema, v: Visita, instaladoPor: stri
       await apuntarHecho(tx, s.id, null, [{ que: 'equipo', equipo: sale.id, datos: { cantidad: sale.cantidad - c.cantidad } }])
       await tx.bd.insert(equipos).values({ ...sale, id: randomUUID(), cantidad: c.cantidad, serie: null, retirado: ahora, notas: c.nota })
     } else {
-      await tx.bd.update(equipos).set({ retirado: ahora, notas: c.nota ?? sale.notas }).where(eq(equipos.id, sale.id))
+      await tx.bd.update(equipos).set({ retirado: ahora, notas: c.nota ?? sale.notas, conPinza: false }).where(eq(equipos.id, sale.id))
+      if (sale.tipo === 'inversor') {
+        // Sus strings y su Link siguen donde estaban, con el que quedó en su sitio.
+        const suyos = await tx.bd.update(strings).set({ inversorId: entra ?? null }).where(eq(strings.inversorId, sale.id)).returning({ id: strings.id })
+        await apuntarHecho(tx, s.id, null, suyos.map((x) => ({ que: 'string', string: x.id, datos: { inversorId: entra ?? null } })))
+        if (entra) await tx.bd.update(linkInversores).set({ inversorId: entra }).where(eq(linkInversores.inversorId, sale.id))
+        else await tx.bd.delete(linkInversores).where(eq(linkInversores.inversorId, sale.id))
+      }
       // Los strings pasan al panel nuevo; sin relevo, se quitan.
       if (entra) {
         const pasan = await tx.bd.update(strings).set({ panelId: entra }).where(eq(strings.panelId, sale.id)).returning({ id: strings.id })

@@ -103,6 +103,8 @@ export const ComoEs = z.strictObject({
   generador: z.enum(['no', 'inversor', 'red', 'transferencia']).nullable(),
   bypass: z.boolean().nullable(),
   pinza: z.enum(['inversor', 'entrada', 'no']).nullable(),
+  /** De qué inversor es la pinza de la entrada, si hay varios. Nulo: nadie lo ha dicho. */
+  pinzaDe: uuid.nullable().optional(),
 })
 
 // ── Dónde va cada cosa en el dibujo ────────────────────────────────────────
@@ -110,7 +112,7 @@ export const ComoEs = z.strictObject({
 export const FormaDibujo = z.enum(['alta', 'ancha', 'montaje'])
 /** La esquina de cada tarjeta, en pasos de rejilla. Lo que no está se ordena solo. */
 const paso = z.number().min(-5000).max(5000)
-export const Disposicion = z.record(Id, z.tuple([paso, paso])).refine((x) => Object.keys(x).length <= 400, 'Son demasiadas piezas.')
+export const Disposicion = z.record(Id, z.tuple([paso, paso])).refine((x) => Object.keys(x).length <= 1200, 'Son demasiadas piezas.')
 /**
  * `sitios`: la disposición entera; vacía, se ordena sola. Nulo: quitarla (la del cliente deja ver otra vez la del técnico).
  * `cuando`: si ya hay una más nueva, no cambia nada.
@@ -149,7 +151,7 @@ export const CambioInstalacion = z.discriminatedUnion('que', [
   z.strictObject({ ...cambio, que: z.literal('quitar'), pieza: Id }),
   /** Como si ese otro cambio no se hubiera hecho. Deshacer un `deshacer` lo rehace. No vale con los de la ficha (`equipo`, `string`…). */
   z.strictObject({ ...cambio, que: z.literal('deshacer'), cambio: uuid }),
-  /** Añadir un equipo a la ficha o corregirlo. Cambiarlo de verdad por otro es cosa de una visita. */
+  /** Añadir un equipo a la ficha o corregirlo. Cambiarlo de verdad por otro es cosa de una visita. Los inversores, de uno en uno. */
   z.strictObject({ ...cambio, que: z.literal('equipo'), equipo: uuid, datos: z.strictObject({
     es: QueEquipo.optional(), cantidad: z.int().min(1).max(500).optional(), serie: z.string().trim().max(60).nullable().optional(),
     instalado: dia.nullable().optional(), instaladoPor: z.string().trim().min(2).max(120).nullable().optional(),
@@ -158,6 +160,8 @@ export const CambioInstalacion = z.discriminatedUnion('que', [
   z.strictObject({ ...cambio, que: z.literal('quitar_equipo'), equipo: uuid }),
   z.strictObject({ ...cambio, que: z.literal('string'), string: uuid, datos: z.strictObject({
     mppt: z.int().min(1).max(12).optional(), nombre: z.string().trim().min(1).max(40).optional(), panelId: uuid.optional(), enSerie: z.int().min(1).max(30).optional(),
+    /** De qué inversor es. Nulo: no se sabe. */
+    inversorId: uuid.nullable().optional(),
     azimut: z.number().min(0).max(360).nullable().optional(), inclinacion: z.number().min(0).max(90).nullable().optional(),
   }) }),
   z.strictObject({ ...cambio, que: z.literal('quitar_string'), string: uuid }),
@@ -165,7 +169,7 @@ export const CambioInstalacion = z.discriminatedUnion('que', [
 export const EntradaCambios = z.strictObject({ cambios: z.array(CambioInstalacion).min(1).max(300) })
 /** La instalación entera, tal como quedó en pantalla. `id`: lo pone el aparato; repetirlo no cambia nada. Con otra `version`, 409. */
 export const EntradaInstalacion = z.strictObject({
-  id: uuid, version: z.string(), piezas: z.array(Pieza).max(400), cables: z.array(Cable).max(800), servicio: Servicio.nullable(),
+  id: uuid, version: z.string(), piezas: z.array(Pieza).max(1200), cables: z.array(Cable).max(2400), servicio: Servicio.nullable(),
 })
 /** Uno que se guardó y no se ve: lo que nombra no está, o ya no. */
 export const CambioSuelto = z.strictObject({ id: z.string(), que: z.string(), donde: z.string(), porque: z.string(), quien: z.string(), cuando: ts })

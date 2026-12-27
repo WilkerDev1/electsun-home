@@ -6,7 +6,7 @@ import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, sinRevisar, type Contexto } from '@electsun/contratos/visita'
-import { armarPerfil, enmascarar, equipoApi, nombreDe, perfilDe, type Perfil } from './equipos.ts'
+import { armarPerfil, enmascarar, equipoApi, inversoresDe, nombreDe, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
 import { conHora, llegoDe, puestasDe, cargar, soltadaDe, terminoDe, type ConHora } from './agenda.ts'
 import { DURACION_MIN, motivosDeLaCasa, origenDe, proximoMantenimiento } from './motivos.ts'
@@ -210,7 +210,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v),
     sistemaInicial: foto ? {
       equipos: foto.equipos.map((e) => equipoApi(e, rol, hoy)),
-      strings: foto.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })),
+      strings: foto.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion, ...(inversoresDe(foto).length > 1 && { inversorId: x.inversorId ?? null }) })),
     } : null,
   }
 }

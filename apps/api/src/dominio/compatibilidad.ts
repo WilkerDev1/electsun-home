@@ -9,7 +9,8 @@ const T_FRIA = 10
 export function revisar(e: {
   inversores: { equipo: EquipoCatalogo; cantidad: number }[]
   paneles: { equipo: EquipoCatalogo; cantidad: number }[]
-  strings: { nombre: string; mppt: number; panel: EquipoCatalogo; enSerie: number }[]
+  /** `inversor`: el suyo, si se dijo. */
+  strings: { nombre: string; mppt: number; panel: EquipoCatalogo; enSerie: number; inversorId?: string | null; inversor?: EquipoCatalogo }[]
 }): Api.AvisoCompatibilidad[] {
   const avisos: Api.AvisoCompatibilidad[] = []
   const aviso = (codigo: string, texto: string, gravedad: Api.AvisoCompatibilidad['gravedad'] = 'aviso') => avisos.push({ codigo, texto, gravedad })
@@ -22,10 +23,10 @@ export function revisar(e: {
     if (r < 0.9) aviso('dc_ac_baja', `Hay poco panel para el inversor (relación DC/AC ${r.toFixed(2)}).`, 'info')
   }
   if (!principal) return avisos
-  const [min, max] = (principal.voltageMPPT?.match(/\d+(\.\d+)?/g) ?? []).map(Number)
-  const mpptTotal = e.inversores.reduce((s, i) => s + (i.equipo.mpptCount ?? 0) * i.cantidad, 0)
+  const rango = (i: EquipoCatalogo) => (i.voltageMPPT?.match(/\d+(\.\d+)?/g) ?? []).map(Number)
+  const deTodos = e.inversores.reduce((s, i) => s + (i.equipo.mpptCount ?? 0) * i.cantidad, 0)
   for (const s of e.strings) {
-    const { voc, vmp } = s.panel
+    const { voc, vmp } = s.panel, [min, max] = rango(s.inversor ?? principal), mpptTotal = s.inversor ? s.inversor.mpptCount ?? 0 : deTodos
     if (voc && max) {
       const frio = voc * s.enSerie * (1 + (COEF_VOC / 100) * (T_FRIA - 25))
       if (frio > max) aviso('voc_frio', `${s.nombre}: ${Math.round(frio)} V en frío supera los ${max} V del inversor. Confirma la tensión máxima en la ficha.`, 'critica')
@@ -35,8 +36,10 @@ export function revisar(e: {
     }
     if (mpptTotal && s.mppt > mpptTotal) aviso('mppt_inexistente', `${s.nombre}: el inversor no tiene MPPT ${s.mppt}.`, 'critica')
   }
-  for (const mppt of new Set(e.strings.map((s) => s.mppt))) {
-    const n = e.strings.filter((s) => s.mppt === mppt).length
+  // Con varios inversores, la entrada 1 de cada uno es otra: sin saber de cuál es el string, no se cuentan juntos.
+  const varios = e.inversores.reduce((s, i) => s + i.cantidad, 0) > 1, cuentan = e.strings.filter((s) => !varios || s.inversorId)
+  for (const [, suyos] of Map.groupBy(cuentan, (s) => `${s.inversorId ?? ''}|${s.mppt}`)) {
+    const { mppt } = suyos[0]!, n = suyos.length
     if (n > 2) aviso('mppt_strings', `MPPT ${mppt}: ${n} strings en paralelo; lo usual es un máximo de 2.`)
   }
   return avisos

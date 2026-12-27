@@ -9,7 +9,7 @@ import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { acometidaDe, dePlantilla, enOrden, losDeshechos, raices, rehacer, servicioDe, sitioDe, type Hecho, type Partida, type Que, type Rehecha } from '../dominio/instalacion.ts'
 import { diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
-import { armarPerfil, filaEquipo, nombreDe, TIPO_EQUIPO } from './equipos.ts'
+import { armarPerfil, filaEquipo, inversoresDe, nombreDe, TIPO_EQUIPO } from './equipos.ts'
 import { tecnicaDe } from './ficha.ts'
 import { coberturaDe, consolidar, consolidarDia, origenActual } from './historia.ts'
 import { DIAS_DE_MARGEN, laLlevo } from './quien-va.ts'
@@ -22,7 +22,7 @@ const propios = (c: CambioGuardado): c is Exclude<CambioGuardado, Que> => c.que 
 const hechoDe = (f: Fila): Hecho[] => (propios(f.cambio) ? [] : [{ id: f.id, cuando: f.cuando.getTime(), quien: f.quien, cambio: f.cambio }])
 const registro = (ctx: Ctx, sistemaId: string) => ctx.bd.select().from(cambiosInstalacion).where(eq(cambiosInstalacion.sistemaId, sistemaId)).orderBy(asc(cambiosInstalacion.cuando), asc(cambiosInstalacion.id))
 
-export interface Leida extends Rehecha { filas: Fila[]; base: Instalacion; conLink: boolean }
+export interface Leida extends Rehecha { filas: Fila[]; base: Instalacion; conLink: boolean; inversores: (typeof equipos.$inferSelect)[] }
 /** Rehecha con lo de este momento: la ficha, el Link y el registro. */
 export async function leerInstalacion(ctx: Ctx, s: Sistema): Promise<Leida> {
   const todos = await ctx.bd.select().from(equipos).where(eq(equipos.sistemaId, s.id)).orderBy(asc(equipos.orden), asc(equipos.id)), R = raices(todos)
@@ -43,7 +43,7 @@ export async function leerInstalacion(ctx: Ctx, s: Sistema): Promise<Leida> {
     ...r.inst, piezas: r.inst.piezas.map((x) => (x.equipo ? { ...x, equipo: real.get(x.equipo) ?? x.equipo } : x)),
     equipos: r.inst.equipos.map((e) => ({ ...e, id: real.get(e.id) ?? e.id })), strings: r.inst.strings.map((x) => ({ ...x, panelId: real.get(x.panelId) ?? x.panelId })),
   }
-  return { ...r, inst, filas, base: dePlantilla(p, r.como), conLink: !!link }
+  return { ...r, inst, filas, base: dePlantilla(p, r.como), conLink: !!link, inversores: inversoresDe({ equipos: todos.filter((e) => !e.retirado) }) }
 }
 
 /** Una huella de lo que se dibuja: si algo cambió, por aquí o por la ficha, es otra. */
@@ -76,7 +76,7 @@ export async function tomarSistema(tx: Ctx, id: string): Promise<Sistema> {
   const [s] = await tx.bd.select().from(sistemas).where(eq(sistemas.id, id)).for('update')
   return s!
 }
-const tocaFicha = (c: Que) => c.que === 'equipo' || c.que === 'quitar_equipo' || c.que === 'string' || c.que === 'quitar_string' || (c.que === 'como' && c.datos.tipo !== undefined) || (c.que === 'servicio' && c.datos.voltaje !== undefined)
+const tocaFicha = (c: Que) => c.que === 'equipo' || c.que === 'quitar_equipo' || c.que === 'string' || c.que === 'quitar_string' || (c.que === 'como' && (c.datos.tipo !== undefined || c.datos.pinzaDe !== undefined)) || (c.que === 'servicio' && c.datos.voltaje !== undefined)
 
 /** Lo que ya se hizo en la ficha por otro camino: queda apuntado para que algo más viejo, que llegue después, no lo deshaga. */
 export async function apuntarHecho(tx: Ctx, sistemaId: string, u: Pick<Quien, 'id' | 'nombre'> | null, lista: DeFicha[]): Promise<void> {
@@ -96,11 +96,14 @@ export async function apuntar(tx: Ctx, s: Sistema, u: Quien, lista: readonly Api
     if (n + nuevos.length > TOPE) throw new ErrorHttp(409, 'demasiados', `Este sistema ya tiene ${n} cambios anotados.`)
   }
   const deOtro = async (tabla: typeof equipos | typeof strings, id: string) => { const [x] = await tx.bd.select({ s: tabla.sistemaId }).from(tabla).where(eq(tabla.id, id)); return !!x && x.s !== s.id }
+  // De los que ya estaban al dar de alta, que no cambian de tipo.
+  const tipoDe = async (id: string) => (await tx.bd.select({ tipo: equipos.tipo }).from(equipos).where(and(eq(equipos.id, id), sql`${equipos.orden} < ${DESDE_AQUI}`)))[0]?.tipo
   const hechos = new Set((nuevos.some((c) => c.que === 'deshacer') ? await registro(tx, s.id) : []).filter((f) => f.aplicado).map((f) => f.id))
   const porque = async (c: Api.CambioInstalacion): Promise<[string, string] | null> => {
     if ((c.que === 'equipo' || c.que === 'quitar_equipo') && await deOtro(equipos, c.equipo)) return ['equipo_ajeno', 'Ese equipo no es de este sistema.']
     if ((c.que === 'string' || c.que === 'quitar_string') && await deOtro(strings, c.string)) return ['string_ajeno', 'Ese string no es de este sistema.']
     if (c.que === 'equipo' && c.datos.es && 'catalogoId' in c.datos.es && !delCatalogo(c.datos.es.catalogoId)) return ['equipo_desconocido', `No está en el catálogo: ${c.datos.es.catalogoId}`]
+    if (c.que === 'equipo' && (c.datos.cantidad ?? 1) > 1 && (c.datos.es ? queEs(c.datos.es).tipo : await tipoDe(c.equipo)) === 'inversor') return ['uno_por_uno', 'Cada inversor se anota aparte, con su serie.']
     if (c.que === 'deshacer' && hechos.has(c.cambio)) return ['ya_en_la_ficha', 'Ese cambio ya está en la ficha: se corrige con otro.']
     if (c.que === 'pieza' && /^(inversor|bateria|monitoreo|string):/.test(c.pieza) && (c.datos.marca !== undefined || c.datos.modelo !== undefined)) return ['de_la_ficha', 'Su marca y su modelo son los del equipo.']
     return null
@@ -157,7 +160,13 @@ async function ponerUno(tx: Ctx, s: Sistema, f: Fila, suyos: Fila[], despues: Fi
   const vigente = <T extends object>(datos: T): Partial<T> => { const luego = juntar(despues); return Object.fromEntries(Object.entries(datos).filter(([k, v]) => v !== undefined && !(k in luego))) as Partial<T> }
   const quitado = suyos.some((x) => (x.cambio as Que).que.startsWith('quitar'))
   switch (c.que) {
-    case 'como': { const { tipo } = vigente(c.datos); if (tipo) await tx.bd.update(sistemas).set({ tipo }).where(eq(sistemas.id, s.id)); return null }
+    case 'como': {
+      const { tipo, pinzaDe } = vigente(c.datos)
+      if (pinzaDe && await inversorPuesto(tx, s, pinzaDe, todas) === null) return 'Ese inversor no está en el sistema.'
+      if (pinzaDe !== undefined) await tx.bd.update(equipos).set({ conPinza: pinzaDe === null ? false : sql`${equipos.id} = ${pinzaDe}::uuid` }).where(eq(equipos.sistemaId, s.id))
+      if (tipo) await tx.bd.update(sistemas).set({ tipo }).where(eq(sistemas.id, s.id))
+      return null
+    }
     case 'servicio': {
       const [x] = await tx.bd.select({ red: sistemas.red, puesta: sistemas.redPuesta }).from(sistemas).where(eq(sistemas.id, s.id)), desde = x!.puesta ?? (x!.red?.fecha ? inicioDia(x!.red.fecha, s.zonaHoraria) : null)
       if (desde && desde > f.cuando) return null
@@ -196,6 +205,11 @@ async function ponerUno(tx: Ctx, s: Sistema, f: Fila, suyos: Fila[], despues: Fi
       const d: Datos = x ? vigente(c.datos) : juntar<Datos>(suyos), { mppt, nombre, panelId, enSerie } = d
       const entero = !!x || (mppt !== undefined && !!nombre && !!panelId && enSerie !== undefined)
       if (panelId && !(await panelPuesto(tx, s, panelId, entero ? todas : null))) return 'Ese panel no está en el sistema.'
+      if (d.inversorId) {
+        const puesto = await inversorPuesto(tx, s, d.inversorId, todas)
+        if (puesto === null) return 'Ese inversor no está en el sistema.'
+        if (!puesto) d.inversorId = null
+      }
       if (x) { if (Object.keys(d).length) await tx.bd.update(strings).set(d).where(eq(strings.id, x.id)); return null }
       if (!entero) return 'Falta su entrada, su nombre, su panel o cuántos van en serie.'
       await tx.bd.insert(strings).values({ id: c.string, sistemaId: s.id, ...d, mppt: mppt!, nombre: nombre!, panelId: panelId!, enSerie: enSerie! })
@@ -218,6 +232,13 @@ function queTipoNo(suyos: Fila[], solo: Api.EquipoInstalado['tipo'] | null): { f
     fuera: new Set(dichos.slice(manda + 1).map((x) => x.id)),
     porque: solo === 'panel' && dichos[0] && manda >= 0 ? 'Hay strings con ese panel: antes hay que quitarlos o ponerles otro.' : 'Se corrige por uno del mismo tipo. Si no lo es, se quita y se añade otro.',
   }
+}
+
+/** El inversor que nombra un string, o la pinza. Falso: se quitó, y nadie más lo nombra. Nulo: aún no ha llegado, o ya se retiró. */
+async function inversorPuesto(tx: Ctx, s: Sistema, id: string, todas: Fila[]): Promise<boolean | null> {
+  const [i] = await tx.bd.select({ retirado: equipos.retirado }).from(equipos).where(and(eq(equipos.id, id), eq(equipos.sistemaId, s.id)))
+  if (i) return i.retirado ? null : true
+  return todas.some((x) => (x.cambio as Que).que === 'quitar_equipo' && llave(x.cambio as Que) === id) ? false : null
 }
 
 /** Un string lo necesita: si se quitó o dejó de ser panel, vuelve a estar, y lo que se lo llevó espera. `todas`: nulo, solo mirar. */
@@ -248,7 +269,7 @@ async function ponerEquipo(tx: Ctx, s: Sistema, id: string, e: typeof equipos.$i
   const { instalado: antes, catalogoId: era } = e ?? { instalado: null, catalogoId: null }, anios = era ? delCatalogo(era)?.warrantyYears : null
   const automatica = antes && typeof anios === 'number' ? sumarMeses(antes, anios * 12) : null
   const escritas = (e?.garantias ?? []).filter((g) => !(g.concepto === 'Garantía de producto' && g.condiciones === null && g.vence === automatica))
-  const base = { serie: d.serie === undefined ? e?.serie ?? null : d.serie || null, instalado, instaladoPor: d.instaladoPor === undefined ? e?.instaladoPor ?? null : d.instaladoPor, cantidad: d.cantidad ?? e?.cantidad ?? 1 }
+  const base = { serie: d.serie === undefined ? e?.serie ?? null : d.serie || null, instalado, instaladoPor: d.instaladoPor === undefined ? e?.instaladoPor ?? null : d.instaladoPor, cantidad: (es?.tipo ?? e!.tipo) === 'inversor' ? 1 : d.cantidad ?? e?.cantidad ?? 1 }
   const catalogoId = es ? es.catalogoId : era
   const orden = e && e.orden < DESDE_AQUI ? e.orden : ordenDe(suyos[0]!)
   const { id: _, ...fila } = catalogoId ? filaEquipo(s.id, { ...base, catalogoId, garantias: escritas }, orden)
@@ -352,13 +373,16 @@ function sueltosDe(r: Leida): Api.CambioSuelto[] {
   return [...r.sueltos.map(({ hecho, porque }) => suelto(hecho, porque)), ...esperan.flatMap((f) => hechoDe(f).map((h) => suelto(h, f.espera ?? 'Espera a otro cambio.')))]
 }
 
+/** De quién es la pinza, solo si hay más de uno que pueda tenerla. Vale lo de la ficha: sigue a quien sustituyó al que la llevaba. */
+const pinzaDe = (r: Leida): { pinzaDe?: string | null } => (r.inversores.length > 1 ? { pinzaDe: r.inversores.find((e) => e.conPinza)?.id ?? null } : {})
+
 export async function instalacionDe(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.InstalacionSistema> {
   const cliente = u.rol === 'cliente', r = await leerInstalacion(ctx, s), { inst } = r
   const suyas = (await ctx.bd.select().from(fotos).where(eq(fotos.sistemaId, s.id)).orderBy(desc(fotos.tomada))).filter((f) => !cliente || f.que !== 'placa')
   const medidor = await medidorDe(ctx, s, inst, new Map(suyas.flatMap((f) => (f.lecturaId ? [[f.lecturaId, `/api/fotos/${f.id}`] as const] : []))))
   return {
-    version: versionDe(r), deducida: !r.filas.some((f) => !propios(f.cambio) && f.aplicado === null) && !inst.piezas.some((p) => p.anotado) && !inst.cables.some((c) => c.anotado),
-    como: { tipo: s.tipo, ...r.como }, servicio: inst.servicio, servicioAnotado: r.servicioAnotado,
+    version: versionDe(r), deducida: !r.filas.some((f) => !propios(f.cambio) && (f.aplicado === null || (f.cambio.que === 'como' && Object.keys(f.cambio.datos).some((k) => k !== 'tipo')))) && !inst.piezas.some((p) => p.anotado) && !inst.cables.some((c) => c.anotado),
+    como: { tipo: s.tipo, ...r.como, ...pinzaDe(r) }, servicio: inst.servicio, servicioAnotado: r.servicioAnotado,
     piezas: inst.piezas, cables: inst.cables as Api.Cable[], equipos: inst.equipos, strings: inst.strings,
     dibujo: await dibujoDe(ctx, u, s.id), fotos: suyas.map(fotoPiezaApi), medidor,
     faltan: cliente ? null : { ficha: faltaEnLaFicha(s, inst), piezas: faltas(inst, { conLectura: medidor.marca !== null }) },

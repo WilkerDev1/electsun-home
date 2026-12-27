@@ -75,7 +75,10 @@ export const EquipoInstalado = z.strictObject({
 
 export const StringPV = z.strictObject({
   id,
+  /** La entrada, contada dentro de su inversor. */
   mppt: z.int().min(1),
+  /** De qué inversor es. Solo viene si hay varios; nulo: nadie lo ha dicho. */
+  inversorId: id.nullable().optional(),
   nombre: z.string(),
   panelId: id,
   enSerie: z.int().min(1),
@@ -89,6 +92,8 @@ export const StringPV = z.strictObject({
 
 export const Monitoreo = z.strictObject({
   linkId: LinkId,
+  /** Qué inversor lee. Solo viene si hay varios; nulo: no se sabe. */
+  inversorId: id.nullable().optional(),
   enLinea: z.boolean(),
   origen: Origen,
   metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),
@@ -636,6 +641,8 @@ export const SolicitudCreada = z.strictObject({ solicitud: Solicitud, /** Nulo s
 // ── Escaneo profundo del técnico ───────────────────────────────────────────
 export const Escaneo = z.strictObject({
   id, sistemaId: id, estado: z.enum(['pendiente', 'listo', 'error']), pedido: ts, duracionMs: z.int().nullable(),
+  /** Con varios inversores, el que contestó. Nulo: no se sabe cuál. */
+  inversorId: id.nullable().optional(),
   error: z.string().nullable(),
   secciones: z.array(z.strictObject({
     titulo: z.string(),
@@ -694,6 +701,8 @@ export const Cobertura = z.strictObject({
   faltaEquipo: z.boolean().optional(),
 })
 export const EntradaVinculo = z.strictObject({
+  /** Qué inversor va a leer, si hay varios. Sin él: el que tenga su serie, o el único. */
+  inversorId: id.optional(),
   linkId: LinkId,
   codigo: z.string().regex(/^[0-9]{6}$/),
   metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),
@@ -734,6 +743,8 @@ export type Acometida = z.infer<typeof Acometida>
 export type EntradaAcometida = z.infer<typeof EntradaAcometida>
 export const EntradaString = z.strictObject({
   id: id.optional(),
+  /** El `id` de su inversor en `equipos`. Con uno solo no hace falta. */
+  inversorId: id.optional(),
   mppt: z.int().min(1).max(12), nombre: z.string().max(40), panelCatalogoId: z.string(), enSerie: z.int().min(1).max(30),
   azimut: z.number().min(0).max(360).nullable().default(null), inclinacion: z.number().min(0).max(90).nullable().default(null),
 })
@@ -753,9 +764,9 @@ export const EntradaSistema = z.strictObject({
   latitud: z.number().min(-90).max(90),
   longitud: z.number().min(-180).max(180),
   instalado: dia.nullable().default(null),
-  /** Los que se sepan del catálogo; puede ir vacía. */
-  equipos: z.array(EntradaEquipo).max(50),
-  strings: z.array(EntradaString).default([]),
+  /** Los que se sepan del catálogo; puede ir vacía. Cada inversor queda aparte: una línea de cinco se guarda como cinco. */
+  equipos: z.array(EntradaEquipo).max(100),
+  strings: z.array(EntradaString).max(400).default([]),
   /** Para llegar y para la visita: calle, número y referencia. */
   direccion: z.string().trim().max(300).nullable().default(null),
   contrato: Contrato.nullable().default(null),

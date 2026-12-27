@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, gt, isNull, notInArray, sql } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
-import { alertas, equipos, escaneos, linkCortes, links, ordenesLink, relevos } from '../bd/esquema.ts'
+import { alertas, equipos, escaneos, linkCortes, linkInversores, links, ordenesLink, relevos } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, porRehacer, type Ctx } from '../contexto.ts'
 import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
-import { filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { fijarInversorDelLink, filaEquipo, inversoresDe, inversorLeido, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { limitesDe } from '../consultas/ficha.ts'
 import { detalleSistema, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { emitirSituacion } from '../consultas/situacion.ts'
-import { revisarEquipoDetectado } from '../consultas/inversor.ts'
+import { inversorQueLee, ponerInversor, revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
 import { ajusteApi, fichaMonitoreo, linkDe } from '../consultas/monitoreo.ts'
 import { apuntarHecho } from '../consultas/instalacion.ts'
@@ -69,8 +69,9 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
   }
 
   /** El último escaneo bueno del mismo inversor: si lo cambiaron entretanto, compararlos no dice nada. */
-  async function anterior(sistemaId: string): Promise<Api.Escaneo | null> {
-    const [e] = await ctx.bd.select({ r: escaneos.resultado }).from(escaneos).where(and(eq(escaneos.sistemaId, sistemaId), sql`${escaneos.resultado}->>'estado' = 'listo'`))
+  async function anterior(sistemaId: string, inversorId: string | null | undefined): Promise<Api.Escaneo | null> {
+    const [e] = await ctx.bd.select({ r: escaneos.resultado }).from(escaneos).where(and(eq(escaneos.sistemaId, sistemaId), sql`${escaneos.resultado}->>'estado' = 'listo'`,
+      inversorId === undefined ? undefined : sql`${escaneos.resultado}->>'inversorId' = ${inversorId}`))
       .orderBy(desc(sql`${escaneos.resultado}->>'pedido'`)).limit(1)
     if (!e) return null
     const [cambio] = await ctx.bd.select({ ts: relevos.ts }).from(relevos).where(and(eq(relevos.sistemaId, sistemaId), gt(relevos.ts, new Date(e.r.pedido)))).limit(1)
@@ -92,15 +93,16 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       respuesta = await espera
       ctx.esperas.delete(id)
     }
-    const perfil = perfilDeRegistros(l.equipo?.perfil), instalado = await perfilDe(ctx, s.id), previo = respuesta?.ok ? await anterior(s.id) : null
+    const perfil = perfilDeRegistros(l.equipo?.perfil), instalado = await perfilDe(ctx, s.id), lee = await inversorLeido(ctx, s.id, instalado), varios = inversoresDe(instalado).length > 1
+    const previo = respuesta?.ok ? await anterior(s.id, varios ? lee : undefined) : null
     const resultado: Api.Escaneo = {
-      id, sistemaId: s.id, pedido: pedido.toISOString(),
+      id, sistemaId: s.id, pedido: pedido.toISOString(), ...(varios && { inversorId: lee }),
       estado: respuesta?.ok ? 'listo' : 'error',
       duracionMs: respuesta ? (respuesta.duracionMs ?? ctx.ahora().getTime() - pedido.getTime()) : null,
       error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
       secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo, { previo, limites: limitesDe(instalado) }) : [],
       ...(respuesta?.ok ? { comparado: previo && { id: previo.id, pedido: previo.pedido } } : {}),
-      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil) : [],
+      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil, lee) : [],
     }
     await ctx.bd.insert(escaneos).values({ id, sistemaId: s.id, resultado })
     return resultado
@@ -117,7 +119,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       }))
     },
     async vincular({ ctx, s, entrada }) {
-      const { linkId, codigo, metodo } = entrada
+      const { linkId, codigo, metodo, inversorId } = entrada
       if (intentos.agotado(linkId)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos con este equipo. Espera una hora.')
       // Igual que al entrar: el intento cuenta desde que llega, no desde que se sabe que era malo.
       intentos.anotar(linkId)
@@ -127,8 +129,10 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       if (l.sistemaId && l.sistemaId !== s.id) throw new ErrorHttp(409, 'ya_vinculado', 'Ese equipo ya está vinculado a otro sistema.')
       const [otro] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
       if (otro && otro.linkId !== linkId) throw new ErrorHttp(409, 'sistema_con_link', 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
+      const lee = await inversorQueLee(ctx, s.id, l, inversorId)
       // Al llegar a un sistema, lo que traiga de antes (lecturas, avisos, su última hora) se queda fuera.
       await ctx.bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null, registradoDesde: l.enLinea ? ctx.ahora() : null }) }).where(eq(links.linkId, linkId))
+      await ponerInversor(ctx, linkId, lee)
       // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
       const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
       await ctx.publicar(tema(linkId, 'orden'), JSON.stringify(orden))
@@ -141,6 +145,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       // Sin Link nadie va a avisar de que lo suyo terminó. Las garantías y el contrato no vienen de él.
       await ctx.bd.transaction(async (tx) => {
         const [quitado] = await tx.update(links).set({ sistemaId: null, metodo: null, vinculado: null, registradoDesde: null }).where(eq(links.sistemaId, s.id)).returning()
+        if (quitado) await tx.delete(linkInversores).where(eq(linkInversores.linkId, quitado.linkId))
         if (quitado) await tx.update(linkCortes).set({ hasta: ctx.ahora() }).where(and(eq(linkCortes.linkId, quitado.linkId), isNull(linkCortes.hasta)))
         await tx.update(alertas).set({ hasta: ctx.ahora() })
           .where(and(eq(alertas.sistemaId, s.id), isNull(alertas.hasta), notInArray(alertas.clase, ['garantia'])))
@@ -180,7 +185,9 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       const { resultado } = await cargarEscaneo(ctx, id)
       const elegidos = resultado.deducido.filter((d) => d.aplicable && entrada.campos.includes(d.campo))
       if (elegidos.length !== entrada.campos.length) throw new ErrorHttp(400, 'no_aplicable', 'Algún dato elegido no se puede aplicar.')
-      const inversor = (await perfilDe(ctx, s.id)).equipos.find((e) => e.tipo === 'inversor')
+      const puesto = await perfilDe(ctx, s.id), hay = inversoresDe(puesto), lee = resultado.inversorId ?? await inversorLeido(ctx, s.id, puesto), inversor = hay.find((i) => i.id === lee)
+      // Es del que contestó: si ya no está, o no se sabe cuál fue, no se le pone a otro.
+      if (!inversor && hay.length && (resultado.inversorId || hay.length > 1)) throw new ErrorHttp(409, 'equipo_cambiado', 'No se sabe de qué inversor es ese escaneo, o ya no está. Escanea otra vez.')
       const serie = elegidos.find((d) => d.campo === CAMPO_SERIE)?.valor
       const modelo = elegidos.find((d) => d.campo === CAMPO_MODELO)?.valor
       await ctx.bd.transaction(async (tx) => {
@@ -199,6 +206,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         if (serie && destino) await tx.update(equipos).set({ serie }).where(eq(equipos.id, destino))
         if (destino) await apuntarHecho({ ...ctx, bd: tx }, s.id, u, [{ que: 'equipo', equipo: destino, datos: { ...(modelo && { es: { catalogoId: enCatalogo(modelo)!.id } }), ...(serie && { serie }) } }])
       })
+      await fijarInversorDelLink(ctx, s.id)
       await revisarVencimientos(ctx, s.id)
       await revisarEquipoDetectado(ctx, s.id)
       return detalleSistema(ctx, s, u.rol)

@@ -20,7 +20,7 @@ import type { Ctx } from '../contexto.ts'
 import { PLANTILLA } from '@electsun/contratos/visita'
 import { RED_DEMO } from '../dominio/acometida.ts'
 import { diaLocal, inicioDia, sumarDias } from '../dominio/tiempo.ts'
-import { filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { fijarInversorDelLink, filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { calculoDe } from '../consultas/visitas.ts'
 import { CORREOS_DEMO } from '../rutas/cuenta.ts'
@@ -188,7 +188,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
       for (let k = 0; k < m.paralelo; k++) {
         await ctx.bd.insert(t.strings).values({
           id: idDemo(`${casa.planta}:string${n}`), sistemaId, mppt: i + 1, nombre: `String ${++n}`,
-          panelId: filas.find((f) => f.catalogoId === m.panel)!.id, enSerie: m.enSerie, azimut: m.azimut, inclinacion: m.inclinacion,
+          panelId: filas.find((f) => f.catalogoId === m.panel)!.id, inversorId: filas[0]!.id, enSerie: m.enSerie, azimut: m.azimut, inclinacion: m.inclinacion,
         })
       }
     }
@@ -317,7 +317,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   }
 
   for (const v of vinculos) await ctx.bd.update(t.links).set({ sistemaId: v.sistemaId, metodo: v.metodo }).where(eq(t.links.linkId, v.linkId))
-  for (const id of demo) await revisarVencimientos(ctx, id)
+  for (const id of demo) { await fijarInversorDelLink(ctx, id); await revisarVencimientos(ctx, id) }
   // La gráfica de salud: una foto por semana de las últimas ocho.
   for (const id of Object.values(ids)) {
     const [s] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, id))

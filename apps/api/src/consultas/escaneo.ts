@@ -3,7 +3,7 @@ import { CATALOGO, equipo as delCatalogo, type EquipoCatalogo } from '@electsun/
 import { metricaDe, type Api, type MsgEquipo, type MsgRespuesta, type Perfil as PerfilRegistros } from '@electsun/contratos'
 import { equiposPosibles } from '@electsun/perfiles'
 import { REGLAS } from '../alertas.ts'
-import { nombreDe, type Perfil } from './equipos.ts'
+import { inversoresDe, nombreDe, type Perfil } from './equipos.ts'
 import { nombreEquipo } from './vivo.ts'
 
 const SECCIONES: [string, (clave: string) => boolean][] = [
@@ -77,9 +77,10 @@ export function esElInstalado(dice: MsgEquipo, inversor: { marca: string; catalo
 export const CAMPO_MODELO = 'Modelo del inversor'
 export const CAMPO_SERIE = 'Serie del inversor'
 
-export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, perfil: PerfilRegistros | undefined): Api.Escaneo['deducido'] {
+/** `lee`: el inversor que contestó. Nulo con varios: no se sabe cuál, y no se propone corregir ninguno. */
+export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, perfil: PerfilRegistros | undefined, lee: string | null): Api.Escaneo['deducido'] {
   const valores = r.valores ?? {}
-  const inversor = p.equipos.find((e) => e.tipo === 'inversor')
+  const inversor = p.equipos.find((e) => e.id === lee), varios = inversoresDe(p).length > 1
   const deducido: Api.Escaneo['deducido'] = []
   const detectado = nombreEquipo(equipo)
   if (detectado) {
@@ -87,7 +88,7 @@ export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, pe
     const coincide = inversor ? esElInstalado(equipo!, inversor, candidatos) : null
     // Solo se propone cuando no hay duda de cuál es; entonces se nombra como en el catálogo.
     const c = candidatos.length === 1 && coincide !== true ? delCatalogo(candidatos[0]!) : undefined
-    deducido.push({ campo: CAMPO_MODELO, valor: c ? `${c.brand} ${c.modelSeries}` : detectado, coincide, ficha: inversor ? nombreDe(inversor) : null, aplicable: !!c })
+    deducido.push({ campo: CAMPO_MODELO, valor: c ? `${c.brand} ${c.modelSeries}` : detectado, coincide, ficha: inversor ? nombreDe(inversor) : null, aplicable: !!c && (!varios || !!inversor) })
   }
   const serie = equipo?.serie ?? (typeof valores['identidad.serie'] === 'string' ? valores['identidad.serie'] : null)
   if (serie) {
@@ -101,6 +102,7 @@ export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, pe
   }
   const activos = Object.entries(valores).filter(([k, v]) => /^pv\.\d+\.tension$/.test(k) && typeof v === 'number' && v > 50).length
   // De noche no hay tensión en los paneles: no se puede contar.
-  if (activos) deducido.push({ campo: 'Strings con tensión', valor: String(activos), coincide: activos === p.strings.length, ficha: p.strings.length ? String(p.strings.length) : null, aplicable: false })
+  const suyos = varios ? p.strings.filter((s) => s.inversorId === lee) : p.strings, seSabe = !varios || (!!inversor && p.strings.every((s) => s.inversorId))
+  if (activos) deducido.push({ campo: 'Strings con tensión', valor: String(activos), coincide: seSabe ? activos === suyos.length : null, ficha: seSabe && suyos.length ? String(suyos.length) : null, aplicable: false })
   return deducido
 }

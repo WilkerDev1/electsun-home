@@ -1,9 +1,9 @@
 /** El perfil del sistema leído una sola vez: equipos con su ficha del catálogo, strings, potencias y garantías. */
-import { randomUUID } from 'node:crypto'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { createHash, randomUUID } from 'node:crypto'
+import { and, asc, eq, isNull, notExists, sql } from 'drizzle-orm'
 import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { alertas, equipos, sistemas, strings, type GarantiaGuardada, type SistemaGuardado } from '../bd/esquema.ts'
+import { alertas, equipos, linkInversores, links, sistemas, strings, type GarantiaGuardada, type SistemaGuardado } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
 import type { Grupo } from '../dominio/modelo.ts'
@@ -118,6 +118,34 @@ export function filaEquipo(sistemaId: string, x: { catalogoId: string; cantidad:
     cantidad: x.cantidad, serie: x.serie, instalado: x.instalado, instaladoPor: x.instaladoPor ?? null, orden,
     garantias,
   }
+}
+
+/** El de cada uno de los demás de una línea de varios: sale del primero, y repetirlo da el mismo. La migración 0024 hace la misma cuenta. */
+export function gemelo(id: string, n: number): string {
+  const h = createHash('md5').update(`${id}:${n}`).digest('hex')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`
+}
+
+/** Cada inversor es un equipo con su identidad, también si se compraron cinco iguales. La serie que se anotó es la del primero. */
+export const unoPorUno = <T extends { id: string; tipo: string; cantidad: number; serie?: string | null }>(filas: T[]): T[] =>
+  filas.flatMap((f) => (f.tipo !== 'inversor' || f.cantidad < 2 ? [f] : Array.from({ length: f.cantidad }, (_, k) => ({ ...f, cantidad: 1, ...(k && { id: gemelo(f.id, k + 1), serie: null }) }))))
+
+export const inversoresDe = <T extends { tipo: string }>(p: { equipos: T[] }): T[] => p.equipos.filter((e) => e.tipo === 'inversor')
+
+/** El inversor que lee el Link del sistema. Nulo: hay varios y no se sabe cuál. */
+export async function inversorLeido(ctx: Ctx, sistemaId: string, p: { equipos: { id: string; tipo: string; retirado: Date | null }[] }): Promise<string | null> {
+  const hay = inversoresDe(p).filter((e) => !e.retirado)
+  if (hay.length < 2) return hay[0]?.id ?? null
+  const [x] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).innerJoin(links, eq(links.linkId, linkInversores.linkId)).where(eq(links.sistemaId, sistemaId))
+  return hay.find((e) => e.id === x?.id)?.id ?? null
+}
+
+/** Mientras hay uno solo, su Link lee ese. Se apunta entonces, para saberlo el día que haya otro. */
+export async function fijarInversorDelLink(ctx: Ctx, sistemaId: string): Promise<void> {
+  const [solo, otro] = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'), isNull(equipos.retirado))).limit(2)
+  if (!solo || otro) return
+  await ctx.bd.insert(linkInversores).select(ctx.bd.select({ linkId: links.linkId, canal: sql<number>`0`.as('canal'), inversorId: sql<string>`${solo.id}::uuid`.as('inversor_id') }).from(links)
+    .where(and(eq(links.sistemaId, sistemaId), notExists(ctx.bd.select({ x: sql`1` }).from(linkInversores).where(eq(linkInversores.linkId, links.linkId)))))).onConflictDoNothing()
 }
 
 /** Avisa antes de que venzan garantías y contrato. Es informativo: no toca la salud. */
