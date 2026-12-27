@@ -2,7 +2,7 @@
 
 La sala de máquinas de las plantas emuladas: arriba la casa y su cielo, debajo la energía corriendo entre paneles, inversor, batería, calle y aparatos, y aparte el cable con cada trama. La planta «Real» enseña lo mismo de un inversor de verdad, sin ningún mando; si el Link lo está leyendo, la consola abre en ella. Las demás llevan escrito que son simuladas. La sirve el propio emulador; cómo se abre está en `apps/emulador/README.md`.
 
-- La casa y su cielo son los de `apps/app/src`, importados con `@/`. Al montar, `vite.config.ts` cambia React Native por las piezas mínimas de `src/base`: la consola pesa la quinta parte y no carga nada que no use. `src/reloj.tsx` pone la hora de la planta donde la app tiene su reloj.
+- La casa, su cielo, las cuentas del sol y las cifras están en `src/casa` (se importan con `@/`); el reloj que leen y el movimiento, en `src/base`. `src/reloj.tsx` pone ahí la hora de la planta. Al montar, `vite.config.ts` cambia los contratos por sus tablas, sin Zod. Los edificios salen de `packages/escenas/salida`; al llegar uno nuevo, `node herramientas/escenas.mjs`.
 - Los colores, formas y muelles salen de `docs/rediseno/tokens.ts`; las fotos de los equipos, de `packages/escenas/salida/equipos`, según su manifiesto. Si falta una foto, sale la genérica o un dibujo.
 - `src/planta` son los mandos, el selector y las fichas; `src/equipos`, cada equipo con su luz, su pantalla y su carga; `src/real`, la planta «Real».
 - La luz de cada equipo sale de una sola tabla (`src/equipos/estado.ts`), y siempre va con una forma: triángulo si es un aviso, círculo tachado si es una falla. `BateriaPorDentro.tsx` pinta la batería, la real y la simulada; lo que no se sabe no sale, y lo que sale de una cuenta lleva «≈».

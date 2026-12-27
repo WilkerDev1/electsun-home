@@ -1,7 +1,7 @@
 // Una visita entera con toques de verdad, de «Salgo» a «Enviada»: node herramientas/visita.mjs <carpeta> <cual>…   cual: tableta | parada | telefono | correctiva | problema | candado | corte (Luxpower, WeCo y uno sin manual) | marca | lapiz
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', [dir, ...cual] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true })
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const abre = async (w, h, q = '') => { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 700, reducedMotion: 'reduce' }), p = await c.newPage(); p.mal = []; p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && p.mal.push(m.text().slice(0, 160))); p.on('pageerror', (e) => p.mal.push('ERR ' + e.message.slice(0, 200))); p.setDefaultTimeout(20000); await p.addInitScript(() => { const d = Date.now.bind(Date); Date.now = () => d() + +(localStorage.getItem('prueba-mas') ?? 0) }); await p.goto(`http://127.0.0.1:${process.env.PUERTO ?? 8140}/?demo=0&fijo=1&quieto=1&papel=tecnico&${q}`); await p.waitForTimeout(1600); return p }

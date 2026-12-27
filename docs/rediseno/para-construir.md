@@ -1,6 +1,6 @@
 # Lo que ya existe debajo de las pantallas
 
-Para quien construya el diseño nuevo en `apps/app`. Está probado (red cortada, sesión vencida, otra cuenta en el mismo teléfono): se conserva y se usa, no se reescribe.
+**Historia.** Describe la app anterior, `apps/app`, ya retirada (queda en git; ver `../ESTADO.md`). Lo de hoy está en `apps/web/LEEME.md`.
 
 ## Sesión y trabajo sin señal (`src/datos/`)
 - `useSesion()`: `usuario`, `vencida`, `bloqueada`, `pideClave`, `pedirClave`, `ahoraNo`, `reentrar(clave)`, `entrar`, `entrarDemo`, `salir`, `volverAEntrar` (otra cuenta). Se sale siempre con `salir()`: borra las copias del teléfono y deja pendiente el cierre en el servidor si no hay red.

@@ -1,5 +1,5 @@
 import { metricaDe, type Perfil } from '@electsun/contratos'
-import { diaLocal } from '@/reloj/sol'
+import { diaLocal } from '@/sol'
 import type { DiaReal, PuntoReal, Vista } from '../datos'
 import { esEstado, nombreEstado } from '../estado'
 import { di, vatios } from '../palabras'

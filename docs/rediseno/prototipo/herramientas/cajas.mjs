@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 const [anchos = '360,390,412', cuales] = process.argv.slice(2), base = `http://127.0.0.1:${process.env.PUERTO ?? 8140}/`, S = cuales ? cuales.split(',') : Array.from({ length: 36 }, (_, i) => `s${i}`)
 const nav = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let vistas = 0, mal = 0; const malas = []

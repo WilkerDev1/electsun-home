@@ -6,15 +6,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "types": ["node"],
-    "paths": {
-      "@/escena/Escena": ["./src/base/app.d.ts"],
-      "@/cielo/Cielo": ["./src/base/app.d.ts"],
-      "@/reloj/Reloj": ["./src/base/reloj.ts"],
-      "@/*": ["../app/src/*"],
-      "react": ["../app/node_modules/@types/react"],
-      "react/*": ["../app/node_modules/@types/react/*"],
-      "react-native-reanimated": ["./src/base/animado.ts"]
-    }
+    "paths": { "@/*": ["./src/casa/*"] }
   },
-  "include": ["src", "test", "vite.config.ts", "../app/tipos.d.ts"]
+  "include": ["src", "test", "vite.config.ts"]
 }

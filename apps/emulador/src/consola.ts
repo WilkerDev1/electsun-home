@@ -6,11 +6,13 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 
-/** La consola visual (apps/consola), los edificios de la app y los equipos, servidos desde donde viven: aquí no se copia nada. */
+/** La consola visual (apps/consola), los edificios y los equipos, servidos desde donde viven: aquí no se copia nada. */
 const APPS = fileURLToPath(new URL('../../', import.meta.url))
 const CONSOLA = join(APPS, 'consola')
-const RAICES: [string, string][] = [['/escenas/', join(APPS, 'app/public')], ['/equipos/', resolve(APPS, '../packages/escenas/salida')]]
-const FUENTES = ['consola/src', 'consola/fuentes', 'consola/index.html', 'consola/vite.config.ts', 'app/src/cielo', 'app/src/escena', 'app/src/reloj', 'app/src/formato.ts', 'app/src/pantallas/plano.ts', 'app/src/datos/demo/situacion.ts', '../docs/rediseno/tokens.ts', '../packages/tokens/src', '../packages/modbus/src/decodificar.ts']
+const SALIDA = resolve(APPS, '../packages/escenas/salida')
+/** `/escenas/casa/…` es `salida/casa/…`; `/equipos/…`, `salida/equipos/…`. */
+const RAICES: [string, RegExp][] = [['/escenas/', /^\/escenas\//], ['/equipos/', /^\//]]
+const FUENTES = ['consola/src', 'consola/fuentes', 'consola/index.html', 'consola/icono.png', 'consola/vite.config.ts', '../docs/rediseno/tokens.ts', '../packages/tokens/src', '../packages/modbus/src/decodificar.ts']
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
@@ -68,8 +70,9 @@ export async function servirConsola(ruta: string, req: IncomingMessage, res: Ser
       return true
     }
   }
-  const raiz = resolve(RAICES.find(([r]) => camino.startsWith(r))?.[1] ?? join(CONSOLA, 'dist'))
-  const archivo = resolve(raiz, `.${camino}`)
+  const de = RAICES.find(([r]) => camino.startsWith(r))
+  const raiz = de ? SALIDA : join(CONSOLA, 'dist')
+  const archivo = resolve(raiz, `.${de ? camino.replace(de[1], '/') : camino}`)
   const tipo = TIPOS[extname(archivo)]
   const s = tipo && archivo.startsWith(raiz + sep) ? statSync(archivo, { throwIfNoEntry: false }) : undefined
   if (!s?.isFile()) return false

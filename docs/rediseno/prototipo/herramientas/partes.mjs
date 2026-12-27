@@ -1,7 +1,7 @@
 // Entrar por partes en un sistema grande y volver, con toques y teclas de verdad: node herramientas/partes.mjs [carpeta]
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', carpeta = process.argv[2]
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let mal = 0
 const di = (ok, t) => { console.log(ok ? '  bien' : '  MAL ', t); if (!ok) mal++ }, U = (de) => `http://127.0.0.1:${process.env.PUERTO ?? 8140}/?demo=0&fijo=1&caso=grandes&papel=tecnico&hora=dia&ver=sistema&de=${de}`

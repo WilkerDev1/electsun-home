@@ -6,10 +6,8 @@
  * Mueve, agenda y renueva, y lo deshace todo: la demostración queda como estaba. `COBRA=1` además marca una factura como cobrada, y eso no
  * se deshace. `ANCHO`: 390, 820, 1440… `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8150'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR, COBRA } = process.env, width = +(process.env.ANCHO ?? 1440), chico = width < 1120
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const T0 = Date.now(), malos = [], fallos = []; let n = 0

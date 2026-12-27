@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import type { Marco } from '@/pantallas/plano'
+import type { Marco } from '@/plano'
 import type { Astros } from '@/cielo/tipos'
 import { horaDe } from '@/formato'
 import { useAnimatedReaction, type SharedValue } from '../base/animado'

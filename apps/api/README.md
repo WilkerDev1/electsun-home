@@ -1,6 +1,6 @@
 # @electsun/api
 
-Servidor de la demo: API bajo `/api`, broker MQTT en 127.0.0.1, ingesta, salud, vivo por SSE y la web exportada, todo por un puerto.
+Servidor de la demo: API bajo `/api`, broker MQTT en 127.0.0.1, ingesta, salud, vivo por SSE y la web (`apps/web`) construida, todo por un puerto.
 
 ## La demo entera
 

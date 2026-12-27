@@ -1,6 +1,6 @@
 /**
- * Lo que el cielo y la casa de la app usan de Reanimated, en el navegador y nada más: un valor que se puede mirar, una reacción a los
- * valores que lee y un recorrido suave hasta otro valor. Se escribe igual que allí.
+ * El movimiento que usan el cielo y la casa (`src/casa`), y nada más: un valor que se puede mirar, una reacción a los valores que lee y un
+ * recorrido suave hasta otro valor. Los nombres son los de Reanimated, de donde venía la casa.
  */
 import { useEffect, useRef, useState } from 'react'
 

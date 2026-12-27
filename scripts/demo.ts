@@ -4,9 +4,11 @@
  *
  *   --pglite      sin Docker (base embebida)
  *   --sembrar     rehace las tres casas de ejemplo y la flota de otras provincias (solo lo que creó la siembra)
- *   --sin-web     no exporta la app; queda solo la API
+ *   --sin-web     no construye la app; queda solo la API
  *   --comprobar   arranca, comprueba que las tres casas responden, apaga y termina
  *   --ver         muestra la salida de cada proceso (siempre queda en datos-locales/demo/registros)
+ *
+ * La app y la API salen por el mismo puerto. Con WEB_DIR se sirve esa carpeta, ya construida, y aquí no se construye nada.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -90,7 +92,7 @@ const vivo = (p: ChildProcess) => p.exitCode === null && p.signalCode === null
 async function parar(h: Hijo) {
   if (!vivo(h.p)) return
   const fin = new Promise((ok) => h.p.once('exit', ok))
-  // pnpm no pasa la señal a lo que lanza: a la exportación se le avisa al grupo entero.
+  // pnpm no pasa la señal a lo que lanza: a la construcción de la web se le avisa al grupo entero.
   if (h.nombre === 'web') { try { process.kill(-h.p.pid!, 'SIGTERM') } catch { /* ya no está */ } }
   else h.p.kill('SIGTERM')
   if ((await Promise.race([fin, dormir(10_000, 'tarde')])) === 'tarde') {
@@ -137,7 +139,7 @@ const libre = (puerto: number) => new Promise<boolean>((ok) => {
   const s = createServer().once('error', () => ok(false)).listen(puerto, '127.0.0.1', () => s.close(() => ok(true)))
 })
 
-/** Un paso que empieza y termina (la siembra, la exportación). */
+/** Un paso que empieza y termina (la siembra, la construcción de la web). */
 async function correr(nombre: string, ejecutable: string, args: string[], env: NodeJS.ProcessEnv) {
   const h = lanzar(nombre, ejecutable, args, env)
   h.p.removeAllListeners('exit')
@@ -152,17 +154,18 @@ async function comprimir(carpeta: string) {
   await Promise.all(archivos.map(async (f) => writeFileSync(`${f}.br`, await br(readFileSync(f), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))))
 }
 
-/** La app exportada contra la API de la demo, aparte de apps/app/dist. Devuelve su carpeta, o vacío si no hay web. */
-async function exportarWeb(env: NodeJS.ProcessEnv): Promise<string> {
+/** La app construida, aparte de apps/web/dist. Devuelve su carpeta, o vacío si no hay web. */
+async function construirWeb(env: NodeJS.ProcessEnv): Promise<string> {
+  if (env.WEB_DIR) {
+    const suya = resolve(RAIZ, env.WEB_DIR)
+    return existsSync(join(suya, 'index.html')) ? suya : fallar(`WEB_DIR no tiene index.html: ${suya}`)
+  }
   if (opcion('sin-web')) return ''
   const carpeta = join(DATOS, 'web')
   di('Web…')
-  // --clear: Metro guarda en caché las variables EXPO_PUBLIC_ de la última exportación.
-  const { bien } = await correr('web', 'pnpm', ['--filter', '@electsun/app', 'exportar', '--clear', '--output-dir', carpeta], {
-    ...env, CI: '1', EXPO_PUBLIC_API_URL: '/api', EXPO_PUBLIC_WHATSAPP: (process.env.WHATSAPP_SOPORTE ?? '').replace(/\D/g, ''),
-  })
+  const { bien } = await correr('web', 'pnpm', ['--filter', '@electsun/web', 'run', 'build', '--outDir', carpeta, '--emptyOutDir'], env)
   if (bien) { await comprimir(carpeta); return carpeta }
-  di(`La app no se pudo exportar; sigo solo con la API. Mira ${join(DATOS, 'registros', 'web.log')}`)
+  di(`La app no se pudo construir; sigo solo con la API. Mira ${join(DATOS, 'registros', 'web.log')}`)
   return ''
 }
 
@@ -227,7 +230,7 @@ async function arrancar() {
     di('Los datos de ejemplo tienen más de un día; `pnpm demo --sembrar` los rehace.')
   }
 
-  env.WEB_DIR = await exportarWeb(env)
+  env.WEB_DIR = await construirWeb(env)
   if (apagando) fallar('Apagando.')
 
   di('Emulador…')

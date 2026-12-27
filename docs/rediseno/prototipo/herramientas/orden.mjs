@@ -1,7 +1,7 @@
 // Ordenar y esconder bloques en el teléfono, y fijar secciones en la ficha: node herramientas/orden.mjs <carpeta> <cliente|tecnico|admin|ficha>…   Arrastra con el dedo de verdad.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', [carpeta, ...que] = process.argv.slice(2)
 fs.mkdirSync(carpeta, { recursive: true }); let mal = 0
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })

@@ -5,12 +5,10 @@
  *
  * El primero sirve la app construida (`WEB_DIR`) y la API; el segundo es el emulador, donde se provoca la falla. La cuenta sale
  * de `CORREO` y `CLAVE`; el sistema que se prueba y su emulador, de `SISTEMA` y `PLANTA`. `CAPTURAS`: carpeta donde guardar lo que se ve en cada paso. `NAVEGADOR`: ejecutable de Chromium.
- * Playwright es el de `apps/app`: aquí no se instala otro.
+ * Playwright es el de `apps/web`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8150', EMULADOR = 'http://127.0.0.1:8151'] = process.argv.slice(2), { CORREO = 'tecnico@demo.electsun.test', CLAVE, CAPTURAS, NAVEGADOR, PLANTA = 'casa-deye', SISTEMA = 'Finca Arroyo Hondo' } = process.env
 if (!CLAVE) { console.error('Falta CLAVE'); process.exit(2) }
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })

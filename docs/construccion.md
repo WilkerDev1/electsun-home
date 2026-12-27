@@ -1,13 +1,13 @@
 # Construir la app con el diseño nuevo
 
-Encargo para quien construya `apps/web`. El dueño lo decidió el 26-dic-2026: la app de verdad sale **del código del prototipo tal cual, con datos reales**. En el teléfono se abre en el navegador. La app nativa vendrá después y hará su propia interfaz; de aquí reutilizará contratos, API y reglas, no pantallas.
+Encargo con el que se construyó `apps/web`. Ya sustituyó a la app anterior: `apps/app` se retiró (ver `ESTADO.md`) y lo que aquí la nombra está en el historial de git. El dueño lo decidió el 26-dic-2026: la app de verdad sale **del código del prototipo tal cual, con datos reales**. En el teléfono se abre en el navegador. La app nativa vendrá después y hará su propia interfaz; de aquí reutilizará contratos, API y reglas, no pantallas.
 
 El criterio de éxito es uno: que el dueño no distinga la app del prototipo que aprobó, salvo porque los datos son de verdad y todo funciona. La app anterior le pareció «barata» y se descarta. No simplifiques nada del diseño para que encaje; si algo no encaja, dilo.
 
 ## Lee antes
 
 - `CLAUDE.md`, y de `docs/rediseno/`: `encargo.md` (qué quiere el dueño, con sus palabras), `sistema.md` (el sistema visual) y `prototipo/LEEME.md`. Abre el prototipo y recórrelo antes de escribir código.
-- `docs/rediseno/para-construir.md`: lo que ya existe debajo en `apps/app/src/datos` (sesión, cola sin señal, copias, borradores, relectura).
+- `apps/web/LEEME.md`: cómo está hecha hoy (capas, sesión, cola sin señal, la visita).
 - `docs/api-cambios-02.md` a `06.md`. Las rutas y sus tipos están en `packages/contracts/src`.
 
 ## De dónde sale el código
@@ -35,11 +35,9 @@ Reglas que no se negocian:
 - El técnico no recibe importes. El cliente no recibe registros crudos ni números de serie enteros. Eso lo decide el servidor: si algo sobra en una respuesta, avisa, no lo escondas en la pantalla.
 - Nada de datos reales de clientes en el repo.
 
-## Lo que ya está hecho y se conserva
+## Cómo se sirve
 
-De `apps/app/src/datos` interesa la lógica, no el envoltorio de React Native: llévala a `apps/web` con sus pruebas (`cola`, `sesion`, `copias`, `borrador`, `lectura`, `visita`, `api`, `consultas`). Costó varias auditorías: red cortada a mitad de visita, sesión vencida, otra cuenta en el mismo teléfono. `apps/app` se queda intacta hasta que la nueva la sustituya.
-
-El servidor manda los cambios por SSE (`vivo`). La API sirve la web desde `WEB_DIR`, y `scripts/demo.ts` exporta hoy la app vieja: tendrá que construir la nueva.
+El servidor manda los cambios por SSE (`vivo`). La API sirve la web desde `WEB_DIR`; `pnpm demo` construye `apps/web` y la sirve en el mismo puerto que la API.
 
 ## Orden
 
@@ -47,7 +45,7 @@ El servidor manda los cambios por SSE (`vivo`). La API sirve la web desde `WEB_D
 2. Administrador, con paneles editables guardados en la cuenta. La agenda, según `docs/agenda.md`: el dueño la quiere distinta a las que se hacen siempre.
 3. **El modo visita.** El dueño quiere el mantenimiento entero dentro de la app, en tableta y casi como un modo aparte: a pantalla completa, sin la navegación normal, primero para 1280 × 800 y 800 × 1280, y sin señal de principio a fin. El teléfono es su versión compacta.
 4. Cliente, cuando llegue el parche del diseñador.
-5. Sustituir a `apps/app` en la demostración: instalable, con su icono y funcionando sin señal (pide https).
+5. La demostración: instalable, con su icono y funcionando sin señal (pide https). Sirve ya `apps/web`; faltan el icono y el manifiesto para instalarla.
 
 La respuesta única del detalle de sistema la está haciendo ahora el agente de la API. Hasta que esté, usa las rutas sueltas detrás del mismo adaptador.
 

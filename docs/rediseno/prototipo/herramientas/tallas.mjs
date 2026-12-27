@@ -1,7 +1,7 @@
 // Todas las tarjetas de un papel en una misma talla: node herramientas/tallas.mjs <carpeta> <papel:talla[:ancho[:hora]]>…   Mira qué se corta dentro de cada una.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', [carpeta, ...L] = process.argv.slice(2); fs.mkdirSync(carpeta, { recursive: true })
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 await Promise.all(L.map(async (x) => {

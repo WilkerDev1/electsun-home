@@ -33,8 +33,8 @@ Portal y app de Electsun que gira en torno al sistema solar instalado de cada cl
 
 ```
 electsun-home/
-  apps/web          Vite + React: la app con el diseño nuevo (en construcción, ver docs/construccion.md)
-  apps/app          La app anterior, en Expo; se retira cuando la sustituya apps/web
+  apps/web          Vite + React: la app (ver apps/web/LEEME.md). `pnpm demo` la sirve con la API en un solo puerto
+  apps/consola      La consola del emulador
   apps/api          Node + TypeScript + Fastify, contrato OpenAPI, PostgreSQL, tiempo real por SSE o WebSocket
   packages/profiles Mapas de registros por marca y modelo, como DATOS (fuente única de verdad)
   packages/catalog  Catálogo de equipos exportado de SolarSim (88 equipos, sin precios)

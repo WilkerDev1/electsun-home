@@ -1,7 +1,7 @@
 // «Personalizar» de verdad, en el navegador: node herramientas/panel.mjs <carpeta> <papel>…   Mueve, estira, quita, añade, deshace y mide que nada se solape.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', [carpeta, ...papeles] = process.argv.slice(2)
 fs.mkdirSync(carpeta, { recursive: true }); let mal = 0
 const di = (t, ok, x = '') => { if (!ok) mal++; console.log(ok ? '  bien ' : '  MAL  ', t, x) }

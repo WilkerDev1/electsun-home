@@ -1,7 +1,7 @@
 // Capturas del prototipo: node herramientas/fotos.mjs <carpeta> <nombre:ancho:alto:query[:entera|:tira|:desplaza=N|:js=…]>…
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const require = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))
+const require = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))
 const { chromium } = require('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 const [carpeta, ...lista] = process.argv.slice(2); fs.mkdirSync(carpeta, { recursive: true })

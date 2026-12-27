@@ -1,6 +1,6 @@
 import type { Perfil } from '@electsun/contratos'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { situar } from '@/datos/demo/situacion'
+import { situar } from '@/situacion'
 import { EDIFICIOS } from '@/escena/catalogo'
 import type { Tramo } from '@/escena/flujos'
 import { fechaCorta, fechaLarga, horaDe, porciento } from '@/formato'

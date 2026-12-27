@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { horaEn } from '@/formato'
-import { SANTO_DOMINGO } from '@/reloj/sol'
+import { SANTO_DOMINGO } from '@/sol'
 import { pulso, type Cinta } from '../bus/cinta'
 import type { Enlace, Maquina } from '../datos'
 import { hace } from '../palabras'

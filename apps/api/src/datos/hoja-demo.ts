@@ -10,8 +10,8 @@ import { contextoDe } from '../consultas/visitas.ts'
 import type { Ctx } from '../contexto.ts'
 import { guardarFoto } from '../fotos.ts'
 
-/** Las fotos ficticias de la demostración de la app, por campo. Si no están, un cartel que lo dice. */
-const FOTOS_DEMO = fileURLToPath(new URL('../../../app/assets/demo/', import.meta.url))
+/** Las fotos ficticias de las visitas de ejemplo, por campo. Si no están, un cartel que lo dice. */
+const FOTOS_DEMO = fileURLToPath(new URL('./fotos-demo/', import.meta.url))
 const FOTO_DE: Record<string, string> = {
   antes_paneles: 'paneles-antes', antes_inversor: 'inversor-antes', antes_tablero: 'tablero-antes', despues_paneles: 'paneles-despues',
   despues_equipos: 'equipos-despues', foto_pantalla: 'pantalla', foto_bateria: 'bateria',
