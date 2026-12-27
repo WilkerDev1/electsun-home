@@ -10,6 +10,11 @@ import fs from 'node:fs'
 
 describe('el tema', () => {
   it('lo elegido en Ajustes no depende de ninguna hora', () => { for (const h of [0, 6, 12, 18.5, 23]) { expect(temaA('dia', h)).toBe('dia'); expect(temaA('noche', h)).toBe('noche') } })
+  it('se pone antes de dibujar, y ningún fondo del tema se funde por su cuenta: la barra se quedaba blanca de noche', () => {
+    const lee = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), m = lee('main.tsx')
+    expect(m.indexOf('visteAlAbrir()\n')).toBeGreaterThan(0); expect(m.indexOf('visteAlAbrir()\n')).toBeLessThan(m.indexOf('createRoot(document'))
+    expect(lee('estilos.css')).not.toMatch(/transition:[^;}]*background(-color)? var\(--efectoLento\)/)
+  })
   it('según la hora: de día claro y de noche oscuro', () => { expect(temaA('hora', 12)).toBe('dia'); expect(temaA('hora', 21)).toBe('noche'); expect(temaA('hora', 3)).toBe('noche') })
   it('el contexto lo calcula con la hora de verdad, no con la que se mira', () => {
     const c = fs.readFileSync(new URL('../src/contexto.tsx', import.meta.url), 'utf8'); expect(c).toMatch(/tema = useTemaPuesto\(ahora,/); expect(c).not.toMatch(/temaA\(/)

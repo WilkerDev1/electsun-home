@@ -13,6 +13,14 @@ export function ponTema(t: Tema) { tema = t; try { if (mirando) { /* vale mientr
 export const useTema = (): Tema => useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, elegido)
 /** Viste la página y, con ella, la barra de arriba del teléfono. */
 export function viste(t: 'dia' | 'noche') { const r = document.documentElement; if (r.dataset.tema !== t) r.dataset.tema = t; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
+/**
+ * El de ahora mismo, antes de dibujar nada. Si la página naciera de día y pasara a noche al montarse, el navegador podía quedarse
+ * pintando el fondo de día en lo que se fundía, con las letras ya de noche.
+ */
+export function visteAlAbrir() {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit' }).format().split(':').map(Number)
+  viste(temaA(elegido(), h! + m! / 60))
+}
 /** El que toca a esa hora. */
 export const temaA = (t: Tema, h: number): 'dia' | 'noche' => (t !== 'hora' ? t : sol(h).altura < -0.6 ? 'noche' : 'dia')
 

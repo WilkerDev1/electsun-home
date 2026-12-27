@@ -5,6 +5,7 @@ import { App } from './App'
 import { Puerta } from './entrada/Puerta'
 import { prepararSinRed } from './entrada/sinRed'
 import { escuchaErrores } from './ui/errores.ts'
+import { visteAlAbrir } from './ui/tema.ts'
 import './estilos.css'
 import './sistema.css'
 import './panel.css'
@@ -37,5 +38,6 @@ hoja.textContent = `:root,[data-tema=dia]{${vars(color.dia)};color-scheme:light}
   + Object.entries(tipografia).map(([k, t]) => `.${guion(k)}{font:${t.peso} ${t.tamano}px/${t.linea}px 'Electsun ${t.familia === 'Cifra' ? 'Cifra' : 'Sans'}',system-ui,sans-serif;letter-spacing:${t.tracking}px}`).join('')
 document.head.prepend(hoja)
 escuchaErrores()
+visteAlAbrir()
 createRoot(document.getElementById('raiz')!).render(<StrictMode><Puerta><App /></Puerta></StrictMode>)
 prepararSinRed()
