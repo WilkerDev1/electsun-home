@@ -15,6 +15,7 @@ import { cotizacionesDe, facturasDe, visitasDe } from './papeles.ts'
 import { HOY, PANEL, SISTEMAS, stringsDe, type Estado, type Sistema } from './sistemas.ts'
 
 export const tituloDia = (mes = false) => (mes ? 'Martes 12 de enero' : 'Martes 12')
+export const tituloDiaCorto = () => 'Martes 12 ene'
 export const fechaEn = (d: number | null) => { if (d === null) return '—'; const M: [string, number][] = [['ene', 31], ['feb', 28], ['mar', 31], ['abr', 30]]; let n = 12 + d, i = 0; while (n > M[i]![1]) { n -= M[i]![1]; i++ } return `${n} ${M[i]![0]}` }
 export const anioEn = (d: number) => new Date(Date.UTC(2027, 0, 12 + d)).getUTCFullYear()
 export const mesesPorVenir = () => [{ v: 20, t: 'feb' }, { v: 48, t: 'mar' }, { v: 79, t: 'abr' }]

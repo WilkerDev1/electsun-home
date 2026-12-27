@@ -34,9 +34,9 @@ export function parado(f: Api.FichaSistema, ms: number): boolean {
 export const motivoAveria = (t: string) => t.replace(/^Marcado como averiado:\s*/, '')
 
 /** `/flota` puede decir «bien» mientras la ficha ya trae un caso sin aviso. Con la ficha delante manda el caso: no se enseñan las dos cosas a la vez. */
-export function estadoConCaso(estado: EstadoFlota, f: Api.FichaSistema | undefined): { estado: EstadoFlota; asunto?: string } | null {
+export function estadoConCaso(estado: EstadoFlota, f: Api.FichaSistema | undefined): { estado: EstadoFlota; asunto?: string; avisoDesde: string | null } | null {
   const c = estado === 'bien' && f ? principal(f.casos) : null
-  return c && c.gravedad !== 'info' ? { estado: c.gravedad === 'critica' ? 'falla' : 'aviso', asunto: c.titulo } : null
+  return c && c.gravedad !== 'info' ? { estado: c.gravedad === 'critica' ? 'falla' : 'aviso', asunto: c.titulo, avisoDesde: c.desde ?? null } : null
 }
 
 export function casoDeFicha(f: Api.FichaSistema, hoy: number, ms: number, zona: string, techo: number | null): Caso | null {

@@ -1,6 +1,6 @@
 import type { Api } from '@electsun/contratos'
 import { ahoraDe, vanDato } from '../fuentes/real/adaptar/dia.ts'
-import { asuntoDe, bateriaDe, citasDe, cuandoEs, deMedias, estadoFlota, fuenteFlota, jornadaDe, normalDe, semillaDe, serieHoy, TIPO, vence, VIA, viva, type Cita, type EstadoFlota, type Fuente } from '../fuentes/real/adaptar/flota.ts'
+import { avisoFlota, bateriaDe, citasDe, cuandoEs, deMedias, estadoFlota, fuenteFlota, jornadaDe, normalDe, semillaDe, serieHoy, TIPO, vence, VIA, viva, type Cita, type EstadoFlota, type Fuente } from '../fuentes/real/adaptar/flota.ts'
 import { estadoConCaso, parado } from '../fuentes/real/adaptar/caso.ts'
 import { llevarDe } from '../fuentes/real/adaptar/llevar.ts'
 import { sistemaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
@@ -13,7 +13,7 @@ import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ponerSistemas, sueltoDesde
 export type { EstadoFlota, Fuente }
 export interface Item {
   id: string; nombre: string; sector: string; provincia: string; lat: number; lon: number; escena: EscenaId; tipo: Tipo; kwp: number; cliente: string
-  estado: EstadoFlota; asunto?: string; planta: Planta; inversor: string
+  estado: EstadoFlota; asunto?: string; /** Desde cuándo pasa lo de `asunto`. Nulo: no se sabe. */ avisoDesde?: string | null; planta: Planta; inversor: string
   /** Nula mientras no haya días suficientes para calcularla. */
   salud: number | null
   /** Recién instalado: hora de hoy desde la que hay lecturas. Negativa si empezó otro día; infinita si aún no ha leído. */
@@ -33,13 +33,13 @@ export let FLOTA: Item[] = []
 const FALTA_INVERSOR = '—'
 const sinMonitoreo = (q: Api.SistemaFlota) => q.monitoreo === null && !q.ultimaLectura
 function itemDe(q: Api.SistemaFlota, f: Api.Flota): Item {
-  const lista = fichaDada(q.id), p = lista ? lista.puesta : q.puesta, bat = lista?.sistema.almacenamientoKwh ?? q.almacenamientoKwh ?? bateriaDe(q), primera = p?.primeraLectura ? deTs(p.primeraLectura, q.zonaHoraria ?? hora.zona) : null
+  const lista = fichaDada(q.id), p = lista ? lista.puesta : q.puesta, av = avisoFlota(f, q), bat = lista?.sistema.almacenamientoKwh ?? q.almacenamientoKwh ?? bateriaDe(q), primera = p?.primeraLectura ? deTs(p.primeraLectura, q.zonaHoraria ?? hora.zona) : null
   return {
     id: q.id, nombre: q.nombre, sector: q.sector, provincia: q.provincia ?? 'Sin provincia', lat: q.latitud, lon: q.longitud, escena: q.escena, tipo: q.tipo, kwp: q.potenciaKwp ?? NaN, cliente: q.cliente ?? 'Sin cliente',
-    estado: estadoFlota(q), asunto: asuntoDe(f, q), ...estadoConCaso(estadoFlota(q), lista), inversor: q.inversor?.modelo ?? lista?.sistema.equipos.find((e) => e.tipo === 'inversor')?.modelo ?? FALTA_INVERSOR, salud: q.salud,
+    estado: estadoFlota(q), asunto: av.asunto, avisoDesde: av.desde, ...estadoConCaso(estadoFlota(q), lista), inversor: q.inversor?.modelo ?? lista?.sistema.equipos.find((e) => e.tipo === 'inversor')?.modelo ?? FALTA_INVERSOR, salud: q.salud,
     desde: p ? (primera ? primera.h - (hora.dia - primera.dia) * 24 : Infinity) : undefined, garantia: vence(f.vencimientos.garantias, q.id, hora.dia) ?? NaN, proxima: vence(q.mantenimiento ? [{ sistemaId: q.id, vence: q.mantenimiento }] : f.vencimientos.mantenimientos, q.id, hora.dia), foto: !!q.foto,
     planta: { kwp: q.potenciaKwp ?? NaN, inversorKw: lista?.sistema.potenciaInversorKw ?? q.inversor?.potenciaKw ?? NaN, bateriaKwh: bat, tipo: q.tipo, reserva: lista?.sistema.reservaPct ?? undefined, consumo: NaN, semilla: semillaDe(q.id), nubes: q.situacion.nubosidad ?? undefined },
-    ...(sinMonitoreo(q) ? { sinLink: true, asunto: 'Sin Electsun Link' } : {}), averia: lista && parado(lista, hora.ms) ? 'inversor' as const : undefined,
+    ...(sinMonitoreo(q) ? { sinLink: true, asunto: 'Sin Electsun Link', avisoDesde: null } : {}), averia: lista && parado(lista, hora.ms) ? 'inversor' as const : undefined,
   }
 }
 /** La ficha, solo si ya se había pedido: recorrer la flota no baja la de todos. */
@@ -66,7 +66,9 @@ export const SIN_ITEM: Item = { id: '', nombre: '—', sector: '', provincia: ''
 export const itemPor = (id: string | null | undefined) => FLOTA.find((x) => x.id === id)
 export function diaFlota(x: Item, _ahora: number): Dia { if (x.id) conFicha(x.id); return diaDeSistema(x.id) }
 
-export interface Vivo { /** Falta algún inversor: `pv` es lo que suman los demás. */ van?: Van | null; vanHoy?: Van | null; pv: number | null; soc: number | null; casa: number | null; hoy: number | null; /** Los últimos siete días contra lo normal de la época. */ rinde: number | null; serie: Curva; esperado: Curva; kwhKwp: number | null }
+export interface Vivo { /** Falta algún inversor: `pv` es lo que suman los demás. */ van?: Van | null; vanHoy?: Van | null; pv: number | null; soc: number | null; casa: number | null; hoy: number | null; /** Los últimos siete días contra lo normal de la época. */ rinde: number | null; serie: Curva; esperado: Curva; kwhKwp: number | null
+  /** Lo que gastan los inversores que se leen, si falta alguno: `casa` va nula. */ vanCasa?: Van | null
+  /** De dónde sale ahora la energía, y para cuántas horas da la batería sin red. Nulos si no se sabe o lo que hay ya es viejo. */ fuente: Fuente | null; dura: number | null }
 const NADA: Curva = Array<number | null>(N).fill(null)
 let vivos = new Map<string, Vivo>(), cuando = -1
 /** Lo que dijo la lista de «ahora» deja de serlo al rato, si no vuelve a llegar (sin señal, por ejemplo). */
@@ -75,12 +77,14 @@ export function vivoDe(x: Item, _ahora: number): Vivo {
   if (cuando !== hora.version) { vivos = new Map(); cuando = hora.version }
   let r = vivos.get(x.id); if (r) return r
   const q = crudo(x.id), f = DATOS
-  if (!q || !f) r = { pv: null, soc: null, casa: null, hoy: null, rinde: null, serie: NADA, esperado: NADA, kwhKwp: null }
+  if (!q || !f) r = { pv: null, soc: null, casa: null, hoy: null, rinde: null, serie: NADA, esperado: NADA, kwhKwp: null, fuente: null, dura: null }
   else {
     // Si se está mirando ese sistema, manda su última lectura: la misma cifra en la lista y en su ficha.
     const L = viva(q), v = x.estado === 'sindatos' || !reciente(f) ? { ...L, pv: null, casa: null, soc: null } : L, u = fichaDada(x.id) ? ultimaDe(x.id) : null, a = u?.vale ? ahoraDe(u.l, hora.h) : null, d = a ? diaDeSistema(x.id) : null, entera = d && d.pv.some((p) => p !== null) ? d : null
+    const dice = x.estado !== 'sindatos' && reciente(f) && !q.situacion.deducida
     const van: Van | null = a ? (a.pv === null ? a.van?.pv ?? null : null) : v.pv === null && x.estado !== 'sindatos' && reciente(f) ? vanDato(q.produccionW, 1e-3) : null, vanHoy = (entera?.contador ? entera.contador.sol : v.hoy) === null ? entera?.contador?.vanSol ?? vanDato(q.hoyKwh) : null
-    r = { van, vanHoy, pv: (a ? a.pv : v.pv) ?? van?.v ?? null, soc: a ? a.soc : v.soc, casa: a ? a.casa : v.casa, hoy: entera?.contador?.sol ?? v.hoy ?? vanHoy?.v ?? null, rinde: v.rinde, serie: entera ? entera.pv : serieHoy(q, f.ts, hora.zona, hora.h), esperado: entera ? entera.esperado : q.dia ? normalDe(q.dia.esperadoKw) : NADA, kwhKwp: null }
+    r = { van, vanHoy, pv: (a ? a.pv : v.pv) ?? van?.v ?? null, soc: a ? a.soc : v.soc, casa: a ? a.casa : v.casa, hoy: entera?.contador?.sol ?? v.hoy ?? vanHoy?.v ?? null, rinde: v.rinde, serie: entera ? entera.pv : serieHoy(q, f.ts, hora.zona, hora.h), esperado: entera ? entera.esperado : q.dia ? normalDe(q.dia.esperadoKw) : NADA, kwhKwp: null, vanCasa: (a ? a.casa : v.casa) !== null || !dice ? null : a ? a.van?.casa ?? null : vanDato(q.consumoW, 1e-3),
+      fuente: dice ? fuenteFlota(q) : null, dura: !dice || q.situacion.autonomiaMin === null ? null : q.situacion.autonomiaMin / 60 }
     r.kwhKwp = r.hoy === null || r.vanHoy || !x.kwp ? null : r.hoy / x.kwp
   }
   vivos.set(x.id, r); return r
@@ -162,6 +166,8 @@ export function linkDeItem(x: Item): LinkItem {
   return { enLinea, via: m?.salida ? VIA[m.salida] ?? null : null, dbm: m?.senalDbm ?? null, llegan: p === null || p === undefined ? null : p * 100, hace: hace(seg) }
 }
 const ultimaDada = (id: string) => (pedidas.has(id) ? ultimaDe(id)?.l.ts : undefined)
+/** Cuántas horas lleva lo que le pasa. Nulo: no se sabe. */
+export const avisoHace = (x: Item, _ahora: number): number | null => (x.avisoDesde ? Math.max(0, (hora.ms - Date.parse(x.avisoDesde)) / 36e5) : null)
 /** «8 s», «44 min», «3 h» o «2 días». */
 export const hace = (seg: number) => (!Number.isFinite(seg) ? '—' : seg < 90 ? `${Math.max(1, Math.round(seg))} s` : seg < 5400 ? `${Math.round(seg / 60)} min` : seg < 172_800 ? `${Math.round(seg / 3600)} h` : `${Math.round(seg / 86_400)} días`)
 

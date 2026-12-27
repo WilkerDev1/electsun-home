@@ -3,8 +3,8 @@ import { ponPedido } from '../datos/vinculo.ts'
 import { muelles } from '../../tokens'
 import { ConSistema, usar, useResumen } from '../contexto'
 import { aguanta, calorDe, dabaAntes, dibujoDe, fechaEn, garantiasCerca, hayFlota, marcarLleva, mesesPorVenir, nDe, necesidad, necesitan, porQueNoRinde, rangoV, SIN_ITEM, sinTelefono, telefonoDe } from '../datos/app.ts'
-import { actividadDe, agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, comoLlegar, fuenteDe, linkDeItem, NOMBRE_ESTADO, nombreEstado, proximaDe, sistemaDe, enlace, totalFlota, vivoDe, type EstadoFlota, type Fuente, type Item, type Parada } from '../datos/flota.ts'
-import { azar, duracion, en, num, PONE, reloj, SALE, sol, vanEn } from '../datos/modelo.ts'
+import { actividadDe, agendaDe, avisoHace, calladoHace, diaFlota, estadoDe, FLOTA, comoLlegar, fuenteDe, linkDeItem, NOMBRE_ESTADO, nombreEstado, proximaDe, sistemaDe, enlace, totalFlota, vivoDe, type EstadoFlota, type Fuente, type Item, type Parada } from '../datos/flota.ts'
+import { azar, duracion, en, num, PONE, reloj, SALE, sol, vanEn, type Van } from '../datos/modelo.ts'
 import { lineaDe, porLinea, redDe } from '../datos/red.ts'
 import { calleDe, lecturas, SISTEMAS } from '../datos/sistemas.ts'
 import { enPalabras } from '../datos/dicho.ts'
@@ -29,6 +29,7 @@ import { Agendar } from './sistema/Sistema'
 import { BotonVisita } from './visita/Boton'
 import { visitaHoy } from './visita/datos.ts'
 import { rotulosDebajo } from '../ui/rotulos.ts'
+import { cuantoHace, decimales, queEnsena } from '../ui/tarjeta.ts'
 import { deCuantos, sinEnteros, tantosPaneles } from '../ui/van.ts'
 import { PrimerPaso } from './PrimerPaso'
 
@@ -125,10 +126,20 @@ export function DiaFlota({ alto = 190, acercar, libre }: { alto?: number; acerca
   return <ConSistema sistema={s} dia={d} estado="normal"><div className="celda dia flota-d"><FichasDia vistas={v} poner={poner} />{libre ? <Llena min={110}>{(h) => <GraficaDia alto={h} vistas={v} acercar={acercar} />}</Llena> : <GraficaDia alto={alto} vistas={v} acercar={acercar} />}</div></ConSistema>
 }
 const FILTROS: [EstadoFlota | 'todos' | 'mal', string][] = [['todos', 'Todos'], ['mal', 'Con avisos'], ['bien', 'Bien']]
-/** Tarjeta de un sistema: su casa a esta hora y lo que da ahora. */
+/** La misma forma y el mismo color con que sale en el mapa: de lejos se ve cuál va mal y cómo de mal. */
+const Senal = ({ x }: { x: Item }) => { const rojo = x.estado === 'falla' || x.estado === 'sinluz', mudo = x.estado === 'sindatos'; return <span className="tar-s" style={{ color: mudo ? 'var(--tinta2)' : rojo ? '#1A0300' : '#2B1700' }}><svg viewBox="-54 -54 108 108" aria-hidden><path d={trazo(FORMA_ESTADO[x.estado], FORMA_ESTADO[x.estado], 0, 50)} fill={mudo ? 'none' : rojo ? 'var(--fallaViva)' : 'var(--sol)'} stroke={mudo ? 'var(--tinta2)' : 'none'} strokeWidth="6" strokeDasharray="11 11" /></svg><Icono n={ICONO_ESTADO[x.estado]} t={15} /><span className="oculto">{NOMBRE_ESTADO[x.estado]}</span></span> }
+const MANDA = { sol: ['sol', 'Da el sol', 'var(--solTrazo)', 'kW'], casa: ['casa', 'Gasta la casa', 'var(--casa)', 'kW'], dia: ['sol', 'Dio hoy el sol', 'var(--solTrazo)', 'kWh hoy'] } as const
+/** Lo pequeño de la tarjeta: su icono, su cifra y, para quien la oye, de qué es. */
+const Dicho = ({ n, que, color, fuerte, van, children }: { n: NombreIcono; que: string; color: string; fuerte?: boolean; van?: Van | null; children?: ReactNode }) => <span className="tar-d" data-fuerte={fuerte || undefined}><Icono n={n} t={16} style={{ color }} /><span className="oculto">{que}</span>{children}<Faltan van={van} /></span>
+/** Tarjeta de un sistema: su casa a esta hora, lo que da el sol, lo que gasta y su batería. Qué va primero lo decide `queEnsena`. */
 export function TarjetaSistema({ x }: { x: Item }) {
-  const { ahora, tocarSistema } = usar(), v = vivoDe(x, ahora)
-  return <button type="button" className="celda tar" onClick={(e) => tocarSistema(x.id, e.currentTarget)}><span className="tar-v" data-escena={x.id}><VistaItem x={x} zoom={1.35} ancho={360} /></span><span className="crece tar-t"><span className="fila entre"><b className="subtitulo corta">{x.nombre}</b>{x.estado !== 'bien' && <Icono n={ICONO_ESTADO[x.estado]} t={18} style={{ color: x.estado === 'sindatos' ? 'var(--tinta2)' : x.estado === 'aviso' ? 'var(--solTrazo)' : 'var(--falla)' }} />}</span><small className="tinta2 corta">{x.asunto ?? x.sector}</small><span className="fila entre tar-c"><span className="cifra-s"><Cifra v={v.pv} u="kW" van={v.van} /></span>{v.soc !== null && x.planta.bateriaKwh > 0 && <span className="fila etiqueta" style={{ gap: 3 }}><Icono n="bateria" t={16} />{num(v.soc, 0)} %</span>}<span className="tar-g"><Chispa v={v.serie} color="var(--solTrazo)" relleno="var(--sol)" alto={24} hasta={Math.round(ahora * 6)} /></span></span></span></button>
+  const { ahora, tocarSistema } = usar(), v = vivoDe(x, ahora), q = queEnsena({ sinLink: x.sinLink, estado: x.estado, bateria: x.planta.bateriaKwh > 0 }, v, sol(ahora).altura), h = avisoHace(x, ahora), M = q && MANDA[q.manda.que], b = q?.bateria, kw = (n: number | null) => (n === null ? '—' : `${num(n, decimales(n))} kW`)
+  return <button type="button" className="celda tar" data-estado={x.estado} onClick={(e) => tocarSistema(x.id, e.currentTarget)}><span className="tar-v" data-escena={x.id}><VistaItem x={x} zoom={1.35} ancho={360} /></span><span className="crece tar-t">
+    <span className="fila entre"><b className="subtitulo corta">{x.nombre}</b>{x.estado !== 'bien' && <Senal x={x} />}</span>
+    <small className="tar-a"><span className="corta">{x.asunto ?? x.sector}</span>{x.asunto && h !== null && <span>, hace {cuantoHace(h)}</span>}</small>
+    {!q || !M ? <small className="tar-n corta">{x.sector}</small> : <>
+      <span className="tar-c"><span className="tar-m"><Icono n={M[0]} t={20} style={{ color: M[2] }} /><span className="oculto">{M[1]}</span><span className="cifra-s"><Cifra v={q.manda.v} dec={q.manda.que === 'dia' && (q.manda.v ?? 0) >= 9.95 ? 0 : decimales(q.manda.v)} u={M[3]} van={q.manda.van} /></span></span>{v.serie.some((p) => p !== null) && <span className="tar-g"><Chispa v={v.serie} color={x.estado === 'sindatos' ? 'var(--tinta2)' : 'var(--solTrazo)'} relleno={x.estado === 'sindatos' ? 'var(--tinta2)' : 'var(--sol)'} alto={24} hasta={Math.round(ahora * 6)} /></span>}</span>
+      <span className="tar-p">{q.casa && <Dicho n="casa" que="Gasta la casa" color="var(--casa)" van={q.casa.van}>{kw(q.casa.v)}</Dicho>}{q.red && <Dicho n="poste" que="Con la" color="var(--tinta2)" fuerte>Red</Dicho>}{b && <Dicho n="bateria" que={b.usa ? 'Con la batería' : 'Batería'} color="var(--bateriaTrazo)" fuerte={b.usa}>{b.soc === null ? '—' : `${num(b.soc, 0)} %`}{b.dura !== null && <span>≈ {duracion(b.dura < 2 ? b.dura : Math.round(b.dura))}</span>}</Dicho>}{q.hoy && <span className="tar-h"><Dicho n="sol" que="Dio hoy el sol" color="var(--solTrazo)" van={q.hoy.van}>{q.hoy.v === null ? '—' : `${num(q.hoy.v, q.hoy.v < 9.95 ? 1 : 0)} kWh`}</Dicho></span>}</span></>}</span></button>
 }
 export function Sistemas() {
   const { panel, tocarSistema, ahora } = usar(), [prov, poner] = useState<string | null>(null), [f, filtrar] = useState<(typeof FILTROS)[number][0]>('todos'), [todos, ver] = useState(false), P = usePuntos()

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { usar } from '../contexto'
-import { llego, mesDeHoy, tituloDia } from '../datos/app.ts'
+import { llego, mesDeHoy, tituloDia, tituloDiaCorto } from '../datos/app.ts'
 import { FLOTA, totalFlota } from '../datos/flota.ts'
 import { num, reloj } from '../datos/modelo.ts'
 import { deTecnico, estadoVisita, itemDe, mesesDinero, porCobrar, TECNICOS } from '../datos/negocio.ts'
 import { Bloques } from '../panel/Bloques'
 import { BotonIcono, Cifra } from '../ui/base'
 import { Emblema } from '../ui/Marca'
+import { Titulo } from '../ui/Titulo'
 import { Avatar, Dinero, enMoneda, monedaDe, Total, suHoy, useNegocio, verVisita } from './admin/comun'
 import { CeldaCobros, CeldaContratos, CeldaCotizado, CeldaSolicitudes, MatrizRinde, MesesDinero } from './admin/piezas'
 import { CeldaHitos } from './admin/Hitos'
@@ -23,7 +24,7 @@ function EquipoMovil() {
 }
 export function AdminMovil() {
   const c = usar(), { ir, ponerMenu, ahora, tocarSistema } = c, S = useNegocio(), M = useMemo(() => mesesDinero(enMoneda(S.facturas)), [S.facturas]), [i, elegir] = useState<number | null>(null), T = useMemo(() => totalFlota(ahora), [ahora]), m = M[i ?? 11]!, va = (id: string) => (de?: string) => ir({ id, de }), [sel, marcar] = useState<string | null>(null)
-  return <div className="movil ad-mov"><header className="adm-mb"><Emblema alto={38} /><h1 className="titular">{tituloDia(true)}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
+  return <div className="movil ad-mov"><header className="adm-mb"><Emblema alto={38} /><Titulo largo={tituloDia(true)} corto={tituloDiaCorto()} /><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
     <main className="m-cuerpo">
       {!FLOTA.length && <PrimerPaso corta />}
       <Bloques L={[
