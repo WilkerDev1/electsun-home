@@ -1,6 +1,8 @@
 /** Las gráficas por periodo: el dominio del zoom, qué se pide al acercar, los días en línea y de qué está hecha una barra. */
 import fs from 'node:fs'
 import path from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { balance } from '../src/datos/modelo.ts'
@@ -10,6 +12,7 @@ import { contadorDe, diaVacio } from '../src/fuentes/real/adaptar/dia.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 import { linea } from '../src/graficas/comun.tsx'
+import { Doble } from '../src/graficas/Doble.tsx'
 import { compara, repartoCasa } from '../src/graficas/reparto.ts'
 import { leidaEn, momento } from '../src/graficas/Seguida.tsx'
 import { acerca, barraEn, barrasDe, corre, DIA, esDia, junta, MINIMO_DIAS, minimoBarras, pellizca, sujeta, todo, trozoDias, valorSuelto, type Fina } from '../src/graficas/ventana.ts'
@@ -96,6 +99,13 @@ describe('de qué está hecho un día', () => {
     pon('2026-11-01', historia({ periodo: 'mes', unidad: 'kWh', puntos: [{ ts: '2026-11-01T04:00:00.000Z', pv: 40, carga: 20, red: 0, bateria: 0, soc: null, origen: null, sinLuzMin: 0 }] }), 'mes')
     const m = de('mes', 1); expect(m.dias).toEqual([{ t: '1', pv: 40, casa: 20 }]); expect(m.curvas).toBeNull(); expect(m.hasta).toBeNull(); expect(nombreDe('mes', 1).largo).toBe('Noviembre')
     expect(nombreDe('dia', 2)).toEqual({ largo: 'Jueves 24 de diciembre', medio: 'jue 24', corto: '24' }); expect(nombreDe('dia', 0).medio).toBe('hoy')
+  })
+})
+describe('las cifras de las barras', () => {
+  const x = (id: string, m: object) => ({ id, t: id, largo: `Día ${id}`, pv: 44, casa: 25, origen: null, esperado: null, ...m }), dibuja = (d: Parameters<typeof Doble>[0]['d']) => renderToStaticMarkup(createElement(Doble, { d, alto: 300, sel: null, elegir: () => {}, calle: true, bateria: true })), cifras = (h: string) => [...h.matchAll(/cifra-b"[^>]*>([^<]*)</g)].map((q) => q[1])
+  it('lo calculado lleva «≈», y lo que sumaron solo algunos inversores no se escribe como el total', () => {
+    expect(cifras(dibuja([x('1', { calculada: true }), x('2', { calculada: false }), x('3', { van: { v: 44, leidos: 4, de: 5 } })]))).toEqual(['44', '≈25', '44', '25', '25'])
+    expect(dibuja([x('1', { calculada: true }), x('2', {})])).not.toContain('≈—')
   })
 })
 describe('lo que se pide para dibujar un mes', () => {

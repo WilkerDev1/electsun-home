@@ -10,7 +10,7 @@ export function anima(a: Ventana, z: Ventana, pon: (v: Ventana) => void) { if (q
 /** El tramo que comparten varias gráficas. Vive fuera de React: mover los dedos redibuja las gráficas y nada más. */
 export interface Tramo { v: Ventana; pon: (v: Ventana) => void; oye: (f: () => void) => () => void }
 export function nuevoTramo(v: Ventana = DIA): Tramo { const O = new Set<() => void>(), t: Tramo = { v, pon: (z) => { t.v = z; O.forEach((f) => f()) }, oye: (f) => { O.add(f); return () => { O.delete(f) } } }; return t }
-export const useTramo = (t: Tramo) => [useSyncExternalStore(t.oye, () => t.v), t.pon] as const
+export const useTramo = (t: Tramo) => [useSyncExternalStore(t.oye, () => t.v, () => t.v), t.pon] as const
 
 interface Zoom { v: Ventana; pon: (v: Ventana) => void; /** Margen izquierdo y ancho de lo dibujado, en px. */ izq: number; W: number; /** Leer una hora; nula, dejar de leer. */ mirar: (h: number | null) => void; mirada: number | null; /** La hora donde está la raya. Acercada, se coge con el dedo. */ cursor?: number; /** Última hora con algo que leer. */ tope: number; ahora: number; /** Cuántas horas se ven, como poco. Depende de lo que haya guardado. */ minimo?: number
   /** Cuánto mide lo entero, en horas. */ total?: number
