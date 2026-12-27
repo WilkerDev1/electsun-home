@@ -224,8 +224,14 @@ export const Balance = z.strictObject({
   co2EvitadoKg: Dato,
   /** RD$ que no se pagaron a la calle. Al técnico le llega nulo. */
   ahorro: Dato.nullable(),
-  /** RD$ de lo comprado a la calle, con la misma tarifa y sin cargos fijos. Sumado al ahorro, lo que se pagaría sin paneles. */
+  /** RD$ de todo lo comprado a la calle, también lo que fue a la batería, con la misma tarifa y sin cargos fijos. Sumado al ahorro, lo que se pagaría sin paneles. */
   costoCalle: Dato.nullable().optional(),
+  /** Lo que la casa gastó de sus paneles, directo o guardado en la batería: de aquí sale el ahorro. */
+  propioKwh: Dato.optional(),
+  /** Lo que la batería le devolvió a la casa y había entrado de la calle (o de la planta): no es ahorro. */
+  calleEnBateriaKwh: Dato.optional(),
+  /** Lo gastado de lo que no se sabe de dónde salió: no cuenta como ahorro. */
+  sinSaberKwh: Dato.optional(),
 })
 /** Quién dijo la tarifa, cuándo y de dónde la sacó. */
 export const FuenteTarifa = z.strictObject({ quien: z.enum(['cliente', 'oficina']), nota: z.string().nullable(), anotada: dia })
@@ -236,6 +242,9 @@ export const Propia = z.strictObject({
   /** El primer día que entra en la cuenta y cuántos hay con lecturas. */
   desde: dia.nullable(),
   dias: z.int().min(0),
+  /** Los kWh propios de esos días, y lo gastado de lo que no se sabe de dónde salió. Con la misma regla que el ahorro. */
+  propioKwh: Dato.optional(),
+  sinSaberKwh: Dato.optional(),
 })
 export const Dinero = z.strictObject({
   /** Una tarifa guardada sin saber quién la dijo no cuenta: `sin_tarifa`, y con ella todo lo que se calcula. */

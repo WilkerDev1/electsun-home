@@ -5,7 +5,7 @@ import { cubos, diarios, sistemas } from '../bd/esquema.ts'
 import { diasDe, fuenteDe, lugarDe } from '../clima/index.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '../dominio/dato.ts'
-import { columnasDe, CUBO_MS, faltaOrigen, pvDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { columnasDe, conMezcla, CUBO_MS, DIAS_ANTES, faltaOrigen, pvDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { kwhDespejado, type Paneles } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
@@ -14,7 +14,7 @@ import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../domini
 import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { gruposDe, perfilDe, reservaDe, type Perfil } from './equipos.ts'
 import { diasParados } from './averias.ts'
-import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasEntre, diasLlenos, origenActual, rango, sinLuz } from './historia.ts'
+import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasConMezcla, diasEntre, diasLlenos, origenActual, rango, sinLuz } from './historia.ts'
 import { situacionDe } from './situacion.ts'
 import { lecturaDe } from './vivo.ts'
 
@@ -39,7 +39,7 @@ async function periodoDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha: stri
   await consolidar(ctx, s.id)
   if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
   const origen = await origenActual(ctx, s.id)
-  const filas = (await diasEntre(ctx, s.id, primero, ultimo)).filter((d) => d.origen === origen)
+  const filas = (await diasConMezcla(ctx, s, primero, ultimo)).filter((d) => d.origen === origen)
   return { hoy, primero, ultimo, hasta: ultimo < hoy ? ultimo : hoy, origen, filas, zona: s.zonaHoraria, corridos }
 }
 
@@ -130,7 +130,7 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
   const enCurso = q.hoy >= q.primero && q.hoy <= q.ultimo
   const dias = rangoDias(q.primero, q.hasta).length
   const corte = enCurso ? [sumarDias(primero, Math.max(dias, 1) - 1), ultimo].sort()[0]! : ultimo
-  let filas: DiaGuardado[] = (await diasEntre(ctx, s.id, primero, corte)).filter((d) => d.origen === q.origen)
+  let filas: DiaGuardado[] = (await diasConMezcla(ctx, s, primero, corte)).filter((d) => d.origen === q.origen)
   let hastaHora: Date | null = null
   if (enCurso) {
     // El último día se cuenta solo hasta la hora que es ahora, si sus tramos aún se guardan.
@@ -146,7 +146,8 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
         dia: corte, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria, bateriaDeCalle: r.bateriaDeCalle,
         ...columnasDe(r.origen, r.generador), cobertura: r.cobertura,
       }
-      filas = [...filas.filter((f) => f.dia !== corte), parcial]
+      const antesDelCorte: DiaGuardado[] = await diasEntre(ctx, s.id, sumarDias(corte, -DIAS_ANTES), sumarDias(corte, -1))
+      filas = [...filas.filter((f) => f.dia !== corte), conMezcla([...antesDelCorte, Object.assign(parcial, { origen: q.origen })], { bateria: true, calle: s.tipo !== 'aislado' }).at(-1)!]
       hastaHora = fin
     } else filas = filas.filter((f) => f.dia !== corte)
   }
@@ -165,8 +166,7 @@ function autoconsumoDe(filas: DiaGuardado[], tipo: Api.TipoSistema): Api.Dato {
 }
 
 function balance(tipo: Api.TipoSistema, filas: DiaGuardado[], desde: string, hasta: string, hastaHora: Date | null, cobertura: number, tarifa: number | null | 'oculta'): Api.Balance {
-  const { totales: t, origenConsumo: o } = sumarTotales(filas, null)
-  const propio = propioDe(o, t.motivo)
+  const { totales: t, deCasa } = sumarTotales(filas, null)
   return {
     desde, hasta, hastaHora: hastaHora?.toISOString() ?? null, cobertura, ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
     generacionKwh: medidoDe(t.pv, t.van?.pv),
@@ -176,30 +176,33 @@ function balance(tipo: Api.TipoSistema, filas: DiaGuardado[], desde: string, has
     autoconsumo: autoconsumoDe(filas, tipo),
     autosuficiencia: calculado(t.autonomia, t.motivo ?? 'sin_datos', 3),
     co2EvitadoKg: estimado(t.pv === null ? null : t.pv * FACTOR_CO2.kgPorKwh, 'sin_datos', 1),
-    ahorro: enPesos(propio, tarifa, t.motivo),
-    costoCalle: enPesos(o ? o.red : null, tarifa),
+    ahorro: enPesos(deCasa?.propio ?? null, tarifa, t.motivo),
+    costoCalle: enPesos(t.importada, tarifa),
+    propioKwh: calculado(deCasa?.propio ?? null, t.motivo ?? 'sin_datos', 3),
+    calleEnBateriaKwh: calculado(deCasa?.deCalleEnBateria ?? null, 'sin_datos', 3),
+    sinSaberKwh: calculado(deCasa?.sinSaber ?? null, 'sin_datos', 3),
   }
 }
 
-/** Lo que no se compró. Nulo si falta por saber de dónde salió demasiado de lo gastado. */
-const propioDe = (o: Api.Historia['origenConsumo'], motivo?: Api.Motivo) => (o && !motivo ? o.solar + o.bateria : null)
 const enPesos = (kwh: number | null, tarifa: number | null | 'oculta', motivo?: Api.Motivo) =>
   tarifa === 'oculta' ? null : tarifa === null ? falta('sin_tarifa') : estimado(kwh === null ? null : kwh * tarifa, motivo)
 
+/** Todos los días con datos de un origen, hasta hoy: lo que se cuenta «desde siempre». */
+async function historiaDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null) {
+  return origen === null ? [] : (await diasConMezcla(ctx, s, null, diaLocal(ctx.ahora(), s.zonaHoraria))).filter((d) => d.origen === origen)
+}
+type Historia = Awaited<ReturnType<typeof historiaDe>>
+
 /** Hoy, este mes, este año y siempre: cuánto no se compró y cuánto del sol se quedó. */
-async function propiaDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null): Promise<NonNullable<Api.Ahorro['propia']>> {
+function propiaDe(ctx: Ctx, s: Sistema, dias: Historia): NonNullable<Api.Ahorro['propia']> {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-  const dias: DiaGuardado[] = origen === null ? [] : await ctx.bd.select({
-    dia: diarios.dia, pv: diarios.pv, carga: diarios.carga, cargaCalculada: diarios.cargaCalculada, importada: diarios.importada, exportada: diarios.exportada,
-    cargaBateria: diarios.cargaBateria, descargaBateria: diarios.descargaBateria,
-    origenSolar: diarios.origenSolar, origenBateria: diarios.origenBateria, origenRed: diarios.origenRed, origenGenerador: diarios.origenGenerador, cobertura: diarios.cobertura, van: diarios.van,
-  }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen), lte(diarios.dia, hoy))).orderBy(asc(diarios.dia))
   const de = (empieza: string): Api.Propia => {
     const suyos = dias.filter((d) => d.dia.startsWith(empieza) && (d.pv !== null || d.carga !== null || !!d.van))
-    const { autonomia, motivo } = sumarTotales(suyos, null).totales
+    const { totales: { autonomia, motivo }, deCasa } = sumarTotales(suyos, null)
     return {
       autosuficiencia: calculado(autonomia, motivo ?? 'sin_datos', 3), autoconsumo: autoconsumoDe(suyos, s.tipo),
       desde: suyos[0]?.dia ?? null, dias: suyos.length,
+      propioKwh: calculado(deCasa?.propio ?? null, motivo ?? 'sin_datos', 3), sinSaberKwh: calculado(deCasa?.sinSaber ?? null, 'sin_datos', 3),
     }
   }
   return { hoy: de(hoy), mes: de(hoy.slice(0, 7)), anio: de(hoy.slice(0, 4)), siempre: de('') }
@@ -208,32 +211,36 @@ async function propiaDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | nu
 const cambio = (ahora: Api.Dato, antes: Api.Dato): Api.Dato =>
   ahora.valor === null || antes.valor === null || antes.valor === 0 ? falta('sin_historia') : calculado(ahora.valor / antes.valor - 1, 'sin_historia', 3)
 
-async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null): Promise<Api.Dinero> {
-  const mes = sql<string>`to_char(${diarios.dia}, 'YYYY-MM')`
+/** Lo propio de un día: el sol directo y lo que la batería devolvió del sol. Nulo si no se sabe de dónde salió lo gastado. */
+const propioDelDia = (d: Historia[number]) => (d.origenSolar === null || d.origenBateria === null ? null : Math.max(0, d.origenSolar + d.origenBateria - (d.bateriaAjena ?? 0) - (d.bateriaSinSaber ?? 0)))
+
+async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null, historia: Historia): Promise<Api.Dinero> {
   // Para proyectar, solo días acabados y leídos casi enteros: el de hoy, o uno a medias, contaría como un día de poco ahorro.
-  const entero = sql`${diarios.dia} < ${diaLocal(ctx.ahora(), s.zonaHoraria)} and ${diarios.cobertura} >= ${ENTERO}`, suyo = sql`(${diarios.origenSolar} + ${diarios.origenBateria})`
-  const meses = origen === null ? [] : await ctx.bd.select({
-    mes,
-    propio: sql<number | null>`sum(${suyo})`,
-    gasto: sql<number | null>`sum(${diarios.carga}) filter (where ${suyo} is not null)`,
-    nadie: sql<number | null>`sum(greatest(${diarios.carga} - ${suyo} - ${diarios.origenRed} - coalesce(${diarios.origenGenerador}, 0), 0))`,
-    enteros: sql<number>`count(${suyo}) filter (where ${entero})`,
-    enEnteros: sql<number | null>`sum(${suyo}) filter (where ${entero})`,
-    desde: sql<string | null>`min(${diarios.dia}) filter (where ${diarios.origenSolar} + ${diarios.origenBateria} is not null)`,
-  }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen))).groupBy(mes).orderBy(mes)
+  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+  const meses = [...Map.groupBy(historia, (d) => d.dia.slice(0, 7))].map(([mes, suyos]) => {
+    const sabidos = suyos.flatMap((d) => { const propio = propioDelDia(d); return propio === null ? [] : [{ d, propio }] })
+    const enteros = sabidos.filter(({ d }) => d.dia < hoy && d.cobertura >= ENTERO)
+    const sumaDe = (L: typeof sabidos, de: (x: (typeof sabidos)[number]) => number) => L.reduce((a, x) => a + de(x), 0)
+    return {
+      mes, propio: sabidos.length ? sumaDe(sabidos, (x) => x.propio) : null,
+      gasto: sumaDe(sabidos, ({ d }) => d.carga ?? 0),
+      nadie: sumaDe(sabidos, ({ d }) => (d.carga === null || d.origenRed === null ? 0 : Math.max(d.carga - d.origenSolar! - d.origenBateria! - d.origenRed - (d.origenGenerador ?? 0), 0)) + (d.bateriaSinSaber ?? 0)),
+      enteros: enteros.length, enEnteros: sumaDe(enteros, (x) => x.propio), desde: sabidos[0]?.d.dia ?? null,
+    }
+  })
   const conDatos = meses.filter((m) => m.propio !== null)
   const tarifa = tarifaDe(s), costo = s.costoInstalacion
-  const sinSaber = (L: typeof conDatos) => faltaOrigen(L.reduce((a, m) => a + Number(m.gasto ?? 0), 0), L.reduce((a, m) => a + Number(m.nadie ?? 0), 0))
-  const noSeSabe = sinSaber(conDatos), propio = noSeSabe ? null : sumar(conDatos.map((m) => Number(m.propio)))
-  const dias = conDatos.reduce((a, m) => a + Number(m.enteros), 0), enEnteros = conDatos.reduce((a, m) => a + Number(m.enEnteros ?? 0), 0)
-  const desde = conDatos[0]?.desde ? String(conDatos[0].desde).slice(0, 10) : null
+  const sinSaber = (L: typeof conDatos) => faltaOrigen(L.reduce((a, m) => a + m.gasto, 0), L.reduce((a, m) => a + m.nadie, 0))
+  const noSeSabe = sinSaber(conDatos), propio = noSeSabe ? null : sumar(conDatos.map((m) => m.propio))
+  const dias = conDatos.reduce((a, m) => a + m.enteros, 0), enEnteros = conDatos.reduce((a, m) => a + m.enEnteros, 0)
+  const desde = conDatos[0]?.desde ?? null
   const acumulado = tarifa === null || propio === null ? null : propio * tarifa
   // Con menos de un mes, proyectar un año sería inventarlo.
   const anual = tarifa === null || noSeSabe || dias < 30 ? null : ((enEnteros * tarifa) / dias) * 365
   const sinAhorro: Api.Motivo = tarifa === null ? 'sin_tarifa' : noSeSabe ? 'sin_origen' : 'sin_datos', sinAnual: Api.Motivo = tarifa === null || noSeSabe ? sinAhorro : 'sin_historia'
   let lleva = 0
   const porMes = tarifa === null || noSeSabe ? [] : conDatos.flatMap((m) => {
-    const ahorrado = Number(m.propio) * tarifa
+    const ahorrado = m.propio! * tarifa
     lleva += ahorrado
     // Un mes del que no se sabe no se dice, pero lo que sí se sabe de él ya está en la suma.
     return sinSaber([m]) ? [] : [{ mes: m.mes, ahorro: redondo(ahorrado), acumulado: redondo(lleva) }]
@@ -244,7 +251,7 @@ async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | nu
     ahorroAcumulado: estimado(acumulado, sinAhorro),
     desde,
     porMes,
-    recuperacion: await recuperacionDe(ctx, s, origen, { tarifa, costo, acumulado, anual, sinSaber: noSeSabe }),
+    recuperacion: recuperacionDe(ctx, s, historia, { tarifa, costo, acumulado, anual, sinSaber: noSeSabe }),
     ahorroAnual: estimado(anual, sinAnual),
     costo: costo === null ? falta('sin_costo') : medido(costo),
     retorno: costo === null ? falta('sin_costo') : estimado(acumulado === null ? null : acumulado / costo, sinAhorro, 4),
@@ -253,16 +260,14 @@ async function dineroDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | nu
 }
 
 /** El día en que lo ahorrado cubrió lo que costó o, si aún no, cuándo lo cubrirá al ritmo que lleva. */
-async function recuperacionDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | null, d: { tarifa: number | null; costo: number | null; acumulado: number | null; anual: number | null; sinSaber: boolean }): Promise<Api.Dinero['recuperacion']> {
+function recuperacionDe(ctx: Ctx, s: Sistema, historia: Historia, d: { tarifa: number | null; costo: number | null; acumulado: number | null; anual: number | null; sinSaber: boolean }): Api.Dinero['recuperacion'] {
   if (d.costo === null) return { fecha: null, motivo: 'sin_costo' }
   if (d.tarifa === null) return { fecha: null, motivo: 'sin_tarifa' }
   if (d.sinSaber) return { fecha: null, motivo: 'sin_origen' }
-  if (d.acumulado !== null && d.acumulado >= d.costo && origen !== null) {
+  if (d.acumulado !== null && d.acumulado >= d.costo) {
     const falta = d.costo / d.tarifa
-    const dias = await ctx.bd.select({ dia: diarios.dia, propio: sql<number>`${diarios.origenSolar} + ${diarios.origenBateria}` })
-      .from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen), isNotNull(diarios.origenSolar), isNotNull(diarios.origenBateria))).orderBy(asc(diarios.dia))
     let lleva = 0
-    for (const x of dias) if ((lleva += Number(x.propio)) >= falta) return { fecha: x.dia, yaRecuperado: true }
+    for (const x of historia) if ((lleva += propioDelDia(x) ?? 0) >= falta) return { fecha: x.dia, yaRecuperado: true }
   }
   if (!d.anual || d.acumulado === null) return { fecha: null, motivo: 'sin_historia' }
   const resta = Math.ceil((d.costo - d.acumulado) / (d.anual / 365.25))
@@ -275,6 +280,7 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
   const q = await periodoDe(ctx, s, periodo, fecha, corridos)
   const tarifa = rol === 'tecnico' ? ('oculta' as const) : tarifaDe(s)
   const a = await anteriorDe(ctx, s, periodo, q)
+  const historia = await historiaDe(ctx, s, q.origen)
   const actual = balance(s.tipo, q.filas, q.primero, q.hasta < q.primero ? q.primero : q.hasta, null, await coberturaDe(ctx, s, q.filas, q.primero, q.ultimo), tarifa)
   const cobAntes = a.dias ? Math.round(Math.min(1, a.filas.reduce((x, f) => x + f.cobertura, 0) / a.dias) * 1000) / 1000 : 0
   const anterior = balance(s.tipo, a.filas, a.primero, a.corte, a.hastaHora, cobAntes, tarifa)
@@ -286,8 +292,8 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
     cambio: { generacion: c(actual.generacionKwh, anterior.generacionKwh), consumo: c(actual.consumoKwh, anterior.consumoKwh), autosuficiencia: c(actual.autosuficiencia, anterior.autosuficiencia) },
     factorCo2: FACTOR_CO2,
     puntos: puntosDe(periodo, q.primero, q.ultimo).filter((clave) => clave <= q.hoy).map((clave) => {
-      const { totales: t, origenConsumo: o } = sumarTotales(delPunto(periodo, q.filas, clave), null)
-      const propio = propioDe(o, t.motivo)
+      const { totales: t, deCasa } = sumarTotales(delPunto(periodo, q.filas, clave), null)
+      const propio = deCasa?.propio ?? null
       return {
         fecha: clave, ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
         generacionKwh: medidoDe(t.pv, t.van?.pv),
@@ -299,8 +305,8 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
         ahorro: enPesos(propio, tarifa, t.motivo),
       }
     }),
-    dinero: rol === 'tecnico' ? null : await dineroDe(ctx, s, q.origen),
-    propia: await propiaDe(ctx, s, q.origen),
+    dinero: rol === 'tecnico' ? null : await dineroDe(ctx, s, q.origen, historia),
+    propia: propiaDe(ctx, s, historia),
   }
 }
 
@@ -308,7 +314,8 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
 export async function dineroActual(ctx: Ctx, s: Sistema): Promise<Api.Dinero> {
   await consolidar(ctx, s.id)
   await consolidarDia(ctx, s.id, diaLocal(ctx.ahora(), s.zonaHoraria))
-  return dineroDe(ctx, s, await origenActual(ctx, s.id))
+  const origen = await origenActual(ctx, s.id)
+  return dineroDe(ctx, s, origen, await historiaDe(ctx, s, origen))
 }
 
 // ── Batería ────────────────────────────────────────────────────────────────

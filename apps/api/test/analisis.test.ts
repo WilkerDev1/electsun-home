@@ -86,8 +86,10 @@ describe('ahorro', () => {
     expect(a.actual.autoconsumo.valor).toBeCloseTo(20 / 160, 2)
     expect(a.actual.co2EvitadoKg).toEqual({ valor: 100.4, tipo: 'estimado' })
     expect(a.factorCo2).toMatchObject({ kgPorKwh: 0.6277, anio: 2024, fuente: expect.stringContaining('Ministerio de Energía y Minas') })
-    // Lo que no se compró: lo que dio el sol y la batería a la casa.
-    const propio = a.actual.consumoKwh.valor! - a.actual.compradoKwh.valor!
+    // Lo propio es lo que dio el sol: en esta historia la batería entrega 125 minutos a 500 W en los cortes sin que conste
+    // ninguna carga, así que de eso no se sabe de dónde salió y no cuenta.
+    expect(a.actual.sinSaberKwh!.valor).toBeCloseTo(125 / 120, 1)
+    const propio = a.actual.consumoKwh.valor! - a.actual.compradoKwh.valor! - a.actual.sinSaberKwh!.valor!
     expect(a.actual.ahorro!.valor).toBeCloseTo(propio * 11.5, -1)
     expect(a.dinero).toMatchObject({ tarifaKwh: { valor: 11.5 }, desde: '2026-12-16', costo: { valor: 1_180_000 }, ahorroAnual: { valor: null, motivo: 'sin_historia' } })
     expect(a.dinero!.ahorroAcumulado.valor).toBeCloseTo(a.actual.ahorro!.valor!, 0)

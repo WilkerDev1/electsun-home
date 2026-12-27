@@ -90951,6 +90951,258 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "propioKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "calleEnBateriaKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "sinSaberKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -91771,6 +92023,258 @@
                             },
                             {
                               "type": "null"
+                            }
+                          ]
+                        },
+                        "propioKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "calleEnBateriaKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "sinSaberKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
                             }
                           ]
                         }
@@ -93545,6 +94049,174 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
+                            },
+                            "propioKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "sinSaberKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -93742,6 +94414,174 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
+                            },
+                            "propioKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "sinSaberKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -93939,6 +94779,174 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
+                            },
+                            "propioKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "sinSaberKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -94136,6 +95144,174 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991
+                            },
+                            "propioKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "sinSaberKwh": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "tipo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "medido",
+                                        "calculado",
+                                        "estimado"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "tipo"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "null"
+                                    },
+                                    "motivo": {
+                                      "type": "string",
+                                      "enum": [
+                                        "sin_datos",
+                                        "averiado",
+                                        "sin_medida",
+                                        "sin_historia",
+                                        "sin_clima",
+                                        "sin_potencia",
+                                        "sin_bateria",
+                                        "bateria_llena",
+                                        "sin_capacidad",
+                                        "sin_tarifa",
+                                        "sin_costo",
+                                        "sin_calle",
+                                        "sin_sol",
+                                        "en_reposo",
+                                        "incompleto",
+                                        "sin_origen",
+                                        "sin_permiso"
+                                      ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "de": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "motivo"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": [
