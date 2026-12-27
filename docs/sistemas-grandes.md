@@ -25,7 +25,16 @@ En los datos, leído en el código:
 
 Valen para todas las pantallas, no solo el diagrama.
 
-1. **El diagrama no crece con el sistema.** Cabecera, diagrama y barra del día caben enteros a 1440 × 900 y a 1366 × 768, y asoma lo siguiente. En pantallas mayores no se estira. Los equipos grandes siguen siendo el dibujo; el tamaño de hoy queda en «ampliar».
+1. **El diagrama tiene el tamaño que pide la pantalla, no el que pide el sistema.** Ni muy grande ni muy pequeño: los equipos se reconocen de un vistazo y las cifras se leen sin acercarse. La cabecera, el diagrama y la barra del día caben enteros, y asoma lo siguiente. «Ampliar» lo pone a pantalla completa.
+
+   | Pantalla | Alto del diagrama | Alto del inversor dibujado |
+   |---|---|---|
+   | 1366 × 768 | 340 a 400 px | unos 130 px |
+   | 1440 × 900 | 420 a 480 px | unos 155 px |
+   | 1920 × 1080 | 520 a 600 px | unos 190 px |
+   | 2560 × 1440 | 640 a 720 px, y ahí se queda | unos 220 px |
+
+   Son puntos de partida: se ajustan mirando capturas. Los rótulos no crecen con el dibujo ni bajan de 13 px.
 2. **El detalle depende de cuánto hay:**
 
    | Sistema | Se dibuja | Se rotula |
@@ -43,7 +52,17 @@ Valen para todas las pantallas, no solo el diagrama.
 8. **Trazos** solo para lo que no se sabe si existe.
 9. **Un elemento por string, no por panel.** Menos de 800 elementos en el diagrama, con cualquier tamaño.
 
-Se prueba con 12, 96, 216, 630 y 1.080 paneles, y con 1, 2, 5, 12 y 20 inversores; a 390, 1024, 1366, 1440 y 1920; de día y de noche; con todo bien, con uno mal y con uno sin leer.
+Se prueba con 12, 96, 216, 630 y 1.080 paneles, y con 1, 2, 5, 12 y 20 inversores; a 390, 1024, 1366, 1440, 1920 y 2560; de día y de noche; con todo bien, con uno mal y con uno sin leer.
+
+### En escritorio
+
+Pedido del dueño, 26-dic-2026: cada regla se adapta a escritorio a su manera, y las pantallas grandes se aprovechan.
+
+- **El espacio de más enseña más cosas a la vez; no agranda las mismas.** A 1920 cabe al lado lo que a 1366 va debajo: el diagrama con el inspector y la curva del día, o la lista de inversores con el detalle del elegido.
+- **Entrar por partes** en escritorio es lista a un lado y detalle al otro, sin cambiar de pantalla. En teléfono, una pantalla tras otra.
+- **Las filas de texto no se estiran** de un borde al otro: pasan a columnas.
+- **Aprovechar no es llenar.** Aire entre bloques, una sola cifra principal, y si no hay nada más que contar, no se inventa una tarjeta.
+- No es el teléfono estirado: se usa el ratón (pasar por encima, clic derecho, teclado) y las tablas se ordenan.
 
 ## Reglas de datos
 
