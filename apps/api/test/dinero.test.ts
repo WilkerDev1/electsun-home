@@ -42,9 +42,9 @@ afterAll(async () => {
 describe('el técnico no recibe importes', () => {
   it('ninguna de sus rutas trae dinero', async () => {
     const vistas: [NombreApi, unknown][] = []
-    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string } = {}): Promise<T> {
+    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
-      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':inversor', x.inversor ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
       return cuerpo
     }
@@ -72,6 +72,7 @@ describe('el técnico no recibe importes', () => {
     await pide('marcarAveria', casa, { cuerpo: { averiado: true, motivo: 'Prueba' } })
     await pide('marcarAveria', casa, { cuerpo: { averiado: false, motivo: '' } })
     await pide('ahora', casa)
+    await pide('inversorSistema', casa, { inversor: sistema.equipos.find((q) => q.tipo === 'inversor')!.id })
     for (const periodo of ['dia', 'semana', 'mes', 'anio']) await pide('historia', casa, { consulta: `?periodo=${periodo}` })
     await pide('salud', casa)
     await pide('alertas', casa)
