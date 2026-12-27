@@ -13,6 +13,7 @@ Un segundo equipo, en otra casa y con otra conexión, guarda copias del servidor
 
 - La cuenta solo corre si el respaldo tiene internet: si el que se quedó sin conexión es él, no hace nada.
 - Se pierde, como mucho, lo de los últimos 10 minutos. Los Electsun Link guardan lo que no pudieron mandar y lo entregan a quien atienda.
+- Con un servidor recién arrancado, un Link que aún no ha vuelto sale como «Volviendo a conectar» durante 3 minutos, sin mandar al cliente a mirar su wifi. La alerta de «Sin conexión» cuenta sus 10 minutos desde que hay quien lo oiga.
 - Quien estaba dentro sigue dentro: no hay que volver a entrar.
 - Guarda todas las copias de las últimas 24 horas, una por día de dos semanas y una por semana de dos meses.
 

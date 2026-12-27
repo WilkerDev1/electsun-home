@@ -10,7 +10,7 @@ import { COLUMNAS } from '../dominio/tramo.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
 import { llegadasDesde, valorDe } from './historia.ts'
-import { desdeCuando } from './conexion.ts'
+import { comoEsta } from './conexion.ts'
 import { anotadoDe } from './generador.ts'
 import { comoUno } from './enlaces.ts'
 import { lecturaDePlanta, plantaDe, revisarPlanta } from './planta.ts'
@@ -147,7 +147,7 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = tru
   const [s] = await ctx.bd.select({ planta: sistemas.plantaEmulada }).from(sistemas).where(eq(sistemas.id, sistemaId))
   return armarMonitoreo(l, {
     ...enlacesApi(l.linkId, p.links, p.inversores.length, !linkId),
-    origen: u?.origen, planta: s?.planta, desde: await desdeCuando(ctx, l),
+    origen: u?.origen, planta: s?.planta, estar: await comoEsta(ctx, l),
     llegaron: conLlegaron ? await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde) : undefined,
   })
 }
@@ -160,7 +160,7 @@ export const enlacesApi = (linkId: string, L: { link: typeof links.$inferSelect;
 
 /** Con lo ya leído: para quien arma muchos a la vez. */
 export function armarMonitoreo(l: typeof links.$inferSelect, x: {
-  origen: Api.Lectura['origen'] | undefined; planta: string | null | undefined; desde: Date | null; llegaron: Api.Monitoreo['llegaron']
+  origen: Api.Lectura['origen'] | undefined; planta: string | null | undefined; estar: { desde: Date | null; volviendo: boolean }; llegaron: Api.Monitoreo['llegaron']
   /** Solo con varios inversores. */
   inversorId?: string | null
   /** Solo con varios Links. */
@@ -171,7 +171,7 @@ export function armarMonitoreo(l: typeof links.$inferSelect, x: {
     origen: l.equipo?.origen ?? x.origen ?? (x.planta ? 'emulado' : 'real'),
     inversorDetectado: nombreEquipo(l.equipo),
     ultimaLectura: l.ultimaLectura?.toISOString() ?? null,
-    desde: x.desde?.toISOString() ?? null,
+    desde: x.estar.desde?.toISOString() ?? null, ...(x.estar.volviendo && { volviendo: true as const }),
     salida: l.estado?.red ?? null,
     version: l.estado?.firmware ?? null,
     via: l.estado?.via ?? null,

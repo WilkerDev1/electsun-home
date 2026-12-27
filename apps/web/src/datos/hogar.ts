@@ -52,7 +52,9 @@ export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa |
   if (estado === 'sindatos') {
     const u = ultimaDe(s.id)?.l.ts ?? itemUltima(s.id); if (!u) return { tono: 'cal', icono: 'sindatos', titulo: s.sinLink ? 'Aún sin Electsun Link' : 'Esperando la primera lectura', detalle: '', lado: null, consejos: false }
     // El Link contesta y el inversor no: mirar el wifi no arregla nada.
-    const q = L.find((x) => x.asunto === 'sin_conexion'); if (q && fichaDe(s.id)?.sistema.monitoreo?.enLinea) return { tono: 'cal', icono: 'sindatos', titulo: q.titulo, detalle: cuandoTexto(u), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
+    const m = fichaDe(s.id)?.sistema.monitoreo, q = L.find((x) => x.asunto === 'sin_conexion'); if (q && m?.enLinea) return { tono: 'cal', icono: 'sindatos', titulo: q.titulo, detalle: cuandoTexto(u), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
+    // Acaba de perderse, o el que faltó fue el servidor: vuelve solo.
+    if (m?.enLinea || m?.volviendo) return { tono: 'cal', icono: 'sindatos', titulo: m.enLinea ? 'Esperando lecturas' : 'Volviendo a conectar', detalle: cuandoTexto(u), lado: null, consejos: false }
     return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: cuandoTexto(u), lado: { t: `Revisa el Wi-Fi de ${s.nombre}.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   }
   if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay red, pero el inversor no está conectado. Con energía solar${bat ? ' y la batería' : ''}`, detalle: c?.lleva ?? '', lado: bat ? 'dura' : null, consejos: false } }

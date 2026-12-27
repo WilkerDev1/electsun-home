@@ -113,6 +113,8 @@ export const Monitoreo = z.strictObject({
   ultimaLectura: ts.nullable(),
   /** Desde cuándo está así: conectado, o sin conexión. Nulo: no se ha registrado. */
   desde: ts.nullable().optional(),
+  /** Sin conexión desde hace nada, o con el servidor recién arrancado: aún puede volver solo, y no hay que mandar a nadie a mirar su wifi. */
+  volviendo: z.literal(true).optional(),
   /** Por dónde sale a internet y qué versión tiene. Nulo: no lo ha dicho. */
   salida: SalidaInternet.nullable().optional(),
   version: z.string().nullable().optional(),
