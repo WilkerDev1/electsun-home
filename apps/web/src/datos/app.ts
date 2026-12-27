@@ -22,6 +22,8 @@ import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limi
 
 // ── La fecha ──
 export const tituloDia = (mes = false) => larga(hora.dia, mes)
+/** Del más largo al más corto, para usar el que quepa: «Domingo 27 de diciembre», «Domingo 27 dic», «Dom 27 dic». */
+export const titulosDia = () => { const k = `${larga(hora.dia)} ${corta(hora.dia, false).split(' ')[1]}`; return [larga(hora.dia, true), k, k.replace(/^(\p{L}{3})\p{L}*/u, '$1')] }
 /** «12 ene», de aquí a `d` días. */
 export const fechaEn = (d: number | null) => (d === null || !Number.isFinite(d) ? '—' : corta(hora.dia + Math.round(d), Math.abs(d) > 330))
 export const anioEn = (d: number) => partes(hora.dia + d).anio

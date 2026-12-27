@@ -109,12 +109,13 @@ export function diaFlota(x: Item, ahora: number) {
   }
   return d
 }
-export interface Vivo { pv: number | null; soc: number | null; casa: number | null; hoy: number | null; rinde: number | null; serie: (number | null)[]; esperado: number[]; kwhKwp: number | null }
+type Van = { v: number | null; leidos: number; de: number }
+export interface Vivo { pv: number | null; soc: number | null; casa: number | null; hoy: number | null; rinde: number | null; serie: (number | null)[]; esperado: number[]; kwhKwp: number | null; van?: Van | null; vanHoy?: Van | null; vanCasa?: Van | null; fuente: Fuente | null; dura: number | null }
 /** Producción contra lo esperado hasta el paso `i`. Sin calle, el tramo con la batería llena no cuenta: ahí sobra sol, no falta. */
 export function rindeHasta(x: Item, d: ReturnType<typeof dia>, i = N) { let a = 0, b = 0; for (let k = 0; k < i; k++) { const v = d.pv[k]; if (v === null || v === undefined || (x.tipo === 'aislado' && (d.soc[k] ?? 0) > 95)) continue; a += v; b += d.esperado[k]! } return b > 3 ? a / b : null }
 export function vivoDe(x: Item, ahora: number): Vivo {
   const d = diaFlota(x, ahora), corte = x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora, i = Math.round(corte * 6), hoy = suma(d.pv, i), sin = x.estado === 'sindatos'
-  return { pv: sin ? null : en(d.pv, ahora), soc: sin ? null : en(d.soc, ahora), casa: sin ? null : en(d.casa, ahora), hoy: x.sinLink ? null : hoy, rinde: rindeHasta(x, d, i), serie: d.pv.map((v, k) => (k <= i ? v : null)), esperado: d.esperado, kwhKwp: x.sinLink ? null : hoy / x.kwp }
+  return { pv: sin ? null : en(d.pv, ahora), soc: sin ? null : en(d.soc, ahora), casa: sin ? null : en(d.casa, ahora), hoy: x.sinLink ? null : hoy, rinde: rindeHasta(x, d, i), serie: d.pv.map((v, k) => (k <= i ? v : null)), esperado: d.esperado, kwhKwp: x.sinLink ? null : hoy / x.kwp, fuente: fuenteDe(x, ahora), dura: sin || !x.planta.bateriaKwh || !(x.estado === 'sinluz' || x.tipo === 'aislado') ? null : (((en(d.soc, ahora) ?? 0) / 100) * x.planta.bateriaKwh) / Math.max(0.1, en(d.casa, ahora) ?? 0.5) }
 }
 export function totalFlota(ahora: number) {
   const pv = Array(N).fill(0) as number[], esperado = Array(N).fill(0) as number[], casa = Array(N).fill(0) as number[]
@@ -196,6 +197,8 @@ export const actividadDe = (ahora: number) => [
 ].map((a) => ({ ...a, ayer: a.h < 0 || a.h > ahora, h: (a.h + 24) % 24 })).sort((x, y) => +x.ayer - +y.ayer || y.h - x.h)
 /** Cuánto lleva callado un Link, en horas. */
 export const calladoHace = (ahora: number) => Math.max(0.73, ahora - 10.87)
+/** Cuántas horas lleva lo que le pasa. Nulo: no se sabe. */
+export const avisoHace = (x: Item, ahora: number): number | null => (x.sinLink || x.estado === 'bien' ? null : x.estado === 'sinluz' ? 1.2 : x.estado === 'sindatos' ? calladoHace(ahora) : x.estado === 'falla' ? Math.max(0, ahora - 9.67) : null)
 export { claridad, num, pos, balance }
 /** Días que faltan para la próxima visita: la de la agenda manda sobre el mantenimiento que toca. */
 export const proximaDe = (x: Item) => enlace.proxima?.(x) ?? (JORNADA.some((p) => p.item.id === x.id) ? 0 : MANANA.some((p) => p.item.id === x.id) ? 1 : x.proxima)
