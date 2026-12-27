@@ -21,7 +21,7 @@ export interface Sistema {
   averia?: 'inversor'; sinLink?: boolean
 }
 export interface Panel { w: number | null; voc: number | null; isc: number | null; vmp: number | null; imp: number | null }
-export interface Limites { vMax: number | null; mppt: [number, number] | null; aMax: number | null; /** El string más largo, abierto. */ vPanel?: number | null }
+export interface Limites { vMax: number | null; mppt: [number, number] | null; aMax: number | null; /** Lo que admite cada entrada, en su orden. Si no son iguales, `aMax` es nulo. */ porEntrada?: number[] | null; /** El string más largo, abierto. */ vPanel?: number | null }
 /** Número del día de hoy donde está el sistema. */
 export let HOY = 0
 const EQ = (id: Equipo['id'], nombre: string): Equipo => ({ id, nombre, marca: '', modelo: '', cantidad: NaN, garantia: NaN, de: NaN })
@@ -143,6 +143,8 @@ export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado): L {
 export const serieDe = (s: Sistema, d: Dia, f: (l: L) => number | null, _estado: Estado): Curva => lecturasDe(s, d).map(f)
 
 /** Límites del inversor, de su ficha técnica. Nulo lo que el catálogo no dice. */
+/** Los amperios que admite la entrada `i`. */
+export const topeEntrada = (s: Sistema, i: number): number | null => { const l = limitesDe(s), n = entradasDeSistema(s)[i]?.mppt; return (n ? l.porEntrada?.[n - 1] : undefined) ?? l.aMax }
 export function limitesDe(s: Sistema): Limites { const f = fichaDe(s.id); return f ? limitesDeFicha(f) : { vMax: null, mppt: null, aMax: null } }
 /** El umbral de una lectura: el de la ficha del equipo o el de seguridad. */
 export const limiteDe = (id: string, clave: string) => { const f = fichaDe(id); return f ? limiteDeFicha(f, clave) : null }

@@ -11,3 +11,6 @@ export function bateriaDe(s: Sistema, l: { bateriaTemp: number | null }, soc: nu
     tension: barraTension(47.5, 58.4), corriente: { a: -200 * n, b: 200 * n, bueno: [-165 * n, 165 * n] }, calorCeldas: l.bateriaTemp === null ? null : [l.bateriaTemp - 0.6, l.bateriaTemp + 1.2], admite: { carga: 165 * n, descarga: 200 * n }, salud: s.soh, ciclos: { v: s.ciclos, cuenta: false, de: 8000 }, siempre: { guardado: dado / 0.95, dado } }
 }
 export const enMarcha = (s: Sistema) => s.ciclos * 24
+export const reservaDe = (s: Sistema): { pct: number; supuesta: boolean } | null => (s.planta.bateriaKwh > 0 ? { pct: s.planta.reserva ?? 10, supuesta: s.planta.reserva === undefined } : null)
+export const respaldoSupuesto = (_s: Sistema): boolean => false
+export const anotaReserva = (_s: Sistema, _pct: number | null, _falla: (t: string) => void) => () => {}

@@ -1,4 +1,4 @@
-import { hora, leer } from '../fuentes/real/tienda.ts'
+import { caduca, cambiar, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { HAY, type Dia } from './modelo.ts'
 import { deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { fichaDe, limiteDe, ultimaDe, type L, type Sistema } from './sistemas.ts'
@@ -31,6 +31,20 @@ const finito = (v: number | null | undefined) => (v !== null && v !== undefined 
 export const barraTension = (corte: number | null, tope: number | null): Barra | undefined => { if (corte === null || tope === null || tope <= corte) return undefined; const m = (tope - corte) * 0.15; return { a: corte - m, b: tope + m, bueno: [corte, tope] } }
 /** Ciclos completos: lo que ha dado desde siempre entre lo que cabe. */
 export const ciclosDe = (dado: number | null, cabe: number | null) => (dado === null || !cabe ? null : dado / cabe)
+
+/** Hasta dónde baja en un apagón, en %. `supuesta`: nadie la anotó y la cuenta usa la de siempre. Nula si no se sabe. */
+export function reservaDe(s: Sistema): { pct: number; supuesta: boolean } | null {
+  const pct = s.id ? fichaDe(s.id)?.sistema.reservaPct : undefined; if (typeof pct === 'number') return { pct, supuesta: false }
+  const r = s.id && s.planta.bateriaKwh > 0 ? leer('bateria', { id: s.id, consulta: { periodo: 'dia' } }, 60_000)?.ahora.reserva : undefined; return r ? { pct: r.pct, supuesta: r.supuesta } : null
+}
+/** Lo que dura la batería se calculó con una reserva que nadie anotó. */
+export const respaldoSupuesto = (s: Sistema): boolean => !!s.id && s.planta.bateriaKwh > 0 && fichaDe(s.id)?.sistema.situacion.reservaSupuesta === true
+/** Se ve al momento; si el servidor no la acepta, vuelve a como estaba y `falla` dice por qué. Nulo la borra. Devuelve cómo dejarla igual que antes. */
+export function anotaReserva(s: Sistema, pct: number | null, falla: (t: string) => void): () => void {
+  const antes = fichaDe(s.id)?.sistema.reservaPct ?? null
+  const pon = (v: number | null) => { const atras = cambiar('fichaSistema', { id: s.id }, (f) => ({ ...f, sistema: { ...f.sistema, reservaPct: v } })); void mandar('editarSistema', { id: s.id, entrada: { reservaPct: v } }).then(() => { for (const r of ['fichaSistema', 'sistema', 'bateria'] as const) caduca(r, s.id); caduca('flota') }, (e: unknown) => { atras(); falla(e instanceof Error ? e.message : 'No se pudo guardar.') }) }
+  pon(pct); return () => pon(antes)
+}
 
 /** `soc`: la carga a la hora que se mira. */
 export function bateriaDe(s: Sistema, l: L, soc: number | null, _dia: Dia, _ahora: number): Bateria {

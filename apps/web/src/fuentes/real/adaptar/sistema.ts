@@ -28,9 +28,12 @@ const ID: Record<string, Equipo['id'] | undefined> = { panel: 'paneles', inverso
 export const idDe = (tipo: string) => ID[tipo]
 export const VIA: Record<string, 'Wi-Fi' | 'Ethernet' | 'LTE' | undefined> = { wifi: 'Wi-Fi', ethernet: 'Ethernet', movil: 'LTE' }
 
-/** Por dónde lee el Link al inversor, según el puerto que anunció. Nulo: no lo ha dicho. */
-export const hablaDe = (g?: Pick<Api.DiagnosticoMonitoreo, 'puerto' | 'baudios'> | null): 'RS485' | 'Bluetooth' | 'Red' | null => { const p = g?.puerto ?? ''; return /^(ble|bluetooth)/i.test(p) ? 'Bluetooth' : p.includes('://') ? 'Red' : p || g?.baudios ? 'RS485' : null }
+const HABLA = { bluetooth: 'Bluetooth', rs485: 'RS485', red: 'Red' } as const
+/** Por dónde lee el Link al inversor: lo que dice el servidor o, si no lo dice, el puerto que anunció. Nulo: no se sabe. */
+export const hablaDe = (g?: Pick<Api.DiagnosticoMonitoreo, 'puerto' | 'baudios' | 'via'> | null): 'RS485' | 'Bluetooth' | 'Red' | null => { if (g?.via) return HABLA[g.via]; const p = g?.puerto ?? ''; return /^(ble|bluetooth)/i.test(p) ? 'Bluetooth' : p.includes('://') ? 'Red' : p || g?.baudios ? 'RS485' : null }
 
+/** Con el diagnóstico sin llegar, lo que diga el sistema. */
+export const loQueHabla = (f: Pick<Api.FichaSistema, 'monitoreo' | 'sistema'> | undefined) => hablaDe(f?.monitoreo.diagnostico) ?? (f?.sistema.monitoreo?.via ? HABLA[f.sistema.monitoreo.via] : null)
 /** Un equipo de la API con la forma de las pantallas. Nulo si es de una clase que no se dibuja. */
 export function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string, habla?: string | null): Equipo | null {
   const id = ID[e.tipo]; if (!id) return null
@@ -61,7 +64,7 @@ export const placaDe = (e: Entrada): number | null => (e.grupos.length && e.grup
 export const bateriaDeFicha = (f: Api.FichaSistema) => tecnica(f, 'bateria')
 export function limitesDeFicha(f: Api.FichaSistema): Limites {
   const t = tecnica(f, 'inversor'), E = entradasDe(f.sistema, panelDeFicha(f))
-  return { vMax: t?.tensionMaxV ?? null, mppt: t && t.mpptMinV !== null && t.mpptMaxV !== null ? [t.mpptMinV, t.mpptMaxV] : null, aMax: t?.corrientePorEntradaA ?? null, vPanel: tensionMayor(E, 'voc') }
+  return { vMax: t?.tensionMaxV ?? null, mppt: t && t.mpptMinV !== null && t.mpptMaxV !== null ? [t.mpptMinV, t.mpptMaxV] : null, aMax: t?.corrientePorEntradaA ?? null, porEntrada: t?.corrientesPorEntradaA ?? null, vPanel: tensionMayor(E, 'voc') }
 }
 /** El umbral de una lectura, el de la ficha del equipo o el de seguridad. */
 export const limiteDeFicha = (f: Api.FichaSistema, clave: string) => { for (const e of f.equipos) for (const l of e.lecturas) if (l.clave === clave && l.limite) return l.limite; return null }

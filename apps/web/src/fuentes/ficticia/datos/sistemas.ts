@@ -164,7 +164,8 @@ export function stringsDe(s: Sistema) {
 /** El que se cae en el estado de falla, contando desde 0. */
 export const caidoDe = (s: Sistema) => (stringsDe(s).length > 2 ? 2 : 1)
 /** Límites del inversor, de su ficha. */
-export const limitesDe = (s: Sistema) => (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? { vMax: 1080, mppt: [200, 1000] as [number, number], aMax: 26 } : s.tipo === 'aislado' ? { vMax: 480, mppt: [120, 385] as [number, number], aMax: 17 } : { vMax: 600, mppt: [120, 500] as [number, number], aMax: 26 })
+export const topeEntrada = (s: Sistema, _i: number): number | null => limitesDe(s).aMax
+export const limitesDe = (s: Sistema): { vMax: number; mppt: [number, number]; aMax: number; porEntrada?: number[] } => (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? { vMax: 1080, mppt: [200, 1000] as [number, number], aMax: 26 } : s.tipo === 'aislado' ? { vMax: 480, mppt: [120, 385] as [number, number], aMax: 17 } : { vMax: 600, mppt: [120, 500] as [number, number], aMax: 26 })
 /** Ficha del panel, en condiciones de laboratorio. */
 export const PANEL = { w: 590, voc: 52.3, isc: 14.23, vmp: 43.9, imp: 13.44, celdas: 144, largo: 2382, ancho: 1134, eficiencia: 21.8, coefP: -0.29, coefV: -0.25 }
 export interface StringL { nombre: string; n: number; v: number; a: number; kw: number; caido: boolean }

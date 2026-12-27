@@ -47,6 +47,11 @@ describe('su día', () => {
   it('alargarla enseña antes a quién mueve', () => { const D = diaDe(0), L = efectos(D, supon(ID, { minutos: D[0]!.dura * 60 + 120 })); expect(L).toHaveLength(1); expect(L[0]).toMatchObject({ p: { id: OTRA } }); expect(L[0]!.ahora! - L[0]!.antes).toBeCloseTo(2, 1); expect(suponDejada(ID, 'nadie').find((p) => p.id === ID)!.estado).toBe('no'); expect(cola()).toHaveLength(0) })
   it('qué llevar se marca sin señal, y también lo ve la visita', async () => { const l = agendaDe(0).p!.lleva[0]!; expect(await marcarLleva(ID, l.id, true)).toBeNull(); expect(agendaDe(0).p!.lleva[0]!.listo).toBe(true); expect(trabajoDe(ID)!.lleva).toContain(l.id) })
 })
+describe('lo que puso el inversor', () => {
+  const con = async (delInversor: string[] | null) => { const H = abiertaDe(ID)!.P.flatMap((p) => p.campos).filter((c) => c.tipo === 'medicion_inversor' && !c.repetirPor).slice(0, 2).map((c) => c.id); poner('visita', { id: ID }, { ...VISITA, respuestas: { [H[0]!]: 41, [H[1]!]: 42 }, delInversor: delInversor && H.slice(0, delInversor.length) }); subidasCambian(); await un(); return H }
+  it('lo dice el servidor, aunque la cifra ya no sea la de la última lectura', async () => { const H = await con(['x']); expect(trabajoDe(ID)!.del).toEqual([H[0]]) })
+  it('si alguien la corrige, deja de ser suya antes de que suba', async () => { const [a] = await con(['x']); cambia(ID, (t) => contesta(t, abiertaDe(ID)!.P, a!, 50)); await un(); expect(trabajoDe(ID)!.r[a!]).toBe(50); expect(trabajoDe(ID)!.del).toEqual([]) })
+})
 describe('lo que anota', () => {
   const pon = (k: string, v: Parameters<typeof contesta>[3]) => cambia(ID, (t) => contesta(t, abiertaDe(ID)!.P, k, v))
   it('una respuesta va a la cola, sola, y deshacer no toca lo de después', async () => { const atras = pon('cielo', 'nublado'); pon('sitio_seguro', true); expect(trabajoDe(ID)!.r).toMatchObject({ cielo: 'nublado', sitio_seguro: true }); atras(); expect(trabajoDe(ID)!.r.sitio_seguro).toBe(true); expect(trabajoDe(ID)!.r.cielo ?? null).toBeNull(); await un(); expect(Object.assign({}, ...de('respuestas').map((p) => p.respuestas))).toEqual({ cielo: null, sitio_seguro: true }) })

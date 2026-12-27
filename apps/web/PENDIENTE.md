@@ -8,11 +8,9 @@ o no sale.
 | Dato | Unidad | Pantalla |
 | --- | --- | --- |
 | Base del técnico, provincias que cubre y km hasta la primera parada | km | Inicio: ruta de hoy, «Cómo llegar» |
-| `tensionMaxV` y `corrientePorEntradaA` de los inversores de la demo | V, A | Plano y strings: margen hasta el límite |
 | Temperatura ambiente | °C | Análisis, «Calor»: línea del aire |
 | Documentos del sistema | | Servicio. Mientras, la lista son los informes |
 | Si la casa la contó el equipo, día por día (en el día ya lo dirá `totales.cargaCalculada`, de la 09) | | Pérdidas: sin esa marca no se enseñan |
-| Cómo lee el Link al inversor (`bluetooth`, `rs485`, `red`), como campo. Hoy se saca de `diagnostico.puerto` | | Monitoreo y diagrama; sin saberlo pone «Datos» |
 | Los registros del escaneo por número | | Monitoreo, «Registros» |
 | Ajustes del instalador leídos del inversor, con su nombre | | «Ajustes» de la ficha no sale |
 | Estado del BMS en palabras | | Batería, «Otros datos» |
@@ -33,17 +31,13 @@ día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuand
 
 ## Para la API: la batería
 
-- La reserva sale de `reservaPct`; sin anotar no hay franja. Falta dónde anotarla y marcar con «≈» lo que usa la supuesta (`ahora.reserva.supuesta`).
+- La reserva se anota en la ficha de la batería, la oficina y el técnico. Sin anotar no hay franja, y lo que dura lleva «≈».
 - `crudo.bateria.celda.temperaturaMax/Min` no se guarda en las series: el calor de las celdas solo se ve ahora, no a otra hora.
 
 ## Para la API: la visita
 
 Con la API 13 y la auditoría 3, todo lo anotado sube solo: averías (corregir y quitar), cambios fuera de catálogo, la hora de cada cosa y qué quedó sin
 resolver.
-
-| Dato | Forma que serviría | Mientras no esté |
-| --- | --- | --- |
-| Qué respuestas puso el inversor | `delInversor` en la visita | Se compara con la última lectura |
 
 **Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`.
 
@@ -106,7 +100,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
   hasta la tarjeta del inicio que habla de eso. «Pedir servicio», «Garantías» y «Documentos» sueltos, tampoco.
 - **Avisos** del cliente y **anotar la tarifa o el costo** (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
 - «Ver consejos» en un apagón: el prototipo solo enseña un aviso. En la app el botón no sale.
-- Dónde anotar la reserva de la batería.
+- **La reserva de la batería** (`Bateria.tsx`): fila en su ficha, con «Anotar» o «Cambiar», y una hoja con las más comunes y otra cifra. Hecha aquí
+  con piezas del sistema.
 - **Dar acceso al cliente** (`pantallas/sistema/Acceso.tsx`, en «Servicio») y **«Pon tu clave»** (`entrada/Puerta.tsx`): hechos con piezas del sistema.
   Un cliente sin sistema no tiene dónde recibirlo hasta que llegue la pantalla de Clientes; la API ya lo da (`POST /clientes/:id/acceso`).
 - **Validar una visita**, en la oficina: hecho aquí con piezas del sistema, como pestaña de Solicitudes y fila en el inicio. Con tres pestañas o más,

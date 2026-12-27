@@ -286,7 +286,8 @@ export function conPendientes(v: Api.Visita, pendientes: readonly Pendiente[], a
   const r = { ...v, respuestas: { ...v.respuestas }, fotos: [...v.fotos], hallazgos: [...v.hallazgos], cambios: [...v.cambios], llevar: v.llevar && conMarcas(v.llevar, pendientes, id) }
   for (const p of pendientes) {
     if (p.visitaId !== id) continue
-    if (p.tipo === 'respuestas') Object.assign(r.respuestas, p.respuestas)
+    // Lo que alguien tocó ya no es del inversor.
+    if (p.tipo === 'respuestas') { Object.assign(r.respuestas, p.respuestas); if (r.delInversor) r.delInversor = r.delInversor.filter((k) => !(k in p.respuestas)) }
     else if (p.tipo === 'foto') { if (!r.fotos.some((f) => f.id === p.foto.clienteId)) r.fotos.push({ id: p.foto.clienteId, url: p.foto.uri, tipo: p.foto.tipo, rotulo: p.foto.rotulo, tomada: p.foto.tomada ?? ahora, sha256: '', campo: p.foto.campo || null }) }
     else if (p.tipo === 'quitarFoto') r.fotos = r.fotos.filter((f) => f.id !== p.id)
     else if (p.tipo === 'cambios') r.cambios = p.cambios

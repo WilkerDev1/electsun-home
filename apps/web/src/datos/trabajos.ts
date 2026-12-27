@@ -269,7 +269,7 @@ export function trabajoDe(id: string): Trabajo | null {
   const ya = hechosAqui.get(id); if (ya !== undefined) return ya
   const a = abiertaDe(id), u = yo(); if (!a || !u) { hechosAqui.set(id, null); return null }
   const { v, c, P } = a, L = libretaDe(u, id), C = campoDe(id), enviada = ENVIADA(v.estado) || enviando.has(id), M = marcasDe(agenda(), id, enviada), { resumen_cliente: resumen, ...r } = v.respuestas as Trabajo['r'], H = P.flatMap((p) => camposDe(p, c))
-  const lecturas = [...(v.lecturasAnteriores ?? []), ...(v.lecturaInversor ? [v.lecturaInversor] : [])], del = H.filter((h) => { const x = r[h.clave]; return typeof x === 'number' && x === deLaLectura(h, a.strings, c.bateria.length, v.lecturaInversor) }).map((h) => h.clave)
+  const lecturas = [...(v.lecturasAnteriores ?? []), ...(v.lecturaInversor ? [v.lecturaInversor] : [])], del = H.filter((h) => { const x = r[h.clave]; return typeof x === 'number' && (v.delInversor ? v.delInversor.includes(h.clave) : x === deLaLectura(h, a.strings, c.bateria.length, v.lecturaInversor)) }).map((h) => h.clave)
   const n = new Map<string, number>(), deFoto = (q: { id: string; campo: string; url: string; tomada: number }): FotoV => { const i = n.get(q.campo) ?? 0; n.set(q.campo, i + 1); return { id: q.id, campo: q.campo, h: enHoras(q.tomada), n: i, marcas: L.marcas?.[q.id] ?? C.marcas[q.id] ?? C.marcas[alla(id)(q.id)], url: q.url } }
   const mejora = (h: Api.Hallazgo) => h.tipo === 'mejora' || h.tipo === 'expansion', titulos = H.filter((h) => h.campo.siFalla?.includes('hallazgo')).map((h) => h.campo.hallazgo?.titulo)
   // Las que alguien anotó por su cuenta. Las de una pregunta las abre el servidor y aquí salen de su respuesta; una visita de antes no dice de dónde salió cada una, y se mira el título.

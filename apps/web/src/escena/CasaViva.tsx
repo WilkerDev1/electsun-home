@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { muelles } from '../../tokens'
 import { usar, useResumen, type Foco } from '../contexto'
+import { respaldoSupuesto } from '../datos/bateria.ts'
 import { nombresDe } from '../datos/app.ts'
 import { duracion, num, PONE, sol } from '../datos/modelo.ts'
 import { caidoDe, lecturas } from '../datos/sistemas.ts'
@@ -27,7 +28,7 @@ function Astro({ x, y, r, cifra }: { x: number; y: number; r: number; cifra?: bo
         <svg viewBox="-75 -75 150 150" aria-hidden className={sin || noche ? '' : 'rueda'} style={{ animationDuration: `${Math.round(70 - 45 * f)}s` }}><defs><linearGradient id="disco" x1="0" y1="0" x2=".8" y2="1">{noche ? <><stop offset="0" stopColor="#F5F9FF" /><stop offset="1" stopColor="#B9CCEC" /></> : <><stop offset="0" stopColor="#FFC45A" /><stop offset="1" stopColor="#F28C1B" /></>}</linearGradient></defs>
           <path d={sin ? trazo('circulo', 'circulo', 0, 48) : noche ? trazo('circulo', 'galleta12', abre, 50) : trazo('circulo', 'galleta12', abre, 52)} fill={sin ? 'none' : 'url(#disco)'} stroke={sin ? 'currentColor' : 'none'} strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" />
           {noche && !sin && <g fill="#9DB5DC" opacity=".38"><circle cx="-26" cy="-27" r="6" /><circle cx="30" cy="25" r="8" /><circle cx="31" cy="-26" r="3.500" /></g>}</svg></>}
-      {cifra && <div className="astro-cifra">{noche && hay ? <><Icono n="bateria" t={r * 0.3} /><span className="n" style={{ fontSize: r * 0.42 }}>{duracion(aut >= 47 ? 48 : Math.round(aut * 6) / 6)}</span></> : <><span className="n" style={{ fontSize: r * 0.62 }}><Cifra v={m.pv} dec={(m.pv ?? 0) >= 10 ? 0 : 1} /></span><span className="k" style={{ fontSize: Math.max(11, r * 0.25) }}>{estado === 'sindatos' && sin ? 'sin leer' : `${m.estimado ? '≈ ' : ''}kW`}</span></>}</div>}
+      {cifra && <div className="astro-cifra">{noche && hay ? <><Icono n="bateria" t={r * 0.3} /><span className="n" style={{ fontSize: r * 0.42 }}>{respaldoSupuesto(s) ? `≈ ${duracion(aut >= 47 ? 48 : aut >= 3 ? Math.round(aut) : Math.round(aut * 6) / 6)}` : duracion(aut >= 47 ? 48 : Math.round(aut * 6) / 6)}</span></> : <><span className="n" style={{ fontSize: r * 0.62 }}><Cifra v={m.pv} dec={(m.pv ?? 0) >= 10 ? 0 : 1} /></span><span className="k" style={{ fontSize: Math.max(11, r * 0.25) }}>{estado === 'sindatos' && sin ? 'sin leer' : `${m.estimado ? '≈ ' : ''}kW`}</span></>}</div>}
     </div>
   )
 }

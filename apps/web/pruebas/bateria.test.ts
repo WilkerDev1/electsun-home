@@ -3,12 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { barraTension, bateriaDe, enMarcha } from '../src/datos/bateria.ts'
+import { anotaReserva, barraTension, bateriaDe, enMarcha, reservaDe, respaldoSupuesto } from '../src/datos/bateria.ts'
 import { revisionesDe } from '../src/datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, sistemaDe } from '../src/datos/flota.ts'
 import { reloj } from '../src/datos/modelo.ts'
-import { lecturas } from '../src/datos/sistemas.ts'
-import { arrancar, hora, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
+import { lecturas, limitesDe, topeEntrada } from '../src/datos/sistemas.ts'
+import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 import { plazos } from '../src/pantallas/sistema/plazos.ts'
 
 const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
@@ -32,6 +32,21 @@ describe('lo que se calcula', () => {
     const antes = monta().B(50); expect([antes.dura, antes.rumbo]).toEqual([null, null]); const ts = new Date(hora.ms + 2 * 3_600_000).toISOString(), r = monta({}, /^$/, { autonomiaMin: { valor: 300, tipo: 'estimado' }, estimacion: { tipo: 'llena', ts } }).B(50)
     expect(r.dura).toBe(5); expect(r.rumbo).toMatchObject({ que: 'llena' }); expect(r.rumbo!.falta).toBeCloseTo(2)
   })
+})
+describe('la reserva', () => {
+  const con = (pct: number | null, supuesta: boolean) => { const q = monta({}, /^$/, { autonomiaMin: { valor: 300, tipo: 'estimado' }, reserva: { pct: pct ?? 10, supuesta } }); poner('fichaSistema', { id: ID }, { ...FICHA, sistema: { ...FICHA.sistema, reservaPct: pct, situacion: { ...FICHA.sistema.situacion, reservaSupuesta: supuesta } } }); publicar(); return sistemaDe(FLOTA.find((x) => x.id === ID)!) }
+  it('anotada, es la de la casa y tiene su franja', () => { const s = con(20, false); expect(reservaDe(s)).toEqual({ pct: 20, supuesta: false }); expect(s.planta.reserva).toBe(20); expect(respaldoSupuesto(s)).toBe(false) })
+  it('sin anotar se dice que es supuesta, y no hay franja', () => { const s = con(null, true); expect(reservaDe(s)).toEqual({ pct: 10, supuesta: true }); expect(s.planta.reserva).toBeUndefined(); expect(respaldoSupuesto(s)).toBe(true) })
+  it('se anota, y si el servidor no la acepta vuelve a como estaba y se dice', async () => {
+    const s = con(null, true), P: unknown[] = []; let mal: unknown = null, dice = ''; parar(); arrancar({ pedir: (n: string, p: { entrada?: unknown }) => { if (!p.entrada) return new Promise(() => {}); P.push([n, p.entrada]); return mal ? Promise.reject(mal) : Promise.resolve({}) }, escuchar: () => () => {} } as never, { id: 'a', nombre: 'P', correo: 'p@example.com', rol: 'administrador' }); poner('flota', {}, FLOTA0); poner('fichaSistema', { id: ID }, { ...FICHA, sistema: { ...FICHA.sistema, reservaPct: null } })
+    const atras = anotaReserva(s, 25, (t) => { dice = t }); expect(reservaDe(s)).toEqual({ pct: 25, supuesta: false }); atras(); expect(P).toEqual([['editarSistema', { reservaPct: 25 }], ['editarSistema', { reservaPct: null }]])
+    mal = new Error('No llega'); anotaReserva(s, 40, (t) => { dice = t }); await new Promise((ok) => setTimeout(ok, 0)); expect(reservaDe(s)?.pct).not.toBe(40); expect(dice).toBe('No llega')
+  })
+})
+describe('lo que admite cada entrada', () => {
+  const con = (m: object) => { const { s } = monta(); poner('fichaSistema', { id: ID }, { ...FICHA, equipos: FICHA.equipos.map((e) => (e.tecnica?.tipo === 'inversor' ? { ...e, tecnica: { ...e.tecnica, ...m } } : e)) }); publicar(); return s }
+  it('si no son iguales, cada string tiene el suyo', () => { const s = con({ corrientePorEntradaA: null, corrientesPorEntradaA: [25, 15, 15] }); expect([0, 1].map((i) => topeEntrada(s, i))).toEqual([25, 15]); expect(limitesDe(s).aMax).toBeNull() })
+  it('sin la lista vale la de todas, y sin ninguna falta', () => { expect(topeEntrada(con({ corrientePorEntradaA: 18, corrientesPorEntradaA: null }), 1)).toBe(18); expect(topeEntrada(con({ corrientePorEntradaA: null, corrientesPorEntradaA: null }), 0)).toBeNull() })
 })
 describe('lo que falta', () => {
   it('vaciándose hacia la casa, las dos cuentas son la misma: sale una', () => expect(plazos({ dura: 5.2, rumbo: { que: 'minimo', falta: 5, a: 22 } })).toEqual([['≈ 5 h', `para el mínimo, ${reloj(22)}`]]))

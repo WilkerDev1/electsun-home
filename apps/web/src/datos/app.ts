@@ -3,7 +3,7 @@
  * Tiene un gemelo en `src/fuentes/ficticia/datos/app.ts` que devuelve lo del prototipo. No llega por parche: es nuestro.
  */
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
-import { bateriaDeFicha, hablaDe } from '../fuentes/real/adaptar/sistema.ts'
+import { bateriaDeFicha, loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { ahoraMs, caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
@@ -187,7 +187,7 @@ export const haceDe = (t: string) => (t === '—' ? t : `hace ${t}`)
 /** Puerto del Link hacia el inversor. */
 export const puertoDe = (x: Item) => linkDatos(x).puerto
 /** Cómo habla el Link con el inversor. Mientras no lo diga, no se supone un cable. */
-export const enlaceDe = (s: Sistema): string => hablaDe(fichaDe(s.id)?.monitoreo.diagnostico) ?? 'Datos'
+export const enlaceDe = (s: Sistema): string => loQueHabla(fichaDe(s.id)) ?? 'Datos'
 /** Lo que daba antes de pararse: el último tramo con sol del día antes del cero. */
 export const dabaAntes = (x: Item): number | null => { const P = diaFlota(x, 0).pv, i = P.findLastIndex((v) => v !== null && v > 0.3); return i < 0 ? null : P[i]! }
 export const datosGenerador = (s: Sistema): [string, string][] => { const g = generadorDe(s); return [['Estado', !g || g.kw === null ? '—' : g.kw > 0.05 ? 'Andando' : 'Parado'], ['Potencia', `${num(g?.kw)} kW`], ['Tensión', `${num(g?.v, 0)} V`]] }
