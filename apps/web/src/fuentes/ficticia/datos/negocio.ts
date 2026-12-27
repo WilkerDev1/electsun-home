@@ -85,7 +85,7 @@ export function huecosPara(L: Visita[], sistema: string, dura: number, ahora: nu
 
 // ── Solicitudes ──
 export type TipoSolicitud = 'problema' | 'revision' | 'mantenimiento' | 'expansion' | 'garantia' | 'otro'
-export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando a las 11:36 de hoy. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string }
+export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando a las 11:36 de hoy. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string; deshacerHasta?: number }
 export const NOMBRE_SOLICITUD: Record<TipoSolicitud, string> = { problema: 'Problema', revision: 'Revisión', mantenimiento: 'Mantenimiento', expansion: 'Ampliación', garantia: 'Garantía', otro: 'Otro' }
 const SOLICITUDES: Solicitud[] = [
   { id: 'q1', sistema: 's6', tipo: 'problema', detalle: 'Anoche se fue la luz y la nevera se apagó un momento. Las luces no.', espera: 3.4, estado: 'enviada' },
@@ -133,7 +133,7 @@ const CONTRATOS: Contrato[] = FLOTA.flatMap((x, i) => (SIN_PLAN.includes(i) ? []
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
+export interface Factura { deshacerHasta?: number; id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 /** Sin cobrar: [sistema, meses atrás]. */
 const DEBEN: [number, number][] = [[31, 0], [31, 1], [31, 2], [22, 0], [22, 1], [5, 0], [17, 0], [18, 0], [28, 0], [12, 0], [25, 0], [16, 0], ...(CASO === 'debe' ? [[0, 0], [0, 1]] as [number, number][] : [])]
@@ -236,6 +236,9 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
 }
 export const atender = (id: string, nota: string) => cambia({ solicitudes: en(E.solicitudes, id, { estado: 'cerrada', nota: nota.trim() || undefined }) })
 /** Solo se anula lo pendiente: un cobro hecho no se borra con un motivo. */
+export const enPlazo = (hasta: number | undefined) => hasta !== undefined && hasta > Date.now()
+export const deshacerAtender = async (id: string) => { cambia({ solicitudes: en(E.solicitudes, id, { estado: 'enviada', nota: undefined, deshacerHasta: undefined }) }); return true }
+export const deshacerPago = async (id: string) => { cambia({ facturas: en(E.facturas, id, { pagada: null, forma: null, deshacerHasta: undefined }) }); return true }
 export const anular = (id: string, motivo: string) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || motivo.trim().length < 3 ? null : cambia({ facturas: en(E.facturas, id, { anulada: { dia: 0, motivo: motivo.trim() } }) }) }
 export const ponerComprobante = (id: string, v: string) => (E.facturas.some((q) => q.id === id) ? cambia({ facturas: en(E.facturas, id, { comprobante: v.trim() || null }) }) : null)
 export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || dia > 0 || dia < f.emitida ? null : cambia({ facturas: en(E.facturas, id, { pagada: dia, forma }) }) }

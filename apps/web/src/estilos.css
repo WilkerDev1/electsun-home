@@ -27,7 +27,7 @@ svg text { font-family: 'Electsun Sans', system-ui, sans-serif; }
 .celda.cal { --fondo-celda: var(--calleCaja); --t2: var(--sobreCalle); color: var(--sobreCalle); }
 .celda.bien { --fondo-celda: var(--bienCaja); --t2: var(--sobreBien); color: var(--sobreBien); }
 .celda.mal { --fondo-celda: var(--fallaCaja); --t2: var(--sobreFalla); color: var(--sobreFalla); }
-.celda.baja { --fondo-celda: var(--celda2); }
+.celda.baja { --fondo-celda: var(--celda2); opacity: 1; }
 .celda .tinta2 { color: var(--t2); }
 button.celda, .celda.toca { cursor: pointer; }
 button.celda::after, .celda.toca::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none; transition: opacity var(--efecto); }

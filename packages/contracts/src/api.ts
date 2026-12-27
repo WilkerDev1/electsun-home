@@ -53,6 +53,8 @@ export const Garantia = z.strictObject({
   vence: dia,
   /** Lo que el fabricante exige para mantenerla, p. ej. «Mantener conectado a internet». */
   condiciones: z.string().nullable(),
+  /** Quién la da, si se anotó. */
+  da: z.string().nullable().optional(),
   /** Calculado por el servidor para que todas las pantallas digan lo mismo. */
   estado: z.enum(['vigente', 'por_vencer', 'vencida']),
 })
@@ -607,7 +609,11 @@ export const Hallazgo = z.strictObject({
 /** Lo que no se pudo medir o revisar se responde con el motivo; nunca con un valor inventado. No cuenta como bien ni como mal. */
 export const Respuesta = z.union([z.string(), z.number(), z.boolean(), z.strictObject({ noMedido: z.string().min(1) }), z.null()])
 /** Las garantías que trae el papel de un equipo. Se suman a las del catálogo; si coinciden en concepto, mandan estas. */
-const Garantias = z.array(z.strictObject({ concepto: z.string().trim().min(2).max(80), vence: dia, condiciones: z.string().trim().max(300).nullable().default(null) })).max(6)
+const Garantias = z.array(z.strictObject({
+  concepto: z.string().trim().min(2).max(80), vence: dia, condiciones: z.string().trim().max(300).nullable().default(null),
+  /** Quién la da: el fabricante, el distribuidor, Electsun. */
+  da: z.string().trim().min(2).max(80).nullable().optional(),
+})).max(6)
 /** Lo que el técnico cambió en la instalación. Se aplica al perfil del sistema al cerrar la visita. */
 export const EntradaCambioEquipo = z.strictObject({
   accion: z.enum(['agregado', 'reemplazado', 'retirado']),

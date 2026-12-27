@@ -63,6 +63,13 @@ export function fuenteApi(base: string): Fuente {
     // `tomada`: la hora en que se hizo, no la de cuando hubo señal.
     async subirFoto(id, f, senal) { return entiende(RUTAS.subirFoto.salida, await conFoto(`/visitas/${id}/fotos`, f, { tipo: f.tipo, rotulo: f.rotulo, campo: f.campo, clienteId: f.clienteId, tomada: f.tomada }, senal), 'subirFoto') as Api.Foto },
     async subirFotoPieza(id, f, senal) { return entiende(RUTAS.subirFotoPieza.salida, await conFoto(`/sistemas/${id}/instalacion/fotos`, f, { pieza: f.pieza, que: f.que, rotulo: f.rotulo, clienteId: f.clienteId, tomada: f.tomada, lecturaId: f.lecturaId }, senal), 'subirFotoPieza') as Api.FotoPieza },
+    // Como en las fotos, el archivo va el último: el servidor lee el formulario en orden.
+    async subirDocumento(id, f, senal) {
+      const usado = token, d = new FormData()
+      for (const [k, v] of Object.entries({ nombre: f.nombre, tipo: f.tipo, ve: f.ve, clienteId: f.clienteId })) d.append(k, v)
+      d.append('archivo', f.archivo, f.nombreArchivo)
+      return entiende(RUTAS.subirDocumento.salida, await leer(() => fetch(`${base}/sistemas/${encodeURIComponent(id)}/documentos`, { method: 'POST', headers: cabeceras(), body: d, signal: senal }), usado), 'subirDocumento') as Api.Documento
+    },
     foto(url) {
       // El mismo objeto para la misma foto: en la web, uno nuevo la vuelve a descargar en cada dibujo.
       let f = fotos.get(url)

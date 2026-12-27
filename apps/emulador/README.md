@@ -65,7 +65,7 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | --- | --- |
 | `EMULADOR_VENTANAS` | Primer puerto de las `--ventana` de los Link, uno por planta en su orden. Así la consola enseña qué hace cada uno |
 | `EMULADOR_SALIDAS` | Primer puerto de un paso TCP hacia el broker, uno por planta. El Link lo usa en `MQTT_URL` y desde la consola se le puede cortar |
-| `LINK_REAL_URL` | Ventana del Link que lee el inversor real (`http://127.0.0.1:8092`). `0` esconde la planta «Real» |
+| `LINK_REAL_URL` | Ventana del Link que lee un inversor real (`http://127.0.0.1:8092`). Solo se le pide lo que ya leyó. Sin ella no hay planta «Real»: una demo de prueba no copia los datos de una casa sin que se le diga |
 | `LINK_REAL_NOMBRE` | Cómo se llama en la consola. Sin él, «Inversor real». Va en `.env`, nunca en el código |
 | `LINK_REAL_BATERIA_KWH` | Lo que le cabe a su batería. El inversor no lo dice: sin este dato la consola no enseña lo guardado en kWh, cuánto dura ni los ciclos |
 | `LINK_REAL_BATERIA_RESERVA` | Hasta qué % baja su batería en un apagón: `10`. Se descuenta de cuánto dura. Vacío es que no se sabe, y entonces no se dice cuánto dura |

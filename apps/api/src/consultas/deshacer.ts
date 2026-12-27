@@ -23,6 +23,11 @@ export async function ultimoApunte(tx: Ctx, que: keyof typeof CONTRARIO, de: str
 /** ¿Lo último fue hacerlo, y está a tiempo? De lo de antes de apuntarlo no se sabe cuándo fue ni cómo estaba. */
 export const enPlazo = (x: typeof registro.$inferSelect | undefined, que: keyof typeof CONTRARIO, ahora: Date): x is typeof registro.$inferSelect =>
   !!x && x.que === que && ahora.getTime() - x.cuando.getTime() <= PLAZO_MS
+/** De lo que aún se puede deshacer, hasta cuándo. `vale`: lo que además tiene que cumplir lo apuntado. */
+export async function plazosDe(tx: Ctx, que: keyof typeof CONTRARIO, de: string[], vale: (id: string, antes: Record<string, unknown>) => boolean = () => true): Promise<Map<string, string>> {
+  const ahora = tx.ahora()
+  return new Map([...await ultimoApunte(tx, que, de)].flatMap(([id, x]) => (enPlazo(x, que, ahora) && vale(id, x.antes ?? {}) ? [[id, new Date(x.cuando.getTime() + PLAZO_MS).toISOString()] as const] : [])))
+}
 export const FUERA_DE_PLAZO = 'Ya no se puede deshacer: solo durante las primeras 24 horas.'
 
 /** Cómo estaba antes de lo último que se le hizo, si todavía se puede deshacer; y deja apuntado quién lo deshace. Con la fila ya tomada. */

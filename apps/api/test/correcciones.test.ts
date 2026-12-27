@@ -109,6 +109,10 @@ describe('I12: lo que se crea se puede corregir', () => {
     expect(s.equipos.find((x) => x.id === nueva.id)).toMatchObject({ serie: 'FICTICIA-1', garantias: [{ concepto: 'Del papel', estado: 'por_vencer' }] })
     const aviso = async () => (await alertasDe(sistema.id)).filter((a) => a.asunto === 'garantia')
     expect((await aviso()).map((a) => a.detalle)).toEqual([expect.stringContaining('Del papel')])
+    // Quién la da se guarda y vuelve; sin decirlo, no hay nada.
+    const dada = await poner([{ concepto: 'Del papel', vence: '2027-02-01', da: 'El distribuidor' }])
+    expect(dada.equipos.find((x) => x.id === nueva.id)!.garantias[0]!.da).toBe('El distribuidor')
+    expect(s.equipos.find((x) => x.id === nueva.id)!.garantias[0]!.da).toBeUndefined()
     // Corregida, el aviso se va; lo viejo ya no está instalado y no se toca.
     await poner([])
     expect(await aviso()).toEqual([])

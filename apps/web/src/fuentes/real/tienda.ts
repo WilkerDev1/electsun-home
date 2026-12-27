@@ -151,4 +151,6 @@ export function recibir<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>
 export function retocar<N extends NombreRuta>(n: N, p: Peticion<N>, f: (v: Salida<N>) => Salida<N>): boolean { const c = casillas.get(claveDe(n, p)); if (c?.v === undefined) return false; recibir(n, p, f(c.v as Salida<N>)); return true }
 /** La hora de verdad, también sin señal: lo que alguien hace ahora pasa ahora, aunque lo que se ve sea de antes. */
 export const ahoraMs = () => Date.now() + desvio
+/** Lo que no va en JSON, como subir un documento: con la sesión de quien está dentro. */
+export async function conFuente<T>(f: (fuente: Fuente) => Promise<T>): Promise<T> { if (!fuente) throw new ErrorDatos(401, 'sin_sesion', 'Hay que entrar.'); const v = await f(fuente); hayContacto(); return v }
 export async function mandar<N extends NombreRuta>(n: N, p: Peticion<N>): Promise<Salida<N>> { if (!fuente) throw new ErrorDatos(401, 'sin_sesion', 'Hay que entrar.'); const v = await fuente.pedir(n, p); hayContacto(); return v }

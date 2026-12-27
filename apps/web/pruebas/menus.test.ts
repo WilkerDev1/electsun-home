@@ -29,8 +29,7 @@ it('los atajos escritos en el código van a algo que existe', () => {
   const hay = new Set(['inicio', 'sistema', 'pedir', 'cuenta', 'avisos', ...PAPELES.flatMap((p) => RUTAS[p])])
   expect(FUENTES.flatMap(({ f, t }) => [...t.matchAll(/(?:navega\(c, |irA\(|\bir\(\{ id: )'(\w+)'/g)].filter((m) => !hay.has(m[1]!)).map((m) => `${f}: ${m[1]}`))).toEqual([])
 })
-// En la ficha del sistema quedan tres botones así (subir papeles y el informe de lo que no fue visita): son de otra tanda.
-it('nada dice «próxima entrega»', () => expect(FUENTES.filter(({ f, t }) => f !== 'pantallas/sistema/Secciones.tsx' && /próxima entrega|nosVemos/i.test(t)).map((q) => q.f)).toEqual([]))
+it('nada dice «próxima entrega»', () => expect(FUENTES.filter(({ t }) => /próxima entrega|nosVemos/i.test(t)).map((q) => q.f)).toEqual([]))
 
 // ── Los datos ──
 const J = (n: string) => Api.Flota.parse(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8')))

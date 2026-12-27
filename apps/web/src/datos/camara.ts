@@ -48,16 +48,32 @@ export function useCamara(): CamaraV {
   return { video, estado, linterna, luz, toma, deArchivo }
 }
 
-interface Detector { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> }
+interface Detector { detect: (v: HTMLVideoElement | ImageBitmap) => Promise<{ rawValue: string }[]> }
 type Clase = (new () => Detector) | undefined
-/** Lee un código de barras o QR con la cámara. `no`: este aparato no sabe leerlos y la serie se escribe. */
-export function useEscaner(hecho: (serie: string) => void, largo = 60): { video: RefObject<HTMLVideoElement | null>; estado: 'abriendo' | 'busca' | 'leida' | 'no' } {
-  const D = (globalThis as { BarcodeDetector?: Clase }).BarcodeDetector, c = useCamara(), [leida, poner] = useState(false), vivo = useRef(hecho); vivo.current = hecho
+const nativo = () => (globalThis as { BarcodeDetector?: Clase }).BarcodeDetector
+/** Lector de QR para los aparatos que no traen el suyo (iPhone, Firefox). Solo lee QR, y se baja cuando hace falta. */
+const lectorQr = async () => (await import('qr/decode.js')).BarcodeDetector as unknown as NonNullable<Clase>
+/** El código QR que sale en una foto. Nulo si no se ve ninguno. */
+export async function qrDeFoto(f: File): Promise<string | null> {
+  let i: ImageBitmap | null = null
+  try {
+    i = await createImageBitmap(f, { imageOrientation: 'from-image' })
+    const lee = async (D: NonNullable<Clase>) => (await new D().detect(i!).catch(() => []))[0]?.rawValue.trim() || null
+    const N = nativo(); return (N ? await lee(N) : null) ?? (await lee(await lectorQr()))
+  } catch { return null } finally { i?.close() }
+}
+/**
+ * Lee un código de barras o QR con la cámara. `no`: este aparato no sabe leerlos y la serie se escribe.
+ * `soloQr`: si solo interesa un QR, se lee también donde el navegador no trae lector.
+ */
+export function useEscaner(hecho: (serie: string) => void, largo = 60, soloQr = false): { video: RefObject<HTMLVideoElement | null>; estado: 'abriendo' | 'busca' | 'leida' | 'no' } {
+  const [D, ponD] = useState<Clase>(() => nativo()), [sin, ponSin] = useState(!D && !soloQr), c = useCamara(), [leida, poner] = useState(false), vivo = useRef(hecho); vivo.current = hecho
+  useEffect(() => { if (D || !soloQr) return; let vale = true; lectorQr().then((q) => { if (vale) ponD(() => q) }, () => { if (vale) ponSin(true) }); return () => { vale = false } }, [D, soloQr])
   useEffect(() => {
     if (!D || c.estado !== 'lista' || leida) return
     let vale = true, t: ReturnType<typeof setTimeout> | undefined, d: Detector; try { d = new D() } catch { return }
     const mira = async () => { const v = c.video.current, L = v ? await d.detect(v).catch(() => []) : []; if (!vale) return; const s = L[0]?.rawValue.trim(); if (s) { poner(true); setTimeout(() => vivo.current(s.slice(0, largo)), 500) } else t = setTimeout(() => void mira(), 200) }
     void mira(); return () => { vale = false; clearTimeout(t) }
   }, [D, c.estado, leida]) // eslint-disable-line
-  return { video: c.video, estado: !D || c.estado === 'archivo' ? 'no' : leida ? 'leida' : c.estado === 'lista' ? 'busca' : 'abriendo' }
+  return { video: c.video, estado: sin || c.estado === 'archivo' ? 'no' : leida ? 'leida' : c.estado === 'lista' && D ? 'busca' : 'abriendo' }
 }

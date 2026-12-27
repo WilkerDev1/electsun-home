@@ -44,6 +44,30 @@ describe('deshacer un cobro', () => {
   })
 })
 
+describe('hasta cuándo se puede', () => {
+  const fila = async <T extends { id: string; deshacerHasta?: string }>(ruta: string, id: string, token = admin) => (await e.ok<{ filas: T[] }>('GET', `${ruta}&porPagina=200`, { token })).filas.find((f) => f.id === id)!
+  const en24 = () => new Date(e.ctx.ahora().getTime() + 24 * HORA).toISOString()
+
+  it('las listas lo dicen del cobro y de la atendida recientes, y callan pasado el plazo', async () => {
+    const [f] = await e.ctx.bd.insert(t.facturas).values({ numero: 'FAC-PRUEBA-3', sistemaId: casa, moneda: 'DOP', lineas, subtotal: 100, impuesto: 0, total: 100, estado: 'pendiente', emitida: '2026-12-20' }).returning()
+    const cobro = (token = admin) => fila<Api.FilaFactura>('/listas/facturas?sistema=' + casa, f!.id, token)
+    expect((await cobro()).deshacerHasta).toBeUndefined()
+    await e.ok('POST', `/facturas/${f!.id}/pago`, { token: admin, cuerpo: { fecha: '2026-12-26', forma: 'efectivo' } })
+    expect((await cobro()).deshacerHasta).toBe(en24())
+    expect((await cobro(cliente)).deshacerHasta).toBeUndefined()
+
+    const { solicitud: { id } } = await e.ok<{ solicitud: Api.Solicitud }>('POST', `/sistemas/${casa}/solicitudes`, { token: cliente, cuerpo: { tipo: 'otro', detalle: 'Para el plazo' } })
+    const atendida = (token = admin) => fila<Api.FilaSolicitud>('/listas/solicitudes?sistema=' + casa, id, token)
+    expect((await atendida()).deshacerHasta).toBeUndefined()
+    await e.ok('POST', `/solicitudes/${id}/atender`, { token: tecnico, cuerpo: {} })
+    expect((await atendida()).deshacerHasta).toBe(en24())
+
+    await pasadas(25, async () => { expect((await cobro()).deshacerHasta).toBeUndefined(); expect((await atendida()).deshacerHasta).toBeUndefined() })
+    await pide('DELETE', `/facturas/${f!.id}/pago`)
+    expect((await cobro()).deshacerHasta).toBeUndefined()
+  })
+})
+
 describe('deshacer una solicitud atendida', () => {
   it('se vuelve a abrir como estaba, también por el técnico que la atiende', async () => {
     const { solicitud: { id } } = await e.ok<{ solicitud: Api.Solicitud }>('POST', `/sistemas/${casa}/solicitudes`, { token: cliente, cuerpo: { tipo: 'otro', detalle: 'Prueba' } })
