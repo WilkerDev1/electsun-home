@@ -182,14 +182,16 @@ Contestan en el XTS, pero no entran en el perfil o entran como dudosos.
 
 | Dirección | Qué da | Qué se cree |
 |---|---|---|
-| 0x209C · 0x209D · 0x209F (los dos últimos, 32 bits) | 532 siempre · −30, −60, −60, −150, −60 · −159, −319, −319, −691, −319 | Sin saber. −60 y −319 son su reposo, de día y de noche; suelto de la calle subió. ¿La corriente que ve el BMS, negativa al descargar? (supuesto) |
+| 0x209C · 0x209D · 0x209F (los dos últimos, 32 bits) | 53,2 V · −0,6 A · −31,9 W en reposo; 53,1 · −0,3 · −15,9; 54,0 · −0,5 · −27,0 | **La batería según ella misma** (probable), negativa al salir. El tercero es siempre el producto de los otros dos. En reposo salen unos 30 W que 0x2009 da por 0, y la carga baja a ese paso: de 98 a 95 % en 18 horas. Suelto de la calle subió a −69 W. No se movió al cargar a 120 W: puede ir con retraso |
 | 0x202D-202E y 0x2048-2049 | 0xAAAA 0x02AA | **Alarmas del BMS** (probable): cada dos bits una, 10 = bien, 01 = encendida. Es la primera mitad de la trama CAN 0x35A [21], con sus 13 parejas justas |
 | 0x204A-204B | 0xAAAA 0x06AA | **Avisos del BMS** (probable): la segunda mitad de la misma trama. La pareja de más vale 01: «en línea» (supuesto) |
 | 0x2002 y 0x2046 | 192 | **Permisos** (probable): puede cargar (128) y puede descargar (64), como la trama 0x35C [22] |
 | 0x2080 · 0x2088 | «WECO3507» · «LI» | **Cómo se presenta la batería** (probable): 0x35E, fabricante en 8 letras, y 0x35F, que empieza por el tipo [21] |
 | 0x2091 | 0x88BF | Sin saber. En la 0x35F siguen la versión y los Ah |
 | 0x139A · 0x139C (32 bits) | 1.405 y 1.312 · 1.206 y 1.113 · 193 y 115 · 0 y 0 · −106 y −363 · −926 y −773 W | **La calle de L1 y L2, repetida, positiva al entregar** (visto): 0x1300 y 0x1302 dan lo mismo con el signo al revés, con 20 W de diferencia como mucho por los segundos entre preguntas. No aportan nada: no van en el perfil |
-| 0x104A · 0x1036 | 299 → 299 → 283 → 44 → 363 · 0, y 512 de noche | Sin saber |
+| 0x104A | 299 con sol · 283 cargando a 120 W · 44 suelto · 363 de noche | Un estado por bits (probable): 0, 1 y 8 solo con la calle, 2 solo suelto, 6 solo de noche. Va también en el bloque 0x1600 |
+| 0x1036 | 0 de día y 512 de noche, en las nueve pasadas | El bit 9 se enciende sin sol (visto). Nombre, sin saber |
+| 0x1248-124F · 0x1400-145F | 1 y ceros · ceros, y 30, 10, 500 y 100 en 0x1433, 0x1436, 0x1437 y 0x1438 | Parecen ajustes sin usar. No hay nada de los paneles, como en el Dura-i5 |
 | 0x2180 · 0x2181 · 0x2183 · 0x2186 | 565 · 560 · 120 · 30 | ¿Curva de plomo: absorción 56,5 V, flotación 56,0 V, igualación 120 min cada 30 días? (supuesto) |
 | 0x21B4 · 0x21BD | 100 · 3 | Rendimiento de carga y mV/°C de la batería de plomo [23] (probable) |
 | 0x20B0-0x20BB | 7040, 800, 7040, −800, 2, 3, 1404, 756, 5280, 5280, 2047, −1 | **No son de la batería** (probable): 7.040 W y 5.280 var son los 8.800 VA con factor de potencia 0,8; 1404 y 756, copia de los límites de tensión 0x5004 y 0x5005. Lo demás, sin saber |
@@ -200,6 +202,31 @@ Contestan en el XTS, pero no entran en el perfil o entran como dudosos.
 | 0x1A23 · 0x1A2D · 0x1A67 | «260611» · «260611» · «260613» | Fecha de cada programa, año-mes-día [20] (probable). Los códigos, en 0x1A1F, 0x1A29 y 0x1A63, son los de Noor |
 | 0x1A19 | «051001» | Otra versión, sin nombre |
 
+
+### Todo de una vez: el bloque 0x1600
+
+Visto el 27-dic-2026 en el XTS. Preguntar por 0x1600 devuelve **126 registros del mismo instante**, se pida uno, 32 o 125. Con nueve preguntas intercaladas, todo lo que tiene nombre coincide con los registros de siempre.
+
+| Puesto en el bloque | Qué es | El de siempre |
+|---|---|---|
+| 5 · 6 | Estado · estado por bits | 0x101D · 0x104A |
+| 8-9 | Paneles, en total (0,1 W) | 0x1048 |
+| 10, 11 (y 12) | Tensión de la calle, L1 y L2 | 0x131A, 0x131B |
+| 13-16 (y 17-18) | Corriente de la calle, con signo | 0x131D, 0x131F |
+| 19-22 (y 23-24) | Potencia de la calle, positiva al comprar | 0x1300, 0x1302 |
+| 25 · 26 | Carga · tensión de la batería | 0x2000 · 0x2006 |
+| 27-30 | Corriente y potencia de la batería (supuesto: en reposo, 0) | 0x2007, 0x2009 |
+| 37, 38 | Tensión del lado de la calle | 0x131A, 0x131B |
+| 52, 53 | Tensión de BACKUP | 0x1350, 0x1356 |
+| 55-58 · 61-64 | Corriente y potencia de BACKUP, L1 y L2 | 0x1351, 0x1357 · 0x1353, 0x1359 |
+| 97-98 | La mayor potencia de hoy | 0x103B |
+| 99 | Frecuencia | 0x1355 |
+| 102 | Permisos de la batería | 0x2002 |
+
+- **Para qué sirve:** hoy cada vuelta son varias preguntas y, con nubes, sol, casa y calle no cuadran entre sí. Con esta, una pregunta de una décima de segundo da el dibujo entero.
+- **Qué no trae:** cada string, temperaturas, energía del día ni fallas. Eso seguiría yendo aparte.
+- **Ojo:** contesta 252 bytes, más de los 250 que permite Modbus, y no los que se piden. Nuestro lector la rechaza, y hace bien: habría que admitirla solo en este perfil y comprobando que trae justo 126.
+- **Falta:** verla con la batería cargando, con otro inversor de la familia y por el cable RS485.
 
 ### Fallas: qué bit es cada código
 
@@ -245,7 +272,7 @@ Dos documentos del fabricante, de clientes distintos, dan los mismos bits en las
 
 **Zonas ya recorridas:** 0x1000-10FF, 0x1300-13FF, 0x1A00-1AFF sin la serie, 0x2000-21FF y 0x5000-511F. Existen 0x1001-105F, 0x1300-133F, 0x134C-13FF, 0x1A00-1A9F, 0x2000-203F, 0x2046-205F, 0x2080-20BF, 0x2100-219F, 0x21B4-21BF, 0x5000-509F y 0x5100-511F. `pnpm lab recorrer --puerto ble --perfil weco-xts` las lee todas de una pasada.
 
-**Por recorrer, en este orden:** 1.º las mismas otra vez, de noche, comprando de la calle: resuelve los contadores sin nombre y las alarmas. 2.º 0x1400-0x14FF y 0x1600-0x16FF, que el Dura-i5 usa para los paneles [11]. 3.º, a ver qué hay: 0x1100-0x12FF, 0x2200-0x22FF. **Nunca:** 0x3000-0x31FF y 0x6000-0x60FF, donde se enciende y se apaga.
+**Ya no queda zona por recorrer** de las que se habían pensado. Vacías: 0x1100-1247, 0x1250-12FF, 0x1460-14FF y 0x2200-22FF. **Nunca:** 0x3000-0x31FF y 0x6000-0x60FF, donde se enciende y se apaga.
 
 **No leer sin motivo:** 0x3060 y 0x3070 guardan el nombre y la **clave del Wi-Fi en texto claro** [9]. El laboratorio se niega a pedirlas, no las guarda si las oye y las tapa al compartir una grabación. Lo mismo con 0x30C0-0x310F, la red del módulo.
 
