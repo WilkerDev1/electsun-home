@@ -36,7 +36,7 @@ describe('lo que nadie midió no se le apunta al sol', () => {
   it('cada cinta es la del servidor, y lo que entra suma lo que sale', () => {
     const r = { sol: { casa: 10, bateria: 6, calle: 3, resto: 1 }, calle: { casa: 4, bateria: 1, resto: 0 }, bateria: { casa: 5, calle: 1, resto: 0.5 }, sinOrigen: { casa: 0.2, bateria: 0, calle: 0 }, diasFuera: 0 }
     const q = b({ repartoEnergia: r, totales: { ...T, pv: 20, importada: 5, descargaBateria: 6.5, carga: 19.2, cargaBateria: 7, exportada: 4, autonomia: 0.8, cargaCalculada: false } })
-    expect([q.solCasa, q.solABateria, q.calleABateria, q.bateriaCasa, q.calleCasa]).toEqual([10, 6, 1, 5, 4]); expect(q.sol! + q.comprada! + q.bateriaSale! + q.sinOrigen!).toBeCloseTo(q.casa! + q.solBateria! + q.solCalle! + q.perdida!, 6); expect(q.independencia).toBeCloseTo(15 / 19.2, 6); expect(q.autoconsumo).toBeCloseTo(1 - 3 / 20, 6)
+    expect([q.solCasa, q.solABateria, q.calleABateria, q.bateriaCasa, q.calleCasa]).toEqual([10, 6, 1, 5, 4]); expect(q.sol! + q.comprada! + q.bateriaSale! + q.sinOrigen!).toBeCloseTo(q.casa! + q.solBateria! + q.solCalle! + q.perdida!, 6); expect(q.independencia).toBe(0.8); expect(q.autoconsumo).toBeCloseTo(1 - 3 / 20, 6)
   })
   it('la planta y lo sin saber entran en la cuenta: las partes llegan al total', () => {
     const o = { solar: 10, bateria: 4, red: 2, generador: 6, sinOrigen: 2 }, r = { sol: { casa: 10, bateria: 5, calle: 0, resto: 0 }, calle: { casa: 2, bateria: 0, resto: 0 }, bateria: { casa: 4, calle: 0, resto: 0 }, generador: { casa: 6, bateria: 1, resto: 0.5 }, sinOrigen: { casa: 2, bateria: 0, calle: 0 }, diasFuera: 0 }
@@ -45,6 +45,7 @@ describe('lo que nadie midió no se le apunta al sol', () => {
     expect(q.sol! + q.comprada! + q.bateriaSale! + q.planta! + q.sinOrigen!).toBeCloseTo(q.casa! + q.solBateria! + q.solCalle! + q.perdida!, 6)
     const s = b({ origenConsumo: o, totales: t }); expect([s.solCasa, s.plantaCasa, s.sinOrigen, s.perdida, s.independencia]).toEqual([10, 6, 2, null, null]); expect(s.solCasa! + s.bateriaCasa! + s.calleCasa! + s.plantaCasa! + s.sinOrigen!).toBeCloseTo(24, 6)
   })
+  it('lo que la batería había cargado de la calle no cuenta como propio, aunque hoy salga de ella', () => expect(b({ repartoEnergia: { ...cero, bateria: { ...cero.bateria, casa: 24 } }, totales: { ...T, autonomia: 0 } })).toMatchObject({ bateriaCasa: 24, independencia: 0 }))
   it('si el servidor no sabe la autonomía, aquí tampoco', () => expect(b({ repartoEnergia: cero, totales: { ...T, pv: 24, autonomia: null } }).independencia).toBeNull())
   it('con días a los que les falta algo, ese reparto no vale para el día', () => expect(b({ repartoEnergia: { ...cero, diasFuera: 1 } }).reparto).toBeNull())
 })
