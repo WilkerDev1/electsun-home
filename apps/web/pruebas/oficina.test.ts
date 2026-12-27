@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
 import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
-import { abre, agendar, alFallar, anotarRespuesta, atender, cancelar, caminoDe, confirmar, cotizar, deQuien, enviar, pasarASistema, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { abre, agendar, alFallar, anotarRespuesta, atender, cancelar, caminoDe, confirmar, cotizar, cuantasPorAgendar, deQuien, huecosPara, enviar, pasarASistema, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
 import { cifraEscrita } from '../src/ui/cifraEscrita.ts'
-import { diaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
+import { deTs, diaDe, fechaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
-import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
+import { arrancar, hora, parar, poner, ponerAhora, publicar, red } from '../src/fuentes/real/tienda.ts'
 
 const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const CLIENTE = '00000000-0000-4000-8000-0000000000c1', GRABADAS = J('admin-cotizaciones') as Api.PaginaCotizaciones, COT: Api.PaginaCotizacionesTodas = { ...GRABADAS, filas: GRABADAS.filas.map((c) => ({ ...c, clienteId: CLIENTE })) }, F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
@@ -162,4 +162,21 @@ describe('cotizar desde la oficina', () => {
     expect(manda().map((p) => [p.n, p.id, p.entrada])).toEqual([['anotarRespuesta', c.id, { acepta: false }], ['asignarCotizacion', c.id, { sistemaId: NACO }]])
   })
   it('una cifra escrita: vacío no es cero, y la coma solo separa miles', () => { expect([cifraEscrita(''), cifraEscrita('0'), cifraEscrita('1,500.50'), cifraEscrita(' 12 500 '), cifraEscrita('1,5'), cifraEscrita('-2'), cifraEscrita('abc')]).toEqual([null, 0, 1500.5, 12500, null, null, null]) })
+})
+
+describe('los huecos y lo que espera día', () => {
+  const huecos = (sistema: string, minutos: number, L: Api.HuecoLibre[]) => { poner('huecos', { id: sistema, consulta: { minutos } }, L); publicar() }
+  it('son los del servidor: la hora que se ofrece es la que sale, y va con el nombre que se le puso', async () => {
+    entra('administrador'); const q = lee().solicitudes.find((s) => s.tipo === 'expansion')!, [a, b] = TECNICOS.map((t) => t.id)
+    expect(huecosPara(lee().visitas, q.sistema, 1.5, hora.h)).toBeNull()
+    huecos(q.sistema, 90, [{ tecnico: a!, dia: fechaDe(hora.dia + 8), llega: 480, termina: 570, km: 2 }, { tecnico: b!, dia: fechaDe(hora.dia + 1), llega: 677, termina: 767, km: 12.4 }])
+    const [g] = huecosPara(lee().visitas, q.sistema, 1.5, hora.h)!; expect(g).toEqual({ tecnico: b, dia: 1, hora: 677 / 60, km: 12.4, firme: true })
+    const r = agendar(q.id, g!, hora.h)!; expect(r.hora).toBe(677 / 60)
+    const e = manda()[0]!.entrada as { clienteId: string; programada: string }; expect(e.clienteId).toBe(r.visita); expect(deTs(e.programada, 'America/Santo_Domingo').h).toBeCloseTo(677 / 60, 5); await un()
+  })
+  it('sin señal la oficina no inventa ninguno', () => { entra('administrador'); red.sinDesde = Date.now(); expect(huecosPara(lee().visitas, NACO, 1.5, hora.h)).toEqual([]) })
+  it('el número del menú es el que cuenta el servidor; sin él, falta', () => {
+    entra('administrador', (f) => ({ ...f, porAgendar: 7 })); expect(cuantasPorAgendar(lee())).toBe(7)
+    entra('administrador', ({ porAgendar: _, ...f }) => f); expect(cuantasPorAgendar(lee())).toBeUndefined()
+  })
 })

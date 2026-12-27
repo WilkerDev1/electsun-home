@@ -73,9 +73,12 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
 - **El día se calcula en el aparato** con `@electsun/agenda`, las mismas reglas del servidor. Las horas marcadas son las de cuando se tocó, no las
   de cuando hubo señal.
 - **Lo que no tiene vuelta atrás espera** a que pase su «Deshacer» (`desde`): devolver el día y quitar una foto que ya subió.
-- **Cambiar de día y poner una visita** funcionan sin señal (`mover` y `agendar` en la cola). Antes de subir se mira cómo está: si la oficina la
-  cambió, la canceló, se la dio a otro o habló con el cliente, o la casa ya tiene una que no se conocía, no se manda y se dice en «No entró», con
-  solo «Entendido».
+- **Cambiar de día y poner una visita** funcionan sin señal (`mover` y `agendar` en la cola). El cambio de día sube con `era`, cómo se veía: si la
+  oficina la cambió, la canceló, se la quitó o habló con el cliente, el servidor no la toca. La visita nueva sube con `clienteId`, así que repetir el
+  envío no la duplica; antes de crearla se mira que la casa no tenga otra que no se conocía. Lo que no entra se dice en «No entró», con solo
+  «Entendido».
+- **La hora que se ofrece al agendar o mover** es la de `GET /sistemas/:id/huecos` (`huecosPara`, y `diasPara` en `trabajos.ts`): ahí se llega a esa
+  hora. Sin señal, el técnico ve los suyos calculados en el aparato con `@electsun/agenda` y la oficina ninguno.
 - **Para usarla sin señal** hay que haber abierto la app con señal ese día: trae las visitas de hoy y del próximo día, sus fichas, la visita
   anterior, el catálogo y los dibujos (`preve`, unos 5 MB una vez).
 - **El corte no sale** hasta que un técnico de Electsun lo revise (`REVISADO` en `datos/corte.ts`), y tampoco viaja en lo publicado: al compilar entra

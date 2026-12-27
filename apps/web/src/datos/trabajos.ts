@@ -15,7 +15,7 @@ import { traeDibujos } from '../fuentes/real/dibujos.ts'
 import { conNombres, junta, SIN_CAMPO, type Datos } from '../fuentes/real/campo.ts'
 import { anota, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
 import { DE_AQUI } from '../fuentes/real/subidas.ts'
-import { ahoraMs, alPublicar, caduca, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
+import { ahoraMs, alPublicar, caduca, enLinea, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { dDe, type Trazo } from '../lapiz.ts'
 import { alVolver, type Prueba } from './corte.ts'
@@ -155,20 +155,34 @@ const conEseDia = (m: Api.MiAgenda, id: string, d: number): ParadaDia[] => diaEn
 /** Los próximos días de trabajo a los que se puede pasar, cada uno con lo que ya tiene. */
 export function diasPara(id: string, cuantos = 6): DiaPosible[] {
   const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id); if (!m || !v) return []
-  const L: DiaPosible[] = []
+  const L: DiaPosible[] = [], H = huecosDe(id, v)
   for (let d = 1; L.length < cuantos && d < 15; d++) {
     if ((ahora().dia + d) % 7 === 3 || fechaDe(ahora().dia + d) === v.dia) continue
-    const P = conEseDia(m, id, d), p = P.find((q) => q.id === id)
-    L.push({ dia: d, nombre: nombreDe(d), hay: P.filter((q) => q.id !== id).length, h: p && Number.isFinite(p.h) ? p.h : null, noCabe: !!p?.noCabe })
+    const P = conEseDia(m, id, d), p = P.find((q) => q.id === id), s = H?.find((q) => q.dia === fechaDe(ahora().dia + d))
+    L.push({ dia: d, nombre: nombreDe(d), hay: P.filter((q) => q.id !== id).length, h: H ? (s ? s.llega / 60 : null) : p && Number.isFinite(p.h) ? p.h : null, noCabe: H ? !s : !!p?.noCabe })
   }
   return L
+}
+/** Con señal, dónde cabe y a qué hora se llega lo dice el servidor: es la hora que queda. Sin ella, o antes de que llegue, se calcula aquí. */
+function huecosDe(id: string, v: { casa: string; minutos: number | null }): Api.HuecoLibre[] | undefined {
+  if (!enLinea() || sinCrear(id)) return undefined
+  return leer('huecos', { id: v.casa, consulta: v.minutos ? { minutos: v.minutos } : {} }, 30_000)?.filter((q) => q.tecnico === yo())
+}
+/** Sin señal: a qué hora le tocaría a esta casa cada uno de los próximos días que este aparato conoce, detrás de las que ya hay. */
+export function huecosSinRed(sistema: string, dura: number): { dia: number; hora: number }[] {
+  const m = agenda(); if (!m || !yo()) return []
+  return [1, 2, 3, 4, 5, 6].filter((d) => (ahora().dia + d) % 7 !== 3).flatMap((d) => {
+    const entrada = { tipo: 'preventiva' as const, programada: alMinuto(ahora().dia + d, 1439), duracionMin: Math.round(dura * 60) }
+    const p = diaEn(conNueva(m, { tipo: 'agendar', visitaId: 'hueco', dia: fechaDe(ahora().dia + d), sistema, entrada, habia: [] }, 'hueco'), d).find((q) => q.id === 'hueco')
+    return p && !p.noCabe && Number.isFinite(p.h) ? [{ dia: d, hora: p.h }] : []
+  })
 }
 const alMinuto = (dia: number, min: number) => new Date(medianoche(dia, hora.zona) + min * 60_000).toISOString()
 /** La pasa a otro día, detrás de las que ya tiene. Se ve al momento y sube cuando se pueda. Devuelve cómo dejarla donde estaba. */
 export function pasaA(id: string, d: number): (() => void) | null {
   const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id); if (!m || !v || !yo()) return null
-  const otras = m.agenda.visitas.filter((q) => q.id !== id && q.dia === fechaDe(ahora().dia + d) && q.tecnico === yo()), h = conEseDia(m, id, d).find((q) => q.id === id)?.h
-  const min = Math.min(23 * 60, Math.round(Math.max(Number.isFinite(h) ? h! * 60 : 8 * 60, ...otras.map((q) => q.orden + 30)) / 5) * 5)
+  const otras = m.agenda.visitas.filter((q) => q.id !== id && q.dia === fechaDe(ahora().dia + d) && q.tecnico === yo()), h = conEseDia(m, id, d).find((q) => q.id === id)?.h, s = huecosDe(id, v)?.find((q) => q.dia === fechaDe(ahora().dia + d))
+  const min = s ? s.llega : Math.min(23 * 60, Math.round(Math.max(Number.isFinite(h) ? h! * 60 : 8 * 60, ...otras.map((q) => q.orden + 30)) / 5) * 5)
   const era = { dia: v.dia, tecnico: v.tecnico, dicho: v.dicho, confirmada: !!v.confirmada }
   void mete({ tipo: 'mover', visitaId: id, dia: fechaDe(ahora().dia + d), programada: alMinuto(ahora().dia + d, min), era, desde: Date.now() + LUEGO })
   return () => { const q = agenda()?.agenda.visitas.find((x) => x.id === id); if (!q || !era.dia) return; void mete({ tipo: 'mover', visitaId: id, dia: era.dia, programada: alMinuto(numeroDe(era.dia), v.orden), era: { dia: q.dia, tecnico: q.tecnico, dicho: q.dicho, confirmada: !!q.confirmada }, desde: Date.now() + LUEGO }) }

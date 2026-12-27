@@ -21,7 +21,7 @@ import { Luces, usePaquete } from '../../escena/Escena'
 import { trazo } from '../../formas'
 import { Icono } from '../../iconos'
 import { quieto, useAncho, useMedia } from '../../movimiento'
-import { BotonIcono, Cifra, Grupo } from '../../ui/base'
+import { BotonIcono, Carga, Cifra, Grupo } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
 import { Avatar, useNegocio, useOficina, verVisita } from '../admin/comun'
 import { Chincheta, usePrimero } from '../../panel/primero'
@@ -71,7 +71,7 @@ export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; a
   const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), q = cosaDe(S, x.id)!, H = useMemo(() => huecosPara(S.visitas, x.id, q.dura, ahora, 3, undefined, admin ? undefined : yoId()), [S.visitas, x.id, q.dura, ahora, admin]), abre = (de?: string) => { cerrar(); admin && !AGENDA ? v && verVisita({ ir }, v.id) : ir({ id: 'agenda', de: admin ? de : undefined }) }
   return <div className="agendar"><b className="subtitulo">{x.estado === 'bien' ? 'Visita preventiva' : 'Visita correctiva'}</b>
     {v && <button type="button" className="ad-ya-va" onClick={() => abre(v.id)}><Avatar id={v.tecnico} t={40} /><span className="crece"><b>Ya tiene visita</b><small className="tinta2">{cuando(v.dia)}{v.dicho ? `, ${enPalabras(v.dicho)}` : ''}, {tecnico(v.tecnico).nombre}</small></span><Icono n="derecha" t={20} /></button>}
-    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, ≈ {reloj(g.hora)}</b><small>{admin ? `${tecnico(g.tecnico).nombre}, ` : ''}{g.km === null ? '' : `≈ ${g.km} km`}</small></span><Icono n="mas" t={20} /></button>)}</div>
+    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H === null && <Carga />}{H?.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, ≈ {reloj(g.hora)}</b><small>{[admin && tecnico(g.tecnico).nombre, g.km !== null && `≈ ${g.km} km`].filter(Boolean).join(', ')}</small></span><Icono n="mas" t={20} /></button>)}</div>
     {(!admin || AGENDA) && <button type="button" className="bt chico tono" onClick={() => abre(x.id)}><Icono n="calendario" t={18} />Otra fecha</button>}</div>
 }
 export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {

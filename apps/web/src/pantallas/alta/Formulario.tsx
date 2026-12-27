@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { usar } from '../../contexto'
-import { borradorDe, creaSistema, guardaBorrador, olvidaBorrador, tipoDe, type Borrador, type Creado, type PlantillaId } from '../../datos/alta.ts'
+import { borradorDe, creaSistema, guardaBorrador, olvidaBorrador, tipoDe, ubicaEnlace, type Borrador, type Creado, type PlantillaId } from '../../datos/alta.ts'
 import type { FilaCliente } from '../../datos/clientes.ts'
 import type { Item } from '../../datos/flota.ts'
 import type { EscenaId } from '../../datos/modelo.ts'
@@ -13,14 +13,14 @@ import { Capa } from '../../ui/Navegacion'
 import { Paso } from './Alta'
 import { Equipos } from './Equipos'
 import { Muestra } from './Muestra'
-import { leeUbicacion, provinciaDe } from './ubica.ts'
+import { enElPais, leeUbicacion, provinciaDe } from './ubica.ts'
 
 const PLANTILLAS: { id: PlantillaId; t: string; d: string }[] = [
   { id: 'toda', t: 'Toda la casa', d: 'Todo pasa por el inversor' }, { id: 'respaldo', t: 'Un tablero de respaldo', d: 'Lo demás va directo a la calle' },
   { id: 'inyeccion', t: 'Sin batería', d: 'Lo que sobra va a la calle' }, { id: 'aislado', t: 'Sin calle', d: 'Solo paneles y batería' },
 ]
 const ESCENAS: [EscenaId, string][] = [['casa', 'Casa'], ['villa', 'Villa'], ['edificio', 'Edificio'], ['comercio', 'Comercio'], ['fabrica', 'Fábrica'], ['finca', 'Finca']]
-const NO = { corto: 'Ese enlace no trae el punto. Ábrelo y copia las coordenadas', fuera: 'Ese punto no está en el país', mal: 'Ahí no hay coordenadas', gps: 'El aparato no dio su ubicación' }
+const NO = { fuera: 'Ese punto no está en el país', mal: 'Ahí no hay coordenadas', gps: 'El aparato no dio su ubicación' }
 export const Texto = ({ t, v, poner, ...r }: { t: string; v: string; poner: (v: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) => <label className="al-c"><span>{t}</span><input value={v} autoComplete="off" onChange={(e) => poner(e.target.value)} {...r} /></label>
 const Parte = ({ id, t, mas, children }: { id: string; t: string; mas?: ReactNode; children: ReactNode }) => <section className="al-parte" id={id} aria-label={t}><div className="al-parte-t"><h2 className="titular">{t}</h2>{mas}</div>{children}</section>
 
@@ -46,12 +46,15 @@ export function Formulario({ c }: { c: FilaCliente }) {
 }
 /** Dónde queda: se pega lo que mandó el cliente o, estando allí, se toma del aparato. */
 function Donde({ b, pon, nombre }: { b: Borrador; pon: (q: Partial<Borrador>) => void; nombre: string }) {
-  const { ahora } = usar(), [t, escribir] = useState(''), [no, falla] = useState<keyof typeof NO | null>(null), [busca, buscar] = useState(false), hay = b.lat !== null
-  const lee = (v: string) => { escribir(v); if (!v.trim()) return falla(null); const r = leeUbicacion(v); if (r === null) falla(v.trim().length > 7 ? 'mal' : null); else if (typeof r === 'string') falla(r); else { falla(null); escribir(''); pon({ lat: r.lat, lon: r.lon, provincia: provinciaDe(r.lat, r.lon) }) } }
+  const { ahora } = usar(), [t, escribir] = useState(''), [no, falla] = useState<keyof typeof NO | null>(null), [delEnlace, ponEnlace] = useState<string | null>(null), [busca, buscar] = useState(false), [abre, abrir] = useState(false), pedido = useRef(''), hay = b.lat !== null
+  const punta = (lat: number, lon: number) => { escribir(''); pon({ lat, lon, provincia: provinciaDe(lat, lon) }) }
+  // Un enlace sin el punto escrito se abre en el servidor. Si entretanto se escribe otra cosa, lo que conteste ya no vale.
+  const abreEnlace = (v: string) => setTimeout(() => { if (pedido.current !== v) return; abrir(true); void ubicaEnlace(v).then((q) => { if (pedido.current !== v) return; abrir(false); if ('mal' in q) ponEnlace(q.mal); else if (enElPais(q.lat, q.lon)) punta(q.lat, q.lon); else falla('fuera') }) }, 400)
+  const lee = (v: string) => { escribir(v); pedido.current = v; falla(null); ponEnlace(null); abrir(false); if (!v.trim()) return; const r = leeUbicacion(v); if (r === null) falla(v.trim().length > 7 ? 'mal' : null); else if (r === 'corto') abreEnlace(v); else if (r === 'fuera') falla(r); else punta(r.lat, r.lon) }
   const aqui = () => { const mal = () => { buscar(false); falla('gps') }; if (!navigator.geolocation) return mal(); buscar(true); navigator.geolocation.getCurrentPosition((g) => { buscar(false); lee(`${g.coords.latitude.toFixed(6)}, ${g.coords.longitude.toFixed(6)}`) }, mal, { enableHighAccuracy: true, timeout: 12000 }) }
   const punto = hay ? [{ x: { id: b.id, nombre: b.nombre || nombre, lat: b.lat!, lon: b.lon!, estado: 'bien', kwp: 60 } as Item, f: 'sol' as const, kw: 60 }] : []
   return <Parte id="al-donde" t="Dónde queda"><div className="bloque"><div className={`celda al-mapa ${hay ? '' : 'sin'}`}><Mapa puntos={punto} elegir={() => {}} provincia={null} ponerProvincia={() => {}} encuadre={b.provincia ? [b.provincia] : undefined} margen={[14, 14, 14, 14]} />{b.provincia && <span className="pildora">{b.provincia}</span>}</div>
-    <div className="celda"><div className="al-serie"><Texto t={hay ? 'Cambiar la ubicación' : 'Ubicación'} v={t} poner={lee} placeholder={hay ? `${b.lat!.toFixed(5)}, ${b.lon!.toFixed(5)}` : 'Pega el enlace o las coordenadas'} spellCheck={false} aria-invalid={!!no} /><BotonIcono n="pin" nombre="Tomar la de este aparato" aria-busy={busca} disabled={busca} onClick={aqui} /></div>{no && <p className="al-no" role="alert"><Icono n="alerta" t={18} />{NO[no]}</p>}
+    <div className="celda"><div className="al-serie"><Texto t={hay ? 'Cambiar la ubicación' : 'Ubicación'} v={t} poner={lee} placeholder={hay ? `${b.lat!.toFixed(5)}, ${b.lon!.toFixed(5)}` : 'Pega el enlace o las coordenadas'} spellCheck={false} aria-invalid={!!(no || delEnlace)} /><BotonIcono n="pin" nombre="Tomar la de este aparato" aria-busy={busca} disabled={busca} onClick={aqui} /></div>{abre && <p className="etiqueta tinta2" role="status">Abriendo el enlace…</p>}{(no || delEnlace) && <p className="al-no" role="alert"><Icono n="alerta" t={18} />{delEnlace ?? NO[no!]}</p>}
       <div className="al-dos"><Texto t="Nombre del sistema" v={b.nombre} poner={(v) => pon({ nombre: v })} placeholder={nombre} maxLength={60} /><Texto t="Sector" v={b.sector} poner={(sector) => pon({ sector })} maxLength={60} /></div><Texto t="Cómo se llega" v={b.referencia} poner={(referencia) => pon({ referencia })} placeholder="Portón verde, frente al parque" maxLength={300} /></div>
     <div className="celda al-c"><span>Se parece a</span><div className="al-esc" role="radiogroup" aria-label="Se parece a">{ESCENAS.map(([id, n]) => <button type="button" role="radio" key={id} aria-checked={b.escena === id} onClick={() => pon({ escena: id })}><Vista escena={id} tipo={b.plantilla ? tipoDe(b.plantilla) : 'hibrido'} hora={ahora} ancho={360} zoom={1.25} /><span>{n}</span></button>)}</div></div></div></Parte>
 }

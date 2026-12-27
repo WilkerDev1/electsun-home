@@ -11,4 +11,5 @@ export const hayBorrador = (cliente: string) => L.has(cliente)
 export const tipoDe = (p: PlantillaId): Tipo => (p === 'inyeccion' ? 'inyeccion' : p === 'aislado' ? 'aislado' : 'hibrido')
 export const buscaEquipo = (_q: QueEquipo, _t: Tipo | null, _b: string): FichaC[] | null => []
 export const falloCatalogo = (): string | null => null
+export const ubicaEnlace = async (_e: string): Promise<{ lat: number; lon: number } | { mal: string }> => ({ mal: 'En la versión de muestra no se abren enlaces. Pega las coordenadas' })
 export const creaSistema = async (_b: Borrador, _n: string): Promise<Creado> => ({ mal: 'En la versión de muestra no se puede.' })

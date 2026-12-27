@@ -31,6 +31,15 @@ export const hayBorrador = (cliente: string) => borradores.has(cliente)
 
 export const tipoDe = (p: PlantillaId): Tipo => (p === 'inyeccion' ? 'inyeccion' : p === 'aislado' ? 'aislado' : 'hibrido')
 
+// ── La ubicación ──
+const NO_ENLACE: Record<string, string> = { sin_ubicacion: 'No se pudo sacar el punto de ese enlace. Pega las coordenadas', enlace_no_valido: 'Ese enlace no es de Google Maps. Pega las coordenadas', demasiados_intentos: 'Demasiados enlaces seguidos. Espera un rato o pega las coordenadas' }
+/** El punto que hay detrás de un enlace de Google Maps que no lo trae escrito: lo abre el servidor. */
+export async function ubicaEnlace(enlace: string): Promise<{ lat: number; lon: number } | { mal: string }> {
+  try { return await mandar('ubicarEnlace', { entrada: { enlace: enlace.trim().slice(0, 2000) } }) } catch (e) {
+    return { mal: e instanceof ErrorDatos && e.estado === 0 ? 'Sin señal no se puede abrir el enlace. Pega las coordenadas' : (e instanceof ErrorDatos && NO_ENLACE[e.codigo]) || NO_ENLACE['sin_ubicacion']! }
+  }
+}
+
 // ── El catálogo ──
 export interface FichaC { id: string; modelo: string; marca: string; v: number | null; /** Es de la clase del sistema que se está creando. */ cabe: boolean }
 const CLASE: Record<QueEquipo, 'inverter' | 'panel' | 'battery'> = { inversor: 'inverter', panel: 'panel', bateria: 'battery' }, CIFRA: Record<QueEquipo, string> = { inversor: 'powerKW', panel: 'powerW', bateria: 'capacityKWh' }

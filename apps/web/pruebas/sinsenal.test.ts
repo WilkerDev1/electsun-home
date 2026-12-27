@@ -3,12 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { agendar } from '../src/datos/negocio.ts'
+import { agendar, huecosPara, lee as negocio } from '../src/datos/negocio.ts'
 import { abiertaDe, apuntaVisita, diaDe, diaVisita, diasPara, pasaA, porBajar } from '../src/datos/trabajos.ts'
 import { subidas } from '../src/fuentes/real/entrada.ts'
 import type { Pendiente } from '../src/fuentes/real/cola.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
-import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
+import { arrancar, parar, poner, ponerAhora, publicar, red } from '../src/fuentes/real/tienda.ts'
 
 const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const MIA = Api.MiAgenda.parse(lee('mi-agenda')), VISITA = Api.Visita.parse(lee('gazcue-visita')), FICHA = Api.FichaSistema.parse(lee('gazcue-ficha')), FLOTA0 = Api.Flota.parse(lee('tecnico-flota'))
@@ -69,5 +69,21 @@ describe('una visita nueva', () => {
     const [p] = de('agendar'); expect(p).toMatchObject({ visitaId: r.visita, sistema: VILLA, dia: '2026-12-30' }); expect(p!.habia).toEqual(FLOTA0.agenda.filter((v) => v.sistemaId === VILLA && v.estado !== 'cancelada').map((v) => v.id))
     expect(p!.entrada.tecnicoId).toBeUndefined(); expect(pedidos.map((q) => q.ruta)).not.toContain('crearVisita')
     r.deshacer(); await un(5); expect(cola()).toHaveLength(0)
+  })
+})
+
+describe('la hora que se ofrece', () => {
+  const casa = MIA.agenda.visitas.find((v) => v.id === ID)!
+  const libre = (dia: string, llega: number): Api.HuecoLibre => ({ tecnico: YO, dia, llega, termina: llega + 90, km: 3 })
+  it('con señal es la del servidor: al pasarla de día sale a esa hora, y donde no dio hueco no cabe', async () => {
+    poner('huecos', { id: casa.casa, consulta: casa.minutos ? { minutos: casa.minutos } : {} }, [libre('2026-12-29', 613)]); publicar()
+    const L = diasPara(ID); expect([L[0]!.h, L[0]!.noCabe]).toEqual([613 / 60, false]); expect([L[1]!.h, L[1]!.noCabe]).toEqual([null, true])
+    pasaA(ID, 1); await un(); expect(de('mover')[0]!.programada).toBe('2026-12-29T14:13:00.000Z')
+  })
+  it('sin señal, la ficha ofrece los días que este aparato conoce, calculados con las reglas de la agenda', () => {
+    red.sinDesde = Date.now()
+    const H = huecosPara(negocio().visitas, VILLA, 1.5, 8, 3, undefined, YO)!; expect(H).toHaveLength(3)
+    for (const q of H) { expect(q).toMatchObject({ tecnico: YO, km: null, firme: true }); expect(q.hora).toBeGreaterThanOrEqual(8); expect(q.dia).toBeGreaterThan(0) }
+    expect(pedidos.map((q) => q.ruta)).not.toContain('huecos'); red.sinDesde = null
   })
 })

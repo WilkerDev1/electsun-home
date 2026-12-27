@@ -74,7 +74,7 @@ export function hueco(L: Visita[], t: string, d: number, hora: number, dura: num
 export function kmHasta(L: Visita[], v: Pick<Visita, 'tecnico' | 'dia' | 'hora' | 'sistema'> & { id?: string }) { const A = deTecnico(L, v.tecnico, v.dia).filter((q) => q.id !== v.id && q.hora < v.hora).at(-1); return { km: kmEntre(A ? itemDe(A.sistema) : tecnico(v.tecnico).base, itemDe(v.sistema)), de: A ?? null } }
 /** A 45 km/h de media no le da tiempo a llegar desde la anterior. */
 export const aprieta = (L: Visita[], v: Visita) => { const { km, de } = kmHasta(L, v); return !!de && km / 45 > v.hora - de.hora - de.dura }
-export interface Hueco { tecnico: string; dia: number; hora: number; km: number }
+export interface Hueco { tecnico: string; dia: number; hora: number; km: number; /** La del servidor. Aquí no hay. */ firme?: boolean }
 /** Los mejores huecos para un sistema: cerca, pronto y con quien va menos cargado. Uno por técnico y día. */
 export function huecosPara(L: Visita[], sistema: string, dura: number, ahora: number, n = 3, menos?: string, /** Solo los de esta persona. */ solo?: string): Hueco[] {
   const r: (Hueco & { c: number })[] = []
@@ -208,6 +208,7 @@ export const porAgendar = (S: Negocio): PorAgendar[] => [
   ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && !vigente(S, c.visita)).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
   ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, motivo: NOMBRE_SOLICITUD[q.tipo], dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
 ]
+export const cuantasPorAgendar = (S: Negocio) => porAgendar(S).length
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' }) | null {
   const q = porAgendar(S).find((x) => x.id === id); if (q) return q
