@@ -476,7 +476,7 @@ export const Alerta = z.strictObject({
     /** Lo que da frente a los iguales: -0.2 es un 20 % menos. */
     diferencia: z.number().optional(),
   })).optional(),
-  /** Un golpe en la calle: de `desde` a `hasta`, cuántos saltos de tensión hubo, el mayor y si después el inversor se soltó (`sinLuz`: porque se fue la luz). Al cliente no le llega. */
+  /** Inestabilidad en la red: de `desde` a `hasta`, cuántos saltos de tensión hubo, el mayor y si después el inversor se soltó (`sinLuz`: porque se fue la luz). Al cliente no le llega. */
   golpe: z.strictObject({ saltos: z.int().min(1), mayorV: z.number(), soltado: z.strictObject({ ts, sinLuz: z.boolean() }).optional() }).optional(),
 })
 

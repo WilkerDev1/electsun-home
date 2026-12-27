@@ -11,7 +11,7 @@ export const STRING_FLOJO = 'string_flojo'
 export const INVERSOR_FLOJO = 'inversor_flojo'
 /** A uno no se le oye y a los demás sí. */
 export const INVERSOR_CALLADO = 'inversor_sin_lectura'
-/** La tensión de la calle saltó de golpe sin que lo hiciera la casa (`dominio/golpe.ts`). */
+/** Inestabilidad en la red: la tensión de la calle saltó sin que la casa cambiara nada (`dominio/golpe.ts`). */
 export const GOLPE_CALLE = 'red.golpe'
 /** Para Electsun: hay que ir a mirarlo. Ni se le enseña al cliente ni cambia lo que se dice del sistema. */
 export const DE_CAMPO: ReadonlySet<string> = new Set([GRUPO_SIN_VER, STRING_FLOJO, INVERSOR_FLOJO, GOLPE_CALLE])

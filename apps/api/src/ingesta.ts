@@ -160,7 +160,7 @@ export async function guardarLectura(
   const antes = await ctx.bd.transaction(async (bd) => {
     const tx = bd, conTx = { ...ctx, bd }
     // Con un inversor y un Link, que es lo corriente, no hay que preguntar de quién es la lectura.
-    const [hay] = await tx.select({ previa: ultimos, rato: sistemas.golpe, varios: sql<boolean>`(select count(*) from ${equipos} where ${equipos.sistemaId} = ${sistemas.id} and ${equipos.tipo} = 'inversor' and ${equipos.retirado} is null) > 1 or (select count(*) from ${links} left join ${linkCanales} on ${linkCanales.linkId} = ${links.linkId} where ${links.sistemaId} = ${sistemas.id}) > 1` })
+    const [hay] = await tx.select({ previa: ultimos, rato: sistemas.golpe, porVer: sistemas.golpePorVer, varios: sql<boolean>`(select count(*) from ${equipos} where ${equipos.sistemaId} = ${sistemas.id} and ${equipos.tipo} = 'inversor' and ${equipos.retirado} is null) > 1 or (select count(*) from ${links} left join ${linkCanales} on ${linkCanales.linkId} = ${links.linkId} where ${links.sistemaId} = ${sistemas.id}) > 1` })
       .from(sistemas).leftJoin(ultimos, eq(ultimos.sistemaId, sistemas.id)).where(eq(sistemas.id, sistemaId))
     const camino = hay?.varios ? await caminoDe(conTx, sistemaId, ts, quien) : 'uno', previa = hay?.previa ?? undefined
     if (!camino) return null
@@ -169,7 +169,7 @@ export async function guardarLectura(
     if (camino !== 'uno') {
       const r = await guardarDeUno(conTx, camino, { ts, origen, valores, fallidas }, inicio, tarde)
       // La calle la mide quien tiene la pinza; los demás no saben lo que gasta la casa entera.
-      return r && { ...r, faltaba, golpe: r.pinza ? { previa: r.previa, rato: hay!.rato } : null }
+      return r && { ...r, faltaba, golpe: r.pinza ? { previa: r.previa, rato: hay!.rato, porVer: hay!.porVer, puesto: camino.puesto } : null }
     }
     const nueva = await tx.insert(crudo).values({ sistemaId, ts, origen, valores, fallidas }).onConflictDoNothing().returning({ ts: crudo.ts })
     if (!nueva.length) return null
@@ -179,7 +179,7 @@ export async function guardarLectura(
     const { reciente, ...ultimo } = acumular(previa?.planta ? undefined : previa, { ts, origen, valores, fallidas }), fila = { sistemaId, ...ultimo, planta: null }
     if (!rezagada) await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
     await recalcularCubo(conTx, sistemaId, inicio, tarde)
-    const golpe = rezagada ? null : { previa: previa?.planta ? undefined : previa, rato: hay!.rato }
+    const golpe = rezagada ? null : { previa: previa?.planta ? undefined : previa, rato: hay!.rato, porVer: hay!.porVer }
     return { reciente: reciente && !rezagada, faltaba, valores, manda: true, quien: undefined, golpe }
   })
   if (!antes) return
