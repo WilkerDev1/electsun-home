@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { fichaDeCliente, filasClientes, guardaCliente, paraLlamar } from '../src/datos/clientes.ts'
-import { lee } from '../src/datos/negocio.ts'
+import { fecha, lee } from '../src/datos/negocio.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
 
@@ -24,6 +24,13 @@ describe('la lista', () => {
     expect(a.debe.map((d) => [d.moneda, d.total])).toEqual([['DOP', 1500], ['USD', 200]]); expect(b).toMatchObject({ debe: [], ultima: null, proxima: null }); expect(b.P.map((p) => p.que)).toEqual(['acceso'])
   })
 })
+it('la visita que se quedó sin día sale en lo pendiente de su cliente, para agendarla', () => {
+  const v = F.agenda.find((q) => q.sistemaId === NACO.id && q.estado === 'programada')!
+  entra([fila(11, { sistemas: [{ id: NACO.id, nombre: NACO.nombre }] })]); const de = () => filasClientes(lee(), plata)![0]!.P.filter((p) => p.va?.de === v.id && p.que === 'agendar')
+  expect(de()).toEqual([]); poner('flota', {}, { ...F, agenda: F.agenda.map((q) => (q.id === v.id ? { ...q, dia: null } : q)) })
+  expect(de()).toMatchObject([{ t: expect.stringMatching(/, falta poner el día$/), haz: 'Agendar', sistema: NACO.id }])
+})
+it('una fecha lleva el año si es de otro y queda lejos', () => { entra([]); expect([fecha(20), fecha(200), fecha(-20), fecha(-400)].map((t) => /20\d\d$/.test(t))).toEqual([false, true, false, true]) })
 it('la ficha no se inventa mientras no llega', () => { entra([fila(11)]); expect(fichaDeCliente(U(11), lee(), plata)).toBeNull() })
 it('corregir manda la lista entera de contactos, con el principal primero y lo vacío ausente', async () => {
   entra([fila(11)])

@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, like, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, campoVisita, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
+import { TOPE_GRAVE } from '../dominio/indice.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
@@ -80,10 +81,12 @@ export function calculoDe(p: Perfil, r: Record<string, Api.Respuesta>) {
   })
 }
 
-/** Lo que se publicará si nadie lo cambia: lo escrito para el cliente y la salud calculada. El cierre usa esto mismo. */
-export function propuestaDe(p: Perfil, v: Visita): NonNullable<Api.Visita['propuesta']> {
+/** Lo que se publicará si nadie lo cambia: lo escrito para el cliente y la salud calculada, con el mismo tope que la del sistema si queda algo grave. El cierre usa esto mismo. */
+export function propuestaDe(p: Perfil, v: Visita, encontrados: Pick<typeof hallazgos.$inferSelect, 'severidad' | 'estado' | 'queda'>[]): NonNullable<Api.Visita['propuesta']> {
   const texto = v.respuestas.resumen_cliente
-  return { resumen: (typeof texto === 'string' && texto.trim()) || null, salud: (v.saludCalculada ?? calculoDe(p, v.respuestas)).puntaje }
+  const { puntaje } = v.saludCalculada ?? calculoDe(p, v.respuestas)
+  const grave = encontrados.some((h) => h.severidad === 'alta' && h.queda !== 'aqui' && (h.estado === 'abierto' || h.estado === 'en_cotizacion'))
+  return { resumen: (typeof texto === 'string' && texto.trim()) || null, salud: puntaje !== null && grave ? Math.min(puntaje, TOPE_GRAVE) : puntaje }
 }
 
 /** `rol`: a quién se le cuenta. */
@@ -217,7 +220,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     cambios: rol === 'cliente' ? v.cambios.map((c) => ({ ...c, nota: null, ...(c.serie && { serie: enmascarar(c.serie)! }) })) : v.cambios,
     proxima,
     porRevisar: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : await porRevisarDe(ctx, v),
-    propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v),
+    propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v, encontrados),
     sistemaInicial: foto ? {
       equipos: foto.equipos.map((e) => equipoApi(e, rol, hoy)),
       strings: foto.strings.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion, ...(inversoresDe(foto).length > 1 && { inversorId: x.inversorId ?? null }) })),

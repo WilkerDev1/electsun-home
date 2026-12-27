@@ -101,7 +101,8 @@ export async function fichaCliente(ctx: Ctx, u: Quien, c: Cliente): Promise<Api.
     contactos: [principalDe(c), ...(demas.get(c.id) ?? [])],
     acceso: fila.acceso!,
     sistemas: f.sistemas.map((s) => {
-      const v = f.agenda.find((x) => x.sistemaId === s.id && x.estado !== 'pendiente_validacion')
+      // Una sin día está por agendar: su hora es la de cuando toca, no una cita.
+      const v = f.agenda.find((x) => x.sistemaId === s.id && x.estado !== 'pendiente_validacion' && (x.estado !== 'programada' || x.dia !== null))
       return {
         ...s, instalado: porId.get(s.id)!.instalado, ultimaVisita: resumen.ultimaDe(s.id), debe: resumen.debeDe(s.id),
         proximaVisita: v ? { id: v.id, programada: v.programada, tecnico: v.tecnico } : null,

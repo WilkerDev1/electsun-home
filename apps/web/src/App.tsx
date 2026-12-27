@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { muelles } from '../tokens'
 import { demo, Proveedor, usar } from './contexto'
+import { sinSistemas } from './datos/flota.ts'
+import { SinCasa } from './pantallas/PrimerPaso'
 import { Demo } from './Demo'
 import { ponerQuieto, useMedia } from './movimiento'
 import { ClienteMovil } from './pantallas/ClienteMovil'
@@ -39,9 +41,11 @@ function useSobreElPie(hay: boolean) {
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar(), encima = useSobreElPie(!!aviso)
   const ficha = ver.id === 'sistema' && papel !== 'cliente', X = pantallaDe(papel, ver.id, ancha)
+  // Sin casa anotada no hay nada que enseñar: todo, hasta los papeles, va por sistema.
+  const sinCasa = papel === 'cliente' && sinSistemas() && ver.id !== 'ajustes'
   const visita = ver.id === 'visita' && papel === 'tecnico'
   return <>
-    {visita ? <Visita key={ver.de} /> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
+    {visita ? <Visita key={ver.de} /> : sinCasa ? <><SinCasa />{ancha ? <Buscador /> : <MenuMovil />}</> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
     {papel === 'admin' && <><VisitaSuelta /><HojaCotizar /><HojasCuenta /></>}
     <InformeCerrado />
     <Vinculo />

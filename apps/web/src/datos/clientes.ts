@@ -10,7 +10,7 @@ import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, falloDe, hora, leer, mandar, recibir } from '../fuentes/real/tienda.ts'
 import { itemPor, type Item } from './flota.ts'
 import { reloj } from './modelo.ts'
-import { cuando, fecha, itemDe, llevaEsperando, NOMBRE_SOLICITUD, pideHoy, porAgendar, seguidaDe, tecnico, tramoDe, type Contrato, type Cotizacion, type EstadoVisita, type Factura, type Moneda, type Negocio, type Solicitud, type Visita } from './negocio.ts'
+import { cuando, fecha, itemDe, llevaEsperando, NOMBRE_SOLICITUD, pideHoy, porAgendar, seguidaDe, tecnico, tramoDe, type Contrato, type Cotizacion, type EstadoVisita, type Factura, type Moneda, type Negocio, type SinDia, type Solicitud, type Visita } from './negocio.ts'
 
 const CADA = 2 * 60_000
 const enDia = (f: string) => diaDe(f) - hora.dia, deHora = (ts: string) => deTs(ts, ZONA).dia - hora.dia
@@ -46,7 +46,7 @@ export function filasClientes(S: Negocio, plata: Plata): FilaCliente[] | null {
     return {
       id: c.id, nombre: c.nombre, contacto: c.contacto ?? null, telefono: c.telefono, correo: c.correo, sistemas: c.sistemas, provincias: c.provincias, kwp: c.potenciaKwp, acceso, debe,
       vieja: Math.max(0, ...debe.map((d) => -d.desde)), planes: c.planes ?? { vigentes: 0, de: ids.length }, ultima: c.ultimaVisita ? Math.max(0, -deHora(c.ultimaVisita)) : null, proxima: c.proximaVisita ? deHora(c.proximaVisita) : null, alertas: c.alertas,
-      P: pendienteDe({ ids, quien: c.contacto?.nombre ?? c.nombre, acceso, facturas: delos(F, ids), cotizaciones: [...delos(Q, ids), ...S.cotizaciones.filter((q) => !q.sistema && q.clienteId === c.id)], solicitudes: delos(So, ids), contratos: delos(K, ids), visitas: delos(V, ids), agendar: A.filter((q) => ids.includes(q.sistema)) }, plata),
+      P: pendienteDe({ ids, quien: c.contacto?.nombre ?? c.nombre, acceso, facturas: delos(F, ids), cotizaciones: [...delos(Q, ids), ...S.cotizaciones.filter((q) => !q.sistema && q.clienteId === c.id)], solicitudes: delos(So, ids), contratos: delos(K, ids), visitas: delos(V, ids), agendar: A.filter((q) => ids.includes(q.sistema)), sinDia: S.sinDia.filter((q) => ids.includes(q.sistema)) }, plata),
     }
   })
 }
@@ -58,7 +58,7 @@ export interface Pendiente { id: string; que: QuePendiente; t: string; d: string
 const ORDEN: QuePendiente[] = ['averia', 'factura', 'solicitud', 'contrato', 'agendar', 'cotizacion', 'visita', 'garantia', 'acceso']
 const dias = (n: number) => `${n} día${n === 1 ? '' : 's'}`
 export type Plata = (v: number, m?: Moneda) => string
-interface Suyo { ids: string[]; quien: string; acceso: Acceso; facturas: Factura[]; cotizaciones: Cotizacion[]; solicitudes: Solicitud[]; contratos: Contrato[]; visitas: Visita[]; agendar: ReturnType<typeof porAgendar> }
+interface Suyo { ids: string[]; quien: string; acceso: Acceso; facturas: Factura[]; cotizaciones: Cotizacion[]; solicitudes: Solicitud[]; contratos: Contrato[]; visitas: Visita[]; agendar: ReturnType<typeof porAgendar>; sinDia: SinDia[] }
 function pendienteDe(q: Suyo, plata: Plata): Pendiente[] {
   const n = (id: string) => itemDe(id).nombre, r: Pendiente[] = []
   const abierta = (id: string) => q.visitas.some((v) => v.sistema === id && v.dia >= 0 && v.estado !== 'cerrada' && v.estado !== 'cancelada')
@@ -71,6 +71,7 @@ function pendienteDe(q: Suyo, plata: Plata): Pendiente[] {
   for (const s of q.solicitudes) if (pideHoy.solicitud(s)) { const h = llevaEsperando(s, 0); r.push({ id: s.id, que: 'solicitud', t: `${NOMBRE_SOLICITUD[s.tipo]}, espera hace ${h < 24 ? `${Math.max(1, Math.round(h))} h` : dias(Math.floor(h / 24))}`, d: n(s.sistema), tono: h >= 24 ? 'ojo' : '', haz: 'Responder', va: { id: 'solicitudes', de: s.id }, sistema: s.sistema }) }
   for (const k of q.contratos) if (pideHoy.contrato(k)) r.push({ id: `k${k.sistema}`, que: 'contrato', t: k.vence < 0 ? `Plan vencido hace ${dias(-k.vence)}` : `Plan, vence en ${dias(k.vence)}`, d: n(k.sistema), tono: k.vence < 0 ? 'mal' : 'ojo', haz: 'Renovar', va: { id: 'contratos', de: k.sistema }, sistema: k.sistema })
   for (const p of q.agendar) if (p.de === 'cotizacion') r.push({ id: `p${p.id}`, que: 'agendar', t: `${p.motivo}, aceptada`, d: n(p.sistema), tono: 'ojo', haz: 'Agendar', va: { id: 'agenda', de: p.id }, sistema: p.sistema })
+  for (const v of q.sinDia) r.push({ id: `d${v.id}`, que: 'agendar', t: `${v.motivo}, falta poner el día`, d: [n(v.sistema), v.nota].filter(Boolean).join(', '), tono: 'ojo', haz: 'Agendar', va: { id: 'agenda', de: v.id }, sistema: v.sistema })
   for (const c of q.cotizaciones) if (c.estado === 'enviada' || c.estado === 'borrador') r.push({ id: c.id, que: 'cotizacion', t: `${plata(c.total, c.moneda)}, ${c.estado === 'borrador' ? 'sin enviar' : `vence en ${dias(c.vence)}`}`, d: [c.motivo, c.sistema && n(c.sistema)].filter(Boolean).join(', '), tono: pideHoy.cotizacion(c) ? 'ojo' : '', haz: 'Ver', va: { id: 'cotizaciones', de: c.id }, sistema: c.sistema || undefined })
   for (const v of q.visitas) if (v.porConfirmar && v.estado === 'programada' && v.dia >= 0) r.push({ id: v.id, que: 'visita', t: `Visita del ${fecha(v.dia)}, sin confirmar`, d: [n(v.sistema), v.tecnico && tecnico(v.tecnico).nombre.split(' ')[0]].filter(Boolean).join(', '), tono: '', haz: 'Confirmar', va: { id: 'agenda', de: v.id }, sistema: v.sistema })
   if (q.acceso.estado !== 'entra') r.push({ id: 'acceso', que: 'acceso', t: q.acceso.estado === 'sin' ? 'Sin acceso a la app' : q.acceso.hace ? `Invitado hace ${dias(q.acceso.hace)}, no ha entrado` : 'Invitado hoy, no ha entrado', d: q.quien, tono: '', haz: q.acceso.estado === 'sin' ? 'Invitar' : 'Reenviar' })
@@ -106,7 +107,7 @@ export function fichaDeCliente(id: string, S: Negocio, plata: Plata): FichaClien
   const f = id ? leer('fichaCliente', { id }, 60_000) : undefined; if (!f) return null
   const x = new Map(f.sistemas.map((s) => [s.id, itemDeFicha(s)])), nombre = (s: string | null) => (s ? x.get(s)?.nombre ?? '' : '')
   const contratos = f.sistemas.flatMap((s) => { const c = s.contrato, q = c?.cuota; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: q ? Math.round((q.total / MESES[q.cada]) * 100) / 100 : NaN, moneda: q?.moneda, x: x.get(s.id)! }] : [] }).sort((a, b) => a.vence - b.vence)
-  const visitas: Visita[] = f.visitas.map((v) => ({ id: v.id, sistema: v.sistemaId, tecnico: v.tecnicoId ?? '', dia: v.dia ? enDia(v.dia) : deHora(v.programada), hora: deTs(v.programada, ZONA).h, dura: v.duracionMin ? v.duracionMin / 60 : 2, tipo: TIPO[v.tipo], motivo: v.motivo ?? TIPO[v.tipo], estado: v.estado === 'cancelada' ? 'cancelada' : v.estado === 'en_curso' ? 'en_curso' : v.estado === 'programada' ? 'programada' : 'cerrada', porConfirmar: (v.estado === 'programada' && v.confirmada === false) || undefined }))
+  const visitas: Visita[] = f.visitas.map((v) => ({ id: v.id, sistema: v.sistemaId, tecnico: v.tecnicoId ?? '', /* Empezada, vale cuando fue: se pudo ir antes de su día. */ dia: v.dia && (v.estado === 'programada' || v.estado === 'cancelada') ? enDia(v.dia) : deHora(v.programada), hora: deTs(v.programada, ZONA).h, dura: v.duracionMin ? v.duracionMin / 60 : 2, tipo: TIPO[v.tipo], motivo: v.motivo ?? TIPO[v.tipo], estado: v.estado === 'cancelada' ? 'cancelada' : v.estado === 'en_curso' ? 'en_curso' : v.estado === 'programada' ? 'programada' : 'cerrada', porConfirmar: (v.estado === 'programada' && v.confirmada === false) || undefined }))
   const pasos: Paso[] = f.visitas.map((v, i) => ({ id: v.id, sistema: v.sistemaId, dia: v.estado === 'programada' && !v.dia ? null : visitas[i]!.dia, titulo: visitas[i]!.motivo, quien: v.tecnico, tecnico: v.tecnicoId ?? null, estado: v.estado === 'pendiente_validacion' ? 'validar' : visitas[i]!.estado!, porConfirmar: !!visitas[i]!.porConfirmar }))
   const cotizaciones: Cotizacion[] = (f.cotizaciones ?? []).map((c) => ({ id: c.id, numero: c.numero, sistema: c.sistemaId ?? '', clienteId: f.id, quien: f.nombre, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? deHora(c.enviada) : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : 2, moneda: c.moneda, seguida: c.estado === 'borrador' || !c.sistemaId ? undefined : seguidaDe(c.seguimiento, c.sistemaId) }))
   const facturas: Factura[] = (f.facturas ?? []).filter((q) => q.estado !== 'cubierta').map((q) => ({ id: q.id, numero: q.numero, sistema: q.sistemaId, concepto: q.concepto ?? '', total: q.total, emitida: enDia(q.emitida), pagada: q.pagada ? enDia(q.pagada) : null, forma: q.formaPago ?? null, moneda: q.moneda, ...(q.periodo && { periodo: q.concepto?.split(', ').pop() ?? '' }), ...(q.apuntada && { apuntada: deHora(q.apuntada) }), anulada: q.anulada ? { dia: deHora(q.anulada.ts), motivo: q.anulada.motivo } : undefined })).filter((q) => !q.anulada).sort((a, b) => b.emitida - a.emitida)
@@ -116,7 +117,7 @@ export function fichaDeCliente(id: string, S: Negocio, plata: Plata): FichaClien
     const meses = m.meses.map((q, i) => ({ k: 11 - i, mes: nombreMes(+q.mes.slice(5) - 1), facturado: q.facturado ?? 0, cobrado: q.cobrado ?? 0, pendiente: 0 }))
     return { moneda: m.moneda, debe: m.porCobrar, vencido: m.tramos.de31a60 + m.tramos.masDe60, meses, anio: meses.reduce((a, q) => a + q.cobrado, 0), alMes: contratos.filter((k) => (k.moneda ?? 'DOP') === m.moneda && k.vence >= 0 && Number.isFinite(k.cuota)).reduce((a, k) => a + k.cuota, 0) }
   })
-  const P = pendienteDe({ ids, quien: f.contactos[0]!.nombre, acceso, facturas, cotizaciones, solicitudes, contratos, visitas, agendar: porAgendar({ ...S, cotizaciones: cotizaciones.filter((c) => c.sistema).map((c) => ({ ...c, entera: true })), solicitudes: [] }) }, plata)
+  const P = pendienteDe({ ids, quien: f.contactos[0]!.nombre, acceso, facturas, cotizaciones, solicitudes, contratos, /* Sin día no hay nada que confirmar. */ visitas: visitas.map((v, i) => (pasos[i]!.dia === null ? { ...v, porConfirmar: false } : v)), agendar: porAgendar({ ...S, cotizaciones: cotizaciones.filter((c) => c.sistema).map((c) => ({ ...c, entera: true })), solicitudes: [] }), sinDia: S.sinDia.filter((q) => ids.includes(q.sistema)) }, plata)
   // ── La línea ──
   const cabe = (m: Marca) => m.dia >= DESDE && m.dia <= HASTA
   const mV = (p: Paso): Marca => ({ id: p.id, dia: p.dia!, que: 'visita', t: p.titulo, d: [nombre(p.sistema), p.quien?.split(' ')[0]].filter(Boolean).join(', '), estado: p.estado === 'cancelada' ? 'no' : p.estado === 'cerrada' || p.estado === 'validar' ? 'hecho' : 'viene', abre: { id: 'visita', de: p.id } })

@@ -59,7 +59,7 @@ function Mapa({ d, hacer, alta }: { d: Vis['d']; hacer: Vis['hacer']; alta: bool
 /** Cada celda es un equipo, tan ancha como lo que pide. Se llenan de sol. */
 function Avance({ d, abre }: Pick<Vis, 'd' | 'abre'>) {
   const n = d.faltan.length
-  return <button type="button" className="vi-avance" onClick={() => abre({ q: 'faltan' })} aria-label={n ? `Faltan ${n} cosas. Ver cuáles` : 'No falta nada'}><span className="vi-celdas" aria-hidden>{d.L.map((q) => { const c = d.cuentas[q.id]!; return <i key={q.id} className={`${d.puesto.id === q.id ? 'on' : ''} ${c.ojo ? 'ojo' : ''}`} style={{ flexGrow: Math.max(2, c.de), ['--v' as string]: c.F.length ? (c.de ? c.hecho / c.de : 0) : 1 }} /> })}</span><b>{faltan(n) ?? 'Listo'}</b></button>
+  return <button type="button" className="vi-avance" onClick={() => abre({ q: 'faltan' })} aria-label={n === 1 ? 'Falta una cosa. Ver cuál' : n ? `Faltan ${n} cosas. Ver cuáles` : 'No falta nada'}><span className="vi-celdas" aria-hidden>{d.L.map((q) => { const c = d.cuentas[q.id]!; return <i key={q.id} className={`${d.puesto.id === q.id ? 'on' : ''} ${c.ojo ? 'ojo' : ''}`} style={{ flexGrow: Math.max(2, c.de), ['--v' as string]: c.F.length ? (c.de ? c.hecho / c.de : 0) : 1 }} /> })}</span><b>{faltan(n) ?? 'Listo'}</b></button>
 }
 function Cabeza({ d }: { d: Vis['d'] }) {
   const q = d.puesto, c = d.cuentas[q.id]!, e = d.equipos.find((z) => z.id === (q.id === 'strings' ? 'paneles' : q.id)); usePiezas()

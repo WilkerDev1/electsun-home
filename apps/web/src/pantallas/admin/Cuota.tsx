@@ -52,13 +52,13 @@ export function PorApuntar() {
 
 const SI_NO: ['si' | 'no', string][] = [['si', 'Sí'], ['no', 'No']]
 /** Un plan para un sistema que no tiene: las condiciones y, si se quiere, la cuota. */
-export function PlanNuevoForm({ sistema, cerrar }: { sistema: string; cerrar: () => void }) {
+export function PlanNuevoForm({ sistema, cerrar, hecho = cerrar }: { sistema: string; cerrar: () => void; /** Ya se creó. */ hecho?: () => void }) {
   const { avisar } = usar(), [fechas] = useState(fechasDePlan), id = useId()
   const [nombre, llamar] = useState('Plan Cuidado'), [desde, ponerDesde] = useState(fechas.desde), [vence, ponerVence] = useState(fechas.vence), [visitas, ponerVisitas] = useState(''), [cubre, ponerCubre] = useState<'si' | 'no' | ''>('')
   const [conCuota, ponerConCuota] = useState(false), [importe, escribir] = useState(''), [moneda, ponerMoneda] = useState<Condiciones['moneda']>('DOP'), [cada, ponerCada] = useState<Condiciones['cada']>('mes'), [primero, ponerPrimero] = useState(''), [va, ir] = useState(false)
   const total = Math.round(Number(importe) * 100) / 100, n = visitas === '' ? null : Number(visitas)
   const falta = nombre.trim().length < 2 ? 'Falta el nombre' : !desde || !vence ? 'Faltan las fechas' : vence <= desde ? 'Revisa las fechas' : n !== null && !(Number.isInteger(n) && n >= 0 && n <= 100) ? 'Visitas: de 0 a 100' : !cubre ? 'Falta si lo cubre' : conCuota && !(total > 0 && total <= 1e8) ? 'Falta el importe' : null
-  const envia = async () => { if (falta || va) return; ir(true); const mal = await creaPlan(sistema, { nombre, desde, vence, visitas: n, cubre: cubre === 'si', cuota: conCuota ? { total, moneda, cada, desde: primero } : null }); ir(false); avisar(mal ?? 'Plan creado'); if (!mal) cerrar() }
+  const envia = async () => { if (falta || va) return; ir(true); const mal = await creaPlan(sistema, { nombre, desde, vence, visitas: n, cubre: cubre === 'si', cuota: conCuota ? { total, moneda, cada, desde: primero } : null }); ir(false); avisar(mal ?? 'Plan creado'); if (!mal) hecho() }
   return <form className="ad-cu-f" noValidate onSubmit={(e) => { e.preventDefault(); void envia() }}><h3 className="subtitulo">Plan nuevo</h3>
     <label htmlFor={`${id}n`}>Nombre</label><input id={`${id}n`} className="ad-txt" maxLength={120} value={nombre} onChange={(e) => llamar(e.target.value)} />
     <div className="ad-cu-d"><label htmlFor={`${id}d`}>Desde<input id={`${id}d`} type="date" className="ad-txt" value={desde} onChange={(e) => ponerDesde(e.target.value)} /></label><label htmlFor={`${id}v`}>Vence<input id={`${id}v`} type="date" className="ad-txt" value={vence} onChange={(e) => ponerVence(e.target.value)} /></label></div>

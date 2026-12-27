@@ -143,6 +143,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     for (const f of await ctx.bd.select({ de: facturas.sistemaId, desde: facturas.periodoDesde, hasta: facturas.periodoHasta }).from(facturas).where(inArray(facturas.sistemaId, ids))) cobrados.set(f.de, [...(cobrados.get(f.de) ?? []), f])
   }
 
+  const tocan = await proximosMantenimientos(ctx, lista.map((s) => s.id))
   const sistemas = lista.map((s): Api.SistemaFlota => {
     const p = perfiles.get(s.id)!
     const suyosLinks = linksDe.get(s.id) ?? [], link = comoUno(suyosLinks), ultimo = ultimoDe.get(s.id)
@@ -252,6 +253,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       almacenamientoKwh: p.almacenamientoKwh,
       inversor: inversor ? { marca: inversor.marca, modelo: inversor.modelo, potenciaKw: p.inversorKw } : null,
       foto: portadas.get(s.id) ?? null,
+      mantenimiento: tocan.get(s.id) ?? null,
       monitoreo: !link ? null : armarMonitoreo(link, {
         ...enlacesApi(link.linkId, (leidos.get(s.id) ?? []).map((x) => ({ ...x, inversorId: p.equipos.find((i) => i.id === x.inversorId)?.id ?? null })), inversoresDe(p).length),
         origen: ultimo?.origen, planta: s.plantaEmulada, desde: desdeSegun(link, corteDe.get(`${link.linkId}|${s.id}`)),
@@ -318,7 +320,6 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     }
   }
   const mantenimientos: Api.Flota['vencimientos']['mantenimientos'] = []
-  const tocan = await proximosMantenimientos(ctx, lista.map((s) => s.id))
   for (const s of lista) {
     const vence = tocan.get(s.id)
     if (!vence) continue

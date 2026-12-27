@@ -32,6 +32,19 @@ describe('la demostración trae tres visitas por validar', () => {
     expect((await e.ok<Api.CampoVisita>('GET', `/visitas/${mantenimiento}/campo`, { token: admin })).firma).toMatchObject({ nombre: 'Julio Demo Reyes' })
     expect((await e.pedir('GET', v.fotos[0]!.url.replace('/api', ''), { token: admin })).estado).toBe(200)
   })
+  it('con una avería grave sin arreglar no se propone más de 74, y arreglada o descartada ya no cuenta', async () => {
+    const salud = async () => (await ver(mantenimiento)).propuesta!.salud!, antes = await salud()
+    expect(antes).toBeGreaterThan(80)
+    const [h] = await e.ctx.bd.insert(t.hallazgos).values({ visitaId: mantenimiento, tipo: 'averia', severidad: 'alta', titulo: 'Borne quemado', descripcion: '', queda: 'pendiente' }).returning()
+    const con = async (x: Partial<typeof t.hallazgos.$inferInsert>) => { await e.ctx.bd.update(t.hallazgos).set(x).where(eq(t.hallazgos.id, h!.id)); return salud() }
+    expect(await salud()).toBe(74)
+    // Publicar la de antes pide decir por qué.
+    expect((await e.pedir<{ codigo: string }>('POST', `/visitas/${mantenimiento}/cerrar`, { token: admin, cuerpo: { resumen: 'Hecho.', salud: antes, motivo: null } })).cuerpo.codigo).toBe('falta_motivo')
+    expect(await con({ queda: 'aqui' })).toBe(antes)
+    expect(await con({ queda: null, estado: 'descartado' })).toBe(antes)
+    expect(await con({ estado: 'abierto', severidad: 'media' })).toBe(antes)
+    await e.ctx.bd.delete(t.hallazgos).where(eq(t.hallazgos.id, h!.id))
+  })
   it('la reparación: una cosa sí, otra no, con su nota, su avería pendiente y su cambio', async () => {
     const v = await ver(reparacion)
     expect(v).toMatchObject({ tipo: 'correctiva', tecnico: 'Rafael Demo', cierre: { dicho: true, nota: expect.stringContaining('Falta el breaker') } })

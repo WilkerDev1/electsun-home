@@ -14,7 +14,8 @@ import { apuntaVisita, huecosSinRed } from './trabajos.ts'
 import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, vivoDe, zonaDe, type Item, type Parada } from './flota.ts'
 
 // ── Fechas ──
-export const fecha = (d: number) => corta(hora.dia + d, partes(hora.dia + d).anio !== partes(hora.dia).anio && d <= -120)
+/** Con el año solo si hace falta: de otro y a meses vista, hacia atrás o hacia delante. */
+export const fecha = (d: number) => corta(hora.dia + d, partes(hora.dia + d).anio !== partes(hora.dia).anio && (d <= -120 || d >= 180))
 export const diaMes = (d: number) => partes(hora.dia + d).n, sem = (d: number) => nombreDia(hora.dia + d).slice(0, 3).toLowerCase(), semana = (d: number) => nombreDia(hora.dia + d), mesDe = (d: number) => nombreMes(partes(hora.dia + d).mes)
 export const cuando = (d: number) => (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : d > 1 && d < 7 ? larga(hora.dia + d) : fecha(d))
 export const domingo = (d: number) => partes(hora.dia + d).semana === 0
@@ -89,7 +90,7 @@ export function huecosPara(L: Visita[], sistema: string, dura: number, _ahora: n
 export type TipoSolicitud = 'problema' | 'revision' | 'mantenimiento' | 'expansion' | 'garantia' | 'otro'
 export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string; /** Recién atendida: hasta cuándo se puede volver a abrir, en hora universal. */ deshacerHasta?: number }
 export const NOMBRE_SOLICITUD: Record<TipoSolicitud, string> = { problema: 'Problema', revision: 'Revisión', mantenimiento: 'Mantenimiento', expansion: 'Ampliación', garantia: 'Garantía', otro: 'Otro' }
-export const llevaEsperando = (q: Solicitud, _ahora: number) => Math.max(0.1, q.espera)
+export const llevaEsperando = (q: Solicitud, _ahora: number) => Math.max(0, q.espera)
 export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 1, mantenimiento: 2, expansion: 1.5, garantia: 1, otro: 1 }
 
 // ── Cotizaciones ──
@@ -211,7 +212,7 @@ alPublicar(() => {
   if (de[0] !== f || de[1] !== hora.dia || de[2] !== gente || de[3] !== quien.yo) {
     de = [f, hora.dia, gente, quien.yo]
     const T = new Map<string, string>(); if (quien.yo?.rol === 'tecnico') T.set(quien.yo.id, quien.yo.nombre); for (const t of gente ?? f?.tecnicos ?? []) T.set(t.id, t.nombre)
-    const otros = new Map<string, string>(); for (const v of f?.agenda ?? []) if (v.tecnicoId && v.tecnico && !T.has(v.tecnicoId)) (soy ? otros : T).set(v.tecnicoId, v.tecnico)
+    const otros = new Map<string, string>(); for (const v of [...(f?.agenda ?? []), ...(f?.hechas ?? [])]) if (v.tecnicoId && v.tecnico && !T.has(v.tecnicoId)) (soy ? otros : T).set(v.tecnicoId, v.tecnico)
     const suyo = (id: string, nombre: string, i: number, dichas: string[] = []): Tecnico => {
       const n = new Map<string, number>(); for (const s of f?.sistemas ?? []) if (s.tecnico?.id === id && s.provincia) n.set(s.provincia, (n.get(s.provincia) ?? 0) + 1)
       // Sin sistemas todavía, valen las que se anotaron en su cuenta.
@@ -419,7 +420,7 @@ export async function deQueEquipo({ id, sistema }: Pick<Averia, 'id' | 'sistema'
 export interface PorAgendar { id: string; de: 'solicitud' | 'cotizacion'; sistema: string; motivo: string; dura: number; tipo: TipoVisita }
 export const porAgendar = (S: Negocio): PorAgendar[] => [
   ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && c.sistema && c.entera && !c.visita).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
-  ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, motivo: NOMBRE_SOLICITUD[q.tipo], dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
+  ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, /* Con lo que contó: es lo que lee el técnico. */ motivo: q.detalle.slice(0, 500), dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
 ]
 /** El número del menú de Agenda: lo cuenta el servidor, como la lista de la agenda. Nulo mientras no llega. */
 export const cuantasPorAgendar = (_S: Negocio) => DATOS?.porAgendar
