@@ -5,7 +5,7 @@
  */
 import { and, count, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, aparatos, avisos, sesiones } from '../bd/esquema.ts'
+import { alertas, aparatos, avisos, avisosLeidos, sesiones } from '../bd/esquema.ts'
 import { aparatosVivos, olvidarFichas, type Aparato } from '../consultas/aparatos.ts'
 import { quienesVen } from '../consultas/sistemas.ts'
 import type { Ctx } from '../contexto.ts'
@@ -44,10 +44,15 @@ export async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
     const van = new Map<string, number>(), cuenta = (u: string, g: boolean) => `${u}|${g}`
     for (const x of deHoy) van.set(cuenta(x.u, grave(x)), (van.get(cuenta(x.u, grave(x))) ?? 0) + Number(x.n))
 
+    // Leída en la campana mientras esperaba: ya se dio por vista.
+    const leidas = new Set((await bd.select({ n: avisos.numero }).from(avisos)
+      .innerJoin(avisosLeidos, and(eq(avisosLeidos.usuarioId, avisos.usuarioId), eq(avisosLeidos.alertaId, avisos.ref), gte(avisosLeidos.leido, avisos.creado)))
+      .where(inArray(avisos.numero, debidas.map((f) => f.numero)))).map((x) => x.n))
+
     const fuera: number[] = [], despues: number[] = [], salen: FilaAviso[] = []
     const noche = esDeNoche(ahora)
     for (const f of debidas) {
-      if (f.caduca <= ahora || !dicho.has(f.numero) || callados.get(f.usuarioId)?.has(REGLAS[f.que as Api.QueAviso].canal)) fuera.push(f.numero)
+      if (f.caduca <= ahora || leidas.has(f.numero) || !dicho.has(f.numero) || callados.get(f.usuarioId)?.has(REGLAS[f.que as Api.QueAviso].canal)) fuera.push(f.numero)
       else if (noche && !grave(f)) despues.push(f.numero)
       else salen.push(f)
     }

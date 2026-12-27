@@ -6,7 +6,7 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { episodiosDe, leToca } from '../alertas.ts'
-import { alertas, avisos, cotizaciones, sistemas, solicitudes, sucesos, visitas } from '../bd/esquema.ts'
+import { alertas, avisos, avisosLeidos, cotizaciones, sistemas, solicitudes, sucesos, visitas } from '../bd/esquema.ts'
 import type { Aparato } from '../consultas/aparatos.ts'
 import { vanA } from '../consultas/agenda.ts'
 import { daLaCasa, quienesVen } from '../consultas/sistemas.ts'
@@ -82,13 +82,15 @@ async function deAlertas(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$infe
   const empeoro = new Set(lote.filter((x) => x.antes && x.antes.gravedad !== 'critica').map((x) => x.fila))
   const filas = await ctx.bd.select({ a: alertas, zona: sistemas.zonaHoraria }).from(alertas).innerJoin(sistemas, eq(alertas.sistemaId, sistemas.id)).where(inArray(alertas.id, ids))
   const ven = await quienesVen(ctx, [...new Set(filas.map((x) => x.a.sistemaId))], gente)
+  // Quien ya la leyó en la campana no necesita que le suene.
+  const leidas = new Map((await ctx.bd.select().from(avisosLeidos).where(inArray(avisosLeidos.alertaId, ids))).map((x) => [`${x.usuarioId}|${x.alertaId}`, x.leido]))
   const nuevos: Nuevo[] = [], acabados: string[] = [], siguen: string[] = []
   let hayApagon = false
   for (const { a, zona } of filas) {
     const dia = diaLocal(a.desde, zona), ref = a.id, sistemaId = a.sistemaId
     // Lo que se va y vuelve el mismo día es la misma alerta: la espera cuenta desde la última vez.
     const desde = a.asunto === 'apagon' ? episodiosDe(a).at(-1)!.desde : a.reabierta || empeoro.has(a.id) ? ahora : a.desde
-    const para = (que: Api.QueAviso, llave: string) => gente.filter((u) => REGLAS[que].a.includes(u.rol) && ven.get(sistemaId)?.has(u.id) && leToca(a, u.rol))
+    const para = (que: Api.QueAviso, llave: string) => gente.filter((u) => REGLAS[que].a.includes(u.rol) && ven.get(sistemaId)?.has(u.id) && leToca(a, u.rol) && !((leidas.get(`${u.id}|${a.id}`) ?? 0) >= desde))
       .map((u): Nuevo => ({ usuarioId: u.id, que, llave, sistemaId, ref, desde }))
     // Lo que llega de la cola de un Link días después ya no es noticia.
     const vigente = (que: Api.QueAviso) => ahora.getTime() - desde.getTime() < REGLAS[que].vale * 3_600_000

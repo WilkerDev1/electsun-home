@@ -362,6 +362,37 @@ describe('sin molestar y sin repetir', () => {
     expect(await que('ana')).toEqual([])
   })
 
+  it('leída en la campana antes de que suene, no suena; si vuelve a pasar, sí', async () => {
+    const leer = async () => {
+      const [alerta] = await e.ok<Api.Alerta[]>('GET', `/sistemas/${casa}/alertas?activas=true`, { token: token.ana })
+      await e.ok('POST', '/yo/avisos/leidos', { token: token.ana, cuerpo: { ids: [alerta!.id] } })
+    }
+    // Durante la espera.
+    await falla(casa)
+    await vuelta()
+    pasa(2)
+    await leer()
+    await tras()
+    expect(await que('ana')).toEqual([])
+    expect(llegaron()).toEqual({ tecnico: 1, oficina: 1 })
+    // Vuelve: es otra vez noticia.
+    pasa(20)
+    await cerrarAlerta(e.ctx, casa, 'prueba.falla', new Date(e.reloj.t))
+    pasa(20)
+    await falla(casa)
+    await tras()
+    expect(llegaron().ana).toBe(1)
+    // Y antes de que se llegara a apuntar.
+    await limpiar()
+    mensajero.enviados.length = 0
+    pasa(60)
+    await falla(casa)
+    pasa(1)
+    await leer()
+    await tras()
+    expect(llegaron()).toEqual({ tecnico: 1, oficina: 1 })
+  })
+
   it('cada quien calla lo que no quiere; las fallas, avisando antes', async () => {
     const poner = (cuerpo: Api.EntradaAjustesAvisos) => e.pedir<any>('PUT', '/yo/avisos/ajustes', { token: token.ana, cuerpo })
     const r = await poner({ callados: ['fallas'] })
