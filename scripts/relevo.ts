@@ -158,18 +158,24 @@ class Relevo {
     return { ...e, API_HOST: '127.0.0.1', API_PUERTO: String(puerto), MQTT_PUERTO: String(puerto + 1000), WEB_DIR: 'apps/web/dist', DATOS_DIR: join(this.casa, 'datos'), COPIAS_DIR: join(this.casa, 'antes'), BD_PUERTO: bd,
       DATABASE_URL: `postgres://electsun:${encodeURIComponent(e.BD_CLAVE ?? '')}@127.0.0.1:${bd}/electsun`, ...mas }
   }
+  /** La última que valga: una que llegó mal, o de una versión que aquí no se pudo preparar, no deja a nadie sin servicio. */
   async restaurar() {
-    const copia = this.ultima()
-    if (!copia) throw new Error('no hay ninguna copia')
+    const copias = readdirSync(this.copias).filter((n) => NOMBRE.test(n)).sort().reverse().slice(0, 5)
+    if (!copias.length) throw new Error('no hay ninguna copia')
     const a = this.ajustes(this.puerto)
     await correr('docker', ['compose', 'up', '-d', '--wait', 'bd'], { cwd: this.app, env: a, segundos: 180 })
-    // Recién copiada, quien estaba dentro sigue dentro. Con una vieja volverían a valer sesiones que ya se cerraron.
-    const reciente = Date.now() - Date.parse(horaDe(copia)!) < 3_600_000 + Number(env('RELEVO_MIN', '30')) * 60_000
-    await correr(process.execPath, ['scripts/copia.ts', 'restaurar', join(this.copias, copia), '--encima', ...(reciente ? ['--con-sesiones'] : [])], { cwd: this.app, env: a, segundos: 600 })
-    // Cada restauración guarda lo que había. Aquí eso es la copia anterior: con las últimas basta.
-    const antes = join(this.casa, 'antes')
-    if (existsSync(antes)) for (const n of readdirSync(antes).filter((x) => x.startsWith('electsun-antes-de-restaurar-')).sort().slice(0, -5)) rmSync(join(antes, n))
-    return copia
+    // Este archivo se instala a mano y el programa llega solo: puede ser de una versión que aún no sabe conservarlas.
+    const sabe = readFileSync(join(this.app, 'scripts/copia.ts'), 'utf8').includes('--con-sesiones')
+    for (const copia of copias) {
+      // Recién copiada, quien estaba dentro sigue dentro. Con una vieja volverían a valer sesiones que ya se cerraron.
+      const reciente = sabe && Date.now() - Date.parse(horaDe(copia)!) < 3_600_000 + Number(env('RELEVO_MIN', '30')) * 60_000
+      try { await correr(process.execPath, ['scripts/copia.ts', 'restaurar', join(this.copias, copia), '--encima', ...(reciente ? ['--con-sesiones'] : [])], { cwd: this.app, env: a, segundos: 600 }) } catch (e) { di(`${copia} no vale: ${(e as Error).message}`); if (copia === copias.at(-1)) throw e; continue }
+      // Cada restauración guarda lo que había. Aquí eso es la copia anterior: con las últimas basta.
+      const antes = join(this.casa, 'antes')
+      if (existsSync(antes)) for (const n of readdirSync(antes).filter((x) => x.startsWith('electsun-antes-de-restaurar-')).sort().slice(0, -5)) rmSync(join(antes, n))
+      return copia
+    }
+    throw new Error('ninguna copia vale')
   }
   /** La app, como un servicio aparte: sigue aunque este programa se reinicie. */
   async arrancar(puerto: number, mas: Record<string, string> = {}) {
@@ -228,7 +234,8 @@ class Relevo {
     }
     if (fase === 'espera') { await this.abrirPagina(); await this.nombreA(env('RELEVO_TUNEL')); return {} }
     // Puede estar vivo y sin salida a internet: si todavía se llega a él por dentro, se trae lo último.
-    await this.traerCopia().then((n) => di(`Copia de última hora: ${n}`), (e: Error) => di(`Sin copia de última hora: ${e.message}`))
+    // Con su programa: si acaba de actualizarse, el de aquí no entendería esa copia.
+    await this.traerCopia().then(async (n) => { di(`Copia de última hora: ${n}`); await this.traerPrograma() }).catch((e: Error) => di(`De última hora no llegó todo: ${e.message}`))
     // De un intento anterior que se quedó a medias.
     await this.parar(this.puerto)
     const nombre = await this.restaurar(), antes = this.estado
@@ -295,7 +302,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (que === 'normal' || que === 'entrega') {
     if (que === 'entrega') {
       if (r.estado.fase !== 'relevo') throw new Error('Aquí no se ha atendido a nadie: no hay nada que entregar.')
-      const intro = () => new Promise<boolean>((ok) => { process.stdin.resume(); process.stdin.once('data', () => ok(true)).once('end', () => ok(false)); process.once('SIGINT', () => ok(false)) })
+      // Desde antes de parar nada: un Ctrl-C o una conexión que se corta no pueden dejar esto a medias.
+      const corte = new AbortController()
+      for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(x, () => corte.abort())
+      const intro = () => new Promise<boolean>((ok) => {
+        if (corte.signal.aborted) return ok(false)
+        corte.signal.addEventListener('abort', () => ok(false), { once: true })
+        process.stdin.resume(); process.stdin.once('data', () => ok(true)).once('end', () => ok(false))
+      })
       try {
         console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
         for (;;) {
