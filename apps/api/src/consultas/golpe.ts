@@ -34,8 +34,11 @@ export async function vigilarGolpe(
   ctx: Ctx, sistemaId: string,
   x: { previa: Previa | undefined; origen: string; valores: Record<string, number | string>; ts: Date; rato: Rato | null; porVer: PorVer | null; puesto?: string },
 ): Promise<void> {
-  // Nunca se compara una lectura real con una emulada.
-  if (!x.previa || x.previa.origen !== x.origen) return
+  // Nunca se compara una lectura real con una emulada: lo que estaba a medias era de la otra.
+  if (!x.previa || x.previa.origen !== x.origen) {
+    if (x.rato || x.porVer) await ctx.bd.update(sistemas).set({ golpe: null, golpePorVer: null }).where(eq(sistemas.id, sistemaId))
+    return
+  }
   const antes = recientes(x.previa, x.ts.getTime()), v = saltoEntre(antes, x.valores)
   // Los que funcionan sin la calle por diseño no «se sueltan».
   const propio = async () => vaPorSuCuenta(x.valores) === true && (await esSuModo(ctx, sistemaId))

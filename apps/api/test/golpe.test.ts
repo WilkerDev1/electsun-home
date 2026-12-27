@@ -74,7 +74,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   e.reloj.t = local('2026-12-27', '14:00').getTime() + dia++ * 1440 * MIN
   await vaciar(e, casa)
-  await e.ctx.bd.update(t.sistemas).set({ golpe: null }).where(eq(t.sistemas.id, casa))
+  await e.ctx.bd.update(t.sistemas).set({ golpe: null, golpePorVer: null }).where(eq(t.sistemas.id, casa))
   await lee(CASA, CASA)
 })
 afterAll(async () => { await l.cerrar(); await e.cerrar() })
@@ -140,6 +140,18 @@ describe('lo que queda anotado', () => {
 
   it('con lecturas muy separadas no se sabe si fue de golpe', async () => {
     for (const v of [-3, 0, -3, 0]) { e.reloj.t += MIN; await l.telemetria(a(v)) }
+    expect(await golpes()).toEqual([])
+  })
+
+  it('al pasar de lecturas de un origen a otro, lo que estaba a medias se deja', async () => {
+    const guarda = async (origen: 'grabado' | 'emulado', ...valores: Record<string, number | string>[]) => {
+      for (const v of valores) { e.reloj.t += 5000; await guardarLectura(e.ctx, casa, new Date(e.reloj.t), origen, v, []) }
+    }
+    const enCurso = async () => (await e.ctx.bd.select({ golpe: t.sistemas.golpe, porVer: t.sistemas.golpePorVer }).from(t.sistemas).where(eq(t.sistemas.id, casa)))[0]
+    await guarda('grabado', CASA, CASA, a(-1.5), a(-1.5), a(1.1))
+    expect(await enCurso()).toMatchObject({ golpe: { saltos: 1, mayorV: 1.5 }, porVer: { v: 2.6 } })
+    await guarda('emulado', a(1.1), a(1.1))
+    expect(await enCurso()).toEqual({ golpe: null, porVer: null })
     expect(await golpes()).toEqual([])
   })
 
