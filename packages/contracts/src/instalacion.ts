@@ -89,7 +89,7 @@ export const SupuestoInstalacion = z.enum([
   'factor_potencia', 'reparto_fases', 'vatios_de_amperios', 'baterias_iguales', 'servicio_120_240', 'fases_iguales', 'salida_como_calle', 'transferencia_en_calle',
   'bypass_sin_poner', 'como_se_anoto', 'nada_antes', 'pinza_en_entrada', 'pinza_en_inversor', 'tabla_cable', 'cable_caliente', 'cuentan_igual', 'historia_incompleta',
   'a_prorrata', 'sigue_igual', 'registro_consumo', 'no_se_tapan', 'entregado_no_cuenta', 'segun_el_sol', 'entrada_sola',
-  'misma_bateria', 'solo_sus_paneles', 'sin_perdidas',
+  'misma_bateria', 'solo_sus_paneles', 'sin_perdidas', 'potencia_aparente', 'aparente_de_antes',
 ])
 export const PorqueInstalacion = z.enum([
   'sin_monitoreo', 'sin_lectura', 'no_lo_ve', 'falta_pinza', 'bypass_puesto', 'quizas_bypass', 'cuelga_antes', 'comparten_entrada', 'luz_o_breaker', 'falta_polos',

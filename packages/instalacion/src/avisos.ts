@@ -2,7 +2,7 @@
 import { delManual } from './fabricante.ts'
 import { CORTAN, Grafo } from './grafo.ts'
 import { aguantaCable, breakerPara, calibre, NORMA } from './norma.ts'
-import type { Cable, Fuente, Id, Instalacion, Instante, Lecturas, Pieza, Valor } from './tipos.ts'
+import type { Cable, Fuente, Id, Instalacion, Instante, Lecturas, Pasa, Pieza, Supuesto, Valor } from './tipos.ts'
 import { en, nominal, polosDe } from './ahora.ts'
 import { equipoDe } from './vista.ts'
 
@@ -28,6 +28,14 @@ const CONTINUA_MIN = 180
 const HUECO_MIN = 15
 /** En la entrada de una vivienda, el cable puede ir al 83 % del breaker: NEC 310.15(B)(7), 310.12 desde 2020. */
 const VIVIENDA = 0.83
+
+/** Con esto los amperios pueden irse un poco, pero no se quedan cortos por los motores. */
+const VALEN = new Set<Supuesto>(['potencia_aparente', 'aparente_de_antes'])
+/** Si va sobrado, para poder decir «va bien». Nulo: no se sabe, porque puede pasar más de lo que se ve. */
+export function holgado(p: Pasa, hasta = 0.8): boolean | null {
+  if (p.uso.valor === null || p.corriente.valor === null) return null
+  return p.uso.valor > hasta ? false : p.alMenos || p.corriente.supone?.some((s) => !VALEN.has(s)) ? null : true
+}
 
 /** Los hilos: cada uno, sus cables y lo que se puede abrir en medio. */
 export function hilos(g: Grafo): { cables: Cable[]; cortan: Pieza[]; puntas: string[] }[] {

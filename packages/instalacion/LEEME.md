@@ -100,6 +100,7 @@ return { salida: a.piezas['salida'], medidor: a.piezas['medidor'] }
     tension: { valor: 260.5, tipo: 'estimado', supone: [ 'salida_como_calle' ] },
     corriente: { valor: 2.58, tipo: 'medido' },
     fases: [ { valor: 1.12, tipo: 'medido' }, { valor: 2.58, tipo: 'medido' } ],
+    alMenos: true,
     sentido: 'ida',
     uso: { valor: 0.037, tipo: 'calculado' },
     viva: true
@@ -109,6 +110,7 @@ return { salida: a.piezas['salida'], medidor: a.piezas['medidor'] }
     tension: { valor: 260.5, tipo: 'calculado' },
     corriente: { valor: 18.28, tipo: 'estimado', supone: [ 'nada_antes', 'factor_potencia', 'reparto_fases' ] },
     fases: null,
+    alMenos: true,
     sentido: 'vuelta',
     uso: { valor: null, motivo: 'sin_capacidad', porque: 'falta_amperios' },
     viva: true
@@ -118,7 +120,7 @@ return { salida: a.piezas['salida'], medidor: a.piezas['medidor'] }
 <!-- / -->
 
 - `potencia` es positiva en el sentido del cable, que es el natural de la energía: de la calle, los paneles, la batería o el generador hacia la casa. `sentido: 'vuelta'` es vender o cargar.
-- `corriente` es la de la fase más cargada. En alterna sale de dividir vatios entre voltios y es **lo menos** que pasa: con motores o fases desiguales pasa más. Si el inversor da los amperios, como aquí, es medida. Esos amperios, y los vatios de cada línea, siguen por donde siguen los vatios del cable y suponiendo lo mismo: al otro lado del breaker principal salen con «≈», no repartidos a partes iguales. Un 0 A de una línea solo vale si sus vatios también se leyeron y son 0, y otra línea sí marca. Al revés, los vatios que salen de una pinza que solo da amperios son **lo más** que puede haber.
+- `corriente` es la de la fase más cargada. En alterna sale de dividir vatios entre voltios y es **lo menos** que pasa: con motores o fases desiguales pasa más, y entonces lleva `alMenos: true`. Si el inversor da los amperios valen los suyos, pero algunos, como este, solo dividen esos mismos vatios: si no se nota que los mida, también llevan `alMenos`. Ver «Con motores». Esos amperios, y los vatios de cada línea, siguen por donde siguen los vatios del cable y suponiendo lo mismo: al otro lado del breaker principal salen con «≈», no repartidos a partes iguales. Un 0 A de una línea solo vale si sus vatios también se leyeron y son 0, y otra línea sí marca. Al revés, los vatios que salen de una pinza que solo da amperios son **lo más** que puede haber.
 - `uso` solo sale si alguien anotó de cuánto es. `0.8` es el 80 %.
 - Cada cable trae además `caidaV` y `caida` si se anotaron calibre, material y largo.
 
@@ -133,6 +135,40 @@ return [dato(v), v.valor !== null && v.supone.map((s) => SUPUESTOS[s])]
 [ { valor: -4761, tipo: 'estimado' }, [ 'Que entre el medidor y el inversor no cuelga nada más' ] ]
 ```
 <!-- / -->
+
+## Con motores
+
+Con `crudo.respaldo.N.potenciaAparente` se sabe lo que pasa de verdad por cada línea de la salida: VA entre su voltaje, con «≈» y `potencia_aparente`. Llega cada minuto o más y los vatios cada pocos segundos, así que hay que saber de cuándo es. `conAparente` recibe las vueltas de los últimos seis minutos, **tal como llegaron, sin rellenar una con lo de otra**, y pone en cada una los VA que siguen valiendo, con sus vatios (`crudo.respaldo.N.aparente.potencia`) y su edad (`…aparente.haceS`). Sin esas dos claves los VA no se usan:
+
+<!-- aparente -->
+```ts
+const v = { 'respaldo.potencia': 900, 'respaldo.tension': 120, 'crudo.respaldo.2.tension': 120, 'crudo.respaldo.1.potencia': 600, 'crudo.respaldo.2.potencia': 300, 'crudo.respaldo.1.corriente': 5, 'crudo.respaldo.2.corriente': 2.5 }
+const vueltas = [
+  { ...v, 'crudo.respaldo.1.potenciaAparente': 1000, 'crudo.respaldo.2.potenciaAparente': 500 },
+  { ...v, 'crudo.respaldo.1.potencia': 612, 'crudo.respaldo.1.corriente': 5.1, 'respaldo.potencia': 912 },
+  { ...v, 'crudo.respaldo.1.potencia': 1200, 'crudo.respaldo.1.corriente': 10, 'respaldo.potencia': 1500 },
+]
+return conAparente(vueltas.map((valores, k) => ({ ts: k * 5000, valores }))).map((x) => {
+  const p = ahora(casa(), lecturasDe(casa(), x)).piezas['salida']
+  return { corriente: p.corriente, alMenos: p.alMenos }
+})
+```
+```js
+[
+  { corriente: { valor: 8.33, tipo: 'estimado', supone: [ 'potencia_aparente' ] }, alMenos: undefined },
+  { corriente: { valor: 8.39, tipo: 'estimado', supone: [ 'potencia_aparente', 'aparente_de_antes' ] }, alMenos: undefined },
+  { corriente: { valor: 10, tipo: 'estimado', supone: [ 'potencia_aparente', 'aparente_de_antes' ] }, alMenos: true }
+]
+```
+<!-- / -->
+
+- Mientras los vatios se muevan poco (50 W y un 10 % de los VA) se deja quieta la parte de los motores y la cifra los sigue, sin saltos. Con `aparente_de_antes`.
+- Si cambian más, la carga es otra: «al menos» hasta los VA siguientes, aunque los vatios vuelvan. Así cambia una vez por minuto como mucho, no en cada vuelta. A los seis minutos caducan.
+- Se puede dar de una en una: la vuelta anterior, ya pasada por `conAparente`, y la nueva detrás.
+- Los VA solo valen a lo largo del mismo hilo. Donde se junta o se reparte algo no se suman, y en la calle entra también lo del inversor: ahí es «al menos».
+- Entre dos fases de tres, o si los vatios salieron de unos amperios, puede ser más o menos: solo «≈».
+- `holgado(pasa)` dice si va sobrado. Con «al menos», o si se supone algo que puede quedarse corto, es nulo: no se sabe. **No pintes «bien» solo con `uso`.**
+- `avisos` usa los VA si sus momentos pasaron por `conAparente`. Sin ellos solo avisa cuando ya se pasa con lo menos que puede llevar.
 
 ## Varios inversores
 
@@ -345,6 +381,7 @@ Lo de `circuito` pasa a esto: `calibre`, `tipo` y `conductores` al cable, `prote
 
 - **`viva` no sirve para tocar.** Es para el color del cable. Para trabajar está `conTension`.
 - Si la lectura es vieja, no la pases: `ahora(inst, {})` da todo ausente con su porqué. El paquete no tiene reloj.
+- `alMenos` se dice: «al menos 6,5 A». La cifra sola engaña.
 - `estimado` lleva «≈». Al tocar, `supone` con `SUPUESTOS`. Ausente es «—» con `PORQUES`. Un `0` siempre se leyó o se calculó.
 - Mientras nadie diga dónde va la pinza, lo de la casa sale con «≈», salvo en los inversores que dan aparte su salida de respaldo. Anotarla lo quita.
 - La casa con varios es lo de sus salidas o, si no se lee, la calle más lo que pone cada inversor.
@@ -356,6 +393,7 @@ Lo de `circuito` pasa a esto: `calibre`, `tipo` y `conductores` al cable, `prote
 
 - La resolución dominicana (SIE-056-2016-MEMI) se conoce por fuentes secundarias que dicen que parte del NEC. Aquí se citan los artículos del NEC. Falta leer el texto oficial.
 - Con varios inversores en paralelo, los márgenes para saber si uno cuenta lo de todos o si leen la misma batería están puestos a ojo. Falta verlo en una instalación de verdad. Se compara un solo momento: si las lecturas de dos inversores se separan unos segundos, la misma batería puede parecer dos; y dos inversores muy parejos, con una batería cada uno, pueden parecer una.
+- Los VA del WeCo XTS cuadran con sus vatios, pero nadie los ha comprobado con una pinza. Tampoco los márgenes para dejar de usarlos. Si un inversor mide de verdad y solo hay resistencias, sus amperios también son vatios entre voltios: sale «al menos» aunque sea lo justo.
 - Las tablas son para 30 °C de ambiente. En un techo a pleno sol el cable aguanta menos, y eso no se avisa.
 - Un breaker en medio de un cable se toma por lo que es: lo que entra, sale. Si alguien colgó algo de sus bornes sin anotarlo, no se ve. En la fila del medidor sí se cuenta con ello.
 

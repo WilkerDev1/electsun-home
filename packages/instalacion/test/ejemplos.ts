@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inspect } from 'node:util'
-import { ahora, avisos, comparar, conTension, dato, debeMarcar, faltas, insertar, lecturasDe, limites, plantilla, preguntas, propuestas, queAbrir, SUPUESTOS } from '../src/index.ts'
+import { ahora, avisos, comparar, conAparente, conTension, dato, debeMarcar, faltas, insertar, lecturasDe, limites, plantilla, preguntas, propuestas, queAbrir, SUPUESTOS } from '../src/index.ts'
 import { cadena, con, delCatalogo, equipos, PANEL, servicio, XTS } from './ayuda.ts'
 
 const DIA = 86_400_000
@@ -47,6 +47,18 @@ const EJEMPLOS: Record<string, () => unknown> = {
     // Pero cuando alguien va, marca 24 440: 60 kWh se fueron por donde el inversor no ve.
     const era = comparar(i, { ts: 0, kwh: 24180, entregado: 900 }, { ts: 20 * DIA, kwh: 24440, entregado: 980 }, historia)
     return { marca: debe.marca, entregado: debe.entregado, fuera: era.fuera, alDia: era.fueraAlDia }
+  },
+  aparente: () => {
+    const v = { 'respaldo.potencia': 900, 'respaldo.tension': 120, 'crudo.respaldo.2.tension': 120, 'crudo.respaldo.1.potencia': 600, 'crudo.respaldo.2.potencia': 300, 'crudo.respaldo.1.corriente': 5, 'crudo.respaldo.2.corriente': 2.5 }
+    const vueltas = [
+      { ...v, 'crudo.respaldo.1.potenciaAparente': 1000, 'crudo.respaldo.2.potenciaAparente': 500 },
+      { ...v, 'crudo.respaldo.1.potencia': 612, 'crudo.respaldo.1.corriente': 5.1, 'respaldo.potencia': 912 },
+      { ...v, 'crudo.respaldo.1.potencia': 1200, 'crudo.respaldo.1.corriente': 10, 'respaldo.potencia': 1500 },
+    ]
+    return conAparente(vueltas.map((valores, k) => ({ ts: k * 5000, valores }))).map((x) => {
+      const p = ahora(casa(), lecturasDe(casa(), x)).piezas['salida']
+      return { corriente: p!.corriente, alMenos: p!.alMenos }
+    })
   },
   varios: () => {
     const dos = [delCatalogo('uno', XTS), delCatalogo('dos', XTS), delCatalogo('pan', PANEL, 30)]

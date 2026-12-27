@@ -281,6 +281,23 @@ export function mundo(z: Azar): Mundo {
     if (Object.keys(o).length) lecturas[p.id] = o
   }
 
+  // Muchos no miden los amperios: dividen los vatios entre el voltaje. Y algunos dan aparte la potencia aparente, casi siempre de hace un momento.
+  // Con su propio azar: así las casas de siempre siguen siendo las mismas.
+  const y = azar(Math.floor(vBat * 1e8))
+  const otrosMotores = y.si(0.3)
+  if (y.si(0.6)) for (const i of I) if (lecturas[i]) {
+    const o = lecturas[i] as Record<string, number>, divide = y.si(0.7), conVA = y.si(0.7), hace = y.uno([0, y.entero(1, 360)])
+    for (const x of ['red', 'respaldo']) for (const c of (en.get(`${i}|${x}`) ?? []).slice(0, 1)) for (let k = 0; k < fases; k++) {
+      const q = `crudo.${x}.${k + 1}.`, W = Math.abs(w.get(c.id)![k]!), V = v.get(c.id)!.fn[k]!, VA = a.get(c.id)![k]! * V, signoW = Math.sign(o[`${q}potencia`] ?? 1) || 1
+      if (divide && V && o[`${q}corriente`]) o[`${q}corriente`] = W / V
+      if (!conVA || x === 'red' || o[`${q}potencia`] === undefined) continue
+      const como = y.uno(['bien', 'bien', 'bien', 'sin saber de cuándo', 'de otra carga', 'de hace mucho'] as const), W0 = Math.max(0, W + (hace ? y.entre(-45, 45) : 0)), Q = Math.sqrt(Math.max(0, VA ** 2 - W ** 2)) + (otrosMotores && hace ? y.entre(50, 900) : 0)
+      const pon = (va: number, w0: number | null, s: number) => Object.assign(o, { [`${q}potenciaAparente`]: va }, w0 !== null && { [`${q}aparente.potencia`]: w0 * signoW, [`${q}aparente.haceS`]: s })
+      if (como === 'bien') pon(Math.hypot(W0, Q), W0, hace); else if (como === 'sin saber de cuándo') pon(VA * 3 + 500, null, 0)
+      else if (como === 'de otra carga') pon((W * 1.3 + 900) * 1.3, W * 1.3 + 900, hace); else pon(W * 3 + 500, W, 361 + hace)
+    }
+  }
+
   // ── Lo que alguien anotó de cada pieza ──
   for (const p of inst.piezas) {
     if (['breaker', 'fusible', 'tablero', 'medidor', 'transferencia'].includes(p.clase) && z.si(0.4)) cambia(p.id, { amperios: z.uno([15, 20, 40, 60, 100, 200]), cuantos: z.si(0.1) ? 2 : null, al100: z.si(0.1) })
@@ -296,6 +313,7 @@ export function mundo(z: Azar): Mundo {
   pon('vatios_de_amperios', falsas.has('factor_potencia') || falsas.has('reparto_fases'))
   pon('baterias_iguales', !reparto); pon('servicio_120_240', real.voltaje !== '120/240'); pon('fases_iguales', !iguales || apagon); pon('salida_como_calle', vSale !== vRed || puesto)
   pon('transferencia_en_calle', toma !== null && desde(toma).has('generador')); pon('bypass_sin_poner', puesto); pon('como_se_anoto', false); pon('entrada_sola', sueltos.size > 0); pon('misma_bateria', !bms); pon('solo_sus_paneles', jefe !== null); pon('sin_perdidas', true); pon('nada_antes', cuelga)
+  pon('potencia_aparente', false); pon('aparente_de_antes', otrosMotores)
   pon('pinza_en_entrada', pinza !== 'entrada'); pon('pinza_en_inversor', pinza !== 'inversor')
   const gasta = -total([...iny].filter(([p]) => M.get(p)?.clase === 'carga' || ocultas.some((o) => o.en === p)).map(([, x]) => total(x)))
   return { modelo, dueno, sueltos, sinAnotar, jefe, bms, suelta: tipo === 'aislado' || apagon || puertos.some((x) => x.endsWith('|red') && !vivo(en.get(x)![0]!)), inst, lecturas, w, a, v, dc, falsas, puesto, juntos, toma, gasta, fases, polos, pinza, ocultas, fila: P().has('medidor') ? fila : [] }

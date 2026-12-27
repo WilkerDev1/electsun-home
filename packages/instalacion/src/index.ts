@@ -1,7 +1,8 @@
 /** La instalación de un cliente: sus piezas y cables, y lo que se puede decir de cada uno. Ver `docs/instalacion.md` y el `LEEME.md`. */
 export type * from './tipos.ts'
 export { ahora, lecturasDe } from './ahora.ts'
-export { avisos, type Aviso, type Momento } from './avisos.ts'
+export { conAparente, type Vuelta } from './aparente.ts'
+export { avisos, holgado, type Aviso, type Momento } from './avisos.ts'
 export { conTension, queAbrir, type Llaves, type Vida, type Vivos } from './corte.ts'
 export { delManual, MANUALES, type DelManual, type Lleva } from './fabricante.ts'
 export { faltas, type Falta } from './faltas.ts'

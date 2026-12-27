@@ -19,6 +19,8 @@ export const SUPUESTOS: Record<Supuesto, string> = {
   misma_bateria: 'Que los inversores que dicen lo mismo leen la misma batería: se cuenta una vez',
   solo_sus_paneles: 'Que ese inversor cuenta solo sus paneles, y no los de todos',
   sin_perdidas: 'Que en los inversores no se pierde nada. Se pierde algo, así que la casa gasta un poco menos',
+  potencia_aparente: 'Que la potencia aparente que da el inversor es buena. No se ha comprobado con una pinza',
+  aparente_de_antes: 'Que siguen encendidos los mismos motores que hace un momento, cuando se leyó',
   cable_caliente: 'Que el cable está a 75 °C. Más frío, cae menos',
   cuentan_igual: 'Que el inversor y el medidor cuentan lo mismo',
   historia_incompleta: 'Que en los ratos sin datos no pasó nada: falta contarlos',

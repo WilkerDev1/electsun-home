@@ -1,6 +1,6 @@
 /** Lo que el paquete dice de muchas casas al azar, contra lo que pasa de verdad en ellas (`mundo.ts`). */
 import {
-  ahora, avisos, comparar, conTension, debeMarcar, faltas, insertar, preguntas, queAbrir, vista,
+  ahora, avisos, comparar, conTension, debeMarcar, faltas, holgado, insertar, preguntas, queAbrir, vista,
   type Ahora, type Cable, type Instalacion, type LecturaMedidor, type Llaves, type Pieza, type Supuesto, type Tramo, type Valor,
 } from '../src/index.ts'
 import { azar, mundo, tieneResto, total, type Azar, type Mundo } from './mundo.ts'
@@ -42,8 +42,23 @@ function contraLaVerdad(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
     const f = m.w.get(c.id)!, I = m.a.get(c.id)!, V = m.v.get(c.id)!, n = m.dc.has(c.id) ? 0 : m.polos.get(c.id) ?? m.fases, usadas = V.fn.filter((_, k) => f[k])
     mira(`${donde} W`, p.potencia, [total(f)], 0.06)
     mira(`${donde} V`, p.tension, n === 1 ? (usadas.length ? usadas : V.fn) : [V.ff], 0.06)
-    mira(`${donde} A`, p.corriente, [Math.max(...I)], 0.01)
-    p.fases?.forEach((x, k) => mira(`${donde} A${k + 1}`, x, [I[k]!], 0.01))
+    const CORTAS = ['factor_potencia', 'reparto_fases'], otra = (x: Valor) => x.valor !== null && x.supone?.some((s) => m.falsas.has(s) && !CORTAS.includes(s)), pasan = Math.max(...I)
+    if (p.alMenos) {
+      una('al menos')
+      if (p.corriente.valor === null || m.dc.has(c.id)) falla(`${donde} A`, `al menos ${di(p.corriente)}`)
+      // Tampoco menos de lo que piden sus propios vatios: un cero siempre sería «al menos».
+      if (n === m.fases && p.corriente.valor !== null && p.potencia.valor !== null && !otra(p.corriente) && !otra(p.potencia) && p.corriente.valor < (Math.abs(p.potencia.valor) / total(V.fn)) * 0.95 - 0.05) falla(`${donde} A`, `dice ${di(p.corriente)} con ${di(p.potencia)}`)
+      // «Al menos» es una promesa: nunca más de lo que pasa, tampoco en cada fase.
+      for (const [x, y] of [[p.corriente, pasan], ...(p.fases ?? []).map((x, k) => [x, I[k]!] as const)] as const) if (x.valor !== null && !otra(x) && x.valor > y * 1.002 + 0.01) falla(`${donde} A`, `dice al menos ${di(x)} y lleva ${y.toFixed(2)}`)
+    } else {
+      mira(`${donde} A`, p.corriente, [pasan], 0.01)
+      p.fases?.forEach((x, k) => mira(`${donde} A${k + 1}`, x, [I[k]!], 0.01))
+      // Si se queda corta hay que decirlo. Entre dos fases de tres no se promete ni una cosa ni la otra.
+      if (p.corriente.valor !== null && !otra(p.corriente) && m.polos.get(c.id) !== 2 && !p.corriente.supone?.includes('vatios_de_amperios') && p.corriente.valor < pasan * 0.99 - 0.05) falla(`${donde} A`, `dice ${di(p.corriente)} sin «al menos» y lleva ${pasan.toFixed(2)}`)
+    }
+    if (p.corriente.valor !== null && p.corriente.supone?.includes('potencia_aparente')) una('con potencia aparente')
+    // «Va bien» solo si de verdad va bien.
+    if (holgado(p)) { una('va holgado'); if (p.uso.valor === null || !p.corriente.valor) return; const de = p.corriente.valor / p.uso.valor; if (!otra(p.corriente) && p.uso.valor > 0.01 && pasan / de > 0.83) falla(donde, `dice que va holgado y lleva ${pasan.toFixed(1)} A de ${de.toFixed(0)}`) }
     // Las suposiciones de los amperios se quedan cortas, nunca se pasan: en eso se apoyan los avisos.
     if (p.corriente.valor !== null && p.corriente.supone?.every((s) => ['factor_potencia', 'reparto_fases'].includes(s)) && !(m.polos.get(c.id) === 2) && p.corriente.valor > Math.max(...I) * 1.002 + 0.01) falla(`${donde} A`, `se pasa: ${di(p.corriente)} y lleva ${Math.max(...I).toFixed(2)}`)
     if (p.sentido && p.potencia.valor !== null && p.potencia.tipo !== 'estimado') {
@@ -158,6 +173,8 @@ function mismoHilo(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
       // Sin voltaje a un lado no hay cuenta que hacer. Y sin saber el servicio, los polos que alguien anotó solo valen en su hilo.
       if (x.tension.valor === null || y.tension.valor === null || [x, y].some((z) => dice(z.corriente).includes('servicio_120_240'))) continue
       if ([x, y].some((z) => [...dice(z.potencia), ...dice(z.corriente)].some((s) => m.falsas.has(s) && !['factor_potencia', 'reparto_fases', 'vatios_de_amperios', 'fases_iguales'].includes(s)))) continue
+      // Uno dice «al menos» y el otro lo midió: no se contradicen.
+      if (!x.alMenos !== !y.alMenos) continue
       veces.set(`mismo hilo ${p.clase}`, (veces.get(`mismo hilo ${p.clase}`) ?? 0) + 1)
       // El voltaje de cada lado puede venir de una fase o de la media: unas décimas de amperio no son otra corriente.
       const A = [x, y].map((z) => z.corriente.valor), F = [x, y].map((z) => z.fases?.map((f) => f.valor) ?? null), otra = (p: number, q: number) => Math.abs(p - q) > 0.021 + 0.04 * Math.abs(p)
@@ -173,7 +190,7 @@ function sinUnDato(m: Mundo, antes: Todo, z: Azar, falla: Falla): void {
   if (!claves.length) return
   // De noticias que solo avisan de que otra cifra no vale, quitarlas engaña: eso lo mira quien las lee.
   const [p, k] = z.uno(claves)
-  if (k === 'crudo.inversor.rectificada' || k === 'pv.potencia' || ((m.jefe || m.suelta) && /^(pv|inversor|bateria)\./.test(k)) || (m.bms && k.startsWith('bateria.'))) return
+  if (k === 'crudo.inversor.rectificada' || k === 'pv.potencia' || ((m.jefe || m.suelta) && /^(pv|inversor|bateria)\./.test(k)) || (m.bms && k.startsWith('bateria.')) || (/respaldo\./.test(k) && Object.keys(m.lecturas[p]!).some((x) => x.endsWith('potenciaAparente')))) return
   const v = { ...m.lecturas[p]! }
   delete (v as Record<string, unknown>)[k]
   const luego = ahora(m.inst, { ...m.lecturas, [p]: v }), mira = (donde: string, a: Valor, b: Valor) => {

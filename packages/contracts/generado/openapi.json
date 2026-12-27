@@ -18061,7 +18061,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -18195,7 +18197,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -18329,7 +18333,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -18463,7 +18469,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -18597,7 +18605,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -18789,7 +18799,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -18923,7 +18935,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -19057,7 +19071,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -19191,7 +19207,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -21191,7 +21209,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -21325,7 +21345,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -21459,7 +21481,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -21593,7 +21617,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -21727,7 +21753,9 @@
                                               "entrada_sola",
                                               "misma_bateria",
                                               "solo_sus_paneles",
-                                              "sin_perdidas"
+                                              "sin_perdidas",
+                                              "potencia_aparente",
+                                              "aparente_de_antes"
                                             ]
                                           }
                                         }
@@ -21919,7 +21947,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -22053,7 +22083,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -22187,7 +22219,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -22321,7 +22355,9 @@
                                             "entrada_sola",
                                             "misma_bateria",
                                             "solo_sus_paneles",
-                                            "sin_perdidas"
+                                            "sin_perdidas",
+                                            "potencia_aparente",
+                                            "aparente_de_antes"
                                           ]
                                         }
                                       }
@@ -25440,7 +25476,9 @@
                                                       "entrada_sola",
                                                       "misma_bateria",
                                                       "solo_sus_paneles",
-                                                      "sin_perdidas"
+                                                      "sin_perdidas",
+                                                      "potencia_aparente",
+                                                      "aparente_de_antes"
                                                     ]
                                                   }
                                                 }
@@ -25574,7 +25612,9 @@
                                                       "entrada_sola",
                                                       "misma_bateria",
                                                       "solo_sus_paneles",
-                                                      "sin_perdidas"
+                                                      "sin_perdidas",
+                                                      "potencia_aparente",
+                                                      "aparente_de_antes"
                                                     ]
                                                   }
                                                 }
@@ -25708,7 +25748,9 @@
                                                       "entrada_sola",
                                                       "misma_bateria",
                                                       "solo_sus_paneles",
-                                                      "sin_perdidas"
+                                                      "sin_perdidas",
+                                                      "potencia_aparente",
+                                                      "aparente_de_antes"
                                                     ]
                                                   }
                                                 }
@@ -25842,7 +25884,9 @@
                                                       "entrada_sola",
                                                       "misma_bateria",
                                                       "solo_sus_paneles",
-                                                      "sin_perdidas"
+                                                      "sin_perdidas",
+                                                      "potencia_aparente",
+                                                      "aparente_de_antes"
                                                     ]
                                                   }
                                                 }
@@ -25976,7 +26020,9 @@
                                                       "entrada_sola",
                                                       "misma_bateria",
                                                       "solo_sus_paneles",
-                                                      "sin_perdidas"
+                                                      "sin_perdidas",
+                                                      "potencia_aparente",
+                                                      "aparente_de_antes"
                                                     ]
                                                   }
                                                 }
@@ -26168,7 +26214,9 @@
                                                     "entrada_sola",
                                                     "misma_bateria",
                                                     "solo_sus_paneles",
-                                                    "sin_perdidas"
+                                                    "sin_perdidas",
+                                                    "potencia_aparente",
+                                                    "aparente_de_antes"
                                                   ]
                                                 }
                                               }
@@ -26302,7 +26350,9 @@
                                                     "entrada_sola",
                                                     "misma_bateria",
                                                     "solo_sus_paneles",
-                                                    "sin_perdidas"
+                                                    "sin_perdidas",
+                                                    "potencia_aparente",
+                                                    "aparente_de_antes"
                                                   ]
                                                 }
                                               }
@@ -26436,7 +26486,9 @@
                                                     "entrada_sola",
                                                     "misma_bateria",
                                                     "solo_sus_paneles",
-                                                    "sin_perdidas"
+                                                    "sin_perdidas",
+                                                    "potencia_aparente",
+                                                    "aparente_de_antes"
                                                   ]
                                                 }
                                               }
@@ -26570,7 +26622,9 @@
                                                     "entrada_sola",
                                                     "misma_bateria",
                                                     "solo_sus_paneles",
-                                                    "sin_perdidas"
+                                                    "sin_perdidas",
+                                                    "potencia_aparente",
+                                                    "aparente_de_antes"
                                                   ]
                                                 }
                                               }
@@ -29204,7 +29258,9 @@
                                           "entrada_sola",
                                           "misma_bateria",
                                           "solo_sus_paneles",
-                                          "sin_perdidas"
+                                          "sin_perdidas",
+                                          "potencia_aparente",
+                                          "aparente_de_antes"
                                         ]
                                       }
                                     }
@@ -29338,7 +29394,9 @@
                                           "entrada_sola",
                                           "misma_bateria",
                                           "solo_sus_paneles",
-                                          "sin_perdidas"
+                                          "sin_perdidas",
+                                          "potencia_aparente",
+                                          "aparente_de_antes"
                                         ]
                                       }
                                     }
@@ -29472,7 +29530,9 @@
                                           "entrada_sola",
                                           "misma_bateria",
                                           "solo_sus_paneles",
-                                          "sin_perdidas"
+                                          "sin_perdidas",
+                                          "potencia_aparente",
+                                          "aparente_de_antes"
                                         ]
                                       }
                                     }
@@ -29606,7 +29666,9 @@
                                           "entrada_sola",
                                           "misma_bateria",
                                           "solo_sus_paneles",
-                                          "sin_perdidas"
+                                          "sin_perdidas",
+                                          "potencia_aparente",
+                                          "aparente_de_antes"
                                         ]
                                       }
                                     }
@@ -29740,7 +29802,9 @@
                                           "entrada_sola",
                                           "misma_bateria",
                                           "solo_sus_paneles",
-                                          "sin_perdidas"
+                                          "sin_perdidas",
+                                          "potencia_aparente",
+                                          "aparente_de_antes"
                                         ]
                                       }
                                     }
@@ -29932,7 +29996,9 @@
                                         "entrada_sola",
                                         "misma_bateria",
                                         "solo_sus_paneles",
-                                        "sin_perdidas"
+                                        "sin_perdidas",
+                                        "potencia_aparente",
+                                        "aparente_de_antes"
                                       ]
                                     }
                                   }
@@ -30066,7 +30132,9 @@
                                         "entrada_sola",
                                         "misma_bateria",
                                         "solo_sus_paneles",
-                                        "sin_perdidas"
+                                        "sin_perdidas",
+                                        "potencia_aparente",
+                                        "aparente_de_antes"
                                       ]
                                     }
                                   }
@@ -30200,7 +30268,9 @@
                                         "entrada_sola",
                                         "misma_bateria",
                                         "solo_sus_paneles",
-                                        "sin_perdidas"
+                                        "sin_perdidas",
+                                        "potencia_aparente",
+                                        "aparente_de_antes"
                                       ]
                                     }
                                   }
@@ -30334,7 +30404,9 @@
                                         "entrada_sola",
                                         "misma_bateria",
                                         "solo_sus_paneles",
-                                        "sin_perdidas"
+                                        "sin_perdidas",
+                                        "potencia_aparente",
+                                        "aparente_de_antes"
                                       ]
                                     }
                                   }
