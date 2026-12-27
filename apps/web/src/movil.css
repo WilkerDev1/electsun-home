@@ -55,6 +55,6 @@
 }
 
 /* Cuatro pestañas en 360 px: antes empujaban la página de lado; ahora se corren ellas. */
-.adm-mh .grupo { overflow-x: auto; scrollbar-width: none; padding-block: 5px; margin-block: -5px; overscroll-behavior-x: contain; } .adm-mh .grupo button { flex-shrink: 0; }
+:not(.sc-m) > .adm-mh > .grupo { overflow-x: auto; scrollbar-width: none; padding-block: 5px; margin-block: -5px; overscroll-behavior-x: contain; } :not(.sc-m) > .adm-mh > .grupo button { flex-shrink: 0; }
 /* Con el teclado, la fila de guardar va en una sola línea: lo que ocupe se le quita a lo que se escribe. */
 [data-teclado] .vi-hb.ct-pie { flex-wrap: nowrap; gap: 6px; } [data-teclado] .ct-pie .bt { min-width: 0; padding-inline: 14px; }
