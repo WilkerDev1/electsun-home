@@ -75,7 +75,8 @@ export async function disponibilidadDe(ctx: Ctx, l: Link): Promise<Pick<Api.Fich
       })
     }
   }
-  const total = ahora - desde
+  // Si el reloj del servidor retrocede, el registro queda por delante de ahora: aún no hay historia, pero la ficha sale.
+  const total = Math.max(0, ahora - desde)
   return {
     disponibilidad: {
       fraccion: total < MINIMO_MS ? falta('sin_historia') : calculado(Math.max(0, 1 - fuera / total), 'sin_historia', 4),

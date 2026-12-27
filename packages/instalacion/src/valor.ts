@@ -49,7 +49,7 @@ export const PORQUES: Record<Porque, { motivo: Extract<Valor, { valor: null }>['
   falta_largo: { motivo: 'sin_capacidad', texto: 'Falta anotar el largo, el calibre y el material' },
   sin_calle: { motivo: 'sin_calle', texto: 'No está conectado a la calle' },
   falta_lectura: { motivo: 'sin_historia', texto: 'Falta anotar lo que marca el medidor' },
-  falta_historia: { motivo: 'incompleto', texto: 'Faltan demasiados datos desde la última lectura' },
+  falta_historia: { motivo: 'incompleto', texto: 'Aún no hay bastantes datos desde la última lectura' },
   falta_pinza_de: { motivo: 'sin_medida', texto: 'Falta decir qué inversor lee la pinza de la entrada' },
   falta_inversor: { motivo: 'sin_medida', texto: 'Falta decir de qué inversor es' },
   faltan_inversores: { motivo: 'incompleto', texto: 'Falta la lectura de algún inversor' },

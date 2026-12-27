@@ -137,6 +137,15 @@ describe('la ficha del monitoreo', () => {
     expect(x.monitoreo!.desde).toBe(new Date(e.reloj.t - 30_000).toISOString())
   })
 
+  it('si el reloj del servidor retrocede, la ficha sale igual, sin historia', async () => {
+    const era = e.reloj.t
+    try {
+      avanzar(-5 * 24 * HORA)
+      const x = await ficha(admin)
+      expect(x.disponibilidad).toMatchObject({ fraccion: { valor: null, motivo: 'sin_historia' }, dias: 0 })
+    } finally { e.reloj.t = era }
+  })
+
   it('cerrarse la conexión también abre un corte, y la telemetría lo cierra', async () => {
     const abiertos = async () => (await e.ctx.bd.select().from(t.linkCortes).where(and(eq(t.linkCortes.linkId, link.linkId), isNull(t.linkCortes.hasta)))).length
     await link.cliente.endAsync(true)

@@ -7,6 +7,7 @@ import type { Pieza } from './motor.ts'
 import { FILAS, ordena } from './orden.ts'
 import { nombreDe } from './pintura.ts'
 import { NOMBRE_CLASE, Simbolo, SimboloPanel } from './simbolos'
+import { tantosPaneles } from '../ui/van.ts'
 import type { Datos } from './useInstalacion'
 
 /** Lo que lleva un cable, en una línea: calibre, protección, calibre. */
@@ -37,7 +38,7 @@ export function PlanoSvg({ D, titulo, refer }: { D: Datos; titulo: string; refer
         const P = t.g.piezas, k = Math.min(58, t.foto), d = t.g.clase === 'panel' ? null : equipo(P[0]!), nom = [nombreDe(t.g), ...(d ? parte(d, Math.floor(t.w / 8)) : [])]
         return <g key={t.g.id} transform={`translate(${t.x} ${t.y})`}><rect width={t.w} height={t.h} rx="6" className="sf" strokeWidth="1.300" />
           {t.g.clase === 'panel' && P.length > FILAS ? <><g transform="translate(14 14)">{Array.from({ length: Math.min(P.length, 10) }, (_, i) => <g key={i} transform={`translate(${i * ((t.w - 28) / Math.min(P.length, 10))} 0)`}><SimboloPanel w={(t.w - 28) / Math.min(P.length, 10) - 3} h={t.h - 66} /></g>)}</g><text x={t.w / 2} y={t.h - 26} textAnchor="middle" stroke="none" fontWeight="700" className="rot">{P.length} strings</text><text x={t.w / 2} y={t.h - 9} textAnchor="middle" stroke="none" fontSize="12.5" className="rot">{cuantos(P.map((p) => D.inst.strings.find((q) => q.id === p.string)?.enSerie ?? 0))}</text></>
-            : t.g.clase === 'panel' ? P.map((p, i) => { const f = P.length, alto = (t.h - 12) / f, m = D.inst.strings.find((q) => q.id === p.string)?.enSerie ?? 0, l = Math.min(30, alto - 4); return <g key={p.id} transform={`translate(10 ${6 + i * alto})`}><g transform={`translate(0 ${(alto - l) / 2})`}><SimboloPanel w={l * 0.8} h={l} /></g><text x={l * 0.8 + 10} y={alto / 2 + 5} stroke="none" className="rot">{p.nombre}, {m} paneles</text></g> })
+            : t.g.clase === 'panel' ? P.map((p, i) => { const f = P.length, alto = (t.h - 12) / f, m = D.inst.strings.find((q) => q.id === p.string)?.enSerie ?? 0, l = Math.min(30, alto - 4); return <g key={p.id} transform={`translate(10 ${6 + i * alto})`}><g transform={`translate(0 ${(alto - l) / 2})`}><SimboloPanel w={l * 0.8} h={l} /></g><text x={l * 0.8 + 10} y={alto / 2 + 5} stroke="none" className="rot">{p.nombre}, {tantosPaneles(m)}</text></g> })
             : <><g transform={`translate(${t.w / 2 - k / 2} ${Math.max(4, (t.h - nom.length * 16 - k) / 2 - 2)})`}><Simbolo clase={t.g.clase} de={P[0]} t={k} /></g>{nom.map((q, i) => <text key={i} x={t.w / 2} y={t.h - 7 - (nom.length - 1 - i) * 16} textAnchor="middle" stroke="none" fontSize={i ? 12.5 : 14} fontWeight={i ? 500 : 700} className="rot">{q}</text>)}</>}</g> })}
       {L.map((q, i) => { const c = q.simbolo ?? (() => { const S = q.pts.slice(1).map((b, j) => [q.pts[j]!, b] as const).sort((a, b) => Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]) - Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]))[0]!; return [(S[0][0] + S[1][0]) / 2, (S[0][1] + S[1][1]) / 2] })(), r = q.simbolo || largoDe(q.pts) > 26 ? 11 : 7.5; return <g key={q.h.id} transform={`translate(${c[0]} ${c[1]})`}><circle r={r} className="sf" strokeWidth="1.500" /><text y={r * 0.4} textAnchor="middle" stroke="none" fontSize={r > 8 ? 13 : 10.5} fontWeight="700" className="rot">{i + 1}</text></g> })}
     </g>

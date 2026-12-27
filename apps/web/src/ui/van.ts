@@ -7,3 +7,5 @@ export const deCuantos = (v: Van | null | undefined): string | null => (v ? `${v
 export const sinEnteros = (n: number) => `${n}\u00a0${n === 1 ? 'incompleto' : 'incompletos'}`
 /** En la suma de muchos días: en cuántos faltó alguno. */
 export const diasFaltan = (n: number) => `${n}\u00a0${n === 1 ? 'día incompleto' : 'días incompletos'}`
+/** «1 panel», «12 paneles», «1,240 paneles». */
+export const tantosPaneles = (n: number) => `${n.toLocaleString('en-US')}\u00a0${n === 1 ? 'panel' : 'paneles'}`
