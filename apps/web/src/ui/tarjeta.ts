@@ -36,4 +36,4 @@ export function queEnsena(x: Sis, v: Vivo, altura: number): Ensena | null {
 /** Cifras de una mirada: sin decimal cuando ya sobra, y con dos cuando uno solo daría un cero que no es. */
 export const decimales = (v: number | null) => (v === null ? 1 : Math.abs(v) >= 99.95 ? 0 : v !== 0 && Math.abs(v) < 0.05 ? 2 : 1)
 /** Cuánto hace, en horas: «8 min», «3 h», «2 días». */
-export const cuantoHace = (h: number) => (h < 1.5 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} días`)
+export const cuantoHace = (h: number) => (Math.round(h * 60) < 60 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} días`)
