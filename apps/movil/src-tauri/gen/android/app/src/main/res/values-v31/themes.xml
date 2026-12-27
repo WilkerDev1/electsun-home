@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.electsun_movil" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/fondo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFFFF</item>
+    </style>
+</resources>

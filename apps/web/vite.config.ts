@@ -60,13 +60,24 @@ const revisado = () => !/export const REVISADO\b[^=]*= null\b/.test(fs.readFileS
 /** El commit corto, para saber con qué se veía lo que alguien cuenta. Sin git, se dice. */
 const version = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: AQUI, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { return 'sin versión' } }
 
+/**
+ * Dentro de la app de Android (`--mode movil`) las pantallas van en el teléfono y la API, en una dirección completa.
+ * `ELECTSUN_SERVIDOR` es la misma variable con la que se compila el binario; en depuración, la demo local desde el emulador.
+ */
+const servidorMovil = () => {
+  const depurando = process.env.TAURI_ENV_DEBUG === 'true'
+  const s = (process.env.ELECTSUN_SERVIDOR || (depurando ? 'http://10.0.2.2:8150' : 'https://app.electsun.net')).trim().replace(/\/+$/, '')
+  if (!depurando && !s.startsWith('https://') && !process.env.ELECTSUN_SERVIDOR) throw new Error('La app de verdad va con https')
+  return s
+}
+
 export default defineConfig(({ mode }) => {
-  const api = process.env.API_URL ?? 'http://127.0.0.1:8150'
+  const api = process.env.API_URL ?? 'http://127.0.0.1:8150', movil = mode === 'movil'
   return {
     plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : revisado() ? [] : [sinCorte()]), react(), escenas()],
-    define: { __VERSION__: JSON.stringify(version()) },
+    define: { __VERSION__: JSON.stringify(version()), ...(movil && { 'import.meta.env.VITE_API': JSON.stringify(`${servidorMovil()}/api`) }) },
     // El CSS va como se escribió: al encogerlo se cambia el orden de `font` y `font-variant-numeric`, y las cifras dejan de alinearse.
-    build: { target: 'es2023', cssMinify: false, chunkSizeWarningLimit: 1200 },
+    build: { target: 'es2023', cssMinify: false, chunkSizeWarningLimit: 1200, ...(movil && { outDir: 'dist-movil' }) },
     server: { host: '127.0.0.1', port: 8141, strictPort: true, proxy: { '/api': { target: api, changeOrigin: false } } },
   }
 })

@@ -16,7 +16,8 @@ import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 
 // Antes que nada: la dirección dice si se está mirando como otro, y de eso depende lo que se lea y se guarde.
 alCargar()
-export const fuente = fuenteApi('/api')
+/** En el navegador, la API está donde la app; dentro de la de Android, en la dirección con la que se construyó. */
+export const fuente = fuenteApi(import.meta.env.VITE_API ?? '/api')
 /** Lo hecho sin señal: visitas, fotos y borradores salen de aquí en cuanto se puede. */
 export const subidas = crearSubidas(fuente)
 /** Lo que se cuenta de la app sale por su lado: un aviso que no entra no frena una visita. */

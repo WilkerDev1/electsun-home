@@ -54,6 +54,7 @@ import { visitaDelCambio, visitasRutas } from './rutas/visitas.ts'
 import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 import { mirandoComo, pedidoDe, soloDeAqui } from './mirar.ts'
+import { corsDeLaApp, movilRutas, PERMISO_PREVIO } from './movil.ts'
 
 const COOKIE = 'sesion'
 /** Lo que lleva una sesión o un enlace para entrar no se comprime: su tamaño no debe decir nada de lo que hay dentro. */
@@ -168,8 +169,20 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     res.headers(seguras())
     if (obliga) res.header('strict-transport-security', 'max-age=31536000')
     if (salta) return res.redirect(salta, 308)
+    // La app de Android pide desde su propio origen: solo a ese se le deja leer la respuesta. El permiso previo va sin sesión.
+    if (req.url.startsWith('/api/')) {
+      const app_ = corsDeLaApp(req.headers)
+      res.headers(app_)
+      if (req.method === 'OPTIONS' && app_['access-control-allow-origin'] && req.headers['access-control-request-method']) return res.code(204).headers(PERMISO_PREVIO).send()
+    }
     // Mirando como otro solo se lee. Antes de leer el cuerpo y de saber qué ruta es: ninguna se libra.
     if (req.method !== 'GET' && req.method !== 'HEAD' && pedidoDe(req.headers, req.query) !== undefined) throw new ErrorHttp(409, 'solo_mirar', 'Solo estás mirando.')
+  })
+  // Lo que cada respuesta añada a `vary` no puede pisar lo del origen.
+  app.addHook('onSend', async (_req, res, cuerpo) => {
+    const v = res.getHeader('vary')
+    if (res.getHeader('access-control-allow-origin') && !String(v ?? '').includes('Origin')) res.header('vary', v ? `Origin, ${String(v)}` : 'Origin')
+    return cuerpo
   })
   await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 8 } })
   // Un DELETE o un POST sin cuerpo no es un error.
@@ -247,7 +260,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     let u = await pide(ctx, req, token)
     const s = await exigirAcceso(ctx, u, (req.params as { id: string }).id)
     res.hijack()
-    res.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
+    // Escrito a mano: lo que se puso antes en la respuesta no sale por aquí, así que el origen de la app va otra vez.
+    res.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...corsDeLaApp(req.headers) })
     const enviar = (event: string, data: unknown) => res.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
     let dicha = ''
     const situar = (x: Api.Situacion) => {
@@ -350,6 +364,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     return { linkId: datos.linkId }
   })
 
+  movilRutas(app, config.movilDir)
   if (web) await app.register(estaticos, {
     root: web, extensions: ['html'], preCompressed: true,
     // Lo que lleva su huella en el nombre no cambia nunca. El resto se pregunta siempre: así llega la versión nueva.
@@ -358,7 +373,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   app.setNotFoundHandler((req, res) => {
     const ruta = req.url.split('?')[0]!
     // Las rutas de la app caen en index.html; un archivo o una ruta de la API que no existen son 404.
-    if (web && req.method === 'GET' && !ruta.startsWith('/api') && !/\.\w+$/.test(ruta)) return res.sendFile('index.html')
+    if (web && req.method === 'GET' && !ruta.startsWith('/api') && !ruta.startsWith('/movil') && !/\.\w+$/.test(ruta)) return res.sendFile('index.html')
     return res.code(404).send({ codigo: 'no_existe', mensaje: 'No existe.' })
   })
 
