@@ -1,4 +1,4 @@
-import { temaA, useTema } from './ui/tema.ts'
+import { temaA, useTema, viste } from './ui/tema.ts'
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, pideCadaUno, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
@@ -81,7 +81,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
   pideCadaUno(sistema, h)
   const tema = temaA(useTema(), h)
-  useEffect(() => { document.documentElement.dataset.tema = tema }, [tema])
+  useEffect(() => viste(tema), [tema])
   return <C value={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora, estado: est, ponerEstado, mirada, mirar, fin, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha }}>{children}</C>
 }
 /** Lo que varias piezas necesitan del día, calculado una vez. */

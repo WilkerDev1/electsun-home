@@ -25,12 +25,13 @@ import { Equipos, Historial, Monitoreo, Servicio } from './Secciones'
 import { visitaHoy } from '../visita/datos.ts'
 import { Agendar, Averiar, ConItem, irASeccion, Panorama, str, Sec, FIJABLES, nombreSec, Strings, useFicha, useSeccion, useVecinos } from './Sistema'
 import { useAtras } from '../../ui/atras.ts'
+import { viste } from '../../ui/tema.ts'
 import { deCuantos } from '../../ui/van.ts'
 
 /** Contraste máximo para leer al sol: blanco puro, negro puro, sin sombras y con filos. Se recuerda en el teléfono. */
 export function usePleno() {
   const [v, poner] = useState(() => { try { return localStorage.getItem('pleno') === '1' || new URLSearchParams(location.search).get('pleno') === '1' } catch { return false } }), { tema } = usar()
-  useEffect(() => { const r = document.documentElement; if (v) { r.dataset.pleno = 'si'; r.dataset.tema = 'dia' } else { delete r.dataset.pleno; r.dataset.tema = tema } return () => { delete r.dataset.pleno; r.dataset.tema = tema } }, [v, tema])
+  useEffect(() => { const r = document.documentElement; if (v) { r.dataset.pleno = 'si'; viste('dia') } else { delete r.dataset.pleno; viste(tema) } return () => { delete r.dataset.pleno; viste(tema) } }, [v, tema])
   return [v, (x: boolean) => { try { localStorage.setItem('pleno', x ? '1' : '0') } catch { /* sin almacén */ } poner(x) }] as const
 }
 /** Lo que cambia al desplazar vive aparte: el diagrama y las gráficas no se vuelven a dibujar por mover la página. */
