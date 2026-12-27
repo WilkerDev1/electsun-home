@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
-import { balance, fraccionDia, sol, type Dia } from './datos/modelo.ts'
+import { balance, fraccionDia, sol, sumaEntera, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
 import { estadoPropio } from './datos/hogar.ts'
 import { alFallar, dirDe, ponerAhora, ponerEstado, ponerPapel, seguir, useMotor, verDe, type Papel, type Ver } from './fuentes/motor.ts'
@@ -85,7 +85,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
 /** Lo que varias piezas necesitan del día, calculado una vez. */
 export function useResumen() {
   const { sistema: s, dia, ahora, h, m, estado, fin: corte } = usar()
-  return useMemo(() => { const i = Math.round(corte * 6), b = balance(dia, i), hay = dia.esperado.some((x) => x !== null), de = (a: number, z?: number) => (hay ? dia.esperado.slice(a, z).reduce<number>((q, x) => q + (x ?? 0), 0) / 6 : null), resta = de(i); return { b, previsto: b.sol === null || b.van || resta === null ? null : b.sol + resta, esperado: de(0, i), esperadoDia: de(0), /* Con el inversor parado nadie saca la energía de la batería: no hay respaldo que prometer. */ autonomia: m.soc === null || (s.averia === 'inversor' && estado === 'falla') ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado, corte]) // eslint-disable-line
+  return useMemo(() => { const i = Math.round(corte * 6), b = balance(dia, i), hay = dia.esperado.some((x) => x !== null), de = (a: number, z?: number) => (hay ? sumaEntera(dia.esperado.slice(a, z)) : null), resta = de(i); return { b, previsto: b.sol === null || b.van || resta === null ? null : b.sol + resta, esperado: de(0, i), esperadoDia: de(0), /* Con el inversor parado nadie saca la energía de la batería: no hay respaldo que prometer. */ autonomia: m.soc === null || (s.averia === 'inversor' && estado === 'falla') ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado, corte]) // eslint-disable-line
 }
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */

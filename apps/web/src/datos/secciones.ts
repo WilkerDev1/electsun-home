@@ -5,7 +5,7 @@ import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { enLinea, falloDe, hora, leer } from '../fuentes/real/tienda.ts'
 import { loDice, propiaDe, type Parte } from './equipo.ts'
 import { abiertas, diaAtras, haLeido, hayClima, rangoRed, tramosDe } from './hogar.ts'
-import { balance, N, num, PONE, reloj, SALE, suma, type Dia, type Van } from './modelo.ts'
+import { balance, N, num, PONE, reloj, SALE, suma, sumaEntera, type Dia, type Van } from './modelo.ts'
 import { calleDe, cieloDe, climaDe, diaDeSistema, fichaDe, lecturasDe, sueltoDesde, type Cielo, type Estado, type Sistema } from './sistemas.ts'
 
 /**
@@ -95,7 +95,7 @@ export function vistaEnergia(s: Sistema, hoy: Dia, ahora: number, estado: Estado
     return [{ id: `${periodo}${k}`, k, t: periodo === 'semana' ? SEM[partes(dia).semana]! : anio ? MESES[partes(dia).mes]![0]! : String(partes(dia).n), largo: anio ? mesLargo(dia) : diaLargo(k), pv: p.pv ?? p.van?.pv?.valor ?? null, ...(p.pv === null && p.van?.pv && { van: vanDe(p.van.pv) }), ...(p.diasIncompletos && { faltan: p.diasIncompletos }), casa: p.carga, calculada: p.cargaCalculada !== false, origen: origenDe(p.origen, p.carga), esperado: e === null ? null : anio ? e * parteDelMes(k, P?.dia ?? 0) : k ? e : esperadoHoy(hoy, i, P), comprado: valor(a?.compradoKwh), vendido: valor(a?.entregadoKwh) }]
   })
   const total = curvas ? { pv: b.sol, casa: b.casa, comprado: b.comprada, vendido: b.solCalle, calculada: !curvas.contador?.casaMedida, van: b.van } : { pv: T.pv ?? T.van?.pv?.valor ?? null, casa: T.carga, comprado: T.importada, vendido: T.exportada, calculada: T.cargaCalculada !== false, van: vanDe(T.pv === null ? T.van?.pv : null), faltan: T.diasIncompletos ?? 0 }
-  const c = A && { pv: valor(A.cambio.generacion), casa: valor(A.cambio.consumo) }, hasta = A ? diaDe(A.anterior.hasta) : 0, resta = curvas && !paso && hoy.esperado.some((x) => x !== null) ? suma(hoy.esperado.slice(i)) : null, ultimo = periodo === 'dia' ? hora.dia - paso : periodo === 'semana' ? hora.dia - 7 * paso - 6 : primero(paso)
+  const c = A && { pv: valor(A.cambio.generacion), casa: valor(A.cambio.consumo) }, hasta = A ? diaDe(A.anterior.hasta) : 0, resta = curvas && !paso && hoy.esperado.some((x) => x !== null) ? sumaEntera(hoy.esperado.slice(i)) : null, ultimo = periodo === 'dia' ? hora.dia - paso : periodo === 'semana' ? hora.dia - 7 * paso - 6 : primero(paso)
   return {
     periodo, paso, titulo: periodo === 'dia' ? diaLargo(paso) : periodo === 'mes' ? mesLargo(primero(paso)) : periodo === 'anio' ? 'Últimos 12 meses' : paso ? `${corta(ultimo, false)} a ${corta(ultimo + 6, false)}` : 'Últimos 7 días', hayAntes: periodo !== 'anio' && ultimo - 1 >= d0, bateria: bat(s), calle: red(s),
     total: red(s) ? total : { ...total, comprado: null, vendido: null },
@@ -107,7 +107,7 @@ export function vistaEnergia(s: Sistema, hoy: Dia, ahora: number, estado: Estado
 }
 const cuandoPico = (ts: string, p: Periodo) => { const t = deTs(ts, hora.zona); return p === 'dia' ? relojDe(t.h) : p === 'semana' ? `${SEM[partes(t.dia).semana]} ${partes(t.dia).n}` : corta(t.dia, false) }
 /** Lo que se esperaba de hoy hasta ahora, desde la primera lectura si fue hoy. */
-const esperadoHoy = (d: Dia, i: number, p: { dia: number; h: number } | null) => (d.esperado.some((x) => x !== null) ? suma(d.esperado.slice(p?.dia === hora.dia ? Math.ceil(p.h * 6) : 0, i)) : null)
+const esperadoHoy = (d: Dia, i: number, p: { dia: number; h: number } | null) => (d.esperado.some((x) => x !== null) ? sumaEntera(d.esperado.slice(p?.dia === hora.dia ? Math.ceil(p.h * 6) : 0, i)) : null)
 /** Qué parte del mes ha contado: el de la puesta en marcha empieza a medias y el de ahora no ha acabado. */
 const parteDelMes = (k: number, puesta: number) => { const a = primero(k), z = primero(k - 1); return Math.min(1, Math.max(0, (Math.min(z, hora.dia + hora.h / 24) - Math.max(a, puesta)) / (z - a))) }
 function relojDeCasa(s: Sistema): VistaEnergia['reloj'] {

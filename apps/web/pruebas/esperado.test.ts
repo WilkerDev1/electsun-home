@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { revisionesDe } from '../src/datos/ficha.ts'
 import { FLOTA, rindeHasta, type Item } from '../src/datos/flota.ts'
-import { type Contador, type Dia } from '../src/datos/modelo.ts'
+import { sumaEntera, type Contador, type Dia } from '../src/datos/modelo.ts'
 import { diaVacio, esperadoDe } from '../src/fuentes/real/adaptar/dia.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
@@ -24,6 +24,7 @@ describe('contra lo esperado', () => {
   it('sin contador, va por los tramos leídos', () => { expect(rindeHasta(x('hibrido'), dia(null), 72)).toBeCloseTo(1) })
   it('un total sin nada que esperar todavía no se compara', () => { expect(rindeHasta(x('hibrido'), dia({ sol: 0.2 }), 2)).toBeNull() })
   it('un aislado va por tramos, sin los de batería llena', () => { const d = dia({ sol: 1 }); for (let i = 0; i < 72; i++) d.soc[i] = i < 18 ? 50 : 99; expect(rindeHasta(x('aislado'), d, 72)).toBeCloseTo(1) })
+  it('si falta el pronóstico de la mañana, el total del día no se mide contra media tarde', () => { const d = dia({ sol: 30 }); for (let i = 0; i < 30; i++) d.esperado[i] = null; expect(rindeHasta(x('hibrido'), d, 72)).toBeCloseTo(1) })
   it('la suma de parte de los inversores no se compara', () => { for (const t of ['hibrido', 'aislado'] as const) expect(rindeHasta(x(t), dia({ sol: null, vanSol: { v: 9, leidos: 4, de: 5 } }), 72)).toBeNull() })
 })
 
@@ -31,6 +32,10 @@ const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.
 const PRON = Api.Pronostico.parse(lee('cliente-pronostico'))
 describe('de dónde sale lo esperado', () => {
   const de = (p: Api.Pronostico | undefined, real: boolean) => esperadoDe('2026-12-26', 'America/Santo_Domingo', 18.47, -69.9, p, 20, real)
+  it('las horas sin pronóstico quedan vacías, no en una recta', () => {
+    const horas = PRON.horas.map((h, i) => (i >= 6 && i < 12 ? { ...h, kwh: null } : h)), e = de({ ...PRON, horas }, false).esperado
+    expect(e.slice(42, 66).every((v) => v === null)).toBe(true); expect(e[90]).not.toBeNull(); expect(sumaEntera(e)).toBeNull(); expect(sumaEntera(de(PRON, false).esperado)).not.toBeNull()
+  })
   it('con pronóstico, sin marca', () => { expect(de(PRON, false).normal).toBeUndefined() })
   it('sin él, con su motivo o inventado para un equipo de verdad, es un día normal', () => { for (const e of [de(undefined, false), de({ ...PRON, motivo: 'sin_fuente' as Api.Pronostico['motivo'] }, false), de(PRON, true)]) { expect(e.normal).toBe(true); expect(e.esperado.some((v) => v !== null && v > 0)).toBe(true) } })
 })

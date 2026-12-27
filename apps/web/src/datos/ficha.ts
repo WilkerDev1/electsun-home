@@ -6,7 +6,7 @@ import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sist
 import { conHora, corta, cuandoFue, deTs, diaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
 import { redDe, type Red } from './red.ts'
-import { balance, num, sol, suma, type Curva, type Dia } from './modelo.ts'
+import { balance, num, sol, suma, sumaEntera, type Curva, type Dia } from './modelo.ts'
 import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
 import { claveDe } from './parametros.ts'
 import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas, limiteDe, limitesDe, nombresDe, ultimaDe, type Equipo, type L, type Sistema } from './sistemas.ts'
@@ -97,7 +97,7 @@ export const partesDe = (x: Item): { t: string; v: number }[] => (x.salud === nu
 export const saludDesde = (x: Item) => { const d = fichaDe(x.id)?.puesta?.saludDesde; return d ? corta(diaDe(d), false) : null }
 
 // ── Días ──
-const e6 = (d: Dia, i: number) => (d.esperado.slice(0, i).some((v) => v !== null) ? suma(d.esperado, i) : null)
+const e6 = (d: Dia, i: number) => (i ? sumaEntera(d.esperado.slice(0, i)) : null)
 /** Los últimos 30 días y hoy: medido contra esperado. */
 export function diasDe(x: Item, ahora: number): { k: number; t: string; v: number | null; e: number | null }[] {
   const d = diaFlota(x, ahora), k = Math.round(corteDe(x, ahora) * 6), hoy = { k: 0, t: 'Hoy', v: balance(d, k).sol, e: e6(d, k) }

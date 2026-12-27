@@ -26,7 +26,8 @@ export function esperadoDe(fecha: string, zona: string, lat: number, lon: number
   // El clima inventado del emulador no se pone junto a lecturas de verdad.
   const H = p && !p.motivo && !(deVerdad && p.fuente === 'emulador') ? p.horas.map((x) => ({ h: (Date.parse(x.ts) - ini) / 36e5 + 0.5, v: x.kwh, m: x.alto !== null && x.bajo !== null ? (x.alto - x.bajo) / 2 : null })).filter((x): x is { h: number; v: number; m: number | null } => x.v !== null && x.h > 0 && x.h < 24) : []
   if (H.length > 6) {
-    for (let i = 0; i < N; i++) { const h = i / 6, b = H.findIndex((x) => x.h >= h), B = H[b === -1 ? H.length - 1 : b]!, A = H[Math.max(0, (b === -1 ? H.length : b) - 1)]!, f = B.h === A.h ? 0 : Math.min(1, Math.max(0, (h - A.h) / (B.h - A.h))); esperado[i] = Math.max(0, A.v + (B.v - A.v) * f); margen[i] = A.m === null || B.m === null ? null : A.m + (B.m - A.m) * f }
+    // Entre dos horas que no son seguidas no se inventa una recta: a un sistema dado de alta por la tarde le falta el clima de la mañana.
+    for (let i = 0; i < N; i++) { const h = i / 6, b = H.findIndex((x) => x.h >= h), B = H[b === -1 ? H.length - 1 : b]!, A = H[Math.max(0, (b === -1 ? H.length : b) - 1)]!, hueco = B.h - A.h > 1.01, f = B.h === A.h ? 0 : Math.min(1, Math.max(0, (h - A.h) / (B.h - A.h))); if (hueco) continue; esperado[i] = Math.max(0, A.v + (B.v - A.v) * f); margen[i] = A.m === null || B.m === null ? null : A.m + (B.m - A.m) * f }
     return { esperado, margen }
   }
   if (diaKwh === null) return { esperado, margen }

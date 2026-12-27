@@ -74,6 +74,8 @@ export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: num
   return r
 }
 
+/** El total solo si no falta ningún paso. */
+export const sumaEntera = (v: (number | null)[]): number | null => (v.every((x) => x !== null) ? suma(v) : null)
 export const suma = (v: (number | null)[], hasta = N, f = (x: number) => x) => { let s = 0; for (let i = 0; i < Math.min(hasta, v.length); i++) s += f(v[i] ?? 0); return (s * PASO) / 60 }
 export const pos = (x: number) => Math.max(0, x), neg = (x: number) => Math.max(0, -x)
 export const en = (v: (number | null)[], h: number): number | null => {

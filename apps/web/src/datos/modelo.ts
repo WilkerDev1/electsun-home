@@ -53,6 +53,8 @@ export interface Apagon { dia: number; desde: number; hasta: number }
  */
 export const ETA = 0.975
 
+/** El total solo si no falta ningún paso: una suma con huecos se compararía con un total entero. */
+export const sumaEntera = (v: Curva): number | null => (v.every((x) => x !== null) ? suma(v) : null)
 export const suma = (v: Curva, hasta = N, f = (x: number) => x) => { let s = 0; for (let i = 0; i < Math.min(hasta, v.length); i++) s += f(v[i] ?? 0); return (s * PASO) / 60 }
 export const pos = (x: number) => Math.max(0, x), neg = (x: number) => Math.max(0, -x)
 /** La lectura que está llegando, para que «ahora» sea esa cifra y no la media del tramo. */
