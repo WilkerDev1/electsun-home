@@ -196,7 +196,7 @@ export async function caminoDe(ctx: Ctx, sistemaId: string, ts: Date, quien: DeQ
 }
 
 /** Guarda la lectura de un inversor y rehace lo de la planta. Nulo: ya estaba. */
-export async function guardarDeUno(ctx: Ctx, x: { s: Sistema; p: Planta; puesto: string }, leida: Leida, inicio: Date, tarde: boolean): Promise<{ reciente: boolean; valores: Record<string, number>; manda: boolean; quien: Suyo | null } | null> {
+export async function guardarDeUno(ctx: Ctx, x: { s: Sistema; p: Planta; puesto: string }, leida: Leida, inicio: Date, tarde: boolean): Promise<{ reciente: boolean; valores: Record<string, number>; manda: boolean; quien: Suyo | null; pinza: boolean; previa: Ultimo | undefined } | null> {
   const { p, puesto } = x, sistemaId = x.s.id
   await turno(ctx, sistemaId)
   const nueva = await ctx.bd.insert(crudoInversor).values({ sistemaId, puesto, ...leida }).onConflictDoNothing().returning({ ts: crudoInversor.ts })
@@ -215,7 +215,7 @@ export async function guardarDeUno(ctx: Ctx, x: { s: Sistema; p: Planta; puesto:
   await sumarTramo(ctx, s, p, inicio, tarde)
   const total = await ponerUltimo(ctx, s, p), pinza = conPinza(p), leidos = total!.U.filter((u) => fresco(u, leida.ts.getTime()))
   // La luz de la calle la dice uno: si cada lectura de los demás la repitiera, una sola medida en cero parecería dos.
-  return { quien: nombresDeInversores(p).find((i) => i.puesto === puesto) ?? null, reciente, valores: total!.valores, manda: puesto === (leidos.find((u) => u.puesto === pinza) ?? leidos.sort((a, b) => (a.puesto < b.puesto ? -1 : 1))[0])?.puesto }
+  return { quien: nombresDeInversores(p).find((i) => i.puesto === puesto) ?? null, pinza: puesto === pinza, previa: previo, reciente, valores: total!.valores, manda: puesto === (leidos.find((u) => u.puesto === pinza) ?? leidos.sort((a, b) => (a.puesto < b.puesto ? -1 : 1))[0])?.puesto }
 }
 
 /** De cuál se pregunta. Nulo: es el único que hay, y lo suyo es lo del sistema. */

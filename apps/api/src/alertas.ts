@@ -55,6 +55,7 @@ export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
     tecnico: rol === 'cliente' ? null : a.tecnico,
     desde: a.desde.toISOString(), hasta: a.hasta?.toISOString() ?? null,
     ...(a.afectados && { afectados: a.afectados.map(({ tecnico: _, fuentes: __, ...x }) => x) }),
+    ...(a.golpe && { golpe: a.golpe }),
   }
 }
 
@@ -69,7 +70,7 @@ export const leToca = (a: { codigo: string }, rol: Api.Rol): boolean => rol !== 
 export const alertasActivas = (ctx: Ctx, sistemaId: string) =>
   ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), isNull(alertas.hasta))).orderBy(desc(alertas.desde))
 
-async function emitir(ctx: Ctx, a: Alerta) {
+export async function emitirAlerta(ctx: Ctx, a: Alerta) {
   porRehacer(ctx).add(a.sistemaId)
   if (!ctx.vivo.escuchado(a.sistemaId)) return
   const momento = await momentoDe(ctx, a.sistemaId), para = (rol: Api.Rol) => alertaApi(a, rol, momento)
@@ -100,13 +101,13 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
     }
     if (!Object.keys(cambios).length) return
     const [a] = await ctx.bd.update(alertas).set(cambios).where(eq(alertas.id, ultima.id)).returning()
-    if (cambios.tecnico || cambios.gravedad || cambios.strings) await emitir(ctx, a!)
+    if (cambios.tecnico || cambios.gravedad || cambios.strings) await emitirAlerta(ctx, a!)
     return
   }
   // Se dio por resuelto y sigue, contado desde la misma hora: es el mismo aviso, que vuelve a estar abierto.
   if (ultima && nueva.clase !== 'red' && desde.getTime() === ultima.desde.getTime()) {
     const [a] = await ctx.bd.update(alertas).set({ hasta: null, fuentes, reabierta: ultima.reabierta + 1, ...conOtros(ultima, nueva) }).where(eq(alertas.id, ultima.id)).returning()
-    return emitir(ctx, a!)
+    return emitirAlerta(ctx, a!)
   }
   // Lo que se va y vuelve el mismo día es un solo hecho con su número de veces, no un aviso en cada vuelta.
   if (ultima) {
@@ -120,13 +121,13 @@ export async function abrirAlerta(ctx: Ctx, sistemaId: string, nueva: Nueva, des
       // De la calle solo cambia la cuenta. De lo demás vale cómo está ahora, no lo más grave que llegó a estar.
       const ahora: Partial<Alerta> = nueva.clase === 'red' ? {} : { asunto: nueva.asunto, gravedad: nueva.gravedad, tecnico: nueva.tecnico, strings: nueva.strings ?? null, ...conOtros(ultima, nueva) }
       const [a] = await ctx.bd.update(alertas).set({ ...ahora, hasta: null, veces: ultima.veces + 1, reabierta: ultima.reabierta + 1, fuentes, episodios }).where(eq(alertas.id, ultima.id)).returning()
-      return emitir(ctx, a!)
+      return emitirAlerta(ctx, a!)
     }
   }
   const texto = textoAlerta({ ...nueva, asunto: nueva.asunto }) ?? { titulo: nueva.titulo!, detalle: nueva.detalle!, accion: nueva.accion ?? 'contactar' as const }
   const episodios: [string, string | null][] | null = nueva.asunto === 'apagon' ? [[desde.toISOString(), null]] : null
   const [a] = await ctx.bd.insert(alertas).values({ ...nueva, ...texto, sistemaId, desde, fuentes, episodios }).onConflictDoNothing().returning()
-  if (a) await emitir(ctx, a)
+  if (a) await emitirAlerta(ctx, a)
 }
 
 /** Con `fuente`, solo se cierra cuando ya no la sostiene nadie más. */
@@ -138,14 +139,14 @@ export async function cerrarAlerta(ctx: Ctx, sistemaId: string, codigo: string, 
     const fuentes = a.fuentes.filter((f) => f !== fuente)
     if (fuentes.length) return void (await ctx.bd.update(alertas).set({ fuentes }).where(eq(alertas.id, a.id)))
   }
-  for (const a of await ctx.bd.update(alertas).set({ hasta }).where(abierta).returning()) await emitir(ctx, a)
+  for (const a of await ctx.bd.update(alertas).set({ hasta }).where(abierta).returning()) await emitirAlerta(ctx, a)
 }
 
 /** El inversor contestó, o se sabe que duerme: lo de la comunicación ya pasó. */
 export async function cerrarComunicacion(ctx: Ctx, sistemaId: string, hasta: Date): Promise<void> {
   const abiertas = await ctx.bd.update(alertas).set({ hasta })
     .where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.clase, 'comunicacion'), ne(alertas.codigo, INVERSOR_CALLADO), isNull(alertas.hasta))).returning()
-  for (const a of abiertas) await emitir(ctx, a)
+  for (const a of abiertas) await emitirAlerta(ctx, a)
 }
 
 // ── Con varios inversores: un aviso por causa, con la lista de a cuáles les pasa ──
@@ -192,7 +193,7 @@ export async function abrirDeUno(ctx: Ctx, sistemaId: string, quien: Pick<Suyo, 
     const [b] = await bd.update(alertas).set({ afectados: lista, ...resumirAfectados(a.codigo, lista.filter((x) => !x.hasta)), ...(PESO[nueva.gravedad] > PESO[a.gravedad] && { gravedad: nueva.gravedad }) }).where(eq(alertas.id, a.id)).returning()
     return previo && !quien.strings ? null : b!
   })
-  if (r) await emitir(ctx, r)
+  if (r) await emitirAlerta(ctx, r)
 }
 
 /** A este ya no le pasa. El aviso se cierra cuando no le pasa a ninguno. Con `fuente`, solo si no lo sostiene otra. */
@@ -205,7 +206,7 @@ export async function cerrarDeUno(ctx: Ctx, sistemaId: string, inversorId: strin
     const [b] = await bd.update(alertas).set({ afectados: lista, ...(siguen.length ? resumirAfectados(codigo, siguen) : { hasta }) }).where(eq(alertas.id, a.id)).returning()
     return quedan.length ? null : b!
   })
-  if (r) await emitir(ctx, r)
+  if (r) await emitirAlerta(ctx, r)
 }
 
 /** Los avisos que se llevan por inversor. Los de la calle, la batería baja y la ficha son del sistema. */
@@ -377,7 +378,7 @@ async function corregirVuelta(ctx: Ctx, sistemaId: string, ts: Date): Promise<vo
   const [x] = await ctx.bd.update(alertas).set({
     hasta: ts, episodios: episodios.map((e, i) => [e.desde.toISOString(), i === episodios.length - 1 ? null : e.hasta!.toISOString()]),
   }).where(eq(alertas.id, a.id)).returning()
-  await emitir(ctx, x!)
+  await emitirAlerta(ctx, x!)
 }
 
 /** `quien`: con varios inversores, el que lo manda. */
@@ -447,7 +448,7 @@ async function absorber(ctx: Ctx, sistemaId: string, nueva: Nueva): Promise<bool
   }
   const gravedad = PESO[propia.gravedad] > PESO[nueva.gravedad] ? propia.gravedad : nueva.gravedad
   const [a] = await ctx.bd.update(alertas).set({ ...nueva, gravedad, fuentes: [] }).where(eq(alertas.id, propia.id)).returning()
-  await emitir(ctx, a!)
+  await emitirAlerta(ctx, a!)
   return true
 }
 

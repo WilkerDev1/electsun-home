@@ -14,6 +14,7 @@ import { anotarInversor, inversorQueLee, ponerInversor, revisarEquipoDetectado }
 import { marcarDia } from './consultas/historia.ts'
 import { linksDe } from './consultas/enlaces.ts'
 import { caminoDe, guardarDeUno, vecesDelSitio, plantaDe, type DeQuien } from './consultas/planta.ts'
+import { vigilarGolpe } from './consultas/golpe.ts'
 
 /**
  * Deja solo claves conocidas, del tipo correcto y dentro del rango físico. `veces`: por cuánto se multiplica el tope de las potencias
@@ -150,7 +151,7 @@ export async function guardarLectura(
   const antes = await ctx.bd.transaction(async (bd) => {
     const tx = bd, conTx = { ...ctx, bd }
     // Con un inversor y un Link, que es lo corriente, no hay que preguntar de quién es la lectura.
-    const [hay] = await tx.select({ previa: ultimos, varios: sql<boolean>`(select count(*) from ${equipos} where ${equipos.sistemaId} = ${sistemas.id} and ${equipos.tipo} = 'inversor' and ${equipos.retirado} is null) > 1 or (select count(*) from ${links} where ${links.sistemaId} = ${sistemas.id}) > 1` })
+    const [hay] = await tx.select({ previa: ultimos, rato: sistemas.golpe, varios: sql<boolean>`(select count(*) from ${equipos} where ${equipos.sistemaId} = ${sistemas.id} and ${equipos.tipo} = 'inversor' and ${equipos.retirado} is null) > 1 or (select count(*) from ${links} where ${links.sistemaId} = ${sistemas.id}) > 1` })
       .from(sistemas).leftJoin(ultimos, eq(ultimos.sistemaId, sistemas.id)).where(eq(sistemas.id, sistemaId))
     const camino = hay?.varios ? await caminoDe(conTx, sistemaId, ts, quien) : 'uno', previa = hay?.previa ?? undefined
     if (!camino) return null
@@ -158,7 +159,8 @@ export async function guardarLectura(
     const hace = Object.entries(previa?.valores ?? {}).filter(([, [, t]]) => ts.getTime() - t < 120_000), faltaba = calleSegun(Object.fromEntries(hace.map(([k, [v]]) => [k, v]))) === false
     if (camino !== 'uno') {
       const r = await guardarDeUno(conTx, camino, { ts, origen, valores, fallidas }, inicio, tarde)
-      return r && { ...r, faltaba }
+      // La calle la mide quien tiene la pinza; los demás no saben lo que gasta la casa entera.
+      return r && { ...r, faltaba, golpe: r.pinza ? { previa: r.previa, rato: hay!.rato } : null }
     }
     const nueva = await tx.insert(crudo).values({ sistemaId, ts, origen, valores, fallidas }).onConflictDoNothing().returning({ ts: crudo.ts })
     if (!nueva.length) return null
@@ -168,10 +170,14 @@ export async function guardarLectura(
     const { reciente, ...ultimo } = acumular(previa?.planta ? undefined : previa, { ts, origen, valores, fallidas }), fila = { sistemaId, ...ultimo, planta: null }
     if (!rezagada) await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
     await recalcularCubo(conTx, sistemaId, inicio, tarde)
-    return { reciente: reciente && !rezagada, faltaba, valores, manda: true, quien: undefined }
+    const golpe = rezagada ? null : { previa: previa?.planta ? undefined : previa, rato: hay!.rato }
+    return { reciente: reciente && !rezagada, faltaba, valores, manda: true, quien: undefined, golpe }
   })
   if (!antes) return
   marcarDia(ctx, sistemaId, inicio)
+
+  // También lo de la cola: es un hecho de su momento, no un aviso de ahora.
+  if (antes.reciente && antes.golpe) await vigilarGolpe(ctx, sistemaId, { ...antes.golpe, origen, valores, ts })
 
   // Lo reenviado desde la cola del Link completa la historia, pero no dispara avisos de «ahora».
   if (antes.reciente && !tarde) {
