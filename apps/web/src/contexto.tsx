@@ -1,4 +1,4 @@
-import { temaA, useTema, viste } from './ui/tema.ts'
+import { sinToques, useTemaPuesto } from './ui/tema.ts'
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, pideCadaUno, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
@@ -36,6 +36,14 @@ interface Contexto {
 }
 const C = createContext<Contexto>(null!)
 export const usar = () => use(C)
+/** Lo que no cambia al llevar la hora con el dedo. Quien no pinta nada de la hora que se mira usa esto, y así no se vuelve a dibujar en cada paso. */
+export type Quieto = Omit<Contexto, 'mirada' | 'h' | 'm' | 'd'>
+const Q = createContext<Quieto>(null!)
+export const usarQuieto = () => use(Q)
+function Da({ v, children }: { v: Contexto; children: ReactNode }) {
+  const quieto = useMemo<Quieto>(() => v, [v.papel, v.sistema, v.ahora, v.estado, v.fin, v.dia, v.tema, v.foco, v.panel, v.ver, v.menu, v.buscador, v.aviso, v.ancha]) // eslint-disable-line -- las funciones solo miran lo de esta lista
+  return <C value={v}><Q value={quieto}>{children}</Q></C>
+}
 const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
 export const HORAS = { dia: 11.6, atardecer: 17.65, noche: 20.9 }
 export { demo } from './fuentes/motor.ts'
@@ -56,6 +64,8 @@ export function transita(hacer: () => void, de?: Element | null, a?: () => Eleme
   t.ready.catch(() => {})
   t.finished.finally(() => { if (z) z.style.viewTransitionName = '' }).catch(() => {})
 }
+/** El reloj de la demostración: ahí nadie está leyendo, y el tema va con él. */
+const mueveReloj = (h: number) => { sinToques(); ponerAhora(h) }
 /** Vuelve a la altura guardada. Si la página aún está creciendo y no alcanza, insiste un momento, salvo que ya se haya movido. */
 const vuelveA = (y: number, veces = 6) => { scrollTo(0, y); const q = scrollY; if (Math.abs(q - y) > 1 && veces) setTimeout(() => Math.abs(scrollY - q) < 2 && vuelveA(y, veces - 1), 60) }
 
@@ -80,9 +90,9 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
   const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
   pideCadaUno(sistema, h)
-  const tema = temaA(useTema(), h)
-  useEffect(() => viste(tema), [tema])
-  return <C value={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora, estado: est, ponerEstado, mirada, mirar, fin, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha }}>{children}</C>
+  // El color de la app es el de la hora que es, nunca el de la que se mira. El cielo y la casa sí la siguen: son parte de lo que se lee.
+  const tema = useTemaPuesto(ahora, `${papel}|${ver.id}|${ver.de ?? ''}`, mirada !== null, transita)
+  return <Da v={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora: mueveReloj, estado: est, ponerEstado, mirada, mirar, fin, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha }}>{children}</Da>
 }
 /** Lo que varias piezas necesitan del día, calculado una vez. */
 export function useResumen() {
@@ -96,5 +106,5 @@ export function ConSistema({ sistema, dia, estado, foco: conFoco, ahora: suya, c
   // Con la hora de otro día no hay barra que llevar.
   if (suya === undefined) pideCadaUno(sistema, h)
   useEffect(() => enfocar(null), [sistema.id])
-  return <C value={{ ...c, sistema, dia, estado, m, ahora, h, fin: suya ?? finDeSistema(sistema, estado, c.ahora), ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
+  return <Da v={{ ...c, sistema, dia, estado, m, ahora, h, fin: suya ?? finDeSistema(sistema, estado, c.ahora), ...(conFoco ? { foco, enfocar } : {}) }}>{children}</Da>
 }

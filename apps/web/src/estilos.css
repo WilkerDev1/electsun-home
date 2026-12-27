@@ -97,7 +97,7 @@ small.van { font: 600 13px/1 'Electsun Sans', system-ui, sans-serif; letter-spac
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0ms !important; } .brota { opacity: 1; translate: none; scale: none; } }
 
 /* ── Gráficas ── */
-.eje { font-size: 12px; font-weight: 500; fill: currentColor; opacity: .74; } .gdia { position: relative; color: var(--tinta); width: 100%; } .gdia .alejar { position: absolute; right: 10px; top: 34px; min-height: 36px; }
+.eje { user-select: none; -webkit-user-select: none; font-size: 12px; font-weight: 500; fill: currentColor; opacity: .74; } .gdia { position: relative; color: var(--tinta); width: 100%; } .gdia .alejar { position: absolute; right: 10px; top: 34px; min-height: 36px; }
 .gdia svg:focus-visible { outline-offset: 2px; }
 .celda:hover .ondea { animation: ondea 1.6s linear infinite; } @keyframes ondea { from { transform: translateX(var(--l)); } to { transform: translateX(0); } }
 .celda:hover .marea { animation: marea 2.6s linear infinite; } @keyframes marea { to { transform: translateX(80px); } from { transform: translateX(0); } }

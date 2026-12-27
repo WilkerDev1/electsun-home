@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { usar } from '../../contexto'
+import { usar, usarQuieto } from '../../contexto'
 import { en, horaDe, num } from '../../datos/modelo.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie, type Param } from '../../datos/parametros.ts'
 import { stringsDe } from '../../datos/sistemas.ts'
-import { area, linea, useIds } from '../../graficas/comun'
+import { area, linea, Noches, useIds } from '../../graficas/comun'
 import { useAncho } from '../../movimiento'
 import { Llena } from '../../ui/base'
 import { ListaInversores, usePlanta } from './Partes'
@@ -17,14 +17,14 @@ function Carril({ q, alto, abrir }: { q: Pulso; alto: number; abrir: () => void 
   const { h, ahora, estado, mirar } = usar(), [ref, { w }] = useAncho<HTMLSpanElement>(360), id = useIds(), fin = Math.round((estado === 'sindatos' ? ahora - 0.95 : ahora) * 6), x = (hh: number) => ((hh - VENTANA[0]) / (VENTANA[1] - VENTANA[0])) * w, y = (v: number) => 4 + (1 - (v - q.de) / (q.a - q.de || 1)) * (alto - 8), xi = (i: number) => x(horaDe(i)), aqui = h * 6 <= fin + 0.5 ? en(q.v, h) : null, b = q.bueno
   return <button type="button" className="pul-f" onClick={abrir} aria-label={`${q.nombre}, ${aqui === null ? 'sin lectura' : `${num(aqui, q.p.dec)} ${q.p.u}`}. Ver en Análisis`} onPointerMove={(e) => { if (e.pointerType === 'mouse') { const r = e.currentTarget.getBoundingClientRect(); mirar(Math.min(23.9, Math.max(0.05, ((e.clientX - r.left) / r.width) * 24))) } }} onPointerLeave={() => mirar(null)}>
     <span className="fila entre"><span className="etiqueta tinta2">{q.nombre}</span><b className="cifra-s">{aqui === null ? '—' : <>{num(aqui, q.p.dec)}<span className="u">{q.p.u}</span></>}</b></span>
-    <span ref={ref}><svg width={w} height={alto} aria-hidden><defs><linearGradient id={id('g')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={q.p.color} stopOpacity=".28" /><stop offset="1" stopColor={q.p.color} stopOpacity=".02" /></linearGradient></defs>
+    <span ref={ref}><svg width={w} height={alto} aria-hidden><defs><linearGradient id={id('g')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={q.p.color} stopOpacity=".28" /><stop offset="1" stopColor={q.p.color} stopOpacity=".02" /></linearGradient></defs><Noches x={x} y={0} alto={alto} />
       {b && <rect x="0" width={w} y={y(Math.min(q.a, b[1]))} height={Math.max(0, y(Math.max(q.de, b[0])) - y(Math.min(q.a, b[1])))} rx="6" fill="var(--bien)" opacity=".1" />}{!b && <path d={`M0 ${q.p.id === 'calle' ? y(0) : alto - 0.5}H${w}`} stroke="var(--rejilla)" strokeWidth="1.500" />}
       {q.p.id === 'soc' && <path d={area(q.v, xi, y, 0, fin)} fill={`url(#${id('g')})`} />}<path d={linea(q.v, xi, y, 0, fin)} fill="none" stroke={q.p.color} strokeWidth="2" strokeLinejoin="round" />
       <path d={`M${x(h)} 0V${alto}`} stroke="var(--tinta)" strokeWidth="1.5" opacity=".3" />{aqui !== null && <circle cx={x(h)} cy={y(aqui)} r="4.5" fill={q.p.color} stroke="var(--celda)" strokeWidth="2" />}</svg></span></button>
 }
 /** El día de lo que no está en la barra: batería, calle, temperatura y tensión. Tocar uno lo abre en Análisis. */
 function ElDia({ abrir }: { abrir: (ids: string[]) => void }) {
-  const { sistema: s, dia, estado, ahora } = usar()
+  const { sistema: s, dia, estado, ahora } = usarQuieto()
   const P = useMemo<Pulso[]>(() => {
     const T = parametrosDe(s, estado), L = lecturasDia(s, dia, estado, `hoy${ahora}`), hay = SIGUE.filter(([id]) => T.some((p) => p.id === id) && !(id === 'v0' && T.some((p) => p.id === 'soc' || p.id === 'vca')))
     return hay.flatMap(([id, nombre]) => { const p = T.find((q) => q.id === id)!, k = pistaDe(s, p.pista), v = serie(p, L, dia), V = v.filter((q): q is number => q !== null); if (!V.length) return []; const lo = Math.min(...V), hi = Math.max(...V), m = (hi - lo) * 0.12 || 1; return [{ p, nombre, v, de: k.desde ?? (id === 'calle' ? Math.min(0, lo) - m : lo - m), a: k.hasta ?? (id === 'calle' ? Math.max(0, hi) + m : hi + m), bueno: id === 'soc' ? undefined : k.banda }] })

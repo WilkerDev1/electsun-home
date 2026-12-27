@@ -107,3 +107,12 @@ export function junta(base: Fina, cerca: Fina | undefined): Fina {
   pon(base, (h) => h < f.desde); if (a - f.desde > calla) hueco(f.desde); pon(f, () => true); if (z - b > calla) hueco(b + f.paso); pon(base, (h) => h > z)
   return { desde: base.desde, hasta: hastaFina(base), paso: Math.min(base.paso, f.paso), t, v }
 }
+
+// ── Las noches ──
+/** Con los días más estrechos, una franja por noche ya es ruido. En píxeles. */
+export const DIA_ANCHO = 20
+/** Las noches que asoman en lo que se ve, en horas del eje. `sol`: cuándo sale y se pone el del día `i`. `ancho`: los píxeles de un día. De la puesta de un día a la salida del siguiente es una sola. */
+export function nochesDe([a, b]: Ventana, n: number, sol: (i: number) => [number, number], ancho: number): Ventana[] {
+  if (ancho < DIA_ANCHO) return []
+  return Array.from({ length: n + 1 }, (_, i): Ventana => [i ? (i - 1) * 24 + sol(i - 1)[1] : 0, i < n ? i * 24 + sol(i)[0] : n * 24]).filter(([x, z]) => z > x && z > a && x < b)
+}

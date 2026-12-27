@@ -43,7 +43,7 @@ export function Unifilar({ p, s, c, sel, alta, refer }: { p: Plano; s: Sistema; 
 }
 /** Guarda un SVG de la página como PNG al doble de tamaño, con sus colores ya resueltos. */
 export async function guardarImagen(svg: SVGSVGElement, nombre: string, fondo: string) {
-  const c = svg.cloneNode(true) as SVGSVGElement, A = [svg, ...svg.querySelectorAll('*')], B = [c, ...c.querySelectorAll('*')], P = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'font-size', 'font-weight', 'color']
+  const c = svg.cloneNode(true) as SVGSVGElement, A = [svg, ...svg.querySelectorAll('*')], B = [c, ...c.querySelectorAll('*')], P = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'font-size', 'font-weight', 'color', 'stop-color', 'stop-opacity']
   A.forEach((a, i) => { const s = getComputedStyle(a), b = B[i] as SVGElement; b.setAttribute('style', P.map((k) => `${k}:${s.getPropertyValue(k)}`).join(';') + ';font-family:system-ui,sans-serif') })
   const v = svg.viewBox.baseVal, w = v.width || svg.clientWidth, h = v.height || svg.clientHeight; c.setAttribute('width', String(w)); c.setAttribute('height', String(h)); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
   const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c)); await img.decode()

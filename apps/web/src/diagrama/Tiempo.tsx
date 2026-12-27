@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { usar } from '../contexto'
 import { fraccionDia, horaDe, N, reloj, sol } from '../datos/modelo.ts'
 import { trazo } from '../formas'
-import { area, linea, useIds } from '../graficas/comun'
+import { area, linea, Noches, useIds } from '../graficas/comun'
 import { quieto, useAncho } from '../movimiento'
 import { BotonIcono } from '../ui/base'
 
@@ -18,7 +18,7 @@ export function Tiempo({ compacto }: { compacto?: boolean }) {
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); lleva(e.clientX, e.currentTarget.getBoundingClientRect()) }} onPointerMove={(e) => e.buttons && lleva(e.clientX, e.currentTarget.getBoundingClientRect())}
       onKeyDown={(e) => { const p = { ArrowLeft: -0.25, ArrowRight: 0.25, PageUp: 2, PageDown: -2 }[e.key]; if (p) { e.preventDefault(); e.stopPropagation(); const q = Math.max(0.05, (mirada ?? ahora) + p); mirar(q >= fin ? null : q) } if (e.key === 'Home') mirar(0.05); if (e.key === 'End') mirar(null) }}>
       <defs><linearGradient id={id('g')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--sol)" stopOpacity=".75" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".12" /></linearGradient></defs>
-      <rect x="0" y="0" width={w} height={alto} rx="14" fill="currentColor" opacity=".05" /><path d={pv} fill={`url(#${id('g')})`} /><path d={casa} fill="none" stroke="var(--casa)" strokeWidth="1.800" strokeLinejoin="round" opacity=".8" />
+      <rect x="0" y="0" width={w} height={alto} rx="14" fill="currentColor" opacity=".05" /><clipPath id={id('c')}><rect width={w} height={alto} rx="14" /></clipPath><g clipPath={`url(#${id('c')})`}><Noches x={(q) => (q <= 0 ? 0 : q >= 24 ? w : x(q))} y={0} alto={alto} /></g><path d={pv} fill={`url(#${id('g')})`} /><path d={casa} fill="none" stroke="var(--casa)" strokeWidth="1.800" strokeLinejoin="round" opacity=".8" />
       {[6, 12, 18].map((q) => <text key={q} x={x(q)} y="13" textAnchor="middle" className="eje" style={{ fontSize: 12 }}>{Math.abs(q - h) < (compacto ? 2.6 : 1.4) ? '' : q === 12 ? '12 pm' : q < 12 ? `${q} am` : `${q - 12} pm`}</text>)}
       {fin < 23.9 && <rect x={x(fin)} y="0" width={Math.max(0, w - x(fin))} height={alto} rx="14" fill="var(--fondo-celda, var(--celda))" opacity=".55" />}
       <path d={`M${x(h)} 0V${alto}`} stroke="currentColor" strokeWidth="1.500" opacity=".35" />

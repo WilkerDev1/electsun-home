@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { usar } from '../../contexto'
+import { usarQuieto } from '../../contexto'
 import { ajustesDe, type Ajustes as A } from '../../datos/equipo.ts'
 import { num, reloj } from '../../datos/modelo.ts'
 import { Icono } from '../../iconos'
@@ -32,7 +32,7 @@ export function Ajustes({ a, cerrar }: { a: A; cerrar: () => void }) {
     <div className="bloque">{a.grupos.map((g) => <div className="celda" key={g.t}><h3>{g.t}</h3><Filas f={g.filas} /></div>)}</div></div>
 }
 export function BotonAjustes() {
-  const { sistema: s, ancha } = usar(), [abierta, abrir] = useState(false), a = ajustesDe(s)
+  const { sistema: s, ancha } = usarQuieto(), [abierta, abrir] = useState(false), a = ajustesDe(s)
   if (!a) return null
   return <><div className="bloque"><button type="button" className="celda aj-b" aria-haspopup="dialog" onClick={() => abrir(true)}><Icono n="ajustes" t={22} /><span className="crece"><b>Ajustes del instalador</b><small className="tinta2">{a.modo}</small></span><Icono n="derecha" t={20} /></button></div>
     {createPortal(<Capa abierta={abierta} cerrar={() => abrir(false)} lado={ancha ? 'der' : 'abajo'} nombre="Ajustes del instalador" clase="aj-capa"><Ajustes a={a} cerrar={() => abrir(false)} /></Capa>, document.body)}</>

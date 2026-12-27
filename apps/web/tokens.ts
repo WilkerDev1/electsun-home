@@ -22,7 +22,8 @@ type Tema = Record<
   | 'bateria' | 'bateriaTrazo' | 'bateriaCaja' | 'sobreBateria' | 'sobreBateria2'
   | 'casa' | 'calle' | 'calleCaja' | 'sobreCalle'
   | 'bien' | 'bienCaja' | 'sobreBien' | 'aviso' | 'falla' | 'fallaViva' | 'fallaCaja' | 'sobreFalla'
-  | 'flotante' | 'sobreFlotante' | 'velo' | 'foco' | 'sombra', string>
+  | 'flotante' | 'sobreFlotante' | 'velo' | 'foco' | 'sombra' | 'noche'
+  | 'string1' | 'string2' | 'string3' | 'string4' | 'string5' | 'string6' | 'string7' | 'string8', string>
 
 export const color: { dia: Tema; noche: Tema } = {
   dia: {
@@ -33,7 +34,8 @@ export const color: { dia: Tema; noche: Tema } = {
     bateria: '#31B6EF', bateriaTrazo: '#0080AC', bateriaCaja: '#C3E8FF', sobreBateria: '#001E2C', sobreBateria2: '#0A5270',
     casa: '#0F2C64', calle: '#77849A', calleCaja: '#D5DEEA', sobreCalle: '#1E2936',
     bien: '#116C43', bienCaja: '#C4F0D6', sobreBien: '#003920', aviso: '#8A4B00', falla: '#B5251A', fallaViva: '#EA4C3A', fallaCaja: '#FFDAD5', sobreFalla: '#690001',
-    flotante: '#0A1B3D', sobreFlotante: '#FFFFFF', velo: 'rgba(10,27,61,.38)', foco: '#0F2C64', sombra: 'rgba(15,44,100,.16)',
+    flotante: '#0A1B3D', sobreFlotante: '#FFFFFF', velo: 'rgba(10,27,61,.38)', foco: '#0F2C64', sombra: 'rgba(15,44,100,.16)', noche: 'rgba(10,27,61,.06)',
+    string1: '#3E5090', string2: '#8F963B', string3: '#AE546E', string4: '#8488DE', string5: '#863959', string6: '#CC7983', string7: '#677B15', string8: '#8854A1',
   },
   noche: {
     fondo: '#0A111E', celda: '#141D2C', celda2: '#101827', celda3: '#212C3E', celda4: '#2F3B50',
@@ -43,9 +45,14 @@ export const color: { dia: Tema; noche: Tema } = {
     bateria: '#35B7EF', bateriaTrazo: '#5CC6F7', bateriaCaja: '#0B4660', sobreBateria: '#DDF1FF', sobreBateria2: '#A9D9F2',
     casa: '#E4ECFA', calle: '#8593AA', calleCaja: '#2B3648', sobreCalle: '#DCE5F3',
     bien: '#85D8A6', bienCaja: '#0F4A2D', sobreBien: '#C4F0D6', aviso: '#FFC78A', falla: '#FFB4A8', fallaViva: '#FF725F', fallaCaja: '#6E1710', sobreFalla: '#FFDAD5',
-    flotante: '#ECF2FC', sobreFlotante: '#0A1B3D', velo: 'rgba(2,6,14,.62)', foco: '#BFE4FF', sombra: 'rgba(0,0,0,.45)',
+    flotante: '#ECF2FC', sobreFlotante: '#0A1B3D', velo: 'rgba(2,6,14,.62)', foco: '#BFE4FF', sombra: 'rgba(0,0,0,.45)', noche: 'rgba(190,212,255,.06)',
+    string1: '#546CBA', string2: '#A89A34', string3: '#C1606C', string4: '#A28EE2', string5: '#A25185', string6: '#D48290', string7: '#748B25', string8: '#B072B2',
   },
 }
+
+/** Un color por string, por su orden y siempre el mismo. Se distinguen los vecinos, también con daltonismo, y ninguno se confunde con el sol, la batería, la casa, el bien, el aviso o la falla. */
+export const STRINGS = 8
+export const colorString = (i: number) => `var(--string${(i % STRINGS) + 1})`
 
 /** Cielo del héroe según la altura del sol en grados: de arriba a abajo. El último color se funde con `fondo`. */
 export const cielos = [

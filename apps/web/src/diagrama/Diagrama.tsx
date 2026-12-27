@@ -1,11 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { usar } from '../contexto'
+import { usar, usarQuieto } from '../contexto'
 import type { Donde, Vivo } from '../datos/corte.ts'
 import { limiteBateria, nombresDe, textoConductor } from '../datos/app.ts'
 import { ENTRA, type TipoPaso } from '../datos/ficha.ts'
 import { fraccionDia, num, sol } from '../datos/modelo.ts'
 import { ConVida, Corriente, useVida } from '../escena/Corriente'
-import { Luces, usePaquete } from '../escena/Escena'
+import { esNoche, Luces, usePaquete } from '../escena/Escena'
 import { Icono, type NombreIcono } from '../iconos'
 import { FotoEstudio, usePiezas } from '../pantallas/estudio'
 import { Cifra } from '../ui/base'
@@ -51,14 +51,14 @@ function Fila({ q, t, on, elegir, lente, g, gris, larga, z }: { /** Lo que mide 
     {t && q.w > (larga ? 310 : 268) * z && <Eti x={q.x + q.w} y={q.y - 5} n={2} ancla="ii" clase="tenue"><Tres t={t} /></Eti>}</>
 }
 export function Diagrama(q: Props) {
-  const { sistema: s } = usar(), piezas = usePiezas(), caja = usePaquete(s.escena)?.caja, p = useMemo(() => caja && planoDe(s, piezas, q.alta, caja), [s, piezas, q.alta, caja])
+  const { sistema: s } = usarQuieto(), piezas = usePiezas(), caja = usePaquete(s.escena)?.caja, p = useMemo(() => caja && planoDe(s, piezas, q.alta, caja), [s, piezas, q.alta, caja])
   return p ? <Listo key={`${s.id}${q.alta}`} {...q} p={p} /> : <div className="dg" />
 }
 /** Los cables que llevan su cifra al lado. */
 const conCifra = (id: string) => !['datos', 'casa2', 'acometida', 'bateria1'].includes(id) && !/^s\d/.test(id)
 function Listo({ p, alta, corte, margen, sel, elegir, lente, modo, marcas, mando, svg, children, mini, quieto: fijo, chapas, fijo: suelto }: Props & { p: Plano }) {
-  const { sistema: s, dia, h, estado, m, tema } = usar(), c = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), [vis, viva] = useVida<HTMLDivElement>()
-  const W = p.w, H = p.h, L = useLienzo(W, H, margen, [1.55, 2.7]), sin = m.pv === null, g = Math.max(0, Math.min(1, sol(h).altura / 30)), noche = tema === 'noche'
+  const { sistema: s, dia, h, estado, m } = usar(), c = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), [vis, viva] = useVida<HTMLDivElement>()
+  const W = p.w, H = p.h, L = useLienzo(W, H, margen, [1.55, 2.7]), sin = m.pv === null, g = Math.max(0, Math.min(1, sol(h).altura / 30)), /** La farola del poste, encendida a la hora que se mira. */ noche = esNoche(h)
   const zona = (id: string) => { if (id === 'paneles') { const X = p.cuerdas, x = Math.min(...X.map((q) => q.x)), y = Math.min(...X.map((q) => q.y)); return { x, y, w: Math.max(...X.map((q) => q.x + q.w)) - x, h: Math.max(...X.map((q) => q.y + q.h)) - y } } const q = /^s\d/.test(id) ? p.cuerdas[+id.slice(1)] : null; if (q) return { x: q.x, y: q.y - 30, w: q.w, h: q.h + 60 }; const n = p.nodos.find((x) => x.id === id || (id === 'bateria' && x.id === 'bateria')); if (n) return { x: n.x, y: n.y, w: n.w, h: n.alto }; const k = p.cables.find((x) => x.id === id || x.tramo === id); return k ? { x: k.et[0] - 160, y: k.et[1] - 120, w: 320, h: 240 } : null }
   useEffect(() => { mando?.({ encaja: () => L.encaja(), acerca: (f) => L.acerca(f), centra: (id) => { const n = /^marca(\d)/.exec(id), q = n && marcas?.find((k) => k.n === +n[1]!), P = q && marca(q), z = P ? { x: P[0]! - 170, y: P[1]! - 120, w: 340, h: 240 } : zona(id); if (z) L.centra(z, alta ? 0.5 : 0.4) } }) }, [p, L.encaja, alta]) // eslint-disable-line
   const antes = useRef<string | null>(null)

@@ -1,5 +1,5 @@
-/** El color de la app: según la hora, como el cielo que se ve, o el que cada quien elija. Se guarda en este aparato, no en la cuenta. */
-import { useSyncExternalStore } from 'react'
+/** El color de la app: según la hora que es, o el que cada quien elija. Nunca según la hora que se mira en una gráfica. Se guarda en este aparato, no en la cuenta. */
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { color } from '../../tokens'
 import { sol } from '../datos/modelo.ts'
 
@@ -11,6 +11,40 @@ export const elegido = (): Tema => (tema ??= lee())
 export function ponTema(t: Tema) { tema = t; try { if (t === 'hora') localStorage.removeItem(CLAVE); else localStorage.setItem(CLAVE, t) } catch { /* sin almacén: vale mientras esté abierta */ } oyen.forEach((f) => f()) }
 export const useTema = (): Tema => useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, elegido)
 /** Viste la página y, con ella, la barra de arriba del teléfono. */
-export function viste(t: 'dia' | 'noche') { document.documentElement.dataset.tema = t; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
+export function viste(t: 'dia' | 'noche') { const r = document.documentElement; if (r.dataset.tema !== t) r.dataset.tema = t; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
 /** El que toca a esa hora. */
 export const temaA = (t: Tema, h: number): 'dia' | 'noche' => (t !== 'hora' ? t : sol(h).altura < -0.6 ? 'noche' : 'dia')
+
+// ── Cuándo se cambia, si anochece o amanece con la app abierta ──
+/** Lo que hay que estar sin tocar nada para que el cambio no pille a nadie leyendo. */
+export const CALMA = 45_000
+export interface Rato { /** Hace cuánto que no se toca nada, en ms. */ sinTocar: number; /** Se está leyendo otra hora. */ mirando: boolean; /** Hay una hoja, un lateral o una gráfica en grande. */ hoja: boolean; /** El cursor está en un campo. */ escribe: boolean }
+export const buenRato = (r: Rato) => !r.mirando && !r.hoja && !r.escribe && r.sinTocar >= CALMA
+let toque = -Infinity, atentos = false
+/** Como si nadie hubiera tocado nada: al volver a la pestaña, o al mover el reloj de la demostración. */
+export const sinToques = () => { toque = -Infinity }
+function atiende() {
+  if (atentos) return; atentos = true; const f = () => { toque = performance.now() }
+  for (const t of ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown', 'scroll']) addEventListener(t, f, { passive: true, capture: true })
+  // Con la pestaña oculta no se lee nada: al volver, lo que tocaba se pone ya.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sinToques() })
+}
+const rato = (mirando: boolean): Rato => ({ sinTocar: performance.now() - toque, mirando, hoja: !!document.querySelector('[role=dialog]:not(.fija)'), escribe: !!document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]') })
+/**
+ * El tema puesto. Lo elegido en Ajustes, siempre. Según la hora, el de la hora de verdad: el que toca al abrir y, si cambia con la app abierta, cuando no
+ * moleste: tras un rato sin tocar nada, al pasar de `pantalla` o al volver a la pestaña. `cambia` lo envuelve para que se funda.
+ */
+export function useTemaPuesto(ahora: number, pantalla: string, mirando: boolean, cambia: (f: () => void) => void = (f) => f()): 'dia' | 'noche' {
+  const e = useTema(), toca = temaA(e, ahora), [puesto, poner] = useState(toca), antes = useRef({ e, pantalla }), mira = useRef(mirando); mira.current = mirando
+  const t = e === 'hora' ? puesto : e
+  useLayoutEffect(() => { const a = antes.current; antes.current = { e, pantalla }; if (a.e !== e || a.pantalla !== pantalla) poner(toca) }, [e, pantalla]) // eslint-disable-line
+  useEffect(atiende, [])
+  useEffect(() => {
+    if (t === toca) return
+    let x: ReturnType<typeof setInterval>; const prueba = () => { if (document.hidden || !buenRato(rato(mira.current))) return; clearInterval(x); cambia(() => poner(toca)) }
+    x = setInterval(prueba, 1000); document.addEventListener('visibilitychange', prueba); return () => { clearInterval(x); document.removeEventListener('visibilitychange', prueba) }
+  }, [t, toca]) // eslint-disable-line
+  // Antes de pintar: las letras y los dibujos que dependen del tema cambian en el mismo cuadro que la página.
+  useLayoutEffect(() => viste(t), [t])
+  return t
+}

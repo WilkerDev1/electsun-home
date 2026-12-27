@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useId, useState, useSyncExternalStore } from 'react'
-import { usar } from '../../contexto'
+import { usarQuieto } from '../../contexto'
 import { quienAnota } from '../../datos/app.ts'
 import { fechaHace } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
@@ -25,7 +25,7 @@ export function Fases({ s, toca, alto = 92 }: { s: Servicio; toca?: Par | null; 
 const NUEVA: Servicio = SERVICIOS[0]!.s
 /** Lo que se pregunta en la casa: cuál es y, si se midió, cuánto dio. Lo medido no se guarda como red: sirve para no equivocarse. */
 function Editor({ x, r, cerrar }: { x: Item; r: Red | null; cerrar: () => void }) {
-  const { avisar, papel } = usar(), ini: Servicio | null = r && { tensionFasesV: r.tensionFasesV, tensionNeutroV: r.tensionNeutroV, fases: r.fases, frecuenciaHz: r.frecuenciaHz }, [e, poner] = useState<Servicio | null>(ini), [otra, abrir] = useState(!!ini && !idDe(ini)), [m, medir] = useState<Record<Par, string>>({ ll: '', ln: '' }), [toca, tocar] = useState<Par | null>(null), id = useId()
+  const { avisar, papel } = usarQuieto(), ini: Servicio | null = r && { tensionFasesV: r.tensionFasesV, tensionNeutroV: r.tensionNeutroV, fases: r.fases, frecuenciaHz: r.frecuenciaHz }, [e, poner] = useState<Servicio | null>(ini), [otra, abrir] = useState(!!ini && !idDe(ini)), [m, medir] = useState<Record<Par, string>>({ ll: '', ln: '' }), [toca, tocar] = useState<Par | null>(null), id = useId()
   const dio = (p: Par) => { const v = parseFloat(m[p].replace(',', '.')); return Number.isFinite(v) ? v : null }, es = reconoce({ ll: dio('ll'), ln: dio('ln') }), propia = e && !otra ? idDe(e) : null, B = e ? enElBreaker(e) : [], hz = e?.frecuenciaHz ?? 60
   const pares: Par[] = B.length ? B.map((q) => q.par) : ['ll', 'ln'], mal = B.some((q) => { const v = dio(q.par); return v !== null && (v < q.de || v > q.a) }), listo = !!e && (e.tensionFasesV !== null || e.tensionNeutroV !== null)
   const entero = (t: string, a: number, b: number) => { const v = parseInt(t, 10); return v >= a && v <= b ? v : null }
@@ -43,7 +43,7 @@ function Editor({ x, r, cerrar }: { x: Item; r: Red | null; cerrar: () => void }
 }
 /** La red en la ficha de «La calle»: lo anotado y por quién, lo que se propone para confirmar, o que falta. */
 export function RedDeCasa({ x }: { x: Item }) {
-  const r = useRed(x), { ancha, avisar, papel } = usar(), [abierta, abrir] = useState(false), prop = r?.origen === 'propuesta'
+  const r = useRed(x), { ancha, avisar, papel } = usarQuieto(), [abierta, abrir] = useState(false), prop = r?.origen === 'propuesta'
   const confirma = () => { const d = anotaRed(x, { tensionFasesV: r!.tensionFasesV, tensionNeutroV: r!.tensionNeutroV, fases: r!.fases, frecuenciaHz: r!.frecuenciaHz }, quienAnota(papel), avisar); avisar(`Red confirmada, ${nombreRed(r!)}`, d) }
   return <><div className="bloque"><div className={`celda red ${prop ? 'dudosa' : r ? '' : 'falta'}`}>
     {r ? <Fases s={r} alto={86} /> : <svg className="fases" viewBox="0 0 200 104" style={{ height: 86 }} aria-hidden><path d="M26 70H174M26 70C40 14 160 14 174 70" className="fs-h" /><circle cx="26" cy="70" r="12" className="fs-x" /><circle cx="100" cy="70" r="12" className="fs-x" /><circle cx="174" cy="70" r="12" className="fs-x" /></svg>}

@@ -2,7 +2,7 @@ import { useAtras } from '../../ui/atras.ts'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { muelles } from '../../../tokens'
-import { ConSistema, recordado, transita, usar, useResumen } from '../../contexto'
+import { ConSistema, recordado, transita, usar, usarQuieto, useResumen } from '../../contexto'
 import { AGENDA, averiadoDe, correctivaDe, encargadoDe, esNueva, fichaLista, marcarAveria, numeroDe, saludDesde, SIN_ITEM, yoId } from '../../datos/app.ts'
 import { instalacionLista } from '../../datos/instalacion.ts'
 import { casoDe, corteDe, historialDe, partesDe } from '../../datos/ficha.ts'
@@ -16,8 +16,8 @@ import { Faltan, LENTES, marcasDe, porAnotar, useMesa } from '../../instalacion/
 import { PlanoSvg } from '../../instalacion/Plano'
 import { Tiempo } from '../../diagrama/Tiempo'
 import { guardarImagen } from '../../diagrama/Unifilar'
-import { Cielo } from '../../escena/Cielo'
-import { esNoche, Luces, usePaquete } from '../../escena/Escena'
+import { Cielo, suelo } from '../../escena/Cielo'
+import { esNoche, Luces, temaDe, usePaquete } from '../../escena/Escena'
 import { trazo } from '../../formas'
 import { Icono } from '../../iconos'
 import { quieto, useAncho, useMedia } from '../../movimiento'
@@ -53,7 +53,7 @@ export function visitaDe(x: Item, S: Negocio, ahora: number) {
 }
 export interface Acciones { visita: ReturnType<typeof visitaDe>; agendar: (g: Hueco & { que?: TipoVisita }) => void; averiado: boolean; averiar: (v: boolean) => void; llamar: () => void; escanear: () => void; barrido: number }
 export function useFicha(x: Item) {
-  const c = usar(), [sel, ponerSel] = useState<string | null>(null), [paso, pisar] = useState<number | null>(null), [ve, elegirVe] = useState<string[]>(() => INICIAL), S = useNegocio(), O = useOficina(), marcado = averiadoDe(x), [puesta, poner] = useState<boolean | null>(null), averiado = puesta ?? marcado, [barrido, barrer] = useState(0), caso = useMemo(() => casoDe(x, c.ahora), [x, c.ahora]), mando = useRef<Mando | null>(null)
+  const c = usarQuieto(), [sel, ponerSel] = useState<string | null>(null), [paso, pisar] = useState<number | null>(null), [ve, elegirVe] = useState<string[]>(() => INICIAL), S = useNegocio(), O = useOficina(), marcado = averiadoDe(x), [puesta, poner] = useState<boolean | null>(null), averiado = puesta ?? marcado, [barrido, barrer] = useState(0), caso = useMemo(() => casoDe(x, c.ahora), [x, c.ahora]), mando = useRef<Mando | null>(null)
   useEffect(() => { ponerSel(null); pisar(null); barrer(0) }, [x.id]); useEffect(() => poner(null), [x.id, marcado])
   const elegir = (id: string | null) => { ponerSel(id); pisar((n) => (id && caso?.pasos.find((p) => p.n === n)?.en.replace('!', '') === id ? n : null)) }
   const acciones: Acciones = { visita: visitaDe(x, S, c.ahora), averiado, barrido, agendar: (g) => void O.agendar(x.id, g), averiar: (v) => { poner(v); void marcarAveria(x, v).then((mal) => { if (mal) poner(null); c.avisar(mal ?? (v ? 'Marcado como averiado' : 'Ya no está averiado')) }) }, llamar: () => llama(x, c.avisar), escanear: () => { irASeccion('monitoreo'); barrer((n) => n + 1) } }
@@ -62,14 +62,14 @@ export function useFicha(x: Item) {
 }
 /** Cielo de esta hora con la casa del sistema: la misma escena que en la lista, en ancho. El sol pasa por encima a su hora. */
 export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto: number; ancho?: number; techo?: number }) {
-  const { h, m, estado, tema } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(1200), pq = usePaquete(x.escena), c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], zona = Math.min(620, Math.max(270, w * (parte ?? (w < 1060 ? 0.28 : 0.34)))), W = Math.min(((alto - (techo > 40 ? techo : 48)) * 1.2) / (c[3]! - c[1]!), (zona - 20) / (c[2]! - c[0]!)), H = (W * 1250) / 1500, ox = zona / 2 - ((c[0]! + c[2]!) / 2) * W + 4, oy = alto - 10 - c[3]! * H, /** El suelo es del color del tema; el cielo, y si hay sol o luna, de la hora. */ noche = esNoche(h), d = fraccionDia(h), alt = sol(h).altura, sx = noche ? zona * 0.84 : 34 + Math.min(1, Math.max(0, d)) * (zona - 68), sy = noche ? Math.max(42, techo + 20) : alto * 0.62 - (Math.max(0, alt) / 50) * (alto * 0.62 - techo), r = 25
-  return <div ref={ref} className="pano" style={{ height: alto }}><Cielo h={h} nubes={Math.min(0.85, (x.planta.nubes ?? 0.2) * 0.9)} corte={34} ancho={w} hasta={tema === 'noche' ? '#0C1626' : '#DCE9F2'} /><span className={`pano-s ${noche ? 'luna' : ''}`} style={{ left: sx - r, top: sy - r, width: r * 2, height: r * 2 }}><svg viewBox="-50 -50 100 100" className={noche || !m.pv ? '' : 'rueda'}><path d={trazo(noche ? 'circulo' : 'galleta12', 'galleta12', 0, noche ? 38 : 50)} fill={noche ? '#DCE7F8' : '#F7A230'} /></svg></span>
-    <div className="pano-e" style={{ left: ox, top: oy, width: W, height: H }}><Luces escena={x.escena} tipo={x.tipo} d={d} nubes={0.15} luces={m.sinLuz && !x.planta.bateriaKwh ? 0 : 1} gris={estado === 'sindatos' ? 0.85 : 0} /></div></div>
+  const { h, m, estado } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(1200), pq = usePaquete(x.escena), c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], zona = Math.min(620, Math.max(270, w * (parte ?? (w < 1060 ? 0.28 : 0.34)))), W = Math.min(((alto - (techo > 40 ? techo : 48)) * 1.2) / (c[3]! - c[1]!), (zona - 20) / (c[2]! - c[0]!)), H = (W * 1250) / 1500, ox = zona / 2 - ((c[0]! + c[2]!) / 2) * W + 4, oy = alto - 10 - c[3]! * H, noche = esNoche(h), d = fraccionDia(h), alt = sol(h).altura, sx = noche ? zona * 0.84 : 34 + Math.min(1, Math.max(0, d)) * (zona - 68), sy = noche ? Math.max(42, techo + 20) : alto * 0.62 - (Math.max(0, alt) / 50) * (alto * 0.62 - techo), r = 25
+  return <div ref={ref} className="pano" style={{ height: alto }}><Cielo h={h} nubes={Math.min(0.85, (x.planta.nubes ?? 0.2) * 0.9)} corte={34} ancho={w} hasta={parte === 1 ? undefined : suelo(h)} /><span className={`pano-s ${noche ? 'luna' : ''}`} style={{ left: sx - r, top: sy - r, width: r * 2, height: r * 2 }}><svg viewBox="-50 -50 100 100" className={noche || !m.pv ? '' : 'rueda'}><path d={trazo(noche ? 'circulo' : 'galleta12', 'galleta12', 0, noche ? 38 : 50)} fill={noche ? '#DCE7F8' : '#F7A230'} /></svg></span>
+    <div className="pano-e" style={{ left: ox, top: oy, width: W, height: H }}><Luces ancho={[480, 960].find((q) => q >= W * Math.min(3, devicePixelRatio || 1))} escena={x.escena} tipo={x.tipo} d={d} nubes={0.15} luces={m.sinLuz && !x.planta.bateriaKwh ? 0 : 1} gris={estado === 'sindatos' ? 0.85 : 0} /></div></div>
 }
 const QUE_VISITA: [TipoVisita, string][] = [['Puesta en marcha', 'Puesta en marcha'], ['Preventiva', 'Mantenimiento'], ['Correctiva', 'Reparación']]
 /** Los huecos libres de la agenda, para poner la visita sin salir de aquí. */
 export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; agendar: Acciones['agendar'] }) {
-  const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), [dicho, elegir] = useState<TipoVisita | null>(null), [todos, verTodos] = useState(false)
+  const { papel, ahora, avisar, ir } = usarQuieto(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), [dicho, elegir] = useState<TipoVisita | null>(null), [todos, verTodos] = useState(false)
   // Lo más lógico, marcado: dejarlo andando si está recién instalado y nunca se hizo; si no, el mantenimiento.
   const que: TipoVisita = dicho ?? (x.desde !== undefined && !historialDe(x).some((h) => h.que === 'puesta') ? 'Puesta en marcha' : 'Preventiva'), dura = DURA_VISITA[que], H = useMemo(() => huecosPara(S.visitas, x.id, dura, ahora, todos ? 12 : 3, undefined, admin ? undefined : yoId()), [S.visitas, x.id, dura, ahora, admin, todos]), abre = (de: string) => { cerrar(); admin && !AGENDA ? v && verVisita({ ir }, v.id) : ir({ id: 'agenda', de: admin ? de : undefined }) }
   return <div className="agendar"><div className="ad-chips" role="radiogroup" aria-label="Qué visita">{QUE_VISITA.map(([k, t]) => <button type="button" role="radio" key={k} aria-checked={que === k} onClick={() => elegir(k)}>{t}</button>)}</div>
@@ -82,7 +82,7 @@ export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {
   return <div className="agendar"><b className="subtitulo">{a.averiado ? 'Quitar la marca de averiado' : 'Marcar como averiado'}</b><p className="etiqueta tinta2">{a.averiado ? 'La salud vuelve a calcularse.' : 'El cliente lo verá en su inicio.'}</p><div className="fila"><button type="button" className={`bt chico ${a.averiado ? '' : 'rojo'}`} onClick={() => { a.averiar(!a.averiado); cerrar() }}>{a.averiado ? 'Quitar' : 'Marcar'}</button><button type="button" className="bt chico tono" onClick={cerrar}>Cancelar</button></div></div>
 }
 /** Dentro del sistema: su día, su estado y su foco, para todo lo que cuelga de aquí. */
-export function ConItem({ x, children }: { x: Item; children: ReactNode }) { const { ahora } = usar(); return <ConSistema sistema={sistemaDe(x)} dia={diaFlota(x, ahora)} estado={estadoDe(x)}>{children}</ConSistema> }
+export function ConItem({ x, children }: { x: Item; children: ReactNode }) { const { ahora } = usarQuieto(); return <ConSistema sistema={sistemaDe(x)} dia={diaFlota(x, ahora)} estado={estadoDe(x)}>{children}</ConSistema> }
 /** Anterior y siguiente en el mismo orden en que estaba la lista. */
 export function useVecinos(id: string) { const L = recordado<string[]>('tec-orden', FLOTA.map((x) => x.id)), O = L.includes(id) ? L : FLOTA.map((x) => x.id), i = O.indexOf(id); return { i, n: O.length, antes: O[(i - 1 + O.length) % O.length]!, luego: O[(i + 1) % O.length]! } }
 /**
@@ -110,9 +110,9 @@ const ANCHA = '(min-width: 1720px)'
 /** Con menos alto que este, la barra del día va estrecha y lo que ahorra es para el dibujo. */
 const CORTA = '(max-height: 1000px)'
 function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTMLElement | null> }) {
-  const { m, h, estado, papel, tema } = usar(), { b } = useResumen(), v = a.visita, P = partesDe(x), /** Las letras van sobre el suelo, que es del color del tema, y no sobre el cielo, que es el de la hora. */ noche = tema === 'noche', baja = useMedia(BAJA), le = leidosDe(usar().sistema, h)
-  return <header ref={marca} className="s-cab" data-noche={noche}><div className="s-pano"><Panorama x={x} alto={baja ? 124 : 184} ancho={baja ? 0.23 : undefined} /></div>
-    <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n" data-largo={x.nombre.length > 22 || undefined} title={x.nombre}>{x.nombre}</h1><p>{[x.cliente, x.sector].filter(Boolean).join(', ')}</p>
+  const { m, h, estado, papel } = usar(), { b } = useResumen(), v = a.visita, P = partesDe(x), /** La cabecera entera es la escena: va con la hora que se mira, no con el tema. */ noche = esNoche(h), baja = useMedia(BAJA), le = leidosDe(usarQuieto().sistema, h)
+  return <header ref={marca} className="s-cab" data-noche={noche} data-tema={temaDe(h)}><div className="s-pano"><Panorama x={x} alto={baja ? 124 : 184} ancho={baja ? 0.23 : undefined} /></div>
+    <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n" data-largo={x.nombre.length > 22 || undefined} title={x.nombre}>{x.nombre}</h1><p title={[x.cliente, x.sector].filter(Boolean).join(', ')}>{[x.cliente, x.sector].filter(Boolean).join(', ')}</p>
       <div className="s-acc"><Visitar x={x} /><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
     <div className="bloque s-c"><div className="celda s-sal"><AroSalud v={x.salud} />{P.length ? <ul>{P.map((q) => <li key={q.t} title={`${q.t}: ${q.v}`}><span>{q.t}</span><i><em style={{ width: `${q.v}%`, background: tonoSalud(q.v) }} /></i></li>)}</ul> : <span className="etiqueta tinta2">{x.sinLink ? 'Salud, sin lecturas' : saludDesde(x) ? `Salud, el ${saludDesde(x)}` : 'Salud sin calcular'}</span>}</div>
       <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" van={m.van?.pv} /></span><small className="tinta2">{m.pv === null ? (fichaLista(x) === true ? `sin lectura, ${num(x.kwp)} kWp` : le ? `${le.n} de ${le.de} inversores` : 'cargando') : `de ${num(x.kwp)} kWp`}</small></div>
@@ -121,7 +121,7 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
 }
 /** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
 function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>; verHistoria: () => void }) {
-  const { avisar } = usar(), /** Una pantalla baja: la barra del día se encoge para dejarle sitio al dibujo. */ baja = useMedia('(max-height: 820px)'), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), ancha = useMedia(ANCHA) && !llena, corta = useMedia(CORTA) && !llena, { sel, elegir, paso, pisar } = f
+  const { avisar } = usarQuieto(), /** Una pantalla baja: la barra del día se encoge para dejarle sitio al dibujo. */ baja = useMedia('(max-height: 820px)'), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), ancha = useMedia(ANCHA) && !llena, corta = useMedia(CORTA) && !llena, { sel, elegir, paso, pisar } = f
   const den = Q.dentro !== null, sube = den ? Q.sube : () => elegir(null)
   useAtras(llena || edita || den, () => (pone ? Q.poner(null) : edita ? Q.termina() : den ? Q.sube() : transita(() => llenar(false))))
   useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
@@ -168,7 +168,7 @@ export function Strings({ x, f, tocar }: { x: Item; f: ReturnType<typeof useFich
     <div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Vatios por panel</h3><span className="etiqueta tinta2">{nada ? 'aún sin sol' : con === ahora ? 'ahora' : reloj(con)}</span></div>{C.strings.length > 12 ? <Nubes sel={f.sel} elegir={tocar} /> : <Parejos S={C.strings} sel={f.sel} elegir={tocar} />}</div></div></div>
 }
 export function SistemaEscritorio() {
-  const c = usar(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? SIN_ITEM, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), [O, F] = usePrimero(FIJABLES), N = useMemo<Seccion[]>(() => ['diagrama', ...O], [O]), s = useSeccion(instalacionLista(x) && fichaLista(x) === true && x.id, N, 96)
+  const c = usarQuieto(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? SIN_ITEM, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), [O, F] = usePrimero(FIJABLES), N = useMemo<Seccion[]>(() => ['diagrama', ...O], [O]), s = useSeccion(instalacionLista(x) && fichaLista(x) === true && x.id, N, 96)
   // La sección que se ve y la barra cambian al desplazar; el contenido no tiene por qué volver a dibujarse con ellas.
   const cuerpo = useMemo(() => <ConItem x={x}><Cuerpo key={x.id} x={x} cab={cab} /></ConItem>, [x])
   const pasa = (id: string) => ir({ id: 'sistema', de: id }, true), volver = () => (history.length < 2 ? ir({ id: 'inicio' }) : history.length > 1 ? history.back() : ir({ id: 'inicio' }))

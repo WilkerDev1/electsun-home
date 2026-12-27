@@ -1,3 +1,4 @@
+import { colorString } from '../../../../tokens.ts'
 import { horaDe, N, type Dia } from './modelo.ts'
 import { caidoDe, calleDe, lecturas, limitesDe, nombresDe, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
 
@@ -7,7 +8,7 @@ export interface Param { id: string; nombre: string; grupo: 'Paneles' | 'Baterí
 export interface Pista { u: string; dec: number; nombre: string; desde?: number; hasta?: number; banda?: [number, number]; limite?: { v: number; t: string }[] }
 export function parametrosDe(s: Sistema, estado: Estado): Param[] {
   const S = stringsDe(s), N1 = nombresDe(s), malo = estado === 'falla' ? caidoDe(s) : -1, hay = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado', tri = s.tipo === 'inyeccion' && s.planta.kwp > 25
-  const cs = (i: number) => (i === malo ? 'var(--fallaViva)' : 'var(--calle)')
+  const cs = (i: number) => (i === malo ? 'var(--fallaViva)' : colorString(i))
   return [
     { id: 'pv', nombre: 'Paneles', grupo: 'Paneles', pista: 'kW', u: 'kW', dec: 1, color: 'var(--solTrazo)', f: (_, d, _h, i) => d.pv[i] ?? null, energia: true },
     ...S.map((_, i): Param => ({ id: `a${i}`, nombre: `${N1[i]!}, corriente`, grupo: 'Paneles', pista: 'A strings', u: 'A', dec: 1, color: cs(i), fina: i !== malo, f: (l) => (l.strings[i]!.mudo ? null : l.strings[i]!.a) })),

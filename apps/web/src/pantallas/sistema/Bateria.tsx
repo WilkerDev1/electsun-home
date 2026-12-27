@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { usar, useResumen } from '../../contexto'
+import { usar, usarQuieto, useResumen } from '../../contexto'
 import { rangoTemp, rangoV } from '../../datos/app.ts'
 import { anotaReserva, anotaUso, bateriaDe, reservaDe, usoDe, type Uso } from '../../datos/bateria.ts'
 import type { Item } from '../../datos/flota.ts'
@@ -53,19 +53,19 @@ export function Bateria({ x, abrirAnalisis }: { x: Item; abrirAnalisis: (ids: st
 const PCT = [10, 15, 20, 30, 50]
 /** Lo que se guarda para un apagón: la anotan la oficina y el técnico. Mientras nadie la anote, lo que dura es una suposición. */
 function Reserva() {
-  const { sistema: s, ancha } = usar(), r = reservaDe(s), ya = r && !r.supuesta, [abierta, abrir] = useState(false), cerrar = () => abrir(false)
+  const { sistema: s, ancha } = usarQuieto(), r = reservaDe(s), ya = r && !r.supuesta, [abierta, abrir] = useState(false), cerrar = () => abrir(false)
   return <><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Reserva para un apagón</small><b className="cifra-s">{!r ? '—' : `${ya ? '' : '≈ '}${num(r.pct, 0)} %`}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div>
     {createPortal(<Capa abierta={abierta} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Reserva para un apagón" clase="red-c"><EditorReserva key={`${abierta}`} ya={ya ? r.pct : null} cerrar={cerrar} /></Capa>, document.body)}</>
 }
 const USOS: [Uso, string, string][] = [['respaldo', 'Para los apagones', 'Espera llena a que se vaya la luz'], ['diario', 'Cada día', 'Guarda el sol y lo da de noche']]
 /** Para qué se usa: lo anotan la oficina y el técnico, y con eso el inicio del cliente sabe si estar quieta es lo normal. */
 function ParaQue() {
-  const { sistema: s, ancha, avisar } = usar(), ya = usoDe(s), [abierta, abrir] = useState(false), pon = (u: Uso | null) => { const d = anotaUso(s, u, avisar); avisar(u ? 'Uso anotado' : 'Uso quitado', d); abrir(false) }
+  const { sistema: s, ancha, avisar } = usarQuieto(), ya = usoDe(s), [abierta, abrir] = useState(false), pon = (u: Uso | null) => { const d = anotaUso(s, u, avisar); avisar(u ? 'Uso anotado' : 'Uso quitado', d); abrir(false) }
   return <><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Para qué se usa</small><b className="cifra-s">{USOS.find(([u]) => u === ya)?.[1] ?? '—'}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} aria-label={`${ya ? 'Cambiar' : 'Anotar'} para qué se usa la batería`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div>
     {createPortal(<Capa abierta={abierta} cerrar={() => abrir(false)} lado={ancha ? 'der' : 'abajo'} nombre="Para qué se usa la batería" clase="red-c"><div className="vi-hoja"><h2 className="titular">Para qué se usa</h2><div className="bloque bt-u">{USOS.map(([u, t, d]) => <button type="button" key={u} className="celda" aria-pressed={u === ya} onClick={() => (u === ya ? abrir(false) : pon(u))}><b className="subtitulo">{t}</b><small className="tinta2">{d}</small></button>)}</div>{ya && <div className="vi-hb"><button type="button" className="bt tono" onClick={() => pon(null)}>Quitar</button></div>}</div></Capa>, document.body)}</>
 }
 function EditorReserva({ ya, cerrar }: { ya: number | null; cerrar: () => void }) {
-  const { sistema: s, avisar } = usar(), [v, poner] = useState(ya === null ? '' : String(ya)), n = /^\d{1,2}$/.test(v) && +v <= 95 ? +v : null
+  const { sistema: s, avisar } = usarQuieto(), [v, poner] = useState(ya === null ? '' : String(ya)), n = /^\d{1,2}$/.test(v) && +v <= 95 ? +v : null
   const pon = (pct: number | null) => { const d = anotaReserva(s, pct, avisar); avisar(pct === null ? 'Reserva quitada' : `Reserva anotada, ${pct} %`, d); cerrar() }
   return <form className="vi-hoja" onSubmit={(e: FormEvent) => { e.preventDefault(); if (n !== null && n !== ya) pon(n) }}><h2 className="titular">Reserva para un apagón</h2><p className="etiqueta tinta2">Hasta dónde baja la batería sin la calle</p>
     <div className="bt-r-o" role="group" aria-label="Las más comunes">{PCT.map((p) => <button type="button" key={p} aria-pressed={n === p} onClick={() => poner(String(p))}><b>{p}</b> %</button>)}</div>

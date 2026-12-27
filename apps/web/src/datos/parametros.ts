@@ -1,3 +1,4 @@
+import { colorString } from '../../tokens.ts'
 import { tensionMayor } from '../fuentes/real/adaptar/sistema.ts'
 import { bandaCalle } from './ficha.ts'
 import { ponerViva, vivaDe, type Curva, type Dia } from './modelo.ts'
@@ -9,7 +10,7 @@ export interface Pista { u: string; dec: number; nombre: string; desde?: number;
 export function parametrosDe(s: Sistema, estado: Estado): Param[] {
   // Con varios inversores se sabe lo de cada string ahora, pero no se guarda hora a hora: ofrecerlo sería una gráfica vacía.
   const S = s.entradas?.some((e) => e.inversorId) ? [] : nombresDe(s), malo = estado === 'falla' ? caidoDe(s) : -1, hay = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado'
-  const cs = (i: number) => (i === malo ? 'var(--fallaViva)' : 'var(--calle)')
+  const cs = (i: number) => (i === malo ? 'var(--fallaViva)' : colorString(i))
   return [
     { id: 'pv', nombre: 'Paneles', grupo: 'Paneles', pista: 'kW', u: 'kW', dec: 1, color: 'var(--solTrazo)', f: (_, d, _h, i) => d.pv[i] ?? null, energia: true },
     ...S.map((n, i): Param => ({ id: `a${i}`, nombre: `${n}, corriente`, grupo: 'Paneles', pista: 'A strings', u: 'A', dec: 1, color: cs(i), fina: i !== malo, f: (l) => l.strings[i]?.a ?? null })),

@@ -2,7 +2,7 @@ import type { HoraV } from '../datos/secciones.ts'
 import { num, reloj, sol } from '../datos/modelo.ts'
 import { Clima } from '../dibujos/clima'
 import { useAncho } from '../movimiento'
-import { area, horaEje, linea, redondo, Trama, useIds } from './comun'
+import { area, horaEje, linea, Noches, redondo, Trama, useIds } from './comun'
 import { elige } from './elige.ts'
 
 const mezcla = (a: number[], b: number[], k: number) => a.map((x, i) => Math.round(x + (b[i]! - x) * k)), DIA = [[104, 187, 238], [176, 194, 211]], NOCHE = [[18, 34, 74], [46, 58, 86]], ALBA = [255, 158, 92]
@@ -24,6 +24,7 @@ export function Cielo48({ d, alto, sel, elegir }: { d: HoraV[]; alto: number; se
     <defs><linearGradient id={id('k')} x1={IZQ} x2={IZQ + W} y1="0" y2="0" gradientUnits="userSpaceOnUse">{d.flatMap((q, j) => [0.25, 0.75].map((z) => <stop key={`${j}${z}`} offset={(j + z) / n} stopColor={cielo(q.q + z, q.nubes ?? 0.3)} />))}</linearGradient><clipPath id={id('c')}><rect x={IZQ} y="0" width={W} height={C} rx="16" /></clipPath><Trama id={id('t')} color="var(--sol)" paso={5} grueso={1.5} /><linearGradient id={id('s')} x1="0" y1={P0} x2="0" y2={P1} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="var(--sol)" stopOpacity=".62" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".14" /></linearGradient><clipPath id={id('g')}><path d={area(d.map((q) => q.casa), x, y)} /></clipPath></defs>
     <g clipPath={`url(#${id('c')})`}><rect x={IZQ} y="0" width={W} height={C} fill={`url(#${id('k')})`} />{sel !== null && <rect x={IZQ + i * cw} y="0" width={cw} height={C} fill="#fff" opacity=".28" />}</g>
     {d.map((q, j) => (q.mm ?? 0) > 0.05 && Array.from({ length: Math.max(1, Math.round(((q.mm ?? 0) / mm) * 4)) }, (_, g) => <path key={`${j}-${g}`} d={`M${x(j) + cw * (g % 2 ? -0.16 : 0.26)} ${C + 5 + g * 5}l-1.500 4`} stroke="var(--bateria)" strokeWidth={Math.min(2.6, cw * 0.24)} strokeLinecap="round" />))}
+    <clipPath id={id('n')}><rect x={IZQ} y="0" width={W} height={alto} /></clipPath><g clipPath={`url(#${id('n')})`}><Noches v={[d[0]!.q, d[0]!.q + n]} n={3} k={0} x={(q) => IZQ + (q - d[0]!.q) * cw} y={C + 6} alto={P1 - C - 6} /></g>
     {manana > 0 && <path d={`M${IZQ + manana * cw} ${C + 6}V${P1}`} stroke="var(--linea)" strokeWidth="1.500" strokeDasharray="2 5" strokeLinecap="round" />}
     <path d={linea(temp, x, yt)} fill="none" stroke="var(--tinta)" strokeWidth="2.400" strokeLinecap="round" strokeLinejoin="round" />
     {extremos.map((j) => <text key={j} x={Math.max(IZQ + 12, Math.min(w - 16, x(j)))} y={yt(temp[j]!) + (temp[j] === tmax ? -8 : 17)} textAnchor="middle" className="eje fuerte" opacity={sel !== null && Math.abs(sel - j) < 3 ? 0 : 1}>{num(temp[j], 0)}°</text>)}

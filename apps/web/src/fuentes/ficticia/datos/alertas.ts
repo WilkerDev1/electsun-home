@@ -26,7 +26,7 @@ export function alertasPasadas(f: Filtro, _tandas = 1): Pasadas | string | null 
   return { L, total: L.length, mas: false }
 }
 export const antesDe = (_s: Suceso): { L: { id: string; cuando: string; lapso: string }[]; total: number } | null => ({ L: [{ id: 'z1', cuando: '4 ene, 6:10 pm', lapso: 'duró 2 h' }], total: 1 })
-export const diaDeSuceso = (s: Suceso): { dia: Dia; t: string; fin: number; desde: number; hasta: number } | null => (s.x && s.hasta === null ? { dia: diaFlota(s.x as Item, 12), t: 'Hoy', fin: 12, desde: 9, hasta: 12 } : null)
+export const diaDeSuceso = (s: Suceso): { dia: Dia; hace: number; t: string; fin: number; desde: number; hasta: number } | null => (s.x && s.hasta === null ? { dia: diaFlota(s.x as Item, 12), hace: 0, t: 'Hoy', fin: 12, desde: 9, hasta: 12 } : null)
 export const visitaPara = (_sistema: string): { id: string; cuando: string; tecnico: string | null; mia: string | null } | null => null
 export const zonas = () => [...new Set(FLOTA.map((x) => x.provincia))].sort((a, b) => a.localeCompare(b, 'es'))
 export const tecnicosDeFlota = (): { id: string; nombre: string }[] => TECNICOS.map((t) => ({ id: t.id, nombre: t.nombre }))

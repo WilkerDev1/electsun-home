@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { usar } from '../contexto'
+import { usarQuieto } from '../contexto'
 import { cuentaDe } from '../datos/app.ts'
 import type { Item } from '../datos/flota.ts'
 import { deInversor } from '../datos/sistemas.ts'
@@ -61,7 +61,7 @@ const Herramienta = ({ n, t, ...r }: { n: NombreIcono; t: string } & React.Butto
  * `sale`: lo que hace Atrás cuando no se edita nada.
  */
 export function useMesa(x: Item, f: Ficha, real: Forma, nace = false, /** El plano se ordena aparte: ahí todo son tarjetas. */ plano: Forma = real, /** En el taller se ve también el sitio de lo que falta. */ taller = false) {
-  const { papel, avisar, sistema: s, ir } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [edita, ponEdita] = useState(nace), [anade, anadir] = useState(false), [pone, poner] = useState<Clase | null>(null), [ve, verFaltas] = useState(false)
+  const { papel, avisar, sistema: s, ir } = usarQuieto(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [edita, ponEdita] = useState(nace), [anade, anadir] = useState(false), [pone, poner] = useState<Clase | null>(null), [ve, verFaltas] = useState(false)
   const forma = modo === 'plano' ? plano : real, { sel, elegir } = f, /** Con más de cuatro strings, cada inversor se abre: el dibujo pasa a ser el suyo. */ suyo = useMemo(() => { const L = deInversor(s); return L && L.length > FILAS && new Set(L).size > 1 ? L : null }, [s]), [den, entrar] = useState<number | null>(null), quiere = !suyo || edita || !sel ? null : /^i\d+$/.test(sel) ? +sel.slice(1) : /^s\d+$/.test(sel) ? suyo[+sel.slice(1)] ?? null : sel === 'inversor' ? null : den, [D, H] = useInstalacion(x, lente, forma, quiere, taller), puede = EDITA && papel !== 'cliente' && seEdita(D.p), id = useMemo(() => (sel ? (D.inst.piezas.some((p) => p.id === sel) || D.e.hilos.some((h) => h.id === sel) || D.e.grupos.some((g) => g.id === sel) ? sel : enDibujo(D.inst, D.e, sel)) : null), [sel, D.inst, D.e]), vieja = sel && /^[si]\d+$/.test(sel) ? sel : sel && !sel.includes('>') ? enFicha(id ?? sel, D.inst) ?? (/^(s\d+|i\d+|panel|inversor|link|poste|casa)$/.test(sel) ? sel : null) : null
   if (quiere !== den) entrar(quiere)
   /** Un paso hacia fuera: del string a su inversor, y de él a la planta. */
@@ -88,7 +88,7 @@ export function useMesa(x: Item, f: Ficha, real: Forma, nace = false, /** El pla
 export const Faltan = ({ Q }: { Q: ReturnType<typeof useMesa> }) => Q.incompleto ? <button type="button" className="dj-faltan" onClick={Q.editar}>Completar</button> : <button type="button" className="dj-faltan" aria-pressed={Q.marca} onClick={Q.verFaltas}>{Q.faltan === 1 ? 'Falta' : 'Faltan'} {Q.faltan}<span> por anotar</span></button>
 /** El dibujo a pantalla completa: se mira, se toca cada pieza y, en modo edición, se mueve y se completa. */
 export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha; cerrar: () => void; forma: Forma }) {
-  const { papel } = usar(), Q = useMesa(x, f, forma, new URLSearchParams(location.search).get('editar') === '1', forma === 'montaje' ? 'ancha' : forma), { D, id, vieja, edita, pone, poner, termina, modo } = Q, [tapa, medirTapa] = useState(0), mando = useRef<Mando | null>(null), { sel, elegir } = f, alta = forma === 'alta', marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
+  const { papel } = usarQuieto(), Q = useMesa(x, f, forma, new URLSearchParams(location.search).get('editar') === '1', forma === 'montaje' ? 'ancha' : forma), { D, id, vieja, edita, pone, poner, termina, modo } = Q, [tapa, medirTapa] = useState(0), mando = useRef<Mando | null>(null), { sel, elegir } = f, alta = forma === 'alta', marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
   const den = Q.dentro !== null, sube = den ? Q.sube : () => elegir(null)
   useAtras(true, () => (pone ? poner(null) : edita ? termina() : cerrar())); useAtras(den, Q.sube)
   useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !Q.anade && (sel ? sube() : pone ? poner(null) : edita ? termina() : cerrar()); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [sel, edita, pone, Q.anade]) // eslint-disable-line

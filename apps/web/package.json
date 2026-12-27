@@ -18,6 +18,7 @@
     "recorrido:caidas": "node herramientas/recorrido-caidas.mjs",
     "recorrido:secciones": "node herramientas/recorrido-secciones.mjs",
     "recorrido:menus": "node herramientas/recorrido-menus.mjs",
+    "recorrido:tema": "node herramientas/recorrido-tema.mjs",
     "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",
     "grabar": "node herramientas/grabar.mjs"
   },
