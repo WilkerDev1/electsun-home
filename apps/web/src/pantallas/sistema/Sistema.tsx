@@ -127,7 +127,7 @@ function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>
   useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
   useEffect(() => { if (!llena) return; document.documentElement.style.overflow = 'hidden'; return () => { document.documentElement.style.overflow = '' } }, [llena])
   useEffect(() => { const t = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented || Q.anade) return; if (sel) sube(); else if (pone) Q.poner(null); else if (edita) Q.termina(); else if (llena) transita(() => llenar(false)) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [llena, sel, edita, pone, Q.anade]) // eslint-disable-line
-  const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); const en = p && enDibujo(D.inst, D.e, p.en); if (en) f.mando.current?.centra(en.startsWith('string:') ? 'panel' : en); else f.mando.current?.encaja() }
+  const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); const en = p && enDibujo(D.inst, D.e, p.en); if (en) f.mando.current?.centra(esString(en) ? 'panel' : en); else f.mando.current?.encaja() }
   const alAnalisis = (ids: string[]) => { f.elegirVe(ids); irASeccion('analisis') }
   // La cabina no crece con el sistema: el dibujo se ajusta a ella y «Ampliar» lo da a toda la pantalla.
   const real = Q.forma === 'montaje', marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
@@ -157,7 +157,7 @@ import { Esperando } from '../../entrada/Esperando'
 import { MapaStrings } from './Analisis'
 import { Parejos } from './Inspector'
 import { circuito } from '../../diagrama/circuito'
-import { enDibujo } from '../../instalacion/useInstalacion'
+import { enDibujo, esString } from '../../instalacion/useInstalacion'
 import { otroDia } from '../../datos/ficha.ts'
 import { parametrosDe } from '../../datos/parametros.ts'
 /** Los strings entre sí: cada hora del día y lo que da cada panel ahora. */

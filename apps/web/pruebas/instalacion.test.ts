@@ -27,6 +27,11 @@ describe('lo guardado se dibuja', () => {
       for (const [i, a] of o.tarjetas.entries()) for (const b of o.tarjetas.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${a.g.id} y ${b.g.id}`).toBe(false)
     }
   })
+  it.each(CASAS)('%s: tocar un cable abre el cable, no el equipo del que sale', (n) => {
+    const { inst } = leidaDe(guardada(n), 400, ZONA), { hilos } = esquema(inst)
+    expect(hilos.some((h) => h.de === 'panel')).toBe(true)
+    for (const h of hilos) expect(enFicha(h.id, inst), h.id).toBeNull()
+  })
   it('un circuito suelto no es otra casa', () => { const p = leidaDe(guardada('naco'), 400, ZONA), o = monta(p.inst, {}, geos); expect(o.tarjetas.filter((t) => t.m!.que === 'casa').map((t) => t.g.id)).toEqual(['carga']); expect(o.tarjetas.find((t) => t.g.id === 'aire')!.m!.que).toBe('carta') })
   it('con la borna de la batería a la izquierda, su breaker cabe en el lienzo', () => { const p = leidaDe(guardada('naco'), 400, ZONA), o = monta(p.inst, {}, (g) => (g.clase === 'bateria' ? { prop: 0.5, anclas: { inversor: [0, 0.1] } } : geos(g))), t = o.trazos.find((q) => q.h.de === 'bateria' || q.h.a === 'bateria')!; expect(t.simbolo![0]).toBeGreaterThanOrEqual(13) })
   it('sin Link, la pieza está para que se vea que falta', () => { const r = guardada('gazcue'), p = leidaDe({ ...r, piezas: r.piezas.filter((q) => q.clase !== 'monitoreo'), cables: r.cables.filter((c) => c.de !== 'monitoreo') }, 400, ZONA); expect(p.inst.piezas.find((q) => q.id === 'monitoreo')).toMatchObject({ clase: 'monitoreo', anotado: null }) })

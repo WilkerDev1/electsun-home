@@ -23,7 +23,7 @@ import { cambia, EDITA, mete, seEdita, type Perfil } from '../datos/instalacion.
 import { esHueco, incompleto, TALLER } from '../datos/taller.ts'
 import type { Lente } from './pintura.ts'
 import { NOMBRE_CLASE, Simbolo } from './simbolos'
-import { enDibujo, enFicha, useInstalacion, type Datos } from './useInstalacion'
+import { enDibujo, enFicha, esString, useInstalacion, type Datos } from './useInstalacion'
 
 export const LENTES: [Lente, string][] = [['kw', 'kW'], ['v', 'V'], ['a', 'A'], ['c', '°C']]
 type Ficha = ReturnType<typeof useFicha>
@@ -93,7 +93,7 @@ export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha
   useAtras(true, () => (pone ? poner(null) : edita ? termina() : cerrar())); useAtras(den, Q.sube)
   useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !Q.anade && (sel ? sube() : pone ? poner(null) : edita ? termina() : cerrar()); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [sel, edita, pone, Q.anade]) // eslint-disable-line
   // Lo que se tocó queda a la vista en el hueco que deja la hoja. En la tableta el dibujo entero cabe en ese hueco.
-  useEffect(() => { if (!id) return; const t = setTimeout(() => (alta ? mando.current?.centra(id.startsWith('string:') || (Q.dentro !== null && id === 'inversor') ? 'panel' : id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [id, tapa, Q.dentro]) // eslint-disable-line
+  useEffect(() => { if (!id) return; const t = setTimeout(() => (alta ? mando.current?.centra(esString(id) || (Q.dentro !== null && id === 'inversor') ? 'panel' : id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [id, tapa, Q.dentro]) // eslint-disable-line
   useEffect(() => { if (!id) mando.current?.encaja() }, [!id]) // eslint-disable-line
   return <div className="dg-todo dj-todo" data-edita={edita} role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}>
     <Dibujo key={`${Q.forma}${Q.dentro ?? ''}`} dentro={den} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: den || (!edita && (Q.faltan > 0 || Q.incompleto)) ? 126 : 78, r: 8, b: (sel && tapa) || (edita ? 104 : 100), l: 8 }} mando={(m) => { mando.current = m }} falta={Q.marca} mira={Q.mira} editar={Q.mano} pide={Q.pide} />

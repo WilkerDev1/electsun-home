@@ -1,6 +1,6 @@
 # Estado
 
-27 de diciembre de 2026, 6:15 am.
+27 de diciembre de 2026, 8:00 am.
 
 | Pieza | Estado |
 | --- | --- |
@@ -28,7 +28,7 @@
 | Menús | Cada entrada de los tres papeles tiene su pantalla: Alertas, Por vencer, Visitas, Electsun Link, Catálogo, Ayuda y Ajustes (`docs/api-cambios-35.md`). `pruebas/menus.test.ts` impide que vuelva a haber una sin ella y `recorrido:menus` las abre todas. Diagnóstico se quitó: repetía Alertas y la ficha. |
 | Ficha del sistema | Desde ella se suben y corrigen documentos, se cambia el técnico (y se ve qué visitas pasan con él), se anotan garantías a mano, se cambia el edificio, se vincula un Link y se ve quién cambió qué (`docs/api-cambios-36.md`). Un cobro o una solicitud atendida se deshacen durante 24 h. El QR del Link se lee también en iPhone y Firefox, sin probar aún en uno de verdad. Un documento elegido y sin subir se pierde si se recarga la página |
 | En curso | De noche, el Link de la casa sigue leyendo. Después: copias de seguridad y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 11 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 13 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. El repositorio es público desde el 27-dic a las 7:15 am para que sean gratis; se volverá privado más adelante, y entonces cuenta el límite de minutos del mes. Mientras, **nada de datos de personas ni de la empresa** en commits, PR ni registros. Si no arrancan, se corren en la Legion (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha
@@ -60,7 +60,7 @@ Si la Legion se reinició a mitad: `git status` muestra el trabajo sin subir de 
 
 Lo siguiente, por orden:
 
-1. Tras el reinicio: volver a levantar la demo (arriba) y el Link de la casa.
+1. Tras un reinicio, `bash ~/.cache/electsun-limpio/levanta.sh` arranca la app, el Link de la casa y lo demás, y no toca lo que ya esté en marcha. También pone la copia de las lecturas de la casa de cada noche (3:30, `electsun-respaldo.timer`), que queda en la misma Legion.
 2. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
 3. Lo esperado usa la irradiancia de Santo Domingo en todo el país: falta la de cada provincia. PVGIS estaba fuera de servicio el 26-dic (anunciaban hasta el 4 de enero); volver a probarlo entonces y comparar con PVWatts y NASA POWER, siempre con un punto genérico.
 
