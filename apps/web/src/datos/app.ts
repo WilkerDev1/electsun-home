@@ -239,8 +239,8 @@ export const sinLecturas = (x: Item) => { const d = diaFlota(x, 0); return d.pv.
 export const estaSinLink = (s: Sistema) => { const f = fichaDe(s.id); return !!f && !f.sistema.monitoreo }
 
 // ── La oficina ──
-/** La agenda de la oficina llega con su propio diseño: mientras, no está en el menú y una visita se abre suelta. */
-export const AGENDA = false
+/** La agenda del equipo está en el menú de la oficina, y una visita se abre en ella. */
+export const AGENDA = true
 export const mesDeHoy = () => larga(hora.dia, true).split(' de ')[1]!
 /** Quién lleva ese sistema. */
 export const tecnicoDeItem = (x: Item): string | null => DATOS?.sistemas.find((s) => s.id === x.id)?.tecnico?.id ?? null

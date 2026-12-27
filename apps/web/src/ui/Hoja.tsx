@@ -50,7 +50,9 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
       const s = r.current, antes = s.P, n = paradasDe({ pantalla: innerHeight, contenido: dentro.current.offsetHeight + asa.current.offsetHeight, asoma: lleno ? fija?.asoma : undefined, techo: fija?.techo })
       if (n.alto === antes.alto && n.media === antes.media && n.baja === antes.baja && s.mide) return
       const visto = s.mide ? antes.alto - y.get() : fija?.asoma ?? 0; s.P = n; medir(n); y.set(n.alto - visto)
-      if (!s.mide || n.media === null) { s.entera = !s.mide && deUna && n.media !== null; abrir(s.entera) } s.mide = true
+      if (!s.mide || n.media === null) { s.entera = !s.mide && deUna && n.media !== null; abrir(s.entera) }
+      // La que abre entera sigue entera si lo que lleva crece: si no, el botón que acaba de salir quedaba debajo de la pantalla.
+      else if (deUna && antes.media === null) { s.entera = true; abrir(true) } s.mide = true
       if (!s.mano) lleva(s.entera ? 0 : n.media ?? 0)
       alMedir?.(n.alto - (n.media ?? 0))
     }

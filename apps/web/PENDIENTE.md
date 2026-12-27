@@ -19,7 +19,7 @@ o no sale.
 La red de la casa se anota y se confirma en la ficha de «La calle» (diseño 8). Una propuesta sale «Sin confirmar» y no sirve para juzgar la tensión.
 
 **De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer), las visitas sin día, el
-día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuando llegue su diseño.
+día del técnico (`miAgenda`) y sus horas. La semana de la oficina ya está.
 
 ## Vincular un Link
 
@@ -84,8 +84,11 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 - **Clientes** (`pantallas/admin/Clientes.tsx`, `Cliente.tsx`, `ClienteHojas.tsx`): lista y ficha con todo lo suyo, crear, corregir y dar acceso.
   Falta pantalla para cotizarle a un cliente sin sistema, anotar lo que contestó y enviar un borrador: la API ya lo hace.
   Una visita ya cerrada abre la ficha de su sistema hasta que se pueda ver lo guardado.
-- **Agenda de la oficina:** fuera del menú y de las direcciones hasta que llegue la suya (`AGENDA` en `src/datos/app.ts`). Una visita suelta
-  se abre, se mueve y se quita en una hoja (`pantallas/admin/Suelta.tsx`).
+- **Agenda de la oficina** (`pantallas/admin/Agenda.tsx`, `AgendaLado.tsx`, `datos/semana.ts`): la semana de todos, por agendar y por decidir. Cada casilla lleva sus visitas en
+  orden, no a escala de horas. En el teléfono y en tableta se mueve desde la ficha; arrastrar es solo con ratón. Falta pantalla para de dónde sale cada técnico y su horario
+  (`PUT /agenda/tecnicos/:tecnico`), para quién acompaña y para recuperar un descarte ya aceptado: la API ya lo hace.
+  El número del menú cuenta lo que sale de `/flota` y la lista, todo lo de `/agenda` (también el mantenimiento que aún no llega): pueden no coincidir.
+  `/agenda` no trae las visitas de otras semanas: la de una casa se busca en `/flota` y se salta a su semana.
 
 ## Lo que no cuadraba en lo que contesta la API
 
@@ -122,7 +125,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Validar una visita**, en la oficina: hecho aquí con piezas del sistema, como pestaña de Solicitudes y fila en el inicio. Con tres pestañas o más,
   la última queda cortada a 1440.
 - **Una visita sin día** (la soltó su técnico, no pudo seguir o no había nadie), en la oficina: hecho aquí como fila en «Solicitudes» y en su
-  tarjeta del inicio, con quién y por qué; al tocarla se le busca hueco (`AvisoSinDia`). Su sitio será la agenda de la oficina.
+  tarjeta del inicio, con quién y por qué; al tocarla se le busca hueco (`AvisoSinDia`). Al tocarla se abre en la agenda.
 - **Qué quedó sin resolver**, en el Cierre del técnico: por cada motivo, «Resuelto» o «Sin resolver» y qué faltó (`.vi-motivo`).
 - **«No entró»** con Reintentar, Corregir y Descartar, y el aviso de visita cancelada o reasignada (`pantallas/visita/Guardado.tsx`).
 - La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».
@@ -180,7 +183,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **La prisa de las gotas** (`Corriente.tsx`) cambia sin reiniciarlas. Falta en el prototipo.
 - **La etiqueta del inversor** es el modo que dice el equipo («Prioridad a la batería»); si no lo dice, no hay etiqueta. Si es larga va en dos líneas.
 - **Dos modelos de panel** son dos tarjetas en «Equipos», y cada una lleva a su string.
-- **Mover una visita** no dice que se pierde la confirmación del cliente. El servidor la quita al cambiar el día.
 - **WeCo XTS:** aviso y falla encienden la misma luz roja. Hoy se distinguen por el texto; si se anima, los ritmos están en `equipos.json`.
 - **La batería** tiene ficha propia (`pantallas/sistema/Bateria.tsx`, `bateria.css`): no viene del prototipo. Al cliente se le quitaron tensiones, temperatura, ciclos y diferencia entre celdas; ve carga, kWh, cuánto dura y salud.
 - **El eje de un porcentaje** llegaba a 120 al acercar la gráfica. Corregido aquí en `Traza`, que también admite dos gráficas pegadas con un solo aviso de tramo (`sinTramo`).

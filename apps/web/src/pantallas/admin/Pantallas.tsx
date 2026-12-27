@@ -15,31 +15,17 @@ import { BarraAdmin, enBarra } from './Barra'
 import { Avatar, Dinero, enDias, espera, Fichas, mixta, rd, TablaA, Total, useElegido, useNegocio, useOficina, Vacio, verVisita, type ColA } from './comun'
 import { HojaVisita } from './Hoja'
 import { AnilloContratos, AvisoSinDia, BarraCarga, BarraTramos, ConQue, DIAS_SEMANA, ListaSolicitudes, MatrizRinde, MesesDinero, type OrdenRinde } from './piezas'
-import { ColaAgenda, Semana } from './Semana'
 import { DE_VISITA, ListaValidar, usePorValidar, Validar } from './Validar'
 
 /** Lista y detalle. En escritorio van juntos; en el teléfono el detalle sube desde abajo. */
-export function Marco({ titulo, barra, lista, detalle, cerrar, clase = '', nombre }: { titulo: string; barra?: ReactNode; lista: ReactNode; detalle: ReactNode; /** En el teléfono: qué hacer al cerrar el detalle. */ cerrar: () => void; clase?: string; nombre: string }) {
+export function Marco({ titulo, barra, lista, detalle, cerrar, clase = '', nombre, entera }: { /** En el teléfono, el detalle abre a toda su altura. */ entera?: boolean; titulo: string; barra?: ReactNode; lista: ReactNode; detalle: ReactNode; /** En el teléfono: qué hacer al cerrar el detalle. */ cerrar: () => void; clase?: string; nombre: string }) {
   const { ancha, ponerMenu, ir, ver } = usar()
   if (ancha) return <Escritorio titulo={titulo} barra={barra}><div className={`adm ${clase}`}><div className="adm-l">{lista}</div><aside className="adm-d" aria-label={nombre}>{detalle}</aside></div></Escritorio>
   const fija = enBarra(ver.id)
-  return <div className={`adm-m ${fija ? 'con-barra' : ''}`}><header className="adm-mb">{fija ? <Emblema alto={38} /> : <BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} />}<h1 className="titular">{titulo}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>{barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{lista}</main><Capa abierta={!!detalle} cerrar={cerrar} lado="abajo" nombre={nombre} clase="ad-capa">{detalle}</Capa>{fija && <BarraAdmin />}</div>
+  return <div className={`adm-m ${fija ? 'con-barra' : ''}`}><header className="adm-mb">{fija ? <Emblema alto={38} /> : <BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} />}<h1 className="titular">{titulo}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>{barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{lista}</main><Capa abierta={!!detalle} cerrar={cerrar} lado="abajo" entera={entera} nombre={nombre} clase="ad-capa">{detalle}</Capa>{fija && <BarraAdmin />}</div>
 }
 /** En el teléfono nada viene elegido; en escritorio, lo primero. */
 const useSel = (primero: string | null) => { const { ancha, ver, ir } = usar(), [id, poner] = useElegido(ancha ? primero : null); return [id, poner, () => ir({ id: ver.id }, true)] as const }
-
-// ── Agenda ──
-export function Agenda() {
-  const { ancha, ahora } = usar(), S = useNegocio(), [s, poner] = useState(0), [id, elegir, cerrar] = useSel(null), D = DIAS_SEMANA(s), [d, dia] = useState(0)
-  const barra = <Grupo bajo nombre="Semana" v={String(s)} poner={(v) => poner(+v)} de={[['0', 'Esta semana'], ['1', 'La que viene']]} />
-  const hoja = id ? <HojaVisita key={id} id={id} cerrar={cerrar} alAgendar={elegir} /> : null
-  if (ancha) return <Marco titulo={`${fecha(D[0]!)} al ${fecha(D[5]!)}`} barra={barra} nombre="Visita" clase="ag" cerrar={cerrar} lista={<div className="bloque llena"><Semana s={s} sel={id} elegir={elegir} /></div>} detalle={hoja ? <div className="bloque llena ad-pasa">{<div className="celda ad-h-c">{hoja}</div>}</div> : <div className="bloque llena"><ColaAgenda sel={id} elegir={elegir} arrastra /></div>} />
-  const dd = DIAS_SEMANA(s).includes(d) ? d : D[s ? 0 : 1]!
-  return <Marco titulo="Agenda" barra={barra} nombre="Visita" clase="ag" cerrar={cerrar} detalle={hoja} lista={<>
-    <div className="ad-dias m" role="group" aria-label="Día">{D.map((q) => <button type="button" key={q} aria-pressed={dd === q} onClick={() => dia(q)}><small>{sem(q)}</small><b>{diaMes(q)}</b><i>{Array.from({ length: Math.min(5, TECNICOS.reduce((a, t) => a + deTecnico(S.visitas, t.id, q).length, 0)) }, (_, i) => <em key={i} />)}</i></button>)}</div>
-    {TECNICOS.map((t) => { const V = deTecnico(S.visitas, t.id, dd); return <section key={t.id} className="bloque" aria-label={t.nombre}><div className="celda ad-t-m"><Avatar id={t.id} t={44} activo={V.some((v) => estadoVisita(v, ahora) === 'en_curso')} /><span className="crece"><b className="subtitulo">{t.nombre}</b><BarraCarga id={t.id} s={s} /></span></div>{V.map((v) => { const e = estadoVisita(v, ahora); return <button type="button" key={v.id} className={`celda ad-v-m ${e}`} onClick={() => elegir(v.id)}><span className="ad-v-h">{reloj(v.hora)}</span><span className="crece"><b>{itemDe(v.sistema).nombre}</b><small className="tinta2">{v.porConfirmar ? 'Sin confirmar' : v.motivo}</small></span>{e === 'cerrada' ? <Icono n="hecho" t={20} /> : e === 'en_curso' ? <span className="pildora aviso">En curso</span> : <span className="etiqueta tinta2">{kmTexto(kmHasta(S.visitas, v).km)}</span>}</button> })}{!V.length && <div className="celda baja etiqueta tinta2">Sin visitas</div>}</section> })}
-    <div className="bloque"><ColaAgenda sel={null} elegir={elegir} /></div></>} />
-}
 
 // ── Técnicos ──
 export function Tecnicos() {

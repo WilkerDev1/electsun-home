@@ -113,7 +113,7 @@ export const sinAhora = (_x: Item): { t: string; d: string; n: NombreIcono } | n
 export const sinLecturas = (_x: Item) => false
 export const estaSinLink = (_s: Sistema) => false
 export const vivaDe = (_c: (number | null)[]): { h: number; v: number | null } | undefined => undefined
-export const AGENDA = true
+export const AGENDA = false
 export const mesDeHoy = () => 'enero'
 export const tecnicoDeItem = (x: Item): string | null => TECNICOS.find((t) => t.provincias.includes(x.provincia))!.id
 export const suyosDe = (t: string): Item[] => FLOTA.filter((x) => tecnicoDeItem(x) === t)

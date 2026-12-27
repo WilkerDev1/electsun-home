@@ -60,3 +60,4 @@ a.bt, a.ic { text-decoration: none; display: inline-flex; align-items: center; j
 
 .cl-m .adm-mb h1.largo { font-size: 18px; line-height: 22px; }
 .cl-f[data-n="0"] .cl-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); align-items: stretch; } .cl-f[data-n="0"] .cl-cols > div { display: contents; }
+.cl-acc .crece { min-width: 0; } .cl-acc small { overflow-wrap: anywhere; } .cl-acc .bt { flex: none; }
