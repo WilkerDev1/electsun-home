@@ -28,7 +28,7 @@
 | Ficha del sistema | Desde ella se suben y corrigen documentos, se cambia el técnico (y se ve qué visitas pasan con él), se anotan garantías a mano, se cambia el edificio, se vincula un Link y se ve quién cambió qué (`docs/api-cambios-36.md`). Un cobro o una solicitud atendida se deshacen durante 24 h. El QR del Link se lee también en iPhone y Firefox, sin probar aún en uno de verdad. Un documento elegido y sin subir se pierde si se recarga la página |
 | En curso | De noche, el Link de la casa sigue leyendo. Después: copias de seguridad y entrega |
 | Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 9 fusionados y publicados. Codex se quedó sin cupo el 27 de diciembre: el 9 lo revisó otro agente (seis fallos, corregidos) y falta pasárselo cuando vuelva |
-| Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. **Desde el 27-dic a la 1:44 am no arrancan** por un aviso de facturación de la cuenta; mientras, se corren en la Legion los grupos que toca cada cambio (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
+| Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. El repositorio es público desde el 27-dic a las 7:15 am para que sean gratis; se volverá privado más adelante, y entonces cuenta el límite de minutos del mes. Mientras, **nada de datos de personas ni de la empresa** en commits, PR ni registros. Si no arrancan, se corren en la Legion (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha
 
