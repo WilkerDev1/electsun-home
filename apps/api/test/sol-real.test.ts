@@ -252,7 +252,11 @@ describe('a quién se le aplica', () => {
     expect(diciembre.fecha).toBe('2026-12-01')
     expect(diciembre.esperadoAlDiaKwh).toBeCloseTo(pasados.reduce((a, d) => a + esperadoDia(d, PANELES, solDe(0.65)), 0) + esperadoDia(HOY, PANELES) / 2, 1)
     expect(diciembre.esperadoAlDiaKwh).toBeLessThan(sin.anio.puntos.at(-1)!.esperadoAlDiaKwh!)
-    expect(con.anio.puntos.filter((p) => p.esperadoAlDiaKwh !== undefined)).toHaveLength(1)
+    // Noviembre está cerrado, pero empezó a leerse el 26: cuenta de ahí en adelante, con el sol de esos días y no con un trozo del mes.
+    const noviembre = con.anio.puntos.at(-2)!
+    expect(noviembre.esperadoAlDiaKwh).toBeCloseTo(suma(rangoDias('2026-11-26', '2026-11-30'), contra(solDe(0.65))), 1)
+    expect(noviembre.esperadoAlDiaKwh).toBeLessThan((noviembre.esperadoKwh! * 5) / 30 - 1)
+    expect(con.anio.puntos.filter((p) => p.esperadoAlDiaKwh !== undefined)).toHaveLength(2)
     expect(con.mes.puntos.some((p) => p.esperadoAlDiaKwh !== undefined)).toBe(false)
   })
 

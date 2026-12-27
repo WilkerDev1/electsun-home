@@ -175,7 +175,7 @@ export const PuntoRendimiento = z.strictObject({
    * real, como un día normal de esa época.
    */
   esperadoKwh: numero,
-  /** Solo en `anio`, en el mes en curso: lo esperado de lo que va del mes, desde el primer día con lecturas. */
+  /** Solo en `anio`, en los meses que no cuentan enteros (el que corre y el del primer día con lecturas): lo esperado de esos días. */
   esperadoAlDiaKwh: z.number().optional(),
   /** Días con la batería llena y sin adónde mandar lo que sobra: ahí producir menos no es una falla. */
   diasLlenos: z.int().min(0).optional(),

@@ -1,5 +1,5 @@
 /** Rendimiento, ahorro, batería y la calle de un periodo. Todo sale de los mismos días y cubos que la historia. */
-import { and, asc, desc, eq, gte, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNotNull, lt, lte, min, or, sql } from 'drizzle-orm'
 import { vecesTope, type Api } from '@electsun/contratos'
 import { cubos, diarios, sistemas } from '../bd/esquema.ts'
 import { diasDe, fuenteDe, lugarDe } from '../clima/index.ts'
@@ -71,11 +71,14 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   const real = sumar(enteros.map((f) => f.pv))
   const sol = q.origen === 'real' ? await solReal(ctx, q.primero, q.ultimo) : null
   const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles, sol))) : null
-  // En un año, del mes de ahora solo cuenta lo que ha pasado: con el sol real no vale repartir el mes a partes iguales.
-  const primerDato = q.filas.reduce<string | undefined>((a, f) => (a === undefined || f.dia < a ? f.dia : a), undefined)
+  // En un año, del mes de ahora solo cuenta lo que ha pasado, y del mes en que empezó a leerse, lo de después: con el sol
+  // real no vale repartir el mes a partes iguales.
+  const [estreno] = periodo !== 'anio' || q.origen === null ? [] : await ctx.bd.select({ dia: min(diarios.dia) }).from(diarios)
+    .where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, q.origen)))
+  const aMedias = (dias: string[]) => dias.includes(q.hoy) || (!!estreno?.dia && dias.indexOf(estreno.dia) > 0)
   const alDia = (dias: string[]) => {
     const parte = (ctx.ahora().getTime() - inicioDia(q.hoy, q.zona).getTime()) / 86_400_000
-    return dias.filter((d) => d <= q.hoy && d >= (primerDato ?? d)).reduce((a, d) => a + esperadoDia(d, paneles, sol) * (d === q.hoy ? parte : 1), 0)
+    return dias.filter((d) => d <= q.hoy && d >= (estreno?.dia ?? d)).reduce((a, d) => a + esperadoDia(d, paneles, sol) * (d === q.hoy ? parte : 1), 0)
   }
   const despejado = paneles.grupos.length ? sumar(enteros.map((f) => kwhDespejado(paneles, inicioDia(f.dia, q.zona).getTime()))) : null
 
@@ -121,7 +124,7 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
         kwhPorKwp: kwh === null || !kwp || diasIncompletos ? null : redondo(kwh / kwp),
         diasLlenos: suyas.filter((f) => llenos.has(f.dia)).length,
         esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles, sol), 0)) : null,
-        ...(periodo === 'anio' && paneles.grupos.length && dias.includes(q.hoy) && { esperadoAlDiaKwh: redondo(alDia(dias)) }),
+        ...(periodo === 'anio' && paneles.grupos.length && aMedias(dias) && { esperadoAlDiaKwh: redondo(alDia(dias)) }),
       }
     }),
   }

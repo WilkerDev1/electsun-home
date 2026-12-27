@@ -21,6 +21,6 @@ El sitio sale de interpolar entre los cuatro puntos de 1° que lo rodean; fuera 
 ## Qué cambia en las respuestas
 
 - Salud: con 20 días o más de sol real, la explicación de producción dice «Produce el 92 % de lo que daba el sol de estos días». La ficha la enseña al tocar la nota, con lo que pesa cada parte.
-- `/rendimiento?periodo=anio`: el punto del mes en curso trae `esperadoAlDiaKwh`, lo esperado de lo que va del mes. Con el sol real ya no vale repartir el mes a partes iguales.
+- `/rendimiento?periodo=anio`: el mes en curso y el del primer día con lecturas traen `esperadoAlDiaKwh`, lo esperado de los días que cuentan. Con el sol real ya no vale repartir el mes a partes iguales.
 
 Como el sol llega con unos cinco días de atraso, de los «últimos 7 días» solo dos o así se miden con el sol real: una semana lluviosa todavía baja ese número.
