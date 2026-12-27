@@ -1,0 +1,22 @@
+/* Las gráficas por periodo: barras o líneas, y de qué está hecha una barra. */
+.cols { position: relative; width: 100%; } .cols .gs { cursor: pointer; } .cols .gs[data-dedo], .cols .gs:focus:not(:focus-visible) { outline: none; } .eje.cifra-b { opacity: 1; font-weight: 650; }
+.grupo.de-iconos { flex: none; } .grupo.de-iconos button { display: grid; place-items: center; min-width: 40px; padding: 0 10px; } .grupo.bajo.de-iconos button { min-width: 38px; padding: 0 9px; }
+.per-b { display: flex; align-items: center; gap: 8px; } .per-b > .grupo:first-child { flex: 1 1 auto; }
+.adm-mh .per-b .grupo:first-child button { padding-inline: 6px; }
+@media (max-width: 389px) { .sis-m .anal-h { gap: 8px 6px; } .sis-m .anal-h > .grupo.bajo button { padding-inline: 8px; } }
+.cmp { gap: 10px; padding: 12px 14px 14px; animation: cmp-entra var(--espacio) both; } @keyframes cmp-entra { from { opacity: 0; transform: translateY(-10px); } } [data-quieto=si] .cmp { animation: none; }
+.cmp-h { display: flex; align-items: center; gap: 4px; margin-inline: -4px; } .cmp-h .ic:disabled { opacity: .28; pointer-events: none; } .cmp-h > .ic:last-child { margin-left: 4px; }
+.cmp-t { flex: 1; min-width: 0; display: grid; justify-items: center; text-align: center; } .cmp-t b { font: 600 16px/21px 'Electsun Sans'; text-wrap: balance; } .cmp-pie { font-size: 12.5px; line-height: 16px; }
+.cmp-0 { flex: 1; min-height: 220px; display: grid; place-content: center; justify-items: center; gap: 8px; } .cmp-c { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; transition: opacity var(--efecto); } .cmp-c[data-viejo] { opacity: .5; }
+.cmp-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .cmp-2 > div { display: grid; align-content: start; min-width: 0; } .cmp-2 .cifra-m { white-space: nowrap; } .cmp-2 small { margin-top: 4px; font: 500 12.5px/17px 'Electsun Sans'; } .cmp-2 small b { color: var(--tinta); font-weight: 650; }
+.cmp-b { position: relative; display: flex; gap: 2px; height: 12px; margin-top: 4px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 8%, transparent); } .cmp-b > i { min-width: 3px; border-radius: 3px; transition: flex-grow var(--espacio), width var(--espacio); }
+.cmp-b > .es { position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 100%); background: var(--sol); border-radius: 6px; } .cmp-b > .esp { position: absolute; inset: 0 auto 0 0; width: calc(var(--e) * 100%); border-right: 2px solid currentColor; border-radius: 0; background: repeating-linear-gradient(-45deg, color-mix(in srgb, currentColor 34%, transparent) 0 1.300px, transparent 1.300px 5px); }
+.cmp-b > .sol, .cmp-l i.sol { background: var(--sol); } .cmp-b > .bateria, .cmp-l i.bateria { background: var(--bateria); } .cmp-b > .planta, .cmp-l i.planta { background: var(--casa); } .cmp-b > .calle, .cmp-l i.calle { background: repeating-linear-gradient(-45deg, var(--calle) 0 2.500px, transparent 2.500px 5px); } .cmp-b > .sin, .cmp-l i.sin { background: repeating-linear-gradient(45deg, var(--tinta2) 0 1.500px, transparent 1.500px 5px); }
+.cmp-l { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 13px/20px 'Electsun Sans'; } .cmp-l span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .cmp-l i { width: 12px; height: 12px; border-radius: 4px; } .cmp-l b { font: 650 14.5px/20px 'Electsun Cifra'; }
+.cmp-d { display: grid; gap: 4px; } .cmp-d .enlace { justify-self: end; min-height: 28px; margin: -4px 0 -2px; }
+.cmp.lado { min-height: 0; gap: 8px; } .cmp.lado .cmp-c { flex: 1; min-height: 0; grid-template-rows: auto auto minmax(150px, 1fr) auto; gap: 8px; } .bloque.sc-b.con-cmp { grid-template-rows: minmax(0, 1fr); } .con-cmp .cmp.lado { overflow: hidden auto; scrollbar-width: thin; } .sc.sc-energia:not(.sc-una) { grid-template-rows: minmax(500px, 1.25fr) minmax(300px, 1fr); }
+.anal-cmp .cmp.lado .cmp-c { grid-template-rows: auto auto 214px auto; }
+@media (min-width: 1240px) { .anal-c.con-cmp { grid-template-columns: clamp(268px, 20vw, 320px) minmax(0, 1fr) 348px; } .anal-c > .bloque.anal-cmp { height: auto; align-self: start; position: sticky; top: 12px; } }
+.dias-0 { display: grid; place-content: center; justify-items: center; gap: 10px; }
+.cmp-en { margin: 14px -8px -8px; } .cmp-en > .cmp { border-radius: 18px; background: var(--celda2); --fondo-celda: var(--celda2); }
+@media (max-width: 999px) { .cmp-h { min-height: 44px; } .cmp-t { min-height: 42px; align-content: center; } }

@@ -6,7 +6,7 @@ import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sist
 import { conHora, corta, cuandoFue, deTs, diaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
 import { redDe, type Red } from './red.ts'
-import { balance, num, sol, suma, sumaEntera, type Curva, type Dia } from './modelo.ts'
+import { balance, num, sol, suma, sumaEntera, type Curva, type Dia, type Van } from './modelo.ts'
 import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
 import { claveDe } from './parametros.ts'
 import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas, limiteDe, limitesDe, nombresDe, ultimaDe, type Equipo, type L, type Sistema } from './sistemas.ts'
@@ -108,10 +108,10 @@ export function diasDe(x: Item, ahora: number): { k: number; t: string; v: numbe
 }
 /** Sin los días de antes de instalarlo. */
 const energia = (x: Item, n: number) => { const edad = edadDe(x), L = diasDeEnergia(x.id).slice(-n); return Number.isFinite(edad) ? L.filter((q) => q.k <= edad) : L }
-export interface EnergiaDia { t: string; pv: number | null; e: number | null; casa: number | null; entra: number | null; saca: number | null; sale: number | null; compra: number | null; perdida: number | null }
+export interface EnergiaDia { /** Días que hace. */ k: number; /** Faltó algún inversor: `pv` es lo que sumaron los demás. */ van?: Van | null; t: string; pv: number | null; e: number | null; casa: number | null; entra: number | null; saca: number | null; sale: number | null; compra: number | null; perdida: number | null }
 export function energiaDe(x: Item, ahora: number, n: number): EnergiaDia[] {
   const k = Math.round(corteDe(x, ahora) * 6), d = diaFlota(x, ahora), b = balance(d, k)
-  return [...energia(x, n).map((q) => ({ t: fechaHace(q.k, false), pv: q.pv, e: q.esperado, casa: q.casa, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida })), { t: 'Hoy', pv: b.sol, e: e6(d, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.comprada, perdida: b.perdida }]
+  return [...energia(x, n).map((q) => ({ k: q.k, van: q.van, t: fechaHace(q.k, false), pv: q.pv ?? q.van?.v ?? null, e: q.esperado, casa: q.casa, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida })), { k: 0, van: b.van, t: 'Hoy', pv: b.sol, e: e6(d, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.comprada, perdida: b.perdida }]
 }
 /** Cada entrada contra la mediana de sus iguales, día a día. 1 = pareja; nulo si no hay con quién compararla. `luz` es lo bueno que fue el día. */
 export function stringsPorDia(x: Item, ahora: number, n: number): { t: string; luz: number; v: (number | null)[] }[] {

@@ -23,8 +23,13 @@ const GALLETA = trazo('galleta12', 'galleta12', 0, 10)
 
 /** Fichas que son leyenda, interruptor y lectura a la vez: al arrastrar cambian de número en vez de abrir un globo. */
 export function FichasDia({ vistas, poner }: { vistas: Serie[]; poner: (v: Serie[]) => void }) {
-  const { m, sistema, dia } = usar()
-  return <div className="fichas-dia">{SERIES.filter((s) => (s.id !== 'calle' || sistema.tipo !== 'aislado') && (s.id !== 'bateria' || sistema.tipo !== 'inyeccion') && (dia[s.id].some((x) => x !== null) || m.van?.[s.id as 'pv'])).map((s) => { const on = vistas.includes(s.id), v = m[s.id]; return (
+  const { m, dia } = usar()
+  return <Fichas vistas={vistas} poner={poner} hay={(k) => dia[k].some((x) => x !== null) || !!m.van?.[k as 'pv']} lee={(k) => m[k]} van={m.van} estimado={m.estimado} />
+}
+/** Lo mismo con las cifras de otra gráfica. */
+export function Fichas({ vistas, poner, hay, lee, van, estimado }: { vistas: Serie[]; poner: (v: Serie[]) => void; hay: (k: Serie) => boolean; lee: (k: Serie) => number | null; van?: { pv?: Van; bateria?: Van; casa?: Van } | null; estimado?: boolean }) {
+  const { sistema } = usar(), m = { van, estimado }
+  return <div className="fichas-dia">{SERIES.filter((s) => (s.id !== 'calle' || sistema.tipo !== 'aislado') && (s.id !== 'bateria' || sistema.tipo !== 'inyeccion') && hay(s.id)).map((s) => { const on = vistas.includes(s.id), v = lee(s.id); return (
     <button type="button" key={s.id} className="ficha-serie" aria-pressed={on} onClick={() => poner(on ? (vistas.length > 1 ? vistas.filter((x) => x !== s.id) : vistas) : [...vistas, s.id])}>
       <svg width="16" height="12" aria-hidden>{s.id === 'pv' ? <rect y="1" width="16" height="10" rx="4" fill={s.color} /> : <path d="M2 6h12" stroke={s.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={s.id === 'calle' ? '3 5' : undefined} />}</svg>{s.nombre}<b>{v === null ? '—' : `${m.estimado && s.id === 'pv' ? '≈' : ''}${num(v, 1)}`}</b><Faltan van={m.van?.[s.id as 'pv']} />
     </button>) })}</div>

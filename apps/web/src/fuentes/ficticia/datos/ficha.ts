@@ -1,4 +1,5 @@
 import { azar, balance, dia, duracion, en, ETA, horaDe, N, num, reloj, sol, suma } from './modelo.ts'
+import type { Van } from '../../../datos/modelo.ts'
 import { pasosFicha, REVISADO } from './corte.ts'
 import { calladoHace, diaFlota, estadoDe, FLOTA, kmEntre, linkDeItem, sistemaDe, vivoDe, type Item } from './flota.ts'
 import { DESDE_MUDO, FLOJO, NADA } from './plantas.ts'
@@ -177,8 +178,8 @@ export function diasDe(x: Item, ahora: number) {
 /** La energía de cada día por separado, con hoy hasta esta hora. Lo que entra a la batería o sale a la calle va aparte de lo que vuelve. */
 export function energiaDe(x: Item, ahora: number, n: number) {
   const k = Math.round(corteDe(x, ahora) * 6), d = diaFlota(x, ahora), b = balance(d, k), hoy = diasDe(x, ahora)[0]
-  return [...(x.desde ? [] : historiaDe(sistemaDe(x)).dias.slice(-n).map((q) => ({ t: fechaHace(q.k, false), pv: q.pv, e: q.esperado as number | undefined, casa: q.casa, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida }))),
-    { t: 'Hoy', pv: b.sol, e: x.desde ? hoy!.e : suma(d.esperado, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.calleCasa, perdida: b.perdida }]
+  return [...(x.desde ? [] : historiaDe(sistemaDe(x)).dias.slice(-n).map((q) => ({ k: q.k, van: null as Van | null, t: fechaHace(q.k, false), pv: q.pv, e: q.esperado as number | undefined, casa: q.casa, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida }))),
+    { k: 0, van: null as Van | null, t: 'Hoy', pv: b.sol, e: x.desde ? hoy!.e : suma(d.esperado, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.calleCasa, perdida: b.perdida }]
 }
 /** Cada string contra la mediana de todos, día a día. 1 = parejo. `luz` es lo bueno que fue el día. */
 export function stringsPorDia(x: Item, ahora: number, n: number) {
