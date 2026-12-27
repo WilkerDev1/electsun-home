@@ -1,5 +1,5 @@
 /**
- * Lo que ofrece el binario de Android a las pantallas (`capa` 1; la tabla está en `docs/app-android.md`). Una función por orden, y nada más.
+ * Lo que ofrece el binario de Android a las pantallas (`capa` 2; la tabla está en `docs/app-android.md`). Una función por orden, y nada más.
  * En el navegador cada una hace lo que ya se hacía, o nada: quien entra por la web no nota que esto existe.
  *
  * El binario pone `window.electsunNativo` antes que la página (`apps/movil/plugin/src/puente.js`). Si una orden no está o falla, se sigue como en el navegador.

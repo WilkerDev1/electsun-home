@@ -1,4 +1,4 @@
-//! Lo que el binario ofrece a las pantallas (`capa` 1) y las dos capas de actualización.
+//! Lo que el binario ofrece a las pantallas (`capa` 2) y las dos capas de actualización.
 
 use std::{
     sync::{Arc, Mutex, PoisonError},

@@ -35,7 +35,7 @@ Aparte de Play: Google empezará [en 2027](https://developer.android.com/develop
 - Las claves de firma no van al repositorio ni a los registros. Perder la del APK obliga a reinstalar en todos los teléfonos: se guardan en dos sitios.
 - Lo que ofrece el binario a las pantallas está en una lista corta y escrita. Nada de abrir archivos u órdenes sueltas.
 
-## Lo que ofrece el binario a las pantallas (`capa` 1)
+## Lo que ofrece el binario a las pantallas (`capa` 2)
 
 Vive en `apps/web/src/nativo/`. En el navegador, cada cosa hace lo que ya hacía o nada.
 

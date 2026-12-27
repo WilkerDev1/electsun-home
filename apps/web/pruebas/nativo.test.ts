@@ -21,7 +21,7 @@ test('en el navegador no hay app: ninguna orden falla ni hace nada, y la sesión
   await P.secreto.guarda('k', 'v'); assert.equal(caja.get('k'), 'v'); assert.equal(await P.secreto.lee('k'), 'v'); await P.secreto.borra('k'); assert.equal(await P.secreto.lee('k'), null)
 })
 test('en la app, cada orden sale con su nombre y sus datos, y los avisos llegan', async () => {
-  const P = await enApp(); assert.equal(P.esApp, true); assert.equal((await P.capa())?.capa, 1); await P.barras('oscuro'); await P.vibra('paso')
+  const P = await enApp(); assert.equal(P.esApp, true); assert.equal((await P.capa())?.capa, 2); await P.barras('oscuro'); await P.vibra('paso')
   assert.deepEqual(g.__movil!.ordenes.slice(-2), [{ orden: 'barras', con: { fondo: 'oscuro' } }, { orden: 'vibra', con: { tipo: 'paso' } }])
   const A: GestoAtras[] = [], B: Bordes[] = [], deja = P.alAtras((x) => A.push(x)); P.alBordes((x) => B.push(x)); await espera(); assert.equal(B.at(-1)?.arriba, 36)
   g.__movil!.atras('hecho'); assert.equal(A.length, 0); assert.equal(g.__movil!.salio, 1, 'sin nada que cerrar, el gesto es del sistema')

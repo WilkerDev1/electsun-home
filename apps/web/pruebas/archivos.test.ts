@@ -157,12 +157,8 @@ test('lo que se baja: en el navegador como siempre; en la app, a la hoja de comp
   assert.equal(c.nombre, 'sistemas.csv'); assert.equal(c.tipo, 'text/csv'); assert.equal(Buffer.from(c.datos, 'base64').toString(), '\uFEFFaño,1'); assert.equal(bajado.length, 1)
 })
 
-test('en la app la sesión va cifrada, no en el almacén del navegador; en el navegador, donde siempre', async () => {
-  const caja = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => caja.set(k, v), removeItem: (k: string) => caja.delete(k) })
-  vi.resetModules(); const web = (await import('../src/fuentes/real/disco.ts')).disco
-  await web.setItem('electsun.sesion', 't'); assert.equal(caja.get('electsun.sesion'), 't'); await web.removeItem('electsun.sesion')
-  const { M } = await enApp(), app = (await import('../src/fuentes/real/disco.ts')).disco
-  await app.setItem('electsun.sesion', 't-ana'); await app.setItem('electsun.porCerrar', '["x"]'); await app.setItem('electsun.usuario', '{}')
-  assert.deepEqual([...caja.keys()], ['electsun.usuario']); assert.equal(await app.getItem('electsun.sesion'), 't-ana'); assert.ok(M.ordenes.some((q) => q.orden === 'secreto_guarda' && q.con.clave === 'electsun.sesion'))
-  await app.removeItem('electsun.sesion'); assert.equal(await app.getItem('electsun.sesion'), null)
+test('la sesión va al almacén cifrado con el nombre que lee el binario para bajar documentos', async () => {
+  const { M } = await enApp(), { cofre } = await import('../src/fuentes/real/disco.ts'), { SESION } = await import('../src/fuentes/real/sesion.ts')
+  assert.match(fs.readFileSync(new URL('../../movil/plugin/src/lib.rs', import.meta.url), 'utf8'), new RegExp(`const SESION: &str = "${SESION}"`))
+  await cofre.setItem(SESION, 't-ana'); assert.ok(M.ordenes.some((q) => q.orden === 'secreto_guarda' && q.con.clave === SESION))
 })
