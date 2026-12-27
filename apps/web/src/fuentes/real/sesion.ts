@@ -10,7 +10,7 @@ import type { Api } from '@electsun/contratos'
 import { almacen } from './almacen.ts'
 import { claseDeFallo, type crearCola } from './cola.ts'
 import { borrarCopias, escribir } from './copias.ts'
-import { disco } from './disco.ts'
+import { cofre, disco } from './disco.ts'
 import type { Fuente } from './fuente.ts'
 import { fotosDeLibreta } from './libreta.ts'
 
@@ -28,7 +28,7 @@ const recordar = (u: Api.Usuario) => disco.setItem(QUIEN, JSON.stringify(u)).cat
 
 // ── Cierres que el servidor aún no sabe ────────────────────────────────────
 async function porCerrar(): Promise<string[]> {
-  try { return JSON.parse((await disco.getItem(POR_CERRAR)) ?? '[]') as string[] } catch { return [] }
+  try { return JSON.parse((await cofre.getItem(POR_CERRAR)) ?? '[]') as string[] } catch { return [] }
 }
 let fila: Promise<void> = Promise.resolve()
 /** Cierra las sesiones apuntadas. La que no llega se queda; si el servidor ya no la conoce, se da por cerrada. */
@@ -36,7 +36,7 @@ export function cerrarPendientes(fuente: Pick<Fuente, 'cerrarSesion'>): Promise<
   const tanda = async () => {
     for (const t of await porCerrar()) {
       try { await fuente.cerrarSesion(t) } catch (e) { if (claseDeFallo(e) === 'red') continue }
-      await disco.setItem(POR_CERRAR, JSON.stringify((await porCerrar()).filter((x) => x !== t)))
+      await cofre.setItem(POR_CERRAR, JSON.stringify((await porCerrar()).filter((x) => x !== t)))
     }
   }
   return (fila = fila.then(tanda, tanda))
@@ -48,16 +48,16 @@ export async function abrirSesion({ fuente, cola }: Partes, s: Api.Sesion): Prom
   // Otra persona en este teléfono no hereda nada de la anterior; tampoco la misma con otro rol: un técnico no se queda con importes.
   if (antes && !mismoAcceso(antes, s.usuario)) await limpiar(cola)
   fuente.ponerToken(s.token)
-  await Promise.all([disco.setItem(SESION, s.token).catch(() => {}), recordar(s.usuario)])
+  await Promise.all([cofre.setItem(SESION, s.token).catch(() => {}), recordar(s.usuario)])
   cola.sesion(duenoDe(s.usuario))
 }
 
 export async function dejarSesion({ fuente, cola }: Partes): Promise<void> {
-  const token = await disco.getItem(SESION).catch(() => null)
+  const token = await cofre.getItem(SESION).catch(() => null)
   // Se apunta antes de intentarlo: aunque se cierre la app a medias, el servidor acabará enterándose.
-  if (token) await escribir(POR_CERRAR, JSON.stringify([...(await porCerrar()), token])).catch(() => {})
+  if (token) { const t = JSON.stringify([...(await porCerrar()), token]); await (cofre.propio() ? cofre.setItem(POR_CERRAR, t) : escribir(POR_CERRAR, t)).catch(() => {}) }
   cola.sesion(null); fuente.ponerToken(null)
-  await Promise.all([SESION, QUIEN].map((k) => disco.removeItem(k).catch(() => {})))
+  await Promise.all([cofre.removeItem(SESION).catch(() => {}), disco.removeItem(QUIEN).catch(() => {})])
   await limpiar(cola)
   void cerrarPendientes(fuente)
 }
@@ -65,7 +65,7 @@ export async function dejarSesion({ fuente, cola }: Partes): Promise<void> {
 /** «Entrar de nuevo» tras vencer: se supone la misma persona, así que sus copias se quedan hasta que entre alguien. */
 export async function soltarSesion({ fuente, cola }: Partes): Promise<void> {
   cola.sesion(null); fuente.ponerToken(null)
-  await disco.removeItem(SESION).catch(() => {})
+  await cofre.removeItem(SESION).catch(() => {})
 }
 
 /** Quita las copias de lo leído. Lo que falta por subir se queda, con sus fotos. */
@@ -83,7 +83,7 @@ export async function reentrar(partes: Partes, correo: string, clave: string): P
 
 /** Al abrir la app. `bloqueada`: vencida y sin nada por subir, así que primero la clave. */
 export async function recuperarSesion({ fuente, cola }: Partes): Promise<{ usuario: Api.Usuario | null; vencida: boolean; bloqueada?: boolean }> {
-  const token = await disco.getItem(SESION).catch(() => null)
+  const token = await cofre.getItem(SESION).catch(() => null)
   if (!token) return { usuario: null, vencida: false }
   fuente.ponerToken(token)
   try {
