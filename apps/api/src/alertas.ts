@@ -550,8 +550,8 @@ export const abrirSinComunicacion = (ctx: Ctx, sistemaId: string, desde: Date) =
   }, desde)
 
 /** De varios inversores, a uno no se le oye y a los demás sí. */
-export async function abrirCallado(ctx: Ctx, sistemaId: string, linkId: string, desde: Date): Promise<void> {
-  const p = await plantaDe(ctx, sistemaId), suyo = p.links.find((l) => l.link.linkId === linkId)?.inversorId, quien = nombresDeInversores(p).find((i) => i.inversorId === suyo)
+export async function abrirCallado(ctx: Ctx, sistemaId: string, linkId: string, desde: Date, canal = 0): Promise<void> {
+  const p = await plantaDe(ctx, sistemaId), suyo = p.links.find((l) => l.link.linkId === linkId && l.canal === canal)?.inversorId, quien = nombresDeInversores(p).find((i) => i.inversorId === suyo)
   if (p.inversores.length < 2 || !quien) return
   await abrirDeUno(ctx, sistemaId, quien, { codigo: INVERSOR_CALLADO, clase: 'comunicacion', gravedad: 'aviso', asunto: 'sin_conexion', accion: 'esperar', tecnico: `Sin lecturas desde ${desde.toISOString()}` }, desde)
 }

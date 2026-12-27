@@ -8,7 +8,7 @@ import { cargarPerfiles } from '@electsun/perfiles'
 import qr from 'qrcode'
 import { Agente } from './agente.ts'
 import { darDeAlta } from './alta.ts'
-import { cargarIdentidad, tomarTurno } from './identidad.ts'
+import { cargarIdentidad, enlaceVinculo, tomarTurno } from './identidad.ts'
 import { Ventana } from './ventana.ts'
 
 const RAIZ = fileURLToPath(new URL('../../../', import.meta.url))
@@ -20,6 +20,7 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
   pnpm run link --origen emulado --puerto <ruta>       Emulador
   --puerto acepta /dev/… y modbus-tcp://ip
   pnpm run link --origen real --puerto ble             El Bluetooth del inversor (WeCo XTS): conecta, lee y suelta cada minuto
+  --ids 1,2,3    Varios inversores en el mismo cable RS485: sus direcciones Modbus
   --seguido      Con --puerto ble: no suelta y lee cada 5 s. Mientras, nadie más puede conectarse
   --ritmo 5      Segundos entre lecturas (2 a 300). Sin él, el último puesto desde el servidor
   --grabar DIR   Guarda además cada trama
@@ -27,7 +28,7 @@ const AYUDA = `Electsun Link: lee el inversor y lo envía al servidor. Solo lect
   --ventana N    Deja mirar lo que lee en http://127.0.0.1:N (8092 con --origen real; 0 = cerrada)`
 
 const { values: f } = parseArgs({
-  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, compartido: { type: 'boolean' }, seguido: { type: 'boolean' }, ventana: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' } },
+  options: { origen: { type: 'string' }, puerto: { type: 'string' }, ritmo: { type: 'string' }, grabar: { type: 'string' }, compartido: { type: 'boolean' }, seguido: { type: 'boolean' }, ids: { type: 'string' }, ventana: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' } },
 })
 const morir = (t: string): never => { console.error(t); process.exit(1) }
 if (f.ayuda) { console.log(AYUDA); process.exit(0) }
@@ -38,6 +39,9 @@ const ritmoS = f.ritmo === undefined ? undefined : Number(f.ritmo)
 if (ritmoS !== undefined && (!Number.isInteger(ritmoS) || ritmoS < 2 || ritmoS > 300)) morir('--ritmo: entre 2 y 300 segundos')
 
 if (f.seguido && !bluetoothDe(f.puerto)) morir('--seguido: solo con --puerto ble')
+const ids = f.ids === undefined ? undefined : f.ids.split(',').map((x) => Number(x.trim()))
+if (ids && (ids.length < 2 || ids.length > 32 || new Set(ids).size < ids.length || ids.some((x) => !Number.isInteger(x) || x < 1 || x > 247))) morir('--ids: las direcciones Modbus de varios inversores, distintas, de 1 a 247. Por ejemplo 1,2,3')
+if (ids && bluetoothDe(f.puerto)) morir('--ids: por Bluetooth se lee un solo inversor')
 
 const puertoVentana = Number(f.ventana ?? (process.env.LINK_VENTANA || (origen.data === 'real' ? 8092 : 0)))
 if (!Number.isInteger(puertoVentana) || puertoVentana < 0 || puertoVentana > 65535) morir('--ventana: un puerto, o 0 para dejarla cerrada')
@@ -53,7 +57,7 @@ let turno = false
 try { turno = tomarTurno(join(datos, 'turno')) } catch (e) { morir(`No se puede escribir en ${datos}: ${(e as Error).message}`) }
 if (!turno) morir(`Ya hay otro Link en marcha con esta identidad (carpeta ${datos}). Páralo antes, o usa otra con DATOS_DIR.`)
 const identidad = cargarIdentidad(join(datos, 'identidad.json'))
-const enlace = `${env('URL_APP', web)}/vincular?l=${identidad.linkId}&c=${identidad.codigo}`
+const enlace = enlaceVinculo(env('URL_APP', web), identidad)
 console.log(await qr.toString(enlace, { type: 'terminal', small: true }))
 console.log(`Link ${identidad.linkId} · código ${identidad.codigo}\n${enlace}\n`)
 
@@ -63,7 +67,7 @@ const ventana = puertoVentana ? new Ventana({ vista: () => agente.vista(), perfi
 const agente: Agente = new Agente({
   identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ...(ritmoS !== undefined && { ritmoS }), aviso,
   mqtt: env('MQTT_URL', `mqtt://${env('MQTT_HOST', '127.0.0.1')}:${env('MQTT_PUERTO', '1883')}`),
-  ...(f.puerto && { destino: f.puerto }), ...(grabador && { grabador }), ...(f.compartido && { compartido: true }), ...(f.seguido && { seguido: true }),
+  ...(f.puerto && { destino: f.puerto }), ...(ids && { ids }), ...(grabador && { grabador }), ...(f.compartido && { compartido: true }), ...(f.seguido && { seguido: true }),
   ...(ventana && { alCambiar: () => ventana.cambio(), mirar: (t) => ventana.trama(t) }),
 })
 // Mirar es un extra: si el puerto está ocupado, se lee igual.

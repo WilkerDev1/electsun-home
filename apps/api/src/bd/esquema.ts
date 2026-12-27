@@ -247,6 +247,14 @@ export const linkInversores = pgTable('link_inversores', {
   visto: jsonb().$type<IdentidadInversor>(),
 }, (t) => [primaryKey({ columns: [t.linkId, t.canal] }), uniqueIndex().on(t.inversorId)])
 
+/** Cada inversor de un Link que lee varios en el mismo cable. `canal`: su dirección Modbus. Con uno solo aquí no hay filas. */
+export const linkCanales = pgTable('link_canales', {
+  linkId: text().notNull().references(() => links.linkId, { onDelete: 'cascade' }),
+  canal: integer().notNull(),
+  equipo: jsonb().$type<MsgEquipo>(),
+  ultimaLectura: ts(),
+}, (t) => [primaryKey({ columns: [t.linkId, t.canal] })])
+
 /** Cada vez que un Link deja de estar conectado. `hasta` nulo: sigue fuera. */
 export const linkCortes = pgTable('link_cortes', {
   linkId: text().notNull().references(() => links.linkId, { onDelete: 'cascade' }),

@@ -116,11 +116,11 @@ export async function parPty(): Promise<ParPty> {
   return { maestro, esclavo, carpeta, proceso, cerrar: () => { proceso.kill(); rmSync(carpeta, { recursive: true, force: true }) } }
 }
 
-/** Conecta el esclavo al otro extremo de un par de pty. */
-export async function esclavoEnPty(e: Esclavo, ruta: string): Promise<{ cerrar(): Promise<void> }> {
+/** Conecta el esclavo al otro extremo de un par de pty. Varios cuelgan del mismo par de hilos: cada uno contesta solo a lo suyo. */
+export async function esclavoEnPty(e: Esclavo | Esclavo[], ruta: string): Promise<{ cerrar(): Promise<void> }> {
   const p = await new Promise<SerialPort>((ok, no) => { const s = new SerialPort({ path: ruta, baudRate: 9600 }, (x) => (x ? no(x) : ok(s))) })
   const latido = setInterval(() => {}, 5)
-  e.atender(p)
+  for (const uno of [e].flat()) uno.atender(p)
   return { cerrar: () => new Promise((ok) => { clearInterval(latido); p.close(() => ok()) }) }
 }
 

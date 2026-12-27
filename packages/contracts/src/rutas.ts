@@ -38,6 +38,8 @@ const instante = z.union([z.iso.datetime(), z.iso.date()])
 
 /** Con varios Links en el sistema, a cuál se le habla. Con uno no hace falta. */
 const deUnLink = z.strictObject({ link: LinkId.optional() })
+/** `idModbus`: cuál, si ese Link lee varios. Sin él, el primero. */
+const deUnInversor = deUnLink.extend({ idModbus: z.coerce.number().int().min(1).max(247).optional() })
 
 export const RUTAS = {
   entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
@@ -143,7 +145,7 @@ export const RUTAS = {
   linksCercanos: { metodo: 'GET', ruta: '/links/cercanos', resumen: 'Links por vincular a la vista del servidor', roles: todos, salida: z.array(a.LinkCercano) },
   vincular: { metodo: 'POST', ruta: '/sistemas/:id/vinculo', resumen: 'Vincular un Link', roles: todos, params: ID, entrada: a.EntradaVinculo, salida: a.Monitoreo },
   desvincular: { metodo: 'DELETE', ruta: '/sistemas/:id/vinculo', resumen: 'Quitar el Link', roles: campo, params: ID, consulta: deUnLink, salida: nada },
-  escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, consulta: deUnLink, salida: a.Escaneo },
+  escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, consulta: deUnInversor, salida: a.Escaneo },
   escaneos: { metodo: 'GET', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneos del sistema, el último primero', roles: campo, params: ID, salida: z.array(a.Escaneo) },
   escaneo: { metodo: 'GET', ruta: '/escaneos/:id', resumen: 'Resultado del escaneo', roles: campo, params: ID, salida: a.Escaneo },
 

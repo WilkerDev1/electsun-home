@@ -43,6 +43,22 @@ async function cliente(ruta: string, baudRate: number, id = 1) {
 }
 const cerrar = (c: Cliente) => new Promise<void>((ok) => c.close(() => ok()))
 
+describe('varios en el mismo cable', () => {
+  it('cada uno contesta en su dirección, con su serie, y en la de nadie no hay nadie', async () => {
+    const p = perfil('deye'), planta = plantaEn('casa-hibrida', '2026-03-15', 12, { serie: '2600000001' })
+    const { x, ruta } = await puerto('deye', planta)
+    const otra = new Imagen(p, planta)
+    Object.assign(otra, { direccion: 2, serie: '2600000002' })
+    x.opciones.otros = [new Esclavo(2, otra, '2600000002')]
+    const r = p.registros.find((q) => q.clave === 'identidad.serie')!, c = await cliente(ruta, p.comunicacion.baudios[0]!)
+    const serie = async (id: number) => { c.setID(id); const w = await c.readHoldingRegisters(r.direccion, r.palabras); return Buffer.from(w.buffer).toString('latin1').replaceAll('\0', '').trim() }
+    expect(await serie(1)).toBe('2600000001')
+    expect(await serie(2)).toBe('2600000002')
+    await expect(serie(3)).rejects.toThrow()
+    await cerrar(c)
+  })
+})
+
 describe('tramas', () => {
   const lux = plantaEn('casa-hibrida', '2026-03-15', 12, { serie: 'XX00000000' })
   const e = new Esclavo(1, new Imagen(perfil('luxpower-lxp'), lux), 'XX00000000')

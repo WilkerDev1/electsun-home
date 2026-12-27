@@ -197,6 +197,13 @@
       "when": 1798341135549,
       "tag": "0028_golpe_en_la_calle",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798341601811,
+      "tag": "0029_varios_en_un_cable",
+      "breakpoints": true
     }
   ]
 }

@@ -115,7 +115,7 @@ export const Monitoreo = z.strictObject({
   /** De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura (0 a 1). */
   llegaron: z.strictObject({ hoy: z.number().min(0).max(1).nullable(), dias30: z.number().min(0).max(1).nullable() }).optional(),
   /** Con más de un Link en el sistema, todos. Lo de arriba es del primero, salvo `enLinea` y `ultimaLectura`, que valen con uno que cumpla. */
-  links: z.array(z.strictObject({ linkId: LinkId, inversorId: id.nullable(), enLinea: z.boolean(), ultimaLectura: ts.nullable(), inversorDetectado: z.string().nullable() })).optional(),
+  links: z.array(z.strictObject({ linkId: LinkId, /** Con un Link que lee varios en el mismo cable hay una fila por cada uno: `linkId` se repite y esto es su dirección Modbus. */ idModbus: z.int().min(1).max(247).optional(), inversorId: id.nullable(), enLinea: z.boolean(), ultimaLectura: ts.nullable(), inversorDetectado: z.string().nullable() })).optional(),
 })
 
 /**
@@ -788,6 +788,8 @@ export const Cobertura = z.strictObject({
 export const EntradaVinculo = z.strictObject({
   /** Qué inversor va a leer, si hay varios. Sin él: el que tenga su serie, o el único. */
   inversorId: id.optional(),
+  /** Con un Link que lee varios en el mismo cable: cuál es cada uno. Sustituye lo dicho antes. Sin él, por la serie. */
+  canales: z.array(z.strictObject({ idModbus: z.int().min(1).max(247), inversorId: id })).min(1).max(32).optional(),
   linkId: LinkId,
   codigo: z.string().regex(/^[0-9]{6}$/),
   metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),

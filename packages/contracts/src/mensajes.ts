@@ -21,6 +21,10 @@ export const LinkId = z.string().regex(/^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$/)
 const ts = z.iso.datetime()
 const sobre = { v: z.literal(1), ts }
 
+/** La dirección Modbus de un inversor. Solo se manda cuando el Link lee varios en el mismo cable: dice de cuál es el mensaje. */
+export const IdModbus = z.int().min(1).max(247)
+const deCual = { idModbus: IdModbus.optional() }
+
 /** De dónde salen los datos. La app avisa siempre que no sea `real`. */
 export const Origen = z.enum(['real', 'emulado', 'grabado'])
 export const Valor = z.union([z.number(), z.string()])
@@ -65,10 +69,13 @@ export const MsgEstado = z.strictObject({
   /** Lo que tardó la última lectura completa. */
   respuestaMs: z.int().min(0).optional(),
   otroEquipo: z.boolean().optional(),
+  /** Las direcciones que lee, solo si son varias. */
+  inversores: z.array(IdModbus).min(2).max(32).optional(),
 })
 
 export const MsgEquipo = z.strictObject({
   ...sobre,
+  ...deCual,
   origen: Origen,
   perfil: z.string().nullable(),
   perfilVersion: z.string().nullable(),
@@ -83,6 +90,7 @@ export const MsgEquipo = z.strictObject({
 
 export const MsgTelemetria = z.strictObject({
   ...sobre,
+  ...deCual,
   seq: z.int().min(0),
   origen: Origen,
   /** Solo lo que se leyó. Lo que falta no se manda; nunca se rellena con cero. */
@@ -93,6 +101,7 @@ export const MsgTelemetria = z.strictObject({
 
 export const MsgEvento = z.strictObject({
   ...sobre,
+  ...deCual,
   tipo: z.enum(['alarma', 'falla', 'comunicacion', 'red', 'sistema']),
   codigo: z.string(),
   texto: z.string(),
@@ -108,12 +117,14 @@ export const MsgEvento = z.strictObject({
 export const MsgOrden = z.discriminatedUnion('orden', [
   /** `forzar`: vuelve a buscar aunque lo que hay siga contestando (lo pide un técnico, no el alta). Solo lee. */
   z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('identificar'), forzar: z.boolean().optional() }),
-  z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('escaneo_profundo') }),
+  /** `idModbus`: a cuál, cuando lee varios. Sin decirlo, al primero. */
+  z.strictObject({ ...sobre, ...deCual, id: z.uuid(), orden: z.literal('escaneo_profundo') }),
   z.strictObject({ ...sobre, id: z.uuid(), orden: z.literal('ritmo'), segundos: z.int().min(2).max(300) }),
 ])
 
 export const MsgRespuesta = z.strictObject({
   ...sobre,
+  ...deCual,
   id: z.uuid(),
   ok: z.boolean(),
   error: z.string().optional(),

@@ -57,3 +57,6 @@ export function tomarTurno(archivo: string): boolean {
   }
   return false
 }
+
+/** Lo que lleva el QR. El código va tras la almohadilla: eso no sale del teléfono, así que no queda en los registros de ningún servidor. */
+export const enlaceVinculo = (web: string, i: Pick<Identidad, 'linkId' | 'codigo'>) => `${web}/vincular?l=${i.linkId}#c=${i.codigo}`

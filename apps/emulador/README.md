@@ -79,6 +79,7 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 - Dirección que no existe: excepción 02. Demasiados registros: 03. Otro ID: silencio. Consultas más seguidas de lo que admite el perfil (`pausaMs`): silencio.
 - Una función de escritura se rechaza con la excepción 01, se anuncia en rojo y se cuenta.
 - `modbus.imperfecciones` en `plantas.json` añade ruido, respuestas perdidas, retrasos y eco.
+- `modbus.otros: [2, 3]` cuelga del mismo cable más inversores iguales, en esas direcciones y cada uno con su serie. Con `--ids 1,2,3` el Link los lee por turnos; una dirección que no esté hace de inversor callado.
 
 ## El WeCo XTS
 

@@ -48,6 +48,10 @@ export interface OpcionesAgente {
   bluetooth?: Omit<AjustesBluetooth, 'nombre'> & { minimoS?: number; espaciosS?: number[]; sesionS?: number; sueltoS?: number }
   /** Por Bluetooth, no soltar entre vueltas: el inversor en tiempo real. */
   seguido?: boolean
+  /** Varios inversores en el mismo cable: sus direcciones Modbus. Se leen por turnos. No vale por Bluetooth. */
+  ids?: number[]
+  /** Con varios, cada cuánto se vuelve a preguntar por uno que calla. */
+  sondeoMs?: number
   ahora?: () => Date
   grabador?: Grabador
   aviso?: (t: string) => void
@@ -67,7 +71,7 @@ const sinAjustes = (k: string) => !k.startsWith('config.')
 /** Lo que sigue activo, con la hora en que empezó y, si es del inversor, su registro. Va a disco: un reinicio no lo olvida. */
 type Activo = Evento & { ts: string; registro?: string }
 type Recordada = Direccion & { perfil?: string | null }
-const claveDe = (e: Evento) => `${e.tipo}.${e.codigo}`
+const claveDe = (e: Evento) => `${e.tipo}.${e.codigo}${e.idModbus ? `@${e.idModbus}` : ''}`
 const SIN_RESPUESTA = 'comunicacion.inversor_sin_respuesta'
 /** Lo que el lector anota cuando llegan bytes que no se entienden. */
 const ILEGIBLE = /no forman una respuesta|eco de la pregunta/
@@ -90,11 +94,27 @@ const REPONERSE = 10
 /** Con mala señal hay vueltas buenas entre corte y corte: tres en este rato también son motivo para volver a la vuelta por minuto. */
 const CORTES_EN_MS = 10 * 60_000
 const MAQUINA_S = 15
+/** De varios en el cable, a uno que calla se le pregunta poco: cada pregunta sin respuesta es tiempo que esperan los demás. */
+const SONDEO_MS = 30_000
 /** Se suelta antes de la media hora, por si otro quiere entrar. */
 const SESION_S = 29 * 60, SUELTO_S = 15
 const OTRO_PREGUNTA = 'Otro equipo pregunta por el mismo cable'
 /** Direcciones que se prueban cuando en las de fábrica no contesta nadie. */
 const OTRAS_DIRECCIONES = Array.from({ length: 10 }, (_, i) => i + 1)
+
+/** Uno de los inversores del cable, cuando son varios. */
+interface Canal {
+  id: number
+  inversor: Inversor | null
+  alarmas: Alarmas
+  /** Vueltas seguidas sin contestar, y lecturas que no parecen de él. */
+  mudas: number
+  dudas: number
+  comprobado: number
+  lenta: number
+  /** Antes de esta hora no se le vuelve a preguntar. */
+  proxima: number
+}
 
 /** Lee el inversor y lo cuenta. Aguanta que falte cualquiera de los dos extremos, en cualquier orden. */
 export class Agente {
@@ -105,6 +125,13 @@ export class Agente {
   readonly #activos: Map<string, Activo>
   readonly #alarmas: Alarmas
   readonly #red: VigiaRed
+  /** Vacío con un solo inversor. */
+  readonly #canales: Canal[]
+  /** Con varios: tramas de otro equipo ya contadas, cuántas vueltas estropearon, y cuándo contestó alguno. */
+  #ajenas = 0
+  #mezcladas = 0
+  #limpias = 0
+  #contestaron = 0
   readonly #archivo: (n: string) => string
   #inversor: Inversor | null = null
   /** Solo con `--puerto ble`: entonces no hay `#inversor`. */
@@ -164,7 +191,11 @@ export class Agente {
     this.#cola = new Cola(this.#archivo('cola'))
     const previos = leer<Activo[]>(this.#archivo('activos.json')) ?? []
     this.#activos = new Map(previos.map((a) => [claveDe(a), a]))
-    this.#alarmas = new Alarmas(previos.flatMap(({ ts: _, registro, ...e }) => (registro ? [{ ...e, registro }] : [])))
+    const alarmasDe = (idModbus?: number) => new Alarmas(previos.flatMap(({ ts: _, registro, ...e }) => (registro && e.idModbus === idModbus ? [{ ...e, registro }] : [])))
+    this.#alarmas = alarmasDe()
+    this.#canales = !this.#ble && o.ids && o.ids.length > 1
+      ? o.ids.map((id) => ({ id, inversor: null, alarmas: alarmasDe(id), mudas: 0, dudas: 0, comprobado: 0, lenta: 0, proxima: 0 }))
+      : []
     this.#red = new VigiaRed(this.#activos.has('red.sin_red') ? false : null)
     this.#perfil = o.perfiles.find((p) => p.id === leer<Recordada>(this.#archivo('ultimo-puerto.json'))?.perfil) ?? null
     this.#servidor = new Servidor({
@@ -185,6 +216,7 @@ export class Agente {
       ...sobre(), enLinea: true, firmware: VERSION, plataforma: 'linux', ...(ip && { ip }), inversorDormido: this.#dormido, enCola: this.#cola.largo,
       ...(this.#o.red ?? salidaAInternet)(),
       fase: this.#fase, ritmoS: this.#cadaS, arrancado: this.#arrancado, otroEquipo: this.#otroEquipo,
+      ...(this.#canales.length && { inversores: this.#canales.map((c) => c.id) }),
       lecturas: { buenas: v.buenas, fallidas: v.mudas - this.#ruidosas, ilegibles: this.#ruidosas + v.mezcladas },
       ...(this.#ultima && { respuestaMs: Math.round(this.#ultima.ms) }),
       via: this.#ble ? 'bluetooth' : this.#o.destino && esDeRed(this.#o.destino) ? 'red' : 'rs485',
@@ -235,6 +267,7 @@ export class Agente {
       mirar()
       this.#cadaMaquina = setInterval(mirar, MAQUINA_S * 1000)
     }
+    void this.#cerrarSobrantes()
     this.#bucle = this.#ble ? this.#correrBluetooth(this.#ble) : this.#correr()
   }
   async parar() {
@@ -249,8 +282,21 @@ export class Agente {
   }
 
   #anunciarEquipo() {
+    if (this.#canales.length) {
+      for (const c of this.#canales) if (c.inversor) this.#anunciarUno(c)
+      return
+    }
     const e = this.#inversor?.equipo ?? this.#porBluetooth?.equipo
     if (e) this.#servidor.anunciarEquipo({ ...sobre(), origen: this.#o.origen, ...e })
+  }
+  #anunciarUno(c: Canal) { this.#servidor.anunciarEquipo({ ...sobre(), idModbus: c.id, origen: this.#o.origen, ...c.inversor!.equipo }) }
+  /** Se arrancó leyendo otros: lo que quedó abierto de los de antes no lo va a cerrar nadie. */
+  async #cerrarSobrantes() {
+    const ids = new Set(this.#canales.map((c) => c.id))
+    for (const { ts: _, registro: __, ...e } of [...this.#activos.values()]) {
+      const sobra = e.idModbus === undefined ? ids.size > 0 && e.tipo !== 'red' && e.tipo !== 'comunicacion' : !ids.has(e.idModbus)
+      if (sobra) await this.#evento({ ...e, activo: false })
+    }
   }
   async #evento(e: Evento, registro?: string) {
     const ts = new Date().toISOString()
@@ -262,12 +308,13 @@ export class Agente {
   }
   #repetir() { for (const { registro: _, ...a } of this.#activos.values()) this.#servidor.repetir('evento', { v: 1, ...a, repetido: true }) }
 
-  async #comunicacion(bien: boolean, texto = 'Sin comunicación con el inversor') {
-    const antes = this.#activos.get(SIN_RESPUESTA)
+  /** `idModbus`: es de ese inversor, de los varios del cable. Sin él, de todos. */
+  async #comunicacion(bien: boolean, texto = 'Sin comunicación con el inversor', idModbus?: number) {
+    const antes = this.#activos.get(idModbus === undefined ? SIN_RESPUESTA : `${SIN_RESPUESTA}@${idModbus}`)
     if (bien === !antes) return
     // Recién arrancado, el inversor (o su emulador) puede tardar en estar.
     if (!bien && !this.#respondio && Date.now() - this.#nacio < (this.#o.graciaS ?? 30) * 1000) return
-    await this.#evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', texto: antes?.texto ?? texto, gravedad: 'aviso', clase: 'comunicacion', asunto: 'otro', activo: !bien })
+    await this.#evento({ ...(idModbus !== undefined && { idModbus }), tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', texto: antes?.texto ?? texto, gravedad: 'aviso', clase: 'comunicacion', asunto: 'otro', activo: !bien })
   }
   /** El inversor calla. De noche, y si su perfil dice que sin sol se apaga, está dormido: no es una avería. */
   async #callado() {
@@ -299,7 +346,7 @@ export class Agente {
       try {
         if (!(await this.#conectar())) { await this.#pausa(espera); espera = Math.min(espera * 1.5, 30_000); continue }
         espera = this.#o.reintentoMs ?? 3000
-        await this.#leerSinParar()
+        await (this.#canales.length ? this.#leerPorTurnos() : this.#leerSinParar())
       } catch (e) {
         if (this.#fin.signal.aborted) break
         this.#enlace.baja(seCerro(e))
@@ -308,6 +355,8 @@ export class Agente {
       }
       await this.#inversor?.cerrar().catch(() => {})
       this.#inversor = null
+      // Comparten el puerto que se acaba de cerrar.
+      for (const c of this.#canales) Object.assign(c, { inversor: null, mudas: 0, dudas: 0, proxima: 0 })
       this.#enlace.baja()
       if (!this.#reidentificar) await this.#pausa(espera)
       this.#reidentificar = false
@@ -467,7 +516,9 @@ export class Agente {
       await this.#comunicacion(false, 'Adaptador RS485 desconectado')
       return false
     }
-    const conocida = leer<Recordada>(this.#archivo('ultimo-puerto.json'))
+    // Con las direcciones dichas, la de la última vez solo vale si es una de ellas.
+    const recordada = leer<Recordada>(this.#archivo('ultimo-puerto.json'))
+    const conocida = this.#o.ids && recordada && !this.#o.ids.includes(recordada.id) ? null : recordada
     const escuchaS = this.#o.escuchaS ?? (this.#o.origen === 'real' ? 5 : 0)
     if (escuchaS) this.#pasar('oyendo')
     const oido = await oir(destino, conocida, escuchaS * 1000, this.#fin.signal)
@@ -483,9 +534,13 @@ export class Agente {
     this.#pasar('buscando')
     this.#di(`Buscando el inversor en ${destino}…`)
     try {
-      this.#inversor = await Inversor.conectar(destino, this.#o.perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), mirar: (t) => { if (this.#inversor) this.#enlace.trama(t); this.#o.mirar?.(t) } }, {
+      // Con varios, todos hablan el mismo Modbus: la trama propia de un fabricante no sabe a cuál pregunta.
+      const perfiles = this.#canales.length ? this.#o.perfiles.map((p) => ({ ...p, comunicacion: { ...p.comunicacion, tramaPropia: undefined } })) : this.#o.perfiles
+      const ids = this.#o.ids
+      this.#inversor = await Inversor.conectar(destino, perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), mirar: (t) => { if (this.#inversor) this.#enlace.trama(t); this.#o.mirar?.(t) } }, {
         // Lo probable va solo la primera vez: las direcciones raras, en la segunda y una de cada tres desde ahí.
-        ...(this.#sinHallar % 3 === 1 && { otrosIds: OTRAS_DIRECCIONES }),
+        ...(!ids && this.#sinHallar % 3 === 1 && { otrosIds: OTRAS_DIRECCIONES }),
+        ...(ids && { ids }),
         alListar: (l) => { this.#busqueda = { van: 0, lista: l.map((d) => ({ baudios: d.ajustes.baudios, id: d.dialecto === 'lux' ? null : d.id })) } },
         alProbar: (_, van) => { if (this.#busqueda) this.#busqueda = { ...this.#busqueda, van }; this.#o.alCambiar?.() },
       })
@@ -501,9 +556,12 @@ export class Agente {
     this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil })
     this.#contesta = true
     this.#di(this.#inversor.modelo ? `Reconocido: ${presentar(this.#inversor.modelo, e.modelo)} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
+    const principal = this.#canales.find((c) => c.id === this.#inversor!.direccion.id)
+    if (principal) { principal.inversor = this.#inversor; this.#contestaron = Date.now() }
     this.#anunciarEquipo()
     this.#pasar(e.perfil ? 'leyendo' : 'desconocido')
-    if (e.perfil) return true
+    // Con varios, los demás pueden ser conocidos aunque este no lo sea.
+    if (e.perfil || principal) return true
     // Sin perfil no hay nada que leer; se suelta el puerto para que el laboratorio pueda usarlo.
     await this.#inversor.cerrar()
     this.#inversor = null
@@ -511,10 +569,106 @@ export class Agente {
     return false
   }
 
+  /**
+   * Varios inversores en el mismo cable: una vuelta es preguntar a cada uno, por orden. Uno que calla deja de estar en la vuelta
+   * y solo se le pregunta de vez en cuando, y nunca más de uno así por vuelta: los demás siguen a su ritmo.
+   */
+  async #leerPorTurnos() {
+    const sondeoMs = this.#o.sondeoMs ?? SONDEO_MS
+    while (!this.#fin.signal.aborted && !this.#reidentificar) {
+      const t0 = Date.now()
+      let sondeado = false
+      for (const c of this.#canales) {
+        if (this.#fin.signal.aborted || this.#reidentificar) break
+        const callado = !c.inversor?.perfil || c.mudas >= 3
+        if (callado) {
+          if (sondeado || Date.now() < c.proxima) continue
+          sondeado = true
+          c.proxima = Date.now() + sondeoMs
+        }
+        if (!c.inversor?.perfil) {
+          const de = this.#canales.find((x) => x.inversor?.perfil)?.inversor ?? this.#inversor!
+          c.inversor = await Inversor.enElMismoCable(de, c.id, this.#o.perfiles, this.#fin.signal)
+          if (!c.inversor) { await this.#comunicacion(false, undefined, c.id); continue }
+          c.mudas = c.dudas = 0
+          this.#di(c.inversor.modelo ? `Reconocido en la dirección ${c.id}: ${presentar(c.inversor.modelo, c.inversor.equipo.modelo)}` : `En la dirección ${c.id} contesta un equipo que no conozco`)
+          this.#anunciarUno(c)
+          if (!c.inversor.perfil) continue
+        }
+        if ((await this.#turno(c, t0)) === 'ocupado') return
+      }
+      const todos = this.#canales.every((c) => !c.inversor?.perfil || c.mudas >= 3)
+      if (todos) {
+        this.#contesta = false
+        await this.#callado()
+        // Un rato sin ninguno: quizá cambiaron los ajustes. Se vuelve a buscar.
+        if (!this.#dormido && Date.now() - this.#contestaron >= (this.#o.silencioS ?? 30) * 1000) return
+      }
+      await this.#pausa(Math.max(100, this.#ritmoS * 1000 - (Date.now() - t0)))
+    }
+  }
+
+  async #turno(c: Canal, t0: number): Promise<'ocupado' | undefined> {
+    const inversor = c.inversor!, lentaMs = (this.#o.lentaS ?? 60) * 1000, tocaLenta = t0 - c.lenta >= lentaMs
+    inversor.turno(c.mudas > 0)
+    const antes = Date.now()
+    this.#enlace.empieza()
+    const v = await inversor.leer('rapida', ...(tocaLenta ? ['lenta' as const] : []))
+    const ms = Date.now() - antes
+    this.#enlace.acaba(ms)
+    if (v.huboRespuesta) this.#enlace.sube()
+    let dudoso = false
+    if (v.huboRespuesta && (c.mudas || c.dudas || t0 - c.comprobado >= lentaMs || this.#novedad(v, c.alarmas))) {
+      const mismo = await inversor.esElMismo()
+      if (mismo) { c.dudas = 0; c.comprobado = Date.now() }
+      else if (mismo === false || c.dudas) {
+        if (++c.dudas >= 2) {
+          this.#di(`En la dirección ${c.id} contesta otro equipo. Lo identifico de nuevo.`)
+          Object.assign(c, { inversor: null, dudas: 0, proxima: 0 })
+          return
+        }
+        dudoso = true
+      }
+    }
+    await dormir(60)
+    if (inversor.ajenas > this.#ajenas) {
+      this.#ajenas = inversor.ajenas
+      this.#limpias = 0
+      this.#vueltas.mezcladas++
+      this.#otroEquipo = true
+      if (++this.#mezcladas === 1) this.#di(`${OTRO_PREGUNTA}: descarto esta lectura.`)
+      if (this.#mezcladas >= 3 && !this.#o.compartido) { this.#mezcladas = 0; this.#pasar('cable_ocupado'); await this.#comunicacion(false, OTRO_PREGUNTA); return 'ocupado' }
+    } else if (dudoso) {
+      return
+    } else if (v.huboRespuesta) {
+      if (++this.#limpias >= 20) { this.#mezcladas = 0; this.#otroEquipo = false }
+      c.mudas = 0
+      if (tocaLenta) c.lenta = t0
+      this.#respondio = this.#contesta = true
+      this.#contestaron = Date.now()
+      this.#dormir(false)
+      // La ventana del Link enseña uno: el primero que se encontró. Los demás solo suman en la cuenta.
+      if (c.id === this.#inversor!.direccion.id) this.#anotar(v, ms)
+      else this.#vueltas.buenas++
+      this.#pasar('leyendo')
+      await this.#comunicacion(true)
+      await this.#comunicacion(true, undefined, c.id)
+      await this.#contar(v, inversor.perfil!, c)
+    } else {
+      this.#vueltas.mudas++
+      if (Object.values(v.motivos).some((m) => ILEGIBLE.test(m))) this.#ruidosas++
+      if (++c.mudas === 3) {
+        c.proxima = Date.now() + (this.#o.sondeoMs ?? SONDEO_MS)
+        // Si callan todos, se cuenta una vez y por todos.
+        if (this.#canales.some((x) => x.inversor?.perfil && x.mudas < 3)) await this.#comunicacion(false, undefined, c.id)
+      }
+    }
+  }
+
   /** Lo que cambiaría lo que se cuenta: un aviso que no estaba o la calle que se va. */
-  #novedad(v: Vuelta) {
+  #novedad(v: Vuelta, alarmas = this.#alarmas) {
     const red = v.valores['red.tension']
-    return v.avisos.some((a) => this.#alarmas.registro(a.codigo) === undefined) || (typeof red === 'number' && red <= SIN_RED_V && !this.#activos.has('red.sin_red'))
+    return v.avisos.some((a) => alarmas.registro(a.codigo) === undefined) || (typeof red === 'number' && red <= SIN_RED_V && !this.#activos.has('red.sin_red'))
   }
 
   async #leerSinParar() {
@@ -586,20 +740,21 @@ export class Agente {
     this.#o.alCambiar?.()
   }
 
-  async #contar(v: Vuelta, perfil: Perfil) {
-    const ts = new Date().toISOString()
+  async #contar(v: Vuelta, perfil: Perfil, c?: Canal) {
+    const ts = new Date().toISOString(), deCual = c && { idModbus: c.id }, alarmas = c?.alarmas ?? this.#alarmas
     const sol = v.valores['pv.potencia']
     if (typeof sol === 'number') this.#sol = sol
-    this.#servidor.telemetria({ v: 1, ts, seq: this.#seq++, origen: this.#o.origen, valores: Object.fromEntries(Object.entries(sinIdentidad(v.valores)).filter(([k]) => sinAjustes(k))), fallidas: v.fallidas.filter(sinAjustes) })
-    for (const e of this.#alarmas.revisar(v, perfil)) await this.#evento(e, this.#alarmas.registro(e.codigo))
+    this.#servidor.telemetria({ v: 1, ts, ...deCual, seq: this.#seq++, origen: this.#o.origen, valores: Object.fromEntries(Object.entries(sinIdentidad(v.valores)).filter(([k]) => sinAjustes(k))), fallidas: v.fallidas.filter(sinAjustes) })
+    for (const e of alarmas.revisar(v, perfil)) await this.#evento({ ...e, ...deCual }, alarmas.registro(e.codigo))
     const red = this.#red.revisar(v.valores['red.tension'])
     if (red) await this.#evento(red)
   }
 
   async #orden(o: MsgOrden) {
     const t0 = Date.now()
+    const deCual = o.orden === 'escaneo_profundo' && this.#canales.length ? { idModbus: (this.#canales.find((c) => c.id === o.idModbus) ?? this.#canales[0]!).id } : {}
     const responder = (r: { ok: boolean; error?: string; valores?: Vuelta['valores']; fallidas?: string[] }) =>
-      this.#servidor.importante('respuesta', { ...sobre(), id: o.id, ...r, duracionMs: Date.now() - t0 })
+      this.#servidor.importante('respuesta', { ...sobre(), ...deCual, id: o.id, ...r, duracionMs: Date.now() - t0 })
     this.#di(`Orden: ${o.orden}`)
     try {
       if (o.orden === 'ritmo') {
@@ -620,18 +775,21 @@ export class Agente {
         if (this.#inversor && (o.forzar || !this.#contesta)) this.#reidentificar = true
         this.#despertar.abort()
         for (let i = 0; i < 1200 && !this.#fin.signal.aborted && (this.#reidentificar || !this.#inversor); i++) await dormir(100)
-        const e = this.#inversor?.equipo
+        const e = this.#inversor?.equipo ?? this.#canales.find((c) => c.inversor)?.inversor!.equipo
         this.#anunciarEquipo()
         this.#repetir()
         return await responder(e ? { ok: true } : { ok: false, error: 'No contesta ningún inversor conocido' })
       }
-      if (!this.#inversor) return await responder({ ok: false, error: 'No hay inversor conectado' })
-      const inversor = this.#inversor, ajenas = inversor.ajenas
+      const canal = this.#canales.find((c) => c.id === o.idModbus) ?? this.#canales[0]
+      const inversor = canal ? canal.inversor : this.#inversor
+      if (!inversor?.perfil) return await responder({ ok: false, error: canal ? `El inversor de la dirección ${canal.id} no contesta` : 'No hay inversor conectado' })
+      if (canal) inversor.turno(false)
+      const ajenas = inversor.ajenas
       const v = await inversor.leer('rapida', 'lenta', 'unica', 'profunda')
       await dormir(60)
       if (inversor.ajenas > ajenas) return await responder({ ok: false, error: OTRO_PREGUNTA })
       if (v.huboRespuesta && (await inversor.esElMismo()) === false) {
-        this.#reidentificar = true
+        if (canal) { Object.assign(canal, { inversor: null, proxima: 0 }) } else this.#reidentificar = true
         this.#despertar.abort()
         return await responder({ ok: false, error: 'Contesta otro equipo: lo estoy identificando' })
       }

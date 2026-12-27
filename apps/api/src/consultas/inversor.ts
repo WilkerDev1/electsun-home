@@ -21,20 +21,25 @@ const esOtro = (a: IdentidadInversor, b: IdentidadInversor) =>
   (!!a.perfil && !!b.perfil && a.perfil !== b.perfil) || (!!a.serie && !!b.serie && a.serie !== b.serie) || (!!a.marca && !!b.marca && plano(a.marca) !== plano(b.marca))
 
 export async function anotarInversor(ctx: Ctx, sistemaId: string, dice: MsgEquipo, ts: Date, linkId: string): Promise<void> {
+  const canal = dice.idModbus ?? 0
   const nuevo: IdentidadInversor = { perfil: dice.perfil, marca: dice.marca, modelo: dice.modelo, serie: dice.serie }
   if (!Object.values(nuevo).some(Boolean)) return
   const junto = (antes: IdentidadInversor | null) => Object.fromEntries(Object.entries(nuevo).map(([k, v]) => [k, v ?? antes?.[k as keyof IdentidadInversor] ?? null])) as unknown as IdentidadInversor
   const p = await plantaDe(ctx, sistemaId)
   if (p.inversores.length > 1) {
     // Cada Link, con el suyo. Mientras no se sepa cuál es, no hay con qué compararlo.
-    const l = p.links.find((x) => x.link.linkId === linkId)
+    const l = p.links.find((x) => x.link.linkId === linkId && x.canal === canal)
     if (!l?.inversorId) return
-    const [fila] = await ctx.bd.select({ visto: linkInversores.visto }).from(linkInversores).where(eq(linkInversores.linkId, linkId)), previo = fila?.visto ?? null, otro = !!previo && esOtro(previo, nuevo)
-    await ctx.bd.update(linkInversores).set({ visto: otro ? nuevo : junto(previo) }).where(eq(linkInversores.linkId, linkId))
+    const suya = and(eq(linkInversores.linkId, linkId), eq(linkInversores.canal, canal))
+    const [fila] = await ctx.bd.select({ visto: linkInversores.visto }).from(linkInversores).where(suya), previo = fila?.visto ?? null, otro = !!previo && esOtro(previo, nuevo)
+    await ctx.bd.update(linkInversores).set({ visto: otro ? nuevo : junto(previo) }).where(suya)
     if (!otro) return
     await ctx.bd.insert(relevos).values({ sistemaId, ts, antes: previo, despues: nuevo, puesto: l.puesto })
     return marcarDia(ctx, sistemaId, ts)
   }
+  // En la ficha hay uno y en el cable varios: el de la ficha es el que se cuenta. Turnar las series sería ver un cambio a cada rato.
+  const contado = p.links.find((x) => x.inversorId) ?? p.links[0]
+  if (canal && contado && (contado.link.linkId !== linkId || contado.canal !== canal)) return
   const [s] = await ctx.bd.select({ visto: sistemas.inversorVisto }).from(sistemas).where(eq(sistemas.id, sistemaId))
   const antes = s?.visto ?? null
   if (antes && esOtro(antes, nuevo)) {
@@ -52,24 +57,24 @@ export async function anotarInversor(ctx: Ctx, sistemaId: string, dice: MsgEquip
 
 type Link = typeof links.$inferSelect
 /** El inversor que va a leer: el que se dijo, el único, o el que tiene la serie que contesta. Nulo: hay varios y no se sabe. */
-export async function inversorQueLee(ctx: Ctx, sistemaId: string, l: Pick<Link, 'linkId' | 'equipo'>, dicho?: string): Promise<string | null> {
+export async function inversorQueLee(ctx: Ctx, sistemaId: string, l: Pick<Link, 'linkId' | 'equipo'>, dicho?: string, canal = 0): Promise<string | null> {
   const hay = inversoresDe(await perfilDe(ctx, sistemaId))
   if (dicho && !hay.some((i) => i.id === dicho)) throw new ErrorHttp(400, 'inversor_desconocido', 'Ese inversor no es de este sistema.')
   const suyo = dicho ?? (hay.length === 1 ? hay[0]!.id : hay.find((i) => i.serie && i.serie === l.equipo?.serie)?.id) ?? null
-  const [otro] = suyo ? await ctx.bd.select().from(linkInversores).where(and(eq(linkInversores.inversorId, suyo), ne(linkInversores.linkId, l.linkId))) : []
+  const [otro] = suyo ? await ctx.bd.select().from(linkInversores).where(and(eq(linkInversores.inversorId, suyo), or(ne(linkInversores.linkId, l.linkId), ne(linkInversores.canal, canal)))) : []
   if (!otro) return suyo
   if (dicho) throw new ErrorHttp(409, 'inversor_con_link', 'Ese inversor ya lo lee otro equipo. Quítalo primero.')
   return null
 }
 /** Sin saber cuál, se queda como estuviera si sigue siendo de este sistema. */
-export async function ponerInversor(ctx: Ctx, linkId: string, inversorId: string | null): Promise<void> {
+export async function ponerInversor(ctx: Ctx, linkId: string, inversorId: string | null, canal = 0): Promise<void> {
   if (!inversorId) return
-  const [antes] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(eq(linkInversores.linkId, linkId))
+  const [antes] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(and(eq(linkInversores.linkId, linkId), eq(linkInversores.canal, canal)))
   if (antes?.id === inversorId) return
-  await ctx.bd.insert(linkInversores).values({ linkId, inversorId }).onConflictDoUpdate({ target: [linkInversores.linkId, linkInversores.canal], set: { inversorId, visto: null } })
+  await ctx.bd.insert(linkInversores).values({ linkId, canal, inversorId }).onConflictDoUpdate({ target: [linkInversores.linkId, linkInversores.canal], set: { inversorId, visto: null } })
   const [l] = await ctx.bd.select({ sistemaId: links.sistemaId }).from(links).where(eq(links.linkId, linkId))
   if (!l?.sistemaId) return
-  if (!antes) await adoptar(ctx, l.sistemaId, linkId)
+  if (!antes) await adoptar(ctx, l.sistemaId, linkId, canal)
   await revisarPlanta(ctx, l.sistemaId)
 }
 

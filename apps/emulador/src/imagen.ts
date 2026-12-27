@@ -57,6 +57,8 @@ export class Imagen {
   readonly perfil: Perfil
   /** Dirección Modbus que tiene puesta el equipo, si no es la de su configuración. */
   direccion: number | null = null
+  /** Su número de serie, si no es el de la configuración: otro inversor igual en el mismo cable. */
+  serie: string | null = null
   private readonly planta: Planta
   private readonly validas = new Set<number>()
   private readonly ultimos = new Map<string, number[]>()
@@ -141,6 +143,7 @@ export class Imagen {
     if (r.clave.startsWith('alarma.') || r.clave.startsWith('falla.')) return palabras(r, this.avisos(r))
     if (r.clave === 'config.direccionModbus') return palabras(r, this.direccion ?? this.planta.config.modbus.id ?? this.perfil.comunicacion.ids[0]!)
     let x = v.get(r.clave)
+    if (r.clave === 'identidad.serie' && this.serie) x = this.serie
     if (r.clave === 'identidad.tipoEquipo') x ??= Number(Object.entries(r.enums ?? {}).find(([, t]) => t === this.planta.config.modelo)?.[0] ?? 0)
     // Un único registro de tensión rotulado como L1 mide contra neutro.
     if (typeof x === 'number' && /^(red|respaldo)\.tension$/.test(r.clave) && /\bL1\b(?!\s*-\s*L2)/.test(r.descripcion)) x /= 2

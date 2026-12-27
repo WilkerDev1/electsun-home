@@ -17,6 +17,7 @@ import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { cargarCuotas } from './consultas/cuotas.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
+import { lectores } from './consultas/enlaces.ts'
 import { consolidar, purgar, rehacerRepartos } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
 import { anotarConexion } from './consultas/conexion.ts'
@@ -318,18 +319,24 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   /** Lo que no depende de que llegue nada: silencios, vencimientos y limpieza. */
   async function vigilar() {
     await alimentarFlota(ctx)
-    const todos = await ctx.bd.select().from(links)
-    const alguno = (l: (typeof todos)[number], limite: number) => todos.some((x) => x !== l && x.sistemaId === l.sistemaId && !!x.ultimaLectura && x.ultimaLectura.getTime() > limite)
-    for (const l of todos) {
+    const todos = await lectores(ctx, undefined)
+    const alguno = (l: (typeof todos)[number], limite: number) => todos.some((x) => x !== l && x.link.sistemaId === l.link.sistemaId && !!x.link.ultimaLectura && x.link.ultimaLectura.getTime() > limite)
+    // Los cortes son del Link, lea uno o varios.
+    for (const { link: l } of new Map(todos.map((x) => [x.link.linkId, x])).values()) {
       // Se fue sin que nadie lo viera (con el servidor parado, por ejemplo): el corte se cuenta desde que dejó de verse.
       if (!l.enLinea && l.registradoDesde && l.visto && ctx.ahora().getTime() - l.visto.getTime() > MINUTOS_SIN_COMUNICACION * 60_000) await anotarConexion(ctx, l, false, l.visto)
-      if (!l.sistemaId || !l.ultimaLectura || ctx.ahora().getTime() - l.ultimaLectura.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
+    }
+    for (const x of todos) {
+      const { link: l, canal } = x
+      // De varios en un cable, uno puede no haber contestado nunca: cuenta desde que se vinculó, si los demás sí.
+      const desde = l.ultimaLectura ?? (canal ? l.vinculado : null)
+      if (!l.sistemaId || !desde || ctx.ahora().getTime() - desde.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
       // Con otro que sí se lee, el sistema no se ha quedado sin conexión: es ese inversor el que no contesta.
-      if (alguno(l, l.ultimaLectura.getTime())) {
-        if (alguno(l, ctx.ahora().getTime() - MINUTOS_SIN_COMUNICACION * 60_000) && !(await duermeAhora(ctx, l.sistemaId, l))) await abrirCallado(ctx, l.sistemaId, l.linkId, l.ultimaLectura)
+      if (alguno(x, desde.getTime())) {
+        if (alguno(x, ctx.ahora().getTime() - MINUTOS_SIN_COMUNICACION * 60_000) && !(await duermeAhora(ctx, l.sistemaId, l))) await abrirCallado(ctx, l.sistemaId, l.linkId, desde, canal)
         continue
       }
-      if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
+      if (l.ultimaLectura && !(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }
     await consolidar(ctx)
     await compararATiempo(ctx)

@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { proponerLlevar } from '../dominio/llevar.ts'
-import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, linkInversores, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi, leToca, sinVer } from '../alertas.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
@@ -23,7 +23,7 @@ import { desdeSegun } from './conexion.ts'
 import { armarPerfil, inversoresDe, nombreDe as nombreEquipo, type Perfil } from './equipos.ts'
 import { contarLlegadas, diasLlenos } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
-import { comoUno } from './enlaces.ts'
+import { comoUno, lectores } from './enlaces.ts'
 import { proximosMantenimientos } from './motivos.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
@@ -107,7 +107,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   // El último corte de cada Link en donde está ahora: dice desde cuándo está como está.
   const cortes = !enlaces.length ? [] : await ctx.bd.selectDistinctOn([linkCortes.linkId, linkCortes.sistemaId]).from(linkCortes)
     .where(inArray(linkCortes.linkId, enlaces)).orderBy(linkCortes.linkId, linkCortes.sistemaId, desc(linkCortes.desde))
-  const leeA = new Map((enlaces.length ? await ctx.bd.select({ linkId: linkInversores.linkId, inversorId: linkInversores.inversorId }).from(linkInversores).where(inArray(linkInversores.linkId, enlaces)) : []).map((x) => [x.linkId, x.inversorId]))
+  const leidos = Map.groupBy(enlaces.length ? await lectores(ctx, inArray(links.linkId, enlaces)) : [], (x) => x.link.sistemaId!)
   const corteDe = new Map(cortes.map((c) => [`${c.linkId}|${c.sistemaId}`, c]))
   const instalando = lista.filter((s) => enPuestaEnMarcha(s.instalado, hoyDe(s), filasVisitas.filter((v) => v.sistemaId === s.id)))
   const primeras = await primerasLecturas(ctx, instalando)
@@ -241,7 +241,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       inversor: inversor ? { marca: inversor.marca, modelo: inversor.modelo, potenciaKw: p.inversorKw } : null,
       foto: portadas.get(s.id) ?? null,
       monitoreo: !link ? null : armarMonitoreo(link, {
-        ...enlacesApi(link.linkId, suyosLinks.map((l) => ({ link: l, inversorId: p.equipos.find((i) => i.id === leeA.get(l.linkId))?.id ?? null })), inversoresDe(p).length),
+        ...enlacesApi(link.linkId, (leidos.get(s.id) ?? []).map((x) => ({ ...x, inversorId: p.equipos.find((i) => i.id === x.inversorId)?.id ?? null })), inversoresDe(p).length),
         origen: ultimo?.origen, planta: s.plantaEmulada, desde: desdeSegun(link, corteDe.get(`${link.linkId}|${s.id}`)),
         llegaron: desdeQueLlego
           ? contarLlegadas({ ...s, conBateria: p.conBateria }, desdeQueLlego, ahora, (mapaCubos.get(s.id) ?? []).map((c) => c.ts), mapaDiarios.get(s.id) ?? [])

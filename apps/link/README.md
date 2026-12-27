@@ -27,7 +27,15 @@ Para que el QR sirva desde un teléfono, `URL_APP` tiene que ser la dirección d
 1. La primera vez crea `identidad.json` (permisos 600): `linkId`, clave y código de 6 cifras. Bórralo solo si quieres un Link nuevo.
 2. `POST {API_URL}/links/alta` con `x-clave-alta`. Insiste hasta lograrlo, salvo que la clave sea mala.
 3. Entra al broker con usuario `linkId` y su clave.
-4. El cliente escanea el QR `URL_APP/vincular?l=…&c=…` o escribe el código.
+4. El cliente escanea el QR `URL_APP/vincular?l=…#c=…` o escribe el código. El código va tras la almohadilla para que no llegue a los registros del servidor web; los Links ya puestos, con `&c=…`, siguen valiendo.
+
+## Varios inversores en el mismo cable
+
+```sh
+pnpm run link --origen real --ids 1,2,3
+```
+
+Cada uno con su dirección Modbus, puesta antes en su pantalla. No las adivina. Los lee por turnos, todos a la misma velocidad y paridad; a uno que calla solo le pregunta cada 30 s, para no hacer esperar a los demás. Por Bluetooth, uno solo. La ventana local enseña el primero que contestó.
 
 ## Cómo se comporta
 

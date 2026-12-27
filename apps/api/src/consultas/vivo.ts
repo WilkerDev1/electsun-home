@@ -137,9 +137,9 @@ export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = tru
 }
 
 /** Cuál lee cada Link, donde hay más de uno. `todos`: también los demás. */
-export const enlacesApi = (linkId: string, L: { link: typeof links.$inferSelect; inversorId: string | null }[], inversores: number, todos = true): Pick<Parameters<typeof armarMonitoreo>[1], 'inversorId' | 'links'> => ({
+export const enlacesApi = (linkId: string, L: { link: typeof links.$inferSelect; canal: number; inversorId: string | null }[], inversores: number, todos = true): Pick<Parameters<typeof armarMonitoreo>[1], 'inversorId' | 'links'> => ({
   ...(inversores > 1 && { inversorId: L.find((x) => x.link.linkId === linkId)!.inversorId }),
-  ...(L.length > 1 && todos && { links: L.map(({ link: x, inversorId }) => ({ linkId: x.linkId, inversorId, enLinea: x.enLinea, ultimaLectura: x.ultimaLectura?.toISOString() ?? null, inversorDetectado: nombreEquipo(x.equipo) })) }),
+  ...(L.length > 1 && todos && { links: L.map(({ link: x, canal, inversorId }) => ({ linkId: x.linkId, ...(canal && { idModbus: canal }), inversorId, enLinea: x.enLinea, ultimaLectura: x.ultimaLectura?.toISOString() ?? null, inversorDetectado: nombreEquipo(x.equipo) })) }),
 })
 
 /** Con lo ya leído: para quien arma muchos a la vez. */

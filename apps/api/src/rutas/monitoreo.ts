@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, gt, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, notInArray, sql, inArray, ne } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
-import { alertas, equipos, escaneos, linkCortes, linkInversores, links, ordenesLink, relevos, sistemas } from '../bd/esquema.ts'
+import { alertas, equipos, escaneos, linkCanales, linkCortes, linkInversores, links, ordenesLink, relevos, sistemas } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, porRehacer, type Ctx } from '../contexto.ts'
 import { CAMPO_MODELO, CAMPO_SERIE, CAMPO_USO, deducir, enCatalogo, secciones, USO_DICHO } from '../consultas/escaneo.ts'
@@ -13,7 +13,7 @@ import { inversorQueLee, ponerInversor, revisarEquipoDetectado } from '../consul
 import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
 import { ajusteApi, fichaMonitoreo, linkDe } from '../consultas/monitoreo.ts'
 import { apuntarHecho, tomarSistema } from '../consultas/instalacion.ts'
-import { linkElegido, linksDe } from '../consultas/enlaces.ts'
+import { lectores, linkElegido, linksDe } from '../consultas/enlaces.ts'
 import { plantaDe, revisarPlanta } from '../consultas/planta.ts'
 import type { Manejadores } from './tipos.ts'
 
@@ -80,7 +80,8 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     return cambio ? null : e.r
   }
 
-  async function explorar(s: Sistema, l: Awaited<ReturnType<typeof linkDe>>): Promise<Api.Escaneo> {
+  /** `canal`: a cuál, de un Link que lee varios en el cable; cero, el único. */
+  async function explorar(s: Sistema, l: Awaited<ReturnType<typeof linkDe>>, canal: number, equipo: Awaited<ReturnType<typeof linkDe>>['equipo']): Promise<Api.Escaneo> {
     const id = randomUUID(), pedido = ctx.ahora()
     let respuesta: MsgRespuesta | null = null
     if (l.enLinea) {
@@ -88,12 +89,12 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         const corte = setTimeout(() => resolver(null), ctx.config.esperaEscaneoMs)
         ctx.esperas.set(id, { linkId: l.linkId, resolver: (r) => { clearTimeout(corte); resolver(r) } })
       })
-      const orden: MsgOrden = { v: 1, ts: pedido.toISOString(), id, orden: 'escaneo_profundo' }
+      const orden: MsgOrden = { v: 1, ts: pedido.toISOString(), id, orden: 'escaneo_profundo', ...(canal && { idModbus: canal }) }
       await ctx.publicar(tema(l.linkId, 'orden'), JSON.stringify(orden))
       respuesta = await espera
       ctx.esperas.delete(id)
     }
-    const perfil = perfilDeRegistros(l.equipo?.perfil), instalado = await perfilDe(ctx, s.id), lee = await inversorLeido(ctx, s.id, instalado, l.linkId), varios = inversoresDe(instalado).length > 1
+    const perfil = perfilDeRegistros(equipo?.perfil), instalado = await perfilDe(ctx, s.id), lee = await inversorLeido(ctx, s.id, instalado, l.linkId, canal), varios = inversoresDe(instalado).length > 1
     const previo = respuesta?.ok ? await anterior(s.id, varios ? lee : undefined) : null
     // Lo que aguanta el que contesta, no otro.
     const suyo = varios && lee ? { ...instalado, equipos: instalado.equipos.filter((i) => i.tipo !== 'inversor' || i.id === lee), strings: instalado.strings.filter((x) => x.inversorId === lee) } : instalado
@@ -104,10 +105,21 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
       secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo, { previo, limites: limitesDe(suyo) }) : [],
       ...(respuesta?.ok ? { comparado: previo && { id: previo.id, pedido: previo.pedido } } : {}),
-      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil, lee, s.usoBateria) : [],
+      deducido: respuesta?.ok ? deducir(respuesta, equipo, instalado, perfil, lee, s.usoBateria) : [],
     }
     await ctx.bd.insert(escaneos).values({ id, sistemaId: s.id, resultado })
     return resultado
+  }
+
+  /** Lo que se dice de cada dirección, antes de tocar nada. `ids`: las que ese Link lee. */
+  async function comprobarCanales(sistemaId: string, linkId: string, ids: number[], dicho: { idModbus: number; inversorId: string }[]) {
+    if (!ids.length) throw new ErrorHttp(400, 'un_solo_inversor', 'Ese equipo lee un solo inversor.')
+    if (new Set(dicho.map((c) => c.idModbus)).size < dicho.length || new Set(dicho.map((c) => c.inversorId)).size < dicho.length) throw new ErrorHttp(400, 'repetido', 'Cada dirección va con un inversor distinto.')
+    if (dicho.some((c) => !ids.includes(c.idModbus))) throw new ErrorHttp(400, 'direccion_desconocida', 'Ese equipo no lee ningún inversor en una de esas direcciones.')
+    const hay = inversoresDe(await perfilDe(ctx, sistemaId)), I = dicho.map((c) => c.inversorId)
+    if (I.some((x) => !hay.some((i) => i.id === x))) throw new ErrorHttp(400, 'inversor_desconocido', 'Ese inversor no es de este sistema.')
+    const ajenos = await ctx.bd.select({ x: linkInversores.linkId }).from(linkInversores).where(and(inArray(linkInversores.inversorId, I), ne(linkInversores.linkId, linkId))).limit(1)
+    if (ajenos.length) throw new ErrorHttp(409, 'inversor_con_link', 'Ese inversor ya lo lee otro equipo. Quítalo primero.')
   }
 
   return {
@@ -121,7 +133,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       }))
     },
     async vincular({ ctx, s, entrada }) {
-      const { linkId, codigo, metodo, inversorId } = entrada
+      const { linkId, codigo, metodo, inversorId, canales } = entrada
       if (intentos.agotado(linkId)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos con este equipo. Espera una hora.')
       // Igual que al entrar: el intento cuenta desde que llega, no desde que se sabe que era malo.
       intentos.anotar(linkId)
@@ -129,7 +141,12 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       if (!l || !iguales(l.codigoHash, huellaCodigo(linkId, codigo))) throw new ErrorHttp(400, 'codigo_incorrecto', 'El equipo o el código no coinciden.')
       intentos.limpiar(linkId)
       if (l.sistemaId && l.sistemaId !== s.id) throw new ErrorHttp(409, 'ya_vinculado', 'Ese equipo ya está vinculado a otro sistema.')
-      const lee = await inversorQueLee(ctx, s.id, l, inversorId)
+      // Los que lee, si son varios. De un Link corriente, uno solo, sin dirección.
+      const suyos = await lectores(ctx, eq(links.linkId, linkId)), varios = !!suyos[0]?.canal
+      if (canales) await comprobarCanales(s.id, linkId, varios ? suyos.map((x) => x.canal) : [], canales)
+      const lee = varios ? null : await inversorQueLee(ctx, s.id, l, inversorId)
+      // Con varios, lo dicho a secas es del primero; el que se sabe, que sea de este sistema antes de tocar nada.
+      if (varios && !canales && inversorId) await inversorQueLee(ctx, s.id, l, inversorId, suyos[0]!.canal)
       // Al llegar a un sistema, lo que traiga de antes (lecturas, avisos, su última hora) se queda fuera.
       await ctx.bd.transaction(async (bd) => {
         await tomarSistema({ ...ctx, bd }, s.id)
@@ -137,8 +154,18 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         // Uno por inversor.
         if (otros && otros >= p.inversores.length) throw new ErrorHttp(409, 'sistema_con_link', otros > 1 ? 'Cada inversor ya tiene su equipo vinculado. Quita uno primero.' : 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
         await bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null, registradoDesde: l.enLinea ? ctx.ahora() : null }) }).where(eq(links.linkId, linkId))
+        if (l.sistemaId !== s.id) await bd.update(linkCanales).set({ ultimaLectura: null }).where(eq(linkCanales.linkId, linkId))
+        // Lo que se dice ahora de cada dirección sustituye a lo de antes.
+        if (canales) await bd.delete(linkInversores).where(eq(linkInversores.linkId, linkId))
       })
       await ponerInversor(ctx, linkId, lee)
+      if (canales) for (const c of canales) await ponerInversor(ctx, linkId, c.inversorId, c.idModbus)
+      else if (varios) for (const [i, x] of suyos.entries()) {
+        const [ya] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(and(eq(linkInversores.linkId, linkId), eq(linkInversores.canal, x.canal)))
+        const cual = i === 0 && inversorId ? inversorId : ya ? null : await inversorQueLee(ctx, s.id, { linkId, equipo: x.link.equipo }, undefined, x.canal)
+        await ponerInversor(ctx, linkId, cual, x.canal)
+      }
+      if (varios) await revisarPlanta(ctx, s.id)
       // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
       const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
       await ctx.publicar(tema(linkId, 'orden'), JSON.stringify(orden))
@@ -174,11 +201,14 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     },
     async escanear({ s, consulta }) {
       const l = await linkDe(ctx, s.id, consulta.link)
+      const suyos = await lectores(ctx, eq(links.linkId, l.linkId)), x = consulta.idModbus ? suyos.find((y) => y.canal === consulta.idModbus) : suyos[0]
+      if (!x) throw new ErrorHttp(404, 'no_existe', 'Ese equipo no lee ningún inversor en esa dirección.')
       // El Link lee un mapa entero a la vez: quien lo pida mientras tanto recibe ese mismo.
-      let pendiente = escaneando.get(l.linkId)
+      const clave = `${l.linkId}:${x.canal}`
+      let pendiente = escaneando.get(clave)
       if (!pendiente) {
-        pendiente = explorar(s, l).finally(() => escaneando.delete(l.linkId))
-        escaneando.set(l.linkId, pendiente)
+        pendiente = explorar(s, l, x.canal, x.canal ? x.link.equipo : l.equipo).finally(() => escaneando.delete(clave))
+        escaneando.set(clave, pendiente)
       }
       return pendiente
     },

@@ -1348,6 +1348,11 @@
                                       "type": "string",
                                       "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                     },
+                                    "idModbus": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 247
+                                    },
                                     "inversorId": {
                                       "anyOf": [
                                         {
@@ -4030,6 +4035,11 @@
                                       "linkId": {
                                         "type": "string",
                                         "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                      },
+                                      "idModbus": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 247
                                       },
                                       "inversorId": {
                                         "anyOf": [
@@ -7517,6 +7527,11 @@
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                   },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
+                                  },
                                   "inversorId": {
                                     "anyOf": [
                                       {
@@ -8954,6 +8969,11 @@
                                         "type": "string",
                                         "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                       },
+                                      "idModbus": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 247
+                                      },
                                       "inversorId": {
                                         "anyOf": [
                                           {
@@ -10240,6 +10260,11 @@
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                   },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
+                                  },
                                   "inversorId": {
                                     "anyOf": [
                                       {
@@ -10798,6 +10823,11 @@
                                       "linkId": {
                                         "type": "string",
                                         "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                      },
+                                      "idModbus": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 247
                                       },
                                       "inversorId": {
                                         "anyOf": [
@@ -14432,6 +14462,11 @@
                                       "linkId": {
                                         "type": "string",
                                         "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                      },
+                                      "idModbus": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 247
                                       },
                                       "inversorId": {
                                         "anyOf": [
@@ -32822,6 +32857,11 @@
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                   },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
+                                  },
                                   "inversorId": {
                                     "anyOf": [
                                       {
@@ -34140,6 +34180,11 @@
                                   "linkId": {
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                  },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
                                   },
                                   "inversorId": {
                                     "anyOf": [
@@ -36094,6 +36139,11 @@
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                   },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
+                                  },
                                   "inversorId": {
                                     "anyOf": [
                                       {
@@ -37341,6 +37391,11 @@
                                   "linkId": {
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                  },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
                                   },
                                   "inversorId": {
                                     "anyOf": [
@@ -69228,6 +69283,11 @@
                                           "type": "string",
                                           "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                         },
+                                        "idModbus": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 247
+                                        },
                                         "inversorId": {
                                           "anyOf": [
                                             {
@@ -72336,6 +72396,11 @@
                                         "linkId": {
                                           "type": "string",
                                           "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                        },
+                                        "idModbus": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 247
                                         },
                                         "inversorId": {
                                           "anyOf": [
@@ -75548,6 +75613,11 @@
                                         "linkId": {
                                           "type": "string",
                                           "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                        },
+                                        "idModbus": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 247
                                         },
                                         "inversorId": {
                                           "anyOf": [
@@ -80354,6 +80424,31 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "canales": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "idModbus": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 247
+                        },
+                        "inversorId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": [
+                        "idModbus",
+                        "inversorId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "linkId": {
                     "type": "string",
                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
@@ -80581,6 +80676,11 @@
                             "type": "string",
                             "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                           },
+                          "idModbus": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 247
+                          },
                           "inversorId": {
                             "anyOf": [
                               {
@@ -80785,6 +80885,16 @@
             "schema": {
               "type": "string",
               "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+            }
+          },
+          {
+            "name": "idModbus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 247
             }
           }
         ],
@@ -82094,6 +82204,11 @@
                                   "linkId": {
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                  },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
                                   },
                                   "inversorId": {
                                     "anyOf": [
@@ -95114,6 +95229,11 @@
                                           "type": "string",
                                           "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
                                         },
+                                        "idModbus": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 247
+                                        },
                                         "inversorId": {
                                           "anyOf": [
                                             {
@@ -98823,6 +98943,11 @@
                                         "linkId": {
                                           "type": "string",
                                           "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                        },
+                                        "idModbus": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 247
                                         },
                                         "inversorId": {
                                           "anyOf": [
@@ -103391,6 +103516,11 @@
                                   "linkId": {
                                     "type": "string",
                                     "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+                                  },
+                                  "idModbus": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 247
                                   },
                                   "inversorId": {
                                     "anyOf": [

@@ -5,8 +5,9 @@
 import { createHash } from 'node:crypto'
 import { lte, and, asc, between, eq, getTableColumns, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { SIN_TAMANO_KW, vecesTope, type Api } from '@electsun/contratos'
-import { crudo, crudoInversor, cubos, cubosInversor, diarios, diariosInversor, equipos, linkInversores, links, relevos, sistemas, strings, ultimos, ultimosInversor } from '../bd/esquema.ts'
+import { crudo, crudoInversor, cubos, cubosInversor, diarios, diariosInversor, equipos, links, relevos, sistemas, strings, ultimos, ultimosInversor } from '../bd/esquema.ts'
 import { nombresDeInversores, repartirAvisos, type Suyo } from '../alertas.ts'
+import { lectores } from './enlaces.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { columnasDe, completo, CUBO_MS, REGLA, resumirDia } from '../dominio/energia.ts'
 import { raices } from '../dominio/instalacion.ts'
@@ -28,7 +29,7 @@ export interface Planta {
   /** Los inversores puestos, con el sitio al que pertenece su historia. */
   inversores: ({ id: string; puesto: string; conPinza: boolean; /** Nulo: no se sabe de qué tamaño es. */ kw: number | null } & Sitio)[]
   /** Los Links del sistema, el primero que se vinculó delante, y de qué sitio es lo que mandan. */
-  links: { link: Link; inversorId: string | null; puesto: string }[]
+  links: { link: Link; /** Su dirección Modbus, si el Link lee varios; si no, cero. */ canal: number; inversorId: string | null; puesto: string }[]
   /** Lo que se cuenta: los sitios de la ficha y lo de los Links que no se sabe a cuál leen. */
   puestos: string[]
   conBateria: boolean
@@ -42,7 +43,7 @@ export interface Planta {
 export const vecesDelSitio = (p: Planta): number => vecesTope(p.inversores.reduce((a, i) => a + (i.kw ?? SIN_TAMANO_KW), 0))
 
 /** De un Link sin inversor conocido. Sale de su nombre: al saberse cuál es, se encuentra. */
-const sinSaber = (linkId: string) => { const h = createHash('md5').update(`link:${linkId}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}` }
+const sinSaber = (linkId: string, canal: number) => { const h = createHash('md5').update(canal ? `link:${linkId}:${canal}` : `link:${linkId}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}` }
 
 export async function plantaDe(ctx: Ctx, sistemaId: string): Promise<Planta> {
   const filas = await ctx.bd.select({ tipo: equipos.tipo, id: equipos.id, reemplazaA: equipos.reemplazaA, retirado: equipos.retirado, orden: equipos.orden, conPinza: equipos.conPinza, catalogoId: equipos.catalogoId, cantidad: equipos.cantidad }).from(equipos)
@@ -54,9 +55,8 @@ export async function plantaDe(ctx: Ctx, sistemaId: string): Promise<Planta> {
     const suyas = S.filter((x) => x.inversorId === null || x.inversorId === e.id)
     return { id: e.id, puesto: R.get(e.id) ?? e.id, conPinza: e.conPinza, kw: kwDe([e]), entradas: [...new Set(suyas.map((x) => `pv.${x.mppt}`))], conPaneles: !S.length || suyas.length > 0, ...(anotado?.enBorne.includes(e.id) && { conGenerador: true }) }
   })
-  const suyos = (await ctx.bd.select({ link: links, inversorId: linkInversores.inversorId }).from(links).leftJoin(linkInversores, eq(linkInversores.linkId, links.linkId))
-    .where(eq(links.sistemaId, sistemaId)).orderBy(asc(links.vinculado), asc(links.linkId)))
-    .map((x) => { const i = inversores.find((y) => y.id === x.inversorId); return { link: x.link, inversorId: i?.id ?? null, puesto: i?.puesto ?? sinSaber(x.link.linkId) } })
+  const suyos = (await lectores(ctx, eq(links.sistemaId, sistemaId)))
+    .map((x) => { const i = inversores.find((y) => y.id === x.inversorId); return { link: x.link, canal: x.canal, inversorId: i?.id ?? null, puesto: i?.puesto ?? sinSaber(x.link.linkId, x.canal) } })
   return { inversores, conBateria: filas.some((e) => e.tipo === 'bateria' && !e.retirado), generadorSuelto: !!anotado?.suelto, pinzaSinDueno: !!anotado?.pinza, links: suyos, puestos: [...new Set([...inversores.map((i) => i.puesto), ...suyos.filter((l) => !l.inversorId).map((l) => l.puesto)])] }
 }
 
@@ -169,8 +169,8 @@ export async function revisarPlanta(ctx: Ctx, sistemaId: string): Promise<void> 
 }
 
 /** Ya se sabe a cuál lee ese Link: lo que mandó hasta ahora es de ese. */
-export async function adoptar(ctx: Ctx, sistemaId: string, linkId: string): Promise<void> {
-  const viejo = sinSaber(linkId), nuevo = (await plantaDe(ctx, sistemaId)).links.find((l) => l.link.linkId === linkId)?.puesto
+export async function adoptar(ctx: Ctx, sistemaId: string, linkId: string, canal = 0): Promise<void> {
+  const viejo = sinSaber(linkId, canal), nuevo = (await plantaDe(ctx, sistemaId)).links.find((l) => l.link.linkId === linkId && l.canal === canal)?.puesto
   if (!nuevo || nuevo === viejo) return
   for (const [t, clave] of [[crudoInversor, 'ts'], [cubosInversor, 'ts'], [diariosInversor, 'dia'], [ultimosInversor, null]] as const) {
     const k = clave && sql.raw(`and y.${clave} = x.${clave}`)
@@ -182,12 +182,12 @@ export async function adoptar(ctx: Ctx, sistemaId: string, linkId: string): Prom
 }
 
 /** `linkId`, o el inversor si quien lo manda no es un Link. */
-export interface DeQuien { linkId?: string; inversorId?: string }
+export interface DeQuien { linkId?: string; canal?: number; inversorId?: string }
 /** Por dónde entra una lectura: `uno`, por el camino de siempre; nulo, de un Link que ya no lee ningún inversor de aquí. */
 export async function caminoDe(ctx: Ctx, sistemaId: string, ts: Date, quien: DeQuien): Promise<{ s: Sistema; p: Planta; puesto: string } | 'uno' | null> {
-  const p = await plantaDe(ctx, sistemaId), link = p.links.find((l) => l.link.linkId === quien.linkId)
+  const p = await plantaDe(ctx, sistemaId), link = p.links.find((l) => l.link.linkId === quien.linkId && l.canal === (quien.canal ?? 0))
   if (p.inversores.length < 2) {
-    // Queda uno y siguen dos Links: solo vale el suyo.
+    // Queda uno y siguen dos Links, o un Link con varios en el cable: solo vale el suyo.
     return link && p.links.length > 1 && link !== (p.links.find((l) => l.inversorId) ?? p.links[0]) ? null : 'uno'
   }
   const s = (await sistemaDe(ctx, sistemaId))!, puesto = p.inversores.find((i) => i.id === quien.inversorId)?.puesto ?? link?.puesto ?? p.inversores[0]!.puesto

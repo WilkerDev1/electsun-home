@@ -1,5 +1,5 @@
 import type { MsgEquipo, MsgEvento, Perfil } from '@electsun/contratos'
-import { abridor, type Actividad, adaptadores, AJUSTES, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, oirCable, type OpcionesBusqueda, type OpcionesCable, sigueSiendo, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
+import { abridor, type Actividad, adaptadores, AJUSTES, buscar, type Direccion, ErrorModbus, esDeRed, type Hallazgo, LectorPerfil, Maestro, oirCable, type OpcionesBusqueda, type OpcionesCable, reconocer, sigueSiendo, type Transporte, SIN_RED_V, type Vuelta } from '@electsun/modbus'
 import { deModelo, type Modelo } from '@electsun/perfiles'
 
 export type Evento = Omit<MsgEvento, 'v' | 'ts'>
@@ -59,16 +59,46 @@ export class Inversor {
     }
   }
 
-  static async conectar(destino: string, perfiles: readonly Perfil[], conocida: Direccion | null, senal: AbortSignal, o: OpcionesCable, busqueda: Pick<OpcionesBusqueda, 'otrosIds' | 'alListar' | 'alProbar'> = {}): Promise<Inversor | null> {
+  static async conectar(destino: string, perfiles: readonly Perfil[], conocida: Direccion | null, senal: AbortSignal, o: OpcionesCable, busqueda: Pick<OpcionesBusqueda, 'ids' | 'otrosIds' | 'alListar' | 'alProbar'> = {}): Promise<Inversor | null> {
     const { hallazgo: h } = await buscar(abridor(destino, o), { ...busqueda, perfiles, red: esDeRed(destino), senal, ...(conocida && { conocida }) })
     if (!h) return null
     try {
       const c = h.perfil?.comunicacion
       const m = new Maestro(h.transporte, { dialecto: h.dialecto, ...(c && { pausaMs: c.pausaMs, esperaMs: c.esperaMs }) })
-      if (!h.perfil) return new Inversor(h, m, null, null, null)
-      const fijos = await new LectorPerfil(m, h.perfil, h.id).leer('unica'), modelo = deModelo(perfiles, h.perfil, fijos.valores)
-      return new Inversor(h, m, new LectorPerfil(m, modelo.perfil, h.id), fijos, modelo)
+      return await Inversor.#armar(h, m, perfiles)
     } catch (e) { await h.transporte.cerrar(); throw e }
+  }
+
+  static async #armar(h: Hallazgo, m: Maestro, perfiles: readonly Perfil[]): Promise<Inversor> {
+    if (!h.perfil) return new Inversor(h, m, null, null, null)
+    const fijos = await new LectorPerfil(m, h.perfil, h.id).leer('unica'), modelo = deModelo(perfiles, h.perfil, fijos.valores)
+    return new Inversor(h, m, new LectorPerfil(m, modelo.perfil, h.id), fijos, modelo)
+  }
+
+  /**
+   * Otro inversor en el mismo cable que `de`: comparten puerto y turno, así que nunca se pregunta a dos a la vez.
+   * Primero una sola pregunta corta: si no asoma nadie, se vuelve enseguida para no hacer esperar a los demás. Solo lee.
+   */
+  static async enElMismoCable(de: Inversor, id: number, perfiles: readonly Perfil[], senal: AbortSignal): Promise<Inversor | null> {
+    const m = de.#maestro, sonda = de.perfil?.identificacion.pruebas.find((p) => p.puntos > 0 && p.regla.tipo !== 'excepcion')
+    m.esperaMs = Math.min(de.perfil?.comunicacion.esperaMs ?? 600, 600)
+    m.reintentos = 0
+    const asoma = await m.leer(sonda ? { id, funcion: sonda.funcion, direccion: sonda.direccion, cantidad: sonda.cantidad } : { id, funcion: 3, direccion: 0, cantidad: 1 }).then(
+      () => true,
+      (e: unknown) => { if (!(e instanceof ErrorModbus) || e.fallo === 'cerrado') throw e; return e.fallo === 'excepcion' })
+    if (!asoma) return null
+    const h = await reconocer(m, { ajustes: de.direccion.ajustes, id, dialecto: de.direccion.dialecto }, perfiles, senal)
+    return Inversor.#armar(h, m, perfiles)
+  }
+
+  /**
+   * Antes de preguntarle, cuando el cable es de varios: cada uno con sus tiempos. `sinInsistir`: la vez anterior calló,
+   * y repetir la pregunta solo haría esperar a los demás.
+   */
+  turno(sinInsistir: boolean): void {
+    const c = this.perfil?.comunicacion
+    if (c) { this.#maestro.pausaMs = c.pausaMs; this.#maestro.esperaMs = c.esperaMs }
+    this.#maestro.reintentos = sinInsistir ? 0 : 1
   }
 
   async leer(...ritmos: Parameters<LectorPerfil['leer']>): Promise<Vuelta> {

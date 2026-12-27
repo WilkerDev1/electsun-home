@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { and, asc, eq, isNull, notExists, sql } from 'drizzle-orm'
 import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { alertas, equipos, linkInversores, links, sistemas, strings, type GarantiaGuardada, type SistemaGuardado } from '../bd/esquema.ts'
+import { alertas, equipos, linkCanales, linkInversores, links, sistemas, strings, type GarantiaGuardada, type SistemaGuardado } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { abrirAlerta, cerrarAlerta } from '../alertas.ts'
 import type { Grupo } from '../dominio/modelo.ts'
@@ -139,10 +139,10 @@ export const unoPorUno = <T extends { id: string; tipo: string; cantidad: number
 export const inversoresDe = <T extends { tipo: string }>(p: { equipos: T[] }): T[] => p.equipos.filter((e) => e.tipo === 'inversor')
 
 /** El inversor que lee ese Link, o el del sistema si solo hay uno. Nulo: hay varios y no se sabe cuál. */
-export async function inversorLeido(ctx: Ctx, sistemaId: string, p: { equipos: { id: string; tipo: string; retirado: Date | null }[] }, linkId?: string): Promise<string | null> {
+export async function inversorLeido(ctx: Ctx, sistemaId: string, p: { equipos: { id: string; tipo: string; retirado: Date | null }[] }, linkId?: string, canal?: number): Promise<string | null> {
   const hay = inversoresDe(p).filter((e) => !e.retirado)
   if (hay.length < 2) return hay[0]?.id ?? null
-  const leen = await ctx.bd.select({ id: linkInversores.inversorId }).from(links).leftJoin(linkInversores, eq(links.linkId, linkInversores.linkId)).where(and(eq(links.sistemaId, sistemaId), linkId ? eq(links.linkId, linkId) : undefined))
+  const leen = await ctx.bd.select({ id: linkInversores.inversorId }).from(links).leftJoin(linkInversores, eq(links.linkId, linkInversores.linkId)).where(and(eq(links.sistemaId, sistemaId), linkId ? eq(links.linkId, linkId) : undefined, canal ? eq(linkInversores.canal, canal) : undefined))
   return leen.length === 1 ? hay.find((e) => e.id === leen[0]!.id)?.id ?? null : null
 }
 
@@ -151,7 +151,9 @@ export async function fijarInversorDelLink(ctx: Ctx, sistemaId: string): Promise
   const [solo, otro] = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'), isNull(equipos.retirado))).limit(2)
   if (!solo || otro) return
   await ctx.bd.insert(linkInversores).select(ctx.bd.select({ linkId: links.linkId, canal: sql<number>`0`.as('canal'), inversorId: sql<string>`${solo.id}::uuid`.as('inversor_id'), visto: sql<null>`null::jsonb`.as('visto') }).from(links)
-    .where(and(eq(links.sistemaId, sistemaId), notExists(ctx.bd.select({ x: sql`1` }).from(linkInversores).where(eq(linkInversores.linkId, links.linkId)))))).onConflictDoNothing()
+    .where(and(eq(links.sistemaId, sistemaId), notExists(ctx.bd.select({ x: sql`1` }).from(linkInversores).where(eq(linkInversores.linkId, links.linkId))),
+      // De un Link con varios en el cable no se sabe cuál es este.
+      notExists(ctx.bd.select({ x: sql`1` }).from(linkCanales).where(eq(linkCanales.linkId, links.linkId)))))).onConflictDoNothing()
 }
 
 /** Avisa antes de que venzan garantías y contrato. Es informativo: no toca la salud. */

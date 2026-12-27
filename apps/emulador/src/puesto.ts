@@ -133,7 +133,13 @@ export class Puesto {
     const { comunicacion: k } = this.perfil, { modbus, serie, combinacion } = this.config, a = this.ajustes.get(combinacion)
     const id = a?.id ?? modbus.id ?? k.ids[0]!
     this.imagen.direccion = id
-    return { baudios: a?.baudios ?? modbus.baudios ?? k.baudios[0]!, paridad: k.paridad, exigirVelocidad: modbus.exigirVelocidad, ritmoMs: k.pausaMs, esclavo: new Esclavo(id, this.imagen, serie) }
+    // Iguales y con el mismo sol: miden lo mismo que el primero. Se distinguen por la dirección y la serie.
+    const otros = modbus.otros.filter((x) => x !== id).map((x) => {
+      const suya = `${serie.slice(0, -2)}${String(x).padStart(2, '0')}`, imagen = new Imagen(this.perfil, this.operacion.planta)
+      Object.assign(imagen, { direccion: x, serie: suya })
+      return new Esclavo(x, imagen, suya)
+    })
+    return { baudios: a?.baudios ?? modbus.baudios ?? k.baudios[0]!, paridad: k.paridad, exigirVelocidad: modbus.exigirVelocidad, ritmoMs: k.pausaMs, esclavo: new Esclavo(id, this.imagen, serie), otros }
   }
 
   /** Cambia de equipos. El sitio sigue en el mismo momento; en el cable es desenchufar un inversor y enchufar otro. */

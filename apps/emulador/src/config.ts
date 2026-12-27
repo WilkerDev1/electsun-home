@@ -61,6 +61,8 @@ export const ConfigPlanta = z.strictObject({
   modbus: z.strictObject({
     /** Nulo = el primero del perfil. */
     id: z.int().nullable().default(null),
+    /** Direcciones de más inversores iguales en el mismo cable, cada uno con su serie. Para probar un Link que lee varios. */
+    otros: z.array(z.int().min(1).max(247)).max(31).default([]),
     baudios: z.int().nullable().default(null),
     /** Con otra velocidad o paridad en el puerto, el equipo no entiende nada y calla. */
     exigirVelocidad: z.boolean().default(true),

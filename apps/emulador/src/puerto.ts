@@ -32,6 +32,8 @@ export interface OpcionesPuerto {
   ritmoMs: number
   imperfecciones: Imperfecciones
   esclavo: Esclavo
+  /** Los demás que cuelgan del mismo cable, cada uno en su dirección. */
+  otros?: Esclavo[]
   /** Falso cuando el inversor está sin energía. */
   encendido: () => boolean
   alTrafico?: (t: Trafico) => void
@@ -129,7 +131,8 @@ export class Puerto {
       if (oida !== baudios) { this.cuentas.ilegibles++; this.cuentas.perdidas++; return this.anotar('rx', trama, null, 'velocidad equivocada', oida) }
       this.cuentas.peticiones++
       this.medirVuelta(p)
-      const r = esclavo.responder(p)
+      let r = esclavo.responder(p)
+      for (const otro of this.opciones.otros ?? []) r ??= otro.responder(p)
       const pronto = llego - this.anterior < this.opciones.ritmoMs * 0.9 // margen para relojes imprecisos
       this.anotar('rx', trama, p, !r ? `era para el equipo ${p.id}` : pronto ? 'preguntó demasiado pronto' : null)
       if (!r) { this.cuentas.ajenas++; this.cuentas.perdidas++; return }
