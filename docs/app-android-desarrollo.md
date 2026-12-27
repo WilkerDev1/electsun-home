@@ -7,6 +7,7 @@ El diseño y lo que ofrece el binario están en [app-android.md](app-android.md)
 | `nucleo` | Firma, paquetes, vuelta atrás y descargas. Rust solo, se prueba sin teléfono: `cd apps/movil && cargo test -p electsun-nucleo` |
 | `plugin` | Las órdenes: Rust, Kotlin y `src/puente.js`, lo que ven las pantallas (`window.electsunNativo`) |
 | `src-tauri` | La app. `gen/android` va a git: el manifiesto, los iconos y los temas se tocan ahí |
+| `icono` | Los SVG del logotipo. `node apps/movil/icono/genera.ts` saca de ahí los iconos, el de avisos (`ic_aviso`) y los PNG; hay que repetirlo si se regenera `gen/android` |
 | `capa` | El número de `capa`. Sube cuando cambia lo que el binario ofrece |
 
 ## Compilar
