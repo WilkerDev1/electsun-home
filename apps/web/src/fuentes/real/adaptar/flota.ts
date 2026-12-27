@@ -17,17 +17,23 @@ export const estadoFlota = (s: S): EstadoFlota => (s.estado === 'falla' ? 'falla
 export function corto(a: Pick<Api.Alerta, 'asunto' | 'titulo' | 'tecnico'>): string {
   if (a.asunto === 'apagon') return 'Sin red eléctrica'
   if (a.asunto === 'sin_conexion') return 'Sin conexión'
+  if (a.asunto === 'suelto_de_calle') return 'Desconectado de la red'
   if ((a.asunto === 'falla_equipo' || a.asunto === 'aviso_equipo') && a.tecnico) { const t = a.tecnico.replace(/^[^:]{1,40}:\s*/, '').trim(); if (t) return t[0]!.toUpperCase() + t.slice(1) }
   return a.titulo
 }
 const PESO = { critica: 0, aviso: 1, info: 2 } as const
 export const alertaDe = (f: Api.Flota, id: string) => { const L = f.alertas.filter((q) => q.sistemaId === id && q.alerta.asunto !== 'garantia' && q.alerta.asunto !== 'contrato').map((q) => q.alerta); const s = f.sistemas.find((q) => q.id === id); return L.find((a) => a.id === s?.situacion.alertaId) ?? L.sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])[0] ?? null }
-export function asuntoDe(f: Api.Flota, s: S): string | undefined {
-  const e = estadoFlota(s); if (e === 'bien') return undefined
+export const asuntoDe = (f: Api.Flota, s: S): string | undefined => avisoFlota(f, s).asunto
+/** Lo que le pasa y desde cuándo. `desde`: el momento, o nulo si no se sabe; siempre es el de ese mismo asunto, nunca el de otro aviso. */
+export function avisoFlota(f: Api.Flota, s: S): { asunto?: string; desde: string | null } {
+  const e = estadoFlota(s); if (e === 'bien') return { desde: null }
   // «Aún» es no haber leído nunca. Si leyó y calló, lo dice su aviso.
-  if (s.estado === 'sin_datos' && !s.ultimaLectura) return 'Aún sin conectar'
-  const a = alertaDe(f, s.id), marcado = 'Marcado como averiado'; if (s.averiado && a?.gravedad !== 'critica') return marcado
-  return a && !(e === 'sinluz' && a.asunto !== 'apagon') ? corto(a) : e === 'sinluz' ? 'Sin red eléctrica' : e === 'sindatos' ? 'Sin conexión' : e !== 'falla' ? undefined : s.averiado === null ? s.situacion.fraseCampo : marcado
+  if (s.estado === 'sin_datos' && !s.ultimaLectura) return { asunto: 'Aún sin conectar', desde: null }
+  const a = alertaDe(f, s.id), marcado = 'Marcado como averiado'; if (s.averiado && a?.gravedad !== 'critica') return { asunto: marcado, desde: s.averiado.desde }
+  if (a && !(e === 'sinluz' && a.asunto !== 'apagon')) return { asunto: corto(a), desde: a.desde }
+  if (e === 'sinluz') return { asunto: 'Sin red eléctrica', desde: f.alertas.find((q) => q.sistemaId === s.id && q.alerta.asunto === 'apagon' && !q.alerta.hasta)?.alerta.desde ?? null }
+  if (e === 'sindatos') return { asunto: 'Sin conexión', desde: s.ultimaLectura }
+  return { asunto: e !== 'falla' ? undefined : s.averiado === null ? s.situacion.fraseCampo : marcado, desde: null }
 }
 /** Con qué corre la casa: lo que más pone. Nulo si no se sabe. */
 export const fuenteFlota = (s: S): Fuente | null => s.situacion.fuentes.find((x): x is Fuente => x !== 'generador') ?? null

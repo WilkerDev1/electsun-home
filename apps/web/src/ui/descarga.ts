@@ -13,6 +13,8 @@ export function descarga(blob: Blob, nombre: string) {
   const url = URL.createObjectURL(blob), a = document.createElement('a')
   a.href = url; a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
+/** «Descargado» se dice donde de verdad se descargó: en la app aún falta elegir qué se hace con él. */
+export const bajado = (avisar: (t: string) => void, t: string) => { if (!esApp) avisar(t) }
 const base64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }
 async function comparte(blob: Blob, nombre: string) {
   if (blob.size > MAX_COMPARTIR) return noSalio('grande')
