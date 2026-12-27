@@ -1,6 +1,6 @@
 # Estado
 
-26 de diciembre de 2026, 7:15 pm.
+26 de diciembre de 2026, 10 pm.
 
 | Pieza | Estado |
 | --- | --- |
@@ -13,11 +13,12 @@
 | Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. Del cliente faltan por dentro Energía, La calle, Clima, Ahorro y papeles, y que pueda poner su clave desde un enlace. Falta la semana de la oficina y lo de `apps/web/PENDIENTE.md` |
+| La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. El cliente pone su clave desde su enlace. El diagrama toma el tamaño de cada pantalla y dice la corriente de cada línea. Cada aviso lleva su hora y cuánto duró. Del cliente faltan por dentro Energía, La calle, Clima, Ahorro y papeles. Falta la semana de la oficina y lo de `apps/web/PENDIENTE.md` |
 | Agenda | Lógica, servidor y pantallas del técnico hechos (`docs/api-cambios-agenda.md`). Falta la semana de la oficina |
-| Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). La batería ya se vio cargar y descargar. El 26-dic, de 5:16 a 5:27 pm, el inversor se soltó de la calle con 130 V presentes (aviso A6, «Red anormal») y volvió solo; no se sabe qué notó. Falta un apagón y una falla de verdad |
-| Auditoría interna 3 | Hecha (`docs/auditorias/03-interna.md`). El servidor ya está corregido. A la app le falta su parte: repetir lo que no se pudo mandar y enseñar lo que llegó de una visita cancelada |
-| En curso | App: trabajo sin señal si la oficina cancela, y acceso del cliente. API: instalación guardada. Perfil del WeCo con las lecturas de la noche. Diseño: equipos grandes en escritorio e inicio del cliente sin huecos |
+| Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). La batería ya se vio cargar y descargar; está puesta de respaldo, así que con calle no descarga. El 26-dic, de 5:16 a 5:27 pm, el inversor se soltó de la calle con 130 V presentes (aviso A6, «Red anormal») y volvió solo. Lo más probable es que viniera de la calle: la tensión llevaba minutos moviéndose y dio un salto en las dos líneas a la vez. Falta un apagón y una falla de verdad |
+| Auditorías internas 3 y 4 | Hechas (`docs/auditorias/`). Corregido lo encontrado en el servidor y en la app, menos mover y anotar visitas sin señal |
+| Sistemas grandes | Reglas en `docs/sistemas-grandes.md`. El servidor ya lee varios inversores a la vez, los suma y dice «4 de 5» si falta alguno, con una planta ficticia de 630 paneles y 5 inversores. Faltan las pantallas de esa planta y que un solo Link lea varios en el mismo cable: hasta entonces, no conectar un Link a un sistema real con varios inversores |
+| En curso | App: la planta de cinco inversores, y Energía, La calle y Clima. API: lo de cada inversor en resumen, strings y avisos, y los golpes de la calle. Diseño: cómo cambia cada pantalla con el tamaño del sistema. De noche, el Link de la casa sigue leyendo para ver carga fuerte y el cambio de día |
 | Pruebas completas | En GitHub Actions (`.github/workflows/pruebas.yml`), al empujar a `prueba/**`: 8 grupos, unos 7 minutos. En la Legion, solo lo que se toca |
 
 ## La demo en marcha
@@ -31,7 +32,7 @@ En esa base hay una casa real, «Mi casa», y sus datos solo están ahí. La lee
 
 La revisión del técnico (pasos del corte y formulario) está en http://100.70.170.119:8094, servicio `electsun-revision`, fuera de git: `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
 
-El prototipo del diseño (entrega 8) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-8`. Las anteriores quedan al lado, con su número.
+El prototipo del diseño (entrega 10) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-10`. Las anteriores quedan al lado, con su número.
 
 - Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
 - Actualizar: en la copia, `git checkout <commit>`, `pnpm install`, `pnpm --filter @electsun/consola montar` y volver a arrancar (`--sembrar` al final de `scripts/demo.ts` rehace los datos de ejemplo):

@@ -13,5 +13,7 @@ Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se co
 | 7 | ¿Cuándo estará lista electsun.net? Hoy solo dice «en mantenimiento», con el contacto | Se usa ya para identificarnos ante el servicio del clima. Lo que diga de planes y servicios se copiará cuando esté |
 | 8 | ¿Hay una hoja con lo que la empresa espera de la app? | Seguimos el plan (`docs/PLAN.md`) |
 | 9 | ¿Qué límites de la red eligen al instalar un WeCo, y quién puede confirmarnos qué protecciones lleva activas? | Que se quedan como vienen. La app no dice nada de lo que no cuadra con la ficha |
+| 10 | ¿Cuál es el sistema más grande que han montado: cuántos paneles y cuántos inversores? | Hasta unos 600 paneles y 5 inversores. Las pantallas y el servidor se prueban con eso |
+| 11 | ¿Suelen dejar la batería solo de respaldo o para usarla cada noche? | Que depende de la casa. El técnico lo anota en cada una, y sin anotar no se supone |
 
 La seguridad no se supone. Los pasos para cortar la corriente no saldrán como procedimiento de la empresa hasta que los revise un técnico de Electsun; esa revisión va aparte.
