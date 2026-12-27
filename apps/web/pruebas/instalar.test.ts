@@ -16,5 +16,5 @@ it('el manifiesto nombra iconos que existen y miden lo que dicen', () => {
 })
 it('la página los enlaza, también para el iPhone', () => {
   for (const [, r] of pagina.matchAll(/<link rel="(?:manifest|apple-touch-icon|icon)"[^>]* href="\/([^"]+)"/g)) expect(fs.existsSync(path.join(WEB, 'public', r!))).toBe(true)
-  expect(pagina).toContain('rel="manifest"'); expect(pagina).toContain('rel="apple-touch-icon"'); expect(medidas(publico('apple-touch-icon.png'))).toBe('180x180')
+  expect(pagina).toContain('rel="manifest"'); expect(pagina).toContain('rel="apple-touch-icon"'); expect(medidas(publico('marca-180.png'))).toBe('180x180')
 })

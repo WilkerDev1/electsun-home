@@ -6,12 +6,28 @@
     <meta name="theme-color" content="#E8EEF5" />
     <!-- En la pantalla de inicio del teléfono abre como una app, también sin https. -->
     <link rel="manifest" href="/app.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/marca-180.png" />
     <meta name="apple-mobile-web-app-title" content="Electsun" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Electsun Home</title>
-    <link rel="icon" type="image/png" href="/icono-192.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/marca-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/marca.svg" />
+    <!-- El logotipo al abrir: sube la casa, sale el sol y se llena la batería. `MarcaViva` (src/ui/Marca.tsx) usa estas mismas clases y sigue por donde iba. -->
+    <style>
+      .pronto-s { position: fixed; inset: 0; display: grid; place-items: center; background: #E8EEF5; }
+      .marca-v { --casa-v: #0F2C64; --va: 0ms; overflow: visible; } .marca-v .casa { fill: var(--casa-v); }
+      @media (prefers-color-scheme: dark) { .pronto-s { background: #0A111E; } .pronto-s .marca-v { --casa-v: #FFFFFF; } }
+      @media (prefers-reduced-motion: no-preference) {
+        .marca-v .casa { animation: marca-sube 380ms cubic-bezier(.2, .9, .3, 1.08) var(--va) both; }
+        .marca-v .sol { transform-origin: 25px 57px; animation: marca-sale 600ms cubic-bezier(.2, .9, .3, 1.12) calc(90ms + var(--va)) both; }
+        .marca-v .nivel { animation: marca-llena 440ms cubic-bezier(.2, .8, .3, 1) calc(400ms + var(--va)) both, marca-late 2.4s ease-in-out calc(1.6s + var(--va)) infinite; }
+      }
+      @keyframes marca-sube { from { transform: translateY(14px); opacity: 0; } }
+      @keyframes marca-sale { from { transform: translateY(16px) rotate(12deg); opacity: 0; } }
+      @keyframes marca-llena { from { transform: translateY(22px); } }
+      @keyframes marca-late { 0%, 100% { transform: none; } 45% { transform: translateY(17px); } }
+    </style>
   </head>
-  <body><div id="raiz"><style>.pronto-s { position: fixed; inset: 0; display: grid; place-items: center; background: #E8EEF5; } @media (prefers-color-scheme: dark) { .pronto-s { background: #0A111E; } } .pronto-s svg { width: 56px; animation: pronto-s 6s linear infinite; } @keyframes pronto-s { to { rotate: 1turn; } } @media (prefers-reduced-motion: reduce) { .pronto-s svg { animation: none; } }</style><div class="pronto-s" role="progressbar" aria-label="Cargando"><svg viewBox="-50 -50 100 100"><path d="M0.0 -44.0L9.3 -34.8L22.0 -38.1L25.5 -25.5L38.1 -22.0L34.8 -9.3L44.0 -0.0L34.8 9.3L38.1 22.0L25.5 25.5L22.0 38.1L9.3 34.8L0.0 44.0L-9.3 34.8L-22.0 38.1L-25.5 25.5L-38.1 22.0L-34.8 9.3L-44.0 0.0L-34.8 -9.3L-38.1 -22.0L-25.5 -25.5L-22.0 -38.1L-9.3 -34.8Z" fill="#F7A230" stroke="#F7A230" stroke-width="8" stroke-linejoin="round" /></svg></div></div><script type="module" src="/src/main.tsx"></script></body>
+  <body><div id="raiz"><div class="pronto-s"><svg class="marca-v" width="72" height="72" viewBox="23 23 62 62" role="progressbar" aria-label="Cargando"><clipPath id="marca-b"><path d="M52.5 65.8A3 3 0 0 1 55.5 62.8H80.62A3 3 0 0 1 83.5 66.66A24 24 0 0 1 60.5 83.8H55.5A3 3 0 0 1 52.5 80.8Z" /></clipPath><path class="sol" fill="#F7A230" d="M78.76 36.15A3 3 0 0 1 76.96 40.85L28.72 51.1A3 3 0 0 1 25.16 47.54A30 30 0 0 1 78.76 36.15Z" /><path class="casa" d="M24.5 59.54A3 3 0 0 1 26.88 56.6L43.88 52.99A3 3 0 0 1 47.5 55.93V80.42A3 3 0 0 1 43.93 83.36A24 24 0 0 1 24.5 59.8Z" /><path fill="#31B6EF" opacity=".28" d="M52.5 65.8A3 3 0 0 1 55.5 62.8H80.62A3 3 0 0 1 83.5 66.66A24 24 0 0 1 60.5 83.8H55.5A3 3 0 0 1 52.5 80.8Z" /><g clip-path="url(#marca-b)"><path class="nivel" fill="#31B6EF" d="M50 62.8H88V86H50Z" /></g></svg></div></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

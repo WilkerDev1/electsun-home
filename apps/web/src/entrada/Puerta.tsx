@@ -3,9 +3,6 @@
  * No existe en el prototipo; está hecho con sus piezas y es nuestro, así que un parche del diseñador no lo toca.
  */
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import emblema from '../../marca/emblema-color.svg'
-import logoB from '../../marca/logo-blanco.svg'
-import logo from '../../marca/logo-color.svg'
 import { cuentaDe, falloFlota, hayFlota, reintentar, respaldo, segunFalla, servidorMal, sinRedDe } from '../datos/app.ts'
 import { FLOTA } from '../datos/flota.ts'
 import { usePedido } from '../datos/vinculo.ts'
@@ -17,6 +14,7 @@ import { Icono } from '../iconos'
 import { quieto, useMedia } from '../movimiento'
 import { Contar } from '../pantallas/problemas/Contar'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
+import { Emblema, LogoDe } from '../ui/Marca'
 import { anotaError } from '../ui/errores.ts'
 import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
@@ -92,7 +90,7 @@ function PonerClave({ sin }: { sin: boolean }) {
 function Portal({ children }: { children: ReactNode }) {
   const { ahora } = useMotor(), noche = useTemaPuesto(ahora, 'puerta', false) === 'noche'
   return <main className="puerta"><Cielo h={ahora} nubes={0.12} /><div className="pu-e"><Vista escena="villa" tipo="hibrido" hora={ahora} ancho={1100} zoom={1.05} /></div>
-    <section className="bloque pu-b"><div className="celda pu-t"><img src={noche ? logoB : logo} alt="Electsun" height={42} />{children}</div></section></main>
+    <section className="bloque pu-b"><div className="celda pu-t"><LogoDe tema={noche ? 'noche' : 'dia'} alto={34} />{children}</div></section></main>
 }
 function Cuenta({ papel }: { papel: Papel }) {
   const [abre, abrirla] = useState(false), ancha = useMedia('(min-width: 1120px)'), u = cuentaDe(papel)
@@ -105,7 +103,7 @@ class Red extends Component<{ children: ReactNode; /** Quien atiende puede conta
   state = { mal: false }
   static getDerivedStateFromError() { return { mal: true } }
   componentDidCatch(e: unknown) { anotaError(e) }
-  render() { return this.state.mal ? <main className="pu-espera"><img src={emblema} alt="" height={56} /><p>Algo falló en esta pantalla.</p>{this.props.cuenta && <button type="button" className="bt" onClick={() => abreProblema('roto')}>Contar qué pasó</button>}<button type="button" className="bt tono" onClick={() => location.assign('/')}>Volver al inicio</button></main> : this.props.children }
+  render() { return this.state.mal ? <main className="pu-espera"><Emblema alto={56} /><p>Algo falló en esta pantalla.</p>{this.props.cuenta && <button type="button" className="bt" onClick={() => abreProblema('roto')}>Contar qué pasó</button>}<button type="button" className="bt tono" onClick={() => location.assign('/')}>Volver al inicio</button></main> : this.props.children }
 }
 /** Un enlace a un sistema que esta cuenta no tiene, o a una página que no existe, no enseña otra cosa en su lugar sin decirlo. */
 function useEnlace(listo: boolean, papel: Papel) {
@@ -142,15 +140,15 @@ function Franjas({ children }: { children: ReactNode }) {
 function Dentro({ children }: { children: ReactNode }) {
   const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota()
   useEnlace(hay, papel)
-  if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">{segunFalla(sinRedDe() ? 'Sin internet' : 'No se pudo cargar')}</h1><p className="tinta2">Se vuelve a probar solo.</p></div><button type="button" className="bt tono" onClick={refrescar}>Probar ahora</button></> : <Carga t={64} gira />}<Franjas><Franja /></Franjas></main>
+  if (!hay) return <main className="pu-espera">{mal ? <><Emblema alto={56} /><div className="pu-nada" role="status"><h1 className="titular">{segunFalla(sinRedDe() ? 'Sin internet' : 'No se pudo cargar')}</h1><p className="tinta2">Se vuelve a probar solo.</p></div><button type="button" className="bt tono" onClick={refrescar}>Probar ahora</button></> : <Carga marca gira />}<Franjas><Franja /></Franjas></main>
   return <><Franjas><Franja />{(papel !== 'cliente' || mirando) && <Respaldo />}</Franjas><Red cuenta={papel !== 'cliente'}>{children}</Red><Cuenta papel={papel} /><Contar papel={papel} /><Rotulo /></>
 }
 export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()
   useEffect(() => { if (!abierta) { abierta = true; void abrir() } }, [])
-  if (E.fase === 'abriendo') return <main className="pu-espera"><Carga t={64} /></main>
+  if (E.fase === 'abriendo') return <main className="pu-espera"><Carga marca /></main>
   if (E.acceso) return <Portal><PonerClave sin={E.acceso === 'sin'} /></Portal>
-  if (E.sinMirar) return <main className="pu-espera"><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">Hace falta señal</h1><p className="tinta2">Ver como otro no funciona sin conexión.</p></div><button type="button" className="bt" onClick={() => location.reload()}>Probar ahora</button><button type="button" className="bt tono" onClick={dejarDeMirar}>Salir</button></main>
+  if (E.sinMirar) return <main className="pu-espera"><Emblema alto={56} /><div className="pu-nada" role="status"><h1 className="titular">Hace falta señal</h1><p className="tinta2">Ver como otro no funciona sin conexión.</p></div><button type="button" className="bt" onClick={() => location.reload()}>Probar ahora</button><button type="button" className="bt tono" onClick={dejarDeMirar}>Salir</button></main>
   if (E.fase === 'fuera') return <Portal><h1 className="oculto">Entrar</h1><Formulario /></Portal>
   const vuelve = <><h1 className="titular">Vuelve a entrar</h1>{E.sinAcceso ? <p role="alert">{E.sinAcceso}</p> : <p className="tinta2">Tu sesión venció. Todo sigue como estaba.</p>}<Formulario key="v" de={E.usuario?.correo} /><button type="button" className="bt tono" onClick={() => void otraCuenta()}>Usar otra cuenta</button></>
   if (E.vencida && E.bloqueada) return <Portal>{vuelve}</Portal>
