@@ -228,3 +228,19 @@ describe('I7: el alta a medias es de quien la escribe', () => {
     await expect(borradorDe('alta', 'ana').guardar({ nota: 'x'.repeat(50) })).rejects.toThrow()
   })
 })
+
+describe('en la app de Android', () => {
+  it('lo que abre la cuenta solo está en el almacén cifrado', async () => {
+    const caja = new Map<string, string>(), visto: string[] = [], pon = localStorage.setItem
+    vi.stubGlobal('electsunNativo', { secreto: { lee: async (k: string) => caja.get(k) ?? null, guarda: async (k: string, v: string) => void caja.set(k, v), borra: async (k: string) => void caja.delete(k) } })
+    localStorage.setItem = (k: string, v: string) => { visto.push(v); pon(k, v) }
+    try {
+      const fuente = { ponerToken: () => {}, cerrarSesion: async () => { throw new ErrorDatos(0, 'sin_red', 'Sin red.') } } as unknown as Fuente, cola = { sesion: () => {}, fotosEnEspera: async () => [] } as unknown as Partes['cola']
+      await abrirSesion({ fuente, cola }, { token: 'ficha-de-prueba', usuario: { id: uuid(1), rol: 'tecnico', nombre: 'Ana Demo' } } as unknown as Api.Sesion)
+      expect(caja.get('electsun.sesion')).toBe('ficha-de-prueba')
+      await dejarSesion({ fuente, cola }); await cerrarPendientes(fuente)
+      expect(caja.has('electsun.sesion')).toBe(false); expect(caja.get('electsun.porCerrar')).toContain('ficha-de-prueba')
+      expect(visto.join()).not.toContain('ficha-de-prueba'); expect([...tel.m.values()].join()).not.toContain('ficha-de-prueba')
+    } finally { localStorage.setItem = pon; vi.stubGlobal('electsunNativo', undefined) }
+  })
+})

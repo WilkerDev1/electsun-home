@@ -1,0 +1,114 @@
+# La app de Android: pruebas de Rust y un APK de depuración por arquitectura. El APK se baja de la ejecución, en «Artifacts».
+name: Android
+on:
+  push:
+    branches: ['prueba/**']
+    # Las pantallas llegan en su paquete: un cambio de `apps/web` no pide otro APK.
+    paths: ['apps/movil/**', 'apps/web/src/nativo/**', 'apps/web/vite.config.ts', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nucleo:
+    name: Pruebas de Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked -p electsun-nucleo
+        working-directory: apps/movil
+
+  apk:
+    name: APK ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64, objetivo: aarch64 }
+          - { abi: x86_64, objetivo: x86_64 }
+    env:
+      NDK: 27.2.12479018
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.objetivo }}-linux-android && rustup default stable
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
+      - run: pnpm install --frozen-lockfile
+      # Sin clave pública: este APK no acepta actualizaciones. En depuración habla con la demo del equipo donde corre el emulador.
+      - run: NDK_HOME="$ANDROID_HOME/ndk/$NDK" pnpm tauri android build --ci --debug --apk --target ${{ matrix.objetivo }} -- --locked
+        working-directory: apps/movil
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: electsun-home-depuracion-${{ matrix.abi }}
+          path: apps/movil/src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk
+          retention-days: 7
+
+  # Preparado, sin activar. Falta decidir dónde viven las dos claves (`docs/app-android.md`). Para encenderlo: un entorno «firma»
+  # con aprobación a mano, con los secretos de abajo y la variable de la clave pública, y cambiar el `if`.
+  firmado:
+    name: APK firmado
+    if: ${{ false }}
+    needs: [nucleo, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: firma
+    env:
+      NDK: 27.2.12479018
+      ELECTSUN_CLAVE_PUBLICA: ${{ vars.ELECTSUN_CLAVE_PUBLICA }}
+      ELECTSUN_CANAL: pruebas
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Sin caché: en lo que se firma no entra nada que dejara otra ejecución.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
+      - run: pnpm install --frozen-lockfile
+      - run: NDK_HOME="$ANDROID_HOME/ndk/$NDK" pnpm tauri android build --ci --apk --target aarch64 -- --locked
+        working-directory: apps/movil
+      # Las claves solo existen en este paso, y fuera de la carpeta del repositorio.
+      - name: Firmar y preparar lo que se publica
+        env:
+          LLAVERO: ${{ secrets.ANDROID_LLAVERO_BASE64 }}
+          LLAVERO_CLAVE: ${{ secrets.ANDROID_LLAVERO_CLAVE }}
+          MINISIGN: ${{ secrets.ELECTSUN_CLAVE_FIRMA }}
+        run: |
+          umask 077
+          printf %s "$LLAVERO" | base64 -d > "$RUNNER_TEMP/llavero.jks"
+          printf '%s\n' "$MINISIGN" > "$RUNNER_TEMP/firma.key"
+          trap 'rm -f "$RUNNER_TEMP/llavero.jks" "$RUNNER_TEMP/firma.key"' EXIT
+          firma="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$firma" sign --ks "$RUNNER_TEMP/llavero.jks" --ks-pass env:LLAVERO_CLAVE --out "$RUNNER_TEMP/electsun.apk" \
+            apps/movil/src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk
+          ELECTSUN_CLAVE_FIRMA="$RUNNER_TEMP/firma.key" node scripts/movil-publica.ts --salida "$RUNNER_TEMP/movil" --apk "$RUNNER_TEMP/electsun.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: movil
+          path: ${{ runner.temp }}/movil

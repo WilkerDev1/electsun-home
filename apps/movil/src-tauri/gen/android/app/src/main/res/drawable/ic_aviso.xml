@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sale de apps/movil/icono/aviso.svg: no lo cambies aquí. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M20.13 6.18A1 1 0 0 1 19.53 7.74L3.39 11.17A1 1 0 0 1 2.2 9.99A10 10 0 0 1 20.13 6.18Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M2.01 14.37A1 1 0 0 1 2.8 13.34L7.79 12.28A1 1 0 0 1 9 13.26V20.71A1 1 0 0 1 7.71 21.67A8 8 0 0 1 2.01 14.37Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M11 16A1 1 0 0 1 12 15H20.71A1 1 0 0 1 21.67 16.29A8 8 0 0 1 14 22H12A1 1 0 0 1 11 21Z" />
+</vector>

@@ -1,0 +1,10 @@
+{
+ "tipo": "pantallas",
+ "canal": "pruebas",
+ "numero": 1800000000,
+ "capa": 1,
+ "version": "ejemplo",
+ "archivo": "pantallas-pruebas-1800000000.tar.gz",
+ "bytes": 150,
+ "sha256": "875c8be75e0d8b7eeb8bdb0e1c43909e60b22254bf5f5cac5868ec3adf23f8fb"
+}

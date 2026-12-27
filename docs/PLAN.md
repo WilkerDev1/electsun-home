@@ -20,7 +20,7 @@ Portal y app de Electsun que gira en torno al sistema solar instalado de cada cl
 | Inversor de mañana | Aún no se sabe. Preparar Luxpower, WeCo y Deye por igual, con escáner que detecte marca, velocidad e ID |
 | Dónde se trabaja | Todo en la Legion Go, también el servidor de la demo, por Tailscale. pve01 está disponible para después |
 | Lenguaje | TypeScript en todo lo que corre en PC, servidor y app: API, emulador, Electsun Link para Linux y laboratorio RS485. Solo el chip ESP32 usará otro lenguaje, más adelante, con los mismos perfiles |
-| Tecnología de la app | La demo sale del código del prototipo del rediseño, en web (React DOM, `apps/web`), también en el teléfono; decidido el 26-dic en lugar de React Native. Al dejar la demo, nativo al 100 % |
+| Tecnología de la app | La demo sale del código del prototipo del rediseño, en web (React DOM, `apps/web`), también en el teléfono; decidido el 26-dic en lugar de React Native. La app de Android es Tauri (Rust) con esas mismas pantallas y actualizaciones propias; decidido el 27-dic: `docs/app-android.md` |
 | Edificios 3D | Seis para elegir según el cliente: casa, villa, edificio, comercio, fábrica y finca, hechos en Blender con Opus 5.6 high |
 | Otros puertos | Si un inversor ofrece otra vía de lectura (Ethernet, Wi-Fi local, puerto del dongle, bus de la batería), se tiene en cuenta como alternativa al RS485 |
 | Modelos | Diseño y tareas difíciles (emulador, firmware): Opus 5.6 high. Grueso del trabajo: Sonnet 5.6 high o xhigh. Los subagentes que hagan falta |

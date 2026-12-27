@@ -8,3 +8,13 @@ export const disco = {
   removeItem: async (k: string): Promise<void> => { if (!mirando) L().removeItem(k) },
   getAllKeys: async (): Promise<string[]> => Array.from({ length: L().length }, (_, i) => L().key(i)!),
 }
+
+type Secreto = { lee(k: string): Promise<string | null>; guarda(k: string, v: string): Promise<unknown>; borra(k: string): Promise<unknown> }
+const nativo = () => (globalThis as { electsunNativo?: { secreto: Secreto } }).electsunNativo?.secreto
+/** Lo que abre la cuenta. En la app de Android, cifrado con una llave que no sale del teléfono; en el navegador, donde siempre. */
+export const cofre = {
+  propio: () => !!nativo(),
+  getItem: async (k: string): Promise<string | null> => { const n = nativo(); return n ? n.lee(k) : disco.getItem(k) },
+  setItem: async (k: string, v: string): Promise<void> => { const n = nativo(); if (!n) return disco.setItem(k, v); if (!mirando) await n.guarda(k, v) },
+  removeItem: async (k: string): Promise<void> => { const n = nativo(); if (!n) return disco.removeItem(k); if (!mirando) await n.borra(k) },
+}

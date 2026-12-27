@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["nucleo", "plugin", "src-tauri"]
+default-members = ["nucleo"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.92"
+
+[profile.dev]
+# La depuración sin información de más: enlaza antes y pesa mucho menos.
+debug = 0
+incremental = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
