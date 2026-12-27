@@ -12,7 +12,7 @@ import { efectos, tocaDe, type CasoProblema, type Efecto, type ParadaDia } from 
 import { num, reloj } from './modelo.ts'
 import { cuando, mediaRinde, rindeDe } from './negocio.ts'
 import { diasDeEnergia, fichaDe, ultimaDe, type Equipo } from './sistemas.ts'
-import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, diasPara, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, pasaA, porQueVa, sumadosA, quitaCambio, quitaFoto, saleDe, SIN, suelta, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta, type DiaPosible } from './trabajos.ts'
+import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, diasPara, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, pasaA, porQueVa, sumadosA, quitaCambio, quitaFoto, saleDe, SIN, SUMADO, suelta, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta, type DiaPosible } from './trabajos.ts'
 import { avance, borradorDe, camposDe, contesta, corteDePlantilla, corteEn, cuentaDe, propuestasPara, puestosCon, sugiere, type Aplazado, type CambioV, type Contexto, type Cuenta, type EstadoCorte, type Falta, type HallazgoV, type PasoV, type PropuestaV, type Puesto, type PuestoId, type Respuesta, type Trabajo } from './visita.ts'
 
 /** Todo lo que enseña una visita, en un solo objeto. La pantalla no llama a nadie más. */
@@ -39,6 +39,8 @@ export interface DatosVisita {
   lee: 'si' | 'sin-senal' | 'sin-link'; leyendo: boolean
   /** Por qué se va. Con `sin`, no quedó resuelto; dentro, qué faltó. */
   motivos: { id: string; texto: string; sin: string | null }[]
+  /** Lo que se sumó después de ponerla. `quedo` nulo: sin contestar, y así no se puede enviar. */
+  sumados: { id: string; texto: string; quedo: boolean | null }[]
   propuestas: { tipo: 'mejora' | 'expansion'; que: string; por: string }[]; piezas: { valor: string; etiqueta: string }[]; borrador: string
   senal: boolean; cola: number
 }
@@ -84,7 +86,12 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   const { v, x: item } = a, cual = diaVisita(id), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
   const corte = corteDePlantilla(fijo.P), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = !!fichaDe(item.id)?.sistema.monitoreo || t.lecturas.length > 0, tipo = TIPO[v.tipo]
   const motivos = porQueVa(id).map((q) => ({ ...q, sin: t.notas[SIN + q.id] ?? null })), faltan = motivos.filter((q) => q.sin !== null)
-  const d: DatosVisita = { motivos, id, item, tipo, motivo: [v.motivo, ...sumadosA(id)].filter(Boolean).join('. '), ...fijo, tecnico: quien.yo?.nombre ?? '', ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: cual > 0 ? cuando(cual) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: corte ? vivosDe(item, t.abierto, t.cerrado, ahora) : [], cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => cuentas[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: [borradorDe(fijo.c, t, fijo.aplazado), faltan.length && `Queda sin resolver: ${faltan.map((q) => q.texto.toLowerCase()).join('; ')}.`].filter(Boolean).join(' '), senal: S.senal, cola: S.cola }
+  const sumados = sumadosA(id).map((q) => ({ ...q, quedo: t.notas[SUMADO + q.id] === 'si' ? true : t.notas[SUMADO + q.id] === 'no' ? false : null })), noQuedo = sumados.filter((q) => q.quedo === false)
+  // Cada una sin contestar falta como cualquier otra pregunta del cierre: sin ella no se envía.
+  const sinDecir = sumados.filter((q) => q.quedo === null).map((q) => ({ paso: 'cierre', clave: SUMADO + q.id, texto: `¿Quedó hecho? ${q.texto}` })), cierre = cuentas.cierre
+  const C = sumados.length && cierre ? { ...cuentas, cierre: { ...cierre, de: cierre.de + sumados.length, hecho: cierre.hecho + sumados.length - sinDecir.length, F: [...sinDecir, ...cierre.F] } } : cuentas
+  const queda = [...faltan, ...noQuedo].map((q) => q.texto.toLowerCase())
+  const d: DatosVisita = { motivos, id, item, tipo, sumados, motivo: [v.motivo, ...sumados.map((q) => q.texto)].filter(Boolean).join('. '), ...fijo, tecnico: quien.yo?.nombre ?? '', ahora, dia, yo, sigue, otra: toca && toca.id !== id && (toca.estado === 'sitio' || toca.estado === 'camino') ? toca : null, otroDia: cual > 0 ? cuando(cual) : null, t, corte, estadoCorte: corteEn(corte, t), vivos: corte ? vivosDe(item, t.abierto, t.cerrado, ahora) : [], cerca: corte?.plan ? vivoCerca(item, corte.plan, ahora) : [], cuentas: C, puesto, sigueP: sugiere(fijo.L, fijo.P, t, puesto.id), faltan: fijo.L.flatMap((q) => C[q.id]!.F.map((f) => ({ ...f, puesto: q.id }))), avance: avance(fijo.P, fijo.c, t), lee: !conLink ? 'sin-link' : S.senal ? 'si' : 'sin-senal', leyendo, borrador: [borradorDe(fijo.c, t, fijo.aplazado), queda.length && `Queda sin resolver: ${queda.join('; ')}.`].filter(Boolean).join(' '), senal: S.senal, cola: S.cola }
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f), P = fijo.P, rotulo = (campo: string) => P.flatMap((p) => camposDe(p, fijo.c)).find((h) => h.clave === campo)?.etiqueta ?? fijo.L.find((q) => campo.startsWith(`+${q.id}`))?.nombre ?? 'Foto'
   const lectura = async () => { if (d.lee !== 'si' || leyendo) return; lee(true); try { recibir('visita', { id }, await mandar('releerVisita', { id })) } catch (e) { avisar(e instanceof Error ? e.message : 'El inversor no contesta') } finally { lee(false) } }
   const hacer: AccionesVisita = {
@@ -93,7 +100,7 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
     salgo: () => avisar(`En camino a ${item.nombre}`, marcaHecho(id, 'salgo')),
     // Al empezar, el servidor pone solo lo que ya dice el inversor.
     llegue: () => { const u = marcaHecho(id, 'llegue'); empieza(id); pon((q) => ({ ...q, paso: 'llegada' })); avisar(`Llegada a las ${reloj(ahora)}`, u) },
-    envia: () => { void envia(id, { resumen: t.resumen || d.borrador, resueltos: motivos.filter((q) => q.sin === null).map((q) => q.id), nota: faltan.map((q) => [q.texto, q.sin?.trim()].filter(Boolean).join(': ')).join('. ') }) },
+    envia: () => { if (!sinDecir.length) void envia(id, { resumen: t.resumen || d.borrador, resueltos: [...motivos.filter((q) => q.sin === null), ...sumados.filter((q) => q.quedo)].map((q) => q.id), nota: [...faltan.map((q) => [q.texto, q.sin?.trim()].filter(Boolean).join(': ')), ...noQuedo.map((q) => `${q.texto}: no quedó hecho`)].join('. ') }) },
     paso: (p) => { pon((q) => ({ ...q, paso: p })) },
     responde: (k, x) => { pon((q) => contesta(q, P, k, x)) },
     leer: () => void lectura(),

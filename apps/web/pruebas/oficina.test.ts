@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
 import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
-import { abre, agendar, alFallar, anotarRespuesta, atender, borrar, cancelar, caminoDe, confirmar, corregir, cotizacionDe, cotizar, cuantasPorAgendar, cubre, deQuien, deshacerRespuesta, sePuedeBorrar, sePuedeDesdecir, huecosPara, enviar, pasarASistema, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { abre, agendar, alFallar, anotarRespuesta, atender, borrar, cancelar, caminoDe, confirmar, corregir, cotizacionDe, cosaDe, cotizar, cuantasPorAgendar, cubre, deQuien, deshacerRespuesta, sePuedeBorrar, sePuedeDesdecir, huecosPara, enviar, pasarASistema, horasDe, idSuelta, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
 import { cifraEscrita } from '../src/ui/cifraEscrita.ts'
@@ -104,6 +104,14 @@ describe('lo que se manda', () => {
     entra('administrador', (f) => ({ ...f, agenda: f.agenda.map((v, i) => (i ? v : { ...v, estado: 'programada' as const, dia: null, tecnicoId: null, tecnico: null, soltada: { quien: 'Daniela Demo', motivo: 'Se alarga la anterior', dia: '2026-12-25', fecha: f.ts } })) }))
     const [q] = lee().sinDia, t = TECNICOS[0]!.id; expect(lee().sinDia).toHaveLength(1); expect(q!.nota).toBe('Daniela Demo: Se alarga la anterior'); expect(lee().visitas.some((v) => v.id === q!.id)).toBe(false)
     const r = agendar(q!.id, { tecnico: t, dia: 3, hora: 10 }, hora.h)!; expect(r.visita).toBe(q!.id); expect(seDeshace(r.deshacer)).toBeUndefined(); expect(manda()).toMatchObject([{ n: 'moverVisita', id: q!.id, entrada: { tecnicoId: t } }]); expect(lee().sinDia).toHaveLength(0); expect(lee().visitas.find((v) => v.id === q!.id)).toMatchObject({ tecnico: t, dia: 3 })
+  })
+  it('la pedida desde la ficha lleva el tipo que se eligió, también en la hoja de la fecha y aunque haya una avería', async () => {
+    entra('administrador'); const x = FLOTA.find((y) => y.estado !== 'bien' && y.asunto)!, t = TECNICOS[0]!.id
+    for (const [que, tipo, dura] of [['Preventiva', 'preventiva', 2], ['Correctiva', 'correctiva', 1.5], ['Puesta en marcha', 'puesta_en_marcha', 3]] as const) {
+      const id = idSuelta(que, x.id); expect(cosaDe(lee(), id)).toMatchObject({ sistema: x.id, tipo: que, dura })
+      expect(cosaDe(lee(), id)!.motivo).toBe(que === 'Preventiva' ? 'Mantenimiento periódico' : que === 'Correctiva' ? x.asunto : que)
+      agendar(id, { tecnico: t, dia: 3, hora: 9, firme: true }, hora.h); expect(manda().at(-1)).toMatchObject({ n: 'crearVisita', id: x.id, entrada: { tipo, duracionMin: dura * 60 } }); await un()
+    }
   })
   it('una sin día solo la ve la oficina', () => { entra('tecnico', (f) => ({ ...f, agenda: f.agenda.map((v) => ({ ...v, estado: 'programada' as const, dia: null })) })); expect(lee().sinDia).toEqual([]) })
   it('agendar una solicitud la manda enlazada, con la persona elegida', async () => { entra('administrador'); const q = lee().solicitudes.find((s) => s.tipo === 'expansion')!, t = TECNICOS[0]!.id, r = agendar(q.id, { tecnico: t, dia: 3, hora: 10 }, hora.h)!; expect(r.hora).toBe(10); expect(manda()[0]).toMatchObject({ n: 'crearVisita', id: q.sistema, entrada: { solicitudId: q.id, tecnicoId: t, tipo: 'correctiva', duracionMin: 90 } }); expect(porAgendar(lee()).map((p) => p.id)).not.toContain(q.id); await un() })

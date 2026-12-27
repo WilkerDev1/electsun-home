@@ -13,6 +13,7 @@ import { useAncho, useMuelle, useVisto } from '../../movimiento'
 import { Cifra, Grupo, Insignia, Llena } from '../../ui/base'
 import { VistaItem } from '../tecnico'
 import { Avatar, Dinero, enDias, enMoneda, espera, monedaDe, rd, Total, useNegocio, Vacio, verVisita } from './comun'
+import { edadDe } from '../../edad'
 
 // ── El equipo en su día ──
 const E_VIS = { cerrada: 'hecho', en_curso: 'curso', programada: '', cancelada: 'no' } as const
@@ -74,7 +75,7 @@ export function BarraTramos({ f, filtrar }: { f?: number | null; filtrar?: (i: n
 }
 export function CeldaCobros({ abrir }: { abrir: (id: string) => void }) {
   const L = porCobrar(useNegocio().facturas), V = [...L].sort((a, b) => a.emitida - b.emitida).slice(0, 4)
-  return <div className="celda vence ad-cob"><div className="cabeza"><Insignia n="billete" de="pastilla" a="galleta4" t={36} /><h2>Por cobrar</h2><Total L={L} sabe={llego('facturas')} className="cifra-s" /></div><BarraTramos />{!L.length && <Vacio sabe={llego('facturas')} t="Nada por cobrar" />}<ul className="pronto">{V.map((f) => <li key={f.id}><button type="button" onClick={() => abrir(f.id)}><span className="crece corta"><span className="corta" style={{ display: 'block', fontWeight: 600 }}>{itemDe(f.sistema).nombre}</span><small className="tinta2 etiqueta">{f.concepto || f.numero}</small></span><span style={{ textAlign: 'right' }}><span className="junto" style={{ display: 'block', fontWeight: 600 }}>{rd(f.total, f.moneda)}</span><small className={`etiqueta ${tramoDe(f) === 2 ? 'ad-mal' : 'tinta2'}`}>{enDias(f.emitida)}</small></span></button></li>)}</ul></div>
+  return <div className="celda vence ad-cob"><div className="cabeza"><Insignia n="billete" de="pastilla" a="galleta4" t={36} /><h2>Por cobrar</h2><Total L={L} sabe={llego('facturas')} className="cifra-s" /></div><BarraTramos />{!L.length && <Vacio sabe={llego('facturas')} t="Nada por cobrar" />}<ul className="pronto">{V.map((f) => <li key={f.id}><button type="button" onClick={() => abrir(f.id)}><span className="crece corta"><span className="corta" style={{ display: 'block', fontWeight: 600 }}>{itemDe(f.sistema).nombre}</span><small className="tinta2 etiqueta">{f.concepto || f.numero}</small></span><span style={{ textAlign: 'right' }}><span className="junto" style={{ display: 'block', fontWeight: 600 }}>{rd(f.total, f.moneda)}</span><small className={`etiqueta ${tramoDe(f) === 2 ? 'ad-mal' : 'tinta2'}`}>{edadDe(f)}</small></span></button></li>)}</ul></div>
 }
 
 // ── Contratos: el año en redondo ──

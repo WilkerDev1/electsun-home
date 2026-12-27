@@ -1,6 +1,6 @@
 # Estado
 
-27 de diciembre de 2026, 2:10 am.
+27 de diciembre de 2026, 4:10 am.
 
 | Pieza | Estado |
 | --- | --- |
@@ -21,8 +21,9 @@
 | Inversor real | WeCo XTS-8K en vivo, una lectura cada 5 s, solo lectura (`docs/investigacion/weco-xts.md` y su bitácora). La batería ya se vio cargar y descargar; está puesta de respaldo, así que con calle no descarga. El 26-dic, de 5:16 a 5:27 pm, el inversor se soltó de la calle con 130 V presentes (aviso A6, «Red anormal») y volvió solo. Lo más probable es que viniera de la calle: la tensión llevaba minutos moviéndose y dio un salto en las dos líneas a la vez. Falta un apagón y una falla de verdad |
 | Auditorías internas 3 y 4 | Hechas (`docs/auditorias/`). Corregido lo encontrado en el servidor y en la app, menos mover y anotar visitas sin señal |
 | Sistemas grandes | Reglas en `docs/sistemas-grandes.md`. El servidor suma varios inversores y dice «4 de 5» si falta alguno; la app enseña la planta por bloques, con cada inversor y cada string, también a una hora pasada. Un solo Link lee varios inversores del mismo cable, sin probar con dos de verdad (`docs/api-cambios-19d.md`) |
-| En curso | Revisión a fondo (fase 3): funciones y pantallas, cada una con su informe en `docs/auditorias/05-*`. De noche, el Link de la casa sigue leyendo. Después: la app nueva sustituye a la vieja, copias de seguridad y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1, 2 y 3 fusionados y publicados |
+| Revisión a fondo (fase 3) | Funciones y pantallas, cada una con su informe en `docs/auditorias/05-*`, corregidas. Los cabos que quedaban: el día de lo sumado a una visita, «¿Quedó hecho?» al cerrar, planes nuevos y elegir la visita al agendar (`docs/api-cambios-33.md`) |
+| En curso | De noche, el Link de la casa sigue leyendo. Después: la app nueva sustituye a la vieja, copias de seguridad y entrega |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 4 fusionados y publicados |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. **Desde el 27-dic a la 1:44 am no arrancan** por un aviso de facturación de la cuenta; mientras, se corren en la Legion los grupos que toca cada cambio (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha

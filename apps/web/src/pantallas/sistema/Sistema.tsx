@@ -5,10 +5,10 @@ import { muelles } from '../../../tokens'
 import { ConSistema, recordado, transita, usar, useResumen } from '../../contexto'
 import { AGENDA, averiadoDe, correctivaDe, encargadoDe, esNueva, fichaLista, marcarAveria, numeroDe, saludDesde, SIN_ITEM, yoId } from '../../datos/app.ts'
 import { instalacionLista } from '../../datos/instalacion.ts'
-import { casoDe, corteDe, partesDe } from '../../datos/ficha.ts'
+import { casoDe, corteDe, historialDe, partesDe } from '../../datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, NOMBRE_ESTADO, sistemaDe, type Item } from '../../datos/flota.ts'
 import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
-import { cosaDe, cuando, huecosPara, tecnico, visitaAbierta, type Hueco, type Negocio } from '../../datos/negocio.ts'
+import { cuando, DURA_VISITA, huecosPara, idSuelta, tecnico, visitaAbierta, type Hueco, type Negocio, type TipoVisita } from '../../datos/negocio.ts'
 import { enPalabras } from '../../datos/dicho.ts'
 import { Dibujo, type Mando } from '../../instalacion/Dibujo'
 import { FichaPieza } from '../../instalacion/FichaPieza'
@@ -23,7 +23,7 @@ import { Icono } from '../../iconos'
 import { quieto, useAncho, useMedia } from '../../movimiento'
 import { BotonIcono, Carga, Cifra, Grupo } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
-import { Avatar, useNegocio, useOficina, verVisita } from '../admin/comun'
+import { Avatar, ponHoja, useNegocio, useOficina, verVisita } from '../admin/comun'
 import { Chincheta, usePrimero } from '../../panel/primero'
 import { AroSalud, fechaA, llama, PildoraEstado, tonoSalud, Visitar, VistaItem } from '../tecnico'
 import { Analisis, INICIAL } from './Analisis'
@@ -51,7 +51,7 @@ export function visitaDe(x: Item, S: Negocio, ahora: number) {
   const v = visitaAbierta(S, x.id, ahora)
   return v ? { id: v.id, cuando: `${cuando(v.dia)}${v.dicho ? `, ${enPalabras(v.dicho)}` : ''}`, quien: tecnico(v.tecnico).nombre, tipo: v.tipo as string, nueva: esNueva(v) } : { id: null, cuando: fechaA(x.proxima), quien: encargadoDe(x), tipo: 'Preventiva', nueva: false }
 }
-export interface Acciones { visita: ReturnType<typeof visitaDe>; agendar: (g: Hueco) => void; averiado: boolean; averiar: (v: boolean) => void; llamar: () => void; escanear: () => void; barrido: number }
+export interface Acciones { visita: ReturnType<typeof visitaDe>; agendar: (g: Hueco & { que?: TipoVisita }) => void; averiado: boolean; averiar: (v: boolean) => void; llamar: () => void; escanear: () => void; barrido: number }
 export function useFicha(x: Item) {
   const c = usar(), [sel, ponerSel] = useState<string | null>(null), [paso, pisar] = useState<number | null>(null), [ve, elegirVe] = useState<string[]>(() => INICIAL), S = useNegocio(), O = useOficina(), marcado = averiadoDe(x), [puesta, poner] = useState<boolean | null>(null), averiado = puesta ?? marcado, [barrido, barrer] = useState(0), caso = useMemo(() => casoDe(x, c.ahora), [x, c.ahora]), mando = useRef<Mando | null>(null)
   useEffect(() => { ponerSel(null); pisar(null); barrer(0) }, [x.id]); useEffect(() => poner(null), [x.id, marcado])
@@ -66,13 +66,17 @@ export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto:
   return <div ref={ref} className="pano" style={{ height: alto }}><Cielo h={h} nubes={Math.min(0.85, (x.planta.nubes ?? 0.2) * 0.9)} corte={34} ancho={w} hasta={noche ? '#0C1626' : '#DCE9F2'} /><span className={`pano-s ${noche ? 'luna' : ''}`} style={{ left: sx - r, top: sy - r, width: r * 2, height: r * 2 }}><svg viewBox="-50 -50 100 100" className={noche || !m.pv ? '' : 'rueda'}><path d={trazo(noche ? 'circulo' : 'galleta12', 'galleta12', 0, noche ? 38 : 50)} fill={noche ? '#DCE7F8' : '#F7A230'} /></svg></span>
     <div className="pano-e" style={{ left: ox, top: oy, width: W, height: H }}><Luces escena={x.escena} tipo={x.tipo} d={d} nubes={0.15} luces={m.sinLuz && !x.planta.bateriaKwh ? 0 : 1} gris={estado === 'sindatos' ? 0.85 : 0} /></div></div>
 }
+const QUE_VISITA: [TipoVisita, string][] = [['Puesta en marcha', 'Puesta en marcha'], ['Preventiva', 'Mantenimiento'], ['Correctiva', 'Reparación']]
 /** Los huecos libres de la agenda, para poner la visita sin salir de aquí. */
 export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; agendar: Acciones['agendar'] }) {
-  const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), q = cosaDe(S, x.id)!, H = useMemo(() => huecosPara(S.visitas, x.id, q.dura, ahora, 3, undefined, admin ? undefined : yoId()), [S.visitas, x.id, q.dura, ahora, admin]), abre = (de?: string) => { cerrar(); admin && !AGENDA ? v && verVisita({ ir }, v.id) : ir({ id: 'agenda', de: admin ? de : undefined }) }
-  return <div className="agendar"><b className="subtitulo">{x.estado === 'bien' ? 'Visita preventiva' : 'Visita correctiva'}</b>
+  const { papel, ahora, avisar, ir } = usar(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), [dicho, elegir] = useState<TipoVisita | null>(null), [todos, verTodos] = useState(false)
+  // Lo más lógico, marcado: dejarlo andando si está recién instalado y nunca se hizo; si no, el mantenimiento.
+  const que: TipoVisita = dicho ?? (x.desde !== undefined && !historialDe(x).some((h) => h.que === 'puesta') ? 'Puesta en marcha' : 'Preventiva'), dura = DURA_VISITA[que], H = useMemo(() => huecosPara(S.visitas, x.id, dura, ahora, todos ? 12 : 3, undefined, admin ? undefined : yoId()), [S.visitas, x.id, dura, ahora, admin, todos]), abre = (de: string) => { cerrar(); admin && !AGENDA ? v && verVisita({ ir }, v.id) : ir({ id: 'agenda', de: admin ? de : undefined }) }
+  return <div className="agendar"><div className="ad-chips" role="radiogroup" aria-label="Qué visita">{QUE_VISITA.map(([k, t]) => <button type="button" role="radio" key={k} aria-checked={que === k} onClick={() => elegir(k)}>{t}</button>)}</div>
     {v && <button type="button" className="ad-ya-va" onClick={() => abre(v.id)}><Avatar id={v.tecnico} t={40} /><span className="crece"><b>Ya tiene visita</b><small className="tinta2">{cuando(v.dia)}{v.dicho ? `, ${enPalabras(v.dicho)}` : ''}, {tecnico(v.tecnico).nombre}</small></span><Icono n="derecha" t={20} /></button>}
-    <div className="ad-mej" role="group" aria-label="Mejores huecos">{H === null && <Carga />}{H?.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar(g); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, ≈ {reloj(g.hora)}</b><small>{[admin && tecnico(g.tecnico).nombre, g.km !== null && `≈ ${g.km} km`].filter(Boolean).join(', ')}</small></span><Icono n="mas" t={20} /></button>)}</div>
-    {(!admin || AGENDA) && <button type="button" className="bt chico tono" onClick={() => abre(x.id)}><Icono n="calendario" t={18} />Otra fecha</button>}</div>
+    <div className={`ad-mej ${todos ? 'largo' : ''}`} role="group" aria-label={todos ? 'Huecos' : 'Mejores huecos'}>{H === null && <Carga />}{H?.length === 0 && <p className="etiqueta tinta2">Sin huecos que proponer</p>}{(todos && H ? [...H].sort((p, q) => p.dia - q.dia || p.hora - q.hora) : H)?.map((g) => <button type="button" key={g.tecnico + g.dia} onClick={() => { agendar({ ...g, que }); cerrar() }}><Avatar id={g.tecnico} t={38} /><span className="crece"><b>{cuando(g.dia)}, ≈ {reloj(g.hora)}</b><small>{[admin && tecnico(g.tecnico).nombre, g.km !== null && `≈ ${g.km} km`].filter(Boolean).join(', ')}</small></span><Icono n="mas" t={20} /></button>)}</div>
+    {/* El tipo elegido va con ella: la agenda pondría lo que el sistema tenga pendiente. El técnico elige aquí mismo entre más días. */}
+    {admin ? AGENDA && <button type="button" className="bt chico tono" onClick={() => { cerrar(); ponHoja(idSuelta(que, x.id)) }}><Icono n="calendario" t={18} />Otra fecha</button> : !todos && (H?.length ?? 0) >= 3 && <button type="button" className="bt chico tono" onClick={() => verTodos(true)}><Icono n="calendario" t={18} />Más días</button>}</div>
 }
 export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {
   return <div className="agendar"><b className="subtitulo">{a.averiado ? 'Quitar la marca de averiado' : 'Marcar como averiado'}</b><p className="etiqueta tinta2">{a.averiado ? 'La salud vuelve a calcularse.' : 'El cliente lo verá en su inicio.'}</p><div className="fila"><button type="button" className={`bt chico ${a.averiado ? '' : 'rojo'}`} onClick={() => { a.averiar(!a.averiado); cerrar() }}>{a.averiado ? 'Quitar' : 'Marcar'}</button><button type="button" className="bt chico tono" onClick={cerrar}>Cancelar</button></div></div>

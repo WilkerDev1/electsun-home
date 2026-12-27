@@ -10,6 +10,7 @@ import { BotonIcono, Carga, Cifra, Insignia, Llena } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
 import { AroSalud, VistaItem } from '../tecnico'
 import { Dinero, enDias, rd, Total, useNegocio, useOficina, verVisita } from './comun'
+import { edadDe } from '../../edad'
 import { ACCESO, Hablar, ListaPendiente, Mosaico, useHaz } from './Clientes'
 import { abreAcceso, abreCliente, HojasCliente } from './ClienteHojas'
 import { abreCotizar } from './CotizarHoja'
@@ -83,7 +84,7 @@ function Papeles<T extends { id: string }>({ n, t, L, total, hay, fila, nada, ma
 const varios = (F: FichaCliente) => F.sistemas.length > 1, nom = (F: FichaCliente, id: string) => F.sistemas.find((q) => q.id === id)?.x.nombre
 function Facturas({ F, tope }: { F: FichaCliente; tope: number }) {
   const { ir } = usar(), L = useMemo(() => [...F.facturas].sort((a, b) => +(a.pagada !== null) - +(b.pagada !== null) || (a.pagada === null ? a.emitida - b.emitida : b.emitida - a.emitida)), [F.facturas]), debe = L.filter((q) => q.pagada === null)
-  return <Papeles n="billete" t="Facturas" L={L} tope={tope} hay={F.totales.facturas} nada="Ninguna factura" total={debe.length ? <Total L={debe} sabe className="cifra-s" /> : undefined} fila={(f) => <button type="button" onClick={() => ir({ id: 'cobros', de: f.id })}><span className="crece"><b className="corta">{f.concepto || f.numero}</b><small className="tinta2 corta">{varios(F) ? `${nom(F, f.sistema)}, ` : ''}{f.pagada === null ? enDias(f.emitida) : fecha(f.emitida)}</small></span><span className="cl-imp"><b className="n">{rd(f.total, f.moneda)}</b>{f.pagada === null ? <span className={`pildora ${tramoDe(f) === 2 ? 'mal' : tramoDe(f) === 1 ? 'aviso' : 'gris'}`}>Debe</span> : <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} />}</span></button>} />
+  return <Papeles n="billete" t="Facturas" L={L} tope={tope} hay={F.totales.facturas} nada="Ninguna factura" total={debe.length ? <Total L={debe} sabe className="cifra-s" /> : undefined} fila={(f) => <button type="button" onClick={() => ir({ id: 'cobros', de: f.id })}><span className="crece"><b className="corta">{f.concepto || f.numero}</b><small className="tinta2 corta">{varios(F) ? `${nom(F, f.sistema)}, ` : ''}{f.pagada === null ? edadDe(f) : fecha(f.emitida)}</small></span><span className="cl-imp"><b className="n">{rd(f.total, f.moneda)}</b>{f.pagada === null ? <span className={`pildora ${tramoDe(f) === 2 ? 'mal' : tramoDe(f) === 1 ? 'aviso' : 'gris'}`}>Debe</span> : <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} />}</span></button>} />
 }
 const T_COT: Record<EstadoCotizacion, string> = { borrador: 'gris', enviada: 'aviso', aceptada: 'bien', rechazada: 'gris', vencida: 'mal' }
 function Cotizaciones({ F }: { F: FichaCliente }) {

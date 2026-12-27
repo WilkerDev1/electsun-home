@@ -724,7 +724,7 @@ export const cotizaciones = pgTable('cotizaciones', {
 export const registro = pgTable('registro', {
   /** En el orden en que pasó. */
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta' | 'respuesta_deshecha' | 'cuota_parada'>().notNull(),
+  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta' | 'respuesta_deshecha' | 'cuota_parada' | 'cuota_apuntada'>().notNull(),
   /** La factura, la solicitud, la cotización o el sistema. */
   de: uuid().notNull(),
   cuando: ts().notNull(),

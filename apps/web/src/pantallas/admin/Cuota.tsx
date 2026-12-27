@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from 'react'
 import { usar } from '../../contexto'
 import { cuando, itemDe } from '../../datos/negocio.ts'
-import { apuntaCuota, apuntadosDe, condicionesDe, cuotaDe, guardaCondiciones, guardaCuota, porApuntar, type CambioCuota, type Condiciones, type CuotaC, type PeriodoC } from '../../datos/plan.ts'
+import { apuntaCuota, apuntadosDe, condicionesDe, creaPlan, cuotaDe, fechasDePlan, guardaCondiciones, guardaCuota, porApuntar, type CambioCuota, type Condiciones, type CuotaC, type PeriodoC } from '../../datos/plan.ts'
 import { Icono } from '../../iconos'
 import { rd } from './comun'
 
@@ -48,6 +48,28 @@ function Periodo({ p, casa }: { p: PeriodoC; casa?: boolean }) {
 export function PorApuntar() {
   usar(); const L = porApuntar(), [todos, ver] = useState(false); if (!L.length) return null
   return <div className="bloque"><div className="celda ad-pa-c"><h2 className="subtitulo">{L.length === 1 ? 'Un cobro sin apuntar' : `${L.length} cobros sin apuntar`}</h2><ul>{(todos ? L : L.slice(0, 3)).map((p) => <Periodo key={p.sistema + p.desde} p={p} casa />)}</ul>{L.length > 3 && <button type="button" className="bt chico tono" onClick={() => ver(!todos)}>{todos ? 'Ver menos' : `Ver los ${L.length}`}</button>}</div></div>
+}
+
+const SI_NO: ['si' | 'no', string][] = [['si', 'Sí'], ['no', 'No']]
+/** Un plan para un sistema que no tiene: las condiciones y, si se quiere, la cuota. */
+export function PlanNuevoForm({ sistema, cerrar }: { sistema: string; cerrar: () => void }) {
+  const { avisar } = usar(), [fechas] = useState(fechasDePlan), id = useId()
+  const [nombre, llamar] = useState('Plan Cuidado'), [desde, ponerDesde] = useState(fechas.desde), [vence, ponerVence] = useState(fechas.vence), [visitas, ponerVisitas] = useState(''), [cubre, ponerCubre] = useState<'si' | 'no' | ''>('')
+  const [conCuota, ponerConCuota] = useState(false), [importe, escribir] = useState(''), [moneda, ponerMoneda] = useState<Condiciones['moneda']>('DOP'), [cada, ponerCada] = useState<Condiciones['cada']>('mes'), [primero, ponerPrimero] = useState(''), [va, ir] = useState(false)
+  const total = Math.round(Number(importe) * 100) / 100, n = visitas === '' ? null : Number(visitas)
+  const falta = nombre.trim().length < 2 ? 'Falta el nombre' : !desde || !vence ? 'Faltan las fechas' : vence <= desde ? 'Revisa las fechas' : n !== null && !(Number.isInteger(n) && n >= 0 && n <= 100) ? 'Visitas: de 0 a 100' : !cubre ? 'Falta si lo cubre' : conCuota && !(total > 0 && total <= 1e8) ? 'Falta el importe' : null
+  const envia = async () => { if (falta || va) return; ir(true); const mal = await creaPlan(sistema, { nombre, desde, vence, visitas: n, cubre: cubre === 'si', cuota: conCuota ? { total, moneda, cada, desde: primero } : null }); ir(false); avisar(mal ?? 'Plan creado'); if (!mal) cerrar() }
+  return <form className="ad-cu-f" noValidate onSubmit={(e) => { e.preventDefault(); void envia() }}><h3 className="subtitulo">Plan nuevo</h3>
+    <label htmlFor={`${id}n`}>Nombre</label><input id={`${id}n`} className="ad-txt" maxLength={120} value={nombre} onChange={(e) => llamar(e.target.value)} />
+    <div className="ad-cu-d"><label htmlFor={`${id}d`}>Desde<input id={`${id}d`} type="date" className="ad-txt" value={desde} onChange={(e) => ponerDesde(e.target.value)} /></label><label htmlFor={`${id}v`}>Vence<input id={`${id}v`} type="date" className="ad-txt" value={vence} onChange={(e) => ponerVence(e.target.value)} /></label></div>
+    <label htmlFor={`${id}x`}>Visitas incluidas</label><input id={`${id}x`} type="number" inputMode="numeric" min="0" max="100" className="ad-txt" placeholder="Sin anotar" value={visitas} onChange={(e) => ponerVisitas(e.target.value)} />
+    <label>¿Cubre el mantenimiento?</label><Chips nombre="Cubre el mantenimiento" de={SI_NO} v={cubre as 'si' | 'no'} poner={ponerCubre} />
+    <div className="mas-m"><button type="button" role="switch" aria-checked={conCuota} onClick={() => ponerConCuota(!conCuota)}><Icono n="billete" /><span className="crece">Con cuota</span><i /></button></div>
+    {conCuota && <><label htmlFor={`${id}i`}>Importe de cada cobro</label><div className="ad-cu-i"><input id={`${id}i`} className="ad-txt" type="number" inputMode="decimal" min="0" step="0.01" value={importe} onChange={(e) => escribir(e.target.value)} /><Chips nombre="Moneda" de={MONEDAS} v={moneda} poner={ponerMoneda} /></div>
+      <label>Cada</label><Chips nombre="Cada cuánto" de={CADAS} v={cada} poner={ponerCada} />
+      <label htmlFor={`${id}p`}>Cobrar desde (vacío: este mes)</label><input id={`${id}p`} type="date" className="ad-txt" value={primero} onChange={(e) => ponerPrimero(e.target.value)} /></>}
+    <div className="fila"><button type="button" className="bt chico tono crece" onClick={cerrar}>Volver</button><button type="submit" className="bt chico en-sol crece" aria-busy={va} disabled={va || !!falta}>{falta ?? 'Crear plan'}</button></div>
+  </form>
 }
 
 /** En el contrato de un sistema. */

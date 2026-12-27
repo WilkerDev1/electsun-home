@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, like, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, campoVisita, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
@@ -151,7 +151,9 @@ async function cierreDe(ctx: Ctx, v: Visita): Promise<Api.Visita['cierre']> {
   const marcas = await ctx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine'))).orderBy(asc(hechosVisita.cuando)), vale = terminoDe(marcas)
   if (!vale) return null
   const enlazadas = await ctx.bd.select({ id: solicitudes.id }).from(solicitudes).where(eq(solicitudes.visitaId, v.id))
-  const iba = [...v.motivos.filter((m) => !v.deja?.includes(m)), ...enlazadas.map((s) => `solicitud:${s.id}`)]
+  // Y lo que se sumó y el técnico contestó que no quedó hecho, para que la oficina pueda corregirlo.
+  const contestadas = await ctx.bd.select({ clave: campoVisita.clave, valor: campoVisita.valor }).from(campoVisita).where(and(eq(campoVisita.visitaId, v.id), like(campoVisita.clave, 'notas.sumado:%')))
+  const iba = [...v.motivos.filter((m) => !v.deja?.includes(m)), ...enlazadas.map((s) => `solicitud:${s.id}`), ...contestadas.flatMap((x) => (x.valor === 'no' ? [x.clave.slice('notas.sumado:'.length)] : []))]
   const dicen = await motivosDeLaCasa(ctx, v.sistemaId, [...new Set([...marcas.flatMap((h) => h.resueltos ?? []), ...iba])]), nombres = await nombresDe(ctx, marcas.map((h) => h.tecnicoId))
   // El mismo aviso puede venir con dos nombres, si empeoró entre medias.
   const decir = (ids: string[]) => { const vistos = new Set<string>(); return ids.flatMap((id) => { const texto = dicen.get(id), de = origenDe(id); if (!texto || vistos.has(de)) return []; vistos.add(de); return [{ id, texto }] }) }

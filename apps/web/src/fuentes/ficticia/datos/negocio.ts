@@ -214,13 +214,22 @@ export const cuantasPorAgendar = (S: Negocio) => porAgendar(S).length
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' }) | null {
   const q = porAgendar(S).find((x) => x.id === id); if (q) return q
+  const e = PIDE.find(([k]) => id.startsWith(k)); if (e) return deTipo(id, id.slice(e[0].length), e[1])
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
+/** Cuánto ocupa una visita suelta de cada tipo, en horas. */
+export const DURA_VISITA: Record<TipoVisita, number> = { 'Puesta en marcha': 3, Preventiva: 2, Correctiva: 1.5 }
+const PIDE: [string, TipoVisita][] = [['marcha:', 'Puesta en marcha'], ['mantiene:', P], ['repara:', C]]
+/** Con qué id se pide, en la hoja de la fecha, una visita suelta del tipo elegido: el sistema solo no lo dice. */
+export const idSuelta = (que: TipoVisita, sistema: string) => PIDE.find(([, t]) => t === que)![0] + sistema
+const deTipo = (id: string, sistema: string, que: TipoVisita) => ({ id, de: 'sistema' as const, sistema, tipo: que, dura: DURA_VISITA[que], motivo: que === P ? MANT : que === C ? FLOTA.find((y) => y.id === sistema)?.asunto ?? 'Reparación' : que })
+/** La de un sistema, del tipo que se eligió al asignarla desde su ficha. Lo demás ya trae el suyo. */
+const pedida = (S: Negocio, id: string, que?: TipoVisita) => { const q = cosaDe(S, id); return q && que && q.de === 'sistema' ? deTipo(id, q.sistema, que) : q }
 /** La próxima visita sin cerrar de un sistema. */
 export const visitaAbierta = (S: Negocio, sistema: string, ahora: number) => activas(S.visitas).filter((v) => v.sistema === sistema && v.dia >= 0 && estadoVisita(v, ahora) !== 'cerrada').sort((a, b) => a.dia - b.dia || a.hora - b.hora)[0] ?? null
 const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id === id && !v.cancelada)
-export function agendar(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
-  const q = cosaDe(E, id); if (!q) return null
+export function agendar(id: string, a: { tecnico: string; dia: number; hora: number; que?: TipoVisita }, ahora: number) {
+  const q = pedida(E, id, a.que); if (!q) return null
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
   const v: Visita = { id: `n${++n}`, sistema: q.sistema, tecnico: a.tecnico, dia: a.dia, hora: h, dura: q.dura, tipo: q.tipo, motivo: q.motivo, porConfirmar: true }
   return { hora: h, visita: v.id, deshacer: cambia({ visitas: [...E.visitas, v], ...(q.de === 'solicitud' ? { solicitudes: en(E.solicitudes, id, { visita: v.id, estado: 'en_proceso' }) } : q.de === 'cotizacion' ? { cotizaciones: en(E.cotizaciones, id, { visita: v.id }) } : {}) }) }

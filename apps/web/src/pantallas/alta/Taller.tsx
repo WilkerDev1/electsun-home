@@ -7,7 +7,7 @@ import { fichaLista, SIN_ITEM } from '../../datos/app.ts'
 import { FLOTA, type Item } from '../../datos/flota.ts'
 import { instalacionLista } from '../../datos/instalacion.ts'
 import { reloj } from '../../datos/modelo.ts'
-import { cuando, tecnico, visitaAbierta, type Visita } from '../../datos/negocio.ts'
+import { cuando, idSuelta, tecnico, visitaAbierta, type Visita } from '../../datos/negocio.ts'
 import { equiposDe, esHueco, pendientesDe, perdidosDe, totales, type Cuando, type Pendiente, type QueEquipo } from '../../datos/taller.ts'
 import { Esperando } from '../../entrada/Esperando'
 import { Icono } from '../../iconos'
@@ -45,7 +45,7 @@ const MOMENTO: Record<Cuando, string> = { oficina: 'Para empezar', casa: 'En la 
 /** Ya se sabe qué se instala: lo que toca es ponerle fecha. */
 function Agendar({ T }: { T: DatosTaller }) {
   const [abre, abrir] = useState(false), { ancha } = usar(); if (!T.porAgendar && !abre) return null
-  return <><button type="button" className="bt en-sol al-ag" onClick={() => abrir(true)}><Icono n="calendario" t={20} />Agendar la puesta en marcha</button>{createPortal(<Capa abierta={abre} cerrar={() => abrir(false)} lado={ancha ? 'der' : 'abajo'} nombre="Puesta en marcha" clase={`ad-capa ${ancha ? 'ad-lado' : ''}`}><HojaVisita id={`marcha:${T.x.id}`} cerrar={() => abrir(false)} alAgendar={() => abrir(false)} /></Capa>, document.body)}</>
+  return <><button type="button" className="bt en-sol al-ag" onClick={() => abrir(true)}><Icono n="calendario" t={20} />Agendar la puesta en marcha</button>{createPortal(<Capa abierta={abre} cerrar={() => abrir(false)} lado={ancha ? 'der' : 'abajo'} nombre="Puesta en marcha" clase={`ad-capa ${ancha ? 'ad-lado' : ''}`}><HojaVisita id={idSuelta('Puesta en marcha', T.x.id)} cerrar={() => abrir(false)} alAgendar={() => abrir(false)} /></Capa>, document.body)}</>
 }
 /** Lo que falta, por cuándo se sabe, y qué se gana con cada cosa. */
 function PorCompletar({ T }: { T: DatosTaller }) {

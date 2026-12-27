@@ -3,15 +3,15 @@ import { importesDe, type Api } from '@electsun/contratos'
 import { alertas, cotizaciones, descartes, equipos, facturas, fotos, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { aLas, diaLocal, fechaCorta, sumarDias } from '../dominio/tiempo.ts'
-import { conHora } from '../consultas/agenda.ts'
+import { visitaDeCotizacion } from '../consultas/para-cliente.ts'
 import { estadoGarantia, nombreDe, perfilDe, type Perfil } from '../consultas/equipos.ts'
-import { cargarCuotas, cobrar, cobradosDe, sinCobro } from '../consultas/cuotas.ts'
+import { apuntadasDe, cargarCuotas, cobrar, cobradosDe, sinCobro } from '../consultas/cuotas.ts'
 import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
 import { anotarEntregas, apuntar, deshacer } from '../consultas/deshacer.ts'
-import { contestar, importesApi, nueva, paraOficina, paraOficinaDe } from '../consultas/cotizaciones.ts'
+import { contestar, importesApi, nueva, paraOficina, paraOficinaDe, visitasDeCotizaciones } from '../consultas/cotizaciones.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
 import { exigirQueVaya } from '../consultas/quien-va.ts'
@@ -79,11 +79,15 @@ type FilaDeFactura = typeof facturas.$inferSelect
 /** Los cobros de antes de anotarlo se llaman como su primera línea. */
 export const conceptoDe = (f: Pick<FilaDeFactura, 'concepto' | 'lineas'>) => f.concepto ?? f.lineas[0]?.concepto ?? ''
 export const periodoDe = (f: Pick<FilaDeFactura, 'periodoDesde' | 'periodoHasta'>) => (f.periodoDesde && f.periodoHasta ? { desde: f.periodoDesde, hasta: f.periodoHasta } : null)
-const facturaApi = (f: FilaDeFactura): Api.Factura => ({
+const facturaApi = (f: FilaDeFactura, apuntada?: string): Api.Factura => ({
+  ...(apuntada && { apuntada }),
   id: f.id, numero: f.numero, sistemaId: f.sistemaId, visitaId: f.visitaId, ...importesApi(f),
   estado: f.estado, emitida: f.emitida, cotizacionId: f.cotizacionId, pagada: f.pagada, formaPago: f.formaPago,
   concepto: conceptoDe(f), periodo: periodoDe(f), comprobante: f.comprobante, anulada: f.anulada && { ts: f.anulada.ts, motivo: f.anulada.motivo },
 })
+
+/** Uno solo, con su fecha de apunte. */
+const unCobro = async (ctx: Ctx, f: FilaDeFactura) => facturaApi(f, (await apuntadasDe(ctx, [f])).get(f.id))
 
 type FilaDeCotizacion = typeof cotizaciones.$inferSelect
 export function cotizacionApi<C extends FilaDeCotizacion>(c: C, hoy: string, visita: Api.Cotizacion['visita'] = null): Omit<Api.Cotizacion, 'sistemaId'> & Pick<C, 'sistemaId'> {
@@ -112,12 +116,9 @@ async function hallazgoDe(ctx: Ctx, id: string) {
   return f
 }
 
-/** La visita con la que se hace lo aceptado. */
-export async function visitaDe(ctx: Ctx, c: typeof cotizaciones.$inferSelect): Promise<Api.Cotizacion['visita']> {
-  if (c.estado !== 'aceptada' || !c.hallazgoId) return null
-  const suyas = await ctx.bd.select().from(visitas).where(and(or(eq(visitas.hallazgoId, c.hallazgoId), sql`${visitas.motivos} ? ${`cotizacion:${c.id}`}`), ne(visitas.estado, 'cancelada')))
-  const [v] = (await conHora(ctx, suyas)).sort((a, b) => b.programada.getTime() - a.programada.getTime())
-  return v ? { id: v.id, programada: v.programada.toISOString(), porConfirmar: porConfirmar(ctx, v) } : null
+/** La visita con la que se hace lo aceptado, de cada una. */
+export async function visitasDe(ctx: Ctx, filas: (typeof cotizaciones.$inferSelect)[]): Promise<Map<string, Api.Cotizacion['visita']>> {
+  return new Map([...await visitasDeCotizaciones(ctx, filas)].map(([id, v]) => [id, { ...visitaDeCotizacion(v), porConfirmar: porConfirmar(ctx, v) }]))
 }
 
 export const serviciosRutas: Manejadores<
@@ -133,11 +134,10 @@ export const serviciosRutas: Manejadores<
     await anotarEntregas(ctx, u, filas)
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
     const oficina = u.rol === 'administrador' ? await paraOficina(ctx, filas, () => hoy) : null
-    return Promise.all(filas.map(async (c) => ({
-      ...cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c)), ...oficina?.get(c.id),
-    })))
+    const suVisita = await visitasDe(ctx, filas)
+    return filas.map((c) => ({ ...cotizacionApi({ ...c, sistemaId: s.id }, hoy, suVisita.get(c.id) ?? null), ...oficina?.get(c.id) }))
   },
-  async apuntarCuota({ ctx, s, entrada: { desde } }) {
+  async apuntarCuota({ ctx, u, s, entrada: { desde } }) {
     // Lo automático que falte se apunta antes: así no quedan dos caminos para el mismo período.
     await cargarCuotas(ctx, s.id)
     return ctx.bd.transaction(async (bd) => {
@@ -145,17 +145,18 @@ export const serviciosRutas: Manejadores<
       await bd.execute(sql`select pg_advisory_xact_lock(7001)`)
       const [ya] = await bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), eq(facturas.periodoDesde, desde)))
       if (ya?.anulada) throw new ErrorHttp(409, 'anulado', 'El cobro de ese período se anuló.')
-      if (ya) return facturaApi(ya)
+      if (ya) return unCobro(tx, ya)
       const [fila] = await bd.select().from(sistemas).where(eq(sistemas.id, s.id))
       if (!fila!.contrato?.cuota) throw new ErrorHttp(409, 'sin_cuota', 'Este sistema no tiene cuota.')
       const periodo = sinCobro(fila!.contrato, await cobradosDe(tx, s.id), diaLocal(ctx.ahora(), fila!.zonaHoraria)).find((p) => p.desde === desde)
       if (!periodo) throw new ErrorHttp(400, 'periodo_desconocido', 'No hay un período sin cobrar que empiece ese día.')
-      return facturaApi((await cobrar(tx, s.id, periodo))!)
+      return unCobro(tx, (await cobrar(tx, s.id, periodo, u.nombre))!)
     })
   },
   async facturas({ ctx, s }) {
     const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
-    return filas.map(facturaApi)
+    const apuntadas = await apuntadasDe(ctx, filas)
+    return filas.map((f) => facturaApi(f, apuntadas.get(f.id)))
   },
   async pagarFactura({ ctx, u, s, id, entrada }) {
     if (entrada.fecha > diaLocal(ctx.ahora(), s.zonaHoraria)) throw new ErrorHttp(400, 'fecha_futura', 'No se cobra en una fecha que no ha llegado.')
@@ -165,7 +166,7 @@ export const serviciosRutas: Manejadores<
         .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
       if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Esta factura no tiene nada que cobrar.')
       await apuntar({ ...ctx, bd: tx }, u, 'cobro', id)
-      return facturaApi(f)
+      return unCobro({ ...ctx, bd: tx }, f)
     })
   },
   async deshacerPago({ ctx, u, id }) {
@@ -173,7 +174,7 @@ export const serviciosRutas: Manejadores<
       const [f] = await tx.select().from(facturas).where(eq(facturas.id, id)).for('update')
       if (f!.estado !== 'pagada') throw new ErrorHttp(409, 'sin_cobrar', 'Esta factura no está cobrada.')
       await deshacer({ ...ctx, bd: tx }, u, 'cobro', id)
-      return facturaApi((await tx.update(facturas).set({ estado: 'pendiente', pagada: null, formaPago: null }).where(eq(facturas.id, id)).returning())[0]!)
+      return unCobro({ ...ctx, bd: tx }, (await tx.update(facturas).set({ estado: 'pendiente', pagada: null, formaPago: null }).where(eq(facturas.id, id)).returning())[0]!)
     })
   },
   async anularFactura({ ctx, u, id, entrada }) {
@@ -181,12 +182,12 @@ export const serviciosRutas: Manejadores<
     const [f] = await ctx.bd.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: entrada.motivo, por: u.nombre } })
       .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
     if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Solo se anula un cobro pendiente.')
-    return facturaApi(f)
+    return unCobro(ctx, f)
   },
   async anotarComprobante({ ctx, id, entrada }) {
     const [f] = await ctx.bd.update(facturas).set({ comprobante: entrada.comprobante }).where(and(eq(facturas.id, id), isNull(facturas.anulada))).returning()
     if (!f) throw new ErrorHttp(409, 'anulada', 'Ese cobro está anulado.')
-    return facturaApi(f)
+    return unCobro(ctx, f)
   },
   async editarHallazgo({ ctx, u, s, id, entrada }) {
     const { hallazgos: h, visitas: v } = await hallazgoDe(ctx, id)
@@ -280,7 +281,7 @@ export const serviciosRutas: Manejadores<
     if (c!.estado === 'borrador') throw noExiste()
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
     const x = await contestar(ctx, id, entrada.acepta, hoy, null)
-    return cotizacionApi({ ...x, sistemaId: s.id }, hoy, await visitaDe(ctx, x))
+    return cotizacionApi({ ...x, sistemaId: s.id }, hoy, (await visitasDe(ctx, [x])).get(x.id) ?? null)
   },
   async solicitar({ ctx, u, s, entrada }) {
     const p = await perfilDe(ctx, s.id)

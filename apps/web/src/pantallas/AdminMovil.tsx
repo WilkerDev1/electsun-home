@@ -7,7 +7,7 @@ import { deTecnico, estadoVisita, itemDe, mesesDinero, porCobrar, TECNICOS } fro
 import { Bloques } from '../panel/Bloques'
 import { BotonIcono, Cifra } from '../ui/base'
 import { Emblema } from '../ui/Marca'
-import { Avatar, Dinero, enMoneda, monedaDe, Total, useNegocio, verVisita } from './admin/comun'
+import { Avatar, Dinero, enMoneda, monedaDe, Total, suHoy, useNegocio, verVisita } from './admin/comun'
 import { CeldaCobros, CeldaContratos, CeldaCotizado, CeldaSolicitudes, MatrizRinde, MesesDinero } from './admin/piezas'
 import { BarraAdmin } from './admin/Barra'
 import { CeldaActividad, CeldaVence, Sistemas, TeNecesitan } from './tecnico'
@@ -16,7 +16,7 @@ import { sinEnteros } from '../ui/van.ts'
 /** El equipo hoy, en vertical: una línea por técnico con su día en miniatura. */
 function EquipoMovil() {
   const c = usar(), { ahora } = c, S = useNegocio()
-  return <section className="bloque" aria-label="El equipo">{TECNICOS.map((t) => { const V = deTecnico(S.visitas, t.id, 0), va = V.find((v) => estadoVisita(v, ahora) === 'en_curso'), sig = V.find((v) => estadoVisita(v, ahora) === 'programada'); return <button type="button" key={t.id} className="celda ad-eq-m" onClick={() => { const v = va ?? sig ?? V.at(-1); if (v) verVisita(c, v.id); else c.ir({ id: 'tecnicos', de: t.id }) }}><span className="fila" style={{ gap: 12 }}><Avatar id={t.id} t={44} activo={!!va} /><span className="crece"><b className="subtitulo corta" style={{ display: 'block' }}>{t.nombre}</b><small className="etiqueta tinta2 corta" style={{ display: 'block' }}>{va ? `En ${itemDe(va.sistema).nombre}` : sig ? `${itemDe(sig.sistema).nombre}, ${reloj(sig.hora)}` : V.length ? 'Terminó por hoy' : 'Sin visitas'}</small></span></span>
+  return <section className="bloque" aria-label="El equipo">{TECNICOS.map((t) => { const V = deTecnico(S.visitas, t.id, 0), { va, sig, sin } = suHoy(V, ahora); return <button type="button" key={t.id} className="celda ad-eq-m" onClick={() => { const v = va ?? sig ?? V.at(-1); if (v) verVisita(c, v.id); else c.ir({ id: 'tecnicos', de: t.id }) }}><span className="fila" style={{ gap: 12 }}><Avatar id={t.id} t={44} activo={!!va} /><span className="crece"><b className="subtitulo corta" style={{ display: 'block' }}>{t.nombre}</b><small className="etiqueta tinta2 corta" style={{ display: 'block' }}>{va ? `En ${itemDe(va.sistema).nombre}` : sig ? `${itemDe(sig.sistema).nombre}, ${reloj(sig.hora)}` : sin}</small></span></span>
     <span className="ad-tira" aria-hidden>{V.map((v) => <i key={v.id} className={estadoVisita(v, ahora)} style={{ left: `${(v.hora - 8) * 10}%`, width: `calc(${v.dura * 10}% - 3px)` }} />)}{ahora > 8 && ahora < 18 && <em style={{ left: `${(ahora - 8) * 10}%` }} />}</span></button> })}</section>
 }
 export function AdminMovil() {

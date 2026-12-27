@@ -6,7 +6,7 @@ import { Api } from '@electsun/contratos'
 import { agendaDe, marcarLleva } from '../src/datos/flota.ts'
 import { efectos } from '../src/datos/jornada.ts'
 import { alAbrir, alCerrar, alProbar, enCero, estadoCorte, planDe, quedaEspera, type PlanCorte } from '../src/datos/corte.ts'
-import { abiertaDe, ahora, cambia, cambiaEquipo, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, porQueVa, quitaCambio, quitaFoto, suelta, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
+import { abiertaDe, ahora, cambia, cambiaEquipo, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, porQueVa, quitaCambio, quitaFoto, SUMADO, sumadosA, suelta, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
 import { informeDe } from '../src/datos/informe.ts'
 import { averiaDe, borradorDe, camposDe, contesta, corteDePlantilla, cuentaDe, faltaHueco, notaDe, nuevo, plantillaDe, puestosCon, puestosDe, SIN_CORTE, type HallazgoV } from '../src/datos/visita.ts'
 import { subidas } from '../src/fuentes/real/entrada.ts'
@@ -147,4 +147,15 @@ it('en el informe del cliente, de lo que no se pudo mirar no se dice que se revi
   const a = abiertaDe(ID)!, P = plantillaDe(VISITA.plantilla, a.x).pasos.filter((p) => p.aplicaA.includes(a.x.tipo)), q = puestosDe(P, a.c).find((z) => z.id === 'link')!, k = [...q.H, ...q.V][0]!.clave
   const con = (r: Record<string, unknown>) => informeDe({ t: { ...nuevo('x'), r } as never, P, c: a.c, item: a.x, equipos: [], tipo: 'Preventiva', fecha: '', tecnico: { nombre: '', ini: '' }, resumen: '', piezas: [], proxima: (v) => v }).revisado
   expect(con({})).toEqual([]); expect(con({ [k]: true })).toMatchObject([{ id: 'link', nota: 'bien' }]); expect(con({ [k]: { noMedido: 'Sin acceso' } })).toMatchObject([{ id: 'link', nota: 'sin', dice: 'No se pudo revisar' }])
+})
+describe('lo que se sumó a la visita', () => {
+  const QUE = 'cotizacion:00000000-0000-4000-8000-000000000042'
+  /** Algo nuevo en la casa de la visita, que no estaba cuando se la pusieron. */
+  const sumado = () => poner('miAgenda', {}, { ...MIA, agenda: { ...MIA.agenda, motivos: [...MIA.agenda.motivos, { ...MIA.agenda.motivos[0]!, id: QUE, casa: MIA.agenda.visitas.find((v) => v.id === ID)!.casa, tipo: 'cotizacion', texto: 'Protector', grave: false }] } })
+  const pon = () => { sumado(); subidasCambian() }
+  it('se dice cuál es, para preguntar si quedó hecho', () => { expect(sumadosA(ID)).toEqual([]); pon(); expect(sumadosA(ID)).toEqual([{ id: QUE, texto: 'Protector' }]) })
+  it('la respuesta se guarda sin señal, con una clave que la API acepta', async () => {
+    cambia(ID, (t) => ({ ...t, notas: { [SUMADO + QUE]: 'no' } })); await un()
+    const p = de('campo')[0]!; expect(Api.EntradaCampoVisita.parse(entradaDe(p.datos, p.hecho)).notas).toEqual({ [SUMADO + QUE]: 'no' })
+  })
 })

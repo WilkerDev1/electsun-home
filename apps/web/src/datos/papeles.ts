@@ -116,11 +116,11 @@ const vistas = new Set<string>()
 export function abierta(q: CotizacionC) { if (!q.pide || quien.yo?.rol !== 'cliente' || vistas.has(q.id)) return; vistas.add(q.id); void mandar('cotizacionVista', { id: q.id }).catch(() => vistas.delete(q.id)) }
 
 // ── Facturas ──
-export interface FacturaC { id: string; numero: string; concepto: string; total: number; moneda: Moneda; emitida: number; estado: 'pagada' | 'pendiente' | 'cubierta' | 'anulada'; /** Cuándo se cobró. Nulo en una pagada: no se anotó. */ pagada: number | null; forma: Forma | null; comprobante: string | null; motivo: string | null }
+export interface FacturaC { id: string; numero: string; concepto: string; total: number; moneda: Moneda; emitida: number; /** Solo en un cobro del plan ya anotado: el día en que se apuntó. */ apuntada?: number; estado: 'pagada' | 'pendiente' | 'cubierta' | 'anulada'; /** Cuándo se cobró. Nulo en una pagada: no se anotó. */ pagada: number | null; forma: Forma | null; comprobante: string | null; motivo: string | null }
 export function facturasDe(s: Sistema): Trae<FacturaC[]> {
   if (!s.id) return { L: null, falta: 'cargando' }
   const { v: F, falta } = trae('facturas', { id: s.id }); if (!F) return { L: null, falta }
-  return { falta: null, L: F.map((f): FacturaC => ({ id: f.id, numero: f.numero, concepto: f.concepto || 'Servicio', total: f.total, moneda: f.moneda, emitida: desde(f.emitida), estado: f.anulada ? 'anulada' : f.estado, pagada: f.pagada ? desde(f.pagada) : null, forma: f.formaPago ?? null, comprobante: f.comprobante ?? null, motivo: f.anulada?.motivo ?? null })).sort((a, b) => b.emitida - a.emitida) }
+  return { falta: null, L: F.map((f): FacturaC => ({ id: f.id, numero: f.numero, concepto: f.concepto || 'Servicio', total: f.total, moneda: f.moneda, emitida: desde(f.emitida), estado: f.anulada ? 'anulada' : f.estado, pagada: f.pagada ? desde(f.pagada) : null, forma: f.formaPago ?? null, comprobante: f.comprobante ?? null, motivo: f.anulada?.motivo ?? null, ...(f.apuntada && { apuntada: delTs(f.apuntada) }) })).sort((a, b) => b.emitida - a.emitida) }
 }
 /** Lo pagado cada mes de los últimos doce. Pesos y dólares nunca se suman: cada moneda, lo suyo. */
 export function pagadoPorMes(L: FacturaC[], m: Moneda = 'DOP') {

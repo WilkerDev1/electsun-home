@@ -108,7 +108,7 @@ export interface Contrato { sistema: string; nombre: string; /** Días hasta que
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
+export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda; /** Solo en los cobros del plan: el período que se cobra y el día en que se apuntó. */ periodo?: string; apuntada?: number; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 export const TRAMOS = [{ id: 'nueva', nombre: '30 días o menos', hasta: 30 }, { id: 'mes', nombre: '31 a 60', hasta: 60 }, { id: 'dos', nombre: 'más de 60', hasta: 1e9 }] as const
 export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.hasta)
@@ -186,7 +186,7 @@ const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizacione
 /** Las que cubre el contrato no se cobran: no son dinero. Las anuladas vienen en su propia lista. */
 const NULAS = (pagina: number) => ({ consulta: { pagina, porPagina: 200, anuladas: 'true' } })
 const facturasDe = (): Factura[] => [...(entera((n) => leer('listaFacturas', LISTA(n), CADA)) ?? []), ...(entera((n) => leer('listaFacturas', NULAS(n), CADA)) ?? [])].filter((f) => f.estado !== 'cubierta').map((f) => ({
-  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda, comprobante: f.comprobante, anulada: f.anulada ? { dia: dias(f.anulada.ts, f.sistemaId), motivo: f.anulada.motivo } : undefined,
+  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda, comprobante: f.comprobante, ...(f.periodo && { periodo: f.concepto?.split(', ').pop() ?? '' }), ...(f.apuntada && { apuntada: dias(f.apuntada, f.sistemaId) }), anulada: f.anulada ? { dia: dias(f.anulada.ts, f.sistemaId), motivo: f.anulada.motivo } : undefined,
 })).sort((a, b) => a.emitida - b.emitida)
 const MESES = { mes: 1, trimestre: 3, semestre: 6, anio: 12 } as const
 /** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. La cuota se cobra cada período; aquí va lo que toca al mes. */
@@ -400,10 +400,17 @@ export const cuantasPorAgendar = (_S: Negocio) => DATOS?.porAgendar
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' | 'visita'; /** Por qué se quedó sin día. */ nota?: string | null }) | null {
   const q = porAgendar(S).find((x) => x.id === id) ?? S.sinDia.map((x) => ({ ...x, de: 'visita' as const })).find((x) => x.id === id); if (q) return q
-  // `marcha:` y el sistema: la visita de dejarlo andando, que se pide desde su taller.
-  if (id.startsWith('marcha:')) return { id, de: 'sistema', sistema: id.slice(7), motivo: 'Puesta en marcha', dura: 3, tipo: 'Puesta en marcha' }
+  const e = PIDE.find(([k]) => id.startsWith(k)); if (e) return deTipo(id, id.slice(e[0].length), e[1])
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
+/** Cuánto ocupa una visita suelta de cada tipo, en horas. */
+export const DURA_VISITA: Record<TipoVisita, number> = { 'Puesta en marcha': 3, Preventiva: 2, Correctiva: 1.5 }
+const PIDE: [string, TipoVisita][] = [['marcha:', 'Puesta en marcha'], ['mantiene:', P], ['repara:', C]]
+/** Con qué id se pide, en la hoja de la fecha, una visita suelta del tipo elegido: el sistema solo no lo dice. */
+export const idSuelta = (que: TipoVisita, sistema: string) => PIDE.find(([, t]) => t === que)![0] + sistema
+const deTipo = (id: string, sistema: string, que: TipoVisita) => ({ id, de: 'sistema' as const, sistema, tipo: que, dura: DURA_VISITA[que], motivo: que === P ? MANT : que === C ? FLOTA.find((y) => y.id === sistema)?.asunto ?? 'Reparación' : que })
+/** La de un sistema, del tipo que se eligió al asignarla desde su ficha. Lo demás ya trae el suyo. */
+const pedida = (S: Negocio, id: string, que?: TipoVisita) => { const q = cosaDe(S, id); return q && que && q.de === 'sistema' ? deTipo(id, q.sistema, que) : q }
 /** La próxima visita sin cerrar de un sistema; una que se pasó de fecha, si no hay otra. */
 export const visitaAbierta = (S: Negocio, sistema: string, ahora: number) => activas(S.visitas).filter((v) => v.sistema === sistema && estadoVisita(v, ahora) !== 'cerrada').sort((a, b) => +(a.dia < 0) - +(b.dia < 0) || a.dia - b.dia || a.hora - b.hora)[0] ?? null
 const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id === id && !v.cancelada)
@@ -414,8 +421,8 @@ function ponDia(id: string, sistema: string, a: { tecnico: string; dia: number; 
   return { hora: a.hora, visita: id, deshacer: fijo }
 }
 /** Pone la visita. Se ve ya en la agenda; si el servidor no la acepta, se quita y se dice por qué. */
-export function agendar(id: string, a: { tecnico: string; dia: number; hora: number; firme?: boolean }, ahora: number) {
-  const q = cosaDe(E, id), f = DATOS; if (!q || !f) return null
+export function agendar(id: string, a: { tecnico: string; dia: number; hora: number; firme?: boolean; que?: TipoVisita }, ahora: number) {
+  const q = pedida(E, id, a.que), f = DATOS; if (!q || !f) return null
   const h = a.firme ? a.hora : hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
   if (q.de === 'visita') return ponDia(id, q.sistema, { ...a, hora: h })
   const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, zonaDe(q.sistema))).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' && q.de === 'sistema' ? alertaDe(f, q.sistema)?.id : undefined, solicitudId = q.de === 'solicitud' ? id : undefined, hallazgoId = q.de === 'cotizacion' ? E.cotizaciones.find((c) => c.id === id)?.hallazgo : undefined

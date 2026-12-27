@@ -56,6 +56,11 @@ try {
     if (!q) { const f = await pide('/flota'), s = f.sistemas.find((x) => x.situacion && !m.visitas.some((v) => v.sistema === x.nombre)), v = await pide(`/sistemas/${s.id}/visitas`, { method: 'POST', body: { programada: new Date().toISOString(), tipo: 'preventiva' } }); if (!v.id) throw new Error(v.mensaje); q = v }
     id = q.id; return m.visitas.find((v) => v.id === id)?.sistema ?? 'recién puesta'
   }, true)
+  // La casa pide dos cosas más: al cerrar, a una se dirá que sí quedó hecha y a lo demás que no.
+  await paso('se le suman dos cosas', async () => {
+    const { casa } = (await pide('/agenda/mia')).agenda.visitas.find((v) => v.id === id)
+    for (const tipo of ['revision', 'otro']) { const r = await pide(`/sistemas/${casa}/solicitudes`, { method: 'POST', body: { tipo, detalle: 'Prueba del recorrido' } }); if (r.codigo) throw new Error(r.mensaje) }
+  }, true)
   await paso('la abre: salgo y llegué, con su hora', async () => {
     await p.goto(`${APP}/visita/${id}`); await p.locator('.vi-camino, .vi-modo').first().waitFor({ timeout: 10_000 })
     if (await p.locator('.vi-camino').count()) { await foto('salida'); const s = p.getByRole('button', { name: /^(Salgo|Ir hoy)$/ }); if (await s.count()) await s.click(); await boton('Llegué').click() }
@@ -97,6 +102,15 @@ try {
     await p.locator(puestos).filter({ hasText: 'Cierre' }).or(p.locator('.vi-tira button[aria-label^=Cierre]')).last().click(); await p.locator('.vi-pz .mas').first().click()
     await p.locator('.vi-firma-c').click(); const r = await p.locator('.vi-firma-p').boundingBox(); await p.mouse.move(r.x + 40, r.y + r.height * 0.6); await p.mouse.down(); for (let k = 0; k <= 20; k++) await p.mouse.move(r.x + 40 + k * 12, r.y + r.height * (0.5 + 0.2 * Math.sin(k))); await p.mouse.up(); await foto('firma'); await p.locator('.vi-firma .en-sol').click(); await foto('cierre')
   })
+  const quedo = { si: [], no: [] }
+  await paso('lo sumado se pregunta, y sin contestarlo no se envía', async () => {
+    const L = p.locator('[data-clave^="sumado:"]'), n = await L.count(); if (n < 2) throw new Error(`pregunta por ${n}`)
+    for (let i = 0; i < n; i++) {
+      if (await boton('Enviar la visita').count()) throw new Error(`deja enviar con ${n - i} sin contestar`)
+      const q = L.nth(i), que = i ? 'no' : 'si'; await q.getByRole('button', { name: i ? 'No' : 'Sí', exact: true }).click(); quedo[que].push((await q.getAttribute('data-clave')).slice(7))
+    }
+    await foto('sumado'); return `${quedo.si.length} sí, ${quedo.no.length} no`
+  })
   await paso('con señal, desde otro aparato se ve lo mismo', async () => {
     await c.setOffline(false); await p.waitForFunction(() => /Subido/.test(document.querySelector('.vi-guardado')?.textContent ?? ''), null, { timeout: 30_000 })
     const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'es-DO', timezoneId: 'America/Santo_Domingo', reducedMotion: 'reduce' }), p2 = await c2.newPage(); p2.setDefaultTimeout(12_000)
@@ -110,6 +124,10 @@ try {
   await paso('en el servidor está todo', async () => {
     const v = await visita(), k = await pide(`/visitas/${id}/campo`), F = v.fotos, r = v.respuestas, falta = [[F.some((f) => f.campo === 'antes_paneles'), 'foto de antes'], [!!k.firma, 'firma'], [F.some((f) => k.marcas[f.id]?.length), 'lo marcado'], [!porque || !!r[porque]?.noMedido, 'por qué no se pudo'], [v.hallazgos.length > 0, 'avería'], [Object.keys(k.piezas).length > 0, 'piezas'], [!!r.resumen_cliente, 'resumen']].filter((q) => !q[0]).map((q) => q[1])
     if (falta.length) throw new Error(`falta ${falta.join(', ')}`); return `${F.length} fotos, ${Object.keys(r).length} respuestas, ${v.hallazgos.length} avería${porque ? `, «${r[porque].noMedido}» en ${porque}` : ''}`
+  })
+  await paso('lo que no quedó hecho sigue pendiente, y lo hecho no', async () => {
+    const { cierre } = await visita(), P = cierre.pendientes.map((x) => x.id), R = cierre.resueltos.map((x) => x.id), mal = [...quedo.no.filter((x) => !P.includes(x)), ...quedo.si.filter((x) => P.includes(x) || !R.includes(x))]
+    if (mal.length || !quedo.no.length) throw new Error(`pendientes ${P.join(', ') || 'ninguno'}; hechos ${R.join(', ') || 'ninguno'}`); return cierre.pendientes.map((x) => x.texto).join(' y ')
   })
   await paso('la agenda la da por hecha', async () => { const m = await pide('/agenda/mia'); return m.agenda.hechos.some((h) => h.visita === id && h.que === 'termine') })
   await paso('nada quedó sin entrar', async () => (await p.evaluate(() => JSON.parse(localStorage.getItem('electsun.rechazos') ?? '[]'))).map((x) => `${x.que.tipo}: ${x.motivo}`).join(' | ') || true).then(() => {})

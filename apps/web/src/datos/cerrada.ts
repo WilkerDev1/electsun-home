@@ -11,7 +11,7 @@ import { dDe, type Trazo } from '../lapiz.ts'
 import { sistemaDe } from './flota.ts'
 import { informeDe, type DatosInforme } from './informe.ts'
 import { iniciales } from './negocio.ts'
-import { abiertaDe, cambioV, campoDe, SIN, useTrabajos, type Abierta } from './trabajos.ts'
+import { abiertaDe, cambioV, campoDe, SIN, SUMADO, useTrabajos, type Abierta } from './trabajos.ts'
 import { COMUNES } from './visitaActiva.ts'
 import { camposDe, deNota, esMala, noMedido, nuevo, puestosDe, vacia, type Campo, type FotoV, type HallazgoV, type Respuesta, type Trabajo } from './visita.ts'
 
@@ -91,7 +91,7 @@ export function armaCerrada(a: Abierta, C: Api.CampoVisita, sinAnotado: string |
     })
     return datos.length ? [{ t: p.titulo, datos }] : []
   })
-  const notas = [...new Set([...Object.keys(C.notas), ...Object.keys(C.manos)])].filter((k) => !k.startsWith(SIN)).flatMap((k) => { const q = C.notas[k]?.trim() || null, mano = C.manos[k]?.length ? (C.manos[k] as Trazo[]) : null; return q || mano ? [{ k, t: puesto(k), texto: q, mano }] : [] })
+  const notas = [...new Set([...Object.keys(C.notas), ...Object.keys(C.manos)])].filter((k) => !k.startsWith(SIN) && !k.startsWith(SUMADO)).flatMap((k) => { const q = C.notas[k]?.trim() || null, mano = C.manos[k]?.length ? (C.manos[k] as Trazo[]) : null; return q || mano ? [{ k, t: puesto(k), texto: q, mano }] : [] })
   const Q = v.cierre, dicho = (Q ? [Q, ...(Q.otros ?? []).map((q) => ({ ...q, dicho: true }))] : []).map((q): DichoCerrado => ({ dicho: q.dicho, quien: q.quien, nota: q.nota, resueltos: q.resueltos.map((m) => ({ t: m.texto })), pendientes: q.pendientes.map((m) => ({ t: m.texto, porque: C.notas[`${SIN}${m.id}`]?.trim() || null })) })).filter((q) => q.resueltos.length || q.pendientes.length || q.nota)
   return {
     id: v.id, sistema: { id: v.sistemaId, nombre: x.nombre === '—' ? v.sistema : x.nombre }, porValidar: v.estado === 'pendiente_validacion', informe: { ...informe, strings: strings.length ? informe.strings : [], proxima: v.proxima ? corta(diaDe(v.proxima)) : null },
