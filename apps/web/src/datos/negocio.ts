@@ -94,7 +94,9 @@ export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
 export type Moneda = 'DOP' | 'USD'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string; /** De quién es. Sin sistema (`sistema` vacío), su nombre va en `quien`. */ clienteId?: string; quien?: string }
+export type Via = 'whatsapp' | 'telefono' | 'persona'
+export const VIAS: [Via, string][] = [['whatsapp', 'WhatsApp'], ['telefono', 'Teléfono'], ['persona', 'En persona']]
+export interface Cotizacion { /** La lee el cliente. */ nota?: string; /** La contestó la oficina por él: quién, qué día y por dónde lo dijo. */ anotada?: { quien: string; dia: number; via: Via | null; /** El momento, en ms: solo se deshace durante 24 h. */ ms: number }; /** Quién paga, si no es el cliente. */ cubierto?: 'contrato' | 'garantia'; /** Lo anotado; `dura` pone dos horas si no hay nada. */ duracionMin?: number; id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string; /** De quién es. Sin sistema (`sistema` vacío), su nombre va en `quien`. */ clienteId?: string; quien?: string }
 /** Con qué nombre se ve: su sistema y, si aún no tiene, el cliente. */
 export const deQuien = (c: Cotizacion) => (c.sistema ? itemDe(c.sistema).nombre : c.quien ?? '')
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
@@ -179,7 +181,7 @@ export const seguidaDe = (s: Api.Seguimiento | null | undefined, sistema: string
 /** Con las de quien todavía no tiene sistema. */
 const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizacionesTodas', LISTA(n), CADA)) ?? []).map((c) => ({
   id: c.id, numero: c.numero, sistema: c.sistemaId ?? '', clienteId: c.clienteId, quien: c.cliente ?? '', motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId ?? '') : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
-  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, seguida: c.estado === 'borrador' || !c.sistemaId ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
+  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, nota: c.nota, cubierto: c.cubierto ?? undefined, duracionMin: c.duracionMin ?? undefined, anotada: c.anotada ? { quien: c.anotada.quien, dia: dias(c.anotada.cuando, c.sistemaId ?? ''), via: c.anotada.via, ms: Date.parse(c.anotada.cuando) } : undefined, seguida: c.estado === 'borrador' || !c.sistemaId ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
 }))
 /** Las que cubre el contrato no se cobran: no son dinero. Las anuladas vienen en su propia lista. */
 const NULAS = (pagina: number) => ({ consulta: { pagina, porPagina: 200, anuladas: 'true' } })
@@ -282,37 +284,108 @@ export const reinicia = () => {}
 
 // ── Cotizar ──
 /** Lo que se manda al crear una. `sistema` vacío: el cliente aún no tiene. */
-export interface EntradaCotizacion { cliente: string; sistema: string; motivo: string; moneda: Moneda; lineas: Linea[]; /** Día en ISO. */ vence: string; duracionMin: number | null }
+export interface EntradaCotizacion {
+  cliente: string; sistema: string; motivo: string; moneda: Moneda; lineas: Linea[]; /** Día en ISO. */ vence: string; duracionMin: number | null
+  /** La lee el cliente. */ nota: string; /** Se guarda sin enviarla. */ borrador: boolean
+  /** El mismo en cada intento (`nuevoIntento`): repetir un envío que falló no crea otra. */ intento: string
+  /** La avería que se cotiza. Su motivo es el título de ella. */ hallazgo?: string
+}
+export const nuevoIntento = () => uuid()
 /** El día de aquí a `d`, como lo pide un campo de fecha. */
 export const isoDe = (d: number) => fechaDe(hora.dia + d)
 const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Lo que hay que volver a pedir cuando cambia una cotización. */
 function cotizado(cliente: string | undefined, sistema: string) {
-  caduca('listaCotizacionesTodas'); caduca('flota'); if (cliente) caduca('fichaCliente', cliente); if (sistema) { caduca('cotizaciones', sistema); caduca('fichaSistema', sistema); caduca('historial', sistema) }
+  caduca('listaCotizacionesTodas'); caduca('flota'); caduca('semana'); caduca('visita'); if (cliente) caduca('fichaCliente', cliente); if (sistema) { caduca('cotizaciones', sistema); caduca('fichaSistema', sistema); caduca('historial', sistema) }
 }
 const deAqui = (id: string) => E.cotizaciones.find((c) => c.id === id)
-/** La crea y la envía: la API no guarda borradores. Devuelve su id, o por qué no. */
-export async function cotizar({ cliente, sistema, motivo, moneda, lineas, vence, duracionMin }: EntradaCotizacion): Promise<{ id: string; deshacer: () => void } | { mal: string }> {
+/** Cambia las listas ya bajadas, para que la siguiente vez que se abra diga lo de ahora. */
+const enListas = (f: (filas: Api.PaginaCotizacionesTodas['filas']) => Api.PaginaCotizacionesTodas['filas']) => { for (let n = 1; n <= 20; n++) cambiar('listaCotizacionesTodas', LISTA(n), (P) => ({ ...P, filas: f(P.filas) })) }
+/** Lo que devuelve el servidor de una, con o sin sistema. */
+type Guardada = Omit<Api.Cotizacion, 'sistemaId'>
+const ponFila = (r: Guardada) => enListas((F) => F.map((q) => (q.id === r.id ? { ...q, motivo: r.motivo, moneda: r.moneda, lineas: r.lineas, subtotal: r.subtotal, impuesto: r.impuesto, total: r.total, vence: r.vence, nota: r.nota, duracionMin: r.duracionMin } : q)))
+type Escrita = Pick<EntradaCotizacion, 'motivo' | 'moneda' | 'lineas' | 'vence' | 'nota' | 'duracionMin'>
+const cambios = (q: Escrita) => ({ motivo: q.motivo.trim(), moneda: q.moneda, lineas: q.lineas, vence: q.vence, nota: q.nota.trim() || null, duracionMin: q.duracionMin })
+/** ¿La guardada dice lo escrito? Las líneas, campo a campo: el servidor no guarda el orden de sus claves. */
+const dice = (r: Guardada, q: EntradaCotizacion) => r.moneda === q.moneda && (r.nota ?? '') === q.nota.trim() && (r.duracionMin ?? null) === q.duracionMin && (!!q.hallazgo || (r.motivo === q.motivo.trim() && r.vence === q.vence)) &&
+  r.lineas.length === q.lineas.length && r.lineas.every((l, i) => { const z = q.lineas[i]!; return l.concepto === z.concepto && l.cantidad === z.cantidad && l.precio === z.precio })
+/** La crea y, si no es un borrador, la envía. Devuelve su id, o por qué no (y el id, si algo llegó a quedar). */
+export async function cotizar(q: EntradaCotizacion): Promise<{ id: string; deshacer?: () => void } | { mal: string; id?: string }> {
+  const { cliente, sistema, hallazgo, moneda, lineas, vence, borrador, duracionMin } = q, nota = q.nota.trim()
+  const comun = { moneda, lineas, clienteId: q.intento, ...(nota ? { nota } : {}), ...(duracionMin ? { duracionMin } : {}) }
+  // La de una avería nace venciendo a los 30 días: con otra fecha se guarda primero y se envía con la suya.
+  const aparte = !!hallazgo && !borrador && vence !== isoDe(30)
+  let id: string | undefined
   try {
-    const r = await mandar('cotizarCliente', { id: cliente, entrada: { sistemaId: sistema || null, motivo: motivo.trim(), moneda, lineas, vence, ...(duracionMin ? { duracionMin } : {}) } })
-    cotizado(cliente, sistema); return { id: r.id, deshacer: retirar(r.id, cliente, sistema) }
-  } catch (e) { return { mal: porque(e) } }
+    const r = hallazgo ? await mandar('cotizarHallazgo', { id: hallazgo, entrada: { ...comun, borrador: borrador || aparte } })
+      : await mandar('cotizarCliente', { id: cliente, entrada: { ...comun, borrador, sistemaId: sistema || null, motivo: q.motivo.trim(), vence } })
+    id = r.id
+    // Al repetir un envío que se cortó, vuelve la de la primera vez: se pone al día mientras siga sin enviar.
+    if (r.estado !== 'borrador') {
+      cotizado(cliente, sistema)
+      if (!dice(r, q) || borrador) return { mal: 'La primera vez sí llegó y ya está enviada, como estaba entonces.', id }
+      return { id, deshacer: retirar(id, cliente, sistema) }
+    }
+    if (!dice(r, q) || r.vence !== vence) await mandar('editarCotizacion', { id, entrada: cambios(q) })
+    if (!borrador) await mandar('enviarCotizacion', { id, entrada: { vence } })
+    cotizado(cliente, sistema); return { id, ...(!borrador && { deshacer: retirar(id, cliente, sistema) }) }
+  } catch (e) { cotizado(cliente, sistema); return { mal: id && !borrador ? `Quedó guardada sin enviar. ${porque(e)}` : porque(e), id } }
+}
+/** Corrige un borrador. Nulo: guardado. */
+export async function corregir(c: Cotizacion, q: Escrita): Promise<string | null> {
+  try { ponFila(await mandar('editarCotizacion', { id: c.id, entrada: cambios(q) })); cotizado(c.clienteId, c.sistema); return null } catch (e) { cotizado(c.clienteId, c.sistema); return porque(e) }
+}
+/** Las que ya salieron y se retiraron: siguen siendo borrador, pero no se borran. La lista no lo dice; se sabe al retirarla o al intentarlo. */
+const salidas = new Set<string>()
+export const sePuedeBorrar = (c: Cotizacion) => c.estado === 'borrador' && !salidas.has(c.id)
+/** Borra un borrador que nunca salió. Nulo: borrado. */
+export async function borrar(c: Cotizacion): Promise<string | null> {
+  try { await mandar('borrarCotizacion', { id: c.id }); enListas((F) => F.filter((x) => x.id !== c.id)); cotizado(c.clienteId, c.sistema); return null } catch (e) { if (e instanceof ErrorDatos && e.codigo === 'ya_salio') salidas.add(c.id); cotizado(c.clienteId, c.sistema); return porque(e) }
 }
 /** Retirar lo recién enviado: el servidor lo admite 24 h y mientras no la haya abierto. */
-const retirar = (id: string, cliente: string | undefined, sistema: string) => () => void mandar('deshacerEnvio', { id }).then(() => cotizado(cliente, sistema), (e: unknown) => { cotizado(cliente, sistema); falla(e) })
+const retirar = (id: string, cliente: string | undefined, sistema: string) => () => void mandar('deshacerEnvio', { id }).then(() => { salidas.add(id); cotizado(cliente, sistema) }, (e: unknown) => { cotizado(cliente, sistema); falla(e) })
 /** Envía un borrador, o reenvía una vencida con otro plazo. */
 export async function enviar(c: Cotizacion, vence: string): Promise<{ deshacer: () => void } | { mal: string }> {
   try { await mandar('enviarCotizacion', { id: c.id, entrada: { vence } }); cotizado(c.clienteId, c.sistema); return { deshacer: retirar(c.id, c.clienteId, c.sistema) } } catch (e) { cotizado(c.clienteId, c.sistema); return { mal: porque(e) } }
 }
-/** Lo que contestó quien aún no tiene sistema. Con sistema, la responde él en su app. No se deshace. Nulo: anotado. */
-export async function anotarRespuesta(id: string, acepta: boolean): Promise<string | null> {
+/** Una respuesta toca también el cobro que nace o se anula. */
+function contestada(c: Cotizacion | undefined) { cotizado(c?.clienteId, c?.sistema ?? ''); caduca('listaFacturas'); if (c?.sistema) caduca('facturas', c.sistema) }
+/** Lo que contestó el cliente, anotado por la oficina y por dónde lo dijo. Se puede deshacer; si el servidor no deja, se dice por qué. */
+export async function anotarRespuesta(id: string, acepta: boolean, via: Via): Promise<{ deshacer: () => void } | { mal: string }> {
   const c = deAqui(id)
-  try { await mandar('anotarRespuesta', { id, entrada: { acepta } }); cotizado(c?.clienteId, ''); return null } catch (e) { cotizado(c?.clienteId, ''); return porque(e) }
+  try { await mandar('anotarRespuesta', { id, entrada: { acepta, via } }); contestada(c); return { deshacer: () => void deshacerRespuesta(id).then((m) => m && queja(m)) } } catch (e) { contestada(c); return { mal: porque(e) } }
+}
+/** El servidor lo admite durante 24 h. Lo demás que lo impide (un cobro pagado, una visita puesta) lo contesta él. */
+export const sePuedeDesdecir = (c: Cotizacion) => !!c.anotada && hora.ms - c.anotada.ms < 864e5
+/** Vuelve a estar enviada, esperando respuesta. Nulo: deshecha. */
+export async function deshacerRespuesta(id: string): Promise<string | null> {
+  const c = deAqui(id)
+  try { await mandar('deshacerRespuesta', { id }); contestada(c); return null } catch (e) { contestada(c); return porque(e) }
 }
 /** Ya tiene sistema: la cotización pasa a él y, si estaba aceptada, nace su cobro. No se deshace. */
 export async function pasarASistema(id: string, sistema: string): Promise<string | null> {
   const c = deAqui(id)
   try { await mandar('asignarCotizacion', { id, entrada: { sistemaId: sistema } }); cotizado(c?.clienteId, sistema); caduca('listaFacturas'); caduca('facturas', sistema); return null } catch (e) { cotizado(c?.clienteId, sistema); return porque(e) }
+}
+
+// ── Averías ──
+export interface Averia { id: string; sistema: string; titulo: string }
+/** La cotización que ya tiene una avería: la que está en curso o, si no, su borrador. Con la rechazada o la vencida se puede hacer otra. */
+export const cotizacionDe = (S: Negocio, hallazgo: string) => S.cotizaciones.find((c) => c.hallazgo === hallazgo && (c.estado === 'enviada' || c.estado === 'aceptada')) ?? S.cotizaciones.find((c) => c.hallazgo === hallazgo && c.estado === 'borrador') ?? null
+export interface Cubre { cubierto: 'contrato' | 'garantia' | null; explicacion: string; /** Falta decir de qué equipo es para mirar su garantía: estos son los del sistema. */ equipos?: { id: string; nombre: string }[] }
+const DE_EQUIPO = { panel: 'Paneles', inversor: 'Inversor', bateria: 'Batería', monitoreo: '', otro: 'Equipo' } as const
+/** Si el contrato o la garantía cubren una avería, preguntado al momento. */
+export async function cubre({ id, sistema }: Pick<Averia, 'id' | 'sistema'>): Promise<Cubre | { mal: string }> {
+  try {
+    const r = await mandar('coberturaHallazgo', { id })
+    if (!r.faltaEquipo) return { cubierto: r.cubierto, explicacion: r.explicacion }
+    const s = await mandar('sistema', { id: sistema })
+    return { cubierto: r.cubierto, explicacion: r.explicacion, equipos: s.equipos.map((e) => ({ id: e.id, nombre: [`${DE_EQUIPO[e.tipo]} ${e.modelo.startsWith(e.marca) ? '' : e.marca} ${e.modelo}`.replace(/\s+/g, ' ').trim(), e.serie].filter(Boolean).join(', ') })) }
+  } catch (e) { return { mal: porque(e) } }
+}
+/** Dice de qué equipo es la avería. Nulo: anotado. */
+export async function deQueEquipo({ id, sistema }: Pick<Averia, 'id' | 'sistema'>, equipo: string): Promise<string | null> {
+  try { await mandar('editarHallazgo', { id, entrada: { equipoId: equipo } }); caduca('fichaSistema', sistema); caduca('visita'); return null } catch (e) { return porque(e) }
 }
 /** Lo que espera fecha: solicitudes y cotizaciones aceptadas que aún no tienen visita. */
 export interface PorAgendar { id: string; de: 'solicitud' | 'cotizacion'; sistema: string; motivo: string; dura: number; tipo: TipoVisita }

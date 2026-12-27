@@ -154,13 +154,13 @@ export function historialDe(x: Item): Hecho[] {
   const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = f?.sistema.equipos ?? []
   return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => { const e = S.find((q) => q.id === id); return e && idDe(e.tipo) }, hora.ms)
 }
-export const abiertosDe = (x: Item) => (fichaDe(x.id)?.hallazgos ?? []).map((h) => ({ ...hallazgoDe(h), hace: hora.dia - diaDe(h.fecha) }))
+export const abiertosDe = (x: Item) => (fichaDe(x.id)?.hallazgos ?? []).map((h) => ({ ...hallazgoDe(h), id: h.id, hace: hora.dia - diaDe(h.fecha) }))
 
 // ── Servicio ──
 export function servicioDe(x: Item) {
   const f = fichaDe(x.id), c = f?.sistema.contrato, queda = c ? diaDe(c.vence) - hora.dia : NaN
   return { plan: c?.nombre ?? null, queda, vence: c ? corta(diaDe(c.vence)) : '—', visitas: c?.visitas?.incluidas ?? null, usadas: c?.visitas?.usadas ?? null,
-    cotizaciones: (f?.cotizaciones ?? []).map((q) => ({ n: q.numero, t: q.motivo, estado: q.estado, hace: q.enviada ? hora.dia - deTs(q.enviada, hora.zona).dia : NaN, monto: q.total })),
+    cotizaciones: (f?.cotizaciones ?? []).map((q) => ({ n: q.numero, t: q.motivo, estado: q.estado, hace: q.enviada ? hora.dia - deTs(q.enviada, hora.zona).dia : NaN, monto: q.total, moneda: q.moneda ?? undefined })),
     documentos: historialDe(x).filter((q) => q.que === 'visita' || q.que === 'puesta').map((q) => ({ t: q.que === 'puesta' ? 'Informe de la puesta en marcha' : `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const, visita: q.visita ?? null })) }
 }
 /** A quién llamar por este sistema. */
