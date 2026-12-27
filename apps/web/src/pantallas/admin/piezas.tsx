@@ -5,7 +5,7 @@ import { usar } from '../../contexto'
 import { conQueCompara, kmTexto, llego, lunes, mesDeHoy, sinRinde, tecnicoDeItem } from '../../datos/app.ts'
 import { FLOTA, vivoDe, type Item } from '../../datos/flota.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { ABRE, caminoDe, CIERRA, cuando, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mediaRinde, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, sem, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Visita } from '../../datos/negocio.ts'
+import { ABRE, caminoDe, CIERRA, cuando, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mediaRinde, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, sem, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Moneda, type Visita } from '../../datos/negocio.ts'
 import { Trama, useIds } from '../../graficas/comun'
 import { Enjambre, type Grano } from '../../graficas/Enjambre'
 import { Icono } from '../../iconos'
@@ -30,8 +30,8 @@ export function EquipoHoy({ abrir, sel }: { abrir: (id: string) => void; sel?: s
 
 // ── Dinero ──
 /** Lo cobrado mes a mes; lo que falta por cobrar, a rayas encima de este mes. */
-export function MesesDinero({ alto, elegida, elegir }: { alto: number; elegida: number | null; elegir: (i: number | null) => void }) {
-  const S = useNegocio(), F = useMemo(() => enMoneda(S.facturas), [S.facturas]), M = useMemo(() => mesesDinero(F), [F]), [ref, { w }] = useAncho<HTMLDivElement>(330), [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento), id = useIds(), de = monedaDe(F), falta = sumaDe(porCobrar(F)), top = Math.max(1, M[11]!.cobrado + falta, ...M.map((m) => m.cobrado)), H = alto - 22, p = w / 12, a = Math.min(34, p * 0.72), y = (v: number) => (v > 0 ? Math.max(3, (v / top) * (H - 4)) : 0)
+export function MesesDinero({ alto, elegida, elegir, suyo }: { alto: number; elegida: number | null; elegir: (i: number | null) => void; /** Los de un cliente. Sin decirlo, los de toda la oficina. */ suyo?: { M: ReturnType<typeof mesesDinero>; falta: number; moneda: Moneda } }) {
+  const S = useNegocio(), F = useMemo(() => enMoneda(S.facturas), [S.facturas]), todos = useMemo(() => mesesDinero(F), [F]), M = suyo?.M ?? todos, [ref, { w }] = useAncho<HTMLDivElement>(330), [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento), id = useIds(), de = suyo?.moneda ?? monedaDe(F), falta = suyo ? suyo.falta : sumaDe(porCobrar(F)), top = Math.max(1, M[11]!.cobrado + falta, ...M.map((m) => m.cobrado)), H = alto - 22, p = w / 12, a = Math.min(34, p * 0.72), y = (v: number) => (v > 0 ? Math.max(3, (v / top) * (H - 4)) : 0)
   const cual = (e: PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); elegir(Math.min(11, Math.max(0, Math.floor((e.clientX - r.left) / p)))) }
   return <div ref={vis}><div ref={ref} style={{ height: alto }}><svg width={w} height={alto} role="slider" tabIndex={0} aria-label="Cobrado por mes" aria-valuemin={0} aria-valuemax={11} aria-valuenow={elegida ?? 11} aria-valuetext={`${M[elegida ?? 11]!.mes}, ${rd(M[elegida ?? 11]!.cobrado, de)} cobrados`} style={{ display: 'block', touchAction: 'pan-y', borderRadius: 10 }} onKeyDown={(e) => { const q = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (q) { e.preventDefault(); elegir(Math.min(11, Math.max(0, (elegida ?? 11) + q))) } }} onPointerDown={cual} onPointerMove={(e) => (e.pointerType === 'mouse' || e.buttons) && cual(e)} onPointerLeave={() => elegir(null)}>
     <defs><Trama id={id('t')} color="var(--sol)" paso={6} grueso={2.2} /></defs>

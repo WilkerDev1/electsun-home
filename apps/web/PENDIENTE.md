@@ -61,7 +61,6 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 
 | Dato | Pantalla | Mientras no esté |
 | --- | --- | --- |
-| Contrato de cada sistema en `/flota` o en una lista | Contratos, Inicio | Se pide `/sistemas/:id` de cada uno |
 | Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
 | Enviar un borrador y reenviar una vencida, `POST /cotizaciones/:id/enviar` con `{ "vence": "2027-01-15" }` | Cotizaciones | El botón no sale |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
@@ -74,7 +73,9 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 - **Cuotas del plan:** las crea la API como cobro pendiente por período, no como factura fiscal. Falta que la empresa diga cada cuánto cobra.
 - **Comprobante fiscal:** solo un campo para anotar su número.
 - **Pesos y dólares:** no se suman nunca. Cada pantalla lleva un total por moneda (`Total` y `enMoneda` en `pantallas/admin/comun.tsx`).
-- **Clientes:** sin pantalla hasta que la dibuje el diseñador. Hoy se llega a ellos por el buscador y por su sistema.
+- **Clientes** (`pantallas/admin/Clientes.tsx`, `Cliente.tsx`, `ClienteHojas.tsx`): lista y ficha con todo lo suyo, crear, corregir y dar acceso.
+  Falta pantalla para cotizarle a un cliente sin sistema, anotar lo que contestó y enviar un borrador: la API ya lo hace.
+  Una visita ya cerrada abre la ficha de su sistema hasta que se pueda ver lo guardado.
 - **Agenda de la oficina:** fuera del menú y de las direcciones hasta que llegue la suya (`AGENDA` en `src/datos/app.ts`). Una visita suelta
   se abre, se mueve y se quita en una hoja (`pantallas/admin/Suelta.tsx`).
 
@@ -108,7 +109,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **La reserva de la batería** (`Bateria.tsx`): fila en su ficha, con «Anotar» o «Cambiar», y una hoja con las más comunes y otra cifra. Hecha aquí
   con piezas del sistema.
 - **Dar acceso al cliente** (`pantallas/sistema/Acceso.tsx`, en «Servicio») y **«Pon tu clave»** (`entrada/Puerta.tsx`): hechos con piezas del sistema.
-  Un cliente sin sistema no tiene dónde recibirlo hasta que llegue la pantalla de Clientes; la API ya lo da (`POST /clientes/:id/acceso`).
+  A un cliente sin sistema se le da desde su ficha.
 - **Validar una visita**, en la oficina: hecho aquí con piezas del sistema, como pestaña de Solicitudes y fila en el inicio. Con tres pestañas o más,
   la última queda cortada a 1440.
 - **Una visita sin día** (la soltó su técnico, no pudo seguir o no había nadie), en la oficina: hecho aquí como fila en «Solicitudes» y en su
@@ -118,7 +119,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».
 - Herramientas: destornilladores, escalera, arnés, crimpadora, fusibles, medidor de aislamiento, USB a RS485. Hoy salen con un icono; pinza
   y multímetro comparten dibujo. Y qué hacer cuando son diez o más: en escritorio la lista se desplaza.
-- Clientes y dos monedas (`e020605`) están dibujados y sin traer. El administrador en tableta, también.
+- El administrador en tableta (`e020605`) está dibujado y sin traer.
 
 **No va bien**
 

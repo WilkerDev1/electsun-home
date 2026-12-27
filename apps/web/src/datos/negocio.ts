@@ -178,7 +178,8 @@ const facturasDe = (): Factura[] => [...(entera((n) => leer('listaFacturas', LIS
 })).sort((a, b) => a.emitida - b.emitida)
 const MESES = { mes: 1, trimestre: 3, semestre: 6, anio: 12 } as const
 /** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. La cuota se cobra cada período; aquí va lo que toca al mes. */
-const contratosDe = (f: Api.Flota): Contrato[] => f.sistemas.flatMap((s) => { const c = leer('sistema', { id: s.id }, 3_600_000)?.contrato, q = c?.cuota; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: q ? Math.round((q.total / MESES[q.cada]) * 100) / 100 : NaN, moneda: q?.moneda }] : [] })
+const contratoDe = (s: Api.SistemaFlota) => (s.contrato !== undefined ? s.contrato : leer('sistema', { id: s.id }, 3_600_000)?.contrato)
+const contratosDe = (f: Api.Flota): Contrato[] => f.sistemas.flatMap((s) => { const c = contratoDe(s), q = c?.cuota; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: q ? Math.round((q.total / MESES[q.cada]) * 100) / 100 : NaN, moneda: q?.moneda }] : [] })
 /** Las que esperan las dice la flota, que llega al momento; las demás, la lista. */
 const solicitudesDe = (f: Api.Flota): Solicitud[] => {
   const pide = (q: { id: string; tipo: TipoSolicitud; detalle: string; creada: string; estado: Solicitud['estado']; nota?: string | null }, sistema: string, visita?: string | null): Solicitud => ({ id: q.id, sistema, tipo: q.tipo, detalle: q.detalle || NOMBRE_SOLICITUD[q.tipo], espera: Math.floor((hora.ms - Date.parse(q.creada)) / 6e4) / 60, estado: q.estado, visita: visita ?? undefined, nota: q.nota ?? undefined })
@@ -188,7 +189,7 @@ const solicitudesDe = (f: Api.Flota): Solicitud[] => {
 /** Cambia una solicitud en las listas ya bajadas. */
 const enSolicitud = (id: string, e: Partial<Api.FilaSolicitud>) => { const L = [...Array(20).keys()].map((n) => cambiar('listaSolicitudes', LISTA(n + 1), (P) => ({ ...P, filas: P.filas.map((q) => (q.id === id ? { ...q, ...e } : q)) }))); return () => L.reverse().forEach((g) => g()) }
 /** ¿Llegó ya esta lista? Mientras no, una vacía no quiere decir «ninguna». */
-export const llego = (que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => { const p = { consulta: { pagina: 1, porPagina: 200 } }; return que === 'cotizaciones' ? !!leer('listaCotizaciones', p, CADA) : que === 'facturas' ? !!leer('listaFacturas', p, CADA) : que === 'solicitudes' ? !!DATOS : !!DATOS && DATOS.sistemas.every((s) => leer('sistema', { id: s.id }, 3_600_000)) }
+export const llego = (que: 'cotizaciones' | 'facturas' | 'contratos' | 'solicitudes') => { const p = { consulta: { pagina: 1, porPagina: 200 } }; return que === 'cotizaciones' ? !!leer('listaCotizaciones', p, CADA) : que === 'facturas' ? !!leer('listaFacturas', p, CADA) : que === 'solicitudes' ? !!DATOS : !!DATOS && DATOS.sistemas.every((s) => s.contrato !== undefined || leer('sistema', { id: s.id }, 3_600_000)) }
 const mismo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 alPublicar(() => {
   const f = DATOS, soy = admin()
@@ -243,9 +244,10 @@ export function atender(id: string, nota: string): () => void {
 }
 /** Un año más desde que vence, o desde hoy si ya venció. */
 export function renovar(sistema: string): () => void {
-  const c = leer('sistema', { id: sistema }, 3_600_000)?.contrato; if (!c) return fijo
-  const { visitas: _v, ...antes } = c, d = Math.max(hora.dia, diaDe(c.vence)), p = partes(d), vence = fechaDe(Math.round(Date.UTC(p.anio + 1, p.mes, p.n) / 864e5))
-  const pon = (contrato: typeof antes) => manda(mandar('editarContrato', { id: sistema, entrada: { contrato } }), cambiar('sistema', { id: sistema }, (s) => ({ ...s, contrato: { ...contrato, visitas: c.visitas } })), () => { caduca('sistema', sistema); caduca('flota'); caduca('fichaSistema', sistema) })
+  const suyo = DATOS?.sistemas.find((q) => q.id === sistema), c = suyo ? contratoDe(suyo) : leer('sistema', { id: sistema }, 3_600_000)?.contrato; if (!c) return fijo
+  const { visitas, ...resto } = c, antes = { ...resto, ...(visitas ? { visitasIncluidas: visitas.incluidas } : {}) }, d = Math.max(hora.dia, diaDe(c.vence)), p = partes(d), vence = fechaDe(Math.round(Date.UTC(p.anio + 1, p.mes, p.n) / 864e5))
+  const enF = (x: typeof antes) => cambiar('flota', {}, (F) => ({ ...F, sistemas: F.sistemas.map((q) => (q.id === sistema && q.contrato ? { ...q, contrato: { ...q.contrato, desde: x.desde ?? null, vence: x.vence } } : q)) }))
+  const pon = (contrato: typeof antes) => { const a = cambiar('sistema', { id: sistema }, (s) => ({ ...s, contrato: { ...contrato, visitas: c.visitas } })), b = enF(contrato); manda(mandar('editarContrato', { id: sistema, entrada: { contrato } }), () => { b(); a() }, () => { caduca('sistema', sistema); caduca('flota'); caduca('fichaSistema', sistema) }) }
   pon({ ...antes, ...(antes.desde ? { desde: fechaDe(d) } : {}), vence }); return () => pon(antes)
 }
 export function pagar(id: string, dia: number, forma: Forma): (() => void) | null {

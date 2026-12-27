@@ -161,7 +161,7 @@ pnpm --filter @electsun/web traer-diseno --a <commit>    # hasta ese commit (por
 Con la visita (`e3d55b0`) hubo 6 choques, todos donde el diseño cambia justo lo que aquí se había conectado o apagado. Dos archivos del
 prototipo cambian de carpeta (`APARTE` en el guion): lo que guarda la visita vive en `datos/`.
 
-Lo último que se trajo es el diseño 9 (`39f91ff`, la instalación). `e020605` (Clientes, dos monedas, administrador en tableta) está sin traer: sus archivos
+Lo último que se trajo es el diseño 9 (`39f91ff`, la instalación). De `e020605` se trajeron Clientes y las dos monedas; falta el administrador en tableta: sus archivos
 salen en el guion como «aquí ya no está». Los casos raros se ven en la versión ficticia con `caso=` (`src/fuentes/ficticia/datos/casos.ts`); en la real no
 existen. Mientras el corte no esté revisado, sus tareas se dejan para otra visita (`aplaza` en `src/datos/visita.ts`): no se preguntan, no se
 enseña su orden y el informe las cuenta como pendientes.

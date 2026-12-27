@@ -190,3 +190,4 @@ export { claridad, num, pos, balance }
 export const proximaDe = (x: Item) => enlace.proxima?.(x) ?? (JORNADA.some((p) => p.item.id === x.id) ? 0 : MANANA.some((p) => p.item.id === x.id) ? 1 : x.proxima)
 /** La agenda de la oficina se conecta aquí al cargar (`negocio.ts`), para que la próxima visita sea la misma en todas partes. */
 export const enlace: { proxima: ((x: Item) => number | null) | null; tipo: ((x: Item) => string | null) | null; /** Tenía visita hoy, ya se hizo y no hay otra puesta. */ hecha: ((x: Item, ahora: number) => boolean) | null; /** El día con lo que ya marcó el técnico. */ jornada?: ((ahora: number) => ReturnType<typeof agendaDe>) | null } = { proxima: null, tipo: null, hecha: null, jornada: null }
+export const itemPor = (id: string | null | undefined) => FLOTA.find((x) => x.id === id)

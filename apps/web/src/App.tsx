@@ -13,6 +13,8 @@ import { TecnicoMovil } from './pantallas/TecnicoMovil'
 import { TecnicoEscritorio } from './pantallas/TecnicoEscritorio'
 import { AdminEscritorio } from './pantallas/AdminEscritorio'
 import { AdminMovil } from './pantallas/AdminMovil'
+import { Cliente } from './pantallas/admin/Cliente'
+import { Clientes } from './pantallas/admin/Clientes'
 import { Agenda, Cobros, Contratos, Cotizaciones, Rendimiento, Solicitudes, Tecnicos } from './pantallas/admin/Pantallas'
 import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
@@ -24,7 +26,7 @@ import { Visita } from './pantallas/visita/Visita'
 import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
-const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
+const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, clientes: Clientes, cliente: Cliente, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
 
 const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima }
 
