@@ -41,7 +41,7 @@ node herramientas/mide-movil.mjs http://127.0.0.1:8150 [dist]       # lo que cue
 
 ## Al juntarlo con el binario
 
-- «Listo» lo dicen dos: `entrada/sinRed.ts` en cuanto hay algo pintado y `yaSeVe` (`nativo/app.ts`) cuando se ve una pantalla de verdad y ninguna se rompió. Conviene dejar solo el segundo; el primero da por bueno un paquete que solo llegó a la espera.
+- «Listo» lo dice solo `yaSirve` (`nativo/listo.ts`), desde la entrada o la app con sus datos ya pintada; nunca con la espera o el fallo delante.
 - `secreto` y `actualiza` están en el puente, sin pantalla todavía.
 
 ## Cosas grandes que quedan fuera
