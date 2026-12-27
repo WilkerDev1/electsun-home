@@ -33,6 +33,9 @@ async function pide(q: PideDias): Promise<Record<string, Fina>> {
 }
 export const fuenteDias: { pide: (q: PideDias) => Promise<Record<string, Fina>> } = { pide }
 
+/** Qué día fue hace `k`, contado desde 1970: no cambia al pasar la medianoche. */
+export const diaDeHace = (k: number) => hora.dia - k
+
 // ── De qué está hecho un día o un mes ──
 export interface Compuesto {
   /** Cambia con el día: sirve de clave. */ id: string

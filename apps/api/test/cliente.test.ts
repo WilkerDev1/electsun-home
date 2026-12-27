@@ -81,6 +81,16 @@ describe('energía propia', () => {
     await e.ctx.bd.update(t.sistemas).set({ tipo: 'hibrido' }).where(eq(t.sistemas.id, casa))
   })
 
+  it('cada día trae lo comprado y lo entregado sin restar, y suman lo del mes', async () => {
+    const h = await pedir<Api.Historia>('historia?periodo=mes')
+    for (const k of ['importada', 'exportada', 'cargaBateria', 'descargaBateria'] as const) {
+      const V = h.puntos.flatMap((p) => (p[k] === null ? [] : [p[k]!]))
+      expect(V.length, k).toBeGreaterThan(0)
+      expect(V.reduce((a, v) => a + v, 0), k).toBeCloseTo(h.totales[k]!, 1)
+    }
+    expect((await pedir<Api.Historia>('historia?periodo=dia')).puntos[0]).not.toHaveProperty('importada')
+  })
+
   it('adónde fue el sol sale de una sola cuenta', async () => {
     const h = await pedir<Api.Historia>('historia?periodo=mes')
     expect(h.destinoSolar!.casa).toBeCloseTo(20, 0)

@@ -495,6 +495,11 @@ export const Punto = z.strictObject({
   red: z.number().nullable(),
   /** Neto: positivo = más descargado que cargado. */
   bateria: z.number().nullable(),
+  /** Menos en `dia`: lo mismo sin restar, en kWh. Nulo = sin datos. */
+  importada: z.number().nullable().optional(),
+  exportada: z.number().nullable().optional(),
+  cargaBateria: z.number().nullable().optional(),
+  descargaBateria: z.number().nullable().optional(),
   soc: z.number().nullable(),
   /** Con varios inversores y alguno sin saberse: `pv` o `bateria` van nulos, y aquí lo que suman los demás, en su misma unidad. */
   van: z.strictObject({ pv: Van.optional(), bateria: Van.optional() }).optional(),

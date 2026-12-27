@@ -108,10 +108,10 @@ export function diasDe(x: Item, ahora: number): { k: number; t: string; v: numbe
 }
 /** Sin los días de antes de instalarlo. */
 const energia = (x: Item, n: number) => { const edad = edadDe(x), L = diasDeEnergia(x.id).slice(-n); return Number.isFinite(edad) ? L.filter((q) => q.k <= edad) : L }
-export interface EnergiaDia { /** Días que hace. */ k: number; /** Faltó algún inversor: `pv` es lo que sumaron los demás. */ van?: Van | null; t: string; pv: number | null; e: number | null; casa: number | null; entra: number | null; saca: number | null; sale: number | null; compra: number | null; perdida: number | null }
+export interface EnergiaDia { /** Días que hace. */ k: number; /** Faltó algún inversor: `pv` es lo que sumaron los demás. */ van?: Van | null; t: string; pv: number | null; e: number | null; casa: number | null; /** `casa` lleva «≈». */ calculada?: boolean; entra: number | null; saca: number | null; sale: number | null; compra: number | null; perdida: number | null }
 export function energiaDe(x: Item, ahora: number, n: number): EnergiaDia[] {
   const k = Math.round(corteDe(x, ahora) * 6), d = diaFlota(x, ahora), b = balance(d, k)
-  return [...energia(x, n).map((q) => ({ k: q.k, van: q.van, t: fechaHace(q.k, false), pv: q.pv ?? q.van?.v ?? null, e: q.esperado, casa: q.casa, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida })), { k: 0, van: b.van, t: 'Hoy', pv: b.sol, e: e6(d, k), casa: b.casa, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.comprada, perdida: b.perdida }]
+  return [...energia(x, n).map((q) => ({ k: q.k, van: q.van, t: fechaHace(q.k, false), pv: q.pv ?? q.van?.v ?? null, e: q.esperado, casa: q.casa, calculada: q.calculada, entra: q.cargada, saca: q.sacada, sale: q.entregada, compra: q.comprada, perdida: q.perdida })), { k: 0, van: b.van, t: 'Hoy', pv: b.sol, e: e6(d, k), casa: b.casa, calculada: d.contador?.casaMedida === false, entra: b.solBateria, saca: b.bateriaSale, sale: b.solCalle, compra: b.comprada, perdida: b.perdida }]
 }
 /** Cada entrada contra la mediana de sus iguales, día a día. 1 = pareja; nulo si no hay con quién compararla. `luz` es lo bueno que fue el día. */
 export function stringsPorDia(x: Item, ahora: number, n: number): { t: string; luz: number; v: (number | null)[] }[] {

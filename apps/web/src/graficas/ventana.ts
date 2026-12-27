@@ -52,7 +52,17 @@ export const minimoDe = (F: (Fina | undefined)[]) => { const Q = F.filter((f): f
 export const pasoFino = ([a, b]: Ventana) => { const t = b - a; return t > 7 ? null : t > 2.5 ? 1 / 60 : t > 0.8 ? 15 / 3600 : 5 / 3600 }
 /** El trozo que se pide: algo más de lo que se ve, en cortes fijos, para que moverse un poco no pida nada y dos personas pidan lo mismo. */
 export const trozo = ([a, b]: Ventana): Ventana => { const c = b - a > 2.5 ? 2 : b - a > 0.8 ? 1 : 0.5; return [Math.max(0, Math.floor((a - c * 0.2) / c) * c), Math.min(24, Math.ceil((b + c * 0.2) / c) * c)] }
-/** El valor a una hora: del detalle si lo hay, o de la serie del día. */
+/** El valor a una hora de una curva que lleva la hora de cada punto. Entre dos lecturas, la recta que las une; donde empieza un hueco, y fuera de lo leído, nada. */
+export function valorSuelto(f: Fina, h: number): number | null {
+  const T = f.t ?? f.v.map((_, i) => horaFina(f, i)); let i = 0, z = T.length; while (i < z) { const m = (i + z) >> 1; if (T[m]! <= h + 1e-6) i = m + 1; else z = m } i--
+  if (h < f.desde - 1e-6 || h > hastaFina(f) + 1e-6) return null
+  // Cada media va en la mitad de su rato: la primera vale también antes de esa mitad.
+  if (i < 0) return T.length && T[0]! - h <= f.paso / 2 + 1e-6 ? f.v[0] ?? null : null
+  const a = f.v[i]; if (a === null || a === undefined) return null
+  if (i + 1 < T.length) { const b = f.v[i + 1]; return b === null || b === undefined ? a : a + (b - a) * ((h - T[i]!) / (T[i + 1]! - T[i]! || 1)) }
+  return h - T[i]! <= 2 * f.paso + 1e-6 ? a : null
+}
+/** El valor a una hora del día: del detalle si lo hay, o de la serie de cada diez minutos. */
 export function valorEn(v: (number | null)[], fina: Fina | undefined, h: number): number | null {
   const f = conPuntos(fina)
   const lee = (L: (number | null)[], i: number) => { const a = L[Math.floor(i)], b = L[Math.min(L.length - 1, Math.ceil(i))]; return a === null || a === undefined ? null : b === null || b === undefined ? a : a + (b - a) * (i % 1) }

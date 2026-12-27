@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { balance } from '../src/datos/modelo.ts'
-import { compuestoDe, fuenteDias, nombreDe } from '../src/datos/periodos.ts'
+import { compuestoDe, diaDeHace, fuenteDias, nombreDe } from '../src/datos/periodos.ts'
 import { SISTEMAS } from '../src/datos/sistemas.ts'
 import { contadorDe, diaVacio } from '../src/fuentes/real/adaptar/dia.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
@@ -12,7 +12,7 @@ import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuent
 import { linea } from '../src/graficas/comun.tsx'
 import { compara, repartoCasa } from '../src/graficas/reparto.ts'
 import { leidaEn, momento } from '../src/graficas/Seguida.tsx'
-import { acerca, barraEn, barrasDe, corre, DIA, esDia, junta, MINIMO_DIAS, minimoBarras, pellizca, sujeta, todo, trozoDias, valorEn, type Fina } from '../src/graficas/ventana.ts'
+import { acerca, barraEn, barrasDe, corre, DIA, esDia, junta, MINIMO_DIAS, minimoBarras, pellizca, sujeta, todo, trozoDias, valorSuelto, type Fina } from '../src/graficas/ventana.ts'
 
 const cerca = (a: number, b: number, e = 1e-6) => expect(Math.abs(a - b), `${a} y ${b}`).toBeLessThan(e)
 const MES = 31 * 24
@@ -45,7 +45,14 @@ describe('los días en línea', () => {
     const base = F([0.5, 1.5, 2.5, 3.5, 4.5, 5.5], [1, 1, 9, null, 1, 1]), j = junta(base, F([2, 2.25, 2.5, 2.75], [2, 3, null, 5]))
     expect(j.t).toEqual([0.5, 1.5, 2, 2.25, 2.5, 2.75, 3.5, 4.5, 5.5]); expect(j.v).toEqual([1, 1, 2, 3, null, 5, null, 1, 1])
     expect(junta(base, undefined)).toBe(base); expect(junta(base, F([2, 3], [], { v: [] }))).toBe(base)
-    const d = linea(j.v, (i) => j.t![i]!, (v) => v); expect(d.match(/M/g)).toHaveLength(3); expect(valorEn(j.v, j, 3.6)).toBeNull(); expect(valorEn(j.v, j, 2.5)).toBeNull(); cerca(valorEn(j.v, j, 1)!, 1)
+    const d = linea(j.v, (i) => j.t![i]!, (v) => v); expect(d.match(/M/g)).toHaveLength(3); expect(valorSuelto(j, 3.6)).toBeNull(); expect(valorSuelto(j, 2.5)).toBeNull(); cerca(valorSuelto(j, 1)!, 1)
+  })
+  it('antes de la primera lectura y después de la última no hay valor: la curva de un mes no se lee como la de un día', () => {
+    const f = F([0.5, 1.5, 2.5], [null, 5, 10], { desde: 0, hasta: 3 }); expect(valorSuelto(f, 0.25)).toBeNull(); expect(valorSuelto(f, 1)).toBeNull(); cerca(valorSuelto(f, 2)!, 7.5); expect(valorSuelto(f, 2.9)).toBe(10); expect(valorSuelto(f, 3.2)).toBeNull(); expect(valorSuelto(f, 200)).toBeNull()
+    const g = F([0.5, 1.5], [4, 6], { desde: 0, hasta: 2 }); expect(valorSuelto(g, 0.1)).toBe(4); expect(valorSuelto(F([40.5, 41.5], [4, 6], { desde: 0, hasta: 744 }), 3)).toBeNull(); expect(valorSuelto(F([40.5, 41.5], [4, 6], { desde: 0, hasta: 744 }), 300)).toBeNull(); expect(valorSuelto(F([0, 1], [], { t: [], v: [] }), 0.5)).toBeNull()
+  })
+  it('lo guardado va por fecha: al pasar la medianoche, «hace 7 días» es otro día', () => {
+    const antes = diaDeHace(7); ponerAhora(hora.ms + 24 * 3.6e6); expect(diaDeHace(7)).toBe(antes + 1); expect(diaDeHace(8)).toBe(antes)
   })
   it('la raya dice el día y la hora, y nunca lee más allá de lo leído', () => {
     expect(momento(3 * 24 + 14 + 1 / 6, (i) => `día ${i}`)).toBe('día 3, 2:10\u00a0pm'); expect(leidaEn(null, [0, 192], 181)).toBe(181); expect(leidaEn(500, [0, 192], 181)).toBe(181); expect(leidaEn(30, [48, 72], 181)).toBe(72); expect(leidaEn(50, [48, 72], 181)).toBe(50)

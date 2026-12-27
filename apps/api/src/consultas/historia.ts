@@ -446,6 +446,7 @@ export async function historia(
       return {
         ts: inicio.toISOString(), pv: t.pv, carga: t.carga, cargaCalculada: t.cargaCalculada,
         red: neto(t.importada, t.exportada), bateria: neto(t.descargaBateria, t.cargaBateria), soc: null,
+        importada: t.importada, exportada: t.exportada, cargaBateria: t.cargaBateria, descargaBateria: t.descargaBateria,
         ...(t.van?.pv && { van: { pv: t.van.pv } }), ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
         origen: origenConsumo, sinLuzMin: suyas.length ? sinLuz(avisos, inicio, fin, ctx.ahora()) : null,
       }

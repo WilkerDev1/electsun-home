@@ -43051,6 +43051,30 @@
                               "null"
                             ]
                           },
+                          "importada": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "exportada": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "cargaBateria": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "descargaBateria": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "soc": {
                             "type": [
                               "number",

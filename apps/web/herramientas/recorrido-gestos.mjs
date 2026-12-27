@@ -58,9 +58,10 @@ const casos = {
   /** Acercada, la raya se coge con el dedo y la gráfica se queda quieta; en el borde la sigue. */
   async raya(g, que) {
     const { x, y } = await g.punto(), [a, z] = await g.tramo(), sitio = async () => { const [c, d] = await g.tramo(); return ((await ahora(g)) - c) / (d - c) }
-    await dedo([[x(0.5), y]], [[x(0.5), y]], 60); await pausa(400); const h0 = await ahora(g); ok(`${que}: un toque la pone ahí`, Math.abs((await sitio()) - 0.5) < 0.05, `${h0}`)
+    // Por la mañana aún no hay lecturas a la mitad: la raya se queda en la última.
+    const hay = Math.min(0.5, await sitio()); await dedo([[x(0.5), y]], [[x(0.5), y]], 60); await pausa(400); const h0 = await ahora(g), corre = Math.min(0.3, (await sitio()) - 0.12); ok(`${que}: un toque la pone ahí`, Math.abs((await sitio()) - hay) < 0.05, `${h0}`)
     // Se coge a unos píxeles, como con un dedo: no salta.
-    await dedo([[x(await sitio()) + 14, y]], [[x((await sitio()) - 0.3) + 14, y]], 260); await pausa(400); const h1 = await ahora(g); ok(`${que}: se arrastra y el tramo no se mueve`, Math.abs(h1 - (h0 - 0.3 * (z - a))) < 0.2 && (await g.tramo()).join() === [a, z].join(), `${h0} → ${h1}`); await foto(`${cual}-raya`)
+    await dedo([[x(await sitio()) + 14, y]], [[x((await sitio()) - corre) + 14, y]], 260); await pausa(400); const h1 = await ahora(g); ok(`${que}: se arrastra y el tramo no se mueve`, Math.abs(h1 - (h0 - corre * (z - a))) < 0.2 && (await g.tramo()).join() === [a, z].join(), `${h0} → ${h1}`); await foto(`${cual}-raya`)
     await dedo([[x(await sitio()), y]], [[x(0.01), y]], 260, false); await pausa(700); await manda('touchEnd', []); await pausa(500); const [c, d] = await g.tramo(); ok(`${que}: en el borde, la gráfica la sigue`, c < a - 0.1 && Math.abs(d - c - (z - a)) < 0.05 && (await ahora(g)) < c + (d - c) * 0.1, `${a} → ${c}, ${await ahora(g)}`)
     const e = await sitio(), t = (await g.caja()).y; await dedo([[x(e) + 4, y]], [[x(e) + 8, y - 120]], 240); await pausa(500); ok(`${que}: hacia arriba desplaza la página`, Math.abs((await g.caja()).y - t) > 40); await g.n.evaluate((n) => scrollBy({ top: n.getBoundingClientRect().top - 260, behavior: 'instant' })); await pausa(400)
     await dedo([[x(0.8), y]], [[x(0.5), y]], 260); await pausa(700); ok(`${que}: en lo demás, un dedo corre la gráfica`, (await g.tramo())[0] > c + 0.1, (await g.tramo()).join(' a '))

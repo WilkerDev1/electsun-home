@@ -17,6 +17,7 @@ export const fuenteDias: typeof Real.fuenteDias = { pide: (q) => new Promise((ya
     for (let i = 0; i < n; i++) { const t = q.desde + (i + 0.5) * paso; if (t > fin) break; const k = q.k0 - Math.floor(t / 24), h = t % 24, j = Math.min(N - 1, Math.floor(h * 6)), d = k > 0 ? diaPasado(s, k) : hoyDe(s, 'normal', q.ahora); r[id]!.t!.push(t); r[id]!.v.push(p.f(lecturas(s, d, h, 'normal'), d, h, j)) } }
   ya(r)
 }, 160)) }
+export const diaDeHace: typeof Real.diaDeHace = (k) => HOY - k
 export const nombreDe: typeof Real.nombreDe = (que, k) => {
   const f = que === 'dia' ? new Date(Date.UTC(2027, 0, HOY - k)) : new Date(Date.UTC(2027, -k, 1)), t = (o: Intl.DateTimeFormatOptions) => f.toLocaleDateString('es-DO', { timeZone: 'UTC', ...o }).replace(',', ''), M = (x: string) => x[0]!.toUpperCase() + x.slice(1)
   return que === 'mes' ? { largo: M(t({ month: 'long' })), medio: t({ month: 'short' }).replace('sept', 'sep'), corto: M(t({ month: 'long' }))[0]! } : { largo: k === 0 ? 'Hoy' : k === 1 ? 'Ayer' : M(t({ weekday: 'long', day: 'numeric', month: 'long' })), medio: k ? `${t({ weekday: 'short' })} ${f.getUTCDate()}` : 'hoy', corto: String(f.getUTCDate()) }

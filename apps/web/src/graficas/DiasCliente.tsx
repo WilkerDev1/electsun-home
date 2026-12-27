@@ -5,7 +5,7 @@ import { Carga } from '../ui/base'
 import { Fichas, SERIES, type Serie } from './Dia'
 import { leidaEn, Seguida, useJuntas, useSeguidas, type CurvaS } from './Seguida'
 import { useTramo, type Tramo } from './useZoom'
-import { conPuntos, valorEn } from './ventana.ts'
+import { conPuntos, valorSuelto } from './ventana.ts'
 
 const TODAS = SERIES.map((s) => s.id)
 /** Los días de un periodo, seguidos: las mismas cuatro curvas del día. `k0`: hace cuántos días fue el primero. */
@@ -18,7 +18,7 @@ export type Dias = ReturnType<typeof useDiasSeguidos>
 /** Las curvas que se ven y cuánto marcaba cada una en la raya. */
 export function FichasSeguidas({ S, vistas, poner }: { S: Dias; vistas: Serie[]; poner: (v: Serie[]) => void }) {
   const [v] = useTramo(S.tramo), h = leidaEn(S.mirada, v, S.fin)
-  return <Fichas vistas={vistas} poner={poner} hay={(k) => !!S.J[k]?.v.some((x) => x !== null)} lee={(k) => (S.J[k] ? valorEn(S.J[k].v, S.J[k], h) : null)} />
+  return <Fichas vistas={vistas} poner={poner} hay={(k) => !!S.J[k]?.v.some((x) => x !== null)} lee={(k) => (S.J[k] ? valorSuelto(S.J[k], h) : null)} />
 }
 export function DiasSeguidos({ S, alto }: { S: Dias; vistas?: Serie[]; alto: number }) {
   return S.base ? <Seguida L={S.L} n={S.n} dia={(i) => nombreDe('dia', S.k0 - i).medio} tramo={S.tramo} mirada={S.mirada} mirar={S.mirar} fin={S.fin} u="kW" dec={1} alto={alto} nombre="Potencia de esos días" /> : <SinDias S={S} alto={alto} />
