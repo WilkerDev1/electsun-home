@@ -169,7 +169,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       if (x!.estado !== 'enviada') throw new ErrorHttp(409, x!.estado === 'borrador' ? 'sin_enviar' : 'respondida', x!.estado === 'borrador' ? 'Esta cotización no se ha enviado.' : 'El cliente ya contestó.')
       if (x!.vista) throw new ErrorHttp(409, 'ya_vista', 'El cliente ya la abrió.')
       // Una recién hecha se envió al crearla: vuelve a ser un borrador.
-      const antes = await deshacer({ ...ctx, bd: tx }, u, 'enviada', id, { entregada: x!.entregada?.toISOString() ?? null }) as { estado?: 'borrador' | 'enviada'; vence?: string; enviada?: string | null; seguida?: boolean; entregada?: string | null; vista?: string | null; hallazgo?: Api.Hallazgo['estado'] | null }
+      const antes = await deshacer({ ...ctx, bd: tx }, u, 'enviada', id, { nota: { entregada: x!.entregada?.toISOString() ?? null } }) as { estado?: 'borrador' | 'enviada'; vence?: string; enviada?: string | null; seguida?: boolean; entregada?: string | null; vista?: string | null; hallazgo?: Api.Hallazgo['estado'] | null }
       if (x!.hallazgoId) await tx.update(hallazgos).set({ estado: antes.hallazgo ?? 'abierto' }).where(and(eq(hallazgos.id, x!.hallazgoId), eq(hallazgos.estado, 'en_cotizacion')))
       return (await tx.update(cotizaciones).set({
         estado: antes.estado ?? 'borrador', vence: antes.vence, enviada: antes.enviada ? new Date(antes.enviada) : null,
@@ -207,7 +207,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       const [cobro] = await tx.select().from(facturas).where(and(eq(facturas.cotizacionId, id), isNull(facturas.anulada))).for('update')
       const no = (await loQueImpide(enTx, [x!], () => hoy)).get(id)
       if (no) throw new ErrorHttp(409, no, NO_SE_DESHACE[no])
-      const antes = await deshacer(enTx, u, 'respuesta', id, { estado: x!.estado, anotada: x!.anotada }) as { hallazgo?: Api.Hallazgo['estado'] | null }
+      const antes = await deshacer(enTx, u, 'respuesta', id, { nota: { estado: x!.estado, anotada: x!.anotada } }) as { hallazgo?: Api.Hallazgo['estado'] | null }
       // El cobro que nació se anula, no se borra.
       if (cobro) await tx.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: 'Se deshizo la respuesta a la cotización', por: u.nombre } }).where(eq(facturas.id, cobro.id))
       if (x!.hallazgoId && antes.hallazgo === 'en_cotizacion') await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, x!.hallazgoId), eq(hallazgos.estado, 'abierto')))

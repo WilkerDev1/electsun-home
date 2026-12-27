@@ -42,8 +42,9 @@ function Nuevo({ x, cerrar }: { x: Item; cerrar: () => void }) {
 }
 
 function Corregir({ x, d, cerrar }: { x: Item; d: DocFicha; cerrar: () => void }) {
-  const { avisar } = usar(), [q, poner] = useState({ nombre: d.nombre, tipo: d.tipo, ve: d.ve }), [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [quita, quitar] = useState(false)
-  const opciones = opcionesVe(), cambios = { ...(q.nombre.trim() !== d.nombre && { nombre: q.nombre.trim() }), ...(q.tipo !== d.tipo && { tipo: q.tipo }), ...(q.ve !== d.ve && { ve: q.ve }) }
+  const { avisar } = usar(), [suyo, poner] = useState<{ nombre?: string; tipo?: TipoDoc; ve?: VeDoc }>({}), [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [quita, quitar] = useState(false)
+  // Lo que no se tocó sigue a lo que llegue del servidor: si otro lo cambió mientras la hoja estaba abierta, no se le pisa.
+  const q = { nombre: d.nombre, tipo: d.tipo, ve: d.ve, ...suyo }, opciones = opcionesVe(), cambios = { ...(q.nombre.trim() !== d.nombre && { nombre: q.nombre.trim() }), ...(q.tipo !== d.tipo && { tipo: q.tipo }), ...(q.ve !== d.ve && { ve: q.ve }) }
   const hecho = async (p: Promise<string | null>, dice: string) => { ir(true); fallar(null); const r = await p; ir(false); if (r) fallar(r); else { cerrar(); avisar(dice) } }
   const guarda = (ev: FormEvent) => { ev.preventDefault(); if (va || !q.nombre.trim()) return; if (!Object.keys(cambios).length) return cerrar(); void hecho(corregirDocumento(x.id, d.id, cambios), 'Guardado') }
   return <form className="cl-h vi-hoja doc-h" onSubmit={guarda}><div><h2 className="titular">Documento</h2><p className="etiqueta tinta2 doc-arch">{d.foto ? 'Foto' : 'PDF'}, {pesa(d.bytes)}{d.por ? `, lo subió ${d.por}` : ''}</p></div>

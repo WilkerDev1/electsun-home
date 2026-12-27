@@ -140,8 +140,7 @@ export const FilaFactura = z.strictObject({
   periodo: Factura.shape.periodo,
   comprobante: Factura.shape.comprobante,
   anulada: Factura.shape.anulada,
-  /** Solo de un cobro reciente, para la oficina: hasta cuándo se puede deshacer. */
-  deshacerHasta: ts.optional(),
+  deshacerHasta: Factura.shape.deshacerHasta,
 })
 export const FilaSolicitud = z.strictObject({
   id, sistemaId: id, sistema: z.string(), sector: z.string(), cliente: z.string().nullable(), tipo: TipoSolicitud, detalle: z.string(), creada: ts,

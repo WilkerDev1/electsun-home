@@ -10,21 +10,23 @@ import { BotonIcono } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
 
 const nombreDe = (p: Puesto) => `${p.e.cantidad > 1 ? `${p.e.cantidad} × ` : ''}${p.id === 'link' || p.id === 'medidor' ? p.e.nombre : p.e.modelo}`
+/** Con dos modelos de panel hay dos puestos con el mismo `id`: lo que distingue a cada uno son sus equipos. */
+const es = (p: Puesto, ids: readonly string[]) => p.ids!.some((i) => ids.includes(i))
 const editables = (x: Item) => (deLaCasa() ? puestosDe(x).filter((p) => p.ids?.length) : [])
 
-/** Sin `de`, primero se elige el equipo. */
-export function BotonGarantias({ x, de }: { x: Item; de?: string }) {
+/** `de`: los equipos de un puesto. Sin él, primero se elige. */
+export function BotonGarantias({ x, de }: { x: Item; de?: readonly string[] }) {
   const { ancha } = usar(), [abre, abrir] = useState(false), cerrar = () => abrir(false)
-  const P = editables(x), uno = de ? P.find((p) => p.id === de) : undefined; if (!P.length || (de && !uno)) return null
+  const P = editables(x), uno = de && P.find((p) => es(p, de)); if (!P.length || (de && !uno)) return null
   const hay = uno ? Number.isFinite(uno.garantia.dias) : false
   return <><div className="celda eq-pie"><button type="button" className="bt chico tono" onClick={() => abrir(true)}><Icono n="escudo" t={18} />{de ? (hay ? 'Corregir garantía' : 'Anotar garantía') : 'Garantías'}</button></div>
     {createPortal(<Capa abierta={abre} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Garantías" clase="cl-capa" entera>{abre && <Hoja x={x} de={de} cerrar={cerrar} />}</Capa>, document.body)}</>
 }
 
-function Hoja({ x, de, cerrar }: { x: Item; de?: string; cerrar: () => void }) {
-  const P = editables(x), [cual, elegir] = useState<number | null>(de ? P.findIndex((p) => p.id === de) : P.length === 1 ? 0 : null), p = cual === null ? undefined : P[cual]
-  if (p) return <Editar key={cual} x={x} p={p} cerrar={cerrar} volver={de || P.length === 1 ? undefined : () => elegir(null)} />
-  return <div className="cl-h vi-hoja"><h2 className="titular">Garantías</h2><div className="tec-l">{P.map((q, i) => { const G = garantiasDeEquipos(x.id, q.ids!)[0]?.garantias ?? []; return <button type="button" key={`${q.id}${i}`} className="ac-f" onClick={() => elegir(i)}><Icono n="escudo" t={20} /><span className="crece"><b>{nombreDe(q)}</b><small className="tinta2">{G.length ? G.map((g) => `${g.concepto}, ${fechaCorta(g.vence)}`).join('. ') : '—'}</small></span><Icono n="derecha" t={18} /></button> })}</div></div>
+function Hoja({ x, de, cerrar }: { x: Item; de?: readonly string[]; cerrar: () => void }) {
+  const P = editables(x), [cual, elegir] = useState<readonly string[] | null>(de ?? (P.length === 1 ? P[0]!.ids! : null)), p = cual ? P.find((q) => es(q, cual)) : undefined
+  if (p) return <Editar key={cual![0]} x={x} p={p} cerrar={cerrar} volver={de || P.length === 1 ? undefined : () => elegir(null)} />
+  return <div className="cl-h vi-hoja"><h2 className="titular">Garantías</h2><div className="tec-l">{P.map((q, i) => { const G = garantiasDeEquipos(x.id, q.ids!)[0]?.garantias ?? []; return <button type="button" key={`${q.id}${i}`} className="ac-f" onClick={() => elegir(q.ids!)}><Icono n="escudo" t={20} /><span className="crece"><b>{nombreDe(q)}</b><small className="tinta2">{G.length ? G.map((g) => `${g.concepto}, ${fechaCorta(g.vence)}`).join('. ') : '—'}</small></span><Icono n="derecha" t={18} /></button> })}</div></div>
 }
 
 type Fila = GarantiaE & { k: number }

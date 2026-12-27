@@ -29,8 +29,10 @@ export function HorarioTecnico({ id }: { id: string }) {
 }
 
 function Editar({ id, v, fin }: { id: string; v: Horario; fin: () => void }) {
-  const { avisar } = usar(), [base, ponBase] = useState(v.base), [propio, ponPropio] = useState(!!v.semana), [S, poner] = useState<Turno[]>(v.semana ?? v.empresa), [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null)
-  const dia = (d: number, t: Turno) => { fallar(null); poner((a) => a.map((q, i) => (i === d ? t : q))) }
+  const { avisar } = usar(), [suya, ponBase] = useState<Horario['base'] | undefined>(), [elegido, ponPropio] = useState<boolean>(), [dias, poner] = useState<Record<number, Turno>>({}), [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null)
+  // Lo que no se tocó sigue a lo que llegue del servidor: si otro lo cambió mientras tanto, no se le pisa.
+  const base = suya === undefined ? v.base : suya, propio = elegido ?? !!v.semana, S = (v.semana ?? v.empresa).map((t, i) => (i in dias ? dias[i]! : t))
+  const dia = (d: number, t: Turno) => { fallar(null); poner((a) => ({ ...a, [d]: t })) }
   const alReves = propio && S.some((t) => t && !(t.desde < t.hasta))
   const cambiaBase = JSON.stringify(base) !== JSON.stringify(v.base), cambiaSemana = JSON.stringify(propio ? S : null) !== JSON.stringify(v.semana)
   const manda = async (e: FormEvent) => { e.preventDefault(); if (va || alReves) return; if (!cambiaBase && !cambiaSemana) return fin(); ir(true); fallar(null); const r = await guardaHorario(id, { ...(cambiaBase && { base }), ...(cambiaSemana && { semana: propio ? S : null }) }); ir(false); if (r) return fallar(r); avisar('Guardado'); fin() }

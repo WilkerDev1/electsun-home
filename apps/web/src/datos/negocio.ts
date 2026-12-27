@@ -258,16 +258,20 @@ export function confirmar(id: string): () => void {
 }
 /** ¿Aún está a tiempo de deshacerse? Con la hora del servidor. */
 export const enPlazo = (hasta: number | undefined) => hasta !== undefined && hasta > hora.ms
+/** El plazo dice cuál se deshace: si después otro la reabrió y la cerró, el servidor no se lleva lo suyo. */
+const loVisto = (hasta: number) => ({ consulta: { hasta: new Date(hasta).toISOString() } })
 /** Lo atendido por error vuelve a esperar. El servidor lo deja durante un día. */
-export function deshacerAtender(id: string): Promise<boolean> {
-  return mandar('deshacerAtender', { id }).then(() => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes'); return true }, (e: unknown) => { falla(e); caduca('listaSolicitudes'); return false })
+export function deshacerAtender(id: string, hasta: number): Promise<boolean> {
+  const hecho = () => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes') }
+  return mandar('deshacerAtender', { id, ...loVisto(hasta) }).then(() => { hecho(); return true }, (e: unknown) => { falla(e); hecho(); return false })
 }
 export function atender(id: string, nota: string): () => void {
   const fuera = cambiar('flota', {}, (F) => ({ ...F, solicitudes: F.solicitudes?.filter((q) => q.solicitud.id !== id) ?? null })), cierra = enSolicitud(id, { estado: 'cerrada', nota: nota.trim() || null })
   const va = mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} })
   manda(va, () => { cierra(); fuera() }, () => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes') })
+  void va.then((r) => { if (!r.deshacerHasta) queja(nota.trim() ? 'Ya estaba atendida: tu nota no se guardó.' : 'Ya estaba atendida.') }, () => {})
   // Deshacer espera a que haya entrado: antes no hay nada que deshacer.
-  return () => void va.then(() => deshacerAtender(id), () => {})
+  return () => void va.then((r) => { if (r.deshacerHasta) void deshacerAtender(id, Date.parse(r.deshacerHasta)) }, () => {})
 }
 /** Un año más desde que vence, o desde hoy si ya venció. */
 export function renovar(sistema: string): () => void {
@@ -282,12 +286,12 @@ export function pagar(id: string, dia: number, forma: Forma): (() => void) | nul
   const fecha = fechaDe(hora.dia + dia), marca = [...Array(20).keys()].map((n) => cambiar('listaFacturas', { consulta: { pagina: n + 1, porPagina: 200 } }, (L) => ({ ...L, filas: L.filas.map((q) => (q.id === id ? { ...q, estado: 'pagada' as const, pagada: fecha, formaPago: forma } : q)) })))
   const va = mandar('pagarFactura', { id, entrada: { fecha, forma } })
   manda(va, () => marca.reverse().forEach((g) => g()), () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') })
-  return () => void va.then(() => deshacerPago(id), () => {})
+  return () => void va.then((r) => { if (r.deshacerHasta) void deshacerPago(id, Date.parse(r.deshacerHasta)) }, () => {})
 }
 /** Un cobro apuntado por error vuelve a quedar pendiente. El servidor lo deja durante un día. */
-export function deshacerPago(id: string): Promise<boolean> {
+export function deshacerPago(id: string, hasta: number): Promise<boolean> {
   const hecho = () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') }
-  return mandar('deshacerPago', { id }).then(() => { hecho(); return true }, (e: unknown) => { falla(e); hecho(); return false })
+  return mandar('deshacerPago', { id, ...loVisto(hasta) }).then(() => { hecho(); return true }, (e: unknown) => { falla(e); hecho(); return false })
 }
 type FilaF = Api.PaginaFacturas['filas'][number]
 /** Cambia una factura en todas las listas que la tengan. Devuelve cómo dejarla igual que antes. */

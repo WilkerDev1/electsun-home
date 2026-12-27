@@ -8,8 +8,10 @@ import { caduca, leer, mandar, quien, recibir, visto } from '../fuentes/real/tie
 export interface Orden { id: string; t: number }
 interface De { /** De quién es la copia. */ u: string; /** Aún no ha llegado al servidor. */ p: boolean }
 const local = (papel: string) => `panel-${papel}`, marca = (papel: string) => `panel-${papel}-de`, clave = (papel: string) => `inicio-${papel}`
-const lee = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
-const escribe = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch { /* sin almacén: vale mientras esté abierta */ } }
+/** Lo que no cupo en el almacén. Vale mientras esté abierta: lo que se lee después de escribir es siempre lo escrito. */
+const sinSitio = new Map<string, string | null>()
+const lee = (k: string) => { if (sinSitio.has(k)) return sinSitio.get(k)!; try { return localStorage.getItem(k) } catch { return null } }
+const escribe = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); sinSitio.delete(k) } catch { sinSitio.set(k, v) } }
 const de = (papel: string): De | null => { try { return JSON.parse(lee(marca(papel)) ?? 'null') as De | null } catch { return null } }
 /** Una copia sin marca es de antes de guardarse en la cuenta: es de quien la ordenó en este aparato. */
 const suya = (papel: string, yo: string) => { const m = de(papel); return !m || m.u === yo }

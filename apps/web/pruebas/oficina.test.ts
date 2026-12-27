@@ -8,19 +8,19 @@ import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
 import { abre, agendar, alFallar, anotarRespuesta, atender, borrar, cancelar, caminoDe, confirmar, corregir, cotizacionDe, cosaDe, cotizar, cuantasPorAgendar, cubre, deQuien, deshacerRespuesta, sePuedeBorrar, sePuedeDesdecir, huecosPara, enviar, pasarASistema, horasDe, idSuelta, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
-import { cifraEscrita } from '../src/ui/cifraEscrita.ts'
+import { cifraEscrita, saludEscrita } from '../src/ui/cifraEscrita.ts'
 import { deTs, diaDe, fechaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar, red } from '../src/fuentes/real/tienda.ts'
 
 const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const CLIENTE = '00000000-0000-4000-8000-0000000000c1', GRABADAS = J('admin-cotizaciones') as Api.PaginaCotizaciones, COT: Api.PaginaCotizacionesTodas = { ...GRABADAS, filas: GRABADAS.filas.map((c) => ({ ...c, clienteId: CLIENTE })) }, F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
-type Pedido = { n: NombreApi; id?: string; entrada?: unknown }
-const pedidos: Pedido[] = []; let falla: ErrorDatos | null = null
+type Pedido = { n: NombreApi; id?: string; entrada?: unknown; consulta?: unknown }
+const HASTA = '2026-12-27T15:36:00.000Z', pedidos: Pedido[] = []; let falla: ErrorDatos | null = null
 /** Lo que contesta el servidor al escribir. Al cotizar, la cotización: lo mandado, salvo que la prueba diga otra cosa. */
 let guardada: Record<string, unknown> | null = null
-const contesta = (n: NombreApi, e: unknown) => ({ id: '00000000-0000-4000-8000-0000000000aa', ...(/^(cotizar|editarCotizacion)/.test(n) && { duracionMin: null, moneda: 'DOP', ...(e as object), estado: (e as { borrador?: boolean }).borrador ? 'borrador' : 'enviada', ...guardada }) })
-const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada }); return p.entrada === undefined && !/^(borrar|deshacerRespuesta)/.test(n) ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve(contesta(n, p.entrada)) }, escuchar: () => () => {} } as unknown as Fuente
+const contesta = (n: NombreApi, e: unknown) => ({ id: '00000000-0000-4000-8000-0000000000aa', ...(/^(cotizar|editarCotizacion)/.test(n) && { duracionMin: null, moneda: 'DOP', ...(e as object), estado: (e as { borrador?: boolean }).borrador ? 'borrador' : 'enviada', ...guardada }), ...(/^(pagarFactura|atenderSolicitud)$/.test(n) && guardada) })
+const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada, ...(/^deshacer(Pago|Atender)/.test(n) && { consulta: p.consulta }) }); return p.entrada === undefined && !/^(borrar|deshacerRespuesta)/.test(n) ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve(contesta(n, p.entrada)) }, escuchar: () => () => {} } as unknown as Fuente
 const manda = () => pedidos.filter((p) => p.entrada !== undefined), un = () => new Promise((ok) => setTimeout(ok, 0))
 const ROL = { administrador: 'admin', tecnico: 'tecnico', cliente: 'cliente' } as const
 function entra(rol: keyof typeof ROL, cambia: (f: Api.Flota) => Api.Flota = (f) => f) {
@@ -90,7 +90,11 @@ describe('pesos y dólares no se suman', () => {
 
 describe('lo que se manda', () => {
   it('cobrar: se ve al momento y lleva el día y la forma', async () => { entra('administrador'); const f = porCobrar(lee().facturas)[0]!; expect(pagar(f.id, 1, 'efectivo')).toBeNull(); expect(pagar(f.id, f.emitida - 1, 'efectivo')).toBeNull(); const d = pagar(f.id, -1, 'cheque')!; expect(seDeshace(d)).toBe(d); expect(lee().facturas.find((q) => q.id === f.id)).toMatchObject({ pagada: -1, forma: 'cheque' }); expect(manda()).toEqual([{ n: 'pagarFactura', id: f.id, entrada: { fecha: '2026-12-25', forma: 'cheque' } }]); expect(pagar(f.id, 0, 'cheque')).toBeNull(); await un() })
-  it('cobrar y deshacer: lo segundo espera a que lo primero haya entrado', async () => { entra('administrador'); const f = porCobrar(lee().facturas)[0]!; pagar(f.id, 0, 'efectivo')!(); const van = () => pedidos.map((p) => p.n).filter((n) => /^(pagar|deshacer)/.test(n)); expect(van()).toEqual(['pagarFactura']); await un(); await un(); expect(van()).toEqual(['pagarFactura', 'deshacerPago']) })
+  it('cobrar y deshacer: lo segundo espera a que lo primero haya entrado', async () => { entra('administrador'); guardada = { deshacerHasta: HASTA }; const f = porCobrar(lee().facturas)[0]!; pagar(f.id, 0, 'efectivo')!(); const van = () => pedidos.map((p) => p.n).filter((n) => /^(pagar|deshacer)/.test(n)); expect(van()).toEqual(['pagarFactura']); await un(); await un(); expect(van()).toEqual(['pagarFactura', 'deshacerPago']); expect(pedidos.at(-1)!.consulta).toEqual({ hasta: HASTA }) })
+  it('si ya la había atendido otro, se dice y no se deshace lo suyo', async () => {
+    entra('administrador'); guardada = {}; const dicho: string[] = [], q = lee().solicitudes[0]!; alFallar((t) => dicho.push(t)); atender(q.id, 'La mía')(); await un(); await un(); expect(dicho).toEqual(['Ya estaba atendida: tu nota no se guardó.']); expect(pedidos.map((p) => p.n)).not.toContain('deshacerAtender')
+    entra('administrador'); guardada = { deshacerHasta: HASTA }; dicho.length = 0; atender(lee().solicitudes[0]!.id, '')(); await un(); await un(); expect(dicho).toEqual([]); expect(pedidos.find((p) => p.n === 'deshacerAtender')).toMatchObject({ consulta: { hasta: HASTA } })
+  })
   it('si el servidor no lo acepta, vuelve a deberse y se dice', async () => { entra('administrador'); falla = new ErrorDatos(409, 'ya', 'Esa factura ya no está pendiente.'); const dicho: string[] = []; alFallar((t) => dicho.push(t)); const f = porCobrar(lee().facturas)[0]!; pagar(f.id, 0, 'efectivo'); await un(); await un(); expect(lee().facturas.find((q) => q.id === f.id)!.pagada).toBeNull(); expect(dicho).toEqual(['Esa factura ya no está pendiente.']) })
   it('mover: al hueco que cabe, con quien se elija, y se puede deshacer', async () => {
     entra('administrador'); const v = lee().visitas.filter((q) => q.dia > 0 && q.dia < 9).at(-1)!, otro = TECNICOS.find((t) => t.id !== v.tecnico)!.id, d = v.dia + 1, r = mover(v.id, { tecnico: otro, dia: d, hora: 9 }, hora.h)!
@@ -212,6 +216,7 @@ describe('cotizar desde la oficina', () => {
     falla = new ErrorDatos(409, 'ya_salio', 'Ya se llegó a enviar: se queda guardada con su rastro.');
     expect(await borrar(c)).toContain('se queda guardada'); expect(sePuedeBorrar(c)).toBe(false)
   })
+  it('una salud escrita: de 0 a 100 sin decimales, y lo que se pasa no es 100', () => { expect(['', '0', '100', ' 85 ', '850', '101', '-5', '8.5', '1e2'].map(saludEscrita)).toEqual([null, 0, 100, 85, undefined, undefined, undefined, undefined, undefined]) })
   it('una cifra escrita: vacío no es cero, y la coma solo separa miles', () => { expect([cifraEscrita(''), cifraEscrita('0'), cifraEscrita('1,500.50'), cifraEscrita(' 12 500 '), cifraEscrita('1,5'), cifraEscrita('-2'), cifraEscrita('abc')]).toEqual([null, 0, 1500.5, 12500, null, null, null]) })
 })
 

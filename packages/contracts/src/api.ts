@@ -798,6 +798,8 @@ export const Factura = z.strictObject({
   comprobante: z.string().nullable().optional(),
   /** Cuándo se apuntó un cobro del plan: `emitida` es el primer día de su período. Ausente en los demás y en los de antes de anotarlo. */
   apuntada: ts.optional(),
+  /** Solo de un cobro reciente, para la oficina: hasta cuándo se puede deshacer. */
+  deshacerHasta: ts.optional(),
   /** Se quitó: no se cobra ni suma, y solo se ve pidiéndola. */
   anulada: z.strictObject({ ts, motivo: z.string() }).nullable().optional(),
 })
@@ -812,6 +814,8 @@ export const Solicitud = z.strictObject({
   visitaId: id.nullable().optional(),
   /** Lo que se anotó al darla por atendida sin visita. Al cliente no le llega. */
   nota: z.string().nullable().optional(),
+  /** Solo al darla por atendida, y solo a quien la cerró: hasta cuándo se puede volver a abrir. Ausente: ya la había cerrado otro. */
+  deshacerHasta: ts.optional(),
 })
 export const SolicitudCreada = z.strictObject({ solicitud: Solicitud, /** Nulo si no hay número configurado. */ whatsapp: z.url().nullable() })
 

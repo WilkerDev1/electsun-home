@@ -237,8 +237,8 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
 export const atender = (id: string, nota: string) => cambia({ solicitudes: en(E.solicitudes, id, { estado: 'cerrada', nota: nota.trim() || undefined }) })
 /** Solo se anula lo pendiente: un cobro hecho no se borra con un motivo. */
 export const enPlazo = (hasta: number | undefined) => hasta !== undefined && hasta > Date.now()
-export const deshacerAtender = async (id: string) => { cambia({ solicitudes: en(E.solicitudes, id, { estado: 'enviada', nota: undefined, deshacerHasta: undefined }) }); return true }
-export const deshacerPago = async (id: string) => { cambia({ facturas: en(E.facturas, id, { pagada: null, forma: null, deshacerHasta: undefined }) }); return true }
+export const deshacerAtender = async (id: string, _hasta: number) => { cambia({ solicitudes: en(E.solicitudes, id, { estado: 'enviada', nota: undefined, deshacerHasta: undefined }) }); return true }
+export const deshacerPago = async (id: string, _hasta: number) => { cambia({ facturas: en(E.facturas, id, { pagada: null, forma: null, deshacerHasta: undefined }) }); return true }
 export const anular = (id: string, motivo: string) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || motivo.trim().length < 3 ? null : cambia({ facturas: en(E.facturas, id, { anulada: { dia: 0, motivo: motivo.trim() } }) }) }
 export const ponerComprobante = (id: string, v: string) => (E.facturas.some((q) => q.id === id) ? cambia({ facturas: en(E.facturas, id, { comprobante: v.trim() || null }) }) : null)
 export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.facturas.find((q) => q.id === id); return !f || f.pagada !== null || f.anulada || dia > 0 || dia < f.emitida ? null : cambia({ facturas: en(E.facturas, id, { pagada: dia, forma }) }) }
