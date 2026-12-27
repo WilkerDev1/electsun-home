@@ -44,4 +44,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends ${{ matrix.sistema }}
           sudo systemctl stop ModemManager || true
       - run: pnpm install --frozen-lockfile
+      - if: startsWith(matrix.nombre, 'API')
+        # Docker Hub falla de vez en cuando al bajar la imagen, y no es culpa del código.
+        run: for i in 1 2 3 4; do docker pull -q postgres:18-alpine && exit 0; sleep $((i * 10)); done; exit 1
       - run: ${{ matrix.orden }}
