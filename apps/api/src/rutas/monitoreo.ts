@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, gt, isNull, notInArray, sql } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
-import { alertas, equipos, escaneos, linkCortes, linkInversores, links, ordenesLink, relevos } from '../bd/esquema.ts'
+import { alertas, equipos, escaneos, linkCortes, linkInversores, links, ordenesLink, relevos, sistemas } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, porRehacer, type Ctx } from '../contexto.ts'
-import { CAMPO_MODELO, CAMPO_SERIE, deducir, enCatalogo, secciones } from '../consultas/escaneo.ts'
+import { CAMPO_MODELO, CAMPO_SERIE, CAMPO_USO, deducir, enCatalogo, secciones, USO_DICHO } from '../consultas/escaneo.ts'
 import { fijarInversorDelLink, filaEquipo, inversoresDe, inversorLeido, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
 import { limitesDe } from '../consultas/ficha.ts'
 import { detalleSistema, type Quien, type Sistema } from '../consultas/sistemas.ts'
@@ -104,7 +104,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
       secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo, { previo, limites: limitesDe(suyo) }) : [],
       ...(respuesta?.ok ? { comparado: previo && { id: previo.id, pedido: previo.pedido } } : {}),
-      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil, lee) : [],
+      deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil, lee, s.usoBateria) : [],
     }
     await ctx.bd.insert(escaneos).values({ id, sistemaId: s.id, resultado })
     return resultado
@@ -195,8 +195,10 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       const elegidos = resultado.deducido.filter((d) => d.aplicable && entrada.campos.includes(d.campo))
       if (elegidos.length !== entrada.campos.length) throw new ErrorHttp(400, 'no_aplicable', 'Algún dato elegido no se puede aplicar.')
       const puesto = await perfilDe(ctx, s.id), hay = inversoresDe(puesto), lee = resultado.inversorId ?? await inversorLeido(ctx, s.id, puesto), inversor = hay.find((i) => i.id === lee)
+      // El uso de la batería es del sistema; el modelo y la serie, del inversor que contestó.
+      const uso = elegidos.find((d) => d.campo === CAMPO_USO)?.valor, delEquipo = elegidos.some((d) => d.campo !== CAMPO_USO)
       // Es del que contestó: si ya no está, o no se sabe cuál fue, no se le pone a otro.
-      if (!inversor && hay.length && (resultado.inversorId || hay.length > 1)) throw new ErrorHttp(409, 'equipo_cambiado', 'No se sabe de qué inversor es ese escaneo, o ya no está. Escanea otra vez.')
+      if (delEquipo && !inversor && hay.length && (resultado.inversorId || hay.length > 1)) throw new ErrorHttp(409, 'equipo_cambiado', 'No se sabe de qué inversor es ese escaneo, o ya no está. Escanea otra vez.')
       const serie = elegidos.find((d) => d.campo === CAMPO_SERIE)?.valor
       const modelo = elegidos.find((d) => d.campo === CAMPO_MODELO)?.valor
       await ctx.bd.transaction(async (tx) => {
@@ -213,12 +215,14 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
           else { await tx.insert(equipos).values({ id: nuevoId, ...fila }); destino = nuevoId }
         }
         if (serie && destino) await tx.update(equipos).set({ serie }).where(eq(equipos.id, destino))
-        if (destino) await apuntarHecho({ ...ctx, bd: tx }, s.id, u, [{ que: 'equipo', equipo: destino, datos: { ...(modelo && { es: { catalogoId: enCatalogo(modelo)!.id } }), ...(serie && { serie }) } }])
+        if (uso) await tx.update(sistemas).set({ usoBateria: (Object.keys(USO_DICHO) as Api.UsoBateria[]).find((k) => USO_DICHO[k] === uso)! }).where(eq(sistemas.id, s.id))
+        if (destino && delEquipo) await apuntarHecho({ ...ctx, bd: tx }, s.id, u, [{ que: 'equipo', equipo: destino, datos: { ...(modelo && { es: { catalogoId: enCatalogo(modelo)!.id } }), ...(serie && { serie }) } }])
       })
       await fijarInversorDelLink(ctx, s.id)
       await revisarVencimientos(ctx, s.id)
       await revisarEquipoDetectado(ctx, s.id)
-      return detalleSistema(ctx, s, u.rol)
+      const [puesta] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, s.id))
+      return detalleSistema(ctx, puesta!, u.rol)
     },
     async emulador({ s }) {
       return emulador(s.plantaEmulada)

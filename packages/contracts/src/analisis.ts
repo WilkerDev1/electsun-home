@@ -307,6 +307,11 @@ export const Bateria = z.strictObject({
     celdaMinV: Dato,
     diferenciaCeldasMv: Dato,
     autonomiaMin: Dato,
+    /**
+     * Cuántas horas aguantaría si la luz se fuera ahora: lo que hay sobre la reserva entre lo que se gasta, sin contar el sol ni
+     * la planta. Sale también con la batería quieta. `supuesto`: la reserva no la anotó nadie. Falta sin batería y en un aislado.
+     */
+    siSeVaLaLuz: z.strictObject({ horas: Dato, supuesto: z.literal(true).optional() }).optional(),
     /** Lo que tiene dentro ahora, con su salud descontada. */
     guardadoKwh: Dato.optional(),
     /** Lo que se guarda para un apagón, con lo que se calcula lo que dura. `supuesta`: nadie lo anotó y es el valor de siempre. Nula sin batería. */

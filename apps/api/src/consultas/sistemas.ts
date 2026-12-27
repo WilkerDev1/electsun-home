@@ -134,7 +134,7 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
   return {
     ...(await resumenSistema(ctx, s, rol, true)), ...(inversores && { inversores }),
     zonaHoraria: s.zonaHoraria, latitud: s.latitud, longitud: s.longitud,
-    almacenamientoKwh: p.almacenamientoKwh, reservaPct: s.reservaPct, potenciaInversorKw: p.inversorKw,
+    almacenamientoKwh: p.almacenamientoKwh, reservaPct: s.reservaPct, ...(s.usoBateria && { usoBateria: s.usoBateria }), potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),
     strings: p.strings.map((x) => {
       const e = p.equipos.find((y) => y.id === x.panelId)

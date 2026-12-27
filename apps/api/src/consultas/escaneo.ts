@@ -76,9 +76,21 @@ export function esElInstalado(dice: MsgEquipo, inversor: { marca: string; catalo
 
 export const CAMPO_MODELO = 'Modelo del inversor'
 export const CAMPO_SERIE = 'Serie del inversor'
+export const CAMPO_USO = 'Uso de la batería'
+export const USO_DICHO: Record<Api.UsoBateria, string> = { respaldo: 'Solo de respaldo', diario: 'A diario' }
 
-/** `lee`: el inversor que contestó. Nulo con varios: no se sabe cuál, y no se propone corregir ninguno. */
-export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, perfil: PerfilRegistros | undefined, lee: string | null): Api.Escaneo['deducido'] {
+/** Lo que el modo que tiene puesto sugiere sobre la batería, según el perfil. Nulo: no sugiere nada, o dos registros se contradicen. */
+export function usoSugerido(perfil: PerfilRegistros | undefined, valores: MsgRespuesta['valores']): Api.UsoBateria | null {
+  const dicen = new Set((perfil?.registros ?? []).flatMap((r) => {
+    const uso = r.usoBateria && Object.entries(r.enums ?? {}).find(([, texto]) => texto === valores?.[r.clave])
+    const suyo = uso && r.usoBateria![uso[0]]
+    return suyo ? [suyo] : []
+  }))
+  return dicen.size === 1 ? [...dicen][0]! : null
+}
+
+/** `lee`: el inversor que contestó. Nulo con varios: no se sabe cuál, y no se propone corregir ninguno. `uso`: lo anotado de la batería. */
+export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, perfil: PerfilRegistros | undefined, lee: string | null, uso: Api.UsoBateria | null = null): Api.Escaneo['deducido'] {
   const valores = r.valores ?? {}
   const inversor = p.equipos.find((e) => e.id === lee), varios = inversoresDe(p).length > 1
   const deducido: Api.Escaneo['deducido'] = []
@@ -100,6 +112,9 @@ export function deducir(r: MsgRespuesta, equipo: MsgEquipo | null, p: Perfil, pe
     const hay = tension > 10
     deducido.push({ campo: 'Batería', valor: hay ? `Detectada (${tension.toFixed(1)} V)` : 'No detectada', coincide: hay === p.conBateria, ficha: p.equipos.filter((e) => e.tipo === 'bateria').map((e) => `${e.cantidad > 1 ? `${e.cantidad} × ` : ''}${nombreDe(e)}`).join(', ') || null, aplicable: false })
   }
+  // Lo propone, no lo pone: el modo es una pista, y cómo se usa lo sabe quien mira la casa.
+  const sugiere = p.conBateria ? usoSugerido(perfil, valores) : null
+  if (sugiere) deducido.push({ campo: CAMPO_USO, valor: USO_DICHO[sugiere], coincide: uso === null ? null : uso === sugiere, ficha: uso && USO_DICHO[uso], aplicable: uso !== sugiere })
   const activos = Object.entries(valores).filter(([k, v]) => /^pv\.\d+\.tension$/.test(k) && typeof v === 'number' && v > 50).length
   // De noche no hay tensión en los paneles: no se puede contar.
   const suyos = varios ? p.strings.filter((s) => s.inversorId === lee) : p.strings, seSabe = !varios || (!!inversor && p.strings.every((s) => s.inversorId))

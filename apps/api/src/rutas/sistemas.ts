@@ -125,7 +125,7 @@ export const sistemasRutas: Manejadores<
       const [s] = await tx.insert(sistemas).values({
         id: e.id, creadoPor: u.id, redPuesta: e.red ? ctx.ahora() : null, clienteId: cliente!.id, nombre: e.nombre, tipo: e.tipo, escena: e.escena, sector: e.sector,
         latitud: e.latitud, longitud: e.longitud, instalado: e.instalado,
-        direccion: e.direccion || null, contrato, provincia: e.provincia || null, reservaPct: e.reservaPct ?? null,
+        direccion: e.direccion || null, contrato, provincia: e.provincia || null, reservaPct: e.reservaPct ?? null, usoBateria: e.usoBateria ?? null,
         red: e.red ? anotada(e.red, u, diaLocal(ctx.ahora(), 'America/Santo_Domingo'), null) : null,
       }).returning()
       const suyos = [...e.equipos, ...e.strings].flatMap((x) => x.id ?? [])

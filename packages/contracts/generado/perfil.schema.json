@@ -537,6 +537,19 @@
               "type": "string"
             }
           },
+          "usoBateria": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "respaldo",
+                "diario"
+              ]
+            }
+          },
           "bits": {
             "type": "object",
             "propertyNames": {

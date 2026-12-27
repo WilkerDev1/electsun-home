@@ -183,6 +183,13 @@
       "when": 1798427400000,
       "tag": "0026_avisos_por_inversor",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798513800000,
+      "tag": "0027_uso_de_la_bateria",
+      "breakpoints": true
     }
   ]
 }

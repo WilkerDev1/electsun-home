@@ -42,6 +42,8 @@ export const Registro = z.strictObject({
   calculada: z.literal('W/V').optional(),
   /** Códigos → texto. En `inversor.estado` el texto es uno de ESTADOS_INVERSOR. */
   enums: z.record(z.string(), z.string()).optional(),
+  /** En un registro de modo: los códigos de `enums` que sugieren para qué está la batería. Solo se propone; lo confirma el técnico. */
+  usoBateria: z.record(z.string(), z.enum(['respaldo', 'diario'])).optional(),
   /** Bit (0 = menos significativo) → qué significa. */
   bits: z.record(z.string(), z.strictObject({
     codigo: z.string(),

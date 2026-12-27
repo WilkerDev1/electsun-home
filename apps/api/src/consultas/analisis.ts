@@ -331,6 +331,8 @@ export async function bateria(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?
   const carga = n('carga.potencia')
   const autonomia = situacion?.autonomiaMin ?? (util === null || soc === null || carga === null || carga <= RUIDO_W ? null : (((Math.max(0, soc - reserva) / 100) * util * 1000) / carga) * 60)
 
+  const horas = util === null || soc === null || carga === null || carga <= RUIDO_W ? null : ((Math.max(0, soc - reserva) / 100) * util) / (carga / 1000)
+
   let estimacion: Api.Bateria['ahora']['estimacion'] = { tipo: null, motivo: !hay ? 'sin_bateria' : !viva ? 'sin_datos' : util === null ? 'sin_capacidad' : potencia === null || soc === null ? 'sin_medida' : 'en_reposo' }
   if (util !== null && soc !== null && potencia !== null) {
     const llenando = potencia < -RUIDO_W && soc < 99
@@ -369,6 +371,9 @@ export async function bateria(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?
       autonomiaMin: !hay ? falta('sin_bateria') : estimado(autonomia, util === null ? 'sin_capacidad' : 'sin_datos', 0),
       guardadoKwh: !hay ? falta('sin_bateria') : estimado(util === null || soc === null ? null : (soc / 100) * util, util === null ? 'sin_capacidad' : viva ? 'sin_medida' : 'sin_datos', 1),
       reserva: hay ? { pct: reserva, supuesta } : null,
+      ...(hay && s.tipo !== 'aislado' && { siSeVaLaLuz: {
+        horas: estimado(horas, util === null ? 'sin_capacidad' : viva ? 'sin_medida' : 'sin_datos', 1), ...(supuesta && horas !== null && { supuesto: true as const }),
+      } }),
       estimacion,
     },
     resumen: {

@@ -111,6 +111,8 @@ export const sistemas = pgTable('sistemas', {
   red: jsonb().$type<Api.Acometida>(),
   /** Hasta qué carga baja la batería en un apagón, anotada por alguien. No se lee del inversor. */
   reservaPct: doublePrecision(),
+  /** Para qué está la batería, anotado por el técnico o la oficina. Nulo: no se sabe. */
+  usoBateria: text().$type<Api.UsoBateria>(),
   /** Cuándo se anotó `red`. Nulo en lo de antes: solo se sabe su día. */
   redPuesta: ts(),
   /** Quién dio de alta el sistema: si repite el alta sin señal, es el mismo. */

@@ -214,6 +214,8 @@ export const InversorSistema = z.strictObject({
   /** Tiene la pinza de la entrada: lo que se sabe de la calle lo dice él. */
   conPinza: z.boolean(),
 })
+/** `respaldo`: la batería está para los apagones y lo normal es verla llena y quieta. `diario`: se carga y se gasta cada día. */
+export const UsoBateria = z.enum(['respaldo', 'diario'])
 export const Sistema = SistemaResumen.extend({
   zonaHoraria: z.string(),
   latitud: z.number(),
@@ -221,6 +223,8 @@ export const Sistema = SistemaResumen.extend({
   almacenamientoKwh: z.number().nullable(),
   /** Hasta qué carga baja la batería en un apagón, si alguien lo anotó. Nulo: no se sabe, y lo que se calcule con ella es supuesto. */
   reservaPct: z.number().nullable().optional(),
+  /** Para qué está la batería. Falta: nadie lo ha dicho, y no se supone. */
+  usoBateria: UsoBateria.optional(),
   potenciaInversorKw: z.number().nullable(),
   equipos: z.array(EquipoInstalado),
   strings: z.array(StringPV),
@@ -854,6 +858,7 @@ export const EntradaSistema = z.strictObject({
   tecnicoId: id.optional(),
   provincia: z.string().trim().max(60).nullable().optional(),
   reservaPct: ReservaPct.nullable().optional(),
+  usoBateria: UsoBateria.nullable().optional(),
   /** Lo ya anotado de la instalación, también equipos que no están en el catálogo. */
   cambios: z.array(CambioInstalacion).max(300).optional(),
 })
@@ -897,6 +902,8 @@ export const EditarSistema = z.strictObject({
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
   red: EntradaAcometida.nullable().optional(),
   reservaPct: ReservaPct.nullable().optional(),
+  /** `null`: se borra y vuelve a no saberse. */
+  usoBateria: UsoBateria.nullable().optional(),
   /** El correo lo cambia el administrador; el técnico, solo si no tenía. */
   cliente: z.strictObject({
     nombre: z.string().trim().min(2).max(120).optional(), telefono: z.string().trim().max(40).nullable().optional(), correo: z.email().optional(),
@@ -1011,6 +1018,7 @@ export type Escaneo = S<typeof Escaneo>
 export type LinkCercano = S<typeof LinkCercano>
 export type EntradaSistema = S<typeof EntradaSistema>
 export type EditarSistema = S<typeof EditarSistema>
+export type UsoBateria = S<typeof UsoBateria>
 export type EntradaDinero = S<typeof EntradaDinero>
 export type EditarTecnico = S<typeof EditarTecnico>
 export type TipoDocumento = S<typeof TipoDocumento>
