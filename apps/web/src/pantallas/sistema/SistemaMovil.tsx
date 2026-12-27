@@ -27,6 +27,7 @@ import { Equipos, Historial, Monitoreo, Servicio } from './Secciones'
 import { visitaHoy } from '../visita/datos.ts'
 import { Agendar, Averiar, ConItem, irASeccion, Panorama, str, Sec, FIJABLES, nombreSec, Strings, useFicha, useSeccion, useVecinos } from './Sistema'
 import { useAtras } from '../../ui/atras.ts'
+import { cieloArriba, useBarra } from '../../nativo/barras.ts'
 import { viste } from '../../ui/tema.ts'
 import { deCuantos } from '../../ui/van.ts'
 import { BotonProblema } from '../../ui/problema.tsx'
@@ -43,6 +44,7 @@ export function usePleno() {
 function Barra({ x, mas }: { x: Item; mas: () => void }) {
   const c = usarQuieto(), V = useVecinos(x.id), [lejos, alejar] = useState(false), volver = () => (history.length > 1 ? history.back() : c.ir({ id: 'inicio' })), pasa = (id: string) => { c.ir({ id: 'sistema', de: id }, true); scrollTo(0, 0) }
   useEffect(() => { const g = () => alejar(scrollY > 190); g(); addEventListener('scroll', g, { passive: true }); return () => removeEventListener('scroll', g) }, [])
+  useBarra(lejos ? null : cieloArriba(c.ahora, 0.2))
   return <><div className="m-velo" data-on={lejos} aria-hidden />
     <header className="m-barra"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><AnimatePresence initial={false} mode="popLayout">{lejos ? <motion.button type="button" key="n" className="m-sis" onClick={() => scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' })} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ paddingRight: 20 }}><span className="corta">{x.nombre}</span></motion.button> : <motion.span key="v" className="m-sis m-pasa" initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}><BotonIcono n="izquierda" nombre="Sistema anterior" chico claro onClick={() => pasa(V.antes)} /><span>{V.i + 1} de {V.n}</span><BotonIcono n="derecha" nombre="Sistema siguiente" chico claro onClick={() => pasa(V.luego)} /></motion.span>}</AnimatePresence><span className="fila"><BotonProblema /><BotonIcono n="ajustes" nombre="Más" onClick={mas} /></span></header></>
 }

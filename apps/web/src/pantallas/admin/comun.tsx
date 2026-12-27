@@ -13,6 +13,7 @@ import { bajarFilas } from '../../ui/csv'
 import type { Item } from '../../datos/flota.ts'
 import { VistaItem } from '../tecnico'
 import { useTrabajos } from '../visita/almacen.ts'
+import { fijo } from '../../nativo/letra.ts'
 
 export const useNegocio = (): Negocio => useSyncExternalStore(oye, lee)
 /** Lo que pide hacer algo hoy. Alimenta los contadores del menú: bajan solos al resolver. El técnico cuenta lo suyo; la oficina, lo de todos. */
@@ -33,7 +34,7 @@ export function useOficina() {
   }), [ahora, avisar]) // eslint-disable-line
 }
 /** Cada técnico tiene su forma y sus iniciales: se le reconoce sin gastar un color. */
-export function Avatar({ id, t = 40, activo }: { id: string; t?: number; activo?: boolean }) { const q = tecnico(id); return <span className="avatar" style={{ width: t, height: t, fontSize: Math.max(12, t * 0.34) }}><svg viewBox="-50 -50 100 100" aria-hidden><path d={trazo(q.forma, q.forma, 0, 50)} fill={activo ? 'var(--sol)' : 'var(--celda3)'} /></svg><b style={activo ? { color: '#2B1700' } : undefined}>{q.ini}</b></span> }
+export function Avatar({ id, t = 40, activo }: { id: string; t?: number; activo?: boolean }) { const q = tecnico(id); return <span className="avatar" style={{ width: t, height: t, fontSize: fijo(Math.max(12, t * 0.34)) }}><svg viewBox="-50 -50 100 100" aria-hidden><path d={trazo(q.forma, q.forma, 0, 50)} fill={activo ? 'var(--sol)' : 'var(--celda3)'} /></svg><b style={activo ? { color: '#2B1700' } : undefined}>{q.ini}</b></span> }
 const signo = (de?: Moneda) => (de === 'USD' ? 'US$' : 'RD$')
 export const Dinero = ({ v, className = 'cifra-m', de }: { v: number | null; className?: string; de?: Moneda }) => <span className={`dinero ${className}`}><span className="rd">{signo(de)}</span><Cifra v={v} dec={0} /></span>
 export const rd = (v: number, de?: Moneda) => `${signo(de)} ${num(v, 0)}`

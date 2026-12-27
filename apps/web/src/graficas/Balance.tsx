@@ -6,6 +6,7 @@ import { Icono, type NombreIcono } from '../iconos'
 import { useAncho, useMuelle, useVisto } from '../movimiento'
 import { Trama, useIds } from './comun'
 import { deCuantos } from '../ui/van.ts'
+import { fijo } from '../nativo/letra.ts'
 
 type Nodo = { id: string; n: NombreIcono; nombre: string; v: number | null; color: string; y?: number; h?: number }
 /** Balance del día: de dónde salió y adónde fue. El ancho de cada cinta es su energía; tocar un extremo aísla su camino. */
@@ -20,7 +21,7 @@ export function Balance({ alto = 230, de }: { alto?: number; /** Otro periodo; s
   const usoI: Record<string, number> = {}, usoD: Record<string, number> = {}, largo = [...izq, ...der].some((q) => o(q.v) >= 9999.5), ax = (w < 420 ? 92 : 112) + (largo ? 8 : 0), x0 = ax + 6, x1 = w - ax - 6, mx = (x0 + x1) / 2
   const caja = (q: Nodo, lado: 'i' | 'd') => { const on = !solo || solo === q.id || lazos.some(([a, z]) => (a === q.id && z === solo) || (z === q.id && a === solo)); return (
     <button type="button" key={q.id} className={`nodo ${lado}`} style={{ top: q.y, height: q.h, width: ax, opacity: on ? 1 : 0.35, ['--c' as string]: q.color }} aria-pressed={solo === q.id} aria-label={`${q.nombre}: ${num(q.v)} kilovatios hora`} onClick={() => ponerSolo(solo === q.id ? null : q.id)} onPointerEnter={(e) => e.pointerType === 'mouse' && ponerSolo(q.id)} onPointerLeave={(e) => e.pointerType === 'mouse' && ponerSolo(null)}>
-      <Icono n={q.n} t={20} /><span><b style={largo ? { fontSize: 15 } : undefined}>{num(q.v, o(q.v) >= 100 ? 0 : 1)}</b>{(q.h ?? 0) > 44 && <small>{q.nombre}</small>}</span></button>) }
+      <Icono n={q.n} t={20} /><span><b style={largo ? { fontSize: fijo(15, 1.3) } : undefined}>{num(q.v, o(q.v) >= 100 ? 0 : 1)}</b>{(q.h ?? 0) > 44 && <small>{q.nombre}</small>}</span></button>) }
   return (
     <div ref={vis}><div ref={ref} className="balance" style={{ height: alto }}>
       <svg width={w} height={alto} aria-hidden style={{ display: 'block' }}><defs><Trama id={id('t')} color="var(--calle)" paso={7} grueso={3} /><Trama id={id('s')} color="var(--tinta2)" paso={6} grueso={1.6} giro={-45} /></defs>

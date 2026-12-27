@@ -1,0 +1,56 @@
+/**
+ * Lo que ofrece el binario de Android a las pantallas (`capa` 1; la tabla está en `docs/app-android.md`). Una función por orden, y nada más.
+ * En el navegador cada una hace lo que ya se hacía, o nada: quien entra por la web no nota que esto existe.
+ *
+ * El binario pone `window.electsunNativo` antes que la página (`apps/movil/plugin/src/puente.js`). Si una orden no está o falla, se sigue como en el navegador.
+ */
+export interface Capa { capa: number; version: string; /** El número de las pantallas bajadas; nulo, las que trae el APK. */ paquete: number | null; canal: 'pruebas' | 'estable' }
+/** De qué color es lo que hay debajo de las barras del sistema: sobre `claro`, los iconos van oscuros. */
+export type Fondo = 'claro' | 'oscuro'
+export type Vibra = 'toque' | 'paso' | 'umbral' | 'confirma' | 'rechaza' | 'largo'
+/** El dedo haciendo el gesto de atrás. Con los tres botones de abajo solo llega `hecho`. */
+export interface GestoAtras { fase: 'empieza' | 'avanza' | 'cancela' | 'hecho'; borde: 'izq' | 'der'; p: number }
+/** Lo que tapa el sistema por cada lado, en px de CSS. `teclado` se cuenta desde abajo e incluye la barra de gestos; 0 si no está. */
+export interface Bordes { arriba: number; abajo: number; izq: number; der: number; teclado: number }
+/** Lo nuevo que hay. Las pantallas ya vienen bajadas y firmadas; el APK, no. */
+export interface Novedad { pantallas: { numero: number; version: string } | null; apk: { version: string; bytes: number } | null; fallo: string | null }
+/** Cómo va el APK: el teléfono pide confirmarlo, entró o no. */
+export interface Instala { estado: 'pide' | 'bien' | 'mal'; mensaje: string | null }
+
+interface Nativo {
+  capa: () => Promise<Capa>; listo: () => Promise<unknown>; barras: (o: { fondo: Fondo }) => Promise<unknown>; vibra: (o: { tipo: Vibra }) => Promise<unknown>; atras: (o: { atiende: boolean }) => Promise<unknown>
+  secreto: { lee: (clave: string) => Promise<string | null>; guarda: (clave: string, valor: string) => Promise<unknown>; borra: (clave: string) => Promise<unknown> }
+  actualiza: { mira: () => Promise<Novedad>; instala: () => Promise<{ que: 'apk' | 'pantallas' | 'nada' }> }
+  al: <T>(aviso: 'atras' | 'bordes' | 'instala', f: (x: T) => void) => () => void
+}
+const N = (globalThis as { electsunNativo?: Nativo }).electsunNativo
+/** Las pantallas van dentro de la app de Android. No cambia mientras están abiertas. */
+export const esApp = !!N
+async function pide<T>(f: (n: Nativo) => Promise<T>, si: T): Promise<T> { if (!N) return si; try { return (await f(N)) ?? si } catch { return si } }
+const oye = <T>(aviso: 'atras' | 'bordes' | 'instala', f: (x: T) => void) => { try { return N?.al(aviso, f) ?? (() => {}) } catch { return () => {} } }
+
+export const capa = () => pide<Capa | null>((n) => n.capa(), null)
+/** Las pantallas arrancaron bien: el paquete se queda. */
+export const listo = () => pide<unknown>((n) => n.listo(), null)
+export const barras = (fondo: Fondo) => pide<unknown>((n) => n.barras({ fondo }), null)
+export const vibra = (tipo: Vibra) => pide<unknown>((n) => n.vibra({ tipo }), null)
+/** Si las pantallas tienen algo que cerrar o adonde volver. Si no, el gesto es del sistema, con su animación de salir. */
+export const atras = (atiende: boolean) => pide<unknown>((n) => n.atras({ atiende }), null)
+export const alAtras = (f: (g: GestoAtras) => void) => oye('atras', f)
+/** Al empezar a oírlo y cuando cambian. Desde que se oye, el binario deja de apartar las pantallas: van de borde a borde y el teclado las tapa. */
+export const alBordes = (f: (b: Bordes) => void) => oye('bordes', f)
+
+const almacen = () => { try { return globalThis.localStorage ?? null } catch { return null } }
+/** La sesión. En el teléfono, cifrada con su llave; en el navegador, donde siempre. */
+export const secreto = {
+  lee: (clave: string): Promise<string | null> => (N ? pide((n) => n.secreto.lee(clave), null) : Promise.resolve(almacen()?.getItem(clave) ?? null)),
+  guarda: async (clave: string, valor: string) => { if (N) await pide<unknown>((n) => n.secreto.guarda(clave, valor), null); else try { almacen()?.setItem(clave, valor) } catch { /* lleno o cerrado: vale mientras esté abierta */ } },
+  borra: async (clave: string) => { if (N) await pide<unknown>((n) => n.secreto.borra(clave), null); else try { almacen()?.removeItem(clave) } catch { /* igual */ } },
+}
+export const actualiza = {
+  /** Lo nuevo que hay, o nulo. En el navegador se actualiza solo al recargar. */
+  mira: () => pide<Novedad | null>((n) => n.actualiza.mira(), null),
+  instala: () => pide<{ que: 'apk' | 'pantallas' | 'nada' }>((n) => n.actualiza.instala(), { que: 'nada' }),
+  /** Con el APK, Android cierra la app al ponerlo: hay que avisarlo antes. */
+  alInstalar: (f: (x: Instala) => void) => oye('instala', f),
+}

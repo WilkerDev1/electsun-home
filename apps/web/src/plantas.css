@@ -11,7 +11,7 @@
 .dm .rot-n { font: 650 13px/11px 'Electsun Cifra'; background: none; box-shadow: none; padding: 0; } .dm .rot-n.mal { color: var(--falla); background: none; }
 @keyframes entraPieza { from { opacity: 0; scale: .95; } } @media (prefers-reduced-motion: no-preference) { .dg[data-dentro=true] .dg-mundo { animation: entraPieza .32s cubic-bezier(.2, .9, .3, 1); } }
 .param-m { display: grid; gap: 6px; padding: 4px 10px 8px; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } .param-m > div { display: flex; flex-wrap: wrap; gap: 4px; } .param-m button { min-width: 42px; height: 32px; padding: 0 6px; border-radius: 10px; background: var(--celda3); font: 600 13px/1 'Electsun Cifra'; } .param-m [aria-checked=true] { background: var(--primario); color: var(--sobrePrimario); } @media (pointer: coarse) { .param-m button { min-width: 48px; height: 44px; } }
-.dg-ui.pt-ruta.en-todo { left: 50%; top: calc(72px + env(safe-area-inset-top)); translate: -50% 0; height: 44px; }
+.dg-ui.pt-ruta.en-todo { left: 50%; top: calc(72px + var(--arr)); translate: -50% 0; height: 44px; }
 .dj-barras i.bajo { box-shadow: inset 0 0 0 2px var(--sol); } .dj-barras i.sin { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--tinta) 16%, transparent) 0 3px, transparent 3px 8px); }
 .marca.junta { width: 48px !important; }
 .ic[data-n] { position: relative; } .ic[data-n]::after { content: attr(data-n); position: absolute; right: -4px; top: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--solCaja); color: var(--sobreSol); font: 650 12px/20px 'Electsun Cifra'; text-align: center; box-shadow: 0 0 0 2px var(--celda); }

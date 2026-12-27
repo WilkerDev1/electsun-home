@@ -12,6 +12,7 @@ import { Avatar, Fichas, useElegido, useNegocio } from './comun'
 import { Confirma, LadoCasa, LadoTecnico } from './AgendaLado'
 import { Marco } from './Pantallas'
 import { SinTecnicos } from '../PrimerPaso'
+import { pasos, tacto } from '../../nativo/tacto.ts'
 
 export const aprox = (h: number) => Math.round(h * 12) / 12
 export const horaS = (h: number, real: boolean) => (real ? reloj(h) : `≈ ${reloj(aprox(h))}`)
@@ -68,13 +69,14 @@ function Semana({ S, sel, elegir, pon }: { S: SemanaS; sel: string | null; elegi
     return { tecnico: t, dia: +d, antesDe: j?.dataset.v ?? null }
   }, [])
   const coge = useCallback((e: Puntero, q: Coge) => {
-    // Con el dedo se desplaza la página: ahí se mueve desde su ficha.
-    if (e.button || e.pointerType === 'touch') return
+    // Con el dedo se desplaza la página: para mover una visita se mantiene pulsada. Con ratón o lápiz, se arrastra sin más.
+    if (e.button) return
+    const dedo = e.pointerType === 'touch', nota = pasos(); let listo = !dedo; const pulsa = dedo ? setTimeout(() => { listo = true; tacto('largo'); const n = donde(x0, y0, q.casa); nota.por(n && `${n.tecnico}|${n.dia}`); llevar((g.current = { ...q, x: x0, y: y0, w, a: null })) }, 380) : 0, frena = (t: TouchEvent) => { if (listo && t.cancelable) t.preventDefault() }
     const x0 = e.clientX, y0 = e.clientY, p = e.pointerId, w = (ref.current?.querySelector('[data-casilla]')?.clientWidth ?? 150) - 8; g.current = null
-    const mueve = (m: PointerEvent) => { if (m.pointerId !== p || (!g.current && Math.hypot(m.clientX - x0, m.clientY - y0) < 5)) return; document.documentElement.classList.add('tirando'); const F = ref.current?.querySelector('.as-filas'), R = F?.getBoundingClientRect(); if (F && R && m.clientX < R.right) F.scrollTop += m.clientY > R.bottom - 40 ? 14 : m.clientY < R.top + 30 ? -14 : 0; llevar((g.current = { ...q, x: m.clientX, y: m.clientY, w, a: donde(m.clientX, m.clientY, q.casa) })) }
-    const fin = (deja: boolean) => { removeEventListener('pointermove', mueve); removeEventListener('pointerup', arriba); removeEventListener('pointercancel', no); removeEventListener('keydown', esc, true); document.documentElement.classList.remove('tirando'); const l = g.current; g.current = null; llevar(null); if (l) { recien = true; setTimeout(() => (recien = false), 60); if (deja && l.a && !mismo(S, q, l.a)) void suelta(q, l.a) } }
+    const mueve = (m: PointerEvent) => { if (m.pointerId !== p) return; if (!listo) { if (Math.hypot(m.clientX - x0, m.clientY - y0) > 9) fin(false); return } if (!g.current && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return; document.documentElement.classList.add('tirando'); const F = ref.current?.querySelector('.as-filas'), R = F?.getBoundingClientRect(); if (F && R && m.clientX < R.right) F.scrollTop += m.clientY > R.bottom - 40 ? 14 : m.clientY < R.top + 30 ? -14 : 0; llevar((g.current = { ...q, x: m.clientX, y: m.clientY, w, a: donde(m.clientX, m.clientY, q.casa) })); const a = g.current!.a; nota.por(a && `${a.tecnico}|${a.dia}`) }
+    const fin = (deja: boolean) => { clearTimeout(pulsa); removeEventListener('touchmove', frena); removeEventListener('pointermove', mueve); removeEventListener('pointerup', arriba); removeEventListener('pointercancel', no); removeEventListener('keydown', esc, true); document.documentElement.classList.remove('tirando'); const l = g.current; g.current = null; llevar(null); if (l) { recien = true; setTimeout(() => (recien = false), 60); if (deja && l.a && !mismo(S, q, l.a)) void suelta(q, l.a) } }
     const arriba = (m: PointerEvent) => m.pointerId === p && fin(true), no = () => fin(false), esc = (m: globalThis.KeyboardEvent) => { if (m.key === 'Escape') { m.preventDefault(); m.stopPropagation(); fin(false) } }
-    addEventListener('pointermove', mueve); addEventListener('pointerup', arriba); addEventListener('pointercancel', no); addEventListener('keydown', esc, true)
+    if (dedo) addEventListener('touchmove', frena, { passive: false }); addEventListener('pointermove', mueve); addEventListener('pointerup', arriba); addEventListener('pointercancel', no); addEventListener('keydown', esc, true)
   }, [donde, suelta, S])
   useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent<{ e: Puntero; q: Coge }>).detail; coge(d.e, d.q) }; addEventListener('coge-cola', f); return () => removeEventListener('coge-cola', f) }, [coge])
   useLayoutEffect(() => { if (foco.current) { const n = ref.current?.querySelector<HTMLElement>(`[data-v="${foco.current}"]`); if (n) { n.focus({ preventScroll: true }); foco.current = null } } }, [S])

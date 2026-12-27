@@ -6,6 +6,7 @@ import { muelles } from '../../tokens'
 import { usarQuieto } from '../contexto'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto } from '../movimiento'
+import { tacto } from '../nativo/tacto.ts'
 import { Brota } from '../ui/base'
 import { Capa } from '../ui/Navegacion'
 import { useGuardado } from './guardado'
@@ -17,7 +18,7 @@ interface Guardado { orden: string[]; fuera: string[] }
 function Fila({ b, puesta, alterna, suelta, mueve }: { b: BloqueM; puesta: boolean; alterna: () => void; suelta: () => void; mueve: (d: 1 | -1) => void }) {
   const tira = useDragControls(), tecla = (e: KeyboardEvent) => { const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (d) { e.preventDefault(); mueve(d) } }
   return <Reorder.Item as="li" value={b.id} dragListener={false} dragControls={tira} onDragEnd={suelta} className="or-f" data-puesta={puesta} whileDrag={quieto() ? undefined : { scale: 1.03 }} transition={quieto() ? { duration: 0 } : { type: 'spring', ...muelles.espacio.rapido }}>
-    <button type="button" className="or-a" data-asa={b.id} aria-label={`Mover ${b.nombre}. Flechas arriba y abajo`} onPointerDown={(e) => tira.start(e)} onKeyDown={tecla}><Icono n="asa" t={22} /></button>
+    <button type="button" className="or-a" data-asa={b.id} aria-label={`Mover ${b.nombre}. Flechas arriba y abajo`} onPointerDown={(e) => { tacto('largo'); tira.start(e) }} onKeyDown={tecla}><Icono n="asa" t={22} /></button>
     <button type="button" className="or-b" role="switch" aria-checked={puesta} aria-label={b.nombre} onClick={alterna}><Icono n={b.n} t={22} /><b>{b.nombre}</b><i /></button></Reorder.Item>
 }
 /**
@@ -35,5 +36,5 @@ export function Bloques({ L }: { L: readonly BloqueM[] }) {
     <button type="button" className="bt tono or-pie" onClick={() => abrir(true)}><Icono n="personalizar" t={20} />Ordenar el inicio</button>
     {/* Fuera del inicio: al tirar para refrescar, él se desplaza y se llevaría la hoja. */}
     {createPortal(<Capa abierta={abierta} cerrar={() => abrir(false)} lado="abajo" nombre="Ordenar el inicio" clase="or"><div className="or-c"><h2 className="titular crece">Tu inicio</h2><button type="button" className="bt chico tono" disabled={!tocado} onClick={() => { const antes = g; guarda(null); avisar('Como venía de fábrica', () => guarda(antes)) }}>Original</button><button type="button" className="bt chico en-sol" onClick={() => abrir(false)}>Listo</button></div>
-      <Reorder.Group as="ul" axis="y" values={O} onReorder={llevar} className="or-l">{O.map((q) => <Fila key={q} b={M.get(q)!} puesta={!fuera.includes(q)} suelta={suelta} mueve={(d) => mueve(q, d)} alterna={() => pon({ fuera: fuera.includes(q) ? fuera.filter((x) => x !== q) : [...fuera, q] })} />)}</Reorder.Group></Capa>, document.body)}</>
+      <Reorder.Group as="ul" axis="y" values={O} onReorder={(q) => { tacto('paso'); llevar(q) }} className="or-l">{O.map((q) => <Fila key={q} b={M.get(q)!} puesta={!fuera.includes(q)} suelta={suelta} mueve={(d) => mueve(q, d)} alterna={() => pon({ fuera: fuera.includes(q) ? fuera.filter((x) => x !== q) : [...fuera, q] })} />)}</Reorder.Group></Capa>, document.body)}</>
 }
