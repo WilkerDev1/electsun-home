@@ -39,6 +39,10 @@ describe('MQTT en la dirección de la app', () => {
     const c = await conectar(undefined, '198.51.100.8')
     await c.endAsync()
   })
+  it('muchas a la vez no pasan todas por delante del tope', async () => {
+    const dichos = await Promise.all(Array.from({ length: 30 }, () => conectar('otra', '198.51.100.9').then(() => 'entró', (x: Error) => (/unavailable/i.test(x.message) ? 'tope' : 'no'))))
+    expect([dichos.filter((x) => x === 'no').length, dichos.filter((x) => x === 'tope').length]).toEqual([20, 10])
+  }, 60_000)
   it('por otra ruta no hay nada, y el saludo cortado a medias no tumba el servidor', async () => {
     const pide = async (path: string) => {
       const r = request({ port: puerto, path, headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'AAAAAAAAAAAAAAAAAAAAAA==' } }).end()

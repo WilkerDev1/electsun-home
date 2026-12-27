@@ -39,12 +39,20 @@ export async function abrirBroker(ctx: Omit<Ctx, 'publicar'> & Partial<Pick<Ctx,
       if (!usuario || !clave) return negar(4)
       // El identificador de conexión es el suyo: si no, un Link podría echar a otro.
       if (cliente.id !== usuario) return negar(2)
+      // Se anota antes de comprobar: cien a la vez no pueden pasar todos por delante del contador.
+      if (de) fallidas.anotar(de)
       completo.bd.select({ claveHash: links.claveHash }).from(links).where(eq(links.linkId, usuario))
         .then(async ([l]) => {
-          if (!l || !(await comprobar(clave.toString(), l.claveHash))) { if (de) fallidas.anotar(de); return negar(4) }
+          if (!l || !(await comprobar(clave.toString(), l.claveHash))) return negar(4)
+          if (de) fallidas.descontar(de)
           quien.set(cliente, usuario)
           listo(null, true)
-        }).catch((e) => { console.error(`acceso de ${usuario}:`, e.message); negar(3) })
+        }).catch((e) => {
+          // Un fallo de la base no es una clave mala.
+          if (de) fallidas.descontar(de)
+          console.error(`acceso de ${usuario}:`, e.message)
+          negar(3)
+        })
     },
     /** Aedes confirma (PUBACK) después de autorizar: guardar aquí es lo que hace que «confirmado» signifique «guardado». */
     authorizePublish(cliente, paquete, listo) {
