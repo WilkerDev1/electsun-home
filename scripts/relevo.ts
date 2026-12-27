@@ -293,13 +293,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (que === 'normal' || que === 'entrega') {
     if (que === 'entrega') {
       if (r.estado.fase !== 'relevo') throw new Error('Aquí no se ha atendido a nadie: no hay nada que entregar.')
-      console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
       const intro = () => new Promise<boolean>((ok) => { process.stdin.resume(); process.stdin.once('data', () => ok(true)).once('end', () => ok(false)); process.once('SIGINT', () => ok(false)) })
-      for (;;) {
-        // Sin entregar no se deja a nadie fuera: vuelve a atender este.
-        if (!(await intro())) { await r.cerrarPagina(); await r.atender(r.estado); throw new Error('Sin entregar: sigue atendiendo este. La copia que se sacó ya no vale.') }
-        if (await r.salud() === 'bien') break
-        console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.')
+      try {
+        console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
+        for (;;) {
+          if (!(await intro())) throw new Error('Sin entregar. La copia que se sacó ya no vale.')
+          if (await r.salud() === 'bien') break
+          console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.')
+        }
+      } catch (e) {
+        // Falle lo que falle, no se deja a nadie fuera: vuelve a atender este.
+        await r.cerrarPagina(); await r.atender(r.estado)
+        throw new Error(`${(e as Error).message} Sigue atendiendo este servidor.`)
       }
       process.stdin.pause()
     }
