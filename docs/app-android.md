@@ -67,12 +67,16 @@ Cada una es un PR y deja algo que se puede instalar.
 
 Codex revisa cada PR.
 
+## Los avisos
+
+Con Firebase (FCM): es el canal que el teléfono deja abierto para despertar una app cerrada. **Por Google solo pasa «hay algo nuevo»**: ni nombres, ni direcciones, ni qué falló. La app despierta, pide el aviso a nuestro servidor con su sesión y lo escribe ella. Firebase no guarda ningún dato de la empresa ni de los clientes.
+
 ## Lo que hay que decidir o traer
 
 | Qué | Cuándo |
 | --- | --- |
 | Dónde guardar las dos claves de firma | Antes de instalarla en el primer teléfono que no sea de pruebas |
-| Un proyecto de Firebase (gratis, con una cuenta de Google de la empresa), para los avisos | Fase 3 |
+| Un proyecto de Firebase (gratis, con una cuenta de Google de la empresa), para los avisos. Elegido por el dueño el 27-dic | Fase 3 |
 | La verificación de Google: con qué nombre y quién la paga | Antes de repartirla a clientes |
 
 ## Lo que puede salir mal
