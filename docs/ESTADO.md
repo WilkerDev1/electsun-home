@@ -24,7 +24,7 @@
 | Sistemas grandes | Reglas en `docs/sistemas-grandes.md`. El servidor suma varios inversores y dice «4 de 5» si falta alguno; la app enseña la planta por bloques, con cada inversor y cada string, también a una hora pasada. Un solo Link lee varios inversores del mismo cable, sin probar con dos de verdad (`docs/api-cambios-19d.md`) |
 | Revisión a fondo (fase 3) | Funciones y pantallas, cada una con su informe en `docs/auditorias/05-*`, corregidas. Los cabos que quedaban: el día de lo sumado a una visita, «¿Quedó hecho?» al cerrar, planes nuevos y elegir la visita al agendar (`docs/api-cambios-33.md`) |
 | En curso | De noche, el Link de la casa sigue leyendo. Después: copias de seguridad y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 4 fusionados y publicados |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 5 fusionados y publicados |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. **Desde el 27-dic a la 1:44 am no arrancan** por un aviso de facturación de la cuenta; mientras, se corren en la Legion los grupos que toca cada cambio (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha
