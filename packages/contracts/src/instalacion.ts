@@ -89,11 +89,12 @@ export const SupuestoInstalacion = z.enum([
   'factor_potencia', 'reparto_fases', 'vatios_de_amperios', 'baterias_iguales', 'servicio_120_240', 'fases_iguales', 'salida_como_calle', 'transferencia_en_calle',
   'bypass_sin_poner', 'como_se_anoto', 'nada_antes', 'pinza_en_entrada', 'pinza_en_inversor', 'tabla_cable', 'cable_caliente', 'cuentan_igual', 'historia_incompleta',
   'a_prorrata', 'sigue_igual', 'registro_consumo', 'no_se_tapan', 'entregado_no_cuenta', 'segun_el_sol', 'entrada_sola',
+  'misma_bateria', 'solo_sus_paneles', 'sin_perdidas',
 ])
 export const PorqueInstalacion = z.enum([
   'sin_monitoreo', 'sin_lectura', 'no_lo_ve', 'falta_pinza', 'bypass_puesto', 'quizas_bypass', 'cuelga_antes', 'comparten_entrada', 'luz_o_breaker', 'falta_polos',
   'falta_amperios', 'falta_cable', 'no_aplica', 'falta_largo', 'sin_calle', 'falta_lectura', 'falta_historia', 'no_cuadra',
-  'falta_pinza_de', 'falta_inversor', 'faltan_inversores',
+  'falta_pinza_de', 'falta_inversor', 'faltan_inversores', 'bateria_compartida', 'del_grupo', 'salida_sin_signo',
 ])
 /** Un número con lo que hubo que suponer, o por qué falta. `SUPUESTOS` y `PORQUES` del paquete lo dicen en palabras. */
 export const ValorInstalacion = z.union([

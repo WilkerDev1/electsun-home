@@ -20,6 +20,6 @@ describe('casas al azar', () => {
     expect(faltan(['consumo toda', 'consumo respaldo', 'consumo nada', 'consumo null', 'medidor true', 'medidor false', 'medidor null'])).toEqual([])
     expect(faltan(['breaker_pasado', 'cable_pasado', 'carga_continua', 'breaker_no_protege', 'entrada_corto', 'entrada_corta'].map((x) => `aviso ${x}`))).toEqual([])
     expect(faltan(['corte fuente', 'corte puede', 'corte guarda', 'corte nada', 'corte posible', 'corte imposible', 'medidor marca', 'medidor alMenos', 'medidor entregado', 'medidor fuera', 'medidor porque falta_historia', 'medidor porque cuelga_antes', 'medidor porque bypass_puesto'])).toEqual([])
-    expect(faltan(['varios inversores', 'diez o más', 'calle de la pinza', 'van en una pieza', 'planta paneles faltan_inversores', 'planta batería faltan_inversores', 'planta batería calculado', 'suma en salida faltan_inversores', 'suma en breaker-bateria faltan_inversores', 'medidor porque falta_pinza_de'])).toEqual([])
+    expect(faltan(['varios inversores', 'diez o más', 'calle de la pinza', 'van en una pieza', 'planta paneles faltan_inversores', 'planta batería faltan_inversores', 'planta batería calculado', 'suma en salida faltan_inversores', 'suma en breaker-bateria faltan_inversores', 'medidor porque falta_pinza_de', 'planta batería estimado', 'lo que saca uno'])).toEqual([])
   })
 })

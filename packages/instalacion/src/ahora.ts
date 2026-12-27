@@ -3,6 +3,7 @@ import { CORTAN, ELIGEN, Grafo, resolver, tomas, type Bornes, type Flujo, type P
 import { aguantaCable, ohmiosPorMetro } from './norma.ts'
 import type { Ahora, Cable, Con, Id, Instalacion, Lecturas, Pasa, PasaCable, Pieza, Planta, Porque, Servicio, Supuesto, Valor, Valores, Van } from './tipos.ts'
 import { cuenta, falta, igual, medido, mejor, num, redondo } from './valor.ts'
+import { cuentaSuya, deCadaUno, type Suyo } from './varios.ts'
 import { conectados, enLaEntrada, equipoDe, leido, lector, pinzaDeEntrada, stringsSueltos, tieneRespaldo, verCon, type Vista } from './vista.ts'
 
 /** Por debajo, no hay luz. */
@@ -119,6 +120,10 @@ export class Momento {
   readonly parcial = new Map<Id, Van | null>()
   /** Los cables de los inversores que no se leen. */
   readonly callan = new Set<Id>()
+  /** Con varios, qué es suyo de lo que dice cada uno. */
+  readonly cada: ReadonlyMap<Id, Suyo>
+  /** Los bornes de los que alguien da una cifra que no es la suya, o no se sabe si lo es. */
+  readonly #dudan = new Map<string, Porque>()
   readonly #cuentan = { dc: { leidos: 0, de: 0 }, ac: { leidos: 0, de: 0 } }
   /** De dónde toman ahora el bypass y la transferencia, si se sabe o se supone. */
   readonly pares: Par[]
@@ -129,6 +134,7 @@ export class Momento {
     this.g = g; this.L = L; this.lee = leido(g); this.varios = g.de('inversor').length > 1; this.conectados = new Set(conectados(g))
     this.ve = verCon(g, this.lee); this.deEntrada = pinzaDeEntrada(g); this.lector = this.varios ? lector(g) : this.lee
     this.sueltos = new Set(stringsSueltos(g).map((p) => `pv.${g.inst.strings.find((s) => s.id === p.string)?.mppt}`))
+    this.cada = this.varios ? deCadaUno(g, L, this.sueltos) : new Map()
     this.#continua()
     this.#propias()
     for (const i of this.g.de('inversor')) if (L[i.id]) this.#inversor(i, L[i.id]!)
@@ -173,19 +179,26 @@ export class Momento {
 
   /** Lo que significa cada número del inversor depende de cómo esté conectada la casa. */
   #inversor(i: Pieza, v: Valores): void {
-    const { g } = this, borne = (x: string) => `${i.id}|${x}`, hay = (x: string) => g.en(borne(x)).length > 0
+    const { g } = this, suyo = this.cada.get(i.id), borne = (x: string) => `${i.id}|${x}`, hay = (x: string) => g.en(borne(x)).length > 0
     const lee = (k: string) => { const n = num(v[k]); return n === null ? null : medido(n) }
     for (const u of g.bornes(i.id)) {
       const x = u.split('|')[1]!, S: Supuesto[] = this.sueltos.has(x) ? ['entrada_sola'] : [], es = (y: Con) => (S.length ? cuenta(y.valor, [y], S) : y)
       if (!x.startsWith('pv.') && x !== 'bateria') continue
       const V = lee(`${x}.tension`), A = lee(`${x}.corriente`), W = lee(`${x}.potencia`) ?? (V && A ? cuenta(V.valor * A.valor, []) : null)
+      if (x === 'bateria' && suyo && (typeof suyo.bateria === 'string' || suyo.bateria?.supone?.includes('misma_bateria'))) {
+        this.#dudan.set(u, 'bateria_compartida')
+        // La cuenta sale bien donde se juntan: uno la lleva entera y los demás, nada. En el cable de cada uno no se enseña.
+        if (typeof suyo.bateria !== 'string') { this.#bornes.set(u, suyo.bateria); if (A) this.#bornesA.set(u, cuenta(suyo.repite ? 0 : A.valor, [A], ['misma_bateria'])) }
+        continue
+      }
       if (W) this.#bornes.set(u, es(W))
       if (A) this.#bornesA.set(u, es(A))
     }
     const generador = lee('generador.potencia')
     if (generador) this.#bornes.set(borne('generador'), generador)
 
-    const red = lee('red.potencia'), carga = lee('carga.potencia'), salida = lee('inversor.potencia'), leeRespaldo = lee('respaldo.potencia')
+    const comprobada = (x: Con | null) => (x && suyo ? cuentaSuya(x, suyo.paneles) : x)
+    const red = lee('red.potencia'), carga = comprobada(lee('carga.potencia')), salida = lee('inversor.potencia'), leeRespaldo = comprobada(lee('respaldo.potencia'))
     const { varios } = this, { fuera } = this.ve, pegada = g.de('pinza').find((x) => g.pegada(borne('red'), x.id)), pinza = pegada ?? (varios && this.lector !== i ? undefined : this.deEntrada)
     const conRespaldo = tieneRespaldo(g, i), vRed = alterna(g.inst.servicio, v, 'red.')?.ff.valor ?? null
     const fases = (base: string, total: Con): Fases | null => {
@@ -214,7 +227,10 @@ export class Momento {
       // En uno de solo inyección ese número solo puede venir de una pinza en la entrada, aunque nadie la haya anotado.
       for (const m of g.de('medidor')) for (const c of g.suyos(m.id)) if (c.de === m.id) this.#supon(c.id, red, ['pinza_en_entrada'], fases('red', red))
     }
-    if (!conRespaldo && salida && hay('red')) this.#bornes.set(borne('red'), igual(salida, -1))
+    if (!conRespaldo && salida && hay('red')) {
+      if (suyo && typeof suyo.sale === 'string') this.#dudan.set(borne('red'), suyo.sale)
+      else this.#bornes.set(borne('red'), igual(suyo?.sale as Con | undefined ?? salida, -1))
+    }
     // Un cero suelto no es de fiar: hay equipos que lo dan mientras esa línea lleva vatios. Vale si sus vatios también se leyeron y son cero, y
     // otra línea sí marca. Los de la calle los da la pinza: son los de este borne si está donde se supone.
     const enAmperios = (x: string, S: Supuesto[] = []) => {
@@ -223,6 +239,8 @@ export class Momento {
     }
     if (hay('red') && cerca) enAmperios('red', cerca)
     if (!conRespaldo) return
+    // El que cuenta los paneles de todos también cuenta lo que sale de todos.
+    if (suyo?.grupo) { this.#dudan.set(borne('respaldo'), 'del_grupo'); return }
     enAmperios('respaldo')
     // Con luz, muchos dan un cero en el respaldo aunque estén alimentando la casa: ese cero no es una lectura.
     const respaldo = leeRespaldo && (leeRespaldo.valor > 0 || !hay('red') || (vRed !== null && vRed < SIN_LUZ)) ? leeRespaldo : null
@@ -297,6 +315,7 @@ export class Momento {
     // Los amperios de alterna no se suman en un cruce: solo valen a lo largo del mismo hilo.
     this.aFase.forEach((f, k) => resolver(g, f, this.#bornesAFase[k]!, pares, { soloSerie: true, vatios: this.w }))
     resolver(g, this.aSola, new Map(), pares, { soloSerie: true, vatios: this.w })
+    for (const u of this.#dudan.keys()) if (this.#bornes.has(u)) for (const c of g.en(u)) for (const y of g.serie(c).cables) { this.w.delete(y.id); this.a.delete(y.id) }
   }
   /**
    * Lo que falta por culpa de un inversor que no se lee, y lo que suman los demás: la misma cuenta, con el suyo a cero. No es lo que lleva ese
@@ -306,7 +325,8 @@ export class Momento {
     const { g } = this, bornes = new Map(this.#bornes)
     for (const i of g.de('inversor')) for (const x of ['bateria', tieneRespaldo(g, i) ? 'respaldo' : 'red']) {
       const u = `${i.id}|${x}`, C = g.en(u), n = this.#cuentan[x === 'bateria' ? 'dc' : 'ac']
-      if (!C.length) continue
+      // Si uno da una cifra que no es la suya, los demás no son una parte de nada.
+      if (!C.length || (this.#dudan.has(u) && !bornes.has(u))) continue
       n.de++
       if (C.every((c) => this.w.has(c.id))) { n.leidos++; continue }
       bornes.set(u, medido(0))
@@ -351,11 +371,18 @@ export class Momento {
     if (!sin.length || !n.leidos || !sin.every((c) => this.callan.has(c.id) || this.parcial.has(c.id))) return falta(this.porque(sin[0] ?? hace[0] ?? this.g.suyos(p.id)[0]!))
     return { valor: null, motivo: 'incompleto', porque: 'faltan_inversores', van: { valor: hace.reduce((s, c) => s + Math.max(0, de(c) * (c.a === p.id ? 1 : -1)), 0), ...n } }
   }
+  /** Si acaba en un borne del que no se sabe lo suyo, o donde se junta con otros. */
+  #duda(puntas: readonly string[]): Porque | undefined {
+    for (const [u, porque] of this.#dudan) if (puntas.includes(u) || (!u.endsWith('|red') && this.g.en(u).some((c) => this.g.serie(c).puntas.some((x) => puntas.includes(x))))) return porque
+    return undefined
+  }
   porque(c: Cable): Porque {
     const { g, lee } = this, s = g.serie(c, true), i = s.puntas.map((u) => g.pieza(u)).find((p) => p.clase === 'inversor')
     if (!Object.keys(this.L).length) return g.de('monitoreo').length ? 'sin_lectura' : 'sin_monitoreo'
     if (i && !this.L[i.id]) return i === lee || this.conectados.has(i) ? 'sin_lectura' : 'sin_monitoreo'
     if (this.#ocultos.has(c.id)) return 'no_lo_ve'
+    const duda = this.#duda(s.puntas)
+    if (duda) return duda
     // Un string del que nadie ha dicho a qué inversor llega.
     if (this.varios && this.dc.has(c.id) && !i && s.puntas.some((u) => g.pieza(u).clase === 'panel') && this.sueltos.size) return 'falta_inversor'
     if (this.dc.has(c.id)) return s.puntas.some((u) => /\|pv\./.test(u) && g.en(u).length > 1) ? 'comparten_entrada' : 'sin_lectura'
@@ -428,8 +455,8 @@ export function deCable(m: Momento, c: Cable): PasaCable {
 export function dePieza(m: Momento, p: Pieza): Pasa {
   const { g, L } = m, c = m.suyo(p), C = g.suyos(p.id), t = tope(g, p), vacia = Object.keys(L).length ? 'no_aplica' : g.de('monitoreo').length ? 'sin_lectura' : 'sin_monitoreo'
   if (p.clase === 'inversor') {
-    const W = num(L[p.id]?.['inversor.potencia']), e = equipoDe(g, p)?.tecnica, kw = e?.tipo === 'inversor' ? e.potenciaKw : null, w = W === null ? null : medido(W)
-    const no: Porque = L[p.id] || p === m.lee || m.conectados.has(p) ? (g.de('monitoreo').length || L[p.id] ? 'sin_lectura' : 'sin_monitoreo') : 'sin_monitoreo'
+    const W = num(L[p.id]?.['inversor.potencia']), e = equipoDe(g, p)?.tecnica, kw = e?.tipo === 'inversor' ? e.potenciaKw : null, suya = m.cada.get(p.id)?.sale, w = W === null || typeof suya === 'string' ? null : suya ?? medido(W)
+    const no: Porque = typeof suya === 'string' ? suya : L[p.id] || p === m.lee || m.conectados.has(p) ? (g.de('monitoreo').length || L[p.id] ? 'sin_lectura' : 'sin_monitoreo') : 'sin_monitoreo'
     return limpia({ ...NADA('no_aplica'), potencia: w ?? falta(no), uso: !kw ? falta('no_aplica') : w ? cuenta(Math.abs(w.valor) / (kw * 1000), [w]) : falta(no) })
   }
   if (!C.length) return NADA('no_aplica')
@@ -448,18 +475,13 @@ function planta(m: Momento): Planta {
     if (hay.length === P.length) return redondo(P.length === 1 ? hay[0]! : cuenta(suma, hay), 1)
     return hay.length ? redondo({ valor: null, motivo: 'incompleto', porque: 'faltan_inversores', van: { valor: suma, leidos: hay.length, de: P.length } }, 1) : falta(g.de('monitoreo').length || Object.keys(L).length ? 'sin_lectura' : 'sin_monitoreo')
   }
-  /** Las entradas con strings, y las de los que aún no tienen inversor: podrían ser de este. */
-  const entradas = (p: Pieza) => [...g.bornes(p.id).filter((u) => u.includes('|pv.')).map((u) => u.split('|')[1]!), ...m.sueltos]
-  const paneles = (p: Pieza): Con | null => {
-    const v = L[p.id] ?? {}, W = num(v['pv.potencia']), leidas = Object.keys(v).flatMap((k) => /^(pv\.\d+)\./.exec(k)?.[1] ?? []), E = [...new Set([...entradas(p), ...leidas])]
-    const X = E.map((x) => { const w = num(v[`${x}.potencia`]), V = num(v[`${x}.tension`]), A = num(v[`${x}.corriente`]); return w !== null ? medido(w) : V !== null && A !== null ? cuenta(V * A, []) : null })
-    return W !== null ? medido(W) : X.length && X.every((x) => x !== null) ? cuenta(X.reduce((s, x) => s + x!.valor, 0), X as Con[]) : null
-  }
+  const da = (k: 'paneles' | 'bateria') => (p: Pieza) => { const x = m.cada.get(p.id)![k]; return typeof x === 'string' ? null : x }, C = [...m.cada.values()]
   return {
-    // De uno sin strings no se espera nada.
-    paneles: total(I.filter((p) => entradas(p).length), paneles),
-    bateria: total(I.filter((p) => g.en(`${p.id}|bateria`).length), (p) => { const w = num(L[p.id]?.['bateria.potencia']), V = num(L[p.id]?.['bateria.tension']), A = num(L[p.id]?.['bateria.corriente']); return w !== null ? medido(w) : V !== null && A !== null ? cuenta(V * A, []) : null }),
-    inversores: { leidos: I.filter((i) => da(L, i.id)).length, de: I.length },
+    // De uno sin strings anotados no se espera nada; pero si produce, cuenta.
+    paneles: total(I.filter((p) => m.cada.get(p.id)!.conPaneles || da('paneles')(p)), da('paneles')),
+    bateria: C.some((x) => typeof x.bateria === 'string') ? falta('bateria_compartida') : total(I.filter((p) => g.en(`${p.id}|bateria`).length || da('bateria')(p)?.valor), da('bateria')),
+    // Leído es que contesta y se saben sus paneles.
+    inversores: { leidos: I.filter((i) => { const x = m.cada.get(i.id)!; return dice(L, i.id) && (!x.conPaneles || x.paneles) }).length, de: I.length },
   }
 }
 
@@ -477,8 +499,27 @@ function barra(m: Momento, p: Pieza, C: Cable[], t: Con | Porque): Pasa {
 }
 
 /** Si ese inversor dijo algo. */
-const da = (L: Lecturas, i: Id): boolean => Object.values(L[i] ?? {}).some((x) => num(x) !== null)
+const dice = (L: Lecturas, i: Id): boolean => Object.values(L[i] ?? {}).some((x) => num(x) !== null)
 /** Lo que gasta la casa entera: la suma de sus cargas o, si el inversor la ve toda, lo que él dice. */
+/**
+ * Con varios, lo que gasta la casa: lo que entra por la pinza más lo que saca cada inversor. Si alguno no da una salida que valga, más lo de
+ * paneles, batería y planta eléctrica; ahí va dentro lo que se pierde en los inversores.
+ */
+function entreTodos(m: Momento, supone: Supuesto[]): Con | Porque | null {
+  const { g, L } = m, I = g.de('inversor'), P = planta(m), por = (x: Cable | null) => (x ? m.w.get(x.id) : undefined)
+  if (!I.some((i) => dice(L, i.id))) return null
+  if (P.inversores.leidos < P.inversores.de) return 'faltan_inversores'
+  // Una planta eléctrica que no va a su borne ocupa el sitio de la calle. Con las dos, `casa` ya miró que la transferencia tome de la calle.
+  const suelta = g.de('generador').filter((x) => ![...g.alcanza([x.id])].some((y) => (g.piezas.get(y)!.clase === 'transferencia' && g.de('calle').length) || (g.piezas.get(y)!.clase === 'inversor' && g.en(`${y}|generador`).length)))
+  type Parte = Con | Porque
+  const leida = (x: Con | undefined): Parte => x ?? 'sin_lectura', de = (v: Valor): Parte[] => (v.valor !== null ? [v] : v.porque === 'no_aplica' ? [] : [v.porque])
+  const calle: Parte[] = !g.de('calle').length ? [] : [m.lector ? leida(por(m.suyo(m.deEntrada!))) : m.deEntrada ? 'falta_pinza_de' : 'falta_pinza']
+  const fiable = I.every((i) => m.cada.get(i.id)!.suma)
+  const genera = I.flatMap((i): Parte[] => { const x = num(L[i.id]?.['generador.potencia']); return x !== null ? [medido(x)] : g.en(`${i.id}|generador`).length ? ['sin_lectura'] : [] })
+  const X: Parte[] = [...calle, ...suelta.map((x) => leida(por(m.suyo(x)))), ...(fiable ? I.map((i) => leida(m.cada.get(i.id)!.sale as Con)) : [...de(P.paneles), ...de(P.bateria), ...genera])]
+  const no = X.find((x) => typeof x === 'string'), hay = X.filter((x) => typeof x !== 'string')
+  return no ?? cuenta(Math.max(0, hay.reduce((s, x) => s + x.valor, 0)), hay, fiable ? supone : [...supone, 'sin_perdidas'])
+}
 export function casa(m: Momento, L: Lecturas): Valor {
   const { g, lee, ve } = m, C = g.de('carga').map((p) => m.suyo(p)), W = C.map((c) => c && m.w.get(c.id)), v = lee && L[lee.id], n = v ? num(v['carga.potencia']) : null
   // Lo que cuelgue antes del inversor o del primer tablero también es de la casa, y nadie lo ve.
@@ -487,20 +528,18 @@ export function casa(m: Momento, L: Lecturas): Valor {
   const abiertos = g.uniones().some((u) => g.abierto(g.pieza(u).id) && !m.dc.has(g.en(u)[0]!.id)), bypass = g.de('bypass').flatMap((b) => g.suyos(b.id).filter((c) => c.de === b.id))
   // La pinza de la entrada no ve lo que da un generador: si se ve que toma de él, su cuenta no vale.
   const T = g.pares.filter((x) => g.piezas.get(x.pieza)!.clase === 'transferencia').map((x) => m.pares.find((y) => y.pieza === x.pieza && y.a === x.a)), deCalle = T.every((x) => x), transferencia = T.flatMap((x) => x?.supone ?? [])
+  const entera = m.varios && deCalle ? entreTodos(m, transferencia) : null
   const sabe = mejor(
     abiertos ? null : suma(W),
     // Toda la casa sale por el inversor.
     ve.fuera.length ? null : suma((bypass.length ? bypass : g.de('inversor').flatMap((i) => g.en(`${i.id}|respaldo`))).map((c) => m.w.get(c.id))),
     // Lo que el inversor llama consumo, con la pinza en la entrada.
     v && n !== null && deCalle && !m.varios && m.deEntrada ? (transferencia.length ? cuenta(n, [], transferencia) : medido(n)) : null,
-    // Con varios, lo que ve la pinza más lo que pone cada inversor.
-    m.varios && deCalle && m.lector ? suma([m.w.get(m.suyo(m.deEntrada!)?.id ?? ''), ...g.de('inversor').map((i) => { const x = num(L[i.id]?.['inversor.potencia']); return x === null ? null : cuenta(x, [], transferencia) })]) : null,
+    entera && typeof entera !== 'string' ? entera : null,
   )
   if (sabe) return S.length ? cuenta(sabe.valor, [sabe], S) : sabe
   if (m.varios && deCalle) {
-    const I = g.de('inversor'), leidos = I.filter((i) => da(L, i.id)).length
-    if (leidos && leidos < I.length) return falta('faltan_inversores')
-    if (m.deEntrada && !m.lector && leidos) return falta('falta_pinza_de')
+    if (typeof entera === 'string') return falta(entera)
   }
   const sin = C.find((c, k) => c && !W[k])
   return sin ? m.no(sin) : falta(v ? 'no_lo_ve' : g.de('monitoreo').length ? 'sin_lectura' : 'sin_monitoreo')

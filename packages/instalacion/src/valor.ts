@@ -16,6 +16,9 @@ export const SUPUESTOS: Record<Supuesto, string> = {
   pinza_en_inversor: 'Que la pinza está dentro del inversor o a su lado, como es normal',
   tabla_cable: 'Cable en tubo, a 30 °C, con tres conductores cargados como mucho y bornes de 75 °C',
   entrada_sola: 'Que a esa entrada no llega otro string sin inversor anotado',
+  misma_bateria: 'Que los inversores que dicen lo mismo leen la misma batería: se cuenta una vez',
+  solo_sus_paneles: 'Que ese inversor cuenta solo sus paneles, y no los de todos',
+  sin_perdidas: 'Que en los inversores no se pierde nada. Se pierde algo, así que la casa gasta un poco menos',
   cable_caliente: 'Que el cable está a 75 °C. Más frío, cae menos',
   cuentan_igual: 'Que el inversor y el medidor cuentan lo mismo',
   historia_incompleta: 'Que en los ratos sin datos no pasó nada: falta contarlos',
@@ -48,6 +51,9 @@ export const PORQUES: Record<Porque, { motivo: Extract<Valor, { valor: null }>['
   falta_pinza_de: { motivo: 'sin_medida', texto: 'Falta decir qué inversor lee la pinza de la entrada' },
   falta_inversor: { motivo: 'sin_medida', texto: 'Falta decir de qué inversor es' },
   faltan_inversores: { motivo: 'incompleto', texto: 'Falta la lectura de algún inversor' },
+  bateria_compartida: { motivo: 'sin_medida', texto: 'Varios inversores dicen lo mismo de la batería: no se sabe cuánto es de cada uno' },
+  del_grupo: { motivo: 'sin_medida', texto: 'Ese inversor cuenta lo de todos, no solo lo suyo' },
+  salida_sin_signo: { motivo: 'sin_medida', texto: 'No dice cuánto toma de la calle' },
   no_cuadra: { motivo: 'incompleto', texto: 'Marca menos que la vez anterior: o es otro medidor, o dio la vuelta' },
 }
 

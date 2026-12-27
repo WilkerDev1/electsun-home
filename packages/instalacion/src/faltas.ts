@@ -56,17 +56,17 @@ function cualquiera(inst: Instalacion): Lecturas {
   // El voltaje, de una fase a neutro: así lo da la mayoría.
   const g = new Grafo(inst), I = g.de('inversor'), una = leido(g)
   if (!g.de('monitoreo').length) return {}
-  if (I.length > 1) { const suya = lector(g); return Object.fromEntries(I.map((i) => [i.id, deUno(g, i, i === suya || g.de('pinza').some((p) => g.pegada(`${i.id}|red`, p.id)))])) }
-  return una ? { [una.id]: deUno(g, una, true) } : {}
+  if (I.length > 1) { const suya = lector(g); return Object.fromEntries(I.map((i, k) => [i.id, deUno(g, i, k, i === suya || g.de('pinza').some((p) => g.pegada(`${i.id}|red`, p.id)))])) }
+  return una ? { [una.id]: deUno(g, una, 0, true) } : {}
 }
-/** `calle`: si se sabe que lo que dice de ella es suyo. */
-function deUno(g: Grafo, i: Pieza, calle: boolean): Valores {
+/** `k`: para que no parezca que todos leen la misma batería. `calle`: si se sabe que lo que dice de ella es suyo. */
+function deUno(g: Grafo, i: Pieza, k: number, calle: boolean): Valores {
   const [fn] = nominal(g.inst.servicio), v: Record<string, number> = {}
   const respaldo = g.en(`${i.id}|respaldo`).length > 0
   for (const u of g.bornes(i.id)) {
     const x = u.split('|')[1]!
     if (x.startsWith('pv.')) Object.assign(v, { [`${x}.tension`]: 350, [`${x}.corriente`]: 8, [`${x}.potencia`]: 2800 })
-    if (x === 'bateria') Object.assign(v, { 'bateria.tension': 52, 'bateria.corriente': 20, 'bateria.potencia': 1040 })
+    if (x === 'bateria') Object.assign(v, { 'bateria.tension': 52, 'bateria.corriente': 20 + k, 'bateria.potencia': 52 * (20 + k) })
     if (x === 'red') v['red.tension'] = fn
     if (x === 'respaldo') Object.assign(v, { 'respaldo.tension': fn, 'respaldo.potencia': 2500, 'carga.potencia': 2500 })
     if (x === 'generador') Object.assign(v, { 'generador.tension': fn, 'generador.potencia': 900 })
@@ -109,6 +109,8 @@ export function faltas(inst: Instalacion, { conLectura = false }: { conLectura?:
     if (ya) prueba(ya.id, ['pinzaDe'], gana, pieza(ya, { inversor: I[0]!.id }))
     else if (sitio && !g.de('pinza').length && I.some((x) => !x.sinPinza)) prueba(I[0]!.id, ['pinza'], gana, insertar(inst, sitio.id, { id: '+pinza', clase: 'pinza', nombre: 'Pinza', inversor: I[0]!.id }, '+cable'))
   }
+  // Si produce, cuenta en el total; pero no se sabe de qué strings ni si se lee entero.
+  if (varios) for (const x of g.de('inversor')) if (!g.bornes(x.id).some((u) => u.includes('|pv.'))) pon(x.id, ['strings'], 'Saber lo que da cada string, si tiene', new Map(), hoy, true)
   for (const p of stringsSueltos(g)) {
     const s = g.serie(g.suyos(p.id)[0] ?? { id: '', de: p.id, a: p.id }), P = new Set(s.cables.flatMap((c) => [c.de, c.a]))
     pon(p.id, ['inversor'], 'Saber lo que da y de qué entrada es', new Map(Object.keys(L).length ? [...P, ...s.cables.map((c) => c.id)].flatMap((id) => ['potencia', 'tension', 'corriente'].map((k) => [`${id}.${k}`, 1] as const)) : []), hoy, true)

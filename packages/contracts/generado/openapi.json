@@ -18058,7 +18058,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -18109,7 +18112,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -18186,7 +18192,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -18237,7 +18246,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -18314,7 +18326,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -18365,7 +18380,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -18442,7 +18460,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -18493,7 +18514,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -18570,7 +18594,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -18621,7 +18648,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -18756,7 +18786,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -18807,7 +18840,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -18884,7 +18920,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -18935,7 +18974,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -19012,7 +19054,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -19063,7 +19108,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -19140,7 +19188,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -19191,7 +19242,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -21134,7 +21188,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -21185,7 +21242,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -21262,7 +21322,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -21313,7 +21376,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -21390,7 +21456,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -21441,7 +21510,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -21518,7 +21590,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -21569,7 +21644,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -21646,7 +21724,10 @@
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
                                               "segun_el_sol",
-                                              "entrada_sola"
+                                              "entrada_sola",
+                                              "misma_bateria",
+                                              "solo_sus_paneles",
+                                              "sin_perdidas"
                                             ]
                                           }
                                         }
@@ -21697,7 +21778,10 @@
                                             "no_cuadra",
                                             "falta_pinza_de",
                                             "falta_inversor",
-                                            "faltan_inversores"
+                                            "faltan_inversores",
+                                            "bateria_compartida",
+                                            "del_grupo",
+                                            "salida_sin_signo"
                                           ]
                                         },
                                         "van": {
@@ -21832,7 +21916,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -21883,7 +21970,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -21960,7 +22050,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -22011,7 +22104,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -22088,7 +22184,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -22139,7 +22238,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -22216,7 +22318,10 @@
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
                                             "segun_el_sol",
-                                            "entrada_sola"
+                                            "entrada_sola",
+                                            "misma_bateria",
+                                            "solo_sus_paneles",
+                                            "sin_perdidas"
                                           ]
                                         }
                                       }
@@ -22267,7 +22372,10 @@
                                           "no_cuadra",
                                           "falta_pinza_de",
                                           "falta_inversor",
-                                          "faltan_inversores"
+                                          "faltan_inversores",
+                                          "bateria_compartida",
+                                          "del_grupo",
+                                          "salida_sin_signo"
                                         ]
                                       },
                                       "van": {
@@ -25329,7 +25437,10 @@
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
                                                       "segun_el_sol",
-                                                      "entrada_sola"
+                                                      "entrada_sola",
+                                                      "misma_bateria",
+                                                      "solo_sus_paneles",
+                                                      "sin_perdidas"
                                                     ]
                                                   }
                                                 }
@@ -25380,7 +25491,10 @@
                                                     "no_cuadra",
                                                     "falta_pinza_de",
                                                     "falta_inversor",
-                                                    "faltan_inversores"
+                                                    "faltan_inversores",
+                                                    "bateria_compartida",
+                                                    "del_grupo",
+                                                    "salida_sin_signo"
                                                   ]
                                                 },
                                                 "van": {
@@ -25457,7 +25571,10 @@
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
                                                       "segun_el_sol",
-                                                      "entrada_sola"
+                                                      "entrada_sola",
+                                                      "misma_bateria",
+                                                      "solo_sus_paneles",
+                                                      "sin_perdidas"
                                                     ]
                                                   }
                                                 }
@@ -25508,7 +25625,10 @@
                                                     "no_cuadra",
                                                     "falta_pinza_de",
                                                     "falta_inversor",
-                                                    "faltan_inversores"
+                                                    "faltan_inversores",
+                                                    "bateria_compartida",
+                                                    "del_grupo",
+                                                    "salida_sin_signo"
                                                   ]
                                                 },
                                                 "van": {
@@ -25585,7 +25705,10 @@
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
                                                       "segun_el_sol",
-                                                      "entrada_sola"
+                                                      "entrada_sola",
+                                                      "misma_bateria",
+                                                      "solo_sus_paneles",
+                                                      "sin_perdidas"
                                                     ]
                                                   }
                                                 }
@@ -25636,7 +25759,10 @@
                                                     "no_cuadra",
                                                     "falta_pinza_de",
                                                     "falta_inversor",
-                                                    "faltan_inversores"
+                                                    "faltan_inversores",
+                                                    "bateria_compartida",
+                                                    "del_grupo",
+                                                    "salida_sin_signo"
                                                   ]
                                                 },
                                                 "van": {
@@ -25713,7 +25839,10 @@
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
                                                       "segun_el_sol",
-                                                      "entrada_sola"
+                                                      "entrada_sola",
+                                                      "misma_bateria",
+                                                      "solo_sus_paneles",
+                                                      "sin_perdidas"
                                                     ]
                                                   }
                                                 }
@@ -25764,7 +25893,10 @@
                                                     "no_cuadra",
                                                     "falta_pinza_de",
                                                     "falta_inversor",
-                                                    "faltan_inversores"
+                                                    "faltan_inversores",
+                                                    "bateria_compartida",
+                                                    "del_grupo",
+                                                    "salida_sin_signo"
                                                   ]
                                                 },
                                                 "van": {
@@ -25841,7 +25973,10 @@
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
                                                       "segun_el_sol",
-                                                      "entrada_sola"
+                                                      "entrada_sola",
+                                                      "misma_bateria",
+                                                      "solo_sus_paneles",
+                                                      "sin_perdidas"
                                                     ]
                                                   }
                                                 }
@@ -25892,7 +26027,10 @@
                                                     "no_cuadra",
                                                     "falta_pinza_de",
                                                     "falta_inversor",
-                                                    "faltan_inversores"
+                                                    "faltan_inversores",
+                                                    "bateria_compartida",
+                                                    "del_grupo",
+                                                    "salida_sin_signo"
                                                   ]
                                                 },
                                                 "van": {
@@ -26027,7 +26165,10 @@
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
                                                     "segun_el_sol",
-                                                    "entrada_sola"
+                                                    "entrada_sola",
+                                                    "misma_bateria",
+                                                    "solo_sus_paneles",
+                                                    "sin_perdidas"
                                                   ]
                                                 }
                                               }
@@ -26078,7 +26219,10 @@
                                                   "no_cuadra",
                                                   "falta_pinza_de",
                                                   "falta_inversor",
-                                                  "faltan_inversores"
+                                                  "faltan_inversores",
+                                                  "bateria_compartida",
+                                                  "del_grupo",
+                                                  "salida_sin_signo"
                                                 ]
                                               },
                                               "van": {
@@ -26155,7 +26299,10 @@
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
                                                     "segun_el_sol",
-                                                    "entrada_sola"
+                                                    "entrada_sola",
+                                                    "misma_bateria",
+                                                    "solo_sus_paneles",
+                                                    "sin_perdidas"
                                                   ]
                                                 }
                                               }
@@ -26206,7 +26353,10 @@
                                                   "no_cuadra",
                                                   "falta_pinza_de",
                                                   "falta_inversor",
-                                                  "faltan_inversores"
+                                                  "faltan_inversores",
+                                                  "bateria_compartida",
+                                                  "del_grupo",
+                                                  "salida_sin_signo"
                                                 ]
                                               },
                                               "van": {
@@ -26283,7 +26433,10 @@
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
                                                     "segun_el_sol",
-                                                    "entrada_sola"
+                                                    "entrada_sola",
+                                                    "misma_bateria",
+                                                    "solo_sus_paneles",
+                                                    "sin_perdidas"
                                                   ]
                                                 }
                                               }
@@ -26334,7 +26487,10 @@
                                                   "no_cuadra",
                                                   "falta_pinza_de",
                                                   "falta_inversor",
-                                                  "faltan_inversores"
+                                                  "faltan_inversores",
+                                                  "bateria_compartida",
+                                                  "del_grupo",
+                                                  "salida_sin_signo"
                                                 ]
                                               },
                                               "van": {
@@ -26411,7 +26567,10 @@
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
                                                     "segun_el_sol",
-                                                    "entrada_sola"
+                                                    "entrada_sola",
+                                                    "misma_bateria",
+                                                    "solo_sus_paneles",
+                                                    "sin_perdidas"
                                                   ]
                                                 }
                                               }
@@ -26462,7 +26621,10 @@
                                                   "no_cuadra",
                                                   "falta_pinza_de",
                                                   "falta_inversor",
-                                                  "faltan_inversores"
+                                                  "faltan_inversores",
+                                                  "bateria_compartida",
+                                                  "del_grupo",
+                                                  "salida_sin_signo"
                                                 ]
                                               },
                                               "van": {
@@ -29039,7 +29201,10 @@
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
                                           "segun_el_sol",
-                                          "entrada_sola"
+                                          "entrada_sola",
+                                          "misma_bateria",
+                                          "solo_sus_paneles",
+                                          "sin_perdidas"
                                         ]
                                       }
                                     }
@@ -29090,7 +29255,10 @@
                                         "no_cuadra",
                                         "falta_pinza_de",
                                         "falta_inversor",
-                                        "faltan_inversores"
+                                        "faltan_inversores",
+                                        "bateria_compartida",
+                                        "del_grupo",
+                                        "salida_sin_signo"
                                       ]
                                     },
                                     "van": {
@@ -29167,7 +29335,10 @@
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
                                           "segun_el_sol",
-                                          "entrada_sola"
+                                          "entrada_sola",
+                                          "misma_bateria",
+                                          "solo_sus_paneles",
+                                          "sin_perdidas"
                                         ]
                                       }
                                     }
@@ -29218,7 +29389,10 @@
                                         "no_cuadra",
                                         "falta_pinza_de",
                                         "falta_inversor",
-                                        "faltan_inversores"
+                                        "faltan_inversores",
+                                        "bateria_compartida",
+                                        "del_grupo",
+                                        "salida_sin_signo"
                                       ]
                                     },
                                     "van": {
@@ -29295,7 +29469,10 @@
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
                                           "segun_el_sol",
-                                          "entrada_sola"
+                                          "entrada_sola",
+                                          "misma_bateria",
+                                          "solo_sus_paneles",
+                                          "sin_perdidas"
                                         ]
                                       }
                                     }
@@ -29346,7 +29523,10 @@
                                         "no_cuadra",
                                         "falta_pinza_de",
                                         "falta_inversor",
-                                        "faltan_inversores"
+                                        "faltan_inversores",
+                                        "bateria_compartida",
+                                        "del_grupo",
+                                        "salida_sin_signo"
                                       ]
                                     },
                                     "van": {
@@ -29423,7 +29603,10 @@
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
                                           "segun_el_sol",
-                                          "entrada_sola"
+                                          "entrada_sola",
+                                          "misma_bateria",
+                                          "solo_sus_paneles",
+                                          "sin_perdidas"
                                         ]
                                       }
                                     }
@@ -29474,7 +29657,10 @@
                                         "no_cuadra",
                                         "falta_pinza_de",
                                         "falta_inversor",
-                                        "faltan_inversores"
+                                        "faltan_inversores",
+                                        "bateria_compartida",
+                                        "del_grupo",
+                                        "salida_sin_signo"
                                       ]
                                     },
                                     "van": {
@@ -29551,7 +29737,10 @@
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
                                           "segun_el_sol",
-                                          "entrada_sola"
+                                          "entrada_sola",
+                                          "misma_bateria",
+                                          "solo_sus_paneles",
+                                          "sin_perdidas"
                                         ]
                                       }
                                     }
@@ -29602,7 +29791,10 @@
                                         "no_cuadra",
                                         "falta_pinza_de",
                                         "falta_inversor",
-                                        "faltan_inversores"
+                                        "faltan_inversores",
+                                        "bateria_compartida",
+                                        "del_grupo",
+                                        "salida_sin_signo"
                                       ]
                                     },
                                     "van": {
@@ -29737,7 +29929,10 @@
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
                                         "segun_el_sol",
-                                        "entrada_sola"
+                                        "entrada_sola",
+                                        "misma_bateria",
+                                        "solo_sus_paneles",
+                                        "sin_perdidas"
                                       ]
                                     }
                                   }
@@ -29788,7 +29983,10 @@
                                       "no_cuadra",
                                       "falta_pinza_de",
                                       "falta_inversor",
-                                      "faltan_inversores"
+                                      "faltan_inversores",
+                                      "bateria_compartida",
+                                      "del_grupo",
+                                      "salida_sin_signo"
                                     ]
                                   },
                                   "van": {
@@ -29865,7 +30063,10 @@
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
                                         "segun_el_sol",
-                                        "entrada_sola"
+                                        "entrada_sola",
+                                        "misma_bateria",
+                                        "solo_sus_paneles",
+                                        "sin_perdidas"
                                       ]
                                     }
                                   }
@@ -29916,7 +30117,10 @@
                                       "no_cuadra",
                                       "falta_pinza_de",
                                       "falta_inversor",
-                                      "faltan_inversores"
+                                      "faltan_inversores",
+                                      "bateria_compartida",
+                                      "del_grupo",
+                                      "salida_sin_signo"
                                     ]
                                   },
                                   "van": {
@@ -29993,7 +30197,10 @@
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
                                         "segun_el_sol",
-                                        "entrada_sola"
+                                        "entrada_sola",
+                                        "misma_bateria",
+                                        "solo_sus_paneles",
+                                        "sin_perdidas"
                                       ]
                                     }
                                   }
@@ -30044,7 +30251,10 @@
                                       "no_cuadra",
                                       "falta_pinza_de",
                                       "falta_inversor",
-                                      "faltan_inversores"
+                                      "faltan_inversores",
+                                      "bateria_compartida",
+                                      "del_grupo",
+                                      "salida_sin_signo"
                                     ]
                                   },
                                   "van": {
@@ -30121,7 +30331,10 @@
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
                                         "segun_el_sol",
-                                        "entrada_sola"
+                                        "entrada_sola",
+                                        "misma_bateria",
+                                        "solo_sus_paneles",
+                                        "sin_perdidas"
                                       ]
                                     }
                                   }
@@ -30172,7 +30385,10 @@
                                       "no_cuadra",
                                       "falta_pinza_de",
                                       "falta_inversor",
-                                      "faltan_inversores"
+                                      "faltan_inversores",
+                                      "bateria_compartida",
+                                      "del_grupo",
+                                      "salida_sin_signo"
                                     ]
                                   },
                                   "van": {

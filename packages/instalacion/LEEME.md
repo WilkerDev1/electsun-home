@@ -162,6 +162,10 @@ return { planta: a.planta, calle: a.piezas['calle'].potencia, string2: a.piezas[
 
 - Paneles y batería se suman en `planta`. Si falta uno, `valor` es nulo y `van` lleva lo que suman los demás: «4 de 5». Lo mismo donde se juntan, como el breaker de la batería o el de salida. `van` no se enseña nunca sin su cuenta, ni sirve para calcular otra cosa.
 - Mientras quede un string suelto, de un inversor que no diga nada de esa entrada no se da su total por completo.
+- Uno sin strings anotados no se espera, pero si da producción cuenta, y `faltas` pide sus strings.
+- Si todos los de un banco dan el mismo voltaje, tanto por ciento y corriente (0,1 V, 0,5 % y 0,1 A), leen la misma batería: se cuenta una vez, con «≈» y `misma_bateria`. Con uno que dé otra corriente, cada uno mide la suya y se suman. Si coinciden y falta alguna de las tres cifras, no se sabe: `bateria_compartida`, que es también lo que dice el cable de cada uno.
+- Si uno declara en `pv.potencia` más de lo que suman sus entradas (un 20 % y 150 W), cuenta los paneles de todos: valen sus entradas, y lo que saca es `del_grupo`. De noche lo delata que saque más de lo que le dan sus paneles y su batería. Sin leer todas sus entradas se supone que cuenta solo lo suyo: `solo_sus_paneles`.
+- La casa es la calle más lo que saca cada inversor. Si alguno no da su salida, cuenta la de todos, no dice su signo (LuxPower) o tiene una planta eléctrica dando por su puerto, es paneles más batería más planta más calle. Ahí van dentro las pérdidas: `sin_perdidas`.
 - La calle es solo la del inversor de la pinza. Lo que digan los demás de ella no se suma ni se usa, tampoco si callan todos los otros. Sin saber de quién es, falta: `falta_pinza_de`.
 - Un string sin inversor, o de una línea con `cantidad` mayor que 1, queda suelto: solo con su fusible. `faltas` lo pide, y los de esa misma entrada salen con «≈» y `entrada_sola`. En `conTension` puede dar tensión a cualquiera.
 - `Pieza.inversor` de la pinza no se anota: lo pone `conPinzaDe(inst, pinzaDe)`, que también usa la plantilla. Si cambia `pinzaDe`, se vuelve a llamar.
@@ -351,7 +355,7 @@ Lo de `circuito` pasa a esto: `calibre`, `tipo` y `conductores` al cable, `prote
 ## Lo que no está comprobado
 
 - La resolución dominicana (SIE-056-2016-MEMI) se conoce por fuentes secundarias que dicen que parte del NEC. Aquí se citan los artículos del NEC. Falta leer el texto oficial.
-- Con varios inversores en paralelo se da por hecho que cada uno informa de lo suyo y no de la suma: paneles, batería y salida. Falta verlo en una instalación de verdad.
+- Con varios inversores en paralelo, los márgenes para saber si uno cuenta lo de todos o si leen la misma batería están puestos a ojo. Falta verlo en una instalación de verdad. Se compara un solo momento: si las lecturas de dos inversores se separan unos segundos, la misma batería puede parecer dos; y dos inversores muy parejos, con una batería cada uno, pueden parecer una.
 - Las tablas son para 30 °C de ambiente. En un techo a pleno sol el cable aguanta menos, y eso no se avisa.
 - Un breaker en medio de un cable se toma por lo que es: lo que entra, sale. Si alguien colgó algo de sus bornes sin anotarlo, no se ve. En la fila del medidor sí se cuenta con ello.
 

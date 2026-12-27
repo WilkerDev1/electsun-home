@@ -74,6 +74,11 @@ function contraLaVerdad(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
     for (const v of [x.uso, x.caidaV]) if (v.valor !== null) for (const s of v.supone ?? []) una(`supone ${s}`)
   }
   mira('casa', a.casa, [m.gasta], 0.2)
+  // Lo que se pierde en los inversores no puede ser cualquier cosa: en este mundo, el 5 % de lo que pasa por ellos.
+  if (!m.suelta && a.casa.valor !== null && a.casa.supone?.includes('sin_perdidas') && a.casa.supone.filter((s) => m.falsas.has(s)).length === 1) {
+    const pasa = C.filter((c) => m.dc.has(c.id) || c.puerto === 'generador').reduce((s, c) => s + Math.abs(total(m.w.get(c.id)!)), 0) + [...m.sinAnotar.values()].reduce((s, x) => s + x, 0)
+    una('casa por el balance'); if (Math.abs(a.casa.valor - m.gasta) > 0.05 * pasa + 1) falla('casa', `por el balance dice ${a.casa.valor} y es ${m.gasta}, más de lo que se pierde`)
+  }
 }
 
 /** En cada sitio donde no puede haber nada sin anotar, lo que entra es lo que sale: también con lo que se enseña como estimado. */
@@ -88,7 +93,7 @@ function cuadra(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
     const s = C.reduce((s, c, k) => s + (c.a === p.id ? 1 : -1) * W[k]!, 0)
     veces.set('cuadra', (veces.get('cuadra') ?? 0) + 1)
     // Con varios inversores lo de cada pinza no se suma: si lo del medidor llega hasta aquí es suponiendo que no cuelga nada, y puede no cuadrar.
-    if (a.planta && C.some((c) => { const v = a.cables[c.id]!.potencia; return v.valor !== null && v.supone?.includes('nada_antes') })) continue
+    if (a.planta && C.some((c) => { const v = a.cables[c.id]!.potencia; return v.valor !== null && v.supone?.some((s) => s === 'nada_antes' || (s === 'solo_sus_paneles' && m.jefe)) })) continue
     if (Math.abs(s) > 0.06 * C.length) falla(p.id, `entra y sale distinto: ${s.toFixed(1)} W (${C.map((c, k) => `${c.id} ${W[k]}`)})`)
   }
 }
@@ -102,26 +107,34 @@ function entreVarios(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
   const lee = (i: string, k: RegExp) => Object.entries(m.lecturas[i] ?? {}).filter(([x]) => k.test(x)), C = m.inst.cables.filter((c) => m.w.has(c.id))
   /** Lo que de verdad entra o sale por un borne de ese inversor, con los strings que el dibujo no sitúa. */
   const borne = (i: string, x: RegExp) => C.reduce((s, c) => s + (x.test(c.puerto ?? '') ? (c.a === i ? 1 : c.de === i ? -1 : 0) * total(m.w.get(c.id)!) : 0), 0)
-  const suelto = (i: string) => [...m.sueltos].filter(([, u]) => u.startsWith(`${i}|`)).reduce((s, [id]) => s + total(m.w.get(C.find((c) => c.de === id)!.id)!), 0)
-  if (P.inversores.de !== I.length || P.inversores.leidos !== I.filter((i) => lee(i, /./).length).length) falla('planta', `dice ${JSON.stringify(P.inversores)}`)
+  const suelto = (i: string) => [...m.sueltos].filter(([, u]) => u.startsWith(`${i}|`)).reduce((s, [id]) => s + total(m.w.get(C.find((c) => c.de === id)!.id)!), 0) + (m.sinAnotar.get(i) ?? 0)
+  if (P.inversores.de !== I.length || P.inversores.leidos > I.filter((i) => lee(i, /./).length).length) falla('planta', `dice ${JSON.stringify(P.inversores)}`)
   const mira = (donde: string, v: Valor, de: (i: string) => number, todos: number[]) => {
     una(`${donde} ${v.valor === null ? v.porque : v.tipo}`)
+    if (v.valor !== null && v.supone?.some((s) => m.falsas.has(s))) { una(`${donde} con algo falso`); return }
     if (v.valor !== null) { if (Math.abs(v.valor - todos.reduce((s, x) => s + x, 0)) > 0.2 + 0.05 * I.length) falla(donde, `dice ${di(v)} y suman ${todos.reduce((s, x) => s + x, 0)}`); return }
     if ((v.porque === 'faltan_inversores') !== !!v.van) falla(donde, `sin decir cuántos faltan, o al revés: ${JSON.stringify(v)}`)
     if (!v.van) return
     if (!(v.van.leidos > 0 && v.van.leidos < v.van.de && v.van.de <= I.length)) falla(donde, `dice ${v.van.leidos} de ${v.van.de} con ${I.length} inversores`)
     const con = I.filter((i) => m.lecturas[i]).map(de).filter((x) => !Number.isNaN(x))
-    if (con.length === v.van.leidos && Math.abs(con.reduce((s, x) => s + x, 0) - v.van.valor) > 0.2 + 0.05 * I.length) falla(donde, `van ${v.van.valor} y son ${con.reduce((s, x) => s + x, 0)}`)
+    if (!m.jefe && con.length === v.van.leidos && Math.abs(con.reduce((s, x) => s + x, 0) - v.van.valor) > 0.2 + 0.05 * I.length) falla(donde, `van ${v.van.valor} y son ${con.reduce((s, x) => s + x, 0)}`)
   }
   mira('planta paneles', P.paneles, (i) => (lee(i, /^pv\./).length ? borne(i, /^pv\./) + suelto(i) : NaN), I.map((i) => borne(i, /^pv\./) + suelto(i)))
-  mira('planta batería', P.bateria, (i) => (lee(i, /^bateria\.potencia/).length ? borne(i, /^bateria$/) : NaN), I.map((i) => borne(i, /^bateria$/)))
+  // Si todos leen la entera, lo que van sumando los que se leen no es la suma de lo de cada uno.
+  if (!m.bms || P.bateria.valor !== null) mira('planta batería', P.bateria, (i) => (lee(i, /^bateria\.potencia/).length ? borne(i, /^bateria$/) : NaN), I.map((i) => borne(i, /^bateria$/)))
   for (const [id, x] of [['breaker-bateria', /^bateria$/], ['salida', /^respaldo$/]] as const) {
     const v = a.piezas[id]?.potencia
-    if (v?.valor === null && v.van) mira(`suma en ${id}`, v, (i) => (lee(i, new RegExp(`${x.source.slice(0, -1)}\\.potencia`)).some(([, y]) => id !== 'salida' || y) ? borne(i, x) * (id === 'salida' ? -1 : 1) : NaN), [])
+    if (v?.valor === null && v.van && !m.jefe && !(m.bms && id !== 'salida')) mira(`suma en ${id}`, v, (i) => (lee(i, new RegExp(`${x.source.slice(0, -1)}\\.potencia`)).some(([, y]) => id !== 'salida' || y) ? borne(i, x) * (id === 'salida' ? -1 : 1) : NaN), [])
   }
   for (const [id, p] of [...Object.entries(a.piezas), ...Object.entries(a.cables)]) {
     if (p.potencia.valor === null && (p.potencia as { van?: unknown }).van) una('van en una pieza')
     for (const k of ['tension', 'corriente', 'uso'] as const) if ((p[k] as { van?: unknown }).van) falla(id, `lo que van sumando sale en ${k}`)
+  }
+  // Lo que saca cada uno, menos lo que toma.
+  for (const i of I) {
+    const v = a.piezas[i]!.potencia, W = -borne(i, /^(respaldo|red)$/)
+    una(v.valor === null ? `porque ${v.porque}` : 'lo que saca uno')
+    if (v.valor !== null && !v.supone?.some((s) => m.falsas.has(s)) && Math.abs(v.valor - W) > 0.2 + 2e-3 * Math.abs(W)) falla(i, `dice ${di(v)} y saca ${W}`)
   }
   // Sin aparatos propios, lo de la calle solo puede venir de la pinza de la entrada, y de quien alguien dijo que la lee.
   const pinza = m.inst.piezas.find((p) => p.id === 'pinza')
@@ -158,7 +171,10 @@ function mismoHilo(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
 function sinUnDato(m: Mundo, antes: Todo, z: Azar, falla: Falla): void {
   const claves = Object.entries(m.lecturas).flatMap(([p, v]) => Object.keys(v).map((k) => [p, k] as const))
   if (!claves.length) return
-  const [p, k] = z.uno(claves), v = { ...m.lecturas[p]! }
+  // De noticias que solo avisan de que otra cifra no vale, quitarlas engaña: eso lo mira quien las lee.
+  const [p, k] = z.uno(claves)
+  if (k === 'crudo.inversor.rectificada' || k === 'pv.potencia' || ((m.jefe || m.suelta) && /^(pv|inversor|bateria)\./.test(k)) || (m.bms && k.startsWith('bateria.'))) return
+  const v = { ...m.lecturas[p]! }
   delete (v as Record<string, unknown>)[k]
   const luego = ahora(m.inst, { ...m.lecturas, [p]: v }), mira = (donde: string, a: Valor, b: Valor) => {
     // Lo que se leía desmentía una suposición: sin ello, se vuelve a suponer.
