@@ -27,6 +27,7 @@ import './cuentas.css'
 import './campo.css'
 import './instalacion/instalacion.css'
 import './repaso.css'
+import './periodos.css'
 
 /** tokens.ts manda: de aquí salen las variables CSS de los dos temas, las curvas y los estilos de texto. */
 const vars = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';')

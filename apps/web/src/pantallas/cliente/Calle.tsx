@@ -2,18 +2,24 @@ import { useMemo, useState } from 'react'
 import { usar } from '../../contexto'
 import { duracion, num } from '../../datos/modelo.ts'
 import { faltaCalle, vistaCalle, type CorteV, type Falta, type PeriodoC, type SueltoV, type VistaCalle } from '../../datos/secciones.ts'
+import { nombreDe } from '../../datos/periodos.ts'
+import { nuevoPeriodo, rotulos } from '../../graficas/Columnas'
 import { Cortes } from '../../graficas/Cortes'
+import type { Serie } from '../../graficas/Dia'
+import { DiasSeguidos, useDiasSeguidos } from '../../graficas/DiasCliente'
 import { Doble } from '../../graficas/Doble'
 import { Traza } from '../../graficas/Traza'
 import { Rango } from '../../graficas/Varias'
 import { BotonGrande } from '../../graficas/Zoom'
 import type { NombreIcono } from '../../iconos'
-import { Cifra, Grupo, Insignia, Llena } from '../../ui/base'
+import { Cifra, Grupo, Insignia, Llena, ModoGrafica } from '../../ui/base'
+import { useForma } from '../../ui/forma.ts'
 import { Hueco, Grande, Lee, Seccion } from './comun'
 
 const PERIODOS = [['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']] as const, dura = (h: number | null) => (h === null ? '—' : h >= 48 ? `${num(h, 0)} h` : duracion(Math.round(h * 60) / 60))
 const COLOR = { si: ['vena', 'Los cubrió la batería'], no: ['lleno', 'A oscuras'], nada: ['claro', 'No se sabe'] } as const
 
+const CALLE: Serie[] = ['calle']
 /** Cómo está la calle ahora. Suelto de ella no es un corte: hay luz, y la casa va por su cuenta. */
 function Ahora({ d }: { d: VistaCalle }) {
   const a = d.ahora, X: Record<VistaCalle['ahora']['estado'], [string, NombreIcono, string, string | null]> = {
@@ -37,8 +43,9 @@ function Medida({ d, ancha }: { d: VistaCalle; ancha: boolean }) {
   return <div className="celda sc-med"><div className="cabeza"><Grupo bajo nombre="Medida" v={que} poner={poner} de={[['v', 'Tensión'], ['hz', 'Frecuencia']]} /><span className="crece" />{hay && <BotonGrande titulo={`${n} de hoy`}>{pinta}</BotonGrande>}</div><div className="sc-lees"><Lee t="Mín" v={q.min} dec={dec} u={u} /><Lee t="Máx" v={q.max} dec={dec} u={u} /></div>{hay ? (ancha ? <Llena min={140}>{pinta}</Llena> : pinta(200)) : <p className="sc-nada tinta2">—</p>}</div>
 }
 function Compra({ d, ancha }: { d: VistaCalle; ancha: boolean }) {
-  const [sel, elegir] = useState<number | null>(null), q = sel === null ? null : d.compra[sel], T = d.compra.map((x) => ({ id: x.id, t: x.t, largo: x.largo, pv: x.a, casa: x.de, origen: null, esperado: null })), kw = (v: number | null | undefined) => ((v ?? 0) >= 100 ? 0 : 1), pinta = (h: number) => <Doble d={T} alto={h} sel={sel} elegir={elegir} calle bateria={false} nombre="Entregado y comprado" tinte={{ arriba: 'var(--calle)' }} />, a = q ? q.a : d.vendido, de = q ? q.de : d.comprado
-  return <div className="celda sc-med"><div className="cabeza"><h2>Lo que va y viene</h2>{q && <span className="etiqueta">{q.largo}</span>}</div><div className="sc-lees"><Lee c="var(--calle)" t="Entregado" v={a} dec={kw(a)} u="kWh" /><Lee c="var(--calle)" forma="trama" t="Comprado" v={de} dec={kw(de)} u="kWh" /></div>{ancha ? <Llena min={150}>{pinta}</Llena> : pinta(240)}</div>
+  const { sistema } = usar(), [forma] = useForma(), n = d.compra.length, dias = d.periodo !== 'anio', seguidos = dias && forma === 'lineas', tramo = useMemo(() => nuevoPeriodo(Math.max(1, n)), [d.periodo, n]), S = useDiasSeguidos(sistema.id, d.columnas[0]?.k ?? 0, n, tramo, CALLE, seguidos, CALLE)
+  const [sel, elegir] = useState<number | null>(null), q = sel === null || seguidos ? null : d.compra[sel], T = d.compra.map((x) => ({ id: x.id, t: x.t, largo: x.largo, pv: x.a, casa: x.de, origen: null, esperado: null })), kw = (v: number | null | undefined) => ((v ?? 0) >= 100 ? 0 : 1), pinta = (h: number) => seguidos ? <DiasSeguidos S={S} alto={h} /> : <Doble d={T} alto={h} sel={sel} elegir={elegir} tramo={tramo} rotulo={rotulos(n, (i) => nombreDe(dias ? 'dia' : 'mes', d.columnas[i]!.k))} calle bateria={false} nombre="Entregado y comprado" tinte={{ arriba: 'var(--calle)' }} />, a = q ? q.a : d.vendido, de = q ? q.de : d.comprado
+  return <div className="celda sc-med"><div className="cabeza"><h2>Lo que va y viene</h2>{q && !dias && <span className="etiqueta">{q.largo}</span>}{dias && <ModoGrafica bajo />}</div><div className="sc-lees"><Lee c="var(--calle)" t="Entregado" v={a} dec={kw(a)} u="kWh" /><Lee c="var(--calle)" forma="trama" t="Comprado" v={de} dec={kw(de)} u="kWh" /></div>{ancha ? <Llena min={150}>{pinta}</Llena> : pinta(240)}</div>
 }
 type Elige = { sel: string | null; elegir: (id: string | null) => void; ancha: boolean }
 /** Del más nuevo al más viejo; la barra es lo que duró cada uno. */

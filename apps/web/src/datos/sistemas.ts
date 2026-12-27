@@ -258,18 +258,19 @@ export type HoraSol = { h: number; altura: number }
 export const deNoche = (h: number) => sol(h).altura < -0.6
 export const historiaDe = (s: Sistema): { dias: DiaEnergia[] } => ({ dias: diasDeEnergia(s.id) })
 /** `k`: hace cuántos días. `perdida`, ausente: la API aún no dice, día por día, si la casa la contó el equipo o es una cuenta (`balance`). */
-export interface DiaEnergia { k: number; pv: number | null; esperado: number | null; casa: number | null; comprada: number | null; cargada: number | null; sacada: number | null; entregada: number | null; perdida: number | null; /** Faltó algún inversor: `pv` va nulo y aquí lo que sumaron los demás. */ van?: Van | null }
+export interface DiaEnergia { k: number; pv: number | null; esperado: number | null; casa: number | null; /** `casa` no la contó nadie: sale de los demás totales y lleva «≈». */ calculada?: boolean; comprada: number | null; cargada: number | null; sacada: number | null; entregada: number | null; perdida: number | null; /** Faltó algún inversor: `pv` va nulo y aquí lo que sumaron los demás. */ van?: Van | null }
 const DIARIAS = ['energia.hoy.pv', 'energia.hoy.carga', 'energia.hoy.importada', 'energia.hoy.exportada', 'energia.hoy.cargaBateria', 'energia.hoy.descargaBateria']
-/** La energía de los últimos 30 días, del contador del equipo; hoy no va. */
+/** La energía de los últimos 30 días; hoy no va. Del contador del equipo o, si no lleva la cuenta de algo, de lo que el servidor sumó ese día. */
 export function diasDeEnergia(id: string): DiaEnergia[] {
   if (!id) return []
   const u = ultimaDe(id), claves = DIARIAS.filter((k) => u && k in u.l.valores), q = claves.length ? leer('series', { id, consulta: { claves: claves.join(','), intervalo: 'dia', desde: new Date(medianoche(hora.dia - 30, hora.zona)).toISOString(), hasta: new Date(medianoche(hora.dia, hora.zona)).toISOString() } }, 3_600_000) : undefined
   const r = leer('rendimiento', { id, consulta: { periodo: 'mes' } }, 3_600_000), R = new Map([...(r?.puntos ?? [])].map((p) => [diaDe(p.fecha), p])), M = leer('rendimiento', { id, consulta: { periodo: 'mes', fecha: fechaDe(hora.dia - 30) } }, 3_600_000); for (const p of M?.puntos ?? []) if (!R.has(diaDe(p.fecha))) R.set(diaDe(p.fecha), p)
+  const H = u && claves.length < DIARIAS.length ? leer('historia', { id, consulta: { periodo: 'mes', corridos: 'true', fecha: fechaDe(hora.dia - 1) } }, 3_600_000) : undefined, P = new Map((H?.puntos ?? []).map((p) => [deTs(p.ts, hora.zona).dia, p]))
   const de = (k: string) => { const s = q?.series.find((x) => x.clave === k); return new Map((q?.ts ?? []).map((ts, i) => [deTs(ts, hora.zona).dia, s?.valores[i] ?? null])) }
   const C = Object.fromEntries(DIARIAS.map((k) => [k, de(k)])) as Record<string, Map<number, number | null>>
   return Array.from({ length: 30 }, (_, i) => {
-    const k = 30 - i, d = hora.dia - k, v = (n: string) => C[n]!.get(d) ?? null, pv = v('energia.hoy.pv') ?? R.get(d)?.kwh ?? null, casa = v('energia.hoy.carga'), comprada = v('energia.hoy.importada'), entregada = v('energia.hoy.exportada'), cargada = v('energia.hoy.cargaBateria'), sacada = v('energia.hoy.descargaBateria')
-    return { k, pv, esperado: R.get(d)?.esperadoKwh ?? null, casa, comprada, cargada, sacada, entregada, perdida: null, ...(pv === null && R.get(d)?.van && { van: vanDe(R.get(d)!.van) }) }
+    const k = 30 - i, d = hora.dia - k, v = (n: string) => C[n]!.get(d) ?? null, p = P.get(d), pv = v('energia.hoy.pv') ?? R.get(d)?.kwh ?? null, contada = v('energia.hoy.carga'), casa = contada ?? p?.carga ?? null, comprada = v('energia.hoy.importada') ?? p?.importada ?? null, entregada = v('energia.hoy.exportada') ?? p?.exportada ?? null, cargada = v('energia.hoy.cargaBateria') ?? p?.cargaBateria ?? null, sacada = v('energia.hoy.descargaBateria') ?? p?.descargaBateria ?? null
+    return { k, pv, esperado: R.get(d)?.esperadoKwh ?? null, casa, ...(contada === null && casa !== null && p?.cargaCalculada && { calculada: true }), comprada, cargada, sacada, entregada, perdida: null, ...(pv === null && R.get(d)?.van && { van: vanDe(R.get(d)!.van) }) }
   })
 }
 export interface Mes { mes: string; kwh: number | null; esperado: number | null; ahorro: number | null }

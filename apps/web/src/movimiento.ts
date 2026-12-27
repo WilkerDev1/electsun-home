@@ -50,4 +50,4 @@ export function useAncho<T extends Element>(inicial = 360) {
   }, [])
   return [ref, t] as const
 }
-export const useMedia = (q: string) => useSyncExternalStore((f) => { const m = matchMedia(q); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, () => matchMedia(q).matches)
+export const useMedia = (q: string) => useSyncExternalStore((f) => { const m = matchMedia(q); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, () => matchMedia(q).matches, () => false)

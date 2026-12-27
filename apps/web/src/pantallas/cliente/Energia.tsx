@@ -1,17 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ConSistema, usar } from '../../contexto'
 import { num } from '../../datos/modelo.ts'
 import { deCuantos, diasFaltan } from '../../ui/van.ts'
 import type { Sistema } from '../../datos/sistemas.ts'
 import { faltaEnergia, vistaEnergia, type Falta, type Periodo, type VistaEnergia } from '../../datos/secciones.ts'
+import { nombreDe } from '../../datos/periodos.ts'
 import { Balance } from '../../graficas/Balance'
+import { nuevoPeriodo, rotulos } from '../../graficas/Columnas'
+import { Composicion } from '../../graficas/Composicion'
 import { horaEje } from '../../graficas/comun'
 import { FichasDia, GraficaDia, type Serie } from '../../graficas/Dia'
+import { DiasSeguidos, FichasSeguidas, useDiasSeguidos } from '../../graficas/DiasCliente'
 import { Doble } from '../../graficas/Doble'
 import { RelojCasa } from '../../graficas/RelojCasa'
 import { Calor } from '../../graficas/Varias'
 import { BotonGrande } from '../../graficas/Zoom'
-import { BotonIcono, Grupo, Llena } from '../../ui/base'
+import { BotonIcono, Grupo, Llena, ModoGrafica } from '../../ui/base'
+import { useForma } from '../../ui/forma.ts'
 import { Frente, Grande, Hueco, Lee, Seccion } from './comun'
 
 const PERIODOS = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']] as const
@@ -20,20 +25,21 @@ const kwh = (v: number | null) => (v !== null && v >= 100 ? 0 : 1)
 /** La planta eléctrica y lo que nadie midió, solo si cuentan. */
 const Demas = ({ planta, sin }: { planta: number | null; sin: number | null }) => <>{(planta ?? 0) >= 0.5 && <Lee c="var(--casa)" t="De la planta" v={planta} u="%" />}{(sin ?? 0) >= 0.5 && <Lee c="var(--tinta2)" forma="trama" t="Sin saber" v={sin} u="%" />}</>
 /** La gráfica que manda: las curvas de un día, o barras de lo producido contra lo gastado. */
-function Principal({ d, sistema, pasar, entrar, ancha }: { d: VistaEnergia; sistema: Sistema; pasar: (n: number) => void; entrar: (i: number) => void; ancha: boolean }) {
-  const { ahora, estado } = usar(), [vistas, ver] = useState<Serie[]>(['pv', 'casa']), [sel, elegir] = useState<number | null>(null), q = sel === null ? null : d.tramos[sel] ?? null, unDia = !!d.curvas
+function Principal({ d, sistema, pasar, ancha, sel, elegir, seguidos, debajo }: { d: VistaEnergia; sistema: Sistema; pasar: (n: number) => void; ancha: boolean; /** La barra abierta. */ sel: number | null; elegir: (i: number | null) => void; /** Los días en línea, no en barras. */ seguidos: boolean; /** De qué está hecha la barra abierta, justo debajo. */ debajo?: ReactNode }) {
+  const { ahora, estado } = usar(), [vistas, ver] = useState<Serie[]>(['pv', 'casa']), [sobre, mirar] = useState<number | null>(null), cual = seguidos ? null : sobre ?? sel, q = cual === null ? null : d.tramos[cual] ?? null, unDia = !!d.curvas, n = d.tramos.length, tramo = useMemo(() => nuevoPeriodo(Math.max(1, n)), [d.periodo, d.paso, n]), que = d.periodo === 'anio' ? 'mes' : 'dia'
+  const S = useDiasSeguidos(sistema.id, d.tramos[0]?.k ?? 0, n, tramo, vistas, seguidos && !unDia), rotulo = rotulos(n, (i) => nombreDe(que, d.tramos[i]!.k))
   const o = q ? q.origen : d.balance && { sol: d.balance.solCasa, bateria: d.balance.bateriaCasa, calle: d.balance.calleCasa, planta: d.balance.plantaCasa, sin: d.balance.reparto ? d.balance.reparto.sinOrigen.casa : d.balance.sinOrigen }, casa = q ? q.casa : d.total.casa, parte = (v: number | null | undefined) => (v === undefined || v === null || !casa ? null : (v / casa) * 100), aprox = q ? q.calculada : d.total.calculada
-  const lee = unDia ? <FichasDia vistas={vistas} poner={ver} /> : <div className="sc-lees"><Lee c="var(--sol)" t="Producido" v={q ? q.pv : d.total.pv} dec={kwh(q ? q.pv : d.total.pv)} u={q?.van ? `kWh, ${deCuantos(q.van)}` : 'kWh'} /><Lee c="var(--tinta)" forma="hueco" t="Lo normal" aprox v={q ? q.esperado : d.frente && d.total.pv !== null ? d.total.pv / d.frente : null} dec={kwh(q ? q.esperado : 100)} u="kWh" /><span className="sc-corte" /><Lee c="var(--sol)" t="Del sol" v={parte(o?.sol)} u="%" />{d.bateria && <Lee c="var(--bateria)" t="De la batería" v={parte(o?.bateria)} u="%" />}{d.calle && <Lee c="var(--calle)" forma="trama" t="De la calle" v={parte(o?.calle)} u="%" />}<Demas planta={parte(o?.planta)} sin={parte(o?.sin)} /></div>
-  const pinta = (alto: number) => (unDia ? <GraficaDia alto={alto} vistas={vistas} acercar /> : <Doble d={d.tramos} alto={alto} sel={sel} elegir={elegir} calle={d.calle} bateria={d.bateria} />)
+  const lee = unDia ? <FichasDia vistas={vistas} poner={ver} /> : seguidos ? <FichasSeguidas S={S} vistas={vistas} poner={ver} /> : <div className="sc-lees"><Lee c="var(--sol)" t="Producido" v={q ? q.pv : d.total.pv} dec={kwh(q ? q.pv : d.total.pv)} u={q?.van ? `kWh, ${deCuantos(q.van)}` : 'kWh'} /><Lee c="var(--tinta)" forma="hueco" t="Lo normal" aprox v={q ? q.esperado : d.frente && d.total.pv !== null ? d.total.pv / d.frente : null} dec={kwh(q ? q.esperado : 100)} u="kWh" /><span className="sc-corte" /><Lee c="var(--sol)" t="Del sol" v={parte(o?.sol)} u="%" />{d.bateria && <Lee c="var(--bateria)" t="De la batería" v={parte(o?.bateria)} u="%" />}{d.calle && <Lee c="var(--calle)" forma="trama" t="De la calle" v={parte(o?.calle)} u="%" />}<Demas planta={parte(o?.planta)} sin={parte(o?.sin)} /></div>
+  const pinta = (alto: number) => (unDia ? <GraficaDia alto={alto} vistas={vistas} acercar /> : seguidos ? <DiasSeguidos S={S} vistas={vistas} alto={alto} /> : <Doble d={d.tramos} alto={alto} sel={sel} elegir={elegir} sobre={sobre} mirar={mirar} tramo={tramo} rotulo={rotulo} calle={d.calle} bateria={d.bateria} />)
   const C = { pv: q ? q.pv : d.total.pv, casa, comprado: q ? q.comprado : d.total.comprado, vendido: q ? q.vendido : d.total.vendido }, F = q ? null : d.cambio, hay = d.total.pv !== null, faltan = q ? q.faltan : d.total.faltan
   const dentro = <><div className={`${d.calle ? 'sc-cuatro' : 'dos'}`}>
-    <Grande n="sol" c="var(--sol)" t="Producido" v={C.pv} van={q ? q.van : d.total.van} dec={kwh(C.pv)} u="kWh" pie={faltan ? <span className="sc-fr">{diasFaltan(faltan)}</span> : q ? null : d.previsto !== null ? <span className="sc-fr">≈ <b>{num(d.previsto, 0)}</b> hoy</span> : F && !d.total.van && <Frente v={F.pv} con={F.con} />} />
-    <Grande n="casa" c="var(--casa)" t="Gastado" v={C.casa} van={C.casa === null ? (q ? q.van : d.total.van) : null} aprox={aprox} dec={kwh(C.casa)} u="kWh" pie={F && C.casa !== null && <Frente v={F.casa} con={F.con} />} />
-    {d.calle && <><Grande n="entrada" c="var(--calle)" t="Comprado" v={C.comprado} dec={kwh(C.comprado)} u="kWh" pie={q || !hay || d.total.casa === null ? null : <span className="sc-fr"><b>{num(parte(d.total.comprado ?? 0), 0)} %</b> de lo gastado</span>} /><Grande n="salida" c="var(--calle)" t="Entregado" v={C.vendido} dec={kwh(C.vendido)} u="kWh" pie={q || !d.total.pv || d.total.van ? null : <span className="sc-fr"><b>{num(((d.total.vendido ?? 0) / d.total.pv) * 100, 0)} %</b> del sol</span>} /></>}
+    <Grande n="sol" c="var(--sol)" t="Producido" v={C.pv} van={q ? q.van : d.total.van} dec={kwh(C.pv)} u="kWh" pie={faltan ? <span className="sc-fr">{diasFaltan(faltan)}</span> : q ? '\u00a0' : d.previsto !== null ? <span className="sc-fr">≈ <b>{num(d.previsto, 0)}</b> hoy</span> : F && !d.total.van && <Frente v={F.pv} con={F.con} />} />
+    <Grande n="casa" c="var(--casa)" t="Gastado" v={C.casa} van={C.casa === null ? (q ? q.van : d.total.van) : null} aprox={aprox} dec={kwh(C.casa)} u="kWh" pie={q ? '\u00a0' : F && C.casa !== null && <Frente v={F.casa} con={F.con} />} />
+    {d.calle && <><Grande n="entrada" c="var(--calle)" t="Comprado" v={C.comprado} dec={kwh(C.comprado)} u="kWh" pie={q ? '\u00a0' : !hay || d.total.casa === null ? null : <span className="sc-fr"><b>{num(parte(d.total.comprado ?? 0), 0)} %</b> de lo gastado</span>} /><Grande n="salida" c="var(--calle)" t="Entregado" v={C.vendido} dec={kwh(C.vendido)} u="kWh" pie={q ? '\u00a0' : !d.total.pv || d.total.van ? null : <span className="sc-fr"><b>{num(((d.total.vendido ?? 0) / d.total.pv) * 100, 0)} %</b> del sol</span>} /></>}
   </div>
     <div className="celda sc-pral"><div className="fila sc-pral-h"><div className="sc-paso"><BotonIcono n="izquierda" nombre="Antes" chico claro disabled={!d.hayAntes} onClick={() => { elegir(null); pasar(1) }} /><b aria-live="polite">{q ? q.largo : d.titulo}</b><BotonIcono n="derecha" nombre="Después" chico claro disabled={!d.paso} onClick={() => { elegir(null); pasar(-1) }} /></div>
-      {q && q.pv !== null && <button type="button" className="bt chico tono sc-entra" onPointerDown={(e) => e.preventDefault()} onClick={() => { entrar(sel!); elegir(null) }}>{d.periodo === 'anio' ? 'Ver el mes' : 'Ver el día'}</button>}<BotonGrande titulo={d.titulo} lectura={lee}>{pinta}</BotonGrande></div>
-      {lee}{ancha ? <Llena min={210}>{pinta}</Llena> : pinta(unDia ? 250 : 300)}</div></>
+      <BotonGrande titulo={d.titulo} lectura={lee}>{pinta}</BotonGrande></div>
+      {lee}{ancha ? <Llena min={210}>{pinta}</Llena> : pinta(unDia ? 250 : 300)}</div>{debajo}</>
   // Un día que ya pasó acaba a medianoche; hoy, en este momento.
   return d.curvas ? <ConSistema sistema={sistema} dia={d.curvas} estado={d.paso ? 'normal' : estado} ahora={d.paso ? 23.99 : ahora}><div className="bloque sc-a">{dentro}</div></ConSistema> : <div className="bloque sc-a">{dentro}</div>
 }
@@ -63,9 +69,11 @@ function Propia({ d }: { d: VistaEnergia }) {
 const abajoDe = (d: VistaEnergia) => { const dias = (['casa', 'pv'] as const).map((k) => d.calor[k].filas.filter((f) => f.horas.some((v) => v !== null)).length); return { horas: d.reloj.horas.some((q) => q && q.kw > 0), rejilla: Math.max(...dias) > 2, propia: d.calle && d.propia.length > 1 } }
 export interface EnergiaP { d: VistaEnergia | null; falta: Falta; periodo: Periodo; sistema: Sistema; ponerPeriodo: (p: Periodo) => void; pasar: (n: number) => void; /** Abre el día o el mes de esa barra. */ entrar: (k: number) => void; ancha: boolean }
 export function EnergiaVista({ d, falta, periodo, sistema, ponerPeriodo, pasar, entrar, ancha }: EnergiaP) {
-  const q = d && abajoDe(d), hay = q ? +q.horas + +q.rejilla + +q.propia : 0
-  return <Seccion titulo="Energía" clase={`sc-energia ${d && !hay ? 'sc-una' : ''}`} barra={<Grupo bajo={ancha} nombre="Periodo" v={periodo} poner={ponerPeriodo} de={PERIODOS} />}>
-    {!d ? <Hueco f={falta ?? 'cargando'} alto={420} /> : <><Principal key={periodo} d={d} sistema={sistema} pasar={pasar} ancha={ancha} entrar={(i) => entrar(d.tramos[i]!.k)} /><DeDonde d={d} ancha={ancha} />
+  const q = d && abajoDe(d), hay = q ? +q.horas + +q.rejilla + +q.propia : 0, [forma] = useForma(), seguidos = forma === 'lineas' && (periodo === 'semana' || periodo === 'mes'), clave = `${periodo}${d?.paso}${sistema.id}`, [abierta, abrir] = useState<{ de: string; k: number } | null>(null), T = d?.tramos ?? [], i = abierta?.de === clave && !seguidos ? T.findIndex((x) => x.k === abierta.k) : -1, sel = i < 0 ? null : i, elegir = (j: number | null) => abrir(j === null ? null : { de: clave, k: T[j]!.k })
+  useEffect(() => { if (seguidos) abrir(null) }, [seguidos])
+  const de = sel === null ? null : <Composicion que={periodo === 'anio' ? 'mes' : 'dia'} k={T[sel]!.k} esperado={T[sel]!.esperado} lado={ancha} cerrar={() => elegir(null)} antes={sel ? () => elegir(sel - 1) : undefined} despues={sel < T.length - 1 ? () => elegir(sel + 1) : undefined} entrar={() => entrar(T[sel]!.k)} />
+  return <Seccion titulo="Energía" clase={`sc-energia ${d && !hay ? 'sc-una' : ''}`} barra={<div className="per-b"><Grupo bajo={ancha} nombre="Periodo" v={periodo} poner={ponerPeriodo} de={PERIODOS} />{(periodo === 'semana' || periodo === 'mes') && <ModoGrafica bajo={ancha} />}</div>}>
+    {!d ? <Hueco f={falta ?? 'cargando'} alto={420} /> : <><Principal key={periodo} d={d} sistema={sistema} pasar={pasar} ancha={ancha} sel={sel} elegir={elegir} seguidos={seguidos} debajo={ancha ? null : de} />{ancha && de ? <div className="bloque sc-b con-cmp">{de}</div> : <DeDonde d={d} ancha={ancha} />}
       {hay > 0 && <div className={`bloque sc-c n${hay} ${q!.horas ? '' : 'sin-r'}`}>{q!.horas && <Horas d={d} ancha={ancha} />}{q!.rejilla && <Rejilla d={d} ancha={ancha} />}{q!.propia && <Propia d={d} />}</div>}</>}
   </Seccion>
 }

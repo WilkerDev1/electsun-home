@@ -10,13 +10,18 @@ import { Aparte, enKwh } from './cliente/Dinero'
 import { avisoDe, calleSemana, calorDe, citaDe, co2De, faltaTarifa, firmaClima, inversionDe, malo, mirarLink, pedirRevision, produccionDe, rangoRed, saludDe } from '../datos/hogar.ts'
 import { Clima } from '../dibujos/clima'
 import { trazo } from '../formas'
+import { nombreDe } from '../datos/periodos.ts'
 import { Balance } from '../graficas/Balance'
+import { nuevoPeriodo, rotulos } from '../graficas/Columnas'
+import { Composicion } from '../graficas/Composicion'
+import { DiasSeguidos, useDiasSeguidos } from '../graficas/DiasCliente'
 import { Arco, Chispa, horaEje, Onda } from '../graficas/comun'
 import { FichasDia, GraficaDia, type Serie } from '../graficas/Dia'
 import { Apagones, Barras, Calor, Rango, Tanque } from '../graficas/Varias'
 import { Icono, type NombreIcono } from '../iconos'
 import { useAncho, useMuelle, useVisto } from '../movimiento'
-import { BotonIcono, Cambio, Cifra, Grupo, Insignia, Llena } from '../ui/base'
+import { BotonIcono, Cambio, Cifra, Grupo, Insignia, Llena, ModoGrafica } from '../ui/base'
+import { useForma } from '../ui/forma.ts'
 import { garantia, ImagenEquipo, resumenEquipo, Senal } from './equipos'
 import { FotoEstudio, usePieza } from './estudio'
 import { diasFaltan } from '../ui/van.ts'
@@ -138,10 +143,11 @@ export function CeldaSemana() {
   const { clima, previsto } = useResumen(), c = { ...clima, dias: clima.dias.map((d, i) => (i ? d : { ...d, kwh: previsto ?? d.kwh })) }, top = Math.max(1, ...c.dias.map((d) => (d.kwh ?? 0) + d.mas)), { sistema: s } = usar(), firma = firmaClima(s), [ref, visto] = useVisto<HTMLDivElement>()
   return <div className="celda" ref={ref}><div className="cabeza"><Insignia n="sol" de="galleta12" a="flor" t={36} fondo="var(--solCaja)" tinta="var(--sobreSol)" /><Titulo t="Pronóstico de tu techo" a="clima" /><span className="etiqueta tinta2">kWh ≈</span></div><div className="semana">{c.dias.map((d, i) => <div key={d.nombre}><b className="cifra-s" style={{ fontSize: 17 }}>{num(d.kwh, 0)}</b><span className="tubo"><i style={{ height: visto && d.kwh !== null ? `${((d.kwh + d.mas) / top) * 100}%` : 0, transitionDelay: `${i * 45}ms` }} /><i className="lleno" style={{ height: visto && d.kwh !== null ? `${(Math.max(0, d.kwh - d.menos) / top) * 100}%` : 0, transitionDelay: `${i * 45}ms` }} /></span><Clima c={d.cielo} t={34} /><span className="etiqueta" style={{ fontWeight: i ? 500 : 700 }}>{d.nombre}</span><span className="mini"><b>{num(d.max, 0)}°</b> <span className="tinta2">{num(d.min, 0)}°</span></span></div>)}</div>{!c.dias.length && <p className="etiqueta tinta2">Sin pronóstico por ahora</p>}{firma && <p className="mini tinta2" style={{ marginTop: 8 }}>{firma}</p>}</div>
 }
+const SOL: Serie[] = ['pv']
 export function CeldaGeneracion({ alto = 158, libre }: Alto) {
-  const { sistema: s } = usar(), { b, esperado } = useResumen(), [p, poner] = useState<'sem' | 'mes' | 'anio'>('mes'), [i, elegir] = useState<number | null>(null)
-  const { d, total, parte, faltan } = useMemo(() => produccionDe(s, p, { v: b.sol, e: esperado, van: b.van }), [p, s, b, esperado]), q = i === null ? null : d[i]
-  return <div className="celda"><div className="fila entre" style={{ flexWrap: 'wrap', rowGap: 12 }}><div><span className="cifra-l"><Cifra v={q ? q.v : total} dec={0} u="kWh" van={q?.van} /></span><p className="etiqueta tinta2">{q ? `${q.largo}${q.rinde === null ? '' : `, ${num(q.rinde * 100, 0)} % de lo esperado`}` : parte === null ? 'producidos' : `${num(parte * 100, 0)} % de lo esperado`}{!q && faltan > 0 && `, ${diasFaltan(faltan)}`}</p></div><Grupo bajo nombre="Periodo" v={p} poner={(v) => { poner(v); elegir(null) }} de={[['sem', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]} /></div><div className="hueco" style={{ marginTop: 16 }}><Hueco libre={libre} alto={alto} min={90}>{(H) => <Barras key={p} d={d} alto={H} elegida={i} elegir={elegir} cada={p === 'mes' ? 5 : 1} />}</Hueco></div></div>
+  const { sistema: s, ir } = usar(), { b, esperado } = useResumen(), [p, poner] = useState<'sem' | 'mes' | 'anio'>('mes'), [abierta, elegir] = useState<number | null>(null), [sobre, mirar] = useState<number | null>(null), [forma] = useForma(), dias = p !== 'anio', seguidos = dias && forma === 'lineas'
+  const { d, total, parte, faltan } = useMemo(() => produccionDe(s, p, { v: b.sol, e: esperado, van: b.van }), [p, s, b, esperado]), n = d.length, tramo = useMemo(() => nuevoPeriodo(n), [p, n]), S = useDiasSeguidos(s.id, n - 1, n, tramo, SOL, seguidos, SOL), sel = seguidos ? null : abierta, i = seguidos ? null : sobre ?? sel, q = i === null ? null : d[i], que = dias ? 'dia' as const : 'mes' as const
+  return <div className="celda"><div className="fila entre" style={{ flexWrap: 'wrap', rowGap: 12 }}><div><span className="cifra-l"><Cifra v={q ? q.v : total} dec={0} u="kWh" van={q?.van} /></span><p className="etiqueta tinta2">{q ? `${q.largo}${q.rinde === null ? '' : `, ${num(q.rinde * 100, 0)} % de lo esperado`}` : parte === null ? 'producidos' : `${num(parte * 100, 0)} % de lo esperado`}{!q && faltan > 0 && `, ${diasFaltan(faltan)}`}</p></div><div className="per-b"><Grupo bajo nombre="Periodo" v={p} poner={(v) => { poner(v); elegir(null) }} de={[['sem', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]} />{dias && <ModoGrafica bajo />}</div></div><div className="hueco" style={{ marginTop: 16 }}><Hueco libre={libre} alto={alto} min={90}>{(H) => seguidos ? <DiasSeguidos S={S} alto={H} /> : <Barras key={p} d={d} alto={H} elegida={sel} elegir={elegir} sobre={sobre} mirar={mirar} tramo={tramo} rotulo={rotulos(n, (j) => nombreDe(que, n - 1 - j))} />}</Hueco></div>{!libre && sel !== null && <div className="cmp-en"><Composicion que={que} k={n - 1 - sel} esperado={dias || sel < n - 1 ? d[sel]!.e : null} cerrar={() => elegir(null)} antes={sel ? () => elegir(sel - 1) : undefined} despues={sel < n - 1 ? () => elegir(sel + 1) : undefined} entrar={() => ir({ id: 'energia', de: que, eq: n - 1 - sel ? String(n - 1 - sel) : undefined })} /></div>}</div>
 }
 export function CeldaCalor({ alto = 196, dias = 14, libre }: Alto & { dias?: number }) { const { sistema: s } = usar(), F = calorDe(s, dias); return <div className="celda sol"><div className="cabeza"><Insignia n="reloj" de="galleta6" a="galleta9" t={36} /><h2>A qué hora produces más</h2></div><div className="hueco" style={{ marginTop: 12 }}><Hueco libre={libre} alto={alto} min={120}>{(A) => <Calor d={F.map((f) => f.horas)} dias={F.map((f) => f.t)} alto={A} />}</Hueco></div></div> }
 export function CeldaCalle({ alto = 176, libre }: Alto) {

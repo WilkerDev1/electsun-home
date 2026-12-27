@@ -3,6 +3,7 @@ import { muelles } from '../../tokens'
 import { trazo, type Forma } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto, useAncho, useMuelle, useVisto } from '../movimiento'
+import { useForma } from './forma.ts'
 import { deCuantos } from './van.ts'
 import { atasco, oyeDatos, reintentar } from '../datos/app.ts'
 import type { Van } from '../datos/modelo.ts'
@@ -39,9 +40,11 @@ export function Insignia({ n, de = 'galleta9', a = 'circulo', t = 40, fondo = 'c
 export const BotonIcono = ({ n, nombre, chico, claro, className = '', t, aviso, ...r }: { n: NombreIcono; nombre: string; chico?: boolean; claro?: boolean; t?: number; aviso?: number } & ButtonHTMLAttributes<HTMLButtonElement>) => (
   <button type="button" aria-label={nombre} title={nombre} className={`ic ${chico ? 'chico' : ''} ${claro ? 'claro' : ''} ${className}`} {...r}><Icono n={n} t={t ?? (chico ? 20 : 24)} />{aviso ? <span className="cuenta">{aviso}</span> : null}</button>
 )
-export const Grupo = <T extends string>({ v, poner, de, nombre, bajo }: { v: T; poner: (v: T) => void; de: readonly (readonly [T, string])[]; nombre: string; bajo?: boolean }) => (
-  <div className={`grupo ${bajo ? 'bajo' : ''}`} role="group" aria-label={nombre}>{de.map(([k, t]) => <button type="button" key={k} aria-pressed={v === k} onClick={() => poner(k)}>{t}</button>)}</div>
+export const Grupo = <T extends string>({ v, poner, de, nombre, bajo }: { v: T; poner: (v: T) => void; de: readonly (readonly [T, string, NombreIcono?])[]; nombre: string; bajo?: boolean }) => (
+  <div className={`grupo ${bajo ? 'bajo' : ''} ${de[0]?.[2] ? 'de-iconos' : ''}`} role="group" aria-label={nombre}>{de.map(([k, t, n]) => <button type="button" key={k} aria-pressed={v === k} aria-label={n && t} title={n && t} onClick={() => poner(k)}>{n ? <Icono n={n} t={19} /> : t}</button>)}</div>
 )
+/** Los días en barras o seguidos. Va junto al periodo. */
+export function ModoGrafica({ bajo }: { bajo?: boolean }) { const [f, poner] = useForma(); return <Grupo bajo={bajo} nombre="Cómo se ve" v={f} poner={poner} de={[['barras', 'Barras', 'grafica'], ['lineas', 'Líneas', 'curva']]} /> }
 /** Lo que sobra de alto en una tarjeta, para la gráfica que va dentro. */
 export function Llena({ min = 60, children }: { min?: number; children: (alto: number) => ReactNode }) { const [ref, { h }] = useAncho<HTMLDivElement>(); return <div ref={ref} className="libre"><div>{h > 8 && children(Math.max(min, Math.floor(h)))}</div></div> }
 /** Entrada escalonada: aparece una vez al llegar a la pantalla. */

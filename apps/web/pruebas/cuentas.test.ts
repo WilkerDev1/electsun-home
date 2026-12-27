@@ -32,6 +32,12 @@ describe('las pérdidas del día', () => {
   it('si la casa es una cuenta, faltan', () => { expect(de({ cargaCalculada: true })).toBeNull(); expect(de({ cargaCalculada: null })).toBeNull() })
   it('si la contó el equipo, salen', () => { expect(de({ cargaCalculada: false, carga: 11.5 })).toBeCloseTo(0.5) })
   it('una cuenta que no cuadra no da pérdidas negativas', () => { expect(de({ cargaCalculada: false, carga: 14 })).toBeNull() })
+  it('un inversor sin contadores diarios: cada día es lo que sumó el servidor, y la casa calculada se marca', () => {
+    const { x } = abre((f) => ({ ...f, lectura: { ...f.lectura!, valores: Object.fromEntries(Object.entries(f.lectura!.valores).filter(([k]) => !k.startsWith('energia.hoy.'))) } }))
+    const punto = { ts: '2026-12-25T04:00:00.000Z', pv: 19, carga: 21, cargaCalculada: true, red: 2, bateria: null, importada: 9, exportada: 7, cargaBateria: 0.5, descargaBateria: 0.4, soc: null, origen: null, sinLuzMin: 0 }
+    energiaDe(x, hora.h, 7); poner('historia', { id: ID, consulta: { periodo: 'mes', corridos: 'true', fecha: '2026-12-25' } }, { ...HISTORIA, periodo: 'mes', unidad: 'kWh', puntos: [punto] }); ponerAhora(hora.ms + 1000)
+    const E = energiaDe(x, hora.h, 7), ayer = E.find((q) => q.k === 1)!; expect(ayer).toMatchObject({ casa: 21, calculada: true, compra: 9, sale: 7, entra: 0.5, saca: 0.4 }); expect(E.find((q) => q.k === 2)).toMatchObject({ casa: null, compra: null, entra: null }); expect(E.find((q) => q.k === 2)!.calculada).toBeUndefined()
+  })
   it('en la tabla por día no hay marca todavía: faltan', () => { const { x } = abre(); expect(energiaDe(x, 7, hora.h).slice(0, -1).every((q) => q.perdida === null)).toBe(true) })
   it('la marca sale de la historia', () => { expect(contadorDe(HISTORIA).casaMedida).toBe(false) })
 })
