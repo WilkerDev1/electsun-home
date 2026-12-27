@@ -86,7 +86,7 @@ export function Puerta({ children }: { children: ReactNode }) {
   if (E.fase === 'abriendo') return <main className="pu-espera"><Carga t={64} /></main>
   if (E.acceso) return <Portal><PonerClave sin={E.acceso === 'sin'} /></Portal>
   if (E.fase === 'fuera') return <Portal><h1 className="oculto">Entrar</h1><Formulario /></Portal>
-  const vuelve = <><h1 className="titular">Vuelve a entrar</h1><p className="tinta2">Tu sesión venció. Todo sigue como estaba.</p><Formulario key="v" de={E.usuario?.correo} /><button type="button" className="bt tono" onClick={() => void otraCuenta()}>Usar otra cuenta</button></>
+  const vuelve = <><h1 className="titular">Vuelve a entrar</h1>{E.sinAcceso ? <p role="alert">{E.sinAcceso}</p> : <p className="tinta2">Tu sesión venció. Todo sigue como estaba.</p>}<Formulario key="v" de={E.usuario?.correo} /><button type="button" className="bt tono" onClick={() => void otraCuenta()}>Usar otra cuenta</button></>
   if (E.vencida && E.bloqueada) return <Portal>{vuelve}</Portal>
   return <><div inert={E.vencida}><Dentro>{children}</Dentro></div>{E.vencida && <div className="sobre pu-v"><div className="velo" /><section role="dialog" aria-modal="true" aria-label="Vuelve a entrar" className="bloque pu-b"><div className="celda pu-t">{vuelve}</div></section></div>}</>
 }
