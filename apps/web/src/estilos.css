@@ -7,6 +7,8 @@
 
 /* Lo que miden las franjas de arriba (`entrada/Puerta.tsx`): la suya la ponen ellas. */
 :root { --franja: 0px; }
+/* La casa del logotipo, blanca de noche. */
+:root, [data-tema=dia] { --marcaCasa: #0F2C64; } [data-tema=noche] { --marcaCasa: #FFFFFF; } .marca-e { display: block; flex: none; } .marca-c { fill: var(--marcaCasa); }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--celda4) transparent; }
 /* Los fondos que salen del tema no se funden solos: al cambiarlo se funde la página entera, y dos fundidos a la vez dejaban trozos con el color de antes. */
