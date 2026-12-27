@@ -135,7 +135,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   const tecnicoId = idDemo('tecnico')
   const cuenta = async (datos: typeof t.usuarios.$inferInsert) => {
     // Las de demostración tienen la clave que se anuncia.
-    const u = { ...datos, clavePuesta: ctx.ahora() }
+    const u = { ...datos, clavePuesta: ctx.ahora(), sinAcceso: null }
     const { id: _id, ...cambios } = u
     await ctx.bd.insert(t.usuarios).values(u).onConflictDoUpdate({ target: t.usuarios.correo, set: cambios })
     return (await ctx.bd.select({ id: t.usuarios.id }).from(t.usuarios).where(eq(t.usuarios.correo, u.correo)))[0]!.id

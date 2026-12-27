@@ -22,6 +22,7 @@ import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
 import { Atajos, CeldaActividad, CeldaEnLinea, CeldasLinks, CeldaVence, Comparar, DiaFlota, Empezar, fechaA, FichaSistema, LeyendaFuentes, Lleva, Piezas, PildoraEstado, Ruta, TeNecesitan, tonoSalud, usePuntos, VistaItem } from './tecnico'
 import { sinEnteros } from '../ui/van.ts'
+import { PrimerPaso } from './PrimerPaso'
 
 /** El día en vertical: horas a la izquierda, visitas a su altura real y el sol bajando por la regla. Los nombres ocupan las líneas que pidan. */
 function Agenda() {
@@ -129,5 +130,5 @@ export function TecnicoEscritorio() {
 /** La tabla entera con la ficha al lado: la pantalla «Sistemas» del técnico y del administrador. */
 export function SistemasEscritorio() {
   const { papel, ir } = usar(), { tarjetas } = useOperacion(), de = (id: string, h: number) => tarjetas.find((t) => t.id === id)!.pinta({ w: 900, h, t: 1 })
-  return <Escritorio titulo="Sistemas" barra={papel === 'admin' ? <button type="button" className="bt chico en-sol" onClick={() => ir({ id: 'alta' })}><Icono n="mas" t={18} />Sistema</button> : undefined}><div className="adm si tj">{de('tabla', 900)}<div style={{ position: 'relative' }}>{de('ficha', 900)}</div></div></Escritorio>
+  return <Escritorio titulo="Sistemas" barra={papel === 'admin' ? <button type="button" className="bt chico en-sol" onClick={() => ir({ id: 'alta' })}><Icono n="mas" t={18} />Sistema</button> : undefined}>{FLOTA.length === 0 ? <PrimerPaso /> : <div className="adm si tj">{de('tabla', 900)}<div style={{ position: 'relative' }}>{de('ficha', 900)}</div></div>}</Escritorio>
 }

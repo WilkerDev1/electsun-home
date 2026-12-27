@@ -11,6 +11,7 @@ import { VistaItem } from '../tecnico'
 import { Avatar, Fichas, useElegido, useNegocio } from './comun'
 import { Confirma, LadoCasa, LadoTecnico } from './AgendaLado'
 import { Marco } from './Pantallas'
+import { SinTecnicos } from '../PrimerPaso'
 
 export const aprox = (h: number) => Math.round(h * 12) / 12
 export const horaS = (h: number, real: boolean) => (real ? reloj(h) : `≈ ${reloj(aprox(h))}`)
@@ -94,7 +95,7 @@ function Semana({ S, sel, elegir, pon }: { S: SemanaS; sel: string | null; elegi
         {no && !q.V.length && <small className="as-no tinta2">{q.ausencia ? no : ''}</small>}
         {q.V.map((v) => <div key={v.id} className="as-p">{raya(a, t.id, x.d, v.id) && linea}<button type="button" data-v={v.id} data-casa={v.casa.id} data-mueve={v.mueve || undefined} data-fuera={lleva?.casa === v.casa.id || espera?.casa === v.casa.id || undefined} className={`as-vis ${claseDe(v)}`} aria-pressed={sel === v.id} aria-label={`${v.casa.nombre}, ${cuando(v.dia)}, ${horaS(v.llega, v.real.llega)}, con ${t.nombre}. ${v.motivos.map((m) => m.texto).join(', ')}${v.mueve && !v.confirmo ? '. Sin confirmar' : ''}${v.avisos.length ? `. ${v.avisos.join('. ')}` : ''}`}
           title={v.avisos.join('. ') || undefined} onPointerDown={(e) => v.mueve && coge(e, { casa: v.casa.id, nombre: v.casa.nombre, visita: v.id, de: { tecnico: t.id, dia: x.d } })} onClick={() => !recien && elegir(v.id)} onKeyDown={(e) => tecla(e, v)}><b>{v.casa.nombre}</b><small>{horaS(v.llega, v.real.llega)}{v.estado === 'terminada' ? <Icono n="hecho" t={13} /> : v.avisos.length ? <Icono n="alerta" t={14} className="as-av" /> : v.confirmo ? <Icono n="hecho" t={13} /> : null}</small></button></div>)}
-        {raya(a, t.id, x.d, null) && linea}</div> })}</div>)}{!S.tecnicos.length && <p className="b-nada">Ningún técnico</p>}</div>
+        {raya(a, t.id, x.d, null) && linea}</div> })}</div>)}{!S.tecnicos.length && <SinTecnicos />}</div>
     {lleva && <span className={`ad-fant dos as-fant ${lleva.a ? '' : 'no'}`} style={{ left: lleva.x - 24, top: lleva.y - 18, width: lleva.w }}><b className="corta">{lleva.nombre}</b><small>{lleva.a ? `${cuando(lleva.a.dia)}, ${tecnico(lleva.a.tecnico).nombre.split(' ')[0]}` : 'Ahí no'}</small></span>}</div>
 }
 /** Se soltó donde estaba. */
@@ -123,6 +124,7 @@ function EnTelefono({ S, elegir }: { S: SemanaS; elegir: (id: string) => void })
     {f === 'cola' ? <div className="bloque"><div className="celda"><Cola F={S.filas} elegir={elegir} /></div></div> : f === 'avisos' ? <div className="bloque"><div className="celda">{S.avisos.length ? <Avisos A={S.avisos} elegir={elegir} /> : <p className="b-nada"><Icono n="hecho" t={26} />Nada por decidir</p>}</div></div> : <>
       <div className="ad-dias m as-dias" role="group" aria-label="Día">{D.map(({ x, i: j }) => <button type="button" key={x.d} aria-pressed={x.d === hoy.x.d} className={IDO(x.d)} onClick={() => dia(x.d)}><small>{sem(x.d)}</small><b>{diaMes(x.d)}</b><span className="as-n">{S.tecnicos.reduce((a, t) => a + t.celdas[j]!.V.length, 0) || ''}</span></button>)}</div>
       {hoy.x.feriado && <p className="as-fer etiqueta">{hoy.x.feriado}</p>}
+      {!S.tecnicos.length && <SinTecnicos />}
       {con.map((t) => { const q = t.celdas[hoy.i]!; return <section key={t.id} className="bloque" aria-label={t.nombre}><button type="button" className="celda ad-t-m" onClick={() => elegir(t.id)}><Avatar id={t.id} t={44} activo={q.V.some((v) => v.estado === 'en_curso')} /><span className="crece"><b className="subtitulo">{t.nombre}</b><small className="etiqueta tinta2" style={{ display: 'block' }}>{q.ausencia ? 'No viene' : `≈ ${num(q.horas, 0)} h`}</small></span><Icono n="derecha" t={18} /></button>{q.V.map((v) => <button type="button" key={v.id} className={`celda ad-v-m ${v.estado === 'terminada' ? 'cerrada' : v.mueve ? '' : 'en_curso'}`} onClick={() => elegir(v.id)}><span className="ad-v-h">{horaS(v.llega, v.real.llega)}</span><span className="crece"><b>{v.casa.nombre}</b><small className={v.avisos.length ? 'ad-ojo' : 'tinta2'}>{v.avisos[0] ?? (v.mueve && !v.confirmo ? 'Sin confirmar' : v.motivos.map((m) => m.texto).join(', ') || v.casa.sector)}</small></span>{v.estado === 'terminada' ? <Icono n="hecho" t={20} /> : v.estado === 'en_curso' ? <span className="pildora aviso">Allí</span> : v.estado === 'en_camino' ? <span className="pildora aviso">De camino</span> : v.avisos.length ? <Icono n="alerta" t={20} className="ad-ojo" /> : v.confirmo ? <Icono n="hecho" t={18} style={{ color: 'var(--bien)' }} /> : null}</button>)}</section> })}
       {sin.length > 0 && <div className="bloque"><div className="celda"><b className="etiqueta tinta2">Sin visitas</b><div className="as-sin">{sin.map((t) => <button type="button" key={t.id} onClick={() => elegir(t.id)}><Avatar id={t.id} t={40} /><small>{t.nombre.split(' ')[0]}</small>{t.celdas[hoy.i]!.ausencia && <small className="tinta2">No viene</small>}</button>)}</div></div></div>}</>}</>
 }

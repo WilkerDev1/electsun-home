@@ -28,12 +28,14 @@ function Formulario({ de }: { de?: string }) {
   useEffect(() => primero.current?.focus({ preventScroll: true }), [])
   const E = useEntrada(), vincular = usePedido(), intenta = async (f: () => Promise<string | null>) => { if (va) return; ir(true); fallar(null); const m = await f(); if (m) { fallar(m); ir(false) } }, manda = (e: FormEvent) => { e.preventDefault(); void intenta(() => entrar(correo.trim(), clave)) }
   useEffect(() => void mirarDemo(), [])
+  const [wa, ponerWa] = useState<string | null>(null); useEffect(() => void soporte().then(ponerWa), [])
   return <form className="pu-f" onSubmit={manda} noValidate>
     {!de && vincular && <p className="tinta2">Entra para vincular el Link.</p>}
     <label className="pu-c"><span>Correo</span><input ref={de ? undefined : primero} type="email" name="correo" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={correo} onChange={(e) => ponerCorreo(e.target.value)} aria-invalid={!!mal} /></label>
     <label className="pu-c"><span>Clave</span><input ref={de ? primero : undefined} type={ve ? 'text' : 'password'} name="clave" autoComplete="current-password" required value={clave} onChange={(e) => ponerClave(e.target.value)} aria-invalid={!!mal} /><BotonIcono n={ve ? 'ojono' : 'ojo'} nombre={ve ? 'Ocultar la clave' : 'Ver la clave'} chico claro onClick={() => verla(!ve)} /></label>
     <p className="pu-m" role="alert">{mal && <><Icono n="alerta" t={18} />{mal}</>}</p>
     <button type="submit" className="bt" disabled={va || !correo.trim() || !clave}>{va ? 'Entrando' : 'Entrar'}</button>
+    <p className="pu-o etiqueta tinta2">¿Perdiste la clave? Pide un enlace nuevo a la oficina.{wa && <> <a href={`https://wa.me/${wa}?text=${encodeURIComponent('Hola. Necesito un enlace nuevo para entrar a la app de Electsun.')}`} target="_blank" rel="noreferrer">WhatsApp</a></>}</p>
     {E.demo && <div className="pu-d" role="group" aria-label="Demostración, sin clave"><span className="etiqueta tinta2">Demostración, sin clave</span>{PAPELES.map(([p, t]) => <button type="button" key={p} className="bt chico tono" disabled={va} onClick={() => void intenta(() => entrarComo(p))}>{t}</button>)}</div>}
   </form>
 }

@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { usar } from '../contexto'
 import { tituloDia } from '../datos/app.ts'
+import { FLOTA } from '../datos/flota.ts'
 import { Panel } from '../panel/Panel'
 import type { Puesta } from '../panel/rejilla.ts'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
@@ -8,6 +9,7 @@ import { Escritorio } from '../ui/Escritorio'
 import { CeldaCargaEquipo, CeldaCobros, CeldaContratos, CeldaCotizado, CeldaDinero, CeldaRinde, CeldaSolicitudes, EquipoHoy } from './admin/piezas'
 import { verVisita } from './admin/comun'
 import { useOperacion } from './TecnicoEscritorio'
+import { PrimerPaso } from './PrimerPaso'
 
 const B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, N = 'Negocio', E = 'Equipo', F = 'Flota'
 /** Lo propio de la oficina. Lo demás —mapa, tabla, ficha, avisos— es lo mismo que usa el técnico. */
@@ -28,5 +30,5 @@ function useTarjetas() {
 const FABRICA: Puesta[] = [['equipo', 1], ['dinero', 0], ['mapa', 0], ['solicitudes', 0], ['cotizado', 0], ['necesitan', 1], ['rinde', 1], ['contratos', 0], ['tabla', 1], ['cobros', 0], ['links', 0], ['cargaeq', 1], ['flota', 1], ['actividad', 1], ['vence', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 export function AdminEscritorio() {
   const { tarjetas, doblada } = useTarjetas(), P = usePanel(tarjetas, FABRICA)
-  return <Escritorio titulo={tituloDia(true)} panel={P}><div className="tablero-p"><Panel p={P} dobla={doblada ? 'ficha' : undefined} /></div></Escritorio>
+  return <Escritorio titulo={tituloDia(true)} panel={P}>{!FLOTA.length && <PrimerPaso corta />}<div className="tablero-p"><Panel p={P} dobla={doblada ? 'ficha' : undefined} /></div></Escritorio>
 }

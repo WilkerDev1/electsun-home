@@ -3,7 +3,7 @@
  * tabla una vez para todos y se arma en memoria: cien sistemas cuestan las mismas consultas que tres. Lo que aquí es «de
  * hoy» va como mucho con la ronda de medio minuto de retraso.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
@@ -274,8 +274,9 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     .sort((a, b) => a.programada.getTime() - b.programada.getTime())
   const conFotos = [...vivas, ...hechas].map((v) => v.id)
   const fotosVivas = conFotos.length ? await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, conFotos)).orderBy(asc(fotos.tomada)) : []
-  const tecnicos = await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.rol, 'tecnico')).orderBy(asc(usuarios.nombre))
-  const nombreTecnico = new Map(tecnicos.map((t) => [t.id, t.nombre]))
+  // Con nombre, todo el equipo: lo hecho sigue siendo de quien lo hizo. La carga, solo de los técnicos con acceso.
+  const gente = await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre, rol: usuarios.rol, sinAcceso: usuarios.sinAcceso }).from(usuarios).where(ne(usuarios.rol, 'cliente')).orderBy(asc(usuarios.nombre))
+  const tecnicos = gente.filter((t) => t.rol === 'tecnico' && !t.sinAcceso), nombreTecnico = new Map(gente.map((t) => [t.id, t.nombre]))
   const resumida = (v: (typeof filasVisitas)[number]) => {
     const s = porId.get(v.sistemaId)!
     const c = clienteDe.get(s.clienteId)

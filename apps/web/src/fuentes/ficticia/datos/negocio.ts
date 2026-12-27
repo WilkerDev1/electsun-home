@@ -270,3 +270,5 @@ export async function cubre(_q: Pick<Averia, 'id' | 'sistema'>): Promise<Cubre |
 export async function deQueEquipo(_q: Pick<Averia, 'id' | 'sistema'>, _equipo: string): Promise<string | null> { return null }
 export async function pasarASistema(id: string, sistema: string): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { sistema }) }); return null }
 export { diaFlota }
+/** Las letras de un nombre, para su avatar. */
+export const iniciales = (n: string) => n.split(/\s+/).filter((p) => /^[A-ZÁÉÍÓÚÑ]/i.test(p)).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')

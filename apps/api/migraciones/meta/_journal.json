@@ -218,6 +218,13 @@
       "when": 1798344867145,
       "tag": "0031_numeros_que_no_se_repiten",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798359998072,
+      "tag": "0032_cuentas_del_equipo",
+      "breakpoints": true
     }
   ]
 }

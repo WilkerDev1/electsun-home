@@ -19,6 +19,7 @@ import { AdminMovil } from './pantallas/AdminMovil'
 import { Cliente } from './pantallas/admin/Cliente'
 import { Clientes } from './pantallas/admin/Clientes'
 import { Agenda } from './pantallas/admin/Agenda'
+import { Ajustes, HojasCuenta } from './pantallas/admin/Cuentas'
 import { Cobros, Contratos, Cotizaciones, Rendimiento, Solicitudes, Tecnicos } from './pantallas/admin/Pantallas'
 import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
@@ -35,7 +36,7 @@ import { Visita } from './pantallas/visita/Visita'
 import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
-const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
+const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, ajustes: Ajustes }
 
 const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC }
 
@@ -59,7 +60,7 @@ function Pantalla() {
   const visita = ver.id === 'visita' && papel === 'tecnico'
   return <>
     {visita ? <Visita key={ver.de} /> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
-    {papel === 'admin' && <><VisitaSuelta /><HojaCotizar /></>}
+    {papel === 'admin' && <><VisitaSuelta /><HojaCotizar /><HojasCuenta /></>}
     <InformeCerrado />
     <Vinculo />
     <div className="avisos" ref={encima} role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>Deshacer</button>}</motion.div>}</AnimatePresence></div>

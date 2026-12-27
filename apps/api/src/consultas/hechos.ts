@@ -60,7 +60,7 @@ export async function historial(
 
   const todas = await ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id))
   const vistas = visibles(todas, rol)
-  const tecnicos = new Map((await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.rol, 'tecnico'))).map((t) => [t.id, t.nombre]))
+  const tecnicos = new Map((await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(ne(usuarios.rol, 'cliente'))).map((t) => [t.id, t.nombre]))
   const quien = (v: Visita) => (v.tecnicoId ? tecnicos.get(v.tecnicoId) ?? null : null)
 
   if (quiere('visita')) {

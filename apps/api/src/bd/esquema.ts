@@ -52,6 +52,8 @@ export const usuarios = pgTable('usuarios', {
   /** De un técnico: su teléfono y las provincias que cubre. */
   telefono: text(),
   provincias: jsonb().$type<string[]>().notNull().default([]),
+  /** De una cuenta del equipo: desde cuándo no puede entrar. No se borra a nadie: lo suyo sigue con su nombre. */
+  sinAcceso: ts(),
 })
 
 export const sesiones = pgTable('sesiones', {
@@ -724,7 +726,7 @@ export const cotizaciones = pgTable('cotizaciones', {
 export const registro = pgTable('registro', {
   /** En el orden en que pasó. */
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta' | 'respuesta_deshecha' | 'cuota_parada' | 'cuota_apuntada'>().notNull(),
+  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta' | 'respuesta_deshecha' | 'cuota_parada' | 'cuota_apuntada' | 'cuenta_creada' | 'cuenta_corregida' | 'cuenta_enlace' | 'acceso_quitado' | 'acceso_devuelto'>().notNull(),
   /** La factura, la solicitud, la cotización o el sistema. */
   de: uuid().notNull(),
   cuando: ts().notNull(),

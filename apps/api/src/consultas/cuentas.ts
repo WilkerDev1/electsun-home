@@ -12,7 +12,7 @@ export const CORREO_DE_EQUIPO = () => new ErrorHttp(409, 'correo_de_equipo', 'Es
 export const CORREO_CON_CUENTA = () => new ErrorHttp(409, 'correo_con_cuenta', 'Ese correo ya tiene cuenta. Pide a la oficina que te lo asigne.')
 
 /** Una clave que nadie sabe: la cuenta no se puede usar hasta que se use un enlace de acceso. */
-const sinClave = () => cifrar(randomUUID())
+export const sinClave = () => cifrar(randomUUID())
 export const cuentaNueva = async (tx: Ctx, nombre: string, correo: string, clienteId: string) =>
   tx.bd.insert(usuarios).values({ nombre, correo, rol: 'cliente', clienteId, claveHash: await sinClave() })
 
@@ -47,9 +47,14 @@ export async function invitar(ctx: Ctx, u: Quien, clienteId: string): Promise<Ap
   if (!cuenta) throw new ErrorHttp(409, 'sin_cuenta', 'Este cliente no tiene cuenta: le falta un correo propio.')
   // Quien va a la casa no puede quedarse con una cuenta que ya es de alguien.
   if (u.rol === 'tecnico' && cuenta.clavePuesta) throw new ErrorHttp(409, 'clave_ya_puesta', 'Este cliente ya puso su clave. Pide el enlace nuevo a la oficina.')
+  return nuevoEnlace(ctx, cuenta.id, u.id)
+}
+
+/** El enlace de una cuenta, de un solo uso y por 72 h: anula el que hubiera. `creadoPor` nulo: se hizo desde la terminal. */
+export async function nuevoEnlace(ctx: Ctx, usuarioId: string, creadoPor: string | null): Promise<Api.Acceso> {
   const codigo = randomBytes(24).toString('base64url')
   const vence = new Date(ctx.ahora().getTime() + 72 * 3_600_000)
-  const fila = { usuarioId: cuenta.id, huella: huella(codigo), vence, creadoPor: u.id, creado: ctx.ahora() }
+  const fila = { usuarioId, huella: huella(codigo), vence, creadoPor, creado: ctx.ahora() }
   await ctx.bd.insert(accesos).values(fila).onConflictDoUpdate({ target: accesos.usuarioId, set: fila })
   return { enlace: `${ctx.config.urlApp}/acceso?c=${codigo}`, vence: vence.toISOString() }
 }

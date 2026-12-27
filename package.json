@@ -18,7 +18,8 @@
     "copia:restaurar": "node --env-file-if-exists=.env scripts/copia.ts restaurar",
     "demo": "node scripts/demo.ts",
     "api": "pnpm --filter @electsun/api api",
-    "sembrar": "pnpm --filter @electsun/api sembrar"
+    "sembrar": "pnpm --filter @electsun/api sembrar",
+    "cuenta": "node --env-file-if-exists=.env apps/api/src/cuenta.ts"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",

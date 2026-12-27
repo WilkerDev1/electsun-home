@@ -1,0 +1,21 @@
+/* Cuentas del equipo. Reutiliza celdas, botones y hojas; aquí solo lo que les faltaba. */
+.cu-letras { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 22px; background: var(--celda3); font: 700 15px/1 'Electsun Cifra'; }
+.cu-f { display: grid; gap: 12px; align-content: start; height: auto; } .cu-f .crece b, .cu-f .crece small { display: block; }
+.cu-d { display: grid; gap: 4px; font: 500 14.5px/20px 'Electsun Sans'; overflow-wrap: anywhere; } .cu-d a { display: flex; align-items: center; gap: 8px; min-height: 36px; color: inherit; text-decoration: none; font-weight: 600; }
+.cu-a { display: flex; flex-wrap: wrap; gap: 8px; } .cu-a .bt { flex: 1 1 auto; min-height: 44px; } .bt.cu-quitar { color: var(--falla); } .bt.cu-roja { background: var(--fallaViva); color: #1A0300; }
+.cu-ojo { color: var(--solTexto); }
+.cu-lista { display: grid; gap: 4px; align-content: start; height: auto; }
+.cu-fila { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 60px; padding: 8px 10px 8px 8px; border-radius: 18px; text-align: left; }
+.cu-fila:hover { background: color-mix(in srgb, var(--tinta) 4.5%, transparent); } .cu-fila[aria-pressed=true] { background: var(--bateriaCaja); color: var(--sobreBateria); --tinta2: var(--sobreBateria2); --solTexto: var(--sobreBateria); }
+.cu-fila .crece { min-width: 0; } .cu-fila b, .cu-fila small { display: block; } .cu-fila b { font: 600 15px/20px 'Electsun Sans'; } .cu-fila small { font: 500 12.5px/16px 'Electsun Sans'; }
+.cu-co { flex: 0 1 auto; min-width: 0; max-width: 45%; font: 500 13px/18px 'Electsun Sans'; } .adm-m .cu-co { display: none; }
+.cu-mas { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; font: 600 15px/20px 'Electsun Sans'; text-align: left; } .cu-fuera .celda { height: auto; display: grid; gap: 4px; }
+.cu-vacio { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 260px; text-align: center; height: auto; }
+.adm .ad-tecs { grid-auto-rows: minmax(min-content, 1fr); overflow: hidden auto; min-height: 0; scrollbar-width: thin; }
+.adm .ad-t-d.con-cuenta { grid-template-rows: auto minmax(min-content, 1fr) auto; overflow: hidden auto; scrollbar-width: thin; } .adm .con-cuenta .ad-map { min-height: 190px; }
+.ad-capa .ad-t-d.con-cuenta { grid-template-rows: none; } .ad-capa .cu-una { margin: 0 12px 24px; }
+.cu-rol { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .cu-rol button { min-height: 56px; text-align: center; border-radius: 18px; background: var(--celda); font: 600 15px/20px 'Electsun Sans'; } .cu-rol button[aria-checked=true] { background: var(--tinta); color: var(--celda); }
+.cu-prov { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; } .cu-prov button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 14px; border-radius: 20px; background: var(--celda); font: 600 14px/19px 'Electsun Sans'; }
+.cu-nota { padding: 0 6px; margin: 0; } .cu-mal { padding: 0 6px; color: var(--falla); }
+.cu-pend { display: grid; gap: 10px; margin: 0; padding: 14px 18px; list-style: none; border-radius: 26px; background: var(--celda); font: 500 15px/21px 'Electsun Sans'; } .cu-pend li { display: flex; gap: 10px; align-items: flex-start; } .cu-pend svg { flex: none; margin-top: 1px; } .cu-pend .ojo { color: var(--solTexto); }
+.cu-vacio.corta { min-height: 0; padding: 26px 18px; } .em-b { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .em { margin-bottom: 12px; } .adm-m .em { margin-bottom: 0; }

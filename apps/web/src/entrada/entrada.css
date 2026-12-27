@@ -33,3 +33,4 @@ body:has(.vi-modo, .vi-salida, .vi-fin) .pu-red { display: none; }
 .pu-ficha { min-height: 46dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
 /* «No se pudo», junto al sí y al no. */
 .vi-si-f .vi-nose, .vi-nose { flex: none; width: 48px; height: 62px; display: grid; place-items: center; border-radius: 24px; background: none; color: var(--tinta2); } .vi-nose[aria-expanded=true] { background: var(--celda3); color: var(--tinta); } .vi-nose[aria-pressed=true] { background: var(--tinta); color: var(--celda); } .vi-op-t .vi-nose { height: 48px; margin-block: -8px; } .vi-op-t small { display: block; } .vi-porque { padding: 10px 9px 6px 0; } .vi-op-t + .celda > .vi-porque { padding: 0; }
+.pu-o { margin: 0; text-wrap: balance; } .pu-o a { color: inherit; font-weight: 600; }
