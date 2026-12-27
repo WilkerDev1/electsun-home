@@ -11,7 +11,7 @@
 .tj .necesitan { margin: 0; padding: 0; display: grid; gap: 3px; height: 100%; overflow: visible; grid-template-columns: repeat(5, minmax(0, 1fr)); } .nec-0 .necesitan { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; } .nec-0 .nec { grid-column: span 2; } .nec-0 .nec:nth-child(n + 4) { grid-column: span 3; } .tj .nec { height: auto; width: auto; min-width: 0; min-height: 0; }
 .tj .links-a { grid-template-rows: auto minmax(0, 1fr) auto; } .c-link { width: 100%; } .c-link.callado { --fondo-celda: var(--calleCaja); --t2: var(--sobreCalle); color: var(--sobreCalle); }
 .mejor ol { flex: 1; display: grid; align-content: space-evenly; margin-top: 8px; } .mejor li { display: flex; align-items: center; gap: 10px; } .mejor li > span { width: 48px; } .mejor li i { flex: 1; height: 12px; border-radius: 6px; background: color-mix(in srgb, currentColor 7%, transparent); overflow: hidden; } .mejor li em { display: block; height: 100%; border-radius: 6px; background: var(--sol); } .mejor li:not(:first-child) em { background: var(--solCaja); } .mejor li b { min-width: 42px; text-align: right; font: 650 15px/20px 'Electsun Cifra'; }
-.sobre-p { inset: 0 0 auto auto !important; width: calc((100% + 12px) / 3 - 12px); min-width: 340px; height: calc(100dvh - 92px); z-index: 7; box-shadow: 0 0 0 12px var(--fondo); position: sticky; }
+.sobre-p { inset: 0 0 auto auto !important; width: calc((100% + 12px) / 3 - 12px); min-width: 340px; height: calc(100dvh - 92px - var(--franja)); z-index: 7; box-shadow: 0 0 0 12px var(--fondo); position: sticky; }
 .tablero-p > .sobre-p { position: absolute; }
 
 /* Personalizar */

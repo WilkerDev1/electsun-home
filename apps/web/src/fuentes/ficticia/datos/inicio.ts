@@ -2,6 +2,7 @@
  * El inicio del cliente en escritorio, tal como viene: qué tarjetas y en qué orden según lo que esa casa tiene que contar.
  * Una tarjeta sin nada que contar no se pone vacía: se encoge, se junta con otra o espera a tener algo. Cada tramo cierra sus 24 columnas.
  */
+import { mirando } from '../../../ui/mirar.ts'
 import type { Puesta } from '../../../panel/rejilla.ts'
 import { CASO } from './casos.ts'
 import { anotadoDe } from './dinero.ts'
@@ -17,7 +18,7 @@ export interface Hay {
 }
 /** Con menos de una semana, una gráfica de 30 días o de horas por día es un marco vacío. */
 export const SEMANA_LEIDA = 7
-export const hayDe = (s: Sistema): Hay => { const nada = CASO === 'nuevo' || CASO === 'sinpapeles'; return { dias: CASO === 'nuevo' ? 1 : 345, clima: true, bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: anotadoDe(s).tarifa !== null, plan: !nada, visita: !nada, papeles: nada ? 0 : 5 } }
+export const hayDe = (s: Sistema): Hay => { const nada = CASO === 'nuevo' || CASO === 'sinpapeles'; return { dias: CASO === 'nuevo' ? 1 : 345, clima: true, bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !!mirando?.sinDinero || anotadoDe(s).tarifa !== null, plan: !nada && !mirando?.sinDinero, visita: !nada, papeles: nada ? 0 : 5 } }
 
 const P = (...L: [id: string, t: number][]): Puesta[] => L.map(([id, t]) => ({ id, t }))
 /**
@@ -36,7 +37,7 @@ export function fabricaDe(h: Hay): Puesta[] {
 export interface Pendiente { id: string; que: 'cotizacion' | 'factura' | 'visita' | 'plan' | 'tarifa' | 'servicio'; t: string; d: string; /** Lo que se lee a la derecha. */ v?: string; /** Espera una respuesta: es lo único con color. */ pide?: boolean; ve: string; de?: string; nombre: string }
 /** Este mes, día a día. `v` nulo: ese día no se leyó, o aún no llega. */
 export interface MesI { titulo: string; dias: { largo: string; v: number | null }[]; /** Cuántos días tiene. */ de: number; total: number | null; /** Pesos ahorrados; nulo sin tarifa. */ ahorro: number | null; /** Días a los que les faltó algún inversor. */ faltan: number }
-export function mesDe(s: Sistema, hoy: { v: number | null }): MesI { const D = historiaDe(s).dias, dias = Array.from({ length: HOY }, (_, i) => { const k = HOY - 1 - i; return { largo: k ? fechaHace(k, false) : 'Hoy', v: k ? D.find((d) => d.k === k)?.pv ?? null : hoy.v } }); return { titulo: 'enero', dias, de: 31, total: dias.reduce((a, d) => a + (d.v ?? 0), 0), ahorro: hayDe(s).tarifa ? mesesDe(s).at(-1)!.ahorro : null, faltan: 0 } }
+export function mesDe(s: Sistema, hoy: { v: number | null }): MesI { const D = historiaDe(s).dias, dias = Array.from({ length: HOY }, (_, i) => { const k = HOY - 1 - i; return { largo: k ? fechaHace(k, false) : 'Hoy', v: k ? D.find((d) => d.k === k)?.pv ?? null : hoy.v } }); return { titulo: 'enero', dias, de: 31, total: dias.reduce((a, d) => a + (d.v ?? 0), 0), ahorro: anotadoDe(s).tarifa ? mesesDe(s).at(-1)!.ahorro : null, faltan: 0 } }
 /** Lo que espera algo del cliente o le viene encima, en ese orden. Sin nada, la puerta para pedir servicio. */
 export function pendientesDe(s: Sistema, h: Hay): Pendiente[] {
   const L: Pendiente[] = [], c = s.contrato, q = cotizacionesDe(s, 11.6).L!.find((x) => x.pide), D = facturasDe(s).L!.filter((f) => f.estado === 'pendiente'), v = visitasDe(s, 11.6).L!.proximas[0]

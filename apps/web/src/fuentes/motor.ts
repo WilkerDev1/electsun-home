@@ -1,7 +1,10 @@
 /** Lo único, además de `src/datos/`, que cambia entre la app y la fuente ficticia: la hora, quién está dentro y cuándo repintar. */
 import { useSyncExternalStore } from 'react'
+import { decir } from '../datos/negocio.ts'
 import type { Estado } from '../datos/sistemas.ts'
+import { alNegar, encierra, mirando, type Como } from '../ui/mirar.ts'
 import { entrarDemo, leeEntrada, oyeEntrada } from './real/entrada.ts'
+import { prefijo, sinPrefijo, verComo as entraAVer } from './real/mirar.ts'
 import { hora, oir, red, refrescar, seguir } from './real/tienda.ts'
 
 export type Papel = 'cliente' | 'tecnico' | 'admin'
@@ -31,8 +34,18 @@ export const useEntrada = () => useSyncExternalStore(oyeEntrada, leeEntrada)
 /** Una dirección mal copiada («%zz») no tumba la pantalla: se queda como vino y no será ninguna. */
 const descifra = (t: string) => { try { return decodeURIComponent(t) } catch { return t } }
 /** Las direcciones de la app: `/`, `/sistemas`, `/sistemas/<id>/<equipo>` y `/<pantalla>/<elegido>`. Se pueden compartir. */
-export const verDe = (d: { pathname: string }): Ver => { const [a, de, eq] = d.pathname.split('/').filter(Boolean).map(descifra); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de, eq } }
-export const dirDe = (v: Ver) => '/' + (v.id === 'inicio' ? [] : v.id === 'sistema' ? ['sistemas', v.de, v.eq] : [v.id, v.de, v.eq]).filter((q): q is string => !!q).map(encodeURIComponent).join('/')
+const leeDir = (ruta: string): Ver => { const [a, de, eq] = sinPrefijo(ruta).split('/').filter(Boolean).map(descifra); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de, eq } }
+/** Mirando como otro hay sitios a los que no se va: la dirección que los pida se queda en la planta. */
+export const verDe = (d: { pathname: string }): Ver => encierra(leeDir(d.pathname)) ?? { id: 'sistema', de: mirando!.sistema }
+export const dirDe = (v: Ver) => { const r = (v.id === 'inicio' ? [] : v.id === 'sistema' ? ['sistemas', v.de, v.eq] : [v.id, v.de, v.eq]).filter((q): q is string => !!q).map(encodeURIComponent).join('/'); return r ? `${prefijo()}/${r}` : prefijo() || '/' }
 export { alFallar, decir } from '../datos/negocio.ts'
+export { dejarDeMirar } from './real/mirar.ts'
+alNegar((t) => decir(t))
+/** Ver esta planta como la ve otro. Devuelve por qué no, si no se puede. */
+export function verComo(como: Como, sistema: string): string | null {
+  if (!navigator.onLine || red.sinDesde !== null) return 'Hace falta señal para ver como otro'
+  entraAVer(como, sistema)
+  return null
+}
 /** Hay barra de demostración con hora y estado a elegir. */
 export const demo = false

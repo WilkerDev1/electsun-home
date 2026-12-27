@@ -129,6 +129,7 @@ export const serviciosRutas: Manejadores<
     return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null, demo: ctx.config.demoAbierta, ...(ctx.config.respaldo && { respaldo: ctx.config.respaldo }) }
   },
   async cotizaciones({ ctx, u, s }) {
+    if (u.sinDinero) return []
     const filas = await ctx.bd.select().from(cotizaciones)
       .where(and(eq(cotizaciones.sistemaId, s.id), u.rol === 'cliente' ? ne(cotizaciones.estado, 'borrador') : undefined)).orderBy(desc(cotizaciones.numero))
     await anotarEntregas(ctx, u, filas)
@@ -153,7 +154,8 @@ export const serviciosRutas: Manejadores<
       return unCobro(tx, (await cobrar(tx, s.id, periodo, u.nombre))!)
     })
   },
-  async facturas({ ctx, s }) {
+  async facturas({ ctx, u, s }) {
+    if (u.sinDinero) return []
     const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
     const apuntadas = await apuntadasDe(ctx, filas)
     return filas.map((f) => facturaApi(f, apuntadas.get(f.id)))

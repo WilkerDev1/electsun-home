@@ -3,6 +3,7 @@
  * Los días son enteros contados desde hoy (martes 12 de enero de 2027): 0 es hoy, −1 ayer. Las horas, decimales.
  * Las formas siguen a la API (`/flota`, `/listas/…`, `moverVisita`, `cancelarVisita`, `atenderSolicitud`, `pagarFactura`, `editarContrato`).
  */
+import { mirando, negar } from '../../../ui/mirar.ts'
 import { azar, dia } from './modelo.ts'
 import { diaFlota, enlace, FLOTA, JORNADA, kmEntre, MANANA, rindeHasta, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { CASO } from './casos.ts'
@@ -188,7 +189,7 @@ enlace.proxima = (x) => primeraDe(x)?.dia ?? null
 enlace.hecha = (x, ahora) => { const L = activas(E.visitas).filter((q) => q.sistema === x.id && q.dia >= 0); return L.length > 0 && L.every((v) => estadoVisita(v, ahora) === 'cerrada') }
 enlace.tipo = (x) => primeraDe(x)?.tipo ?? null
 /** Aplica un cambio y devuelve cómo deshacerlo. */
-const cambia = (n: Partial<Negocio>) => { const antes = E; E = { ...E, ...n }; reparte(); oyen.forEach((f) => f()); return () => { E = antes; reparte(); oyen.forEach((f) => f()) } }
+const cambia = (n: Partial<Negocio>) => { if (mirando) { negar(); return () => {} } const antes = E; E = { ...E, ...n }; reparte(); oyen.forEach((f) => f()); return () => { E = antes; reparte(); oyen.forEach((f) => f()) } }
 export const reinicia = () => cambia(inicial())
 const en = <T extends { id: string }>(L: T[], id: string, c: Partial<T>) => L.map((q) => (q.id === id ? { ...q, ...c } : q))
 let n = 0

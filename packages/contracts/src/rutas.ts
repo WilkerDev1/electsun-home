@@ -43,6 +43,9 @@ const deUnLink = z.strictObject({ link: LinkId.optional() })
 /** `idModbus`: cuál, si ese Link lee varios. Sin él, el primero. */
 const deUnInversor = deUnLink.extend({ idModbus: z.coerce.number().int().min(1).max(247).optional() })
 
+/** «Ver como»: la cabecera (o, en fotos y documentos, el parámetro) que pide ver un sistema como lo ve otro: `cliente:<id>` o `tecnico:<id>`. Solo lecturas. */
+export const VER_COMO = 'ver-como'
+
 export const RUTAS = {
   entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
   entrarDemo: { metodo: 'POST', ruta: '/sesion/demo', resumen: 'Entrar como un rol de demostración. Solo con MODO_DEMO=1', roles: 'publica', entrada: z.strictObject({ rol: a.Rol }), salida: a.Sesion },

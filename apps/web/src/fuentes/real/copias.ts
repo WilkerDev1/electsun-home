@@ -2,6 +2,7 @@
  * Lo guardado en el teléfono para verlo sin señal. Son copias de lo que hay en el servidor: se borran al salir y,
  * las viejas, solas. Lo que aún no subió no pasa por aquí: lo lleva la cola.
  */
+import { mirando } from '../../ui/mirar.ts'
 import { disco } from './disco.ts'
 
 export const COPIA_VISITA = 'electsun.visita.', COPIA_DATO = 'electsun.copia.'
@@ -35,16 +36,19 @@ export async function escribir(clave: string, texto: string): Promise<void> {
   }
 }
 
+/** Lo guardado es de quien está dentro: mirando como otro ni se lee ni se escribe (escribir ya lo frena `disco`). */
+const leido = async (clave: string) => (mirando ? undefined : abrir(await disco.getItem(clave).catch(() => null)))
+
 /** Una copia que no cabe no es un error: se vuelve a pedir cuando haya señal. */
 export const guardarCopia = (clave: string, dato: unknown): Promise<void> => escribir(clave, JSON.stringify({ guardada: Date.now(), dato } satisfies Guardada)).catch(() => {})
 export async function leerCopia<T>(clave: string): Promise<T | null> {
-  const x = abrir(await disco.getItem(clave).catch(() => null))
+  const x = await leido(clave)
   return x ? (x.dato as T) : null
 }
 
 /** Con su fecha, para poder decir de cuándo es lo que se ve. */
 export async function leerCopiaFechada(clave: string): Promise<{ guardada: number; dato: unknown } | null> {
-  const x = abrir(await disco.getItem(clave).catch(() => null))
+  const x = await leido(clave)
   return x && x.guardada !== null ? { guardada: x.guardada, dato: x.dato } : null
 }
 

@@ -52,6 +52,7 @@ import { sistemasRutas } from './rutas/sistemas.ts'
 import { visitaDelCambio, visitasRutas } from './rutas/visitas.ts'
 import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
+import { mirandoComo, pedidoDe, soloDeAqui } from './mirar.ts'
 
 const COOKIE = 'sesion'
 /** Lo que lleva una sesión o un enlace para entrar no se comprime: su tamaño no debe decir nada de lo que hay dentro. */
@@ -77,6 +78,12 @@ async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
     }
   }
   throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
+}
+
+/** Quién pide: el de la sesión o, si pide mirar como otro, alguien con ese papel y ese único sistema. */
+async function pide(ctx: Ctx, req: FastifyRequest, token: string | null): Promise<Quien> {
+  const u = await quien(ctx, token), pedido = pedidoDe(req.headers, req.query)
+  return pedido === undefined ? u : mirandoComo(ctx, u, pedido)
 }
 
 /** De qué visita es, si es de una. Lo que se quitó sigue siendo de la suya: quitarlo dos veces no es un error. */
@@ -159,6 +166,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     res.headers(seguras())
     if (obliga) res.header('strict-transport-security', 'max-age=31536000')
     if (salta) return res.redirect(salta, 308)
+    // Mirando como otro solo se lee. Antes de leer el cuerpo y de saber qué ruta es: ninguna se libra.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && pedidoDe(req.headers, req.query) !== undefined) throw new ErrorHttp(409, 'solo_mirar', 'Solo estás mirando.')
   })
   await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 8 } })
   // Un DELETE o un POST sin cuerpo no es un error.
@@ -192,7 +201,9 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       url: `/api${r.ruta}`,
       async handler(req: FastifyRequest, res: FastifyReply) {
         const token = tokenDe(req)
-        const u = r.roles === 'publica' ? undefined : await quien(ctx, token)
+        const u = r.roles === 'publica' ? undefined : await pide(ctx, req, token)
+        // Lo público no pide sesión, pero un «ver como» que no cuadra tampoco pasa por ahí.
+        if (r.roles === 'publica' && pedidoDe(req.headers, req.query) !== undefined) await pide(ctx, req, token)
         if (u && r.roles !== 'publica' && !r.roles.includes(u.rol)) throw new ErrorHttp(403, 'sin_permiso', 'Tu cuenta no puede hacer esto.')
         const id = (req.params as { id?: string }).id
         const valido = id !== undefined && z.uuid().safeParse(id).success ? id : undefined
@@ -211,7 +222,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         // Lo suyo se guarda, y de una casa que ya no atiende no se le enseña nada.
         const salida = u?.rol === 'tecnico' && s && CON_LA_VISITA.includes(nombre) && !(await puedeVer(ctx, u, s.id)) ? sinLaCasa(dicho as Api.Visita) : dicho
         // La salida pasa por el contrato: un campo de más es un error, no una fuga.
-        const validada = r.salida.parse(salida)
+        const validada = r.salida.parse(u?.solo ? soloDeAqui(salida) : salida)
         res.header('cache-control', 'no-store')
         if (consulta?.formato !== 'csv') {
           const texto = JSON.stringify(validada)
@@ -231,7 +242,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
 
   app.get('/api/sistemas/:id/vivo', async (req, res) => {
     const token = tokenDe(req)
-    let u = await quien(ctx, token)
+    let u = await pide(ctx, req, token)
     const s = await exigirAcceso(ctx, u, (req.params as { id: string }).id)
     res.hijack()
     res.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
@@ -245,7 +256,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     /** La sesión y el permiso se comprueban mientras dure; de paso, lo que cambia solo con la hora. */
     const revisar = async () => {
       try {
-        u = await quien(ctx, token)
+        u = await pide(ctx, req, token)
         situar(await situacionDe(ctx, await exigirAcceso(ctx, u, s.id)))
       } catch (e) {
         // Con la base caída no se corta: se vuelve a mirar en el siguiente latido.
@@ -275,7 +286,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     return ruta
   }
   app.get('/api/fotos/:id', async (req, res) => {
-    const u = await quien(ctx, tokenDe(req))
+    const u = await pide(ctx, req, tokenDe(req))
     const id = (req.params as { id: string }).id
     const [f] = z.uuid().safeParse(id).success
       ? await ctx.bd.select().from(fotos).leftJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
@@ -290,7 +301,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   })
 
   app.get('/api/problemas/:id/foto', async (req, res) => {
-    const u = await quien(ctx, tokenDe(req))
+    const u = await pide(ctx, req, tokenDe(req))
     const id = (req.params as { id: string }).id
     const [p] = u.rol === 'administrador' && z.uuid().safeParse(id).success ? await ctx.bd.select({ archivo: problemas.archivo }).from(problemas).where(eq(problemas.id, id)) : []
     if (!p?.archivo) throw noExiste()
@@ -299,10 +310,10 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   })
 
   app.get('/api/documentos/:id', async (req, res) => {
-    const u = await quien(ctx, tokenDe(req))
+    const u = await pide(ctx, req, tokenDe(req))
     const id = (req.params as { id: string }).id
     const [d] = z.uuid().safeParse(id).success ? await ctx.bd.select().from(documentos).where(eq(documentos.id, id)) : []
-    if (!d || !loVe(u.rol, d)) throw noExiste()
+    if (!d || !loVe(u, d)) throw noExiste()
     await exigirAcceso(ctx, u, d.sistemaId)
     const archivo = await elArchivo('documentos', d.archivo)
     const extension = d.formato === 'pdf' ? 'pdf' : 'jpg', nombre = `${d.nombre.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/\.(pdf|jpe?g|png|webp)$/i, '').trim() || 'documento'}.${extension}`

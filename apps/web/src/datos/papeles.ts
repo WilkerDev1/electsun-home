@@ -11,6 +11,7 @@ import { caduca, falloDe, hora, leer, mandar, quien, recibir } from '../fuentes/
 import { dDe } from '../lapiz.ts'
 import { enPalabras } from './dicho.ts'
 import type { Foto } from './ficha.ts'
+import { mirando, paraVer } from '../ui/mirar.ts'
 import { itemPor, SIN_ITEM, type Item } from './flota.ts'
 import { informeDe, type DatosInforme } from './informe.ts'
 import type { EstadoCotizacion, Forma, Linea, Moneda } from './negocio.ts'
@@ -113,7 +114,7 @@ export function cotizacionesDe(s: Sistema, ahora: number): Trae<CotizacionC[]> {
 export const responder = (s: Sistema, q: CotizacionC, acepta: boolean): Promise<string | null> => mandar('responderCotizacion', { id: q.id, entrada: { acepta } }).then(() => { for (const n of ['cotizaciones', 'visitas', 'proximaVisita', 'facturas', 'fichaSistema'] as const) caduca(n, s.id); caduca('flota'); return null }, (e: unknown) => { caduca('cotizaciones', s.id); return motivo(e) })
 const vistas = new Set<string>()
 /** El cliente la tiene abierta delante: la oficina deja de poder retirarla. Una vez basta; si no llega, se intenta al volver a abrirla. */
-export function abierta(q: CotizacionC) { if (!q.pide || quien.yo?.rol !== 'cliente' || vistas.has(q.id)) return; vistas.add(q.id); void mandar('cotizacionVista', { id: q.id }).catch(() => vistas.delete(q.id)) }
+export function abierta(q: CotizacionC) { if (!q.pide || mirando || quien.yo?.rol !== 'cliente' || vistas.has(q.id)) return; vistas.add(q.id); void mandar('cotizacionVista', { id: q.id }).catch(() => vistas.delete(q.id)) }
 
 // ── Facturas ──
 export interface FacturaC { id: string; numero: string; concepto: string; total: number; moneda: Moneda; emitida: number; /** Solo en un cobro del plan ya anotado: el día en que se apuntó. */ apuntada?: number; estado: 'pagada' | 'pendiente' | 'cubierta' | 'anulada'; /** Cuándo se cobró. Nulo en una pagada: no se anotó. */ pagada: number | null; forma: Forma | null; comprobante: string | null; motivo: string | null }
@@ -150,7 +151,7 @@ export const NOMBRE_DOC: Record<TipoDoc, string> = { plano: 'Plano', manual: 'Ma
 export function documentosDe(s: Sistema): Trae<DocumentoC[]> {
   if (!s.id) return { L: null, falta: 'cargando' }
   const { v: D, falta } = trae('documentos', { id: s.id }); if (!D) return { L: null, falta }
-  return { falta: null, L: D.map((d): DocumentoC => { const k = delTs(d.subido); return { id: d.id, nombre: d.nombre, tipo: d.tipo, formato: d.formato, bytes: d.bytes, subido: fecha(k), hace: -k, por: d.subidoPor, ...(d.formato === 'imagen' && { vista: { t: d.nombre, url: `${d.url}?ver=1` } }), abre: `${d.url}?ver=1`, baja: d.url } }).sort((a, b) => a.hace - b.hace) }
+  return { falta: null, L: D.map((d): DocumentoC => { const k = delTs(d.subido); return { id: d.id, nombre: d.nombre, tipo: d.tipo, formato: d.formato, bytes: d.bytes, subido: fecha(k), hace: -k, por: d.subidoPor, ...(d.formato === 'imagen' && { vista: { t: d.nombre, url: paraVer(d.url) } }), abre: paraVer(d.url), baja: d.url } }).sort((a, b) => a.hace - b.hace) }
 }
 
 // ── Pagar y preguntar ──

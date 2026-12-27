@@ -14,11 +14,12 @@ type Fila = typeof documentos.$inferSelect
 const VE: Record<Api.Rol, readonly Api.QuienVe[]> = {
   cliente: ['todos', 'con_importes'], tecnico: ['todos', 'equipo'], administrador: ['todos', 'equipo', 'con_importes', 'oficina'],
 }
-export const loVe = (rol: Api.Rol, d: { ve: Api.QuienVe }) => VE[rol].includes(d.ve)
+/** Un técnico mirando como cliente ve los que verían los dos. */
+export const loVe = (u: Pick<Quien, 'rol' | 'sinDinero'>, d: { ve: Api.QuienVe }) => VE[u.rol].includes(d.ve) && (!u.sinDinero || VE.tecnico.includes(d.ve))
 const MAX = 200
 
 /** La oficina, todos; el técnico, los que subió él mientras los siga viendo. */
-const loCambia = (u: Quien, d: Fila) => u.rol === 'administrador' || (u.rol === 'tecnico' && d.subidoPor === u.id && loVe(u.rol, d))
+const loCambia = (u: Quien, d: Fila) => u.rol === 'administrador' || (u.rol === 'tecnico' && d.subidoPor === u.id && loVe(u, d))
 
 const documentoApi = (d: Fila, quien: string | null, u: Quien): Api.Documento => ({
   id: d.id, nombre: d.nombre, tipo: d.tipo, ve: d.ve, formato: d.formato, bytes: d.bytes, subido: d.subido.toISOString(), subidoPor: quien,
@@ -31,13 +32,13 @@ async function buscar(ctx: Ctx, donde: ReturnType<typeof eq>) {
 /** El que esa cuenta puede cambiar. Uno que ni ve no existe. */
 async function suyo(ctx: Ctx, u: Quien, id: string) {
   const [f] = await buscar(ctx, eq(documentos.id, id))
-  if (!f || !loVe(u.rol, f.d)) throw noExiste()
+  if (!f || !loVe(u, f.d)) throw noExiste()
   if (!loCambia(u, f.d)) throw new ErrorHttp(403, 'de_otro', 'Lo cambia quien lo subió o la oficina.')
   return f
 }
 /** Nadie deja un documento donde luego no lo encuentra. */
 function exigirVisible(u: Quien, ve: Api.QuienVe) {
-  if (!loVe(u.rol, { ve })) throw new ErrorHttp(403, 'solo_oficina', 'Eso solo lo guarda la oficina.')
+  if (!loVe(u, { ve })) throw new ErrorHttp(403, 'solo_oficina', 'Eso solo lo guarda la oficina.')
 }
 
 const Datos = z.object({
@@ -46,7 +47,7 @@ const Datos = z.object({
 
 export const documentosRutas: Manejadores<'documentos' | 'subirDocumento' | 'editarDocumento' | 'quitarDocumento'> = {
   async documentos({ ctx, u, s }) {
-    return (await buscar(ctx, eq(documentos.sistemaId, s.id))).filter((f) => loVe(u.rol, f.d)).map((f) => documentoApi(f.d, f.quien, u))
+    return (await buscar(ctx, eq(documentos.sistemaId, s.id))).filter((f) => loVe(u, f.d)).map((f) => documentoApi(f.d, f.quien, u))
   },
   async subirDocumento({ ctx, u, s, req }) {
     const { datos, textos } = await leerSubida(req)

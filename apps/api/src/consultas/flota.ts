@@ -341,7 +341,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   }
 
   // Al técnico no le llega ningún importe: de las cotizaciones, en qué van y hasta cuándo valen. Los borradores, solo a la oficina.
-  const oficina = u.rol === 'administrador', sinImportes = u.rol === 'tecnico'
+  const oficina = u.rol === 'administrador', sinImportes = u.rol === 'tecnico' || u.sinDinero
   const [cotizadas, emitidas] = await Promise.all([
     ctx.bd.select().from(cotizaciones).where(and(inArray(cotizaciones.sistemaId, de), inArray(cotizaciones.estado, oficina ? ['borrador', 'enviada', 'aceptada'] : ['enviada', 'aceptada']))),
     ctx.bd.select().from(facturas).where(inArray(facturas.sistemaId, de)).orderBy(asc(facturas.emitida)),
@@ -351,7 +351,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const saldadas = new Set(emitidas.filter((f) => f.estado !== 'pendiente' || f.anulada).map((f) => f.cotizacionId))
   const porCobrar: Api.Flota['facturas'] = sinImportes ? null : emitidas.filter((f) => f.estado === 'pendiente' && !f.anulada)
     .map((f) => ({ id: f.id, numero: f.numero, sistemaId: f.sistemaId, sistema: nombreDe(f.sistemaId), moneda: f.moneda, total: f.total, emitida: f.emitida }))
-  const cobros: Api.Flota['cotizaciones'] = conSistema(cotizadas).filter((c) => !saldadas.has(c.id)).map((c) => ({
+  const cobros: Api.Flota['cotizaciones'] = conSistema(u.sinDinero ? [] : cotizadas).filter((c) => !saldadas.has(c.id)).map((c) => ({
     id: c.id, numero: c.numero, sistemaId: c.sistemaId, sistema: nombreDe(c.sistemaId), moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total, estado: c.estado, vence: c.vence,
   })).sort((a, b) => a.vence.localeCompare(b.vence))
 

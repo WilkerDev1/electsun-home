@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DeElCliente, tapado } from '../ui/DeElCliente.tsx'
 import { muelles } from '../../tokens'
 import { usar, usarQuieto, useResumen } from '../contexto'
 import { respaldoSupuesto, siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
@@ -59,7 +60,10 @@ interface Alto { alto?: number; libre?: boolean }
 const Hueco = ({ libre, alto, min, children }: { libre?: boolean; alto: number; min?: number; children: (h: number) => React.ReactNode }) => (libre ? <Llena min={min}>{children}</Llena> : <>{children(alto)}</>)
 export function CeldaBalance({ alto = 236, libre }: Alto) { return <div className="celda"><div className="cabeza"><Insignia n="equipos" de="galleta4" a="galleta9" t={36} /><Titulo t="De dónde y adónde" a="energia" /><span className="etiqueta tinta2">kWh</span></div><div className="hueco" style={{ marginTop: 14 }}><Hueco libre={libre} alto={alto} min={130}>{(h) => <Balance alto={h} />}</Hueco></div></div> }
 export function CeldaIndependencia({ alto = 112 }: Alto) { const { b } = useResumen(); return <div className="celda bien" style={{ justifyContent: 'center' }}><Arco v={b.independencia} color="var(--bien)" alto={alto}><span className="cifra-m" style={{ marginBottom: -4 }}><Cifra v={b.independencia === null ? null : b.independencia * 100} dec={0} u="%" /></span></Arco><span className="etiqueta tinta2" style={{ textAlign: 'center', marginTop: 6 }}>sin la calle</span></div> }
-export function CeldaAhorro({ alto = 74, libre }: Alto) {
+export const CeldaAhorro = (p: Alto) => (tapado() ? <Suyo t="Ahorro" /> : <Ahorro {...p} />)
+/** La tarjeta entera cuando lo que iba en ella no llega. */
+const Suyo = ({ t }: { t: string }) => <div className="celda"><h2 className="subtitulo">{t}</h2><DeElCliente /></div>
+function Ahorro({ alto = 74, libre }: Alto) {
   const { sistema: s } = usarQuieto(), M = useMemo(() => mesesDe(s), [s]), [i, elegir] = useState<number | null>(null), x = M[i ?? 11]!, top = Math.max(1, ...M.map((q) => q.ahorro ?? 0)), falta = faltaTarifa(s), o = origenDe(s), [ref, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento)
   return <div className="celda mar ahorro"><div className="cabeza"><Insignia n="billete" de="galleta7" a="galleta12" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Ahorro de {{ ene: 'enero', dic: 'diciembre', nov: 'noviembre', oct: 'octubre', sep: 'septiembre', ago: 'agosto', jul: 'julio', jun: 'junio', may: 'mayo', abr: 'abril', mar: 'marzo', feb: 'febrero' }[x.mes]}</h2></div>
     {falta && <Anotar t={falta.vieja === null ? 'Anota lo que pagas por kWh y verás lo que ahorras.' : `¿Sigues pagando RD$ ${num(falta.vieja, 2)} por kWh?`} boton={falta.vieja === null ? 'Anotar la tarifa' : 'Confirmar la tarifa'} />}{!falta && <>
@@ -80,9 +84,10 @@ const DE_QUE = { cotizacion: 'factura', factura: 'billete', visita: 'visita', pl
 /** Lo que espera respuesta y lo que viene. Solo lo que pide contestar lleva color. */
 export function CeldaPendiente() {
   const c = usar(), L = pendientesDe(c.sistema, hayDe(c.sistema)), abre = (q: (typeof L)[number]) => (q.de ? c.ir({ id: q.ve, de: q.de }) : navega(c, q.ve, q.nombre)), n = L.filter((q) => q.pide).length
-  return <div className="celda pend"><div className="cabeza"><Insignia n="campana" de="gema" a="galleta6" t={36} /><h2>Pendiente</h2>{n > 0 && <span className="pildora aviso">{n === 1 ? 'Espera tu respuesta' : `${n} esperan`}</span>}</div>{L.map((q) => <button type="button" key={q.id} className={q.pide ? 'pide' : ''} onClick={() => abre(q)}><Icono n={DE_QUE[q.que]} t={22} /><span className="crece"><b>{q.t}</b><small>{q.d}</small></span>{q.v && <b className="cifra-s">{q.v}</b>}<Icono n="derecha" t={18} /></button>)}{L.length < 4 && !L.some((q) => q.que === 'servicio') && <button type="button" className="bt chico tono pend-s" onClick={() => navega(c, 'pedir', 'Pedir servicio')}><Icono n="llave" t={18} />Pedir servicio</button>}</div>
+  return <div className="celda pend"><div className="cabeza"><Insignia n="campana" de="gema" a="galleta6" t={36} /><h2>Pendiente</h2>{n > 0 && <span className="pildora aviso">{n === 1 ? 'Espera tu respuesta' : `${n} esperan`}</span>}</div>{L.map((q) => <button type="button" key={q.id} className={q.pide ? 'pide' : ''} onClick={() => abre(q)}><Icono n={DE_QUE[q.que]} t={22} /><span className="crece"><b>{q.t}</b><small>{q.d}</small></span>{q.v && <b className="cifra-s">{q.v}</b>}<Icono n="derecha" t={18} /></button>)}{tapado() && <DeElCliente />}{L.length < 4 && !L.some((q) => q.que === 'servicio') && <button type="button" className="bt chico tono pend-s" onClick={() => navega(c, 'pedir', 'Pedir servicio')}><Icono n="llave" t={18} />Pedir servicio</button>}</div>
 }
-export function CeldaRetorno() {
+export const CeldaRetorno = () => (tapado() ? <Suyo t="Tu inversión" /> : <Retorno />)
+function Retorno() {
   const { sistema: s } = usarQuieto(), q = inversionDe(s)
   // La tarifa la pide «Ahorro», una sola vez.
   if (q.falta === 'tarifa') return null
@@ -166,4 +171,5 @@ export function CeldaVisita() {
   if (!v) return <div className="celda visita"><Icono n="visita" /><span className="crece"><span className="subtitulo">Sin visita por delante</span></span></div>
   return <button type="button" className="celda visita" onClick={() => navega(c, 'visitas', 'Visitas e informes')}><span className="hoja"><i>{v.mes}</i><b>{v.dia}</b></span><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>{v.titulo}</span><span className="etiqueta tinta2" style={{ display: 'block' }}>{v.detalle}</span></span><span className="ic chico claro abre"><Icono n="diagonal" t={20} /></span></button>
 }
-export function CeldaContrato() { const { sistema: s } = usarQuieto(), c = s.contrato, sin = !c.nombre, ido = c.queda < 0, poco = c.queda < 45; return <div className={`celda dato ${poco ? 'sol' : ''}`}><Icono n="documento" t={20} /><span className="cifra-s">{sin ? 'Sin plan' : ido ? 'Vencido' : c.queda === 1 ? '1 día' : `${c.queda} días`}</span><span className="etiqueta tinta2">{sin ? 'de mantenimiento' : ido ? `tu ${c.nombre}` : `${c.queda === 1 ? 'le queda' : 'le quedan'} a tu ${c.nombre}`}</span>{poco && !ido && <i className="medio" style={{ ['--v' as string]: c.queda / 365, ['--c' as string]: 'var(--sol)' }} />}</div> }
+export const CeldaContrato = () => (tapado() ? <Suyo t="Tu plan" /> : <Contrato />)
+function Contrato() { const { sistema: s } = usarQuieto(), c = s.contrato, sin = !c.nombre, ido = c.queda < 0, poco = c.queda < 45; return <div className={`celda dato ${poco ? 'sol' : ''}`}><Icono n="documento" t={20} /><span className="cifra-s">{sin ? 'Sin plan' : ido ? 'Vencido' : c.queda === 1 ? '1 día' : `${c.queda} días`}</span><span className="etiqueta tinta2">{sin ? 'de mantenimiento' : ido ? `tu ${c.nombre}` : `${c.queda === 1 ? 'le queda' : 'le quedan'} a tu ${c.nombre}`}</span>{poco && !ido && <i className="medio" style={{ ['--v' as string]: c.queda / 365, ['--c' as string]: 'var(--sol)' }} />}</div> }

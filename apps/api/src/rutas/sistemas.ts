@@ -21,7 +21,7 @@ import { calcularSalud } from '../consultas/salud.ts'
 import { cancelableDe, cargarCuotas, cobradosDe, conCuota, sinCobro, type CuotaGuardada } from '../consultas/cuotas.ts'
 import { apuntar as apuntarRegistro } from '../consultas/deshacer.ts'
 import { apuntarCambios, conAcceso } from '../consultas/personal.ts'
-import { detalleSistema, puedeVer, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
+import { detalleSistema, puedeVer, resumenSistema, rolDelDinero, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
 import { trasCambiarLaFicha } from './instalacion.ts'
 import type { Manejadores } from './tipos.ts'
@@ -291,7 +291,7 @@ export const sistemasRutas: Manejadores<
     return l && lecturaPara(l, u.rol)
   },
   async historia({ ctx, u, s, consulta }) {
-    return historia(ctx, s, u.rol, consulta.periodo, consulta.fecha, consulta.corridos)
+    return historia(ctx, s, rolDelDinero(u), consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async salud({ ctx, u, s }) {
     return calcularSalud(ctx, s, ctx.ahora(), u.rol)

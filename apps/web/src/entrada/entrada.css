@@ -16,7 +16,7 @@
 .pu-n-s:empty { position: absolute; }
 .pu-mira { display: grid; place-items: center; min-height: 120px; }
 .pu-nada { display: grid; gap: 4px; }
-.pu-resp { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 8px; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; background: var(--solCaja); color: var(--sobreSol); font: 500 13px/18px 'Electsun Sans'; } .pu-resp b { font-weight: 700; }
+.pu-resp { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 8px; padding: 6px 12px; background: var(--solCaja); color: var(--sobreSol); font: 500 13px/18px 'Electsun Sans'; } .pu-resp b { font-weight: 700; }
 .pu-f .bt:disabled { opacity: .5; }
 .pu-d { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; } .pu-d > span { flex: 1 0 100%; } .pu-d .bt { flex: 1 1 auto; padding-inline: 12px; }
 .pu-espera { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
@@ -27,8 +27,6 @@
 .pu-red button { pointer-events: auto; min-height: 32px; margin: -6px -8px -6px 2px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: inherit; font: 700 13px/18px 'Electsun Sans'; text-decoration: underline; cursor: pointer; }
 /* En dos renglones: con el botón al lado, en uno no cabe en un teléfono. */
 .pu-red small { display: block; font: 500 12px/16px 'Electsun Sans'; opacity: .8; }
-/* La franja del respaldo le quita sitio a la barra del escritorio. */
-.pu-resp ~ .esc .lateral { height: calc(100dvh - 54px); }
 /* Con el teclado abierto: la casa deja su sitio y el botón queda a la vista. */
 @media (max-width: 899px) and (max-height: 600px) { .pu-e { min-height: 12px; } .pu-t { gap: 10px; padding: 14px 20px 16px; } .pu-t > img { height: 30px; } .pu-f { gap: 8px; } .pu-c { gap: 3px; } .pu-c input { height: 50px; } .pu-c .ic { bottom: 3px; } .pu-n { padding: 8px 12px 10px; } .pu-m { min-height: 0; } .pu-m:empty { position: absolute; } }
 /* Donde iba el indicador de carga de algo que no llegó. */
@@ -49,3 +47,22 @@
 /* «No se pudo», junto al sí y al no. */
 .vi-si-f .vi-nose, .vi-nose { flex: none; width: 48px; height: 62px; display: grid; place-items: center; border-radius: 24px; background: none; color: var(--tinta2); } .vi-nose[aria-expanded=true] { background: var(--celda3); color: var(--tinta); } .vi-nose[aria-pressed=true] { background: var(--tinta); color: var(--celda); } .vi-op-t .vi-nose { height: 48px; margin-block: -8px; } .vi-op-t small { display: block; } .vi-porque { padding: 10px 9px 6px 0; } .vi-op-t + .celda > .vi-porque { padding: 0; }
 .pu-o { margin: 0; text-wrap: balance; } .pu-o a { color: inherit; font-weight: 600; }
+/* Donde el cliente ve lo que quien mira no puede. */
+.ver-suyo { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 4px; font: 500 14.5px/20px 'Electsun Sans'; color: var(--tinta2); } .ver-suyo .ic { flex: none; }
+/*
+ * Las franjas de arriba («Ver como» y el servidor de respaldo) van fijas y juntas. `--franja` es lo que miden (0 sin ellas):
+ * lo que va pegado al borde de arriba se corre eso, cada cual en su regla.
+ */
+body { padding-top: var(--franja); }
+.franjas { position: fixed; z-index: 28; inset: 0 0 auto; }
+.franjas > :first-child { padding-top: calc(env(safe-area-inset-top) + 6px); }
+:root:has(.franjas > *) .m-barra { padding-top: 12px; }
+:root .m-chips { top: calc(68px + var(--franja)); } :root .sis-m .sec { scroll-margin-top: calc(128px + var(--franja)); }
+/* «Ver como»: qué se mira y la salida. */
+.pu-como { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 4px 10px; background: var(--flotante); color: var(--sobreFlotante); font: 500 13px/18px 'Electsun Sans'; }
+.pu-como span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pu-como b { font-weight: 700; }
+.pu-como button { flex: none; min-height: 28px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--sobreFlotante); color: var(--flotante); font: 700 13px/18px 'Electsun Sans'; cursor: pointer; }
+.capa-der.ver-capa { width: min(360px, 92vw); } .ver-capa .hoja-m { display: grid; gap: 14px; padding-top: 22px; }
+/* En una pantalla baja la barra ya va justa: las filas se aprietan un poco para que la cuenta siga a la vista. */
+@media (max-height: 940px) { .lateral:has(.ver-como) .menu-i.menu-i, :root:has(.franjas > *) .lateral .menu-i.menu-i { min-height: 40px; } }
+@media (max-height: 860px) { .lateral:has(.ver-como) .menu-i.menu-i, :root:has(.franjas > *) .lateral .menu-i.menu-i { min-height: 36px; } }

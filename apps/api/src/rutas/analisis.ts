@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { sistemas } from '../bd/esquema.ts'
 import { ahorro, bateria, calle, dineroActual, rendimiento } from '../consultas/analisis.ts'
 import { fichaEquipo } from '../consultas/ficha.ts'
+import { rolDelDinero } from '../consultas/sistemas.ts'
 import { flota } from '../consultas/flota.ts'
 import { rendimientoFlota } from '../consultas/rendimiento-flota.ts'
 import { clima, pronostico } from '../consultas/pronostico.ts'
@@ -24,7 +25,7 @@ export const analisisRutas: Manejadores<
     return rendimiento(ctx, s, consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async ahorro({ ctx, u, s, consulta }) {
-    return ahorro(ctx, s, u.rol, consulta.periodo, consulta.fecha, consulta.corridos)
+    return ahorro(ctx, s, rolDelDinero(u), consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async bateria({ ctx, s, consulta }) {
     return bateria(ctx, s, consulta.periodo, consulta.fecha, consulta.corridos)

@@ -1,3 +1,4 @@
+import { DeElCliente, tapado } from '../../ui/DeElCliente.tsx'
 import { segunFalla } from '../../datos/app.ts'
 import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -66,6 +67,7 @@ export function VisitasVista({ d, sel, elegir, volver, confirma, pasa, senal, va
   const S = misSolicitudes(), pedido = Array.isArray(S) ? S.find((q) => q.de === c.sistema.id && q.estado === 'enviada') : undefined
   const lista = <>{d.proximas.length ? <div className="bloque">{d.proximas.map((v, i) => <Proxima key={v.id} v={v} primera={!i} senal={senal && !va} confirma={() => confirma(v)} otro={() => abrir(v)} />)}</div> : pedido ? <div className="bloque"><button type="button" className="celda pp-ir" onClick={() => navega(c, 'ayuda', 'Ayuda')}><Insignia n="reloj" de="galleta6" a="galleta9" t={48} /><span className="crece"><b className="subtitulo">Falta poner el día</b><span className="etiqueta tinta2 corta">{pedido.detalle || pedido.que}</span></span><Icono n="derecha" t={20} /></button></div> : <div className="bloque"><button type="button" className="celda pp-ir" onClick={() => navega(c, 'pedir', 'Pedir servicio')}><Insignia n="llave" de="cuadrado" a="galleta4" t={48} /><span className="crece"><b className="subtitulo">Sin visitas puestas</b><span className="etiqueta tinta2">{d.toca ? `El mantenimiento toca ${d.toca}` : 'Pedir servicio'}</span></span><Icono n="derecha" t={20} /></button></div>}
     {p && <div className="bloque"><div className="celda pp-plan"><span className="crece"><b className="subtitulo">{p.nombre}</b><span className="etiqueta tinta2">{p.vencido ? 'Venció' : 'Hasta'} el {p.vence}{p.cuota && `, ${p.cuota}`}</span></span>{p.incluidas !== null && <span className="pp-usa"><b className="cifra-s">{p.usadas} de {p.incluidas}</b><small className="tinta2">{p.incluidas === 1 ? 'mantenimiento' : 'mantenimientos'}</small></span>}</div><MiCuota /></div>}
+    {tapado() && <DeElCliente />}
     {d.hechas.length > 0 && <div className="bloque pp-lista"><div className="celda pp-lh"><h2 className="sc-h2">Hechas</h2></div>{d.hechas.map((v) => <button type="button" key={v.id} className="celda pp-f" aria-current={ancha && sel?.id === v.id ? 'true' : undefined} onClick={() => elegir(v.id)}><Hojita v={v} /><span className="crece"><b className="corta">{v.que}</b><small className="tinta2 corta">{[v.tecnico, / (\d{4})$/.exec(v.largo)?.[1]].filter(Boolean).join(', ')}</small></span><Icono n="derecha" t={18} /></button>)}</div>}</>
   return <><Papel id="visitas" titulo="Visitas e informes" detalleT={sel ? `Informe del ${sel.n} ${sel.mes}` : undefined} lista={lista} detalle={sel && informe} volver={volver} clase="pp-vis" />
     {createPortal(<Capa abierta={!!otra} cerrar={() => abrir(null)} lado={ancha ? 'der' : 'abajo'} entera nombre="Otro día" clase="dn-capa">{otra && <OtroDiaH v={otra} va={va} elige={(q, t) => void pasa(otra, q, t).then((ya) => ya && abrir(null))} />}</Capa>, document.body)}</>
@@ -98,6 +100,7 @@ export function CotizacionesC() {
   const c = usar(), { sistema: s, ahora } = c, { L, falta } = cotizacionesDe(s, ahora), { senal } = useSenal(), [va, manda] = useManda(), [sel, elegir, volver] = useElige(L ?? [])
   // Está abierta delante de quien la recibió. En la lista, no.
   useEffect(() => { if (sel) abierta(sel) }, [sel?.id, sel?.pide]) // eslint-disable-line
+  if (tapado()) return <Seccion titulo="Cotizaciones" clase="sc-libre"><DeElCliente /></Seccion>
   if (!L) return <Falta id="cotizaciones" titulo="Cotizaciones" f={falta} />
   return <CotizacionesVista L={L} sel={sel} elegir={elegir} volver={volver} senal={senal} va={va} veVisitas={() => c.ir({ id: 'visitas' })} pregunta={contacto().whatsapp ? (q) => abreWhats(mensajeCotizacion(q, s.nombre)) : null} repide={(q) => void manda(() => pedirServicio(s, 'otro', `Otra vez la cotización ${q.numero}: ${q.motivo}`), 'Pedida. La oficina te contacta')} responde={(q, si) => manda(() => responder(s, q, si), si ? 'Aceptada' : 'Anotado: no te interesa')} />
 }
@@ -118,6 +121,7 @@ export function FacturasVista({ L, sel, elegir, volver, whats, senal, paga }: { 
 }
 export function FacturasC() {
   const { sistema: s } = usar(), { L, falta } = facturasDe(s), { senal } = useSenal(), [, manda] = useManda(), [sel, elegir, volver] = useElige(L ?? []), whats = !!contacto().whatsapp
+  if (tapado()) return <Seccion titulo="Facturas" clase="sc-libre"><DeElCliente /></Seccion>
   if (!L) return <Falta id="facturas" titulo="Facturas" f={falta} />
   return <FacturasVista L={L} sel={sel} elegir={elegir} volver={volver} whats={whats} senal={senal} paga={(F, ya) => (whats ? abreWhats(mensajePago(F, s.nombre, ya)) : void manda(() => pedirServicio(s, 'otro', mensajePago(F, s.nombre, false)), 'Pedida. La oficina te contacta'))} />
 }
@@ -148,5 +152,5 @@ function Visor({ d, cerrar }: { d: DocumentoC; cerrar: () => void }) {
 export function DocumentosC() {
   const { sistema: s, ver, ir } = usar(), { senal } = useSenal(), { L, falta } = documentosDe(s); if (!L) return <Falta id="documentos" titulo="Documentos" f={falta} />
   const d = L.find((x) => x.id === ver.de && x.vista) ?? L.find((x) => x.id === ver.de && !x.abre) ?? null, x = itemDelCliente(s)
-  return <><Papel id="documentos" titulo="Documentos" volver={() => {}} sola detalle={null} lista={!L.length ? <Nada n="documento" t="Ningún documento todavía" /> : <div className="pp-docs">{L.map((q) => { const D = <><span className="pp-doc-v">{q.vista ? <FotoVisita f={q.vista} x={x} alto={132} /> : <Hojeada d={q} />}</span><span className="pp-doc-t"><b>{q.nombre}</b><small className="tinta2">{senal ? `${NOMBRE_DOC[q.tipo] === 'Otro' ? 'Foto' : NOMBRE_DOC[q.tipo]}, ${q.subido}` : segunFalla('Sin conexión')}</small></span></>; return q.abre && !q.vista && senal ? <a key={q.id} className="pp-doc" href={q.abre} target="_blank" rel="noopener">{D}</a> : <button type="button" key={q.id} className="pp-doc" disabled={!senal} onClick={() => ir({ id: 'documentos', de: q.id })}>{D}</button> })}</div>} />{d && <Visor d={d} cerrar={() => ir({ id: 'documentos' }, true)} />}</>
+  return <><Papel id="documentos" titulo="Documentos" volver={() => {}} sola detalle={null} lista={<>{tapado() && <DeElCliente />}{!L.length ? <Nada n="documento" t="Ningún documento todavía" /> : <div className="pp-docs">{L.map((q) => { const D = <><span className="pp-doc-v">{q.vista ? <FotoVisita f={q.vista} x={x} alto={132} /> : <Hojeada d={q} />}</span><span className="pp-doc-t"><b>{q.nombre}</b><small className="tinta2">{senal ? `${NOMBRE_DOC[q.tipo] === 'Otro' ? 'Foto' : NOMBRE_DOC[q.tipo]}, ${q.subido}` : segunFalla('Sin conexión')}</small></span></>; return q.abre && !q.vista && senal ? <a key={q.id} className="pp-doc" href={q.abre} target="_blank" rel="noopener">{D}</a> : <button type="button" key={q.id} className="pp-doc" disabled={!senal} onClick={() => ir({ id: 'documentos', de: q.id })}>{D}</button> })}</div>}</>} />{d && <Visor d={d} cerrar={() => ir({ id: 'documentos' }, true)} />}</>
 }

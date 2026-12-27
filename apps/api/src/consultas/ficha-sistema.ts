@@ -92,6 +92,7 @@ async function hallazgosAbiertos(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Ap
 
 /** Al técnico, sin importes: sabe qué se cotizó y en qué quedó. */
 async function cotizacionesDe(ctx: Ctx, s: Sistema, u: Quien): Promise<Api.FichaSistema['cotizaciones']> {
+  if (u.sinDinero) return []
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const filas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador'))).orderBy(desc(cotizaciones.numero))
   await anotarEntregas(ctx, u, filas)

@@ -1,4 +1,5 @@
 import { conAzar } from '../../ui/reintento.ts'
+import { mirando, negar, SOLO_MIRAS } from '../../ui/mirar.ts'
 import type { Api } from '@electsun/contratos'
 import type { Parche } from './adaptar/cambios.ts'
 import { sinClaves, type Datos } from './campo.ts'
@@ -177,6 +178,8 @@ export function crearCola(c: Correo) {
   })
   const luego = (ms: number) => { clearTimeout(reloj); if (!cerrada) reloj = setTimeout(() => void vaciar(), ms) }
   async function vaciar(): Promise<void> {
+    // Mirando como otro, lo de quien está dentro ni se lee ni sale.
+    if (mirando) return
     await cargar()
     if (e.enviando) return
     if (!c.solo) return manda()
@@ -229,6 +232,7 @@ export function crearCola(c: Correo) {
      * Entrar (también de nuevo, tras vencer) reanuda el envío.
      */
     sesion(id: string | null) {
+      if (mirando) return
       dueno = id; turno++; espera = 2000; clearTimeout(reloj)
       reclamar(); poner({ vencida: false, sinInternet: false })
       if (id) void vaciar()
@@ -237,6 +241,7 @@ export function crearCola(c: Correo) {
     vencer() { clearTimeout(reloj); poner({ vencida: true }) },
     vaciar,
     async agregar(a: Accion & { desde?: number }) {
+      if (mirando) { negar(); throw new ErrorDatos(409, 'solo_mirar', SOLO_MIRAS) }
       await cargar()
       if (!dueno) throw new Error('Entra de nuevo para guardar.')
       const p = otra<Pendiente>({ ...a, de: dueno }), suyo = (x: Pendiente) => !sale(x) && x.de === p.de && x.visitaId === p.visitaId

@@ -2,12 +2,14 @@
  * La copia en este aparato del orden del inicio. Hay una por papel, con su dueño. Si entra otra persona y la anterior no ha subido,
  * se aparta con su nombre hasta que vuelva: lo de otro no se enseña ni se manda, pero tampoco se pierde.
  */
+import { mirando } from './mirar.ts'
+
 export interface De { /** De quién es la copia. */ u: string; /** Aún no ha llegado al servidor. */ p: boolean }
 export const local = (papel: string) => `panel-${papel}`, marca = (papel: string) => `panel-${papel}-de`, apartada = (papel: string, u: string) => `panel-${papel}-espera-${u}`
 /** Lo que no cupo en el almacén. Vale mientras esté abierta: lo que se lee después de escribir es siempre lo escrito. */
 const sinSitio = new Map<string, string | null>()
-export const lee = (k: string) => { if (sinSitio.has(k)) return sinSitio.get(k)!; try { return localStorage.getItem(k) } catch { return null } }
-export const escribe = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); sinSitio.delete(k) } catch { sinSitio.set(k, v) } }
+export const lee = (k: string) => { if (mirando) return null; if (sinSitio.has(k)) return sinSitio.get(k)!; try { return localStorage.getItem(k) } catch { return null } }
+export const escribe = (k: string, v: string | null) => { if (mirando) return; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); sinSitio.delete(k) } catch { sinSitio.set(k, v) } }
 export const de = (papel: string): De | null => { try { return JSON.parse(lee(marca(papel)) ?? 'null') as De | null } catch { return null } }
 /** Una copia sin marca es de antes de guardarse en la cuenta: es de quien la ordenó en este aparato. */
 export const suya = (papel: string, yo: string) => { const m = de(papel); return !m || m.u === yo }

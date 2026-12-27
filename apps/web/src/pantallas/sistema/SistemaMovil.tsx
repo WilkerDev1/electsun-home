@@ -28,12 +28,14 @@ import { useAtras } from '../../ui/atras.ts'
 import { viste } from '../../ui/tema.ts'
 import { deCuantos } from '../../ui/van.ts'
 import { BotonProblema } from '../../ui/problema.tsx'
+import { FilasVerComo } from '../../ui/VerComo.tsx'
+import { mirando } from '../../ui/mirar.ts'
 
 /** Contraste máximo para leer al sol: blanco puro, negro puro, sin sombras y con filos. Se recuerda en el teléfono. */
 export function usePleno() {
   const [v, poner] = useState(() => { try { return localStorage.getItem('pleno') === '1' || new URLSearchParams(location.search).get('pleno') === '1' } catch { return false } }), { tema } = usarQuieto()
   useEffect(() => { const r = document.documentElement; if (v) { r.dataset.pleno = 'si'; viste('dia') } else { delete r.dataset.pleno; viste(tema) } return () => { delete r.dataset.pleno; viste(tema) } }, [v, tema])
-  return [v, (x: boolean) => { try { localStorage.setItem('pleno', x ? '1' : '0') } catch { /* sin almacén */ } poner(x) }] as const
+  return [v, (x: boolean) => { try { if (!mirando) localStorage.setItem('pleno', x ? '1' : '0') } catch { /* sin almacén */ } poner(x) }] as const
 }
 /** Lo que cambia al desplazar vive aparte: el diagrama y las gráficas no se vuelven a dibujar por mover la página. */
 function Barra({ x, mas }: { x: Item; mas: () => void }) {
@@ -85,7 +87,7 @@ function Cuerpo({ x }: { x: Item }) {
     <Capa abierta={!!hoja} cerrar={() => abrir(null)} lado="abajo" nombre={hoja === 'params' ? 'Parámetros' : hoja === 'visita' ? 'Agendar' : 'Más'}><div className="hoja-m">
       {hoja === 'visita' && <Agendar x={x} cerrar={() => abrir(null)} agendar={a.agendar} />}{hoja === 'averia' && <Averiar a={a} cerrar={() => abrir(null)} />}
       {hoja === 'params' && <Params P={P} f={f} valores={valores} />}
-      {hoja === 'mas' && <div className="mas-m"><button type="button" role="switch" aria-checked={pleno} onClick={() => ponerPleno(!pleno)}><Icono n="sol" /><span className="crece">Pleno sol</span><i /></button><button type="button" onClick={() => abrir('averia')}><Icono n="alerta" /><span className="crece">{a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'}</span></button><button type="button" onClick={() => { abrir(null); c.avisar(escribeA(x)) }}><Icono n="ayuda" /><span className="crece">Escribir por WhatsApp</span></button></div>}</div></Capa>
+      {hoja === 'mas' && <div className="mas-m"><FilasVerComo sistema={x.id} antes={() => abrir(null)} /><button type="button" role="switch" aria-checked={pleno} onClick={() => ponerPleno(!pleno)}><Icono n="sol" /><span className="crece">Pleno sol</span><i /></button><button type="button" onClick={() => abrir('averia')}><Icono n="alerta" /><span className="crece">{a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'}</span></button><button type="button" onClick={() => { abrir(null); c.avisar(escribeA(x)) }}><Icono n="ayuda" /><span className="crece">Escribir por WhatsApp</span></button></div>}</div></Capa>
   </div>
 }
 export function SistemaMovil() { const { ver } = usarQuieto(), x = FLOTA.find((q) => q.id === ver.de) ?? SIN_ITEM; return <ConItem x={x}><Cuerpo key={x.id} x={x} /></ConItem> }

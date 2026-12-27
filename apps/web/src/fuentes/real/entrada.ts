@@ -1,10 +1,12 @@
 /** Quién está dentro, para la puerta de la app. La lógica está en `sesion.ts`; esto la une a la tienda y a la cola. */
 import type { Api } from '@electsun/contratos'
+import { mirando, negar, ponMirando } from '../../ui/mirar.ts'
 import { tomaCodigo } from './acceso.ts'
 import { fuenteApi } from './api.ts'
 import { purgarCopias } from './copias.ts'
 import type { Corte } from '../../ui/reintento.ts'
 import { corteDe, ErrorDatos } from './fuente.ts'
+import { alCargar, dejarDeMirar } from './mirar.ts'
 import { olvidaErrores } from '../../ui/errores.ts'
 import { crearAvisos } from './problemas.ts'
 import { abrirSesion, cerrarPendientes, dejarSesion, limpiar, mismoAcceso, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
@@ -12,6 +14,8 @@ import { crearSubidas } from './subidas.ts'
 import { ponPedido } from './vinculo.ts'
 import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 
+// Antes que nada: la dirección dice si se está mirando como otro, y de eso depende lo que se lea y se guarde.
+alCargar()
 export const fuente = fuenteApi('/api')
 /** Lo hecho sin señal: visitas, fotos y borradores salen de aquí en cuanto se puede. */
 export const subidas = crearSubidas(fuente)
@@ -32,7 +36,7 @@ if (typeof addEventListener === 'function') addEventListener('online', vaciaAvis
 let estabaSin = false
 alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin) { if (subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); vaciaAvisos() } estabaSin = sin })
 
-export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** El WhatsApp de la empresa, si lo hay y ya se sabe. */ whatsapp: string | null; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null }
+export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** El WhatsApp de la empresa, si lo hay y ya se sabe. */ whatsapp: string | null; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null; /** Mirando como otro y sin poder preguntar. */ sinMirar?: boolean }
 // Lo primero de todo: antes de que nada mire la dirección, el código sale de ella.
 const llega = typeof location === 'undefined' ? { es: false, codigo: null } : tomaCodigo(location, history)
 let codigo = llega.codigo
@@ -42,10 +46,23 @@ const pon = (n: Partial<Entrada>) => { E = { ...E, ...n }; oyen.forEach((f) => f
 export const leeEntrada = () => E
 export const oyeEntrada = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 
-fuente.alVencer(() => { if (E.fase === 'dentro' && !E.vencida) { colas.vencer(); pon({ vencida: true }) } })
+// Mirando, la clave no se pide encima: se vuelve a cargar y, con la sesión vencida, se sale a la ficha.
+fuente.alVencer(() => { if (mirando) { if (E.fase === 'dentro') location.reload() } else if (E.fase === 'dentro' && !E.vencida) { colas.vencer(); pon({ vencida: true }) } })
 const dentro = (usuario: Api.Usuario) => { arrancar(fuente, usuario); pon({ fase: 'dentro', usuario, vencida: false, bloqueada: false, sinAcceso: null }) }
 
+/** Con la sesión de quien está dentro, pero preguntando como a quien se mira. Lo suyo en el aparato no se toca. */
+async function abrirMirando() {
+  const { como, sistema } = mirando!, r = await recuperarSesion(partes), rol = r.usuario?.rol
+  if (r.vencida || !(rol === 'administrador' || (rol === 'tecnico' && como === 'cliente'))) return dejarDeMirar()
+  ponMirando({ como, sistema, sinDinero: rol === 'tecnico' && como === 'cliente' })
+  fuente.mirar(`${como}:${sistema}`, negar)
+  try { dentro(await fuente.pedir('yo', { senal: limite() })) } catch (e) {
+    if (e instanceof ErrorDatos && e.estado > 0 && e.estado < 500) return dejarDeMirar()
+    pon({ fase: 'dentro', usuario: r.usuario, sinMirar: true })
+  }
+}
 export async function abrir() {
+  if (mirando) return abrirMirando()
   void purgarCopias().catch(() => {}); void cerrarPendientes(fuente)
   const r = await recuperarSesion(partes)
   if (!r.usuario) return pon({ fase: 'fuera' })
@@ -115,6 +132,6 @@ export async function entrarDemo(rol: Api.Rol): Promise<Mal | null> {
     return null
   } catch (e) { return malDe(e) }
 }
-export async function salir() { ponPedido(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function salir() { if (mirando) return negar(); ponPedido(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
 /** Desde la sesión vencida: entrar con otra cuenta. */
-export async function otraCuenta() { ponPedido(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function otraCuenta() { if (mirando) return negar(); ponPedido(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
