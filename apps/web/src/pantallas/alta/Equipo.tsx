@@ -16,6 +16,7 @@ import { Capa } from '../../ui/Navegacion'
 import { Escaner } from '../visita/Camara'
 import { BotonFoto, Campo, TextoG, useDemora } from './comun'
 import { Contador, Elegir, Foto, Q } from './Equipos'
+import { FotoApi } from '../../ui/FotoApi.tsx'
 
 // ── Los strings ──
 const dice = (L: StringT[]) => { const c = new Map<number, number>(); for (const q of L) c.set(q.enSerie, (c.get(q.enSerie) ?? 0) + 1); return [...c].map(([s, k]) => `${k} de ${s}`).join(' y ') }
@@ -64,7 +65,7 @@ export function FichaEquipo({ q, en, x, D, A, elegir, cerrar }: { q: QueEquipo; 
         {p.como.pinza === 'entrada' && E.length > 1 && <label className="al-c"><span>La lee el inversor</span><select value={pinzaDe(p) ?? ''} onChange={(z) => z.target.value && A.guardar(ponPinzaDe(p, z.target.value), 'Guardado')}><option value="">—</option>{E.map((z, i) => <option key={z.id} value={z.id}>{i + 1}</option>)}</select></label>}</div></div>}
       <div className="bloque"><div className="celda al-pla">{q !== 'panel' && (A.puede ? <div className="al-serie"><TextoG key={e.id} t={E.length > 1 && inv ? `Serie del ${k + 1}` : 'Serie'} v={serie} guarda={(z) => A.guardar(ponSerie(p, e.id, z), 'Serie anotada')} limpia={(z) => z.toUpperCase()} placeholder="—" autoCapitalize="characters" spellCheck={false} maxLength={60} /><BotonIcono n="escanear" nombre="Leer la serie con la cámara" onClick={() => leer(true)} /></div> : <Campo t="Serie"><b>{serie || '—'}</b></Campo>)}
         <TextoG key={`d${e.id}`} t="Puesto el" type="date" v={puestoDe(x.id, e.id) ?? ''} readOnly={!A.puede} guarda={(z) => A.guardar(ponPuesto(p, e.id, z), 'Guardado')} />
-        {fotos.length > 0 && <div className="al-fotos">{fotos.slice(0, 6).map((f) => <img key={f.id} src={f.url} alt={f.rotulo} loading="lazy" />)}</div>}
+        {fotos.length > 0 && <div className="al-fotos">{fotos.slice(0, 6).map((f) => <FotoApi key={f.id} src={f.url} alt={f.rotulo} loading="lazy" />)}</div>}
         {pieza && A.puede && q !== 'panel' && <BotonFoto t={fotos.length ? 'Otra foto' : 'Foto de la placa'} hecho={(z) => A.guardar(conFoto(p, pieza.id, 'placa', `Placa de ${e.modelo}`.slice(0, 120), z), 'Foto guardada')} />}</div></div>
       {A.puede && <button type="button" className="bt chico tono al-quita" onClick={() => { Demora.olvidaTodo(); A.guardar(quitaEquipo(p, e.id), 'Quitado'); ver(null); if (E.length === 1) cerrar() }}><Icono n="cerrar" t={18} />{q === 'panel' ? 'Quitar estos paneles' : q === 'bateria' ? 'Quitar esta batería' : 'Quitar este inversor'}</button>}</>}
     {createPortal(<Capa abierta={lee} cerrar={() => leer(false)} lado="abajo" nombre="Leer la serie"><div className="hoja-m">{lee && e && <Escaner hecho={(z) => { leer(false); A.guardar(ponSerie(p, e.id, z.toUpperCase()), 'Serie anotada') }} cerrar={() => leer(false)} />}</div></Capa>, document.body)}</div>

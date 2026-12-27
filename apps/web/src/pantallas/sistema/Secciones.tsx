@@ -28,6 +28,7 @@ import { abreCotizar, CotizarAveria } from '../admin/CotizarHoja'
 import { PlanNuevoForm } from '../admin/Cuota'
 import { rd, useNegocio } from '../admin/comun'
 import { abreInforme } from '../cerrada/Cerrada'
+import { FotoApi } from '../../ui/FotoApi.tsx'
 
 // ── Equipos ──
 /** Lo instalado, con su garantía sobre un mismo calendario: se ve de una vez qué vence primero. */
@@ -45,7 +46,7 @@ const QUE: Record<Hecho['que'], [NombreIcono, Forma, string, string]> = { visita
 /** Foto de una visita. En el prototipo la hacen el estudio y la escena; en la app, las que subió el técnico. */
 export function FotoVisita({ f, x, alto }: { f: Foto; x: Item; alto: number }) {
   const { ahora } = usarQuieto()
-  if (f.url) return <span className="fv" style={{ height: alto }}><img src={f.url} alt={f.t} loading="lazy" draggable={false} /></span>
+  if (f.url) return <span className="fv" style={{ height: alto }}><FotoApi src={f.url} alt={f.t} loading="lazy" draggable={false} /></span>
   if (f.pieza) return <span className={`fv ${f.antes ? 'sucia' : ''}`} style={{ height: alto }}><FotoEstudio id={f.pieza} estado={f.estado} vista="tres-cuartos" alto={alto * 0.86} /></span>
   return <span className="fv" style={{ height: alto }}><Vista escena={x.escena} tipo={x.tipo} hora={Math.min(16, Math.max(8.5, ahora))} ancho={480} zoom={1.3} hacia={f.escena} cerca /></span>
 }

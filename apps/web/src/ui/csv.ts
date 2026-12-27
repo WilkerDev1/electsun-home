@@ -1,6 +1,7 @@
 import type { Quieto } from '../contexto'
 import { FLOTA, NOMBRE_ESTADO, vivoDe } from '../datos/flota.ts'
 import { horaDe, reloj } from '../datos/modelo.ts'
+import { descarga } from './descarga.ts'
 /** Baja un CSV con punto decimal y celdas vacías donde no hay lectura. */
 export function bajarCsv(papel: 'cliente' | 'tecnico', c: Quieto, ids?: string[]) {
   const n = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? '' : x.toFixed(d)), tope = Math.round(c.fin * 6)
@@ -10,6 +11,5 @@ export function bajarCsv(papel: 'cliente' | 'tecnico', c: Quieto, ids?: string[]
 }
 /** Con la marca de UTF-8 para que las hojas de cálculo lean bien los acentos. */
 export function bajarFilas(nombre: string, filas: string[][]) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF' + filas.map((f) => f.map((x) => (/[",\n]/.test(x) ? `"${x.replaceAll('"', '""')}"` : x)).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a')
-  a.href = url; a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000)
+  descarga(new Blob(['\uFEFF' + filas.map((f) => f.map((x) => (/[",\n]/.test(x) ? `"${x.replaceAll('"', '""')}"` : x)).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }), nombre)
 }

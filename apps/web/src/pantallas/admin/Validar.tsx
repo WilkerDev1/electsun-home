@@ -9,6 +9,7 @@ import { saludEscrita } from '../../ui/cifraEscrita.ts'
 import { VistaItem } from '../tecnico'
 import { SelloNivel } from '../visita/Campos'
 import { useNegocio } from './comun'
+import { FotoApi } from '../../ui/FotoApi.tsx'
 
 /** Lo elegido va en la dirección con esta marca, para no confundirlo con una solicitud. */
 export const DE_VISITA = 'v:'
@@ -37,7 +38,7 @@ function Cuerpo({ q, v, hecha }: { q: PorValidar; v: Validacion; hecha: () => vo
     {v.otros.map((o, i) => <div className="celda ad-val-h" key={i}><h3 className="subtitulo">{o.quien}, {reloj(o.hora)}</h3>{o.nota && <p>{o.nota}</p>}{[...o.pendientes.map((m) => ({ ...m, no: true })), ...o.resueltos.map((m) => ({ ...m, no: false }))].map((m) => <div className="fila" key={m.id}><b className="crece">{m.texto}</b><span className={`pildora ${m.no ? 'aviso' : 'bien'}`}>{m.no ? 'Pendiente' : 'Resuelto'}</span></div>)}</div>)}
     {v.faltan.length > 0 && <details className="celda ad-val-s"><summary><h3 className="subtitulo crece">{v.faltan.length} sin contestar</h3><Icono n="abajo" t={20} /></summary>{porParte(v.faltan).map(([parte, L]) => <p key={parte}><b>{parte}</b> <span className="tinta2">{L.join(', ')}</span></p>)}</details>}
     {v.averias.length > 0 && <div className="celda ad-val-h"><h3 className="subtitulo">Averías</h3>{v.averias.map((h) => <div className="fila" key={h.id}><SelloNivel n={h.severidad} t={34} /><span className="crece"><b>{h.titulo}</b>{h.nota && <small className="tinta2">{h.nota}</small>}</span><span className={`pildora ${h.queda === 'aqui' ? 'bien' : 'aviso'}`}>{h.queda === 'aqui' ? 'Arreglada' : 'Pendiente'}</span></div>)}</div>}
-    {v.fotos.length > 0 && <div className="celda ad-val-f">{v.fotos.map((f) => <a key={f.id} href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={f.rotulo || 'Foto de la visita'} loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} /></a>)}</div>}
+    {v.fotos.length > 0 && <div className="celda ad-val-f">{v.fotos.map((f) => <a key={f.id} href={f.url} target="_blank" rel="noreferrer"><FotoApi src={f.url} alt={f.rotulo || 'Foto de la visita'} loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} /></a>)}</div>}
     <div className="celda ad-val-salud"><div className="fila"><label className="subtitulo crece" htmlFor="ad-val-s">Salud</label><input id="ad-val-s" className="ad-txt" inputMode="numeric" autoComplete="off" maxLength={6} value={puesta} placeholder="—" aria-invalid={mala} aria-describedby={mala ? 'ad-val-s-m' : undefined} onChange={(e) => { ponSalud(e.target.value); pregunta(false) }} /></div>
       {mala && <p id="ad-val-s-m" className="etiqueta mal-t" role="alert">De 0 a 100, sin decimales</p>}
       {otra && <><p className="etiqueta tinta2 fila"><span className="crece">{v.salud === null ? 'No se calculó ninguna' : `La calculada es ${num(v.salud, 0)}`}</span><button type="button" className="bt chico tono" onClick={() => { ponSalud(v.salud === null ? '' : String(Math.round(v.salud))); explica('') }}>Volver a ella</button></p><label className="cl-c"><span>Por qué la cambias</span><input className="ad-txt" value={porque} maxLength={300} onChange={(e) => explica(e.target.value)} /></label></>}</div>

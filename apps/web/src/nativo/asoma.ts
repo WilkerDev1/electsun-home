@@ -39,6 +39,8 @@ export function recuerda(encima: number) {
   const k = N.entries()[i - encima]?.key; if (!k) return
   fotos.delete(k); fotos.set(k, fotografia(raiz())); if (fotos.size > CUANTAS) fotos.delete(fotos.keys().next().value!)
 }
+/** Cambió la cuenta: las copias de lo que veía la anterior no vuelven a asomar. */
+export const olvidaFotografias = () => fotos.clear()
 const deAntes = () => { const N = nav(), i = N?.currentEntry?.index; return N && i ? fotos.get(N.entries()[i - 1]!.key) ?? null : null }
 
 const LLEGA = 'cubic-bezier(.05,.7,.1,1)', cuadro = () => new Promise((r) => requestAnimationFrame(r)), pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))

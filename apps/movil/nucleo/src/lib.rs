@@ -5,6 +5,7 @@
 
 pub mod actualiza;
 pub mod almacen;
+pub mod archivos;
 pub mod manifiesto;
 pub mod paquete;
 pub mod red;

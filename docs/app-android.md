@@ -50,12 +50,23 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `atras({ atiende })` | Si las pantallas tienen algo que cerrar. Si no, manda el sistema |
 | aviso `atras` | `{ fase: 'empieza' \| 'avanza' \| 'cancela' \| 'hecho', borde: 'izq' \| 'der', p: 0…1 }` mientras el dedo hace el gesto |
 | aviso `bordes` | `{ arriba, abajo, izq, der, teclado }` en px de CSS: al empezar a oírlo y cuando cambian. Mientras nadie lo oiga, el binario aparta las pantallas de las barras y del teclado; desde que se oye, van de borde a borde y el teclado las tapa sin encogerlas: hay que apartarse con `teclado` |
-| `secreto.lee(clave)`, `guarda(clave, valor)`, `borra(clave)` | La sesión, cifrada con la llave del teléfono. `lee` da nulo si no hay; `valor`, hasta 8 KB |
+| `secreto.lee(clave)`, `guarda(clave, valor)`, `borra(clave)` | La sesión, cifrada con la llave del teléfono. `lee` da nulo si no hay; `valor`, hasta 8 KB. Guardar o borrar `electsun.sesion` borra además lo bajado |
+| `archivos.abre({ ruta, para: 'abrir' \| 'compartir' })` | Un documento del servidor. `ruta`, solo `/api/documentos/…` o `/api/fotos/…`. El binario lo baja con la sesión guardada (hasta 20 MB, sin seguir desvíos; PDF, JPEG o PNG) y lo pasa al visor del teléfono o a la hoja de compartir, que incluye guardar. Falla con `red`, `sesion`, `no_existe`, `grande`, `sin_visor`, `pedido` o `disco` |
+| `archivos.comparte({ nombre, tipo, datos })` | Algo hecho en las pantallas, en base64 (hasta 8 MB), a la hoja de compartir. `tipo`: `text/csv`, `image/png`, `image/jpeg` o `application/pdf`; el nombre se limpia y se le pone la extensión de su tipo |
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
 | `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
 | aviso `instala` | `{ estado: 'pide' \| 'bien' \| 'mal', mensaje }`: el teléfono pide confirmar el APK, entró o no. Al entrar, Android cierra la app y no la vuelve a abrir, así que `bien` casi nunca llega a verse: hay que avisarlo antes de llamar a `instala()` |
 
 Lo de fuera (WhatsApp, teléfono, correo, mapas) no pasa por aquí: un enlace normal lo abre el teléfono y la app se queda donde estaba.
+
+## Fotos, documentos y descargas
+
+En el navegador se piden con la galleta, como siempre. La app entra por `Authorization` desde otro origen, así que:
+
+- **Imágenes de la API**: todas pasan por `apps/web/src/ui/FotoApi.tsx`, y una prueba impide un `<img>` suelto. Se piden al acercarse, una vez cada una y pocas a la vez, sin guardarlas en disco. En memoria queda lo que se ve y, de lo demás, 24 MB o 40 fotos. Al cambiar de cuenta se suelta todo.
+- **Enlaces**: un `<a href="/api/…">` lo recoge `ui/enlaces.tsx`. Con una imagen dentro (o `data-foto`) se ve a pantalla completa; con `download`, va a compartir; si no, es un documento y lo abre el teléfono.
+- **Lo bajado** queda en la caché privada de la app y se borra solo: a la media hora, al abrir la app y al entrar o salir alguien. A la otra app se le da permiso de leer ese archivo y nada más. No se pide permiso de almacenamiento.
+- **Sin señal** se ven las fotos que la cola guarda en el teléfono. Las demás y los documentos necesitan señal.
 
 ## Fases
 
@@ -88,7 +99,6 @@ Con Firebase (FCM): es el canal que el teléfono deja abierto para despertar una
 ## Lo que puede salir mal
 
 - **El WebView de cada teléfono es distinto.** Mínimo, Android 10 con WebView 120: las pantallas piden `AbortSignal.any` (116) y CSS anidado (120). El WebView se actualiza aparte del sistema; con uno más viejo la app lo dice y lleva a actualizarlo.
-- **Fotos y documentos no se ven todavía en la app.** En el navegador se piden con la galleta, y la app entra por `Authorization` desde otro origen: `<img src="/api/fotos/…">` recibe la página. Hay que pedirlos con la cabecera y enseñarlos desde memoria, en `apps/web`.
 - **La primera instalación** saca el aviso de «origen desconocido». Es de Android; se explica con capturas.
 - **La primera actualización desde la app** pide permitirle a Electsun Home instalar apps. Al darlo no sigue sola: hay que volver a pulsar. Las siguientes entran sin preguntar (visto en Android 16); con Android 10 u 11 pregunta siempre.
 - **Memoria de la Legion**: un solo emulador, con la gráfica del equipo, y los APK finales se compilan en GitHub.
