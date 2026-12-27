@@ -58,7 +58,8 @@ async function recurso(peticion, fijo) {
   try {
     const r = await fetch(peticion)
     if (r.status === 200) await caja.put(peticion, r.clone())
-    return r
+    // Con el servidor caído contesta el de delante con un error: vale más lo guardado.
+    return r.status >= 500 && guardado ? guardado : r
   } catch (x) {
     if (guardado) return guardado
     throw x

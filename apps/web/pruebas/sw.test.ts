@@ -22,14 +22,14 @@ function montar(red: (r: unknown) => Promise<Response>) {
     self: { addEventListener: (t: string, f: (e: unknown) => void) => { oyentes[t] = f }, skipWaiting: async () => {}, clients: { claim: async () => {} } },
     caches: { open: async () => cache, keys: async () => [], delete: async () => true }, fetch: (p: unknown) => vivo(() => red(p)), location: { origin: 'https://app.test' }, setTimeout: (f: () => void) => { plazos.push(f) }, URL, Response, Promise, Set,
   })
-  const navegar = () => {
+  const navegar = (url = 'https://app.test/visitas', mode = 'navigate') => {
     let respuesta: Promise<Response> | undefined
     despachando = true; empezado = true
     const alargar = (p: Promise<unknown>) => {
       if (!despachando && !vivos) throw new Error('InvalidStateError: el evento ya terminó')
       vivos++; void p.catch(() => {}).then(() => { vivos-- })
     }
-    oyentes.fetch!({ request: { method: 'GET', url: 'https://app.test/visitas', mode: 'navigate' }, waitUntil: alargar, respondWith: (p: Promise<Response>) => { respuesta = p; alargar(p) } })
+    oyentes.fetch!({ request: { method: 'GET', url, mode }, waitUntil: alargar, respondWith: (p: Promise<Response>) => { respuesta = p; alargar(p) } })
     despachando = false
     return respuesta!
   }
@@ -52,5 +52,11 @@ describe('service worker', () => {
     const m = montar(() => Promise.reject(new Error('sin red')))
     m.caja.set('/index.html', html('vieja'))
     expect(await (await m.navegar()).text()).toContain('vieja')
+  })
+  it('con el servidor caído, un dibujo guardado vale más que su error; sin guardar, se ve el error', async () => {
+    const m = montar(async () => new Response('error code: 502', { status: 502 })), foto = 'https://app.test/escenas/equipos/equipos.json'
+    expect((await m.navegar(foto, 'cors')).status).toBe(502)
+    m.caja.set('/escenas/equipos/equipos.json', new Response('{"piezas":{}}'))
+    expect(await (await m.navegar(foto, 'cors')).text()).toContain('piezas')
   })
 })
