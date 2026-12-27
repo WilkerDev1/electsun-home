@@ -214,16 +214,17 @@ export const cuantasPorAgendar = (S: Negocio) => porAgendar(S).length
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' }) | null {
   const q = porAgendar(S).find((x) => x.id === id); if (q) return q
+  const e = PIDE.find(([k]) => id.startsWith(k)); if (e) return deTipo(id, id.slice(e[0].length), e[1])
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
 /** Cuánto ocupa una visita suelta de cada tipo, en horas. */
 export const DURA_VISITA: Record<TipoVisita, number> = { 'Puesta en marcha': 3, Preventiva: 2, Correctiva: 1.5 }
+const PIDE: [string, TipoVisita][] = [['marcha:', 'Puesta en marcha'], ['mantiene:', P], ['repara:', C]]
+/** Con qué id se pide, en la hoja de la fecha, una visita suelta del tipo elegido: el sistema solo no lo dice. */
+export const idSuelta = (que: TipoVisita, sistema: string) => PIDE.find(([, t]) => t === que)![0] + sistema
+const deTipo = (id: string, sistema: string, que: TipoVisita) => ({ id, de: 'sistema' as const, sistema, tipo: que, dura: DURA_VISITA[que], motivo: que === P ? MANT : que === C ? FLOTA.find((y) => y.id === sistema)?.asunto ?? 'Reparación' : que })
 /** La de un sistema, del tipo que se eligió al asignarla desde su ficha. Lo demás ya trae el suyo. */
-function pedida(S: Negocio, id: string, que?: TipoVisita) {
-  const q = cosaDe(S, id); if (!q || !que || q.de !== 'sistema') return q
-  const asunto = FLOTA.find((y) => y.id === q.sistema)?.asunto
-  return { ...q, tipo: que, dura: DURA_VISITA[que], motivo: que === P ? MANT : que === C ? asunto ?? 'Reparación' : que }
-}
+const pedida = (S: Negocio, id: string, que?: TipoVisita) => { const q = cosaDe(S, id); return q && que && q.de === 'sistema' ? deTipo(id, q.sistema, que) : q }
 /** La próxima visita sin cerrar de un sistema. */
 export const visitaAbierta = (S: Negocio, sistema: string, ahora: number) => activas(S.visitas).filter((v) => v.sistema === sistema && v.dia >= 0 && estadoVisita(v, ahora) !== 'cerrada').sort((a, b) => a.dia - b.dia || a.hora - b.hora)[0] ?? null
 const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id === id && !v.cancelada)
