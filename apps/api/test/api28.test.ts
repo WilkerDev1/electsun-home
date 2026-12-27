@@ -43,12 +43,30 @@ describe('de qué es lo que da la batería', () => {
     expect(cuentas([dia('2026-05-01', 8, 10, 2, 0, 0, 0, [8, 0, 2])]).deCasa).toEqual({ propio: 8, deCalleEnBateria: 0, sinSaber: 0 })
   })
 
+  /** Días enteros en los que la batería ni cargó ni dio. */
+  const quieta = (desde: string, n: number) => Array.from({ length: n }, (_, i) => dia(new Date(Date.parse(`${desde}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10), 5, 5, 0, 0, 0, 0, [5, 0, 0]))
+  const carga = dia('2026-05-01', 10, 4, 0, 0, 6, 0, [4, 0, 0])
+
   it('un día sin cargar devuelve lo de los días de antes, y pasado un mes ya no se sabe', () => {
-    const carga = dia('2026-05-01', 10, 4, 0, 0, 6, 0, [4, 0, 0])
-    expect(cuentas([carga, dia('2026-05-12', 0, 5, 0, 0, 0, 5, [0, 5, 0])], '2026-05-12').deCasa).toEqual({ propio: 5, deCalleEnBateria: 0, sinSaber: 0 })
-    const tarde = cuentas([carga, dia('2026-06-15', 0, 5, 0, 0, 0, 5, [0, 5, 0])], '2026-06-15')
+    expect(cuentas([carga, ...quieta('2026-05-02', 10), dia('2026-05-12', 0, 5, 0, 0, 0, 5, [0, 5, 0])], '2026-05-12').deCasa).toEqual({ propio: 5, deCalleEnBateria: 0, sinSaber: 0 })
+    const tarde = cuentas([carga, ...quieta('2026-05-02', 44), dia('2026-06-15', 0, 5, 0, 0, 0, 5, [0, 5, 0])], '2026-06-15')
     expect(tarde.deCasa).toEqual({ propio: null, deCalleEnBateria: 0, sinSaber: 5 })
     expect(tarde.totales).toMatchObject({ ahorroEstimado: null, motivo: 'sin_origen' })
+  })
+
+  it('un día sin leer lo que cargó no es un día sin cargar: no se sabe de dónde salió', () => {
+    const nada = { propio: null, deCalleEnBateria: 0, sinSaber: 4 }, sinLeer = { ...dia('2026-05-02', 4, 8, 0, 0, 0, 4, [4, 4, 0]), cargaBateria: null }
+    // Ese mismo día, aunque conste algo de la calle.
+    expect(cuentas([carga, sinLeer], '2026-05-02').deCasa).toEqual(nada)
+    expect(cuentas([carga, { ...sinLeer, bateriaDeCalle: 3 }], '2026-05-02').deCasa).toEqual(nada)
+    // Uno de antes, sin leer o sin nada guardado, y aunque hoy haya cargado.
+    const hoy = dia('2026-05-03', 4, 8, 0, 0, 0, 4, [4, 4, 0]), conCarga = dia('2026-05-03', 10, 8, 0, 0, 6, 4, [4, 4, 0])
+    for (const d of [hoy, conCarga]) {
+      expect(cuentas([carga, sinLeer, d], '2026-05-03').deCasa).toEqual(nada)
+      expect(cuentas([carga, d], '2026-05-03').deCasa).toEqual(nada)
+    }
+    // Más atrás de los días que cuentan, ya da igual.
+    expect(cuentas([carga, sinLeer, ...quieta('2026-05-03', 2), { ...conCarga, dia: '2026-05-05' }], '2026-05-05').deCasa).toEqual({ propio: 8, deCalleEnBateria: 0, sinSaber: 0 })
   })
 
   it('lo que no se sabe no cuenta, y si es poco se da el resto diciendo cuánto es', () => {
@@ -72,6 +90,9 @@ describe('en la página de ahorro, todo cuadra', () => {
       // Noviembre acaba cargando de la calle; diciembre empieza gastándolo.
       dia('2026-11-30', 6, 6, 8, 0, 8, 0, [6, 0, 0]),
       dia('2026-12-01', 10, 17, 0, 0, 0, 7, [10, 7, 0]),
+      // Dos días sin batería de por medio, para saber qué había cuando vuelve a dar.
+      dia('2026-12-08', 0, 0, 0, 0, 0, 0, [0, 0, 0]),
+      dia('2026-12-09', 0, 0, 0, 0, 0, 0, [0, 0, 0]),
       // Un día con las dos cargas y sol entregado.
       dia('2026-12-10', 20, 14, 3, 6, 9, 6, [8, 6, 0]),
       // Y uno sin batería de por medio.

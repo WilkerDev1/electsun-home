@@ -424,29 +424,39 @@ const DIAS_MEZCLA = 3, DIAS_MEMORIA = 30
 /** Cuánto antes del primer día que se pide hay que leer para que `conMezcla` diga siempre lo mismo de él. */
 export const DIAS_ANTES = DIAS_MEMORIA + DIAS_MEZCLA
 
-/** De qué se cargó la batería ese día, en kWh: del sol, de la calle o la planta, y de no se sabe. */
-function cargaDe(d: DiaGuardado, hay: Hay): [number, number, number] {
+/** De qué se cargó la batería ese día, en kWh: del sol, de la calle o la planta, y de no se sabe. Nulo: no se leyó cuánto cargó, que no es cero. */
+function cargaDe(d: DiaGuardado, hay: Hay): number[] | null {
+  if (d.cargaBateria === null) return null
+  if (!d.cargaBateria) return [0, 0, 0]
   const r = repartoDelDia(d, hay)
   return r ? [r.sol.bateria / 1000, (r.calle.bateria + (r.generador?.bateria ?? 0)) / 1000, r.sinOrigen.bateria / 1000] : [0, 0, positivo(d.cargaBateria)]
 }
 
 /**
  * De lo que la casa sacó de la batería, cuánto no es propio. La batería devuelve la mezcla de lo que le entró: la de ese día y
- * los dos de antes y, si en ellos no cargó, la de la última vez. Sin ninguna carga conocida, no se sabe de dónde salió.
+ * los dos de antes y, si en ellos no cargó, la de la última vez. Sin ninguna carga conocida, o si de alguno de esos días no se
+ * sabe cuánto cargó (sin leer, o sin nada guardado), no se sabe de dónde salió.
  * `dias`: en orden, y con `DIAS_ANTES` por delante de los que se vayan a usar.
  */
 export function conMezcla<T extends DiaGuardado>(dias: T[], hay: Hay): (T & DiaGuardado)[] {
-  const cargas = dias.map((d) => ({ n: Date.parse(`${d.dia}T00:00:00Z`) / 86_400_000, origen: (d as { origen?: unknown }).origen, c: d.cargaBateria ? cargaDe(d, hay) : ([0, 0, 0] as const) }))
-  const hubo = (i: number) => cargas[i]!.c[0] + cargas[i]!.c[1] + cargas[i]!.c[2] > 0
-  return dias.map((d, i) => {
+  // Los reales y los de prueba no se mezclan.
+  const deQue = (d: DiaGuardado) => (d as { origen?: unknown }).origen, numero = (d: DiaGuardado) => Date.parse(`${d.dia}T00:00:00Z`) / 86_400_000
+  const cargas = new Map<unknown, { primero: number; de: Map<number, number[] | null> }>()
+  for (const d of dias) {
+    const n = numero(d), suyas = cargas.get(deQue(d)) ?? { primero: n, de: new Map() }
+    suyas.de.set(n, cargaDe(d, hay))
+    cargas.set(deQue(d), suyas)
+  }
+  return dias.map((d) => {
     const dio = d.origenBateria
     if (!dio) return d
-    const hoy = cargas[i]!
-    let ultima = i
-    while (ultima >= 0 && hoy.n - cargas[ultima]!.n <= DIAS_MEMORIA && !(cargas[ultima]!.origen === hoy.origen && hubo(ultima))) ultima--
-    const entro = [0, 0, 0]
-    if (ultima >= 0 && hoy.n - cargas[ultima]!.n <= DIAS_MEMORIA) {
-      for (let j = ultima; j >= 0 && cargas[ultima]!.n - cargas[j]!.n < DIAS_MEZCLA; j--) if (cargas[j]!.origen === hoy.origen) cargas[j]!.c.forEach((x, k) => { entro[k]! += x })
+    const { primero, de } = cargas.get(deQue(d))!, hoy = numero(d), entro = [0, 0, 0]
+    // Hacia atrás hasta la última carga y, desde ella, los días de la mezcla. Antes del primero no hay nada que saber.
+    for (let n = hoy, hasta = Math.max(primero, hoy - DIAS_MEMORIA), hubo = false; n >= hasta; n--) {
+      const c = de.get(n)
+      if (!c) return { ...d, bateriaSinSaber: redondear(dio) }
+      if (!hubo && c.some((x) => x > 0)) { hubo = true; hasta = Math.max(primero, n - DIAS_MEZCLA + 1) }
+      c.forEach((x, k) => { entro[k]! += x })
     }
     const todo = entro[0]! + entro[1]! + entro[2]!
     if (!todo) return { ...d, bateriaSinSaber: redondear(dio) }
