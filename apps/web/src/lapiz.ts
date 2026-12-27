@@ -3,16 +3,16 @@ import type { PointerEvent } from 'react'
  * El lápiz de la tableta (S Pen). Chrome en Android lo da como `pointerType: 'pen'`, con presión y con su botón, y avisa cuando está cerca aunque no toque.
  * Nada depende de él: todo se hace igual con el dedo. En la app nativa, lo mismo con `stylusData` de Gesture Handler.
  */
-let ultimo = -1e9; const CERCA = 500, palmas = new Set<number>()
+let ultimo = -1e9, apoyado = false; const CERCA = 500, palmas = new Set<number>()
 /** El lápiz está cerca o acaba de estarlo: lo que toque la mano no cuenta. */
-export const lapizCerca = () => performance.now() - ultimo < CERCA
+export const lapizCerca = () => apoyado || performance.now() - ultimo < CERCA
 /** Mientras el lápiz está cerca, la palma no toca botones, no dibuja ni mueve la lista. Devuelve cómo quitarlo. */
 export function cuidaPalma() {
   const para = (e: Event) => { e.stopPropagation(); e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault() }
-  const p = (e: globalThis.PointerEvent) => { if (e.pointerType === 'pen') { ultimo = performance.now(); return } if (e.pointerType !== 'touch') return; if (e.type === 'pointerdown' && lapizCerca()) palmas.add(e.pointerId); if (palmas.has(e.pointerId)) { para(e); if (e.type === 'pointerup' || e.type === 'pointercancel') setTimeout(() => palmas.delete(e.pointerId), 400) } }
+  const p = (e: globalThis.PointerEvent) => { if (e.pointerType === 'pen') { ultimo = performance.now(); if (e.type === 'pointerdown') apoyado = true; else if (e.type === 'pointerup' || e.type === 'pointercancel') apoyado = false; return } if (e.pointerType !== 'touch') return; if (e.type === 'pointerdown' && lapizCerca()) palmas.add(e.pointerId); if (palmas.has(e.pointerId)) { para(e); if (e.type === 'pointerup' || e.type === 'pointercancel') setTimeout(() => palmas.delete(e.pointerId), 400) } }
   const clic = (e: MouseEvent) => { const q = e as globalThis.PointerEvent; if (q.pointerType === 'touch' && palmas.has(q.pointerId)) para(e) }, dedo = (e: TouchEvent) => { if (lapizCerca() && [...e.changedTouches].every((t) => (t as Touch & { touchType?: string }).touchType !== 'stylus') && palmas.size) para(e) }
   const T = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerover'] as const; for (const t of T) addEventListener(t, p, { capture: true, passive: false }); addEventListener('click', clic, true); addEventListener('touchstart', dedo, { capture: true, passive: false })
-  return () => { for (const t of T) removeEventListener(t, p, true); removeEventListener('click', clic, true); removeEventListener('touchstart', dedo, true) }
+  return () => { apoyado = false; for (const t of T) removeEventListener(t, p, true); removeEventListener('click', clic, true); removeEventListener('touchstart', dedo, true) }
 }
 /** El botón del lápiz, o su goma: borra el trazo que toca. */
 export const conBoton = (e: PointerEvent) => e.pointerType === 'pen' && (e.buttons & 2) + (e.buttons & 32) > 0

@@ -1,7 +1,7 @@
 .puerta { position: relative; min-height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; isolation: isolate; }
 .puerta > .cielo { position: absolute; inset: 0; z-index: -1; }
 .pu-e { position: relative; min-height: 200px; } .pu-e .vista { position: absolute; inset: 0; width: 100%; height: 100%; background: none; border-radius: 0; }
-.pu-b { width: min(440px, 100%); } .puerta > .pu-b { justify-self: center; width: min(440px, calc(100% - 24px)); margin-bottom: max(12px, env(safe-area-inset-bottom)); }
+.pu-b { width: min(440px, 100%); } .puerta > .pu-b { justify-self: center; width: min(440px, calc(100% - 24px)); margin-bottom: max(12px, var(--bajo)); }
 .pu-t { display: grid; gap: 18px; padding: 28px 24px 24px; border-radius: 32px; } .pu-t > img { justify-self: start; }
 .pu-f { display: grid; gap: 12px; }
 .pu-c { position: relative; display: grid; gap: 6px; } .pu-c > span { font: 600 14px/20px 'Electsun Sans'; color: var(--tinta2); }
@@ -22,7 +22,7 @@
 .pu-espera { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
 .pu-v { display: grid; place-items: center; padding: 16px; } .pu-v .pu-b { position: relative; z-index: 1; }
 .pu-q { gap: 16px; padding: 14px 4px 20px; } .pu-q small { display: block; font: 500 14px/20px 'Electsun Sans'; overflow-wrap: anywhere; } .pu-i { position: relative; display: grid; place-items: center; color: #2B1700; } .pu-i b { position: absolute; font: 700 18px/20px 'Electsun Cifra'; } .pu-s { width: 100%; }
-.pu-red { position: fixed; z-index: 40; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px 8px 11px; border-radius: 18px; background: var(--flotante); color: var(--sobreFlotante); font: 600 13px/18px 'Electsun Sans'; white-space: nowrap; pointer-events: none; }
+.pu-red { position: fixed; z-index: 40; left: 50%; bottom: calc(92px + var(--bajo)); translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px 8px 11px; border-radius: 18px; background: var(--flotante); color: var(--sobreFlotante); font: 600 13px/18px 'Electsun Sans'; white-space: nowrap; pointer-events: none; }
 @media (min-width: 1120px) { .pu-red { bottom: 16px; } }
 .pu-red button { pointer-events: auto; min-height: 32px; margin: -6px -8px -6px 2px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: inherit; font: 700 13px/18px 'Electsun Sans'; text-decoration: underline; cursor: pointer; }
 /* En dos renglones: con el botón al lado, en uno no cabe en un teléfono. */
@@ -55,9 +55,9 @@
  */
 body { padding-top: var(--franja); }
 .franjas { position: fixed; z-index: 28; inset: 0 0 auto; }
-.franjas > :first-child { padding-top: calc(env(safe-area-inset-top) + 6px); }
+.franjas > :first-child { padding-top: calc(var(--arr) + 6px); }
 :root:has(.franjas > *) .m-barra { padding-top: 12px; }
-:root .m-chips { top: calc(68px + var(--franja)); } :root .sis-m .sec { scroll-margin-top: calc(128px + var(--franja)); }
+:root .m-chips { top: calc(68px + var(--sube)); } :root .sis-m .sec { scroll-margin-top: calc(128px + var(--sube)); }
 /* «Ver como»: qué se mira y la salida. */
 .pu-como { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 4px 10px; background: var(--flotante); color: var(--sobreFlotante); font: 500 13px/18px 'Electsun Sans'; }
 .pu-como span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pu-como b { font-weight: 700; }

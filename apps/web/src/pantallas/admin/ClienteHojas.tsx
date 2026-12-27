@@ -40,9 +40,9 @@ function Datos({ F, cerrar, luego }: { F: FichaCliente | null; cerrar: () => voi
   }
   const campo = (i: number, k: 'telefono' | 'correo' | 'que' | 'nombre', t: string, mas: object = {}) => <label className="cl-c"><span>{t}</span><input className="vi-in" value={C[i]![k]} onChange={(e) => { if (i === 0 && k === 'nombre') mismo.current = false; de(i, k, e.target.value) }} autoComplete="off" {...mas} /></label>
   return <form className="cl-h vi-hoja" onSubmit={(e) => void manda(e)}><h2 className="titular">{F ? 'Corregir cliente' : 'Cliente nuevo'}</h2>
-    <label className="cl-c"><span>Nombre del cliente o de la empresa</span><input className="vi-in" value={nombre} autoFocus={!F} autoComplete="off" onChange={(e) => escribir(e.target.value)} /></label>
+    <label className="cl-c"><span>Nombre del cliente o de la empresa</span><input className="vi-in" autoCapitalize="words" value={nombre} autoFocus={!F} autoComplete="off" onChange={(e) => escribir(e.target.value)} /></label>
     {C.map((c, i) => <fieldset key={c.id ?? i} className="cl-con-f">{(C.length > 1 || i > 0) && <legend className="fila entre"><b>{i ? 'Otro contacto' : 'Principal'}</b>{i > 0 && <BotonIcono n="cerrar" nombre="Quitar este contacto" chico claro onClick={() => poner((L) => L.filter((_, j) => j !== i))} />}</legend>}
-      {(i > 0 || !mismo.current || (F && F.contactos[0]!.nombre !== F.nombre)) ? campo(i, 'nombre', 'A quién se llama') : null}
+      {(i > 0 || !mismo.current || (F && F.contactos[0]!.nombre !== F.nombre)) ? campo(i, 'nombre', 'A quién se llama', { autoCapitalize: 'words' }) : null}
       {(i > 0 || C[0]!.que) ? campo(i, 'que', 'Para qué', { placeholder: 'Pagos, abre la puerta' }) : null}
       {campo(i, 'telefono', 'Teléfono', { type: 'tel', inputMode: 'tel' })}
       {campo(i, 'correo', i ? 'Correo' : 'Correo, con el que entra a la app', { type: 'email', inputMode: 'email', autoCapitalize: 'none' })}
