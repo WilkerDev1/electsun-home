@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
@@ -56,10 +57,14 @@ const sinCorte = (): Plugin => ({
 })
 const revisado = () => !/export const REVISADO\b[^=]*= null\b/.test(fs.readFileSync(CORTE, 'utf8'))
 
+/** El commit corto, para saber con qué se veía lo que alguien cuenta. Sin git, se dice. */
+const version = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: AQUI, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { return 'sin versión' } }
+
 export default defineConfig(({ mode }) => {
   const api = process.env.API_URL ?? 'http://127.0.0.1:8150'
   return {
     plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : revisado() ? [] : [sinCorte()]), react(), escenas()],
+    define: { __VERSION__: JSON.stringify(version()) },
     // El CSS va como se escribió: al encogerlo se cambia el orden de `font` y `font-variant-numeric`, y las cifras dejan de alinearse.
     build: { target: 'es2023', cssMinify: false, chunkSizeWarningLimit: 1200 },
     server: { host: '127.0.0.1', port: 8141, strictPort: true, proxy: { '/api': { target: api, changeOrigin: false } } },

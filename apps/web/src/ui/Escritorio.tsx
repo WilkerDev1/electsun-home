@@ -12,10 +12,11 @@ import { BarraPanel } from '../panel/Panel'
 import type { PanelVivo } from '../panel/usePanel'
 import { Emblema, Logo } from './Marca'
 import { abreAvisos, cabeEnMenu, irA, navega, OTROS, useMenu, type Destino } from './Navegacion'
+import { abreProblema } from './problema.tsx'
 
 /** Armazón del escritorio: barra que se recoge a iconos, buscador, y el tablero a todo el ancho. */
 export function Escritorio({ titulo, barra, centro, recogida, panel, children }: { titulo: ReactNode; barra?: ReactNode; centro?: ReactNode; recogida?: boolean; panel?: PanelVivo; children: ReactNode }) {
-  const c = usar(), { papel, sistema, ponerSistema, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = cuentaDe(papel), menu = useMenu(papel), donde = c.ver.id === 'sistema' || c.ver.id === 'taller' ? 'sistemas' : c.ver.id === 'cliente' ? 'clientes' : c.ver.id
+  const c = usar(), { papel, sistema, ponerSistema, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = cuentaDe(papel), menu = useMenu(papel), donde = c.ver.id === 'sistema' || c.ver.id === 'taller' ? 'sistemas' : c.ver.id === 'cliente' ? 'clientes' : c.ver.id === 'problemas' ? 'ajustes' : c.ver.id
   useEffect(() => abrir(cabe), [cabe])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === '[' && !(e.target as Element).matches('input')) abrir((x) => !x) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
   useEffect(() => { if (!elige) return; const f = (e: Event) => { if (!(e.target as Element).closest('.l-sis')) elegir(false) }, t = (e: KeyboardEvent) => e.key === 'Escape' && elegir(false); addEventListener('pointerdown', f); addEventListener('keydown', t); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', t) } }, [elige])
@@ -27,7 +28,7 @@ export function Escritorio({ titulo, barra, centro, recogida, panel, children }:
         {papel === 'cliente' && !!sistema.id && <div className="l-sis"><button type="button" className="l-sis-b" aria-expanded={elige} aria-label={`Sistema: ${sistema.nombre}. Cambiar`} onClick={() => elegir(!elige)}><Vista escena={sistema.escena} tipo={sistema.tipo} hora={ahora} ancho={360} zoom={1.45} /><span className="crece corta"><b className="corta">{sistema.nombre}</b><small className="tinta2">{sistema.planta.kwp} kWp</small></span><Icono n="abajo" t={18} style={{ rotate: elige ? '180deg' : undefined }} /></button>
           {elige && <div className="l-sis-m">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); elegir(false) }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.35} /><span><b>{s.nombre}</b><small className="tinta2">{s.sector}</small></span>{s.id === sistema.id && <Icono n="hecho" t={20} />}</button>)}</div>}</div>}
         {menu.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g"><span>{g.grupo}</span></p>{g.de.filter((d) => papel !== 'cliente' || cabeEnMenu(d.id, sistema)).map(fila)}</nav>)}
-        <nav aria-label="Más" className="menu-fin">{OTROS[papel].map(fila)}</nav>
+        <nav aria-label="Más" className="menu-fin">{papel !== 'cliente' && <button type="button" className="menu-i" title={abierta ? undefined : 'Algo va mal'} aria-label="Algo va mal" onClick={() => abreProblema()}><Icono n="chat" t={22} /><span className="crece corta">Algo va mal</span></button>}{OTROS[papel].map(fila)}</nav>
         <button type="button" className="menu-c" onClick={() => irA('cuenta')} aria-label={`Cuenta de ${u.nombre}`}><Insignia de="galleta9" a="flor" t={44} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo corta" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span></button>
       </aside>
       <div className="e-cuerpo">

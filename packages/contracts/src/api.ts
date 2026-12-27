@@ -331,6 +331,54 @@ export const PendienteDeCuenta = z.strictObject({
 /** `soltadas` y `enCurso`: lo que pasó con sus visitas. */
 export const CambioDeCuenta = z.strictObject({ cuenta: CuentaEquipo, soltadas: z.int(), enCurso: z.int() })
 
+// ── Problemas de la app ────────────────────────────────────────────────────
+/** Algo que falló antes de contarlo. Nunca lleva lo que se envió ni lo que se recibió. */
+export const ErrorVisto = z.strictObject({
+  tipo: z.enum(['programa', 'peticion']),
+  cuando: ts,
+  /** `programa`: qué dijo, ya recortado. `peticion`: método y ruta, sin identificadores ni consulta. */
+  que: z.string().min(1).max(200),
+  /** De una petición: lo que contestó el servidor. 0: no llegó. */
+  codigo: z.int().min(0).max(599).nullable(),
+  /** Cuántas veces pasó lo mismo. */
+  veces: z.int().min(1).max(999),
+})
+export const AparatoDeProblema = z.strictObject({
+  agente: z.string().max(300), ancho: z.int().min(0).max(20000), alto: z.int().min(0).max(20000),
+  tema: z.enum(['dia', 'noche']), conSenal: z.boolean(), version: z.string().max(40),
+})
+/** La dirección de la pantalla, sin nada de lo que va detrás de `?` ni de `#`: ahí viajan códigos y claves. */
+const pantalla = z.string().max(200).regex(/^\/[^?#]*$/)
+/** Va en el campo `datos` de un multipart; la foto, si la hay, en `archivo`. */
+export const NuevoProblema = z.strictObject({
+  /** Lo pone el aparato: repetir el envío no lo apunta dos veces. */
+  clienteId: id,
+  texto: z.string().trim().min(1).max(2000),
+  pantalla,
+  sistemaId: id.nullable(),
+  visitaId: id.nullable(),
+  /** Cuándo se contó, según el aparato: sin señal llega mucho después. */
+  cuando: ts,
+  aparato: AparatoDeProblema,
+  errores: z.array(ErrorVisto).max(20),
+})
+/** Lo que leen la oficina y los administradores. */
+export const ProblemaContado = z.strictObject({
+  id, quien: z.string(), rol: z.enum(['tecnico', 'administrador']), texto: z.string(), pantalla: z.string(),
+  sistemaId: id.nullable(),
+  /** El nombre del sistema que se miraba, si era de uno. */
+  sistema: z.string().nullable(),
+  visitaId: id.nullable(),
+  cuando: ts,
+  aparato: AparatoDeProblema,
+  errores: z.array(ErrorVisto),
+  foto: z.string().nullable(),
+  arreglado: z.strictObject({ cuando: ts, quien: z.string() }).nullable(),
+})
+export const ConsultaProblemas = z.strictObject({ estado: z.enum(['abiertos', 'arreglados']).default('abiertos'), pagina: z.coerce.number().int().min(1).default(1), porPagina: z.coerce.number().int().min(1).max(100).default(50) })
+/** De lo último a lo más viejo. `quedan`: los que faltan por arreglar, se mire la lista que se mire. */
+export const PaginaProblemas = z.strictObject({ filas: z.array(ProblemaContado), totalFilas: z.int(), pagina: z.int(), porPagina: z.int(), quedan: z.int() })
+
 // ── Documentos ─────────────────────────────────────────────────────────────
 export const TipoDocumento = z.enum(['plano', 'manual', 'garantia', 'contrato', 'permiso', 'factura', 'otro'])
 /**
@@ -1123,6 +1171,11 @@ export type NuevaCuenta = S<typeof NuevaCuenta>
 export type EditarCuenta = S<typeof EditarCuenta>
 export type PendienteDeCuenta = S<typeof PendienteDeCuenta>
 export type CambioDeCuenta = S<typeof CambioDeCuenta>
+export type ErrorVisto = S<typeof ErrorVisto>
+export type AparatoDeProblema = S<typeof AparatoDeProblema>
+export type NuevoProblema = S<typeof NuevoProblema>
+export type ProblemaContado = S<typeof ProblemaContado>
+export type PaginaProblemas = S<typeof PaginaProblemas>
 export type EquipoInstalado = S<typeof EquipoInstalado>
 export type StringPV = S<typeof StringPV>
 export type Monitoreo = S<typeof Monitoreo>

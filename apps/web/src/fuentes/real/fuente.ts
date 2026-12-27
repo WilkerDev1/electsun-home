@@ -26,6 +26,8 @@ export interface Fuente {
   subirFoto(visitaId: string, f: FotoNueva, senal?: AbortSignal): Promise<Api.Foto>
   subirFotoPieza(sistemaId: string, f: FotoPiezaNueva, senal?: AbortSignal): Promise<Api.FotoPieza>
   subirDocumento(sistemaId: string, f: DocumentoNuevo, senal?: AbortSignal): Promise<Api.Documento>
+  /** «Algo va mal». `foto` se pide ya tomada la sesión; si no está, sube sin ella. Repetir el mismo `clienteId` no lo apunta dos veces. */
+  contarProblema(datos: Api.NuevoProblema, foto: (() => Promise<Blob | null>) | null, senal?: AbortSignal): Promise<{ id: string }>
   /** Cómo pintar una foto de la API: en nativo hace falta la sesión en la cabecera. */
   foto(url: string): { uri: string; headers?: Record<string, string> }
   /** Vivo por SSE. Devuelve cómo dejar de escuchar. */

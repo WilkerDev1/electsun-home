@@ -11,16 +11,16 @@ import { ErrorDatos, type Fuente } from './fuente.ts'
 
 const COLA = 'electsun.cola', RECHAZOS = 'electsun.rechazos', NOMBRES = 'electsun.hallazgos'
 /** Una lista guardada. Si está rota se aparta, no se pisa: ahí puede haber trabajo recuperable a mano. Nula: no hay nada que leer. */
-async function lista<T>(clave: string): Promise<T[] | null> {
+export async function lista<T>(clave: string): Promise<T[] | null> {
   const t = await disco.getItem(clave)
   if (!t) return null
   try { return JSON.parse(t) as T[] } catch { await escribir(`${clave}.rota`, t); return null }
 }
-const conArchivo = async (p: Pendiente): Promise<Pendiente> => { const f = fotoEn(p); if (!f) return p; const uri = await almacen.leer(f.clienteId, f.uri); return uri === f.uri ? p : { ...p, foto: { ...f, uri } } as Pendiente }
+export const conArchivo = async (p: Pendiente): Promise<Pendiente> => { const f = fotoEn(p); if (!f) return p; const uri = await almacen.leer(f.clienteId, f.uri); return uri === f.uri ? p : { ...p, foto: { ...f, uri } } as Pendiente }
 /** Una pestaña a la vez. `navigator.locks` solo existe con https: sin él se escribe igual, y dos envíos a la vez no duplican nada. */
-async function solo(que: 'escribir' | 'enviar', f: () => Promise<void>): Promise<boolean> {
+export const unaALaVez = (de: string) => async (que: 'escribir' | 'enviar', f: () => Promise<void>): Promise<boolean> => {
   const L = globalThis.navigator?.locks; if (!L) { await f(); return true }
-  return L.request(`electsun.cola.${que}`, { ifAvailable: que === 'enviar' }, async (q) => { if (!q) return false; await f(); return true })
+  return L.request(`${de}.${que}`, { ifAvailable: que === 'enviar' }, async (q) => { if (!q) return false; await f(); return true })
 }
 /** Cómo se llama en el servidor lo que nació en este aparato. Se guardan los últimos: solo hace falta mientras quede algo suyo en la cola. */
 const apuntados = async () => JSON.parse((await disco.getItem(NOMBRES)) ?? '{}') as Record<string, string>
@@ -135,7 +135,7 @@ export function crearSubidas(fuente: Fuente) {
     // Lo apartado, antes: si la app se cierra entre las dos, está dos veces y no ninguna.
     async guardar({ pendientes, rechazos }) { await escribir(RECHAZOS, JSON.stringify(rechazos)); await escribir(COLA, JSON.stringify(pendientes)) },
     async leer() { const [p, r] = await Promise.all([lista<Pendiente>(COLA), lista<Rechazo>(RECHAZOS)]); return { pendientes: p ?? [], rechazos: r ?? [], nada: !p } },
-    abrir: conArchivo, solo,
+    abrir: conArchivo, solo: unaALaVez(COLA),
     alCambiar(f) { if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === COLA || e.key === RECHAZOS) f() }) },
     salieron: (L) => oyeSalida.forEach((f) => f(L)),
   })

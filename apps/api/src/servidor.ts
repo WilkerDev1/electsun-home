@@ -8,7 +8,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
-import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
+import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, problemas, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
 import { comprimir } from './comprimir.ts'
 import { abrirCallado, abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
@@ -41,6 +41,7 @@ import { clientesRutas } from './rutas/clientes.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { instalacionRutas } from './rutas/instalacion.ts'
 import { personalRutas } from './rutas/personal.ts'
+import { problemasRutas } from './rutas/problemas.ts'
 import { listasRutas } from './rutas/listas.ts'
 import { fichaRutas } from './rutas/ficha.ts'
 import { documentosRutas, loVe } from './rutas/documentos.ts'
@@ -173,7 +174,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -277,6 +278,15 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const archivo = await elArchivo('fotos', f.fotos.archivo)
     return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')
       .send(createReadStream(archivo))
+  })
+
+  app.get('/api/problemas/:id/foto', async (req, res) => {
+    const u = await quien(ctx, tokenDe(req))
+    const id = (req.params as { id: string }).id
+    const [p] = u.rol === 'administrador' && z.uuid().safeParse(id).success ? await ctx.bd.select({ archivo: problemas.archivo }).from(problemas).where(eq(problemas.id, id)) : []
+    if (!p?.archivo) throw noExiste()
+    const archivo = await elArchivo('problemas', p.archivo)
+    return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff').send(createReadStream(archivo))
   })
 
   app.get('/api/documentos/:id', async (req, res) => {

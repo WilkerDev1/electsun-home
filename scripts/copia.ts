@@ -18,7 +18,7 @@ import { docker, RAIZ } from './docker.ts'
 /** La misma imagen que compose.yaml: de ella salen `pg_dump` y `psql`, que no están en la máquina. */
 const IMAGEN = 'postgres:18-alpine'
 /** Carpetas de DATOS_DIR con archivos. Cada una se llama como la tabla que apunta los suyos en la columna `archivo`. */
-export const CARPETAS = ['fotos', 'documentos']
+export const CARPETAS = ['fotos', 'documentos', 'problemas']
 /**
  * Las tablas que se vacían al restaurar: con ellas volvería a valer una sesión cerrada, o un enlace para poner la clave que
  * ya se usó o se anuló. La clave y el código de cada Link sí vuelven: sin ellos habría que ir casa por casa.
@@ -131,7 +131,7 @@ async function tomar(lugar: Lugar, trabajo: string, g: Ganchos): Promise<Manifie
     const sinCarpeta = tablas.filter((t) => !CARPETAS.includes(t))
     if (sinCarpeta.length) throw new Error(`La tabla ${sinCarpeta.join(', ')} apunta archivos que esta copia no sabe guardar. Añádela a CARPETAS en scripts/copia.ts.`)
     const nombrados: { carpeta: string; archivo: string; sha256: string }[] = []
-    for (const t of tablas) nombrados.push(...await bd.consultar<{ carpeta: string; archivo: string; sha256: string }>(`select '${t}' as carpeta, archivo, sha256 from public."${t}" order by archivo`))
+    for (const t of tablas) nombrados.push(...await bd.consultar<{ carpeta: string; archivo: string; sha256: string }>(`select '${t}' as carpeta, archivo, sha256 from public."${t}" where archivo is not null order by archivo`))
     await g.enMedio?.()
 
     const archivos: Manifiesto['archivos'] = [], problemas: string[] = []

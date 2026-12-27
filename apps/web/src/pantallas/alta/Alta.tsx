@@ -9,6 +9,7 @@ import { abreCliente, HojasCliente } from '../admin/ClienteHojas'
 import { Mosaico } from '../admin/Clientes'
 import { rd, useNegocio } from '../admin/comun'
 import { Formulario } from './Formulario'
+import { BotonProblema } from '../../ui/problema.tsx'
 
 /** Crear un sistema: de quién es y, en una sola página, cómo es, dónde queda y qué lleva. `de`: el cliente. */
 export function Alta() {
@@ -20,7 +21,7 @@ export function Alta() {
 export function Paso({ titulo, sub, children }: { titulo: string; sub?: string; children: ReactNode }) {
   const { ancha, ir, ver } = usar(), volver = () => ir(ver.de ? { id: 'cliente', de: ver.de } : { id: 'sistemas' }), t = <span className="al-tit"><h1 className="titular corta">{titulo}</h1>{sub && <small className="tinta2 corta">{sub}</small>}</span>
   if (ancha) return <Escritorio recogida titulo={<span className="migas"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} />{t}</span>}>{children}</Escritorio>
-  return <div className="adm-m al-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} />{t}</header><main>{children}</main></div>
+  return <div className="adm-m al-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} />{t}<BotonProblema /></header><main>{children}</main></div>
 }
 const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), TANDA = 60
 /** De quién es. Los que aún no tienen sistema van primero: es casi siempre a lo que se entra. */

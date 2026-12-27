@@ -39,6 +39,8 @@ type Accion =
   | { tipo: 'dibujo'; visitaId: string; dibujo: NonNullable<Peticion<'guardarDibujo'>['entrada']> }
   | { tipo: 'lectura'; visitaId: string; lectura: NonNullable<Peticion<'anotarLectura'>['entrada']> }
   | { tipo: 'fotoPieza'; visitaId: string; foto: FotoPiezaNueva }
+  /** «Algo va mal», que va en su propia cola (`problemas.ts`). No es de ninguna visita: `visitaId` es su propio nombre. */
+  | { tipo: 'problema'; visitaId: string; datos: Api.NuevoProblema; foto?: { clienteId: string; uri: string } }
 /** El día de una visita, quién la lleva y lo que el cliente sabe de él. */
 export interface Puesta { dia: string | null; tecnico: string | null; dicho: { desde: number; hasta: number } | null; confirmada: boolean }
 /** Lo que el técnico hizo y todavía no llegó al servidor. `de`: quién lo hizo; solo sale con su sesión. */
@@ -94,7 +96,7 @@ export interface Correo {
   salieron?: (L: Pendiente[]) => void
 }
 /** La foto que lleva, si lleva una: su archivo está en el aparato. */
-export const fotoEn = (p: Pendiente) => (p.tipo === 'foto' || p.tipo === 'fotoPieza' ? p.foto : null)
+export const fotoEn = (p: Pendiente) => (p.tipo === 'foto' || p.tipo === 'fotoPieza' || p.tipo === 'problema' ? p.foto ?? null : null)
 const nombreDe = (p: Pendiente) => p.n!, deRechazo = (r: Rechazo) => r.que.n!
 /** El mismo contenido cambiado es otra cosa. */
 const otra = <T extends Pendiente>(p: T): T => ({ ...p, n: uuid() })

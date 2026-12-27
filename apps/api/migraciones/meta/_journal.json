@@ -232,6 +232,13 @@
       "when": 1798370216689,
       "tag": "0033_accesos_solo_de_administradores",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798372736919,
+      "tag": "0034_problemas",
+      "breakpoints": true
     }
   ]
 }

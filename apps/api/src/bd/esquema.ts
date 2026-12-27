@@ -736,6 +736,30 @@ export const registro = pgTable('registro', {
   antes: jsonb().$type<Record<string, unknown>>(),
 }, (t) => [index().on(t.de)])
 
+/** Lo que alguien de Electsun contó desde la app porque algo iba mal. Lo leen la oficina y los administradores. */
+export const problemas = pgTable('problemas', {
+  /** El que le puso el aparato: un reintento no lo apunta dos veces. */
+  id: uuid().primaryKey(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  /** El nombre y el papel de entonces. */
+  quien: text().notNull(),
+  rol: text().$type<Api.ProblemaContado['rol']>().notNull(),
+  texto: text().notNull(),
+  pantalla: text().notNull(),
+  /** Sin referencia: lo contado se queda aunque lo que se miraba se borre, o no llegue a existir. */
+  sistemaId: uuid(),
+  visitaId: uuid(),
+  cuando: ts().notNull(),
+  recibido: ts().notNull(),
+  aparato: jsonb().$type<Api.AparatoDeProblema>().notNull(),
+  errores: jsonb().$type<Api.ErrorVisto[]>().notNull(),
+  /** La foto, en la carpeta `problemas`, con su huella. */
+  archivo: text(),
+  sha256: text(),
+  arreglado: ts(),
+  arregladoPor: text(),
+}, (t) => [index().on(t.cuando), index().on(t.usuarioId, t.recibido)])
+
 /** Lo que ya no está averiado: desde cuándo y hasta cuándo lo estuvo. Lo de ahora va en `sistemas.averia`. */
 export const averias = pgTable('averias', {
   id: id(),

@@ -191,6 +191,9 @@ describe('el técnico no recibe importes', () => {
     const { id: subido } = await pide<Api.Documento>('subirDocumento', casa, { cuerpo: papel })
     await pide('editarDocumento', subido, { cuerpo: { nombre: 'Plano nuevo' } })
     await pide('quitarDocumento', subido)
+    const aviso = new FormData()
+    aviso.append('datos', JSON.stringify({ clienteId: randomUUID(), texto: 'Prueba', pantalla: '/hoy', sistemaId: null, visitaId: null, cuando: e.ctx.ahora().toISOString(), aparato: { agente: 'Prueba', ancho: 390, alto: 844, tema: 'dia', conSenal: true, version: 'prueba' }, errores: [] }))
+    await pide('contarProblema', '', { cuerpo: aviso })
     await pide('salir')
 
     const suyas = Object.entries(RUTAS).filter(([, r]) => r.roles !== 'publica' && r.roles.includes('tecnico' as never)).map(([n]) => n)

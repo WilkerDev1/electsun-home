@@ -4,6 +4,8 @@ import { tomaCodigo } from './acceso.ts'
 import { fuenteApi } from './api.ts'
 import { purgarCopias } from './copias.ts'
 import { ErrorDatos } from './fuente.ts'
+import { olvidaErrores } from '../../ui/errores.ts'
+import { crearAvisos } from './problemas.ts'
 import { abrirSesion, cerrarPendientes, dejarSesion, limpiar, mismoAcceso, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
 import { crearSubidas } from './subidas.ts'
 import { ponPedido } from './vinculo.ts'
@@ -12,10 +14,22 @@ import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 export const fuente = fuenteApi('/api')
 /** Lo hecho sin señal: visitas, fotos y borradores salen de aquí en cuanto se puede. */
 export const subidas = crearSubidas(fuente)
-const partes = { fuente, cola: subidas.cola }
+/** Lo que se cuenta de la app sale por su lado: un aviso que no entra no frena una visita. */
+export const avisos = crearAvisos(fuente)
+/** La sesión es de las dos colas. Lo que decide si se pide la clave antes de enseñar nada es solo el trabajo. */
+const colas: typeof subidas.cola = {
+  ...subidas.cola,
+  sesion: (id) => { subidas.cola.sesion(id); avisos.cola.sesion(id) },
+  vencer: () => { subidas.cola.vencer(); avisos.cola.vencer() },
+  porSubirDe: (id) => subidas.cola.porSubirDe(id),
+  fotosEnEspera: async () => new Set([...(await subidas.cola.fotosEnEspera()), ...(await avisos.cola.fotosEnEspera())]),
+}
+const partes = { fuente, cola: colas }
+const vaciaAvisos = () => { if (avisos.cola.estado().pendientes.length) void avisos.cola.vaciar() }
+if (typeof addEventListener === 'function') addEventListener('online', vaciaAvisos)
 // En cuanto se vuelve a hablar con el servidor sale lo que esperaba: no a la siguiente vuelta del reintento, que puede tardar un minuto.
 let estabaSin = false
-alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin && subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); estabaSin = sin })
+alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin) { if (subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); vaciaAvisos() } estabaSin = sin })
 
 export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null }
 // Lo primero de todo: antes de que nada mire la dirección, el código sale de ella.
@@ -27,7 +41,7 @@ const pon = (n: Partial<Entrada>) => { E = { ...E, ...n }; oyen.forEach((f) => f
 export const leeEntrada = () => E
 export const oyeEntrada = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 
-fuente.alVencer(() => { if (E.fase === 'dentro' && !E.vencida) { subidas.cola.vencer(); pon({ vencida: true }) } })
+fuente.alVencer(() => { if (E.fase === 'dentro' && !E.vencida) { colas.vencer(); pon({ vencida: true }) } })
 const dentro = (usuario: Api.Usuario) => { arrancar(fuente, usuario); pon({ fase: 'dentro', usuario, vencida: false, bloqueada: false, sinAcceso: null }) }
 
 export async function abrir() {
@@ -46,7 +60,7 @@ export async function entrar(correo: string, clave: string): Promise<string | nu
     const s = await fuente.pedir('entrar', { entrada: { correo, clave } }); await abrirSesion(partes, s); dentro(s.usuario); return null
   } catch (e) {
     // Le quitaron el acceso: lo que quedaba a la vista ya no es suyo. Lo que tenía por subir se guarda, por si se lo devuelven.
-    if (E.vencida && e instanceof ErrorDatos && e.codigo === 'sin_acceso' && correo.trim().toLowerCase() === E.usuario?.correo.toLowerCase()) { await limpiar(subidas.cola); pon({ bloqueada: true, sinAcceso: e.message }) }
+    if (E.vencida && e instanceof ErrorDatos && e.codigo === 'sin_acceso' && correo.trim().toLowerCase() === E.usuario?.correo.toLowerCase()) { await limpiar(colas); pon({ bloqueada: true, sinAcceso: e.message }) }
     return porque(e)
   }
 }
@@ -73,6 +87,6 @@ export async function entrarDemo(rol: Api.Rol): Promise<string | null> {
     return null
   } catch (e) { return porque(e) }
 }
-export async function salir() { ponPedido(null); parar(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function salir() { ponPedido(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
 /** Desde la sesión vencida: entrar con otra cuenta. */
-export async function otraCuenta() { ponPedido(null); parar(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function otraCuenta() { ponPedido(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }

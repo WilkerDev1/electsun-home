@@ -28,6 +28,7 @@ import { VistaItem } from '../tecnico'
 import { Guardado } from '../visita/Guardado'
 import { FichaEquipo } from './Equipo'
 import { FichaComo, FichaLink, FichaServicio, FichaSitio, nombreComo } from './Fichas'
+import { BotonProblema } from '../../ui/problema.tsx'
 
 /** Qué ficha abre cada sitio del dibujo. Los equipos, el sitio, la calle y el Link tienen la suya; lo demás es una pieza o un cable. */
 export const queAbre = (id: string, aislado: boolean): QueEquipo | 'sitio' | 'como' | 'servicio' | 'link' | 'pieza' => (id.includes('>') ? 'pieza' : id === 'sitio' || id === 'como' ? id : /^(panel|s\d|string:)/.test(id) ? 'panel' : /^(inversor|i\d)/.test(id) ? 'inversor' : /^bateria/.test(id) ? 'bateria' : /^(monitoreo|link)/.test(id) ? 'link' : /^(calle|poste)/.test(id) || (aislado && /^(carga|casa)/.test(id)) ? 'servicio' : 'pieza')
@@ -77,7 +78,7 @@ export function Taller() {
   const { ancha, ver } = usar(), x = FLOTA.find((q) => q.id === ver.de) ?? SIN_ITEM, volver = useVolver(x)
   const dentro = !instalacionLista(x) || fichaLista(x) !== true ? <Esperando x={x} /> : null
   return ancha ? <Escritorio recogida titulo={<span className="migas"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><span className="al-tit"><h1 className="titular corta">{x.nombre}</h1></span></span>} barra={<Guardado siempre />}>{dentro ?? <ConItem x={x}><Dentro key={x.id} x={x} Con={TallerAncho} /></ConItem>}</Escritorio>
-    : dentro ? <div className="adm-m al-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><span className="al-tit"><h1 className="titular corta">{x.nombre}</h1></span></header><main>{dentro}</main></div> : <ConItem x={x}><Dentro key={x.id} x={x} Con={TallerMovil} /></ConItem>
+    : dentro ? <div className="adm-m al-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><span className="al-tit"><h1 className="titular corta">{x.nombre}</h1></span><BotonProblema /></header><main>{dentro}</main></div> : <ConItem x={x}><Dentro key={x.id} x={x} Con={TallerMovil} /></ConItem>
 }
 /** Lo de dentro trabaja con el día de este sistema; el menú y la barra de fuera, no. */
 const Dentro = ({ x, Con }: { x: Item; Con: typeof TallerAncho }) => <Con T={useTaller(x)} />
@@ -102,7 +103,7 @@ function TallerMovil({ T }: { T: DatosTaller }) {
   useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => { if (e.key === 'Escape' && !Q.anade && !document.querySelector('.sobre')) { if (Q.pone) Q.poner(null); else baja() } }; addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }) // eslint-disable-line
   useEffect(() => { const t = setTimeout(() => (Q.id ? mando.current?.centra(Q.id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [Q.id, tapa]) // eslint-disable-line
   return <div className="dg-todo dj-todo al-movil" data-edita><Lienzo T={T} mando={mando} margen={{ t: 80, r: 8, b: abierta && tapa ? tapa : 164, l: 8 }} />
-    <div className="dg-arriba al-arriba">{Q.pone ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><button type="button" className="bt chico en-sol" onClick={() => Q.poner(null)}>Cancelar</button></> : <><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><span className="al-tit"><b className="subtitulo corta">{T.x.nombre}</b></span><Guardado siempre /></>}</div>
+    <div className="dg-arriba al-arriba">{Q.pone ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><button type="button" className="bt chico en-sol" onClick={() => Q.poner(null)}>Cancelar</button></> : <><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><span className="al-tit"><b className="subtitulo corta">{T.x.nombre}</b></span><Guardado siempre /><BotonProblema /></>}</div>
     {!abierta && <div className="al-herr">{Q.herramientas}</div>}
     {!Q.pone && <Hoja abierta={abierta} cerrar={baja} nombre={sel ? 'Lo que se tocó' : 'Por completar'} alMedir={medir} fija={{ asoma: 92, techo: 76, cabeza: <button type="button" className="al-cab" onClick={() => abrir(true)}><span className="crece"><b>{p ? p.t : 'No falta nada'}</b>{p && <small className="tinta2">{p.gana}</small>}</span>{T.P.length > 0 && <span className="al-cab-n" aria-label={`Faltan ${T.P.length}`}>{T.P.length}</span>}</button> }}>{sel ? <Ficha T={T} /> : <div className="al-hoja"><Agendar T={T} /><PorCompletar T={T} /><Resumen T={T} /></div>}</Hoja>}
     {Q.anadir('abajo')}</div>

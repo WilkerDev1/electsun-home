@@ -17,6 +17,13 @@ export const MAX_BYTES = 15 * 1024 * 1024
 
 /** El archivo y los textos de una subida. Uno por petición. */
 export async function leerSubida(req: FastifyRequest): Promise<{ datos: Buffer; textos: Record<string, string> }> {
+  const { datos, textos } = await leerPartes(req)
+  if (!datos) throw new ErrorHttp(400, 'sin_archivo', 'Falta el archivo.')
+  return { datos, textos }
+}
+
+/** Lo mismo cuando el archivo puede no venir. */
+export async function leerPartes(req: FastifyRequest): Promise<{ datos: Buffer | undefined; textos: Record<string, string> }> {
   if (!req.isMultipart()) throw new ErrorHttp(400, 'sin_archivo', 'Se espera multipart con un archivo.')
   const textos: Record<string, string> = {}
   let datos: Buffer | undefined
@@ -26,11 +33,10 @@ export async function leerSubida(req: FastifyRequest): Promise<{ datos: Buffer; 
       datos = await parte.toBuffer()
     } else textos[parte.fieldname] = String(parte.value)
   }
-  if (!datos) throw new ErrorHttp(400, 'sin_archivo', 'Falta el archivo.')
   return { datos, textos }
 }
 
-type Carpeta = 'fotos' | 'documentos'
+type Carpeta = 'fotos' | 'documentos' | 'problemas'
 async function escribir(carpetaDatos: string, carpeta: Carpeta, extension: string, datos: Buffer) {
   const archivo = `${randomUUID()}.${extension}`
   await mkdir(join(carpetaDatos, carpeta), { recursive: true })
@@ -61,7 +67,7 @@ async function limpiar(datos: Buffer): Promise<Buffer> {
   }
 }
 
-export async function guardarFoto(carpetaDatos: string, datos: Buffer): Promise<{ archivo: string; sha256: string }> {
-  const { archivo, sha256 } = await escribir(carpetaDatos, 'fotos', 'jpg', await limpiar(datos))
+export async function guardarFoto(carpetaDatos: string, datos: Buffer, carpeta: 'fotos' | 'problemas' = 'fotos'): Promise<{ archivo: string; sha256: string }> {
+  const { archivo, sha256 } = await escribir(carpetaDatos, carpeta, 'jpg', await limpiar(datos))
   return { archivo, sha256 }
 }
