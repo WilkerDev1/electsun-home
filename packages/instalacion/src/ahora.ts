@@ -51,11 +51,18 @@ interface Linea { polos: number | null; circuito: boolean; supone: Supuesto[] }
  * Las dos suposiciones se quedan cortas, nunca se pasan: la fase más cargada lleva esto o más. Solo un circuito entre dos fases de tres
  * puede llevar menos, si parte de lo suyo va a neutro.
  */
-function amperios(w: Con | null, V: Voltaje | null, { polos: dichos, circuito, supone }: Linea, s: Servicio | null, porFase: Fases = [], leidas: Fases = [], sola?: Con): Corriente {
+function amperios(w: Con | null, V: Voltaje | null, { polos: dichos, circuito, supone }: Linea, s: Servicio | null, porFase: Fases = [], leidas: Fases = [], unica?: Con): Corriente {
   const mayor = (X: Con[]) => X.reduce((a, b) => (b.valor > a.valor ? b : a)), polos = dichos ?? 0
   /** Las que hay, si están todas las que tiene que haber. */
   const todas = (X: Fases) => (polos && X.slice(0, polos).every((x) => x) && X.length ? X.filter((x) => x !== undefined) : null), A = todas(leidas), W = todas(porFase)
-  if (A) { const F = A.map((x) => ({ ...x, valor: Math.abs(x.valor) })); return { a: mejor(supone.length && F.length < 3 ? cuenta(mayor(F).valor, [mayor(F)], supone) : mayor(F), sola)!, fases: F } }
+  // Sin luz y sin vatios no pasa nada: eso vale más que un cero que llega suponiendo algo.
+  const sola = mejor(unica, unica || A ? (w?.valor === 0 && V && V.ff.valor < SIN_LUZ ? cuenta(0, [w]) : null) : null)
+  if (A) {
+    const F = A.map((x) => ({ ...x, valor: Math.abs(x.valor) })), suya = supone.length && F.length < 3 ? cuenta(mayor(F).valor, [mayor(F)], supone) : mayor(F)
+    const a = mejor(suya, sola)!
+    // Si lo que se midió aquí no es lo que dicen unas fases supuestas, esas fases son de otra cifra.
+    return { a, fases: suya.supone && Math.abs(a.valor - suya.valor) > 0.05 + 0.02 * a.valor ? null : F }
+  }
   if (sola) return { a: sola, fases: null }
   if (!polos) return { a: 'falta_polos', fases: null }
   if (!w || !V) return { a: 'sin_lectura', fases: null }
@@ -90,6 +97,7 @@ class Momento {
   readonly dc = new Set<Id>()
   /** Lo que se colocó suponiendo algo: va después, para no estropear lo seguro. */
   readonly #luego: [Id, Con][] = []
+  readonly #luegoFase: [Id, Con][][] = FASES.map(() => [])
   readonly #bornes: Bornes = new Map()
   readonly #bornesA: Bornes = new Map()
   readonly #bornesFase: Bornes[] = FASES.map(() => new Map())
@@ -182,11 +190,10 @@ class Momento {
       if (!this.w.has(p.id)) this.w.set(p.id, red)
       enFases(this.wFase, p.id, fases('red', red))
     } else if (red && hay('red') && conRespaldo) {
-      this.#pon('red', i, red, cerca ?? [])
-      if (!cerca?.length) enFases(this.#bornesFase, borne('red'), fases('red', red))
+      this.#pon('red', i, red, cerca ?? [], fases('red', red))
     } else if (red && !conRespaldo && !i.sinPinza) {
       // En uno de solo inyección ese número solo puede venir de una pinza en la entrada, aunque nadie la haya anotado.
-      for (const m of g.de('medidor')) for (const c of g.suyos(m.id)) if (c.de === m.id) this.#luego.push([c.id, cuenta(red.valor, [red], ['pinza_en_entrada'])])
+      for (const m of g.de('medidor')) for (const c of g.suyos(m.id)) if (c.de === m.id) this.#supon(c.id, red, ['pinza_en_entrada'], fases('red', red))
     }
     if (!conRespaldo && salida && hay('red')) this.#bornes.set(borne('red'), igual(salida, -1))
     // Con un cero no se gana nada: si es de verdad, los vatios ya lo dicen; si no, tapaba la cuenta.
@@ -198,14 +205,18 @@ class Momento {
     const respaldo = leeRespaldo && (leeRespaldo.valor > 0 || !hay('red') || (vRed !== null && vRed < SIN_LUZ)) ? leeRespaldo : null
     const suya = respaldo ?? (cerca && carga), S = respaldo ? [] : cerca ?? []
     if (!suya) return
-    this.#pon('respaldo', i, igual(suya, -1), S)
-    if (!S.length) enFases(this.#bornesFase, borne('respaldo'), fases('respaldo', suya) ?? (carga?.valor === suya.valor ? fases('carga', suya) : null), -1)
+    const F = fases('respaldo', suya) ?? (carga?.valor === suya.valor ? fases('carga', suya) : null)
+    this.#pon('respaldo', i, igual(suya, -1), S, F?.map((x) => x && igual(x, -1)))
   }
   /** Lo que entra por un borne. Si hay que suponer algo se coloca después de lo seguro, en su cable. */
-  #pon(x: string, i: Pieza, entra: Con, S: Supuesto[]): void {
+  #pon(x: string, i: Pieza, entra: Con, S: Supuesto[], F?: Fases | null): void {
     const u = `${i.id}|${x}`, C = this.g.en(u)
-    if (!S.length) this.#bornes.set(u, entra)
-    else if (C.length === 1) this.#luego.push([C[0]!.id, cuenta(C[0]!.a === i.id ? entra.valor : -entra.valor || 0, [entra], S)])
+    if (!S.length) { this.#bornes.set(u, entra); F?.forEach((y, k) => { if (y) this.#bornesFase[k]!.set(u, y) }) }
+    else if (C.length === 1) this.#supon(C[0]!.id, entra, S, F, C[0]!.a === i.id ? 1 : -1)
+  }
+  #supon(c: Id, w: Con, S: Supuesto[], F?: Fases | null, signo = 1): void {
+    this.#luego.push([c, cuenta(w.valor * signo || 0, [w], S)])
+    F?.forEach((y, k) => { if (y) this.#luegoFase[k]!.push([c, cuenta(y.valor * signo || 0, [y], S)]) })
   }
 
   #voltajes(): void {
@@ -258,10 +269,10 @@ class Momento {
     const { g, pares } = this
     this.#ocultos = resolver(g, this.w, this.#bornes, pares, { luego: [...this.#luego, ...this.#porAmperios()] })
     resolver(g, this.a, this.#bornesA, pares)
-    this.wFase.forEach((f, k) => resolver(g, f, this.#bornesFase[k]!, pares))
+    this.wFase.forEach((f, k) => resolver(g, f, this.#bornesFase[k]!, pares, { luego: this.#luegoFase[k]!, vatios: this.w }))
     // Los amperios de alterna no se suman en un cruce: solo valen a lo largo del mismo hilo.
-    this.aFase.forEach((f, k) => resolver(g, f, this.#bornesAFase[k]!, pares, { soloSerie: true }))
-    resolver(g, this.aSola, new Map(), pares, { soloSerie: true })
+    this.aFase.forEach((f, k) => resolver(g, f, this.#bornesAFase[k]!, pares, { soloSerie: true, vatios: this.w }))
+    resolver(g, this.aSola, new Map(), pares, { soloSerie: true, vatios: this.w })
   }
   /** Una pinza suelta que solo da amperios, en un circuito que solo gasta: sus vatios, más o menos. */
   #porAmperios(): [Id, Con][] {

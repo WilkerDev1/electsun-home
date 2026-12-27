@@ -214,6 +214,59 @@ describe('otras formas de conectar la casa', () => {
   })
 })
 
+describe('los amperios cruzan lo mismo que los vatios, suponiendo lo mismo', () => {
+  // Una casa a 240 V que compra 430 W por líneas muy distintas: 0,70 y 3,10 A. A partes iguales serían 1,79.
+  const L: Valores = { ...TARDE, 'red.potencia': 430, 'crudo.red.1.corriente': 0.7, 'crudo.red.2.corriente': 3.1 }
+  const A = (i: Instalacion, v: Valores, id: string) => { const a = ahora(i, { 'inversor:inv': v }), x = a.piezas[id] ?? a.cables[id]!; return [corto(x.corriente), x.fases?.map(corto) ?? null, supone(x.corriente)] }
+  it('del inversor a la calle, por el breaker principal y el medidor', () => {
+    const i = casa({ pinza: null })
+    expect(A(i, L, 'principal>inversor:inv')).toEqual(['3.1', ['0.7', '3.1'], []])
+    for (const id of ['principal', 'medidor', 'calle']) expect(A(i, L, id)).toEqual(['≈3.1', ['≈0.7', '≈3.1'], ['nada_antes']])
+    // Si alguien miró que no cuelga nada, el breaker lleva lo leído.
+    expect(A(con(i, 'medidor', { directo: true }), L, 'principal')).toEqual(['3.1', ['0.7', '3.1'], []])
+    expect(A(con(i, 'medidor', { directo: false }), L, 'principal')).toEqual(['cuelga_antes', null, []])
+  })
+  it('el breaker se juzga con la línea más cargada', () => {
+    expect(ver(con(casa({ pinza: null }), 'principal', { amperios: 10 }), L, 'principal').split(' · ')[3]).toBe('≈0.31')
+  })
+  it('sin amperios leídos, los vatios de cada línea también cruzan', () => {
+    const v: Valores = { ...TARDE, 'red.potencia': 480, 'crudo.red.1.potencia': 120, 'crudo.red.2.potencia': 360 }, i = casa({ pinza: null })
+    for (const id of ['principal>inversor:inv', 'principal', 'calle']) expect(A(i, v, id).slice(0, 2)).toEqual(['≈3', ['≈1', '≈3']])
+    expect(A(i, v, 'principal>inversor:inv')[2]).toContain('pinza_en_inversor')
+    // Lo mismo en uno de solo inyección, donde se supone la pinza en la entrada.
+    const y = casa({ tipo: 'inyeccion', equipos: equipos(SOLIS), pinza: null })
+    expect(A(y, v, 'medidor').slice(0, 2)).toEqual(['≈3', ['≈1', '≈3']])
+    expect(A(y, v, 'medidor')[2]).toContain('pinza_en_entrada')
+  })
+  it('con la pinza en la entrada, de ella al inversor', () => {
+    const i = casa({ pinza: 'entrada' })
+    expect(A(i, L, 'pinza')[0]).toBe('≈3.1')
+    expect(A(i, L, 'principal')[1]).toEqual(['≈0.7', '≈3.1'])
+  })
+  it('por un bypass y una transferencia, si por la otra entrada no viene nada', () => {
+    const v: Valores = { ...TARDE, 'respaldo.potencia': 1200, 'crudo.respaldo.1.corriente': 2, 'crudo.respaldo.2.corriente': 8 }
+    expect(A(casa({ bypass: true }), v, 'carga')).toEqual(['≈8', ['≈2', '≈8'], ['bypass_sin_poner']])
+    // Puesto, la casa puede tomar de los dos lados: lo del inversor no es lo de la casa.
+    expect(A(con(casa({ bypass: true }), 'bypass', { puesto: true }), v, 'carga')).toEqual(['bypass_puesto', null, []])
+    const g = casa({ tipo: 'inyeccion', equipos: equipos(SOLIS), pinza: 'entrada', generador: 'transferencia' }), por = g.cables.find((c) => c.de === 'transferencia')!.id
+    const con2 = { principal: { potencia: 900, '1.corriente': 1, '2.corriente': 6.5 } }, x = ahora(con(g, 'medidor', { directo: true }), con2).cables[por]!
+    expect([corto(x.potencia), corto(x.corriente), x.fases?.map(corto)]).toEqual(['=900', '6.5', ['1', '6.5']])
+    // Y del generador, si es de él de donde toma.
+    const y = ahora(g, { 'breaker-generador': { potencia: 2000, '1.corriente': 4, '2.corriente': 13 } }).cables[por]!
+    expect([corto(y.potencia), corto(y.corriente)]).toEqual(['=2000', '13'])
+  })
+  it('en un cruce no se suman, y donde alguien midió otra cosa no pasan', () => {
+    const i = casa({ pinza: null })
+    // El medidor marca 1500 W: algo cuelga antes. Los 3,1 A del inversor no son los suyos.
+    const a = ahora(i, { 'inversor:inv': L, medidor: { potencia: 1500 } })
+    expect([corto(a.piezas['medidor']!.corriente), a.piezas['medidor']!.fases]).toEqual(['≈6.25', null])
+    const b = ahora(i, { 'inversor:inv': L, medidor: { potencia: 1500, corriente: 9 } })
+    expect([corto(b.piezas['medidor']!.corriente), b.piezas['medidor']!.fases]).toEqual(['9', null])
+    const c = ahora(i, { 'inversor:inv': L, medidor: { corriente: 9 } })
+    expect([corto(c.piezas['medidor']!.corriente), c.piezas['medidor']!.fases]).toEqual(['9', null])
+  })
+})
+
 describe('un aparato propio manda', () => {
   it('lo que se mide en una pieza corrige a sus vecinas', () => {
     const i = casa({ casa: 'respaldo', pinza: 'inversor' }), L = { 'inversor:inv': { ...TARDE, 'carga.potencia': 1200, 'red.potencia': -3100 }, medidor: { potencia: -800 } }

@@ -203,27 +203,34 @@ export function repartirBaterias(g: Grafo, f: Flujo, bornes: Bornes): void {
 /**
  * Todo lo que se puede saber: primero lo seguro; después, lo que hay que suponer. `pares`: por dónde sigue lo que llega a cada pieza que
  * elige. Devuelve los cables por donde se supone que no pasa nada porque la pieza toma de otro: ese cero vale para la cuenta y no se enseña.
+ * `vatios`: los del cable entero, si lo que se reparte son amperios o una fase. Cruzan lo que cruzaron ellos, suponiendo lo mismo.
  */
-export function resolver(g: Grafo, f: Flujo, bornes: Bornes, todos: readonly Par[], { luego = [], soloSerie = false }: { luego?: readonly [Id, Con][]; soloSerie?: boolean } = {}): Set<Id> {
+export function resolver(g: Grafo, f: Flujo, bornes: Bornes, todos: readonly Par[], { luego = [], soloSerie = false, vatios }: { luego?: readonly [Id, Con][]; soloSerie?: boolean; vatios?: Flujo } = {}): Set<Id> {
   const nada = new Set<Id>()
+  const sonIguales = (x: Par): boolean => {
+    const a = vatios?.get(x.a.id), b = vatios?.get(x.b.id)
+    // Sin vatios que lo digan, una pieza que elige deja pasar lo mismo solo si por sus otras entradas no viene nada.
+    return a && b ? Math.abs(a.valor - b.valor) < 1 : !vatios || (!a && !b && (!ELIGEN.has(g.piezas.get(x.pieza)!.clase) || x.nada.length > 0))
+  }
   const todo = (supone: boolean) => {
     for (let n = -1; n !== f.size;) {
       n = f.size
       repartir(g, f, bornes, soloSerie)
       const pares = todos.filter((x) => x.supone && (supone || !x.supone.length))
-      // Por una transferencia no hace falta: con la otra entrada en cero, lo que entra es lo que sale.
-      for (const x of pares) if (!ELIGEN.has(g.piezas.get(x.pieza)!.clase)) {
+      // Por una transferencia los vatios no lo necesitan: con la otra entrada en cero, lo que entra es lo que sale.
+      for (const x of pares) if ((vatios || !ELIGEN.has(g.piezas.get(x.pieza)!.clase)) && sonIguales(x)) {
         const [a, b] = f.has(x.a.id) ? [x.a, x.b] : [x.b, x.a], sabe = f.get(a.id)
         if (sabe && !f.has(b.id)) f.set(b.id, x.supone!.length ? cuenta(sabe.valor, [sabe], x.supone!) : igual(sabe))
       }
       // Lo último: lo que se pueda saber de otra forma vale más que darlo por parado.
-      if (f.size && f.size === n) for (const x of pares) for (const c of x.nada) if (!f.has(c.id)) { f.set(c.id, cuenta(0, [], x.supone!)); if (x.supone!.length) nada.add(c.id) }
+      if (!soloSerie && f.size && f.size === n) for (const x of pares) for (const c of x.nada) if (!f.has(c.id)) { f.set(c.id, cuenta(0, [], x.supone!)); if (x.supone!.length) nada.add(c.id) }
     }
   }
   todo(false)
   // De una en una: la segunda quizá ya salga de la primera, y dos suposiciones distintas no cuadrarían.
   for (const [c, x] of luego) if (!f.has(c)) { f.set(c, x); todo(false) }
-  if (!soloSerie) { repartirBaterias(g, f, bornes); todo(true) }
+  if (!soloSerie) repartirBaterias(g, f, bornes)
+  todo(true)
   // Ese cero sigue hilo arriba, también al otro lado del medidor.
   const ocultos = new Set<Id>(), oculta = (c: Cable) => {
     for (const x of g.serie(c, true).cables) if (!ocultos.has(x.id)) { ocultos.add(x.id); for (const p of todos) if (p.a === x || p.b === x) oculta(p.a === x ? p.b : p.a) }

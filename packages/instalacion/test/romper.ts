@@ -52,6 +52,12 @@ const ROTURAS: [regla: string, archivo: string, de: string, a: string][] = [
   ['lo anotado no lo desmiente una suposición', 'grafo', 'w && !(dicho && w.supone)', 'w'],
   ['por un bypass entra lo que sale, tome de donde tome', 'grafo', "'inversor', 'medidor'])", "'inversor', 'medidor', ...ELIGEN])"],
   ['con el bypass puesto no se dice que del inversor no salga nada', 'grafo', 'nada: p.puesto ? [] : llegan', 'nada: llegan'],
+  ['los amperios cruzan donde cruzan los vatios', 'grafo', "repartirBaterias(g, f, bornes)\n  todo(true)", 'repartirBaterias(g, f, bornes)\n  if (!soloSerie) todo(true)'],
+  ['y por el bypass y la transferencia también', 'grafo', '(vatios || !ELIGEN', '(!ELIGEN'],
+  ['lo que cruza se dice con lo que supone', 'grafo', 'x.supone!.length ? cuenta(sabe.valor, [sabe], x.supone!) : igual(sabe)', 'igual(sabe)'],
+  ['si los vatios no son los mismos, los amperios no cruzan', 'grafo', 'a && b ? Math.abs(a.valor - b.valor) < 1 :', 'a && b ? true :'],
+  ['los vatios de cada fase van con los del cable', 'ahora', 'if (y) this.#luegoFase[k]!.push(', 'if (y && false) this.#luegoFase[k]!.push('],
+  ['unas fases supuestas no acompañan a otra cifra', 'ahora', 'suya.supone && Math.abs(a.valor - suya.valor) > 0.05 + 0.02 * a.valor ? null : F', 'F'],
   ['la pinza de la entrada no ve al generador', 'ahora', 'n !== null && deCalle && ', 'n !== null && '],
   // El medidor
   ['los ratos sin datos se dicen', 'medidor', "if (huecos.length) supone.add('historia_incompleta')", ''],
@@ -94,6 +100,7 @@ function aMano(donde: string): string | null {
   return r.status ? `a mano: ${/× (.*?) \d+ms/.exec(r.stdout)?.[1] ?? (r.stdout + r.stderr).trim().split('\n').at(-1)}` : null
 }
 function copiar(): string {
+  mkdirSync(cache, { recursive: true })
   const copia = mkdtempSync(join(cache, 'x-'))
   for (const x of ['package.json', 'src', 'test']) cpSync(join(paquete, x), join(copia, x), { recursive: true })
   symlinkSync(join(paquete, 'node_modules'), join(copia, 'node_modules'))

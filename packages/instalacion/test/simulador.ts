@@ -91,6 +91,32 @@ function cuadra(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
   }
 }
 
+/**
+ * Si a los dos lados de una pieza pasan los mismos vatios, pasan los mismos amperios, y en las mismas fases. No cuando los vatios coinciden
+ * por otra cosa: si se sabe que ahí cuelga algo, o si es falso algo de lo supuesto, son dos lecturas distintas.
+ */
+function mismoHilo(m: Mundo, a: Todo, falla: Falla, veces: Veces): void {
+  const dice = (v: Valor): Supuesto[] => (v.valor === null ? [] : v.supone ?? [])
+  for (const p of m.inst.piezas) {
+    const C = m.inst.cables.filter((c) => m.w.has(c.id) && (c.de === p.id || c.a === p.id)), elige = ['bypass', 'transferencia'].includes(p.clase), sale = C.filter((c) => c.de === p.id)
+    if ((p.clase === 'tablero' && !p.completo && !tieneResto(m.inst, p.id)) || (m.fila.includes(p.id) && m.inst.piezas.find((x) => x.clase === 'medidor')!.directo === false)) continue
+    if (sale.length !== 1 || p.clase === 'inversor' || (C.length !== 2 && !elige)) continue
+    // Por la entrada del bypass que no es la normal no se sabe si toma solo de ahí, mientras nadie diga que está puesto.
+    for (const c of C.filter((x) => x.a === p.id && (p.clase !== 'bypass' || p.puesto || x.de === 'salida'))) {
+      const x = a.cables[c.id]!, y = a.cables[sale[0]!.id]!
+      if (!x.potencia.valor || x.potencia.valor !== y.potencia.valor) continue
+      // Sin voltaje a un lado no hay cuenta que hacer. Y sin saber el servicio, los polos que alguien anotó solo valen en su hilo.
+      if (x.tension.valor === null || y.tension.valor === null || [x, y].some((z) => dice(z.corriente).includes('servicio_120_240'))) continue
+      if ([x, y].some((z) => [...dice(z.potencia), ...dice(z.corriente)].some((s) => m.falsas.has(s) && !['factor_potencia', 'reparto_fases', 'vatios_de_amperios', 'fases_iguales'].includes(s)))) continue
+      veces.set(`mismo hilo ${p.clase}`, (veces.get(`mismo hilo ${p.clase}`) ?? 0) + 1)
+      // El voltaje de cada lado puede venir de una fase o de la media: unas décimas de amperio no son otra corriente.
+      const A = [x, y].map((z) => z.corriente.valor), F = [x, y].map((z) => z.fases?.map((f) => f.valor) ?? null), otra = (p: number, q: number) => Math.abs(p - q) > 0.021 + 0.04 * Math.abs(p)
+      if ((A[0] === null) !== (A[1] === null) || otra(A[0]!, A[1]!)) falla(p.id, `a los dos lados ${x.potencia.valor} W, y ${di(x.corriente)} contra ${di(y.corriente)}`)
+      else if (!F[0] !== !F[1] || F[0]?.some((f, k) => otra(f!, F[1]![k]!))) falla(p.id, `a los dos lados ${x.potencia.valor} W, y por fase ${F[0]} contra ${F[1]}`)
+    }
+  }
+}
+
 /** Quitar algo que se sabía no puede hacer más seguro nada. */
 function sinUnDato(m: Mundo, antes: Todo, z: Azar, falla: Falla): void {
   const claves = Object.entries(m.lecturas).flatMap(([p, v]) => Object.keys(v).map((k) => [p, k] as const))
@@ -100,6 +126,8 @@ function sinUnDato(m: Mundo, antes: Todo, z: Azar, falla: Falla): void {
   const luego = ahora(m.inst, { ...m.lecturas, [p]: v }), mira = (donde: string, a: Valor, b: Valor) => {
     // Lo que se leía desmentía una suposición: sin ello, se vuelve a suponer.
     if (a.valor === null && b.valor !== null && b.supone?.some((s) => m.falsas.has(s))) return
+    // Leída antes de lo que cuelga, la calle parece dar también por el bypass: con ese dato no se sabe de dónde toma la casa, y sin él sí.
+    if (a.valor === null && a.porque === 'quizas_bypass' && m.falsas.has('nada_antes')) return
     if (rango(b) > rango(a)) falla(donde, `al quitar ${p} ${k} pasa de ${di(a)} a ${di(b)}`)
   }
   for (const g of ['piezas', 'cables'] as const) for (const id of Object.keys(antes[g])) for (const c of CAMPOS) mira(`${id} ${c}`, antes[g][id]![c], luego[g][id]![c])
@@ -246,7 +274,7 @@ export function probar(desde: number, cuantas: number, veces: Veces = new Map(),
     congela(m.inst); congela(m.lecturas)
     const a = ahora(m.inst, m.lecturas), nada = ahora(m.inst, {}), v = vista(m.inst)
     una(`consumo ${v.consumo}`); una(`medidor ${v.medidor}`)
-    contraLaVerdad(m, a, falla, veces); cuadra(m, a, falla, veces)
+    contraLaVerdad(m, a, falla, veces); cuadra(m, a, falla, veces); mismoHilo(m, a, falla, veces)
     // Sin leer nada, no hay ningún número: ni un cero.
     for (const p of [...Object.values(nada.piezas), ...Object.values(nada.cables)]) if (CAMPOS.some((c) => p[c].valor !== null) || p.sentido || p.viva !== null) falla('sin lecturas', 'dice algo')
     if (nada.casa.valor !== null) falla('sin lecturas', 'dice lo que gasta la casa')
