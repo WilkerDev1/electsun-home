@@ -123,6 +123,8 @@ small.van { font: 600 13px/1 'Electsun Sans', system-ui, sans-serif; letter-spac
 /* ── Móvil ── */
 .movil { max-width: 720px; margin: 0 auto; } .m-barra { position: fixed; z-index: 20; top: var(--franja); left: 0; right: 0; max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 12px 0; pointer-events: none; } .m-barra > * { pointer-events: auto; box-shadow: 0 4px 14px -6px var(--sombra); }
 .m-sis { display: flex; align-items: center; gap: 4px; min-width: 0; height: 48px; padding: 0 14px 0 20px; border-radius: 24px; background: var(--celda); font: 600 16px/22px 'Electsun Sans'; transition: border-radius var(--espacioRapido); } .m-sis:active { border-radius: 12px; }
+/* El día entero, y abreviado cuando al lado dice que está guardado. */
+.m-sis.dia { white-space: nowrap; } .m-barra:not(:has(.vi-guardado)) .dia > :last-child, .m-barra:has(.vi-guardado) .dia > :first-child { display: none; }
 .cuenta { position: absolute; top: 5px; right: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--fallaViva); color: #1A0300; font: 700 11.5px/18px 'Electsun Sans'; text-align: center; }
 .m-tirar { position: fixed; z-index: 19; top: calc(34px + var(--franja)); left: 50%; } .m-heroe { position: relative; height: 566px; }
 .m-cuerpo { position: relative; padding: 0 12px 120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 2px; } .m-t { padding: 10px 8px 12px; }
