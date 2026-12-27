@@ -3,6 +3,7 @@
  * técnico no abren uno cada una. Misma cuenta que packages/escenas/fuente/revelado.py. Sin WebGL quedan las imágenes de respaldo.
  */
 import type { EscenaId, Tipo } from '../datos/modelo.ts'
+import { SinDibujo } from './otraVez.ts'
 type Capas = Record<string, { archivo: string; escala: number }>
 export interface Paquete {
   id: string; ancho: number; alto: number; alfa: string; capas: Capas; curva: number[][]
@@ -14,8 +15,9 @@ export interface Paquete {
 }
 const BASE = `${import.meta.env.BASE_URL}escenas`
 const paquetes = new Map<string, Promise<Paquete>>()
+export const rutaPaquete = (id: EscenaId) => `${BASE}/${id}/escena.json`
 /** Si no llegó, se vuelve a pedir la próxima vez: sin señal no se queda sin casa para siempre. */
-export const paqueteDe = (id: EscenaId) => { let p = paquetes.get(id); if (!p) paquetes.set(id, (p = fetch(`${BASE}/${id}/escena.json`).then((r) => r.json() as Promise<Paquete>).catch((e: unknown) => { paquetes.delete(id); throw e }))); return p }
+export const paqueteDe = (id: EscenaId) => { let p = paquetes.get(id); if (!p) paquetes.set(id, (p = fetch(rutaPaquete(id)).then((r) => { if (!r.ok) throw r; return r.json() as Promise<Paquete> }).catch(() => { paquetes.delete(id); throw new SinDibujo(rutaPaquete(id)) }))); return p }
 
 const SOLES = ['sol0', 'sol1', 'sol2', 'sol3', 'sol4', 'sol5', 'sol6'], T_SOL = [0.035, 0.16, 0.33, 0.5, 0.67, 0.84, 0.965]
 function pesosDe(d: number, nubes: number, luces: number, tabla: number[][]) {
@@ -50,7 +52,7 @@ const abrir = () => {
   lona.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = undefined; texturas.clear() })
   return gl
 }
-const imagen = async (url: string, w?: number, h?: number) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY', ...(w ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' as const } : {}) }) }
+const imagen = async (url: string, w?: number, h?: number) => { const r = await fetch(url).catch(() => null), b = r?.ok && await r.blob().catch(() => null); if (!b) throw new SinDibujo(url); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY', ...(w ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' as const } : {}) }) }
 /** Texturas con tope: se sueltan las que hace más que no se usan. */
 const texturas = new Map<string, Promise<WebGLTexture>>(), TOPE = 72
 async function textura(clave: string, hace: () => Promise<ImageBitmap | OffscreenCanvas>) {
