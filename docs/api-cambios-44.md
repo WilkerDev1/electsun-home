@@ -28,7 +28,7 @@ El teléfono se borra al salir, al cerrarse su sesión por cualquier motivo, al 
 | `manana` (desde las 6 pm) | su visita | uno con todas | — | visitas | — |
 | `cotizacion` por contestar | su sistema | — | — | cotizaciones | — |
 | `respuesta` (contestada por el cliente en su app) | — | — | sí | cotizaciones | — |
-| `solicitud` nueva | — | — | sí | solicitudes | — |
+| `solicitud` nueva | — | — | sí, menos quien la apuntó | solicitudes | — |
 
 La tabla está en `apps/api/src/avisos/reglas.ts`. Quién ve cada sistema es lo mismo que en las pantallas (`quienesVen`, comparado en una prueba con `puedeVer`), y se vuelve a mirar al entregar.
 

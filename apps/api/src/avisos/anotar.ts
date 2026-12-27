@@ -69,7 +69,7 @@ export async function anotar(ctx: Ctx, gente: Persona[]): Promise<void> {
     const de = (tabla: (typeof lote)[number]['tabla']) => lote.filter((x) => x.tabla === tabla)
     if (de('alertas').length) await deAlertas(tx, gente, [...new Set(de('alertas').map((x) => x.fila))])
     if (de('visitas').length) await deVisitas(tx, gente, de('visitas'))
-    if (de('solicitudes').length) await deSolicitudes(tx, gente, de('solicitudes').map((x) => x.fila))
+    if (de('solicitudes').length) await deSolicitudes(tx, gente, de('solicitudes'))
     if (de('cotizaciones').length) await deCotizaciones(tx, gente, de('cotizaciones'))
     if (lote.length) await bd.delete(sucesos).where(inArray(sucesos.id, lote.map((x) => x.id)))
     await deManana(tx, gente)
@@ -171,11 +171,13 @@ async function deVisitas(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$infe
   await apuntarAvisos(ctx, nuevos, 'retirada')
 }
 
-async function deSolicitudes(ctx: Ctx, gente: Persona[], ids: string[]): Promise<void> {
-  const filas = await ctx.bd.select().from(solicitudes).where(inArray(solicitudes.id, ids))
+async function deSolicitudes(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$inferSelect)[]): Promise<void> {
+  const autores = new Map(lote.map((x) => [x.fila, x.autor]))
+  const filas = await ctx.bd.select().from(solicitudes).where(inArray(solicitudes.id, [...autores.keys()]))
   const oficina = gente.filter((u) => REGLAS.solicitud.a.includes(u.rol))
+  // A quien la apunta en la oficina no se le cuenta lo que acaba de escribir.
   await apuntarAvisos(ctx, filas.filter((s) => s.estado !== 'cerrada')
-    .flatMap((s) => oficina.map((u): Nuevo => ({ usuarioId: u.id, que: 'solicitud', llave: `solicitud:${s.id}`, sistemaId: s.sistemaId, ref: s.id, desde: s.creada }))))
+    .flatMap((s) => oficina.filter((u) => u.id !== autores.get(s.id)).map((u): Nuevo => ({ usuarioId: u.id, que: 'solicitud', llave: `solicitud:${s.id}`, sistemaId: s.sistemaId, ref: s.id, desde: s.creada }))))
 }
 
 async function deCotizaciones(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$inferSelect)[]): Promise<void> {

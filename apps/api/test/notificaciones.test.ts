@@ -442,6 +442,12 @@ describe('visitas, cotizaciones y solicitudes', () => {
     expect(llegaron()).toEqual({ oficina: 1 })
     expect(await nuevos('oficina')).toMatchObject([{ que: 'solicitud', titulo: 'Solicitud nueva', texto: 'Villa Naco · Naco' }])
   })
+
+  it('a quien la apunta en la oficina no se le avisa de la suya', async () => {
+    await e.ok('POST', `/sistemas/${casa}/solicitudes`, { token: token.oficina, cuerpo: { tipo: 'problema', detalle: 'llamó por teléfono' } })
+    await vuelta()
+    expect(llegaron()).toEqual({})
+  })
 })
 
 describe('un apagón general', () => {

@@ -69,7 +69,7 @@ CREATE TRIGGER visita_cambiada AFTER UPDATE ON visitas FOR EACH ROW
   EXECUTE FUNCTION suceso_de_visita();--> statement-breakpoint
 CREATE FUNCTION suceso_de_solicitud() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO sucesos (tabla, fila) VALUES ('solicitudes', NEW.id);
+  INSERT INTO sucesos (tabla, fila, autor) VALUES ('solicitudes', NEW.id, nullif(current_setting('electsun.autor', true), ''));
   RETURN NULL;
 END $$;--> statement-breakpoint
 CREATE TRIGGER solicitud_nueva AFTER INSERT ON solicitudes FOR EACH ROW EXECUTE FUNCTION suceso_de_solicitud();--> statement-breakpoint

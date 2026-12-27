@@ -302,10 +302,14 @@ export const serviciosRutas: Manejadores<
     const [abierta] = alerta && entrada.tipo !== 'expansion' && entrada.tipo !== 'otro'
       ? await ctx.bd.select({ id: visitas.id }).from(visitas).where(and(eq(visitas.alertaId, alerta.id), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1)
       : []
-    const [x] = await ctx.bd.insert(solicitudes).values({
-      sistemaId: s.id, tipo: entrada.tipo, detalle: entrada.detalle.trim(), creada: ctx.ahora(), alertaId: alerta?.id ?? null, equipoId: equipo?.id ?? null,
-      visitaId: abierta?.id ?? null, estado: abierta ? 'en_proceso' : 'enviada',
-    }).returning()
+    const [x] = await ctx.bd.transaction(async (bd) => {
+      // Quién la pide, para que el disparador lo apunte: de lo suyo no se le avisa.
+      await bd.execute(sql`select set_config('electsun.autor', ${u.id}, true)`)
+      return bd.insert(solicitudes).values({
+          sistemaId: s.id, tipo: entrada.tipo, detalle: entrada.detalle.trim(), creada: ctx.ahora(), alertaId: alerta?.id ?? null, equipoId: equipo?.id ?? null,
+        visitaId: abierta?.id ?? null, estado: abierta ? 'en_proceso' : 'enviada',
+      }).returning()
+    })
     const ahora = await momentoDe(ctx, s.id)
     const desde = alerta && `desde el ${fechaCorta(diaLocal(alerta.desde, s.zonaHoraria))} a ${aLas(alerta.desde, s.zonaHoraria)}`
     return {
