@@ -534,3 +534,27 @@ describe('migración 0022', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0023', () => {
+  it('quien tuvo una visita la dejó, como tarde, al enviarse, y el sol de los días guardados no pasa de lo que dieron los paneles', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(22))
+    const [cliente, sistema, v1, v2, v3, u1, u2] = [id(1), id(2), id(3), id(4), id(5), id(6), id(7)]
+    const hacer = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    const visita = (v: string, tuvieron: string, enviada: string) => hacer(`insert into visitas (id, sistema_id, tipo, estado, dia, motivos, plantilla, tuvieron, enviada) values ('${v}', '${sistema}', 'correctiva', 'programada', '2026-02-01', '[]', '{}', '${tuvieron}', ${enviada})`)
+    await visita(v1, `["${u1}", "${u2}"]`, `'2026-02-01T18:00:00Z'`)
+    await visita(v2, `["${u1}"]`, 'null')
+    await visita(v3, '[]', 'null')
+    await hacer(`insert into diarios (sistema_id, dia, pv, carga, origen_solar, origen_bateria, origen_red, cobertura) values ('${sistema}', '2026-02-01', 2, 10, 6, 3, 1, 1), ('${sistema}', '2026-02-02', 9, 10, 6, 3, 1, 1), ('${sistema}', '2026-02-03', null, 10, 6, 3, 1, 1), ('${sistema}', '2026-02-04', 5, null, null, null, null, 1)`)
+    await x.migrar(todas)
+    const filas = await hacer('select id, dejaron from visitas order by id') as { dejaron: Record<string, string> }[]
+    expect(filas[0]!.dejaron).toEqual({ [u1]: '2026-02-01T18:00:00.000Z', [u2]: '2026-02-01T18:00:00.000Z' })
+    // Sin fecha de nada, desde ahora: tiene una semana.
+    expect(Math.abs(Date.parse(filas[1]!.dejaron[u1]!) - Date.now())).toBeLessThan(10 * 60_000)
+    expect(filas[2]!.dejaron).toEqual({})
+    expect((await hacer('select origen_solar, origen_bateria, origen_red, generador, regla from diarios order by dia')).map((d) => Object.values(d))).toEqual([[2, 3, 1, null, null], [6, 3, 1, null, null], [0, 3, 1, null, null], [null, null, null, null, null]])
+    await x.cerrar()
+  })
+})

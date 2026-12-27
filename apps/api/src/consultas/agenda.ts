@@ -24,7 +24,7 @@ const CANDADO = 7002
 const COLUMNAS = {
   id: visitas.id, sistemaId: visitas.sistemaId, tipo: visitas.tipo, estado: visitas.estado, motivo: visitas.motivo, tecnicoId: visitas.tecnicoId, duracionMin: visitas.duracionMin,
   dia: visitas.dia, orden: visitas.orden, dichoDesde: visitas.dichoDesde, dichoHasta: visitas.dichoHasta, confirmada: visitas.confirmada, confirmadaPor: visitas.confirmadaPor,
-  motivos: visitas.motivos, sigue: visitas.sigue, acompanan: visitas.acompanan, deja: visitas.deja, tuvieron: visitas.tuvieron,
+  motivos: visitas.motivos, sigue: visitas.sigue, acompanan: visitas.acompanan, deja: visitas.deja, tuvieron: visitas.tuvieron, dejaron: visitas.dejaron,
   cancelada: visitas.cancelada, motivoCancelada: visitas.motivoCancelada, soltada: visitas.soltada, trabajada: visitas.trabajada, empezada: visitas.empezada, enviada: visitas.enviada, programada: visitas.programada,
   llego: visitas.llego, aparteDe: visitas.aparteDe, sinResolver: visitas.sinResolver,
 }
@@ -63,6 +63,13 @@ export interface Cargada {
   trabajan: Set<string>
 }
 
+type Marca = typeof hechosVisita.$inferSelect
+/** El «terminé» que cuenta: el del último en irse, que dice cómo quedó todo. Lo que se supuso solo vale si nadie dijo nada. */
+export function terminoDe(marcas: readonly Marca[]): Marca | undefined {
+  const T = marcas.filter((h) => h.que === 'termine'), dichos = T.filter((h) => h.dijo !== 'nadie')
+  return (dichos.length ? dichos : T).toSorted((a, b) => b.cuando.getTime() - a.cuando.getTime() || (a.id < b.id ? 1 : -1))[0]
+}
+
 /** Todo lo que se sabe ahora. `lluvia`: solo hace falta para enseñar avisos u opciones. */
 export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada> {
   const { bd } = ctx, ahora = ctx.ahora(), hoy = diaLocal(ahora, ZONA), desde = new Date(ahora.getTime() - DIAS_ATRAS * 86_400_000)
@@ -74,7 +81,9 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
     // Y una que se hizo y no lo resolvió.
     eq(visitas.sinResolver, true),
   ))
-  const marcados = leidas.length ? await bd.select().from(hechosVisita).where(inArray(hechosVisita.visitaId, leidas.map((v) => v.id))) : []
+  const marcas = leidas.length ? await bd.select().from(hechosVisita).where(inArray(hechosVisita.visitaId, leidas.map((v) => v.id))) : []
+  // Si fueron dos y cada uno dijo cuándo terminó, la visita acabó una sola vez.
+  const vale = new Map([...Map.groupBy(marcas, (h) => h.visitaId)].map(([id, L]) => [id, terminoDe(L)?.id])), marcados = marcas.filter((h) => h.que !== 'termine' || vale.get(h.visitaId) === h.id)
   const conHechos = new Set(marcados.map((h) => h.visitaId))
   // Una que se deshizo no cuenta, salvo que alguien fuera de todas formas.
   const filas = leidas.filter((v) => !(v.cancelada && v.motivoCancelada === null) || conHechos.has(v.id))
@@ -167,11 +176,14 @@ export async function escribirVisita(tx: Ctx, c: Cargada, id: string, despues: V
     // Con trabajo anotado no pasa a otro: quedaría a su nombre lo que hizo el primero.
     if (antes.tecnicoId !== despues.tecnico && antes.trabajada && antes.estado === 'en_curso' && !cancelada) throw new ErrorHttp(409, 'empezada', NO.empezada)
     const estado = cancelada ? 'cancelada' : antes.estado !== 'cancelada' ? antes.estado : antes.enviada ? 'pendiente_validacion' : antes.empezada ? 'en_curso' : 'programada'
-    const quedan = vanA({ tecnicoId: despues.tecnico, acompanan: despues.acompanan ?? null })
+    const quedan = vanA({ tecnicoId: despues.tecnico, acompanan: despues.acompanan ?? null }), iban = vanA(antes), salen = iban.filter((t) => !quedan.includes(t))
     await tx.bd.update(visitas).set({
       ...columnasDe(despues), ...(despues.motivos.length ? origen : {}), estado,
       ...(estado === 'programada' && antes.tipo !== 'puesta_en_marcha' && despues.motivos.some((m) => !m.startsWith('visita:')) && { tipo: tipoDe(despues.motivos) }),
-      ...(seMuda && { programada: null }), tuvieron: [...new Set([...antes.tuvieron, ...vanA(antes)])].filter((t) => !quedan.includes(t)),
+      ...(seMuda && { programada: null }), tuvieron: [...new Set([...antes.tuvieron, ...iban])].filter((t) => !quedan.includes(t)),
+      dejaron: { ...antes.dejaron, ...Object.fromEntries(salen.map((t) => [t, tx.ahora().toISOString()])) },
+      // La oficina la pone: deja de ser solo lo que mandó quien ya no la llevaba.
+      ...(antes.llego && !cancelada && quedan.length > 0 && (seMuda || quedan.some((t) => !iban.includes(t))) && { llego: { ...antes.llego, dada: true as const } }),
       ...(seMuda && !cancelada && !antes.trabajada && SIN_EMPEZAR),
     }).where(eq(visitas.id, id))
   }
@@ -200,23 +212,32 @@ export async function anotarHecho(tx: Ctx, h: Omit<typeof hechosVisita.$inferIns
   await tx.bd.insert(hechosVisita).values({ ...h, cuando: h.cuando > recibido ? recibido : h.cuando, recibido }).onConflictDoNothing()
 }
 
+/** Cuándo acabó la visita, con lo que se sabe ahora. */
+export async function ponerTerminada(tx: Ctx, visitaId: string): Promise<Marca | undefined> {
+  const vale = terminoDe(await tx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, visitaId), eq(hechosVisita.que, 'termine'), ne(hechosVisita.dijo, 'nadie'))))
+  await tx.bd.update(visitas).set({ terminada: vale?.cuando ?? null }).where(eq(visitas.id, visitaId))
+  return vale
+}
+
 /**
  * El «terminé». Lo que dice una persona sustituye a lo que se supuso, y lo último que dice el mismo técnico a lo anterior,
- * sin importar en qué orden llegue. Si la oficina ya cerró con lo supuesto, se vuelve a abrir lo que él dejó pendiente.
+ * sin importar en qué orden llegue. Si fueron dos, quedan los dos y cuenta el del último en irse. Si la oficina ya cerró sin
+ * decidirlo ella, se vuelve a abrir lo que él dejó pendiente.
  */
 export async function anotarTermine(tx: Ctx, v: { id: string; sistemaId: string }, h: { id: string; tecnicoId: string; cuando: Date; resueltos: string[]; nota: string | null; dijo: 'tecnico' | 'oficina' }): Promise<void> {
   const previos = await tx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine')))
   if (previos.some((p) => p.id === h.id)) return
   const [{ estado }] = await tx.bd.select({ estado: visitas.estado }).from(visitas).where(eq(visitas.id, v.id)) as [{ estado: Api.VisitaResumen['estado'] }]
   const cuando = new Date(Math.min(h.cuando.getTime(), tx.ahora().getTime()))
-  if (previos.some((p) => p.dijo !== 'nadie' && (estado === 'cerrada' || (p.tecnicoId === h.tecnicoId && p.cuando > cuando)))) return
+  if (previos.some((p) => (p.dijo === 'oficina' && estado === 'cerrada') || (p.dijo !== 'nadie' && p.tecnicoId === h.tecnicoId && (estado === 'cerrada' || p.cuando > cuando)))) return
+  const valia = terminoDe(previos)
   const suyos = new Set((await motivosDeLaCasa(tx, v.sistemaId, h.resueltos)).keys()), resueltos = h.resueltos.filter((m) => suyos.has(m))
   await tx.bd.delete(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine'), or(eq(hechosVisita.dijo, 'nadie'), eq(hechosVisita.tecnicoId, h.tecnicoId))))
   await anotarHecho(tx, { ...h, visitaId: v.id, que: 'termine', cuando, resueltos })
-  await tx.bd.update(visitas).set({ terminada: cuando }).where(eq(visitas.id, v.id))
-  if (estado === 'cerrada') {
+  const vale = await ponerTerminada(tx, v.id)
+  if (estado === 'cerrada' && vale?.id === h.id) {
     const dichos = new Set(resueltos.map(origenDe))
-    await volverAAbrir(tx, v.id, previos.flatMap((p) => p.resueltos ?? []).filter((m) => !dichos.has(origenDe(m))))
+    await volverAAbrir(tx, v.id, (valia?.resueltos ?? []).filter((m) => !dichos.has(origenDe(m))))
   }
 }
 

@@ -1,4 +1,5 @@
 /** Contra qué se juzga lo producido: el plano de cada string, los días sin sitio para la energía y los grupos que nadie ha visto. */
+import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { equipo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
@@ -119,9 +120,15 @@ describe('la batería llena sin adónde mandar lo que sobra', () => {
 describe('un grupo de paneles que nunca ha dado nada', () => {
   const casa = idDemo('casa-hibrida')
   let l: Awaited<ReturnType<typeof linkDePrueba>>
-  let deAntes: NonNullable<Api.EditarSistema['strings']>
+  let deAntes: ReturnType<typeof cadena>[]
   const cadena = (x: Api.Sistema['strings'][number]) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: x.panelId, enSerie: x.enSerie, azimut: x.azimut, inclinacion: x.inclinacion })
-  const anota = (strings: object[]) => e.ok('PUT', `/sistemas/${casa}`, { token: tecnico, cuerpo: { strings } })
+  const anota = async (lista: (Omit<ReturnType<typeof cadena>, 'id'> & { id?: string })[]) => {
+    const hay = (await e.ok<Api.Sistema>('GET', `/sistemas/${casa}`, { token: tecnico })).strings, como = () => ({ id: randomUUID(), cuando: new Date(e.reloj.t).toISOString() })
+    await e.ok('POST', `/sistemas/${casa}/instalacion/cambios`, { token: tecnico, cuerpo: { cambios: [
+      ...hay.filter((x) => !lista.some((y) => y.id === x.id)).map((x) => ({ ...como(), que: 'quitar_string', string: x.id })),
+      ...lista.map(({ id = randomUUID(), ...datos }) => ({ ...como(), que: 'string', string: id, datos })),
+    ] } })
+  }
   const conTercero = () => anota([...deAntes, { mppt: 3, nombre: 'String 3', panelId: deAntes[0]!.panelId, enSerie: 6, azimut: 180, inclinacion: 10 }])
   async function pasan(minutos: number, tercera: [number, number] | null) {
     for (let i = 0; i < minutos; i += 5) {

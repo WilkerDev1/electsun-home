@@ -16,8 +16,14 @@ export interface Cubo {
 }
 
 export type Totales = Record<Cantidad, number | null>
-export interface Origen { solar: number; bateria: number; red: number }
-export interface Dia extends Totales { origen: Origen | null; cobertura: number; /** Si `carga` no viene de un contador del equipo. Nulo: no hay `carga`. */ cargaCalculada: boolean | null; /** De la calle a la batería, solo si el equipo lo cuenta. */ bateriaDeCalle: number | null }
+/** `generador` y `sinOrigen` solo si los hay. */
+export interface Origen { solar: number; bateria: number; red: number; generador?: number; sinOrigen?: number }
+export interface Dia extends Totales { origen: Origen | null; cobertura: number; /** Si `carga` no viene de un contador del equipo. Nulo: no hay `carga`. */ cargaCalculada: boolean | null; /** De la calle a la batería, solo si el equipo lo cuenta. */ bateriaDeCalle: number | null; /** Lo que dio la planta eléctrica, si el equipo la mide. */ generador: number | null }
+
+/** Con qué reglas se reparte: lo guardado con otra se vuelve a repartir. */
+export const REGLA = 1
+/** Si a la casa le falta por saber más de esta parte de lo que gastó, no se dice cuánto fue propio. */
+const SIN_ORIGEN_MAX = 0.05
 
 export const CUBO_MS = 5 * 60_000
 const HORAS_CUBO = 5 / 60
@@ -170,54 +176,89 @@ function integrar(cubos: Cubo[], c: Cantidad): number | null {
   return medidas.length ? redondear((medidas.reduce((s, w) => s + w, 0) * HORAS_CUBO) / 1000) : null
 }
 
-/** Sin contador de consumo: sol + comprado − entregado, más lo que puso la batería. Si falta un término, no se sabe. */
-function balance(t: Totales, conBateria: boolean): number | null {
-  if (t.pv === null || t.importada === null || t.exportada === null) return null
-  if (conBateria && (t.descargaBateria === null || t.cargaBateria === null)) return null
-  return redondear(Math.max(0, t.pv + t.importada - t.exportada + (conBateria ? t.descargaBateria! - t.cargaBateria! : 0)))
+/** Lo que dio la planta eléctrica. Solo se conoce su potencia: con huecos no se suma. */
+function delGenerador(cubos: Cubo[], transcurridos: number): number | null {
+  const w = cubos.flatMap((c) => (typeof c.generador === 'number' ? [Math.max(c.generador, 0)] : []))
+  return w.length && w.length >= transcurridos * 0.9 ? redondear((w.reduce((s, x) => s + x, 0) * HORAS_CUBO) / 1000) : null
 }
 
-/** De dónde salió el consumo de un tramo, en W: primero sol, luego batería, el resto de la red. Sin medida de red ni de batería no se sabe. */
-export function repartir(c: { pv: number | null; carga: number | null; red: number | null; bateria: number | null }): Origen | null {
-  if (c.carga === null || (c.red === null && c.bateria === null)) return null
-  const carga = Math.max(0, c.carga), hayRed = (c.red ?? 0) > 0, hayBateria = (c.bateria ?? 0) > 0
-  const solar = Math.min(Math.max(c.pv ?? 0, 0), carga)
-  const bateria = Math.min(Math.max(c.bateria ?? 0, 0), carga - solar)
-  const red = Math.min(Math.max(c.red ?? 0, 0), carga - solar - bateria)
-  // Lo que sobra es desajuste de medida: sin red va a batería o sol, nunca a una red que no estaba.
-  const resto = carga - solar - bateria - red
-  return { solar: solar + (!hayRed && !hayBateria ? resto : 0), bateria: bateria + (!hayRed && hayBateria ? resto : 0), red: red + (hayRed ? resto : 0) }
+/** Sin contador de consumo: sol + comprado − entregado, más lo que pusieron la batería y la planta. Si falta un término, no se sabe. */
+function balance(t: Totales, conBateria: boolean, generador: number | null): number | null {
+  if (t.pv === null || t.importada === null || t.exportada === null) return null
+  if (conBateria && (t.descargaBateria === null || t.cargaBateria === null)) return null
+  return redondear(Math.max(0, t.pv + t.importada - t.exportada + (conBateria ? t.descargaBateria! - t.cargaBateria! : 0) + (generador ?? 0)))
 }
 
 /**
- * Reparte el consumo cubo a cubo (primero sol, luego batería, el resto de la red)
- * y lo ajusta a los totales del día, de modo que solar + batería + red = consumo.
+ * De dónde salió el consumo de un tramo, en W: primero sol, luego batería, luego la calle y luego la planta eléctrica, cada
+ * una sin pasar de lo que dio. Lo que nadie dio queda sin origen. Sin medida de red ni de batería no se sabe.
  */
-export function origenDe(cubos: Cubo[], t: Totales, entero = true, bateriaDeCalle: number | null = null): Origen | null {
+export function repartir(c: { pv: number | null; carga: number | null; red: number | null; bateria: number | null; generador?: number | null }): Origen | null {
+  if (c.carga === null || (c.red === null && c.bateria === null)) return null
+  let falta = Math.max(0, c.carga)
+  const tomar = (dio: number | null | undefined) => { const x = Math.min(Math.max(dio ?? 0, 0), falta); falta -= x; return x }
+  const solar = tomar(c.pv), bateria = tomar(c.bateria), red = tomar(c.red), generador = tomar(c.generador)
+  return { solar, bateria, red, ...(generador > 0 && { generador }), ...(falta > 0 && { sinOrigen: falta }) }
+}
+
+const positivo = (x: number | null | undefined) => Math.max(x ?? 0, 0)
+
+/**
+ * Reparte el consumo cubo a cubo y lo ajusta a los totales del día. Ninguna fuente pasa de lo que contó: los paneles, de lo
+ * producido; la calle, de lo comprado; la batería, de lo que dio. Lo que falte hasta el consumo queda sin origen.
+ */
+export function origenDe(cubos: Cubo[], t: Totales & { generador?: number | null }, entero = true, bateriaDeCalle: number | null = null): Origen | null {
   // Sin medida de red ni de batería no se sabe de dónde salió: no se le regala al sol.
   if (t.carga === null || (t.importada === null && t.descargaBateria === null)) return null
+  const carga = t.carga
   // Lo comprado que el equipo contó hacia la batería no pudo usarlo la casa, salvo que nadie más pudiera darlo.
   const comprada = t.importada === null || bateriaDeCalle === null ? t.importada
-    : Math.min(t.importada, Math.max(t.importada - bateriaDeCalle, t.carga - (t.pv ?? 0) - (t.descargaBateria ?? 0), 0))
+    : Math.min(t.importada, Math.max(t.importada - bateriaDeCalle, carga - positivo(t.pv) - positivo(t.descargaBateria) - positivo(t.generador), 0))
+  // El sol que no salió a la calle: lo entregado que la batería no pudo dar era de los paneles.
+  const solEnCasa = positivo(positivo(t.pv) - positivo(positivo(t.exportada) - positivo(t.descargaBateria)))
+  const cerrar = (x: { solar: number; bateria: number; red: number; generador: number }): Origen => {
+    const r = { solar: redondear(x.solar), bateria: redondear(x.bateria), red: redondear(x.red) }, generador = redondear(x.generador)
+    const sinOrigen = redondear(carga - r.solar - r.bateria - r.red - generador)
+    return { ...r, ...(generador > 0 && { generador }), ...(sinOrigen > 0 && { sinOrigen }) }
+  }
+  let falta = carga
+  const tomar = (dio: number) => { const x = Math.min(positivo(dio), falta); falta -= x; return x }
   if (!entero) {
     // Con huecos (de noche el de inyección duerme) el reparto por tramos le regalaría al sol lo comprado: mandan los totales.
     if (comprada === null) return null
-    const red = redondear(Math.min(t.carga, comprada))
-    const bateria = redondear(Math.min(t.carga - red, t.descargaBateria ?? 0))
-    return { red, bateria, solar: redondear(t.carga - red - bateria) }
+    const red = tomar(comprada), bateria = tomar(t.descargaBateria ?? 0), generador = tomar(t.generador ?? 0)
+    return cerrar({ red, bateria, generador, solar: tomar(solEnCasa) })
   }
-  let sol = 0, bat = 0, red = 0
+  const parte = { solar: 0, bateria: 0, red: 0, generador: 0 }
+  let nadie = 0
   for (const c of cubos) {
     // El día ya se sabe medido (arriba): un tramo suelto sin red ni batería cuenta como si no hubieran dado nada.
     const r = repartir({ ...c, red: c.red ?? 0 })
-    if (r) { sol += r.solar; bat += r.bateria; red += r.red }
+    if (!r) continue
+    parte.solar += r.solar; parte.bateria += r.bateria; parte.red += r.red; parte.generador += r.generador ?? 0
+    const resto = r.sinOrigen ?? 0
+    // Lo que no cuadra en un tramo es, casi siempre, de la fuente que estaba dando: su contador del día le pone el tope.
+    // Sin medida de la calle en ese tramo, también pudo ser ella. Y al sol, solo un desajuste pequeño.
+    if (r.red > 0 || (c.red === null && positivo(comprada) > 0)) parte.red += resto
+    else if (r.bateria > 0) parte.bateria += resto
+    else if (r.generador) parte.generador += resto
+    else if (r.solar >= 0.95 * Math.max(0, c.carga!)) parte.solar += resto
+    else nadie += resto
   }
-  const suma = sol + bat + red
+  const suma = parte.solar + parte.bateria + parte.red + parte.generador + nadie
   // Sin cubos de potencia solo quedan los totales: de la red, lo comprado; de batería, lo descargado.
-  if (suma === 0 && t.carga > 0 && t.importada === null) return null
-  const deRed = redondear(Math.min(t.carga, comprada ?? Infinity, suma > 0 ? (red / suma) * t.carga : Infinity))
-  const deBat = redondear(Math.min(t.carga - deRed, t.descargaBateria ?? 0, suma > 0 ? (bat / suma) * t.carga : Infinity))
-  return { red: deRed, bateria: deBat, solar: redondear(t.carga - deRed - deBat) }
+  if (suma === 0 && carga > 0 && t.importada === null) return null
+  // Lo que ningún contador dice queda en lo que sumen los tramos; sin tramos, en nada.
+  const tope = { red: comprada ?? (suma > 0 ? Infinity : 0), bateria: t.descargaBateria ?? (suma > 0 ? Infinity : 0), generador: t.generador ?? (suma > 0 ? Infinity : 0), solar: positivo(t.pv) }
+  const de = (k: keyof typeof parte) => tomar(Math.min(tope[k], suma > 0 ? (parte[k] / suma) * carga : Infinity))
+  const x = { red: de('red'), bateria: de('bateria'), generador: de('generador'), solar: de('solar') }
+  // Una fuente no llegó a su parte y otra contó haber dado de más: los tramos y los contadores no miden igual.
+  if (suma > 0) {
+    const deNadie = (nadie / suma) * carga
+    const mas = (k: keyof typeof x, hay: number) => { const y = Math.min(positivo(hay - x[k]), positivo(falta - deNadie)); x[k] += y; falta -= y }
+    mas('solar', solEnCasa); mas('bateria', t.descargaBateria ?? 0); mas('red', comprada ?? 0); mas('generador', t.generador ?? 0)
+  }
+  return cerrar(x)
 }
 
 /** `transcurridos`: tramos de 5 minutos del día que ya han pasado. */
@@ -227,11 +268,27 @@ export function resumirDia(cubos: Cubo[], inicio: Date, transcurridos: number, o
   // Lo que ningún contador da se suma de las potencias, solo si no hay huecos. El sol es la excepción: de noche no hay.
   for (const c of CANTIDADES) if (c !== 'carga') t[c] ??= c === 'pv' || completo(cubos, c, transcurridos) ? integrar(cubos, c) : null
   const contada = t.carga !== null, bateriaDeCalle = contado(cubos, CALLE_A_BATERIA, null, inicio.getTime(), o)
-  t.carga ??= balance(t, conBateria) ?? (completo(cubos, 'carga', transcurridos) ? integrar(cubos, 'carga') : null)
-  return { ...t, cargaCalculada: t.carga === null ? null : !contada, bateriaDeCalle, origen: origenDe(cubos, t, completo(cubos, 'carga', transcurridos), bateriaDeCalle), cobertura: transcurridos > 0 ? Math.min(1, cubos.length / transcurridos) : 0 }
+  const generador = delGenerador(cubos, transcurridos)
+  t.carga ??= balance(t, conBateria, generador) ?? (completo(cubos, 'carga', transcurridos) ? integrar(cubos, 'carga') : null)
+  return { ...t, cargaCalculada: t.carga === null ? null : !contada, bateriaDeCalle, generador, origen: origenDe(cubos, { ...t, generador }, completo(cubos, 'carga', transcurridos), bateriaDeCalle), cobertura: transcurridos > 0 ? Math.min(1, cubos.length / transcurridos) : 0 }
 }
 
-export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null; bateriaDeCalle?: number | null }
+/** Lo que se vuelve a repartir de un día guardado con otras reglas: sus totales mandan, y solo cambia el consumo si se calculó sin contar la planta. */
+export function rehacer(d: Totales & { cargaCalculada: boolean | null; bateriaDeCalle: number | null }, cubos: Cubo[], transcurridos: number, conBateria: boolean) {
+  const generador = delGenerador(cubos, transcurridos), t = Object.fromEntries(CANTIDADES.map((c) => [c, d[c]])) as Totales
+  if (d.cargaCalculada && generador) t.carga = balance(t, conBateria, generador) ?? t.carga
+  return { carga: t.carga, generador, origen: origenDe(cubos, { ...t, generador }, completo(cubos, 'carga', transcurridos), d.bateriaDeCalle) }
+}
+
+export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null; bateriaDeCalle?: number | null; generador?: number | null; origenGenerador?: number | null }
+
+/** Lo que se guarda del reparto de un día. */
+export const columnasDe = (o: Origen | null, generador: number | null) => ({
+  origenSolar: o?.solar ?? null, origenBateria: o?.bateria ?? null, origenRed: o?.red ?? null, origenGenerador: o ? o.generador ?? (generador === null ? null : 0) : null, generador,
+})
+
+/** Sin saber de dónde salió una parte de lo gastado, no se dice cuánto fue propio ni cuánto se ahorró. */
+export const faltaOrigen = (carga: number, sinOrigen: number) => sinOrigen > carga * SIN_ORIGEN_MAX
 
 /** Suma varios días ya consolidados. Un dato que ningún día tiene queda nulo. */
 export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
@@ -246,20 +303,22 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
         const carga = redondear(conOrigen.reduce((s, d) => s + d.carga!, 0))
         const red = redondear(conOrigen.reduce((s, d) => s + d.origenRed!, 0))
         const bateria = redondear(conOrigen.reduce((s, d) => s + d.origenBateria!, 0))
-        return { carga, solar: redondear(carga - red - bateria), bateria, red }
+        const solar = redondear(conOrigen.reduce((s, d) => s + (d.origenSolar ?? 0), 0)), generador = redondear(conOrigen.reduce((s, d) => s + (d.origenGenerador ?? 0), 0))
+        return { carga, solar, bateria, red, generador, sinOrigen: redondear(Math.max(0, carga - solar - bateria - red - generador)) }
       })()
     : null
-  const propio = origen ? redondear(origen.solar + origen.bateria) : null
+  const noSeSabe = !!origen && faltaOrigen(origen.carga, origen.sinOrigen), propio = origen && !noSeSabe ? redondear(origen.solar + origen.bateria) : null
   return {
     totales: {
       pv: suma('pv'), carga: origen?.carga ?? suma('carga'), importada: suma('importada'), exportada: suma('exportada'),
       cargaBateria: suma('cargaBateria'), descargaBateria: suma('descargaBateria'),
       // Basta un día calculado, o del que no se sabe, para que la suma no sea una medida.
       cargaCalculada: conCarga.length ? conCarga.some((d) => d.cargaCalculada !== false) : null,
-      autonomia: origen && origen.carga > 0 ? redondear(Math.min(1, Math.max(0, propio! / origen.carga))) : null,
+      autonomia: propio !== null && origen!.carga > 0 ? redondear(Math.min(1, Math.max(0, propio / origen!.carga))) : null,
       ahorroEstimado: propio !== null && tarifa !== null ? Math.round(propio * tarifa * 100) / 100 : null,
+      ...(noSeSabe && { motivo: 'sin_origen' as const }),
     },
-    origenConsumo: origen ? { solar: origen.solar, bateria: origen.bateria, red: origen.red } : null,
+    origenConsumo: origen ? { solar: origen.solar, bateria: origen.bateria, red: origen.red, ...(origen.generador > 0 && { generador: origen.generador }), ...(origen.sinOrigen > 0 && { sinOrigen: origen.sinOrigen }) } : null,
   }
 }
 
@@ -271,7 +330,7 @@ function repartoDelDia(d: DiaGuardado, hay: Hay) {
   if (d.pv === null || d.origenSolar === null || exportada === null || cargada === null) return null
   const importada = d.importada ?? (hay.calle ? null : 0), descargada = hay.bateria ? d.descargaBateria : 0
   const wh = (kwh: number | null | undefined) => Math.round(Math.max(kwh ?? 0, 0) * 1000)
-  const queda = { sol: wh(d.pv), calle: wh(importada), bateria: wh(descargada) }
+  const queda = { sol: wh(d.pv), calle: wh(importada), bateria: wh(descargada), generador: wh(d.generador) }
   const falta = { casa: wh(d.carga), bateria: wh(cargada), calle: wh(exportada) }
   const mover = (de: keyof typeof queda, a: keyof typeof falta, tope = Infinity) => {
     const y = Math.min(queda[de], falta[a], tope)
@@ -283,11 +342,13 @@ function repartoDelDia(d: DiaGuardado, hay: Hay) {
   const sol = { casa: mover('sol', 'casa', wh(d.origenSolar)), bateria: 0, calle: 0 }
   const calle = { casa: mover('calle', 'casa', wh(d.origenRed)), bateria: 0 }
   const bateria = { casa: mover('bateria', 'casa', wh(d.origenBateria)), calle: 0 }
+  const generador = { casa: mover('generador', 'casa', wh(d.origenGenerador)), bateria: 0 }
   const contada = d.bateriaDeCalle ?? null
   if (contada !== null) calle.bateria = mover('calle', 'bateria', wh(contada))
   sol.calle = mover('sol', 'calle')
   sol.bateria = mover('sol', 'bateria')
   if (contada === null) calle.bateria = mover('calle', 'bateria')
+  generador.bateria = mover('generador', 'bateria')
   bateria.calle = mover('bateria', 'calle')
   // A la batería le falta sol que se le apuntó a la calle, y ella dio de más: lo entregado salió de la batería.
   const cambio = Math.min(falta.bateria, queda.bateria, sol.calle)
@@ -299,6 +360,7 @@ function repartoDelDia(d: DiaGuardado, hay: Hay) {
   return {
     entero: importada !== null && descargada !== null,
     sol: { ...sol, resto: queda.sol }, calle: { ...calle, resto: queda.calle }, bateria: { ...bateria, resto: queda.bateria }, sinOrigen: falta,
+    generador: typeof d.generador === 'number' ? { ...generador, resto: queda.generador } : null,
   }
 }
 
@@ -324,8 +386,10 @@ export function repartoDe(dias: DiaGuardado[], hay: Hay) {
   const conAlgo = dias.filter((d) => CANTIDADES.some((c) => d[c] !== null))
   const filas = conAlgo.map((d) => repartoDelDia(d, hay)).filter((x): x is DelDia => x !== null && x.entero)
   if (!filas.length) return null
+  const conPlanta = filas.flatMap((x) => (x.generador ? [x.generador] : []))
   return {
     sol: sumarTramos(filas.map((x) => x.sol)), calle: sumarTramos(filas.map((x) => x.calle)), bateria: sumarTramos(filas.map((x) => x.bateria)),
     sinOrigen: sumarTramos(filas.map((x) => x.sinOrigen)), diasFuera: conAlgo.length - filas.length,
+    ...(conPlanta.length && { generador: sumarTramos(conPlanta) }),
   }
 }

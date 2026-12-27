@@ -284,7 +284,11 @@ export const Alerta = z.strictObject({
 })
 
 export const Periodo = z.enum(['dia', 'semana', 'mes', 'anio'])
-export const OrigenConsumo = z.strictObject({ solar: z.number(), bateria: z.number(), red: z.number() })
+/**
+ * Las partes suman lo consumido. Los paneles nunca pasan de lo que dieron. `generador`: la planta eléctrica, si el equipo la
+ * mide. `sinOrigen`: lo que ninguna medida explica; no se le apunta a nadie. Las dos solo vienen si hay algo.
+ */
+export const OrigenConsumo = z.strictObject({ solar: z.number(), bateria: z.number(), red: z.number(), generador: z.number().optional(), sinOrigen: z.number().optional() })
 export const Punto = z.strictObject({
   ts,
   /** Nulo = sin datos. Se dibuja como hueco. `dia`: W medios. El resto: kWh. */
@@ -317,9 +321,11 @@ export const Historia = z.strictObject({
     cargaBateria: z.number().nullable(), descargaBateria: z.number().nullable(),
     /** `carga` no la contó el equipo, sale de los demás totales: restarla de ellos no da las pérdidas, da cero. */
     cargaCalculada: z.boolean().nullable().optional(),
-    /** Porción del consumo cubierta sin comprar a la red, 0 a 1. */
+    /** Porción del consumo que cubrieron los paneles y la batería, 0 a 1. Nula, con su `motivo`, si no se sabe de dónde salió más de un 5 %. */
     autonomia: z.number().nullable(),
     ahorroEstimado: z.number().nullable(),
+    /** Por qué faltan `autonomia` y `ahorroEstimado` habiendo datos. */
+    motivo: z.literal('sin_origen').optional(),
   }),
   /** De dónde salió lo consumido, en kWh. Se calcula UNA vez aquí; ninguna pantalla lo recalcula. */
   origenConsumo: OrigenConsumo.nullable(),
@@ -339,6 +345,8 @@ export const Historia = z.strictObject({
     sol: z.strictObject({ casa: z.number(), bateria: z.number(), calle: z.number(), resto: z.number() }),
     calle: z.strictObject({ casa: z.number(), bateria: z.number(), resto: z.number() }),
     bateria: z.strictObject({ casa: z.number(), calle: z.number(), resto: z.number() }),
+    /** La planta eléctrica. Solo viene si el equipo la mide; si no, lo que diera cae en `sinOrigen`. */
+    generador: z.strictObject({ casa: z.number(), bateria: z.number(), resto: z.number() }).optional(),
     sinOrigen: z.strictObject({ casa: z.number(), bateria: z.number(), calle: z.number() }),
     diasFuera: z.int().min(0),
   }).nullable().optional(),
@@ -531,6 +539,7 @@ export const ItemLlevar = z.strictObject({
   /** De dónde salió: el tipo de visita, lo que la motivó, el equipo instalado o alguien. */
   por: z.enum(['visita', 'aviso', 'equipo', 'mano']),
 })
+const LoDicho = { quien: z.string().nullable(), cuando: ts, resueltos: z.array(MotivoDicho), pendientes: z.array(MotivoDicho), nota: z.string().nullable() }
 export const Visita = VisitaResumen.extend({
   plantilla: Plantilla,
   respuestas: z.record(z.string(), Respuesta),
@@ -561,9 +570,9 @@ export const Visita = VisitaResumen.extend({
   /** Qué quedó resuelto y qué no, desde que se envía. Nulo: no consta. Al cliente no le llega. */
   cierre: z.strictObject({
     /** Falso: nadie lo dijo, y se supone que quedó todo aquello por lo que se iba. */
-    dicho: z.boolean(), quien: z.string().nullable(), cuando: ts,
-    resueltos: z.array(MotivoDicho), pendientes: z.array(MotivoDicho),
-    nota: z.string().nullable(),
+    dicho: z.boolean(), ...LoDicho,
+    /** Si fueron varios y no terminaron a la vez: lo que dijo cada uno de los demás. Arriba, el último en irse. */
+    otros: z.array(z.strictObject(LoDicho)).optional(),
   }).nullable().optional(),
 })
 
@@ -798,7 +807,6 @@ export const EditarSistema = z.strictObject({
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
   red: EntradaAcometida.nullable().optional(),
   reservaPct: ReservaPct.nullable().optional(),
-  strings: z.array(EntradaString.omit({ panelCatalogoId: true }).extend({ panelId: id })).max(36).optional(),
   /** El correo lo cambia el administrador; el técnico, solo si no tenía. */
   cliente: z.strictObject({
     nombre: z.string().trim().min(2).max(120).optional(), telefono: z.string().trim().max(40).nullable().optional(), correo: z.email().optional(),

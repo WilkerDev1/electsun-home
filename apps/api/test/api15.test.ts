@@ -1,4 +1,5 @@
 /** El panel de cada string, el teléfono y las provincias de un técnico, el consumo contado o calculado de cada día, y los escaneos que se comparan. */
+import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
@@ -25,8 +26,10 @@ describe('cada string', () => {
     }
     const suma = s.strings.reduce((a, x) => a + (x.enSerie * x.panel!.potenciaW!) / 1000, 0)
     expect(suma).toBeCloseTo(s.potenciaKwp!, 1)
-    const strings = s.strings.map(({ panel: _, ...x }, i) => (i ? x : { ...x, azimut: 95, inclinacion: null }))
-    await e.ok('PUT', `/sistemas/${casa}`, { token: tecnico, cuerpo: { strings } })
+    const cambio = { id: randomUUID(), cuando: new Date(e.reloj.t).toISOString(), que: 'string', string: s.strings[0]!.id, datos: { azimut: 95, inclinacion: null } }
+    expect((await e.ok<Api.RespuestaCambios>('POST', `/sistemas/${casa}/instalacion/cambios`, { token: tecnico, cuerpo: { cambios: [cambio] } })).rechazados).toEqual([])
+    // La lista entera de una vez ya no: borraría lo que otro añadió después de leerla.
+    expect((await e.pedir('PUT', `/sistemas/${casa}`, { token: tecnico, cuerpo: { strings: [] } })).estado).toBe(400)
     const ficha = await e.ok<Api.FichaSistema>('GET', `/sistemas/${casa}/ficha`, { token: tecnico })
     expect(ficha.sistema.strings[0]).toMatchObject({ id: s.strings[0]!.id, azimut: 95, inclinacion: null, panel: s.strings[0]!.panel })
     expect(ficha.sistema.strings.slice(1)).toEqual(s.strings.slice(1))

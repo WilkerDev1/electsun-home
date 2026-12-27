@@ -86,8 +86,9 @@ describe('balance del día', () => {
   it('cuadra también con contadores que no coinciden del todo con la potencia', () => {
     const d = resumirDia(cubos.map((c) => ({ ...c, contadores: { 'energia.hoy.carga': 1.001, 'energia.hoy.importada': 0.333 } })), inicio, 3)
     const o = d.origen!
-    expect(o.solar + o.bateria + o.red).toBeCloseTo(d.carga!, 9)
+    expect(o.solar + o.bateria + o.red + o.sinOrigen!).toBeCloseTo(d.carga!, 9)
     expect(o.red).toBeLessThanOrEqual(d.importada!)
+    expect(o.solar).toBeLessThanOrEqual(d.pv!)
   })
   it('el consumo solo es medido si lo contó el equipo, y un día calculado basta para que la suma no lo sea', () => {
     const con = (contadores: Record<string, number>) => resumirDia(cubos.map((c) => ({ ...c, contadores })), inicio, 3)

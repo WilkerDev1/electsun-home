@@ -14,7 +14,7 @@ import { numerar } from '../consultas/numerar.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
 import { exigirQueVaya } from '../consultas/quien-va.ts'
-import { editable, RECOMENDACION } from './visitas.ts'
+import { admite, RECOMENDACION } from './visitas.ts'
 import type { Manejadores } from './tipos.ts'
 
 const SERVICIOS: Record<Api.Solicitud['tipo'], string> = {
@@ -112,7 +112,7 @@ async function exigirCorregible(tx: Ctx, u: { id: string; rol: Api.Rol }, h: typ
   // La fila queda tomada: no se corrige a la vez que se envía.
   const [v] = await tx.bd.select().from(visitas).where(eq(visitas.id, visitaId)).for('update')
   exigirQueVaya(v!, u)
-  editable(v!, u.rol)
+  await admite(tx, v!, u)
 }
 
 async function hallazgoDe(ctx: Ctx, id: string) {

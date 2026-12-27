@@ -35,7 +35,7 @@ export async function trasCambiarLaFicha(ctx: Ctx, sistemaId: string): Promise<v
 
 const TOPE_FOTOS = 300
 const DatosFoto = z.object({
-  pieza: z.string().trim().min(1).max(200), que: Api.QueFoto.default('otra'), rotulo: z.string().trim().max(120).default(''),
+  pieza: z.string().trim().min(1).max(200), que: Api.QueFoto, rotulo: z.string().trim().max(120).default(''),
   tomada: z.string().optional(), lecturaId: z.uuid().optional(), clienteId: z.uuid().optional(),
 })
 
@@ -119,6 +119,10 @@ export const instalacionRutas: Manejadores<'instalacion' | 'guardarInstalacion' 
     if (previa) return previa
     const [{ n }] = (await ctx.bd.select({ n: count() }).from(fotos).where(eq(fotos.sistemaId, s.id))) as [{ n: number }]
     if (n >= TOPE_FOTOS) throw new ErrorHttp(409, 'demasiados', `Este sistema ya tiene ${TOPE_FOTOS} fotos de sus piezas.`)
+    if (lecturaId) {
+      const [l] = await ctx.bd.select({ s: lecturasMedidor.sistemaId }).from(lecturasMedidor).where(eq(lecturasMedidor.id, lecturaId))
+      if (l?.s !== s.id) throw new ErrorHttp(409, 'falta_lectura', 'Esa lectura no está en este sistema: primero va la lectura y después su foto.')
+    }
     const guardada = await guardarFoto(ctx.config.datos, datos)
     const [f] = await ctx.bd.insert(fotos).values({ sistemaId: s.id, ...x, lecturaId, clienteId, tipo: 'otro', tomada, recibida: ctx.ahora(), quien: u.nombre, ...guardada }).onConflictDoNothing().returning()
     if (f) return fotoPiezaApi(f)

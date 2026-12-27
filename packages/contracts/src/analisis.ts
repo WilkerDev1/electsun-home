@@ -42,6 +42,8 @@ export const Motivo = z.enum([
   'en_reposo',
   /** Faltan demasiados datos del periodo. */
   'incompleto',
+  /** De una parte de lo gastado, más de un 5 %, nadie midió de dónde salió. */
+  'sin_origen',
   'sin_permiso',
 ])
 /** Lo que falta anotar de los paneles y se supone al calcular lo esperado: horizontales, o mirando al sur. */
@@ -323,6 +325,8 @@ export const Corte = z.strictObject({
   desde: ts, hasta: ts.nullable(), minutos: z.int().min(0),
   /** En los cortes del Link: lo medido mientras tanto llegó después, o sea que siguió leyendo y solo faltó internet. */
   llegoDespues: z.boolean().optional(),
+  /** En los cortes de la calle, si la casa siguió con luz. Nulo: no se sabe. Falta sin batería. */
+  cubrio: z.enum(['si', 'no']).nullable().optional(),
 })
 export const Calle = z.strictObject({
   periodo: Periodo,
@@ -338,7 +342,7 @@ export const Calle = z.strictObject({
   leidas: z.strictObject({ horas: z.number(), de: z.number(), diasSinTramos: z.int().min(0) }).optional(),
   masLargoMin: Dato,
   /**
-   * En cuántos de esos cortes la casa siguió con luz. `noSeSabe`: no quedó ninguna medida entera de mientras tanto, o duró
+   * En cuántos de esos cortes la casa siguió con luz: la suma de los de `cortes`. `noSeSabe`: no quedó ninguna medida entera de mientras tanto, o duró
    * menos de cinco minutos. Nulo sin batería.
    */
   cubrio: z.strictObject({ si: z.int(), no: z.int(), noSeSabe: z.int() }).nullable().optional(),

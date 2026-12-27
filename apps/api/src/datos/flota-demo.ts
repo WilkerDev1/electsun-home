@@ -15,7 +15,7 @@ import { abrirAlerta, deEvento, evaluarReglas, SUELTO } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { lugarDe } from '../clima/index.ts'
 import { RED_DEMO } from '../dominio/acometida.ts'
-import { CUBO_MS, repartir } from '../dominio/energia.ts'
+import { CUBO_MS, REGLA, repartir } from '../dominio/energia.ts'
 import { kwEn, type Paneles } from '../dominio/modelo.ts'
 import { diaLocal, horaDelDia, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { anotarConexion } from '../consultas/conexion.ts'
@@ -279,7 +279,7 @@ async function totalesDiarios(ctx: Ctx, p: Planta, sistemaId: string, fechas: st
       sistemaId, dia, origen: 'emulado', cobertura: 1, pv: r3(acumulado.pv), carga: r3(acumulado.carga), cargaCalculada: sinContador(s),
       importada: conCalle ? r3(acumulado.importada) : null, exportada: conCalle ? r3(acumulado.exportada) : null,
       cargaBateria: p.capacidad ? r3(acumulado.cargaBateria) : null, descargaBateria: p.capacidad ? r3(acumulado.descargaBateria) : null,
-      origenSolar: r3(acumulado.carga - red - bateria), origenBateria: bateria, origenRed: red,
+      origenSolar: r3(Math.min(acumulado.carga - red - bateria, acumulado.pv)), origenBateria: bateria, origenRed: red, regla: REGLA,
       medidas: Object.fromEntries([...rangos].map(([k, v]) => [k, [Math.min(...v), r3(v.reduce((x, y) => x + y, 0) / v.length), Math.max(...v)] as [number, number, number]])),
     })
   }
@@ -514,7 +514,7 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
     if (s.estado === 'caliente') {
       const v = await programada('soltada', 'correctiva', 0, 16, 'El inversor se calienta demasiado'), [quien] = await ctx.bd.select({ nombre: t.usuarios.nombre }).from(t.usuarios).where(eq(t.usuarios.id, tecnicoId))
       await ctx.bd.update(t.visitas).set({
-        dia: null, tecnicoId: null, orden: 0, tuvieron: [tecnicoId], soltada: { id: idDemo('flota:soltar'), quien: quien!.nombre, motivo: 'La visita anterior se alargó y no llego antes de que cierren.', dia: sumarDias(hoy, -1), fecha: a(-1, 15.5).toISOString() },
+        dia: null, tecnicoId: null, orden: 0, tuvieron: [tecnicoId], dejaron: { [tecnicoId]: a(-1, 15.5).toISOString() }, soltada: { id: idDemo('flota:soltar'), quien: quien!.nombre, motivo: 'La visita anterior se alargó y no llego antes de que cierren.', dia: sumarDias(hoy, -1), fecha: a(-1, 15.5).toISOString() },
       }).where(eq(t.visitas.id, v.id))
     }
     if (proxima) await programada('proxima', 'preventiva', ...proxima, 'Mantenimiento periódico')

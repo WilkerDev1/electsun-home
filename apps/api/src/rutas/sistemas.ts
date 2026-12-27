@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { CATALOGO } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { alertas, asignaciones, clientes, equipos, sistemas, strings, usuarios } from '../bd/esquema.ts'
-import { alertaApi, cerrarAlerta, leToca, revisarGrupos } from '../alertas.ts'
+import { alertaApi, cerrarAlerta, leToca } from '../alertas.ts'
 import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consultas/agenda.ts'
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { CORREO_CON_CUENTA, CORREO_DE_EQUIPO, cuentaNueva, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
@@ -13,7 +13,7 @@ import { revisar } from '../dominio/compatibilidad.ts'
 import { anotarTarifa } from '../dominio/tarifa.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
-import { exigir, filaEquipo, perfilDe, revisarVencimientos } from '../consultas/equipos.ts'
+import { exigir, filaEquipo, revisarVencimientos } from '../consultas/equipos.ts'
 import { historia } from '../consultas/historia.ts'
 import { apuntar, apuntarHecho } from '../consultas/instalacion.ts'
 import { ponerAveria } from '../consultas/averias.ts'
@@ -59,39 +59,6 @@ async function editarCliente(tx: Ctx, u: Quien, s: Sistema, d: Datos, unir: bool
   if (d.nombre === undefined && d.telefono === undefined) return
   await tx.bd.update(clientes).set({ nombre: d.nombre, telefono: d.telefono }).where(eq(clientes.id, cliente!.id))
   if (d.nombre) await tx.bd.update(usuarios).set({ nombre: d.nombre }).where(and(eq(usuarios.clienteId, cliente!.id), eq(usuarios.rol, 'cliente')))
-}
-
-/** La lista entera de strings: los que llevan `id` siguen siendo los mismos, para que lo medido no se pierda. */
-async function editarStrings(tx: Ctx, u: Quien, s: Sistema, lista: NonNullable<Api.EditarSistema['strings']>): Promise<Api.AvisoCompatibilidad[]> {
-  const perfil = await perfilDe(tx, s.id)
-  const paneles = new Map(perfil.equipos.filter((e) => e.tipo === 'panel').map((e) => [e.id, e]))
-  const antes = new Set(perfil.strings.map((x) => x.id))
-  for (const x of lista) {
-    if (!paneles.has(x.panelId)) throw new ErrorHttp(400, 'equipo_ajeno', `${x.nombre}: ese panel no está en el sistema.`)
-    if (x.id && !antes.has(x.id)) throw new ErrorHttp(400, 'string_ajeno', `${x.nombre}: ese string no es de este sistema.`)
-  }
-  const quedan = new Set(lista.map((x) => x.id))
-  const fuera = [...antes].filter((id) => !quedan.has(id))
-  if (fuera.length) await tx.bd.delete(strings).where(inArray(strings.id, fuera))
-  for (const { id, ...x } of lista) {
-    if (id) await tx.bd.update(strings).set(x).where(eq(strings.id, id))
-    else await tx.bd.insert(strings).values({ ...x, sistemaId: s.id })
-  }
-  await apuntarHecho(tx, s.id, u, [
-    ...fuera.map((string) => ({ que: 'quitar_string' as const, string })),
-    ...lista.flatMap(({ id, ...x }) => {
-      const antes = perfil.strings.find((y) => y.id === id), datos = Object.fromEntries(Object.entries(x).filter(([k, v]) => antes?.[k as keyof typeof antes] !== v))
-      return id && Object.keys(datos).length ? [{ que: 'string' as const, string: id, datos }] : []
-    }),
-  ])
-  return revisar({
-    inversores: perfil.equipos.filter((e) => e.tipo === 'inversor' && e.ficha).map((e) => ({ equipo: e.ficha!, cantidad: e.cantidad })),
-    paneles: [...paneles.values()].filter((e) => e.ficha).map((e) => ({ equipo: e.ficha!, cantidad: e.cantidad })),
-    strings: lista.flatMap((x) => {
-      const panel = paneles.get(x.panelId)!.ficha
-      return panel ? [{ nombre: x.nombre, mppt: x.mppt, enSerie: x.enSerie, panel }] : []
-    }),
-  })
 }
 
 async function tecnicosDe(ctx: Ctx, id?: string): Promise<Api.Tecnico[]> {
@@ -201,14 +168,13 @@ export const sistemasRutas: Manejadores<
     return invitar(ctx, u, s.clienteId)
   },
   async editarSistema({ ctx, u, s, entrada }) {
-    const { cliente, strings: cadenas, unir, red, ...propios } = entrada
+    const { cliente, unir, red, ...propios } = entrada
     // Los importes son cosa de la oficina.
     if (u.rol !== 'administrador' && (propios.tarifaKwh !== undefined || propios.costoInstalacion !== undefined)) {
       throw new ErrorHttp(403, 'solo_oficina', 'La tarifa y el costo los anota la oficina.')
     }
-    const avisos = await ctx.bd.transaction(async (tx) => {
-      const enTx = { ...ctx, bd: tx }
-      if (cliente) await editarCliente(enTx, u, s, cliente, unir ?? false)
+    await ctx.bd.transaction(async (tx) => {
+      if (cliente) await editarCliente({ ...ctx, bd: tx }, u, s, cliente, unir ?? false)
       if (Object.values(propios).some((v) => v !== undefined) || red !== undefined) {
         await tx.update(sistemas).set({
           ...propios, direccion: propios.direccion === undefined ? undefined : propios.direccion || null,
@@ -216,15 +182,10 @@ export const sistemasRutas: Manejadores<
           ...(red !== undefined && { red: red && anotada(red, u, diaLocal(ctx.ahora(), s.zonaHoraria), s.red), redPuesta: ctx.ahora() }),
         }).where(eq(sistemas.id, s.id))
       }
-      return cadenas ? editarStrings(enTx, u, s, cadenas) : []
     })
     const [nuevo] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, s.id))
-    if (cadenas) {
-      await revisarGrupos(ctx, s.id)
-      await calcularSalud(ctx, nuevo!)
-    }
     await emitirSituacion(ctx, s.id)
-    return { sistema: await detalleSistema(ctx, nuevo!, u.rol), avisos }
+    return { sistema: await detalleSistema(ctx, nuevo!, u.rol), avisos: [] }
   },
   async editarContrato({ ctx, u, s, entrada }) {
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)

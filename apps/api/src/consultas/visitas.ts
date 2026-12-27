@@ -8,7 +8,7 @@ import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, sinRevisar, type Contexto } from '@electsun/contratos/visita'
 import { armarPerfil, enmascarar, equipoApi, nombreDe, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
-import { conHora, llegoDe, puestasDe, cargar, soltadaDe, type ConHora } from './agenda.ts'
+import { conHora, llegoDe, puestasDe, cargar, soltadaDe, terminoDe, type ConHora } from './agenda.ts'
 import { DURACION_MIN, motivosDeLaCasa, origenDe, proximoMantenimiento } from './motivos.ts'
 import { lasDelViaje } from './quien-va.ts'
 import { lecturaPara } from './vivo.ts'
@@ -141,19 +141,33 @@ async function porRevisarDe(ctx: Ctx, v: Visita): Promise<NonNullable<Api.Visita
 /** Qué quedó resuelto y qué no, según el técnico; si no lo dijo, lo que se supuso al enviarla. */
 async function cierreDe(ctx: Ctx, v: Visita): Promise<Api.Visita['cierre']> {
   if (!v.enviada) return null
-  const [h] = (await ctx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine'))).orderBy(asc(hechosVisita.cuando)))
-  if (!h) return null
+  const marcas = await ctx.bd.select().from(hechosVisita).where(and(eq(hechosVisita.visitaId, v.id), eq(hechosVisita.que, 'termine'))).orderBy(asc(hechosVisita.cuando)), vale = terminoDe(marcas)
+  if (!vale) return null
   const enlazadas = await ctx.bd.select({ id: solicitudes.id }).from(solicitudes).where(eq(solicitudes.visitaId, v.id))
-  const iba = [...v.motivos.filter((m) => !v.deja?.includes(m)), ...enlazadas.map((s) => `solicitud:${s.id}`)], hechos = h.resueltos ?? []
-  const dicen = await motivosDeLaCasa(ctx, v.sistemaId, [...new Set([...hechos, ...iba])]), quedaron = new Set(hechos.map(origenDe)), vistos = new Set<string>()
+  const iba = [...v.motivos.filter((m) => !v.deja?.includes(m)), ...enlazadas.map((s) => `solicitud:${s.id}`)]
+  const dicen = await motivosDeLaCasa(ctx, v.sistemaId, [...new Set([...marcas.flatMap((h) => h.resueltos ?? []), ...iba])]), nombres = await nombresDe(ctx, marcas.map((h) => h.tecnicoId))
   // El mismo aviso puede venir con dos nombres, si empeoró entre medias.
-  const decir = (ids: string[]) => ids.flatMap((id) => { const texto = dicen.get(id), de = origenDe(id); if (!texto || vistos.has(de)) return []; vistos.add(de); return [{ id, texto }] })
-  const [t] = await ctx.bd.select({ nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, h.tecnicoId))
-  return {
-    dicho: h.dijo !== 'nadie', quien: h.dijo === 'tecnico' ? t?.nombre ?? null : h.dijo === 'oficina' ? 'La oficina' : null, cuando: h.cuando.toISOString(),
-    resueltos: decir(hechos), pendientes: decir(iba.filter((m) => !quedaron.has(origenDe(m)))), nota: h.nota,
+  const decir = (ids: string[]) => { const vistos = new Set<string>(); return ids.flatMap((id) => { const texto = dicen.get(id), de = origenDe(id); if (!texto || vistos.has(de)) return []; vistos.add(de); return [{ id, texto }] }) }
+  const contar = (h: (typeof marcas)[number]) => {
+    const hechos = h.resueltos ?? [], quedaron = new Set(hechos.map(origenDe))
+    return {
+      quien: h.dijo === 'tecnico' ? nombres.get(h.tecnicoId) ?? null : h.dijo === 'oficina' ? 'La oficina' : null, cuando: h.cuando.toISOString(),
+      resueltos: decir(hechos), pendientes: decir(iba.filter((m) => !quedaron.has(origenDe(m)))), nota: h.nota,
+    }
   }
+  const otros = marcas.filter((h) => h.id !== vale.id && h.dijo !== 'nadie')
+  return { dicho: vale.dijo !== 'nadie', ...contar(vale), ...(otros.length && { otros: otros.map(contar) }) }
 }
+
+/**
+ * La misma visita sin nada de la casa: para quien manda lo que hizo en una que ya no es suya. Ve lo que él anotó; ni a quién
+ * llamar, ni lo que mide el equipo, ni las series.
+ */
+export const sinLaCasa = (v: Api.Visita): Api.Visita => ({
+  ...v, contacto: null, lecturaInversor: null, lecturasAnteriores: [], delInversor: null, salud: null, propuesta: null, porRevisar: null, proxima: null,
+  respuestas: Object.fromEntries(Object.entries(v.respuestas).filter(([k]) => !v.delInversor?.includes(k))),
+  sistemaInicial: v.sistemaInicial && { ...v.sistemaInicial, equipos: v.sistemaInicial.equipos.map((e) => ({ ...e, serie: null, instalado: null, instaladoPor: null, garantias: [], notas: null })) },
+})
 
 /** Las notas del técnico no se publican: al cliente le llega el resumen que se escribió para él. */
 const sinNotas = (r: Visita['respuestas']) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith(':nota')))

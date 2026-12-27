@@ -14,7 +14,7 @@ import { filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQ
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
-import { cargarVisita, dondeAnota, dondeLee, exigirQueVaya } from '../consultas/quien-va.ts'
+import { cargarVisita, dondeAnota, dondeLee, exigirQueVaya, faltaEl } from '../consultas/quien-va.ts'
 import { lecturaDe, lecturaDeEntonces } from '../consultas/vivo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
@@ -33,6 +33,12 @@ import type { Manejadores } from './tipos.ts'
 export function editable(v: Visita, rol: Api.Rol) {
   if (v.estado === 'cerrada' || v.estado === 'cancelada') throw new ErrorHttp(409, 'bloqueada', 'La visita ya está cerrada y no admite cambios.')
   if (v.estado === 'pendiente_validacion' && rol !== 'administrador') throw new ErrorHttp(409, 'enviada', 'Ya se envió: espera la validación.')
+}
+
+/** Para anotar en ella. Si fueron varios, que uno la envíe no deja fuera al que aún no ha dicho que terminó. */
+export async function admite(ctx: Ctx, v: Visita, u: { id: string; rol: Api.Rol }): Promise<void> {
+  if (v.estado === 'pendiente_validacion' && u.rol === 'tecnico' && (await faltaEl(ctx, v, u.id))) return
+  editable(v, u.rol)
 }
 
 /** Lo primero que se anota la empieza. */
@@ -271,13 +277,14 @@ async function cerrarAvisosDe(tx: Ctx, s: Sistema, sustituidos: Set<string>): Pr
  * Lo que el técnico dijo al terminar o, si no lo marcó, aquello por lo que iba. Queda anotado: es lo que dice a la agenda
  * que la visita acabó y qué vuelve a estar por agendar.
  */
-async function terminar(tx: Ctx, v: Visita, cuando: Date, resueltos?: string[]): Promise<string[]> {
-  const { agenda } = await cargar(tx), [dicho] = agenda.hechos.filter((h) => h.visita === v.id && h.que === 'termine').sort((a, b) => a.cuando - b.cuando)
+async function terminar(tx: Ctx, v: Visita, cuando: Date, resueltos?: string[], quien = v.tecnicoId): Promise<string[]> {
+  // La agenda trae uno por visita: el del último en irse.
+  const { agenda } = await cargar(tx), dicho = agenda.hechos.find((h) => h.visita === v.id && h.que === 'termine')
   if (dicho && !resueltos) return dicho.resueltos ?? []
   const enlazadas = await tx.bd.select({ id: solicitudes.id }).from(solicitudes).where(and(eq(solicitudes.visitaId, v.id), eq(solicitudes.estado, 'en_proceso')))
   const hechos = resueltos ?? porLosQueIba(agenda, v.id, enlazadas.map((x) => x.id))
   if (dicho) await tx.bd.update(hechosVisita).set({ resueltos: hechos, dijo: 'oficina' }).where(eq(hechosVisita.id, dicho.id))
-  else if (v.tecnicoId) await anotarHecho(tx, { id: randomUUID(), visitaId: v.id, tecnicoId: v.tecnicoId, que: 'termine', cuando, resueltos: hechos, dijo: resueltos ? 'oficina' : 'nadie' })
+  else if (quien) await anotarHecho(tx, { id: randomUUID(), visitaId: v.id, tecnicoId: quien, que: 'termine', cuando, resueltos: hechos, dijo: resueltos ? 'oficina' : 'nadie' })
   return hechos
 }
 
@@ -371,7 +378,7 @@ export const visitasRutas: Manejadores<
     const cuando = horaDe(ctx, entrada?.cuando)
     let v = await dondeAnota(ctx, pedida, u)
     const { id } = v
-    editable(v, u.rol)
+    await admite(ctx, v, u)
     v = await asegurarFoto(ctx, v)
     let { lectura, respuestas, delInversor: puestas } = v
     if (!lectura) {
@@ -393,7 +400,8 @@ export const visitasRutas: Manejadores<
       const x = await guardar(tx, id, { ...empezada(ctx, v, cuando), tecnicoId: v.tecnicoId ?? u.id, lectura, respuestas, delInversor: puestas })
       // Retomarla no es volver a llegar. Si la agenda ya la tiene en marcha, no hay nada que añadir.
       const { agenda } = await cargar(tx), p = puestasDe(agenda).get(id)
-      if (p?.parada.estado !== 'en_curso' && !agenda.hechos.some((h) => h.visita === id && h.que === 'termine')) await anotarHecho(tx, { id: randomUUID(), visitaId: id, tecnicoId: u.rol === 'tecnico' ? u.id : x.tecnicoId!, que: 'llegue', cuando })
+      const suyos = agenda.hechos.filter((h) => h.visita === id), otroMas = u.rol === 'tecnico' && vanA(x).length > 1 && !suyos.some((h) => h.que === 'llegue' && h.tecnico === u.id)
+      if ((p?.parada.estado !== 'en_curso' || otroMas) && !suyos.some((h) => h.que === 'termine')) await anotarHecho(tx, { id: randomUUID(), visitaId: id, tecnicoId: u.rol === 'tecnico' ? u.id : x.tecnicoId!, que: 'llegue', cuando, dijo: u.rol === 'tecnico' ? 'tecnico' : 'oficina' })
       return x
     })
     return detalleVisita(ctx, nueva, u.rol)
@@ -461,7 +469,7 @@ export const visitasRutas: Manejadores<
     // La fila queda tomada mientras se mezcla: el autoguardado manda peticiones seguidas.
     const nueva = await ctx.bd.transaction(async (tx) => {
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
-      editable(v!, u.rol)
+      await admite({ ...ctx, bd: tx }, v!, u)
       const huecos = new Map(campos(v!.plantilla, c.amplio).map((h) => [h.clave, h]))
       const respuestas = { ...v!.respuestas }, respondidas = { ...v!.respondidas }
       for (const [k, valor] of Object.entries(entrada.respuestas)) {
@@ -500,7 +508,7 @@ export const visitasRutas: Manejadores<
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
       exigirQueVaya(v!, u)
       let bloqueo: ErrorHttp | null = null
-      try { editable(v!, u.rol) } catch (e) { bloqueo = e as ErrorHttp }
+      try { await admite({ ...ctx, bd: tx }, v!, u) } catch (e) { bloqueo = e as ErrorHttp }
       const { respuesta, escritas } = await mezclarCampo({ ...ctx, bd: tx }, id, u.id, entrada, bloqueo)
       // Mirar un paso no es haber hecho nada.
       if (escritas.some((k) => k !== 'paso')) await tx.update(visitas).set({ trabajada: true, ...enCurso(ctx, v!, horaDe(ctx, entrada.hecho)) }).where(eq(visitas.id, id))
@@ -516,7 +524,7 @@ export const visitasRutas: Manejadores<
     // Un reintento de la app: ya está guardada, aunque la visita se haya enviado entretanto.
     const previa = await repetida()
     if (previa) return fotoApi(previa)
-    editable(v, u.rol)
+    await admite(ctx, v, u)
     const tipo = (['antes', 'despues', 'danio', 'otro'] as const).find((t) => t === textos.tipo)
     if (!tipo) throw new ErrorHttp(400, 'tipo_de_foto', 'tipo: antes, despues, danio u otro.')
     let campo = textos.campo || null
@@ -563,7 +571,7 @@ export const visitasRutas: Manejadores<
     const repetido = async () => (clienteId ? (await ctx.bd.select().from(hallazgos).where(and(eq(hallazgos.visitaId, id), eq(hallazgos.clienteId, clienteId))))[0] : undefined)
     let h = await repetido()
     if (!h) {
-      editable(v, u.rol)
+      await admite(ctx, v, u)
       if (clienteId && v.quitados.includes(clienteId)) throw new ErrorHttp(409, 'quitado', 'Ese hallazgo ya se quitó.')
       if (equipoId && ![...(await perfilVisita(ctx, v)).equipos, ...(await perfilDe(ctx, v.sistemaId)).equipos].some((e) => e.id === equipoId)) {
         throw new ErrorHttp(400, 'equipo_ajeno', 'Ese equipo no es de este sistema.')
@@ -584,7 +592,7 @@ export const visitasRutas: Manejadores<
       // Con la fila tomada, dos a la vez suman sus cambios en vez de pisarse.
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')
       if (clienteId && v!.cambios.some((c) => c.id === clienteId)) return v!
-      editable(v!, u.rol)
+      await admite({ ...ctx, bd: tx }, v!, u)
       const salen = new Map<string, number>()
       for (const c of v!.cambios) if (c.equipoId) salen.set(c.equipoId, (salen.get(c.equipoId) ?? 0) + c.cantidad)
       const cambios = [...v!.cambios, { ...describir(cambio, hay, salen), id: clienteId ?? randomUUID() }]
@@ -603,7 +611,7 @@ export const visitasRutas: Manejadores<
     exigirQueVaya(de, u)
     const nueva = await ctx.bd.transaction(async (tx) => {
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, de.id)).for('update')
-      editable(v!, u.rol)
+      await admite({ ...ctx, bd: tx }, v!, u)
       return (await tx.update(visitas).set({ cambios: v!.cambios.filter((c) => c.id !== id), quitados: sinRepetir(id) }).where(eq(visitas.id, de.id)).returning())[0]!
     })
     return detalleVisita(ctx, nueva, u.rol)
@@ -611,7 +619,7 @@ export const visitasRutas: Manejadores<
   async guardarCambios({ ctx, u, s, id: pedida, entrada }) {
     let v = await dondeAnota(ctx, pedida, u)
     const { id } = v
-    editable(v, u.rol)
+    await admite(ctx, v, u)
     v = await asegurarFoto(ctx, v)
     const { equipos: hay } = await perfilDe(ctx, s.id)
     const salen = new Map<string, number>()
@@ -640,7 +648,7 @@ export const visitasRutas: Manejadores<
       await enAgenda(ctx, (tx) => terminado(tx, v))
       return detalleVisita(ctx, await cargarVisita(ctx, id), u.rol)
     }
-    editable(v, u.rol)
+    await admite(ctx, v, u)
     v = await asegurarFoto(ctx, v)
     const c = await contextos(ctx, s, v)
     const faltan = faltantes(v.plantilla, c.exigido, v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo)).filter((f) => c.sigue(f.campo))
@@ -650,7 +658,7 @@ export const visitasRutas: Manejadores<
     const nueva = await enAgenda(ctx, async (tx) => {
       const x = await guardar(tx, id, { estado: 'pendiente_validacion', enviada: ctx.ahora(), trabajada: true, tecnicoId: v.tecnicoId ?? u.id, saludCalculada: calculoDe(c.perfil, v.respuestas), ...(v.llego && { llego: { ...v.llego, faltan: faltan.map((f) => f.texto) } }) })
       if (termine) await terminado(tx, x)
-      else await terminar(tx, x, x.enviada!)
+      else await terminar(tx, x, x.enviada!, undefined, u.rol === 'tecnico' ? u.id : x.tecnicoId)
       return x
     })
     return detalleVisita(ctx, nueva, u.rol)

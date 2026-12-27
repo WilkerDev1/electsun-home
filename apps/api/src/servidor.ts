@@ -17,11 +17,12 @@ import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { cargarCuotas } from './consultas/cuotas.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
-import { consolidar, purgar } from './consultas/historia.ts'
+import { consolidar, purgar, rehacerRepartos } from './consultas/historia.ts'
 import { anotarPronosticos } from './consultas/pronostico.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { estuvo } from './consultas/instalacion.ts'
-import { laLlevo } from './consultas/quien-va.ts'
+import { dondeLee, puedeMandar, soloEscribe } from './consultas/quien-va.ts'
+import { sinLaCasa } from './consultas/visitas.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
@@ -109,13 +110,18 @@ const DE_LA_VISITA: readonly NombreApi[] = [
   'empezarVisita', 'releerVisita', 'prepararVisita', 'responder', 'guardarCampo', 'subirFoto', 'borrarFoto', 'anotarHallazgo', 'editarHallazgo', 'quitarHallazgo',
   'agregarCambio', 'quitarCambio', 'guardarCambios', 'enviarVisita',
 ]
+/** Lo que manda en una que ya no es suya, y lo que lee de ella: solo lo que él puso. */
+const LA_SUYA: readonly NombreApi[] = ['visita', 'campoVisita']
+/** Las que contestan con la visita entera. */
+const CON_LA_VISITA: readonly NombreApi[] = ['visita', 'empezarVisita', 'releerVisita', 'prepararVisita', 'responder', 'agregarCambio', 'quitarCambio', 'guardarCambios', 'enviarVisita']
 /** Lo que se anota en una casa sin ser de la visita: quien estuvo esta semana entra con lo de aquel día. */
 const DE_LA_CASA: readonly NombreApi[] = ['cambiarInstalacion', 'subirFotoPieza', 'anotarLectura']
 async function porHaberla(ctx: Ctx, u: Quien, nombre: NombreApi, ruta: string, id: string): Promise<Sistema | undefined> {
   if (DE_LA_CASA.includes(nombre)) return (await estuvo(ctx, u, id)) ? (await ctx.bd.select().from(sistemas).where(eq(sistemas.id, id)))[0] : undefined
-  if (u.rol !== 'tecnico' || !DE_LA_VISITA.includes(nombre)) return undefined
+  if (u.rol !== 'tecnico' || !(DE_LA_VISITA.includes(nombre) || LA_SUYA.includes(nombre))) return undefined
   const visita = await visitaDeId(ctx, ruta, id), [v] = visita ? await ctx.bd.select().from(visitas).where(eq(visitas.id, visita)) : []
-  return v && laLlevo(v, u.id) ? (await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId)))[0] : undefined
+  if (!v || !(LA_SUYA.includes(nombre) ? soloEscribe(await dondeLee(ctx, v.id, u), u.id) : await puedeMandar(ctx, v, u))) return undefined
+  return (await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId)))[0]
 }
 
 const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): Promise<Sistema> => {
@@ -178,12 +184,14 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         if (c && r.ruta.startsWith('/cotizaciones/') && !SIN_SISTEMA.includes(nombre)) throw new ErrorHttp(409, 'sin_sistema', 'Esta cotización todavía no es de un sistema.')
         const s = id !== undefined && !c && !(nombre === 'soltarVisita' && valido && await laTuvo(ctx, u!, valido)) ? (valido && await porHaberla(ctx, u!, nombre, r.ruta, valido)) || await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
         const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
-        const salida = await manejar({
+        const dicho = await manejar({
           ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,
           consulta: consulta as never,
           entrada: entrada(r.entrada, req.body) as never,
           ponerCookie: (t) => void res.header('set-cookie', galleta(t)),
         })
+        // Lo suyo se guarda, y de una casa que ya no atiende no se le enseña nada.
+        const salida = u?.rol === 'tecnico' && s && CON_LA_VISITA.includes(nombre) && !(await puedeVer(ctx, u, s.id)) ? sinLaCasa(dicho as Api.Visita) : dicho
         // La salida pasa por el contrato: un campo de más es un error, no una fuga.
         const validada = r.salida.parse(salida)
         res.header('cache-control', 'no-store')
@@ -249,7 +257,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       : []
     // El cliente no ve las de una visita sin publicar, ni las de una placa: enseñan la serie.
     if (!f || (u.rol === 'cliente' && (f.visitas ? f.visitas.estado !== 'cerrada' : f.fotos.que === 'placa'))) throw noExiste()
-    await exigirAcceso(ctx, u, f.visitas?.sistemaId ?? f.fotos.sistemaId!)
+    if (!(f.visitas && u.rol === 'tecnico' && soloEscribe(f.visitas, u.id))) await exigirAcceso(ctx, u, f.visitas?.sistemaId ?? f.fotos.sistemaId!)
     const archivo = await elArchivo('fotos', f.fotos.archivo)
     return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')
       .send(createReadStream(archivo))
@@ -316,6 +324,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }
     await consolidar(ctx)
+    await rehacerRepartos(ctx)
     await rehacerSaludes(ctx)
   }
   async function mantener() {

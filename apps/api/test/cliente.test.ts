@@ -181,16 +181,25 @@ describe('la casa por dentro', () => {
   })
 
   it('cuenta los cortes que cubrió la batería, y los que no se sabe', async () => {
+    /** Corte a corte, y que sumen lo mismo que la cuenta. */
+    const deCada = async () => {
+      const c = await pedir<Api.Calle>('calle'), n = (x: 'si' | 'no' | null) => c.cortes.filter((y) => y.cubrio === x).length
+      expect(c.cubrio).toEqual({ si: n('si'), no: n('no'), noSeSabe: n(null) })
+      return c.cortes.map((x) => x.cubrio)
+    }
     expect((await pedir<Api.Calle>('calle')).cubrio).toEqual({ si: 2, no: 0, noSeSabe: 0 })
+    expect(await deCada()).toEqual(['si', 'si'])
     const suyos = eq(t.cubos.ts, local('2026-12-22', '02:10'))
     await e.ctx.bd.update(t.cubos).set({ carga: 0 }).where(suyos)
     expect((await pedir<Api.Calle>('calle')).cubrio).toEqual({ si: 1, no: 1, noSeSabe: 0 })
+    expect(await deCada()).toEqual(['no', 'si'])
     await e.ctx.bd.update(t.cubos).set({ carga: 500 }).where(suyos)
     const corto = local('2026-12-23', '08:01').getTime()
     for (const [activo, ts] of [[true, corto], [false, corto + 120_000]] as const) {
       await deEvento(e.ctx, casa, { v: 1, ts: new Date(ts).toISOString(), activo, tipo: 'red', codigo: 'sin_red', texto: 'Sin red eléctrica', gravedad: 'info', clase: 'red', asunto: 'apagon' })
     }
     expect((await pedir<Api.Calle>('calle')).cubrio).toEqual({ si: 2, no: 0, noSeSabe: 1 })
+    expect(await deCada()).toEqual([null, 'si', 'si'])
     expect((await e.ok<Api.Calle>('GET', `/sistemas/${idDemo('casa-inyeccion')}/calle`, { token: admin })).cubrio).toBeNull()
   })
 })

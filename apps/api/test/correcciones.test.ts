@@ -83,25 +83,16 @@ describe('I9: la garantía es del equipo, sea cual sea el tipo de hallazgo', () 
 })
 
 describe('I12: lo que se crea se puede corregir', () => {
-  it('datos y strings: los que siguen conservan su identificador', async () => {
+  it('los datos se corrigen aquí; los strings no: mandar la lista entera borraba lo que otro acababa de añadir', async () => {
     const { sistema } = await crear()
-    const [uno, dos] = sistema.strings
-    const panel = sistema.equipos.find((x) => x.tipo === 'panel')!.id
     const editar = (cuerpo: object) => e.pedir<Creado>('PUT', `/sistemas/${sistema.id}`, { token: admin, cuerpo })
     const r = await editar({
       nombre: 'Nombre corregido', sector: 'Gazcue', direccion: 'Calle Ficticia 9', escena: 'comercio',
-      strings: [{ id: uno!.id, mppt: 1, nombre: 'Techo sur', panelId: panel, enSerie: 5, azimut: 180 }, { mppt: 2, nombre: 'Techo nuevo', panelId: panel, enSerie: 3 }],
     })
     expect(r.estado).toBe(200)
     expect(r.cuerpo.sistema).toMatchObject({ nombre: 'Nombre corregido', sector: 'Gazcue', escena: 'comercio' })
     expect(r.cuerpo.sistema.contacto!.direccion).toBe('Calle Ficticia 9')
-    expect(r.cuerpo.sistema.strings.map((s) => s.nombre)).toEqual(['Techo sur', 'Techo nuevo'])
-    expect(r.cuerpo.sistema.strings[0]!.id).toBe(uno!.id)
-    expect(r.cuerpo.sistema.strings.map((s) => s.id)).not.toContain(dos!.id)
-    const inversor = sistema.equipos.find((x) => x.tipo === 'inversor')!.id
-    expect((await editar({ strings: [{ mppt: 1, nombre: 'x', panelId: inversor, enSerie: 1 }] })).cuerpo).toMatchObject({ codigo: 'equipo_ajeno' })
-    const deOtra = (await ver(hibrida)).strings[0]!.id
-    expect((await editar({ strings: [{ id: deOtra, mppt: 1, nombre: 'x', panelId: panel, enSerie: 1 }] })).cuerpo).toMatchObject({ codigo: 'string_ajeno' })
+    expect((await editar({ strings: [] })).estado).toBe(400)
     expect((await ver(sistema.id)).strings).toHaveLength(2)
   })
 

@@ -19,10 +19,10 @@ export const conSistema = <T extends { sistemaId: string | null }>(filas: T[]) =
 /** Por hacer, en marcha o esperando validación. */
 export const VISITA_ABIERTA = ['programada', 'en_curso', 'pendiente_validacion'] as const
 
-/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque, la lleve o acompañe. */
+/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque, la lleve o acompañe. No la que volvió a abrirse sola con lo que él mandó. */
 const deTecnico = (ctx: Ctx, tecnicoId: string) => or(
   inArray(sistemas.id, ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, tecnicoId))),
-  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(or(eq(visitas.tecnicoId, tecnicoId), sql`${visitas.acompanan} @> ${JSON.stringify([tecnicoId])}::jsonb`), inArray(visitas.estado, [...VISITA_ABIERTA])))),
+  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(or(eq(visitas.tecnicoId, tecnicoId), sql`${visitas.acompanan} @> ${JSON.stringify([tecnicoId])}::jsonb`), inArray(visitas.estado, [...VISITA_ABIERTA]), sql`(${visitas.llego} is null or ${visitas.llego} ->> 'dada' = 'true')`))),
 )
 
 /** Quién atiende el sistema. */

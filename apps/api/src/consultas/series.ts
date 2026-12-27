@@ -213,9 +213,9 @@ export async function relojCasa(ctx: Ctx, s: Sistema, dias: number): Promise<Api
   const zona = s.zonaHoraria, hasta = sumarDias(diaLocal(ctx.ahora(), zona), -1), desde = sumarDias(hasta, 1 - dias)
   const origen = await origenActual(ctx, s.id)
   const inicios = rangoDias(desde, sumarDias(hasta, 1)).map((d) => inicioDia(d, zona).getTime())
-  const filas = origen === null ? [] : await ctx.bd.select({ ts: cubos.ts, pv: cubos.pv, carga: cubos.carga, red: cubos.red, bateria: cubos.bateria }).from(cubos)
+  const filas = origen === null ? [] : await ctx.bd.select({ ts: cubos.ts, pv: cubos.pv, carga: cubos.carga, red: cubos.red, bateria: cubos.bateria, generador: cubos.generador }).from(cubos)
     .where(and(eq(cubos.sistemaId, s.id), eq(cubos.origen, origen), gte(cubos.ts, new Date(inicios[0]!)), lt(cubos.ts, new Date(inicios.at(-1)!)), isNotNull(cubos.carga))).orderBy(asc(cubos.ts))
-  const horas = Array.from({ length: 24 }, () => ({ n: 0, w: 0, conOrigen: 0, solar: 0, bateria: 0, red: 0 }))
+  const horas = Array.from({ length: 24 }, () => ({ n: 0, w: 0, conOrigen: 0, solar: 0, bateria: 0, red: 0, generador: 0, sinOrigen: 0 }))
   const conDatos = new Set<number>()
   let i = 0
   for (const c of filas) {
@@ -226,15 +226,15 @@ export async function relojCasa(ctx: Ctx, s: Sistema, dias: number): Promise<Api
     x.w += Math.max(0, c.carga!)
     if (!r) continue
     x.conOrigen++
-    x.solar += r.solar; x.bateria += r.bateria; x.red += r.red
+    x.solar += r.solar; x.bateria += r.bateria; x.red += r.red; x.generador += r.generador ?? 0; x.sinOrigen += r.sinOrigen ?? 0
   }
   return {
     desde, hasta, origen: filas.length ? origen : null, dias: conDatos.size,
     horas: horas.map((x, hora) => {
-      const kwh = x.n ? x.w / x.n / 1000 : null, suma = x.solar + x.bateria + x.red
+      const kwh = x.n ? x.w / x.n / 1000 : null, suma = x.solar + x.bateria + x.red + x.generador + x.sinOrigen
       // Las partes se ajustan al total: suman lo que dice `kwh` aunque a algún tramo le falte de dónde salió.
       const parte = (v: number) => redondo(suma > 0 ? (v / suma) * kwh! : 0, 3)
-      return { hora, kwh: kwh === null ? null : redondo(kwh, 3), origenConsumo: x.conOrigen ? { solar: parte(x.solar), bateria: parte(x.bateria), red: parte(x.red) } : null }
+      return { hora, kwh: kwh === null ? null : redondo(kwh, 3), origenConsumo: x.conOrigen ? { solar: parte(x.solar), bateria: parte(x.bateria), red: parte(x.red), ...(x.generador > 0 && { generador: parte(x.generador) }), ...(x.sinOrigen > 0 && { sinOrigen: parte(x.sinOrigen) }) } : null }
     }),
   }
 }

@@ -7809,7 +7809,7 @@
       },
       "put": {
         "operationId": "editarSistema",
-        "summary": "Corregir nombre, dirección, sector, strings, escena o datos del cliente",
+        "summary": "Corregir nombre, dirección, sector, escena o datos del cliente. Los strings, en `/instalacion/cambios`",
         "description": "Roles: tecnico, administrador",
         "parameters": [
           {
@@ -7983,72 +7983,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "strings": {
-                    "maxItems": 36,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        "mppt": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 12
-                        },
-                        "nombre": {
-                          "type": "string",
-                          "maxLength": 40
-                        },
-                        "enSerie": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 30
-                        },
-                        "azimut": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 360
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "inclinacion": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 90
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "panelId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "required": [
-                        "mppt",
-                        "nombre",
-                        "enSerie",
-                        "panelId"
-                      ],
-                      "additionalProperties": false
-                    }
                   },
                   "cliente": {
                     "type": "object",
@@ -11004,6 +10938,7 @@
                                             "sin_sol",
                                             "en_reposo",
                                             "incompleto",
+                                            "sin_origen",
                                             "sin_permiso"
                                           ]
                                         }
@@ -11300,6 +11235,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -11359,6 +11295,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -11418,6 +11355,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -11501,6 +11439,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -11560,6 +11499,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -12071,6 +12011,7 @@
                                             "sin_sol",
                                             "en_reposo",
                                             "incompleto",
+                                            "sin_origen",
                                             "sin_permiso"
                                           ]
                                         }
@@ -12222,6 +12163,7 @@
                                           "sin_sol",
                                           "en_reposo",
                                           "incompleto",
+                                          "sin_origen",
                                           "sin_permiso"
                                         ]
                                       }
@@ -13138,6 +13080,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -13200,6 +13143,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -13265,6 +13209,20 @@
                               },
                               "llegoDespues": {
                                 "type": "boolean"
+                              },
+                              "cubrio": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "si",
+                                      "no"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -13499,6 +13457,7 @@
                                                     "sin_sol",
                                                     "en_reposo",
                                                     "incompleto",
+                                                    "sin_origen",
                                                     "sin_permiso"
                                                   ]
                                                 }
@@ -15037,6 +14996,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -30942,6 +30902,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -33263,6 +33224,12 @@
                                   },
                                   "red": {
                                     "type": "number"
+                                  },
+                                  "generador": {
+                                    "type": "number"
+                                  },
+                                  "sinOrigen": {
+                                    "type": "number"
                                   }
                                 },
                                 "required": [
@@ -33423,6 +33390,10 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "motivo": {
+                          "type": "string",
+                          "const": "sin_origen"
                         }
                       },
                       "required": [
@@ -33449,6 +33420,12 @@
                               "type": "number"
                             },
                             "red": {
+                              "type": "number"
+                            },
+                            "generador": {
+                              "type": "number"
+                            },
+                            "sinOrigen": {
                               "type": "number"
                             }
                           },
@@ -33560,6 +33537,26 @@
                               "required": [
                                 "casa",
                                 "calle",
+                                "resto"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "generador": {
+                              "type": "object",
+                              "properties": {
+                                "casa": {
+                                  "type": "number"
+                                },
+                                "bateria": {
+                                  "type": "number"
+                                },
+                                "resto": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "casa",
+                                "bateria",
                                 "resto"
                               ],
                               "additionalProperties": false
@@ -36748,6 +36745,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -39977,6 +40045,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -41845,6 +41984,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -43628,6 +43838,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -45467,6 +45748,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -48915,6 +49267,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -50846,6 +51269,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -52773,6 +53267,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -54556,6 +55121,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -56386,6 +57022,77 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "otros": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "quien": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "cuando": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "resueltos": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "pendientes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "texto": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "texto"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "nota": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "quien",
+                                  "cuando",
+                                  "resueltos",
+                                  "pendientes",
+                                  "nota"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -59896,6 +60603,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -59955,6 +60663,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -60014,6 +60723,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -60073,6 +60783,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -60132,6 +60843,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -62694,6 +63406,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -62753,6 +63466,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -62812,6 +63526,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -62871,6 +63586,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -62930,6 +63646,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -65595,6 +66312,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -65654,6 +66372,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -65713,6 +66432,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -65772,6 +66492,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -65831,6 +66552,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -73722,6 +74444,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -73781,6 +74504,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -73840,6 +74564,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -73899,6 +74624,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -74023,6 +74749,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -74138,6 +74865,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -74216,6 +74944,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -74452,6 +75181,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -74511,6 +75241,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -74570,6 +75301,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -74644,6 +75376,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -74703,6 +75436,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -75046,6 +75780,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75105,6 +75840,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75164,6 +75900,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75223,6 +75960,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75282,6 +76020,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75341,6 +76080,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75400,6 +76140,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75461,6 +76202,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -75527,6 +76269,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -75638,6 +76381,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75697,6 +76441,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75756,6 +76501,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75815,6 +76561,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75874,6 +76621,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75933,6 +76681,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -75992,6 +76741,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -76053,6 +76803,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -76119,6 +76870,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -76203,6 +76955,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -76262,6 +77015,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -76321,6 +77075,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -76420,6 +77175,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -76479,6 +77235,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -76538,6 +77295,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -76597,6 +77355,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -76656,6 +77415,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -76715,6 +77475,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -76776,6 +77537,7 @@
                                           "sin_sol",
                                           "en_reposo",
                                           "incompleto",
+                                          "sin_origen",
                                           "sin_permiso"
                                         ]
                                       }
@@ -76857,6 +77619,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -76952,6 +77715,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77023,6 +77787,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77082,6 +77847,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77141,6 +77907,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77200,6 +77967,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77256,6 +78024,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77364,6 +78133,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77423,6 +78193,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77511,6 +78282,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77570,6 +78342,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77658,6 +78431,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77717,6 +78491,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77805,6 +78580,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -77864,6 +78640,7 @@
                                         "sin_sol",
                                         "en_reposo",
                                         "incompleto",
+                                        "sin_origen",
                                         "sin_permiso"
                                       ]
                                     }
@@ -78136,6 +78913,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -78208,6 +78986,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78267,6 +79046,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78326,6 +79106,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78385,6 +79166,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78444,6 +79226,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78503,6 +79286,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78562,6 +79346,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78621,6 +79406,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78680,6 +79466,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78739,6 +79526,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78798,6 +79586,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78857,6 +79646,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -78940,6 +79730,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -79020,6 +79811,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -79079,6 +79871,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -79138,6 +79931,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -79197,6 +79991,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -79460,6 +80255,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79519,6 +80315,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79600,6 +80397,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79674,6 +80472,20 @@
                           },
                           "llegoDespues": {
                             "type": "boolean"
+                          },
+                          "cubrio": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "si",
+                                  "no"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -79731,6 +80543,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79790,6 +80603,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79849,6 +80663,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79908,6 +80723,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -79967,6 +80783,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -80412,6 +81229,12 @@
                                   },
                                   "red": {
                                     "type": "number"
+                                  },
+                                  "generador": {
+                                    "type": "number"
+                                  },
+                                  "sinOrigen": {
+                                    "type": "number"
                                   }
                                 },
                                 "required": [
@@ -80661,6 +81484,7 @@
                                   "sin_sol",
                                   "en_reposo",
                                   "incompleto",
+                                  "sin_origen",
                                   "sin_permiso"
                                 ]
                               },
@@ -81034,6 +81858,7 @@
                                   "sin_sol",
                                   "en_reposo",
                                   "incompleto",
+                                  "sin_origen",
                                   "sin_permiso"
                                 ]
                               },
@@ -81417,6 +82242,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -81476,6 +82302,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -81535,6 +82362,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -81594,6 +82422,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -81653,6 +82482,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -81712,6 +82542,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -81771,6 +82602,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -82192,6 +83024,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -82251,6 +83084,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -82310,6 +83144,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -82369,6 +83204,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -82428,6 +83264,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -84581,6 +85418,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -84676,6 +85514,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -84747,6 +85586,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -84806,6 +85646,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -84865,6 +85706,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -84924,6 +85766,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -84980,6 +85823,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -85440,6 +86284,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -85499,6 +86344,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -85558,6 +86404,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -85617,6 +86464,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -85676,6 +86524,7 @@
                                       "sin_sol",
                                       "en_reposo",
                                       "incompleto",
+                                      "sin_origen",
                                       "sin_permiso"
                                     ]
                                   }
@@ -90428,6 +91277,7 @@
                                 "sin_sol",
                                 "en_reposo",
                                 "incompleto",
+                                "sin_origen",
                                 "sin_permiso"
                               ]
                             }
@@ -90490,6 +91340,7 @@
                                     "sin_sol",
                                     "en_reposo",
                                     "incompleto",
+                                    "sin_origen",
                                     "sin_permiso"
                                   ]
                                 }
@@ -90555,6 +91406,20 @@
                           },
                           "llegoDespues": {
                             "type": "boolean"
+                          },
+                          "cubrio": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "si",
+                                  "no"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -90789,6 +91654,7 @@
                                                 "sin_sol",
                                                 "en_reposo",
                                                 "incompleto",
+                                                "sin_origen",
                                                 "sin_permiso"
                                               ]
                                             }

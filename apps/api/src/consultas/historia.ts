@@ -5,7 +5,7 @@ import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
-import { CUBO_MS, destinoDe, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { columnasDe, CUBO_MS, destinoDe, REGLA, rehacer, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
@@ -276,12 +276,30 @@ export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): P
   const fila = {
     sistemaId, dia, origen, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada,
     cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria, bateriaDeCalle: r.bateriaDeCalle,
-    origenSolar: r.origen?.solar ?? null, origenBateria: r.origen?.bateria ?? null, origenRed: r.origen?.red ?? null,
+    ...columnasDe(r.origen, r.generador), regla: REGLA,
     // Sobre el día entero: así un día que se cortó a media mañana no parece completo.
     cobertura: Math.min(1, filas.filter((c) => seEsperan(c.ts.getTime(), lugar)).length / Math.max(tramos(desde, hasta, lugar), 1)),
     medidas: medidasDe(filas),
   }
   await ctx.bd.insert(diarios).values(fila).onConflictDoUpdate({ target: [diarios.sistemaId, diarios.dia], set: fila })
+}
+
+/**
+ * Los días guardados con las reglas de antes, de los más nuevos a los más viejos. Mandan sus totales: solo se vuelve a decir
+ * de dónde salió lo gastado. Si sus tramos ya se borraron no hay con qué: se quedan con el tope del sol. Devuelve cuántos miró.
+ */
+export async function rehacerRepartos(ctx: Ctx, cuantos = 150): Promise<number> {
+  const viejos = await ctx.bd.select().from(diarios).where(isNull(diarios.regla)).orderBy(desc(diarios.dia)).limit(cuantos)
+  for (const d of viejos) {
+    const s = await datosDe(ctx, d.sistemaId), desde = inicioDia(d.dia, s.zonaHoraria), hasta = inicioDia(sumarDias(d.dia, 1), s.zonaHoraria)
+    const suyos = (await cubosEntre(ctx, d.sistemaId, desde, hasta)).filter((c) => c.origen === d.origen)
+    const transcurridos = Math.max(Math.floor((Math.min(hasta.getTime(), ctx.ahora().getTime()) - desde.getTime()) / CUBO_MS), 1)
+    const r = suyos.length ? rehacer(d, suyos, transcurridos, s.conBateria) : null
+    // Si entre tanto se sumó de nuevo, ya está con las de ahora.
+    await ctx.bd.update(diarios).set(r ? { carga: r.carga, ...columnasDe(r.origen, r.generador), regla: REGLA } : { regla: 0 })
+      .where(and(eq(diarios.sistemaId, d.sistemaId), eq(diarios.dia, d.dia), isNull(diarios.regla)))
+  }
+  return viejos.length
 }
 
 type Cubo5 = typeof cubos.$inferSelect

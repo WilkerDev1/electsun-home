@@ -174,6 +174,8 @@ export const cambiosInstalacion = pgTable('cambios_instalacion', {
   aplicado: boolean(),
   /** Qué le falta para hacerse, la última vez que se miró. */
   espera: text(),
+  /** De un equipo que se quitó: cómo estaba, por si después llega un string que lo usaba. */
+  quitado: jsonb().$type<Record<string, unknown>>(),
 }, (t) => [index().on(t.sistemaId, t.cuando)])
 type SinSuyo<T> = T extends unknown ? Omit<T, 'id' | 'cuando'> : never
 export type CambioGuardado = SinSuyo<Api.CambioInstalacion> | { que: 'foto_quitada'; foto: Api.FotoPieza; clienteId: string | null } | { que: 'entera' }
@@ -316,6 +318,11 @@ export const diarios = pgTable('diarios', {
   origenSolar: doublePrecision(),
   origenBateria: doublePrecision(),
   origenRed: doublePrecision(),
+  /** Lo que dio la planta eléctrica y cuánto de eso gastó la casa. Nulo: el equipo no la mide. */
+  generador: doublePrecision(),
+  origenGenerador: doublePrecision(),
+  /** Con qué reglas se repartió. Nulo: con las de antes, y hay que rehacerlo. Cero: ya no están sus tramos y solo se le puso tope al sol. */
+  regla: integer(),
   /** Porción del día con datos, 0 a 1. Sin batería, de las horas de sol. */
   cobertura: doublePrecision().notNull(),
   origen: text().$type<Api.Lectura['origen']>().notNull().default('emulado'),
@@ -423,6 +430,8 @@ export const visitas = pgTable('visitas', {
   deja: jsonb().$type<string[]>(),
   /** Quién la tuvo antes: lo que marcó sin señal se sigue aceptando. */
   tuvieron: jsonb().$type<string[]>().notNull().default([]),
+  /** Cuándo dejó de ser de cada uno de ellos. Pasados unos días, lo que manden ya no entra. */
+  dejaron: jsonb().$type<Record<string, string>>().notNull().default({}),
   /** La última vez que quien la llevaba la soltó. `id` lo pone el teléfono: repetirlo no la suelta otra vez. */
   soltada: jsonb().$type<{ id: string; quien: string; motivo: string; dia: string; fecha: string }>(),
   /** Los hallazgos, fotos y cambios que se quitaron: ni vuelven por un envío repetido ni quitarlos dos veces es un error. */
@@ -431,8 +440,11 @@ export const visitas = pgTable('visitas', {
   respondidas: jsonb().$type<Record<string, { cuando: string; quien: string }>>().notNull().default({}),
   /** Cuándo terminó según el técnico. */
   terminada: ts(),
-  /** Llegó trabajo de quien ya no la llevaba, o después de cancelarla. `faltan`: lo que quedó sin contestar al enviarla. */
-  llego: jsonb().$type<{ porque: 'cancelada' | 'reasignada'; motivo: string | null; fecha: string; faltan?: string[] }>(),
+  /**
+   * Llegó trabajo de quien ya no la llevaba, o después de cancelarla. `faltan`: lo que quedó sin contestar al enviarla.
+   * Con ella se escribe y no se ve la casa, hasta que la oficina la vuelve a poner (`dada`).
+   */
+  llego: jsonb().$type<{ porque: 'cancelada' | 'reasignada'; motivo: string | null; fecha: string; faltan?: string[]; dada?: true }>(),
   /** La visita que ahora es de otro: esta guarda lo que hizo en ella `tecnicoId`. */
   aparteDe: uuid(),
 }, (t) => [index().on(t.sistemaId), index().on(t.tecnicoId), uniqueIndex('visitas_aparte').on(t.aparteDe, t.tecnicoId)])

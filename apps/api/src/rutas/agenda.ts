@@ -6,9 +6,11 @@ import { decidir, descartar, diaDe, feriado, jornada, mensajeCliente, mensajeTec
 import type { Api } from '@electsun/contratos'
 import { clientes, hechosVisita, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, puestasDe, SEMANA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
+import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
-import { puedeVer } from '../consultas/sistemas.ts'
+import { origenDe } from '../consultas/motivos.ts'
+import { puedeMandar } from '../consultas/quien-va.ts'
+import { puedeVer, sistemasDe } from '../consultas/sistemas.ts'
 import { llevarDe, resumenVisita } from '../consultas/visitas.ts'
 import { diaLocal, rangoDias, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { enlaceA } from '../whatsapp.ts'
@@ -163,14 +165,17 @@ export const agendaRutas: Manejadores<
 
   // ── Técnico ──
   async miAgenda({ ctx, u }) {
-    const { agenda: a } = await con(ctx), hoy = diaDe(a.ahora, a.zona)
+    const { agenda: entera } = await con(ctx), hoy = diaDe(entera.ahora, entera.zona), ve = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
+    // De una casa que ya no atiende, y donde acaba lo suyo, solo aquello por lo que iba: no lo que pase allí ahora.
+    const iba = new Set(entera.visitas.filter((v) => [v.tecnico, ...(v.acompanan ?? [])].includes(u.id)).flatMap((v) => v.motivos.map(origenDe)))
+    const a = { ...entera, motivos: entera.motivos.filter((m) => ve.has(m.casa) || iba.has(origenDe(m.id))) }
     const dias = rangoDias(hoy, sumarDias(hoy, 6)).map((dia) => jornada(a, u.id, dia)).filter((j) => j.dia === hoy || j.paradas.length)
     const suyas = new Set([...dias.flatMap((j) => [...j.paradas, ...j.avisos]).map((p) => p.visita)]), casas = new Set(a.visitas.filter((v) => suyas.has(v.id)).map((v) => v.casa))
     const filas = suyas.size ? await ctx.bd.select().from(visitas).where(inArray(visitas.id, [...suyas])) : [], nombre = (t: string) => a.tecnicos.find((x) => x.id === t)!.nombre
     const detalles: Api.VisitaDelDia[] = []
     for (const v of filas) {
       const r = await resumenVisita(ctx, v, u.rol)
-      detalles.push({ id: v.id, tipo: v.tipo, informe: v.estado, avance: r.avance, sistema: r.sistema, sector: r.sector, contacto: r.contacto, con: vanA(v).filter((t) => t !== u.id).map(nombre), confirmada: !!v.confirmada, llevar: (await llevarDe(ctx, v)) ?? [] })
+      detalles.push({ id: v.id, tipo: v.tipo, informe: v.estado, avance: r.avance, sistema: r.sistema, sector: r.sector, contacto: ve.has(v.sistemaId) ? r.contacto : null, con: vanA(v).filter((t) => t !== u.id).map(nombre), confirmada: !!v.confirmada, llevar: (await llevarDe(ctx, v)) ?? [] })
     }
     const deCasa = <T extends { casa: string }>(L: T[]) => L.filter((x) => casas.has(x.casa))
     return {
@@ -186,11 +191,12 @@ export const agendaRutas: Manejadores<
     await enAgenda(ctx, async (tx) => {
       let [v] = await tx.bd.select().from(visitas).where(eq(visitas.id, h.visita))
       // La suya, la que fue suya hasta que la oficina la movió sin que él tuviera señal, o la de una casa que atiende.
-      if (!v || !(u.rol === 'administrador' || [...vanA(v), ...v.tuvieron].includes(u.id) || (await puedeVer(tx, u, v.sistemaId)))) throw noExiste()
+      if (!v || !(u.rol === 'administrador' || (await puedeVer(tx, u, v.sistemaId)) || (await puedeMandar(tx, v, u)))) throw noExiste()
       const tecnicoId = u.rol === 'tecnico' ? u.id : h.tecnico ?? v.tecnicoId
       if (!tecnicoId || (u.rol === 'administrador' && !(await tx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, tecnicoId), ne(usuarios.rol, 'cliente')))).length)) throw new ErrorHttp(400, 'no_es_tecnico', 'Falta decir qué técnico fue.')
       // Si lo suyo quedó aparte porque la visita ya es de otro, lo que marca también.
-      if (!vanA(v).includes(tecnicoId)) v = (await tx.bd.select().from(visitas).where(and(eq(visitas.aparteDe, v.id), eq(visitas.tecnicoId, tecnicoId))))[0] ?? v
+      const [aparte] = await tx.bd.select().from(visitas).where(and(eq(visitas.aparteDe, v.id), eq(visitas.tecnicoId, tecnicoId)))
+      if (aparte && (!vanA(v).includes(tecnicoId) || aparte.estado === 'en_curso')) v = aparte
       const dijo = u.rol === 'tecnico' ? 'tecnico' as const : 'oficina' as const, cuando = new Date(h.cuando), nota = h.nota ?? null
       if (h.que === 'termine') await anotarTermine(tx, v, { id: h.id, tecnicoId, cuando, nota, dijo, resueltos: h.resueltos! })
       else await anotarHecho(tx, { id: h.id, visitaId: v.id, tecnicoId, que: h.que, cuando, nota, dijo })
@@ -207,7 +213,7 @@ export const agendaRutas: Manejadores<
       if (u.rol === 'tecnico' && h.tecnicoId !== u.id) throw noExiste()
       if (h.que === 'termine' && (h.informe === 'pendiente_validacion' || h.informe === 'cerrada')) throw new ErrorHttp(409, 'enviada', 'El informe ya se envió: la visita terminó.')
       await tx.bd.delete(hechosVisita).where(eq(hechosVisita.id, id))
-      if (h.que === 'termine') await tx.bd.update(visitas).set({ terminada: null }).where(eq(visitas.id, h.visitaId))
+      if (h.que === 'termine') await ponerTerminada(tx, h.visitaId)
     })
     return null
   },

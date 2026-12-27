@@ -9,7 +9,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import { CANTIDADES, CUBO_MS, esContador, origenDe, type Cantidad, type Totales } from '../dominio/energia.ts'
+import { CANTIDADES, columnasDe, CUBO_MS, esContador, origenDe, REGLA, type Cantidad, type Totales } from '../dominio/energia.ts'
 import { inicioDia, sumarDias } from '../dominio/tiempo.ts'
 import { COLUMNAS, consolidar, cubosEntre, marcarDia, zonaDe } from '../consultas/historia.ts'
 import { filtrarValores } from '../ingesta.ts'
@@ -76,10 +76,10 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
     const vacio = Object.fromEntries(CANTIDADES.map((c) => [c, null])) as Totales
     const { origen: de, ...leidos } = t
     const suma: Totales = { ...vacio, ...(previo ? Object.fromEntries(CANTIDADES.map((c) => [c, previo[c]])) : {}), ...leidos }
-    const origen = origenDe(filas, suma, true, previo?.bateriaDeCalle ?? null)
+    const origen = origenDe(filas, { ...suma, generador: previo?.generador ?? null }, true, previo?.bateriaDeCalle ?? null)
     const fila = {
       sistemaId, dia, origen: de, ...suma,
-      origenSolar: origen?.solar ?? null, origenBateria: origen?.bateria ?? null, origenRed: origen?.red ?? null,
+      ...columnasDe(origen, previo?.generador ?? null), regla: REGLA,
       cobertura: previo?.cobertura ?? 1,
       cargaCalculada: leidos.carga !== undefined ? false : previo?.cargaCalculada ?? null,
     }
