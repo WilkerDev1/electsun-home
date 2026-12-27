@@ -13,6 +13,9 @@ import { AdminMovil } from './pantallas/AdminMovil'
 import { Agenda, Cobros, Contratos, Cotizaciones, Rendimiento, Solicitudes, Tecnicos } from './pantallas/admin/Pantallas'
 import { Cliente } from './pantallas/admin/Cliente'
 import { Clientes } from './pantallas/admin/Clientes'
+import { Calle } from './pantallas/cliente/Calle'
+import { Clima } from './pantallas/cliente/Clima'
+import { Energia } from './pantallas/cliente/Energia'
 import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
@@ -23,10 +26,11 @@ import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
 const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, clientes: Clientes, cliente: Cliente }
+const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima }
 
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar()
-  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel !== 'cliente' && RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
+  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel === 'cliente' ? CASA[ver.id] : RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
   const visita = ver.id === 'visita' && papel === 'tecnico'
   return <>
     {visita ? <Visita key={ver.de} /> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}

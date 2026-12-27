@@ -9,7 +9,7 @@ import { Icono } from '../iconos'
 import { quieto } from '../movimiento'
 import { BotonIcono, Brota, Carga, Cifra, Insignia } from '../ui/base'
 import { Bloques } from '../panel/Bloques'
-import { Capa, irA } from '../ui/Navegacion'
+import { Capa, irA, navega } from '../ui/Navegacion'
 import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaPropia, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldaSemana, CeldasHoy, CeldaTension, CeldaVisita } from './bloques'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
 
@@ -30,8 +30,10 @@ export function useTirar(al: () => void) {
   const suelta = () => { if (ini.current === null) return; ini.current = null; if (y > 62) { poner(70); cargar(true); setTimeout(() => { cargar(false); poner(0); al() }, quieto() ? 200 : 1700) } else poner(0) }
   return { y, cargando, eventos: { onPointerDown: baja, onPointerMove: mueve, onPointerUp: suelta, onPointerCancel: suelta } }
 }
+/** El paso de un bloque del inicio a su pantalla. */
+function Entra({ a, t }: { a: string; t: string }) { const c = usar(); return <button type="button" className="celda sc-ir" onClick={() => navega(c, a, t)}><span className="crece">{t}</span><Icono n="derecha" t={18} /></button> }
 export function ClienteMovil() {
-  const { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = usar(), { senal } = useSenal(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0)
+  const c = usar(), { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = c, { senal } = useSenal(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0)
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   useEffect(() => enfocar(null), [s.id]) // eslint-disable-line
   return (
@@ -44,19 +46,19 @@ export function ClienteMovil() {
         <div className="m-cuerpo">
           {(estado !== 'normal' || s.suelto) && <Brota><AvisoEstado /></Brota>}
           <Bloques L={[
-            { id: 'hoy', nombre: 'Hoy', n: 'grafica', ve: <section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div></section> },
+            { id: 'hoy', nombre: 'Hoy', n: 'grafica', ve: <section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div><Entra a="energia" t="Ver tu energía" /></section> },
             { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance /><CeldaPropia /><div className="dos-ancho"><CeldaRetorno /><CeldaCO2 /></div></section> },
             { id: 'bateria', nombre: 'Batería', n: 'bateria', ve: <section className="bloque"><CeldaBateria /><div className="tres"><CeldasBateria /></div></section> },
             { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', ve: <section aria-label="Tus equipos"><h2 className="titular m-t">Tus equipos</h2><CarruselEquipos /></section> },
-            { id: 'clima', nombre: 'Clima', n: 'sol', ve: <section className="bloque"><CeldaClima /><CeldaHoras /><div className="cuatro"><CeldasClima /></div><CeldaSemana /></section> },
+            { id: 'clima', nombre: 'Clima', n: 'sol', ve: <section className="bloque"><CeldaClima /><CeldaHoras /><div className="cuatro"><CeldasClima /></div><CeldaSemana /><Entra a="clima" t="Ver el clima" /></section> },
             { id: 'ahorro', nombre: 'Ahorro', n: 'hoja', ve: <section className="bloque"><CeldaAhorro /></section> },
             { id: 'historia', nombre: 'Lo producido', n: 'calendario', ve: <section className="bloque"><CeldaGeneracion /><CeldaCalor /></section> },
-            ...(s.tipo !== 'aislado' ? [{ id: 'calle', nombre: 'La calle', n: 'poste' as const, ve: <section className="bloque"><CeldaCalle /><div className="dos"><CeldaTension /></div></section> }] : []),
+            ...(s.tipo !== 'aislado' ? [{ id: 'calle', nombre: 'La calle', n: 'poste' as const, ve: <section className="bloque"><CeldaCalle /><div className="dos"><CeldaTension /></div><Entra a="calle" t="Ver los cortes" /></section> }] : []),
             { id: 'servicio', nombre: 'Salud y servicio', n: 'escudo', ve: <section className="bloque"><CeldaSalud /><CeldaVisita /><CeldaContrato /></section> },
           ]} />
         </div>
       </main>
-      <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['grafica', 'energia', 'Energía'], ['equipos', 'equipos', 'Equipos']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : irA(avisar, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>
+      <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['grafica', 'energia', 'Energía'], ['equipos', 'equipos', 'Equipos']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : navega(c, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>
         <button type="button" className="flota-f" onClick={() => irA(avisar, 'pedir', 'Pedir servicio')} aria-label="Pedir servicio"><Insignia n="llave" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={27} /></button></nav>
       <Capa abierta={panel?.tipo === 'equipo'} cerrar={() => abrir(null)} lado="abajo" nombre="Ficha del equipo">{panel?.tipo === 'equipo' && <FichaEquipo id={panel.id as 'link'} />}</Capa>
     </div>

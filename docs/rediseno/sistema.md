@@ -119,6 +119,7 @@ Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos s
 - **Un día con poca historia** (recién instalado) abre ajustado al tramo que tiene lecturas; lo demás no se inventa.
 - **Pantalla completa:** botón en cada gráfica. Las series y la lectura van arriba, y al girar el teléfono ocupa todo el ancho.
 - Semana y mes no se acercan: se cambia de periodo.
+- **Elegir una pieza** (barra, cuña, día): `elige`, en `graficas/elige.ts`. El ratón la suelta al salir; con el dedo se queda, para poder leerla; flechas y Escape con teclado. Lo elegido se lee arriba, en la misma leyenda (`Lee`).
 - El color va con la energía, nunca con el puesto en la lista. Casa y calle son neutras, así que además cambian de trazo.
 - Un límite se dibuja como tramo: bueno, visto hoy y la aguja.
 
@@ -215,6 +216,34 @@ Qué tensión llega de la calle (120/240, 120/208, 277/480 o 120) y con cuántas
 | Conexión | La pastilla de la hora dice «Sin conexión» y la hora de los últimos datos; en el teléfono, bajo el nombre. Nada flota encima |
 
 Dos modelos de panel son dos filas en «Equipos», cada una con sus strings. Los strings que miran a lados distintos se dibujan en grupos y solo se comparan dentro del suyo.
+
+## Las secciones del cliente
+
+`pantallas/cliente`. Cada una es una vista que recibe todo en un objeto (`VistaEnergia`, `VistaCalle`, `VistaClima`, en `datos/secciones.ts`, con la ruta de la API anotada en cada campo) y un contenedor que lo busca. La app cambia el contenedor y deja la vista.
+
+- **Armazón (`Seccion`).** Escritorio: barra lateral, el periodo arriba y todo en una ventana, dos filas. Teléfono: cabecera con volver y menú, el periodo pegado arriba y la barra de abajo del inicio.
+- **El periodo va en la dirección** (`?ver=energia&de=mes&eq=1`). Cambiarlo no deja historia; entrar de un mes a un día, sí, y Atrás vuelve al mes.
+- **`Hueco`:** cargando, o un periodo que no está guardado y no hay señal.
+
+### Energía
+
+- **`Doble`.** Hacia arriba lo producido, con lo normal detrás a rayas; hacia abajo lo gastado, partido en sol, batería y calle. La misma escala en los dos lados. Tocar una barra cambia las cuatro cifras y ofrece «Ver el día» o «Ver el mes». El día es la gráfica de siempre, con su zoom.
+- **`RelojCasa`.** Un día en 24 cuñas, con el mediodía arriba y la noche en gris. El largo es lo que gasta la casa a esa hora; el color, quién se lo da. En el centro, la hora elegida.
+- **Hora a hora.** Los últimos 14 días. La hora que no se leyó o no ha llegado no se dibuja.
+- **Sin calle** se van Comprado, Entregado y Energía propia, que siempre sería 100.
+
+### La calle
+
+- **`Cortes`.** Una columna por día y 24 horas de alto. El corte es un tramo rojo en su hora, con vena celeste si la batería lo cubrió y pálido si no se sabe. Arriba, los minutos de cada día; a la derecha, a qué horas se va más. En el año, una celda por mes y hora.
+- **Lo gris es lo leído.** Un rato sin lecturas queda en blanco: no se sabe si hubo luz. Si falta algo se dice «Leído el 91 %». Un día del que no constan las horas lleva solo el borde cortado.
+- **Suelto no es un corte.** En ámbar, «Hay luz, y tu casa va por su cuenta». Conserva la tensión y la frecuencia, y no suma en ninguna cuenta.
+- En el teléfono, cómo está la calle ahora va antes que las cuentas.
+
+### Clima
+
+- **`Cielo48`.** Hoy y mañana con un solo cursor: el color del cielo según el sol y las nubes, la lluvia cayendo, la temperatura y lo que dará el techo contra lo que la casa suele gastar. Lo que sobra se dice en una ficha y se toca para verlo.
+- **`Techo`.** Siete días atrás, hoy y seis adelante. Lo que fue es una barra con la raya de lo que se dijo; lo que viene, un tubo entre lo menos y lo más.
+- La fuente va siempre escrita. Sin conexión lleva la hora del dato.
 
 ## La visita
 

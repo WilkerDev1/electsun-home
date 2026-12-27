@@ -1,0 +1,31 @@
+import type { ReactNode } from 'react'
+import { usar } from '../../contexto'
+import { num, reloj } from '../../datos/modelo.ts'
+import type { Falta } from '../../datos/secciones.ts'
+import { Icono, type NombreIcono } from '../../iconos'
+import { BotonIcono, Carga, Cifra, Insignia } from '../../ui/base'
+import { Escritorio } from '../../ui/Escritorio'
+import { navega } from '../../ui/Navegacion'
+import { useSenal } from '../visita/almacen.ts'
+
+/** La barra de abajo del cliente, la misma del inicio. */
+export function BarraCliente() {
+  const c = usar(), D: [NombreIcono, string, string][] = [['inicio', 'inicio', 'Inicio'], ['grafica', 'energia', 'Energía'], ['equipos', 'equipos', 'Equipos']]
+  return <nav className="flota" aria-label="Principal"><div className="flota-b">{D.map(([n, id, t]) => <button type="button" key={id} aria-current={id === c.ver.id ? 'page' : undefined} aria-label={t} onClick={() => navega(c, id, t)}><Icono n={n} /><span>{t}</span></button>)}</div>
+    <button type="button" className="flota-f" onClick={() => navega(c, 'pedir', 'Pedir servicio')} aria-label="Pedir servicio"><Insignia n="llave" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={27} /></button></nav>
+}
+/** El armazón de una sección del cliente. `barra`: lo que manda en toda la pantalla (el periodo); en el teléfono se queda arriba al bajar. */
+export function Seccion({ titulo, barra, clase = '', children }: { titulo: string; barra?: ReactNode; clase?: string; children: ReactNode }) {
+  const { ancha, ir, ponerMenu, ahora } = usar(), { senal } = useSenal()
+  if (ancha) return <Escritorio titulo={titulo} barra={barra}><div className={`sc ${clase}`}>{children}</div></Escritorio>
+  return <div className="adm-m con-barra sc-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} /><h1 className="titular">{titulo}{!senal && <small className="sc-sinred"><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
+    {barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{children}</main><BarraCliente /></div>
+}
+/** Cuando lo que se pide no está: aún viene, o sin conexión ese trozo no se guardó. */
+export const Hueco = ({ f, alto = 260, que = 'Este periodo' }: { f: Exclude<Falta, null>; alto?: number; que?: string }) => <div className="bloque"><div className="celda sc-hueco" style={{ minHeight: alto }}>{f === 'cargando' ? <Carga /> : <><Insignia n="sindatos" de="gema" a="galleta6" t={56} fondo="var(--calleCaja)" tinta="var(--sobreCalle)" /><b className="subtitulo">{que} no está guardado en este aparato</b><span className="etiqueta tinta2">Sale en cuanto vuelva la conexión.</span></>}</div></div>
+/** Lo que se lee de una gráfica: su muestra, su nombre y su cifra. Es la leyenda y la lectura a la vez. */
+export const Lee = ({ c, forma = 'lleno', n, t, v, dec = 0, u, aprox, texto }: { c?: string; forma?: 'lleno' | 'raya' | 'trama' | 'hueco' | 'vena'; n?: NombreIcono; t: string; v?: number | null; dec?: number; u?: string; aprox?: boolean; texto?: string }) => <span className="sc-lee">{n ? <Icono n={n} t={17} /> : c && <i className={forma} style={{ ['--c' as string]: c }} />}<span>{t}</span><b>{texto ?? <>{aprox && v !== null && v !== undefined ? '≈ ' : ''}{num(v, dec)}</>}{u && texto === undefined && v !== null && v !== undefined && <small>{u}</small>}</b></span>
+/** Una cifra grande con su nombre debajo y, si hay, contra qué se compara. */
+export const Grande = ({ v, dec = 1, u, t, aprox, texto, n, c, pie, children }: { v?: number | null; dec?: number; u?: string; t: string; aprox?: boolean; texto?: string; n?: NombreIcono; c?: string; pie?: ReactNode; children?: ReactNode }) => <div className="celda sc-g"><span className="fila sc-g-t">{n && <i className="sc-g-i" style={{ ['--c' as string]: c }}><Icono n={n} t={17} /></i>}<span className="etiqueta tinta2 corta">{t}</span></span><span className="cifra-m junto">{texto ?? <>{aprox && v !== null && v !== undefined && '≈'}<Cifra v={v} dec={(v ?? 0) >= 1000 ? 0 : dec} u={v === null || v === undefined ? undefined : u} /></>}</span>{pie && <span className="sc-g-p">{pie}</span>}{children}</div>
+/** Cambio contra el periodo anterior. No es bueno ni malo: solo dice cuánto. */
+export const Frente = ({ v, con, corto }: { v: number | null; con: string; corto?: boolean }) => (v === null ? null : <span className="sc-fr">{Math.abs(v) >= 0.005 && <Icono n={v >= 0 ? 'arriba' : 'abajo'} t={13} />}<b>{num(Math.abs(v) * 100, 0)} %</b>{!corto && <span className="corta">{con}</span>}</span>)

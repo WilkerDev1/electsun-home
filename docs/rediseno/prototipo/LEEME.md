@@ -21,10 +21,11 @@ El botón «Demo» del borde derecho cambia papel, sistema, hora, estado y movim
 | `hora` | `dia`, `atardecer`, `noche` o un número (`8.5`) |
 | `estado` | `normal`, `sinluz`, `falla`, `sindatos` |
 | `ver=sistema&de=s4` | La ficha de un sistema, con `papel=tecnico` o `admin` |
+| `ver=…` con `papel=cliente` | `energia` (`de=` `dia`, `semana`, `mes`, `anio`; `eq=` cuántos periodos atrás), `calle` (`de=` `semana`, `mes`, `anio`) y `clima` |
 | `ver=…` con `papel=admin` | `clientes`, `cliente`, `agenda`, `tecnicos`, `solicitudes`, `cotizaciones`, `cobros`, `contratos`, `rendimiento`; `de=` abre uno concreto |
 | `ver=agenda` con `papel=tecnico` | Los días del técnico |
 | `ver=visita&de=v3` con `papel=tecnico` | La visita. `en=` la pone en `llegada`, `medias`, `cortado`, `firma` o `enviada`; `puesto=` abre un equipo (`paneles`, `strings`, `inversor`, `link`, `bateria`, `tablero`, `medidor`, `corte`, `cierre`); `senal=no`, sin señal |
-| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `suelto` (Villa Naco, `s0` y el cliente: hay luz y el inversor se soltó de ella), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar` |
+| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `suelto` (Villa Naco, `s0` y el cliente: hay luz y el inversor se soltó de ella), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar`. Del cliente: `nuevo` (un día de datos), `huecos` (ratos sin leer), `sinbateria`, `sintarifa` y `sinpapeles`; sin calle es `sistema=finca`, y sin conexión, `senal=no` |
 | `todo=1`, `pleno=1` | En la ficha del móvil: diagrama a pantalla completa y «Pleno sol» |
 | `editar=1` | El diagrama nace en modo edición (en el móvil, con `todo=1`) |
 | `oficina=vacia` | La oficina sin un papel: ni visitas, ni cotizaciones, ni facturas, ni contratos |
@@ -64,6 +65,7 @@ node herramientas/visita.mjs <carpeta> candado corte                            
 node herramientas/visita.mjs <carpeta> cajas1 cajas2                                # que lo del corte no tape nada en el diagrama, en seis tamaños
 node herramientas/visita.mjs <carpeta> marca lapiz                                  # la marca en su punto de la foto; presión, botón y palma con el lápiz
 node herramientas/visita.mjs <carpeta> problema cambio zurdo teclas adelanta         # lo que se tuerce
+node herramientas/secciones.mjs <carpeta> 390                                     # Energía, La calle y Clima usadas: tocar, entrar al día, volver; con 1440, con ratón
 node herramientas/costo.mjs "8140:1440:900:papel=tecnico&ver=sistema&de=s4"        # gasto en reposo
 ```
 
@@ -75,11 +77,12 @@ Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/datos` | Simulador solar, tres sistemas de cliente, flota de 36, provincias. `clientes.ts` arma la lista y la ficha de cada cliente en un solo objeto. `negocio.ts` es la oficina: visitas, solicitudes, cotizaciones, facturas y contratos. `jornada.ts` calcula el día y `dicho.ts` lo que se le dijo al cliente, con las reglas de `packages/agenda`. `visita.ts` son los pasos y lo que falta. **`corte.ts` es el único sitio con las reglas del corte**: sitios, orden, espera por modelo y qué se da por cero; cambiar una es cambiar un dato. `cliente.ts` ya tiene las cuentas de las pantallas del cliente, que aún no existen |
+| `src/datos` | Simulador solar, tres sistemas de cliente, flota de 36, provincias. `clientes.ts` arma la lista y la ficha de cada cliente en un solo objeto. `negocio.ts` es la oficina: visitas, solicitudes, cotizaciones, facturas y contratos. `jornada.ts` calcula el día y `dicho.ts` lo que se le dijo al cliente, con las reglas de `packages/agenda`. `visita.ts` son los pasos y lo que falta. **`corte.ts` es el único sitio con las reglas del corte**: sitios, orden, espera por modelo y qué se da por cero; cambiar una es cambiar un dato. `cliente.ts` ya tiene las cuentas de las pantallas del cliente; Ahorro y los papeles aún no existen |
 | `src/escena` | Cielo, casa viva y luces por hora |
 | `src/graficas` | Día, pistas, balance, mapa, enjambre y el resto |
 | `src/pantallas` | Los tres inicios, en móvil y escritorio |
 | `src/pantallas/visita` | La visita y los días del técnico. `datos.ts` arma el objeto que reciben las pantallas; `almacen.ts` guarda lo anotado y la cola |
+| `src/pantallas/cliente` | Energía, La calle y Clima. Reciben un objeto de `datos/secciones.ts`, que dice de qué ruta sale cada campo |
 | `src/pantallas/informe` | El informe que lee el cliente |
 | `src/pantallas/admin` | Lo del administrador: clientes, agenda, técnicos, solicitudes, cotizaciones, cobros, contratos y rendimiento |
 | `src/panel` | «Personalizar», ordenar el inicio en el móvil y fijar secciones. `rejilla.ts` son solo cuentas y vale tal cual en nativo |

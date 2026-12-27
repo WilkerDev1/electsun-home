@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { muelles } from '../../../tokens'
 import { useResumen, usar } from '../contexto'
-import { num } from '../datos/modelo.ts'
+import { num, type balance } from '../datos/modelo.ts'
 import { Icono, type NombreIcono } from '../iconos'
 import { useAncho, useMuelle, useVisto } from '../movimiento'
 import { Trama, useIds } from './comun'
 
 type Nodo = { id: string; n: NombreIcono; nombre: string; v: number; color: string; y?: number; h?: number }
 /** Balance del día: de dónde salió y adónde fue. El ancho de cada cinta es su energía; tocar un extremo aísla su camino. */
-export function Balance({ alto = 230 }: { alto?: number }) {
-  const { b } = useResumen(), { sistema: s } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(330), [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.efecto.lento), id = useIds(), [solo, ponerSolo] = useState<string | null>(null)
+export function Balance({ alto = 230, de }: { alto?: number; /** Otro periodo; sin decirlo, lo que va de hoy. */ de?: ReturnType<typeof balance> }) {
+  const { b: hoy } = useResumen(), b = de ?? hoy, { sistema: s } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(330), [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.efecto.lento), id = useIds(), [solo, ponerSolo] = useState<string | null>(null)
   const izq: Nodo[] = [{ id: 'sol', n: 'sol', nombre: 'Sol', v: b.sol, color: 'var(--sol)' }, { id: 'bat', n: 'bateria', nombre: 'Batería', v: b.bateriaSale, color: 'var(--bateria)' }, { id: 'red', n: 'poste', nombre: 'La calle', v: b.calleCasa, color: 'var(--calle)' }].filter((x) => (x.id !== 'red' || s.tipo !== 'aislado') && (x.id !== 'bat' || s.tipo !== 'inyeccion')) as Nodo[]
   const der: Nodo[] = [{ id: 'casa', n: 'casa', nombre: 'Casa', v: b.casa, color: 'var(--casa)' }, { id: 'cbat', n: 'bateria', nombre: 'Batería', v: b.solBateria, color: 'var(--bateria)' }, { id: 'cred', n: 'poste', nombre: 'La calle', v: b.solCalle, color: 'var(--calle)' }, { id: 'calor', n: 'inversor', nombre: 'Inversor', v: b.perdida, color: 'var(--tinta2)' }].filter((x) => (x.id !== 'cred' || s.tipo !== 'aislado') && (x.id !== 'cbat' || s.tipo !== 'inyeccion')) as Nodo[]
   const total = Math.max(0.1, b.sol + b.bateriaSale + b.calleCasa), min = 34, sitio = (L: Nodo[]) => { const libre = alto - (L.length - 1) * 8, altos = L.map((q) => Math.max(min, (q.v / total) * libre)), sobra = altos.reduce((a, x) => a + x, 0) - libre, g = altos.indexOf(Math.max(...altos)); altos[g]! -= Math.max(0, sobra); let y = Math.max(0, -sobra) / 2; L.forEach((q, i) => { q.y = y; q.h = altos[i]!; y += altos[i]! + 8 }) }

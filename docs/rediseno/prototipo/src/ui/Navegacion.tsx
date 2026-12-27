@@ -30,7 +30,7 @@ const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'a
 export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora' } }
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: [], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima'], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Qué renglón del menú se marca en cada pantalla: una ficha marca su lista. */
 export const enMenu = (id: string) => (id === 'sistema' ? 'sistemas' : id === 'cliente' ? 'clientes' : id)
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */

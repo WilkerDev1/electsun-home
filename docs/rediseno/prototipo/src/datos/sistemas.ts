@@ -55,6 +55,7 @@ export const SISTEMAS: Sistema[] = [
     apagones: [], visita: { dia: 14, mes: 'ene', semana: 'jueves', dicho: alrededor(14), tecnico: 'Daniela Cruz' }, contrato: { nombre: 'Plan Cuidado', vence: '22 sep', queda: 253 },
   },
 ]
+if (CASO === 'sinbateria') { const v = SISTEMAS[0]!; v.tipo = 'inyeccion'; v.planta = { ...v.planta, tipo: 'inyeccion', bateriaKwh: 0 }; v.equipos = v.equipos.filter((e) => e.id !== 'bateria') }
 
 export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean; /** Hay luz y el inversor está suelto de ella. */ suelto?: boolean }
 const memoria = new Map<string, Dia>()

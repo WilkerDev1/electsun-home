@@ -94,8 +94,8 @@ export function useResumen() {
 }
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */
-export function ConSistema({ sistema, dia, estado, foco: conFoco, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; children: ReactNode }) {
-  const c = usar(), [foco, enfocar] = useState<Foco>(null), m = useMemo(() => momentoDe(dia, c.h, c.ahora, estado), [dia, c.h, c.ahora, estado])
+export function ConSistema({ sistema, dia, estado, foco: conFoco, ahora: suya, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; /** Un día que ya pasó acaba a medianoche, no a la hora que es. */ ahora?: number; children: ReactNode }) {
+  const c = usar(), [foco, enfocar] = useState<Foco>(null), ahora = suya ?? c.ahora, h = c.mirada ?? ahora, m = useMemo(() => momentoDe(dia, h, ahora, estado), [dia, h, ahora, estado])
   useEffect(() => enfocar(null), [sistema.id])
-  return <C value={{ ...c, sistema, dia, estado, m, ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
+  return <C value={{ ...c, sistema, dia, estado, m, ahora, h, ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
 }
