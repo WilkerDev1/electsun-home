@@ -106,6 +106,9 @@ Para que se abra desde cualquier teléfono sin instalar Tailscale. La página qu
 1. En Cloudflare, un túnel nuevo que lleve el nombre elegido (`app.tudominio.com`) a `http://127.0.0.1:8090`, y su registro DNS.
 2. `cloudflared` en este mismo equipo y **en su misma red** (con Docker, `--network host`): si no, para la app todos llegan desde la misma dirección y el tope de intentos de clave es de todos a la vez.
 3. `URL_APP=https://app.tudominio.com` y `MODO_DEMO=` vacío. Con eso, lo que entre por `http://` pasa solo a https.
+4. A cada Electsun Link, `API_URL=https://app.tudominio.com/api`: manda lo que lee a esa misma dirección (`wss://…/mqtt`), sin abrir otro puerto.
+
+Para enseñarla en internet con los datos de ejemplo, `pnpm demo` con `DEMO_CON_CLAVE=1`: la flota inventada sigue viva, pero no hay botón de entrar sin clave.
 
 ### En la pantalla de inicio del teléfono
 

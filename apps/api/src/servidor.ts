@@ -13,6 +13,7 @@ import { comprimir } from './comprimir.ts'
 import { abrirCallado, abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad, candado, conCandado } from './cabeceras.ts'
+import { abrirMqttWeb } from './mqtt-web.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
@@ -148,6 +149,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
 
   // Detrás de un proxy en la misma máquina, la dirección de cada quien es la que él anota. De nadie más se cree.
   const app = Fastify({ logger: o.registro ? { level: 'warn' } : false, bodyLimit: 1024 * 1024, forceCloseConnections: true, trustProxy: 'loopback' })
+  const mqttWeb = abrirMqttWeb(app.server, broker.atender)
+  app.addHook('preClose', async () => mqttWeb.cerrar())
   const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
   const seguras = cabecerasDeSeguridad(web)
   const puerta = candado(config.urlApp)

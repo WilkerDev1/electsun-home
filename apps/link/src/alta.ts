@@ -11,3 +11,10 @@ export async function darDeAlta(api: string, claveAlta: string, i: Identidad, se
     return { ok: false, definitivo: [400, 401, 403, 409].includes(r.status), motivo: mensaje ?? `HTTP ${r.status}` }
   } catch (e) { return { ok: false, definitivo: false, motivo: (e as Error).message } }
 }
+
+/** A dónde manda lo leído. Con el servidor en internet (su API por https), a su misma dirección y con el mismo candado. */
+export function direccionMqtt(env: NodeJS.ProcessEnv, api: string): string {
+  if (env.MQTT_URL) return env.MQTT_URL
+  if (api.startsWith('https://') && !env.MQTT_HOST) return `wss://${new URL(api).host}/mqtt`
+  return `mqtt://${env.MQTT_HOST || '127.0.0.1'}:${env.MQTT_PUERTO || '1883'}`
+}

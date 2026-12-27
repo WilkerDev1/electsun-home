@@ -4,6 +4,7 @@ import { Api, RUTAS, type NombreApi, type Ruta } from '@electsun/contratos'
 import { and, eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
 import { cifrar } from '../src/claves.ts'
+import { leerConfig } from '../src/config.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
 
@@ -177,9 +178,13 @@ describe('sesiones', () => {
   })
 
   it('sin MODO_DEMO no hay entrada de demostración', async () => {
-    const config = e.config as { modoDemo: boolean }
-    config.modoDemo = false
+    const config = e.config as { demoAbierta: boolean }
+    expect((await e.ok<Api.Soporte>('GET', '/soporte')).demo).toBe(true)
+    config.demoAbierta = false
+    expect((await e.ok<Api.Soporte>('GET', '/soporte')).demo).toBe(false)
     expect((await e.pedir('POST', '/sesion/demo', { cuerpo: { rol: 'administrador' } })).estado).toBe(403)
-    config.modoDemo = true
+    config.demoAbierta = true
+    const abierta = (env: Record<string, string>) => { const c = leerConfig(env); return [c.modoDemo, c.demoAbierta] }
+    expect([abierta({}), abierta({ MODO_DEMO: '1' }), abierta({ MODO_DEMO: '1', DEMO_CON_CLAVE: '1' })]).toEqual([[false, false], [true, true], [true, false]])
   })
 })

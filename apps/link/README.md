@@ -16,7 +16,7 @@ Con `run`: `pnpm link` a secas es otra orden de pnpm. `--puerto` acepta también
 | --- | --- | --- |
 | `CLAVE_ALTA` | Presentarse a la API | No pide el alta |
 | `API_URL` | API, con `/api` | `http://API_HOST:API_PUERTO/api` |
-| `MQTT_URL` | Broker | `mqtt://MQTT_HOST:MQTT_PUERTO` |
+| `MQTT_URL` | Broker | `mqtt://MQTT_HOST:MQTT_PUERTO`. Si `API_URL` es `https://…`, `wss://…/mqtt` en esa misma dirección |
 | `URL_APP` | Dirección del código QR | `http://API_HOST:API_PUERTO` |
 | `DATOS_DIR` | Guarda todo en `DATOS_DIR/link` | `./datos-locales` |
 
