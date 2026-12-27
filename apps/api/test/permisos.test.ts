@@ -50,6 +50,8 @@ beforeAll(async () => {
   // Para las rutas de cuentas, una de usar y tirar: quitarle el acceso no estorba a las demás pruebas.
   otros[':cuenta'] = idDemo('cuenta:suelta')
   await e.ctx.bd.insert(t.usuarios).values({ id: otros[':cuenta'], nombre: 'De Paso', correo: 'depaso@demo.electsun.test', rol: 'tecnico', claveHash: 'x' })
+  otros[':problema'] = idDemo('problema:suelto')
+  await e.ctx.bd.insert(t.problemas).values({ id: otros[':problema'], quien: 'De Paso', rol: 'tecnico', texto: 'Prueba', pantalla: '/', cuando: e.ctx.ahora(), recibido: e.ctx.ahora(), errores: [], aparato: { agente: '', ancho: 390, alto: 844, tema: 'dia', conSenal: true, version: 'sin versión' } })
   // Un técnico sin ningún sistema asignado.
   await e.ctx.bd.insert(t.usuarios).values({ nombre: 'Sin Asignar', correo: 'otro@demo.electsun.test', rol: 'tecnico', claveHash: await cifrar(CLAVE) })
   for (const rol of Api.Rol.options) tokens[rol] = await e.entrar(rol)
@@ -65,7 +67,7 @@ const papeles = () => e.ctx.bd.insert(t.documentos).values((['propio', 'ajeno'] 
 const marcado = () => e.ctx.bd.insert(t.hechosVisita).values({ id: otros[':hecho']!, visitaId: idDemo('a:preventiva'), tecnicoId: otros[':tecnico']!, que: 'salgo', cuando: e.ctx.ahora(), recibido: e.ctx.ahora() }).onConflictDoNothing()
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
   const tipo = TRAMOS[ruta.split('/')[1] as keyof typeof TRAMOS]
-  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho|inversor|cuenta)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
+  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho|inversor|cuenta|problema)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
 const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')

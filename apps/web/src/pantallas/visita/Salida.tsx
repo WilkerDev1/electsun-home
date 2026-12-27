@@ -15,6 +15,7 @@ import { Capa } from '../../ui/Navegacion'
 import { Furgoneta } from './dibujos'
 import { Guardado } from './Guardado'
 import type { Vis } from './Campos'
+import { BotonProblema } from '../../ui/problema.tsx'
 
 /** La carretera hasta la casa. La furgoneta sale al marcar «Salgo»; no dice dónde va, porque no se sigue a nadie. */
 function Camino({ d, alto }: { d: Vis['d']; alto: number }) {
@@ -30,7 +31,7 @@ export function Salida({ d, hacer, abre, volver, ficha, llamar, avisa }: Vis & {
   const [eligeDia, abreDias] = useState(false), dias = eligeDia ? hacer.otrosDias() : null, dicho = y?.confirmada ? 'El cliente había confirmado' : y?.dicho ? `Se le dijo ${enPalabras(y.dicho)}` : null
   const texto = `Hola, soy ${d.tecnico}, de Electsun. Voy en camino${h === null ? '' : `, llego ≈ ${reloj(h)}`}.`
   return <div ref={ref} className="vi-salida" data-ancha={ancha}>
-    <header className="vi-s-b"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><Guardado /><BotonIcono n="telefono" nombre={`Llamar a ${d.item.cliente}`} onClick={llamar} /></header>
+    <header className="vi-s-b"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><Guardado /><span className="vi-s-der"><BotonProblema /><BotonIcono n="telefono" nombre={`Llamar a ${d.item.cliente}`} onClick={llamar} /></span></header>
     <Camino d={d} alto={ancha ? Math.min(430, Math.max(320, Math.round(innerHeight * 0.43))) : 372} />
     <div className="vi-s-h"><span className="cifra-xl">{h === null ? '—' : `≈ ${reloj(h).replace(/\s/, ' ')}`}</span><span className={y?.tarde ? 'tarde' : ''}>{[d.otroDia, y?.dicho && (y.tarde || !va) ? `Se le dijo ${enPalabras(y.dicho)}` : d.otroDia ? null : 'llegas'].filter(Boolean).join('. ')}</span></div>
     <main className="vi-s-c">

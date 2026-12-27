@@ -4,6 +4,7 @@ import { usar } from '../../contexto'
 import { copia, correoVale } from '../../datos/acceso.ts'
 import { cuentas, daAccesos, enlaceDe, guardaCuenta, guardaZona, HAY_CUENTAS, marcable, mensajeEquipo, pendienteDe, ponAcceso, type Clase, type Cuenta, type Datos, type Enlace, type Pendiente } from '../../datos/cuentas.ts'
 import { PROVINCIAS } from '../../datos/mapa.ts'
+import { cuantosQuedan, HAY_PROBLEMAS } from '../../datos/problemas.ts'
 import { iniciales } from '../../datos/negocio.ts'
 import { Icono } from '../../iconos'
 import { Carga } from '../../ui/base'
@@ -141,12 +142,17 @@ export function SinAcceso({ L, sel, abrir }: { L: Cuenta[]; sel: string | null; 
   return <div className="bloque cu-fuera"><div className="celda"><button type="button" className="cu-mas" aria-expanded={ver} onClick={() => poner(!ver)}><span className="crece">Sin acceso</span><b>{L.length}</b><Icono n={ver ? 'arriba' : 'abajo'} t={20} /></button>{ver && L.map((c) => <FilaCuenta key={c.id} c={c} sel={c.id === sel} abrir={() => abrir(c.id)} />)}</div></div>
 }
 
+/** La entrada a lo que la gente ha contado, con lo que queda. */
+function Problemas({ abrir }: { abrir: () => void }) {
+  const n = cuantosQuedan()
+  return <div className="bloque"><button type="button" className="celda pb-ir" onClick={abrir}><Icono n="chat" t={22} /><span className="crece"><b className="subtitulo">Problemas</b><small className="etiqueta tinta2">{n === 0 ? 'Nada por arreglar' : 'Por arreglar'}</small></span><b className="cifra-s">{n ?? '—'}</b><Icono n="derecha" t={20} /></button></div>
+}
 /** Las cuentas de la oficina. */
 export function Ajustes() {
   const { ancha, ir, ver } = usar(), L = cuentas(), oficina = L?.filter((c) => c.rol === 'administrador') ?? [], activas = oficina.filter((c) => !c.fuera)
   const [id, elegir] = useElegido(ancha ? (activas.find((c) => c.yo) ?? activas[0])?.id ?? null : null), c = oficina.find((q) => q.id === id)
   const nueva = daAccesos() ? <button type="button" className="bt chico en-sol" onClick={() => abreCuenta(null, 'oficina', elegir)}><Icono n="mas" t={18} />Nueva cuenta</button> : undefined
   return <><Marco titulo="Ajustes" nombre="Cuenta" clase="cu" barra={nueva} cerrar={() => ir({ id: ver.id }, true)}
-    lista={<><Mio />{HAY_CUENTAS && <div className="bloque"><div className="celda cu-lista"><div className="cabeza"><h2>Cuentas de la oficina</h2></div>{!L ? <Carga /> : activas.map((q) => <FilaCuenta key={q.id} c={q} sel={q.id === id} abrir={() => elegir(q.id)} />)}</div></div>}<SinAcceso L={oficina.filter((q) => q.fuera)} sel={id} abrir={elegir} /></>}
+    lista={<><Mio />{HAY_PROBLEMAS && <Problemas abrir={() => ir({ id: 'problemas' })} />}{HAY_CUENTAS && <div className="bloque"><div className="celda cu-lista"><div className="cabeza"><h2>Cuentas de la oficina</h2></div>{!L ? <Carga /> : activas.map((q) => <FilaCuenta key={q.id} c={q} sel={q.id === id} abrir={() => elegir(q.id)} />)}</div></div>}<SinAcceso L={oficina.filter((q) => q.fuera)} sel={id} abrir={elegir} /></>}
     detalle={c ? <div className="bloque cu-una"><FichaCuenta c={c} /></div> : null} /></>
 }

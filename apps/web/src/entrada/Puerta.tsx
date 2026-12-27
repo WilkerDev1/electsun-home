@@ -15,7 +15,10 @@ import { Vista } from '../escena/Escena'
 import { abrir, decir, dejarEnlace, demo, entrar, entrarComo, mirarDemo, otraCuenta, ponerClave, refrescar, salir, soporte, useEntrada, useMotor, verDe, type Papel } from '../fuentes/motor.ts'
 import { Icono } from '../iconos'
 import { useMedia } from '../movimiento'
+import { Contar } from '../pantallas/problemas/Contar'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
+import { anotaError } from '../ui/errores.ts'
+import { abreProblema } from '../ui/problema.tsx'
 import { Capa } from '../ui/Navegacion'
 import { temaA, useTema, viste } from '../ui/tema.ts'
 import './entrada.css'
@@ -65,10 +68,11 @@ function Cuenta({ papel }: { papel: Papel }) {
     <button type="button" className="bt tono pu-s" onClick={() => { abrirla(false); void salir() }}><Icono n="salir" t={20} />Salir</button></div></Capa>
 }
 /** Un fallo nuestro no deja la pantalla en blanco: lo dice y ofrece volver. */
-class Red extends Component<{ children: ReactNode }, { mal: boolean }> {
+class Red extends Component<{ children: ReactNode; /** Quien atiende puede contarlo desde aquí; el cliente pide servicio. */ cuenta: boolean }, { mal: boolean }> {
   state = { mal: false }
   static getDerivedStateFromError() { return { mal: true } }
-  render() { return this.state.mal ? <main className="pu-espera"><img src={emblema} alt="" height={56} /><p>Algo falló en esta pantalla.</p><button type="button" className="bt tono" onClick={() => location.assign('/')}>Volver al inicio</button></main> : this.props.children }
+  componentDidCatch(e: unknown) { anotaError(e) }
+  render() { return this.state.mal ? <main className="pu-espera"><img src={emblema} alt="" height={56} /><p>Algo falló en esta pantalla.</p>{this.props.cuenta && <button type="button" className="bt" onClick={() => abreProblema('roto')}>Contar qué pasó</button>}<button type="button" className="bt tono" onClick={() => location.assign('/')}>Volver al inicio</button></main> : this.props.children }
 }
 /** Un enlace a un sistema que esta cuenta no tiene no enseña otro en su lugar. */
 function useEnlace(listo: boolean) {
@@ -79,7 +83,7 @@ function Dentro({ children }: { children: ReactNode }) {
   const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota(), sin = sinRedDe(), caido = servidorMal()
   useEnlace(hay)
   if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><p>{mal}</p><button type="button" className="bt tono" onClick={refrescar}>Probar otra vez</button></> : <Carga t={64} />}</main>
-  return <><Red>{children}</Red><Cuenta papel={papel} />{sin ? <p className="pu-red" role="status"><Icono n="sindatos" t={16} />Sin conexión, datos de {sin}</p> : caido && <p className="pu-red" role="status"><Icono n="sindatos" t={16} />{caido}<button type="button" onClick={reintentar}>Reintentar</button></p>}</>
+  return <><Red cuenta={papel !== 'cliente'}>{children}</Red><Cuenta papel={papel} /><Contar papel={papel} />{sin ? <p className="pu-red" role="status"><Icono n="sindatos" t={16} />Sin conexión, datos de {sin}</p> : caido && <p className="pu-red" role="status"><Icono n="sindatos" t={16} />{caido}<button type="button" onClick={reintentar}>Reintentar</button></p>}</>
 }
 export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()

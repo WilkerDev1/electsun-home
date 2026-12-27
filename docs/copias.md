@@ -1,6 +1,6 @@
 # Copias de seguridad
 
-Una copia es **un solo archivo** con la base de datos, las fotos y los documentos. Lleva datos de clientes: no se manda por correo ni por WhatsApp.
+Una copia es **un solo archivo** con la base de datos, las fotos, los documentos y las fotos de «Problemas». Lleva datos de clientes: no se manda por correo ni por WhatsApp.
 
 ## Hacerla
 

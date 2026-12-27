@@ -3,7 +3,7 @@
  * Docker: en el servidor de `PRUEBAS_PG` o, sin él, en un contenedor propio que se borra al terminar.
  */
 import { spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { docker } from '../../../scripts/docker.ts'
 import { hacerCopia, limpiar, restaurar, type Lugar, type Manifiesto } from '../../../scripts/copia.ts'
 import { abrirCruda } from '../src/bd/cruda.ts'
+import * as t from '../src/bd/esquema.ts'
 import { leerConfig } from '../src/config.ts'
 import { idDemo, sembrar } from '../src/datos/sembrar.ts'
 import { crearServidor } from '../src/servidor.ts'
@@ -29,10 +30,18 @@ async function servidor(l: Lugar) {
 async function sembrado(l: Lugar) {
   const s = await servidor(l)
   await sembrar(s.ctx, { claveDemo: CLAVE, dias: 3 })
+  await contados(s, l)
   return s
 }
 
 type Servidor = Awaited<ReturnType<typeof servidor>>
+/** Dos cosas contadas desde la app: una con su foto y otra sin ninguna, que no nombra ningún archivo. */
+async function contados(s: Servidor, l: Lugar) {
+  const foto = Buffer.from('foto de prueba'), uno = { quien: 'Persona Ficticia', rol: 'tecnico' as const, texto: 'Prueba', pantalla: '/', cuando: s.ctx.ahora(), recibido: s.ctx.ahora(), errores: [], aparato: { agente: '', ancho: 390, alto: 844, tema: 'dia' as const, conSenal: true, version: 'sin versión' } }
+  mkdirSync(join(l.datos, 'problemas'), { recursive: true })
+  writeFileSync(join(l.datos, 'problemas', 'prueba.jpg'), foto)
+  await s.ctx.bd.insert(t.problemas).values([{ ...uno, id: idDemo('problema:con'), archivo: 'prueba.jpg', sha256: createHash('sha256').update(foto).digest('hex') }, { ...uno, id: idDemo('problema:sin') }]).onConflictDoNothing()
+}
 const LINK = { linkId: 'EL-PRUE-0001', clave: 'clave-del-link', codigo: '123456' }
 const casa = idDemo('casa-hibrida')
 
@@ -88,7 +97,7 @@ async function sql(l: Lugar, consulta: string) {
   const bd = await abrirCruda({ url: l.url, carpeta: join(l.datos, 'bd') })
   try { return await bd.consultar<Record<string, string>>(consulta) } finally { await bd.cerrar() }
 }
-const archivosDe = (l: Lugar) => ['fotos', 'documentos'].flatMap((c) =>
+const archivosDe = (l: Lugar) => ['fotos', 'documentos', 'problemas'].flatMap((c) =>
   (existsSync(join(l.datos, c)) ? readdirSync(join(l.datos, c)) : []).map((f) => `${c}/${f} ${readFileSync(join(l.datos, c, f)).toString('base64')}`)).sort()
 const sobras = (carpeta: string) => readdirSync(carpeta).filter((f) => f.startsWith('.') || f.endsWith('.parcial'))
 const modo = (f: string) => statSync(f).mode & 0o777

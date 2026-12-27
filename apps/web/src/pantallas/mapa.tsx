@@ -17,6 +17,7 @@ import { Catalogo } from './campo/Catalogo'
 import { Links } from './campo/Links'
 import { PorVencer } from './campo/PorVencer'
 import { MisVisitas } from './campo/MisVisitas'
+import { Problemas } from './problemas/Problemas'
 import { Calle } from './cliente/Calle'
 import { Clima } from './cliente/Clima'
 import { Dinero } from './cliente/Dinero'
@@ -34,7 +35,7 @@ const CAMPO: Record<string, Pantalla> = { taller: Taller, alertas: Alertas, gara
 const DE: Record<Papel, Record<string, Pantalla>> = {
   cliente: { energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC, ayuda: AyudaCliente, ajustes: Ajustes },
   tecnico: { ...CAMPO, agenda: Dias, visita: Visita, links: Links, visitas: MisVisitas, ayuda: AyudaTecnico, ajustes: Ajustes },
-  admin: { ...CAMPO, agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, ajustes: AjustesOficina },
+  admin: { ...CAMPO, agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, ajustes: AjustesOficina, problemas: Problemas },
 }
 /** Sin definir: el inicio de ese papel. */
 export const pantallaDe = (papel: Papel, id: string, ancha: boolean): Pantalla | undefined => (!RUTAS[papel].includes(id) ? undefined : id === 'sistemas' ? (ancha ? Sistemas.ancha : Sistemas.movil) : DE[papel][id])

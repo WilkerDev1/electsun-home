@@ -1,4 +1,5 @@
 import { RUTAS, type Api, type Ruta } from '@electsun/contratos'
+import { anotaPeticion } from '../../ui/errores.ts'
 import { ErrorDatos, type Aviso, type Fuente } from './fuente.ts'
 
 /**
@@ -24,24 +25,27 @@ export function fuenteApi(base: string): Fuente {
   const cabeceras = (extra?: Record<string, string>) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra })
   /** El 401 de una sesión que ya se cambió no dice nada de la de ahora. */
   const caducada = (estado: number, usado: string | null) => { if (estado === 401 && usado && usado === token) vencio() }
-  const leer = async (hacer: () => ReturnType<typeof fetch>, usado: string | null = null) => {
+  /** `que`: método y ruta de la tabla, para apuntar el fallo. Sin él, no se apunta. */
+  const leer = async (hacer: () => ReturnType<typeof fetch>, usado: string | null = null, que?: [string, string]) => {
     let res: Awaited<ReturnType<typeof fetch>>
-    try { res = await hacer() } catch (e) { if ((e as Error)?.name === 'AbortError') throw e; throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
+    try { res = await hacer() } catch (e) { if ((e as Error)?.name === 'AbortError') throw e; if (que) anotaPeticion(...que, 0); throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
     const cuerpo = res.status === 204 ? null : await res.json().catch(() => null)
     caducada(res.status, usado)
+    if (!res.ok && que) anotaPeticion(...que, res.status)
     if (!res.ok) throw new ErrorDatos(res.status, cuerpo?.codigo ?? 'error', cuerpo?.mensaje ?? 'Algo falló en el servidor.', cuerpo?.faltan)
     return cuerpo
   }
 
   /** Una foto con sus datos. El archivo va el último: el servidor lee el formulario en orden. */
-  const conFoto = async (ruta: string, f: { uri: string; rotulo: string }, datos: Record<string, string | undefined>, senal?: AbortSignal) => {
+  const conFoto = async (de: Ruta['ruta'], id: string, f: { uri: string; rotulo: string }, datos: Record<string, string | undefined>, senal?: AbortSignal) => {
+    const ruta = de.replace(':id', id)
     // La sesión se toma antes de esperar nada: la foto sale a nombre de quien la mandó.
     const usado = token, cab = cabeceras(), d = new FormData(), archivo = await fetch(f.uri).then((r) => r.blob()).catch(() => null)
     // Sin el archivo no hay nada que reintentar: se dice.
     if (!archivo) throw new ErrorDatos(410, 'foto_perdida', `La foto «${f.rotulo}» ya no está en el teléfono.`)
     for (const [k, v] of Object.entries(datos)) if (v !== undefined) d.append(k, v)
     d.append('archivo', archivo, 'foto.jpg')
-    return leer(() => fetch(base + ruta, { method: 'POST', headers: cab, body: d, signal: senal }), usado)
+    return leer(() => fetch(base + ruta, { method: 'POST', headers: cab, body: d, signal: senal }), usado, ['POST', de])
   }
 
   return {
@@ -57,18 +61,25 @@ export function fuenteApi(base: string): Fuente {
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
       const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
-      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined) }), usado)
-      return entiende(r.salida, cuerpo, nombre) as never
+      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined) }), usado, [r.metodo, r.ruta])
+      try { return entiende(r.salida, cuerpo, nombre) as never } catch (e) { anotaPeticion(r.metodo, `${r.ruta}: respuesta que no se entiende`, 200); throw e }
     },
     // `tomada`: la hora en que se hizo, no la de cuando hubo señal.
-    async subirFoto(id, f, senal) { return entiende(RUTAS.subirFoto.salida, await conFoto(`/visitas/${id}/fotos`, f, { tipo: f.tipo, rotulo: f.rotulo, campo: f.campo, clienteId: f.clienteId, tomada: f.tomada }, senal), 'subirFoto') as Api.Foto },
-    async subirFotoPieza(id, f, senal) { return entiende(RUTAS.subirFotoPieza.salida, await conFoto(`/sistemas/${id}/instalacion/fotos`, f, { pieza: f.pieza, que: f.que, rotulo: f.rotulo, clienteId: f.clienteId, tomada: f.tomada, lecturaId: f.lecturaId }, senal), 'subirFotoPieza') as Api.FotoPieza },
+    async subirFoto(id, f, senal) { return entiende(RUTAS.subirFoto.salida, await conFoto(RUTAS.subirFoto.ruta, id, f, { tipo: f.tipo, rotulo: f.rotulo, campo: f.campo, clienteId: f.clienteId, tomada: f.tomada }, senal), 'subirFoto') as Api.Foto },
+    async subirFotoPieza(id, f, senal) { return entiende(RUTAS.subirFotoPieza.salida, await conFoto(RUTAS.subirFotoPieza.ruta, id, f, { pieza: f.pieza, que: f.que, rotulo: f.rotulo, clienteId: f.clienteId, tomada: f.tomada, lecturaId: f.lecturaId }, senal), 'subirFotoPieza') as Api.FotoPieza },
     // Como en las fotos, el archivo va el último: el servidor lee el formulario en orden.
     async subirDocumento(id, f, senal) {
       const usado = token, d = new FormData()
       for (const [k, v] of Object.entries({ nombre: f.nombre, tipo: f.tipo, ve: f.ve, clienteId: f.clienteId })) d.append(k, v)
       d.append('archivo', f.archivo, f.nombreArchivo)
-      return entiende(RUTAS.subirDocumento.salida, await leer(() => fetch(`${base}/sistemas/${encodeURIComponent(id)}/documentos`, { method: 'POST', headers: cabeceras(), body: d, signal: senal }), usado), 'subirDocumento') as Api.Documento
+      return entiende(RUTAS.subirDocumento.salida, await leer(() => fetch(`${base}/sistemas/${encodeURIComponent(id)}/documentos`, { method: 'POST', headers: cabeceras(), body: d, signal: senal }), usado, ['POST', RUTAS.subirDocumento.ruta]), 'subirDocumento') as Api.Documento
+    },
+    async contarProblema(datos, foto, senal) {
+      // Sin apuntar su fallo: el reintento llenaría la lista con sus propios intentos.
+      const usado = token, cab = cabeceras(), d = new FormData(), archivo = await foto?.().catch(() => null)
+      d.append('datos', JSON.stringify(datos))
+      if (archivo) d.append('archivo', archivo, 'foto.jpg')
+      return entiende(RUTAS.contarProblema.salida, await leer(() => fetch(base + RUTAS.contarProblema.ruta, { method: 'POST', headers: cab, body: d, signal: senal }), usado), 'contarProblema') as { id: string }
     },
     foto(url) {
       // El mismo objeto para la misma foto: en la web, uno nuevo la vuelve a descargar en cada dibujo.

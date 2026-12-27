@@ -26,11 +26,11 @@ import { DE_VISITA, ListaValidar, usePorValidar, Validar } from './Validar'
 import { PrimerPaso } from '../PrimerPaso'
 
 /** Lista y detalle. En escritorio van juntos; en el teléfono el detalle sube desde abajo. */
-export function Marco({ titulo, barra, lista, detalle, cerrar, clase = '', nombre, entera }: { /** En el teléfono, el detalle abre a toda su altura. */ entera?: boolean; titulo: string; barra?: ReactNode; lista: ReactNode; detalle: ReactNode; /** En el teléfono: qué hacer al cerrar el detalle. */ cerrar: () => void; clase?: string; nombre: string }) {
+export function Marco({ titulo, barra, lista, detalle, cerrar, clase = '', nombre, entera, atras }: { /** En el teléfono, el detalle abre a toda su altura. */ entera?: boolean; /** En el teléfono, a dónde lleva «Volver»; sin decirlo, al inicio. */ atras?: () => void; titulo: string; barra?: ReactNode; lista: ReactNode; detalle: ReactNode; /** En el teléfono: qué hacer al cerrar el detalle. */ cerrar: () => void; clase?: string; nombre: string }) {
   const { ancha, ponerMenu, ir, ver } = usar()
   if (ancha) return <Escritorio titulo={titulo} barra={barra}><div className={`adm ${clase}`}><div className="adm-l">{lista}</div><aside className="adm-d" aria-label={nombre}>{detalle}</aside></div></Escritorio>
   const fija = enBarra(ver.id)
-  return <div className={`adm-m ${fija ? 'con-barra' : ''}`}><header className="adm-mb">{fija ? <Emblema alto={38} /> : <BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} />}<h1 className="titular">{titulo}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>{barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{lista}</main><Capa abierta={!!detalle} cerrar={cerrar} lado="abajo" entera={entera} nombre={nombre} clase="ad-capa">{detalle}</Capa>{fija && <BarraAdmin />}</div>
+  return <div className={`adm-m ${fija ? 'con-barra' : ''}`}><header className="adm-mb">{fija ? <Emblema alto={38} /> : <BotonIcono n="izquierda" nombre={atras ? 'Volver' : 'Volver al inicio'} onClick={atras ?? (() => ir({ id: 'inicio' }))} />}<h1 className="titular">{titulo}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>{barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{lista}</main><Capa abierta={!!detalle} cerrar={cerrar} lado="abajo" entera={entera} nombre={nombre} clase="ad-capa">{detalle}</Capa>{fija && <BarraAdmin />}</div>
 }
 /** En el teléfono nada viene elegido; en escritorio, lo primero. */
 export const useSel = (primero: string | null) => { const { ancha, ver, ir } = usar(), [id, poner] = useElegido(ancha ? primero : null); return [id, poner, () => ir({ id: ver.id }, true)] as const }

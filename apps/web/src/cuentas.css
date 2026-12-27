@@ -19,3 +19,13 @@
 .cu-nota { padding: 0 6px; margin: 0; } .cu-mal { padding: 0 6px; color: var(--falla); }
 .cu-pend { display: grid; gap: 10px; margin: 0; padding: 14px 18px; list-style: none; border-radius: 26px; background: var(--celda); font: 500 15px/21px 'Electsun Sans'; } .cu-pend li { display: flex; gap: 10px; align-items: flex-start; } .cu-pend svg { flex: none; margin-top: 1px; } .cu-pend .ojo { color: var(--solTexto); }
 .cu-vacio.corta { min-height: 0; padding: 26px 18px; } .em-b { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .em { margin-bottom: 12px; } .adm-m .em { margin-bottom: 0; }
+/* «Algo va mal»: la hoja, lo que lee la oficina y la entrada desde Ajustes. */
+.pb-mas { align-self: flex-start; gap: 8px; } .pb-va { margin: 0; padding: 0 6px; } .pb-va code { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.pb-foto { display: flex; align-items: flex-start; gap: 8px; padding: 0 6px; } .pb-foto img { max-width: calc(100% - 56px); max-height: 160px; border-radius: 16px; object-fit: contain; }
+.pb-sin { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+.pb-hecho { align-items: center; text-align: center; justify-content: center; } .pb-hecho p { margin: 0; }
+.celda.pb-ir { flex-direction: row; align-items: center; gap: 12px; width: 100%; min-height: 64px; } .pb-ir .crece b, .pb-ir .crece small { display: block; } .pb-ir .cifra-s { min-width: 24px; text-align: right; }
+.pb-fila { min-height: 72px; } .pb-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 16px/23px 'Electsun Sans'; }
+.pb-grande img { display: block; max-width: 100%; max-height: 420px; margin: 0 auto; border-radius: 16px; }
+.pb-err h3 { margin: 0 0 6px; } .pb-err ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .pb-err code { display: block; overflow-wrap: anywhere; font-size: 12.5px; } .pb-err small { display: block; font: 500 12.5px/16px 'Electsun Sans'; } .pb-err p { margin: 0; }
+.pb-quien { justify-self: start; } .ca-ver { margin: 0; text-align: right; }
