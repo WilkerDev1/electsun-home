@@ -286,6 +286,45 @@ export const EditarTecnico = z.strictObject({
   provincias: z.array(z.string().trim().min(2).max(60)).max(32).optional(),
 }).refine((x) => x.telefono !== undefined || x.provincias !== undefined, 'No hay nada que cambiar.')
 
+// ── El equipo de Electsun ──────────────────────────────────────────────────
+export const RolEquipo = z.enum(['tecnico', 'administrador'])
+/** Una cuenta de técnico o de oficina. Solo la ve la oficina. */
+export const CuentaEquipo = z.strictObject({
+  id, nombre: z.string(), correo: z.email(), telefono: z.string().nullable(), rol: RolEquipo,
+  /** De un técnico: las que cubre. Vacía: no se ha dicho. */
+  provincias: z.array(z.string()),
+  /** Desde cuándo no puede entrar. Nulo: tiene acceso. */
+  sinAccesoDesde: ts.nullable(),
+  /** Nulo: aún no ha puesto su clave. */
+  clavePuesta: ts.nullable(),
+  ultimaEntrada: ts.nullable(),
+  /** Cuándo vence el enlace que tiene sin usar. Nulo: no hay ninguno. */
+  enlaceVence: ts.nullable(),
+  /** Cuántos sistemas atiende. */
+  sistemas: z.int(),
+})
+const nombreDeCuenta = z.string().trim().min(2).max(80)
+const correoDeCuenta = z.string().trim().max(200).pipe(z.email())
+const telefonoDeCuenta = z.string().trim().min(7).max(40).nullable()
+const provinciasDeCuenta = z.array(z.string().trim().min(2).max(60)).max(32)
+export const NuevaCuenta = z.strictObject({ nombre: nombreDeCuenta, correo: correoDeCuenta, telefono: telefonoDeCuenta.optional(), rol: RolEquipo, provincias: provinciasDeCuenta.optional() })
+/** Solo cambia lo que se manda. */
+export const EditarCuenta = z.strictObject({ nombre: nombreDeCuenta.optional(), correo: correoDeCuenta.optional(), telefono: telefonoDeCuenta.optional(), rol: RolEquipo.optional(), provincias: provinciasDeCuenta.optional() })
+  .refine((x) => Object.values(x).some((v) => v !== undefined), 'No hay nada que cambiar.')
+/** Lo suyo que cambiaría al quitarle el acceso. */
+export const PendienteDeCuenta = z.strictObject({
+  /** Visitas sin empezar que pasarían a «por agendar». */
+  porSoltar: z.int(),
+  /** De esas, las que el cliente ya había confirmado. */
+  confirmadas: z.int(),
+  /** Empezadas o sin enviar: no se tocan. */
+  enCurso: z.int(),
+  /** Sistemas que se quedarían sin técnico. */
+  sistemas: z.int(),
+})
+/** `soltadas` y `enCurso`: lo que pasó con sus visitas. */
+export const CambioDeCuenta = z.strictObject({ cuenta: CuentaEquipo, soltadas: z.int(), enCurso: z.int() })
+
 // ── Documentos ─────────────────────────────────────────────────────────────
 export const TipoDocumento = z.enum(['plano', 'manual', 'garantia', 'contrato', 'permiso', 'factura', 'otro'])
 /**
@@ -1064,6 +1103,12 @@ export type Soporte = S<typeof Soporte>
 export type Preferencia = S<typeof Preferencia>
 export type Acceso = S<typeof Acceso>
 export type Tecnico = S<typeof Tecnico>
+export type RolEquipo = S<typeof RolEquipo>
+export type CuentaEquipo = S<typeof CuentaEquipo>
+export type NuevaCuenta = S<typeof NuevaCuenta>
+export type EditarCuenta = S<typeof EditarCuenta>
+export type PendienteDeCuenta = S<typeof PendienteDeCuenta>
+export type CambioDeCuenta = S<typeof CambioDeCuenta>
 export type EquipoInstalado = S<typeof EquipoInstalado>
 export type StringPV = S<typeof StringPV>
 export type Monitoreo = S<typeof Monitoreo>

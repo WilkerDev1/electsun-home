@@ -20,6 +20,7 @@ import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { cancelableDe, cargarCuotas, cobradosDe, conCuota, sinCobro, type CuotaGuardada } from '../consultas/cuotas.ts'
 import { apuntar as apuntarRegistro } from '../consultas/deshacer.ts'
+import { conAcceso } from '../consultas/personal.ts'
 import { detalleSistema, puedeVer, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
 import { trasCambiarLaFicha } from './instalacion.ts'
@@ -34,9 +35,12 @@ function avisosDe(e: Api.EntradaSistema) {
   })
 }
 
-export async function exigirTecnico(ctx: Ctx, id: string): Promise<void> {
-  const [t] = await ctx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico')))
-  if (!t) throw new ErrorHttp(400, 'no_es_tecnico', 'Esa cuenta no es de un técnico.')
+/** Con la agenda tomada: si no, a quien se le está quitando el acceso todavía se le podría asignar algo. */
+export async function exigirTecnico(ctx: Ctx, id: string, pide?: Quien): Promise<void> {
+  const [t] = await ctx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'), conAcceso))
+  // Se lo quitaron mientras lo mandaba: como si llegara un momento después, y en su app se queda por subir.
+  if (!t && pide?.id === id) throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
+  if (!t) throw new ErrorHttp(400, 'no_es_tecnico', 'Esa cuenta no es de un técnico con acceso.')
 }
 
 type Datos = NonNullable<Api.EditarSistema['cliente']>
@@ -66,7 +70,7 @@ async function tecnicosDe(ctx: Ctx, id?: string): Promise<Api.Tecnico[]> {
   const filas = await ctx.bd.select({
     id: usuarios.id, nombre: usuarios.nombre, correo: usuarios.correo, telefono: usuarios.telefono, provincias: usuarios.provincias, sistemas: count(asignaciones.sistemaId),
   }).from(usuarios).leftJoin(asignaciones, eq(asignaciones.tecnicoId, usuarios.id))
-    .where(and(eq(usuarios.rol, 'tecnico'), id ? eq(usuarios.id, id) : undefined)).groupBy(usuarios.id).orderBy(usuarios.nombre)
+    .where(and(eq(usuarios.rol, 'tecnico'), conAcceso, id ? eq(usuarios.id, id) : undefined)).groupBy(usuarios.id).orderBy(usuarios.nombre)
   return filas.map((t) => ({ ...t, sistemas: Number(t.sistemas) }))
 }
 
@@ -88,13 +92,12 @@ export const sistemasRutas: Manejadores<
     const correo = e.clienteId ? null : e.cliente.correo?.toLowerCase() ?? null
     if (e.tecnicoId && u.rol === 'tecnico' && e.tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
     const tecnicoId = u.rol === 'tecnico' ? u.id : e.tecnicoId
-    if (e.tecnicoId) await exigirTecnico(ctx, e.tecnicoId)
     // Los importes son cosa de la oficina.
     if (e.contrato?.cuota && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La cuota la anota la oficina.')
     const hoy = diaLocal(ctx.ahora(), 'America/Santo_Domingo')
     const contrato = e.contrato && conCuota(e.contrato, null, hoy, ctx.config.cuotaAutomatica)
     let ficha = false
-    const sistema = await ctx.bd.transaction(async (tx) => {
+    const sistema = await enAgenda(ctx, async ({ bd: tx }) => {
       if (e.id) {
         // Dos envíos del mismo alta a la vez: el segundo espera y se lleva el que hizo el primero.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${e.id}, 0))`)
@@ -104,6 +107,7 @@ export const sistemasRutas: Manejadores<
         if (ya?.creadoPor === u.id) throw new ErrorHttp(409, 'ya_creado', 'Ese sistema ya está creado y ahora lo atiende otro.')
         if (ya) throw new ErrorHttp(409, 'ya_existe', 'Ese identificador ya es de otro sistema.')
       }
+      if (tecnicoId) await exigirTecnico({ ...ctx, bd: tx }, tecnicoId, u)
       // Sin esto, el cliente se quedaría sin cuenta y sin que nadie lo sepa.
       const [ocupado] = correo ? await tx.select({ rol: usuarios.rol }).from(usuarios).where(eq(usuarios.correo, correo)) : []
       if (ocupado && ocupado.rol !== 'cliente') throw CORREO_DE_EQUIPO()
@@ -253,14 +257,14 @@ export const sistemasRutas: Manejadores<
     const id = z.uuid().safeParse((req.params as { tecnico: string }).tecnico).data
     if (!id) throw noExiste()
     const [t] = await ctx.bd.update(usuarios).set({ telefono, provincias: provincias && [...new Set(provincias)] })
-      .where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'))).returning({ id: usuarios.id })
+      .where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'), conAcceso)).returning({ id: usuarios.id })
     if (!t) throw noExiste()
     return (await tecnicosDe(ctx, id))[0]!
   },
   async asignarTecnico({ ctx, u, s, entrada }) {
     const { tecnicoId } = entrada
-    if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
     await enAgenda(ctx, async (tx) => {
+      if (tecnicoId) await exigirTecnico(tx, tecnicoId)
       await tx.bd.delete(asignaciones).where(eq(asignaciones.sistemaId, s.id))
       if (tecnicoId) await tx.bd.insert(asignaciones).values({ sistemaId: s.id, tecnicoId })
       // Lo que no ha empezado pasa con el sistema. Lo empezado lo termina quien lo empezó.

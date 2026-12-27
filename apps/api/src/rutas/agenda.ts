@@ -1,6 +1,6 @@
 /** La agenda del equipo. Lo que calcula sale de `@electsun/agenda`; aquí se carga, se reparte a cada quien lo suyo y se guarda. */
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, ne } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { decidir, descartar, diaDe, feriado, huecosDe, jornada, mensajeCliente, mensajeTecnico, poner, porAgendar, proponer, remedios, aplicar, type Agenda, type Decision, type Opcion, type Visita } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
@@ -8,7 +8,7 @@ import { clientes, hallazgos, hechosVisita, sistemas, usuarios, visitas } from '
 import { limitador } from '../claves.ts'
 import { ubicar } from '../consultas/enlace-mapa.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
+import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, YA_NO_VA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
 import { origenDe } from '../consultas/motivos.ts'
 import { puedeMandar } from '../consultas/quien-va.ts'
@@ -131,9 +131,10 @@ export const agendaRutas: Manejadores<
     return remedios(a, p, randomUUID())
   },
   async ponerVisita({ ctx, entrada: { casa, ...sitio } }) {
-    const { agenda: a } = await con(ctx)
+    const { agenda: a, fuera } = await con(ctx)
     casaDe(a, casa)
     tecnicoEn(a, sitio.tecnico)
+    if (fuera.has(sitio.tecnico)) throw new ErrorHttp(409, 'ya_no_va', YA_NO_VA)
     const opcion = poner(a, casa, sitio, randomUUID()), r = opcion && aplicar(a, opcion.decision)
     if (!opcion || !r?.ok) throw new ErrorHttp(409, 'no_se_puede', 'Ahí ya no puede ser: el técnico ya está en esa casa o el día pasó.')
     return { opcion, jornada: jornada(r.agenda, sitio.tecnico, sitio.dia) }
@@ -162,7 +163,7 @@ export const agendaRutas: Manejadores<
     const { ctx, entrada: { base, semana } } = p, id = delCamino(p, 'tecnico')
     // `rol` no cambia: está para que un cuerpo vacío también conteste.
     const [t] = await ctx.bd.update(usuarios).set({ rol: 'tecnico', ...(base !== undefined && { baseLatitud: base?.latitud ?? null, baseLongitud: base?.longitud ?? null }), ...(semana !== undefined && { semana }) })
-      .where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'))).returning()
+      .where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'), isNull(usuarios.sinAcceso))).returning()
     if (!t) throw noExiste()
     return { id: t.id, nombre: t.nombre, base: t.baseLatitud === null || t.baseLongitud === null ? null : { latitud: t.baseLatitud, longitud: t.baseLongitud }, semana: t.semana, trabaja: true }
   },

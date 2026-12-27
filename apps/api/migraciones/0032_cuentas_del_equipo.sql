@@ -1,0 +1,1 @@
+ALTER TABLE "usuarios" ADD COLUMN "sin_acceso" timestamp with time zone;

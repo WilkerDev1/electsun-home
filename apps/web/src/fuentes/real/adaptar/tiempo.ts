@@ -34,7 +34,7 @@ export const relojDe = (h: number) => reloj(Math.floor(h * 60 + 1e-6) / 60)
 /** Cuándo pasó un aviso, siempre con su hora: «Hoy, 5:16 pm», «Ayer, 7:20 pm», «24 dic, 3:00 pm». */
 export const conHora = (t: { dia: number; h: number }, hoy: number) => `${t.dia === hoy ? 'Hoy' : t.dia === hoy - 1 ? 'Ayer' : corta(t.dia, partes(t.dia).anio !== partes(hoy).anio && hoy - t.dia > 300)}, ${relojDe(t.h)}`
 /** «desde las 5:16 pm», «desde la 1:05 pm», «desde el 24 dic, 3:00 pm», «desde ayer, 7:20 pm». */
-export const desdeCuando = (t: string) => !t ? '' : `desde ${/^\d{1,2}(:\d\d)?\s[ap]m$/.test(t) ? (/^1\D/.test(t) ? 'la ' : 'las ') : /^ayer/i.test(t) ? '' : 'el '}${/^ayer/i.test(t) ? t.toLowerCase() : t}`
+export const desdeCuando = (t: string) => !t || t === '—' ? '' : `desde ${/^\d{1,2}(:\d\d)?\s[ap]m$/.test(t) ? (/^1\D/.test(t) ? 'la ' : 'las ') : /^ayer/i.test(t) ? '' : 'el '}${/^ayer/i.test(t) ? t.toLowerCase() : t}`
 export const nombreMes = (mes: number) => MES[((mes % 12) + 12) % 12]!
 export const nombreDia = (dia: number) => SEMANA[partes(dia).semana]!
 /** «Sábado 26», o «Sábado 26 de diciembre». */

@@ -6,7 +6,7 @@ import { borradorDe } from '../src/fuentes/real/borrador.ts'
 import { crearCola, type Rechazo } from '../src/fuentes/real/cola.ts'
 import { borrarCopias, escribir, guardarCopia, leerCopia, purgarCopias } from '../src/fuentes/real/copias.ts'
 import { correoAjeno, ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
-import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, reentrar, soltarSesion, type Partes } from '../src/fuentes/real/sesion.ts'
+import { abrirSesion, cerrarPendientes, dejarSesion, mismoAcceso, recuperarSesion, reentrar, soltarSesion, type Partes } from '../src/fuentes/real/sesion.ts'
 
 // El almacenamiento del teléfono, con un tope como el de verdad.
 const tel = vi.hoisted(() => ({ m: new Map<string, string>(), tope: Infinity }))
@@ -95,6 +95,12 @@ describe('I7: al salir no quedan datos de clientes', () => {
     expect(hayCopias()).toBe(2)
     await soltarSesion(m.partes); await abrirSesion(m.partes, beto)
     expect(hayCopias()).toBe(0); m.partes.cola.cerrar()
+  })
+  it('la misma persona con otro rol tampoco las hereda, y lo que tenía por subir sigue', async () => {
+    const m = telefono(), ahora = { ...ana, usuario: { ...ana.usuario, rol: 'administrador' as const } }; m.red(false); await abrirSesion(m.partes, ana); await copiar(); await responder(m.partes)
+    expect(mismoAcceso(ana.usuario, { ...ana.usuario, nombre: 'Otro nombre' })).toBe(true); expect(mismoAcceso(ana.usuario, ahora.usuario)).toBe(false)
+    await soltarSesion(m.partes); await abrirSesion(m.partes, ahora)
+    expect(hayCopias()).toBe(0); expect(JSON.parse(tel.m.get('electsun.cola')!)).toHaveLength(1); m.partes.cola.cerrar()
   })
 })
 

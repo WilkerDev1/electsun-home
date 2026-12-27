@@ -2,7 +2,7 @@
  * La agenda guardada: se carga entera, `@electsun/agenda` la calcula y decide, y se escriben solo las filas que cambian.
  * Aquí no hay reglas de la agenda: si hace falta una, va en el paquete.
  */
-import { and, asc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { aplicar, diaDe, instante, jornada, porAgendar, type Agenda, type Casa, type Decision, type Hecho, type Parada, type Semana, type Tecnico, type Visita } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
@@ -61,6 +61,8 @@ export interface Cargada {
   filas: Map<string, FilaVisita>
   /** Quienes trabajan aquí. Los demás de `agenda.tecnicos` solo están porque tienen alguna visita. */
   trabajan: Set<string>
+  /** Los demás: sin acceso, o que pasaron a la oficina. Lo hecho sigue a su nombre y no se les pone nada nuevo. */
+  fuera: Set<string>
 }
 
 type Marca = typeof hechosVisita.$inferSelect
@@ -90,9 +92,10 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
   const abiertas = filas.filter((v) => ['programada', 'en_curso', 'pendiente_validacion'].includes(v.estado))
 
   const suyos = [...new Set([...filas.flatMap(vanA), ...marcados.map((h) => h.tecnicoId)])]
-  const gente = await bd.select({ id: usuarios.id, nombre: usuarios.nombre, rol: usuarios.rol, lat: usuarios.baseLatitud, lon: usuarios.baseLongitud, semana: usuarios.semana }).from(usuarios)
-    .where(or(eq(usuarios.rol, 'tecnico'), suyos.length ? inArray(usuarios.id, suyos) : undefined)).orderBy(asc(usuarios.nombre), asc(usuarios.id))
-  const trabajan = new Set(gente.filter((t) => t.rol === 'tecnico').map((t) => t.id))
+  const gente = await bd.select({ id: usuarios.id, nombre: usuarios.nombre, rol: usuarios.rol, lat: usuarios.baseLatitud, lon: usuarios.baseLongitud, semana: usuarios.semana, sinAcceso: usuarios.sinAcceso }).from(usuarios)
+    .where(or(and(eq(usuarios.rol, 'tecnico'), isNull(usuarios.sinAcceso)), suyos.length ? inArray(usuarios.id, suyos) : undefined)).orderBy(asc(usuarios.nombre), asc(usuarios.id))
+  // Sin horario no se le propone nada ni se le buscan huecos.
+  const trabajan = new Set(gente.filter((t) => t.rol === 'tecnico' && !t.sinAcceso).map((t) => t.id)), fuera = new Set(gente.filter((t) => !trabajan.has(t.id)).map((t) => t.id))
   const tecnicos = gente.map((t): Tecnico => ({ id: t.id, nombre: t.nombre, base: t.lat === null || t.lon === null ? null : { latitud: t.lat, longitud: t.lon }, semana: trabajan.has(t.id) ? t.semana : DESCANSA }))
 
   const instalaron = new Map((await bd.selectDistinctOn([visitas.sistemaId], { casa: visitas.sistemaId, tecnico: visitas.tecnicoId }).from(visitas)
@@ -107,7 +110,7 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
   const enElTecho = new Set(motivos.filter((m) => m.techo && !m.resuelto).map((m) => m.casa))
 
   return {
-    filas: new Map(filas.map((f) => [f.id, f])), trabajan,
+    filas: new Map(filas.map((f) => [f.id, f])), trabajan, fuera,
     agenda: {
       ahora: ahora.getTime(), zona: ZONA, semana: SEMANA, tecnicos, casas, motivos, visitas: filas.map(visitaDe), descartes: descartados,
       ausencias: (await bd.select().from(ausencias).where(gte(ausencias.hasta, sumarDias(hoy, -DIAS_ATRAS)))).map((x) => ({ id: x.id, tecnico: x.tecnicoId, desde: x.desde, hasta: x.hasta, ...(x.nota && { nota: x.nota }) })),
@@ -125,6 +128,7 @@ export const enAgenda = <T>(ctx: Ctx, hacer: (tx: Ctx) => Promise<T>): Promise<T
   return hacer({ ...ctx, bd })
 })
 
+export const YA_NO_VA = 'Esa persona ya no sale a visitas. Elige otro técnico.'
 const NO: Record<'cambio' | 'empezada' | 'tarde', string> = {
   cambio: 'Alguien lo cambió mientras tanto. Mira cómo quedó.', empezada: 'El técnico ya está allí o ya terminó.', tarde: 'Ese día ya no puede ser.',
 }
@@ -135,6 +139,11 @@ export async function decidirEn(ctx: Ctx, hacer: (c: Cargada) => Decision | Prom
     const casas = new Set(c.agenda.casas.map((x) => x.id)), tecnicos = new Set(c.agenda.tecnicos.map((x) => x.id))
     const nombra = [...d.visitas, ...d.ausencias].flatMap(({ despues: x }) => (!x ? [] : 'casa' in x ? [x.tecnico, ...(x.acompanan ?? [])] : [x.tecnico]))
     if ([...d.visitas, ...d.descartes].some((x) => x.despues && !casas.has(x.despues.casa)) || nombra.some((t) => t && !tecnicos.has(t))) throw new ErrorHttp(400, 'datos_invalidos', 'Esa casa o ese técnico no existen.')
+    // Ni deshaciendo vuelve a tener visitas quien ya no sale a ellas. Las que ya eran suyas se pueden seguir tocando.
+    for (const { antes, despues } of d.visitas) {
+      const iban = antes ? [antes.tecnico, ...(antes.acompanan ?? [])] : []
+      if (despues && [despues.tecnico, ...(despues.acompanan ?? [])].some((t) => t && c.fuera.has(t) && !iban.includes(t))) throw new ErrorHttp(409, 'ya_no_va', YA_NO_VA)
+    }
     const r = aplicar(c.agenda, d)
     if (!r.ok) throw new ErrorHttp(409, r.porque, NO[r.porque])
     for (const { antes, despues } of d.visitas) await escribirVisita(tx, c, (antes ?? despues)!.id, despues)

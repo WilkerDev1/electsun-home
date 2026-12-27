@@ -30,10 +30,12 @@ const FORMAS_T = ['galleta9', 'galleta6', 'pentagono', 'gema'] as const
 /** `base`: la API aún no la da. `provincias`: las de los sistemas que lleva, la que más tiene primero. */
 export interface Tecnico { id: string; nombre: string; ini: string; zona: string; forma: (typeof FORMAS_T)[number]; base: { lat: number; lon: number } | null; provincias: string[] }
 export const iniciales = (n: string) => n.split(/\s+/).filter((p) => /^[A-ZÁÉÍÓÚÑ]/i.test(p)).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
-/** Los que se conocen: los de la oficina o, para un técnico, quienes salen en su agenda. */
+/** Los que se pueden asignar: para la oficina, los que tienen acceso; para un técnico, él y quienes salen en su agenda. */
 export let TECNICOS: Tecnico[] = []
+/** Quienes salen en la agenda pero ya no se asignan (sin acceso, o pasaron a la oficina): solo para ponerles nombre. */
+let FUERA: Tecnico[] = []
 const NADIE: Tecnico = { id: '', nombre: 'Sin asignar', ini: '—', zona: '', forma: 'galleta9', base: null, provincias: [] }
-export const tecnico = (id: string) => TECNICOS.find((t) => t.id === id) ?? NADIE
+export const tecnico = (id: string) => TECNICOS.find((t) => t.id === id) ?? FUERA.find((t) => t.id === id) ?? NADIE
 export const itemDe = (id: string): Item => itemPor(id) ?? { ...SIN_ITEM, id }
 
 // ── Visitas ──
@@ -208,11 +210,15 @@ alPublicar(() => {
   const gente = soy ? leer('tecnicos', {}, CADA) : undefined
   if (de[0] !== f || de[1] !== hora.dia || de[2] !== gente || de[3] !== quien.yo) {
     de = [f, hora.dia, gente, quien.yo]
-    const T = new Map<string, string>(); if (quien.yo?.rol === 'tecnico') T.set(quien.yo.id, quien.yo.nombre); for (const t of gente ?? f?.tecnicos ?? []) T.set(t.id, t.nombre); for (const v of f?.agenda ?? []) if (v.tecnicoId && v.tecnico && !T.has(v.tecnicoId)) T.set(v.tecnicoId, v.tecnico)
-    TECNICOS = [...T].map(([id, nombre], i) => {
+    const T = new Map<string, string>(); if (quien.yo?.rol === 'tecnico') T.set(quien.yo.id, quien.yo.nombre); for (const t of gente ?? f?.tecnicos ?? []) T.set(t.id, t.nombre)
+    const otros = new Map<string, string>(); for (const v of f?.agenda ?? []) if (v.tecnicoId && v.tecnico && !T.has(v.tecnicoId)) (soy ? otros : T).set(v.tecnicoId, v.tecnico)
+    const suyo = (id: string, nombre: string, i: number, dichas: string[] = []): Tecnico => {
       const n = new Map<string, number>(); for (const s of f?.sistemas ?? []) if (s.tecnico?.id === id && s.provincia) n.set(s.provincia, (n.get(s.provincia) ?? 0) + 1)
-      const provincias = [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([p]) => p); return { id, nombre, ini: iniciales(nombre), zona: provincias.slice(0, 2).join(' y '), forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias }
-    })
+      // Sin sistemas todavía, valen las que se anotaron en su cuenta.
+      const provincias = n.size ? [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([p]) => p) : dichas; return { id, nombre, ini: iniciales(nombre), zona: provincias.slice(0, 2).join(' y '), forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias }
+    }
+    TECNICOS = [...T].map(([id, nombre], i) => suyo(id, nombre, i, gente?.find((q) => q.id === id)?.provincias))
+    FUERA = [...otros].map(([id, nombre], i) => suyo(id, nombre, i))
   }
   const N: Negocio = { visitas: f ? deApi(f) : [], ...(f && soy ? { solicitudes: solicitudesDe(f), cotizaciones: cotizacionesDe(), facturas: facturasDe(), contratos: contratosDe(f), sinDia: sinDiaDe(f) } : { sinDia: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] }) }
   // Lo que no cambió conserva su identidad: así no se repinta todo en cada latido.

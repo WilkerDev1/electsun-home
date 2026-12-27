@@ -4,7 +4,7 @@ import { tomaCodigo } from './acceso.ts'
 import { fuenteApi } from './api.ts'
 import { purgarCopias } from './copias.ts'
 import { ErrorDatos } from './fuente.ts'
-import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
+import { abrirSesion, cerrarPendientes, dejarSesion, limpiar, mismoAcceso, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
 import { crearSubidas } from './subidas.ts'
 import { ponPedido } from './vinculo.ts'
 import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
@@ -17,7 +17,7 @@ const partes = { fuente, cola: subidas.cola }
 let estabaSin = false
 alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin && subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); estabaSin = sin })
 
-export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null }
+export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null }
 // Lo primero de todo: antes de que nada mire la dirección, el código sale de ella.
 const llega = typeof location === 'undefined' ? { es: false, codigo: null } : tomaCodigo(location, history)
 let codigo = llega.codigo
@@ -28,7 +28,7 @@ export const leeEntrada = () => E
 export const oyeEntrada = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 
 fuente.alVencer(() => { if (E.fase === 'dentro' && !E.vencida) { subidas.cola.vencer(); pon({ vencida: true }) } })
-const dentro = (usuario: Api.Usuario) => { arrancar(fuente, usuario); pon({ fase: 'dentro', usuario, vencida: false, bloqueada: false }) }
+const dentro = (usuario: Api.Usuario) => { arrancar(fuente, usuario); pon({ fase: 'dentro', usuario, vencida: false, bloqueada: false, sinAcceso: null }) }
 
 export async function abrir() {
   void purgarCopias().catch(() => {}); void cerrarPendientes(fuente)
@@ -42,9 +42,13 @@ const porque = (e: unknown) => (e instanceof ErrorDatos ? (e.estado === 0 ? 'No 
 /** Devuelve el motivo si no se pudo. */
 export async function entrar(correo: string, clave: string): Promise<string | null> {
   try {
-    if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (u.id === E.usuario.id) { pon({ vencida: false, bloqueada: false }); publicar() } else { ponPedido(null); parar(); dentro(u) } return null }
+    if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (mismoAcceso(u, E.usuario)) { pon({ usuario: u, vencida: false, bloqueada: false, sinAcceso: null }); publicar() } else { ponPedido(null); parar(); dentro(u) } return null }
     const s = await fuente.pedir('entrar', { entrada: { correo, clave } }); await abrirSesion(partes, s); dentro(s.usuario); return null
-  } catch (e) { return porque(e) }
+  } catch (e) {
+    // Le quitaron el acceso: lo que quedaba a la vista ya no es suyo. Lo que tenía por subir se guarda, por si se lo devuelven.
+    if (E.vencida && e instanceof ErrorDatos && e.codigo === 'sin_acceso' && correo.trim().toLowerCase() === E.usuario?.correo.toLowerCase()) { await limpiar(subidas.cola); pon({ bloqueada: true, sinAcceso: e.message }) }
+    return porque(e)
+  }
 }
 /** Pone la clave con el código del enlace y entra. Quien estuviera dentro en este aparato sale. Devuelve el motivo si no se pudo; `gastado`: ese enlace ya no va a servir. */
 export async function ponerClave(clave: string): Promise<{ mal: string; gastado: boolean } | null> {
@@ -64,11 +68,11 @@ export const mirarDemo = async () => { if (!E.demo && (await fuente.pedir('sopor
 /** Entra sin clave con uno de los papeles de la demostración. Fuera de ella el servidor no deja. */
 export async function entrarDemo(rol: Api.Rol): Promise<string | null> {
   try {
-    const s = await fuente.pedir('entrarDemo', { entrada: { rol } }), misma = E.vencida && E.usuario?.id === s.usuario.id; await abrirSesion(partes, s)
-    if (misma) { pon({ vencida: false, bloqueada: false }); publicar() } else { if (E.vencida) parar(); dentro(s.usuario) }
+    const s = await fuente.pedir('entrarDemo', { entrada: { rol } }), misma = E.vencida && !!E.usuario && mismoAcceso(E.usuario, s.usuario); await abrirSesion(partes, s)
+    if (misma) { pon({ vencida: false, bloqueada: false, sinAcceso: null }); publicar() } else { if (E.vencida) parar(); dentro(s.usuario) }
     return null
   } catch (e) { return porque(e) }
 }
-export async function salir() { ponPedido(null); parar(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }
+export async function salir() { ponPedido(null); parar(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
 /** Desde la sesión vencida: entrar con otra cuenta. */
-export async function otraCuenta() { ponPedido(null); parar(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }
+export async function otraCuenta() { ponPedido(null); parar(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }

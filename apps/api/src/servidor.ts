@@ -40,6 +40,7 @@ import { analisisRutas } from './rutas/analisis.ts'
 import { clientesRutas } from './rutas/clientes.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
 import { instalacionRutas } from './rutas/instalacion.ts'
+import { personalRutas } from './rutas/personal.ts'
 import { listasRutas } from './rutas/listas.ts'
 import { fichaRutas } from './rutas/ficha.ts'
 import { documentosRutas, loVe } from './rutas/documentos.ts'
@@ -65,7 +66,8 @@ function tokenDe(req: FastifyRequest): string | null {
 async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
   if (token) {
     const [f] = await ctx.bd.select().from(sesiones).innerJoin(usuarios, eq(sesiones.usuarioId, usuarios.id)).where(eq(sesiones.tokenHash, huella(token)))
-    if (f && f.sesiones.vence > ctx.ahora()) {
+    // Sin acceso no vale ni la sesión que se abriera mientras se le quitaba.
+    if (f && f.sesiones.vence > ctx.ahora() && !f.usuarios.sinAcceso) {
       // Una sesión dura un mes: la última vez que la usó, no cuándo la abrió. Una escritura por hora como mucho.
       const vista = f.usuarios.ultimaEntrada, ahora = ctx.ahora()
       if (!vista || ahora.getTime() - vista.getTime() >= 3_600_000) await ctx.bd.update(usuarios).set({ ultimaEntrada: ahora }).where(eq(usuarios.id, f.usuarios.id))
@@ -171,7 +173,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>

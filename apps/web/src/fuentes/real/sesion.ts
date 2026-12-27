@@ -17,6 +17,8 @@ import { fotosDeLibreta } from './libreta.ts'
 export const SESION = 'electsun.sesion', QUIEN = 'electsun.usuario', POR_CERRAR = 'electsun.porCerrar'
 export interface Partes { fuente: Fuente; cola: ReturnType<typeof crearCola> }
 
+/** Ve lo mismo que veía: es la misma persona y la oficina no le cambió el rol. */
+export const mismoAcceso = (a: Api.Usuario, b: Api.Usuario) => a.id === b.id && a.rol === b.rol
 /** Los clientes no dejan nada pendiente: la cola es de técnicos y administración. */
 export const duenoDe = (u: Api.Usuario) => (u.rol === 'cliente' ? null : u.id)
 export async function quienEra(): Promise<Api.Usuario | null> {
@@ -43,8 +45,8 @@ export function cerrarPendientes(fuente: Pick<Fuente, 'cerrarSesion'>): Promise<
 // ── Entrar y salir ─────────────────────────────────────────────────────────
 export async function abrirSesion({ fuente, cola }: Partes, s: Api.Sesion): Promise<void> {
   const antes = await quienEra()
-  // Otra persona en este teléfono no hereda nada de la anterior.
-  if (antes && antes.id !== s.usuario.id) await limpiar(cola)
+  // Otra persona en este teléfono no hereda nada de la anterior; tampoco la misma con otro rol: un técnico no se queda con importes.
+  if (antes && !mismoAcceso(antes, s.usuario)) await limpiar(cola)
   fuente.ponerToken(s.token)
   await Promise.all([disco.setItem(SESION, s.token).catch(() => {}), recordar(s.usuario)])
   cola.sesion(duenoDe(s.usuario))
@@ -66,7 +68,8 @@ export async function soltarSesion({ fuente, cola }: Partes): Promise<void> {
   await disco.removeItem(SESION).catch(() => {})
 }
 
-async function limpiar(cola: Partes['cola']): Promise<void> {
+/** Quita las copias de lo leído. Lo que falta por subir se queda, con sus fotos. */
+export async function limpiar(cola: Partes['cola']): Promise<void> {
   await borrarCopias().catch(() => {})
   await almacen.vaciar(new Set([...(await cola.fotosEnEspera()), ...fotosDeLibreta()])).catch(() => {})
 }
@@ -84,7 +87,8 @@ export async function recuperarSesion({ fuente, cola }: Partes): Promise<{ usuar
   if (!token) return { usuario: null, vencida: false }
   fuente.ponerToken(token)
   try {
-    const u = await fuente.pedir('yo')
+    const u = await fuente.pedir('yo'), antes = await quienEra()
+    if (antes && !mismoAcceso(antes, u)) await limpiar(cola)
     await recordar(u); cola.sesion(duenoDe(u))
     return { usuario: u, vencida: false }
   } catch (e) {

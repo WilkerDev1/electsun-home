@@ -18,5 +18,5 @@ if (!/^BD_CLAVE=.+$/m.test(readFileSync(env, 'utf8'))) {
 if (process.argv[2] === 'parar') docker(['compose', 'stop'])
 else {
   docker(['compose', 'up', '-d', '--wait'])
-  console.log('PostgreSQL listo en 127.0.0.1. Ahora: pnpm sembrar y pnpm api')
+  console.log('PostgreSQL listo en 127.0.0.1. Para empezar de cero: pnpm cuenta (docs/arranque.md). Para datos inventados: pnpm sembrar y pnpm api')
 }

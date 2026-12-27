@@ -164,6 +164,7 @@ export async function programarVisita(
     // Con la agenda tomada: dos reintentos a la vez no la crean dos veces.
     const [repetida] = e.id ? await tx.bd.select().from(visitas).where(and(eq(visitas.id, id), eq(visitas.sistemaId, s.id))) : []
     if (repetida) return repetida
+    if (tecnicoId) await exigirTecnico(tx, tecnicoId)
     const [a] = alertaId ? await tx.bd.select().from(alertas).where(and(eq(alertas.id, alertaId), eq(alertas.sistemaId, s.id))) : []
     if (alertaId && !a) throw ajeno()
     const [ya] = a ? await tx.bd.select().from(visitas).where(and(eq(visitas.alertaId, a.id), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1) : []
@@ -348,7 +349,7 @@ export const visitasRutas: Manejadores<
     if (u.rol === 'tecnico') {
       if (tecnicoId && tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
       tecnicoId = u.id
-    } else if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
+    }
     const v = await programarVisita(ctx, s, { ...entrada, programada, tecnicoId, ...(clienteId && { id: clienteId }) })
     return resumenVisita(ctx, v, u.rol)
   },
@@ -378,12 +379,12 @@ export const visitasRutas: Manejadores<
     if (entrada.programada === undefined && tecnicoId === undefined) throw new ErrorHttp(400, 'datos_invalidos', 'Falta la fecha o el técnico.')
     if (tecnicoId !== undefined && tecnicoId !== v.tecnicoId) {
       if (u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina cambia de técnico.')
-      if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
     }
     const programada = entrada.programada === undefined ? undefined : new Date(entrada.programada)
     if (programada) exigirDia(ctx, s, programada)
     const nueva = await enAgenda(ctx, async (tx) => {
       const [x] = await tx.bd.select().from(visitas).where(eq(visitas.id, id))
+      if (tecnicoId && tecnicoId !== x!.tecnicoId) await exigirTecnico(tx, tecnicoId)
       if (x!.estado !== 'programada' && !(x!.estado === 'en_curso' && !x!.trabajada)) throw sinTrabajo()
       // Vuelve a estar por empezar: lo que rellenó el monitoreo aquel día, y el «llegué» de entonces, no valen para otro.
       if (x!.estado === 'en_curso') await tx.bd.delete(hechosVisita).where(and(eq(hechosVisita.visitaId, id), inArray(hechosVisita.que, ['salgo', 'llegue'])))

@@ -28,13 +28,13 @@ function Camino({ d, alto }: { d: Vis['d']; alto: number }) {
 export function Salida({ d, hacer, abre, volver, ficha, llamar, avisa }: Vis & { volver: () => void; ficha: () => void; llamar: () => void; avisa: (t: string) => void }) {
   const y = d.yo, va = d.t.fase === 'camino', h = y ? aprox(y.h) : null, [ref, { w }] = useAncho<HTMLDivElement>(390), ancha = w >= 700, L = y?.lleva ?? [], hoy = d.dia.some((p) => p.estado === 'hecha' || p.estado === 'sitio' || p.estado === 'camino') || !!y
   const [eligeDia, abreDias] = useState(false), dias = eligeDia ? hacer.otrosDias() : null, dicho = y?.confirmada ? 'El cliente había confirmado' : y?.dicho ? `Se le dijo ${enPalabras(y.dicho)}` : null
-  const texto = `Hola, soy ${d.tecnico}, de Electsun. Voy en camino, llego ≈ ${h === null ? '' : reloj(h)}.`
+  const texto = `Hola, soy ${d.tecnico}, de Electsun. Voy en camino${h === null ? '' : `, llego ≈ ${reloj(h)}`}.`
   return <div ref={ref} className="vi-salida" data-ancha={ancha}>
     <header className="vi-s-b"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><Guardado /><BotonIcono n="telefono" nombre={`Llamar a ${d.item.cliente}`} onClick={llamar} /></header>
     <Camino d={d} alto={ancha ? Math.min(430, Math.max(320, Math.round(innerHeight * 0.43))) : 372} />
     <div className="vi-s-h"><span className="cifra-xl">{h === null ? '—' : `≈ ${reloj(h).replace(/\s/, ' ')}`}</span><span className={y?.tarde ? 'tarde' : ''}>{[d.otroDia, y?.dicho && (y.tarde || !va) ? `Se le dijo ${enPalabras(y.dicho)}` : d.otroDia ? null : 'llegas'].filter(Boolean).join('. ')}</span></div>
     <main className="vi-s-c">
-      <section className="bloque"><div className="celda"><h1 className="titular">{d.item.nombre}</h1><p className="tinta2">{d.item.cliente}, {d.item.sector}</p></div>
+      <section className="bloque"><div className="celda"><h1 className="titular">{d.item.nombre}</h1><p className="tinta2">{[d.item.cliente, d.item.sector].filter(Boolean).join(', ')}</p></div>
         {d.caso ? <button type="button" className={`celda vi-ir ${d.caso.tono === 'mal' ? 'mal' : 'sol'}`} onClick={ficha}><Icono n="alerta" t={28} /><span className="crece"><b>{d.caso.titulo}</b><small>{desdeCuando(d.caso.desde)}</small></span><Icono n="derecha" /></button> : <button type="button" className="celda vi-ir" onClick={ficha}><Icono n="visita" t={28} /><span className="crece"><b>{d.titulo}</b><small>{d.motivo}</small></span><Icono n="derecha" /></button>}
         <div className="dos"><a className="celda dato toca" href={comoLlegar(d.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={24} /><span className="cifra-s">{kmTexto(y?.km ?? null) || '—'}</span><span className="tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={24} /><span className="cifra-s">{duracion(y?.dura ?? 1.5)}</span><span className="tinta2">{d.tipo}</span></div></div>
         {!va && <button type="button" className="celda vi-ir" onClick={() => abreDias(true)}><Icono n="calendario" t={28} /><span className="crece"><b>Cambiar de día</b></span><Icono n="derecha" /></button>}</section>

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { and, count, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { Api } from '@electsun/contratos'
 import { accesos, accesosUsados, alertas, avisosLeidos, preferencias, sesiones, usuarios } from '../bd/esquema.ts'
 import { leToca } from '../alertas.ts'
@@ -13,6 +13,8 @@ export const DIAS_SESION = 30
 const PREFERENCIA_BYTES = 8 * 1024, PREFERENCIAS = 50
 export const CORREOS_DEMO = { cliente: 'cliente@demo.electsun.test', tecnico: 'tecnico@demo.electsun.test', administrador: 'admin@demo.electsun.test' }
 
+/** Se dice solo a quien sabe la clave o tiene la sesión de demostración: a los demás, como si no existiera. */
+const SIN_ACCESO = () => new ErrorHttp(403, 'sin_acceso', 'Tu cuenta ya no tiene acceso. Habla con la oficina.')
 const usuarioApi = (u: { id: string; nombre: string; correo: string; rol: Api.Rol }): Api.Usuario => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol })
 
 async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u: typeof usuarios.$inferSelect): Promise<Api.Sesion> {
@@ -42,12 +44,14 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
       if (!(await comprobar(p.entrada.clave, u?.claveHash ?? (await senuelo))) || !u) throw new ErrorHttp(401, 'credenciales', 'Correo o clave incorrectos.')
       intentos.limpiar(clave)
       porIp.descontar(p.req.ip)
+      if (u.sinAcceso) throw SIN_ACCESO()
       return abrirSesion(p, u)
     },
     async entrarDemo(p) {
       if (!p.ctx.config.modoDemo) throw new ErrorHttp(403, 'sin_demo', 'La entrada de demostración está apagada.')
       const [u] = await p.ctx.bd.select().from(usuarios).where(eq(usuarios.correo, CORREOS_DEMO[p.entrada.rol]))
       if (!u) throw new ErrorHttp(404, 'sin_datos', 'Faltan los datos de demostración: ejecuta «sembrar».')
+      if (u.sinAcceso) throw SIN_ACCESO()
       return abrirSesion(p, u)
     },
     async usarAcceso(p) {
@@ -65,7 +69,10 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
         await tx.delete(sesiones).where(eq(sesiones.usuarioId, a.usuarioId))
         const usado = p.ctx.ahora()
         await tx.insert(accesosUsados).values({ usuarioId: a.usuarioId, creadoPor: a.creadoPor, creado: a.creado, usado })
-        return (await tx.update(usuarios).set({ claveHash, clavePuesta: usado }).where(eq(usuarios.id, a.usuarioId)).returning())[0]!
+        const [puesta] = await tx.update(usuarios).set({ claveHash, clavePuesta: usado }).where(and(eq(usuarios.id, a.usuarioId), isNull(usuarios.sinAcceso))).returning()
+        // Se le quitó el acceso mientras tanto: el enlace ya no sirve y nada de esto queda.
+        if (!puesta) throw gastado()
+        return puesta
       })
       porIp.descontar(p.req.ip)
       intentos.limpiar(`${p.req.ip}|${u.correo}`)
