@@ -243,7 +243,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       potenciaKwp: p.potenciaKwp, salud: saludDe.get(s.id) ?? null, alertas: activas.length, equipoDistinto,
       socPct: !p.conBateria ? falta('sin_bateria') : medido(n('bateria.soc'), viva ? 'sin_medida' : 'sin_datos', 0),
       produccionW: medidoDe(produccion, vanAhora, viva ? 'sin_medida' : 'sin_datos', 0),
-      consumoW: medido(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
+      consumoW: (viva?.cargaCalculada ? calculado : medido)(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
       hoyKwh: medidoDe(hoyPv, vanHoy),
       ...(viva?.inversores && { inversores: viva.inversores }),
       ...(!esCliente && { averiado: s.averia }),
