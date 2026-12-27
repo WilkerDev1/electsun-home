@@ -16,6 +16,23 @@ No hay dependencias que sean solo GPL o AGPL.
 | --- | --- | --- |
 | [qr](https://github.com/paulmillr/qr) 0.7.2, sin dependencias | MIT o Apache-2.0 | `apps/web/src/datos/camara.ts`: lee el QR del Link donde el navegador no trae `BarcodeDetector` (iPhone, Firefox) y de una foto. Se baja solo al usarlo. Se descartó `zxing-wasm`: pide relajar la política de contenido |
 
+## La app de Android
+
+Revisado el 27 de diciembre de 2026 sobre `apps/movil/Cargo.lock` (`cargo metadata`, solo lo de Android).
+
+| Qué | Licencia | Dónde |
+| --- | --- | --- |
+| [Tauri](https://github.com/tauri-apps/tauri) 2.13, con wry y tao | MIT o Apache-2.0 | `apps/movil`. La plantilla de `gen/android` es suya |
+| `minisign-verify` 0.3 | MIT | Comprueba las firmas. `minisign`, también MIT, solo en las pruebas |
+| `ureq` 3, `rustls`, `tar`, `flate2`, `sha2`, `serde` | MIT o Apache-2.0 | Bajar y abrir los paquetes |
+| `ring` | Apache-2.0 e ISC | El cifrado de `rustls` |
+| `webpki-roots` | CDLA-Permissive-2.0 | Los certificados raíz de Mozilla |
+| AndroidX, Material y Kotlin | Apache-2.0 | El lado de Android |
+
+**No son permisivas del todo**: `cssparser`, `cssparser-macros`, `selectors`, `dtoa-short` y `option-ext` son MPL-2.0 y vienen dentro de Tauri; no se pueden quitar. Usadas sin modificar no obligan a abrir lo nuestro: solo a decir que están y de dónde salen.
+
+La idea de servir las pantallas desde el disco es de [tauri-plugin-hot-update](https://github.com/yanqianglu/tauri-plugin-hot-update) (MIT o Apache-2.0); el código es propio.
+
 ## Lectura de inversores
 
 | Qué | Licencia | Dónde |

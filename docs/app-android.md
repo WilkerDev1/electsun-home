@@ -39,17 +39,23 @@ Aparte de Play: Google empezará [en 2027](https://developer.android.com/develop
 
 Vive en `apps/web/src/nativo/`. En el navegador, cada cosa hace lo que ya hacía o nada.
 
+El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/movil/plugin/src/puente.js`). En el navegador no existe. Todo devuelve una promesa; los avisos se oyen con `al(nombre, f)`, que devuelve cómo dejar de oír.
+
 | Orden | Qué hace |
 | --- | --- |
-| `capa()` | `{ capa, version, paquete, canal }` |
-| `listo()` | Las pantallas arrancaron bien: el paquete se queda |
-| `barras({ fondo: 'claro' \| 'oscuro' })` | De qué color van los iconos de la hora y de la navegación |
+| `capa()` | `{ capa, version, paquete, canal }`. `paquete` es el número de las pantallas bajadas, o nulo con las del APK |
+| `listo()` | Las pantallas arrancaron bien: el paquete se queda. Lo dice `entrada/sinRed.ts` en cuanto hay algo pintado; repetirlo no hace nada |
+| `barras({ fondo: 'claro' \| 'oscuro' })` | De qué color van los iconos de la hora y de la navegación. Mientras nadie la llame, siguen a `data-tema` |
 | `vibra({ tipo: 'toque' \| 'paso' \| 'umbral' \| 'confirma' \| 'rechaza' \| 'largo' })` | Los toques del sistema, los de Android para cada cosa |
 | `atras({ atiende })` | Si las pantallas tienen algo que cerrar. Si no, manda el sistema |
 | aviso `atras` | `{ fase: 'empieza' \| 'avanza' \| 'cancela' \| 'hecho', borde: 'izq' \| 'der', p: 0…1 }` mientras el dedo hace el gesto |
-| aviso `bordes` | `{ arriba, abajo, izq, der, teclado }` en px de CSS, cuando cambian |
-| `secreto.lee / guarda / borra` | La sesión, cifrada con la llave del teléfono |
-| `actualiza.mira / instala` | Si hay algo nuevo y ponerlo ahora |
+| aviso `bordes` | `{ arriba, abajo, izq, der, teclado }` en px de CSS: al empezar a oírlo y cuando cambian. Mientras nadie lo oiga, el binario aparta las pantallas de las barras y del teclado; desde que se oye, van de borde a borde y el teclado las tapa sin encogerlas: hay que apartarse con `teclado` |
+| `secreto.lee(clave)`, `guarda(clave, valor)`, `borra(clave)` | La sesión, cifrada con la llave del teléfono. `lee` da nulo si no hay; `valor`, hasta 8 KB |
+| `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
+| `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
+| aviso `instala` | `{ estado: 'pide' \| 'bien' \| 'mal', mensaje }`: el teléfono pide confirmar el APK, entró o no. Al entrar, Android cierra la app y no la vuelve a abrir, así que `bien` casi nunca llega a verse: hay que avisarlo antes de llamar a `instala()` |
+
+Lo de fuera (WhatsApp, teléfono, correo, mapas) no pasa por aquí: un enlace normal lo abre el teléfono y la app se queda donde estaba.
 
 ## Fases
 
@@ -81,6 +87,8 @@ Con Firebase (FCM): es el canal que el teléfono deja abierto para despertar una
 
 ## Lo que puede salir mal
 
-- **El WebView de cada teléfono es distinto.** Se fija una versión mínima de Android según lo que piden las pantallas, y la app dice si el WebView está viejo en vez de verse rota.
+- **El WebView de cada teléfono es distinto.** Mínimo, Android 10 con WebView 120: las pantallas piden `AbortSignal.any` (116) y CSS anidado (120). El WebView se actualiza aparte del sistema; con uno más viejo la app lo dice y lleva a actualizarlo.
+- **Fotos y documentos no se ven todavía en la app.** En el navegador se piden con la galleta, y la app entra por `Authorization` desde otro origen: `<img src="/api/fotos/…">` recibe la página. Hay que pedirlos con la cabecera y enseñarlos desde memoria, en `apps/web`.
 - **La primera instalación** saca el aviso de «origen desconocido». Es de Android; se explica con capturas.
+- **La primera actualización desde la app** pide permitirle a Electsun Home instalar apps. Al darlo no sigue sola: hay que volver a pulsar. Las siguientes entran sin preguntar (visto en Android 16); con Android 10 u 11 pregunta siempre.
 - **Memoria de la Legion**: un solo emulador, con la gráfica del equipo, y los APK finales se compilan en GitHub.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Los fondos de la app de día y de noche (`apps/web/src/tokens`), para que el arranque no dé un fogonazo. -->
+    <color name="fondo">#FFE8EEF5</color>
+</resources>

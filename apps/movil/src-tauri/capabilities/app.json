@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "app",
+  "description": "Solo las órdenes escritas en docs/app-android.md, y solo desde el origen de la app.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": [
+    "electsun:allow-capa",
+    "electsun:allow-listo",
+    "electsun:allow-barras",
+    "electsun:allow-vibra",
+    "electsun:allow-atras",
+    "electsun:allow-bordes",
+    "electsun:allow-secreto-lee",
+    "electsun:allow-secreto-guarda",
+    "electsun:allow-secreto-borra",
+    "electsun:allow-actualiza-mira",
+    "electsun:allow-actualiza-instala"
+  ]
+}
