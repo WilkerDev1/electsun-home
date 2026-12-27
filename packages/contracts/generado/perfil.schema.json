@@ -524,6 +524,10 @@
           "soloCon": {
             "type": "string"
           },
+          "calculada": {
+            "type": "string",
+            "const": "W/V"
+          },
           "enums": {
             "type": "object",
             "propertyNames": {

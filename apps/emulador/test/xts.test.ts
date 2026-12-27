@@ -62,6 +62,27 @@ describe('las potencias del XTS', () => {
     }
   })
 
+  it('los VA: el total es la suma de las dos líneas, y nunca bajan de los W', () => {
+    for (const h of [3, 12, 20.5]) {
+      const { img } = xts(h), va = [W(img, 0x1380), W(img, 0x1382)]
+      expect(Math.abs(W(img, 0x134e) - suma(va))).toBeLessThan(0.3)
+      va.forEach((x, i) => expect(x).toBeGreaterThan(lee(img).casa[i]!))
+    }
+  })
+
+  it('con los aires los VA suben más que los W, y los amperios siguen siendo W entre V', () => {
+    const { p, img } = xts(20.5), pon = (aires: boolean) => { p.control.aparatos = { aires }; p.control.diaAparatos = p.estado.dia; p.paso(1); return { w: suma(lee(img).casa), va: W(img, 0x134e) } }
+    const sin = pon(false), con = pon(true)
+    expect(con.w - sin.w).toBeGreaterThan(500)
+    expect(con.va - sin.va).toBeGreaterThan(1.1 * (con.w - sin.w))
+    // Por el cable pasa lo que dan los VA, bastante más de lo que marca.
+    for (const [v, a, w, va] of [[0x1350, 0x1351, 0x1353, 0x1380], [0x1356, 0x1357, 0x1359, 0x1382]] as const) {
+      const V = u16(img, v) / 10, A = s32(img, a) / 100
+      expect(Math.abs(A - W(img, w) / V)).toBeLessThan(0.02)
+      expect(W(img, va) / V).toBeGreaterThan(1.1 * A)
+    }
+  })
+
   it('un aparato de 240 V tira de las dos fases por igual', () => {
     const { p, img } = xts(12), antes = lee(img).casa
     p.control.aparatos = { bomba: true }; p.control.diaAparatos = p.estado.dia; p.paso(1)

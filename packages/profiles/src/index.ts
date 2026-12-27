@@ -5,7 +5,8 @@ import { Perfil, type Registro } from '@electsun/contratos'
 const carpeta = fileURLToPath(new URL('../perfiles/', import.meta.url))
 
 type Variante = NonNullable<Perfil['variantes']>[number]
-type Crudo = Record<string, unknown> & { hereda?: string; sin?: string[]; registros?: { clave: string }[]; identificacion?: { umbral?: number; pruebas?: unknown[] }; notas?: string[] }
+type Bloque = Perfil['bloques'][number]
+type Crudo = Record<string, unknown> & { hereda?: string; sin?: string[]; registros?: { clave: string }[]; bloques?: Bloque[]; identificacion?: { umbral?: number; pruebas?: unknown[] }; notas?: string[] }
 
 /** Quita unas claves y todo lo que solo servía para ellas: sumandos, sumas vacías y bloques que ya no llevan nada. */
 function quitar<T extends Pick<Perfil, 'registros' | 'derivados' | 'bloques'>>(p: T, sin: readonly string[]): T {
@@ -19,6 +20,10 @@ function quitar<T extends Pick<Perfil, 'registros' | 'derivados' | 'bloques'>>(p
   }
 }
 
+const cubre = (a: Bloque, b: Bloque) => a.funcion === b.funcion && a.direccion <= b.direccion && a.direccion + a.cantidad >= b.direccion + b.cantidad
+/** Un bloque propio ocupa el sitio del heredado que cubre; así se alarga una pregunta sin repetir las demás ni cambiar el orden. */
+const juntar = (heredados: Bloque[], propios: Bloque[]) => [...new Set([...heredados.map((b) => propios.find((x) => cubre(x, b)) ?? b), ...propios])]
+
 /** Lo de la familia más lo propio: un registro propio con la clave de uno heredado solo cambia lo que dice; pruebas y notas se suman. */
 export function heredar(base: Crudo, { sin = [], ...propio }: Crudo): Crudo {
   const heredados = base.registros ?? [], propios = new Map((propio.registros ?? []).map((r) => [r.clave, r]))
@@ -28,6 +33,7 @@ export function heredar(base: Crudo, { sin = [], ...propio }: Crudo): Crudo {
     ...base, ...propio,
     identificacion: { ...base.identificacion, ...propio.identificacion, pruebas: [...(base.identificacion?.pruebas ?? []), ...(propio.identificacion?.pruebas ?? [])] },
     registros: [...heredados.map((r) => ({ ...r, ...propios.get(r.clave) })), ...(propio.registros ?? []).filter((r) => !heredados.some((h) => h.clave === r.clave))],
+    bloques: juntar(base.bloques ?? [], propio.bloques ?? []),
     notas: [...(propio.notas ?? []), ...(base.notas ?? [])],
   } as unknown as Perfil, sin) as unknown as Crudo
 }

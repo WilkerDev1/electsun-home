@@ -38,6 +38,8 @@ export const Registro = z.strictObject({
   ausente: z.array(z.int()).default([]),
   /** Solo cuenta si esa otra lectura no es 0. Una entrada sin tensión no da potencia, diga lo que diga el equipo: vale 0. */
   soloCon: z.string().optional(),
+  /** El equipo no la mide: la saca de dividir la potencia entre la tensión. Con motores, por el cable pasa más. */
+  calculada: z.literal('W/V').optional(),
   /** Códigos → texto. En `inversor.estado` el texto es uno de ESTADOS_INVERSOR. */
   enums: z.record(z.string(), z.string()).optional(),
   /** Bit (0 = menos significativo) → qué significa. */

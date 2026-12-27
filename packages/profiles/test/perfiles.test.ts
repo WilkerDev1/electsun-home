@@ -24,7 +24,7 @@ describe.each(perfiles.map((p) => [p.id, p] as const))('%s', (_, p) => {
       expect(p.registros.some((r) => r.clave === 'inversor.potencia')).toBe(false)
       const suma = (k: string) => { const d = p.derivados.find((x) => x.clave === k)!; return [d.ceroSinMedir, d.terminos.map((t) => [p.registros.find((r) => r.clave === t.clave)!.direccion, t.factor])] }
       // Paneles, inversor, casa y calle se preguntan seguidos.
-      expect(p.bloques.slice(0, 5).map((b) => b.direccion)).toEqual([0x1001, 0x1037, 0x1350, 0x1300, 0x2000])
+      expect(p.bloques.slice(0, 5).map((b) => b.direccion)).toEqual([0x1001, 0x1037, 0x134e, 0x1300, 0x2000])
       expect(suma('inversor.potencia')).toEqual([true, [[0x1037, 1], [0x1353, 1], [0x1359, 1]]])
       // Del lado de la calle también hay dos líneas: contar solo la primera dejaba fuera media casa.
       expect(suma('carga.potencia')).toEqual([true, [[0x130a, 1], [0x130c, 1], [0x1353, 1], [0x1359, 1]]])
@@ -183,10 +183,10 @@ describe('una familia y sus modelos', () => {
     const { perfil } = deModelo(perfiles, base, OCHO)
     expect(vistas(perfil).map((r) => r.clave).sort()).toEqual([
       'bateria.celda.max', 'bateria.celda.min', 'bateria.corriente', 'bateria.potencia', 'bateria.soc', 'bateria.soh', 'config.bateria.corrienteCarga', 'config.bateria.corrienteDescarga',
-      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.carga.calle.1.tension', 'crudo.carga.calle.2.tension', 'crudo.energia.hoy.autoconsumo', 'crudo.energia.hoy.autoconsumoKwh',
-      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.pvEnteros', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autoconsumoKwh', 'crudo.energia.total.autosuficiencia',
+      'config.bateria.potenciaCarga', 'config.bateria.potenciaDescarga', 'config.modoTrabajo', 'crudo.bateria.capacidad', 'crudo.carga.calle.1.tension', 'crudo.carga.calle.2.tension', 'crudo.energia.hoy.autoconsumo',
+      'crudo.energia.hoy.autosuficiencia', 'crudo.energia.hoy.pvEnteros', 'crudo.energia.hoy.respaldo', 'crudo.energia.total.autoconsumo', 'crudo.energia.total.autosuficiencia',
       'crudo.energia.total.pvDecimales', 'crudo.inversor.1.corriente', 'crudo.inversor.1.potencia', 'crudo.inversor.1.tension', 'crudo.inversor.2.frecuencia', 'crudo.inversor.calle.potencia',
-      'crudo.inversor.estadoDetalle', 'crudo.inversor.factorPotencia', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.frecuencia', 'crudo.nominal.mppt.tensionMaxima', 'crudo.nominal.mppt.tensionMinima', 'crudo.nominal.mppt1.corriente',
+      'crudo.inversor.estadoDetalle', 'crudo.inversor.frecuencia', 'crudo.inversor.potenciaReactiva', 'crudo.nominal.frecuencia', 'crudo.nominal.mppt.tensionMaxima', 'crudo.nominal.mppt.tensionMinima', 'crudo.nominal.mppt1.corriente',
       'crudo.nominal.mppt2.corriente', 'crudo.nominal.mppt3.corriente', 'crudo.nominal.potenciaAparente', 'crudo.nominal.potenciaPv', 'crudo.nominal.pv.tensionMaxima',
       'crudo.pv.aCasa.potencia', 'crudo.pv.potenciaTotal', 'crudo.red.1.corriente', 'crudo.red.1.potencia', 'crudo.red.2.corriente', 'crudo.red.2.potencia', 'crudo.red.frecuenciaRepetida', 'crudo.respaldo.1.corriente',
       'crudo.respaldo.1.potencia', 'crudo.respaldo.2.corriente', 'crudo.respaldo.2.potencia', 'crudo.respaldo.2.tension', 'energia.hoy.cargaBateria',
@@ -224,16 +224,34 @@ describe('una familia y sus modelos', () => {
     for (const p of perfiles.filter((x) => (x.hereda ?? x.id) !== 'senergy')) expect([deModelo(perfiles, p, OCHO), presentar(deModelo(perfiles, p, OCHO))]).toEqual([{ perfil: p, modelo: null, deFamilia: false }, p.marca])
   })
   it('el archivo del modelo solo dice lo suyo: ni repite registros ni se atribuye nada visto', () => {
-    const crudo = (id: string) => JSON.parse(readFileSync(new URL(`../perfiles/${id}.json`, import.meta.url), 'utf8')) as { registros: object[]; bloques?: unknown; derivados?: unknown }
+    const crudo = (id: string) => JSON.parse(readFileSync(new URL(`../perfiles/${id}.json`, import.meta.url), 'utf8')) as { registros: { clave: string }[]; bloques?: unknown; derivados?: unknown }
     for (const p of perfiles) expect([p.id, JSON.stringify(crudo(p.id)).includes('equipo_real')]).toEqual([p.id, false])
-    expect([crudo('weco-xts').bloques, crudo('weco-xts').derivados]).toEqual([undefined, undefined])
-    for (const r of crudo('weco-xts').registros) expect(Object.keys(r)).toEqual(['clave', 'notas'])
+    expect(crudo('weco-xts').derivados).toBeUndefined()
+    const suyos = new Set(base.registros.map((r) => r.clave)), propios = crudo('weco-xts').registros
+    for (const r of propios.filter((x) => suyos.has(x.clave))) expect(Object.keys(r).filter((k) => k !== 'calculada')).toEqual(['clave', 'notas'])
+    expect(propios.filter((x) => !suyos.has(x.clave)).map((r) => r.clave)).toEqual(['crudo.respaldo.potenciaAparente', 'crudo.respaldo.1.potenciaAparente', 'crudo.respaldo.2.potenciaAparente'])
   })
   it('la tercera fase es de la familia y no del XTS: sale de los registros, de las sumas y de las preguntas', () => {
     const tres = (p: typeof base) => p.registros.filter((r) => /\.3\./.test(r.clave) && !/^(pv|config)\./.test(r.clave)).length
     const fases = (p: typeof base, k: string) => p.derivados.find((d) => d.clave === k)!.terminos.length
     expect([tres(base), fases(base, 'red.potencia'), fases(base, 'carga.potencia'), base.bloques.some((b) => b.direccion === 0x135b)]).toEqual([6, 3, 6, true])
     expect([tres(xts), fases(xts, 'red.potencia'), fases(xts, 'carga.potencia'), xts.bloques.some((b) => b.direccion === 0x135b)]).toEqual([0, 2, 4, false])
+  })
+  it('los VA son del XTS: van dentro de preguntas que ya se hacían, y a su familia no se le piden', () => {
+    const donde = (p: typeof base) => p.registros.filter((r) => /respaldo.*potenciaAparente$/.test(r.clave)).map((r) => [r.direccion, r.ritmo, r.unidad, r.confianza])
+    expect([donde(xts), donde(base)]).toEqual([[[0x134e, 'rapida', 'VA', 'una'], [0x1380, 'lenta', 'VA', 'una'], [0x1382, 'lenta', 'VA', 'una']], []])
+    const b = (p: typeof base) => p.bloques.filter((x) => x.direccion >= 0x134e && x.direccion < 0x1390).map((x) => [x.direccion, x.cantidad])
+    expect([b(xts), b(base)]).toEqual([[[0x134e, 13], [0x1360, 36]], [[0x1350, 11], [0x135b, 5], [0x1360, 10]]])
+    // Las mismas preguntas que su familia, menos la de la tercera fase.
+    expect(xts.bloques.length).toBe(base.bloques.length - 1)
+  })
+  it('los amperios de la calle y de la casa se marcan: son W entre V, no lo que pasa por el cable', () => {
+    expect(xts.registros.filter((r) => r.calculada === 'W/V').map((r) => r.direccion).sort()).toEqual([0x131d, 0x131f, 0x1351, 0x1357])
+    expect(base.registros.filter((r) => r.calculada)).toEqual([])
+  })
+  it('un bloque propio ocupa el sitio del heredado que cubre, y el que no cubre ninguno se suma', () => {
+    const b = (direccion: number, cantidad: number) => ({ funcion: 3 as const, direccion, cantidad }), reg = (direccion: number) => ({ clave: `crudo.r${direccion}`, funcion: 3, direccion, palabras: 1 })
+    expect(heredar({ registros: [reg(1), reg(10), reg(20)], bloques: [b(1, 2), b(10, 2), b(20, 2)] }, { registros: [reg(9), reg(30)], bloques: [b(9, 3), b(30, 1)] }).bloques).toEqual([b(1, 2), b(9, 3), b(20, 2), b(30, 1)])
   })
   it('heredar algo que no existe se nota al cargar', () => {
     expect(() => heredar({ registros: [] }, { sin: ['pv.9.potencia'] })).toThrow(/quita pv\.9\.potencia/)

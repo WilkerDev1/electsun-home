@@ -169,7 +169,7 @@ describe('Link por Bluetooth', () => {
   }, 30_000)
 
   describe('seguido', () => {
-    const MOVIDO = [0x1001, 0x1037, 0x1350, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x2100], TODO = MOVIDO.length + LENTO.length, TRES = TODO + 2 * MOVIDO.length, QUIEN = 5
+    const MOVIDO = [0x1001, 0x1037, 0x134e, 0x1300, 0x2000], LENTO = [0x1048, 0x1332, 0x2017, 0x1360, 0x2100], TODO = MOVIDO.length + LENTO.length, TRES = TODO + 2 * MOVIDO.length, QUIEN = 5
     /** El espacio va de principio a principio de vuelta, y la primera pregunta puede esperar a que pase el aire de la anterior. */
     const AIRE = 320
     const ajustes = { minimoS: 1, buscarMs: 300, conectarMs: 800, reposoMs: 20, esperaMs: 400, espaciosS: [2.2, 3, 4, 5] }

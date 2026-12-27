@@ -251,7 +251,7 @@ Primera vez que se la ve trabajar. 1.009 registros en 40 preguntas, con poco sol
 - Tampoco cambiaron los permisos y alarmas (0x2002, 0x202D, 0x202E, 0x2046 a 0x204B), las tres temperaturas ni el límite de carga 0x2033, que sigue en 0 mientras carga.
 - «Cargado hoy» (0x200B) seguía en 0,97 kWh; a las 5:17 pm había subido a 0,99, que confirma la carga por otro camino.
 - Autoconsumo de hoy (0x1368): 5,82 kWh; la resta da 5,84.
-- 0x134F bajó de 4274 a 4075 con el sol.
+- 0x134F bajó de 4274 a 4075 con el sol. Es la mitad baja de los VA de la casa: ver las 10:11 pm.
 
 ### Se suelta de la calle con luz, 26-dic-2026, 5:16 pm
 
@@ -298,12 +298,44 @@ El 22 y el 23 de diciembre Noor da 0,5 y 0,1 kWh sacados de la batería, y 0 los
 | BACKUP frente a la calle, L1 | 128,4 · 128,6 V | 120,3 · 129,8 V | 128,6 · 128,9 V |
 
 - **0x1364 es lo que va de los paneles a la casa.** Con sol de sobra da lo que gasta la casa: 254, 252 y 243 W, con la casa en 253, 252 y 243. Con poco, lo que dan los paneles; de noche, 0.
-- **0x1366 y 0x1368 son esa misma energía, en total y de hoy.** Subieron a la par: 0,10 y 0,11 · 0,21 y 0,20 · 0,10 y 0,10 · 0,10 y 0,11 kWh. Entre las 5:17 y las 7:00 pm la casa gastó 0,54 y ellos solo subieron lo que dio el sol. El total, 1.262,04 kWh, no cuadra con producido menos vendido, 953,58.
+- **0x1366 y 0x1368 suben a la par**, sin saber aún qué cuentan. Lo de hoy va siempre a 0,01-0,03 kWh de producido menos vendido. O es todo lo que no se vendió, con lo de la batería, o solo lo que fue directo a la casa. Los 0,97 kWh cargados antes de la primera lectura no lo aclaran: no se sabe si vinieron del sol o de la calle. Entre lecturas: 0,10 y 0,11 · 0,21 y 0,20 · 0,10 y 0,10 · 0,10 y 0,11 kWh. Entre las 5:17 y las 7:00 pm la casa gastó 0,54 y ellos solo subieron lo que dio el sol. El total, 1.262,04 kWh, no cuadra con producido menos vendido, 953,58.
 - **0x1025 es lo producido hoy en kWh enteros.** Eran los «16, 17, 18, 19» de 0x1026. Es lo que enseña Noor.
-- **0x139A y 0x139C son una resta, no un medidor** (probable): paneles más batería menos casa.
+- **0x139A y 0x139C son una resta, no un medidor** (probable): paneles más batería menos casa. Corregido a las 10:11 pm: son la calle, repetida.
 - **Los totales avanzan lo que deben.** De 3:35 a 7:00 pm: producido 2,655 y 2,655 kWh hoy; comprado 0,43 y 0,42; vendido 2,12 y 2,13; BACKUP 0,96 y 0,95.
 - La batería descargó 0,01 kWh en total y hoy (0x200F y 0x2011): lo de las 5:16 pm.
 - La casa por balance desde las 5:17: 0,109 de paneles + 0,42 comprado + 0,01 de batería = 0,54 kWh. 0x1360 subió 0,54.
+
+### Con los aires encendidos, 10:11 pm
+
+Recorrido de noche, comprando. Con él son seis, y salen los VA de la casa.
+
+| Hora | 0x134E | 0x1380 + 0x1382 | L1: W · VA · var | L2: W · VA · var |
+|---|---|---|---|---|
+| 3:35 pm | 428,7 | 428,6 | 120 · 152,6 · 94 | 133 · 276,0 · 242 |
+| 4:02 pm | 427,4 | 427,3 | 118 · 147,6 · 89 | 134 · 279,7 · 246 |
+| 4:52 pm | 407,5 | 407,6 | 120 · 149,9 · 90 | 123 · 257,7 · 226 |
+| 5:17 pm | 408,2 | 408,2 | 65 · 116,9 · 97 | 154 · 291,3 · 247 |
+| 7:00 pm | 559,3 | 559,2 | 127 · 162,5 · 101 | 343 · 396,7 · 199 |
+| 10:11 pm | 1.972,8 | 1.972,5 | 829 · 1.086,6 · 702 | 860 · 885,9 · 213 |
+
+Los var son una cuenta: la raíz de VA² − W².
+
+- **0x134E son los VA de las dos líneas**, no el bus de continua.
+- **La reactiva de L1 no es fija:** los aires la llevan de unos 95 a 702 var.
+- **Los amperios son W ÷ V:** 829 W entre 127,4 V son 6,51 A, y marca 6,50. Los VA darían 8,53.
+- 0x103D marca −0,821, y 0x1037 con 0x1039 dan 0,980: comprando no cuadra.
+- **0x139A y 0x139C son la calle de L1 y L2, repetida con el signo al revés.** Cuadran línea a línea en las seis pasadas; la resta de paneles, batería y casa que se decía antes sale de lo mismo, y cuadra peor. 0x100F repite la frecuencia.
+
+**La cuenta al día.** De los 857 registros de esta pasada, contados por palabras (uno de 32 bits son dos):
+
+| | Por debajo de 0x5000 | De 0x5000 en adelante | Total |
+|---|---|---|---|
+| Leídos | 665 | 192 | 857 |
+| Distintos de 0 | 180 | 107 | 287 |
+| Con nombre | 139 | 27 | 166 |
+| Sin nombre | 41 | 80 | 121 |
+
+Los de 0x5000 en adelante parecen protecciones y ajustes de la red. Con nombre: los del perfil, más los cinco que solo repiten (0x100F y 0x139A-139D). Sin nombre: también los 11 que el perfil lleva «sin interpretar», y los que en `weco-xts.md` solo tienen una sospecha.
 
 ### Qué hay publicado
 
@@ -345,3 +377,4 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 5:17 pm. Recorrido de 857 registros en ese estado.
 - 5:27 pm. Vuelve solo a la calle.
 - 7:00 pm. Recorrido de noche: la casa con la calle y la batería quieta.
+- 10:11 pm. Recorrido con los aires encendidos: los VA de la casa.

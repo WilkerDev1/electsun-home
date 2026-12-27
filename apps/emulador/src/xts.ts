@@ -100,9 +100,21 @@ const SIN_INTERPRETAR: readonly (readonly [number, number])[] = [
   [0x209c, 532], [0x209d, 0xffff], [0x209e, 65476], [0x209f, 0xffff], [0x20a0, 65217],
 ]
 
-/** Supuesto: cada línea de BACKUP lleva una reactiva casi fija, que es lo que cuadra con las cinco lecturas. */
+/** Lo que cada línea de BACKUP llevaba de reactiva sin motores grandes, en var. */
 const REACTIVA = [95, 240] as const
-const aparente = (casa: readonly number[]) => casa.map((w, i) => (w > 0 ? Math.hypot(w, REACTIVA[i]!) : 0))
+/** Var por cada W de un motor. El de los aires sale de una sola lectura: 607 var de más con unos 700 W de más. El de la bomba es supuesto. */
+const MOTOR: Partial<Record<Aparato, number>> = { aires: 0.86, bomba: 0.86 }
+/** Los VA de cada línea. */
+export function aparente(aparatos: Consumos, total: number): [number, number] {
+  const pide = Object.values(aparatos).reduce((a, b) => a + b, 0), parte = pide > 0 ? total / pide : 0
+  const q = (i: 0 | 1) => {
+    let x: number = REACTIVA[i]
+    for (const [k, porW] of Object.entries(MOTOR) as [Aparato, number][]) x += (aparatos[k] ?? 0) * parte * porW * (i ? 1 - LINEA_1[k] : LINEA_1[k])
+    return x
+  }
+  const [a, b] = porLinea(aparatos, total)
+  return [a > 0 ? Math.hypot(a, q(0)) : 0, b > 0 ? Math.hypot(b, q(1)) : 0]
+}
 
 const dos = (d: number, x: number): [number, number][] => { const n = Math.max(0, Math.round(x)); return [[d, (n >>> 16) & 0xffff], [d + 1, n & 0xffff]] }
 /**
@@ -110,7 +122,7 @@ const dos = (d: number, x: number): [number, number][] => { const n = Math.max(0
  * cuente, y si lo cuenta dice lo mismo.
  */
 export function palabrasXts(p: Planta): Map<number, number> {
-  const { foto: f, estado: e, ficha } = p, { hoy, total } = e.publicado ?? e
+  const { foto: f, estado: e, ficha } = p, { hoy, total } = e.publicado ?? e, va = aparente(f.aparatos, f.respaldoW)
   const m = new Map<number, number>([
     ...dos(0x1023, Math.floor((e.t - deFecha(p.config.instalada)) / 3600)), [0x104c, Math.floor(total.pv * 1000) % 1000], [0x1a5a, 3],
     // Todo lo que sale por BACKUP, que aquí es la casa entera.
@@ -118,7 +130,7 @@ export function palabrasXts(p: Planta): Map<number, number> {
     [0x1025, 0], [0x1026, Math.floor(hoy.pv)],
     // De los paneles a la casa, ahora, siempre y hoy; y qué parte es.
     ...dos(0x1364, Math.min(f.pvW, f.respaldoW) * 10), ...dos(0x1366, Math.max(0, total.pv - total.exportada) * 100), ...dos(0x1368, Math.max(0, hoy.pv - hoy.exportada) * 100),
-    ...aparente(porLinea(f.aparatos, f.respaldoW)).flatMap((va, i) => dos(0x1380 + 2 * i, va * 10)),
+    ...va.flatMap((x, i) => dos(0x1380 + 2 * i, x * 10)), ...dos(0x134e, (va[0] + va[1]) * 10),
     ...[hoy, menos(total, e.alEmpezar?.mes), menos(total, e.alEmpezar?.anio), total].flatMap((x, i) => aprovechado(x).map((n, j): [number, number] => [0x2160 + 2 * i + j, n])),
     // Repetidos: la calle medida otra vez del lado de las cargas, y las dos frecuencias.
     [0x1323, Math.round(f.red.l1 * 10)], [0x1324, Math.round(f.red.l2 * 10)], [0x1339, f.red.presente ? Math.round(f.red.frecuencia * 100) : 0],

@@ -76,6 +76,35 @@ describe('una entrada sin nada conectado', () => {
   })
 })
 
+describe('los VA de la casa', () => {
+  const leer = async (p: (typeof perfiles)[number], falta: number[] = []) => {
+    const h = Object.fromEntries(Object.entries(imitar(p)[3]!).filter(([d]) => !falta.includes(Number(d))))
+    // Lo que no se nombra existe y da 0, menos lo que falta.
+    for (let d = 0x1300; d < 0x1400; d++) if (!falta.includes(d)) h[d] ??= 0
+    const e = new Esclavo({ registros: { 3: h }, funciones: [3], maxRegistros: 40, huecos: 'excepcion' })
+    const l = new LectorPerfil(new Maestro(await e.abridor()({ baudios: 9600, paridad: 'N', bitsParada: 1 }), { reintentos: 0 }), p, 1)
+    const v = await l.leer('rapida', 'lenta'), n = e.peticiones.length
+    await l.leer('rapida', 'lenta')
+    return { v: v.valores, casa: e.peticiones.slice(n).filter((x) => x.direccion >= 0x134c && x.direccion < 0x1400).map((x) => [x.direccion, x.cantidad]) }
+  }
+  const xts = perfiles.find((x) => x.id === 'weco-xts')!, base = perfiles.find((x) => x.id === 'senergy')!
+  it('en el XTS salen con la casa, sin una pregunta más', async () => {
+    const { v, casa } = await leer(xts)
+    expect(v).toMatchObject({ 'crudo.respaldo.potenciaAparente': 552, 'crudo.respaldo.1.potenciaAparente': 230, 'crudo.respaldo.2.potenciaAparente': 322, 'carga.potencia': 460 })
+    expect(casa).toEqual([[0x134e, 13], [0x1360, 36]])
+  })
+  it('a un pariente ni se le preguntan', async () => {
+    const { v, casa } = await leer(base, [0x134e, 0x134f, 0x1380, 0x1381, 0x1382, 0x1383])
+    expect([v['carga.potencia'], Object.keys(v).filter((k) => k.endsWith('potenciaAparente'))]).toEqual([460, []])
+    expect(casa).toEqual([[0x1350, 11], [0x135b, 5], [0x1360, 10]])
+  })
+  it('un XTS que no los tenga pierde los VA y nada más', async () => {
+    const { v } = await leer(xts, [0x134e, 0x134f, 0x1380, 0x1381, 0x1382, 0x1383])
+    expect(v).toMatchObject({ 'carga.potencia': 460, 'respaldo.tension': 129, 'crudo.respaldo.1.corriente': 1.63, 'crudo.respaldo.2.corriente': 1.95, 'respaldo.frecuencia': 59.98, 'crudo.energia.hoy.respaldo': 0 })
+    expect(Object.keys(v).filter((k) => k.endsWith('potenciaAparente'))).toEqual([])
+  })
+})
+
 describe('lo que convierte el WeCo XTS', () => {
   const p = perfiles.find((x) => x.id === 'weco-xts')!
   const leer = async (calle: number, l1: number, l2: number) => {
