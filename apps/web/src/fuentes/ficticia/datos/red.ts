@@ -26,6 +26,9 @@ export function reconoce(m: Partial<Record<Par, number | null>>): string | null 
   // 220 V entra en 208 y en 240: si las dos quedan igual de cerca, no se escoge por nadie.
   return !L.length || (L[1] && L[1].d - L[0]!.d < 0.02) ? null : L[0]!.id
 }
+/** Lo que toca a cada línea contra el neutro, sacado de la tensión entre líneas. Sin saber qué red es, se deja como se lee. */
+export const porLinea = (r: Servicio | null, v: number) => (r?.tensionFasesV && r.tensionNeutroV ? (v * r.tensionNeutroV) / r.tensionFasesV : v)
+export const lineaDe = (r: Servicio | null) => (r?.tensionFasesV && r.tensionNeutroV ? 'en cada línea' : 'en la calle')
 /** La tensión que hay que ver en la calle según lo anotado. Sin anotar no hay ninguna: no se juzga. */
 export function rangoCalle(r: Red | null, _v: number | null = null): { a: number; b: number; bueno: [number, number] } | null {
   if (r?.origen !== 'anotada') return null

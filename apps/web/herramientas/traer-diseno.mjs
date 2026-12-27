@@ -20,7 +20,7 @@ const lista = (c) => git('ls-tree', '-r', '--name-only', '-z', c, '--', DE, sinT
 const enDisco = () => git('ls-files', '-co', '--exclude-standard', '-z', '--', DE, sinTokens).toString().split('\0').filter((f) => f && fs.existsSync(path.join(RAIZ, f)))
 const lee = (c, f) => (c ? git('show', `${c}:${f}`) : fs.readFileSync(path.join(RAIZ, f)))
 /** Lo que el prototipo tiene junto a las pantallas de la visita y aquí son datos, con su gemelo real. */
-const APARTE = { 'src/pantallas/visita/almacen.ts': 'trabajos.ts', 'src/pantallas/visita/datos.ts': 'visitaActiva.ts' }
+const APARTE = { 'src/pantallas/visita/almacen.ts': 'trabajos.ts', 'src/pantallas/visita/datos.ts': 'visitaActiva.ts', 'src/instalacion/perfil.ts': 'instalacion.ts', 'src/instalacion/demo.ts': 'instalacionDemo.ts' }
 /** Dónde vive aquí un archivo del prototipo; nulo si no se trae. */
 export const destino = (f) => {
   if (f === sinTokens) return 'tokens.ts'

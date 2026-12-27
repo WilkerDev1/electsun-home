@@ -2,7 +2,7 @@ import { azar, balance, dia, duracion, en, ETA, horaDe, N, num, reloj, sol, suma
 import { pasosFicha } from './corte.ts'
 import { calladoHace, diaFlota, estadoDe, FLOTA, kmEntre, linkDeItem, sistemaDe, vivoDe, type Item } from './flota.ts'
 import { TECNICOS } from './negocio.ts'
-import { nombreRed, rangoCalle, redDe, type Red } from './red.ts'
+import { lineaDe, nombreRed, porLinea, rangoCalle, redDe, type Red } from './red.ts'
 import { ayerDe, caidoDe, calleDe, historiaDe, HOY, lecturas, limitesDe, PANEL, stringsDe, type Equipo, type Sistema } from './sistemas.ts'
 
 /** Todo lo que la ficha de un sistema enseña además de sus lecturas. Las fechas se cuentan hacia atrás desde hoy, 12 de enero de 2027. */
@@ -30,7 +30,7 @@ export type TipoPaso = 'corta' | 'cero' | 'mide'
 export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
 const pasos = (L: (Omit<Paso, 'n' | 'tipo' | 'rot'> & { tipo?: TipoPaso })[]): Paso[] => { let q = 0; return L.map((p, i) => ({ ...p, n: i + 1, tipo: p.tipo ?? 'mide', rot: !p.tipo || p.tipo === 'mide' ? String(++q) : p.tipo === 'cero' ? '0' : '' })) }
 const CANDADO = { id: 'candado', nombre: 'Candado', n: 1 }, GUANTES = { id: 'guantes', nombre: 'Guantes', n: 1 }
-export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'sinlink'; desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number }[] }
+export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'sinlink' | 'suelto'; desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number }[] }
 
 /** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
 export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
@@ -38,7 +38,7 @@ export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
 export const corteDe = (x: Item, ahora: number) => (x.estado === 'sindatos' ? Math.min(ahora, 10.87) : ahora)
 export function revisionesDe(x: Item, ahora: number, anotada: Red | null = redDe(x)): Revision[] {
   const s = sistemaDe(x), d = diaFlota(x, ahora), e = estadoDe(x), H = corteDe(x, ahora), ht = Math.min(H, horaTecho(ahora) === ahora ? H : 12), L = lecturas(s, d, H, e), T = lecturas(s, d, ht, e), v = vivoDe(x, ahora), lim = limitesDe(s), k = linkDeItem(x), P = s.planta, iny = s.tipo === 'inyeccion'
-  const pp = T.strings.map((q) => q.kw / q.n), med = [...pp].sort((a, b) => a - b)[Math.floor(pp.length / 2)] || 1, peor = Math.max(...pp.map((q) => Math.abs(q / med - 1))) * 100, malo = T.strings.findIndex((q) => q.caido), vMin = Math.min(...T.strings.filter((q) => !q.caido).map((q) => q.v)), red = calleDe(s, H, x.estado === 'sinluz'), noche = ht !== H, delta = L.celdaMax && L.celdaMin ? (L.celdaMax - L.celdaMin) * 1000 : null, sin = x.estado === 'sindatos'
+  const pp = T.strings.map((q) => q.kw / q.n), med = [...pp].sort((a, b) => a - b)[Math.floor(pp.length / 2)] || 1, peor = Math.max(...pp.map((q) => Math.abs(q / med - 1))) * 100, malo = T.strings.findIndex((q) => q.caido), vMin = Math.min(...T.strings.filter((q) => !q.caido).map((q) => q.v)), red = calleDe(s, H, x.estado === 'sinluz', !!s.suelto), noche = ht !== H, delta = L.celdaMax && L.celdaMin ? (L.celdaMax - L.celdaMin) * 1000 : null, sin = x.estado === 'sindatos'
   const n = (val: number, bien: boolean, casi?: boolean): Nota => (Number.isNaN(val) ? 'sin' : bien ? 'bien' : casi ? 'aviso' : 'mal'), pie = noche ? 'a las 12 pm' : sin ? 'a las 10:52 am' : undefined
   const R: Revision[] = [
     ...(x.averia ? [] : [{ id: 'strings', nombre: malo >= 0 ? `String ${malo + 1}, contra los demás` : 'Strings parejos', nota: n(peor, peor < 5, peor < 15), v: malo >= 0 ? -100 : peor, dec: malo >= 0 ? 0 : 1, u: '%', a: malo >= 0 ? -100 : 0, b: malo >= 0 ? 20 : 20, ok: malo >= 0 ? [-5, 5] : [0, 5], eq: malo >= 0 ? `s${malo}` : 's0', pie } as Revision]),
@@ -67,10 +67,18 @@ export function casoInversor(x: Item, ahora: number): Caso {
     ...pasosFicha(['bornes_calle', 'mc4_1'], x, ENTRA),
     { en: 'inversor!', k: 0.5, j: 0.8, que: 'Aislamiento de cada string a tierra', espera: 'Más de 1 MΩ', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, CANDADO, GUANTES] }
 }
+/** Hay luz y el inversor está suelto de ella. Se arregla leyendo, no abriendo: ningún paso corta ni toca nada. */
+function casoSuelto(x: Item, ahora: number): Caso {
+  const s = sistemaDe(x), red = calleDe(s, ahora, false, true), r = redDe(x), soc = en(diaFlota(x, ahora).soc, ahora) ?? 0
+  return { titulo: 'Suelto de la calle', desde: reloj(ahora - s.suelto!), hace: duracion(s.suelto!), tono: 'sol', prueba: 'suelto', datos: [dcs(num(porLinea(r, red.tension), 0), lineaDe(r), 'V'), dcs(num(red.frecuencia, 2), 'en la calle', 'Hz'), dcs(num(soc, 0), 'en la batería', '%')], pasos: pasos([
+    { en: 'inversor!', k: 0.5, j: 0.3, que: 'Alarmas del inversor', espera: 'Tensión o frecuencia de red' },
+    { en: 'inversor!', k: 0.5, j: 0.8, que: 'Límites de red en sus ajustes', espera: r?.origen === 'anotada' ? `Los de ${nombreRed(r)}, ${r.frecuenciaHz} Hz` : 'Red sin anotar' }]), lleva: [] }
+}
 export function casoDe(x: Item, ahora: number): Caso | null {
   const s = sistemaDe(x), d = diaFlota(x, ahora), i = Math.round(ahora * 6)
   if (x.sinLink) return { titulo: 'Sin monitoreo', desde: '', hace: '', tono: 'cal', prueba: 'sinlink', datos: [], pasos: [], lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }] }
   if (x.averia === 'inversor') return casoInversor(x, ahora)
+  if (s.suelto) return casoSuelto(x, ahora)
   if (x.estado === 'falla') {
     const S = stringsDe(s), c = caidoDe(s), i0 = Math.round(9.67 * 6), perdido = suma(d.pv.map((v, k) => (k >= i0 && k <= i ? (v ?? 0) / (S.length - 1) : 0))), T = lecturas(s, d, horaTecho(ahora), 'falla'), v = Math.max(...T.strings.map((q) => q.v / q.n)) * S[c]!
     return { titulo: `String ${c + 1} sin corriente`, desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'strings', datos: [dcs(num(perdido, 0), 'perdidos hoy', 'kWh'), dcs(num((S[c]! / S.reduce((a, q) => a + q, 0)) * 100, 0), 'del techo', '%')], antes: 'Mismo string: conector MC4 quemado, 6 may 2026',
@@ -210,12 +218,13 @@ export function cortesDe(x: Item, ahora: number): Corte[] {
 }
 export const NOMBRE_CORTE = { luz: 'Sin luz', internet: 'Sin internet', inversor: 'El inversor no contestó' }
 /** Sucesos de hoy, para marcarlos en la línea de tiempo. */
-export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean }
+export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'poste' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean }
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const L: Suceso[] = []
   if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: x.averia ? 'Se para el inversor' : `String ${caidoDe(sistemaDe(x)) + 1} cae`, mal: true })
   if (x.estado === 'sinluz') L.push({ h: Math.max(0, ahora - 1.2), hasta: 24, n: 'sinluz', t: 'Sin luz', mal: true })
   if (x.estado === 'sindatos' && !x.sinLink) L.push({ h: 10.87, hasta: 24, n: 'sindatos', t: 'Sin datos', mal: true })
+  if (sistemaDe(x).suelto) L.push({ h: Math.max(0, ahora - sistemaDe(x).suelto!), n: 'poste', t: 'Se suelta', mal: false })
   if (x.nombre === 'Finca Constanza') L.push({ h: 10.5, n: 'termometro', t: 'Pasa de 40 °C', mal: true })
   if (x.desde) L.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
   return L.filter((q) => q.h <= ahora)

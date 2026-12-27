@@ -10,6 +10,7 @@
 .tj .necesitan:is([data-n="1"], [data-n="2"]) .nec { display: grid; grid-template: "c v" 1fr "p v" auto / minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 18px; } .necesitan:is([data-n="1"], [data-n="2"]) .nec > .cabeza { grid-area: c; align-self: start; } .necesitan:is([data-n="1"], [data-n="2"]) .nec > .nec-v { grid-area: v; } .necesitan:is([data-n="1"], [data-n="2"]) .nec > .nec-p { grid-area: p; }
 .movil .necesitan:is([data-n="1"], [data-n="2"]) .nec { flex: 1 0 min(262px, 78%); }
 .nec-n { min-width: 0; text-align: left; } .nec-n b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; } .nec-n small { display: block; }
+.nec-suelto { display: flex; align-items: center; gap: 12px; } .nec-suelto > svg:nth-child(2) { opacity: .8; flex: none; } .nec-suelto small { display: block; font: 500 13px/17px 'Electsun Sans'; opacity: .8; white-space: nowrap; }
 .nec-par { display: flex; align-items: center; gap: 14px; } .nec-par small { display: block; font: 500 13px/17px 'Electsun Sans'; opacity: .8; white-space: nowrap; } .mudo-l.sin { opacity: .45; filter: grayscale(1); }
 /* ── El día del técnico ── */
 .regla-n { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; margin: 0; } .cita[data-corta=true] { min-height: 44px; padding: 3px 8px 3px 10px; align-items: center; } .cita[data-corta=true] b { font-size: 13px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cita[data-corta=true] .crece { min-width: 0; }
@@ -62,5 +63,9 @@ button.vi-guardado { text-align: left; min-height: 48px; border-radius: 18px; pa
 .e-hora.sinred { background: var(--solCaja); color: var(--sobreSol); gap: 7px; } .m-sis small { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: -1px; font: 600 12px/14px 'Electsun Sans'; opacity: .8; }
 .rango [data-borde=ini] { translate: 0 0; } .rango [data-borde=fin] { translate: -100% 0; }
 @media (max-width: 719px) { .aj-f { grid-template-columns: 12px auto 1fr; } .aj-f > :nth-child(3) { text-align: right; } .aj-f .tinta2 { grid-column: 2 / -1; text-align: left; margin-top: -6px; } }
+
+/* La calle con luz y sin conectar: se dice con palabras, a la medida de su tarjeta. */
+.llamada.dice .llam-t b { font-size: 14px; letter-spacing: 0; }
+.suelto-t { font-size: 20px; line-height: 25px; text-wrap: balance; }
 /* Llega con `clientes.css` (e020605); hasta entonces, aquí: centra «Sin visitas». */
 .nada { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; text-align: center; }

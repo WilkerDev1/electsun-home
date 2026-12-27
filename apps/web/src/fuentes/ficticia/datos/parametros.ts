@@ -22,8 +22,8 @@ export function parametrosDe(s: Sistema, estado: Estado): Param[] {
     { id: 'casa', nombre: 'Casa', grupo: 'Casa y calle', pista: 'kW', u: 'kW', dec: 1, color: 'var(--casa)', f: (_, d, _h, i) => d.casa[i] ?? null, energia: true },
     ...(red ? [
       { id: 'calle', nombre: 'La calle', grupo: 'Casa y calle', pista: 'kW', u: 'kW', dec: 1, color: 'var(--calle)', punteada: true, f: (_: L, d: Dia, _h: number, i: number) => d.calle[i] ?? null },
-      { id: 'vca', nombre: 'Tensión de la calle', grupo: 'Casa y calle', pista: 'V calle', u: 'V', dec: 0, color: 'var(--casa)', f: (_: L, d: Dia, h: number, i: number) => (d.sinLuz[i] ? 0 : calleDe(s, h, false).tension * (tri ? 2 : 1)) },
-      { id: 'hz', nombre: 'Frecuencia', grupo: 'Casa y calle', pista: 'Hz', u: 'Hz', dec: 2, color: 'var(--casa)', f: (_: L, d: Dia, h: number, i: number) => (d.sinLuz[i] ? null : calleDe(s, h, false).frecuencia) }] as Param[] : []),
+      { id: 'vca', nombre: 'Tensión de la calle', grupo: 'Casa y calle', pista: 'V calle', u: 'V', dec: 0, color: 'var(--casa)', f: (_: L, d: Dia, h: number, i: number) => (d.sinLuz[i] ? 0 : calleDe(s, h, false, d.suelto?.[i]).tension * (tri ? 2 : 1)) },
+      { id: 'hz', nombre: 'Frecuencia', grupo: 'Casa y calle', pista: 'Hz', u: 'Hz', dec: 2, color: 'var(--casa)', f: (_: L, d: Dia, h: number, i: number) => (d.sinLuz[i] ? null : calleDe(s, h, false, d.suelto?.[i]).frecuencia) }] as Param[] : []),
     { id: 'tinv', nombre: 'Temperatura', grupo: 'Inversor', pista: '°C', u: '°C', dec: 0, color: 'var(--solTrazo)', f: (l) => l.inversorTemp },
     { id: 'tdis', nombre: 'Disipador', grupo: 'Inversor', pista: '°C', u: '°C', dec: 0, color: 'var(--casa)', punteada: true, f: (l) => l.disipadorTemp },
     { id: 'uso', nombre: 'Uso de la capacidad', grupo: 'Inversor', pista: '%', u: '%', dec: 0, color: 'var(--solTrazo)', f: (l) => (l.inversorKw / s.planta.inversorKw) * 100 },

@@ -25,8 +25,8 @@ export const azar = (s: number) => { const x = Math.sin(s * 127.1 + 311.7) * 437
 export const ruido = (x: number, s = 0) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return azar(i + s * 57) * (1 - k) + azar(i + 1 + s * 57) * k }
 
 export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number; /** Lo que la batería guarda en un apagón, en %. Sale del ajuste del inversor o de quien instaló. Sin dato no se supone. */ reserva?: number }
-export interface Dia { pv: (number | null)[]; casa: (number | null)[]; bateria: (number | null)[]; calle: (number | null)[]; soc: (number | null)[]; esperado: number[]; margen: number[]; sinLuz: boolean[] }
-export interface Apagon { dia: number; desde: number; hasta: number }
+export interface Dia { pv: (number | null)[]; casa: (number | null)[]; bateria: (number | null)[]; calle: (number | null)[]; soc: (number | null)[]; esperado: number[]; margen: number[]; sinLuz: boolean[]; /** Con luz en la calle y el inversor suelto de ella. Falta si no pasó. */ suelto?: boolean[] }
+export interface Apagon { dia: number; desde: number; hasta: number; /** Hay luz, pero el inversor se soltó de ella: ni compra ni entrega. No es un corte. */ suelto?: boolean }
 
 const consumoDe = (p: Planta, h: number, dia: number) => {
   const g = (c: number, a: number, k: number) => k * Math.exp(-((h - c) ** 2) / (2 * a * a))
@@ -55,8 +55,9 @@ export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: num
     const limpio = Math.min(p.inversorKw, p.kwp * g * 0.84)
     const esperado = limpio * (1 - 0.3 * (p.nubes ?? 0.25))
     let pv = (h > (o.previsto ?? 99) ? esperado : limpio * claridad(p, h, d)) * (1 - (o.sinSeries ?? 0)), casa = consumoDe(p, h, d)
-    const sinLuz = p.tipo !== 'aislado' && (o.apagones ?? []).some((a) => a.dia === d && h >= a.desde && h < a.hasta)
-    const hayRed = p.tipo !== 'aislado' && !sinLuz
+    const corte = p.tipo === 'aislado' ? undefined : (o.apagones ?? []).find((a) => a.dia === d && h >= a.desde && h < a.hasta), sinLuz = !!corte && !corte.suelto
+    const hayRed = p.tipo !== 'aislado' && !corte
+    if (corte?.suelto) (r.suelto ??= Array<boolean>(N).fill(false))[i] = true
     let bat = 0, calle = 0
     if (p.bateriaKwh) {
       const sobra = pv - casa / ETA

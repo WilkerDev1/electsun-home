@@ -19,6 +19,8 @@ export interface Sistema {
   entradas?: Entrada[]
   /** Con el estado «falla»: lo que está parado es el inversor, no un string. */
   averia?: 'inversor'; sinLink?: boolean
+  /** Hay luz en la calle, pero el inversor se soltó de ella hace estas horas. */
+  suelto?: number
 }
 export interface Panel { w: number | null; voc: number | null; isc: number | null; vmp: number | null; imp: number | null }
 export interface Limites { vMax: number | null; mppt: [number, number] | null; aMax: number | null; /** Lo que admite cada entrada, en su orden. Si no son iguales, `aMax` es nulo. */ porEntrada?: number[] | null; /** El string más largo, abierto. */ vPanel?: number | null }
@@ -79,7 +81,12 @@ export function diaDeSistema(id: string, dia = hora.dia): Dia {
 export const hoyDe = (s: Sistema, _estado: Estado, _ahora: number): Dia => diaDeSistema(s.id)
 export const ayerDe = (s: Sistema): Dia => diaDeSistema(s.id, hora.dia - 1)
 
-export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean }
+export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean; /** Hay luz y el inversor está suelto de ella. */ suelto?: boolean }
+/** Desde cuándo va el inversor por su cuenta habiendo luz, en ms. Lo dice el servidor con su aviso; nulo si no es así. */
+export function sueltoDesde(id: string): number | null {
+  const c = UUID.test(id) ? leer('flota', {}, 60_000)?.alertas.find((q) => q.sistemaId === id && !q.alerta.hasta && q.alerta.asunto === 'suelto_de_calle')?.alerta.desde : null
+  return c ? Date.parse(c) : null
+}
 /** Lo de una hora. Más allá de ahora solo hay lo que se espera del sol: lo demás no se inventa. */
 export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Momento {
   const o = ORIGEN.get(d), fin = o && estado === 'sindatos' ? finDe(o.id, estado) : ahora
@@ -87,8 +94,9 @@ export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Mom
   // Lo de ahora solo lo dice una lectura de ahora: la de hace un rato está en la curva, no en la cifra grande.
   if (h > fin + 0.09 || (o?.id && o.dia === hora.dia && Math.abs(h - ahora) < 0.02 && !ultimaDe(o.id)?.vale && !SEMBRADO.has(d))) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: h === ahora && estado === 'sinluz' }
   // La calle cortada ahora la dice la situación, antes de que el tramo se cierre.
-  return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: false, sinLuz: h === ahora ? estado === 'sinluz' : !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))] }
+  return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: false, sinLuz: h === ahora ? estado === 'sinluz' : !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))], suelto: sueltoA(o, h, estado) }
 }
+function sueltoA(o: De | undefined, h: number, estado: Estado) { if (!o?.id || o.dia !== hora.dia || estado === 'sinluz') return false; const t = sueltoDesde(o.id); return t !== null && msDe(o.dia, h, hora.zona) >= t - 60_000 }
 /** Cuánto dura la batería, según el servidor. Solo vale para ahora: no se calcula para otra hora. */
 export function autonomia(s: Sistema, _d: Dia, h: number) { if (!s.id || Math.abs(h - hora.h) > 0.05) return null; const m = fichaDe(s.id)?.sistema.situacion.autonomiaMin ?? (s.planta.bateriaKwh > 0 && !deCampo() ? valor(leer('bateria', { id: s.id, consulta: { periodo: 'dia' } }, 60_000)?.ahora.autonomiaMin) : null); return m === null ? null : m / 60 }
 /** A qué hora se llenaría si sigue entrando lo de ahora. */
@@ -152,7 +160,7 @@ export const limiteDe = (id: string, clave: string) => { const f = fichaDe(id); 
 export const panelDe = (s: Sistema, i: number): Panel | null => panelDeEntrada(entradasDeSistema(s)[i])
 export const textoPaneles = (s: Sistema, i: number) => textoPanelesDe(entradasDeSistema(s)[i])
 /** La calle a una hora de hoy: lo que mide el inversor. */
-export function calleDe(s: Sistema, h: number, sinLuz: boolean) {
+export function calleDe(s: Sistema, h: number, sinLuz: boolean, _suelto?: boolean) {
   const d = diaDeSistema(s.id), l = lecturas(s, d, h, 'normal'), serie = lecturasDe(s, d).map((q) => q.calleV ?? null), V = serie.filter((v): v is number => v !== null && v > 60).sort((a, b) => a - b), tension = sinLuz ? 0 : l.calleV ?? null
   // Cada lectura contra la suya: si el inversor pasa de medir entre fases a medir a neutro, 127 V no es una caída de 240.
   const red = fichaDe(s.id)?.red, de = (v: number | null) => nominalDe(red, v), nominal = de((tension ?? 0) > 60 ? tension : V[Math.floor(V.length / 2)] ?? null), W = V.filter((v) => de(v) === nominal)

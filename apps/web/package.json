@@ -13,12 +13,14 @@
     "recorrido": "node herramientas/recorrido.mjs",
     "recorrido:oficina": "node herramientas/recorrido-oficina.mjs",
     "recorrido:visita": "node herramientas/recorrido-visita.mjs",
+    "recorrido:instalacion": "node herramientas/recorrido-instalacion.mjs",
     "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",
     "grabar": "node herramientas/grabar.mjs"
   },
   "dependencies": {
     "@electsun/agenda": "workspace:*",
     "@electsun/contratos": "workspace:*",
+    "@electsun/instalacion": "workspace:*",
     "@electsun/sol": "workspace:*",
     "motion": "^12.43.0",
     "react": "19.3.0",

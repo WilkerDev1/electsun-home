@@ -58,13 +58,14 @@ export const nDe = (x: Item) => x.planta.semilla
 // ── Te necesitan ──
 const GRAVE = { falla: 0, sinluz: 1, sindatos: 3, aviso: 2, bien: 4 }
 export const necesitan = (): Item[] => FLOTA.filter((x) => x.estado !== 'bien').sort((a, b) => GRAVE[a.estado] - GRAVE[b.estado]).slice(0, 5)
-export interface Necesidad { visual: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'sinlink' | 'calor' | 'dias'; icono: NombreIcono; detalle: [string, string] }
-const clase = (x: Item, c: Caso | null): Necesidad['visual'] => (x.averia ? 'inversor' : x.sinLink ? 'sinlink' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : c?.prueba === 'strings' && caidoDe(sistemaDe(x)) >= 0 ? 'strings' : calorDe(x) ? 'calor' : 'dias')
+export interface Necesidad { visual: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'sinlink' | 'calor' | 'dias' | 'suelto'; icono: NombreIcono; detalle: [string, string] }
+const clase = (x: Item, c: Caso | null): Necesidad['visual'] => (x.averia ? 'inversor' : x.estado !== 'sinluz' && sistemaDe(x).suelto !== undefined ? 'suelto' : x.sinLink ? 'sinlink' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : c?.prueba === 'strings' && caidoDe(sistemaDe(x)) >= 0 ? 'strings' : calorDe(x) ? 'calor' : 'dias')
 /** Qué se dibuja en su tarjeta y las dos frases de abajo. Lo que no se sabe va en blanco. */
 export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
   const c = casoDe(x, ahora), v = vivoDe(x, ahora), visual = clase(x, c), a = DATOS && alertaDe(DATOS, x.id), av = averiaDe(x), t = av && x.estado === 'falla' && c?.clave === 'averiado' ? av.desde : a?.desde ?? null, h = t ? (hora.ms - Date.parse(t)) / 36e5 : NaN
   const hace = Number.isFinite(h) ? `Hace ${duracion(Math.max(1 / 12, Math.round(h * 12) / 12))}` : '', d = c?.datos[0], baja = v.pv === 0 && sol(ahora).altura > 12 ? 'sin producir' : v.rinde !== null && v.rinde < 0.97 ? `−${num((1 - v.rinde) * 100, 0)} %` : d ? `${d.v}${d.u ? ` ${d.u}` : ''}` : '', q = calorDe(x)
   if (visual === 'inversor') return { visual, icono: 'inversor', detalle: [hace, 'sin producir'] }
+  if (visual === 'suelto') return { visual, icono: 'poste', detalle: [`Hace ${duracion(Math.max(1 / 12, Math.round((sistemaDe(x).suelto ?? 0) * 12) / 12))}`, x.planta.bateriaKwh ? 'con sol y batería' : 'con el sol'] }
   if (visual === 'sinlink') return { visual, icono: 'link', detalle: ['Sin monitoreo', ''] }
   if (visual === 'strings') return { visual, icono: 'panel', detalle: [mediodia ? 'A las 12 pm' : hace, baja] }
   if (visual === 'apagon') return { visual, icono: 'sinluz', detalle: [hace, x.planta.bateriaKwh ? ((v.soc ?? 100) > 10 ? 'le queda batería' : 'batería baja') : 'sin batería'] }

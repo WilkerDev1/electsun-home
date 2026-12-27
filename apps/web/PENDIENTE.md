@@ -117,6 +117,11 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **No va bien**
 
+- **Un circuito suelto anotado** (un aire) salía como otra casa, encima de la primera. Corregido aquí: la casa es la que lleva `resto`, y lo demás va en tarjeta
+  con un enchufe (`montaje.ts`, `simbolos.tsx`). Falta en el prototipo.
+- **Con la borna de la batería a la izquierda** (WeCo), el símbolo de su breaker quedaba cortado en el borde. Corregido aquí en `montaje.ts`; falta en el prototipo.
+- **Las baterías de rack**, más anchas que altas, se salían de su tarjeta en teléfono y tableta. Corregido aquí en `Dibujo.tsx`; falta en el prototipo.
+- **En el teléfono, con un circuito suelto**, el dibujo no cabe entero y la última tarjeta queda detrás de la barra del día.
 - **«Todavía no se puede cerrar»** salía pegado a «Faltan 33 cosas». Corregido aquí (`.vi-antes`); falta en el prototipo.
 - **El plano de un string de un solo panel** dibujaba con «NaN». Corregido aquí en `Unifilar`; falta en el prototipo.
 - **«La calle, 7 días»** no tenía cómo decir «ese día no se leyó»: aquí la pista va vacía con «Sin leer», y la cifra dice de cuántos días sale.

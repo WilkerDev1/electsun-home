@@ -34,7 +34,7 @@ export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; t
 export const HAY = 1e-9
 /** Lo que dicen los contadores del equipo, en kWh. */
 export interface Contador { sol: number | null; casa: number | null; entregada: number | null; comprada: number | null; carga: number | null; descarga: number | null; /** Lo que gastó la casa lo contó el equipo. Si no, sale de los demás totales, y restarla de ellos da cero pérdidas siempre. */ casaMedida?: boolean; /** Qué parte de lo que gastó la casa no se compró, según el servidor. */ independencia?: number | null; /** Lo que los paneles metieron en la batería, según el servidor. */ solABateria?: number | null; /** De dónde salió lo que gastó la casa. */ origen: { solar: number; bateria: number; red: number } | null }
-export interface Dia { pv: Curva; casa: Curva; bateria: Curva; calle: Curva; soc: Curva; esperado: Curva; margen: Curva; sinLuz: boolean[]; /** Hasta el tramo `hasta`, los kWh son los del contador, no la suma de la curva. */ contador?: Contador; hasta?: number }
+export interface Dia { pv: Curva; casa: Curva; bateria: Curva; calle: Curva; soc: Curva; esperado: Curva; margen: Curva; sinLuz: boolean[]; /** Con luz en la calle y el inversor suelto de ella. Falta si no se sabe tramo a tramo. */ suelto?: boolean[]; /** Hasta el tramo `hasta`, los kWh son los del contador, no la suma de la curva. */ contador?: Contador; hasta?: number }
 export interface Apagon { dia: number; desde: number; hasta: number }
 /**
  * Rendimiento del inversor al pasar de continua a alterna. Aquí no se usa para inventar nada: lo que entra y lo que sale están medidos.

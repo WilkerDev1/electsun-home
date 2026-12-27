@@ -27,7 +27,7 @@ export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: 
 /** Una medida y lo que debería dar. No es un paso: no dice cómo ni en qué orden. */
 export interface Medir { id: string; que: string; espera: string }
 export interface Caso {
-  titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva' | 'inversor' | 'sinlink'; /** Hora de hoy en que empezó; 0 si fue antes. */ desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
+  titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva' | 'inversor' | 'sinlink' | 'suelto'; /** Hora de hoy en que empezó; 0 si fue antes. */ desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
   /** Los parámetros que se dibujan cuando `prueba` es `curva`. */
   linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso
 }

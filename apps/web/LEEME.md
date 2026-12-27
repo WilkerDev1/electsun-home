@@ -24,10 +24,13 @@ saben de dónde vienen. Hay dos carpetas con los mismos nombres de archivo y las
 | Fuente real | `src/fuentes/real/` | Pide, escucha el vivo, guarda copia y convierte. `adaptar/` son funciones puras: respuesta de la API → modelo. |
 | Fuente ficticia | `src/fuentes/ficticia/datos/` | Los `datos/` del prototipo, tal cual. |
 
-Tres archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
+Cuatro archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
 
 - `src/fuentes/motor.ts`: la hora, quién está dentro, la red y cuándo hay algo nuevo que pintar.
 - `src/datos/camara.ts`: la cámara y el lector de series; el ficticio dibuja una foto de ejemplo.
+- `src/datos/instalacion.ts`: las piezas y los cables de cada sistema, lo anotado, el medidor y el dibujo (`GET /sistemas/:id/instalacion`); el ficticio
+  es el `instalacion/perfil.ts` del prototipo. Lo que nadie anotó llega ausente: aquí no se pone ningún calibre ni breaker de tabla. Con `EDITA` en falso
+  se mira y no se cambia.
 - `src/datos/app.ts`: lo que las vistas necesitan y los datos del prototipo no tienen (a quién llamar, cómo va un escaneo, si ya llegó la
   ficha). Así el resto de `src/datos/` conserva los nombres del prototipo y sus parches entran sin mirar los nuestros.
 
@@ -77,6 +80,17 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
 pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390 ALTO=844; la hace entera sin señal y mira el servidor; INSEGURO=1, como sin https
 ```
 
+## El dibujo de la instalación
+
+`src/instalacion/` es el del prototipo. El cálculo (qué pasa por cada cable, qué falta, qué no aguanta) es de `@electsun/instalacion`, el mismo paquete que usa
+el servidor. Si la guardada no se puede leer y no hay copia, sale la de partida con lo que dice la ficha (`deLaFicha`), sin nada anotado.
+
+Los pasos del corte no salen, ni en «Qué revisar» ni en el dibujo, mientras `REVISADO` y `PASOS_REVISADOS` sigan vacíos (`pruebas/instalacion.test.ts`).
+
+```sh
+CLAVE=… pnpm --filter @electsun/web recorrido:instalacion http://127.0.0.1:8150   # solo mira; teléfono y escritorio, tres casas
+```
+
 ## Reglas del modelo
 
 - **Ausente no es cero.** Lo que falta llega `null`. En los pocos campos que el prototipo tipó como número a secas (`kwp`, `inversorKw`,
@@ -116,11 +130,11 @@ pnpm --filter @electsun/web traer-diseno --a <commit>    # hasta ese commit (por
 6. Después, `pnpm tipos` y `pnpm test`. Si el diseño nuevo usa un dato que la frontera real no tiene, la compilación dice cuál: se escribe
    en `src/datos/` y su adaptador, y si la API no lo da, se devuelve ausente y se apunta.
 
-Lo último que se trajo es `e3d55b0`, con la visita: 6 choques, todos donde el diseño cambia justo lo que aquí se había conectado o apagado. Dos archivos del
+Con la visita (`e3d55b0`) hubo 6 choques, todos donde el diseño cambia justo lo que aquí se había conectado o apagado. Dos archivos del
 prototipo cambian de carpeta (`APARTE` en el guion): lo que guarda la visita vive en `datos/`.
 
-También está traído el diseño 8 (`7ac5ab1..0b5c524`), sin pasar por `e020605` (Clientes, dos monedas, administrador en tableta): por eso
-`diseno.json` sigue en `e3d55b0`. Los casos raros se ven en la versión ficticia con `caso=` (`src/fuentes/ficticia/datos/casos.ts`); en la real no
+Lo último que se trajo es el diseño 9 (`39f91ff`, la instalación). `e020605` (Clientes, dos monedas, administrador en tableta) está sin traer: sus archivos
+salen en el guion como «aquí ya no está». Los casos raros se ven en la versión ficticia con `caso=` (`src/fuentes/ficticia/datos/casos.ts`); en la real no
 existen. Mientras el corte no esté revisado, sus tareas se dejan para otra visita (`aplaza` en `src/datos/visita.ts`): no se preguntan, no se
 enseña su orden y el informe las cuenta como pendientes.
 

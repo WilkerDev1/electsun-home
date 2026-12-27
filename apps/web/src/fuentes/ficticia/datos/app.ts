@@ -26,11 +26,11 @@ export const SISTEMA_INICIAL = () => new URLSearchParams(location.search).get('s
 export const nDe = (x: Item) => +x.id.slice(1)
 
 type Clase = Necesidad['visual']
-const claseDe = (x: Item): Clase => (x.averia ? 'inversor' : x.sinLink ? 'sinlink' : x.estado === 'falla' ? 'strings' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : sistemaDe(x).calor ? 'calor' : 'dias')
-const GRAVEDAD: Clase[] = ['inversor', 'strings', 'apagon', 'calor', 'mudo', 'dias', 'sinlink'], ICONO: Record<Clase, NombreIcono> = { strings: 'panel', inversor: 'inversor', apagon: 'sinluz', mudo: 'sindatos', sinlink: 'link', calor: 'termometro', dias: 'sol' }
+const claseDe = (x: Item): Clase => (x.averia ? 'inversor' : x.sinLink ? 'sinlink' : x.estado === 'falla' ? 'strings' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'mudo' : sistemaDe(x).calor ? 'calor' : sistemaDe(x).suelto ? 'suelto' : 'dias')
+const GRAVEDAD: Clase[] = ['inversor', 'strings', 'apagon', 'suelto', 'calor', 'mudo', 'dias', 'sinlink'], ICONO: Record<Clase, NombreIcono> = { strings: 'panel', inversor: 'inversor', apagon: 'sinluz', mudo: 'sindatos', sinlink: 'link', calor: 'termometro', dias: 'sol', suelto: 'poste' }
 export const necesitan = () => FLOTA.filter((x) => x.estado !== 'bien').sort((a, b) => GRAVEDAD.indexOf(claseDe(a)) - GRAVEDAD.indexOf(claseDe(b))).slice(0, 5)
 export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
-  const visual = claseDe(x), D: Record<Clase, [string, string]> = { strings: [mediodia ? 'A las 12 pm' : `Hace ${num(Math.max(1, ahora - 9.67), 0)} h`, '−12 % hoy'], inversor: [`Hace ${duracion(Math.max(0.1, Math.round((ahora - 9.67) * 12) / 12))}`, 'sin producir'], apagon: ['Hace 1 h 12', 'le queda batería'], mudo: [`Hace ${duracion(Math.round(calladoHace(ahora) * 12) / 12)}`, `${num(calladoHace(ahora) * 360, 0)} en cola`], sinlink: ['Sin monitoreo', ''], calor: ['Límite, 45 °C', 'y subiendo'], dias: ['4 días seguidos', '−18 %'] }
+  const visual = claseDe(x), D: Record<Clase, [string, string]> = { strings: [mediodia ? 'A las 12 pm' : `Hace ${num(Math.max(1, ahora - 9.67), 0)} h`, '−12 % hoy'], inversor: [`Hace ${duracion(Math.max(0.1, Math.round((ahora - 9.67) * 12) / 12))}`, 'sin producir'], apagon: ['Hace 1 h 12', 'le queda batería'], mudo: [`Hace ${duracion(Math.round(calladoHace(ahora) * 12) / 12)}`, `${num(calladoHace(ahora) * 360, 0)} en cola`], sinlink: ['Sin monitoreo', ''], calor: ['Límite, 45 °C', 'y subiendo'], dias: ['4 días seguidos', '−18 %'], suelto: [`Hace ${duracion(sistemaDe(x).suelto ?? 0)}`, 'con sol y batería'] }
   return { visual, icono: ICONO[visual], detalle: D[visual] }
 }
 export const calorDe = (_x: Item) => ({ v: 44, limite: 45, tope: 60 })

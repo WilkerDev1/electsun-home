@@ -8,7 +8,7 @@ import { corta, deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, cambiar, deCampo, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { balance, HAY, N, num, ponerViva, pos, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 import type { Tramo } from './dicho.ts'
-import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ponerSistemas, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
+import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ponerSistemas, sueltoDesde, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
 export type { EstadoFlota, Fuente }
 export interface Item {
@@ -164,14 +164,14 @@ export function sistemaDe(x: Item): Sistema {
   if (!s) {
     const f = x.id ? conFicha(x.id) : undefined, nubes = x.estado === 'falla' || x.estado === 'sindatos' ? 0.2 : x.planta.nubes ?? 0.2
     s = f ? sistemaDeFicha(f, hora.dia, x.planta.semilla, nubes) : { ...SIN_SISTEMA, id: x.id, nombre: x.nombre, sector: x.sector, escena: x.escena, tipo: x.tipo, planta: { ...x.planta, nubes } }
-    s = { ...s, desde: x.desde, sinLink: x.sinLink }; hechos.set(x.id, s)
+    const t = sueltoDesde(x.id); s = { ...s, desde: x.desde, sinLink: x.sinLink, suelto: t === null ? undefined : Math.max(0, (hora.ms - t) / 36e5) }; hechos.set(x.id, s)
   }
   return s
 }
 /** Lo último que pasó. `dia`: si no fue hoy, cuándo. */
 export interface Actividad { h: number; que: string; quien: string; texto: string; ayer: boolean; id?: string; dia?: string }
 export const actividadDe = (_ahora: number): Actividad[] => (DATOS?.actividad ?? []).slice(0, 8).map((a) => {
-  const t = deTs(a.ts, zonaDe(a.sistemaId)), d = hora.dia - t.dia, que = a.tipo === 'visita' ? 'visita' : a.tipo === 'solicitud' ? 'cotizacion' : a.asunto === 'apagon' ? 'sinluz' : a.asunto === 'sin_conexion' ? 'sindatos' : 'falla'
+  const t = deTs(a.ts, zonaDe(a.sistemaId)), d = hora.dia - t.dia, que = a.tipo === 'visita' ? 'visita' : a.tipo === 'solicitud' ? 'cotizacion' : a.asunto === 'apagon' ? 'sinluz' : a.asunto === 'sin_conexion' ? 'sindatos' : a.asunto === 'suelto_de_calle' ? 'suelto' : 'falla'
   return { h: t.h, que, quien: a.sistema, id: a.sistemaId, texto: a.texto, ayer: d > 0, dia: d === 0 ? undefined : d === 1 ? 'ayer' : corta(t.dia, false) }
 })
 /** Cuánto lleva callado un Link, en horas. `NaN`: nunca habló. */

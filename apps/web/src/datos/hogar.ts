@@ -52,7 +52,8 @@ export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa |
     const q = L.find((x) => x.asunto === 'sin_conexion'); if (q && fichaDe(s.id)?.sistema.monitoreo?.enLinea) return { tono: 'cal', icono: 'sindatos', titulo: q.titulo, detalle: `Última lectura ${cuando(u)!.a}`, lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
     return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: `Última lectura ${cuando(u)!.a}`, lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   }
-  // Lo que no llega a falla pero el cliente debe saber: suelto de la calle, batería baja, calor.
+  if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay luz en la calle, pero tu casa va con el sol${bat ? ' y la batería' : ''}`, detalle: c ? `Desde ${c.a.replace(/^a /, '')}, hace ${c.hace}` : '', lado: bat ? 'dura' : null, consejos: false } }
+  // Lo que no llega a falla pero el cliente debe saber: batería baja, calor.
   const q = L.find((x) => x.gravedad !== 'info' && x.asunto !== 'garantia' && x.asunto !== 'contrato'); if (!q) return null
   return { tono: 'cal', icono: 'alerta', titulo: q.titulo, detalle: q.detalle, lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
 }
