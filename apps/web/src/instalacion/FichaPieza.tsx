@@ -4,7 +4,7 @@ import { Icono } from '../iconos'
 import { FotoEstudio } from '../pantallas/estudio'
 import { BotonIcono, Grupo } from '../ui/base'
 import type { Hilo } from './grupos.ts'
-import { aguantaCable, avisos, ESTANDAR, limites, PORQUES, preguntas, propuestas, SUPUESTOS, type Cable, type Clase, type Id, type Pieza, type Valor } from './motor.ts'
+import { aguantaCable, avisos, ESTANDAR, holgado, limites, PORQUES, preguntas, propuestas, SUPUESTOS, type Cable, type Clase, type Id, type Pasa, type Pieza, type Valor } from './motor.ts'
 import { anota, DIA_MS, fechaDia, fechaTs as fecha, haceTs as hace, HOY_MS, hoyIso, mete, saca, type Nota, type Perfil } from '../datos/instalacion.ts'
 import { nombreDe } from './pintura.ts'
 import { NOMBRE_CLASE, Simbolo } from './simbolos'
@@ -18,10 +18,11 @@ function Dato({ n, v, u, k = 1, dec = 1 }: { n: string; v: Valor | undefined; u:
   const [ve, ver] = useState(false), S = v && v.valor !== null ? v.supone ?? [] : [], por = v && v.valor === null ? [v.van && `Los ${v.van.leidos} de ${v.van.de} que se leen suman ${num(v.van.valor * k, dec)} ${u}`, PORQUES[v.porque].texto].filter(Boolean).join('. ') : null, abre = S.length > 0 || !!por, x = v && v.valor !== null ? Math.abs(v.valor * k) : null
   return <button type="button" className="celda fp-d" disabled={!abre} aria-expanded={abre ? ve : undefined} onClick={() => ver(!ve)}><span className="cifra-s">{x === null ? <span className="tinta2">{v && v.valor === null && v.van ? <>{num(Math.abs(v.van.valor * k), dec)}<small>{u}</small> <small className="van">{v.van.leidos} de {v.van.de}</small></> : '—'}</span> : <>{S.length > 0 && <i>≈</i>}{num(x, x >= 100 ? 0 : dec)}<small>{u}</small></>}</span><span className="etiqueta tinta2">{n}</span>{ve && <span className="fp-por">{por ?? S.map((q) => <span key={q}>{SUPUESTOS[q]}</span>)}</span>}</button>
 }
-/** Cuánto lleva de lo que aguanta. Solo si alguien anotó de cuánto es. */
-function Uso({ v, a, t }: { v: Valor | undefined; a: number | null | undefined; t?: string }) {
-  if (!a || !v || v.valor === null) return null; const f = v.valor / a, S = v.supone?.length
-  return <div className="fp-uso" data-t={f > 1 ? 'mal' : f > 0.8 ? 'aviso' : 'bien'}><span className="fila entre"><b>{S ? '≈ ' : ''}{num(v.valor, v.valor >= 100 ? 0 : 1)} A</b><span className="tinta2">{t ?? 'de'} {num(a, 0)} A</span></span><i><em style={{ width: `${Math.min(1, f) * 100}%` }} /><s style={{ left: '80%' }} /></i></div>
+/** Cuánto lleva de lo que aguanta. Solo si alguien anotó de cuánto es. En verde, solo si se sabe que no pasa más de lo que se ve. */
+function Uso({ p, a, t }: { p: Pasa | undefined; a: number | null | undefined; t?: string }) {
+  const v = p?.corriente
+  if (!a || !p || !v || v.valor === null) return null; const f = v.valor / a, va = holgado({ ...p, uso: { valor: f, tipo: 'calculado' } })
+  return <div className="fp-uso" data-t={f > 1 ? 'mal' : va === false ? 'aviso' : va ? 'bien' : 'nose'}><span className="fila entre"><b>{p.alMenos ? 'Al menos ' : v.supone?.length ? '≈ ' : ''}{num(v.valor, v.valor >= 100 ? 0 : 1)} A</b><span className="tinta2">{t ?? 'de'} {num(a, 0)} A</span></span><i><em style={{ width: `${Math.min(1, f) * 100}%` }} /><s style={{ left: '80%' }} /></i></div>
 }
 const Anotado = ({ a }: { a: Pieza['anotado'] }) => (a ? <small className="tinta2 fp-q">{a.quien}, {hace(a.cuando)}</small> : null)
 
@@ -83,7 +84,7 @@ function Tramo({ c, n, D, A, abierto, abrir }: { c: Cable; n: number; D: Datos; 
   const [pone, poner] = useState(false), a = D.a.cables[c.id], tope = limites(D.inst)[c.id]?.[0]?.valor, dato = c.puerto === 'datos', calle = c.de === 'calle', f = !!gana(D, c.id), caida = a?.caida
   if (dato) return <li className="fp-cable dato"><i /><div className="fp-r"><b>RS485</b></div></li>
   return <li className={`fp-cable ${f ? 'falta' : ''}`}><i />{calle ? <div className="fp-r"><span className="tinta2">De la distribuidora</span></div> : <button type="button" className="fp-r" aria-expanded={abierto === c.id} disabled={!A.puede} onClick={() => abrir(abierto === c.id ? null : c.id)}><b>{n > 1 ? `${n} × ` : ''}{datoCable(c)}</b>{caida && caida.valor !== null && caida.valor > 0.002 && <small className="tinta2">≈ {num(caida.valor * 100, 1)} % se pierde</small>}{f && <small>{gana(D, c.id)}</small>}</button>}
-    {!calle && tope && a && a.uso.valor !== null && a.uso.valor > 0.8 ? <Uso v={a.corriente} a={tope} /> : null}
+    {!calle && tope && a && a.uso.valor !== null && a.uso.valor > 0.8 ? <Uso p={a} a={tope} /> : null}
     {A.editando && !calle && <><button type="button" className="fp-mas" aria-expanded={pone} aria-label="Poner una pieza aquí" onClick={() => poner(!pone)}><Icono n="mas" t={18} /></button>{pone && <div className="fp-pone">{(['breaker', 'seccionador', 'fusible', 'tablero', 'pinza', 'transformador'] as Clase[]).map((q) => <button type="button" key={q} onClick={() => { const [p2, id] = mete(D.p, c.id, { clase: q, nombre: NOMBRE_CLASE[q], anotado: null }); A.guardar(p2, `${NOMBRE_CLASE[q]} puesto`); poner(false); abrir(id) }}><Simbolo clase={q} t={26} />{NOMBRE_CLASE[q]}</button>)}</div>}</>}
     {abierto === c.id && <Anotar c={c} D={D} A={A} cerrar={() => abrir(null)} />}</li>
 }
@@ -91,7 +92,7 @@ function Protege({ L, D, A, abierto, abrir }: { L: Pieza[]; D: Datos; A: Accione
   const p = L[0]!, mira = L.find((q) => q.id === abierto) ?? null, a = D.a.piezas[p.id], f = L.some((q) => gana(D, q.id)), av = avisos(D.inst, []).filter((q) => L.some((z) => z.id === q.donde)), peor = L.map((q) => D.a.piezas[q.id]).filter((q) => q && q.corriente.valor !== null).sort((x, y) => (y!.corriente.valor ?? 0) - (x!.corriente.valor ?? 0))[0] ?? a
   const borra = saca(D.p, p.id)
   return <li className={`fp-pieza ${f ? 'falta' : ''} ${av.length ? 'aviso' : ''}`}><i className="fp-s"><Simbolo clase={p.clase} t={24} /></i><button type="button" className="fp-r" aria-expanded={L.some((q) => q.id === abierto)} disabled={!A.puede} onClick={() => abrir(mira ? null : p.id)}><span className="fila entre"><b>{L.length > 1 ? `${L.length} × ${NOMBRE_CLASE[p.clase].toLowerCase()}` : p.nombre}</b><span className={p.anotado ? '' : 'tinta2'}>{datoPieza(p)}</span></span>{f && !p.anotado && <small>{gana(D, p.id)}</small>}{!f && L.length === 1 && <Anotado a={p.anotado} />}</button>
-    {L.every((q) => q.amperios) && p.clase !== 'pinza' && <Uso v={peor?.corriente} a={p.amperios} />}
+    {L.every((q) => q.amperios) && p.clase !== 'pinza' && <Uso p={peor} a={p.amperios} />}
     {av.map((q) => <p key={q.que} className="fp-av"><Icono n="alerta" t={18} /><span>{q.texto}<small>{q.fuente.titulo}</small></span></p>)}
     {mira && <><Anotar key={mira.id} p={mira} D={D} A={A} cerrar={() => abrir(null)} />{L.length > 1 && <div className="fp-otros" role="group" aria-label="Cuál">{L.map((q, i) => <button type="button" key={q.id} aria-pressed={q === mira} onClick={() => abrir(q.id)}>{i + 1}</button>)}</div>}{A.editando && L.length === 1 && borra && <button type="button" className="bt chico tono fp-quita" onClick={() => { A.guardar(borra, `${p.nombre} fuera`); abrir(null) }}><Icono n="cerrar" t={18} />Quitar del dibujo</button>}</>}</li>
 }
@@ -115,8 +116,8 @@ export function FichaPieza({ id, D, A, cerrar }: { id: Id; D: Datos; A: Acciones
     {preg && A.puede && <div className="bloque"><div className="celda fp-preg"><b className="subtitulo">{preg.texto}</b><div className="fila">{SI.map(([k, t]) => <button type="button" key={k} className="bt chico tono crece" onClick={() => A.guardar(anota(D.p, id, { puesto: k === 'si' }, A.quien, HOY_MS), 'Anotado')}>{t}</button>)}</div></div></div>}
     {h ? <DeHilo h={h} D={D} A={A} /> : <>
       {p!.clase === 'medidor' && <Marca D={D} A={A} />}
-      {D.aparte.link && !['bypass'].includes(p!.clase) && <div className="bloque fp-tres"><Dato n="Potencia" v={a?.potencia} u="kW" k={0.001} /><Dato n="Tensión" v={a?.tension} u="V" /><Dato n="Corriente" v={a?.corriente} u="A" /></div>}
-      {p!.amperios && a?.corriente.valor !== null ? <div className="bloque"><div className="celda"><Uso v={a?.corriente} a={p!.amperios} /></div></div> : null}
+      {D.aparte.link && !['bypass'].includes(p!.clase) && <div className="bloque fp-tres"><Dato n="Potencia" v={a?.potencia} u="kW" k={0.001} /><Dato n="Tensión" v={a?.tension} u="V" /><Dato n={a?.alMenos ? 'Corriente, al menos' : 'Corriente'} v={a?.corriente} u="A" /></div>}
+      {p!.amperios && a?.corriente.valor !== null ? <div className="bloque"><div className="celda"><Uso p={a} a={p!.amperios} /></div></div> : null}
       {!['carga', 'generador'].includes(p!.clase) && <div className="bloque"><div className="celda fp-que"><dl>{p!.clase !== 'bypass' && p!.clase !== 'transformador' && <div><dt>De cuánto es</dt><dd>{p!.amperios ? `${num(p!.amperios, 0)} A` : '—'}</dd></div>}{p!.clase === 'medidor' && <><div><dt>Antes del inversor</dt><dd>{p!.directo === true ? 'Nada' : p!.directo === false ? 'Cuelga algo' : '—'}</dd></div><div><dt>Enseña</dt><dd>{p!.registros === 'dos' ? 'Consumido y entregado' : p!.registros === 'neto' ? 'Una cifra' : '—'}</dd></div></>}{p!.clase === 'bypass' && <div><dt>Posición</dt><dd>{p!.puesto === true ? 'Puesto' : p!.puesto === false ? 'Sin poner' : '—'}</dd></div>}{p!.clase === 'transferencia' && <div><dt>Toma de</dt><dd>{p!.posicion ? (/generador/.test(p!.posicion) ? 'El generador' : 'La calle') : '—'}</dd></div>}</dl>
         {faltaAqui.slice(0, 2).map((f) => <small key={f.gana} className="fp-gana">{f.gana}</small>)}{A.puede && abre !== p!.id && <button type="button" className={`bt chico ${faltaAqui.length ? 'en-sol' : 'tono'}`} onClick={() => abrir(p!.id)}>{p!.anotado ? 'Corregir' : 'Anotar'}</button>}</div>{abre === p!.id && <Anotar p={p!} D={D} A={A} cerrar={() => abrir(null)} />}</div>}
       {g!.ramas.length > 0 && <div className="bloque"><ol className="celda fp-l fp-ramas">{g!.ramas.map((q) => <Protege key={q.id} L={[q]} D={D} A={A} abierto={abre} abrir={abrir} />)}</ol></div>}

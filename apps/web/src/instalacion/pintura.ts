@@ -23,6 +23,8 @@ const CORTO: Record<string, string> = { 'Tablero de respaldo': 'Respaldo', 'Tabl
 export const nombreDe = (g: Grupo) => { const n = g.piezas.length, p = g.piezas[0]!; return g.clase === 'panel' ? (n > 1 ? `${n} strings` : p.nombre) : g.clase === 'inversor' ? (n > 1 ? `${n} inversores` : 'Inversor') : g.clase === 'bateria' ? (n > 1 ? `${n} baterías` : 'Batería') : n > 1 ? `${n} ${p.nombre.toLowerCase()}` : CORTO[p.nombre] ?? p.nombre }
 /** Que el inversor y el medidor cuenten igual no hace dudosa la potencia que entra: solo la cifra del contador. */
 const dudas = (S?: Supuesto[]) => (S ?? []).filter((x) => x !== 'cuentan_igual')
+/** Unos amperios que son un mínimo llevan «≈» y su porqué: con motores pasa algo más. */
+const minimo = (v: Valor | undefined, menos?: true): Valor | undefined => (menos && v && v.valor !== null && !v.supone?.includes('factor_potencia') ? { ...v, supone: [...(v.supone ?? []), 'factor_potencia'] } : v)
 /** Falta algún inversor: lo que suman los demás, siempre con cuántos son. */
 const faltaUno = (v: Valor | undefined, k = 1) => (v && v.valor === null && v.van ? { v: v.van.valor * k, van: deCuantos({ v: 0, ...v.van })!, porque: undefined } : {})
 const de = (v: Valor | undefined, u: string, dec: number, k = 1): Cifra => (!v || v.valor === null ? { v: null, dec, u, porque: v?.porque, ...(k !== 1 && faltaUno(v, k)) } : { v: v.valor * k, dec, u, aprox: dudas(v.supone).length > 0, supone: dudas(v.supone) })
@@ -34,12 +36,12 @@ const LENTE = { kw: ['potencia', 'kW', 0.001], v: ['tension', 'V', 1], a: ['corr
 export function pinta(inst: Instalacion, e: Esquema, a: Ahora, x: Aparte, l: Lente, F: Falta[] = []): Pintura {
   const T: Pintura['t'] = {}, H: Pintura['h'] = {}, faltan = new Set(F.map((f) => (f.donde === 'servicio' ? 'calle' : dondeEsta(e, f.donde))).filter((q) => q !== null)), lee = !!x.link, tope = lee ? {} : limites(inst)
   const dec = (v: number | null, c: Lente) => (c === 'kw' ? (Math.abs(v ?? 0) >= 100 ? 0 : 1) : c === 'v' ? (Math.abs(v ?? 200) < 100 ? 1 : 0) : Math.abs(v ?? 0) >= 100 ? 0 : 1)
-  const cifra = (p: Pieza): Cifra => { if (l === 'c') return { v: null, dec: 0, u: '°C' }; const [k, u, f] = LENTE[l], c = de(a.piezas[p.id]?.[k], u, 1, f); return { ...c, v: c.v === null ? null : Math.abs(c.v), dec: dec(c.v, l) } }
+  const cifra = (p: Pieza): Cifra => { if (l === 'c') return { v: null, dec: 0, u: '°C' }; const [k, u, f] = LENTE[l], q = a.piezas[p.id], c = de(minimo(q?.[k], l === 'a' ? q?.alMenos : undefined), u, 1, f); return { ...c, v: c.v === null ? null : Math.abs(c.v), dec: dec(c.v, l) } }
   const deTope = (g: Grupo): Cifra | null => { const q = { kw: 'potencia', v: 'voltaje', a: 'corriente', c: '' }[l], X = g.piezas.map((p) => (tope[p.id] ?? []).find((z) => z.que === q)); if (!q || !X.length || X.some((z) => !z)) return null; const v = (l === 'v' ? X[0]!.valor : X.reduce((s, z) => s + z!.valor, 0)) * (l === 'kw' ? 0.001 : 1); return { v, dec: dec(v, l), u: LENTE[l as 'kw'][1], tope: true } }
   const flujo = (h: Hilo): Valor | null => { const g = e.grupos.find((q) => q.id === h.de)!, C = h.cables.filter((c) => g.piezas.some((p) => p.id === c.de)); const V = C.map((c) => a.cables[c.id]?.potencia); return V.length && V.every((v) => v && v.valor !== null) ? { valor: V.reduce((s, v) => s + (v!.valor ?? 0), 0), tipo: 'calculado' } : null }
 
   /** Lo que pasa por un cable. Los que van en paralelo se suman; la tensión es la misma en todos. */
-  const pasa = (h: Hilo): Cifra => { const [k, u, f] = LENTE[l as 'kw'], g = e.grupos.find((q) => q.id === h.de)!, C = h.cables.filter((c) => g.piezas.some((p) => p.id === c.de)).map((c) => de(a.cables[c.id]?.[k], u, 1, f)), c = l === 'v' ? C.find((q) => q.v !== null) ?? C[0]! : g.clase === 'bateria' ? entera(suma(C)) : suma(C), v = c.v === null ? null : Math.abs(c.v); return { ...c, u, v, dec: dec(v, l) } }
+  const pasa = (h: Hilo): Cifra => { const [k, u, f] = LENTE[l as 'kw'], g = e.grupos.find((q) => q.id === h.de)!, C = h.cables.filter((c) => g.piezas.some((p) => p.id === c.de)).map((c) => de(minimo(a.cables[c.id]?.[k], l === 'a' ? a.cables[c.id]?.alMenos : undefined), u, 1, f)), c = l === 'v' ? C.find((q) => q.v !== null) ?? C[0]! : g.clase === 'bateria' ? entera(suma(C)) : suma(C), v = c.v === null ? null : Math.abs(c.v); return { ...c, u, v, dec: dec(v, l) } }
 
   for (const g of e.grupos) {
     if (g.union) continue

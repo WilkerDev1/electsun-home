@@ -77,6 +77,15 @@ describe('la corriente que se deduce', () => {
     expect(Object.entries(de(null).piezas).some(([k, x]) => k.startsWith('string:') && x.corriente.valor === 4)).toBe(true)
   })
 })
+describe('unos amperios que son un mínimo', () => {
+  it('en el dibujo llevan «≈» y su porqué; los vatios, no', () => {
+    const { inst } = leidaDe(guardada('gazcue'), 400, ZONA), e = esquema(inst), a = ahora(inst, lecturasDe(inst, { 'red.potencia': 1200, 'inversor.potencia': 800, 'red.tension': 120, 'pv.potencia': 900, 'pv.1.potencia': 900 }))
+    const con: Aparte = { soc: null, tempInversor: null, tempBateria: null, sinLuz: false, parado: false, caidos: [], link: { enLinea: true, hace: '' }, marca: null, dan: null }
+    expect(a.piezas['calle']!.alMenos).toBe(true)
+    expect(pinta(inst, e, a, con, 'a').t['calle']!.cifra).toMatchObject({ aprox: true, supone: expect.arrayContaining(['factor_potencia']) })
+    expect(pinta(inst, e, a, con, 'kw').t['calle']!.cifra!.supone ?? []).not.toContain('factor_potencia')
+  })
+})
 describe('las entradas del inversor y los strings del dibujo', () => {
   it('van y vuelven, también con dos strings en la misma entrada', () => {
     const { inst } = leidaDe(guardada('naco'), 400, ZONA), dos = { ...inst, strings: inst.strings.map((s, i) => ({ ...s, mppt: i < 2 ? 1 : 2 })) }, id = (i: number) => `string:${inst.strings[i]!.id}`
