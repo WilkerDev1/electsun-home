@@ -15,7 +15,7 @@ Migración 0032: `usuarios.sin_acceso` (fecha y hora; vacío = tiene acceso). Lo
 | `GET /cuentas/:cuenta/pendiente` | Visitas por soltar (y cuántas confirmadas), en curso y sistemas. |
 | `PUT /cuentas/:cuenta/activo` | `{activo}`: quitar o devolver el acceso. |
 
-Errores: `correo_de_cliente`, `correo_en_uso`, `tu_cuenta`, `ultima_oficina`, `sin_acceso`. Cada cambio queda en el registro con quién y cuándo.
+Errores: `correo_de_cliente`, `correo_en_uso`, `tu_cuenta`, `ultima_oficina`, `sin_acceso`. Al ponerle una visita a quien ya no sale a ellas (sin acceso, o de oficina), también deshaciendo: 409 `ya_no_va`. Cada cambio queda en el registro con quién y cuándo.
 
 ## Quitar el acceso
 No borra a nadie: historial, visitas hechas y firmas siguen con su nombre.

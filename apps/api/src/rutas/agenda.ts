@@ -8,7 +8,7 @@ import { clientes, hallazgos, hechosVisita, sistemas, usuarios, visitas } from '
 import { limitador } from '../claves.ts'
 import { ubicar } from '../consultas/enlace-mapa.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, SIN_ACCESO_YA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
+import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, YA_NO_VA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
 import { origenDe } from '../consultas/motivos.ts'
 import { puedeMandar } from '../consultas/quien-va.ts'
@@ -134,7 +134,7 @@ export const agendaRutas: Manejadores<
     const { agenda: a, fuera } = await con(ctx)
     casaDe(a, casa)
     tecnicoEn(a, sitio.tecnico)
-    if (fuera.has(sitio.tecnico)) throw new ErrorHttp(409, 'sin_acceso', SIN_ACCESO_YA)
+    if (fuera.has(sitio.tecnico)) throw new ErrorHttp(409, 'ya_no_va', YA_NO_VA)
     const opcion = poner(a, casa, sitio, randomUUID()), r = opcion && aplicar(a, opcion.decision)
     if (!opcion || !r?.ok) throw new ErrorHttp(409, 'no_se_puede', 'Ahí ya no puede ser: el técnico ya está en esa casa o el día pasó.')
     return { opcion, jornada: jornada(r.agenda, sitio.tecnico, sitio.dia) }

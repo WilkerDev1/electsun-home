@@ -61,7 +61,7 @@ export interface Cargada {
   filas: Map<string, FilaVisita>
   /** Quienes trabajan aquí. Los demás de `agenda.tecnicos` solo están porque tienen alguna visita. */
   trabajan: Set<string>
-  /** De los de `agenda.tecnicos`, a quienes se les quitó el acceso: lo hecho sigue a su nombre y no se les pone nada nuevo. */
+  /** Los demás: sin acceso, o que pasaron a la oficina. Lo hecho sigue a su nombre y no se les pone nada nuevo. */
   fuera: Set<string>
 }
 
@@ -95,7 +95,7 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
   const gente = await bd.select({ id: usuarios.id, nombre: usuarios.nombre, rol: usuarios.rol, lat: usuarios.baseLatitud, lon: usuarios.baseLongitud, semana: usuarios.semana, sinAcceso: usuarios.sinAcceso }).from(usuarios)
     .where(or(and(eq(usuarios.rol, 'tecnico'), isNull(usuarios.sinAcceso)), suyos.length ? inArray(usuarios.id, suyos) : undefined)).orderBy(asc(usuarios.nombre), asc(usuarios.id))
   // Sin horario no se le propone nada ni se le buscan huecos.
-  const fuera = new Set(gente.filter((t) => t.sinAcceso).map((t) => t.id)), trabajan = new Set(gente.filter((t) => t.rol === 'tecnico' && !t.sinAcceso).map((t) => t.id))
+  const trabajan = new Set(gente.filter((t) => t.rol === 'tecnico' && !t.sinAcceso).map((t) => t.id)), fuera = new Set(gente.filter((t) => !trabajan.has(t.id)).map((t) => t.id))
   const tecnicos = gente.map((t): Tecnico => ({ id: t.id, nombre: t.nombre, base: t.lat === null || t.lon === null ? null : { latitud: t.lat, longitud: t.lon }, semana: trabajan.has(t.id) ? t.semana : DESCANSA }))
 
   const instalaron = new Map((await bd.selectDistinctOn([visitas.sistemaId], { casa: visitas.sistemaId, tecnico: visitas.tecnicoId }).from(visitas)
@@ -128,7 +128,7 @@ export const enAgenda = <T>(ctx: Ctx, hacer: (tx: Ctx) => Promise<T>): Promise<T
   return hacer({ ...ctx, bd })
 })
 
-export const SIN_ACCESO_YA = 'Ese técnico ya no tiene acceso. Elige otro.'
+export const YA_NO_VA = 'Esa persona ya no sale a visitas. Elige otro técnico.'
 const NO: Record<'cambio' | 'empezada' | 'tarde', string> = {
   cambio: 'Alguien lo cambió mientras tanto. Mira cómo quedó.', empezada: 'El técnico ya está allí o ya terminó.', tarde: 'Ese día ya no puede ser.',
 }
@@ -139,10 +139,10 @@ export async function decidirEn(ctx: Ctx, hacer: (c: Cargada) => Decision | Prom
     const casas = new Set(c.agenda.casas.map((x) => x.id)), tecnicos = new Set(c.agenda.tecnicos.map((x) => x.id))
     const nombra = [...d.visitas, ...d.ausencias].flatMap(({ despues: x }) => (!x ? [] : 'casa' in x ? [x.tecnico, ...(x.acompanan ?? [])] : [x.tecnico]))
     if ([...d.visitas, ...d.descartes].some((x) => x.despues && !casas.has(x.despues.casa)) || nombra.some((t) => t && !tecnicos.has(t))) throw new ErrorHttp(400, 'datos_invalidos', 'Esa casa o ese técnico no existen.')
-    // Ni deshaciendo vuelve a tener visitas quien ya no tiene acceso. Las que ya eran suyas se pueden seguir tocando.
+    // Ni deshaciendo vuelve a tener visitas quien ya no sale a ellas. Las que ya eran suyas se pueden seguir tocando.
     for (const { antes, despues } of d.visitas) {
       const iban = antes ? [antes.tecnico, ...(antes.acompanan ?? [])] : []
-      if (despues && [despues.tecnico, ...(despues.acompanan ?? [])].some((t) => t && c.fuera.has(t) && !iban.includes(t))) throw new ErrorHttp(409, 'sin_acceso', SIN_ACCESO_YA)
+      if (despues && [despues.tecnico, ...(despues.acompanan ?? [])].some((t) => t && c.fuera.has(t) && !iban.includes(t))) throw new ErrorHttp(409, 'ya_no_va', YA_NO_VA)
     }
     const r = aplicar(c.agenda, d)
     if (!r.ok) throw new ErrorHttp(409, r.porque, NO[r.porque])

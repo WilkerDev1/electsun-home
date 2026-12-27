@@ -234,6 +234,24 @@ describe('el equipo', () => {
     expect(semana.visitas.some((v) => v.soltada?.motivo === 'Pasó a la oficina')).toBe(true)
   })
 
+  it('a quien pasó a oficina con una visita en curso no se le pone otra, tampoco deshaciendo', async () => {
+    const { id } = (await alta({ nombre: 'Elsa Ficticia', correo: 'elsa@demo.electsun.test' })).cuerpo
+    const suyo = (await usar(e, (await enlace(id)).enlace)).cuerpo.token
+    const poner = (casa: string, programada: string) => e.ok<Api.VisitaResumen>('POST', `/sistemas/${idDemo(casa)}/visitas`, { token: oficina, cuerpo: { tipo: 'correctiva', programada, motivo: 'Suya', tecnicoId: id } })
+    const enCurso = await poner('casa-deye', new Date(e.reloj.t).toISOString()), futura = await poner('casa-inyeccion', '2026-12-29T13:00:00Z')
+    await e.ok('POST', `/visitas/${enCurso.id}/empezar`, { token: suyo, cuerpo: {} })
+    const semana = await e.ok<Api.SemanaDeAgenda>('GET', '/agenda', { token: oficina }), { tipo: _t, informe: _i, soltada: _s, llego: _l, ...antes } = semana.visitas.find((x) => x.id === futura.id)!
+    const { deshacer } = await e.ok<Api.Decidida>('POST', '/agenda/decisiones', { token: oficina, cuerpo: { visitas: [{ antes, despues: { ...antes, tecnico: idDemo('tecnico') } }], ausencias: [], descartes: [], visto: {} } })
+    expect(await e.ok<Api.CambioDeCuenta>('PUT', `/cuentas/${id}`, { token: oficina, cuerpo: { rol: 'administrador' } })).toMatchObject({ enCurso: 1 })
+
+    const r = await e.pedir<{ codigo: string }>('POST', '/agenda/decisiones', { token: oficina, cuerpo: deshacer })
+    expect([r.estado, r.cuerpo.codigo]).toEqual([409, 'ya_no_va'])
+    const p = await e.pedir<{ codigo: string }>('POST', '/agenda/poner', { token: oficina, cuerpo: { casa: idDemo('casa-inyeccion'), tecnico: id, dia: '2026-12-29' } })
+    expect([p.estado, p.cuerpo.codigo]).toEqual([409, 'ya_no_va'])
+    const suyas = await e.ctx.bd.select({ id: t.visitas.id }).from(t.visitas).where(eq(t.visitas.tecnicoId, id))
+    expect(suyas).toEqual([{ id: enCurso.id }])
+  })
+
   it('una cuenta de cliente no se toca por aquí', async () => {
     const [c] = await e.ctx.bd.select().from(t.usuarios).where(eq(t.usuarios.rol, 'cliente')).limit(1)
     expect((await e.pedir('PUT', `/cuentas/${c!.id}/activo`, { token: oficina, cuerpo: { activo: false } })).estado).toBe(404)
