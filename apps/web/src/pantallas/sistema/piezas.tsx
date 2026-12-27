@@ -19,8 +19,8 @@ export function Regla({ r }: { r: Revision }) {
   return <span className="regla-m" aria-hidden>{r.ok && <i style={{ left: `${p(r.ok[0])}%`, right: `${100 - p(r.ok[1])}%` }} />}{r.v !== null && <b style={{ left: `${k}%`, background: r.nota === 'mal' ? 'var(--fallaViva)' : r.nota === 'aviso' ? 'var(--solTrazo)' : undefined }} />}</span>
 }
 export function FilaRevision({ r, on, elegir }: { r: Revision; on: boolean; elegir: (eq: string) => void }) {
-  const [n, c, t] = NOTA[r.nota]
-  return <button type="button" className="rev" aria-pressed={on} onClick={() => elegir(r.eq)} aria-label={`${r.nombre}: ${num(r.v, r.dec)} ${r.u}. ${r.nota === 'sin' && r.v !== null ? `Última lectura${r.pie ? `, ${r.pie}` : ''}` : t}`}><span className={`t-est ${c}`}><Icono n={n} t={15} /></span><span className="crece rev-n">{r.nombre}{r.pie && <small className="tinta2">{r.pie}</small>}</span><Regla r={r} /><b className="rev-v">{r.v !== null && r.v > 0 && r.a < 0 ? '+' : ''}{num(r.v, r.dec)}<span className="u">{r.u}</span></b></button>
+  const [n, c, t] = NOTA[r.nota], [dicho, decir] = useState(false)
+  return <button type="button" className="rev" aria-pressed={r.dice ? undefined : on} aria-expanded={r.dice ? dicho : undefined} onClick={() => (r.dice ? decir(!dicho) : elegir(r.eq))} aria-label={`${r.nombre}: ${num(r.v, r.dec)} ${r.u}. ${r.dice ?? (r.nota === 'sin' && r.v !== null ? `Última lectura${r.pie ? `, ${r.pie}` : ''}` : t)}`}><span className={`t-est ${c}`}><Icono n={n} t={15} /></span><span className="crece rev-n">{r.nombre}{r.pie && <small className="tinta2">{r.pie}</small>}{dicho && r.dice && <small className="tinta2">{r.dice}</small>}</span><Regla r={r} /><b className="rev-v">{r.v !== null && r.v > 0 && r.a < 0 ? '+' : ''}{num(r.v, r.dec)}<span className="u">{r.u}</span></b></button>
 }
 /** Dos o tres cifras en fila. */
 export const Cifras = ({ d }: { d: { v: ReactNode; u?: string; t: string }[] }) => <div className="cifras">{d.map((q) => <span key={q.t}><b className="cifra-m">{q.v}{q.u && <span className="u">{q.u}</span>}</b><small>{q.t}</small></span>)}</div>

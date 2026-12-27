@@ -21,7 +21,7 @@ export function aTramos<T extends { ts: string }>(P: readonly T[], inicio: numbe
 export const contadorDe = (h: Api.Historia): Contador => { const t = h.totales, o = h.origenConsumo; return { sol: t.pv, ...(t.van?.pv && { vanSol: vanDe(t.van.pv) }), casa: t.carga, entregada: t.exportada, comprada: t.importada, carga: t.cargaBateria, descarga: t.descargaBateria, casaMedida: t.cargaCalculada === false, independencia: t.autonomia, solABateria: h.destinoSolar?.bateria ?? null, reparto: h.repartoEnergia && !h.repartoEnergia.diasFuera ? h.repartoEnergia : null, origen: o ?? null } }
 
 /** Lo que se espera de los paneles hoy: el pronóstico hora a hora o, sin él, un día normal con la forma de un cielo limpio. */
-export function esperadoDe(fecha: string, zona: string, lat: number, lon: number, p: Api.Pronostico | undefined, diaKwh: number | null, deVerdad: boolean): { esperado: Curva; margen: Curva } {
+export function esperadoDe(fecha: string, zona: string, lat: number, lon: number, p: Api.Pronostico | undefined, diaKwh: number | null, deVerdad: boolean): { esperado: Curva; margen: Curva; /** Sin pronóstico: es un día normal de la época. */ normal?: true } {
   const ini = medianoche(diaDe(fecha), zona), esperado = nada(), margen = nada()
   // El clima inventado del emulador no se pone junto a lecturas de verdad.
   const H = p && !p.motivo && !(deVerdad && p.fuente === 'emulador') ? p.horas.map((x) => ({ h: (Date.parse(x.ts) - ini) / 36e5 + 0.5, v: x.kwh, m: x.alto !== null && x.bajo !== null ? (x.alto - x.bajo) / 2 : null })).filter((x): x is { h: number; v: number; m: number | null } => x.v !== null && x.h > 0 && x.h < 24) : []
@@ -32,7 +32,7 @@ export function esperadoDe(fecha: string, zona: string, lat: number, lon: number
   if (diaKwh === null) return { esperado, margen }
   const g = Array.from({ length: N }, (_, i) => irradianciaClara(posicionSol(ini + i * 6e5, lat, lon), 180, 12)), t = g.reduce((a, x) => a + x, 0) / 6
   if (t > 0) for (let i = 0; i < N; i++) { esperado[i] = (g[i]! * diaKwh) / t; margen[i] = esperado[i]! * 0.2 }
-  return { esperado, margen }
+  return { esperado, margen, normal: true }
 }
 export interface Ahora { h: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; van?: VanAhora | null }
 /** Lo que no se puede dar porque falta lo de algún inversor. De la casa no hay ni lo que suman los demás. */
@@ -44,9 +44,9 @@ export function vanDeLectura(l: Api.Lectura): VanAhora | null {
 export const ahoraDe = (l: Api.Lectura, h: number): Ahora => { const v = (k: string) => { const x = l.valores[k]; return typeof x === 'number' ? x : null }; return { h, pv: kw(v('pv.potencia')), casa: kw(v('carga.potencia')), bateria: kw(v('bateria.potencia')), calle: kw(v('red.potencia')), soc: v('bateria.soc'), van: vanDeLectura(l) } }
 
 /** `viva`: la última lectura, si es de este momento. Después de ella no hay nada medido. */
-export function diaDeHistoria(h: Api.Historia | undefined, fecha: string, zona: string, e: { esperado: Curva; margen: Curva } | null, viva: Ahora | null): Dia {
+export function diaDeHistoria(h: Api.Historia | undefined, fecha: string, zona: string, e: { esperado: Curva; margen: Curva; normal?: true } | null, viva: Ahora | null): Dia {
   const d = diaVacio(), ini = medianoche(diaDe(fecha), zona)
-  if (e) { d.esperado = e.esperado; d.margen = e.margen }
+  if (e) { d.esperado = e.esperado; d.margen = e.margen; if (e.normal) d.normal = true }
   if (h) {
     const P = h.puntos, c = (f: (p: Api.Punto) => number | null, k = 1) => aTramos(P, ini, f, k)
     d.pv = c((p) => p.pv, 1e-3); d.casa = c((p) => p.carga, 1e-3); d.bateria = c((p) => p.bateria, 1e-3); d.calle = c((p) => p.red, 1e-3); d.soc = c((p) => p.soc)

@@ -21,7 +21,7 @@ export const edadDe = (x: Item) => { const i = fichaDe(x.id)?.sistema.instalado;
 // ── Diagnóstico ──
 export type Nota = 'bien' | 'aviso' | 'mal' | 'sin'
 /** Una comprobación automática. `a` y `b`: los extremos de la regla. `ok`: el tramo bueno; nulo si no se sabe cuál es. `eq`: a qué equipo lleva. */
-export interface Revision { id: string; nombre: string; nota: Nota; v: number | null; dec: number; u: string; a: number; b: number; ok: [number, number] | null; eq: string; pie?: string }
+export interface Revision { id: string; nombre: string; nota: Nota; v: number | null; dec: number; u: string; a: number; b: number; ok: [number, number] | null; eq: string; pie?: string; /** Lo que se dice al tocarla, en vez de ir al equipo. */ dice?: string }
 export const ENTRA = -1
 export type TipoPaso = 'corta' | 'cero' | 'mide'
 export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
@@ -66,7 +66,9 @@ export function revisionesDe(x: Item, ahora: number, _red?: Red | null): Revisio
     else if (peor !== null) R.push({ id: 'strings', nombre: 'Strings parejos', nota: n(Math.abs(peor) * 100, (v) => v < 5, (v) => v < 15), v: Math.abs(peor) * 100, dec: 1, u: '%', a: 0, b: 20, ok: [0, 5], eq: `s${Math.max(0, D.indexOf(peor))}` })
   }
   const rinde = hoy ? rindeHasta(x, d, Math.round(H * 6)) : null
-  R.push({ id: 'rinde', nombre: 'Contra lo esperado hoy', nota: n(rinde, (v) => v > 0.85, (v) => v > 0.7), v: rinde === null ? null : rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: [85, 115], eq: 'inversor', pie: vieja && hoy ? vieja.replace(/^a/, 'hasta') : undefined })
+  // Sin pronóstico la cifra se enseña, pero no juzga: un día normal no dice nada de las nubes de hoy.
+  const parte = d.contador?.sol === null ? d.contador.vanSol : null, normal = rinde !== null && !!d.normal
+  R.push({ id: 'rinde', nombre: 'Contra lo esperado hoy', nota: normal ? 'sin' : n(rinde, (v) => v > 0.85, (v) => v > 0.7), v: rinde === null ? null : rinde * 100, dec: 0, u: '%', a: 40, b: 120, ok: normal ? null : [85, 115], eq: 'inversor', pie: parte ? `Solo ${parte.leidos} de ${parte.de} inversores` : vieja && hoy ? vieja.replace(/^a/, 'hasta') : undefined, dice: normal ? 'Sin pronóstico: contra un día normal de la época' : undefined })
   const V = T.strings.map((q) => q.v).filter((v): v is number => v !== null && v > 0), vMin = V.length ? Math.min(...V) : null
   if (!u || s.entradas?.some((q) => q.mppt !== null && da(`pv.${q.mppt}.tension`))) R.push({ id: 'mppt', nombre: 'Tensión de los strings', nota: !lim.mppt ? 'sin' : n(vMin, (v) => v > lim.mppt![0] && v < lim.mppt![1]), v: vMin, dec: 0, u: 'V', a: 0, b: lim.vMax ?? (lim.mppt?.[1] ?? 600) * 1.1, ok: lim.mppt, eq: 's0', pie })
   const tope = (k: string, d2: number) => limiteDe(x.id, k)?.max ?? d2, ti = lee('inversor.temperatura', l.inversorTemp), tb = lee('bateria.temperatura', l.bateriaTemp), mi = tope('inversor.temperatura', 75), mb = tope('bateria.temperatura', 45)

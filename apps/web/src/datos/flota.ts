@@ -83,8 +83,15 @@ export function vivoDe(x: Item, _ahora: number): Vivo {
   }
   vivos.set(x.id, r); return r
 }
-/** Producción contra lo esperado hasta el paso `i`. */
-export function rindeHasta(x: Item, d: Dia, i = N) { let a = 0, b = 0; for (let k = 0; k < i; k++) { const v = d.pv[k], e = d.esperado[k]; if (v === null || v === undefined || e === null || e === undefined || (x.tipo === 'aislado' && (d.soc[k] ?? 0) > 95)) continue; a += v; b += e } return b > 3 ? a / b : null }
+/**
+ * Producción contra lo esperado hasta el paso `i`. Con el total del contador manda él: un tramo sin leer no quita nada de lo que
+ * se produjo. Un aislado va por tramos, para saltarse los de batería llena. La suma de parte de los inversores no se compara.
+ */
+export function rindeHasta(x: Item, d: Dia, i = N) {
+  const c = d.contador; if (c && c.sol === null && c.vanSol) return null
+  let a = 0, b = 0
+  if (x.tipo !== 'aislado' && typeof c?.sol === 'number') { for (let k = 0; k < i; k++) b += d.esperado[k] ?? 0; return b / 6 > 0.5 ? c.sol / (b / 6) : null }
+   for (let k = 0; k < i; k++) { const v = d.pv[k], e = d.esperado[k]; if (v === null || v === undefined || e === null || e === undefined || (x.tipo === 'aislado' && (d.soc[k] ?? 0) > 95)) continue; a += v; b += e } return b > 3 ? a / b : null }
 /**
  * La suma de todos. Lo esperado es lo de los sistemas que están hablando: de uno callado no se sabe si produce menos.
  * De aquí en adelante, lo de un día normal en la misma proporción. `capacidad`: la de las baterías que dicen su carga.
