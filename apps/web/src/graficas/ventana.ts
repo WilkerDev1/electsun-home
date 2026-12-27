@@ -97,10 +97,13 @@ export function trozoDias([a, b]: Ventana, T: number): { de: Ventana; lecturas: 
   if (t <= 36) return { de: corta(12, 2), lecturas: false }
   return t <= 130 && T > 200 ? { de: corta(24, 5), lecturas: false } : null
 }
-/** El periodo entero y, donde lo haya, el trozo con más puntos. El hueco de uno o de otro sigue siendo hueco. */
+/** Lo que falta en un borde del detalle a partir de aquí ya es un hueco: cinco minutos, o dos pasos si son más largos. */
+const CALLADO = 1 / 12
+/** El periodo entero y, donde lo haya, el trozo con más puntos. El hueco de uno o de otro sigue siendo hueco, también en los bordes: la línea no salta de la última lectura del detalle a la siguiente de fuera. */
 export function junta(base: Fina, cerca: Fina | undefined): Fina {
   const f = conPuntos(cerca); if (!f) return base
   const z = hastaFina(f), t: number[] = [], v: (number | null)[] = [], pon = (q: Fina, si: (h: number) => boolean) => q.v.forEach((x, i) => { const h = horaFina(q, i); if (si(h)) { t.push(h); v.push(x) } })
-  pon(base, (h) => h < f.desde); pon(f, () => true); pon(base, (h) => h > z)
+  const calla = Math.max(2 * f.paso, CALLADO), a = horaFina(f, 0), b = horaFina(f, f.v.length - 1), hueco = (h: number) => { t.push(h); v.push(null) }
+  pon(base, (h) => h < f.desde); if (a - f.desde > calla) hueco(f.desde); pon(f, () => true); if (z - b > calla) hueco(b + f.paso); pon(base, (h) => h > z)
   return { desde: base.desde, hasta: hastaFina(base), paso: Math.min(base.paso, f.paso), t, v }
 }

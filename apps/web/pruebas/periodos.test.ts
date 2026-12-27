@@ -50,6 +50,13 @@ describe('los días en línea', () => {
     expect(junta(base, undefined)).toBe(base); expect(junta(base, F([2, 3], [], { v: [] }))).toBe(base)
     const d = linea(j.v, (i) => j.t![i]!, (v) => v); expect(d.match(/M/g)).toHaveLength(3); expect(valorSuelto(j, 3.6)).toBeNull(); expect(valorSuelto(j, 2.5)).toBeNull(); cerca(valorSuelto(j, 1)!, 1)
   })
+  it('si el equipo calló en el borde del detalle, la línea no cruza hasta lo de fuera', () => {
+    const h = [...Array(12).keys()].map((i) => i + 0.5), base = F(h, h.map((q) => (q > 1 && q < 6 ? null : 8)), { desde: 0, hasta: 12 }), fin = junta(base, F([0.1, 0.2], [5, 5], { desde: 0, hasta: 6, paso: 0.01 }))
+    expect(valorSuelto(fin, 0.2)).toBe(5); for (const q of [0.5, 3, 5.9]) expect(valorSuelto(fin, q), String(q)).toBeNull(); expect(valorSuelto(fin, 7)).toBe(8); expect(linea(fin.v, (i) => fin.t![i]!, (v) => v).match(/M/g)).toHaveLength(2)
+    const ini = junta(base, F([11.8, 11.9], [5, 5], { desde: 6, hasta: 12, paso: 0.01 })); expect(valorSuelto(ini, 9)).toBeNull(); expect(valorSuelto(ini, 11.85)).toBe(5)
+    // Sin hueco no se corta: cada media cae en la mitad de su rato y el borde queda a medio paso.
+    const j = junta(base, F([6.125, 6.375, 6.625, 6.875], [8, 8, 8, 8], { desde: 6, hasta: 7, paso: 0.25 })); expect(j.v.filter((q) => q === null)).toHaveLength(5); expect(valorSuelto(j, 7.2)).toBe(8)
+  })
   it('antes de la primera lectura y después de la última no hay valor: la curva de un mes no se lee como la de un día', () => {
     const f = F([0.5, 1.5, 2.5], [null, 5, 10], { desde: 0, hasta: 3 }); expect(valorSuelto(f, 0.25)).toBeNull(); expect(valorSuelto(f, 1)).toBeNull(); cerca(valorSuelto(f, 2)!, 7.5); expect(valorSuelto(f, 2.9)).toBe(10); expect(valorSuelto(f, 3.2)).toBeNull(); expect(valorSuelto(f, 200)).toBeNull()
     const g = F([0.5, 1.5], [4, 6], { desde: 0, hasta: 2 }); expect(valorSuelto(g, 0.1)).toBe(4); expect(valorSuelto(F([40.5, 41.5], [4, 6], { desde: 0, hasta: 744 }), 3)).toBeNull(); expect(valorSuelto(F([40.5, 41.5], [4, 6], { desde: 0, hasta: 744 }), 300)).toBeNull(); expect(valorSuelto(F([0, 1], [], { t: [], v: [] }), 0.5)).toBeNull()
