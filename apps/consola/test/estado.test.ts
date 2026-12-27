@@ -39,7 +39,7 @@ const casos = ['casa-hibrida', 'casa-inyeccion', 'casa-deye'].flatMap((n) => {
 
 describe('un solo estado del inversor', () => {
   it.each(casos)('$nombre: la tarjeta y la ficha dicen lo que publica en el cable', ({ d, lectura }) => {
-    expect(estadoInversor(d).nombre).toBe(lectura ? valorDe(lectura) : 'Dormido')
+    expect(estadoInversor(d).nombre).toBe(lectura ? valorDe(lectura) : 'En reposo')
     expect(d.inversor.estado).toBe(lectura ? lectura.valor : null)
   })
 
@@ -48,8 +48,8 @@ describe('un solo estado del inversor', () => {
     expect(new Set(quietas.map(({ d }) => d.nombre)).size).toBeGreaterThanOrEqual(2)
     for (const { d, nombre } of quietas) {
       expect(descansa(d), nombre).toBe(true)
-      expect(estadoInversor(d).porque).toBe('descansa hasta que salga el sol')
-      expect(['En espera', 'Normal', 'Dormido']).toContain(estadoInversor(d).nombre)
+      expect(estadoInversor(d).porque).toBe('en reposo hasta que salga el sol')
+      expect(['En espera', 'Normal', 'En reposo']).toContain(estadoInversor(d).nombre)
       if (d.bateria) expect(bateriaAhora(d)).toBe('en reposo')
     }
     for (const { d, que } of casos) if (['mediodía', 'fuga', 'apagón de noche'].includes(que)) expect(descansa(d) && d.red.presente).toBe(false)

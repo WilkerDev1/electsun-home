@@ -48,17 +48,17 @@ describe('dos voces', () => {
     }
     // El cliente de esta nave no tiene cuenta: su voz se ve en lo que llega a todos.
     const sistema = await detalle(s.id)
-    expect(sistema.situacion).toMatchObject({ frase: 'Se fue la luz. Tu fábrica está sin energía', fraseCampo: 'Se fue la luz. La fábrica está sin energía' })
+    expect(sistema.situacion).toMatchObject({ frase: 'Sin red eléctrica. Tu fábrica está sin energía', fraseCampo: 'Sin red eléctrica. La fábrica está sin energía' })
     const [alerta] = await e.ok<Api.Alerta[]>('GET', `/sistemas/${s.id}/alertas?activas=true`, { token: tecnico })
     expect(alerta!.detalle).toBe('La fábrica está sin energía hasta que vuelva.')
 
     // Donde el contrato trae una sola frase, va la de quien pregunta.
     expect((await e.ok<Api.Salud>('GET', `/sistemas/${s.id}/salud`, { token: tecnico })).resumen).toBe(sistema.situacion.fraseCampo)
     const { puntos } = await e.ok<Api.Historia>('GET', `/sistemas/${s.id}/historia?periodo=dia`, { token: tecnico })
-    expect(puntos.find((p) => p.situacion)!.situacion).toMatchObject({ frase: 'Se fue la luz. Tu fábrica está sin energía', fraseCampo: 'Se fue la luz. La fábrica está sin energía' })
+    expect(puntos.find((p) => p.situacion)!.situacion).toMatchObject({ frase: 'Sin red eléctrica. Tu fábrica está sin energía', fraseCampo: 'Sin red eléctrica. La fábrica está sin energía' })
     expect((await visitar(s.id, { tipo: 'correctiva' })).motivo).toBe(sistema.situacion.fraseCampo)
     const { whatsapp } = await e.ok<{ whatsapp: string | null }>('POST', `/sistemas/${s.id}/solicitudes`, { token: tecnico, cuerpo: { tipo: 'problema', detalle: '' } })
-    expect(decodeURIComponent(whatsapp!)).toContain('Ahora: Se fue la luz. La fábrica está sin energía.')
+    expect(decodeURIComponent(whatsapp!)).toContain('Ahora: Sin red eléctrica. La fábrica está sin energía.')
     await l.cerrar()
   })
 })

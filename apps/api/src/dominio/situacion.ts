@@ -131,11 +131,11 @@ const quienDe = (a: { clase: string }) => (a.clase === 'bateria' ? 'La batería'
 const AVISOS: Partial<Record<Api.Asunto, (a: AlertaViva, v: Voz) => string>> = {
   falla_equipo: (a, v) => `${quienDe(a)} reporta una falla${v.tu ? '. Escríbenos' : ''}`,
   aviso_equipo: (a) => `${quienDe(a)} reporta un aviso`,
-  bateria_sin_lectura: () => 'El inversor no lee la batería',
-  inversor_caliente: () => 'El inversor está muy caliente',
-  bateria_caliente: () => 'La batería está muy caliente',
-  voltaje_calle: () => 'La luz de la calle llega mal',
-  sin_conexion: () => 'No podemos leer el inversor',
+  bateria_sin_lectura: () => 'Sin lectura de la batería',
+  inversor_caliente: () => 'Temperatura alta en el inversor',
+  bateria_caliente: () => 'Temperatura alta en la batería',
+  voltaje_calle: () => 'Tensión de red fuera de rango',
+  sin_conexion: () => 'Sin comunicación con el inversor',
 }
 const PRIORIDAD: Api.Asunto[] = ['voltaje_calle', 'falla_equipo', 'inversor_caliente', 'bateria_caliente', 'bateria_sin_lectura', 'aviso_equipo', 'sin_conexion']
 
@@ -200,7 +200,7 @@ export function situacion(dada: Entrada): Api.Situacion {
   // 1. Lo grave, aunque los datos sean viejos.
   const critica = e.alertas.find((a) => a.gravedad === 'critica')
   if (critica) return di((v) => AVISOS[critica.asunto]?.(critica, v) ?? `${mayus(v.sistema)} reporta una falla${v.tu ? '. Escríbenos' : ''}`, 'urgente', critica)
-  if (e.averiado) return di((v) => `${mayus(v.sistema)} está averiado${v.tu ? '. Ya lo sabemos' : ''}`, 'urgente')
+  if (e.averiado) return di((v) => `${mayus(v.sistema)} tiene una avería${v.tu ? '. Ya estamos al tanto' : ''}`, 'urgente')
 
   // 2. Se fue la luz con la batería en las últimas y el inversor se calló: no es el internet, es que se apagó.
   const antes = e.lectura?.antigua && e.bateria && e.monitoreo ? e.lectura : null
@@ -209,14 +209,14 @@ export function situacion(dada: Entrada): Api.Situacion {
     const solo = e.alertas.find((a) => a.asunto === 'suelto_de_calle' && calleSegun(v))
     const sinQuien = !!solo || e.tipo === 'aislado' || (calleSegun(v) ?? !apagon) === false
     if (sinQuien && typeof suya === 'number' && suya <= e.socBajo && !(typeof flujo === 'number' && flujo < -RUIDO_W)) {
-      const r = di(e.tipo === 'aislado' || solo ? 'Parece que se acabó la batería' : 'Se fue la luz y parece que se acabó la batería', 'urgente', e.alertas.find((a) => a.asunto === 'bateria_baja') ?? apagon ?? solo)
+      const r = di(e.tipo === 'aislado' || solo ? 'Batería posiblemente agotada' : 'Sin red eléctrica. Batería posiblemente agotada', 'urgente', e.alertas.find((a) => a.asunto === 'bateria_baja') ?? apagon ?? solo)
       return { ...r, calle: e.tipo === 'aislado' ? 'no_tiene' : solo ? 'sin_dato' : 'sin_luz', casa: 'apagada', deducida: antes.ts.toISOString() }
     }
   }
 
   // 3. Sin datos no se afirma nada.
   if (!e.monitoreo) return di((v) => `${mayus(v.sistema)} aún no está conectado`, 'sin_datos')
-  const descansa = () => di('Es de noche. El inversor descansa', 'descanso')
+  const descansa = () => di('Es de noche. Inversor en reposo', 'descanso')
   if (!e.lectura) return e.dormido ? descansa() : di(e.monitoreo.enLinea ? 'Esperando los primeros datos' : (v) => `Sin conexión con ${v.sistema}`, 'sin_datos')
   const sinConexion = e.alertas.find((a) => a.codigo === 'sin_comunicacion')
   if (e.lectura.antigua) return e.dormido ? descansa() : di(`Sin datos ${desde(e, e.lectura.ts)}`, 'sin_datos', sinConexion)
@@ -224,31 +224,30 @@ export function situacion(dada: Entrada): Api.Situacion {
   // 4. La batería que se acaba sin calle que la releve.
   const baja = e.alertas.find((a) => a.asunto === 'bateria_baja')
   if (e.bateria && sinCalle) {
-    if (casa === 'apagada') return di(calle === 'sin_luz' ? 'Se fue la luz y no queda batería' : suelto ? 'Hay luz en la calle, pero no queda batería' : 'Se acabó la batería', 'urgente', baja ?? apagon ?? suelto)
+    if (casa === 'apagada') return di(calle === 'sin_luz' ? 'Sin red eléctrica y batería agotada' : suelto ? 'Desconectado de la red. Batería agotada' : 'Batería agotada', 'urgente', baja ?? apagon ?? suelto)
     // Si el sol ya la está cargando, no hay urgencia que contar.
     if ((baja || (soc !== null && soc <= e.socBajo)) && !(bat !== null && bat < -RUIDO_W)) {
       const cuanto = alcanza(e, autonomiaMin)
-      return di((v) => `${calle === 'sin_luz' ? 'Se fue la luz y queda' : suelto ? 'Hay luz en la calle, pero queda' : 'Queda'} poca batería${cuanto && `: ${v.tu ? 'te ' : ''}alcanza${cuanto}`}`, 'urgente', baja ?? apagon ?? suelto)
+      return di((v) => `${calle === 'sin_luz' ? 'Sin red eléctrica y batería baja' : suelto ? 'Desconectado de la red. Batería baja' : 'Batería baja'}${cuanto && `: ${v.tu ? 'te ' : ''}alcanza${cuanto}`}`, 'urgente', baja ?? apagon ?? suelto)
     }
   }
 
   // 5. El apagón.
   if (calle === 'sin_luz') {
-    if (casa === 'apagada') return di((v) => `Se fue la luz. ${mayus(v.sitio)} está sin energía`, 'aviso', apagon)
+    if (casa === 'apagada') return di((v) => `Sin red eléctrica. ${mayus(v.sitio)} está sin energía`, 'aviso', apagon)
     const sol = fuentes.includes('sol'), bateria = fuentes.includes('bateria')
     return di((v) => {
-      const vas = v.tu ? 'Vas' : 'Va'
-      const con = fuentes.includes('generador') ? `${vas} con la planta eléctrica`
-        : sol && bateria ? `${vas} con el sol y la batería${alcanza(e, autonomiaMin)}`
-        : bateria ? `${vas} con la batería${alcanza(e, autonomiaMin)}`
-        : sol ? `${mayus(v.sitio)} sigue con el sol`
+      const con = fuentes.includes('generador') ? 'Con la planta eléctrica'
+        : sol && bateria ? `Con energía solar y la batería${alcanza(e, autonomiaMin)}`
+        : bateria ? `Con la batería${alcanza(e, autonomiaMin)}`
+        : sol ? 'Con energía solar'
         : casa === 'encendida' ? `${mayus(v.sitio)} sigue con energía` : ''
-      return `Se fue la luz${con && `. ${con}`}`
+      return `Sin red eléctrica${con && `. ${con}`}`
     }, 'aviso', apagon)
   }
 
   // 6. Hay calle y no la toma. Solo si se sigue viendo: sin leer la tensión no se afirma.
-  if (suelto) return di((v) => conLoSuyo(fuentes, v.sitio), 'aviso', suelto)
+  if (suelto) return di(conLoSuyo(fuentes), 'aviso', suelto)
 
   // 7. Lo que conviene mirar.
   const aviso = e.alertas.filter((a) => a.gravedad === 'aviso' && AVISOS[a.asunto]).concat(e.alertas.filter((a) => a.asunto === 'voltaje_calle'))
@@ -258,33 +257,32 @@ export function situacion(dada: Entrada): Api.Situacion {
   // 8. Todo en marcha.
   if (casa === 'sin_dato') return di('Conectado, sin lecturas por ahora', 'sin_datos')
   const sol = fuentes.includes('sol'), bateria = fuentes.includes('bateria'), deCalle = fuentes.includes('calle'), planta = fuentes.includes('generador')
-  const va = (con: string) => (v: Voz) => `${mayus(v.sitio)} va con ${con}`
   if (red !== null && red < -150) {
-    return di((v) => (hay(pv) ? `El sol cubre ${v.sitio} y sobra` : v.tu ? 'Le mandas luz a la calle' : `${mayus(v.sitio)} le manda luz a la calle`))
+    return di(hay(pv) ? 'Con energía solar y exportando a la red' : 'Exportando a la red')
   }
   if (bat !== null && bat < -150) {
-    if (!deCalle && hay(pv)) return di((v) => `El sol cubre ${v.sitio} y carga la batería`)
-    if (deCalle && !hay(pv)) return di('Cargando la batería con la luz de la calle')
+    if (!deCalle && hay(pv)) return di('Con energía solar y cargando la batería')
+    if (deCalle && !hay(pv)) return di('Cargando la batería desde la red')
   }
-  if (planta) return di(va(sol ? 'el sol y la planta eléctrica' : 'la planta eléctrica'))
-  if (sol && bateria) return di((v) => `El sol y la batería mueven ${v.sitio}`)
-  if (bateria) return di(va(deCalle ? 'la batería y la calle' : `la batería${calle === 'no_tiene' ? alcanza(e, autonomiaMin) : ''}`))
-  if (sol) return di(va(deCalle ? 'el sol y la calle' : 'el sol'))
-  return di(deCalle ? va('la luz de la calle') : 'Todo tranquilo')
+  if (planta) return di(sol ? 'Con energía solar y la planta eléctrica' : 'Con la planta eléctrica')
+  if (sol && bateria) return di('Con energía solar y la batería')
+  if (bateria) return di(deCalle ? 'Con la batería y la red' : `Con la batería${calle === 'no_tiene' ? alcanza(e, autonomiaMin) : ''}`)
+  if (sol) return di(deCalle ? 'Con energía solar y la red' : 'Con energía solar')
+  return di(deCalle ? 'Con la red eléctrica' : 'Todo en orden')
 }
 
 /** Solo mirar: ni se abre, ni se corta, ni se cambia nada. */
 const QUE_MIRAR = 'Mira la tensión y la frecuencia en la entrada, las alarmas del inversor y los límites de red que tiene puestos.'
-/** Si algo le llega de la calle, no toda la casa va con lo suyo: se dice solo lo del inversor. */
-function conLoSuyo(fuentes: readonly Fuente[], sitio: string): string {
+/** Si algo le llega de la red, no todo va con lo suyo: se dice solo lo del inversor. */
+function conLoSuyo(fuentes: readonly Fuente[]): string {
   const hay = (f: Fuente) => fuentes.includes(f)
-  const con = hay('calle') ? null : hay('generador') ? 'la planta eléctrica' : hay('sol') && hay('bateria') ? 'el sol y la batería' : hay('bateria') ? 'la batería' : hay('sol') ? 'el sol' : null
-  return `Hay luz en la calle, pero ${con ? `${sitio} va con ${con}` : 'el inversor va por su cuenta'}`
+  const con = hay('calle') ? null : hay('generador') ? 'la planta eléctrica' : hay('sol') && hay('bateria') ? 'energía solar y la batería' : hay('bateria') ? 'la batería' : hay('sol') ? 'energía solar' : null
+  return `Hay red, pero el inversor no está conectado${con ? `. Con ${con}` : ''}`
 }
 
 /** Lo que dice una alerta. Si sigue abierta, con la situación de `ahora`, para que no contradiga al titular. */
 export function textoAlerta(
-  a: { asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string; strings?: string[] | null; desde?: Date; episodios?: [string, string | null][] | null },
+  a: { asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string; strings?: string[] | null; desde?: Date; hasta?: Date | null; episodios?: [string, string | null][] | null },
   escena: Api.Escena = 'casa',
   ahora?: { s: Api.Situacion; zona: string; momento: Date },
   campo = false,
@@ -293,7 +291,7 @@ export function textoAlerta(
   const quien = quienDe(a), casa = ahora?.s.casa
   const sitio = mayus(campo ? Api.LUGAR[escena].del : Api.LUGAR[escena].suyo)
   /** Lo primero que se pregunta quien ve un aviso: si sigue habiendo luz. */
-  const supuesto = ahora?.s.deducida ? `Desde ${aLas(new Date(ahora.s.deducida), ahora.zona)} no contesta el inversor: ${sitio[0]!.toLowerCase()}${sitio.slice(1)} debe de estar sin energía.` : ''
+  const supuesto = ahora?.s.deducida ? `Sin respuesta del inversor desde ${aLas(new Date(ahora.s.deducida), ahora.zona)}: ${sitio[0]!.toLowerCase()}${sitio.slice(1)} debe de estar sin energía.` : ''
   const conLuz = supuesto || (casa === 'encendida' ? `${sitio} sigue con energía.` : casa === 'apagada' ? `${sitio} está sin energía.` : '')
   /** Al dueño se le dice además qué hacer; el técnico ya lo sabe. */
   const y = (hecho: string, consejo: string) => (campo ? hecho : `${hecho} ${consejo}`).trim()
@@ -306,30 +304,30 @@ export function textoAlerta(
   const caidos = porStrings(a, campo)
   if (caidos) return t(caidos, y('Los demás sí producen.', 'Escríbenos y lo revisamos.'), 'contactar')
   if (a.codigo === 'equipo.distinto') {
-    return campo ? t('El equipo detectado no es el registrado', 'Revisa cuál está instalado y corrige la ficha.')
+    return campo ? t('Equipo distinto al registrado', 'Revisa cuál está instalado y corrige la ficha.')
       : t('Detectamos un inversor distinto', 'No es el que tenemos anotado. Escríbenos para actualizarlo.', 'contactar')
   }
   switch (a.asunto) {
-    case 'apagon': return t('Se fue la luz', casa === 'encendida' && hasta ? `${conLuz} ${hasta}` : supuesto ? y(supuesto, 'Vuelve sola cuando llegue la luz o salga el sol.') : y(casa === 'apagada' ? `${sitio} está sin energía hasta que vuelva.` : conLuz, nada))
-    case 'voltaje_calle': return t('La luz de la calle llega mal', y('El voltaje está fuera de lo normal.', nada))
+    case 'apagon': return t(a.hasta ? 'Corte de red' : 'Sin red eléctrica', casa === 'encendida' && hasta ? `${conLuz} ${hasta}` : supuesto ? y(supuesto, 'Vuelve sola cuando regrese la red o salga el sol.') : y(casa === 'apagada' ? `${sitio} está sin energía hasta que vuelva.` : conLuz, nada))
+    case 'voltaje_calle': return t('Tensión de red fuera de rango', y('La tensión está fuera del rango normal.', nada))
     case 'suelto_de_calle': {
       // Si volvió y se soltó otra vez el mismo día, cuenta desde esta última.
       const inicio = a.episodios?.length ? new Date(a.episodios.at(-1)![0]) : a.desde
-      const cuando = ahora && inicio ? `Va así ${desde({ zona: ahora.zona, ahora: ahora.momento }, inicio)}.` : ''
-      return t(conLoSuyo(ahora?.s.fuentes ?? [], Api.LUGAR[escena][campo ? 'del' : 'suyo']),
-        y([cuando, casa === 'apagada' ? conLuz : hasta, campo ? QUE_MIRAR : ''].filter(Boolean).join(' '), 'Si sigue así, escríbenos.'), 'contactar')
+      const cuando = ahora && inicio ? `Así ${desde({ zona: ahora.zona, ahora: ahora.momento }, inicio)}.` : ''
+      return t('Inversor desconectado de la red',
+        y([ahora ? `${conLoSuyo(ahora.s.fuentes)}.` : '', cuando, casa === 'apagada' ? conLuz : hasta, campo ? QUE_MIRAR : ''].filter(Boolean).join(' '), 'Si sigue así, escríbenos.'), 'contactar')
     }
-    case 'sin_conexion': return supuesto ? t(campo ? 'Sin conexión con el sistema' : 'Sin conexión con tu sistema', y(supuesto, 'Los datos vuelven con la luz.'))
+    case 'sin_conexion': return supuesto ? t(campo ? 'Sin conexión con el sistema' : 'Sin conexión con tu sistema', y(supuesto, 'Los datos vuelven cuando regrese la red.'))
       : a.codigo === 'sin_comunicacion'
       ? t(campo ? 'Sin conexión con el sistema' : 'Sin conexión con tu sistema', campo ? `No llegan datos. Puede ser el internet ${deEl(Api.LUGAR[escena].del)}.` : `No nos llegan datos. Revisa el internet ${deEl(Api.LUGAR[escena].del)}.`, 'revisar_breaker')
-      : t('No podemos leer el inversor', 'Suele resolverse solo.', 'esperar')
-    case 'bateria_baja': return supuesto ? t('Parece que se acabó la batería', y(supuesto, 'Vuelve sola cuando llegue la luz o salga el sol.')) : t('Queda poca batería', y(hasta, 'Apaga lo que no necesites.'))
-    case 'bateria_caliente': return t('La batería está muy caliente', y('', 'Que tenga aire y no le dé el sol.'))
-    case 'bateria_sin_lectura': return t('El inversor no lee la batería', y('', 'Si sigue así, escríbenos.'), 'contactar')
-    case 'inversor_caliente': return t('El inversor está muy caliente', y('', 'Revisa que tenga aire libre.'))
+      : t('Sin comunicación con el inversor', 'Suele resolverse solo.', 'esperar')
+    case 'bateria_baja': return supuesto ? t('Batería posiblemente agotada', y(supuesto, 'Vuelve sola cuando regrese la red o salga el sol.')) : t('Batería baja', y(hasta, 'Apaga lo que no necesites.'))
+    case 'bateria_caliente': return t('Temperatura alta en la batería', y('', 'Revisa que esté ventilada y sin sol directo.'))
+    case 'bateria_sin_lectura': return t('Sin lectura de la batería', y('', 'Si sigue así, escríbenos.'), 'contactar')
+    case 'inversor_caliente': return t('Temperatura alta en el inversor', y('', 'Revisa que esté ventilado.'))
     case 'falla_equipo': return t(`${quien} reporta una falla`, y(conLuz, ahora ? `No ${la} toques: escríbenos y ${la} revisamos.` : 'Si vuelve a pasar, escríbenos.'), 'contactar')
     case 'aviso_equipo': return a.gravedad === 'info'
-      ? t(`Aviso ${a.clase === 'bateria' ? 'de la batería' : a.clase === 'red' ? 'sobre la calle' : 'del inversor'}`, y('', nada))
+      ? t(`Aviso ${a.clase === 'bateria' ? 'de la batería' : a.clase === 'red' ? 'de la red' : 'del inversor'}`, y('', nada))
       : t(`${quien} reporta un aviso`, y('', 'Lo estamos vigilando. Si sigue, escríbenos.'), 'contactar')
     default: return null
   }

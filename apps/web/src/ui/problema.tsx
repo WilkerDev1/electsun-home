@@ -11,7 +11,7 @@ export const abreProblema = (como: Como = 'menu') => pon(como)
 export const cierraProblema = () => pon(null)
 export const useProblemaAbierto = () => useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierto)
 /** Para las cabeceras sin menú. */
-export const BotonProblema = () => <BotonIcono n="chat" nombre="Algo va mal" onClick={() => abreProblema()} />
+export const BotonProblema = () => <BotonIcono n="chat" nombre="Reportar problema" onClick={() => abreProblema()} />
 
 /** La foto o captura, de 1600 px como mucho y en JPEG: cabe en el aparato y sube con poca señal. Nulo: no es una imagen que se pueda leer. */
 export async function encoge(archivo: Blob): Promise<Blob | null> {

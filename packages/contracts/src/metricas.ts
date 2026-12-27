@@ -69,14 +69,14 @@ export const METRICAS: readonly Metrica[] = [
 
   m('energia.hoy.pv', 'energia', 'Producido hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.hoy.carga', 'energia', 'Consumido hoy', 'kWh', 1, true, 0, 2_000),
-  m('energia.hoy.importada', 'energia', 'Comprado hoy', 'kWh', 1, true, 0, 2_000),
-  m('energia.hoy.exportada', 'energia', 'Entregado a la red hoy', 'kWh', 1, true, 0, 2_000),
+  m('energia.hoy.importada', 'energia', 'Importado hoy', 'kWh', 1, true, 0, 2_000),
+  m('energia.hoy.exportada', 'energia', 'Exportado hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.hoy.cargaBateria', 'energia', 'Cargado en batería hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.hoy.descargaBateria', 'energia', 'Usado de batería hoy', 'kWh', 1, true, 0, 2_000),
   m('energia.total.pv', 'energia', 'Producido en total', 'kWh', 0, true, 0),
   m('energia.total.carga', 'energia', 'Consumido en total', 'kWh', 0, true, 0),
-  m('energia.total.importada', 'energia', 'Comprado en total', 'kWh', 0, true, 0),
-  m('energia.total.exportada', 'energia', 'Entregado en total', 'kWh', 0, true, 0),
+  m('energia.total.importada', 'energia', 'Importado en total', 'kWh', 0, true, 0),
+  m('energia.total.exportada', 'energia', 'Exportado en total', 'kWh', 0, true, 0),
   m('energia.total.cargaBateria', 'energia', 'Cargado en batería en total', 'kWh', 0, true, 0),
   m('energia.total.descargaBateria', 'energia', 'Usado de batería en total', 'kWh', 0, true, 0),
 ]

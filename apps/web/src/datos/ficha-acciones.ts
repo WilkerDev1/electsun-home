@@ -118,7 +118,7 @@ export const cambiarEdificio = (sistema: string, escena: Api.Sistema['escena']):
 
 // ── Quién cambió qué ──
 export interface CambioF { id: string; quien: string; hace: string; que: string; detalle: string[]; deshecho: boolean }
-const CLASE: Record<string, string> = { calle: 'La calle', medidor: 'Medidor', pinza: 'Pinza', transferencia: 'Transferencia', bypass: 'Bypass', generador: 'Generador', transformador: 'Transformador', tablero: 'Tablero', breaker: 'Breaker', fusible: 'Fusible', seccionador: 'Seccionador', protector: 'Protector', tierra: 'Tierra', panel: 'Paneles', string: 'String', bateria: 'Batería', inversor: 'Inversor', monitoreo: 'Link', carga: 'Consumo' }
+const CLASE: Record<string, string> = { calle: 'Red eléctrica', medidor: 'Medidor', pinza: 'Pinza', transferencia: 'Transferencia', bypass: 'Bypass', generador: 'Generador', transformador: 'Transformador', tablero: 'Tablero', breaker: 'Breaker', fusible: 'Fusible', seccionador: 'Seccionador', protector: 'Protector', tierra: 'Tierra', panel: 'Paneles', string: 'String', bateria: 'Batería', inversor: 'Inversor', monitoreo: 'Link', carga: 'Consumo' }
 const si = (v: unknown) => (v ? 'sí' : 'no')
 /** Cómo se llama cada campo y cómo se lee lo que trae. Lo que no está aquí es de dibujo y no dice nada. */
 const CAMPOS: Record<string, [string, (v: unknown) => string]> = {
@@ -126,7 +126,7 @@ const CAMPOS: Record<string, [string, (v: unknown) => string]> = {
   al100: ['Al 100 %', si], motor: ['Con motor', si], puesto: ['Puesto', si], sinPinza: ['Sin pinza', si], directo: ['Nada antes del inversor', si], completo: ['Completo', si],
   multiplicador: ['Multiplica por', String], registros: ['El medidor enseña', (v) => (v === 'dos' ? 'dos cifras' : 'una sola')], visto: ['Estado', (v) => ((v as { estado?: string }).estado === 'mal' ? 'mal' : 'bien')],
   calibre: ['Calibre', String], material: ['Material', String], porPolo: ['Cables por polo', String], largoM: ['Largo', (v) => `${v} m`], va: ['Va por', (v) => (v === 'tubo' ? 'tubo' : 'aire')], aguantaA: ['Aguanta', (v) => `${v} A`], tipo: ['Tipo', (v) => ({ inyeccion: 'de inyección', hibrido: 'híbrido', aislado: 'aislado' }[String(v)] ?? String(v))],
-  voltaje: ['Voltaje', (v) => `${v} V`], fases: ['Fases', String], medicionNeta: ['Medición neta', si], contrato: ['Contrato de la luz', String],
+  voltaje: ['Voltaje', (v) => `${v} V`], fases: ['Fases', String], medicionNeta: ['Medición neta', si], contrato: ['Contrato eléctrico', String],
   casa: ['Respalda', (v) => (v === 'toda' ? 'toda la casa' : 'una parte')], generador: ['Generador', (v) => ({ no: 'no hay', inversor: 'al inversor', red: 'como la red', transferencia: 'con transferencia' }[String(v)] ?? String(v))], bypass: ['Bypass', si], pinza: ['Pinza', (v) => ({ inversor: 'en el inversor', entrada: 'en la entrada', no: 'no hay' }[String(v)] ?? String(v))],
   cantidad: ['Cantidad', String], serie: ['Serie', String], instalado: ['Instalado', (v) => fechaCorta(String(v))], instaladoPor: ['Por', String],
   mppt: ['MPPT', String], nombre: ['Nombre', String], enSerie: ['En serie', String], azimut: ['Orientación', (v) => `${v}°`], inclinacion: ['Inclinación', (v) => `${v}°`],

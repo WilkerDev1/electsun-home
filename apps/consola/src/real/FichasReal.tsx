@@ -18,7 +18,7 @@ import { Dato as Fila, DeVerdad } from '../ui/piezas'
 import { dicho, lineas, nombreDe, type Dato, type Entrada, type Hoy, type Leido, type Linea } from './leido'
 
 interface Props { mudo: boolean; /** kWh que le caben a su batería, si alguien lo dijo: no se lee. */ capacidad: number | null; /** Hasta qué % baja en un apagón, si alguien lo dijo: tampoco se lee. */ reserva: number | null; /** La curva del día, si no cabe fuera. */ curva?: ReactNode; hoy: Hoy; radio: boolean; perfil: Perfil | null; pieza: Pieza; v: Vista | null; l: Leido; e: readonly Entrada[]; m: Manifiesto | null; foto: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; alCable: () => void; alCerrar: () => void }
-const BARRAS: [Exclude<keyof Hoy, 'deducido'>, string, string][] = [['producido', 'Producido', 'sol'], ['gastado', 'Gastado', 'casa'], ['comprado', 'Comprado', 'calle'], ['vendido', 'Vendido', 'calle'], ['cargado', 'Cargado en la batería', 'bateria'], ['usado', 'Usado de la batería', 'bateria']]
+const BARRAS: [Exclude<keyof Hoy, 'deducido'>, string, string][] = [['producido', 'Producido', 'sol'], ['gastado', 'Consumido', 'casa'], ['comprado', 'Importado', 'calle'], ['vendido', 'Exportado', 'calle'], ['cargado', 'Cargado en la batería', 'bateria'], ['usado', 'Usado de la batería', 'bateria']]
 
 /** Todo lo que el inversor ha dicho de una pieza, con la hora de lo que ya no es de ahora. */
 /** Lo que la ficha de la batería enseña a su manera, para no decirlo dos veces. */
@@ -39,7 +39,7 @@ export function FichaReal({ capacidad, reserva, mudo, curva, hoy, radio, perfil,
     return (
       <Hoja titulo={<>{q?.marca ?? 'Inversor'}<small>{q?.modelo ?? 'Sin reconocer'}</small></>} alCerrar={alCerrar}>
         <div className="cuerpo">
-          {foto ? <Retrato m={m} pieza={foto} capas={v?.fase === 'leyendo' && !mudo ? ['pantalla', luz] : []} llamadas={[...llama('inversor.estado', 'luz', 'izq', 'Estado'), ...llama('pv.potencia', 'paneles', 'izq', 'Paneles'), ...llama('bateria.potencia', 'bateria', 'izq', 'Batería'), ...llama(l.de('inversor.disipador.temperatura') ? 'inversor.disipador.temperatura' : 'inversor.temperatura', 'disipador', 'der', 'Radiador', [0.93, 0.2]), ...llama('carga.potencia', 'casa', 'der', 'Casa'), ...llama('red.potencia', 'calle', 'der', 'Calle')]} /> : null}
+          {foto ? <Retrato m={m} pieza={foto} capas={v?.fase === 'leyendo' && !mudo ? ['pantalla', luz] : []} llamadas={[...llama('inversor.estado', 'luz', 'izq', 'Estado'), ...llama('pv.potencia', 'paneles', 'izq', 'Paneles'), ...llama('bateria.potencia', 'bateria', 'izq', 'Batería'), ...llama(l.de('inversor.disipador.temperatura') ? 'inversor.disipador.temperatura' : 'inversor.temperatura', 'disipador', 'der', 'Radiador', [0.93, 0.2]), ...llama('carga.potencia', 'casa', 'der', 'Consumo'), ...llama('red.potencia', 'calle', 'der', 'Red')]} /> : null}
           <Avisos lista={avisos} />
           {filas((k) => /^(inversor|respaldo|generador)\./.test(k)) ?? nadaAun}
           {q ? <dl className="datos">{modo ? <Fila nombre="Modo de trabajo">{valor(modo)}</Fila> : null}{q.serie ? <Fila nombre="Serie">{q.serie}</Fila> : null}{q.firmware ? <Fila nombre="Firmware">{q.firmware}</Fila> : null}</dl> : null}
@@ -69,9 +69,9 @@ export function FichaReal({ capacidad, reserva, mudo, curva, hoy, radio, perfil,
   if (pieza === 'calle') {
     const t = l.n('red.tension') ?? l.n('red.1.tension'), w = l.n('red.potencia') ?? 0, corta = t === null || t < 50
     return (
-      <Hoja titulo="La calle" alCerrar={alCerrar}>
+      <Hoja titulo="Red eléctrica" alCerrar={alCerrar}>
         <div className="cuerpo">
-          {t !== null ? <Retrato m={m} pieza="medidor" vista="frontal" capas={capasMedidor(corta)} encima={<Marca v={t.toFixed(0)} sentido={w > 20 ? 1 : w < -20 ? -1 : 0} corta={corta} />} alto={290} llamadas={[...llama('red.1.tension', [0.2, 0.75], 'izq', 'Línea 1'), ...llama('red.2.tension', [0.3, 0.77], 'izq', 'Línea 2'), ...llama('red.frecuencia', [0.24, 0.278], 'izq', 'Frecuencia'), ...llama('energia.hoy.importada', [0.5, 0.33], 'der', 'Comprado hoy'), ...llama('energia.hoy.exportada', [0.5, 0.33], 'der', 'Mandado hoy'), ...llama('red.potencia', 'pinza', 'der', 'Ahora')]} /> : null}
+          {t !== null ? <Retrato m={m} pieza="medidor" vista="frontal" capas={capasMedidor(corta)} encima={<Marca v={t.toFixed(0)} sentido={w > 20 ? 1 : w < -20 ? -1 : 0} corta={corta} />} alto={290} llamadas={[...llama('red.1.tension', [0.2, 0.75], 'izq', 'Línea 1'), ...llama('red.2.tension', [0.3, 0.77], 'izq', 'Línea 2'), ...llama('red.frecuencia', [0.24, 0.278], 'izq', 'Frecuencia'), ...llama('energia.hoy.importada', [0.5, 0.33], 'der', 'Importado hoy'), ...llama('energia.hoy.exportada', [0.5, 0.33], 'der', 'Exportado hoy'), ...llama('red.potencia', 'pinza', 'der', 'Ahora')]} /> : null}
           {porLinea(lineas(l, perfil, 'calle'))}
           {filas((k) => /^red\.(potencia|frecuencia)$/.test(k) || /^energia\..*(importada|exportada)$/.test(k)) ?? nadaAun}
         </div>

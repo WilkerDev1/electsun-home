@@ -34,6 +34,6 @@ export function luzLink(v: { fase: Fase; servidor: { conectado: boolean } } | nu
 }
 export const TONO_LUZ: Record<NonNullable<LuzLink>, string> = { 'luz-en-linea': 'var(--bien)', 'luz-sin-internet': 'var(--sol)', 'luz-sin-inversor': 'var(--fallaViva)', 'luz-vinculando': 'var(--bateria)' }
 /** Lo que está haciendo el Link, en dos palabras. */
-export const FASES: Record<Fase, string> = { arrancando: 'Arrancando', sin_adaptador: 'Sin adaptador', oyendo: 'Oyendo', cable_ocupado: 'Cable ocupado', buscando: 'Buscando', leyendo: 'Leyendo', no_contesta: 'No contesta', dormido: 'Dormido', desconocido: 'Desconocido' }
+export const FASES: Record<Fase, string> = { arrancando: 'Arrancando', sin_adaptador: 'Sin adaptador', oyendo: 'Oyendo', cable_ocupado: 'Cable ocupado', buscando: 'Buscando', leyendo: 'Leyendo', no_contesta: 'Sin respuesta', dormido: 'En reposo', desconocido: 'Desconocido' }
 /** Lo mismo, sabiendo además lo que le hicieron al cable: el Link tarda unas vueltas en dar por mudo al inversor. */
-export const dichoLink = (d: Detalle): string => (d.link && !d.radio?.activa && d.puerto?.suelto ? 'Cable suelto' : d.link ? FASES[d.link.fase] : d.lector ? 'Lee esta consola' : 'Nadie lee')
+export const dichoLink = (d: Detalle): string => (d.link && !d.radio?.activa && d.puerto?.suelto ? 'Cable desconectado' : d.link ? FASES[d.link.fase] : d.lector ? 'Lee esta consola' : 'Nadie lee')

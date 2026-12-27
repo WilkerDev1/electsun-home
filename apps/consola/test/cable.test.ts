@@ -141,7 +141,7 @@ describe('la cinta', () => {
   it('cada registro de cada perfil cae en su grupo', () => {
     const G = (k: string) => GRUPOS[grupoDe(k)].nombre
     expect(['pv.1.tension', 'crudo.energia.total.pv1', 'bateria.soc', 'crudo.bateria.potenciaCarga', 'energia.hoy.descargaBateria', 'red.1.tension', 'crudo.red.exportada.potencia', 'energia.total.importada', 'carga.potencia', 'respaldo.tension', 'alarma.bms.falla', 'falla.1', 'inversor.estado', 'identidad.serie'].map(G))
-      .toEqual(['Paneles', 'Paneles', 'Batería', 'Batería', 'Batería', 'Calle', 'Calle', 'Calle', 'Casa', 'Casa', 'Avisos', 'Avisos', 'Inversor', 'Inversor'])
+      .toEqual(['Paneles', 'Paneles', 'Batería', 'Batería', 'Batería', 'Red', 'Red', 'Red', 'Consumo', 'Consumo', 'Avisos', 'Avisos', 'Inversor', 'Inversor'])
   })
 
   it('de una respuesta sale primero lo que va mal, y si no lo que más dice', () => {

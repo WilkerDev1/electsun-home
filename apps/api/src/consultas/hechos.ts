@@ -100,7 +100,7 @@ export async function historial(
         for (const e of episodiosDe(a)) {
           hecho({
             id: `apagon:${a.id}:${e.desde.getTime()}`, tipo: 'apagon', ts: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null,
-            abierto: !e.hasta, titulo: 'Se fue la luz de la calle', gravedad: 'info',
+            abierto: !e.hasta, titulo: 'Corte de red', gravedad: 'info',
           })
         }
       } else if (quiere('alerta')) {

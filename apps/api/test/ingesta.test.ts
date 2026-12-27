@@ -117,7 +117,7 @@ describe('telemetría', () => {
     const l = await ahora()
     expect(l.valores).toEqual({ 'pv.potencia': 4200, 'carga.potencia': 900, 'red.potencia': -800, 'bateria.soh': 98 })
     expect(l).toMatchObject({ antigua: false, fallidas: ['bateria.potencia'] })
-    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toBe('El sol cubre tu villa y sobra')
+    expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toBe('Con energía solar y exportando a la red')
   })
 
   it('no disfraza el valor anterior; lo de ritmo lento vale unos minutos', async () => {
@@ -166,7 +166,7 @@ describe('telemetría', () => {
       await evento(true)
       await telemetria(a, { 'pv.potencia': 2000, 'carga.potencia': 700 })
       expect((await alertas(cliente))[0]).toMatchObject({ gravedad: 'info', tecnico: null })
-      expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toContain('Se fue la luz')
+      expect((await e.ok('GET', `/sistemas/${sistema}`, { token: cliente })).situacion.frase).toContain('Sin red eléctrica')
       expect(await salud()).toBe(antes)
       e.reloj.t += 60_000
       await evento(false)
@@ -174,7 +174,7 @@ describe('telemetría', () => {
     const todas = await e.ok('GET', `/sistemas/${sistema}/alertas`, { token: tecnico })
     const hoy = todas.filter((x: any) => x.codigo === 'red.apagon' && x.titulo.includes('veces'))
     expect(hoy).toHaveLength(1)
-    expect(hoy[0].titulo).toBe('Se fue la luz 3 veces hoy')
+    expect(hoy[0].titulo).toBe('Corte de red 3 veces hoy')
   })
 
   it('una falla del inversor sí pesa, con texto claro para el cliente y código para el técnico', async () => {

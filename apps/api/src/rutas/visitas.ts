@@ -488,7 +488,7 @@ export const visitasRutas: Manejadores<
     const vista = await dondeAnota(ctx, pedida, u), { id } = vista
     comprobar(vista)
     const l = await lecturaDe(ctx, s.id)
-    if (!l || l.antigua) throw new ErrorHttp(409, 'sin_lectura', 'El inversor no contesta: no hay una lectura reciente.')
+    if (!l || l.antigua) throw new ErrorHttp(409, 'sin_lectura', 'Sin respuesta del inversor: no hay una lectura reciente.')
     const c = await contextos(ctx, s, await asegurarFoto(ctx, vista))
     const nueva = await ctx.bd.transaction(async (tx) => {
       const [v] = await tx.select().from(visitas).where(eq(visitas.id, id)).for('update')

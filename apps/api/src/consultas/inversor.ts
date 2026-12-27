@@ -88,7 +88,7 @@ export async function revisarEquipoDetectado(ctx: Ctx, sistemaId: string): Promi
     const candidatos = dice ? posibles(dice, perfilDeRegistros(dice.perfil), {}) : []
     const coincide = !dice || (!dice.marca && !dice.modelo && !dice.serie) || !inversores.length
       || inversores.some((i) => esElInstalado(dice, i, candidatos) !== false && !(i.serie && dice.serie && i.serie !== dice.serie))
-    return coincide ? [] : [`Contesta: ${de(nombreEquipo(dice), dice!.serie)}. En la ficha: ${inversores.map((i) => de(nombreDe(i), i.serie)).join(' / ')}.`]
+    return coincide ? [] : [`Detectado: ${de(nombreEquipo(dice), dice!.serie)}. En la ficha: ${inversores.map((i) => de(nombreDe(i), i.serie)).join(' / ')}.`]
   })
   if (!distintos.length) return cerrarAlerta(ctx, sistemaId, EQUIPO_DISTINTO, ctx.ahora())
   const tecnico = distintos.join(' ')

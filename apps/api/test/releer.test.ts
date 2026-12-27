@@ -89,7 +89,7 @@ describe('volver a leer el inversor en una visita', () => {
     // Lo que la nueva no trae se queda como estaba: ni cero ni borrado.
     expect(v.respuestas.energia_hoy).toBe(12.3)
     // Y lo que se sale de rango sale como borrador, igual que si lo hubiera escrito él.
-    expect(v.hallazgos.map((h) => h.titulo)).toContain('El inversor se calienta demasiado')
+    expect(v.hallazgos.map((h) => h.titulo)).toContain('Temperatura alta en el inversor')
 
     // Sin nada nuevo desde entonces, no se apunta dos veces.
     expect((await releer()).lecturasAnteriores).toHaveLength(1)

@@ -85,9 +85,9 @@ export function Sala({ d, m, cinta, plano: p, astros, abierta, alAbrir, mandar }
         </button>
       ) : null}
 
-      <button {...boton('calle', 'calle', p.calle, `La calle: ${haceCalle(d)}${corta ? '' : `, ${di(vatios(d.red.potencia))}`}`)} data-mal={corta || undefined}>
+      <button {...boton('calle', 'calle', p.calle, `Red: ${haceCalle(d)}${corta ? '' : `, ${di(vatios(d.red.potencia))}`}`)} data-mal={corta || undefined}>
         <Medidor m={m} v={corta ? '' : d.red.tension.toFixed(0)} sentido={d.red.potencia > 5 ? 1 : d.red.potencia < -5 ? -1 : 0} corta={corta} />
-        <span className="dicho">{ancha ? <small>La calle</small> : null}{corta ? <b className="palabra">Sin luz</b> : <Cifra c={vatios(d.red.potencia)} />}<small>{corta ? <Signo n="sinLuz" t={14} /> : haceCalle(d)}</small></span>
+        <span className="dicho">{ancha ? <small>Red</small> : null}{corta ? <b className="palabra">Sin red</b> : <Cifra c={vatios(d.red.potencia)} />}<small>{corta ? <Signo n="sinLuz" t={14} /> : haceCalle(d)}</small></span>
       </button>
 
       <button {...boton('link', 'link', L, `Electsun Link: ${dichoLink(d)}`)} style={{ ...en(L), '--tono': luz ? TONO_LUZ[luz] : 'var(--calle)' } as CSSProperties} data-alto={L.alto > 100 || undefined}>
@@ -97,22 +97,22 @@ export function Sala({ d, m, cinta, plano: p, astros, abierta, alAbrir, mandar }
       </button>
 
       {p.casa ? (
-        <button {...boton('casa', 'casa', p.casa, sinLuz ? 'Casa sin luz' : `Casa: ${di(vatios(d.casa.recibe))}`)} data-mal={sinLuz || undefined}>
+        <button {...boton('casa', 'casa', p.casa, sinLuz ? 'Consumo sin energía' : `Consumo: ${di(vatios(d.casa.recibe))}`)} data-mal={sinLuz || undefined}>
           <Signo n={sinLuz ? 'sinLuz' : 'casa'} t={26} />
-          <span className="dicho">{sinLuz ? <b className="palabra">Sin luz</b> : <Cifra c={vatios(d.casa.recibe)} />}<Mezclado m={c.casa.w > 5 ? c.casa.mezcla : [0, 0, 0]} /></span>
+          <span className="dicho">{sinLuz ? <b className="palabra">Sin energía</b> : <Cifra c={vatios(d.casa.recibe)} />}<Mezclado m={c.casa.w > 5 ? c.casa.mezcla : [0, 0, 0]} /></span>
           <small className="hoy">{di(energia(d.contadores.hoy.carga))}<em>hoy</em></small>
         </button>
       ) : null}
 
       {p.cuchilla ? (
-        <button type="button" className="cuchilla" role="switch" aria-checked={!corta} aria-label="Luz de la calle" style={{ left: p.cuchilla.x, top: p.cuchilla.y }} onClick={() => mandar({ redPresente: corta })}>
+        <button type="button" className="cuchilla" role="switch" aria-checked={!corta} aria-label="Red eléctrica" style={{ left: p.cuchilla.x, top: p.cuchilla.y }} onClick={() => mandar({ redPresente: corta })}>
           <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden><circle cx={24} cy={34} r={3.4} fill="currentColor" /><circle cx={24} cy={14} r={3.4} fill={corta ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth={1.6} /><line className="brazo" x1={24} y1={34} x2={24} y2={14} stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" data-abierta={corta || undefined} /></svg>
         </button>
       ) : null}
       {ancha ? (
         <>
-          <button type="button" className="consumo" data-pieza="casa" aria-expanded={abierta === 'casa'} onClick={() => alAbrir('casa')} style={{ left: p.tablero.x, top: p.tablero.y - p.tope / 2 - 10 }}><Signo n={sinLuz ? 'sinLuz' : 'casa'} t={20} />{sinLuz ? <b className="palabra">Sin luz</b> : <Cifra c={vatios(d.casa.recibe)} />}</button>
-          <div role="group" aria-label="Lo que gasta la casa">{d.casa.aparatos.map((a, k) => (
+          <button type="button" className="consumo" data-pieza="casa" aria-expanded={abierta === 'casa'} onClick={() => alAbrir('casa')} style={{ left: p.tablero.x, top: p.tablero.y - p.tope / 2 - 10 }}><Signo n={sinLuz ? 'sinLuz' : 'casa'} t={20} />{sinLuz ? <b className="palabra">Sin energía</b> : <Cifra c={vatios(d.casa.recibe)} />}</button>
+          <div role="group" aria-label="Consumo">{d.casa.aparatos.map((a, k) => (
             <button key={a.clave} type="button" role="switch" aria-checked={a.w >= 1} aria-label={a.etiqueta} className="aparato" data-sinluz={sinLuz || undefined} style={en(p.aparatos[k]!)} onClick={() => mandar({ aparatos: { [a.clave]: a.w < 1 } })}>
               <span className="signo"><Signo n={a.clave} t={17} /></span><span className="nombre">{a.clave === 'siempre' ? 'Módem' : a.etiqueta}</span><b>{a.w >= 1 && !sinLuz ? di(vatios(a.w)) : ''}</b>
             </button>
@@ -127,7 +127,7 @@ export function Sala({ d, m, cinta, plano: p, astros, abierta, alAbrir, mandar }
 export function Aparatos({ d, mandar }: { d: Detalle; mandar: (e: Entrada) => void }) {
   const sinLuz = d.casa.pide > 5 && d.casa.recibe < 1, mayor = Math.max(1500, ...d.casa.aparatos.map((a) => a.w)), manos = d.casa.aparatos.filter((a) => a.mano !== null)
   return (
-    <div className="aparatos" role="group" aria-label="Lo que gasta la casa">
+    <div className="aparatos" role="group" aria-label="Consumo">
       {d.casa.aparatos.map((a) => (
         <button key={a.clave} type="button" role="switch" aria-checked={a.w >= 1} aria-label={a.etiqueta} data-sinluz={sinLuz || undefined} style={{ '--v': a.w >= 1 ? Math.sqrt(a.w / mayor) : 0 } as CSSProperties} onClick={() => mandar({ aparatos: { [a.clave]: a.w < 1 } })}>
           <i aria-hidden /><Signo n={a.clave} t={22} /><span>{a.clave === 'siempre' ? 'Módem' : a.etiqueta.replace(' de agua', '')}</span><b>{a.w >= 1 ? di(vatios(sinLuz ? 0 : a.w)) : ''}</b>

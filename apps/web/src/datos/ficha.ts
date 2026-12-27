@@ -66,7 +66,7 @@ export function revisionesDe(x: Item, ahora: number, _red?: Red | null): Revisio
   if (S.length > 1 && !x.averia) {
     const q = leer('stringsSistema', { id: x.id, consulta: { periodo: 'dia' } }, 10 * 60_000), D = (q?.entradas ?? []).map((z) => z.diferenciaPeriodo.valor), peor = D.reduce<number | null>((a, v) => (v !== null && (a === null || Math.abs(v) > Math.abs(a)) ? v : a), null)
     if (malo >= 0) R.push({ id: 'strings', nombre: `${S[malo]}, contra los demás`, nota: 'mal', v: -100, dec: 0, u: '%', a: -100, b: 20, ok: [-5, 5], eq: `s${malo}` })
-    else if (peor !== null) R.push({ id: 'strings', nombre: 'Strings parejos', nota: n(Math.abs(peor) * 100, (v) => v < 5, (v) => v < 15), v: Math.abs(peor) * 100, dec: 1, u: '%', a: 0, b: 20, ok: [0, 5], eq: `s${Math.max(0, D.indexOf(peor))}` })
+    else if (peor !== null) R.push({ id: 'strings', nombre: 'Equilibrio de strings', nota: n(Math.abs(peor) * 100, (v) => v < 5, (v) => v < 15), v: Math.abs(peor) * 100, dec: 1, u: '%', a: 0, b: 20, ok: [0, 5], eq: `s${Math.max(0, D.indexOf(peor))}` })
   }
   const rinde = hoy ? rindeHasta(x, d, Math.round(H * 6)) : null
   // Sin pronóstico la cifra se enseña, pero no juzga: un día normal no dice nada de las nubes de hoy.
@@ -83,7 +83,7 @@ export function revisionesDe(x: Item, ahora: number, _red?: Red | null): Revisio
   }
   if (s.tipo !== 'aislado') {
     const r = calleDe(s, H, x.estado === 'sinluz'), v = x.estado === 'sinluz' ? 0 : lee('red.tension', r.tension), q = bandaCalle(r.nominal ?? null)
-    if (x.estado === 'sinluz' || da('red.tension')) R.push({ id: 'calle', nombre: 'Tensión de la calle', nota: !q ? 'sin' : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja ?? (q ? undefined : 'falta anotar la red') })
+    if (x.estado === 'sinluz' || da('red.tension')) R.push({ id: 'calle', nombre: 'Tensión de red', nota: !q ? 'sin' : n(v, (z) => z > q.ok[0] && z < q.ok[1], (z) => z > q.a), v, dec: 0, u: 'V', a: x.estado === 'sinluz' ? 0 : q?.a ?? 0, b: q?.b ?? 300, ok: q?.ok ?? null, eq: 'medidor', pie: vieja ?? (q ? undefined : 'falta anotar la red') })
   }
   const k = linkDeItem(x); R.push({ id: 'link', nombre: 'Lecturas que llegan', nota: !k.enLinea ? 'mal' : n(k.llegan, (v) => v > 97, () => true), v: k.llegan, dec: 1, u: '%', a: 80, b: 100, ok: [97, 100], eq: 'link' })
   return (vale ? R : R.map((r) => (r.nota === 'bien' ? { ...r, nota: 'sin' as const } : r))).sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota])
@@ -184,10 +184,10 @@ export function linksDe(x: Item): LinkUno[] {
 export interface Corte { dia: number; desde: number; hasta: number; que: 'luz' | 'internet' | 'inversor'; tarde: boolean }
 export function cortesDe(x: Item, _ahora: number): Corte[] { const f = fichaDe(x.id); return f ? cortesDeFicha(f.monitoreo, hora.zona, hora.dia, hora.h) : [] }
 export function llegadasDe(x: Item, _ahora: number): (d: number, i: number) => Llegada { const f = fichaDe(x.id); return f ? llegadas(f.monitoreo, hora.dia) : () => null }
-export const NOMBRE_CORTE = { luz: 'Sin luz', internet: 'Sin lecturas', inversor: 'El inversor no contestó' }
+export const NOMBRE_CORTE = { luz: 'Sin red eléctrica', internet: 'Sin lecturas', inversor: 'Sin respuesta del inversor' }
 /** Sucesos de hoy, para marcarlos en la línea de tiempo. `cuando`: a qué hora; si empezó otro día, también cuál. `dura`: lo que duró o lo que lleva. */
 export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean; cuando?: string; dura?: string }
-const CORTOS: Partial<Record<Api.Alerta['asunto'], [Suceso['n'], string]>> = { apagon: ['sinluz', 'Sin luz'], sin_conexion: ['sindatos', 'Sin datos'], voltaje_calle: ['alerta', 'Voltaje malo'], suelto_de_calle: ['alerta', 'Suelto de la calle'], bateria_caliente: ['termometro', 'Batería caliente'], inversor_caliente: ['termometro', 'Inversor caliente'] }
+const CORTOS: Partial<Record<Api.Alerta['asunto'], [Suceso['n'], string]>> = { apagon: ['sinluz', 'Corte de red'], sin_conexion: ['sindatos', 'Sin datos'], voltaje_calle: ['alerta', 'Tensión de red'], suelto_de_calle: ['alerta', 'Desconectado de la red'], bateria_caliente: ['termometro', 'Temperatura alta en la batería'], inversor_caliente: ['termometro', 'Temperatura alta en el inversor'] }
 /** Nulo: no toca hoy. */
 function deHoy(desde: string, hasta: string | null): Pick<Suceso, 'h' | 'hasta' | 'cuando' | 'dura'> | null {
   const a = deTs(desde, hora.zona), b = hasta ? deTs(hasta, hora.zona) : null; if (a.dia > hora.dia || (b && b.dia < hora.dia)) return null
@@ -198,7 +198,7 @@ export function sucesosDe(x: Item, ahora: number): Suceso[] {
   for (const c of f.casos) { if (!c.desde || c.clave === 'averiado' || c.clave === 'sin_red' || deTs(c.desde, hora.zona).dia !== hora.dia) continue; const n = c.clave === 'sin_comunicacion' ? 'sindatos' : c.clave.endsWith('_caliente') ? 'termometro' : 'alerta', q = deHoy(c.desde, null)!; r.push({ ...q, hasta: n === 'sindatos' ? 24 : undefined, n, t: n === 'sindatos' ? 'Sin datos' : c.string ? `${c.string.nombre} cae` : c.titulo, mal: true }) }
   // El apagón que sigue lo dice la situación; los que acabaron, `/calle` y los avisos, con su minuto. De las lecturas salen los que aún no estén ahí: uno de dos minutos no se ve en ellas.
   const sin = f.casos.find((c) => c.clave === 'sin_red'), L = leer('alertas', { id: x.id }, 5 * 60_000)?.filter((a) => a.hasta && a.asunto !== 'garantia' && a.asunto !== 'contrato') ?? [], luz: Suceso[] = [], junto = (q: { h: number; hasta?: number }) => luz.some((z) => z.h <= (q.hasta ?? q.h) + 0.2 && (z.hasta ?? z.h) >= q.h - 0.2)
-  const pon = (desde: string, hasta: string | null) => { const q = deHoy(desde, hasta); if (q && !junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Sin luz', mal: true }) }
+  const pon = (desde: string, hasta: string | null) => { const q = deHoy(desde, hasta); if (q && !junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', mal: true }) }
   if (sin?.desde) pon(sin.desde, null)
   if (x.tipo !== 'aislado') for (const c of leer('calle', { id: x.id, consulta: { periodo: 'semana', corridos: 'true' } }, 30 * 60_000)?.cortes ?? []) if (c.hasta) pon(c.desde, c.hasta)
   for (const a of L) {
@@ -207,7 +207,7 @@ export function sucesosDe(x: Item, ahora: number): Suceso[] {
     const q = deHoy(a.desde, a.hasta), [n, t] = CORTOS[a.asunto] ?? ['alerta', a.titulo.replace(/ \d+ veces.*$/, '')]; if (q) r.push({ ...q, ...(varias && { hasta: undefined, dura: /\d+ veces/.exec(a.titulo)![0] }), n: n as Suceso['n'], t, mal: true })
   }
   const d = diaFlota(x, ahora), i1 = Math.round(corteDe(x, ahora) * 6)
-  let a = -1; for (let i = 0; i <= i1; i++) { if (d.sinLuz[i] && a < 0) a = i; if (a >= 0 && (!d.sinLuz[i] || i === i1)) { const q = { h: a / 6, hasta: i / 6 }; if (!junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Sin luz', mal: true, cuando: relojDe(q.h), dura: `≈ ${rato((q.hasta - q.h) * 36e5)}` }); a = -1 } }
+  let a = -1; for (let i = 0; i <= i1; i++) { if (d.sinLuz[i] && a < 0) a = i; if (a >= 0 && (!d.sinLuz[i] || i === i1)) { const q = { h: a / 6, hasta: i / 6 }; if (!junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', mal: true, cuando: relojDe(q.h), dura: `≈ ${rato((q.hasta - q.h) * 36e5)}` }); a = -1 } }
   r.push(...luz)
   if (x.desde !== undefined && x.desde >= 0 && x.desde < 24) r.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
   return r.filter((q) => q.h <= ahora).sort((p, q) => p.h - q.h)

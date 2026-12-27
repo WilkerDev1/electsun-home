@@ -33,7 +33,7 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
           <Retrato m={m} pieza={piezaDe(m, q.inversor)} capas={[i.estado !== null && 'pantalla', luzDe(m, piezaDe(m, q.inversor), diceDe(d))]} llamadas={[
             { ancla: 'luz', lado: 'izq', nombre: 'Estado', valor: estadoInversor(d).nombre }, { ancla: 'paneles', lado: 'izq', nombre: 'Paneles', valor: v(pv), vivo: pv > 50 },
             ...(d.bateria ? [{ ancla: 'bateria', lado: 'izq', nombre: 'Batería', valor: v(d.bateria.potencia), vivo: Math.abs(d.bateria.potencia) > 50 } as Llamada] : []),
-            { ancla: 'disipador', si_no: [0.93, 0.2], lado: 'der', nombre: 'Radiador', valor: `${i.disipador.toFixed(0)} °C` }, { ancla: 'casa', lado: 'der', nombre: 'Casa', valor: v(d.casa.recibe), vivo: d.casa.recibe > 50 }, { ancla: 'calle', lado: 'der', nombre: 'Calle', valor: d.red.presente ? v(d.red.potencia) : 'Sin luz', vivo: Math.abs(d.red.potencia) > 50 },
+            { ancla: 'disipador', si_no: [0.93, 0.2], lado: 'der', nombre: 'Radiador', valor: `${i.disipador.toFixed(0)} °C` }, { ancla: 'casa', lado: 'der', nombre: 'Consumo', valor: v(d.casa.recibe), vivo: d.casa.recibe > 50 }, { ancla: 'calle', lado: 'der', nombre: 'Red', valor: d.red.presente ? v(d.red.potencia) : 'Sin red', vivo: Math.abs(d.red.potencia) > 50 },
           ]} />
           <Avisos lista={d.codigos} />
           {d.modo ? <div className="ajuste apilado"><span>Modo de trabajo</span><Grupo nombre="Modo de trabajo" opciones={(Object.keys(MODOS) as (keyof typeof MODOS)[]).map((valor) => ({ valor, texto: MODOS[valor] }))} valor={d.modo.puesto} alElegir={(modo) => mandar({ modo })} clase="bajo" /></div> : null}
@@ -62,7 +62,7 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
             temperatura: { n: b.temperatura }, temperaturaMax: { n: b.temperaturaMax }, temperaturaMin: { n: b.temperaturaMin }, salud: { n: b.soh }, ciclos: { n: b.ciclos }, cargado: { n: d.contadores.total.cargaBateria }, usado: { n: d.contadores.total.descargaBateria },
             admite: { n: di(vatios(b.limiteCarga)) }, da: b.limiteDescarga > 0 ? { n: di(vatios(b.limiteDescarga)) } : null, horas: { n: d.inversor.horas },
           }} />
-          <dl className="datos"><Dato nombre="Ahora">{bateriaAhora(d)}</Dato><Dato nombre="Para apagones">{b.reserva}%</Dato></dl>
+          <dl className="datos"><Dato nombre="Ahora">{bateriaAhora(d)}</Dato><Dato nombre="Para cortes de red">{b.reserva}%</Dato></dl>
           <div className="losas">{ORDEN_ACHAQUES.map((a) => <LosaBateria key={a} a={a} d={d} mandar={mandar} />)}{falla('bms_sin_comunicacion')}</div>
         </div>
       </Hoja>
@@ -71,23 +71,23 @@ export function FichaDe({ pieza, d, m, cinta, mandar, preguntar, alCable, alCerr
   if (pieza === 'calle') {
     const r = d.red, h = d.contadores.hoy
     return (
-      <Hoja titulo="La calle" alCerrar={alCerrar}>
+      <Hoja titulo="Red eléctrica" alCerrar={alCerrar}>
         <div className="cuerpo">
           <Retrato m={m} pieza="medidor" vista="frontal" capas={capasMedidor(!r.presente)} encima={<Marca v={r.tension.toFixed(0)} sentido={r.potencia > 5 ? 1 : r.potencia < -5 ? -1 : 0} corta={!r.presente} />} alto={290} llamadas={[
             { ancla: [0.2, 0.75], lado: 'izq', nombre: 'Línea 1', valor: r.presente ? `${r.l1.toFixed(0)} V` : '0 V' }, { ancla: [0.3, 0.77], lado: 'izq', nombre: 'Línea 2', valor: r.presente ? `${r.l2.toFixed(0)} V` : '0 V' },
-            { ancla: [0.5, 0.33], lado: 'der', nombre: 'Comprado hoy', valor: di(energia(h.importada)) }, { ancla: [0.5, 0.33], lado: 'der', nombre: 'Mandado hoy', valor: di(energia(h.exportada)) },
-            { ancla: [0.24, 0.278], lado: 'izq', nombre: 'Frecuencia', valor: r.presente ? `${r.frecuencia.toFixed(2)} Hz` : '0 Hz' }, { ancla: 'pinza', lado: 'der', nombre: 'Ahora', valor: r.presente ? di(vatios(r.potencia)) : 'Sin luz', vivo: Math.abs(r.potencia) > 50 },
+            { ancla: [0.5, 0.33], lado: 'der', nombre: 'Importado hoy', valor: di(energia(h.importada)) }, { ancla: [0.5, 0.33], lado: 'der', nombre: 'Exportado hoy', valor: di(energia(h.exportada)) },
+            { ancla: [0.24, 0.278], lado: 'izq', nombre: 'Frecuencia', valor: r.presente ? `${r.frecuencia.toFixed(2)} Hz` : '0 Hz' }, { ancla: 'pinza', lado: 'der', nombre: 'Ahora', valor: r.presente ? di(vatios(r.potencia)) : 'Sin red', vivo: Math.abs(r.potencia) > 50 },
           ]} />
-          {r.apagones.length ? <ol className="apagones" aria-label="Últimos apagones">{r.apagones.slice(0, 4).map((a) => { const min = Math.round((Date.parse(a.hasta ?? d.hora) - Date.parse(a.desde)) / 60_000); return <li key={a.desde}><small>{new Date(a.desde).toLocaleDateString('es-DO', { timeZone: d.lugar.zonaHoraria, day: 'numeric', month: 'short' })}</small><span><i style={{ width: `${Math.min(100, 6 + min / 3)}%` }} data-sigue={!a.hasta || undefined} /></span><b>{hora(a.desde)}</b><small>{min < 90 ? `${min} min` : `${(min / 60).toFixed(1)} h`}</small></li> })}</ol> : null}
-          <div className="losas"><Losa n="sinLuz" nombre="Sin luz" si={!r.presente} tono="mal" alCambiar={(si) => mandar({ redPresente: !si })} /></div>
+          {r.apagones.length ? <ol className="apagones" aria-label="Últimos cortes de red">{r.apagones.slice(0, 4).map((a) => { const min = Math.round((Date.parse(a.hasta ?? d.hora) - Date.parse(a.desde)) / 60_000); return <li key={a.desde}><small>{new Date(a.desde).toLocaleDateString('es-DO', { timeZone: d.lugar.zonaHoraria, day: 'numeric', month: 'short' })}</small><span><i style={{ width: `${Math.min(100, 6 + min / 3)}%` }} data-sigue={!a.hasta || undefined} /></span><b>{hora(a.desde)}</b><small>{min < 90 ? `${min} min` : `${(min / 60).toFixed(1)} h`}</small></li> })}</ol> : null}
+          <div className="losas"><Losa n="sinLuz" nombre="Sin red" si={!r.presente} tono="mal" alCambiar={(si) => mandar({ redPresente: !si })} /></div>
         </div>
       </Hoja>
     )
   }
   if (pieza === 'casa') {
-    const h = d.contadores.hoy, c = corrientesDe(d), filas = ([['Los paneles', h.pv, 'sol'], ['La casa', h.carga, 'casa'], ['De la calle', h.importada, 'calle'], ['A la calle', h.exportada, 'calle'], ['Cargó la batería', h.cargaBateria, 'bateria'], ['Dio la batería', h.descargaBateria, 'bateria']] as const).filter(([, x], i) => i < 2 || x > 0.05), tope = Math.max(0.1, ...filas.map(([, x]) => x))
+    const h = d.contadores.hoy, c = corrientesDe(d), filas = ([['Los paneles', h.pv, 'sol'], ['Consumo', h.carga, 'casa'], ['Importado', h.importada, 'calle'], ['Exportado', h.exportada, 'calle'], ['Cargó la batería', h.cargaBateria, 'bateria'], ['Dio la batería', h.descargaBateria, 'bateria']] as const).filter(([, x], i) => i < 2 || x > 0.05), tope = Math.max(0.1, ...filas.map(([, x]) => x))
     return (
-      <Hoja titulo={<>La casa<small>{di(vatios(d.casa.recibe))}</small></>} alCerrar={alCerrar}>
+      <Hoja titulo={<>Consumo<small>{di(vatios(d.casa.recibe))}</small></>} alCerrar={alCerrar}>
         <div className="cuerpo">
           <Mezclado m={c.casa.w > 5 ? c.casa.mezcla : [0, 0, 0]} />
           <div className="barras">{filas.map(([k, x, de]) => <div key={k}><span>{k}</span><b>{di(energia(x))}</b><i data-de={de} style={{ width: `${(x / tope) * 100}%` }} /></div>)}</div>
@@ -135,7 +135,7 @@ function FichaLink({ d, m, cinta, mandar, preguntar, alCable, alCerrar }: Omit<P
             <div className="ajuste"><span>Dirección</span><span className="contador"><Boton n="menos" etiqueta="Dirección anterior" clase="chico" disabled={p.idModbus <= 1} alTocar={() => mandar({ cable: { id: p.idModbus - 1 } })} /><b aria-live="polite">{p.idModbus}</b><Boton n="mas" etiqueta="Dirección siguiente" clase="chico" disabled={p.idModbus >= 247} alTocar={() => mandar({ cable: { id: p.idModbus + 1 } })} /></span></div>
             <Barra nombre="Ruido en el cable" valor={Math.round(p.ruido * 100)} max={50} antes="Ruido" despues={`${Math.round(p.ruido * 100)}%`} alCambiar={(n) => mandar({ cable: { ruido: n / 100 } })} />
             <Barra nombre="Respuestas perdidas" valor={Math.round(p.perdidas * 100)} max={50} antes="Pérdidas" despues={`${Math.round(p.perdidas * 100)}%`} alCambiar={(n) => mandar({ cable: { perdidas: n / 100 } })} />
-            <div className="losas"><Losa n="sueltoCable" nombre="Cable suelto" si={p.suelto} tono="mal" alCambiar={(suelto) => mandar({ cable: { suelto } })} />{r ? <Losa n="sinInternet" nombre="Sin internet" si={r.cortado} tono="mal" alCambiar={(si) => mandar({ internet: !si })} /> : null}</div>
+            <div className="losas"><Losa n="sueltoCable" nombre="Cable desconectado" si={p.suelto} tono="mal" alCambiar={(suelto) => mandar({ cable: { suelto } })} />{r ? <Losa n="sinInternet" nombre="Sin internet" si={r.cortado} tono="mal" alCambiar={(si) => mandar({ internet: !si })} /> : null}</div>
           </section>
         ) : null}
         <dl className="datos">

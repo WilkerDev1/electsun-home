@@ -319,7 +319,7 @@ const VUELTA = {
       await abrePieza(ofi, /Medidor Seguir/); await boton(ofi, 'Anotar lo que marca').click(); await ofi.locator('.insp input').first().fill('12345'); await boton(ofi, 'Anotar').click(); await ofi.waitForTimeout(600)
       await ofi.locator('.insp button', { hasText: /^Anotar$/ }).last().click(); await ofi.waitForTimeout(500)
       await tocaEnPanel(ofi, 'Nada', 'Dos cifras', '100 A'); await ofi.locator('.insp button', { hasText: /^Anotar$/ }).last().click(); await ofi.waitForTimeout(600); await cierraPanel(ofi)
-      await abrePieza(ofi, /^El servicio de la calle/); await tocaEnPanel(ofi, '120/240', 'Una', '100 A', 'Sí'); await ofi.waitForTimeout(600); await cierraPanel(ofi)
+      await abrePieza(ofi, /^El servicio de la red/); await tocaEnPanel(ofi, '120/240', 'Una', '100 A', 'Sí'); await ofi.waitForTimeout(600); await cierraPanel(ofi)
       await anotaLoQueFalta(ofi); await foto(ofi, '04-taller-completo'); await limpia(ofi, 'taller')
     })
     await paso('el cliente ve su casa antes de que lleguen lecturas, sin ceros inventados', async () => {
@@ -351,7 +351,7 @@ const VUELTA = {
     const ofi = await quien('ofi'), tab = await quien('tab'), cli = await quien('cli')
     await paso('el cliente pide un servicio y ve que está pedido', async () => {
       await va(cli, '', 1200); await cli.getByRole('button', { name: 'Pedir servicio' }).last().click()
-      await cli.getByRole('radio', { name: 'Algo falla' }).or(cli.getByRole('button', { name: 'Algo falla' })).first().click()
+      await cli.getByRole('radio', { name: 'Una falla' }).or(cli.getByRole('button', { name: 'Una falla' })).first().click()
       await cli.getByRole('textbox').first().fill('Se oye un zumbido en el inversor de noche'); await boton(cli, 'Pedir').click(); await cli.waitForTimeout(1200)
       await va(cli, '', 1200); await ve(cli, /zumbido/, 'lo pedido en su inicio')
       await va(cli, 'visitas', 1200); await ve(cli, /Falta poner el día/); await foto(cli, '08-cliente-pedido')

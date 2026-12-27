@@ -17,7 +17,7 @@ function Forma({ c, alto }: { c: Compuesto; alto: number }) {
   if (!P.some((v) => v !== null)) return null
   if (D) { const p = w / D.length, a = p * 0.66; return <div ref={ref} style={{ height: alto }}><svg width={w} height={alto} role="img" aria-label="Los días de ese mes" style={{ display: 'block' }}>{D.map((d, i) => <g key={i}>{d.pv !== null && <rect x={i * p + (p - a) / 2} y={y(d.pv)} width={a} height={Math.max(1.5, H - y(d.pv))} rx={Math.min(3, a / 3)} fill="var(--sol)" />}{d.casa !== null && <path d={`M${i * p + p * 0.08} ${y(d.casa)}h${p * 0.84}`} stroke="var(--casa)" strokeWidth="2.200" strokeLinecap="round" />}{(i % 7 === 0) && <text x={i * p + p / 2} y={alto - 3} textAnchor="middle" className="eje">{d.t}</text>}</g>)}</svg></div> }
   const x = (i: number) => (i / 144) * w, { pv, casa, hasta } = c.curvas!
-  return <div ref={ref} style={{ height: alto }}><svg width={w} height={alto} role="img" aria-label="Paneles y casa a lo largo del día" style={{ display: 'block' }}>
+  return <div ref={ref} style={{ height: alto }}><svg width={w} height={alto} role="img" aria-label="Paneles y consumo a lo largo del día" style={{ display: 'block' }}>
     <linearGradient id={id('s')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--sol)" stopOpacity=".9" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".25" /></linearGradient>
     <Noches x={(h) => x(h * 6)} y={0} alto={H} />
     <path d={area(pv, x, y, 0, hasta)} fill={`url(#${id('s')})`} /><path d={linea(pv, x, y, 0, hasta)} fill="none" stroke="var(--solTrazo)" strokeWidth="1.800" strokeLinejoin="round" /><path d={linea(casa, x, y, 0, hasta)} fill="none" stroke="var(--casa)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
@@ -45,7 +45,7 @@ export function Composicion({ que, k, esperado, cerrar, antes, despues, entrar, 
           <div><span className="etiqueta tinta2">Paneles</span><span className="cifra-m"><Cifra v={b.sol} dec={dec(b.sol)} u={b.sol === null ? undefined : 'kWh'} van={van} /></span>
             <span className="cmp-b" style={{ ['--v' as string]: (b.sol ?? 0) / tope, ['--e' as string]: r?.esperado == null ? 0 : r.esperado / tope } as CSSProperties}>{r?.esperado != null && <i className="esp" />}<i className="es" /></span>
             {r?.esperado != null && <small className="tinta2"><b>{num(r.parte! * 100, 0)} %</b> de ≈ {num(r.esperado, dec(r.esperado))}</small>}</div>
-          <div><span className="etiqueta tinta2">Casa</span><span className="cifra-m junto">{c.calculada && b.casa !== null && '≈'}<Cifra v={b.casa} dec={dec(b.casa)} u={b.casa === null ? undefined : 'kWh'} /></span>
+          <div><span className="etiqueta tinta2">Consumo</span><span className="cifra-m junto">{c.calculada && b.casa !== null && '≈'}<Cifra v={b.casa} dec={dec(b.casa)} u={b.casa === null ? undefined : 'kWh'} /></span>
             <span className="cmp-b casa">{partes.filter((p) => p.v !== null && p.v > 0.005).map((p) => <i key={p.id} className={p.id} style={{ flexGrow: p.v! }} />)}</span></div>
         </div>
         {partes.length > 0 && <div className="cmp-l">{partes.map((p) => <span key={p.id}><i className={p.id} />{p.t}<b>{num(p.v, dec(p.v))}</b></span>)}{b.casa === null && van && <Faltan van={van} />}</div>}

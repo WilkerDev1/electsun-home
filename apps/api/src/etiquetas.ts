@@ -5,8 +5,8 @@
 const ETIQUETAS: Record<string, string> = {
   inyeccion: 'Inyección', hibrido: 'Híbrido', aislado: 'Aislado',
   panel: 'Panel', inversor: 'Inversor', bateria: 'Batería', monitoreo: 'Monitoreo', otro: 'Otro',
-  apagon: 'Apagón', voltaje_calle: 'Voltaje de la calle', suelto_de_calle: 'Suelto de la calle', sin_conexion: 'Sin conexión', bateria_baja: 'Batería baja', bateria_caliente: 'Batería caliente',
-  bateria_sin_lectura: 'Batería sin lectura', inversor_caliente: 'Inversor caliente', falla_equipo: 'Falla de equipo', aviso_equipo: 'Aviso de equipo',
+  apagon: 'Corte de red', voltaje_calle: 'Tensión de red', suelto_de_calle: 'Desconectado de la red', sin_conexion: 'Sin conexión', bateria_baja: 'Batería baja', bateria_caliente: 'Temperatura alta en la batería',
+  bateria_sin_lectura: 'Batería sin lectura', inversor_caliente: 'Temperatura alta en el inversor', falla_equipo: 'Falla de equipo', aviso_equipo: 'Aviso de equipo',
   garantia: 'Garantía', contrato: 'Contrato',
   puesta_en_marcha: 'Puesta en marcha', preventiva: 'Preventiva', correctiva: 'Correctiva',
   programada: 'Programada', en_curso: 'En curso', pendiente_validacion: 'Por validar', cerrada: 'Cerrada', cancelada: 'Cancelada',

@@ -39,7 +39,7 @@ export function rangoCalle(r: Red | null, v: number | null = null): { a: number;
 
 /** Lo que toca a cada línea contra el neutro. Si el inversor ya mide a neutro, o no se sabe qué red es, se deja como se lee. */
 export const porLinea = (r: Servicio | null, v: number | null) => (v !== null && r?.tensionFasesV && r.tensionNeutroV && Math.abs(Math.log(v / r.tensionFasesV)) < Math.abs(Math.log(v / r.tensionNeutroV)) ? (v * r.tensionNeutroV) / r.tensionFasesV : v)
-export const lineaDe = (r: Servicio | null) => (r?.tensionFasesV && r.tensionNeutroV ? 'en cada línea' : 'en la calle')
+export const lineaDe = (r: Servicio | null) => (r?.tensionFasesV && r.tensionNeutroV ? 'en cada línea' : 'en la red')
 
 // ── Lo anotado: `sistema.red` ──
 let memoria = new Map<string, Red | null>(), cuando = -1

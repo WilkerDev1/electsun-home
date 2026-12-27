@@ -6,8 +6,8 @@ import { diaFlota, FLOTA, type Item } from './flota.ts'
 import { TECNICOS } from './negocio.ts'
 
 export const QUE: Record<Que, { t: string; n: NombreIcono }> = {
-  apagon: { t: 'Sin luz', n: 'sinluz' }, voltaje_calle: { t: 'Voltaje de la calle', n: 'poste' }, suelto_de_calle: { t: 'Suelto de la calle', n: 'poste' }, sin_conexion: { t: 'Sin conexión', n: 'sindatos' },
-  bateria_baja: { t: 'Batería baja', n: 'bateria' }, bateria_caliente: { t: 'Batería caliente', n: 'termometro' }, bateria_sin_lectura: { t: 'Batería sin lectura', n: 'bateria' }, inversor_caliente: { t: 'Inversor caliente', n: 'termometro' },
+  apagon: { t: 'Corte de red', n: 'sinluz' }, voltaje_calle: { t: 'Tensión de red', n: 'poste' }, suelto_de_calle: { t: 'Desconectado de la red', n: 'poste' }, sin_conexion: { t: 'Sin conexión', n: 'sindatos' },
+  bateria_baja: { t: 'Batería baja', n: 'bateria' }, bateria_caliente: { t: 'Temperatura alta en la batería', n: 'termometro' }, bateria_sin_lectura: { t: 'Batería sin lectura', n: 'bateria' }, inversor_caliente: { t: 'Temperatura alta en el inversor', n: 'termometro' },
   falla_equipo: { t: 'Falla del equipo', n: 'inversor' }, aviso_equipo: { t: 'Aviso del equipo', n: 'inversor' }, averiado: { t: 'Marcado como averiado', n: 'llave' },
 }
 export const GRAVEDAD: Record<Gravedad, string> = { critica: 'Críticas', aviso: 'Avisos', info: 'Informativas' }
@@ -15,7 +15,7 @@ export const PESO: Record<Gravedad, number> = { critica: 0, aviso: 1, info: 2 }
 const tecDe = (x: Item) => TECNICOS[FLOTA.indexOf(x) % Math.max(1, TECNICOS.length)]
 const sucesoDe = (x: Item, i: number, pasada = false): Suceso => {
   const que: Que = pasada ? 'apagon' : x.estado === 'sinluz' ? 'apagon' : x.estado === 'sindatos' ? 'sin_conexion' : x.estado === 'falla' ? 'falla_equipo' : 'aviso_equipo', t = tecDe(x)
-  return { id: `${pasada ? 'p' : 'a'}-${x.id}`, sistema: x.id, x: x as Suceso['x'], nombre: x.nombre, sector: x.sector, provincia: x.provincia, tecnico: t ? { id: t.id, nombre: t.nombre } : null, que, titulo: pasada ? 'Se fue la luz' : x.asunto ?? QUE[que].t, detalle: '', codigo: null, gravedad: pasada ? 'info' : x.estado === 'falla' ? 'critica' : 'aviso', desde: 1e12 - (i + (pasada ? 40 : 0)) * 36e5, hasta: pasada ? 1e12 - (i + 39) * 36e5 : null, cuando: pasada ? 'Ayer, 7:20 pm' : `Hoy, ${1 + (i % 8)}:12 am`, lapso: pasada ? 'duró 1 h' : `lleva ${1 + (i % 8)} h` }
+  return { id: `${pasada ? 'p' : 'a'}-${x.id}`, sistema: x.id, x: x as Suceso['x'], nombre: x.nombre, sector: x.sector, provincia: x.provincia, tecnico: t ? { id: t.id, nombre: t.nombre } : null, que, titulo: pasada ? 'Corte de red' : x.asunto ?? QUE[que].t, detalle: '', codigo: null, gravedad: pasada ? 'info' : x.estado === 'falla' ? 'critica' : 'aviso', desde: 1e12 - (i + (pasada ? 40 : 0)) * 36e5, hasta: pasada ? 1e12 - (i + 39) * 36e5 : null, cuando: pasada ? 'Ayer, 7:20 pm' : `Hoy, ${1 + (i % 8)}:12 am`, lapso: pasada ? 'duró 1 h' : `lleva ${1 + (i % 8)} h` }
 }
 const una = (s: Suceso): Alerta => ({ id: s.id, S: [s], que: s.que, titulo: s.titulo, gravedad: s.gravedad, desde: s.desde, hasta: s.hasta, cuando: s.cuando, lapso: s.lapso, donde: s.nombre })
 export const junta = (L: Suceso[]): Alerta[] => L.map(una)

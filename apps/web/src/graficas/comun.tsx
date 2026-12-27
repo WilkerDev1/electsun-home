@@ -19,6 +19,11 @@ const puntos = (v: (number | null)[], a: number, b: number): [number, number | n
 
 export const linea = (v: (number | null)[], x: (i: number) => number, y: (v: number) => number, a = 0, b = v.length - 1) => { let d = '', dentro = false; for (const [i, q] of puntos(v, a, b)) { if (q === null) { dentro = false; continue } d += `${dentro ? 'L' : 'M'}${x(i).toFixed(1)} ${y(q).toFixed(1)}`; dentro = true } return d }
 export const area = (v: (number | null)[], x: (i: number) => number, y: (v: number) => number, a = 0, b = v.length - 1) => { let d = '', ini = -1, ant = 0; for (const [i, q] of [...puntos(v, a, b), [N, null] as const]) { if (q === null) { if (ini >= 0) d += `L${x(ant).toFixed(1)} ${y(0).toFixed(1)}L${x(ini).toFixed(1)} ${y(0).toFixed(1)}Z`; ini = -1; continue } if (ini < 0) { d += `M${x(i).toFixed(1)} ${y(q).toFixed(1)}`; ini = i } else d += `L${x(i).toFixed(1)} ${y(q).toFixed(1)}`; ant = i } return d }
+/** Las rayas de límite. El rótulo va a la derecha; el que quedaría encima de otro pasa a la izquierda. */
+export function Limites({ L = [], y, izq, der }: { L?: { v: number; t: string }[]; y: (v: number) => number; izq: number; der: number }) {
+  const alto = (v: number) => y(v) + (y(v) < 24 ? 15 : -6), puestos: number[] = []
+  return <>{L.map((l) => { const a = alto(l.v), pisa = puestos.some((q) => Math.abs(q - a) < 16); if (!pisa) puestos.push(a); return <g key={l.t}><path d={`M${izq} ${y(l.v)}H${der}`} stroke="var(--fallaViva)" strokeWidth="1.800" strokeDasharray="7 5" /><text x={pisa ? izq + 4 : der - 4} y={a} textAnchor={pisa ? 'start' : 'end'} className="eje" style={{ opacity: 0.9 }}>{l.t}</text></g> })}</>
+}
 /** Trama a 45°: lo estimado y lo que viene de la calle. */
 /** Entre qué valores se movió lo que cada punto resume: un pico de una sola lectura se ve aunque la línea sea la media. */
 export const franja = (a: (number | null)[], b: (number | null)[], x: (i: number) => number, y: (v: number) => number) => { let d = '', T: number[] = []; const cierra = () => { if (T.length > 1) d += `M${T.map((i) => `${x(i).toFixed(1)} ${y(b[i]!).toFixed(1)}`).join('L')}L${T.reverse().map((i) => `${x(i).toFixed(1)} ${y(a[i]!).toFixed(1)}`).join('L')}Z`; T = [] }; for (let i = 0; i < a.length; i++) if (a[i] === null || a[i] === undefined || b[i] === null || b[i] === undefined) cierra(); else T.push(i); cierra(); return d }

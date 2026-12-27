@@ -25,8 +25,8 @@ describe.skipIf(!hay)('emulador → Link → API, con sol y sin luz de la calle'
       expect(d.red.presente).toBe(false)
       const { situacion } = await resumen(casa)
       expect(situacion, casa).toMatchObject({ calle: 'sin_luz', casa: d.casa.recibe > 0 ? 'encendida' : 'apagada' })
-      expect(situacion.frase, casa).toMatch(/^Se fue la luz/)
-      expect((await avisos(casa)).map((a) => a.titulo), casa).toEqual(['Se fue la luz'])
+      expect(situacion.frase, casa).toMatch(/^Sin red eléctrica/)
+      expect((await avisos(casa)).map((a) => a.titulo), casa).toEqual(['Sin red eléctrica'])
     }
     await momento(local(MANANA, '13:10'), { redPresente: true })
     for (const casa of CASAS) {
@@ -44,7 +44,7 @@ describe.skipIf(!hay)('emulador → Link → API, con sol y sin luz de la calle'
       const { situacion } = await resumen(casa)
       expect(situacion, casa).toMatchObject({ calle: 'sin_luz', casa: 'encendida', fuentes: ['bateria'] })
       expect(situacion.autonomiaMin, casa).toBeGreaterThan(0)
-      expect(situacion.frase, casa).toMatch(/^Se fue la luz\. Vas con la batería (hasta la|por muchas)|queda poca batería/)
+      expect(situacion.frase, casa).toMatch(/^Sin red eléctrica\. Con la batería (hasta la|por muchas)|batería baja/)
     }
     await momento(local(MANANA, '22:10'), { redPresente: true })
     for (const casa of ['casa-hibrida', 'casa-deye'] as const) await leerDos(casa)

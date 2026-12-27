@@ -134,7 +134,7 @@ export class Radio {
         if (nuevo && !fallos) this.#pasar('buscando', 'Busco el Bluetooth del inversor')
         await this.#sesion(s, () => { fallos = 0 })
         if (s.aborted) break
-        this.#pasar(this.#fase, `Suelto el Bluetooth ${this.#t.suelto / 1000} s por si otro quiere entrar`)
+        this.#pasar(this.#fase, `Libero el Bluetooth ${this.#t.suelto / 1000} s por si otro quiere entrar`)
         await this.#espera(this.#t.suelto, s)
       } catch (e) {
         if (s.aborted) break
@@ -176,7 +176,7 @@ export class Radio {
     maestro.pausaMs = t.aire
     const leer = async (...ritmos: Ritmo[]): Promise<Vuelta> => {
       const v = await lector.leer(...ritmos)
-      if (!v.huboRespuesta) throw new Error('El inversor no contesta')
+      if (!v.huboRespuesta) throw new Error('El inversor no responde')
       for (const k of Object.keys(v.valores)) this.#leidos.add(k)
       return v
     }

@@ -43,7 +43,7 @@ describe('lo que dice el inversor de verdad', () => {
 
   it('se dice como se lee', () => {
     const l = leer(vista({ 'bateria.potencia': { valor: -1060, ts: hace(1) }, 'red.potencia': { valor: 340, ts: hace(1) }, 'bateria.soc': { valor: 64, ts: hace(1) }, 'inversor.estado': { valor: 'descargando', ts: hace(1) }, 'pv.2.tension': { valor: 241, ts: hace(1) } }), perfil, AHORA), d = (k: string, largo = false) => dicho(l.de(k)!, largo)
-    expect([d('bateria.potencia'), d('bateria.potencia', true), d('red.potencia', true), d('bateria.soc'), d('pv.2.tension')]).toEqual(['1.1 kW', '1.1 kW cargando', '340 W comprando', '64%', '241.0 V'])
+    expect([d('bateria.potencia'), d('bateria.potencia', true), d('red.potencia', true), d('bateria.soc'), d('pv.2.tension')]).toEqual(['1.1 kW', '1.1 kW cargando', '340 W importando', '64%', '241.0 V'])
     expect([nombreDe('pv.2.tension'), nombreDe('red.1.tension'), nombreDe('bateria.soc')]).toEqual(['Tensión 2', 'Tensión de red 1', 'Carga de la batería'])
   })
 

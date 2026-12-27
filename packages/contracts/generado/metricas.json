@@ -322,7 +322,7 @@
   {
     "clave": "energia.hoy.importada",
     "grupo": "energia",
-    "etiqueta": "Comprado hoy",
+    "etiqueta": "Importado hoy",
     "unidad": "kWh",
     "decimales": 1,
     "cliente": true,
@@ -332,7 +332,7 @@
   {
     "clave": "energia.hoy.exportada",
     "grupo": "energia",
-    "etiqueta": "Entregado a la red hoy",
+    "etiqueta": "Exportado hoy",
     "unidad": "kWh",
     "decimales": 1,
     "cliente": true,
@@ -380,7 +380,7 @@
   {
     "clave": "energia.total.importada",
     "grupo": "energia",
-    "etiqueta": "Comprado en total",
+    "etiqueta": "Importado en total",
     "unidad": "kWh",
     "decimales": 0,
     "cliente": true,
@@ -389,7 +389,7 @@
   {
     "clave": "energia.total.exportada",
     "grupo": "energia",
-    "etiqueta": "Entregado en total",
+    "etiqueta": "Exportado en total",
     "unidad": "kWh",
     "decimales": 0,
     "cliente": true,

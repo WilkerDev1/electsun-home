@@ -33,19 +33,18 @@ export function situar(m: Medida, o: Contexto): Api.Situacion {
   const L = sitio(o.escena), voz = (tuyo: boolean) => ({ tuyo, s: tuyo ? L.suyo : L.del, S: mayuscula(tuyo ? L.suyo : L.del) })
   const di = (f: (v: ReturnType<typeof voz>) => string, tono: Api.Situacion['tono'] = 'bien', alertaId?: string): Api.Situacion => ({ ...r, frase: f(voz(true)), fraseCampo: f(voz(false)), tono, alertaId: alertaId ?? null }), hasta = hastaCuando(r.autonomiaMin, o.minuto)
   if (o.falla) return di((v) => `El inversor reporta una falla${v.tuyo ? '. Escríbenos' : ''}`, 'urgente', id.falla)
-  if (o.averiado) return di((v) => (v.tuyo ? 'Tu sistema está averiado. Ya lo sabemos' : 'El sistema está averiado'), 'urgente')
-  if (agotada) return di(() => (o.sinLuz ? 'Se fue la luz y no queda batería' : 'Se acabó la batería'), 'urgente', id.baja ?? id.apagon)
-  if (conBateria && isla && m.soc !== null && m.soc <= BAJO && !hay(-bat)) return di((v) => `${o.sinLuz ? 'Se fue la luz y queda' : 'Queda'} poca batería${hasta && `: ${v.tuyo ? 'te ' : ''}alcanza${hasta}`}`, 'urgente', id.baja ?? id.apagon)
+  if (o.averiado) return di((v) => (v.tuyo ? 'Tu sistema tiene una avería. Ya estamos al tanto' : 'El sistema tiene una avería'), 'urgente')
+  if (agotada) return di(() => (o.sinLuz ? 'Sin red eléctrica y batería agotada' : 'Batería agotada'), 'urgente', id.baja ?? id.apagon)
+  if (conBateria && isla && m.soc !== null && m.soc <= BAJO && !hay(-bat)) return di((v) => `${o.sinLuz ? 'Sin red eléctrica y batería baja' : 'Batería baja'}${hasta && `: ${v.tuyo ? 'te ' : ''}alcanza${hasta}`}`, 'urgente', id.baja ?? id.apagon)
   const sol = r.fuentes.includes('sol'), bateria = r.fuentes.includes('bateria'), calle = r.fuentes.includes('calle')
   if (o.sinLuz) return di((v) => {
-    const va = v.tuyo ? 'Vas' : 'Va'
-    return `Se fue la luz. ${apagada ? `${v.S} está sin energía` : sol && bateria ? `${va} con el sol y la batería${hasta}` : bateria ? `${va} con la batería${hasta}` : `${v.S} sigue con ${sol ? 'el sol' : 'energía'}`}`
+    return `Sin red eléctrica. ${apagada ? `${v.S} está sin energía` : sol && bateria ? `Con energía solar y la batería${hasta}` : bateria ? `Con la batería${hasta}` : sol ? 'Con energía solar' : `${v.S} sigue con energía`}`
   }, 'aviso', id.apagon)
-  if (red < -150) return di((v) => (hay(pv) ? `El sol cubre ${v.s} y sobra` : v.tuyo ? 'Le mandas luz a la calle' : `${v.S} le manda luz a la calle`))
-  if (bat < -150 && !calle && hay(pv)) return di((v) => `El sol cubre ${v.s} y carga la batería`)
-  if (bat < -150 && calle && !hay(pv)) return di(() => 'Cargando la batería con la luz de la calle')
-  if (sol && bateria) return di((v) => `El sol y la batería mueven ${v.s}`)
-  if (bateria) return di((v) => (calle ? `${v.S} va con la batería y la calle` : `${v.S} va con la batería${o.tipo === 'aislado' ? hasta : ''}`))
-  if (sol) return di((v) => `${v.S} va con el sol${calle ? ' y la calle' : ''}`)
-  return di((v) => (calle ? `${v.S} va con la luz de la calle` : 'Todo tranquilo'))
+  if (red < -150) return di(() => (hay(pv) ? 'Con energía solar y exportando a la red' : 'Exportando a la red'))
+  if (bat < -150 && !calle && hay(pv)) return di(() => 'Con energía solar y cargando la batería')
+  if (bat < -150 && calle && !hay(pv)) return di(() => 'Cargando la batería desde la red')
+  if (sol && bateria) return di(() => 'Con energía solar y la batería')
+  if (bateria) return di(() => (calle ? 'Con la batería y la red' : `Con la batería${o.tipo === 'aislado' ? hasta : ''}`))
+  if (sol) return di(() => (calle ? 'Con energía solar y la red' : 'Con energía solar'))
+  return di(() => (calle ? 'Con la red eléctrica' : 'Todo en orden'))
 }

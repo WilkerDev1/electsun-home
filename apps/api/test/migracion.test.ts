@@ -628,3 +628,60 @@ describe('migración 0033', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0036', () => {
+  it('los avisos guardados y las visitas que copiaron su título pasan al lenguaje de ahora; lo escrito por una persona no', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(35))
+    const hacer = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows
+    const cliente = id(1), sistema = id(2)
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    await hacer(`insert into sistemas (id, cliente_id, nombre, tipo, sector, latitud, longitud) values ('${sistema}', '${cliente}', 'Viejo', 'hibrido', 'Naco', 18, -69)`)
+    // [n, código, asunto, título, detalle, terminado]
+    const avisos: [number, string, string, string, string, boolean][] = [
+      [10, 'red.sin_red', 'apagon', 'Se fue la luz', 'No tienes que hacer nada.', false],
+      [11, 'red.sin_red', 'apagon', 'Se fue la luz', 'No tienes que hacer nada.', true],
+      [12, 'red.voltaje', 'voltaje_calle', 'La luz de la calle llega mal', 'El voltaje está fuera de lo normal. No tienes que hacer nada.', true],
+      [13, 'red.suelto', 'suelto_de_calle', 'Hay luz en la calle, pero el inversor va por su cuenta', 'Si sigue así, escríbenos.', true],
+      [14, 'bateria_caliente', 'bateria_caliente', 'La batería está muy caliente', 'Que tenga aire y no le dé el sol.', true],
+      [15, 'inversor_caliente', 'inversor_caliente', 'Inversor caliente', 'Revisa que tenga ventilación libre.', true],
+      [16, 'inversor_sin_lectura', 'aviso_equipo', 'Inversor 1 y Inversor 2 no contestan', 'Los demás sí. Lo que produzca no está en el total.', true],
+      [17, 'red.golpe', 'aviso_equipo', 'Inestabilidad en la red', '1 salto de tensión de 9.0 V, sin que la casa cambiara lo que gasta. A 3:10 pm el inversor se soltó de la calle.', true],
+      [18, 'sin_comunicacion', 'sin_conexion', 'Sin conexión con tu sistema', 'No nos llegan datos. Revisa el internet de la casa.', true],
+    ]
+    for (const [n, codigo, asunto, titulo, detalle, fin] of avisos) {
+      await hacer(`insert into alertas (id, sistema_id, codigo, asunto, clase, gravedad, titulo, detalle, desde, hasta) values ('${id(n)}', '${sistema}', '${codigo}', '${asunto}', 'red', 'aviso', '${titulo}', '${detalle}', '2026-02-01T10:00:00Z', ${fin ? `'2026-02-01T11:00:00Z'` : 'null'})`)
+    }
+    // [n, aviso, motivo]
+    const visitas: [number, number | null, string][] = [
+      [30, 10, 'Se fue la luz'], [31, 14, 'La batería está muy caliente'], [32, 11, 'Se fue la luz. Vas con el sol y la batería hasta las 8:00 pm'],
+      [33, 13, 'Hay luz en la calle, pero la casa va con el sol'], [34, 11, 'Se fue la luz anoche y la nevera se apagó'], [35, null, 'Se fue la luz'],
+    ]
+    for (const [n, aviso, motivo] of visitas) {
+      await hacer(`insert into visitas (id, sistema_id, tipo, estado, programada, cerrada, plantilla, alerta_id, motivo) values ('${id(n)}', '${sistema}', 'correctiva', 'cerrada', '2026-02-01', '2026-02-02', '{}', ${aviso ? `'${id(aviso)}'` : 'null'}, '${motivo}')`)
+    }
+    const plantilla = JSON.stringify({ ayuda: 'Sin luz de la calle, marca «No medido».', titulo: 'El voltaje de la calle está fuera de lo normal', otro: 'Lo escrito' })
+    await hacer(`update visitas set plantilla = '${plantilla}' where id = '${id(30)}'`)
+    await hacer(`insert into hallazgos (id, visita_id, tipo, severidad, titulo, descripcion) values ('${id(40)}', '${id(30)}', 'otro', 'media', 'Las cargas se apagaron al faltar la calle', ''), ('${id(41)}', '${id(30)}', 'otro', 'media', 'Se fue la luz al faltar la calle, dice', '')`)
+    await x.migrar(todas)
+
+    expect((await hacer('select titulo, detalle from alertas order by id')).map((f) => Object.values(f as object))).toEqual([
+      ['Sin red eléctrica', 'No tienes que hacer nada.'],
+      ['Corte de red', 'No tienes que hacer nada.'],
+      ['Tensión de red fuera de rango', 'La tensión está fuera del rango normal. No tienes que hacer nada.'],
+      ['Inversor desconectado de la red', 'Si sigue así, escríbenos.'],
+      ['Temperatura alta en la batería', 'Revisa que esté ventilada y sin sol directo.'],
+      ['Temperatura alta en el inversor', 'Revisa que esté ventilado.'],
+      ['Inversor 1 y Inversor 2 sin comunicación', 'Los demás sí responden. Lo que produzca no está en el total.'],
+      ['Inestabilidad en la red', '1 salto de tensión de 9.0 V, sin cambios en el consumo. A 3:10 pm el inversor se desconectó de la red.'],
+      ['Sin conexión con tu sistema', 'No nos llegan datos. Revisa el internet de la casa.'],
+    ])
+    expect((await hacer('select motivo from visitas order by id')).map((f) => (f as { motivo: string }).motivo)).toEqual([
+      'Sin red eléctrica', 'Temperatura alta en la batería', 'Sin red eléctrica. Con energía solar y la batería hasta las 8:00 pm',
+      'Hay red, pero el inversor no está conectado. Con energía solar', 'Se fue la luz anoche y la nevera se apagó', 'Se fue la luz',
+    ])
+    expect((await hacer(`select plantilla from visitas where id = '${id(30)}'`))[0]).toEqual({ plantilla: { ayuda: 'Sin red eléctrica, marca «No medido».', titulo: 'Tensión de red fuera de rango', otro: 'Lo escrito' } })
+    expect((await hacer('select titulo from hallazgos order by id')).map((f) => (f as { titulo: string }).titulo)).toEqual(['Las cargas se apagaron al faltar la red', 'Se fue la luz al faltar la calle, dice'])
+    await x.cerrar()
+  })
+})

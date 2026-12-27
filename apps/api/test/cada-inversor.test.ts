@@ -142,7 +142,7 @@ describe('los avisos de cada uno', () => {
     await e.vigilar()
     expect(await codigos(s)).toEqual(['inversor_sin_lectura'])
     const v = await pide<Api.Sistema>(s)
-    expect((await alertas(s))[0]).toMatchObject({ titulo: 'Inversor 3 no contesta', afectados: [{ inversorId: s.I[2] }] })
+    expect((await alertas(s))[0]).toMatchObject({ titulo: 'Inversor 3 sin comunicación', afectados: [{ inversorId: s.I[2] }] })
     expect(v.inversores!.map((i) => [i.seLee, i.vatios === null])).toEqual([[true, false], [true, false], [false, true]])
     // Que los otros sigan hablando no lo da por vuelto.
     e.reloj.t += MIN

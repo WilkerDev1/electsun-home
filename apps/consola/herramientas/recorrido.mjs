@@ -36,7 +36,7 @@ async function raton(nav) {
   const w0 = await casa(); await bomba.click()
   ok('encender la bomba se ve', await hasta(() => bomba.getAttribute('aria-checked').then((v) => v === 'true')), `${Math.round((await casa()) - w0)} W más`)
   await p.locator('.cuchilla').click()
-  const ms = await hasta(() => p.locator('.calle').innerText().then((t) => t.includes('Sin luz')))
+  const ms = await hasta(() => p.locator('.calle').innerText().then((t) => t.includes('Sin red')))
   ok('cortar la luz se ve al momento', ms && ms < 400, `${ms} ms`)
   await p.locator('.cuchilla').click()
   await p.locator('.nubes input').fill('90')
@@ -110,9 +110,9 @@ async function dedo(nav) {
   await tele.tap()
   ok('un toque cambia un aparato', await hasta(() => tele.getAttribute('aria-checked').then((a) => a !== v)))
   await mandar(planta, { redPresente: true }); await dormir(500) // a esa hora la planta puede tener su propio apagón
-  await p.locator('.muelle').getByRole('switch', { name: 'Luz de la calle' }).tap()
+  await p.locator('.muelle').getByRole('switch', { name: 'Red eléctrica' }).tap()
   ok('cortar la luz con el pulgar', await hasta(async () => !(await detalle(planta)).red.presente))
-  await p.locator('.muelle').getByRole('switch', { name: 'Luz de la calle' }).tap()
+  await p.locator('.muelle').getByRole('switch', { name: 'Red eléctrica' }).tap()
 
   await p.evaluate(() => scrollTo(0, 0)); await dormir(400)
   await p.locator('[data-pieza=bateria]').tap()
@@ -235,9 +235,9 @@ async function estados(nav, cual) {
       await p.keyboard.press('Escape'); await dormir(400)
       await p.getByRole('button', { name: 'El cable', exact: true }).click()
       const fila = p.locator('.lecturas li[data-clave="inversor.estado"] .lectura > b')
-      if (tarjeta !== 'Dormido') await fila.waitFor({ timeout: 15_000 }).catch(() => {})
+      if (tarjeta !== 'En reposo') await fila.waitFor({ timeout: 15_000 }).catch(() => {})
       const cable = (await fila.count()) ? (await fila.innerText()).trim() : 'no salió'
-      ok(`${donde}: un solo estado`, dice.includes(tarjeta) && (cable === tarjeta || (tarjeta === 'Dormido' && cable === 'no salió')), `«${tarjeta}», cable «${cable}», ficha «${dice.slice(0, 60)}»`)
+      ok(`${donde}: un solo estado`, dice.includes(tarjeta) && (cable === tarjeta || (tarjeta === 'En reposo' && cable === 'no salió')), `«${tarjeta}», cable «${cable}», ficha «${dice.slice(0, 60)}»`)
       ok(`${donde}: sin errores`, !malas.length, malas.join(' | '))
       await ctx.close()
     }))
@@ -257,7 +257,7 @@ const MANDOS = '[role=switch], input:not([aria-label="Hora del día"]), .cuchill
 async function porCable(nav, falsa) {
   const ok = di('real, por cable'), { p, ctx, malas } = await pagina(nav, 'telefono', 'real'), pone = async (f, ms = 500) => { falsa.poner(f); await dormir(ms) }
   const titulo = () => p.locator('.fase b').innerText()
-  for (const [f, t] of [['sin_adaptador', 'Falta el adaptador'], ['oyendo', 'Oyendo el cable'], ['cable_ocupado', 'Cable ocupado'], ['no_contesta', 'Nadie contesta'], ['desconocido', 'No sé qué equipo es'], ['dormido', 'Dormido hasta que salga el sol']]) { await pone(f); ok(`${f}: se dice y nada se inventa`, (await titulo()) === t && (await p.locator('.pieza:not(.link):not([data-espera])').count()) === 0 && !(await p.getByLabel('La casa, en dibujo').count())) }
+  for (const [f, t] of [['sin_adaptador', 'Falta el adaptador'], ['oyendo', 'Oyendo el cable'], ['cable_ocupado', 'Cable ocupado'], ['no_contesta', 'Sin respuesta'], ['desconocido', 'Equipo no reconocido'], ['dormido', 'En reposo hasta que salga el sol']]) { await pone(f); ok(`${f}: se dice y nada se inventa`, (await titulo()) === t && (await p.locator('.pieza:not(.link):not([data-espera])').count()) === 0 && !(await p.getByLabel('La casa, en dibujo').count())) }
   await pone('buscando', 8500)
   ok('buscando: las velocidades salen de lo que pregunta', (await p.locator('.dial li').allInnerTexts()).join() === '9600,19200,115200')
   await pone('leyendo', 1500)
@@ -332,7 +332,7 @@ async function porRadio(nav, falsa) {
   await p.locator('[data-pieza=bateria]').tap(); await ficha(p).waitFor()
   ok('la batería por dentro: guardado, celdas, límites y siempre', /≈ [\d.]+ ?kWh.*≈ \d+ (h|min) con los .* de la casa, hasta el 10%.*Corte 47\.5 V.*Tope 58\.4 V.*11 mV.*30 a 33 °C.*Ciclos completos ≈ 81.*4,321 h/.test(await dice()), (await dice()).slice(0, 300))
   await p.keyboard.press('Escape'); falsa.poner('radio leyendo apagon')
-  ok('un apagón, con su triángulo', await hasta(async () => /Sin luz/.test(await p.locator('.calle').innerText()) && await p.locator('.inversor .chapa[data-tono=aviso]').count() === 1, 6000))
+  ok('un apagón, con su triángulo', await hasta(async () => /Sin red/.test(await p.locator('.calle').innerText()) && await p.locator('.inversor .chapa[data-tono=aviso]').count() === 1, 6000))
   falsa.poner('radio leyendo falla')
   ok('una falla, con su círculo', await hasta(async () => await p.locator('.inversor .chapa[data-tono=mal]').count() === 1, 6000))
   await dormir(300)
@@ -377,8 +377,8 @@ async function xts(nav) {
   ok('el modo de trabajo se cambia', await hasta(async () => (await detalle(planta)).modo.puesto === 'auto'))
 
   await mandar(planta, { modo: null, redPresente: false }); await abre('bateria')
-  await sw('Celda floja').tap(); ok('una celda floja se separa y se marca', await hasta(() => ficha(p).locator('.celdas-dichas [data-mal]').count().then((n) => n === 1), 6000), (await ficha(p).locator('.celdas-dichas').innerText()).replace(/\s+/g, ' '))
-  await sw('Celda floja').tap(); await sw('En el corte').tap(); ok('en el corte, la tensión llega abajo', await hasta(() => ficha(p).locator('.renglon[data-mal]').count().then((n) => n === 1), 6000), (await ficha(p).locator('.renglon').innerText()).replace(/\s+/g, ' '))
+  await sw('Celda desbalanceada').tap(); ok('una celda floja se separa y se marca', await hasta(() => ficha(p).locator('.celdas-dichas [data-mal]').count().then((n) => n === 1), 6000), (await ficha(p).locator('.celdas-dichas').innerText()).replace(/\s+/g, ' '))
+  await sw('Celda desbalanceada').tap(); await sw('En el corte').tap(); ok('en el corte, la tensión llega abajo', await hasta(() => ficha(p).locator('.renglon[data-mal]').count().then((n) => n === 1), 6000), (await ficha(p).locator('.renglon').innerText()).replace(/\s+/g, ' '))
   await mandar(planta, { bateria: [], redPresente: true })
 
   await abre('link'); await ficha(p).getByRole('radio', { name: 'Bluetooth' }).tap()
@@ -409,9 +409,9 @@ async function conLink(nav, en) {
   const antes = en.recibidas.length
   await losa('Sin internet').tap()
   ok('y al volver lo manda', await hasta(async () => { const { servidor: s } = await visto(); return s.conectado && s.enCola === 0 && en.recibidas.length > antes }, 25_000), `${en.recibidas.length - antes} mensajes`)
-  await losa('Cable suelto').tap()
-  ok('el cable suelto se dice en la ficha', await hasta(async () => (await dice()).includes('Cable suelto Simulado')))
-  await dormir(3000); await losa('Cable suelto').tap()
+  await losa('Cable desconectado').tap()
+  ok('el cable suelto se dice en la ficha', await hasta(async () => (await dice()).includes('Cable desconectado Simulado')))
+  await dormir(3000); await losa('Cable desconectado').tap()
   const { buenas } = (await visto()).vueltas
   ok('y al enchufarlo vuelve a leer', await hasta(async () => (await visto()).vueltas.buenas > buenas, 25_000))
   await p.keyboard.press('Escape'); await dormir(500)

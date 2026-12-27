@@ -240,7 +240,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   }).map(([clave, valor]) => ({ visitaId: revisionA, clave, valor, cuando: firmada, usuarioId: tecnico, ocupa: Buffer.byteLength(JSON.stringify(valor)) })))
   await visitaCerrada(ctx, { clave: 'b:alta', sistemaId: b, tipo: 'inyeccion', clase: 'puesta_en_marcha', cerrada: dia('2026-01-17'), proxima: '2026-07-17', tecnicoId: tecnico, resumen: 'Instalación terminada. El sistema quedó produciendo.',
     // Queda pendiente para la visita que tiene puesta.
-    respuestas: { terminales_ok: { noMedido: 'La casa no podía quedarse sin luz' } } })
+    respuestas: { terminales_ok: { noMedido: 'La casa no podía quedarse sin energía' } } })
   await visitaCerrada(ctx, { clave: 'c:alta', sistemaId: c, tipo: 'hibrido', clase: 'puesta_en_marcha', cerrada: dia('2026-04-03'), proxima: '2026-10-03', tecnicoId: tecnico, resumen: 'Instalación terminada y respaldo probado.' })
   const revisionC = await visitaCerrada(ctx, {
     clave: 'c:preventiva', sistemaId: c, tipo: 'hibrido', clase: 'preventiva', cerrada: dia('2026-10-08'), proxima: '2027-04-08', tecnicoId: tecnico,

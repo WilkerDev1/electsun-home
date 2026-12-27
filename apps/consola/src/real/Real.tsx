@@ -36,10 +36,10 @@ import { SalaReal } from './SalaReal'
 
 const TITULO: Record<Paso, string> = {
   sin_link: 'El Link está apagado', arrancando: 'Arrancando', sin_adaptador: 'Falta el adaptador', oyendo: 'Oyendo el cable', cable_ocupado: 'Cable ocupado', buscando: 'Buscando el inversor',
-  leyendo: 'Leyendo', no_contesta: 'Nadie contesta', dormido: 'Dormido hasta que salga el sol', desconocido: 'No sé qué equipo es',
+  leyendo: 'Leyendo', no_contesta: 'Sin respuesta', dormido: 'En reposo hasta que salga el sol', desconocido: 'Equipo no reconocido',
 }
 /** Por Bluetooth no hay cable que oír ni adaptador que enchufar. */
-const POR_RADIO: Partial<Record<Paso, string>> = { sin_adaptador: 'El Bluetooth está apagado', oyendo: 'Buscando el inversor', no_contesta: 'El inversor no contesta' }
+const POR_RADIO: Partial<Record<Paso, string>> = { sin_adaptador: 'El Bluetooth está apagado', oyendo: 'Buscando el inversor', no_contesta: 'El inversor no responde' }
 const ORDEN = 'pnpm run link --origen real'
 
 /** La hora de verdad: al volver de segundo plano se pone otra vez, que el teléfono para sus relojes. */

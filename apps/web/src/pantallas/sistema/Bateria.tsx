@@ -33,13 +33,13 @@ export function Bateria({ x, abrirAnalisis }: { x: Item; abrirAnalisis: (ids: st
   ], celdas = L.celdaMax !== null && L.celdaMin !== null, /** Los plazos son de ahora: mirando otra hora no se dicen. */ P = mirada === null ? plazos(B) : [], D: [string, string][] = [], G = B.siempre, dos = (hoy: number | null, total: number | null) => [hoy === null ? '' : `${num(hoy)} kWh hoy`, total === null ? '' : `${num(total, total > 99 ? 0 : 1)} en total`].filter(Boolean).join(', ')
   if (B.salud !== null) D.push(['Salud', `${num(B.salud, 0)} %`])
   if (B.ciclos) D.push(['Ciclos', `${B.ciclos.cuenta ? '≈ ' : ''}${num(B.ciclos.v, B.ciclos.cuenta && B.ciclos.v < 10 ? 1 : 0)}${B.ciclos.de ? ` de ${num(B.ciclos.de, 0)}` : ''}`])
-  for (const [t, v] of [['Ha guardado', dos(b.solBateria, G.guardado)], ['Ha dado', dos(b.bateriaSale, G.dado)]] as const) if (v) D.push([t, v])
+  for (const [t, v] of [['Cargado', dos(b.solBateria, G.guardado)], ['Descargado', dos(b.bateriaSale, G.dado)]] as const) if (v) D.push([t, v])
   if (B.admite.carga !== null) D.push(['Admite de carga', `${num(B.admite.carga, 0)} A`])
-  if (B.admite.descarga !== null) D.push(['Puede dar', `${num(B.admite.descarga, 0)} A`])
+  if (B.admite.descarga !== null) D.push(['Admite de descarga', `${num(B.admite.descarga, 0)} A`])
   if (B.calorCeldas) D.push(['Calor de las celdas', `${num(B.calorCeldas[0], 0)} a ${num(B.calorCeldas[1], 0)} °C`])
   return <>
     <div className="bloque"><div className="celda bt-f">
-      <div className="fila entre"><span className="cifra-l"><Cifra v={m.soc} dec={0} u="%" /></span>{B.guardada !== null && <span className="bt-k"><b>≈ {num(B.guardada)} <span className="u">kWh</span></b><small className="tinta2">guardados, de {num(B.cabe)}</small></span>}</div>
+      <div className="fila entre"><span className="cifra-l"><Cifra v={m.soc} dec={0} u="%" /></span>{B.guardada !== null && <span className="bt-k"><b>≈ {num(B.guardada)} <span className="u">kWh</span></b><small className="tinta2">almacenados, de {num(B.cabe)}</small></span>}</div>
       {m.soc !== null && <Rango v={m.soc} a={0} b={100} bueno={s.planta.reserva === undefined ? undefined : [s.planta.reserva, 100]} u="%" />}
       {(kw !== null || P.length > 0) && <div className="bt-p">{kw !== null && <span><b>{quieta ? (usoDe(s) === 'respaldo' ? 'De respaldo' : 'En reposo') : `${num(Math.abs(kw))} kW`}</b>{!quieta && <small className="tinta2">{kw < 0 ? 'cargando' : 'entregando'}</small>}</span>}{P.map(([v, t]) => <span key={t}><b>{v}</b><small className="tinta2">{t}</small></span>)}</div>}
     </div></div>
@@ -54,10 +54,10 @@ const PCT = [10, 15, 20, 30, 50]
 /** Lo que se guarda para un apagón: la anotan la oficina y el técnico. Mientras nadie la anote, lo que dura es una suposición. */
 function Reserva() {
   const { sistema: s, ancha } = usarQuieto(), r = reservaDe(s), ya = r && !r.supuesta, [abierta, abrir] = useState(false), cerrar = () => abrir(false)
-  return <><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Reserva para un apagón</small><b className="cifra-s">{!r ? '—' : `${ya ? '' : '≈ '}${num(r.pct, 0)} %`}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div>
-    {createPortal(<Capa abierta={abierta} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Reserva para un apagón" clase="red-c"><EditorReserva key={`${abierta}`} ya={ya ? r.pct : null} cerrar={cerrar} /></Capa>, document.body)}</>
+  return <><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Reserva para cortes de red</small><b className="cifra-s">{!r ? '—' : `${ya ? '' : '≈ '}${num(r.pct, 0)} %`}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div>
+    {createPortal(<Capa abierta={abierta} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Reserva para cortes de red" clase="red-c"><EditorReserva key={`${abierta}`} ya={ya ? r.pct : null} cerrar={cerrar} /></Capa>, document.body)}</>
 }
-const USOS: [Uso, string, string][] = [['respaldo', 'Para los apagones', 'Espera llena a que se vaya la luz'], ['diario', 'Cada día', 'Guarda el sol y lo da de noche']]
+const USOS: [Uso, string, string][] = [['respaldo', 'Para cortes de red', 'Se mantiene llena hasta un corte'], ['diario', 'Cada día', 'Almacena energía solar para la noche']]
 /** Para qué se usa: lo anotan la oficina y el técnico, y con eso el inicio del cliente sabe si estar quieta es lo normal. */
 function ParaQue() {
   const { sistema: s, ancha, avisar } = usarQuieto(), ya = usoDe(s), [abierta, abrir] = useState(false), pon = (u: Uso | null) => { const d = anotaUso(s, u, avisar); avisar(u ? 'Uso anotado' : 'Uso quitado', d); abrir(false) }
@@ -67,7 +67,7 @@ function ParaQue() {
 function EditorReserva({ ya, cerrar }: { ya: number | null; cerrar: () => void }) {
   const { sistema: s, avisar } = usarQuieto(), [v, poner] = useState(ya === null ? '' : String(ya)), n = /^\d{1,2}$/.test(v) && +v <= 95 ? +v : null
   const pon = (pct: number | null) => { const d = anotaReserva(s, pct, avisar); avisar(pct === null ? 'Reserva quitada' : `Reserva anotada, ${pct} %`, d); cerrar() }
-  return <form className="vi-hoja" onSubmit={(e: FormEvent) => { e.preventDefault(); if (n !== null && n !== ya) pon(n) }}><h2 className="titular">Reserva para un apagón</h2><p className="etiqueta tinta2">Hasta dónde baja la batería sin la calle</p>
+  return <form className="vi-hoja" onSubmit={(e: FormEvent) => { e.preventDefault(); if (n !== null && n !== ya) pon(n) }}><h2 className="titular">Reserva para cortes de red</h2><p className="etiqueta tinta2">Hasta dónde baja la batería sin red</p>
     <div className="bt-r-o" role="group" aria-label="Las más comunes">{PCT.map((p) => <button type="button" key={p} aria-pressed={n === p} onClick={() => poner(String(p))}><b>{p}</b> %</button>)}</div>
     <label className="bt-r-n"><span>Otra</span><i><input inputMode="numeric" autoComplete="off" value={v} onChange={(e) => poner(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="—" aria-label="Porcentaje de reserva" />%</i></label>
     {v !== '' && n === null && <p className="etiqueta" role="alert" style={{ color: 'var(--falla)' }}>De 0 a 95</p>}
@@ -78,7 +78,7 @@ function DiaBateria({ x, abrirAnalisis }: { x: Item; abrirAnalisis: (ids: string
   const { sistema: s, dia, ahora, estado, fin, m, mirada } = usar(), [v, acerca] = useState<Ventana>(DIA)
   const S = useMemo(() => { const P = parametrosDe(s, estado), l = lecturasDia(s, dia, estado, `hoy${ahora}`), de = (id: string) => serie(P.find((p) => p.id === id)!, l, dia); return { soc: de('soc'), bat: de('bat') } }, [s, dia, estado, ahora]), F = useFinas(x.id, S, v, fin)
   if (![...S.soc, ...S.bat].some((q) => q !== null)) return null
-  const carga: Linea[] = [{ id: 'soc', nombre: 'Carga', v: S.soc, detalle: F.soc, color: 'var(--bateria)', relleno: true }], q = { v: S.bat, detalle: F.bat }, potencia: Linea[] = [{ id: 'da', nombre: 'Da', color: 'var(--bateria)', relleno: true, ...mitad(q, Math.max) }, { id: 'guarda', nombre: 'Guarda', color: 'var(--bien)', relleno: true, ...mitad(q, Math.min) }], t = pistaDe(s, 'kW')
+  const carga: Linea[] = [{ id: 'soc', nombre: 'Carga', v: S.soc, detalle: F.soc, color: 'var(--bateria)', relleno: true }], q = { v: S.bat, detalle: F.bat }, potencia: Linea[] = [{ id: 'da', nombre: 'Descarga', color: 'var(--bateria)', relleno: true, ...mitad(q, Math.max) }, { id: 'guarda', nombre: 'Carga', color: 'var(--bien)', relleno: true, ...mitad(q, Math.min) }], t = pistaDe(s, 'kW')
   // En la leyenda, lo que guarda es una cantidad: el signo ya lo dice el lado de la línea. Sin mirar otra hora dice la lectura de ahora, la misma cifra que arriba.
   const ya = mirada === null && esDia(v), p = ya ? { v: S.bat.map(() => m.bateria), detalle: undefined } : q, dice = potencia.map((l) => ({ ...l, ...mitad(p, l.id === 'da' ? Math.max : (a) => Math.max(-a, 0)) }))
   const lc = <Leyenda L={ya ? carga.map((l) => ({ ...l, detalle: undefined, v: S.soc.map(() => m.soc) })) : carga} u="%" vista={v} />, lp = <Leyenda L={dice} u={t.u} dec={t.dec} vista={v} />

@@ -591,7 +591,7 @@
           ],
           "metrica": "inversor.temperatura",
           "hallazgo": {
-            "titulo": "El inversor se calienta demasiado",
+            "titulo": "Temperatura alta en el inversor",
             "tipo": "inversor",
             "severidad": "media"
           }
@@ -620,7 +620,7 @@
     {
       "id": "red",
       "titulo": "Red",
-      "ayuda": "Sin luz de la calle, marca «No medido».",
+      "ayuda": "Sin red eléctrica, marca «No medido».",
       "aplicaA": [
         "hibrido",
         "inyeccion"
@@ -639,7 +639,7 @@
             "hallazgo"
           ],
           "hallazgo": {
-            "titulo": "El voltaje de la calle está fuera de lo normal",
+            "titulo": "Tensión de red fuera de rango",
             "tipo": "averia",
             "severidad": "media"
           }
@@ -906,7 +906,7 @@
             "no"
           ],
           "hallazgo": {
-            "titulo": "Las cargas se apagaron al faltar la calle",
+            "titulo": "Las cargas se apagaron al faltar la red",
             "tipo": "averia",
             "severidad": "media"
           },

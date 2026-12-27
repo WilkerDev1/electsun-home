@@ -63,9 +63,9 @@ export function SalaReal({ marca, mudo, hoy, radio, mayor, hayBateria, v, l, e, 
         </button>
       ) : null}
 
-      <button {...carta('calle', 'calle', p.calle, red ?? volt, 'La calle')} data-mal={sinLuz || undefined}>
+      <button {...carta('calle', 'calle', p.calle, red ?? volt, 'Red eléctrica')} data-mal={sinLuz || undefined}>
         {red || volt ? <Medidor m={m} v={volt ? num(volt)!.toFixed(0) : ''} sentido={W(red) > 20 ? 1 : W(red) < -20 ? -1 : 0} corta={sinLuz || !volt} /> : hueco('calle')}
-        <span className="dicho">{ancha ? <small>La calle</small> : null}{sinLuz ? <b className="palabra">Sin luz</b> : cifra(red)}<small>{sinLuz ? <Signo n="sinLuz" t={14} /> : pie(red ?? volt, red ? (num(red)! > 20 ? 'comprando' : num(red)! < -20 ? 'mandando' : 'sin uso') : volt ? dicho(volt) : ancha ? null : 'Calle')}</small></span>
+        <span className="dicho">{ancha ? <small>Red</small> : null}{sinLuz ? <b className="palabra">Sin red</b> : cifra(red)}<small>{sinLuz ? <Signo n="sinLuz" t={14} /> : pie(red ?? volt, red ? (num(red)! > 20 ? 'importando' : num(red)! < -20 ? 'exportando' : 'sin uso') : volt ? dicho(volt) : ancha ? null : 'Red')}</small></span>
       </button>
 
       <button type="button" className="pieza link" data-pieza="link" data-alto={L.alto > 100 || undefined} data-espera={!v || undefined} aria-expanded={abierta === 'link'} aria-label={`Electsun Link: ${hace}`} onClick={() => alAbrir('link')} style={{ ...en(L), '--tono': luzLink && !mudo ? TONO_LUZ[luzLink] : 'var(--calle)' } as CSSProperties}>
@@ -74,9 +74,9 @@ export function SalaReal({ marca, mudo, hoy, radio, mayor, hayBateria, v, l, e, 
       </button>
 
       {(ancha ? p.aparatos[0] : p.casa) ? (
-        <button {...carta('casa', 'casa', (ancha ? p.aparatos[0] : p.casa)!, casa, 'Casa')}>
+        <button {...carta('casa', 'casa', (ancha ? p.aparatos[0] : p.casa)!, casa, 'Consumo')}>
           <Signo n="casa" t={26} />
-          <span className="dicho">{cifra(casa)}{casa && !casa.viejo ? <Mezclado m={c.casa.w > 5 ? c.casa.mezcla : [0, 0, 0]} /> : <small>{pie(casa, 'Casa')}</small>}</span>
+          <span className="dicho">{cifra(casa)}{casa && !casa.viejo ? <Mezclado m={c.casa.w > 5 ? c.casa.mezcla : [0, 0, 0]} /> : <small>{pie(casa, 'Consumo')}</small>}</span>
           {hoy.gastado && !ancha ? <small className="hoy">{hoy.deducido ? '≈ ' : ''}{di(energia(Number(hoy.gastado.valor)))}<em>hoy</em></small> : null}
         </button>
       ) : null}

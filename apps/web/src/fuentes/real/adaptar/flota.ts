@@ -15,7 +15,7 @@ export const estadoFlota = (s: S): EstadoFlota => (s.estado === 'falla' ? 'falla
 
 /** El problema en pocas palabras. En una falla del equipo, lo que dice el fabricante, que es lo que el técnico busca. */
 export function corto(a: Pick<Api.Alerta, 'asunto' | 'titulo' | 'tecnico'>): string {
-  if (a.asunto === 'apagon') return 'Se fue la luz'
+  if (a.asunto === 'apagon') return 'Sin red eléctrica'
   if (a.asunto === 'sin_conexion') return 'Sin conexión'
   if ((a.asunto === 'falla_equipo' || a.asunto === 'aviso_equipo') && a.tecnico) { const t = a.tecnico.replace(/^[^:]{1,40}:\s*/, '').trim(); if (t) return t[0]!.toUpperCase() + t.slice(1) }
   return a.titulo
@@ -27,7 +27,7 @@ export function asuntoDe(f: Api.Flota, s: S): string | undefined {
   // «Aún» es no haber leído nunca. Si leyó y calló, lo dice su aviso.
   if (s.estado === 'sin_datos' && !s.ultimaLectura) return 'Aún sin conectar'
   const a = alertaDe(f, s.id), marcado = 'Marcado como averiado'; if (s.averiado && a?.gravedad !== 'critica') return marcado
-  return a && !(e === 'sinluz' && a.asunto !== 'apagon') ? corto(a) : e === 'sinluz' ? 'Se fue la luz' : e === 'sindatos' ? 'Sin conexión' : e !== 'falla' ? undefined : s.averiado === null ? s.situacion.fraseCampo : marcado
+  return a && !(e === 'sinluz' && a.asunto !== 'apagon') ? corto(a) : e === 'sinluz' ? 'Sin red eléctrica' : e === 'sindatos' ? 'Sin conexión' : e !== 'falla' ? undefined : s.averiado === null ? s.situacion.fraseCampo : marcado
 }
 /** Con qué corre la casa: lo que más pone. Nulo si no se sabe. */
 export const fuenteFlota = (s: S): Fuente | null => s.situacion.fuentes.find((x): x is Fuente => x !== 'generador') ?? null

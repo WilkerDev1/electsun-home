@@ -42,20 +42,20 @@ const principal = (id: string) => { const L = abiertas(id), q = fichaDe(id)?.sis
 const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
 export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa | null {
   const L = abiertas(s.id), a = principal(s.id)
-  if (estado === 'sinluz') { const c = cuando(L.find((q) => q.asunto === 'apagon')?.desde); return { tono: 'mal', icono: 'sinluz', titulo: 'Se fue la luz', detalle: c ? c.lleva : '', lado: s.planta.bateriaKwh > 0 ? 'dura' : null, consejos: false } }
+  if (estado === 'sinluz') { const c = cuando(L.find((q) => q.asunto === 'apagon')?.desde); return { tono: 'mal', icono: 'sinluz', titulo: 'Sin red eléctrica', detalle: c ? c.lleva : '', lado: s.planta.bateriaKwh > 0 ? 'dura' : null, consejos: false } }
   if (estado === 'falla') {
     const i = caidoDe(s), c = cuando(a?.desde), n = stringsDe(s).length, lado = pedida(s.id) ? null : PEDIR
-    if (s.averia) return { tono: 'mal', icono: 'inversor', titulo: 'El inversor está parado', detalle: c?.lleva ?? '', lado, consejos: false }
-    if (i >= 0) return { tono: 'mal', icono: 'panel', titulo: n === 1 ? 'El techo no produce' : n === 2 ? 'Medio techo sin producir' : 'Parte del techo sin producir', detalle: c ? `Es el string ${i + 1}. ${c.lleva}` : `El string ${i + 1} no da corriente`, lado, consejos: false }
+    if (s.averia) return { tono: 'mal', icono: 'inversor', titulo: 'Inversor detenido', detalle: c?.lleva ?? '', lado, consejos: false }
+    if (i >= 0) return { tono: 'mal', icono: 'panel', titulo: n === 1 ? 'Los paneles no producen' : n === 2 ? 'La mitad de los paneles no produce' : 'Parte de los paneles no produce', detalle: c ? `Es el string ${i + 1}. ${c.lleva}` : `El string ${i + 1} no da corriente`, lado, consejos: false }
     return { tono: 'mal', icono: 'alerta', titulo: a?.titulo ?? 'Tu sistema necesita una revisión', detalle: junta(a?.detalle, c?.lleva), lado, consejos: false }
   }
   if (estado === 'sindatos') {
     const u = ultimaDe(s.id)?.l.ts ?? itemUltima(s.id); if (!u) return { tono: 'cal', icono: 'sindatos', titulo: s.sinLink ? 'Aún sin Electsun Link' : 'Esperando la primera lectura', detalle: '', lado: null, consejos: false }
     // El Link contesta y el inversor no: mirar el wifi no arregla nada.
     const q = L.find((x) => x.asunto === 'sin_conexion'); if (q && fichaDe(s.id)?.sistema.monitoreo?.enLinea) return { tono: 'cal', icono: 'sindatos', titulo: q.titulo, detalle: cuandoTexto(u), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
-    return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: cuandoTexto(u), lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
+    return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: cuandoTexto(u), lado: { t: `Revisa el Wi-Fi de ${s.nombre}.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   }
-  if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay luz en la calle, pero tu casa va con el sol${bat ? ' y la batería' : ''}`, detalle: c?.lleva ?? '', lado: bat ? 'dura' : null, consejos: false } }
+  if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay red, pero el inversor no está conectado. Con energía solar${bat ? ' y la batería' : ''}`, detalle: c?.lleva ?? '', lado: bat ? 'dura' : null, consejos: false } }
   // Lo que no llega a falla pero el cliente debe saber: batería baja, calor.
   const q = L.find((x) => x.gravedad !== 'info' && x.asunto !== 'garantia' && x.asunto !== 'contrato'); if (!q) return null
   return { tono: 'cal', icono: 'alerta', titulo: q.titulo, detalle: junta(q.detalle, cuandoTexto(q.desde)), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }

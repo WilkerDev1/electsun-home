@@ -43,7 +43,7 @@ export function DiaEnTira({ dia, alto = 84 }: { dia: Dia | null; alto?: number }
 
 type Bits = NonNullable<Perfil['registros'][number]['bits']>[string]
 /** Cada registro de avisos, por lo que cuenta. */
-const APARTADOS = [{ valor: 'falla.1', texto: 'Inversor' }, { valor: 'alarma.1', texto: 'Calle' }, { valor: 'alarma.2', texto: 'Enlace' }, { valor: 'falla.2', texto: 'Batería' }] as const
+const APARTADOS = [{ valor: 'falla.1', texto: 'Inversor' }, { valor: 'alarma.1', texto: 'Red' }, { valor: 'alarma.2', texto: 'Enlace' }, { valor: 'falla.2', texto: 'Batería' }] as const
 /** Todos los avisos que sabe dar este inversor, uno a uno, con el bit de su registro. */
 function PorCodigo({ d, perfil, mandar }: { d: Detalle; perfil: Perfil; mandar: Manda }) {
   const hay = APARTADOS.filter((a) => perfil.registros.some((r) => r.clave === a.valor && r.bits)), lit = new Set([...d.codigos.map((c) => c.codigo), ...(d.provocados ?? [])])
@@ -66,10 +66,10 @@ export function Provocar({ d, perfil, mandar }: { d: Detalle; perfil: Perfil | n
   return (
     <>
       <div className="losas">
-        <Losa n="sinLuz" nombre="Sin luz" si={!d.red.presente} tono="mal" alCambiar={(si) => mandar({ redPresente: !si })} />
+        <Losa n="sinLuz" nombre="Sin red" si={!d.red.presente} tono="mal" alCambiar={(si) => mandar({ redPresente: !si })} />
         {ORDEN_FALLAS.filter((f) => f !== 'bms_sin_comunicacion' || d.bateria).map((f) => <Losa key={f} n={FALLAS[f].signo} nombre={FALLAS[f].nombre} si={d.fallas.includes(f)} tono="mal" alCambiar={(si) => mandar({ fallas: si ? [...d.fallas, f] : d.fallas.filter((x) => x !== f) })} />)}
         {d.bateria ? ORDEN_ACHAQUES.map((a) => <LosaBateria key={a} a={a} d={d} mandar={mandar} />) : null}
-        {d.puerto && !porRadio ? <Losa n="sueltoCable" nombre="Cable suelto" si={d.puerto.suelto} tono="mal" alCambiar={(suelto) => mandar({ cable: { suelto } })} /> : null}
+        {d.puerto && !porRadio ? <Losa n="sueltoCable" nombre="Cable desconectado" si={d.puerto.suelto} tono="mal" alCambiar={(suelto) => mandar({ cable: { suelto } })} /> : null}
         {d.internet && !porRadio ? <Losa n="sinInternet" nombre="Sin internet" si={d.internet.cortado} tono="mal" alCambiar={(si) => mandar({ internet: !si })} /> : null}
         <button type="button" className="losa" disabled={!tocada(d)} onClick={() => mandar(normalidad(d))}><Signo n="normal" t={24} /><span>Todo normal</span></button>
       </div>
@@ -101,7 +101,7 @@ export function Muelle({ d, perfil, dia, panel, alAbrir, mandar, alCable }: { d:
         <button type="button" aria-label={d.pausado ? 'Seguir' : 'Pausar'} data-si={d.pausado || undefined} onClick={() => mandar({ pausado: !d.pausado })}><Signo n={d.pausado ? 'seguir' : 'pausa'} t={24} /><small>{d.velocidad === 1 ? 'Normal' : d.velocidad === 60 ? '1 min' : d.velocidad === 600 ? '10 min' : '1 h'}</small></button>
         <button type="button" className="hora" aria-label={`Hora: ${horaDe(minuto)}`} {...abre('hora')}><b>{horaDe(minuto).split(' ')[0]}</b><small>{horaDe(minuto).split(' ')[1]}</small></button>
         <button type="button" aria-label={`Nubes: ${cieloDicho(d.clima.nubes)}`} {...abre('nubes')}><Signo n={d.clima.nubes < 0.15 ? 'sol' : 'nubes'} t={24} /><small>{Math.round(d.clima.nubes * 100)}%</small></button>
-        <button type="button" role="switch" aria-checked={!corta} aria-label="Luz de la calle" data-mal={corta || undefined} onClick={() => mandar({ redPresente: corta })}><Signo n={corta ? 'sinLuz' : 'luz'} t={24} /><small>Calle</small></button>
+        <button type="button" role="switch" aria-checked={!corta} aria-label="Red eléctrica" data-mal={corta || undefined} onClick={() => mandar({ redPresente: corta })}><Signo n={corta ? 'sinLuz' : 'luz'} t={24} /><small>Red</small></button>
         <button type="button" className="provoca" aria-label="Provocar una avería" data-mal={malas > 0 || undefined} {...abre('provocar')}><Signo n="travesura" t={24} /><small>{malas ? `${malas}` : 'Provocar'}</small></button>
         <button type="button" aria-label={radio ? 'El Bluetooth' : 'El cable'} onClick={alCable}><Signo n={radio ? 'bluetooth' : 'cable'} t={24} /><small>{radio ? 'Enlace' : 'Cable'}</small></button>
       </nav>

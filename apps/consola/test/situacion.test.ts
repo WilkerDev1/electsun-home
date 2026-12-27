@@ -42,7 +42,9 @@ describe('la consola decide como el servidor', () => {
 describe('cada sitio por su nombre', () => {
   it('a un negocio no se le dice «tu casa»', () => {
     const s = situar({ pv: 900, carga: 2000, red: 1100, bateria: null, soc: null }, { tipo: 'inyeccion', sinLuz: false, bateriaKwh: 0, nube: null, minuto: 700, escena: 'comercio' })
-    expect([s.frase, s.fraseCampo]).toEqual(['Tu negocio va con el sol y la calle', 'El negocio va con el sol y la calle'])
+    expect([s.frase, s.fraseCampo]).toEqual(['Con energía solar y la red', 'Con energía solar y la red'])
+    const sin = situar({ pv: 0, carga: 0, red: 0, bateria: null, soc: null }, { tipo: 'inyeccion', sinLuz: true, bateriaKwh: 0, nube: null, minuto: 700, escena: 'comercio' })
+    expect([sin.frase, sin.fraseCampo]).toEqual(['Sin red eléctrica. Tu negocio está sin energía', 'Sin red eléctrica. El negocio está sin energía'])
     expect([sitio('comercio').deEl, sitio('comercio').conectado, sitio('fabrica').deEl, sitio('fabrica').conectado]).toEqual(['del negocio', 'conectado', 'de la fábrica', 'conectada'])
   })
 })

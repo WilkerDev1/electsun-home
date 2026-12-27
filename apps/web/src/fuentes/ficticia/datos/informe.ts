@@ -22,13 +22,13 @@ export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; 
   const pon = (id: string, nombre: string, dice: (string | false | null)[]): RevisadoI[] => { const q = L.find((z) => z.id === id), toco = !!q && [...q.H, ...q.V, ...q.K].some((h) => r[h.clave] !== undefined && r[h.clave] !== null || primera(h.clave)); if (!q) return []; const M = mal(id); return [{ id, nombre, nota: toco || M.length ? nota(id) : 'sin', dice: M.length ? (M[0]!.queda === 'pendiente' ? 'Queda pendiente' : 'Arreglado') : dice.filter(Boolean).slice(0, 2).join(', ') || (toco ? 'Revisado' : '') }] }
   const revisado = [
     ...pon('paneles', 'Paneles', [si('limpieza_hecha') && 'Lavados', r.suciedad === 'limpio' && !si('limpieza_hecha') && 'Limpios', si('sin_danos') && 'sin daños']),
-    ...pon('strings', 'Grupos de paneles', [str.length > 1 && Math.min(...str) > Math.max(...str) * 0.88 && 'Dan parejo', str.length > 0 && `${str.length} medidos`]),
+    ...pon('strings', 'Grupos de paneles', [str.length > 1 && Math.min(...str) > Math.max(...str) * 0.88 && 'Rinden igual', str.length > 0 && `${str.length} medidos`]),
     ...pon('inversor', 'Inversor', [n('temp_inversor') !== null && `${num(n('temp_inversor'), 0)} °C`, si('sin_fallas') && 'sin fallas']),
     ...pon('bateria', 'Batería', [n('soh#b0') !== null && `Salud ${num(n('soh#b0'), 0)} %`, n('temp_max_celda#b0') !== null && `${num(n('temp_max_celda#b0'), 0)} °C`]),
     ...pon('tablero', 'Protecciones', [si('tierra_ok') && 'Tierra bien', si('reapriete_hecho') && 'conexiones apretadas']),
-    ...pon('medidor', 'La calle', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
+    ...pon('medidor', 'Red eléctrica', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
     ...pon('link', 'Electsun Link', [(si('monitoreo_en_linea') || t.lecturas.length > 0) && 'En línea']),
-  ].filter((q) => q.nota !== 'sin').map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: `El ${str.indexOf(Math.min(...str)) + 1} da menos` }))
+  ].filter((q) => q.nota !== 'sin').map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: `El ${str.indexOf(Math.min(...str)) + 1} rinde menos` }))
   return {
     titulo: o.tipo === 'Preventiva' ? 'Mantenimiento' : o.tipo === 'Correctiva' ? 'Reparación' : o.tipo, fecha: o.fecha, tecnico: o.tecnico, item, equipos: o.equipos, dura: t.llego !== undefined && t.termino !== undefined ? t.termino - t.llego : null,
     pendientes: t.hallazgos.filter((h) => h.queda === 'pendiente').length + (o.aplazado ?? []).reduce((a, q) => a + q.que.length, 0), apagado: t.apagado ?? null, resumen: o.resumen, revisado,

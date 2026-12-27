@@ -24,8 +24,8 @@ export interface Suceso {
 /** Un suceso o varios iguales a la vez en la misma zona: un apagón se dice una vez. */
 export interface Alerta { id: string; S: Suceso[]; que: Que; titulo: string; gravedad: Gravedad; desde: number | null; hasta: number | null; cuando: string; lapso: string; /** El sistema o, si son varios, dónde. */ donde: string }
 export const QUE: Record<Que, { t: string; n: NombreIcono }> = {
-  apagon: { t: 'Sin luz', n: 'sinluz' }, voltaje_calle: { t: 'Voltaje de la calle', n: 'poste' }, suelto_de_calle: { t: 'Suelto de la calle', n: 'poste' }, sin_conexion: { t: 'Sin conexión', n: 'sindatos' },
-  bateria_baja: { t: 'Batería baja', n: 'bateria' }, bateria_caliente: { t: 'Batería caliente', n: 'termometro' }, bateria_sin_lectura: { t: 'Batería sin lectura', n: 'bateria' }, inversor_caliente: { t: 'Inversor caliente', n: 'termometro' },
+  apagon: { t: 'Corte de red', n: 'sinluz' }, voltaje_calle: { t: 'Tensión de red', n: 'poste' }, suelto_de_calle: { t: 'Desconectado de la red', n: 'poste' }, sin_conexion: { t: 'Sin conexión', n: 'sindatos' },
+  bateria_baja: { t: 'Batería baja', n: 'bateria' }, bateria_caliente: { t: 'Temperatura alta en la batería', n: 'termometro' }, bateria_sin_lectura: { t: 'Batería sin lectura', n: 'bateria' }, inversor_caliente: { t: 'Temperatura alta en el inversor', n: 'termometro' },
   falla_equipo: { t: 'Falla del equipo', n: 'inversor' }, aviso_equipo: { t: 'Aviso del equipo', n: 'inversor' }, averiado: { t: 'Marcado como averiado', n: 'llave' },
 }
 export const GRAVEDAD: Record<Gravedad, string> = { critica: 'Críticas', aviso: 'Avisos', info: 'Informativas' }

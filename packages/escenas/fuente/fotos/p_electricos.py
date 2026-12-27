@@ -75,8 +75,8 @@ def medidor():
         q, w_ = fin_ + dr * .012, la * (i * 2 - 1)
         t.cable(m, [q + w_ * .0012, q + dr * .012 + w_ * .004, q + dr * .028 + w_ * .007], .0013, codo=.02, lados=10)
     t.fin()
-    return dict(nombre="Medidor de la calle", apoyo="pared", medidas=[212, 340, 175], brillo=.10,
-                catalogo=dict(type="meter", category=["Medidor de la calle", "Pinza de corriente"]),
+    return dict(nombre="Medidor de red", apoyo="pared", medidas=[212, 340, 175], brillo=.10,
+                catalogo=dict(type="meter", category=["Medidor de red", "Pinza de corriente"]),
                 anclas=dict(pantalla=(0, -.158, zc + .061), luz=(.026, -.150, zc + .024), calle=(0, -.046, zc + h/2 + .07), casa=(px, py, -.075), pinza=(px, py - .035, pz)))
 
 

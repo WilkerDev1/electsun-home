@@ -212,7 +212,7 @@ describe('sin revisar', () => {
     expect((await responder({ terminales_ok: { noMedido: 'No se pudo' } }, id)).estado).toBe(400)
     expect((await responder({ terminales_ok: true }, id)).estado).toBe(200)
     const demo = await e.ok<Api.Visita>('GET', `/visitas/${idDemo('b:pendiente')}`, { token: tecnico })
-    expect(demo.porRevisar).toMatchObject([{ clave: 'terminales_ok', motivo: 'La casa no podía quedarse sin luz', fecha: '2026-01-17' }])
+    expect(demo.porRevisar).toMatchObject([{ clave: 'terminales_ok', motivo: 'La casa no podía quedarse sin energía', fecha: '2026-01-17' }])
     expect(await lee(cliente, idDemo('a:preventiva'))).toMatchObject({ firma: { nombre: 'Ana Demo Pérez' }, piezas: { mc4: 2 }, notas: {} })
   })
 })

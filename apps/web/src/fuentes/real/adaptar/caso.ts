@@ -44,7 +44,7 @@ export function casoDeFicha(f: Api.FichaSistema, hoy: number, ms: number, zona: 
   const t = c.desde ? deTs(c.desde, zona) : null, h = c.desde ? (ms - Date.parse(c.desde)) / 36e5 : NaN, a = f.alertas.find((q) => q.id === c.alertaId)
   const senal = c.pruebas.find((p) => p.clave === 'monitoreo.senal'), P = c.pruebas.filter((p) => p.valor.valor !== null && p !== senal && !(c.clave === 'sin_red' && p.clave === 'bateria.soc')), datos: Caso['datos'] = []
   if (c.perdidaKwh?.valor != null) datos.push({ v: `≈ ${num(c.perdidaKwh.valor, c.perdidaKwh.valor < 10 ? 1 : 0)}`, u: 'kWh', t: 'sin producir' })
-  if (c.clave === 'string_sin_corriente' && techo !== null) datos.push({ v: num(techo * 100, 0), u: '%', t: 'del techo' })
+  if (c.clave === 'string_sin_corriente' && techo !== null) datos.push({ v: num(techo * 100, 0), u: '%', t: 'de los paneles' })
   if (c.clave === 'sin_red') { const soc = f.lectura?.valores['bateria.soc'], m = f.sistema.situacion.autonomiaMin; if (typeof soc === 'number') datos.push({ v: num(soc, 0), u: '%', t: 'en la batería' }); if (m !== null) datos.push({ v: `≈ ${m > 2880 ? '+48 h' : duracion(Math.round(m / 5) / 12)}`, t: 'aguanta así' }) }
   if (senal?.valor.valor != null) datos.push({ v: num(senal.valor.valor, 0), u: 'dBm', t: 'última señal' })
   for (const p of P) if (datos.length < 3 && !datos.some((d) => d.t === p.etiqueta.toLowerCase())) datos.push({ v: valorDe(p.valor.valor!, p.unidad), u: uni(p.unidad), t: p.etiqueta.toLowerCase() })

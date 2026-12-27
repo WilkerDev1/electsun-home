@@ -24,13 +24,13 @@ export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; 
   const pon = (id: string, nombre: string, dice: (string | false | null)[]): RevisadoI[] => { const q = L.find((z) => z.id === id), H = q ? [...q.H, ...q.V, ...q.K] : [], toco = H.some((h) => (r[h.clave] !== undefined && r[h.clave] !== null && !noMedido(r[h.clave])) || primera(h.clave)), no = !toco && H.some((h) => noMedido(r[h.clave])); if (!q) return []; const M = mal(id); return [{ id, nombre, nota: toco || M.length ? nota(id) : 'sin', dice: M.length ? (M[0]!.queda === 'pendiente' ? 'Queda pendiente' : 'Arreglado') : dice.filter(Boolean).slice(0, 2).join(', ') || (toco ? 'Revisado' : no ? 'No se pudo revisar' : '') }] }
   const revisado = [
     ...pon('paneles', 'Paneles', [si('limpieza_hecha') && 'Lavados', r.suciedad === 'limpio' && !si('limpieza_hecha') && 'Limpios', si('sin_danos') && 'sin daños']),
-    ...pon('strings', 'Grupos de paneles', [str.length > 1 && Math.max(...str) > 0 && Math.min(...str) > Math.max(...str) * 0.88 && 'Dan parejo', str.length > 0 && `${str.length} medidos`]),
+    ...pon('strings', 'Grupos de paneles', [str.length > 1 && Math.max(...str) > 0 && Math.min(...str) > Math.max(...str) * 0.88 && 'Rinden igual', str.length > 0 && `${str.length} medidos`]),
     ...pon('inversor', 'Inversor', [n('temp_inversor') !== null && `${num(n('temp_inversor'), 0)} °C`, si('sin_fallas') && 'sin fallas']),
     ...pon('bateria', 'Batería', [soh !== null && `Salud ${num(soh, 0)} %`, celda !== null && `${num(celda, 0)} °C`]),
     ...pon('tablero', 'Protecciones', [si('tierra_ok') && 'Tierra bien', si('reapriete_hecho') && 'conexiones apretadas']),
-    ...pon('medidor', 'La calle', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
+    ...pon('medidor', 'Red eléctrica', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
     ...pon('link', 'Electsun Link', [(si('monitoreo_en_linea') || t.lecturas.length > 0) && 'En línea']),
-  ].map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: 'Uno da menos' })).map((q): RevisadoI => { const z = o.aplazado?.find((w) => w.puesto === q.id); return !z ? q : { ...q, nota: q.nota === 'mal' ? 'mal' : 'sin', dice: `Pendiente: ${z.que.join(', ').toLowerCase()}` } }).filter((q) => q.dice)
+  ].map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: 'Uno rinde menos' })).map((q): RevisadoI => { const z = o.aplazado?.find((w) => w.puesto === q.id); return !z ? q : { ...q, nota: q.nota === 'mal' ? 'mal' : 'sin', dice: `Pendiente: ${z.que.join(', ').toLowerCase()}` } }).filter((q) => q.dice)
   return {
     titulo: o.tipo === 'Preventiva' ? 'Mantenimiento' : o.tipo === 'Correctiva' ? 'Reparación' : o.tipo, fecha: o.fecha, tecnico: o.tecnico, item, equipos: o.equipos, dura: t.llego !== undefined && t.termino !== undefined ? t.termino - t.llego : null,
     pendientes: t.hallazgos.filter((h) => h.queda === 'pendiente').length + (o.aplazado ?? []).reduce((a, q) => a + q.que.length, 0), apagado: t.apagado ?? null, resumen: o.resumen, revisado,

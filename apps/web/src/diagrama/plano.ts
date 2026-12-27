@@ -52,7 +52,7 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
   const cajaW = alta ? 290 : 420, prop = ((caja[2]! - caja[0]!) * 1500) / ((caja[3]! - caja[1]!) * 1250), cH = Math.min(cajaW / prop, alta ? 190 : 270), cW = cH * prop, cx = alta ? 640 : 1530, suelo = alta ? 1150 : 940, casa: Nodo = { id: 'casa', pieza: 'casa', nombre: NOMBRE_EDIFICIO[s.escena], x: cx - cW / 2, y: suelo - cH, w: cW, alto: cH, caja, ancla: () => [cx, suelo] }; nodos.push(casa)
   let poste: Nodo | null = null, med: Nodo | null = null, gen: Nodo | null = null
   if (ais) { gen = pon('generador', 'generador', 'Generador', alta ? 690 : 1480, alta ? 130 : 330, alta ? 140 : 220); nodos.push(gen) }
-  else { poste = pon('poste', 'poste', 'La calle', alta ? 690 : 1400, alta ? 30 : 44, alta ? 330 : 490); med = pon('medidor', 'medidor', 'Medidor', alta ? 738 : 1625, alta ? 420 : 300, alta ? 185 : 235, undefined, 'medidor'); nodos.push(poste, med) }
+  else { poste = pon('poste', 'poste', 'Red', alta ? 690 : 1400, alta ? 30 : 44, alta ? 330 : 490); med = pon('medidor', 'medidor', 'Medidor', alta ? 738 : 1625, alta ? 420 : 300, alta ? 185 : 235, undefined, 'medidor'); nodos.push(poste, med) }
 
   const cable = (id: string, tramo: string, de: string, a: string, p: P[], et: P, grueso: number, corte?: P) => cables.push({ id, tramo, de, a, d: tubo(p, alta ? 18 : 24), pts: p, et, grueso, corte })
   /** Un borne de costado sale hacia el lado; uno de abajo, hacia abajo hasta su carril. */

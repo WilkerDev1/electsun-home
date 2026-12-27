@@ -64,10 +64,10 @@ async function apuntar(ctx: Ctx, sistemaId: string, r: Rato): Promise<string> {
   const minutos = Math.round((Date.parse(r.hasta) - Date.parse(r.desde)) / 60_000)
   const mayor = `${r.mayorV.toFixed(1)} V`
   const cuantos = r.saltos === 1 ? `1 salto de tensión de ${mayor}` : `${r.saltos} saltos de tensión en ${minutos ? `${minutos} min` : 'menos de un minuto'}, el mayor de ${mayor}`
-  const despues = !r.soltado ? '' : ` A ${aLas(new Date(r.soltado.ts), s!.zona)} ${r.soltado.sinLuz ? 'se fue la luz.' : 'el inversor se soltó de la calle.'}`
+  const despues = !r.soltado ? '' : ` A ${aLas(new Date(r.soltado.ts), s!.zona)} ${r.soltado.sinLuz ? 'se cortó la red.' : 'el inversor se desconectó de la red.'}`
   const fila = {
     titulo: 'Inestabilidad en la red',
-    detalle: `${cuantos}, sin que la casa cambiara lo que gasta.${despues}`,
+    detalle: `${cuantos}, sin cambios en el consumo.${despues}`,
     tecnico: `red.tension: ${r.saltos} ≥ ${GOLPE.saltoV} V, mayor ${mayor}`,
     desde: new Date(r.desde), hasta: new Date(r.hasta),
     golpe: { saltos: r.saltos, mayorV: r.mayorV, ...(r.soltado && { soltado: r.soltado }) },

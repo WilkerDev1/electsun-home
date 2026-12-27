@@ -19,7 +19,7 @@ const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta
 const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, TS = FICHA.ts, FL = lee('cliente-flota') as Api.Flota, HOY = '2026-12-26'
 const muda = { pedir: () => new Promise(() => {}), escuchar: () => () => {} } as unknown as Fuente
 const flota = (alertas: object[] = [], mas: object = {}): Api.Flota => ({ ...FL, ts: TS, alertas: alertas.map((alerta) => ({ sistemaId: ID, sistema: 'Villa Naco', alerta })), sistemas: [{ ...FL.sistemas[0]!, id: ID, ultimaLectura: FICHA.lectura!.ts, estado: 'bien', ...mas }] }) as unknown as Api.Flota
-const aviso = (q: object) => ({ id: '11111111-1111-4111-8111-111111111111', codigo: 'x', asunto: 'voltaje_calle', gravedad: 'aviso', titulo: 'La luz de la calle llega mal', detalle: '', accion: 'ninguna', tecnico: null, desde: TS, hasta: null, ...q })
+const aviso = (q: object) => ({ id: '11111111-1111-4111-8111-111111111111', codigo: 'x', asunto: 'voltaje_calle', gravedad: 'aviso', titulo: 'Tensión de red fuera de rango', detalle: '', accion: 'ninguna', tecnico: null, desde: TS, hasta: null, ...q })
 const fecha = (k: number) => new Date(Date.parse(HOY) - k * 864e5).toISOString().slice(0, 10), v = (n: number) => ({ valor: n, tipo: 'medido' }) as const
 /** `n` días que acaban hoy; `leidos`, los que tienen algo. */
 const historia = (n: number, leidos = n, x: object = {}) => ({ periodo: 'mes', desde: `${fecha(n - 1)}T04:00:00.000Z`, hasta: '2026-12-27T04:00:00.000Z', origen: 'emulado', unidad: 'kWh', cobertura: 1,
@@ -79,14 +79,14 @@ it('el clima trae hoy y mañana, y siete días para cada lado', () => { expect(f
 describe('los avisos de hoy en Análisis', () => {
   it('los que ya acabaron salen con su hora y lo que duraron', () => {
     poner('alertas', { id: ID }, [aviso({ asunto: 'sin_conexion', titulo: 'No podemos leer el inversor', desde: '2026-12-26T20:18:00.000Z', hasta: '2026-12-26T20:20:15.000Z' }), aviso({ desde: '2026-12-26T18:16:46.000Z', hasta: '2026-12-26T18:27:28.000Z' }), aviso({ desde: '2026-12-24T18:16:46.000Z', hasta: '2026-12-24T18:27:28.000Z' }), aviso({ asunto: 'garantia', hasta: TS })] as unknown as Api.Alerta[]); publicar()
-    expect(sucesos()).toEqual(['Voltaje malo, 2:16 pm, 11 min', 'Sin datos, 4:18 pm, 2 min'])
+    expect(sucesos()).toEqual(['Tensión de red, 2:16 pm, 11 min', 'Sin datos, 4:18 pm, 2 min'])
   })
   it('un apagón sale una sola vez, aunque lo digan el aviso y la calle', () => {
     const c = { desde: '2026-12-26T18:00:30.000Z', hasta: '2026-12-26T18:02:30.000Z', minutos: 2, cubrio: 'si' }; poner('calle', { id: ID, consulta: SEMANA }, calle({ cortes: [c] })); poner('alertas', { id: ID }, [aviso({ asunto: 'apagon', titulo: 'Se fue la luz', desde: c.desde, hasta: c.hasta })] as unknown as Api.Alerta[]); publicar()
-    expect(sucesos()).toEqual(['Sin luz, 2:00 pm, 2 min'])
+    expect(sucesos()).toEqual(['Corte de red, 2:00 pm, 2 min'])
   })
   it('el que junta varias veces no dice que duró de la primera a la última', () => { poner('alertas', { id: ID }, [aviso({ asunto: 'falla_equipo', titulo: 'El inversor reporta una falla 2 veces hoy', desde: '2026-12-26T14:00:00.000Z', hasta: '2026-12-26T18:00:00.000Z' })] as unknown as Api.Alerta[]); publicar(); expect(sucesos()).toEqual(['El inversor reporta una falla, 10:00 am, 2 veces']) })
-  it('el que empezó ayer dice que fue ayer', () => { poner('alertas', { id: ID }, [aviso({ desde: '2026-12-26T03:20:00.000Z', hasta: '2026-12-26T05:00:00.000Z' })] as unknown as Api.Alerta[]); publicar(); expect(sucesos()).toEqual(['Voltaje malo, Ayer, 11:20 pm, 1 h 40']) })
+  it('el que empezó ayer dice que fue ayer', () => { poner('alertas', { id: ID }, [aviso({ desde: '2026-12-26T03:20:00.000Z', hasta: '2026-12-26T05:00:00.000Z' })] as unknown as Api.Alerta[]); publicar(); expect(sucesos()).toEqual(['Tensión de red, Ayer, 11:20 pm, 1 h 40']) })
 })
 
 describe('varios inversores y uno callado', () => {
