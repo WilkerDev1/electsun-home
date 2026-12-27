@@ -24,6 +24,21 @@ it('lo que lleva huella se guarda para siempre y viaja en brotli', async () => {
   expect(brotliDecompressSync(r.rawPayload).toString()).toBe('let sol = 1')
   expect((await pedir('/assets/app-abc123.js', 'identity')).payload).toBe('let sol = 1')
 })
+it('publicada con candado, lo que llega sin él pasa a https, y la sesión y el navegador se quedan ahí', async () => {
+  const s = await crearEntorno({ env: { WEB_DIR: web, URL_APP: 'https://app.ejemplo.test' } })
+  try {
+    const por = (proto: string | null, host = 'app.ejemplo.test', url = '/acceso?c=abc') => s.app.inject({ url, headers: { host, ...(proto && { 'x-forwarded-proto': proto }) } })
+    const sin = await por('http')
+    expect([sin.statusCode, sin.headers.location]).toEqual([308, 'https://app.ejemplo.test/acceso?c=abc'])
+    const con = await por('https')
+    expect([con.statusCode, con.headers['strict-transport-security'], con.headers['x-robots-tag']]).toEqual([200, 'max-age=31536000', 'noindex, nofollow'])
+    // Por la red de casa, por otro nombre o sin que el paso diga por dónde entró: ni salta ni obliga.
+    for (const r of [await por(null), await por('http', '10.0.0.5:8090'), await por('https', '10.0.0.5:8090')]) expect([r.statusCode, r.headers['strict-transport-security']]).toEqual([200, undefined])
+    const galleta = async (proto: string) => String((await s.pedir('POST', '/sesion/demo', { cuerpo: { rol: 'cliente' }, cabeceras: { 'x-forwarded-proto': proto } })).respuesta.headers['set-cookie'])
+    expect(await galleta('https')).toMatch(/HttpOnly; SameSite=Lax; Secure;/)
+    expect(await galleta('http')).not.toContain('Secure')
+  } finally { await s.cerrar() }
+})
 it('la página y el trabajador sin señal se preguntan siempre', async () => {
   for (const ruta of ['/', '/index.html', '/sw.js']) expect((await pedir(ruta)).headers['cache-control'], ruta).toBe('public, max-age=0')
 })

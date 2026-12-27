@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import type { FastifyRequest } from 'fastify'
 
 /** Los guiones escritos dentro de la página (el cielo del arranque) entran por su huella, no con permiso general. */
 const huellas = (pagina: string) => [...pagina.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
@@ -40,6 +41,24 @@ export function cabecerasDeSeguridad(web: string | null): () => Record<string, s
       // La dirección puede llevar un código de acceso: no se le cuenta a nadie de dónde se viene.
       'referrer-policy': 'no-referrer',
       'x-frame-options': 'DENY',
+      // Es para la gente de Electsun y sus clientes, no para un buscador.
+      'x-robots-tag': 'noindex, nofollow',
     }
+  }
+}
+
+/** Entró con candado, según el paso que hay delante (`trustProxy`). */
+export const conCandado = (req: FastifyRequest) => req.protocol === 'https'
+
+/**
+ * Con la app publicada en https (`URL_APP`), a dónde mandar lo que llega sin candado, o la orden de no volver a venir sin él.
+ * Solo por ese nombre y si el paso dice por dónde entró: por la red de casa, o sin decirlo, saltar sería dar vueltas.
+ */
+export function candado(urlApp: string): (req: FastifyRequest) => { salta?: string; obliga?: true } {
+  const casa = urlApp.startsWith('https://') ? new URL(urlApp).host : null
+  return (req) => {
+    if (!casa || req.headers.host !== casa) return {}
+    if (conCandado(req)) return { obliga: true }
+    return req.headers['x-forwarded-proto'] === 'http' ? { salta: `https://${casa}${req.url}` } : {}
   }
 }
