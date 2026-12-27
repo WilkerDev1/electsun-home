@@ -38,6 +38,8 @@ vec3 q(vec3 t){ return t*t; }
 void main(){ vec2 u=vec2(uv.x,uv.y); float a=texture(alfa,u).r; vec3 s=q(texture(c0,u).rgb)*w[0]+q(texture(c1,u).rgb)*w[1]+q(texture(c2,u).rgb)*w[2]+q(texture(c3,u).rgb)*w[3]+q(texture(c4,u).rgb)*w[4]+q(texture(c5,u).rgb)*w[5]+q(texture(c6,u).rgb)*w[6];
  vec3 r=agx(s*expo/max(a,1e-3)); float l=dot(r,vec3(.2126,.7152,.0722)); r=mix(r,vec3(l)*vec3(.95,.98,1.05),gris); sal=vec4(r*a,a); }`
 
+/** Preguntar dónde está cada uno para la fila de órdenes: se pregunta una vez. */
+const sitios = new Map<string, WebGLUniformLocation | null>()
 let gl: WebGL2RenderingContext | null | undefined, prog: WebGLProgram, lona: HTMLCanvasElement
 const abrir = () => {
   if (gl !== undefined) return gl
@@ -49,7 +51,7 @@ const abrir = () => {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return (gl = null) }
   gl.useProgram(prog); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
   const l = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
-  lona.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = undefined; texturas.clear() })
+  lona.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = undefined; texturas.clear(); sitios.clear() })
   return gl
 }
 const imagen = async (url: string, w?: number, h?: number) => { const r = await fetch(url).catch(() => null), b = r?.ok && await r.blob().catch(() => null); if (!b) throw new SinDibujo(url); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY', ...(w ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' as const } : {}) }) }
@@ -71,7 +73,9 @@ async function conVariante(base: string, encima: string | undefined, rec: number
   x.drawImage(a, 0, 0); x.clearRect(rec[0]! * k, h - (rec[1]! + rec[3]!) * k, rec[2]! * k, rec[3]! * k); x.drawImage(b, rec[0]! * k, h - (rec[1]! + rec[3]!) * k, rec[2]! * k, rec[3]! * k); a.close(); b.close()
   return c
 }
-export interface Luz { escena: EscenaId; tipo: Tipo; d: number; nubes?: number; luces?: number; gris?: number; detalle?: boolean; ancho?: number }
+export interface Luz { escena: EscenaId; tipo: Tipo; d: number; nubes?: number; luces?: number; gris?: number; detalle?: boolean; ancho?: number; /** Mientras se arrastra la hora: más pequeña, que nadie mira un ladrillo en movimiento. Al parar se revela entera. */ deprisa?: boolean }
+/** El ancho en movimiento, en píxeles. Las casas pequeñas de una pantalla van todas al mismo: cambiar el tamaño del lienzo cuesta más que revelarlas. */
+const enMarcha = (ancho: number) => (ancho <= 960 ? 480 : 750)
 let cola: Promise<unknown> = Promise.resolve()
 /** Revela y copia en `destino`. Las peticiones van en fila; `vigente` descarta las que ya no hacen falta. */
 export function revelar(destino: HTMLCanvasElement, l: Luz, vigente: () => boolean = () => true): Promise<boolean> {
@@ -84,13 +88,14 @@ export function revelar(destino: HTMLCanvasElement, l: Luz, vigente: () => boole
     const nombres = Object.keys(w).filter((k) => pq.capas[k]).slice(0, 7)
     const T = await Promise.all([...nombres.map((k) => { const f = l.detalle ? D.capas[k]! : pq.capas[k]!.archivo; return textura(`${l.escena}|${l.tipo}|${l.detalle ? 'D' : ancho}|${k}`, () => conVariante(dir + f, v?.capas?.[k] && dir + v.capas[k], v?.recorte, W, H, ancho, alto)) }), textura(`${l.escena}|${l.detalle ? 'D' : ancho}|alfa`, () => imagen(dir + (l.detalle ? D.alfa : pq.alfa), ancho === W ? undefined : ancho, alto))])
     if (!vigente()) return false
-    if (lona.width !== ancho || lona.height !== alto) { lona.width = ancho; lona.height = alto }
-    g.viewport(0, 0, ancho, alto); g.useProgram(prog); const u = (n: string) => g.getUniformLocation(prog, n)
+    const k = l.deprisa ? Math.min(1, enMarcha(ancho) / ancho) : 1, w1 = Math.round(ancho * k), h1 = Math.round(alto * k)
+    if (lona.width !== w1 || lona.height !== h1) { lona.width = w1; lona.height = h1 }
+    g.viewport(0, 0, w1, h1); g.useProgram(prog); const u = (n: string) => { let q = sitios.get(n); if (q === undefined) sitios.set(n, (q = g.getUniformLocation(prog, n))); return q }
     for (let i = 0; i < 7; i++) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, T[Math.min(i, nombres.length - 1)]!); g.uniform1i(u(`c${i}`), i); g.uniform1f(u(`w[${i}]`), i < nombres.length ? w[nombres[i]!]! * pq.capas[nombres[i]!]!.escala : 0) }
     g.activeTexture(g.TEXTURE7); g.bindTexture(g.TEXTURE_2D, T.at(-1)!); g.uniform1i(u('alfa'), 7); g.uniform1f(u('expo'), expo); g.uniform1f(u('gris'), l.gris ?? 0)
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3)
-    if (destino.width !== ancho || destino.height !== alto) { destino.width = ancho; destino.height = alto }
-    const c = destino.getContext('2d')!; c.clearRect(0, 0, ancho, alto); c.drawImage(lona, 0, 0)
+    if (destino.width !== w1 || destino.height !== h1) { destino.width = w1; destino.height = h1 }
+    const c = destino.getContext('2d')!; c.clearRect(0, 0, w1, h1); c.drawImage(lona, 0, 0)
     return true
   })
   cola = p.catch(() => {})

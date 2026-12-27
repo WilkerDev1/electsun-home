@@ -16,6 +16,8 @@ export function sol(hora: number, dia = 12) {
   return { altura, sale: MEDIODIA - media, pone: MEDIODIA + media }
 }
 export const SALE = sol(12).sale, PONE = sol(12).pone
+/** Cuándo salió y se puso el sol hace `k` días. */
+export const salePone = (k = 0): [number, number] => { const s = sol(12, 12 - k); return [s.sale, s.pone] }
 /** 0 al salir, 1 al ponerse; la noche se estira a los lados. Es la `d` de las escenas. */
 export const fraccionDia = (h: number) => { const d = (h - SALE) / (PONE - SALE); return d <= 1.5 ? d : d - 24 / (PONE - SALE) }
 /** W/m² sobre un techo inclinado 15° al sur, con cielo limpio. */
@@ -96,7 +98,9 @@ export function balance(d: Dia, hasta = N) {
 }
 
 // ── Formato dominicano ──
-export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || Number.isNaN(x) ? '—' : (Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace('-', '−'))
+/** Uno por cantidad de decimales: hacerlo cuesta más que usarlo, y al llevar la hora se escriben cientos de cifras. */
+const FORMATOS: Intl.NumberFormat[] = [], formato = (dec: number) => (FORMATOS[dec] ??= new Intl.NumberFormat('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }))
+export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || Number.isNaN(x) ? '—' : formato(dec).format(Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).replace('-', '−'))
 export const reloj = (h: number, min = true) => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''}\u00a0${H < 12 ? 'am' : 'pm'}` }
 export const duracion = (h: number) => { const m = Math.round(h * 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }
 

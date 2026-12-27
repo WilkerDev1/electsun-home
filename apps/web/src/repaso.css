@@ -24,7 +24,7 @@ select.vi-in.vi-in.vi-in { appearance: none; padding-right: 48px; background-ima
 .s-n[data-largo] { font-size: 24px; line-height: 27px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; } .s-t > p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Técnico ── */
-.vi-sem > :has(.vi-dl-n) .vi-dl-c { padding-inline: 14px; } .vi-sem > :has(.vi-dl-n) .vi-dl-c .titular { font-size: 18px; line-height: 24px; }
+.vi-sem > .sin-visitas .vi-dl-c { padding-inline: 14px; } .vi-sem > .sin-visitas .vi-dl-c .titular { font-size: 18px; line-height: 24px; }
 .ag-p .lleva-m { width: 50px; height: 50px; margin: 5px; border-radius: 16px; }
 
 /* Lo de días pasados se apaga, pero se lee. */

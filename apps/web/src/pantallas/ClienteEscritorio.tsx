@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
-import { usar, useResumen, type Foco } from '../contexto'
+import { usar, usarQuieto, useResumen, type Foco } from '../contexto'
 import { siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
 import { duracion, num, type Van } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
@@ -68,12 +68,12 @@ function Papeles({ justa }: { justa?: boolean }) {
 }
 /** El Link de casa, en grande: si está en línea, por dónde y con qué señal. */
 export function CeldaLink({ alto = 150 }: { alto?: number }) {
-  const { sistema: s, estado, abrir } = usar(), k = linkDe(s, estado)
+  const { sistema: s, estado, abrir } = usarQuieto(), k = linkDe(s, estado)
   return <button type="button" className={`celda mar links-c c-link ${k.enLinea ? '' : 'callado'}`} onClick={() => abrir({ tipo: 'equipo', id: 'link' })}><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>Electsun Link</span><span className="titular" style={{ display: 'block', margin: '6px 0 2px' }}>{k.enLinea ? 'En línea' : 'Sin conexión'}</span><span className="fila etiqueta tinta2">{k.via}<Senal n={k.barras} t={18} />{k.hace === '—' ? 'Sin lecturas aún' : `hace ${k.hace}`}</span></span><span className="links-d"><FotoEstudio id="link" alto={alto} luz={k.enLinea ? 'bien' : 'falla'} /></span></button>
 }
 /** El día que más dio de los últimos 30, y los que le siguen. */
 function CeldaMejor() {
-  const { sistema: s } = usar(), D = historiaDe(s).dias.filter((d): d is typeof d & { pv: number } => !!d.pv).sort((a, b) => b.pv - a.pv).slice(0, 5), top = D[0]?.pv ?? 1
+  const { sistema: s } = usarQuieto(), D = historiaDe(s).dias.filter((d): d is typeof d & { pv: number } => !!d.pv).sort((a, b) => b.pv - a.pv).slice(0, 5), top = D[0]?.pv ?? 1
   return <div className="celda mejor"><div className="cabeza"><Insignia n="sol" de="soleada" a="galleta12" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Tus mejores días</h2></div><ol>{D.map((d) => <li key={d.k}><span className="etiqueta tinta2">{fechaHace(d.k, false)}</span><i><em style={{ width: `${(d.pv / top) * 100}%` }} /></i><b>{num(d.pv, 1)}</b></li>)}</ol>{!D.length && <p className="etiqueta tinta2">Falta un día entero de lecturas</p>}</div>
 }
 /** Las tarjetas del cliente. La primera talla es la chica; la de fábrica se dice abajo. */
@@ -112,19 +112,19 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
   return haLeido(s) ? V0 : V0.filter((q) => q.grupo === C || q.grupo === V || ['casa', 'equipos'].includes(q.id))
 }
 function Casa() {
-  const { sistema: s, abrir, enfocar, foco } = usar()
+  const { sistema: s, abrir, enfocar, foco } = usarQuieto()
   return <section className="t-casa" aria-label="Tu casa ahora"><EnElCielo /><CasaViva modo="panel" alAbrir={(f) => { const e = AEQUIPO[f]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }); else abrir(null) }} />{foco && <BotonIcono n="cerrar" nombre="Ver la casa entera (Esc)" className="t-alejar" onClick={() => { abrir(null); enfocar(null) }} />}</section>
 }
 /** La ficha del equipo elegido, sobre la derecha de lo que haya. */
 export function FichaAlLado() {
-  const { sistema: s, panel, abrir, enfocar } = usar(), cerrar = () => { abrir(null); enfocar(null) }
+  const { sistema: s, panel, abrir, enfocar } = usarQuieto(), cerrar = () => { abrir(null); enfocar(null) }
   // Escape la cierra esté donde esté el foco: la fila que la abrió puede no tenerlo.
   const abierta = panel?.tipo === 'equipo'
   useEffect(() => { if (!abierta) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { abrir(null); enfocar(null) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [abierta]) // eslint-disable-line -- abrir y enfocar no cambian de oficio
   return <AnimatePresence initial={false}>{panel?.tipo === 'equipo' && <motion.aside key={'p' + panel.id} className="t-ficha sobre-p" aria-label="Ficha del equipo" initial={quieto() ? { opacity: 0 } : { x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}><div className="fila entre t-ficha-c"><span className="fila subtitulo"><Icono n={ICONO[panel.id as 'link']} t={22} />{s.equipos.find((e) => e.id === panel.id)?.nombre}</span><BotonIcono n="cerrar" nombre="Cerrar la ficha (Esc)" chico claro onClick={cerrar} /></div><FichaEquipo id={panel.id as 'link'} /></motion.aside>}</AnimatePresence>
 }
 export function ClienteEscritorio() {
-  const { sistema: s } = usar(), h = hayDe(s), T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
+  const { sistema: s } = usarQuieto(), h = hayDe(s), T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
   const F = useMemo(() => fabricaDe(h), [h.dias, h.bateria, h.clima]), P = usePanel(T, F) // eslint-disable-line -- lo demás no cambia qué tarjetas salen
   return <Escritorio titulo={s.nombre} panel={P}>
     <Capas />

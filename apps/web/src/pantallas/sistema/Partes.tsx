@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { usar } from '../../contexto'
+import { usar, usarQuieto } from '../../contexto'
 import type { Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
 import { conTotales, plantaDe, porUrgencia, type InversorP, type Planta, type StringP } from '../../datos/plantas.ts'
@@ -42,7 +42,7 @@ export function ListaStrings({ L, noche, sel, elegir }: { L: StringP[]; noche: b
   return <div className="bloque"><div className="celda pt-l"><div className="cabeza"><h3>Strings</h3><span className="etiqueta tinta2">{L.length}, {tantosPaneles(L.reduce((a, q) => a + q.paneles, 0))}</span></div>{[...L].sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota] || (a.f ?? 0) * +(ORDEN[a.nota] < 2) - (b.f ?? 0) * +(ORDEN[b.nota] < 2)).map((q) => <FilaString key={q.id} q={q} on={sel === q.id} noche={noche} elegir={elegir} />)}</div></div>
 }
 /** Lleva a corregir ese equipo en el taller. El cliente no lo ve. */
-export function Corregir({ x, en }: { x: Item; en: string }) { const { papel, ir } = usar(); return !TALLER || papel === 'cliente' ? null : <button type="button" className="bt chico tono insp-corrige" onClick={() => ir({ id: 'taller', de: x.id, eq: en })}>Corregir</button> }
+export function Corregir({ x, en }: { x: Item; en: string }) { const { papel, ir } = usarQuieto(); return !TALLER || papel === 'cliente' ? null : <button type="button" className="bt chico tono insp-corrige" onClick={() => ir({ id: 'taller', de: x.id, eq: en })}>Corregir</button> }
 /** Un inversor de varios. Su foto ya está en el dibujo: aquí va cómo le va contra los demás y a qué string mirar. */
 export function FichaInversor({ x, k, cerrar, elegir }: { x: Item; k: number; cerrar: () => void; elegir: (id: string) => void }) {
   const P = usePlanta(), { sistema: s, h } = usar(), q = P.inversores[k] ?? P.inversores[0]!, n = P.inversores.length, ve = (d: number) => elegir(`i${(k + d + n) % n}`), lim = limitesDe(s).mppt, mudo = q.leido ? null : mudoDesde(s, k, h), v = q.strings.find((z) => z.v)?.v ?? null
@@ -61,7 +61,7 @@ export function FichaTecho({ cerrar, elegir }: { cerrar: () => void; elegir: (id
 }
 /** Dónde se está y cómo se vuelve: planta, inversor, string. Cada paso se toca. */
 export function Ruta({ dentro, sel, elegir, clase = '' }: { dentro: number | null; sel: string | null; elegir: (id: string | null) => void; clase?: string }) {
-  const { sistema: s } = usar(), P = usePlanta(); if (dentro === null) return null
+  const { sistema: s } = usarQuieto(), P = usePlanta(); if (dentro === null) return null
   const n = P.inversores.length, q = P.inversores[dentro]!, str = q.strings.find((z) => z.id === sel)
   return <nav className={`pt-ruta ${clase}`} aria-label="Dónde estás"><button type="button" onClick={() => elegir(null)}><Icono n="izquierda" t={18} />{s.planta.negocio ? 'Planta' : 'Sistema'}</button><button type="button" aria-current={!str ? 'page' : undefined} onClick={() => elegir(`i${dentro}`)}>Inversor {dentro + 1}{!str && <small>de {n}</small>}</button>{str && <button type="button" aria-current="page">String {str.nombre}</button>}</nav>
 }

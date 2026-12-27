@@ -15,13 +15,13 @@ const conParte = (L: Linea[], T: { l: Linea; t: number | null }[], M: number) =>
 /** `elegida`: la que se está mirando en otra parte de la ficha; sale siempre. */
 export function resume(L: Linea[], nombre: string, elegida?: string | null): Linea[] {
   if (L.length <= TOPE_LINEAS) return L
-  const n = L[0]!.v.length, en = (i: number) => L.flatMap((l) => (l.v[i] == null ? [] : [l.v[i]!])), P = lasPeores(L), mal = new Set(P.map((q) => q.id)), sanas = L.filter((l) => !mal.has(l.id)), B = Array.from({ length: n }, (_, i) => sanas.flatMap((l) => (l.v[i] == null ? [] : [l.v[i]!]))), /** Rojo solo si alguno no da casi nada. */ total = (l: Linea) => l.v.reduce<number>((a, v) => a + (v ?? 0), 0), norma = mitad(sanas.map(total)) ?? 0, colores = P[0] && total(P[0]) < norma * 0.3 ? ['var(--fallaViva)', 'var(--solTrazo)', 'var(--bateria)'] : ['var(--solTrazo)', 'var(--bateria)', 'var(--casa)'], E = L.find((l) => l.id === elegida && !mal.has(l.id))
+  const n = L[0]!.v.length, en = (i: number) => L.flatMap((l) => (l.v[i] == null ? [] : [l.v[i]!])), P = lasPeores(L), mal = new Set(P.map((q) => q.id)), sanas = L.filter((l) => !mal.has(l.id)), B = Array.from({ length: n }, (_, i) => sanas.flatMap((l) => (l.v[i] == null ? [] : [l.v[i]!]))), /** Rojo solo si alguno no da casi nada. */ total = (l: Linea) => l.v.reduce<number>((a, v) => a + (v ?? 0), 0), norma = mitad(sanas.map(total)) ?? 0, roja = !!P[0] && total(P[0]) < norma * 0.3, E = L.find((l) => l.id === elegida && !mal.has(l.id))
   /** Los que se están leyendo al final: el inversor que se calló a media mañana ya no cuenta. */
   const ult = B.findLastIndex((q) => q.length > 0)
   return [
     { id: 'franja', nombre: `${B[ult]?.length ?? sanas.length} ${nombre}`, v: B.map((q) => (q.length ? Math.min(...q) : null)), hasta: B.map((q) => (q.length ? Math.max(...q) : null)), color: 'var(--calle)' },
     { id: 'media', nombre: 'Lo normal', v: Array.from({ length: n }, (_, i) => mitad(en(i))), color: 'var(--calle)' },
-    ...P.map((l, i): Linea => ({ ...l, fina: false, color: colores[i]! })),
-    ...(E ? [{ ...E, fina: false, color: 'var(--tinta)' }] : []),
+    ...P.map((l, i): Linea => ({ ...l, fina: false, color: i === 0 && roja ? 'var(--fallaViva)' : l.color })),
+    ...(E ? [{ ...E, fina: false }] : []),
   ]
 }

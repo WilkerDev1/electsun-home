@@ -6,7 +6,7 @@ import { refrescar } from '../fuentes/motor.ts'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { muelles } from '../../tokens'
-import { usar } from '../contexto'
+import { usar, usarQuieto } from '../contexto'
 import { CasaViva } from '../escena/CasaViva'
 import { Icono } from '../iconos'
 import { quieto } from '../movimiento'
@@ -27,7 +27,7 @@ function Cerca() {
   </motion.div>}</AnimatePresence>
 }
 /** El paso de un bloque del inicio a su pantalla. */
-function Entra({ a, t }: { a: string; t: string }) { const c = usar(); return <button type="button" className="celda sc-ir" onClick={() => navega(c, a, t)}><span className="crece">{t}</span><Icono n="derecha" t={18} /></button> }
+function Entra({ a, t }: { a: string; t: string }) { const c = usarQuieto(); return <button type="button" className="celda sc-ir" onClick={() => navega(c, a, t)}><span className="crece">{t}</span><Icono n="derecha" t={18} /></button> }
 /** Tirar hacia abajo: la forma se va transformando con el dedo y, al soltar, da vueltas hasta que llega la lectura. */
 export function useTirar(al: () => void) {
   const [y, poner] = useState(0), [cargando, cargar] = useState(false), ini = useRef<number | null>(null)
@@ -37,7 +37,7 @@ export function useTirar(al: () => void) {
   return { y, cargando, eventos: { onPointerDown: baja, onPointerMove: mueve, onPointerUp: suelta, onPointerCancel: suelta } }
 }
 export function ClienteMovil() {
-  const c = usar(), { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = c, hay = !!avisoDe(s, estado, ahora), lee = haLeido(s), bat = s.planta.bateriaKwh > 0, { senal } = useSenal(), tirar = useTirar(() => { refrescar(); avisar('Al día') }), [baja, bajar] = useState(false), antes = useRef(0)
+  const c = usarQuieto(), { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = c, hay = !!avisoDe(s, estado, ahora), lee = haLeido(s), bat = s.planta.bateriaKwh > 0, { senal } = useSenal(), tirar = useTirar(() => { refrescar(); avisar('Al día') }), [baja, bajar] = useState(false), antes = useRef(0)
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   useEffect(() => enfocar(null), [s.id]) // eslint-disable-line
   return (

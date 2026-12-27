@@ -1,6 +1,6 @@
 import { useSenal } from '../pantallas/visita/almacen.ts'
 import { useEffect, useState, type ReactNode } from 'react'
-import { usar } from '../contexto'
+import { usar, usarQuieto } from '../contexto'
 import { reloj } from '../datos/modelo.ts'
 import { avisosDe, cuentaDe, segunFalla } from '../datos/app.ts'
 import { SISTEMAS } from '../datos/sistemas.ts'
@@ -16,7 +16,7 @@ import { abreProblema } from './problema.tsx'
 
 /** Armazón del escritorio: barra que se recoge a iconos, buscador, y el tablero a todo el ancho. */
 export function Escritorio({ titulo, barra, centro, recogida, panel, children }: { titulo: ReactNode; barra?: ReactNode; centro?: ReactNode; recogida?: boolean; panel?: PanelVivo; children: ReactNode }) {
-  const c = usar(), { papel, sistema, ponerSistema, ponerBuscador, ahora, mirada, h } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = cuentaDe(papel), menu = useMenu(papel), donde = c.ver.id === 'sistema' || c.ver.id === 'taller' ? 'sistemas' : c.ver.id === 'cliente' ? 'clientes' : c.ver.id === 'problemas' ? 'ajustes' : c.ver.id
+  const c = usarQuieto(), { papel, sistema, ponerSistema, ponerBuscador, ahora } = c, cabe = useMedia('(min-width: 1360px)') && !recogida, [abierta, abrir] = useState(cabe), [elige, elegir] = useState(false), u = cuentaDe(papel), menu = useMenu(papel), donde = c.ver.id === 'sistema' || c.ver.id === 'taller' ? 'sistemas' : c.ver.id === 'cliente' ? 'clientes' : c.ver.id === 'problemas' ? 'ajustes' : c.ver.id
   useEffect(() => abrir(cabe), [cabe])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === '[' && !(e.target as Element).matches('input')) abrir((x) => !x) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
   useEffect(() => { if (!elige) return; const f = (e: Event) => { if (!(e.target as Element).closest('.l-sis')) elegir(false) }, t = (e: KeyboardEvent) => e.key === 'Escape' && elegir(false); addEventListener('pointerdown', f); addEventListener('keydown', t); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', t) } }, [elige])

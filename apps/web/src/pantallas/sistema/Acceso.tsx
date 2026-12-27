@@ -1,19 +1,19 @@
 /** «Dar acceso»: el correo del cliente y su enlace para poner la clave, con copiar y WhatsApp. */
 import { useRef, useState, type FormEvent } from 'react'
-import { usar } from '../../contexto'
+import { usarQuieto } from '../../contexto'
 import { accesoDe, copia, correoVale, daAcceso, mandaEnlace, type Acceso, type Enlace } from '../../datos/acceso.ts'
 import type { Item } from '../../datos/flota.ts'
 import { Icono } from '../../iconos'
 import { Capa } from '../../ui/Navegacion'
 
 export function DarAcceso({ x }: { x: Item }) {
-  const { ancha } = usar(), a = accesoDe(x), [abre, abrir] = useState(false), cerrar = () => abrir(false); if (!a) return null
+  const { ancha } = usarQuieto(), a = accesoDe(x), [abre, abrir] = useState(false), cerrar = () => abrir(false); if (!a) return null
   return <><button type="button" className="ac-f" disabled={!a.puede} onClick={() => abrir(true)}><Icono n={a.entra ? 'hecho' : 'personas'} t={20} /><span className="crece"><b>{a.entra ? 'Entra a la app' : 'Dar acceso a la app'}</b><small className="tinta2">{a.correo ?? 'Sin correo anotado'}</small></span>{a.puede && <Icono n="derecha" t={18} />}</button>
     <Capa abierta={abre} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Dar acceso a la app" clase="cl-capa">{abre && <Hoja x={x} a={a} cerrar={cerrar} />}</Capa></>
 }
 /** El enlace solo existe mientras esta hoja está abierta. */
 function Hoja({ x, a, cerrar }: { x: Item; a: Acceso; cerrar: () => void }) {
-  const { avisar } = usar(), [correo, escribir] = useState(''), [q, poner] = useState<Enlace | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [aMano, mostrar] = useState(false), campo = useRef<HTMLTextAreaElement>(null), falta = !a.correo && !q
+  const { avisar } = usarQuieto(), [correo, escribir] = useState(''), [q, poner] = useState<Enlace | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [aMano, mostrar] = useState(false), campo = useRef<HTMLTextAreaElement>(null), falta = !a.correo && !q
   const pide = async (e: FormEvent) => { e.preventDefault(); if (va || (falta && !correoVale(correo))) return; ir(true); fallar(null); const r = await daAcceso(x, falta ? correo : undefined); ir(false); if (typeof r === 'string') fallar(r); else poner(r) }
   const copiar = async () => { if (await copia(q!.url)) return avisar('Enlace copiado'); mostrar(true); setTimeout(() => campo.current?.select(), 50) }
   return <form className="cl-h vi-hoja ac-h" onSubmit={(e) => void pide(e)}><h2 className="titular">{q ? 'Enlace listo' : a.entra ? 'Clave nueva' : 'Dar acceso a la app'}</h2>

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { usar } from '../contexto'
-import { num, PONE, reloj, SALE } from '../datos/modelo.ts'
+import { num, reloj } from '../datos/modelo.ts'
 import { compuestoDe, nombreDe, type Compuesto } from '../datos/periodos.ts'
 import { Icono } from '../iconos'
 import { useAncho } from '../movimiento'
 import { BotonIcono, Carga, Cifra, Faltan, Llena } from '../ui/base'
 import { diasFaltan } from '../ui/van.ts'
 import { Balance } from './Balance'
-import { area, linea, useIds } from './comun'
+import { area, Hace, linea, Noches, useIds } from './comun'
 import { compara, repartoCasa } from './reparto.ts'
 
 const dec = (v: number | null) => (v !== null && v >= 100 ? 0 : 1)
@@ -19,7 +19,7 @@ function Forma({ c, alto }: { c: Compuesto; alto: number }) {
   const x = (i: number) => (i / 144) * w, { pv, casa, hasta } = c.curvas!
   return <div ref={ref} style={{ height: alto }}><svg width={w} height={alto} role="img" aria-label="Paneles y casa a lo largo del día" style={{ display: 'block' }}>
     <linearGradient id={id('s')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--sol)" stopOpacity=".9" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".25" /></linearGradient>
-    {[[0, SALE], [PONE, 24]].map(([a, b]) => <rect key={a} x={x(a! * 6)} y="0" width={x((b! - a!) * 6)} height={H} rx="8" fill="currentColor" opacity=".05" />)}
+    <Noches x={(h) => x(h * 6)} y={0} alto={H} />
     <path d={area(pv, x, y, 0, hasta)} fill={`url(#${id('s')})`} /><path d={linea(pv, x, y, 0, hasta)} fill="none" stroke="var(--solTrazo)" strokeWidth="1.800" strokeLinejoin="round" /><path d={linea(casa, x, y, 0, hasta)} fill="none" stroke="var(--casa)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
     {[6, 12, 18].map((h) => <text key={h} x={x(h * 6)} y={alto - 3} textAnchor="middle" className="eje">{h === 12 ? '12 pm' : `6 ${h < 12 ? 'am' : 'pm'}`}</text>)}
   </svg></div>
@@ -50,7 +50,7 @@ export function Composicion({ que, k, esperado, cerrar, antes, despues, entrar, 
         </div>
         {partes.length > 0 && <div className="cmp-l">{partes.map((p) => <span key={p.id}><i className={p.id} />{p.t}<b>{num(p.v, dec(p.v))}</b></span>)}{b.casa === null && van && <Faltan van={van} />}</div>}
         {lado ? <Llena min={150}>{(h) => <Balance alto={h} de={b} />}</Llena> : <Balance alto={196} de={b} />}
-        <div className="cmp-d"><Forma c={c} alto={lado ? 72 : 88} />{entrar && <button type="button" className="enlace" onClick={entrar}>{que === 'dia' ? 'Ver el día' : 'Ver el mes'}<Icono n="derecha" t={16} /></button>}</div>
+        <div className="cmp-d"><Hace value={fijo}><Forma c={c} alto={lado ? 72 : 88} /></Hace>{entrar && <button type="button" className="enlace" onClick={entrar}>{que === 'dia' ? 'Ver el día' : 'Ver el mes'}<Icono n="derecha" t={16} /></button>}</div>
       </div>}
   </section>
 }

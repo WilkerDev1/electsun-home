@@ -21,7 +21,7 @@ export function FichasSeguidas({ S, vistas, poner }: { S: Dias; vistas: Serie[];
   return <Fichas vistas={vistas} poner={poner} hay={(k) => !!S.J[k]?.v.some((x) => x !== null)} lee={(k) => (S.J[k] ? valorSuelto(S.J[k], h) : null)} />
 }
 export function DiasSeguidos({ S, alto }: { S: Dias; vistas?: Serie[]; alto: number }) {
-  return S.base ? <Seguida L={S.L} n={S.n} dia={(i) => nombreDe('dia', S.k0 - i).medio} tramo={S.tramo} mirada={S.mirada} mirar={S.mirar} fin={S.fin} u="kW" dec={1} alto={alto} nombre="Potencia de esos días" /> : <SinDias S={S} alto={alto} />
+  return S.base ? <Seguida L={S.L} n={S.n} k0={S.k0} dia={(i) => nombreDe('dia', S.k0 - i).medio} tramo={S.tramo} mirada={S.mirada} mirar={S.mirar} fin={S.fin} u="kW" dec={1} alto={alto} nombre="Potencia de esos días" /> : <SinDias S={S} alto={alto} />
 }
 /** Mientras llegan, o si no llegaron. */
 export const SinDias = ({ S, alto }: { S: { falta: boolean; otra: () => void }; alto: number }) => <div className="dias-0" style={{ height: alto }}>{S.falta ? <><span className="etiqueta tinta2">No se pudo cargar</span><button type="button" className="bt chico tono" onClick={S.otra}>Reintentar</button></> : <Carga />}</div>

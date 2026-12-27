@@ -21,7 +21,7 @@ import { anotaError } from '../ui/errores.ts'
 import { abreProblema } from '../ui/problema.tsx'
 import { Capa, RUTAS } from '../ui/Navegacion'
 import type { Corte } from '../ui/reintento.ts'
-import { temaA, useTema, viste } from '../ui/tema.ts'
+import { useTemaPuesto } from '../ui/tema.ts'
 import { AvisoCorte, Falla, useReintento, useUna } from './Corte'
 import './entrada.css'
 
@@ -89,8 +89,7 @@ function PonerClave({ sin }: { sin: boolean }) {
 }
 /** Cielo de esta hora con la casa, y lo que haga falta delante. */
 function Portal({ children }: { children: ReactNode }) {
-  const { ahora } = useMotor(), noche = temaA(useTema(), ahora) === 'noche'
-  useEffect(() => viste(noche ? 'noche' : 'dia'), [noche])
+  const { ahora } = useMotor(), noche = useTemaPuesto(ahora, 'puerta', false) === 'noche'
   return <main className="puerta"><Cielo h={ahora} nubes={0.12} /><div className="pu-e"><Vista escena="villa" tipo="hibrido" hora={ahora} ancho={1100} zoom={1.05} /></div>
     <section className="bloque pu-b"><div className="celda pu-t"><img src={noche ? logoB : logo} alt="Electsun" height={42} />{children}</div></section></main>
 }

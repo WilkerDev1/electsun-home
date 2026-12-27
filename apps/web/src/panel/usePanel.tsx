@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { usar } from '../contexto'
+import { usarQuieto } from '../contexto'
 import { useOrdenInicio } from '../datos/preferencias.ts'
 import type { NombreIcono } from '../iconos'
 import { mete, sanea, type Puesta, type Talla } from './rejilla.ts'
@@ -14,7 +14,7 @@ const igual = (a: Puesta[], b: Puesta[]) => a.length === b.length && a.every((x,
  * Se guarda en la cuenta de la persona, con copia en el aparato. Si nadie ha tocado nada, manda la composición de fábrica.
  */
 export function usePanel(tarjetas: Tarjeta[], fabrica: Puesta[]) {
-  const { papel, avisar } = usar(), T = useMemo(() => new Map(tarjetas.map((t) => [t.id, t])), [tarjetas]), tallas = useMemo(() => new Map(tarjetas.map((t) => [t.id, t.tallas as Talla[]])), [tarjetas])
+  const { papel, avisar } = usarQuieto(), T = useMemo(() => new Map(tarjetas.map((t) => [t.id, t])), [tarjetas]), tallas = useMemo(() => new Map(tarjetas.map((t) => [t.id, t.tallas as Talla[]])), [tarjetas])
   const base = useMemo(() => { const v = new URLSearchParams(location.search).get('todas'); return v === null ? fabrica.filter((q) => T.has(q.id)) : tarjetas.map((q) => ({ id: q.id, t: Math.min(+v, q.tallas.length - 1) })) }, [fabrica, T]) // `todas=1`: cada tarjeta en esa talla, para revisarlas
   const [guardado, ponGuardado] = useOrdenInicio(papel), propio = useMemo(() => sanea(guardado, tallas), [guardado, tallas]), [editando, editar] = useState(() => new URLSearchParams(location.search).get('personalizar') === '1')
   // Una tarjeta que hoy no aplica (sin batería, sin calle) se queda guardada y vuelve cuando aplique.

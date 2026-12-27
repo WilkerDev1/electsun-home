@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
-import { usar, type Papel } from '../contexto'
+import { type Quieto, usarQuieto, type Papel } from '../contexto'
 import { AGENDA, cuentaDe, verAvisos } from '../datos/app.ts'
 import { haLeido, hayClima } from '../datos/hogar.ts'
 import { SISTEMAS, type Sistema } from '../datos/sistemas.ts'
@@ -40,9 +40,9 @@ export const irA = (id: Encima) => { if (id === 'cuenta') dispatchEvent(new Even
 /** Las pantallas de cada papel, además del inicio. Las pinta `pantallas/mapa.tsx`; `pruebas/menus.test.ts` comprueba que cada entrada del menú tiene la suya. */
 export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'equipos', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos', 'ayuda', 'ajustes'], tecnico: ['sistemas', 'taller', 'agenda', 'visita', 'alertas', 'links', 'visitas', 'garantias', 'equipos', 'ayuda', 'ajustes'], admin: ['sistemas', 'taller', 'clientes', 'cliente', 'alta', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'alertas', 'garantias', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos', 'equipos', 'ajustes', 'problemas'] }
 /** Ir a una pantalla de ese papel, o abrir lo que va encima. */
-export const navega = (c: ReturnType<typeof usar>, id: string, _nombre?: string) => { if (id === 'pedir' || id === 'cuenta') irA(id); else if (id === 'avisos') abreAvisos(c); else if ((id === 'inicio' || RUTAS[c.papel].includes(id)) && (c.ver.id !== id || c.ver.de)) c.ir({ id }) }
+export const navega = (c: Quieto, id: string, _nombre?: string) => { if (id === 'pedir' || id === 'cuenta') irA(id); else if (id === 'avisos') abreAvisos(c); else if ((id === 'inicio' || RUTAS[c.papel].includes(id)) && (c.ver.id !== id || c.ver.de)) c.ir({ id }) }
 /** La campana: al cliente, sus avisos encima; a quien atiende, las alertas. */
-export const abreAvisos = (c: ReturnType<typeof usar>): void => { if (c.papel === 'cliente') return irA('avisos'); verAvisos(); navega(c, 'alertas') }
+export const abreAvisos = (c: Quieto): void => { if (c.papel === 'cliente') return irA('avisos'); verAvisos(); navega(c, 'alertas') }
 /** Lo que ese sistema no tiene no sale en el menú: la calle de una casa aislada, la energía de una que nunca se ha leído, el clima de una zona sin él. */
 export const cabeEnMenu = (id: string, s: Sistema) => (id === 'calle' ? s.tipo !== 'aislado' && haLeido(s) : id === 'energia' || id === 'dinero' ? haLeido(s) : id !== 'clima' || hayClima(s))
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
@@ -58,7 +58,7 @@ function Lateral({ abierta, cerrar, lado, nombre, children, clase = '' }: { abie
 }
 /** Menú lateral del móvil: sistemas con su vista viva, secciones y cuenta. */
 export function MenuMovil() {
-  const c = usar(), { menu, ponerMenu, papel, sistema, ponerSistema, ahora } = c, M = useMenu(papel), u = cuentaDe(papel), cierra = () => ponerMenu(false)
+  const c = usarQuieto(), { menu, ponerMenu, papel, sistema, ponerSistema, ahora } = c, M = useMenu(papel), u = cuentaDe(papel), cierra = () => ponerMenu(false)
   return <Capa abierta={menu} cerrar={cierra} lado="izq" nombre="Menú"><div className="menu"><div className="fila entre" style={{ padding: '4px 4px 14px 8px' }}><Logo alto={38} /><BotonIcono n="cerrar" nombre="Cerrar el menú" onClick={cierra} /></div>
     {papel === 'cliente' && !!sistema.id && <div className="menu-sis" role="group" aria-label="Tus sistemas">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); cierra() }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.25} /><span>{s.nombre}</span></button>)}</div>}
     {M.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g">{g.grupo}</p>{g.de.filter((d) => papel !== 'cliente' || cabeEnMenu(d.id, sistema)).map((d) => <button type="button" key={d.id} className="menu-i" aria-current={d.id === (c.ver.id === 'cliente' ? 'clientes' : c.ver.id) ? 'page' : undefined} onClick={() => { cierra(); navega(c, d.id, d.nombre) }}><Icono n={d.n} /><span className="crece">{d.nombre}</span>{d.cuenta && <b className={d.mal ? 'mal' : ''}>{d.cuenta}</b>}</button>)}</nav>)}

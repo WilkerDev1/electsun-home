@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ponPedido } from '../datos/vinculo.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { muelles } from '../../tokens'
-import { demo, HORAS, usar } from '../contexto'
+import { demo, HORAS, usarQuieto } from '../contexto'
 import { FLOTA, JORNADA, NOMBRE_ESTADO } from '../datos/flota.ts'
 import { SISTEMAS } from '../datos/sistemas.ts'
 import { reloj } from '../datos/modelo.ts'
@@ -19,7 +19,7 @@ interface Hallado { id: string; grupo: string; n: NombreIcono; t: string; d?: st
 const llano = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 /** Buscador global: sistemas, clientes, equipos, visitas, pantallas y acciones. Ctrl K o /. Todo con el teclado. */
 export function Buscador() {
-  const c = usar(), S = useNegocio(), { buscador, ponerBuscador, papel } = c, [q, poner] = useState(''), [i, elegir] = useState(0), lista = useRef<HTMLDivElement>(null), vez = useRef(0), abierto = useRef(false), antes = useRef<Element | null>(null)
+  const c = usarQuieto(), S = useNegocio(), { buscador, ponerBuscador, papel } = c, [q, poner] = useState(''), [i, elegir] = useState(0), lista = useRef<HTMLDivElement>(null), vez = useRef(0), abierto = useRef(false), antes = useRef<Element | null>(null)
   useAtras(buscador, () => ponerBuscador(false))
   // Cada apertura es una pieza nueva: si se reabre mientras la anterior aún se va, entra limpia y con el foco.
   if (buscador !== abierto.current) { abierto.current = buscador; if (buscador) { vez.current++; antes.current = document.activeElement } }

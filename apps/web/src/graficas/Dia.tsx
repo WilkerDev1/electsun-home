@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { muelles } from '../../tokens'
 import { usar } from '../contexto'
-import { horaDe, N, num, PONE, reloj, SALE, type Van } from '../datos/modelo.ts'
+import { horaDe, N, num, reloj, type Van } from '../datos/modelo.ts'
 import { trazo } from '../formas'
 import { useAncho, useMedia, useMuelle } from '../movimiento'
-import { area, Asas, franja, horaEje, linea, redondo, Trama, useIds } from './comun'
+import { area, Asas, franja, horaEje, linea, Noches, redondo, Trama, useIds } from './comun'
 import { ponDetalle } from './detalle.ts'
 import { useFinas, useZoom } from './useZoom'
 import { cadaHora, conPuntos, DIA, esDia, hastaFina, horaFina, minimoDe, type Ventana } from './ventana.ts'
@@ -63,7 +63,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
         </defs>
         {marcas.map((v) => <g key={v}><path d={`M${izq} ${y(v)}H${w - der}`} stroke={v === 0 ? 'var(--linea)' : 'var(--rejilla)'} strokeWidth={v === 0 ? 1.5 : 1} />{acercar ? <text x={izq - 8} y={y(v) + 4} textAnchor="end" className="eje">{num(Math.abs(v), v % 1 ? 1 : 0)}</text> : v === tope && <text x={cx > w - 130 ? izq : w - der} y={y(v) - 5} textAnchor={cx > w - 130 ? 'start' : 'end'} className="eje">{num(v, 0)} kW</text>}</g>)}
         <g clipPath={`url(#${id('c')})`}>
-          {[[0, SALE], [PONE, 24]].map(([a, b]) => <rect key={a} x={xh(a!)} y={arr} width={Math.max(0, xh(b!) - xh(a!))} height={H} rx="10" fill="var(--casa)" opacity=".055" />)}
+          <Noches v={zona} x={xh} y={arr} alto={H} />
           {ve('calle') && <><path d={tira('calle', area)} fill={`url(#${id('n')})`} opacity=".55" />{mueve('calle', 'var(--calle)')}<path d={tira('calle', linea)} fill="none" stroke="var(--calle)" strokeWidth="2" strokeLinejoin="round" /></>}
           {ve('pv') && <>
             {dia.esperado.some((v) => v !== null) && <path d={linea(dia.esperado.map((v, i) => (i >= ic - 1 && v !== null ? v + (dia.margen[i] ?? 0) : null)), x, y) + linea([...dia.esperado].map((v, i) => (i >= ic - 1 && v !== null ? Math.max(0, v - (dia.margen[i] ?? 0)) : null)).reverse(), (i) => x(N - 1 - i), y).replace('M', 'L') + 'Z'} fill={`url(#${id('m')})`} opacity=".6" />}

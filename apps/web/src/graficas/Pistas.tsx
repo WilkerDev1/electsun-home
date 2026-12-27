@@ -6,7 +6,7 @@ import { ayerDe, lecturas, serieDe } from '../datos/sistemas.ts'
 import { useAncho } from '../movimiento'
 import { BotonIcono, Llena } from '../ui/base'
 import { bajarCsv } from '../ui/csv'
-import { area, linea, useIds } from './comun'
+import { area, linea, Noches, useIds } from './comun'
 import { FichasDia, GraficaDia, type Serie } from './Dia'
 
 const IZQ = 118, DER = 6
@@ -17,7 +17,7 @@ function Carril({ p, zona, alto }: { p: Pista; zona: [number, number]; alto: num
   const L = p.v.slice(0, corte).filter((x): x is number => x !== null), a = p.min ?? (L.length ? Math.min(...L) : 0), b = p.max ?? (L.length ? Math.max(...L) : 1), m = (b - a) * 0.12 || 1, xh = (q: number) => IZQ + ((q - zona[0]) / (zona[1] - zona[0])) * W, y = (v: number) => 4 + (1 - (v - a + m) / (b - a + 2 * m)) * (alto - 8), x = (i: number) => xh(horaDe(i)), aqui = h * 6 <= corte + 0.5 ? en(p.v, h) : null
   return <div ref={ref} className="carril" style={{ height: alto }} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), q = zona[0] + ((e.clientX - r.left - IZQ) / W) * (zona[1] - zona[0]); mirar(q >= zona[0] && q <= zona[1] ? Math.min(23.9, Math.max(0.05, q)) : null) }} onPointerLeave={() => mirar(null)}>
     <svg width={w} height={alto} aria-hidden><defs><linearGradient id={id('g')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={p.color} stopOpacity=".35" /><stop offset="1" stopColor={p.color} stopOpacity=".03" /></linearGradient><clipPath id={id('c')}><rect x={IZQ} y="0" width={W} height={alto} /></clipPath></defs>
-      <path d={`M${IZQ} ${alto - 0.5}H${w - DER}`} stroke="var(--rejilla)" /><g clipPath={`url(#${id('c')})`}><path d={area(p.v, x, (v) => (v === 0 && a > 0 ? alto : y(v)), 0, corte)} fill={`url(#${id('g')})`} /><path d={linea(p.v, x, y, 0, corte)} fill="none" stroke={p.color} strokeWidth="2" strokeLinejoin="round" /></g>
+      <path d={`M${IZQ} ${alto - 0.5}H${w - DER}`} stroke="var(--rejilla)" /><g clipPath={`url(#${id('c')})`}><Noches v={zona} x={xh} y={0} alto={alto} /><path d={area(p.v, x, (v) => (v === 0 && a > 0 ? alto : y(v)), 0, corte)} fill={`url(#${id('g')})`} /><path d={linea(p.v, x, y, 0, corte)} fill="none" stroke={p.color} strokeWidth="2" strokeLinejoin="round" /></g>
       <path d={`M${xh(h)} 0V${alto}`} stroke="var(--tinta)" strokeWidth="1.500" opacity=".3" />{aqui !== null && aqui !== undefined && <circle cx={xh(h)} cy={y(aqui)} r="4.500" fill={p.color} stroke="var(--celda)" strokeWidth="2" />}</svg>
     <span className="carril-n"><b>{num(aqui, p.dec)}<span className="u">{p.u}</span></b><small className="tinta2">{p.nombre}</small></span></div>
 }

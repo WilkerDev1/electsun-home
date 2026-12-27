@@ -8,7 +8,7 @@ import { nombreDe } from '../../datos/periodos.ts'
 import { Balance } from '../../graficas/Balance'
 import { nuevoPeriodo, rotulos } from '../../graficas/Columnas'
 import { Composicion } from '../../graficas/Composicion'
-import { horaEje } from '../../graficas/comun'
+import { Hace, horaEje } from '../../graficas/comun'
 import { FichasDia, GraficaDia, type Serie } from '../../graficas/Dia'
 import { DiasSeguidos, FichasSeguidas, useDiasSeguidos } from '../../graficas/DiasCliente'
 import { Doble } from '../../graficas/Doble'
@@ -41,7 +41,7 @@ function Principal({ d, sistema, pasar, ancha, sel, elegir, seguidos, debajo }: 
       <BotonGrande titulo={d.titulo} lectura={lee}>{pinta}</BotonGrande></div>
       {lee}{ancha ? <Llena min={210}>{pinta}</Llena> : pinta(unDia ? 250 : 300)}</div>{debajo}</>
   // Un día que ya pasó acaba a medianoche; hoy, en este momento.
-  return d.curvas ? <ConSistema sistema={sistema} dia={d.curvas} estado={d.paso ? 'normal' : estado} ahora={d.paso ? 23.99 : ahora}><div className="bloque sc-a">{dentro}</div></ConSistema> : <div className="bloque sc-a">{dentro}</div>
+  return d.curvas ? <Hace value={d.paso}><ConSistema sistema={sistema} dia={d.curvas} estado={d.paso ? 'normal' : estado} ahora={d.paso ? 23.99 : ahora}><div className="bloque sc-a">{dentro}</div></ConSistema></Hace> : <div className="bloque sc-a">{dentro}</div>
 }
 function DeDonde({ d, ancha }: { d: VistaEnergia; ancha: boolean }) {
   // Con un solo periodo leído, la energía propia son dos cifras: van aquí y no en una tarjeta suya.

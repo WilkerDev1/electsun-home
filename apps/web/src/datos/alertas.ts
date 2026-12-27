@@ -110,10 +110,10 @@ export function antesDe(s: Suceso): { L: { id: string; cuando: string; lapso: st
   return !a ? null : { L: a.filas.map((q) => { const z = sucesoDe(q.sistemaId, q.sistema, q.alerta, null); return { id: z.id, cuando: z.cuando, lapso: z.lapso } }), total: a.totalFilas }
 }
 /** Las lecturas del día en que empezó, para verlo dibujado. `desde` y `hasta`, en horas de ese día. */
-export function diaDeSuceso(s: Suceso): { dia: Dia; t: string; fin: number; desde: number; hasta: number } | null {
+export function diaDeSuceso(s: Suceso): { dia: Dia; /** Hace cuántos días. */ hace: number; t: string; fin: number; desde: number; hasta: number } | null {
   if (!s.x || s.desde === null) return null
   const z = zonaDe(s.sistema), a = deTs(new Date(s.desde).toISOString(), z), b = s.hasta === null ? { dia: hora.dia, h: hora.h } : deTs(new Date(s.hasta).toISOString(), z), hoy = a.dia === hora.dia, d = diaDeSistema(s.sistema, a.dia)
-  return d.pv.some((v) => v !== null) || d.casa.some((v) => v !== null) ? { dia: d, t: hoy ? 'Hoy' : corta(a.dia, false), fin: hoy ? hora.h : 24, desde: a.h, hasta: b.dia > a.dia ? (hoy ? hora.h : 24) : b.h } : null
+  return d.pv.some((v) => v !== null) || d.casa.some((v) => v !== null) ? { dia: d, hace: hora.dia - a.dia, t: hoy ? 'Hoy' : corta(a.dia, false), fin: hoy ? hora.h : 24, desde: a.h, hasta: b.dia > a.dia ? (hoy ? hora.h : 24) : b.h } : null
 }
 /** La visita abierta de ese sistema, si ya la tiene. */
 export function visitaPara(sistema: string): { id: string; cuando: string; tecnico: string | null; mia: string | null } | null {

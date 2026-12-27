@@ -2,7 +2,7 @@
 import { segunFalla } from '../../datos/app.ts'
 import { useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { usar } from '../../contexto'
+import { usarQuieto } from '../../contexto'
 import { corregirDocumento, deLaCasa, documentosFicha, elegidoDe, elige, escribeElegido, loVeElCliente, opcionesVe, oyeElegidos, quitarDocumento, sube, suelta, TIPOS_DOC, type DocFicha, type TipoDoc, type VeDoc } from '../../datos/ficha-acciones.ts'
 import type { Item } from '../../datos/flota.ts'
 import { NOMBRE_DOC, pesa } from '../../datos/papeles.ts'
@@ -12,7 +12,7 @@ import { Capa } from '../../ui/Navegacion'
 
 /** `informes`: las filas que no son archivos, como el informe de cada visita. Van detrás. */
 export function Documentos({ x, informes, hayInformes }: { x: Item; informes: ReactNode; hayInformes: boolean }) {
-  const { ancha } = usar(), { L, falta } = documentosFicha(x.id), e = useSyncExternalStore(oyeElegidos, () => elegidoDe(x.id)), [abre, abrir] = useState<'nuevo' | string | null>(null), campo = useRef<HTMLInputElement>(null), puede = deLaCasa()
+  const { ancha } = usarQuieto(), { L, falta } = documentosFicha(x.id), e = useSyncExternalStore(oyeElegidos, () => elegidoDe(x.id)), [abre, abrir] = useState<'nuevo' | string | null>(null), campo = useRef<HTMLInputElement>(null), puede = deLaCasa()
   const cerrar = () => abrir(null), d = L?.find((q) => q.id === abre) ?? null, nuevo = abre === 'nuevo' && !!e
   return <div className="celda serv-l"><div className="cabeza"><h3>Documentos</h3>{puede && <BotonIcono n="mas" nombre="Subir un documento" chico claro onClick={() => (e ? abrir('nuevo') : campo.current?.click())} />}</div>
     {puede && <input ref={campo} type="file" accept="application/pdf,image/*" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) { elige(x.id, f); abrir('nuevo') } }} />}
@@ -33,7 +33,7 @@ function Datos({ nombre, tipo, ve, poner, apagado }: { nombre: string; tipo: Tip
 
 /** Lo elegido no vive en la hoja: se puede cerrar, o quedarse sin señal, y sigue ahí. */
 function Nuevo({ x, cerrar }: { x: Item; cerrar: () => void }) {
-  const { avisar } = usar(), e = useSyncExternalStore(oyeElegidos, () => elegidoDe(x.id)); if (!e) return null
+  const { avisar } = usarQuieto(), e = useSyncExternalStore(oyeElegidos, () => elegidoDe(x.id)); if (!e) return null
   const falta = !e.nombre.trim() || !e.ve
   const manda = async (ev: FormEvent) => { ev.preventDefault(); if (falta || e.subiendo) return; if (await sube(x.id)) { cerrar(); avisar('Documento subido') } }
   return <form className="cl-h vi-hoja doc-h" onSubmit={(ev) => void manda(ev)}><div><h2 className="titular">Subir un documento</h2><p className="etiqueta tinta2 doc-arch">{e.archivo.name}, {pesa(e.archivo.size)}</p></div>
@@ -43,7 +43,7 @@ function Nuevo({ x, cerrar }: { x: Item; cerrar: () => void }) {
 }
 
 function Corregir({ x, d, cerrar }: { x: Item; d: DocFicha; cerrar: () => void }) {
-  const { avisar } = usar(), [suyo, poner] = useState<{ nombre?: string; tipo?: TipoDoc; ve?: VeDoc }>({}), [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [quita, quitar] = useState(false)
+  const { avisar } = usarQuieto(), [suyo, poner] = useState<{ nombre?: string; tipo?: TipoDoc; ve?: VeDoc }>({}), [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [quita, quitar] = useState(false)
   // Lo que no se tocó sigue a lo que llegue del servidor: si otro lo cambió mientras la hoja estaba abierta, no se le pisa.
   const q = { nombre: d.nombre, tipo: d.tipo, ve: d.ve, ...suyo }, opciones = opcionesVe(), cambios = { ...(q.nombre.trim() !== d.nombre && { nombre: q.nombre.trim() }), ...(q.tipo !== d.tipo && { tipo: q.tipo }), ...(q.ve !== d.ve && { ve: q.ve }) }
   const hecho = async (p: Promise<string | null>, dice: string) => { ir(true); fallar(null); const r = await p; ir(false); if (r) fallar(r); else { cerrar(); avisar(dice) } }

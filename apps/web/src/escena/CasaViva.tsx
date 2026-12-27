@@ -9,9 +9,9 @@ import { trazo } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
 import { useAncho, useMuelle } from '../movimiento'
 import { Cifra } from '../ui/base'
-import { Cielo } from './Cielo'
+import { Cielo, suelo } from './Cielo'
 import { ConVida, Corriente, useVida } from './Corriente'
-import { Luces, usePaquete } from './Escena'
+import { Luces, temaDe, usePaquete } from './Escena'
 import { copa } from './perfiles'
 import { cable, type Paquete } from './revelador'
 import { deCuantos } from '../ui/van.ts'
@@ -78,8 +78,8 @@ export function CasaViva({ modo, alAbrir }: { modo: 'movil' | 'panel' | 'ficha';
   const pan = p('paneles'), rayo = Math.min(1, (m.pv ?? 0) / ((s.planta.kwp || 10) * 0.35)), nubes = Math.min(0.85, (s.planta.nubes ?? 0.2) * 0.9), noche = alt < -0.6
   const colorCasa = cobre && (m.pv ?? 0) < 0.1 ? '#9AA8BE' : usa ? '#31B6EF' : '#F7A230'
   return (
-    <ConVida value={vida}><div ref={(n) => { (ref as { current: HTMLDivElement | null }).current = n; (vis as { current: HTMLDivElement | null }).current = n }} className={`viva ${modo}`} data-foco={foco ?? ''} data-vida={vida ? 'si' : 'no'}>
-      <Cielo h={h} nubes={nubes} hasta={movil ? 'var(--fondo)' : coloresSuelo(noche)} corte={movil ? 96 : 118} />
+    <ConVida value={vida}><div ref={(n) => { (ref as { current: HTMLDivElement | null }).current = n; (vis as { current: HTMLDivElement | null }).current = n }} className={`viva ${modo}`} data-tema={temaDe(h)} data-foco={foco ?? ''} data-vida={vida ? 'si' : 'no'}>
+      <Cielo h={h} nubes={nubes} hasta={movil ? undefined : suelo(h)} corte={movil ? 96 : 118} />
       <div style={{ opacity: 0.25 + 0.75 * lejos }}><Astro x={sx} y={sy} r={r} /></div>
       {!noche && (m.pv ?? 0) > 0.15 && <div className="capa" style={{ opacity: rayo * lejos }}>{[-0.13, -0.02, 0.09].map((k, i) => { const X = pan.x + k * W, Y = pan.y + (i - 1) * 8, dx = X - sx, dy = Y - sy, q = Math.hypot(dx, dy); return <Corriente key={i} d={`M${(sx + (dx / q) * r * 1.42).toFixed(0)} ${(sy + (dy / q) * r * 1.42).toFixed(0)}L${X.toFixed(0)} ${Y.toFixed(0)}`} kw={(m.pv ?? 0) / 4} color="#F7A230" ancho={w} alto={A} r={3} cada={16} /> })}</div>}
       <div className="camara" style={{ transform: `translate(${w / 2 - cx * ck}px, ${A / 2 - cy * ck}px) scale(${ck})` }}>
@@ -105,4 +105,3 @@ export function CasaViva({ modo, alAbrir }: { modo: 'movil' | 'panel' | 'ficha';
     </div></ConVida>
   )
 }
-const coloresSuelo = (noche: boolean) => (noche ? '#0C1626' : '#DCE9F2')

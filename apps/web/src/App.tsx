@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { muelles } from '../tokens'
-import { demo, Proveedor, usar } from './contexto'
+import { demo, Proveedor, usarQuieto } from './contexto'
 import { sinSistemas } from './datos/flota.ts'
 import { SinCasa } from './pantallas/PrimerPaso'
 import { Demo } from './Demo'
@@ -39,7 +39,7 @@ function useSobreElPie(hay: boolean) {
   return ref
 }
 function Pantalla() {
-  const { papel, ancha, aviso, avisar, ver } = usar(), encima = useSobreElPie(!!aviso)
+  const { papel, ancha, aviso, avisar, ver } = usarQuieto(), encima = useSobreElPie(!!aviso)
   const ficha = ver.id === 'sistema' && papel !== 'cliente', X = pantallaDe(papel, ver.id, ancha)
   // Sin casa anotada no hay nada que enseñar: todo, hasta los papeles, va por sistema.
   const sinCasa = papel === 'cliente' && sinSistemas() && ver.id !== 'ajustes'

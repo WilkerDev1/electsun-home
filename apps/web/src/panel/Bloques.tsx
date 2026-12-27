@@ -3,7 +3,7 @@ import { useSigue } from '../ui/foco'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { muelles } from '../../tokens'
-import { usar } from '../contexto'
+import { usarQuieto } from '../contexto'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto } from '../movimiento'
 import { Brota } from '../ui/base'
@@ -25,7 +25,7 @@ function Fila({ b, puesta, alterna, suelta, mueve }: { b: BloqueM; puesta: boole
  * Se ordena desde el botón del final o desde el menú.
  */
 export function Bloques({ L }: { L: readonly BloqueM[] }) {
-  const { papel, avisar } = usar(), [g, guarda] = useGuardado<Guardado>(`bloques-${papel}`), [abierta, abrir] = useState(false), F = useMemo(() => L.map((b) => b.id), [L]), M = new Map(L.map((b) => [b.id, b]))
+  const { papel, avisar } = usarQuieto(), [g, guarda] = useGuardado<Guardado>(`bloques-${papel}`), [abierta, abrir] = useState(false), F = useMemo(() => L.map((b) => b.id), [L]), M = new Map(L.map((b) => [b.id, b]))
   const orden = ordenDe(F, g?.orden), deF = L.filter((b) => b.aparte).map((b) => b.id), fuera = (g?.fuera ?? deF).filter((q) => M.has(q)), igual = (a: string[]) => [...a].sort().join() === [...deF].sort().join(), [mano, llevar] = useState<string[] | null>(null), O = mano ?? orden, tocado = orden.join() !== F.join() || !igual(fuera)
   useEffect(() => { const f = () => abrir(true); addEventListener('ordenar-inicio', f); return () => removeEventListener('ordenar-inicio', f) }, [])
   const pon = (n: Partial<Guardado>) => { const q = { orden, fuera, ...n }; guarda(q.orden.join() === F.join() && igual(q.fuera) ? null : q) }

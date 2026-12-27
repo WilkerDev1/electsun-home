@@ -1,8 +1,19 @@
 import { muelles } from '../../tokens'
-import { useId, type ReactNode } from 'react'
+import { createContext, useContext, useId, type ReactNode } from 'react'
 import { useAncho, useMuelle, useVisto } from '../movimiento'
 import { vivaDe } from '../datos/app.ts'
-import { N, PASO } from '../datos/modelo.ts'
+import { N, PASO, salePone } from '../datos/modelo.ts'
+import { DIA, nochesDe, type Ventana } from './ventana.ts'
+
+/** Hace cuántos días es el que se dibuja, para que sus noches sean las suyas. */
+export const Hace = createContext(0)
+/** Las noches de cualquier gráfica con horas: el mismo gris y los mismos bordes en todas, con el sol de cada día. `n`: cuántos días seguidos; `k`: hace cuántos fue el primero. */
+export function Noches({ v = DIA, n = 1, k, x, y, alto }: { v?: Ventana; n?: number; k?: number; x: (h: number) => number; y: number; alto: number }) {
+  const hace = useContext(Hace), k0 = k ?? hace, dia = x(24) - x(0)
+  return <g className="noches">{nochesDe(v, n, (i) => salePone(k0 - i), dia).map(([a, b]) => <rect key={a} x={x(a)} y={y} width={Math.max(0, x(b) - x(a))} height={Math.max(0, alto)} rx={Math.min(8, dia / 6)} fill="var(--noche)" />)}</g>
+}
+/** Lo que se ha de ver de lejos es lo que falla; los sanos, finos y a la misma fuerza. */
+export const grosor = (l: { color: string; fina?: boolean }, normal: number) => (l.color === 'var(--fallaViva)' ? normal + 0.8 : l.fina ? normal - 0.4 : normal)
 /** Los puntos de una curva entre `a` y `b`. La de hoy acaba en la hora justa de la última lectura, no en el tramo de al lado. */
 const puntos = (v: (number | null)[], a: number, b: number): [number, number | null][] => { const l = vivaDe(v), z = l ? l.h * 6 : Infinity, vive = !!l && b >= Math.floor(z), r: [number, number | null][] = []; for (let i = Math.max(0, a); i <= Math.min(b, v.length - 1, vive ? Math.floor(z) : Infinity); i++) r.push([i, v[i] ?? null]); if (vive) r.push([z, l!.v]); return r }
 
@@ -30,6 +41,7 @@ export function Chispa({ v, esperado, color, relleno = color, alto = 44, hasta =
       <svg width={w} height={alto} aria-hidden style={{ display: 'block', overflow: 'visible' }}>
         <defs><linearGradient id={id('g')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={relleno} stopOpacity=".5" /><stop offset="1" stopColor={relleno} stopOpacity=".04" /></linearGradient></defs>
         {barras ? (() => { const g = 4, k = Math.floor(n / g), a = (w - 2) / k; return Array.from({ length: k }, (_, j) => { const t = v.slice(j * g, j * g + g), q = t.some((z) => z === null) ? null : t.reduce<number>((s, z) => s + z!, 0) / g, pas = j * g < hasta; const h = q === null ? 3 : Math.max(3, (Math.abs(q) / Math.max(top, -piso)) * (alto - 4)); return <rect key={j} x={1 + j * a} y={alto - h} width={Math.max(1.5, a - 2)} height={h} rx={Math.min(2, a / 3)} fill={pas ? color : 'currentColor'} opacity={pas ? (q === null ? 0.25 : 1) : 0.13} /> }) })() : <>
+          {n === N && <Noches x={(h) => x(h * 6)} y={0} alto={alto} />}
           {esperado && <path d={linea(esperado, x, y)} fill="none" stroke="currentColor" strokeWidth="1.500" strokeDasharray="1 4" strokeLinecap="round" opacity=".5" />}
           <path d={area(v, x, y, 0, Math.min(n - 1, hasta))} fill={`url(#${id('g')})`} />
           <path d={linea(v, x, y, 0, Math.min(n - 1, hasta))} fill="none" stroke={color} strokeWidth="2.200" strokeLinejoin="round" strokeLinecap="round" />

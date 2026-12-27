@@ -1,7 +1,7 @@
 /** Las garantías anotadas a mano en un equipo: de qué, hasta cuándo y quién la da. */
 import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { usar } from '../../contexto'
+import { usarQuieto } from '../../contexto'
 import { anotarGarantias, deLaCasa, fechaCorta, garantiasDeEquipos, masAnios, type GarantiaE } from '../../datos/ficha-acciones.ts'
 import { puestosDe, type Puesto } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
@@ -16,7 +16,7 @@ const editables = (x: Item) => (deLaCasa() ? puestosDe(x).filter((p) => p.ids?.l
 
 /** `de`: los equipos de un puesto. Sin él, primero se elige. */
 export function BotonGarantias({ x, de }: { x: Item; de?: readonly string[] }) {
-  const { ancha } = usar(), [abre, abrir] = useState(false), cerrar = () => abrir(false)
+  const { ancha } = usarQuieto(), [abre, abrir] = useState(false), cerrar = () => abrir(false)
   const P = editables(x), uno = de && P.find((p) => es(p, de)); if (!P.length || (de && !uno)) return null
   const hay = uno ? Number.isFinite(uno.garantia.dias) : false
   return <><div className="celda eq-pie"><button type="button" className="bt chico tono" onClick={() => abrir(true)}><Icono n="escudo" t={18} />{de ? (hay ? 'Corregir garantía' : 'Anotar garantía') : 'Garantías'}</button></div>
@@ -33,7 +33,7 @@ type Fila = GarantiaE & { k: number }
 const ANIOS = [1, 2, 5, 10, 25]
 
 function Editar({ x, p, cerrar, volver }: { x: Item; p: Puesto; cerrar: () => void; volver?: () => void }) {
-  const { avisar } = usar(), G = garantiasDeEquipos(x.id, p.ids!), primera = G[0]
+  const { avisar } = usarQuieto(), G = garantiasDeEquipos(x.id, p.ids!), primera = G[0]
   const distintas = new Set(G.map((e) => JSON.stringify(e.garantias))).size > 1
   const [L, poner] = useState<Fila[]>(() => { const g = primera?.garantias ?? []; return g.length ? g.map((q, k) => ({ ...q, k })) : [{ k: 0, concepto: 'Equipo', vence: '', condiciones: null, da: null }] })
   const [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [tocado, tocar] = useState(false)

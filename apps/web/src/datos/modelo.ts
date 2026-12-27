@@ -19,6 +19,14 @@ alPublicar(() => {
   const k = `${hora.dia}|${hora.lat}|${hora.lon}`; if (k === deSol) return
   deSol = k; const m = medianoche(hora.dia, hora.zona), s = salidaYPuesta(m, hora.lat, hora.lon); if (s.sale !== null && s.pone !== null) { SALE = (s.sale - m) / 36e5; PONE = (s.pone - m) / 36e5 }
 })
+const suSol = new Map<string, [number, number]>()
+/** Cuándo salió y se puso el sol hace `k` días, en horas de ese día. */
+export function salePone(k = 0): [number, number] {
+  if (!k) return [SALE, PONE]
+  const c = `${hora.dia - k}|${hora.lat}|${hora.lon}|${hora.zona}`, ya = suSol.get(c); if (ya) return ya
+  const m = medianoche(hora.dia - k, hora.zona), s = salidaYPuesta(m, hora.lat, hora.lon), r: [number, number] = s.sale !== null && s.pone !== null ? [(s.sale - m) / 36e5, (s.pone - m) / 36e5] : [SALE, PONE]
+  if (suSol.size > 800) suSol.clear(); suSol.set(c, r); return r
+}
 const sitio = (h: number, dia: number) => posicionSol(msDe(dia, h, hora.zona), hora.lat, hora.lon)
 export function sol(h: number, dia = hora.dia) { return { altura: sitio(h, dia).altura, sale: SALE, pone: PONE } }
 /** 0 al salir, 1 al ponerse; la noche se estira a los lados. Es la `d` de las escenas. */
@@ -101,7 +109,9 @@ function cuentaDe(d: Dia, hasta: number) {
 }
 
 // ── Formato dominicano ──
-export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || !Number.isFinite(x) || (x !== 0 && Math.abs(x) <= HAY) ? '—' : (Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace('-', '−'))
+/** Uno por cantidad de decimales: hacerlo cuesta más que usarlo, y al llevar la hora se escriben cientos de cifras. */
+const FORMATOS: Intl.NumberFormat[] = [], formato = (dec: number) => (FORMATOS[dec] ??= new Intl.NumberFormat('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }))
+export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || !Number.isFinite(x) || (x !== 0 && Math.abs(x) <= HAY) ? '—' : formato(dec).format(Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).replace('-', '−'))
 export { reloj }
 /** «35 min», «2 h 10» o, desde dos días, «3 días». */
 export const duracion = (h: number) => { if (!Number.isFinite(h)) return '—'; const m = Math.round(h * 60); return m < 60 ? `${m} min` : h >= 48 ? `${Math.round(h / 24)} días` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }
