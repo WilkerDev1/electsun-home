@@ -99,28 +99,35 @@ export async function empujar(ctx: Ctx, vivos: Aparato[], mensajero: Mensajero):
     const envios = tanda.flatMap(([usuarioId, L]) => {
       const nuevos = L.filter((f) => f.que !== 'repasar'), primero = nuevos.find(grave) ?? nuevos.at(-1)
       // Con algo nuevo se despiertan todos; para quitar lo visto, no hace falta el que lo marcó.
-      return suyos.get(usuarioId)!.filter((a) => nuevos.length || a.sesion !== L[0]!.datos.menos).map((a) => ({ a, numero: primero?.numero ?? 0, urgente: !!primero }))
+      // En un reintento, solo los que faltaron.
+      const falta = (a: Aparato) => L.some((f) => !f.datos.faltan || f.datos.faltan.includes(a.sesion))
+      return suyos.get(usuarioId)!.filter((a) => falta(a) && (nuevos.length || a.sesion !== L[0]!.datos.menos)).map((a) => ({ a, numero: primero?.numero ?? 0, urgente: !!primero }))
     })
-    const llego = new Set<string>(), fallo = new Set<string>(), muertas: string[] = []
+    let llego = 0
+    /** De cada persona, las sesiones de los teléfonos a los que no se pudo. */
+    const faltan: Record<string, string[]> = {}, muertas: string[] = []
     let k = 0
     await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, envios.length) }, async () => {
       while (k < envios.length) {
         const { a, numero, urgente } = envios[k++]!
         const r = await mensajero.enviar(a.ficha, numero, urgente).catch(() => 'luego' as const)
-        if (r === 'bien') llego.add(a.usuarioId)
-        else if (r === 'luego') fallo.add(a.usuarioId)
+        if (r === 'bien') llego++
+        else if (r === 'luego') (faltan[a.usuarioId] ??= []).push(a.sesion)
         else muertas.push(a.ficha)
       }
     }))
     await olvidarFichas(ctx, muertas)
-    const otraVez = tanda.filter(([u]) => fallo.has(u) && !llego.has(u)).flatMap(([, L]) => L)
+    const otraVez = tanda.filter(([u]) => faltan[u]).flatMap(([, L]) => L)
     // Los que van por el mismo intento esperan lo mismo: una sentencia por cada espera.
     for (const [minutos, L] of Map.groupBy(otraVez, (f) => REINTENTOS[f.intentos])) {
       if (minutos === undefined) continue
-      await ctx.bd.update(avisos).set({ empujado: null, para: new Date(ahora.getTime() + minutos * 60_000) }).where(inArray(avisos.numero, L.map((f) => f.numero)))
+      await ctx.bd.update(avisos).set({
+        empujado: null, para: new Date(ahora.getTime() + minutos * 60_000),
+        datos: sql`${avisos.datos} || jsonb_build_object('faltan', ${JSON.stringify(faltan)}::jsonb -> ${avisos.usuarioId}::text)`,
+      }).where(inArray(avisos.numero, L.map((f) => f.numero)))
     }
     // No llegó ninguno: no se insiste con los demás en esta vuelta.
-    if (envios.length && !llego.size && fallo.size) return
+    if (!llego && otraVez.length) return
   }
 }
 

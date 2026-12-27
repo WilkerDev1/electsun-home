@@ -182,6 +182,17 @@ describe('a cada quien lo suyo', () => {
     expect([await que('luis'), await que('suelto')]).toEqual([[], []])
   })
 
+  it('la que llevaba días de aviso y se pone grave avisa ahora', async () => {
+    const calor = (gravedad: 'aviso' | 'critica') => abrirAlerta(e.ctx, casa, { codigo: 'prueba.calor', clase: 'equipo', gravedad, asunto: 'inversor_caliente', tecnico: 'T01' }, new Date(e.reloj.t))
+    await calor('aviso')
+    await tras()
+    expect(llegaron()).toEqual({})
+    pasa(3 * 24 * 60)
+    await calor('critica')
+    await tras()
+    expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
+  })
+
   it('mirando como otro no se ve ningún aviso, y no se puede apuntar un teléfono', async () => {
     await falla(casa)
     await tras()
@@ -311,6 +322,20 @@ describe('sin molestar y sin repetir', () => {
     expect(veces()).toBe(5)
     // Sigue en la lista: la app lo verá cuando pregunte.
     expect(await que('ana')).toEqual(['apagon'])
+  })
+
+  it('con dos teléfonos, se insiste solo en el que faltó', async () => {
+    await apuntar(await entrar('ana'), ficha('tableta'))
+    mensajero.de[ficha('tableta')] = 'luego'
+    await falla(casa)
+    await tras()
+    const a_ = (f: string) => mensajero.enviados.filter((x) => x.ficha === ficha(f)).length
+    expect([a_('ana'), a_('tableta')]).toEqual([1, 1])
+    pasa(1); await vuelta()
+    expect([a_('ana'), a_('tableta')]).toEqual([1, 2])
+    mensajero.de[ficha('tableta')] = 'bien'
+    pasa(5); await vuelta(); pasa(60); await vuelta()
+    expect([a_('ana'), a_('tableta')]).toEqual([1, 3])
   })
 
   it('visto en un teléfono, se quita de los demás', async () => {

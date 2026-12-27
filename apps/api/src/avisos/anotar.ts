@@ -67,7 +67,7 @@ export async function anotar(ctx: Ctx, gente: Persona[]): Promise<void> {
     await bd.execute(sql`select pg_advisory_xact_lock(7003)`)
     const lote = await bd.select().from(sucesos).orderBy(sucesos.id).limit(LOTE)
     const de = (tabla: (typeof lote)[number]['tabla']) => lote.filter((x) => x.tabla === tabla)
-    if (de('alertas').length) await deAlertas(tx, gente, [...new Set(de('alertas').map((x) => x.fila))])
+    if (de('alertas').length) await deAlertas(tx, gente, de('alertas'))
     if (de('visitas').length) await deVisitas(tx, gente, de('visitas'))
     if (de('solicitudes').length) await deSolicitudes(tx, gente, de('solicitudes'))
     if (de('cotizaciones').length) await deCotizaciones(tx, gente, de('cotizaciones'))
@@ -76,8 +76,10 @@ export async function anotar(ctx: Ctx, gente: Persona[]): Promise<void> {
   })
 }
 
-async function deAlertas(ctx: Ctx, gente: Persona[], ids: string[]): Promise<void> {
-  const ahora = ctx.ahora()
+async function deAlertas(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$inferSelect)[]): Promise<void> {
+  const ahora = ctx.ahora(), ids = [...new Set(lote.map((x) => x.fila))]
+  // La que llevaba días de aviso y se puso grave es noticia desde ahora, no desde que empezó.
+  const empeoro = new Set(lote.filter((x) => x.antes && x.antes.gravedad !== 'critica').map((x) => x.fila))
   const filas = await ctx.bd.select({ a: alertas, zona: sistemas.zonaHoraria }).from(alertas).innerJoin(sistemas, eq(alertas.sistemaId, sistemas.id)).where(inArray(alertas.id, ids))
   const ven = await quienesVen(ctx, [...new Set(filas.map((x) => x.a.sistemaId))], gente)
   const nuevos: Nuevo[] = [], acabados: string[] = [], siguen: string[] = []
@@ -85,7 +87,7 @@ async function deAlertas(ctx: Ctx, gente: Persona[], ids: string[]): Promise<voi
   for (const { a, zona } of filas) {
     const dia = diaLocal(a.desde, zona), ref = a.id, sistemaId = a.sistemaId
     // Lo que se va y vuelve el mismo día es la misma alerta: la espera cuenta desde la última vez.
-    const desde = a.asunto === 'apagon' ? episodiosDe(a).at(-1)!.desde : a.reabierta ? ahora : a.desde
+    const desde = a.asunto === 'apagon' ? episodiosDe(a).at(-1)!.desde : a.reabierta || empeoro.has(a.id) ? ahora : a.desde
     const para = (que: Api.QueAviso, llave: string) => gente.filter((u) => REGLAS[que].a.includes(u.rol) && ven.get(sistemaId)?.has(u.id) && leToca(a, u.rol))
       .map((u): Nuevo => ({ usuarioId: u.id, que, llave, sistemaId, ref, desde }))
     // Lo que llega de la cola de un Link días después ya no es noticia.

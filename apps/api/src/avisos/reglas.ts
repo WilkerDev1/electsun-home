@@ -67,6 +67,8 @@ export const numeroDe = (usuarioId: string, llave: string): number => createHash
 /** Cómo estaba una visita para alguien. */
 export interface SuVisita { dia: string; desde: number | null; hasta: number | null }
 export interface DatosAviso {
+  /** En un reintento: las sesiones de los teléfonos a los que no llegó. Sin él, todos. */
+  faltan?: string[]
   /** De una visita: lo que sabía antes de este aviso y lo que dice. Nulo: nada. */
   sabia?: SuVisita | null
   dice?: SuVisita | null

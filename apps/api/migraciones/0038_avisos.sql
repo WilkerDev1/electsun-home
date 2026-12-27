@@ -45,7 +45,7 @@ CREATE INDEX "avisos_para_index" ON "avisos" USING btree ("para") WHERE empujado
 -- qué fila cambió y cómo estaba: a quién y qué se le dice lo decide el código (src/avisos).
 CREATE FUNCTION suceso_de_alerta() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO sucesos (tabla, fila) VALUES ('alertas', NEW.id);
+  INSERT INTO sucesos (tabla, fila, antes) VALUES ('alertas', NEW.id, CASE WHEN TG_OP = 'UPDATE' THEN jsonb_build_object('gravedad', OLD.gravedad) END);
   RETURN NULL;
 END $$;--> statement-breakpoint
 CREATE TRIGGER alerta_nueva AFTER INSERT ON alertas FOR EACH ROW
