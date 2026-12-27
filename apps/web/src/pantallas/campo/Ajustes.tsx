@@ -28,7 +28,7 @@ function LaApp() {
   useEffect(miraSiHaceRato, [])
   return <section className="celda ca-app" aria-label="La app"><div className="cabeza"><h2>La app</h2>{c?.canal === 'pruebas' && <span className="pildora">Pruebas</span>}</div>
     <div className="ca-app-q" role="status" aria-live="polite">{q.estado === 'mira' || q.estado === 'pone' ? <Carga t={44} gira /> : <Insignia n={DE[q.estado]} de={nuevo ? 'galleta9' : 'circulo'} a="circulo" t={44} fondo={nuevo ? 'var(--sol)' : q.estado === 'mal' ? 'var(--solCaja)' : q.estado === 'bien' ? 'var(--bienCaja)' : 'var(--celda3)'} tinta={nuevo ? '#2B1700' : undefined} />}<span className="crece"><b>{q.t}</b>{q.d && <small className="tinta2">{q.d}</small>}</span>{q.boton && <button type="button" className={`bt chico ${q.boton === 'buscar' ? 'tono' : 'en-sol'}`} onClick={() => void (q.boton === 'buscar' ? mira() : instala())}>{BOTON[q.boton]}</button>}</div>
-    <dl className="ca-dat"><div><dt>Versión</dt><dd>{c?.version ?? '—'}</dd></div><div><dt>Pantallas</dt><dd>{publicado(c?.paquete) ?? 'Las de la instalación'}<small className="tinta2">{VERSION}</small></dd></div></dl></section>
+    <dl className="ca-dat"><div><dt>Versión</dt><dd>{c?.version ?? '—'}</dd></div><div><dt>Pantallas</dt><dd>{publicado(c?.paquete) ?? 'Originales'}<small className="tinta2">{VERSION}</small></dd></div></dl></section>
 }
 function Horario() {
   const h = miHorario(); if (!h) return null
