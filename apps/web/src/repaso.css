@@ -1,0 +1,66 @@
+/* Repaso 41: lo mismo en todas las pantallas. Va el último: aquí solo se afina lo que ya está dibujado. */
+
+/* ── Oficina ── */
+.tot-otra { margin-left: .4em; } .dato > .tot-otra { margin-left: 0; }
+.cb-tot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .cb-tot .tot-otra { margin-left: 0; }
+.ad-acc { gap: 8px; } .ad-sol-c > .grupo + .ad-ya-va { margin-top: 12px; }
+.adm .ad-cob-d { grid-template-rows: minmax(140px, 1fr) minmax(0, max-content) auto auto; }
+/* Cuatro pestañas no caben en una columna angosta: dos y dos, todas a la vista. */
+.ad-sol-c { container-type: inline-size; } @container (max-width: 440px) { .ad-sol-c .grupo:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; } .ad-sol-c .grupo.bajo:has(> :nth-child(4)) button { min-height: 40px; border-radius: 8px; } .ad-sol-c .grupo:has(> :nth-child(4)) button:nth-child(1) { border-top-left-radius: 20px; } .ad-sol-c .grupo:has(> :nth-child(4)) button:nth-child(2) { border-top-right-radius: 20px; } .ad-sol-c .grupo:has(> :nth-child(4)) button:nth-child(3) { border-bottom-left-radius: 20px; } .ad-sol-c .grupo:has(> :nth-child(4)) button:nth-child(4) { border-bottom-right-radius: 20px; } .ad-sol-c .grupo.bajo:has(> :nth-child(4)) button[aria-pressed=true] { border-radius: 20px; } }
+/* La tarjeta de un técnico mide lo que cuenta, sean dos o doce. */
+.adm .ad-tecs { grid-auto-rows: 340px; align-content: start; overflow: hidden auto; scrollbar-width: thin; } .adm .ad-tecs:not(:has(> :nth-child(3))) .ad-mini { max-height: 170px; }
+/* El contrato: con la cuota abierta solo queda la cuota, y en el teléfono la casa no se come la hoja. */
+.ad-ct-d:has(.ad-cu-f) > :is(.ad-foto-c, .ad-acc), .ad-ct-d:has(.ad-cu-f) .pronto { display: none; } .ad-capa .ad-ct-d > .ad-foto-c { height: 88px; }
+.adm-m .titular { text-wrap: balance; } .adm-mb h1.titular { font-size: clamp(19px, 5.4vw, 22px); line-height: 1.2; }
+.cl-uno-t .pildora { white-space: normal; padding-block: 4px; text-align: left; }
+.ver-mas[aria-expanded] { display: flex; align-items: center; gap: 6px; min-height: 48px; }
+.adm .ad-tecs { flex: 0 1 auto; } .adm .ad-ct-d:has(.ad-cu-f) > .ad-cu { border-radius: 8px 8px 32px 32px; }
+
+/* ── Cotizar ── */
+select.vi-in.vi-in.vi-in { appearance: none; padding-right: 48px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 7px 7px; background-position: right 25px center, right 18px center; background-repeat: no-repeat; }
+.cl-con-f legend { padding-bottom: 10px; } .capa-der .ct-h > .ct-pie { position: sticky; bottom: 0; z-index: 4; margin: auto -18px -24px; padding: 14px 18px 20px; background: linear-gradient(transparent, var(--fondo) 14px); }
+
+/* ── Ficha ── */
+.s-n[data-largo] { font-size: 24px; line-height: 27px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; } .s-t > p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Técnico ── */
+.vi-sem > :has(.vi-dl-n) .vi-dl-c { padding-inline: 14px; } .vi-sem > :has(.vi-dl-n) .vi-dl-c .titular { font-size: 18px; line-height: 24px; }
+.ag-p .lleva-m { width: 50px; height: 50px; margin: 5px; border-radius: 16px; }
+
+/* Lo de días pasados se apaga, pero se lee. */
+.as-cas.ido { opacity: .88; }
+
+/* ── Letra: nada baja de 12 ── */
+.dinero .rd, .u, .carril-n .u, .cuatro .u { font-size: max(.5em, 12px); } .cuatro .u { font-size: max(.58em, 12px); } .fs-p { font-size: 12px; } .propia b small { font-size: 12px; } .al-s-e small { font-size: 12px; line-height: 14px; } [data-forma=telefono] .vi-guardado small, [data-abierta=false] .menu-i b { font-size: 12px; }
+.dn-ap b { font-variant-numeric: normal; }
+
+/* ── Links ── */
+.vin-a { justify-content: flex-start; } .vin-d { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; } .vin-d > :not(label) { grid-column: 1 / -1; } .vin-d > .fila { width: min(100%, 460px); justify-self: end; }
+.vin-a:has(> .bt, > .vin-q) { flex-direction: row; }
+/* Pesos y dólares en la cabeza de una tarjeta: cada uno en su renglón, nunca encima del nombre. */
+.cabeza:has(> .tot-otra) { flex-wrap: wrap; row-gap: 0; } .cabeza > .tot-otra { flex: 1 0 100%; justify-content: flex-end; margin: -6px 0 0; }
+
+/* ── Nombres largos: se achican, se parten en dos o acaban en «…»; nunca pasan por detrás de otra cosa ── */
+.titular[data-largo] { font-size: 21px; line-height: 26px; text-wrap: balance; overflow-wrap: anywhere; }
+.movil .vis-c .titular[data-largo] { font-size: 19px; line-height: 24px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; text-wrap: wrap; } .movil .vis-c .crece > p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .movil .vis-c .crece { min-width: 0; }
+.e-barra > .migas { flex: 1 1 0; min-width: 0; } .e-barra > .migas .al-tit { min-width: 0; } .e-barra > .migas h1.corta { margin: 0; max-width: 100%; }
+.t-cuenta > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tar-t > .fila > .corta { flex: 0 1 auto; min-width: 0; } .tar-t > .fila > svg { flex: none; } .tar-t { grid-template-columns: minmax(0, 1fr); }
+.ad-r3 .celda { container-type: inline-size; } .ad-r3 .cifra-l { font-size: min(44px, 23cqi); }
+
+/* ── Dedo y teclado ── */
+@media (max-width: 1119px) { .tit-a { min-height: 48px; margin-block: -8px; } .bt.chico.cl-nuevo { min-height: 48px; } .fil-v { min-height: 48px; } }
+.mapa g:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; border-radius: 8px; }
+
+/* ── Letra grande o teléfono angosto (390 al 130 % son 300) ── */
+@media (max-width: 350px) {
+  .flota-b button { min-width: 0; padding: 0 12px; } .flota-b button[aria-current] span { max-width: 74px; } .flota-b { gap: 0; }
+  .adm-m .as-dias.ad-dias { grid-template-columns: repeat(7, minmax(0, 1fr)); } .adm-mc.as > .grupo button { padding: 0 4px; } .adm-mc.as > .grupo em { margin-left: 3px; padding: 0 4px; }
+  .ad-tram { flex-wrap: wrap; } .ad-tram button { min-width: 100px; }
+  .titular[data-largo] { font-size: 19px; line-height: 24px; }
+  .sc-m.sc-m .sc-dinero .dos .cifra-m, .sc-m .dn-gr + .dos .cifra-m { font-size: 19px; }
+  .ad-filas button { gap: 8px; } .ad-filas .fil-v { width: 38px; height: 38px; } .adm-m .ad-r3 .ad-tz .avatar { display: none; }
+  .ad-capa .ad-ct-d > .ad-foto-c { display: none; } .grupo.bajo button { padding: 0 9px; } .viva .llamada, .viva .llamada small { letter-spacing: -.02em; }
+  svg[aria-label="Cobrado por mes"] g:nth-of-type(odd) text { display: none; } .dos > .dato .cifra-m { font-size: 18px; } .ad-con-g > .ad-ani { width: 100% !important; height: auto !important; aspect-ratio: 1; } .ad-con-g > .ad-ani > svg { width: 100%; height: 100%; }
+  .viva .llamada:not(.mini) { gap: 5px; padding: 0 4px; } .viva .llamada:not(.mini) .llam-ic { width: 26px; height: 26px; } .viva .llamada:not(.mini) .llam-t b { font-size: 16px; }
+}

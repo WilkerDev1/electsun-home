@@ -104,12 +104,12 @@ export function ConQue({ className, children }: { className: string; children: R
 }
 export type OrdenRinde = 'peor' | 'nombre' | 'tecnico'
 /** Sistemas contra días. Cuanto más sol le falta a la celda, menos rindió. A rayas, no hubo lecturas. */
-export function MatrizRinde({ alto, sel, elegir, orden = 'peor', nombres, solo }: { alto: number; sel?: string | null; elegir: (id: string) => void; orden?: OrdenRinde; nombres?: boolean; /** Cuántos sistemas; sin esto, todos. */ solo?: number }) {
+export function MatrizRinde({ alto, sel, elegir, orden = 'peor', nombres, solo, sin }: { alto: number; sel?: string | null; elegir: (id: string) => void; orden?: OrdenRinde; nombres?: boolean; /** Cuántos sistemas; sin esto, todos. */ solo?: number; /** Los que no se pintan. */ sin?: Set<string> }) {
   const { ahora } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(700), id = useIds(), [q, poner] = useState<[number, number] | null>(null)
-  const R = useMemo(() => { const L = FLOTA.map((x) => { const r = rindeDe(x, ahora); return { x, r, m: mediaRinde(r) ?? 9 } }), faltan = L.some((f) => f.r.slice(0, 14).some((v) => Number.isNaN(v)))
+  const R = useMemo(() => { const L = FLOTA.filter((x) => !sin?.has(x.id)).map((x) => { const r = rindeDe(x, ahora); return { x, r, m: mediaRinde(r) ?? 9 } }), faltan = L.some((f) => f.r.slice(0, 14).some((v) => Number.isNaN(v)))
     // Hasta que estén todos, el orden es el de la semana, que ya vino con la lista: así las filas no saltan con cada respuesta.
     if (faltan) for (const f of L) f.m = vivoDe(f.x, ahora).rinde ?? 9
-    return orden === 'nombre' ? L.sort((a, b) => a.x.nombre.localeCompare(b.x.nombre, 'es')) : orden === 'tecnico' ? L.sort((a, b) => TECNICOS.findIndex((t) => t.id === tecnicoDeItem(a.x)) - TECNICOS.findIndex((t) => t.id === tecnicoDeItem(b.x)) || a.m - b.m) : L.sort((a, b) => a.m - b.m).slice(0, solo) }, [ahora, orden, solo])
+    return orden === 'nombre' ? L.sort((a, b) => a.x.nombre.localeCompare(b.x.nombre, 'es')) : orden === 'tecnico' ? L.sort((a, b) => TECNICOS.findIndex((t) => t.id === tecnicoDeItem(a.x)) - TECNICOS.findIndex((t) => t.id === tecnicoDeItem(b.x)) || a.m - b.m) : L.sort((a, b) => a.m - b.m).slice(0, solo) }, [ahora, orden, solo, sin])
   const izq = nombres || solo || w > 520 ? (w > 400 ? 142 : 132) : 96, fino = w < 420, ch = (alto - 24) / R.length, cw = (w - izq - 46) / 15, todo = ch >= 17, cab = Math.max(1, Math.ceil(15 / ch))
   const cual = (e: PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - izq) / cw), j = Math.floor((e.clientY - r.top) / ch); poner(j >= 0 && j < R.length && e.clientX - r.left < w ? [j, Math.min(14, Math.max(-1, i))] : null) }
   // Sin sitio para todos los nombres, salen los que hay que mirar y el que se señala; nunca uno encima de otro.
