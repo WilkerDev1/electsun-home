@@ -130,6 +130,6 @@ export function TecnicoEscritorio() {
 }
 /** La tabla entera con la ficha al lado: la pantalla «Sistemas» del técnico y del administrador. */
 export function SistemasEscritorio() {
-  const { pie } = usar(), { tarjetas } = useOperacion(), de = (id: string, h: number) => tarjetas.find((t) => t.id === id)!.pinta({ w: 900, h, t: 1 })
-  return <Escritorio titulo="Sistemas"><div className="adm si tj">{de('tabla', 900)}{!pie && <div style={{ position: 'relative' }}>{de('ficha', 900)}</div>}</div></Escritorio>
+  const { pie, ir } = usar(), { tarjetas } = useOperacion(), de = (id: string, h: number) => tarjetas.find((t) => t.id === id)!.pinta({ w: 900, h, t: 1 })
+  return <Escritorio titulo="Sistemas" barra={<button type="button" className="bt chico tono" onClick={() => ir({ id: 'alta' })}><Icono n="mas" t={18} />Sistema nuevo</button>}><div className="adm si tj">{de('tabla', 900)}{!pie && <div style={{ position: 'relative' }}>{de('ficha', 900)}</div>}</div></Escritorio>
 }

@@ -13,6 +13,7 @@ import './gestos.css'
 import './casos.css'
 import './secciones.css'
 import './papeles.css'
+import './alta.css'
 import './instalacion/instalacion.css'
 import './plantas.css'
 

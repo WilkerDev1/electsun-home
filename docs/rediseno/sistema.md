@@ -425,6 +425,34 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 - **Según cuántos tenga.** Uno: la casa en grande con sus seis datos. De dos a cinco: una columna por sistema. Solo cotizado: la casa desteñida, la propuesta entera y los cuatro pasos hasta estar en línea. Ninguno: crear su sistema, y nada más que no exista.
 - **Acceso.** Entra, invitado o sin acceso. Lo que falta de un contacto sale como «—»; el botón de un canal que no tiene, no sale.
 
+## Crear un sistema
+
+El dibujo es el formulario. No hay pasos numerados, ni botón de terminar, ni porcentaje: el sistema existe desde que se sabe de quién es y se deja cuando se quiera. Lo crean la oficina y el técnico. Se entra por «Sistema nuevo» en Sistemas y en Clientes, o por la ficha de un cliente sin sistema.
+
+| Pantalla | Qué lleva |
+|---|---|
+| De quién es | Buscador, los que aún no tienen sistema primero, y «Cliente nuevo» con lo justo: nombre, teléfono, persona o empresa |
+| Cómo es | Cuatro dibujos: toda la casa, un tablero de respaldo, inyección, sin calle. «Generador» y «Bypass» cambian los cuatro a la vez. Tocar uno lo elige |
+| El taller | El dibujo con lo que falta a trazos y, al lado, lo que falta o lo que se tocó |
+
+### El taller
+
+- **Escritorio:** dibujo y una columna de 360 a 420. Desde 1720, tres: lo que falta (380) a la izquierda, siempre a la vista, y la ficha (420) a la derecha. En la tableta de pie, el dibujo arriba.
+- **Teléfono:** el dibujo es la pantalla. Abajo asoma lo primero que falta, con la cuenta; al subirla sale la lista, y al tocar una pieza, su ficha.
+- **Lo que falta** va en tres grupos por quién lo sabe: «Para empezar» (oficina), «En la casa» y «Al final» (el Link). Cada fila dice lo que se gana, no cuánto falta. Solo la primera lleva color fuerte y lo cede a «Agendar la puesta en marcha», que sale cuando hay inversor, paneles y ubicación.
+- **Cada equipo** abre su ficha: catálogo con foto (los más puestos primero; se busca por marca, modelo o tamaño), cantidad, serie con la cámara y foto de la placa. Lo que no está en el catálogo se escribe y queda sin sus datos, no con unos parecidos.
+- **Los strings:** atajos con los repartos parejos que el inversor aguanta, y cada string con sus paneles, su entrada y su voltaje sin carga («≈», a 25 °C) contra el máximo del inversor. Si la suma no da, lo dice y no se guarda.
+- **La ubicación** se pega (enlace de Google Maps o coordenadas) o se toma del aparato. Un enlace corto no trae el punto: se explica qué hacer.
+- **Sin señal** todo sigue igual y dice «Guardado aquí, sin señal».
+
+### Conectar el Link
+
+Se escanea y se pone lo que dice el inversor al lado de lo anotado: modelo, serie, paneles con sol, batería y la calle. Lo que cuadra lleva su marca; lo que nadie había anotado, un «+», y se anota solo; lo que no cuadra se pregunta: «Usar lo que dice», «Corregir» o «Dejar lo anotado». No se pone en línea con algo sin aclarar. De noche no se comparan los paneles. Al inversor no se le manda nada.
+
+### Corregir después
+
+Con el dibujo en edición, tocar un equipo de un sistema que ya funciona abre la misma ficha con «Corregir». Queda escrito qué decía antes, quién lo cambió y cuándo. Cambiar un equipo de verdad es otra cosa: va en una visita.
+
 ## Tamaños
 
 | Ancho | Qué cambia |

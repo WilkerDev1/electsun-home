@@ -31,9 +31,9 @@ const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'a
 export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora' } }
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos'], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos'], tecnico: ['sistemas', 'agenda', 'visita', 'alta'], admin: ['sistemas', 'alta', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Qué renglón del menú se marca en cada pantalla: una ficha marca su lista. */
-export const enMenu = (id: string) => (id === 'sistema' ? 'sistemas' : id === 'cliente' ? 'clientes' : id)
+export const enMenu = (id: string) => (id === 'sistema' || id === 'alta' ? 'sistemas' : id === 'cliente' ? 'clientes' : id)
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
 export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) } else irA(c.avisar, id, nombre) }
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */

@@ -23,9 +23,10 @@ El botón «Demo» del borde derecho cambia papel, sistema, hora, estado y movim
 | `ver=sistema&de=s4` | La ficha de un sistema, con `papel=tecnico` o `admin` |
 | `ver=…` con `papel=cliente` | `energia` (`de=` `dia`, `semana`, `mes`, `anio`; `eq=` cuántos periodos atrás), `calle` (`de=` `semana`, `mes`, `anio`) y `clima` |
 | `ver=…` con `papel=admin` | `clientes`, `cliente`, `agenda`, `tecnicos`, `solicitudes`, `cotizaciones`, `cobros`, `contratos`, `rendimiento`; `de=` abre uno concreto |
+| `ver=alta` con `papel=tecnico` o `admin` | Crear un sistema. `de=k31` empieza el de ese cliente (`k30` ya trae los equipos cotizados), `de=n…` sigue uno empezado y `de=s35&eq=conectar` le pone el Link a uno que ya existía |
 | `ver=agenda` con `papel=tecnico` | Los días del técnico |
 | `ver=visita&de=v3` con `papel=tecnico` | La visita. `en=` la pone en `llegada`, `medias`, `cortado`, `firma` o `enviada`; `puesto=` abre un equipo (`paneles`, `strings`, `inversor`, `link`, `bateria`, `tablero`, `medidor`, `corte`, `cierre`); `senal=no`, sin señal |
-| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `suelto` (Villa Naco, `s0` y el cliente: hay luz y el inversor se soltó de ella), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar`. Del cliente: `nuevo` (un día de datos), `huecos` (ratos sin leer), `sinbateria`, `sintarifa`, `sinpapeles`, `debe` (dos facturas por pagar) y `respaldo` (la batería solo entra cuando se va la luz); sin calle es `sistema=finca`, y sin conexión, `senal=no`. `grandes` suma seis sistemas al técnico: `s96` (96 paneles), `s216` (2 inversores, un string caído), `s203` (nadie anotó a qué inversor llega cada string), `s630` (630 paneles, 35 strings, 5 inversores, uno sin leer y un string flojo), `s1080` (12 inversores) y `s1800` (20) |
+| `caso=…` | Lo que la demo de siempre no enseña, uno a la vez (también en los mandos): `inversor` parado (con `estado=falla` en el cliente), `sinlink` (Casa Piantini, `s35`), `nocuadra` (al conectar un sistema nuevo, el inversor dice otra cosa), `suelto` (Villa Naco, `s0` y el cliente: hay luz y el inversor se soltó de ella), `sinvisitas`, `lejos`, `corta`, `poco` (oficina de dos), `noentro`, `sinespacio`, `sinabrir`, `sinlector` y `sinrevisar`. Del cliente: `nuevo` (un día de datos), `huecos` (ratos sin leer), `sinbateria`, `sintarifa`, `sinpapeles`, `debe` (dos facturas por pagar) y `respaldo` (la batería solo entra cuando se va la luz); sin calle es `sistema=finca`, y sin conexión, `senal=no`. `grandes` suma seis sistemas al técnico: `s96` (96 paneles), `s216` (2 inversores, un string caído), `s203` (nadie anotó a qué inversor llega cada string), `s630` (630 paneles, 35 strings, 5 inversores, uno sin leer y un string flojo), `s1080` (12 inversores) y `s1800` (20) |
 | `todo=1`, `pleno=1` | En la ficha del móvil: diagrama a pantalla completa y «Pleno sol» |
 | `editar=1` | El diagrama nace en modo edición (en el móvil, con `todo=1`) |
 | `oficina=vacia` | La oficina sin un papel: ni visitas, ni cotizaciones, ni facturas, ni contratos |
@@ -66,6 +67,7 @@ node herramientas/visita.mjs <carpeta> candado corte                            
 node herramientas/visita.mjs <carpeta> cajas1 cajas2                                # que lo del corte no tape nada en el diagrama, en seis tamaños
 node herramientas/visita.mjs <carpeta> marca lapiz                                  # la marca en su punto de la foto; presión, botón y palma con el lápiz
 node herramientas/visita.mjs <carpeta> problema cambio zurdo teclas adelanta         # lo que se tuerce
+node herramientas/alta.mjs [carpeta]                                              # crear un sistema entero: cliente, plantilla, equipos, cita, cables, Link; y corregir uno que ya funciona. MEDIDAS=390x844 TEMA=noche
 node herramientas/papeles.mjs [carpeta]                                           # Ahorro y papeles usados a 390 y 1440: anotar el precio y el costo, aceptar una cotización, mover su visita, pagar, abrir un documento
 node herramientas/secciones.mjs <carpeta> 390                                     # Energía, La calle y Clima usadas: tocar, entrar al día, volver; con 1440, con ratón
 node herramientas/costo.mjs "8140:1440:900:papel=tecnico&ver=sistema&de=s4"        # gasto en reposo
@@ -85,6 +87,7 @@ Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user
 | `src/pantallas` | Los tres inicios, en móvil y escritorio |
 | `src/pantallas/visita` | La visita y los días del técnico. `datos.ts` arma el objeto que reciben las pantallas; `almacen.ts` guarda lo anotado y la cola |
 | `src/pantallas/cliente` | Energía, La calle y Clima. Reciben un objeto de `datos/secciones.ts`, que dice de qué ruta sale cada campo |
+| `src/pantallas/alta` | Crear un sistema. `Taller.tsx` arma un solo objeto (`DatosTaller`) y lo reciben las vistas; las cuentas están en `datos/alta.ts` y el catálogo entra por `datos/catalogo.ts` |
 | `src/pantallas/informe` | El informe que lee el cliente |
 | `src/pantallas/admin` | Lo del administrador: clientes, agenda, técnicos, solicitudes, cotizaciones, cobros, contratos y rendimiento |
 | `src/panel` | «Personalizar», ordenar el inicio en el móvil y fijar secciones. `rejilla.ts` son solo cuentas y vale tal cual en nativo |

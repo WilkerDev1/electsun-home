@@ -6,6 +6,7 @@ import { deInversor } from '../datos/sistemas.ts'
 import { Tiempo } from '../diagrama/Tiempo'
 import { Icono, type NombreIcono } from '../iconos'
 import { Inspector } from '../pantallas/sistema/Inspector'
+import { FichaEditada } from '../pantallas/alta/Equipo'
 import { Ruta } from '../pantallas/sistema/Partes'
 import type { useFicha } from '../pantallas/sistema/Sistema'
 import { BotonIcono, Grupo } from '../ui/base'
@@ -14,7 +15,7 @@ import { Hoja } from '../ui/Hoja'
 import { Capa } from '../ui/Navegacion'
 import { Dibujo, type Mando } from './Dibujo'
 import type { Marca } from './Montaje'
-import { FichaPieza, type Acciones } from './FichaPieza'
+import type { Acciones } from './FichaPieza'
 import type { Clase, Id } from './motor.ts'
 import { monta } from './montaje.ts'
 import { FILAS, ordena, type Forma } from './orden.ts'
@@ -96,7 +97,7 @@ export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha
       : <><BotonIcono n="cerrar" nombre="Cerrar el diagrama" onClick={cerrar} /><Grupo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><BotonIcono n={modo === 'real' ? 'plano' : 'equipos'} nombre={modo === 'real' ? 'Ver el plano' : 'Ver los equipos'} onClick={() => Q.ponerModo(modo === 'real' ? 'plano' : 'real')} />{Q.puede && <BotonIcono n="mover" nombre={porAnotar(D)} onClick={Q.editar} data-n={D.faltan.length || undefined} />}</>}</div>
     <Ruta dentro={Q.dentro} sel={sel} elegir={elegir} clase="dg-ui en-todo" />
     {edita && !sel && Q.herramientas}
-    {(!edita || sel) && <Hoja abierta={!!sel} cerrar={sube} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={sube} /> : null : null}</Hoja>}
+    {(!edita || sel) && <Hoja abierta={!!sel} cerrar={sube} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaEditada key={id} x={x} id={id} D={D} A={Q.A} cerrar={sube} /> : null : null}</Hoja>}
     {Q.anadir('abajo')}
   </div>
 }

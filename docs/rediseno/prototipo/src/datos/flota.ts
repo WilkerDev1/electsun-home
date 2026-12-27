@@ -8,6 +8,7 @@ export type EstadoFlota = 'bien' | 'aviso' | 'falla' | 'sinluz' | 'sindatos'
 export interface Item {
   id: string; nombre: string; sector: string; provincia: string; lat: number; lon: number; escena: EscenaId; tipo: Tipo; kwp: number; cliente: string
   estado: EstadoFlota; asunto?: string; planta: Planta; inversor: string
+  /** Solo en los creados desde aquí: las series que se anotaron, por equipo. Lo que nadie midió ni escribió no sale. */ series?: Record<string, string>
   /** Nula mientras no haya días suficientes para calcularla. */
   salud: number | null
   /** Recién instalado: hora de hoy desde la que hay lecturas. */

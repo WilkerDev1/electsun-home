@@ -1,6 +1,7 @@
 import { useAtras } from '../../ui/atras'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { oyeAltas, vezAltas } from '../../datos/alta.ts'
 import { muelles } from '../../../../tokens'
 import { transita, usar, useResumen } from '../../contexto'
 import { cuandoCaso, puestaDe } from '../../datos/ficha.ts'
@@ -73,4 +74,4 @@ function Cuerpo({ x }: { x: Item }) {
       {hoja === 'mas' && <div className="mas-m"><button type="button" role="switch" aria-checked={pleno} onClick={() => ponerPleno(!pleno)}><Icono n="sol" /><span className="crece">Pleno sol</span><i /></button><button type="button" onClick={() => abrir('averia')}><Icono n="alerta" /><span className="crece">{a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'}</span></button><button type="button" onClick={() => { abrir(null); c.avisar(`Abriendo WhatsApp con ${x.cliente}`) }}><Icono n="ayuda" /><span className="crece">Escribir por WhatsApp</span></button></div>}</div></Capa>
   </div>
 }
-export function SistemaMovil() { const { ver } = usar(), x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!; return <ConItem x={x}><Cuerpo key={x.id} x={x} /></ConItem> }
+export function SistemaMovil() { useSyncExternalStore(oyeAltas, vezAltas); const { ver } = usar(), x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!; return <ConItem x={x}><Cuerpo key={x.id} x={x} /></ConItem> }

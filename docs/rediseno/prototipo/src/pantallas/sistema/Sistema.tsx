@@ -1,6 +1,7 @@
 import { useAtras } from '../../ui/atras'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { oyeAltas, vezAltas } from '../../datos/alta.ts'
 import { muelles } from '../../../../tokens'
 import { ConSistema, recordado, transita, usar, useResumen } from '../../contexto'
 import { casoDe, corteDe, partesDe } from '../../datos/ficha.ts'
@@ -9,7 +10,6 @@ import { fraccionDia, num, reloj, sol } from '../../datos/modelo.ts'
 import { cosaDe, cuando, huecosPara, TECNICOS, tecnico, visitaAbierta, type Hueco, type Negocio } from '../../datos/negocio.ts'
 import { enPalabras } from '../../datos/dicho.ts'
 import { Dibujo, type Mando } from '../../instalacion/Dibujo'
-import { FichaPieza } from '../../instalacion/FichaPieza'
 import { LENTES, marcasDe, porAnotar, useMesa } from '../../instalacion/Pantalla'
 import { PlanoSvg } from '../../instalacion/Plano'
 import { Tiempo } from '../../diagrama/Tiempo'
@@ -29,6 +29,7 @@ import { nuevoTramo } from '../../graficas/useZoom'
 import { inicial } from '../../graficas/ventana.ts'
 import { Diagnostico } from './Diagnostico'
 import { Inspector } from './Inspector'
+import { FichaEditada } from '../alta/Equipo'
 import { Lado } from './Lado'
 import { Nubes, Ruta } from './Partes'
 import { leidosDe } from '../../datos/sistemas.ts'
@@ -133,7 +134,7 @@ function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>
       <Ruta dentro={Q.dentro} sel={sel} elegir={elegir} clase="dg-ui" />
       {edita ? <div className="dg-ui">{Q.herramientas}</div> : <Tiempo compacto={corta} />}</Dibujo>{modo === 'plano' && <PlanoSvg D={D} titulo={x.nombre} refer={(n) => { svg.current = n }} />}{Q.anadir('der')}</div>
     {ancha && <aside className="cab-l cab-m" aria-label="Al lado"><Lado sel={sel} elegir={elegir} abrir={alAnalisis} /></aside>}
-    <aside ref={lado} className="cab-l" aria-label={sel ? 'Equipo elegido' : 'Diagnóstico'}><AnimatePresence initial={false} mode="popLayout"><motion.div key={sel ? 'equipo' : 'diagnostico'} initial={quieto() ? { opacity: 0 } : { opacity: 0, x: sel ? 36 : -36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}>{sel && vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={alAnalisis} /> : sel && id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={sube} /> : <Diagnostico x={x} sel={sel} elegir={elegir} paso={paso} pisar={pisa} verHistoria={verHistoria} agendar={() => { document.querySelector<HTMLButtonElement>('.s-acc .burbuja button')?.click(); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }} />}</motion.div></AnimatePresence></aside></div>
+    <aside ref={lado} className="cab-l" aria-label={sel ? 'Equipo elegido' : 'Diagnóstico'}><AnimatePresence initial={false} mode="popLayout"><motion.div key={sel ? 'equipo' : 'diagnostico'} initial={quieto() ? { opacity: 0 } : { opacity: 0, x: sel ? 36 : -36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}>{sel && vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={alAnalisis} /> : sel && id ? <FichaEditada key={id} x={x} id={id} D={D} A={Q.A} cerrar={sube} /> : <Diagnostico x={x} sel={sel} elegir={elegir} paso={paso} pisar={pisa} verHistoria={verHistoria} agendar={() => { document.querySelector<HTMLButtonElement>('.s-acc .burbuja button')?.click(); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }} />}</motion.div></AnimatePresence></aside></div>
 }
 export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; children: ReactNode }) => <section id={`sec-${id}`} className="sec" aria-label={SECCIONES.find((s) => s[0] === id)![1]}>{titulo && <div className="sec-c"><h2 className="titular sec-t">{titulo}</h2><Chincheta id={id} nombre={titulo} /></div>}{children}</section>
 
@@ -159,7 +160,7 @@ export function Strings({ x, f, tocar }: { x: Item; f: ReturnType<typeof useFich
     <div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Vatios por panel</h3><span className="etiqueta tinta2">{sinSol ? '12 pm' : h === ahora ? 'ahora' : reloj(h)}</span></div>{C.strings.length > 12 ? <Nubes sel={f.sel} elegir={tocar} /> : <Parejos S={C.strings} sel={f.sel} elegir={tocar} />}</div></div></div>
 }
 export function SistemaEscritorio() {
-  const c = usar(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), [O, F] = usePrimero(FIJABLES), N = useMemo<Seccion[]>(() => ['diagrama', ...O], [O]), s = useSeccion(x.id, N, 96)
+  useSyncExternalStore(oyeAltas, vezAltas); const c = usar(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? FLOTA[0]!, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), [O, F] = usePrimero(FIJABLES), N = useMemo<Seccion[]>(() => ['diagrama', ...O], [O]), s = useSeccion(x.id, N, 96)
   // La sección que se ve y la barra cambian al desplazar; el contenido no tiene por qué volver a dibujarse con ellas.
   const cuerpo = useMemo(() => <ConItem x={x}><Cuerpo key={x.id} x={x} cab={cab} /></ConItem>, [x])
   const pasa = (id: string) => ir({ id: 'sistema', de: id }, true), volver = () => (history.state === null && history.length < 2 ? ir({ id: 'inicio' }) : history.length > 1 ? history.back() : ir({ id: 'inicio' }))
