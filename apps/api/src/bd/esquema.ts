@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Hecho, Semana } from '@electsun/agenda'
 import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
-import type { Rato } from '../dominio/golpe.ts'
+import type { PorVer, Rato } from '../dominio/golpe.ts'
 import type { DeDondePv, VanDia, VanTramo } from '../dominio/planta.ts'
 
 const id = () => uuid().primaryKey().defaultRandom()
@@ -118,8 +118,10 @@ export const sistemas = pgTable('sistemas', {
   reservaPct: doublePrecision(),
   /** Para qué está la batería, anotado por el técnico o la oficina. Nulo: no se sabe. */
   usoBateria: text().$type<Api.UsoBateria>(),
-  /** El rato de golpes en la calle en curso, se cuente o no todavía. */
+  /** El rato de inestabilidad en la red en curso, se cuente o no todavía. */
   golpe: jsonb().$type<Rato>(),
+  /** El último salto visto, mientras la lectura siguiente no diga si fue de la propia casa. */
+  golpePorVer: jsonb().$type<PorVer>(),
   /** Cuándo se anotó `red`. Nulo en lo de antes: solo se sabe su día. */
   redPuesta: ts(),
   /** Quién dio de alta el sistema: si repite el alta sin señal, es el mismo. */
@@ -478,7 +480,7 @@ export const alertas = pgTable('alertas', {
   strings: jsonb().$type<string[]>(),
   /** Con varios inversores, a cuáles les pasa o les ha pasado. Nulo: es del sistema entero, o hay uno solo. */
   afectados: jsonb().$type<Afectado[]>(),
-  /** En los golpes de la calle, cuántos saltos fueron, el mayor y si el inversor se soltó. */
+  /** En la inestabilidad de la red, cuántos saltos fueron, el mayor y si el inversor se soltó. */
   golpe: jsonb().$type<Api.Alerta['golpe']>(),
 }, (t) => [
   index().on(t.sistemaId, t.codigo),
