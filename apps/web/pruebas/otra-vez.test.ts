@@ -40,4 +40,9 @@ describe('los dibujos que no llegaron', () => {
     const otra = () => { esperaDibujo('/a', () => { veces++; otra() }) }
     otra(); await vi.advanceTimersByTimeAsync(20 * 60_000); expect(veces).toBe(5)
   })
+  it('muchos cortes en un día: la foto vuelve en todos', async () => {
+    const { esperaDibujo } = await carga(); let llego = 0
+    for (let i = 0; i < 8; i++) { estado = 502; esperaDibujo('/a', () => llego++); await vi.advanceTimersByTimeAsync(3 * 60_000); estado = 200; await vi.advanceTimersByTimeAsync(80_000) }
+    expect(llego).toBe(8)
+  })
 })
