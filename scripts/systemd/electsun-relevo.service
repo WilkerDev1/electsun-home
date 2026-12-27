@@ -1,0 +1,14 @@
+# Ejemplo, sin instalar: el servidor de respaldo. Pasos en docs/relevo.md.
+[Unit]
+Description=Electsun Home: respaldo y relevo del servidor principal
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=%h/.config/electsun-home/relevo.env
+ExecStart=/usr/bin/env node %h/.config/electsun-home/relevo.ts
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
