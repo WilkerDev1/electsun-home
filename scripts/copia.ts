@@ -1,6 +1,6 @@
 /**
  * `pnpm copia` guarda la base, las fotos y los documentos en un solo archivo de `COPIAS_DIR`.
- * `pnpm copia:restaurar <archivo> [--encima]` lo devuelve. Explicado en docs/copias.md.
+ * `pnpm copia:restaurar <archivo> [--encima] [--con-sesiones]` lo devuelve. Explicado en docs/copias.md.
  * El .env no entra: sus claves se guardan aparte.
  */
 import { spawnSync } from 'node:child_process'
@@ -22,6 +22,7 @@ export const CARPETAS = ['fotos', 'documentos', 'problemas']
 /**
  * Las tablas que se vacían al restaurar: con ellas volvería a valer una sesión cerrada, o un enlace para poner la clave que
  * ya se usó o se anuló. La clave y el código de cada Link sí vuelven: sin ellos habría que ir casa por casa.
+ * Al pasar el servicio de un servidor a otro con una copia de hace minutos sí se conservan: nadie tiene que volver a entrar.
  */
 const NO_VUELVEN = ['sesiones', 'accesos']
 const NOMBRE = /^electsun-(\d{4})-(\d{2})-(\d{2})_\d{6}\.tar\.gz$/
@@ -64,8 +65,8 @@ async function contar(bd: Cruda) {
   return filas
 }
 /** Las filas que debe haber al terminar de restaurar. */
-const alRestaurar = (filas: Record<string, number>) => Object.fromEntries(Object.entries(filas).map(([t, n]) => [t, NO_VUELVEN.includes(t) ? 0 : n]))
-const vaciados = (filas: Record<string, number>) => NO_VUELVEN.filter((t) => t in filas).map((t) => `delete from public."${t}"`)
+const alRestaurar = (filas: Record<string, number>, sesiones: boolean) => Object.fromEntries(Object.entries(filas).map(([t, n]) => [t, !sesiones && NO_VUELVEN.includes(t) ? 0 : n]))
+const vaciados = (filas: Record<string, number>, sesiones: boolean) => (sesiones ? [] : NO_VUELVEN).filter((t) => t in filas).map((t) => `delete from public."${t}"`)
 const hayFilas = (filas: Record<string, number>) => Object.values(filas).some((n) => n > 0)
 const distintas = (copia: Record<string, number>, base: Record<string, number>) =>
   [...new Set([...Object.keys(copia), ...Object.keys(base)])].filter((t) => copia[t] !== base[t]).map((t) => `${t}: ${copia[t] ?? '—'} en la copia, ${base[t] ?? '—'} en la base`)
@@ -275,19 +276,19 @@ async function mirar(lugar: Lugar) {
   return { filas, archivos }
 }
 
-async function reponerPostgres(url: string, trabajo: string, m: Manifiesto) {
+async function reponerPostgres(url: string, trabajo: string, m: Manifiesto, sesiones: boolean) {
   await writeFile(join(trabajo, 'antes.sql'), `set client_min_messages = warning;\nset lock_timeout = '20s';\ndrop schema if exists drizzle cascade;\ndrop schema if exists public cascade;\n`)
   // La cuenta va dentro de la misma transacción: si no cuadra, la base se queda como estaba.
   await writeFile(join(trabajo, 'despues.sql'), 'grant usage on schema public to public;\n' + Object.entries(m.filas).map(([t, n]) =>
     `do $$ begin if (select count(*) from public."${t}") <> ${n} then raise exception 'La tabla ${t} no tiene las ${n} filas de la copia'; end if; end $$;\n`).join('') +
     // Después de contar y en la misma transacción: restauradas no llegan a verse nunca.
-    vaciados(m.filas).map((q) => `${q};\n`).join(''))
+    vaciados(m.filas, sesiones).map((q) => `${q};\n`).join(''))
   enPostgres(url, trabajo, 'psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', '/copia/antes.sql', '-f', '/copia/base.sql', '-f', '/copia/despues.sql'])
   const bd = await abrirCruda({ url, carpeta: '' })
   try { return await contar(bd) } finally { await bd.cerrar() }
 }
 
-async function reponerPglite(datos: string, trabajo: string, m: Manifiesto) {
+async function reponerPglite(datos: string, trabajo: string, m: Manifiesto, sesiones: boolean) {
   const soltar = turnoDeBd(join(datos, 'bd'))
   try {
     const carpeta = realpathSync(join(datos, 'bd')), nueva = `${carpeta}.nueva`, vieja = `${carpeta}.vieja-${Date.now()}`
@@ -297,7 +298,7 @@ async function reponerPglite(datos: string, trabajo: string, m: Manifiesto) {
     try {
       const mal = distintas(m.filas, await contar(bd))
       if (mal.length) throw new Error(`La base recuperada no cuadra y no se ha puesto: ${mal.join('; ')}`)
-      for (const q of vaciados(m.filas)) await bd.consultar(q)
+      for (const q of vaciados(m.filas, sesiones)) await bd.consultar(q)
       filas = await contar(bd)
     } finally { await bd.cerrar() }
     await rename(carpeta, vieja)
@@ -307,7 +308,7 @@ async function reponerPglite(datos: string, trabajo: string, m: Manifiesto) {
   } finally { soltar() }
 }
 
-export function restaurar(archivo: string, lugar: Lugar, o: { encima?: boolean } = {}) {
+export function restaurar(archivo: string, lugar: Lugar, o: { encima?: boolean; sesiones?: boolean } = {}) {
   return conTurno(lugar.copias, async () => {
     if (!(await stat(archivo).catch(() => null))?.isFile()) throw new Error(`No existe el archivo ${archivo}`)
     const trabajo = await mkdtemp(join(lugar.copias, '.restaurando-'))
@@ -330,8 +331,8 @@ export function restaurar(archivo: string, lugar: Lugar, o: { encima?: boolean }
         await copyFile(join(trabajo, 'archivos', a.ruta), provisional)
         await rename(provisional, destino)
       }
-      const filas = lugar.url ? await reponerPostgres(lugar.url, trabajo, m) : await reponerPglite(lugar.datos, trabajo, m)
-      const mal = distintas(alRestaurar(m.filas), filas)
+      const filas = lugar.url ? await reponerPostgres(lugar.url, trabajo, m, !!o.sesiones) : await reponerPglite(lugar.datos, trabajo, m, !!o.sesiones)
+      const mal = distintas(alRestaurar(m.filas, !!o.sesiones), filas)
       if (mal.length) throw new Error(`Restaurada, pero las filas no cuadran: ${mal.join('; ')}`)
       return { manifiesto: m, previa: previa?.archivo }
     } finally {
@@ -345,13 +346,14 @@ const total = (f: Record<string, number>) => Object.values(f).reduce((a, b) => a
 async function principal(args: string[]) {
   const [orden, ...resto] = args
   if (orden === 'restaurar') {
-    const archivos = resto.filter((a) => a !== '--encima' && a !== '--')
-    if (archivos.length !== 1 || archivos[0]!.startsWith('-')) throw new Error('Uso: pnpm copia:restaurar <archivo> [--encima]')
+    const archivos = resto.filter((a) => !['--encima', '--con-sesiones', '--'].includes(a))
+    if (archivos.length !== 1 || archivos[0]!.startsWith('-')) throw new Error('Uso: pnpm copia:restaurar <archivo> [--encima] [--con-sesiones]')
+    const sesiones = resto.includes('--con-sesiones')
     // pnpm cambia a la raíz del repo: la ruta es respecto a donde se escribió la orden.
-    const { manifiesto: m } = await restaurar(resolve(process.env.INIT_CWD || '.', archivos[0]!), lugarDe(), { encima: resto.includes('--encima') })
+    const { manifiesto: m } = await restaurar(resolve(process.env.INIT_CWD || '.', archivos[0]!), lugarDe(), { encima: resto.includes('--encima'), sesiones })
     console.log(`Restaurada la copia del ${new Date(m.creada).toLocaleString('es-DO')}: ${total(m.filas)} filas en ${Object.keys(m.filas).length} tablas, todas cuadran, y ${m.archivos.length} archivos.`)
     if (m.problemas.length) console.log(`Ya le faltaba al copiar: ${m.problemas.join('; ')}`)
-    console.log(`Todos tendrán que volver a entrar.${m.filas.accesos ? ' Los enlaces para poner la clave ya no valen: hay que mandarlos otra vez.' : ''}`)
+    if (!sesiones) console.log(`Todos tendrán que volver a entrar.${m.filas.accesos ? ' Los enlaces para poner la clave ya no valen: hay que mandarlos otra vez.' : ''}`)
   } else if (orden === undefined) {
     const lugar = lugarDe()
     const { archivo, manifiesto: m, sospechosa, borradas } = await hacerCopia(lugar)
@@ -363,7 +365,7 @@ async function principal(args: string[]) {
       console.error(`ATENCIÓN: ${m.problemas.length ? m.problemas.join('; ') : 'la base está vacía'}. No se ha borrado ninguna copia vieja.`)
       process.exitCode = 2
     }
-  } else throw new Error('Uso: pnpm copia  |  pnpm copia:restaurar <archivo> [--encima]')
+  } else throw new Error('Uso: pnpm copia  |  pnpm copia:restaurar <archivo> [--encima] [--con-sesiones]')
 }
 
 if (import.meta.main) await principal(process.argv.slice(2)).catch((e: Error) => { console.error(e.message); process.exitCode = 1 })
