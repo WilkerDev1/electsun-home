@@ -230,7 +230,7 @@ export const POR_ADOPTAR = [
   'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
   'relojCasa', 'documentos', 'subirDocumento', 'editarDocumento', 'quitarDocumento', 'editarTecnico',
   'instalacion', 'guardarInstalacion', 'cambiarInstalacion', 'cambiosInstalacion', 'guardarDibujo', 'subirFotoPieza', 'anotarLectura',
-  'huecos', 'ubicarEnlace',
+  'huecos', 'ubicarEnlace', 'decirCanales'
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

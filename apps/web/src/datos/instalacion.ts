@@ -131,8 +131,8 @@ function alaCola(a: Accion) {
 const FORMAS: Forma[] = ['alta', 'ancha', 'montaje'], sinNada = (d: Disposicion) => !Object.keys(d).length
 /** Lo que dice la ficha de esos equipos y strings ahora, antes de cambiarlos. */
 function deFicha(id: string, H: Cambio[]): DeFicha {
-  const E = new Map(H.flatMap((c) => (c.que === 'equipo' || c.que === 'quitar_equipo' ? [[c.equipo, serieDe(id, c.equipo)] as const] : []))), S = new Map(fichaDe(id)?.sistema.strings.map((s) => [s.id, { azimut: s.azimut, inclinacion: s.inclinacion }]))
-  return { serie: (q) => E.get(q) ?? null, string: (q) => S.get(q) ?? null }
+  const E = new Map(H.flatMap((c) => (c.que === 'equipo' || c.que === 'quitar_equipo' ? [[c.equipo, { serie: serieDe(id, c.equipo), instalado: puestoDe(id, c.equipo), instaladoPor: fichaDe(id)?.sistema.equipos.find((e) => e.id === c.equipo)?.instaladoPor }] as const] : []))), S = new Map(fichaDe(id)?.sistema.strings.map((s) => [s.id, { azimut: s.azimut, inclinacion: s.inclinacion }]))
+  return { serie: (q) => E.get(q)?.serie ?? null, puesto: (q) => ({ instalado: E.get(q)?.instalado ?? null, instaladoPor: E.get(q)?.instaladoPor }), string: (q) => S.get(q) ?? null }
 }
 /** Lo pone todo en la cola y dice qué paso fue. Nulo: no cambió nada. */
 function manda(id: string, p: Perfil): Paso | null {
@@ -168,8 +168,9 @@ subidas.alEnviar((p, r) => {
   const id = p.visitaId
   if (p.tipo === 'instalacion') {
     const x = r as Api.RespuestaCambios; if (x.instalacion) recibir('instalacion', { id }, x.instalacion); else caduca('instalacion', id)
-    const S = new Map(p.cambios.flatMap((c) => (c.que === 'equipo' && c.datos.serie !== undefined ? [[c.equipo, c.datos.serie || null] as const] : [])))
-    if (S.size) retocar('fichaSistema', { id }, (f) => ({ ...f, sistema: { ...f.sistema, equipos: f.sistema.equipos.map((e) => (S.has(e.id) ? { ...e, serie: S.get(e.id)! } : e)) } }))
+    const S = new Map<string, { serie?: string | null; instalado?: string | null }>()
+    for (const c of p.cambios) if (c.que === 'equipo') S.set(c.equipo, { ...S.get(c.equipo), ...(c.datos.serie !== undefined && { serie: c.datos.serie || null }), ...(c.datos.instalado !== undefined && { instalado: c.datos.instalado }) })
+    if (S.size) retocar('fichaSistema', { id }, (f) => ({ ...f, sistema: { ...f.sistema, equipos: f.sistema.equipos.map((e) => (S.has(e.id) ? { ...e, ...S.get(e.id) } : e)) } }))
     if (p.cambios.some((c) => !['pieza', 'cable', 'insertar', 'armar', 'quitar'].includes(c.que))) { caduca('fichaSistema', id); caduca('flota') }
   } else if (p.tipo === 'dibujo') { if (!retocar('instalacion', { id }, (i) => ({ ...i, dibujo: r as Api.Dibujo }))) caduca('instalacion', id) }
   else if (p.tipo === 'lectura') { retocar('instalacion', { id }, (i) => ({ ...i, medidor: r as Api.Medidor })); caduca('instalacion', id) }

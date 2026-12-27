@@ -78,7 +78,7 @@ describe('lo cambiado aquí es lo que dirá el servidor', () => {
   it('repetirlo sobre lo que ya lo trae no cambia nada', () => { const S = new Servidor(), L = sellados([...CASA, { que: 'insertar', cable: 'principal>protector', nuevo: 'n', pieza: { id: 'p', clase: 'breaker', nombre: 'B' } }, { que: 'quitar', pieza: 'tierra' }, { que: 'como', datos: { bypass: true } }]); S.manda(L); expect(dice(aqui(S.lee(), L))).toEqual(dice(S.lee())) })
 })
 describe('deshacer', () => {
-  const f = { serie: () => 'AB1', string: () => ({ azimut: 180, inclinacion: 10 }) }
+  const f = { serie: () => 'AB1', puesto: () => ({ instalado: '2025-03-10', instaladoPor: 'Ana Demo' }), string: () => ({ azimut: 180, inclinacion: 10 }) }
   /** Hace unos cambios juntos y los deshace: tiene que quedar como estaba, aquí y en el servidor. */
   const vuelta = (partida: Que[], L: Que[]) => {
     const S = new Servidor(); S.manda(sellados(partida)); const antes = S.lee(), H = sellados(L), M = new Map<string, string>(); let n = 500; S.manda(H); const luego = S.lee()
@@ -88,6 +88,13 @@ describe('deshacer', () => {
   const sinQuien = (r: R) => { const { servicio: _, ...d } = dice(r); return { ...d, piezas: d.piezas.map(({ anotado: _a, ...p }) => p), cables: d.cables.map(({ anotado: _a, ...p }) => p) } }
   it('lo del dibujo, por su nombre', () => { expect(vuelta([...CASA, { que: 'pieza', pieza: 'salida', datos: { amperios: 40 } }], [{ que: 'pieza', pieza: 'salida', datos: { amperios: 63 } }]).D[0]!.cambio.que).toBe('deshacer'); vuelta(CASA, [{ que: 'insertar', cable: 'salida>tablero-casa', nuevo: 'n', pieza: { id: 'p', clase: 'breaker', nombre: 'B' } }]); vuelta(CASA, [{ que: 'quitar', pieza: 'protector' }]); vuelta(CASA, [{ que: 'como', datos: { bypass: true } }]) })
   it('lo de la ficha, con otro que lo devuelve', () => { vuelta(CASA, [{ que: 'equipo', equipo: uid(2), datos: { cantidad: 20 } }]); vuelta(CASA, [equipo(7, BAT)]); vuelta(CASA, [string(103, 2)]); vuelta(CASA, [{ que: 'string', string: uid(101), datos: { enSerie: 4 } }]) })
+  it('la fecha vuelve si se cambió o si el equipo se quitó; si no se tocó, no se manda', () => {
+    const datos = (L: Que[]) => { const c = vuelta(CASA, L).D[0]!.cambio; return c.que === 'equipo' ? c.datos : null }
+    expect(datos([{ que: 'equipo', equipo: uid(2), datos: { instalado: '2026-01-05' } }])).toMatchObject({ instalado: '2025-03-10' })
+    expect(datos([{ que: 'equipo', equipo: uid(2), datos: { instalado: '2026-01-05' } }, { que: 'equipo', equipo: uid(2), datos: { cantidad: 20 } }])).toMatchObject({ instalado: '2025-03-10' })
+    expect(datos([{ que: 'quitar_string', string: uid(101) }, { que: 'quitar_string', string: uid(102) }, { que: 'quitar_equipo', equipo: uid(2) }])).toMatchObject({ instalado: '2025-03-10', instaladoPor: 'Ana Demo' })
+    expect(datos([{ que: 'equipo', equipo: uid(2), datos: { cantidad: 20 } }])).not.toHaveProperty('instalado')
+  })
   it('lo que se quitó vuelve con otro nombre, y sus strings con él', () => {
     const { D, M } = vuelta(CASA, [{ que: 'quitar_string', string: uid(101) }, { que: 'quitar_string', string: uid(102) }, { que: 'quitar_equipo', equipo: uid(2) }]); expect(M.size).toBe(3); expect(D.map((d) => d.cambio.que)).toEqual(['equipo', 'string', 'string'])
     const s = D[1]!.cambio; expect(s.que === 'string' && s.datos).toMatchObject({ azimut: 180, inclinacion: 10, panelId: M.get(uid(2)) })

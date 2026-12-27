@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode }
 import { usar } from '../../contexto'
 import { ubicaEnlace, type PlantillaId } from '../../datos/alta.ts'
 import { deArchivo } from '../../datos/camara.ts'
+import { Demora } from '../../ui/demora.ts'
 import type { EscenaId, Tipo } from '../../datos/modelo.ts'
 import { Vista } from '../../escena/Escena'
 import { Icono } from '../../iconos'
@@ -12,12 +13,12 @@ import { enElPais, leeUbicacion, provinciaDe } from './ubica.ts'
 export const Texto = ({ t, v, poner, ...r }: { t: string; v: string; poner: (v: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) => <label className="al-c"><span>{t}</span><input value={v} autoComplete="off" onChange={(e) => poner(e.target.value)} {...r} /></label>
 export const Campo = ({ t, children }: { t: string; children: ReactNode }) => <div className="al-c"><span>{t}</span>{children}</div>
 
-/** Varios toques seguidos son un solo cambio: se guarda cuando se para, o al salir de aquí. */
-export function useDemora<T>(v: T, guarda: (v: T) => void): [T, (v: T) => void] {
-  const [t, pon] = useState<{ v: T } | null>(null), r = useRef<{ t: { v: T } | null; guarda: (v: T) => void; reloj?: ReturnType<typeof setTimeout> }>({ t: null, guarda }); r.current.guarda = guarda
-  const suelta = () => { clearTimeout(r.current.reloj); const q = r.current.t; r.current.t = null; if (q) r.current.guarda(q.v); return q }
-  useEffect(() => { const sale = () => { if (suelta()) pon(null) }; addEventListener('pagehide', sale); return () => { removeEventListener('pagehide', sale); suelta() } }, []) // eslint-disable-line
-  return [t ? t.v : v, (n) => { r.current.t = { v: n }; pon({ v: n }); clearTimeout(r.current.reloj); r.current.reloj = setTimeout(() => { suelta(); pon(null) }, 650) }]
+/** Varios toques seguidos son un solo cambio: se guarda cuando se para, al pasar a otro equipo (`de`) o al salir de aquí. */
+export function useDemora<T>(v: T, guarda: (v: T) => void, de: string): [T, (v: T) => void] {
+  const [t, pon] = useState<{ v: T; de: string } | null>(null), r = useRef<Demora<T> | null>(null), d = (r.current ??= new Demora<T>()); d.mira(guarda, de)
+  useEffect(() => { if (d.ajeno(de)) { d.suelta(); d.mira(guarda, de) } pon(null) }, [de]) // eslint-disable-line
+  useEffect(() => { const sale = () => { if (d.suelta()) pon(null) }; addEventListener('pagehide', sale); return () => { removeEventListener('pagehide', sale); d.suelta() } }, []) // eslint-disable-line
+  return [t?.de === de ? t.v : v, (n) => { pon({ v: n, de }); d.pon(n, de, () => pon(null)) }]
 }
 /** Se guarda al salir del campo o con Intro. */
 export function TextoG({ t, v, guarda, limpia = (q) => q, ...r }: { t: string; v: string; guarda: (v: string) => void; limpia?: (v: string) => string } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {

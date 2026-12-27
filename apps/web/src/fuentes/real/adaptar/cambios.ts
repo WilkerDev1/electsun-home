@@ -131,7 +131,7 @@ export function parche(antes: R, ahora: R): Parche {
   return { piezas: cambia(antes.piezas, ahora.piezas) as Pieza[], cables: cambia(antes.cables, ahora.cables) as Cable[], fuera: [...ahora.piezas, ...ahora.cables].map((x) => x.id).filter((id) => !ids.has(id)), ...(!igual(antes.como, ahora.como) && { como: antes.como }), ...(!igual([antes.servicio, antes.servicioAnotado], [ahora.servicio, ahora.servicioAnotado]) && { servicio: { s: antes.servicio, a: antes.servicioAnotado } }) }
 }
 /** Lo que la instalación no trae de la ficha y hace falta para devolver algo a como estaba. */
-export interface DeFicha { serie: (equipo: Id) => string | null; string: (id: Id) => { azimut: number | null; inclinacion: number | null } | null }
+export interface DeFicha { serie: (equipo: Id) => string | null; /** Desde cuándo estaba puesto, y quién lo puso si se sabe. */ puesto: (equipo: Id) => { instalado: string | null; instaladoPor?: string | null }; string: (id: Id) => { azimut: number | null; inclinacion: number | null } | null }
 /**
  * Lo contrario de unos cambios hechos juntos. Los del dibujo se deshacen por su nombre; los que ya están en la ficha, con otro que los devuelve
  * a como estaban. Lo que se quitó de la ficha vuelve con otro nombre: `nombres` guarda cuál, para lo que se deshaga después.
@@ -150,7 +150,9 @@ export function contrarios(H: readonly Cambio[], antes: R, ahora: R, f: DeFicha,
     else if (c.que === 'equipo' || c.que === 'quitar_equipo') {
       if (!una(c.equipo)) continue
       const e = E.get(c.equipo) as Equipo | undefined; if (!e) { if (ahora.equipos.some((q) => q.id === c.equipo)) R.push({ que: { que: 'quitar_equipo', equipo: c.equipo } }); continue }
-      if (!ahora.equipos.some((q) => q.id === c.equipo)) nombres.set(c.equipo, nuevo()); R.push({ que: { que: 'equipo', equipo: c.equipo, datos: de(e) } })
+      // La fecha, solo si se tocó o si el equipo se fue: de ella sale su garantía, y otro la pudo corregir entre medias.
+      const fuera = !ahora.equipos.some((q) => q.id === c.equipo), fecha = H.some((h) => h.que === 'equipo' && h.equipo === c.equipo && h.datos.instalado !== undefined), { instalado, instaladoPor } = f.puesto(c.equipo)
+      if (fuera) nombres.set(c.equipo, nuevo()); R.push({ que: { que: 'equipo', equipo: c.equipo, datos: { ...de(e), ...((fuera || fecha) && { instalado }), ...(fuera && instaladoPor && { instaladoPor }) } } })
     } else if (c.que === 'string' || c.que === 'quitar_string') {
       if (!una(c.string)) continue
       const s = S.get(c.string); if (!s) { if (ahora.strings.some((q) => q.id === c.string)) R.push({ que: { que: 'quitar_string', string: c.string } }); continue }

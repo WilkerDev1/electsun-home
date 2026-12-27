@@ -27,13 +27,14 @@ export function deCatalogo(tipo: string, f: Readonly<Record<string, unknown>> | 
   return null
 }
 
-/** Una entrada de paneles de un inversor, con todo lo que hace falta para saber si un string cabe en ella. `cortoA`: nulo si su ficha no lo dice. */
-export interface Entrada { inversor: Id; mppt: number; minV: number; maxV: number; topeV: number | null; aguantaA: number; cortoA: number | null }
+/** Una entrada de paneles de un inversor, con todo lo que hace falta para saber si un string cabe en ella. */
+export interface Entrada { inversor: Id; mppt: number; minV: number; maxV: number; topeV: number; aguantaA: number; cortoA: number }
 /** Las de un inversor según su ficha del catálogo. Nulo: falta algún dato y no se puede saber qué cabe. */
 export function entradasDe(inversor: Id, f: Readonly<Record<string, unknown>> | undefined): Entrada[] | null {
-  const t = deCatalogo('inversor', f); if (t?.tipo !== 'inversor' || !t.entradas || t.mpptMinV === null || t.mpptMaxV === null || t.corrientesPorEntradaA?.length !== t.entradas) return null
+  const t = deCatalogo('inversor', f); if (t?.tipo !== 'inversor' || !t.entradas || t.mpptMinV === null || t.mpptMaxV === null || t.tensionMaxV === null || t.corrientesPorEntradaA?.length !== t.entradas) return null
   const corto = porEntrada(f!.maxPvShortCircuitCurrentsA, f!.maxPvShortCircuitCurrentPerMpptA, f!.mpptCount), { mpptMinV: minV, mpptMaxV: maxV, tensionMaxV: topeV } = t
-  return t.corrientesPorEntradaA.map((aguantaA, k) => ({ inversor, mppt: k + 1, minV, maxV, topeV, aguantaA, cortoA: corto?.[k] ?? null }))
+  if (corto?.length !== t.entradas) return null
+  return t.corrientesPorEntradaA.map((aguantaA, k) => ({ inversor, mppt: k + 1, minV, maxV, topeV, aguantaA, cortoA: corto[k]! }))
 }
 export interface EnEntrada { inversor: Id; mppt: number; enSerie: number }
 /** El panel, con lo que su ficha tiene que traer. */
@@ -41,9 +42,9 @@ export type PanelEnSerie = { vocV: number | null; vmpV: number | null; impA: num
 /** Por qué ese string no va en esa entrada, contando los que llevaría en paralelo. Nulo: cabe. */
 function noCabe(p: { voc: number; vmp: number; imp: number; isc: number }, e: Entrada, enSerie: number, cuantos: number): string | null {
   const frio = vocEnFrio(p.voc, enSerie), trabaja = p.vmp * enSerie
-  if (frio > e.maxV || (e.topeV !== null && frio > e.topeV)) return 'voltaje en frío'
+  if (frio > e.maxV || frio > e.topeV) return 'voltaje en frío'
   if (trabaja < e.minV || trabaja > e.maxV) return 'rango de trabajo'
-  if (cuantos * p.imp > e.aguantaA || (e.cortoA !== null && cuantos * p.isc > e.cortoA)) return 'corriente'
+  if (cuantos * p.imp > e.aguantaA || cuantos * p.isc > e.cortoA) return 'corriente'
   return null
 }
 /**

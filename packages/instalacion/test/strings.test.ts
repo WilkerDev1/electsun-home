@@ -5,7 +5,7 @@ import { deCatalogo, entradasDe, repartos, vocEnFrio, type Entrada, type PanelEn
 import { PANEL } from './ayuda.ts'
 
 const panel: PanelEnSerie = { vocV: 50, vmpV: 42, impA: 13, iscA: 14 }
-const E = (inversor: string, cuantas: number, x: Partial<Entrada> = {}): Entrada[] => Array.from({ length: cuantas }, (_, k) => ({ inversor, mppt: k + 1, minV: 120, maxV: 500, topeV: null, aguantaA: 26, cortoA: 32, ...x }))
+const E = (inversor: string, cuantas: number, x: Partial<Entrada> = {}): Entrada[] => Array.from({ length: cuantas }, (_, k) => ({ inversor, mppt: k + 1, minV: 120, maxV: 500, topeV: 600, aguantaA: 26, cortoA: 32, ...x }))
 const di = (R: ReturnType<typeof repartos>) => R.map((L) => L.map((s) => `${s.inversor}${s.mppt}:${s.enSerie}`).join(' '))
 
 describe('los repartos en strings', () => {
@@ -38,8 +38,8 @@ describe('los repartos en strings', () => {
   it('sin un dato del panel o del inversor no se ofrece ninguno', () => {
     for (const k of ['vocV', 'vmpV', 'impA', 'iscA'] as const) expect(repartos(8, { ...panel, [k]: null }, E('a', 1))).toEqual([])
     expect(repartos(8, null, E('a', 1))).toEqual([]); expect(repartos(8, panel, null)).toEqual([]); expect(repartos(8, panel, [])).toEqual([]); expect(repartos(0, panel, E('a', 1))).toEqual([])
-    const f = { mpptCount: 2, voltageMPPT: '120-500V', maxPvCurrentPerMpptA: 26 }
-    expect(entradasDe('a', f)).toEqual(E('a', 2, { cortoA: null }))
+    const f = { mpptCount: 2, voltageMPPT: '120-500V', voc: 600, maxPvCurrentPerMpptA: 26, maxPvShortCircuitCurrentPerMpptA: 32 }
+    expect(entradasDe('a', f)).toEqual(E('a', 2))
     for (const k of Object.keys(f)) expect(entradasDe('a', { ...f, [k]: undefined })).toBeNull()
     expect(entradasDe('a', undefined)).toBeNull(); expect(entradasDe('a', { ...f, maxPvCurrentPerMpptA: undefined, maxPvCurrentsA: [26] })).toBeNull()
   })

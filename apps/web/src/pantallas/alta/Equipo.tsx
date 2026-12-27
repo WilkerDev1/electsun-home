@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usar } from '../../contexto'
 import { anotaUso, usoDe } from '../../datos/bateria.ts'
+import { Demora } from '../../ui/demora.ts'
 import type { Item } from '../../datos/flota.ts'
 import { cambia, conFoto, puestoDe, serieDe, type Perfil } from '../../datos/instalacion.ts'
 import { num } from '../../datos/modelo.ts'
@@ -22,7 +23,7 @@ const suma = (L: StringT[]) => L.reduce((a, q) => a + q.enSerie, 0), igual = (a:
 const MUCHOS = 8
 /** Cuántos van en cada string y a qué entrada llega. Los atajos escriben lo que se ve en el techo: no dicen cómo montarlo. */
 function Reparto({ p, panel, total, inversores, puede, guardar }: { p: Perfil; panel: string; total: number; inversores: string[]; puede: boolean; guardar: (p: Perfil) => void }) {
-  const [L, pon] = useDemora(stringsDe(p, panel), (n) => guardar(ponStrings(p, panel, n))), A = useMemo(() => atajosDe(p, panel), [p, panel]), [todos, ver] = useState(false), falta = total - suma(L), varios = inversores.length > 1, muchos = L.length > MUCHOS && !todos
+  const [L, pon] = useDemora(stringsDe(p, panel), (n) => guardar(ponStrings(p, panel, n)), panel), A = useMemo(() => atajosDe(p, panel), [p, panel]), [todos, ver] = useState(false), falta = total - suma(L), varios = inversores.length > 1, muchos = L.length > MUCHOS && !todos
   const cambia1 = (i: number, q: Partial<StringT>) => pon(L.map((z, j) => (j === i ? { ...z, ...q } : z))), largo = Math.max(0, ...L.map((q) => q.enSerie)), frio = largo ? tensionDe(p, panel, { enSerie: largo, inversorId: L.find((q) => q.enSerie === largo)!.inversorId }).frio : null
   /** Con lo que se empieza a contar el primero: que no nazca ya pasado de voltaje. */
   const caben = (inv: string | null) => { const t = tensionDe(p, panel, { enSerie: 1, inversorId: inv }); return t.frio && t.tope ? Math.max(1, Math.min(10, Math.floor(t.tope / t.frio))) : 10 }
@@ -47,7 +48,7 @@ export function FichaEquipo({ q, en, x, D, A, elegir, cerrar }: { q: QueEquipo; 
   const { avisar, sistema: s } = usar(), p = D.p, E = equiposDe(p, q), toco = equipoEn(D, en), [cual, ver] = useState(toco), [pone, poner] = useState<'este' | 'otro' | null>(null), [lee, leer] = useState(false)
   useEffect(() => { if (toco) { ver(toco); poner(null) } }, [toco])
   const e = E.find((z) => z.id === cual) ?? E[0], k = e ? E.indexOf(e) : -1, hay = !!e?.modelo, elige = pone === 'otro' ? 'otro' : !hay ? 'este' : pone, T = totales(p), desde = x.sinLink ? puestoDe(x.id, equiposDe(p, 'inversor').find((z) => z.id !== e?.id)?.id ?? '') : null
-  const inv = q === 'inversor', iguales = e && inv ? igualesA(p, e.id).length : 0, [n, contar] = useDemora(inv ? iguales : e?.cantidad ?? 1, (v) => e && A.guardar(inv ? ponIguales(p, x.id, e.id, v, puestoDe(x.id, e.id)) : ponCantidad(p, e.id, v), 'Guardado'))
+  const inv = q === 'inversor', iguales = e && inv ? igualesA(p, e.id).length : 0, [n, contar] = useDemora(inv ? iguales : e?.cantidad ?? 1, (v) => e && A.guardar(inv ? ponIguales(p, x.id, e.id, v, puestoDe(x.id, e.id)) : ponCantidad(p, e.id, v), 'Guardado'), e?.id ?? '')
   const [v, u, t] = q === 'inversor' ? [T.kw, 'kW', 'en total'] : q === 'panel' ? [T.kwp, 'kWp', 'en total'] : [T.kwh, 'kWh', 'en total'], pieza = e && D.p.inst.piezas.find((z) => z.equipo === e.id), fotos = (p.fotos ?? []).filter((f) => pieza && f.pieza === pieza.id), serie = e ? serieDe(x.id, e.id) ?? '' : ''
   const cual_ = (id: string) => { ver(id); poner(null); const z = p.inst.piezas.find((w) => w.equipo === id); if (inv && z) elegir(z.id) }
   const guarda = (f: { catalogoId: string | null; modelo: string }) => { const [sigue, id] = ponEquipo(p, q, elige === 'otro' ? null : e?.id ?? null, f, { desde }); A.guardar(sigue, 'Guardado'); ver(id); poner(null) }
@@ -64,6 +65,6 @@ export function FichaEquipo({ q, en, x, D, A, elegir, cerrar }: { q: QueEquipo; 
         <TextoG key={`d${e.id}`} t="Puesto el" type="date" v={puestoDe(x.id, e.id) ?? ''} readOnly={!A.puede} guarda={(z) => A.guardar(ponPuesto(p, e.id, z), 'Guardado')} />
         {fotos.length > 0 && <div className="al-fotos">{fotos.slice(0, 6).map((f) => <img key={f.id} src={f.url} alt={f.rotulo} loading="lazy" />)}</div>}
         {pieza && A.puede && q !== 'panel' && <BotonFoto t={fotos.length ? 'Otra foto' : 'Foto de la placa'} hecho={(z) => A.guardar(conFoto(p, pieza.id, 'placa', `Placa de ${e.modelo}`.slice(0, 120), z), 'Foto guardada')} />}</div></div>
-      {A.puede && <button type="button" className="bt chico tono al-quita" onClick={() => { A.guardar(quitaEquipo(p, e.id), 'Quitado'); ver(null); if (E.length === 1) cerrar() }}><Icono n="cerrar" t={18} />{q === 'panel' ? 'Quitar estos paneles' : q === 'bateria' ? 'Quitar esta batería' : 'Quitar este inversor'}</button>}</>}
+      {A.puede && <button type="button" className="bt chico tono al-quita" onClick={() => { Demora.olvidaTodo(); A.guardar(quitaEquipo(p, e.id), 'Quitado'); ver(null); if (E.length === 1) cerrar() }}><Icono n="cerrar" t={18} />{q === 'panel' ? 'Quitar estos paneles' : q === 'bateria' ? 'Quitar esta batería' : 'Quitar este inversor'}</button>}</>}
     {createPortal(<Capa abierta={lee} cerrar={() => leer(false)} lado="abajo" nombre="Leer la serie"><div className="hoja-m">{lee && e && <Escaner hecho={(z) => { leer(false); A.guardar(ponSerie(p, e.id, z.toUpperCase()), 'Serie anotada') }} cerrar={() => leer(false)} />}</div></Capa>, document.body)}</div>
 }
