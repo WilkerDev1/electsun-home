@@ -8,6 +8,7 @@ import logoB from '../../marca/logo-blanco.svg'
 import logo from '../../marca/logo-color.svg'
 import { cuentaDe, falloFlota, hayFlota, sinRedDe } from '../datos/app.ts'
 import { FLOTA } from '../datos/flota.ts'
+import { usePedido } from '../datos/vinculo.ts'
 import { sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
@@ -25,9 +26,10 @@ let abierta = false
 function Formulario({ de }: { de?: string }) {
   const [correo, ponerCorreo] = useState(de ?? ''), [clave, ponerClave] = useState(''), [ve, verla] = useState(false), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), primero = useRef<HTMLInputElement>(null)
   useEffect(() => primero.current?.focus({ preventScroll: true }), [])
-  const E = useEntrada(), intenta = async (f: () => Promise<string | null>) => { if (va) return; ir(true); fallar(null); const m = await f(); if (m) { fallar(m); ir(false) } }, manda = (e: FormEvent) => { e.preventDefault(); void intenta(() => entrar(correo.trim(), clave)) }
+  const E = useEntrada(), vincular = usePedido(), intenta = async (f: () => Promise<string | null>) => { if (va) return; ir(true); fallar(null); const m = await f(); if (m) { fallar(m); ir(false) } }, manda = (e: FormEvent) => { e.preventDefault(); void intenta(() => entrar(correo.trim(), clave)) }
   useEffect(() => void mirarDemo(), [])
   return <form className="pu-f" onSubmit={manda} noValidate>
+    {!de && vincular && <p className="tinta2">Entra para vincular el Link.</p>}
     <label className="pu-c"><span>Correo</span><input ref={de ? undefined : primero} type="email" name="correo" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={correo} onChange={(e) => ponerCorreo(e.target.value)} aria-invalid={!!mal} /></label>
     <label className="pu-c"><span>Clave</span><input ref={de ? primero : undefined} type={ve ? 'text' : 'password'} name="clave" autoComplete="current-password" required value={clave} onChange={(e) => ponerClave(e.target.value)} aria-invalid={!!mal} /><BotonIcono n={ve ? 'ojono' : 'ojo'} nombre={ve ? 'Ocultar la clave' : 'Ver la clave'} chico claro onClick={() => verla(!ve)} /></label>
     <p className="pu-m" role="alert">{mal && <><Icono n="alerta" t={18} />{mal}</>}</p>

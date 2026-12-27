@@ -49,12 +49,12 @@ export function useCamara(): CamaraV {
 interface Detector { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> }
 type Clase = (new () => Detector) | undefined
 /** Lee un código de barras o QR con la cámara. `no`: este aparato no sabe leerlos y la serie se escribe. */
-export function useEscaner(hecho: (serie: string) => void): { video: RefObject<HTMLVideoElement | null>; estado: 'abriendo' | 'busca' | 'leida' | 'no' } {
+export function useEscaner(hecho: (serie: string) => void, largo = 60): { video: RefObject<HTMLVideoElement | null>; estado: 'abriendo' | 'busca' | 'leida' | 'no' } {
   const D = (globalThis as { BarcodeDetector?: Clase }).BarcodeDetector, c = useCamara(), [leida, poner] = useState(false), vivo = useRef(hecho); vivo.current = hecho
   useEffect(() => {
     if (!D || c.estado !== 'lista' || leida) return
     let vale = true, t: ReturnType<typeof setTimeout> | undefined, d: Detector; try { d = new D() } catch { return }
-    const mira = async () => { const v = c.video.current, L = v ? await d.detect(v).catch(() => []) : []; if (!vale) return; const s = L[0]?.rawValue.trim(); if (s) { poner(true); setTimeout(() => vivo.current(s.slice(0, 60)), 500) } else t = setTimeout(() => void mira(), 200) }
+    const mira = async () => { const v = c.video.current, L = v ? await d.detect(v).catch(() => []) : []; if (!vale) return; const s = L[0]?.rawValue.trim(); if (s) { poner(true); setTimeout(() => vivo.current(s.slice(0, largo)), 500) } else t = setTimeout(() => void mira(), 200) }
     void mira(); return () => { vale = false; clearTimeout(t) }
   }, [D, c.estado, leida]) // eslint-disable-line
   return { video: c.video, estado: !D || c.estado === 'archivo' ? 'no' : leida ? 'leida' : c.estado === 'lista' ? 'busca' : 'abriendo' }

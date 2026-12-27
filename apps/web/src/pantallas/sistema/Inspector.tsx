@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { ponPedido } from '../../datos/vinculo.ts'
 import { usar, useResumen } from '../../contexto'
 import { cortesCalle, datosGenerador, electricoDe, enlaceDe, filasDe, haceDe, nominalTexto, numeroDe, puertoDe, rangoTemp, solDe, textoPaneles } from '../../datos/app.ts'
 import { fechaHace, linkDatos, puestosDe, sucesosDe } from '../../datos/ficha.ts'
@@ -62,7 +63,7 @@ export function Inspector({ x, id, cerrar, elegir, abrirAnalisis, sinPie }: { x:
   /** De quién es y desde cuándo, lo que esté anotado. */
   const quien = eq ? ([['Serie', eq.serie], ['Puesto', fechaHace(eq.dias)], ['Por', eq.quien]] as const).filter(([, v]) => v && v !== '—') : []
   // Un Link que no está no tiene señal ni lecturas: solo se puede conectar.
-  if (k === 'link' && x.sinLink) return <div className="insp"><div className="bloque"><div className="celda insp-f cal"><span className="sin-l">{<FotoEstudio id="electsun-link" vista="tres-cuartos" alto={132} luz={null} />}</span><BotonIcono n="cerrar" nombre="Cerrar" chico className="insp-x" onClick={cerrar} /></div><div className="celda insp-t"><h2 className="titular">Sin Electsun Link</h2><p className="etiqueta tinta2">Con él se ve en vivo lo que pasa por cada pieza</p></div>{c.papel !== 'cliente' && <div className="celda red-b"><button type="button" className="bt en-sol crece" onClick={() => c.avisar('Vincular un Link llega en la próxima entrega')}><Icono n="escanear" t={20} />Vincular un Link</button></div>}</div></div>
+  if (k === 'link' && x.sinLink) return <div className="insp"><div className="bloque"><div className="celda insp-f cal"><span className="sin-l">{<FotoEstudio id="electsun-link" vista="tres-cuartos" alto={132} luz={null} />}</span><BotonIcono n="cerrar" nombre="Cerrar" chico className="insp-x" onClick={cerrar} /></div><div className="celda insp-t"><h2 className="titular">Sin Electsun Link</h2><p className="etiqueta tinta2">Con él se ve en vivo lo que pasa por cada pieza</p></div>{c.papel !== 'cliente' && <div className="celda red-b"><button type="button" className="bt en-sol crece" onClick={() => ponPedido({ sistema: x.id })}><Icono n="escanear" t={20} />Vincular un Link</button></div>}</div></div>
   const cara: [string, string, ReactNode, string] = {
     string: [str?.nombre ?? '', str ? textoPaneles(s, is) : '', <FotoEstudio key="f" id="panel-grupo" vista="tres-cuartos" alto={138} />, str?.string!.caido ? 'mal' : 'sol'],
     bateria: [eq?.e.modelo ?? '', eq ? `${eq.e.marca}, ${eq.e.cantidad} × ${num(s.planta.bateriaKwh / (eq?.e.cantidad || 1), s.planta.bateriaKwh % 1 ? 1 : 0)} kWh` : '', eq && <FotoEstudio key="f" id={piezaDe(eq.e, s.tipo)} vista="tres-cuartos" alto={146} luz={sin ? null : 'bien'} carga={m.soc} />, 'bat'],

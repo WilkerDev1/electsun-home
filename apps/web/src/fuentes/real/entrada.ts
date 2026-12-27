@@ -6,6 +6,7 @@ import { purgarCopias } from './copias.ts'
 import { ErrorDatos } from './fuente.ts'
 import { abrirSesion, cerrarPendientes, dejarSesion, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
 import { crearSubidas } from './subidas.ts'
+import { ponPedido } from './vinculo.ts'
 import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 
 export const fuente = fuenteApi('/api')
@@ -41,7 +42,7 @@ const porque = (e: unknown) => (e instanceof ErrorDatos ? (e.estado === 0 ? 'No 
 /** Devuelve el motivo si no se pudo. */
 export async function entrar(correo: string, clave: string): Promise<string | null> {
   try {
-    if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (u.id === E.usuario.id) { pon({ vencida: false, bloqueada: false }); publicar() } else { parar(); dentro(u) } return null }
+    if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (u.id === E.usuario.id) { pon({ vencida: false, bloqueada: false }); publicar() } else { ponPedido(null); parar(); dentro(u) } return null }
     const s = await fuente.pedir('entrar', { entrada: { correo, clave } }); await abrirSesion(partes, s); dentro(s.usuario); return null
   } catch (e) { return porque(e) }
 }
@@ -68,6 +69,6 @@ export async function entrarDemo(rol: Api.Rol): Promise<string | null> {
     return null
   } catch (e) { return porque(e) }
 }
-export async function salir() { parar(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }
+export async function salir() { ponPedido(null); parar(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }
 /** Desde la sesión vencida: entrar con otra cuenta. */
-export async function otraCuenta() { parar(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }
+export async function otraCuenta() { ponPedido(null); parar(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false }) }

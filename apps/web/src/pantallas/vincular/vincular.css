@@ -1,0 +1,9 @@
+/* Vincular un Link. Las piezas son las de «Dar acceso», la visita y la puesta en marcha; aquí solo se colocan. */
+.vin .ac-f { margin-top: 0; } .vin .ac-f[aria-checked=true], .vin .ac-f[aria-pressed=true] { background: var(--tinta); color: var(--celda); } .vin .ac-f:disabled { opacity: .5; }
+.vin-l { display: grid; gap: 6px; } .vin-p { padding: 0 6px; margin: 0; } .vin-t { flex: none; }
+.vin-f { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px 6px 14px; border-radius: 18px; background: var(--celda2); } .vin-f b, .vin-f small { display: block; } .vin-f b { font: 600 15px/20px 'Electsun Sans'; } .vin-f small { font: 500 13px/18px 'Electsun Sans'; overflow-wrap: anywhere; }
+.vin-mal { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 6px; color: var(--falla); } .vin-mal .ic, .vin-mal svg { flex: none; }
+.vin-v video { width: 100%; height: 220px; object-fit: cover; border-radius: 16px; }
+.vin-m b { text-align: right; overflow-wrap: anywhere; }
+.vin-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vin-q { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; } .vin-q p { flex: 1 1 200px; margin: 0; padding: 0 6px; } .vin-q b, .vin-q small { display: block; } .vin-q b { font: 600 15px/20px 'Electsun Sans'; } .vin-q small { font: 500 13px/18px 'Electsun Sans'; }

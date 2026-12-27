@@ -14,13 +14,20 @@ o no sale.
 | Los registros del escaneo por número | | Monitoreo, «Registros» |
 | Ajustes del instalador leídos del inversor, con su nombre | | «Ajustes» de la ficha no sale |
 | Estado del BMS en palabras | | Batería, «Otros datos» |
-| Vincular un Link a un sistema que no lo tiene, desde la app | | «Sin Electsun Link»: se dice, sin botón |
 
 **La 08b ya está conectada:** avisos leídos, `llevar` en la agenda, la red anotada, `corrientesCalculadas` y el motivo del rendimiento que falta.
 La red de la casa se anota y se confirma en la ficha de «La calle» (diseño 8). Una propuesta sale «Sin confirmar» y no sirve para juzgar la tensión.
 
 **De la agenda** (`3cdb621`) ya salen lo que se le dijo al cliente, si confirmó («El cliente confirmó», con deshacer), las visitas sin día, el
 día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuando llegue su diseño.
+
+## Vincular un Link
+
+Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el enlace del QR. Quitarlo, en «Monitoreo».
+
+- El QR lleva el código en `?c=`: la app lo saca de la dirección al cargar, pero la primera petición de la página llega al servidor con él. Con `#c=`
+  no saldría del teléfono; lo arma `apps/link`.
+- El cliente puede vincular el suyo llegando por el QR. En sus pantallas no hay botón.
 
 ## Para la API: el inicio del cliente
 
@@ -99,6 +106,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 - **Del cliente**: las páginas Equipos, Garantías, Ahorro, Visitas e informes, Cotizaciones, Facturas y Documentos (`pantallas/cliente/Paginas.tsx`) y
   «Pedir servicio» están hechas aquí con piezas del sistema. Faltan los papeles por dentro (una visita, una cotización con su respuesta, una factura).
+- **«Vincular un Link»** (`pantallas/vincular/`): hecha con las piezas de «Dar acceso», la visita y la puesta en marcha.
 - **Energía, La calle y Clima con poco leído:** con un solo día, «Hora a hora» es una fila en una caja alta y «A qué hora gastas» solo dice «Sale con un día
   entero». Sin lecturas, o en una casa sin calle, la caja del aviso ocupa la columna izquierda y deja vacía la derecha.
 - **«De dónde y adónde»**: una cifra de cinco dígitos (el año) se salía de su caja en el prototipo. Aquí baja a 15 px y la caja gana 8. Lo que no se sabe

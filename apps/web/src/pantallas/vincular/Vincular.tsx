@@ -1,0 +1,111 @@
+/** Vincular un Electsun Link: cuál es, a qué sistema (y a qué inversor) va, y ver llegar su primera lectura. */
+import { useEffect, useState, type FormEvent } from 'react'
+import { usar } from '../../contexto'
+import { useEscaner } from '../../datos/camara.ts'
+import { buscaCercanos, candidatos, cercanos, desvincula, destinoDe, escribirLink, leerEnlace, marchaDe, miraMarcha, ponPedido, puedeEscanear, puedeQuitar, usePedido, vincula, type Pedido } from '../../datos/vinculo.ts'
+import type { Item } from '../../datos/flota.ts'
+import { Icono } from '../../iconos'
+import { Capa } from '../../ui/Navegacion'
+import './vincular.css'
+
+const VALE = /^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$/
+
+/** La hoja, desde cualquier sitio de la app: se abre con `ponPedido`, o sola al llegar por el enlace del QR. */
+export function Vinculo() {
+  const { ancha } = usar(), p = usePedido(), cerrar = () => ponPedido(null)
+  return <Capa abierta={!!p} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Vincular un Electsun Link" clase="cl-capa" entera>{p && <Hoja p={p} cerrar={cerrar} />}</Capa>
+}
+
+function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
+  usar()
+  const [link, ponLink] = useState(p.linkId ?? ''), [codigo, ponCodigo] = useState(p.codigo ?? ''), [por, ponPor] = useState<'qr' | 'wifi' | 'manual'>(p.por ?? 'manual'), [corrige, corregir] = useState(!(p.linkId && p.codigo))
+  const [sistema, ponSistema] = useState(() => { if (p.sistema) return p.sistema; const c = candidatos('', 1); return c.lista.length === 1 && !c.mas ? c.lista[0]!.id : null }), [q, buscar] = useState(''), [inversor, ponInversor] = useState(''), [escanea, escanear] = useState(false)
+  const [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [hecho, ponHecho] = useState<{ sistema: string; linkId: string } | null>(null)
+  const A = cercanos()
+  useEffect(() => { if (hecho) return; const t = setInterval(buscaCercanos, 5000); return () => clearInterval(t) }, [hecho])
+  if (hecho) return <EnMarcha sistema={hecho.sistema} linkId={hecho.linkId} cerrar={cerrar} />
+
+  const d = sistema ? destinoDe(sistema) : null, mismo = !!d?.links.some((l) => l.linkId === link), libres = d?.inversores.filter((i) => !i.link || i.link === link) ?? []
+  const varios = (d?.inversores.length ?? 0) > 1, elegido = inversor || (libres.length === 1 ? libres[0]!.id : '')
+  const lleno = !!d && !d.falta && !d.cabe && !mismo
+  const listo = VALE.test(link) && codigo.length === 6 && !!d && !d.falta && !lleno && (!varios || !!elegido)
+  const lee = (texto: string) => {
+    escanear(false); const e = leerEnlace(texto)
+    if (!e) return fallar('Ese no es el código de un Electsun Link.')
+    fallar(null); ponLink(e.linkId); ponPor('qr'); if (e.codigo) { ponCodigo(e.codigo); corregir(false) }
+  }
+  const manda = async (ev: FormEvent) => {
+    ev.preventDefault(); if (va || !listo) return
+    ir(true); fallar(null)
+    const r = await vincula(d!.id, { linkId: link, codigo, metodo: por, inversor: varios && elegido !== 'no-se' ? elegido : undefined })
+    ir(false)
+    if (r) { fallar(r); corregir(true); return }
+    // Ya se usó: no se queda ni en memoria.
+    ponCodigo(''); ponPedido({ sistema: d!.id, linkId: link }); ponHecho({ sistema: d!.id, linkId: link })
+  }
+  const otro = () => { corregir(true); ponCodigo(''); ponPor('manual'); fallar(null) }
+  const C = sistema ? null : candidatos(q)
+
+  return <form className="cl-h vi-hoja vin" onSubmit={(e) => void manda(e)} noValidate>
+    <h2 className="titular">Vincular un Link</h2>
+    {!corrige ? <div className="vin-f"><Icono n="link" t={24} /><span className="crece"><b>{link}</b><small className="tinta2">Código puesto</small></span><button type="button" className="bt chico tono" onClick={otro}>Cambiar</button></div>
+      : <>
+        {escanea ? <Lector hecho={lee} cerrar={() => escanear(false)} /> : puedeEscanear() ? <button type="button" className="bt tono" onClick={() => { fallar(null); escanear(true) }}><Icono n="escanear" t={20} />Leer el código QR</button> : <p className="etiqueta tinta2 vin-p">Abre su QR con la cámara del teléfono, o escríbelo.</p>}
+        <label className="cl-c"><span>Identificador, empieza por EL</span><input className="vi-in" name="link" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="EL-XXXX-XXXX" value={link} onChange={(e) => { ponLink(escribirLink(e.target.value)); ponPor('manual'); fallar(null) }} /></label>
+        {A.length > 0 && <div className="vin-l" role="group" aria-label="Encendidos sin vincular"><span className="etiqueta tinta2 vin-p">Encendidos sin vincular</span>{A.map((l) => <button type="button" key={l.linkId} className="ac-f" aria-pressed={l.linkId === link} onClick={() => { ponLink(l.linkId); ponPor('wifi'); fallar(null) }}><Icono n="link" t={20} /><span className="crece"><b>{l.linkId}</b><small>{[l.inversor ?? 'Inversor sin identificar', l.simulado && 'simulado'].filter(Boolean).join(', ')}</small></span></button>)}</div>}
+        <label className="cl-c"><span>Código, 6 números</span><input className="vi-in" name="codigo" inputMode="numeric" autoComplete="off" maxLength={6} value={codigo} onChange={(e) => { ponCodigo(e.target.value.replace(/\D/g, '').slice(0, 6)); fallar(null) }} /></label>
+      </>}
+
+    {d ? <>
+      <div className="vin-f"><Icono n="casa" t={24} /><span className="crece"><b>{d.nombre}</b><small className="tinta2">{d.falta === 'cargando' ? 'Cargando' : d.falta ? 'No se pudo cargar' : mismo ? 'Este Link ya es suyo' : d.links.length ? `Ya tiene ${d.links.map((l) => l.linkId).join(' y ')}` : 'Sin Link'}</small></span><button type="button" className="bt chico tono" onClick={() => { ponSistema(null); ponInversor(''); fallar(null) }}>Cambiar</button></div>
+      {lleno && <><p className="etiqueta vin-p" role="alert">{d.links.length > 1 ? 'Cada inversor ya tiene su Link.' : 'El sistema ya tiene un Link.'} {puedeQuitar() ? 'Quita uno primero.' : 'Lo quita un técnico.'}</p>{puedeQuitar() && d.links.map((l) => <Quitar key={l.linkId} sistema={d.id} linkId={l.linkId} />)}</>}
+      {varios && !lleno && <div className="vin-l" role="radiogroup" aria-label="Qué inversor lee"><span className="etiqueta tinta2 vin-p">Qué inversor lee</span>
+        {d.inversores.map((i) => <button type="button" role="radio" key={i.id} className="ac-f" aria-checked={elegido === i.id} disabled={!!i.link && i.link !== link} onClick={() => ponInversor(i.id)}><Icono n="inversor" t={20} /><span className="crece"><b>{i.nombre}</b><small>{i.link && i.link !== link ? `Ya lo lee ${i.link}` : i.detalle}</small></span>{elegido === i.id && <Icono n="hecho" t={18} />}</button>)}
+        <button type="button" role="radio" className="ac-f" aria-checked={elegido === 'no-se'} onClick={() => ponInversor('no-se')}><Icono n="ayuda" t={20} /><span className="crece"><b>No sé cuál</b><small>Se reconoce por la serie</small></span>{elegido === 'no-se' && <Icono n="hecho" t={18} />}</button></div>}
+    </> : <div className="vin-l">
+      <label className="cl-c"><span>Sistema</span><input className="vi-in" type="search" autoComplete="off" placeholder="Nombre, cliente o sector" value={q} onChange={(e) => buscar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (C?.lista.length === 1) ponSistema(C.lista[0]!.id) } }} /></label>
+      {C!.lista.map((s) => <button type="button" key={s.id} className="ac-f" onClick={() => { ponSistema(s.id); buscar(''); fallar(null) }}><Icono n="casa" t={20} /><span className="crece"><b>{s.nombre}</b><small>{s.detalle}</small></span>{s.conLink && <small className="vin-t">con Link</small>}</button>)}
+      {C!.mas > 0 && <span className="etiqueta tinta2 vin-p">{C!.mas} más: escribe para buscar</span>}
+      {!C!.lista.length && <span className="etiqueta tinta2 vin-p">Ningún sistema con ese nombre</span>}
+    </div>}
+
+    {mal && <p className="etiqueta vin-mal" role="alert"><Icono n="alerta" t={18} />{mal}</p>}
+    <div className="vi-hb"><button type="button" className="bt tono" onClick={cerrar}>Cancelar</button><button type="submit" className="bt en-sol crece" disabled={!listo || va}>{va ? 'Vinculando' : 'Vincular'}</button></div>
+  </form>
+}
+
+/** Lee el QR con la cámara de dentro de la app. */
+function Lector({ hecho, cerrar }: { hecho: (texto: string) => void; cerrar: () => void }) {
+  const { video, estado } = useEscaner(hecho, 300)
+  if (estado === 'no') return <div className="vi-esc sin"><span>No se pudo abrir el lector</span><small>Abre el QR con la cámara del teléfono, o escríbelo</small><button type="button" className="bt en-sol" onClick={cerrar}>Escribirlo</button></div>
+  return <div className="vi-esc vin-v" data-leido={estado === 'leida'}><video ref={video} autoPlay muted playsInline /><span role="status">{estado === 'leida' ? 'Leído' : 'Apunta al código del Link'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirlo</button></div>
+}
+
+/** Ya está vinculado: falta que diga qué inversor lee y que llegue la primera lectura. */
+function EnMarcha({ sistema, linkId, cerrar }: { sistema: string; linkId: string; cerrar: () => void }) {
+  const { ver, verSistema } = usar(), m = marchaDe(sistema, linkId), d = destinoDe(sistema), completo = !!m.lectura && !!m.detectado
+  useEffect(() => { miraMarcha(sistema); if (completo) return; const t = setInterval(() => miraMarcha(sistema), 3000); return () => clearInterval(t) }, [sistema, completo])
+  const P: [string, string, boolean][] = [['Vinculado', linkId, true], ['Inversor detectado', m.detectado ?? '—', !!m.detectado], ['Primera lectura', m.lectura ?? 'Esperando', !!m.lectura]]
+  return <div className="cl-h vi-hoja vin">
+    <h2 className="titular">{d.nombre}</h2>
+    <ul className="celda puesta vin-m" aria-live="polite">{P.map(([t, v, on]) => <li key={t} className={on ? 'on' : ''}><i>{on && <Icono n="hecho" t={16} />}</i><span className="crece">{t}</span><b>{v}</b></li>)}</ul>
+    {m.distinto && <p className="etiqueta vin-mal" role="alert"><Icono n="alerta" t={18} /><span>No coincide con la ficha. {m.distinto}</span></p>}
+    {!m.lectura && <p className="etiqueta tinta2 vin-p">{m.duerme ? 'El inversor descansa sin sol: la primera lectura llega de día.' : 'Puede tardar un minuto.'}</p>}
+    <div className="vi-hb">{!(ver.id === 'sistema' && ver.de === sistema) && <button type="button" className="bt tono" onClick={() => { cerrar(); setTimeout(() => verSistema(sistema), 260) }}>Ver la ficha</button>}<button type="button" className="bt en-sol crece" onClick={cerrar}>Listo</button></div>
+  </div>
+}
+
+/** Quitar un Link, preguntando antes: desde ahí el sistema deja de verse en vivo. */
+export function Quitar({ sistema, linkId }: { sistema: string; linkId: string }) {
+  const { avisar } = usar(), [seguro, preguntar] = useState(false), [va, ir] = useState(false)
+  const quita = async () => { ir(true); const r = await desvincula(sistema, linkId); ir(false); preguntar(false); avisar(r ?? `${linkId} quitado`) }
+  if (!seguro) return <button type="button" className="bt chico tono" onClick={() => preguntar(true)}><Icono n="cerrar" t={18} />Quitar {linkId}</button>
+  return <div className="vin-q" role="group" aria-label={`¿Quitar ${linkId}?`}><p><b>¿Quitar {linkId}?</b><small className="tinta2">Deja de verse en vivo. Se vuelve a poner con su código.</small></p><button type="button" className="bt chico tono" onClick={() => preguntar(false)}>No</button><button type="button" className="bt chico mal" disabled={va} onClick={() => void quita()}>{va ? 'Quitando' : 'Quitar'}</button></div>
+}
+
+/** En «Monitoreo» de la ficha: quitar el Link que hay, o poner el que falta. */
+export function LinkDelSistema({ x }: { x: Item }) {
+  const { papel } = usar(); if (papel === 'cliente') return null
+  const d = destinoDe(x.id); if (d.falta || (!d.links.length && !d.cabe)) return null
+  return <div className="celda vin-a">{puedeQuitar() && d.links.map((l) => <Quitar key={l.linkId} sistema={x.id} linkId={l.linkId} />)}{d.cabe && <button type="button" className="bt chico tono" onClick={() => ponPedido({ sistema: x.id })}><Icono n="link" t={18} />{d.links.length ? 'Vincular otro' : 'Vincular un Link'}</button>}</div>
+}

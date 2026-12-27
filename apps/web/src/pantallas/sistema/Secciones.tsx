@@ -1,6 +1,7 @@
 import { DarAcceso } from './Acceso'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
+import { LinkDelSistema } from '../vincular/Vincular'
 import { anioEn, enlaceDe, escanea, escaneoDe, escribeA, estaSinLink, haceDe, puertoDe, pulsa, rejillaDe, type SeccionE } from '../../datos/app.ts'
 import { abiertosDe, cortesDe, fechaHace, haceTexto, historialDe, linkDatos, NOMBRE_CORTE, puestosDe, servicioDe, type Foto, type Hecho, linksDe, type LinkUno } from '../../datos/ficha.ts'
 import { comoLlegar, type Item } from '../../datos/flota.ts'
@@ -118,7 +119,7 @@ function Varios({ L, sel, elegir }: { L: LinkUno[]; sel: string; elegir: (id: st
 }
 export function Monitoreo({ x, arranca }: { x: Item; arranca: number }) {
   const { ahora } = usar(), k = linkDatos(x), L = linksDe(x), [cual, elegir] = useState<string | null>(null), uno = L.find((q) => q.id === cual) ?? L[0] ?? null
-  if (x.sinLink) return <div className="moni"><div className="bloque"><Cadena x={x} /></div></div>
-  return <div className="moni"><div className="bloque"><Cadena x={x} />{L.length > 1 && <Varios L={L} sel={uno!.id} elegir={elegir} />}</div><div className="moni-b"><div className="bloque"><Llegada x={x} /></div><div className="bloque moni-d"><div className="dos"><div className="celda dato"><Icono n="pulso" t={20} /><span className="cifra-s"><Cifra v={k.llegan} dec={1} u="%" /></span><span className="etiqueta tinta2">lecturas que llegan</span></div><div className={`celda dato ${k.cola(ahora) ? 'cal' : ''}`}><Icono n="link" t={20} /><span className="cifra-s"><Cifra v={k.cola(ahora)} dec={0} /></span><span className="etiqueta tinta2">guardadas en el Link</span></div></div><Escaner x={x} uno={uno} arranca={arranca} /></div></div></div>
+  if (x.sinLink) return <div className="moni"><div className="bloque"><Cadena x={x} /><LinkDelSistema x={x} /></div></div>
+  return <div className="moni"><div className="bloque"><Cadena x={x} />{L.length > 1 && <Varios L={L} sel={uno!.id} elegir={elegir} />}<LinkDelSistema x={x} /></div><div className="moni-b"><div className="bloque"><Llegada x={x} /></div><div className="bloque moni-d"><div className="dos"><div className="celda dato"><Icono n="pulso" t={20} /><span className="cifra-s"><Cifra v={k.llegan} dec={1} u="%" /></span><span className="etiqueta tinta2">lecturas que llegan</span></div><div className={`celda dato ${k.cola(ahora) ? 'cal' : ''}`}><Icono n="link" t={20} /><span className="cifra-s"><Cifra v={k.cola(ahora)} dec={0} /></span><span className="etiqueta tinta2">guardadas en el Link</span></div></div><Escaner x={x} uno={uno} arranca={arranca} /></div></div></div>
 }
 export { stringsDe }

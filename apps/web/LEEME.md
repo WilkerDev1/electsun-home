@@ -83,6 +83,13 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
 pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390 ALTO=844; la hace entera sin señal y mira el servidor; INSEGURO=1, como sin https
 ```
 
+## Vincular un Link
+
+`pantallas/vincular/` sobre `datos/vinculo.ts`. Se abre con `ponPedido` o sola al llegar a `/vincular?l=…&c=…`. El código vive en memoria
+(`fuentes/real/vinculo.ts`): sale de la dirección al cargar, va en el cuerpo del `POST` y no pasa por la cola, así que sin señal no se vincula. La
+cámara de dentro pide https y `BarcodeDetector`; sin eso se escribe, o se abre el QR con la del teléfono. Quién puede, y si el Link ya es de otro,
+lo decide el servidor.
+
 ## El dibujo de la instalación
 
 `src/instalacion/` es el del prototipo. El cálculo (qué pasa por cada cable, qué falta, qué no aguanta) es de `@electsun/instalacion`, el mismo paquete que usa

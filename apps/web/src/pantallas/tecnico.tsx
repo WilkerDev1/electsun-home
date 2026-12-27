@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ponPedido } from '../datos/vinculo.ts'
 import { muelles } from '../../tokens'
 import { ConSistema, usar, useResumen } from '../contexto'
 import { aguanta, calorDe, dabaAntes, dibujoDe, fechaEn, garantiasCerca, hayFlota, marcarLleva, mesesPorVenir, nDe, necesidad, necesitan, porQueNoRinde, rangoV, SIN_ITEM, sinTelefono, telefonoDe } from '../datos/app.ts'
@@ -166,7 +167,7 @@ export function CeldaActividad() {
 }
 export function Atajos() {
   const { avisar } = usar(), A: [string, NombreIcono, string, Forma][] = [['Vincular Link', 'link', 'var(--bateria)', 'galleta6'], ['Escanear', 'escanear', 'var(--celda4)', 'cuadrado'], ['Visita', 'visita', 'var(--bienCaja)', 'galleta4'], ['Diagnóstico', 'pulso', 'var(--celda4)', 'galleta9']]
-  return <div className="bloque atajos"><button type="button" className="celda sol at-g" onClick={() => nosVemos(avisar, 'Nuevo sistema')}><Insignia n="mas" de="soleada" a="galleta12" t={76} fondo="var(--sol)" tinta="#2B1700" icono={34} /><span className="titular">Nuevo sistema</span></button><div className="dos">{A.map(([t, n, c, f]) => <button type="button" key={t} className="celda at-c" onClick={() => nosVemos(avisar, t)}><Insignia n={n} de={f} a="soleada" t={46} fondo={c} tinta={c === 'var(--bateria)' ? '#04203B' : undefined} icono={24} /><span className="etiqueta">{t}</span></button>)}</div></div>
+  return <div className="bloque atajos"><button type="button" className="celda sol at-g" onClick={() => nosVemos(avisar, 'Nuevo sistema')}><Insignia n="mas" de="soleada" a="galleta12" t={76} fondo="var(--sol)" tinta="#2B1700" icono={34} /><span className="titular">Nuevo sistema</span></button><div className="dos">{A.map(([t, n, c, f]) => <button type="button" key={t} className="celda at-c" onClick={() => (n === 'link' ? ponPedido({}) : nosVemos(avisar, t))}><Insignia n={n} de={f} a="soleada" t={46} fondo={c} tinta={c === 'var(--bateria)' ? '#04203B' : undefined} icono={24} /><span className="etiqueta">{t}</span></button>)}</div></div>
 }
 
 // ── Ficha viva de un sistema ──
