@@ -12,8 +12,10 @@ import { sistemasDe, type Quien, type Sistema } from './sistemas.ts'
 
 /** Con más meses que estos, las barras son de años. */
 const MESES_JUNTOS = 36
-/** Los días de los que sale el ritmo de la empresa. */
-const DIAS_RITMO = 30
+/** Los días de los que sale el ritmo de la empresa, y cuántos leídos hacen falta para saber el de un sistema. */
+const DIAS_RITMO = 30, DIAS_BASTAN = 7
+/** Con el ritmo de menos sistemas que estos, de los que cuentan, no se dice ninguno. */
+const PARTE_BASTA = 0.8
 
 /**
  * Lo producido desde siempre. El contador del inversor sabe lo de antes de que se le leyera; pero si lo cambiaron, empezó
@@ -45,6 +47,7 @@ export async function energiaTotal(ctx: Ctx, s: Sistema): Promise<Api.EnergiaTot
         ts: inicioDia(cada === 'anio' ? `${k}-01-01` : `${k}-01`, zona).toISOString(),
         pv: t.pv, carga: t.carga, cargaCalculada: t.cargaCalculada, importada: t.importada, exportada: t.exportada, cargaBateria: t.cargaBateria, descargaBateria: t.descargaBateria,
         ...(t.van?.pv && { van: { pv: t.van.pv } }), ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
+        ...(t.pvEstimado && { pvEstimado: true }), ...(t.bateriaEstimada && { bateriaEstimada: true }),
       }
     }),
     contador: Object.values(contador).some((v) => v !== null) ? contador : null,
@@ -56,19 +59,21 @@ export async function energiaTotal(ctx: Ctx, s: Sistema): Promise<Api.EnergiaTot
 export async function hitosEmpresa(ctx: Ctx, u: Quien): Promise<Api.HitosEmpresa> {
   const ids = (await sistemasDe(ctx, u)).map((s) => s.id), hoy = diaLocal(ctx.ahora(), ZONA)
   if (!ids.length) return { desde: null, sistemas: 0, sinDato: 0, huella: null, porDiaKwh: null }
+  const reciente = sql`${diarios.dia} >= ${sumarDias(hoy, -DIAS_RITMO)}::date and ${diarios.dia} < ${hoy}::date`
   const kwh = sql`coalesce(${diarios.pv}, (${diarios.van}->'pv'->>'valor')::float8)`
   const filas = await ctx.bd.select({
     id: ultimos.sistemaId, contador: sql<number | null>`max((${ultimos.valores}->'energia.total.pv'->>0)::float8)`,
     sumado: sql<number | null>`sum(${kwh})`, desde: sql<string | null>`min(${diarios.dia})::text`,
-    ritmo: sql<number | null>`sum(${kwh}) filter (where ${diarios.dia} >= ${sumarDias(hoy, -DIAS_RITMO)}::date and ${diarios.dia} < ${hoy}::date)`,
+    // La media de los días enteros que se leyeron: el que no, no es un día sin sol. `count` y `avg` se saltan los nulos.
+    ritmo: sql<number | null>`avg(${diarios.pv}) filter (where ${reciente})`, leidos: sql<number>`(count(${diarios.pv}) filter (where ${reciente}))::int`,
   }).from(ultimos).leftJoin(diarios, and(eq(diarios.sistemaId, ultimos.sistemaId), eq(diarios.origen, ultimos.origen)))
     .where(inArray(ultimos.sistemaId, ids)).groupBy(ultimos.sistemaId)
   const con = filas.map((f) => ({ ...f, kwh: desdeSiempre(f.contador, f.sumado) })).filter((f) => f.kwh !== null)
-  const ritmo = filas.reduce((a, f) => a + (f.ritmo ?? 0), 0)
+  const van = con.filter((f) => f.ritmo !== null && f.leidos >= DIAS_BASTAN), ritmo = van.length >= con.length * PARTE_BASTA ? van.reduce((a, f) => a + f.ritmo!, 0) : 0
   return {
     desde: filas.reduce<string | null>((a, f) => (f.desde && (a === null || f.desde < a) ? f.desde : a), null),
     sistemas: con.length, sinDato: ids.length - con.length,
     huella: con.length ? huella(con.reduce((a, f) => a + f.kwh!, 0)) : null,
-    porDiaKwh: ritmo > 0 ? redondo(ritmo / DIAS_RITMO) : null,
+    porDiaKwh: ritmo > 0 ? redondo(ritmo) : null,
   }
 }

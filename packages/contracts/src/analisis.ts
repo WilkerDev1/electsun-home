@@ -595,7 +595,7 @@ export const EnergiaTotal = z.strictObject({
   origen: Origen.nullable(),
   cada: z.enum(['mes', 'anio']),
   /** Seguidos, sin saltarse ninguno. Lo que no se leyó va nulo. */
-  puntos: z.array(Punto.pick({ ts: true, pv: true, carga: true, cargaCalculada: true, importada: true, exportada: true, cargaBateria: true, descargaBateria: true, van: true, diasIncompletos: true })),
+  puntos: z.array(Punto.pick({ ts: true, pv: true, carga: true, cargaCalculada: true, importada: true, exportada: true, cargaBateria: true, descargaBateria: true, pvEstimado: true, bateriaEstimada: true, van: true, diasIncompletos: true })),
   /** Lo que lleva contado el inversor desde que se encendió, también lo de antes de leerlo. Nulo: no lo dice. */
   contador: z.strictObject({ pv: numero, importada: numero, exportada: numero, cargaBateria: numero, descargaBateria: numero }).nullable(),
   /** De todo lo producido: lo que cuenta el inversor o, si es más, lo que se fue sumando. */
@@ -608,7 +608,10 @@ export const HitosEmpresa = z.strictObject({
   sistemas: z.int(),
   sinDato: z.int(),
   huella: Huella.nullable(),
-  /** Media de los últimos 30 días: con ella se calcula cuándo llega el próximo. */
+  /**
+   * Lo que dan al día entre todos, con los días enteros leídos de los últimos 30: con ella se calcula cuándo llega el próximo.
+   * Un día sin leer no cuenta como cero. Nulo: de demasiados sistemas hay pocos días para saberlo.
+   */
   porDiaKwh: numero,
 })
 

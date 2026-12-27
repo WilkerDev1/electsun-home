@@ -60,6 +60,14 @@ describe('la energía desde siempre', () => {
     expect(r.contador).toMatchObject({ pv: 3400, importada: 1250.5 })
     expect(r.huella).toEqual(huella(3400))
   })
+  it('lo que se dedujo se dice, en su mes y en ningún otro', async () => {
+    const id = await sistema('Con dos', ['2026-11-30', '2026-12-01', '2026-12-02'], (d) => ({ pv: 20, cargaBateria: 3, pvEstimado: d === '2026-12-02', bateriaEstimada: d === '2026-12-01' }), null)
+    const p = (await total(id)).puntos
+    expect(p[0]).not.toHaveProperty('pvEstimado'); expect(p[0]).not.toHaveProperty('bateriaEstimada')
+    expect(p[1]).toMatchObject({ pvEstimado: true, bateriaEstimada: true })
+    const mes = (await e.ok<Api.Historia>('GET', `/sistemas/${id}/historia?periodo=mes`, { token: admin })).puntos
+    expect(mes.map((q) => [!!q.pvEstimado, !!q.bateriaEstimada]).slice(0, 3)).toEqual([[false, true], [true, false], [false, false]])
+  })
   it('con más de tres años, por años', async () => {
     const r = await total(await sistema('Viejo', ['2023-05-10', '2024-01-01', '2024-12-31', '2026-12-25'], dia, { pv: 1 }))
     expect(r.cada).toBe('anio')
@@ -85,8 +93,18 @@ describe('los hitos de la empresa', () => {
     const h = await hitos(), cuantos = (await e.ok<Api.Flota>('GET', '/flota', { token: admin })).sistemas.length
     expect(h.huella).toEqual(huella(5000 + 26 * 30))
     expect(h).toMatchObject({ desde: '2026-10-01', sistemas: 2, sinDato: cuantos - 2 })
-    // Los últimos 30 días enteros: el de hoy va a medias y no cuenta.
-    expect(h.porDiaKwh).toBeCloseTo((30 * 10 + 25 * 30) / 30, 1)
+    // Lo de cada uno en sus días leídos: los de antes de conectarse no son días sin sol, y el de hoy va a medias.
+    expect(h.porDiaKwh).toBeCloseTo(10 + 30, 1)
+  })
+  it('con pocos días leídos no se dice a qué ritmo van', async () => {
+    const id = await sistema('Recién puesto', ['2026-12-25'], () => ({ pv: 30 }), { pv: 1 })
+    expect(await hitos()).toMatchObject({ sistemas: 1, porDiaKwh: null })
+    // Con una semana leída y huecos en medio, la media es la de lo leído.
+    await e.ctx.bd.insert(t.diarios).values([2, 4, 6, 8, 10, 12].map((k) => ({ sistemaId: id, dia: `2026-12-${String(k).padStart(2, '0')}`, origen: 'real' as const, cobertura: 1, pv: 30 })))
+    expect((await hitos()).porDiaKwh).toBeCloseTo(30, 1)
+    // Y si de la mitad no se sabe, tampoco se dice.
+    await sistema('Sin señal', ['2026-08-01'], () => ({ pv: 10 }), { pv: 1 })
+    expect(await hitos()).toMatchObject({ sistemas: 2, porDiaKwh: null })
   })
   it('sin nada leído no inventa un cero', async () => {
     expect(await hitos()).toMatchObject({ desde: null, sistemas: 0, huella: null, porDiaKwh: null })

@@ -43645,6 +43645,12 @@
                               "null"
                             ]
                           },
+                          "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
+                            "type": "boolean"
+                          },
                           "origen": {
                             "anyOf": [
                               {
@@ -108775,6 +108781,12 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
+                            "type": "boolean"
                           },
                           "van": {
                             "type": "object",

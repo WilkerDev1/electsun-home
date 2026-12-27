@@ -7,7 +7,7 @@ import { dentroDe, historialDe, hitosDe, huellaDe, type HistorialE } from '../sr
 import { SISTEMAS } from '../src/datos/sistemas.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
-import { recordesDe } from '../src/graficas/records.ts'
+import { aprox, recordesDe } from '../src/graficas/records.ts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
@@ -40,6 +40,14 @@ describe('el historial de energía', () => {
     expect(h.total).toMatchObject({ sol: 82, casa: 40, calculada: true, comprado: 10, vendido: null }); expect(h.contador).toMatchObject({ sol: 1000, comprado: 300, vendido: null })
     poner('energiaTotal', { id: ID }, total({ cada: 'anio' })); expect(ve('total').d[0]!.abre).toEqual({ que: 'anio', paso: 0 })
     poner('energiaTotal', { id: ID }, total({ puntos: [], huella: null })); expect(historialDe(s(), 'total', 0)).toBe('nada'); expect(huellaDe(s())).toBeNull()
+  })
+  it('lo que dedujo el servidor con varios inversores lleva su «≈», en su barra, en la suma y en los récords', () => {
+    const P = total().puntos.map((p, i) => ({ ...p, pv: [40, 55, 42][i]!, cargaBateria: 3, ...(i === 1 && { pvEstimado: true }), ...(i === 2 && { bateriaEstimada: true }) }))
+    poner('energiaTotal', { id: ID }, total({ puntos: P })); const h = ve('total')
+    expect(h.d.map((x) => [aprox(x, 'sol'), aprox(x, 'carga'), aprox(x, 'comprado')])).toEqual([[false, false, false], [true, false, false], [false, true, false]]); expect([aprox(h.total, 'sol'), aprox(h.total, 'carga')]).toEqual([true, true])
+    expect(recordesDe(h.d, ['sol'])).toMatchObject([{ v: 55, ca: true }])
+    // De lo que no se leyó no hay nada que marcar.
+    expect(aprox(h.total, 'descarga')).toBe(false)
   })
   it('mientras no llega lo dice, y no enseña un cero', () => { expect(historialDe(s(), 'mes', 0)).toBe('cargando'); expect(huellaDe(s())).toEqual(H) })
 })

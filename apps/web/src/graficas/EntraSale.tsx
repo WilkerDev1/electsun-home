@@ -5,6 +5,7 @@ import { useMuelle, useVisto } from '../movimiento'
 import { CifraBarra, Columnas, type Rotulo } from './Columnas'
 import { redondo, Trama, useIds } from './comun'
 import { punta } from './Doble'
+import { aprox } from './records.ts'
 import type { Tramo } from './useZoom'
 
 export type Cual = 'sol' | 'casa' | 'bateria' | 'red'
@@ -16,10 +17,10 @@ const ENTRA = [['sol', 'sol'], ['bateria', 'descarga'], ['red', 'comprado']] as 
  */
 export function EntraSale({ d, ve, alto, sel, elegir, sobre, mirar, tramo, rotulo, nombre }: { d: BarraH[]; ve: readonly Cual[]; alto: number; sel: number | null; elegir: (i: number | null) => void; sobre?: number | null; mirar?: (i: number | null) => void; tramo?: Tramo; rotulo: (i: number) => Rotulo; nombre: string }) {
   const [vis, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento), id = useIds(), n = d.length, C = { sol: 'var(--sol)', casa: 'var(--casa)', bateria: 'var(--bateria)', red: `url(#${id('r')})` } as const
-  const de = (x: BarraH, L: typeof ENTRA | typeof SALE) => L.flatMap(([q, c]) => (ve.includes(q) && x[c] !== null && x[c]! > 0 ? [[C[q], x[c]!] as [string, number]] : [])), suma = (P: [string, number][]) => P.reduce((a, [, v]) => a + v, 0), kwh = (v: number) => num(v, v >= 9.95 ? 0 : 1)
+  const de = (x: BarraH, L: typeof ENTRA | typeof SALE) => L.flatMap(([q, c]) => (ve.includes(q) && x[c] !== null && x[c]! > 0 ? [[C[q], x[c]!] as [string, number]] : [])), ca = (x: BarraH, L: typeof ENTRA | typeof SALE) => (L.some(([q, c]) => ve.includes(q) && (x[c] ?? 0) > 0 && aprox(x, c)) ? '≈' : ''), suma = (P: [string, number][]) => P.reduce((a, [, v]) => a + v, 0), kwh = (v: number) => num(v, v >= 9.95 ? 0 : 1)
   // Solo el consumo: no cuelga del techo, sale del suelo como los demás.
   const sola = ve.length === 1 && ve[0] === 'casa', X = d.map((x) => { const a = de(x, ENTRA), b = de(x, SALE), P = sola ? { a: b, b: [] } : { a, b }; return { ...P, sa: suma(P.a), sb: suma(P.b), leida: ve.some((q) => (q === 'sol' ? x.sol : q === 'casa' ? x.casa : q === 'bateria' ? x.carga ?? x.descarga : x.comprado ?? x.vendido) !== null) } })
-  const largo = (i: number) => Math.min(1, k * (1 + (0.5 * (n - i)) / n)), dice = (i: number) => { const x = d[i]!, L = [['producido', x.sol, 'sol'], ['consumido', x.casa, 'casa'], ['comprado', x.comprado, 'red'], ['vendido', x.vendido, 'red'], ['de la batería', x.descarga, 'bateria'], ['a la batería', x.carga, 'bateria']].filter(([, v, q]) => v !== null && ve.includes(q as Cual)); return `${x.largo}: ${x.futuro ? 'aún no llega' : L.length ? L.map(([t, v]) => `${num(v as number, 1)} kWh ${t}`).join(', ') : 'sin lecturas'}` }
+  const largo = (i: number) => Math.min(1, k * (1 + (0.5 * (n - i)) / n)), dice = (i: number) => { const x = d[i]!, L = ([['producido', 'sol', 'sol'], ['consumido', 'casa', 'casa'], ['comprado', 'comprado', 'red'], ['vendido', 'vendido', 'red'], ['de la batería', 'descarga', 'bateria'], ['a la batería', 'carga', 'bateria']] as const).filter(([, c, q]) => x[c] !== null && ve.includes(q)); return `${x.largo}: ${x.futuro ? 'aún no llega' : L.length ? L.map(([t, c]) => `${aprox(x, c) ? '≈ ' : ''}${num(x[c]!, 1)} kWh ${t}`).join(', ') : 'sin lecturas'}` }
   return <div ref={vis}><Columnas n={n} rotulo={rotulo} alto={alto} izq={38} der={4} arriba={12} sel={sel} elegir={elegir} sobre={sobre} mirar={mirar} tramo={tramo} nombre={nombre} llena={0.74} max={54} dice={dice} defs={<Trama id={id('r')} color="var(--calle)" paso={6} grueso={3} />}>{(m) => {
     const aire = m.cabe ? 1.1 : 1, dos = X.some((x) => x.sb > 0), arriba = redondo(Math.max(0.5, ...X.map((x) => x.sa)) * aire), abajo = dos ? redondo(Math.max(0.5, ...X.map((x) => x.sb)) * aire) : 0, u = (m.aba - m.arr) / (arriba + abajo), cero = m.arr + arriba * u, a = m.a, r = Math.min(8, a / 2.6)
     /** Las partes una sobre otra, de dentro afuera; la de fuera lleva la punta redonda. */
@@ -28,6 +29,6 @@ export function EntraSale({ d, ve, alto, sel, elegir, sobre, mirar, tramo, rotul
       barras: X.slice(m.de, m.hasta + 1).map((x, j) => { const i = m.de + j, px = m.x(i), z = largo(i), q = d[i]!; return <g key={q.id} opacity={m.on(i) ? 1 : 0.4} style={{ transition: 'opacity .15s' }}>
         {!x.leida && !q.futuro && <path d={`M${px + 1} ${cero}h${Math.max(1, a - 2)}`} stroke="var(--tinta2)" strokeWidth="2.500" strokeLinecap="round" opacity=".45" />}
         {pila(x.a, z, true).map((f) => f(px))}{pila(x.b, z, false).map((f) => f(px))}
-        {x.sa > 0 && <CifraBarra m={m} i={i} y={cero - x.sa * u - 5}>{sola && q.calculada && '≈'}{kwh(x.sa)}</CifraBarra>}{x.sb > 0 && abajo * u > 34 && <CifraBarra m={m} i={i} y={Math.min(m.aba - 1, cero + x.sb * u + 15)}>{q.calculada && ve.includes('casa') && '≈'}{kwh(x.sb)}</CifraBarra>}
+        {x.sa > 0 && <CifraBarra m={m} i={i} y={cero - x.sa * u - 5}>{ca(q, sola ? SALE : ENTRA)}{kwh(x.sa)}</CifraBarra>}{x.sb > 0 && abajo * u > 34 && <CifraBarra m={m} i={i} y={Math.min(m.aba - 1, cero + x.sb * u + 15)}>{ca(q, SALE)}{kwh(x.sb)}</CifraBarra>}
       </g> }) } }}</Columnas></div>
 }
