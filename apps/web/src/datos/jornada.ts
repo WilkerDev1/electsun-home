@@ -31,7 +31,9 @@ const COMO: Record<Estado, EstadoParada> = { puesta: 'falta', por_agendar: 'falt
  */
 export function jornadaDe(a: Agenda, tecnico: string, dia: string, de: (visita: string, casa: string) => Omit<VisitaDia, 'dura' | 'dicho'>, dejadas: { visita: string; casa: string; h: number }[] = []): ParadaDia[] {
   const j = jornada(a, tecnico, dia), fuera = new Set(j.avisos.filter((q) => q.que === 'no_cabe').map((q) => q.visita)), horas = (t: { desde: number; hasta: number } | null) => t && { desde: t.desde / 60, hasta: t.hasta / 60 }, no = new Set(dejadas.map((q) => q.visita))
-  const L = j.paradas.map((p): ParadaDia => ({ ...de(p.visita, p.casa), dura: (p.termina - p.llega) / 60, dicho: horas(p.dicho), estado: no.has(p.visita) ? 'no' : COMO[p.estado], km: p.km === null ? null : Math.round(p.km), h: p.llega / 60, fin: p.termina / 60, real: p.real.llega, tarde: p.tarde / 60, noCabe: fuera.has(p.visita) }))
+  // El motivo es todo a lo que va hoy, también lo que se sumó después de ponerla.
+  const texto = (v: string, casa: string, M: { texto: string }[]) => { const d = de(v, casa); return { ...d, motivo: M.map((m) => m.texto).join('. ') || d.motivo } }
+  const L = j.paradas.map((p): ParadaDia => ({ ...texto(p.visita, p.casa, p.motivos), dura: (p.termina - p.llega) / 60, dicho: horas(p.dicho), estado: no.has(p.visita) ? 'no' : COMO[p.estado], km: p.km === null ? null : Math.round(p.km), h: p.llega / 60, fin: p.termina / 60, real: p.real.llega, tarde: p.tarde / 60, noCabe: fuera.has(p.visita) }))
   for (const q of dejadas) if (!L.some((p) => p.id === q.visita)) L.push({ ...de(q.visita, q.casa), dura: 0, dicho: null, estado: 'no', km: null, h: q.h, fin: q.h, real: true, tarde: 0, noCabe: false })
   const pasada = (p: ParadaDia) => p.estado === 'no' || p.estado === 'hecha'
   return L.map((p, i) => ({ p, i })).sort((x, y) => +pasada(y.p) - +pasada(x.p) || (pasada(x.p) ? x.p.fin - y.p.fin : 0) || x.i - y.i).map((q) => q.p)

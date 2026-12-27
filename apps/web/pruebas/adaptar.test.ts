@@ -126,3 +126,8 @@ describe('el Link', () => {
   it('los cortes van del más nuevo al más viejo, en días y horas de allí', () => { const c = cortesDeFicha(bavaro.monitoreo, ZONA, AHORA.dia, AHORA.h); expect(c).toHaveLength(bavaro.monitoreo.cortes.length); expect(c.map((q) => q.dia)).toEqual([...c.map((q) => q.dia)].sort((a, b) => a - b)); for (const q of c) expect(q.hasta).toBeGreaterThan(q.desde) })
   it('una media hora de la que no se sabe no cuenta como que llegó', () => { const f = llegadas(bavaro.monitoreo, AHORA.dia); expect(f(400, 3)).toBeNull(); expect(f(0, 10)).not.toBe('llego') })
 })
+
+describe('sin hora no se escribe «desde»', () => {
+  // Recién instalado y sin ninguna lectura, salía «Lee desde el» y «desde el» a secas.
+  it('vacío es vacío, y con hora sigue igual', () => { expect(desdeCuando('')).toBe(''); expect(desdeCuando('9:40 am')).toBe('desde las 9:40 am') })
+})

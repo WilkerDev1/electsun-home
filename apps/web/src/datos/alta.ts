@@ -1,7 +1,7 @@
 /** Crear un sistema: lo que se va anotando y el envío (`POST /sistemas`). Lo que lleva puesto se dice después, en su taller. Aquí está también el catálogo. */
 import type { Api } from '@electsun/contratos'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
-import { ahoraMs, caduca, falloDe, leer, mandar } from '../fuentes/real/tienda.ts'
+import { ahoraMs, caduca, leer, mandar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { itemPor } from './flota.ts'
 import type { EscenaId, Tipo } from './modelo.ts'
@@ -50,7 +50,6 @@ export function buscaEquipo(q: QueEquipo, tipo: Tipo | null, texto: string): Fic
     return { id: c.id, modelo: typeof serie === 'string' && serie ? serie : c.displayName, marca: c.brand, v: typeof v === 'number' ? v : null, cabe: q !== 'inversor' || !tipo || (clase === 'inyeccion') === (tipo === 'inyeccion'), t: llano(`${c.brand} ${c.displayName} ${String(serie ?? '')}`) }
   }).filter((c) => T.every((p) => c.t.includes(p))).sort((a, b) => +b.cabe - +a.cabe || a.marca.localeCompare(b.marca, 'es') || (a.v ?? 0) - (b.v ?? 0)).map(({ t: _t, ...c }) => c)
 }
-export const falloCatalogo = () => falloDe('catalogo', {})?.message ?? null
 
 // ── Crear ──
 /** Lo que se manda. De lo que no se sabe no va nada: ni ceros ni supuestos. */

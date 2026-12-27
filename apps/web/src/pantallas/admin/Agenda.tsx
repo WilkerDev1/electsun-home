@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { usar } from '../../contexto'
 import { num, reloj } from '../../datos/modelo.ts'
 import { cosaDe, cuando, diaMes, fecha, itemDe, mesDe, sem, tecnico } from '../../datos/negocio.ts'
-import { acepta, falloSemana, lunesDe, probar, semanaDe, visitaEn, type AvisoS, type CeldaS, type DiaS, type FilaS, type Hecho, type OpcionS, type SemanaS, type SitioS, type VisitaS } from '../../datos/semana.ts'
+import { acepta, lunesDe, probar, semanaDe, visitaEn, type AvisoS, type CeldaS, type DiaS, type FilaS, type Hecho, type OpcionS, type SemanaS, type SitioS, type VisitaS } from '../../datos/semana.ts'
 import { Icono } from '../../iconos'
 import { BotonIcono, Carga } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
@@ -43,7 +43,7 @@ export function Agenda() {
   const toca = (id: string) => { probando(null); elegir(id) }
   const lado = !S ? null : prueba ? <div className="as-h"><Confirma o={prueba.o} titulo={prueba.nombre} cerrar={() => probando(null)} hecho={(id) => { probando(null); if (id) elegir(id) }} /></div> : tec ? <LadoTecnico key={tec.id} t={tec} S={S} k={k} cerrar={cerrar} /> : casa && !(lejos && otra !== k) ? <LadoCasa key={casa} casa={casa} v={suya} fila={suya ? null : fila} k={k} cerrar={cerrar} abrir={toca} /> : de && lejos ? <div className="ad-nada celda"><Carga /></div> : null
   const nav = <div className="as-nav" role="group" aria-label="Semana"><BotonIcono n="izquierda" nombre="Semana anterior" chico claro onClick={() => semana(k - 1)} /><button type="button" className="bt chico tono" aria-pressed={k === 0} onClick={() => semana(0)}>Esta semana</button><BotonIcono n="derecha" nombre="Semana siguiente" chico claro onClick={() => semana(k + 1)} /></div>
-  const l = lunesDe(0) + k * 7, titulo = mesDe(l) === mesDe(l + 6) ? `${diaMes(l)} al ${fecha(l + 6)}` : `${fecha(l)} al ${fecha(l + 6)}`, falta = <div className="bloque llena"><div className="celda ad-nada">{falloSemana(k) ? <p className="tinta2">{falloSemana(k)}</p> : <Carga />}</div></div>
+  const l = lunesDe(0) + k * 7, titulo = mesDe(l) === mesDe(l + 6) ? `${diaMes(l)} al ${fecha(l + 6)}` : `${fecha(l)} al ${fecha(l + 6)}`, falta = <div className="bloque llena"><div className="celda ad-nada"><Carga /></div></div>
   if (ancha) return <Escritorio recogida titulo={titulo} barra={nav}><div className="adm as"><div className="adm-l">{S ? <div className="bloque llena"><Semana S={S} sel={v?.id ?? suya?.id ?? de} elegir={toca} pon={pon} /></div> : falta}</div><aside className="adm-d" aria-label="Detalle"><div className="bloque llena ad-pasa"><div className="celda ad-h-c">{lado ?? (S && <LadoInicio S={S} elegir={toca} />)}</div></div></aside></div></Escritorio>
   return <Marco titulo="Agenda" barra={<div className="as-b">{nav}<b>{titulo}</b></div>} nombre="Visita" clase="as" entera cerrar={cerrar} lista={S ? <EnTelefono S={S} elegir={toca} /> : falta} detalle={lado} />
 }

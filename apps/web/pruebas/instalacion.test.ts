@@ -32,6 +32,11 @@ describe('lo guardado se dibuja', () => {
   it('sin Link, la pieza está para que se vea que falta', () => { const r = guardada('gazcue'), p = leidaDe({ ...r, piezas: r.piezas.filter((q) => q.clase !== 'monitoreo'), cables: r.cables.filter((c) => c.de !== 'monitoreo') }, 400, ZONA); expect(p.inst.piezas.find((q) => q.id === 'monitoreo')).toMatchObject({ clase: 'monitoreo', anotado: null }) })
   it('una lectura cambiada por otra ya no cuenta', () => { const r = guardada('naco'), [a, b] = r.medidor.lecturas; expect(leidaDe(r, 400, ZONA).lecturas).toHaveLength(2); expect(leidaDe({ ...r, medidor: { ...r.medidor, lecturas: [a!, { ...b!, cambiadaPor: a!.id }] } }, 400, ZONA).lecturas.map((l) => l.kwh)).toEqual([a!.kwh]) })
 })
+describe('un dibujo sin nada todavía', () => {
+  // Al salir de la cuenta, o antes de que lleguen los datos, la ficha se pinta una vez vacía: eso tumbaba la pantalla.
+  it('se monta sin pedir la foto de un inversor que no hay', () => { const vacia = { piezas: [], cables: [], equipos: [], strings: [] } as unknown as Parameters<typeof monta>[0]; for (const f of [() => monta(vacia, {}, (g) => (g.clase ? geos(g) : null)), () => ordena(vacia, 'alta', {})]) expect(f).not.toThrow() })
+})
+
 describe('lo que nadie anotó', () => {
   it.each(CASAS)('%s: desde la ficha sale la misma casa sin ningún amperaje ni calibre', (n) => {
     const p = deLaFicha(ficha(n)); expect(p.inst.piezas.filter((q) => ['breaker', 'fusible', 'tablero'].includes(q.clase) && (q.amperios || q.anotado))).toEqual([]); expect(p.inst.cables.filter((c) => c.calibre || c.anotado)).toEqual([])

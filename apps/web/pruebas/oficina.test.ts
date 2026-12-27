@@ -169,10 +169,10 @@ describe('cotizar desde la oficina', () => {
     entra('administrador'); guardada = { estado: 'enviada', lineas: [{ concepto: 'Otra cosa', cantidad: 1, precio: 1 }] }
     expect(await cotizar(NUEVA)).toMatchObject({ mal: expect.stringContaining('ya está enviada') }); expect(manda().map((p) => p.n)).toEqual(['cotizarCliente'])
   })
-  it('la de una avería va por ella; con otro plazo se guarda, se le pone y se envía', async () => {
-    entra('administrador'); const H = '00000000-0000-4000-8000-0000000000f1'; guardada = { vence: '2027-01-01' }
+  it('la de una avería va por ella y sale de una vez con su plazo', async () => {
+    entra('administrador'); const H = '00000000-0000-4000-8000-0000000000f1'
     expect('mal' in (await cotizar({ ...NUEVA, sistema: NACO, hallazgo: H, vence: '2027-02-15' }))).toBe(false)
-    expect(manda().map((p) => [p.n, p.id])).toEqual([['cotizarHallazgo', H], ['editarCotizacion', expect.any(String)], ['enviarCotizacion', expect.any(String)]]); expect(Api.EntradaCotizacion.safeParse(manda()[0]!.entrada).success).toBe(true); expect(manda()[0]!.entrada).not.toHaveProperty('motivo'); expect(manda()[2]!.entrada).toEqual({ vence: '2027-02-15' })
+    expect(manda().map((p) => [p.n, p.id])).toEqual([['cotizarHallazgo', H]]); expect(Api.EntradaCotizacion.safeParse(manda()[0]!.entrada).success).toBe(true); expect(manda()[0]!.entrada).toMatchObject({ vence: '2027-02-15', borrador: false }); expect(manda()[0]!.entrada).not.toHaveProperty('motivo')
   })
   it('un borrador se corrige y se borra; y se sabe de qué avería es', async () => {
     const c = conSuelta({ estado: 'borrador' as never, enviada: null, hallazgoId: '00000000-0000-4000-8000-0000000000f1' as never, nota: 'Ojo' } as never); expect([c.nota, cotizacionDe(lee(), c.hallazgo!)?.id, cotizacionDe(lee(), 'otra')]).toEqual(['Ojo', c.id, null])

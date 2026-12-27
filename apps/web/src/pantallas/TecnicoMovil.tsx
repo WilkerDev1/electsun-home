@@ -38,14 +38,14 @@ export function TecnicoMovil() {
   return (
     <div className="movil" {...tirar.eventos}>
       <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis">{tituloDia()}</span><Guardado /><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => { verAvisos(); irA(avisar, 'avisos', 'Avisos') }} /></header>
-      {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
+      {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga gira avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
         <h1 className="oculto">Inicio del técnico</h1>
         <HeroeTecnico alto={510} />
         <div className="m-cuerpo">
           <EnPausa />
           <Bloques L={[
-            ...(ag.nada ? [] : [{ id: 'visita', nombre: 'La visita', n: 'visita' as const, ve: <section className="bloque" aria-label="La visita">{ag.p ? <><CeldasVisita {...ag} p={ag.p} /><div className="celda">{!ag.enCurso && <Lleva p={ag.p} />}<Empezar p={ag.p} mapa={false} /></div></> : <p className="celda b-nada"><Icono n="calendario" t={26} />Sin visitas</p>}</section> }]),
+            ...(ag.nada ? [] : [{ id: 'visita', nombre: 'La visita', n: 'visita' as const, ve: <section className="bloque" aria-label="La visita">{ag.p ? <><CeldasVisita {...ag} p={ag.p} boton={ag.p.id && <div className="celda"><Empezar p={ag.p} mapa={false} /></div>} />{!ag.enCurso && <div className="celda"><Lleva p={ag.p} /></div>}</> : <p className="celda b-nada"><Icono n="calendario" t={26} />Sin visitas</p>}</section> }]),
             ...(ag.nada ? [] : [{ id: 'ruta', nombre: 'Ruta de hoy', n: 'ruta' as const, ve: ag.lista.length > 0 && <section className="bloque"><div className="celda"><div className="cabeza"><h2>{ag.manana ? `Ruta ${(ag.cuando ?? 'mañana').replace(/^(hoy|mañana)$/, 'de $1').replace(/^(?!de )(el )?/, 'del ')}`  : 'Ruta de hoy'}</h2><span className="etiqueta tinta2">{ag.lista.some((p) => p.km !== null) && `${num(ag.lista.reduce((a, p) => a + (p.km ?? 0), 0), 0)} km`}</span></div><Ruta /></div></section> }]),
             { id: 'necesitan', nombre: 'Te necesitan', n: 'alerta', ve: <section aria-label="Te necesitan"><h2 className="titular m-t">Te necesitan</h2><TeNecesitan /></section> },
             { id: 'atajos', nombre: 'Atajos', n: 'mas', ve: <Atajos /> },

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { buscaEquipo, falloCatalogo, type QueEquipo } from '../../datos/alta.ts'
+import { buscaEquipo, type QueEquipo } from '../../datos/alta.ts'
 import { num, type Tipo } from '../../datos/modelo.ts'
 import type { Equipo } from '../../datos/sistemas.ts'
 import { Icono } from '../../iconos'
@@ -21,7 +21,7 @@ export function Elegir({ q, tipo, puesto, poner, cerrar }: { q: QueEquipo; tipo:
     {L?.slice(0, hasta).map((f) => <button type="button" key={f.id} className="celda al-fe" aria-pressed={f.id === puesto} onClick={() => poner({ catalogoId: f.id, modelo: f.modelo })}><span className="al-f-i"><Foto q={q} cat={f.id} tipo={tipo} alto={44} /></span><span className="crece"><b>{f.modelo}</b><small className="tinta2">{f.marca}{f.cabe ? '' : tipo === 'inyeccion' ? ', híbrido' : ', solo inyección'}</small></span>{f.v !== null && <b className="al-f-v">{num(f.v, f.v % 1 ? 1 : 0)} {Q[q].u}</b>}</button>)}
     {L && L.length > hasta && <button type="button" className="celda al-q-m" onClick={() => mas(hasta + 60)}>Ver más, quedan {L.length - hasta}</button>}
     {propio.length > 1 && <button type="button" className="celda al-fe" onClick={() => poner({ catalogoId: null, modelo: propio })}><span className="al-f-i"><Icono n="mas" t={22} /></span><span className="crece"><b>{propio}</b><small className="tinta2">Ponerlo así, sin sus datos</small></span></button>}
-    {!L && <div className="celda ad-nada">{falloCatalogo() ? <p className="tinta2">{falloCatalogo()}</p> : <Carga />}</div>}</div>
+    {!L && <div className="celda ad-nada"><Carga /></div>}</div>
 }
 /** Una cantidad: se toca o se escribe. */
 export function Contador({ v, poner, nombre, max, min = 1 }: { v: number; poner: (v: number) => void; nombre: string; max: number; min?: number }) {

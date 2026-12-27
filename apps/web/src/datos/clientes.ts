@@ -33,8 +33,6 @@ function entera(): Api.FilaCliente[] | null {
   const p = (pagina: number) => leer('listaClientes', { consulta: { pagina, porPagina: 200 } }, CADA), a = p(1); if (!a) return null
   const L = [...a.filas]; for (let n = 2; n <= Math.min(20, Math.ceil(a.totalFilas / 200)); n++) L.push(...(p(n)?.filas ?? [])); return L
 }
-/** `null`: todavía no ha llegado. */
-export const falloLista = () => falloDe('listaClientes', { consulta: { pagina: 1, porPagina: 200 } })?.message ?? null
 
 const grupo = <T extends { sistema: string }>(L: T[]) => { const m = new Map<string, T[]>(); for (const x of L) { const a = m.get(x.sistema); if (a) a.push(x); else m.set(x.sistema, [x]) } return m }
 const delos = <T,>(m: Map<string, T[]>, ids: string[]) => ids.flatMap((i) => m.get(i) ?? [])
@@ -135,7 +133,7 @@ export function fichaDeCliente(id: string, S: Negocio, plata: Plata): FichaClien
     P, visitas: pasos, cotizaciones, facturas, solicitudes, contratos, cuentas, linea, totales: { visitas: f.totales.visitas, cotizaciones: f.totales.cotizaciones ?? cotizaciones.length, facturas: f.totales.facturas ?? facturas.length },
   }
 }
-export const falloFichaCliente = (id: string) => { const e = falloDe('fichaCliente', { id }); return !e ? null : e.estado === 404 ? 'Ese cliente no existe.' : e.message }
+export const falloFichaCliente = (id: string) => { const e = falloDe('fichaCliente', { id }); return e?.estado === 404 ? 'Ese cliente no existe.' : null }
 /** El nombre del cliente de la ficha abierta, para las hojas. */
 export const nombreDe = (id: string) => leer('fichaCliente', { id }, 60_000)?.nombre ?? ''
 

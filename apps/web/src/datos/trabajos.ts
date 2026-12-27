@@ -2,7 +2,7 @@
  * Lo que el técnico va haciendo en sus visitas: lo que ya sabe el servidor, con lo que aún está en la cola encima, y su día calculado con eso.
  * Todo se ve en el momento y funciona sin señal. Cada cambio se reparte aquí: a la cola, y a la libreta del aparato lo poco que la API no guarda.
  */
-import type { Agenda as AgendaEquipo } from '@electsun/agenda'
+import { jornada, type Agenda as AgendaEquipo } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
 import { useMemo, useSyncExternalStore } from 'react'
 import { conPendientes, conMarcas, fotoEn, type Pendiente, type Rechazo as RechazoCola } from '../fuentes/real/cola.ts'
@@ -279,6 +279,8 @@ export const quedanHoy = () => diaDe(0).filter((p) => p.estado !== 'hecha' && p.
 export const motivosDe = (id: string): string[] => [...(agenda()?.agenda.visitas.find((v) => v.id === id)?.motivos ?? [])]
 /** Los mismos, en palabras. */
 export const porQueVa = (id: string): { id: string; texto: string }[] => { const m = agenda(); return motivosDe(id).flatMap((k) => { const q = m!.agenda.motivos.find((z) => z.id === k); return q ? [{ id: k, texto: q.texto }] : [] }) }
+/** Lo que se sumó a la visita después de ponérsela: va también por ello, aunque al enviar no se dé por hecho. */
+export const sumadosA = (id: string): string[] => { const m = agenda(); return m ? jornada(m.agenda as AgendaEquipo, yo()!, fechaDe(ahora().dia + diaVisita(id))).paradas.find((p) => p.visita === id)?.sumados.map((q) => q.texto) ?? [] : [] }
 /** ¿Ya se sabe mi agenda? */
 export const hayAgenda = () => !!agenda()
 // El inicio, la ruta y el buscador preguntan por el día a `agendaDe`: al técnico le contesta su agenda, con lo que acaba de marcar.

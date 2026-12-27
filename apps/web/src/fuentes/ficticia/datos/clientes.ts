@@ -6,7 +6,6 @@ import type { Negocio } from './negocio.ts'
 const nombres = () => [...new Set(FLOTA.map((x) => x.cliente))]
 const filas = (): FilaCliente[] => nombres().map((nombre, i) => { const L = FLOTA.filter((x) => x.cliente === nombre); return { id: `k${i}`, nombre, contacto: null, telefono: null, correo: null, sistemas: L.map((x) => ({ id: x.id, nombre: x.nombre })), provincias: [...new Set(L.map((x) => x.provincia))], kwp: L.reduce((a, x) => a + x.kwp, 0), acceso: { estado: 'sin', correo: null, hace: null, vencido: false }, debe: [], vieja: 0, planes: { vigentes: 0, de: L.length }, ultima: null, proxima: null, alertas: 0, P: [] } })
 export const filasClientes = (_S: Negocio, _p: Plata): FilaCliente[] | null => filas()
-export const falloLista = (): string | null => null
 export const fichaDeCliente = (_id: string, _S: Negocio, _p: Plata): FichaCliente | null => null
 export const falloFichaCliente = (_id: string): string | null => 'La ficha del cliente se ve en el prototipo.'
 export const guardaCliente = async (_id: string | null, _n: string, _c: EntradaContacto[]): Promise<{ id: string } | { mal: string }> => ({ mal: 'Aquí no se guarda.' })

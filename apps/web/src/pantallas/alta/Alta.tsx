@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
-import { filasClientes, falloLista, type FilaCliente } from '../../datos/clientes.ts'
+import { filasClientes, type FilaCliente } from '../../datos/clientes.ts'
 import { hayBorrador } from '../../datos/alta.ts'
 import { Icono } from '../../iconos'
 import { BotonIcono, Carga } from '../../ui/base'
@@ -14,7 +14,7 @@ import { Formulario } from './Formulario'
 export function Alta() {
   const { ver, ahora } = usar(), S = useNegocio(), L = useMemo(() => filasClientes(S, rd), [S, ahora]), q = ver.de ? L?.find((x) => x.id === ver.de) : undefined // eslint-disable-line
   if (ver.de && q) return <Formulario key={q.id} c={q} />
-  return <><Paso titulo="Sistema nuevo">{!L || ver.de ? <div className="bloque"><div className="celda ad-nada">{L ? <p className="tinta2">Ese cliente no existe.</p> : falloLista() ? <p className="tinta2">{falloLista()}</p> : <Carga />}</div></div> : <Quien L={L} />}</Paso><HojasCliente /></>
+  return <><Paso titulo="Sistema nuevo">{!L || ver.de ? <div className="bloque"><div className="celda ad-nada">{L ? <p className="tinta2">Ese cliente no existe.</p> : <Carga />}</div></div> : <Quien L={L} />}</Paso><HojasCliente /></>
 }
 /** El armazón: el mismo título y la misma vuelta en los dos tamaños. */
 export function Paso({ titulo, sub, children }: { titulo: string; sub?: string; children: ReactNode }) {

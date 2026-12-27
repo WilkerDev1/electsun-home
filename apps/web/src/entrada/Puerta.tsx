@@ -6,7 +6,7 @@ import { Component, useEffect, useRef, useState, type FormEvent, type ReactNode 
 import emblema from '../../marca/emblema-color.svg'
 import logoB from '../../marca/logo-blanco.svg'
 import logo from '../../marca/logo-color.svg'
-import { cuentaDe, falloFlota, hayFlota, sinRedDe } from '../datos/app.ts'
+import { cuentaDe, falloFlota, hayFlota, reintentar, servidorMal, sinRedDe } from '../datos/app.ts'
 import { FLOTA } from '../datos/flota.ts'
 import { usePedido } from '../datos/vinculo.ts'
 import { sol } from '../datos/modelo.ts'
@@ -73,10 +73,10 @@ function useEnlace(listo: boolean) {
   if (listo && !visto.current) { visto.current = true; const v = verDe(location); if (!demo && v.id === 'sistema' && !FLOTA.some((x) => x.id === v.de)) { history.replaceState(null, '', '/'); setTimeout(() => decir('Ese sistema no está en tu lista'), 400) } }
 }
 function Dentro({ children }: { children: ReactNode }) {
-  const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota(), sin = sinRedDe()
+  const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota(), sin = sinRedDe(), caido = servidorMal()
   useEnlace(hay)
   if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><p>{mal}</p><button type="button" className="bt tono" onClick={refrescar}>Probar otra vez</button></> : <Carga t={64} />}</main>
-  return <><Red>{children}</Red><Cuenta papel={papel} />{sin && <p className="pu-red" role="status"><Icono n="sindatos" t={16} />Sin conexión, datos de {sin}</p>}</>
+  return <><Red>{children}</Red><Cuenta papel={papel} />{sin ? <p className="pu-red" role="status"><Icono n="sindatos" t={16} />Sin conexión, datos de {sin}</p> : caido && <p className="pu-red" role="status"><Icono n="sindatos" t={16} />{caido}<button type="button" onClick={reintentar}>Reintentar</button></p>}</>
 }
 export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()

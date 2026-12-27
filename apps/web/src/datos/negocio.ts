@@ -307,18 +307,16 @@ const ponFila = (r: Guardada) => enListas((F) => F.map((q) => (q.id === r.id ? {
 type Escrita = Pick<EntradaCotizacion, 'motivo' | 'moneda' | 'lineas' | 'vence' | 'nota' | 'duracionMin'>
 const cambios = (q: Escrita) => ({ motivo: q.motivo.trim(), moneda: q.moneda, lineas: q.lineas, vence: q.vence, nota: q.nota.trim() || null, duracionMin: q.duracionMin })
 /** ¿La guardada dice lo escrito? Las líneas, campo a campo: el servidor no guarda el orden de sus claves. */
-const dice = (r: Guardada, q: EntradaCotizacion) => r.moneda === q.moneda && (r.nota ?? '') === q.nota.trim() && (r.duracionMin ?? null) === q.duracionMin && (!!q.hallazgo || (r.motivo === q.motivo.trim() && r.vence === q.vence)) &&
+const dice = (r: Guardada, q: EntradaCotizacion) => r.moneda === q.moneda && (r.nota ?? '') === q.nota.trim() && (r.duracionMin ?? null) === q.duracionMin && (!!q.hallazgo || r.motivo === q.motivo.trim()) && r.vence === q.vence &&
   r.lineas.length === q.lineas.length && r.lineas.every((l, i) => { const z = q.lineas[i]!; return l.concepto === z.concepto && l.cantidad === z.cantidad && l.precio === z.precio })
 /** La crea y, si no es un borrador, la envía. Devuelve su id, o por qué no (y el id, si algo llegó a quedar). */
 export async function cotizar(q: EntradaCotizacion): Promise<{ id: string; deshacer?: () => void } | { mal: string; id?: string }> {
   const { cliente, sistema, hallazgo, moneda, lineas, vence, borrador, duracionMin } = q, nota = q.nota.trim()
-  const comun = { moneda, lineas, clienteId: q.intento, ...(nota ? { nota } : {}), ...(duracionMin ? { duracionMin } : {}) }
-  // La de una avería nace venciendo a los 30 días: con otra fecha se guarda primero y se envía con la suya.
-  const aparte = !!hallazgo && !borrador && vence !== isoDe(30)
+  const comun = { moneda, lineas, vence, clienteId: q.intento, ...(nota ? { nota } : {}), ...(duracionMin ? { duracionMin } : {}) }
   let id: string | undefined
   try {
-    const r = hallazgo ? await mandar('cotizarHallazgo', { id: hallazgo, entrada: { ...comun, borrador: borrador || aparte } })
-      : await mandar('cotizarCliente', { id: cliente, entrada: { ...comun, borrador, sistemaId: sistema || null, motivo: q.motivo.trim(), vence } })
+    const r = hallazgo ? await mandar('cotizarHallazgo', { id: hallazgo, entrada: { ...comun, borrador } })
+      : await mandar('cotizarCliente', { id: cliente, entrada: { ...comun, borrador, sistemaId: sistema || null, motivo: q.motivo.trim() } })
     id = r.id
     // Al repetir un envío que se cortó, vuelve la de la primera vez: se pone al día mientras siga sin enviar.
     if (r.estado !== 'borrador') {

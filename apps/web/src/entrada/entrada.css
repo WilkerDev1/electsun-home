@@ -15,6 +15,9 @@
 .pu-q { gap: 16px; padding: 14px 4px 20px; } .pu-q small { display: block; font: 500 14px/20px 'Electsun Sans'; overflow-wrap: anywhere; } .pu-i { position: relative; display: grid; place-items: center; color: #2B1700; } .pu-i b { position: absolute; font: 700 18px/20px 'Electsun Cifra'; } .pu-s { width: 100%; }
 .pu-red { position: fixed; z-index: 40; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px 8px 11px; border-radius: 18px; background: var(--flotante); color: var(--sobreFlotante); font: 600 13px/18px 'Electsun Sans'; white-space: nowrap; pointer-events: none; }
 @media (min-width: 1120px) { .pu-red { bottom: 16px; } }
+.pu-red button { pointer-events: auto; min-height: 32px; margin: -6px -8px -6px 2px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: inherit; font: 700 13px/18px 'Electsun Sans'; text-decoration: underline; cursor: pointer; }
+/* Donde iba el indicador de carga de algo que no llegó. */
+.atasco { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font: 600 14px/20px 'Electsun Sans'; color: var(--tinta2); }
 /* La visita ya lo dice arriba, junto a «Guardado», y abajo están sus botones. */
 body:has(.vi-modo, .vi-salida, .vi-fin) .pu-red { display: none; }
 @media (min-width: 900px) { .puerta { grid-template: 100dvh / minmax(0, 1fr) minmax(420px, 34vw); } .puerta > .pu-b { align-self: center; justify-self: start; margin: 0; } .pu-e { height: 86dvh; align-self: end; } .pu-t { padding: 36px 32px 32px; } }
