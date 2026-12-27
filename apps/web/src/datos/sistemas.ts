@@ -147,9 +147,10 @@ function enTramoDeHoy(s: Sistema, i: number, R = curvasPorInversor(s)): CadaInve
 const tramoDe = (h: number) => Math.min(N - 1, Math.max(0, Math.round(h * 6)))
 /** Lo de cada inversor a una hora de hoy que ya pasó. */
 export const cadaUnoA = (s: Sistema, h: number): CadaInversor | null => (h < hora.h - 0.02 ? enTramoDeHoy(s, tramoDe(h)) : null)
-/** Lo que daban los paneles de cada inversor a una hora pasada, en kW. Llega antes que sus strings. */
+/** Lo que dan los paneles de cada inversor, en kW: ahora, o a una hora pasada, que llega antes que sus strings. Nulo: de él no se sabe. */
 export function totalesDe(s: Sistema, h: number): (number | null)[] | null {
-  const P = cadaUnoA(s, h); return P && inversoresDe(s).map((e) => { const w = P[e.id]?.valores['pv.potencia']; return w === undefined ? null : w / 1000 })
+  const u = otraHora(h) ? null : ultimaDe(s.id), P = otraHora(h) ? cadaUnoA(s, h) : u?.vale ? u.l.porInversor : null
+  return P ? inversoresDe(s).map((e) => { const q = P[e.id], w = q?.antigua ? undefined : q?.valores['pv.potencia']; return typeof w === 'number' ? w / 1000 : null }) : null
 }
 /** A otra hora, con varios inversores, lo de cada uno sale de su historia. Sin ella solo se sabe la suma, y no es que callaran. */
 export const sinHoraDe = (s: Sistema, h: number) => inversoresDe(s).length > 1 && otraHora(h) && !cadaUnoA(s, h)

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { usar } from '../../contexto'
 import type { Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
-import { plantaDe, porUrgencia, type InversorP, type Planta, type StringP } from '../../datos/plantas.ts'
+import { conTotales, plantaDe, porUrgencia, type InversorP, type Planta, type StringP } from '../../datos/plantas.ts'
 import { deInversor, lecturas, limitesDe, mudoDesde, mudosDe, sinHoraDe, totalesDe } from '../../datos/sistemas.ts'
 import { circuito } from '../../diagrama/circuito'
 import { Rango } from '../../graficas/Varias'
@@ -17,10 +17,8 @@ export function usePlanta(): PlantaV {
   return useMemo(() => {
     const C = circuito(s, dia, h, estado, m), e = s.equipos.find((q) => q.id === 'inversor')!, D = deInversor(s), n = D ? e.cantidad : 1
     const P = plantaDe(C.strings.map((t) => ({ id: t.id, nombre: t.nombre, paneles: t.string!.n, kw: t.kw, v: t.v, a: t.a })), D ?? C.strings.map(() => 0), n, mudosDe(s, h)), pasado = sinHoraDe(s, h)
-    // Sin lo de cada uno van sin cifra, que no es que callaran. El total de un inversor llega antes que sus strings.
-    const T = D && totalesDe(s, h), I = P.inversores.map((q) => { const t = T?.[q.k]; return t === null || t === undefined || q.strings.some((z) => z.kw !== null) ? q : { ...q, leido: true, kw: t } })
-    const solo = I.some((q, k) => q !== P.inversores[k]), leidos = I.filter((q) => q.leido).length
-    return { ...P, ...(solo && { inversores: I, leidos, kw: I.reduce((a, q) => a + (q.leido ? q.kw! : 0), 0), noche: false }), ...(pasado && { leidos: P.inversores.length, inversores: P.inversores.map((q) => ({ ...q, leido: true })), kw: m.pv }), pasado, sabe: !!D, equipos: e.cantidad, modelo: e.modelo, kwCada: s.planta.inversorKw / e.cantidad, temp: m.pv === null ? null : lecturas(s, dia, h, estado).inversorTemp }
+    // Sin lo de cada uno van sin cifra, que no es que callaran.
+    return { ...conTotales(P, D && totalesDe(s, h), m.pv), ...(pasado && { leidos: P.inversores.length, inversores: P.inversores.map((q) => ({ ...q, leido: true })), kw: m.pv }), pasado, sabe: !!D, equipos: e.cantidad, modelo: e.modelo, kwCada: s.planta.inversorKw / e.cantidad, temp: m.pv === null ? null : lecturas(s, dia, h, estado).inversorTemp }
   }, [s, dia, h, estado, m])
 }
 const pct = (f: number) => { const q = Math.round((f - 1) * 100); return `${q > 0 ? '+' : q < 0 ? '−' : ''}${Math.abs(q)} %` }

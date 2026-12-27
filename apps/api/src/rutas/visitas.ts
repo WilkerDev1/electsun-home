@@ -195,6 +195,7 @@ const ordenDe = (a: Agenda, tecnico: string | null, programada: Date, id: string
 /** ¿Ya no está como la veía quien manda el cambio? Solo se mira lo que dice. */
 const cambioDesde = (v: EnAgenda, era: NonNullable<Api.EntradaMoverVisita['era']>): boolean =>
   (era.dia !== undefined && era.dia !== v.dia)
+  || (era.tecnicoId !== undefined && era.tecnicoId !== v.tecnico)
   || (era.dicho !== undefined && (era.dicho?.desde !== v.dicho?.desde || era.dicho?.hasta !== v.dicho?.hasta))
   || (era.confirmada !== undefined && era.confirmada !== !!v.confirmada)
 
@@ -386,8 +387,9 @@ export const visitasRutas: Manejadores<
       const antes = visitaDe(x!), dia = programada ? diaLocal(programada, ZONA) : antes.dia, mismo = dia === antes.dia
       const tecnico = tecnicoId === undefined ? antes.tecnico : tecnicoId
       if (era && cambioDesde(antes, era)) {
-        // Un reintento de un cambio de día que ya se hizo no es un choque. Cualquier otra diferencia sí.
-        if (era.dia === undefined || era.dia === dia || antes.dia !== dia || antes.tecnico !== tecnico) throw new ErrorHttp(409, 'cambio', 'La visita ya no es la que veías. Mira cómo quedó.')
+        // Un reintento de un cambio de día o de técnico que ya se hizo no es un choque. Cualquier otra diferencia sí.
+        const cambiaDia = era.dia !== undefined && era.dia !== dia, cambiaTecnico = tecnicoId !== undefined && era.tecnicoId !== undefined && era.tecnicoId !== tecnicoId
+        if (!(cambiaDia || cambiaTecnico) || antes.dia !== dia || antes.tecnico !== tecnico) throw new ErrorHttp(409, 'cambio', 'La visita ya no es la que veías. Mira cómo quedó.')
         return x!
       }
       await escribirVisita(tx, c, id, {

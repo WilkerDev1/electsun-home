@@ -59,9 +59,9 @@ export function crearSubidas(fuente: Fuente) {
     const id = (await apuntados())[p.visitaId] ?? p.visitaId
     // La visita nueva de la que hablaba no llegó a crearse: ya está dicho en la suya.
     if (cola.estado().rechazos.some((r) => r.que.tipo === 'agendar' && r.que.visitaId === p.visitaId)) return null
-    const { dia, dicho, confirmada } = p.era
+    const { dia, tecnico, dicho, confirmada } = p.era
     try {
-      return await fuente.pedir('moverVisita', { id, senal, entrada: { programada: p.programada, era: { dia, dicho: dicho && { desde: dicho.desde, hasta: dicho.hasta }, confirmada } } })
+      return await fuente.pedir('moverVisita', { id, senal, entrada: { programada: p.programada, era: { dia, tecnicoId: tecnico, dicho: dicho && { desde: dicho.desde, hasta: dicho.hasta }, confirmada } } })
     } catch (e) {
       if (e instanceof ErrorDatos && ['cambio', 'bloqueada', 'no_es_tu_visita', 404].some((q) => q === e.codigo || q === e.estado)) return porQueNo(id, p.era, senal)
       throw e

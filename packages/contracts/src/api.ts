@@ -813,7 +813,7 @@ export const EntradaPreparacion = z.strictObject({
 export const EntradaMoverVisita = z.strictObject({
   programada: ts.optional(), tecnicoId: id.nullable().optional(),
   /** Cómo se veía al decidir el cambio. Si ya no está así, 409 y no se toca. Lo que no venga no se comprueba. */
-  era: z.strictObject({ dia: z.iso.date().nullable().optional(), dicho: z.strictObject({ desde: z.int().min(0).max(1440), hasta: z.int().min(0).max(1440) }).nullable().optional(), confirmada: z.boolean().optional() }).optional(),
+  era: z.strictObject({ dia: z.iso.date().nullable().optional(), tecnicoId: id.nullable().optional(), dicho: z.strictObject({ desde: z.int().min(0).max(1440), hasta: z.int().min(0).max(1440) }).nullable().optional(), confirmada: z.boolean().optional() }).optional(),
 })
 export const LineasCotizacion = z.array(z.strictObject({ concepto: z.string().min(1), cantidad: z.number().positive(), precio: z.number().min(0) })).min(1)
 /** Unas líneas que van con la cotización. Las lee el cliente. */

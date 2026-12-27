@@ -74,7 +74,7 @@ describe('a una hora pasada', () => {
   })
   it('al volver a ahora manda la lectura en vivo', () => {
     const de = abre(); llega(true)
-    expect(strings(de, hora.h).map((q) => q.v)).toEqual([300, null, 300])
+    expect(strings(de, hora.h).map((q) => q.v)).toEqual([300, null, 300]); expect(totalesDe(de().s, hora.h)).toEqual([0.9, 0.9])
   })
 })
 

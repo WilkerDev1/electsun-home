@@ -4,7 +4,7 @@ Sin migración. Sin los campos nuevos, todo responde como antes, salvo el sitio 
 
 ## 1. Reintentos y choques
 - `POST /sistemas/:id/visitas` acepta `clienteId` (uuid): es el `id` de la visita. Repetido, devuelve la que ya se creó, aunque su fecha ya haya pasado; si es de otro sistema, 409 `id_usado`.
-- `PUT /visitas/:id` acepta `era: { dia, dicho, confirmada }`, como se veía. Si ya no es así: 409 `cambio`. Manda siempre `era.dia`: con él se reconoce el reintento de un cambio de día ya hecho, que contesta 200.
+- `PUT /visitas/:id` acepta `era: { dia, tecnicoId, dicho, confirmada }`, como se veía. Si ya no es así: 409 `cambio`. Manda siempre `era.dia`: con él se reconoce el reintento de un cambio de día ya hecho, que contesta 200.
 
 ## 2. Por agendar
 `/flota` trae `porAgendar` (solo al administrador): el mismo número que la lista de `/agenda`. El menú de la app debe usar este.

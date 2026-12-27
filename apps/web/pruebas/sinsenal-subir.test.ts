@@ -7,7 +7,7 @@ import { crearSubidas } from '../src/fuentes/real/subidas.ts'
 
 const tel = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => tel.get(k) ?? null, setItem: (k: string, v: string) => void tel.set(k, v), removeItem: (k: string) => void tel.delete(k), key: (i: number) => [...tel.keys()][i] ?? null, get length() { return tel.size } })
-const YO = 'tec', OTRO = 'otro'
+const YO = '00000000-0000-4000-8000-000000000001', OTRO = '00000000-0000-4000-8000-000000000002'
 const visita = (x: Partial<Api.VisitaResumen> = {}) => ({ id: 'v', sistemaId: 's', tipo: 'preventiva', estado: 'programada', dia: '2026-12-28', dicho: null, confirmada: false, tecnicoId: YO, tecnico: 'Persona Uno', cancelada: null, programada: '2026-12-28T13:00:00.000Z', ...x }) as Api.VisitaResumen
 const mover = { tipo: 'mover' as const, visitaId: 'v', dia: '2026-12-30', programada: '2026-12-30T13:00:00.000Z', era: { dia: '2026-12-28', tecnico: YO, dicho: null, confirmada: false } }
 const agendar = { tipo: 'agendar' as const, visitaId: 'aqui', dia: '2026-12-29', sistema: 's', entrada: { tipo: 'correctiva' as const, programada: '2026-12-29T13:00:00.000Z' }, habia: ['vieja'] }
@@ -38,7 +38,7 @@ const CAMBIO = new ErrorDatos(409, 'cambio', 'La visita ya no es la que veías. 
 describe('un cambio de día', () => {
   it('va con cómo se veía, y sin mirar antes', async () => {
     const r = await sube(mover, {}); expect(r.pedidos).toEqual(['moverVisita']); expect(r.rechazos).toEqual([]); expect(r.quedan).toEqual([])
-    expect(Api.EntradaMoverVisita.parse(r.mandado[0])).toEqual({ programada: mover.programada, era: { dia: '2026-12-28', dicho: null, confirmada: false } })
+    expect(Api.EntradaMoverVisita.parse(r.mandado[0])).toEqual({ programada: mover.programada, era: { dia: '2026-12-28', tecnicoId: YO, dicho: null, confirmada: false } })
   })
   it.each([
     ['la pasó a otro día', CAMBIO, visita({ dia: '2026-12-31' }), 'No se cambió de día: la oficina ya la cambió. Ahora está el jueves 31, con Persona Uno.'],

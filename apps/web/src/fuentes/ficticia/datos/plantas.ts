@@ -35,6 +35,20 @@ export function plantaDe(L: { id: string; /** «String 3.4». Si falta, se llama
   const leidos = inversores.filter((i) => i.leido).length
   return { inversores, leidos, kw: leidos ? inversores.reduce((a, i) => a + (i.kw ?? 0), 0) : null, strings: L.length, paneles: L.reduce((a, s) => a + s.paneles, 0), mal: inversores.flatMap((i) => i.strings).filter((s) => s.nota === 'nada' || s.nota === 'bajo').sort((a, b) => a.f! - b.f!), medio, noche }
 }
+/**
+ * La planta con lo que dice cada inversor de sus paneles (`T`, en kW). Manda en cuanto falta alguno de sus strings: sumar los que se leen
+ * contaría el que falta como cero. Sin ese total va sin cifra, y la planta dice lo que se midió de toda ella (`medido`).
+ */
+export function conTotales(P: Planta, T: readonly (number | null)[] | null, medido: number | null): Planta {
+  const I = P.inversores.map((q): InversorP => {
+    if (q.strings.every((z) => z.kw !== null)) return q
+    const t = T?.[q.k] ?? null; if (t === null && !q.leido) return q
+    const n = q.strings.reduce((a, z) => a + z.paneles, 0); return { ...q, leido: true, kw: t, f: t === null || !P.medio || P.noche ? null : t / n / P.medio }
+  })
+  if (I.every((q, k) => q === P.inversores[k])) return P
+  const L = I.filter((q) => q.leido)
+  return { ...P, inversores: I, leidos: L.length, kw: L.some((q) => q.kw === null) ? medido : L.reduce((a, q) => a + q.kw!, 0), noche: P.medio !== null && P.noche }
+}
 /** Los que hay que ver primero: los que no se leen, los que tienen strings caídos y los que dan menos. */
 export const porUrgencia = (L: InversorP[]) => [...L].sort((a, b) => peso(b) - peso(a) || a.k - b.k)
 const peso = (i: InversorP) => (i.leido ? 0 : 1000) + i.strings.reduce((a, s) => a + (s.nota === 'nada' ? 100 : s.nota === 'bajo' ? 10 : 0), 0)
