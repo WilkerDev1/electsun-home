@@ -19,6 +19,7 @@ import { useTirar } from './ClienteMovil'
 import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
 import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
+import { Velo } from '../ui/Velo'
 
 /** Cielo, jornada y el edificio de la visita que toca, con el problema señalado donde está. */
 export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: boolean }) {
@@ -42,6 +43,7 @@ export function TecnicoMovil() {
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   return (
     <div className="movil" {...tirar.eventos}>
+      <Velo />
       <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis dia"><span>{tituloDia()}</span><span>{tituloDia().replace(/^(\p{L}{3})\p{L}*/u, '$1')}</span></span><Guardado /><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => abreAvisos(c)} /></header>
       {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga gira avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
