@@ -55,6 +55,10 @@ describe('cuándo se aparta', () => {
     expect(vuelve(atiende(), 60, (m) => (m === 4 ? 'mal' : 'bien'))).toBe(9)
     expect(vuelve(atiende(), 60, (m) => (m === 4 ? 'aislado' : 'bien'))).toBe(9)
     expect(vuelve(atiende(), 60, (m) => (m % 4 ? 'bien' : 'mal'))).toBe(-1)
+    // Y si este estuvo apagado: lo que no vio no cuenta como bueno.
+    const casi = pasar(atiende(), 4, 'bien').at(-1)!, dormido = decidir(casi, 'bien', casi.visto + 60 * MIN)
+    expect(dormido).toMatchObject({ fase: 'relevo', bienMs: 0 })
+    expect(vuelve(dormido, 60)).toBe(5)
   })
   it('si ya se cayó hoy, o si una vuelta no salió, media hora; y a la tercera, nunca', () => {
     const otra = pasar({ ...nuevo(), vuelta: T0 }, 10, 'mal').at(-1)!

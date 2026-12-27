@@ -43,7 +43,8 @@ export function decidir(e: Estado, salud: Salud, ahora: number, u: Umbrales = UM
     if (e.entregado) return { ...e, visto: ahora }
     // La dirección nunca llegó a venir y el principal ha vuelto: la gente está allí y aquí no hay nada nuevo.
     if (e.sinNombre && salud === 'bien') return { ...e, visto: ahora, fase: 'normal' }
-    const bienMs = salud === 'bien' ? (e.bienMs ?? 0) + rato : 0
+    // Seguidos y vistos: un rato sin mirar pudo pasarlo caído, así que se empieza de cero.
+    const bienMs = salud === 'bien' && rato ? (e.bienMs ?? 0) + rato : 0
     // Si ya se cayó otra vez hoy, o si la vuelta no salió, se le pide que aguante más: cada ida y vuelta es un corte.
     const falta = u.vueltaMs * (e.intentos || (e.vuelta && ahora - e.vuelta < 86_400_000) ? 6 : 1)
     return { ...e, bienMs, visto: ahora, fase: u.vueltaMs > 0 && (e.intentos ?? 0) < INTENTOS && bienMs >= falta ? 'normal' : 'relevo' }
