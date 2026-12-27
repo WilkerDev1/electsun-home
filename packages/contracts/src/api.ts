@@ -500,6 +500,8 @@ export const Campo = z.strictObject({
   siCampo: z.strictObject({ campo: z.string(), valores: z.array(z.string()) }).optional(),
   /** Hay casos en que no se puede mirar (sin cortar la corriente, sin subir al techo): admite `{ noMedido: motivo }`, como los números. */
   noRevisado: z.boolean().optional(),
+  /** Si al cliente le llega el campo, su respuesta y sus fotos. Sin decirlo, no. */
+  cliente: z.boolean().optional(),
 })
 export const Paso = z.strictObject({
   id: z.string(),

@@ -4,7 +4,7 @@ import { and, eq, inArray, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { decidir, descartar, diaDe, feriado, jornada, mensajeCliente, mensajeTecnico, poner, porAgendar, proponer, remedios, aplicar, type Agenda, type Decision, type Opcion, type Visita } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
-import { clientes, hechosVisita, sistemas, usuarios, visitas } from '../bd/esquema.ts'
+import { clientes, hallazgos, hechosVisita, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
@@ -72,11 +72,14 @@ async function delCliente(ctx: Ctx, sistemaId: string): Promise<Api.ProximaDelCl
   const [puesta] = [...puestasDe(a).values()].filter((p) => p.parada.casa === sistemaId && ['puesta', 'en_camino', 'en_curso'].includes(p.parada.estado)).sort((x, y) => (x.dia < y.dia ? -1 : 1))
   if (!puesta) return { visita: null, toca: await proximoMantenimiento(ctx, sistemaId) }
   const { parada, dia, tecnico } = puesta, v = a.visitas.find((x) => x.id === parada.visita)!
+  // Una avería descartada no se le nombra, aunque la visita saliera por ella.
+  const descartadas = new Set((await ctx.bd.select({ id: hallazgos.id }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
+    .where(and(eq(visitas.sistemaId, sistemaId), eq(hallazgos.estado, 'descartado')))).map((h) => `hallazgo:${h.id}`))
   return {
     toca: null,
     visita: {
       id: v.id, dia, dicho: v.dicho, estado: parada.estado as 'puesta' | 'en_camino' | 'en_curso', tecnico: nombre(tecnico), con: vanA({ tecnicoId: v.tecnico, acompanan: v.acompanan ?? null }).filter((t) => t !== tecnico).map(nombre),
-      motivos: parada.motivos.map((m) => m.texto), confirmada: !!v.confirmada, llega: parada.estado === 'puesta' ? null : parada.llega,
+      motivos: parada.motivos.filter((m) => !descartadas.has(m.id)).map((m) => m.texto), confirmada: !!v.confirmada, llega: parada.estado === 'puesta' ? null : parada.llega,
     },
   }
 }

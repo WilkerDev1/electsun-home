@@ -16,6 +16,7 @@ import { fraseDe } from '../dominio/situacion.ts'
 import { armarPerfil, gruposDe, perfilDe, type Perfil } from './equipos.ts'
 import { contextoDe } from './visitas.ts'
 import { sinRevisar } from '@electsun/contratos/visita'
+import { veCampo } from './para-cliente.ts'
 
 type Sistema = typeof sistemas.$inferSelect
 
@@ -131,7 +132,8 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
       ? {
           visitaId: ultima.id, fecha: diaLocal(ultima.cerrada!, s.zonaHoraria), puntaje: ultima.salud,
           parcial: ultima.saludCalculada?.parcial ?? true, concluyente: ultima.saludCalculada?.concluyente ?? false,
-          sinRevisar: sinRevisar(ultima.plantilla, contextoDe(s.tipo, ultima.sistemaInicial ? armarPerfil(ultima.sistemaInicial) : p), ultima.respuestas).map((q) => q.campo),
+          sinRevisar: sinRevisar(ultima.plantilla, contextoDe(s.tipo, ultima.sistemaInicial ? armarPerfil(ultima.sistemaInicial) : p), ultima.respuestas)
+            .filter((q) => rol !== 'cliente' || veCampo(ultima.plantilla.id, q.clave)).map((q) => q.campo),
         }
       : null,
     historial,

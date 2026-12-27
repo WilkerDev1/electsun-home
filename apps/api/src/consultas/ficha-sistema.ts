@@ -1,5 +1,5 @@
 /** Todo lo que pinta la ficha de un sistema, de una vez. Cada cosa se calcula donde ya se calculaba; aquí se junta. */
-import { and, asc, desc, eq, gte, inArray, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { cotizaciones, diarios, fotos, hallazgos, links, ultimos, visitas } from '../bd/esquema.ts'
 import { alertaApi, alertasActivas, leToca, sinVer } from '../alertas.ts'
@@ -79,13 +79,13 @@ async function proximaDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Visita
 }
 
 async function hallazgosAbiertos(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.HallazgoAbierto[]> {
-  const filas = await ctx.bd.select({ h: hallazgos, cerrada: visitas.cerrada }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
+  const filas = await ctx.bd.select({ h: hallazgos, cerrada: visitas.cerrada, hoja: sql<string>`${visitas.plantilla} ->> 'id'` }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id))
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), inArray(hallazgos.estado, ['abierto', 'en_cotizacion'])))
     .orderBy(desc(visitas.cerrada), asc(hallazgos.titulo))
   if (!filas.length) return []
   const suyas = await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, [...new Set(filas.map((f) => f.h.visitaId))]))
-  return filas.map(({ h, cerrada }) => ({
-    ...hallazgoApi(h, suyas.filter((f) => f.visitaId === h.visitaId), rol), visitaId: h.visitaId, fecha: diaLocal(cerrada!, s.zonaHoraria),
+  return filas.map(({ h, cerrada, hoja }) => ({
+    ...hallazgoApi(h, suyas.filter((f) => f.visitaId === h.visitaId), rol, hoja), visitaId: h.visitaId, fecha: diaLocal(cerrada!, s.zonaHoraria),
   }))
 }
 
@@ -141,7 +141,7 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
     proximaVisita: await proximaDe(ctx, s, rol),
     mantenimientoVence: vence,
     monitoreo: await fichaMonitoreo(ctx, s.id, rol),
-    puesta: await puestaDe(ctx, s, perfil, link),
+    puesta: await puestaDe(ctx, s, perfil, link, rol),
     hallazgos: await hallazgosAbiertos(ctx, s, rol),
     cotizaciones: await cotizacionesDe(ctx, s, u),
   }

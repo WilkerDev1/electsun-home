@@ -74,6 +74,7 @@
       "campos": [
         {
           "id": "antes_paneles",
+          "cliente": true,
           "etiqueta": "Paneles",
           "tipo": "foto",
           "obligatorio": true,
@@ -82,6 +83,7 @@
         },
         {
           "id": "antes_inversor",
+          "cliente": true,
           "etiqueta": "Inversor",
           "tipo": "foto",
           "obligatorio": true,
@@ -89,6 +91,7 @@
         },
         {
           "id": "antes_tablero",
+          "cliente": true,
           "etiqueta": "Protecciones",
           "tipo": "foto",
           "obligatorio": true,
@@ -117,6 +120,7 @@
         },
         {
           "id": "potencia_fv",
+          "cliente": true,
           "etiqueta": "Potencia solar",
           "tipo": "medicion_inversor",
           "unidad": "kW",
@@ -127,6 +131,7 @@
         },
         {
           "id": "energia_hoy",
+          "cliente": true,
           "etiqueta": "Energía hoy",
           "tipo": "medicion_inversor",
           "unidad": "kWh",
@@ -137,6 +142,7 @@
         },
         {
           "id": "energia_total",
+          "cliente": true,
           "etiqueta": "Energía total",
           "tipo": "medicion_inversor",
           "unidad": "kWh",
@@ -156,6 +162,7 @@
         },
         {
           "id": "sin_fallas",
+          "cliente": true,
           "etiqueta": "Sin fallas activas",
           "tipo": "si_no",
           "obligatorio": true,
@@ -205,6 +212,7 @@
       "campos": [
         {
           "id": "suciedad",
+          "cliente": true,
           "etiqueta": "Suciedad",
           "tipo": "opcion",
           "opciones": [
@@ -238,6 +246,7 @@
         },
         {
           "id": "sombras",
+          "cliente": true,
           "etiqueta": "Sombras",
           "tipo": "opcion",
           "opciones": [
@@ -271,6 +280,7 @@
         },
         {
           "id": "sin_danos",
+          "cliente": true,
           "etiqueta": "Paneles sin daños",
           "tipo": "si_no",
           "obligatorio": true,
@@ -289,6 +299,7 @@
         },
         {
           "id": "estructura_firme",
+          "cliente": true,
           "etiqueta": "Estructura firme y sin óxido",
           "tipo": "si_no",
           "obligatorio": true,
@@ -307,6 +318,7 @@
         },
         {
           "id": "techo_sellado",
+          "cliente": true,
           "etiqueta": "Techo sin filtraciones",
           "tipo": "si_no",
           "obligatorio": true,
@@ -325,6 +337,7 @@
         },
         {
           "id": "cables_ok",
+          "cliente": true,
           "etiqueta": "Cables y conectores bien",
           "tipo": "si_no",
           "obligatorio": true,
@@ -355,6 +368,7 @@
       "campos": [
         {
           "id": "string_corriente",
+          "cliente": true,
           "etiqueta": "Corriente",
           "tipo": "numero",
           "unidad": "A",
@@ -366,6 +380,7 @@
         },
         {
           "id": "string_voltaje",
+          "cliente": true,
           "etiqueta": "Voltaje en operación",
           "tipo": "numero",
           "unidad": "V",
@@ -416,6 +431,7 @@
       "campos": [
         {
           "id": "breakers_ok",
+          "cliente": true,
           "etiqueta": "Breakers y fusibles bien",
           "tipo": "si_no",
           "obligatorio": true,
@@ -434,6 +450,7 @@
         },
         {
           "id": "sobretension_ok",
+          "cliente": true,
           "etiqueta": "Protector de sobretensión bien",
           "tipo": "si_no",
           "obligatorio": true,
@@ -452,6 +469,7 @@
         },
         {
           "id": "tierra_ok",
+          "cliente": true,
           "etiqueta": "Tierra conectada",
           "tipo": "si_no",
           "obligatorio": true,
@@ -470,6 +488,7 @@
         },
         {
           "id": "sin_puntos_calientes",
+          "cliente": true,
           "etiqueta": "Sin calentamiento ni marcas",
           "tipo": "si_no",
           "obligatorio": true,
@@ -488,6 +507,7 @@
         },
         {
           "id": "terminales_ok",
+          "cliente": true,
           "etiqueta": "Terminales ajustados",
           "tipo": "si_no",
           "obligatorio": true,
@@ -526,6 +546,7 @@
       "campos": [
         {
           "id": "ventilacion_libre",
+          "cliente": true,
           "etiqueta": "Ventilación libre y limpia",
           "tipo": "si_no",
           "obligatorio": true,
@@ -539,6 +560,7 @@
         },
         {
           "id": "sin_ruido_olor",
+          "cliente": true,
           "etiqueta": "Sin ruidos ni olores raros",
           "tipo": "si_no",
           "obligatorio": true,
@@ -557,6 +579,7 @@
         },
         {
           "id": "temp_inversor",
+          "cliente": true,
           "etiqueta": "Temperatura",
           "tipo": "medicion_inversor",
           "unidad": "°C",
@@ -575,6 +598,7 @@
         },
         {
           "id": "monitoreo_en_linea",
+          "cliente": true,
           "etiqueta": "Monitoreo en línea",
           "tipo": "si_no",
           "obligatorio": true,
@@ -604,6 +628,7 @@
       "campos": [
         {
           "id": "v_l1_l2",
+          "cliente": true,
           "etiqueta": "Voltaje L1-L2",
           "tipo": "numero",
           "unidad": "V",
@@ -621,6 +646,7 @@
         },
         {
           "id": "v_l1_n",
+          "cliente": true,
           "etiqueta": "Voltaje L1-N",
           "tipo": "numero",
           "unidad": "V",
@@ -633,6 +659,7 @@
         },
         {
           "id": "v_l2_n",
+          "cliente": true,
           "etiqueta": "Voltaje L2-N",
           "tipo": "numero",
           "unidad": "V",
@@ -645,6 +672,7 @@
         },
         {
           "id": "frecuencia",
+          "cliente": true,
           "etiqueta": "Frecuencia",
           "tipo": "medicion_inversor",
           "unidad": "Hz",
@@ -658,6 +686,7 @@
         },
         {
           "id": "antiisla_ok",
+          "cliente": true,
           "etiqueta": "Al abrir la red, deja de exportar",
           "tipo": "si_no",
           "obligatorio": false,
@@ -696,6 +725,7 @@
         },
         {
           "id": "soc",
+          "cliente": true,
           "etiqueta": "Carga (SOC)",
           "tipo": "medicion_inversor",
           "unidad": "%",
@@ -707,6 +737,7 @@
         },
         {
           "id": "soh",
+          "cliente": true,
           "etiqueta": "Salud según BMS (SOH)",
           "tipo": "medicion_inversor",
           "unidad": "%",
@@ -726,6 +757,7 @@
         },
         {
           "id": "ciclos",
+          "cliente": true,
           "etiqueta": "Ciclos",
           "tipo": "medicion_inversor",
           "min": 0,
@@ -736,6 +768,7 @@
         },
         {
           "id": "temp_max_celda",
+          "cliente": true,
           "etiqueta": "Temperatura máxima",
           "tipo": "medicion_inversor",
           "unidad": "°C",
@@ -786,6 +819,7 @@
         },
         {
           "id": "bornes_ok",
+          "cliente": true,
           "etiqueta": "Bornes limpios y firmes",
           "tipo": "si_no",
           "obligatorio": true,
@@ -804,6 +838,7 @@
         },
         {
           "id": "sin_deformacion",
+          "cliente": true,
           "etiqueta": "Sin golpes, hinchazón ni fugas",
           "tipo": "si_no",
           "obligatorio": true,
@@ -822,6 +857,7 @@
         },
         {
           "id": "ambiente_ok",
+          "cliente": true,
           "etiqueta": "Lugar seco y ventilado",
           "tipo": "si_no",
           "obligatorio": true,
@@ -846,6 +882,7 @@
       "campos": [
         {
           "id": "prueba_hecha",
+          "cliente": true,
           "etiqueta": "Prueba autorizada y hecha",
           "tipo": "si_no",
           "obligatorio": true,
@@ -858,6 +895,7 @@
         },
         {
           "id": "respaldo_ok",
+          "cliente": true,
           "etiqueta": "Las cargas siguieron encendidas",
           "tipo": "si_no",
           "obligatorio": false,
@@ -876,6 +914,7 @@
         },
         {
           "id": "v_respaldo",
+          "cliente": true,
           "etiqueta": "Voltaje de salida L1-L2",
           "tipo": "numero",
           "unidad": "V",
@@ -911,12 +950,14 @@
       "campos": [
         {
           "id": "limpieza_hecha",
+          "cliente": true,
           "etiqueta": "Limpieza de paneles",
           "tipo": "si_no",
           "obligatorio": true
         },
         {
           "id": "reapriete_hecho",
+          "cliente": true,
           "etiqueta": "Reapriete de conexiones",
           "tipo": "si_no",
           "obligatorio": true,
@@ -930,6 +971,7 @@
         },
         {
           "id": "despues_paneles",
+          "cliente": true,
           "etiqueta": "Paneles",
           "tipo": "foto",
           "obligatorio": true,
@@ -938,6 +980,7 @@
         },
         {
           "id": "despues_equipos",
+          "cliente": true,
           "etiqueta": "Equipos",
           "tipo": "foto",
           "obligatorio": true,
@@ -945,6 +988,7 @@
         },
         {
           "id": "queda_operando",
+          "cliente": true,
           "etiqueta": "El sistema queda funcionando",
           "tipo": "si_no",
           "obligatorio": true,
@@ -974,18 +1018,21 @@
       "campos": [
         {
           "id": "resumen_cliente",
+          "cliente": true,
           "etiqueta": "Resumen en palabras sencillas",
           "tipo": "texto",
           "obligatorio": true
         },
         {
           "id": "recomendacion",
+          "cliente": true,
           "etiqueta": "Mejora o expansión propuesta",
           "tipo": "texto",
           "obligatorio": false
         },
         {
           "id": "proxima_visita",
+          "cliente": true,
           "etiqueta": "Próxima visita",
           "tipo": "opcion",
           "opciones": [

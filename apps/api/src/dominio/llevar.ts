@@ -8,6 +8,9 @@ type Cosa = readonly [id: string, tipo: Api.ItemLlevar['tipo'], nombre: string, 
 const h = (id: string, nombre: string): Cosa => [id, 'herramienta', nombre]
 const p = (id: string, nombre: string, cantidad = 1): Cosa => [id, 'pieza', nombre, cantidad]
 
+/** Cómo se llama una pieza que no viene de la lista de la visita. Nunca su identificador. */
+export const nombrePieza = (id: string): string => PIEZAS[id] ?? 'Otra pieza'
+
 const MULTIMETRO = h('multimetro', 'Multímetro')
 const DINAMOMETRICA = h('dinamometrica', 'Llave dinamométrica')
 const CRIMPADORA = h('crimpadora', 'Crimpadora MC4')
@@ -18,6 +21,14 @@ const CABLE_BATERIA = p('cable-bateria', 'Cable de comunicación de batería')
 const TERMOMETRO = h('termometro', 'Termómetro infrarrojo')
 const RS485 = p('rs485', 'Adaptador USB a RS485')
 const MONITOREO = [p('link-repuesto', 'Electsun Link de repuesto'), RS485, p('cable-rs485', 'Cable RS485')]
+
+/** Las que se pueden anotar como gastadas: las de la app y las de esta tabla. */
+const PIEZAS: Record<string, string> = {
+  mc4: 'Conector MC4', fusibles: 'Fusible gPV 15 A', protector: 'Protector de sobretensión', terminales: 'Terminales',
+  'fusible-bateria': 'Fusible de batería', ventilador: 'Ventilador', malla: 'Malla contra aves', 'cable-solar': 'Cable solar',
+  'cable-bateria': 'Cable de comunicación de batería', 'link-repuesto': 'Electsun Link de repuesto', rs485: 'Adaptador USB a RS485',
+  'cable-rs485': 'Cable RS485', etiquetas: 'Etiquetas de seguridad', link: 'Electsun Link',
+}
 
 /** Lo de cortar y comprobar antes de tocar va siempre, sea cual sea la visita. */
 const SIEMPRE: Cosa[] = [

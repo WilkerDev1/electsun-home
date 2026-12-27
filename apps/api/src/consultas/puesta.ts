@@ -18,13 +18,14 @@ export const enPuestaEnMarcha = (instalado: string | null, hoy: string, suyas: {
 const aislamientoMinimo = PLANTILLA.pasos.flatMap((p) => p.campos).find((c) => c.id === 'string_aislamiento')?.min ?? 1
 const si = (v: unknown) => v === true || v === 'si'
 
-export async function puestaDe(ctx: Ctx, s: Sistema, p: Perfil, link: typeof links.$inferSelect | undefined): Promise<Api.PuestaEnMarcha | null> {
+export async function puestaDe(ctx: Ctx, s: Sistema, p: Perfil, link: typeof links.$inferSelect | undefined, rol: Api.Rol): Promise<Api.PuestaEnMarcha | null> {
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
   const suyas = await ctx.bd.select().from(visitas)
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.tipo, 'puesta_en_marcha'), ne(visitas.estado, 'cancelada'))).orderBy(desc(sql`coalesce(${visitas.empezada}, ${visitas.programada})`), desc(visitas.dia))
   if (!enPuestaEnMarcha(s.instalado, hoy, suyas)) return null
 
-  const r = suyas.find((v) => v.estado !== 'programada')?.respuestas ?? {}
+  // El cliente, solo lo publicado.
+  const r = suyas.find((v) => (rol === 'cliente' ? v.estado === 'cerrada' : v.estado !== 'programada'))?.respuestas ?? {}
   const desde = s.instalado ? inicioDia(s.instalado, s.zonaHoraria) : new Date(0)
   const [primera] = await ctx.bd.select({ ts: cubos.ts }).from(cubos).where(and(eq(cubos.sistemaId, s.id), gte(cubos.ts, desde))).orderBy(asc(cubos.ts)).limit(1)
   // El cubo empieza en su múltiplo de cinco minutos; la hora exacta está en lo crudo mientras se conserve.
@@ -41,7 +42,7 @@ export async function puestaDe(ctx: Ctx, s: Sistema, p: Perfil, link: typeof lin
   paso('strings_medidos', 'Strings medidos', strings.length ? medidos === strings.length : null, strings.length ? `${medidos} de ${strings.length}` : null)
   const aislados = strings.map((id) => r[`string_aislamiento#${id}`]).filter((v): v is number => typeof v === 'number')
   paso('aislamiento', 'Aislamiento de los strings', !strings.length ? null : aislados.length === strings.length && aislados.every((v) => v >= aislamientoMinimo),
-    aislados.length ? `El menor: ${Math.min(...aislados)} MΩ` : null)
+    aislados.length && rol !== 'cliente' ? `El menor: ${Math.min(...aislados)} MΩ` : null)
 
   if (p.conBateria) {
     paso('respaldo_probado', 'Respaldo probado', si(r.prueba_hecha))

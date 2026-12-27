@@ -23,6 +23,7 @@ import { anotarPronosticos } from './consultas/pronostico.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { estuvo } from './consultas/instalacion.ts'
 import { dondeLee, puedeMandar, soloEscribe } from './consultas/quien-va.ts'
+import { veFoto } from './consultas/para-cliente.ts'
 import { sinLaCasa } from './consultas/visitas.ts'
 import { compararATiempo } from './consultas/iguales.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
@@ -257,8 +258,9 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const [f] = z.uuid().safeParse(id).success
       ? await ctx.bd.select().from(fotos).leftJoin(visitas, eq(fotos.visitaId, visitas.id)).where(eq(fotos.id, id))
       : []
-    // El cliente no ve las de una visita sin publicar, ni las de una placa: enseñan la serie.
+    // El cliente no ve las de una visita sin publicar, ni las de una placa (enseñan la serie), ni las que su informe no lleva.
     if (!f || (u.rol === 'cliente' && (f.visitas ? f.visitas.estado !== 'cerrada' : f.fotos.que === 'placa'))) throw noExiste()
+    if (u.rol === 'cliente' && f.visitas && !veFoto(f.visitas.plantilla.id, f.fotos, await ctx.bd.select().from(hallazgos).where(eq(hallazgos.visitaId, f.visitas.id)))) throw noExiste()
     if (!(f.visitas && u.rol === 'tecnico' && soloEscribe(f.visitas, u.id))) await exigirAcceso(ctx, u, f.visitas?.sistemaId ?? f.fotos.sistemaId!)
     const archivo = await elArchivo('fotos', f.fotos.archivo)
     return res.type('image/jpeg').header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff')

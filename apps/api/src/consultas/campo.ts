@@ -4,8 +4,11 @@ import { and, eq, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { TOPES_CAMPO } from '@electsun/contratos/campo'
 import type { Api } from '@electsun/contratos'
-import { campoVisita, fotos } from '../bd/esquema.ts'
+import { campoVisita, fotos, hallazgos } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { nombrePieza } from '../dominio/llevar.ts'
+import { veFoto } from './para-cliente.ts'
+import type { Visita } from './visitas.ts'
 
 type Dato = { clave: string; valor: unknown }
 const DEL_CORTE = ['previo', 'abierto', 'cerrado', 'seguro', 'pruebas'] as const
@@ -68,9 +71,21 @@ export async function mezclarCampo(tx: Ctx, visitaId: string, usuarioId: string,
   return { respuesta: { guardadas, atrasadas, ocupa, tope: TOPES_CAMPO.visita }, escritas: filas.map((f) => f.clave) }
 }
 
-export async function campoDe(ctx: Ctx, v: { id: string; estado: Api.VisitaResumen['estado'] }, rol: Api.Rol): Promise<Api.CampoVisita> {
+/** Quita lo que el informe del cliente no lleva: marcas de fotos que no ve y propuestas de lo que se descartó o se quitó. */
+async function loSuyo(ctx: Ctx, v: Visita, filas: (typeof campoVisita.$inferSelect)[]) {
+  const hs = await ctx.bd.select().from(hallazgos).where(eq(hallazgos.visitaId, v.id))
+  const suyas = new Set((await ctx.bd.select().from(fotos).where(eq(fotos.visitaId, v.id))).filter((f) => veFoto(v.plantilla.id, f, hs)).map((f) => f.id))
+  const descartados = hs.filter((h) => h.estado === 'descartado'), fuera = new Set([...v.quitados, ...descartados.flatMap((h) => [h.id, h.titulo])])
+  return filas.filter((f) => {
+    if (f.clave.startsWith('marcas.')) return suyas.has(f.clave.slice(7))
+    if (f.clave.startsWith('propuestas.')) return !fuera.has(f.clave.slice(11)) && !fuera.has((f.valor as Api.PropuestaCampo).que)
+    return DEL_CLIENTE.test(f.clave)
+  })
+}
+
+export async function campoDe(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<Api.CampoVisita> {
   const todas = await ctx.bd.select().from(campoVisita).where(eq(campoVisita.visitaId, v.id)).orderBy(campoVisita.clave)
-  const filas = todas.filter((f) => f.valor !== null && (rol !== 'cliente' || DEL_CLIENTE.test(f.clave)))
+  const puestas = todas.filter((f) => f.valor !== null), filas = rol === 'cliente' ? await loSuyo(ctx, v, puestas) : puestas
   const de = (prefijo: string) => Object.fromEntries(filas.filter((f) => f.clave.startsWith(`${prefijo}.`)).map((f) => [f.clave.slice(prefijo.length + 1), f.valor]))
   const uno = (clave: string) => filas.find((f) => f.clave === clave)?.valor ?? null
   // Cada valor pasó por el contrato al guardarse.
@@ -80,6 +95,7 @@ export async function campoDe(ctx: Ctx, v: { id: string; estado: Api.VisitaResum
     corte: { ...Object.fromEntries(DEL_CORTE.map((s) => [s, de(`corte.${s}`)])), esperaMin: uno('corte.esperaMin'), apagado: uno('corte.apagado') },
     ...Object.fromEntries(SECCIONES.map((s) => [s, de(s)])),
     firma: uno('firma'),
+    ...(rol === 'cliente' && { piezasNombres: Object.fromEntries(Object.keys(de('piezas')).map((k) => [k, v.llevar?.find((x) => x.id === k)?.nombre ?? nombrePieza(k)])) }),
     cuando: rol === 'cliente' ? null : Object.fromEntries(filas.map((f) => [f.clave, f.cuando.toISOString()])),
     ocupa: filas.reduce((a, f) => a + f.ocupa, 0),
     tope: TOPES_CAMPO.visita,

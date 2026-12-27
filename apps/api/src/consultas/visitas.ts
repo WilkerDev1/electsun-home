@@ -11,6 +11,7 @@ import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
 import { conHora, llegoDe, puestasDe, cargar, soltadaDe, terminoDe, type ConHora } from './agenda.ts'
 import { DURACION_MIN, motivosDeLaCasa, origenDe, proximoMantenimiento } from './motivos.ts'
 import { lasDelViaje } from './quien-va.ts'
+import { campoDeFoto, dePortada, plantillaCliente, respuestasCliente, veCampo, veFoto, type DeHallazgo } from './para-cliente.ts'
 import { lecturaPara } from './vivo.ts'
 
 export type Visita = typeof visitas.$inferSelect
@@ -56,10 +57,15 @@ export const fotosDe = (ctx: Ctx, visitaId: string) => ctx.bd.select().from(foto
 export const fotoApi = (f: typeof fotos.$inferSelect): Api.Foto =>
   ({ id: f.id, url: `/api/fotos/${f.id}`, tipo: f.tipo, rotulo: f.rotulo, tomada: f.tomada.toISOString(), recibida: f.recibida?.toISOString() ?? null, sha256: f.sha256, campo: f.campo ?? (f.hallazgoId && `hallazgo:${f.hallazgoId}`) })
 
-export const hallazgoApi = (h: typeof hallazgos.$inferSelect, suyas: (typeof fotos.$inferSelect)[], rol: Api.Rol): Api.Hallazgo => ({
+/** La foto como se le manda al cliente: sin nombrar una pregunta que no ve. */
+export const fotoCliente = (f: typeof fotos.$inferSelect, plantilla: string, hs: DeHallazgo[]): Api.Foto => ({ ...fotoApi(f), campo: campoDeFoto(plantilla, f, hs) })
+
+/** `plantilla`: la de su visita. Solo hace falta para el cliente. */
+export const hallazgoApi = (h: typeof hallazgos.$inferSelect, suyas: (typeof fotos.$inferSelect)[], rol: Api.Rol, plantilla = ''): Api.Hallazgo => ({
   id: h.id, tipo: h.tipo, severidad: h.severidad, titulo: h.titulo, descripcion: h.descripcion, estado: h.estado,
-  fotos: suyas.filter((f) => f.hallazgoId === h.id || (h.campo !== null && f.campo === h.campo)).map(fotoApi),
-  equipoId: h.equipoId, motivoDescarte: rol === 'cliente' ? null : h.motivoDescarte, queda: h.queda, campo: h.campo,
+  fotos: suyas.filter((f) => f.hallazgoId === h.id || (h.campo !== null && f.campo === h.campo)).map((f) => (rol === 'cliente' ? fotoCliente(f, plantilla, [h]) : fotoApi(f))),
+  equipoId: h.equipoId, motivoDescarte: rol === 'cliente' ? null : h.motivoDescarte, queda: h.queda,
+  campo: rol !== 'cliente' || veCampo(plantilla, h.campo) ? h.campo : null,
 })
 
 /** La salud de la visita con lo que hay contestado. */
@@ -97,7 +103,8 @@ export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: 
 export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
   s: typeof sistemas.$inferSelect; tecnico: string | null; fotos: (typeof fotos.$inferSelect)[]; contacto: Api.VisitaResumen['contacto']; perfil?: Perfil
 }): Api.VisitaResumen {
-  const portada = x.fotos.find((f) => f.tipo === 'despues') ?? x.fotos[0]
+  const candidatas = rol === 'cliente' ? x.fotos.filter((f) => dePortada(v.plantilla.id, f)) : x.fotos
+  const portada = candidatas.find((f) => f.tipo === 'despues') ?? candidatas[0]
   return {
     id: v.id, sistemaId: v.sistemaId, sistema: x.s.nombre, sector: x.s.sector, tipo: v.tipo, estado: v.estado,
     tecnicoId: rol === 'cliente' ? null : v.tecnicoId,
@@ -169,8 +176,6 @@ export const sinLaCasa = (v: Api.Visita): Api.Visita => ({
   sistemaInicial: v.sistemaInicial && { ...v.sistemaInicial, equipos: v.sistemaInicial.equipos.map((e) => ({ ...e, serie: null, instalado: null, instaladoPor: null, garantias: [], notas: null })) },
 })
 
-/** Las notas del técnico no se publican: al cliente le llega el resumen que se escribió para él. */
-const sinNotas = (r: Visita['respuestas']) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith(':nota')))
 const nombresDe = async (ctx: Ctx, ids: (string | null)[]) => {
   const suyos = ids.filter((x) => x !== null)
   return new Map(suyos.length ? (await ctx.bd.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios).where(inArray(usuarios.id, suyos))).map((x) => [x.id, x.nombre]) : [])
@@ -189,16 +194,19 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     proxima = dia && (rol !== 'cliente' || dia >= hoy) ? dia : null
   }
   const otras = rol === 'cliente' ? [] : await lasDelViaje(ctx, v), nombres = await nombresDe(ctx, otras.map((x) => x.tecnicoId))
+  const paraEl = rol === 'cliente', hoja = v.plantilla.id
+  // Lo descartado no le llega, ni sus fotos.
+  const vistas = paraEl ? suyas.filter((f) => veFoto(hoja, f, encontrados)) : suyas
   return {
     ...(await resumenVisita(ctx, v, rol)),
     ...(rol !== 'cliente' && {
       aparte: otras.map((x) => ({ id: x.id, tecnico: nombres.get(x.tecnicoId ?? '') ?? null, estado: x.estado })), cierre: await cierreDe(ctx, v),
       ...(v.llego?.faltan && { faltan: v.llego.faltan }),
     }),
-    plantilla: v.plantilla,
-    respuestas: rol === 'cliente' ? sinNotas(v.respuestas) : v.respuestas,
-    fotos: suyas.map(fotoApi),
-    hallazgos: encontrados.map((h) => hallazgoApi(h, suyas, rol)),
+    plantilla: paraEl ? plantillaCliente(v.plantilla) : v.plantilla,
+    respuestas: paraEl ? respuestasCliente(hoja, v.respuestas, encontrados) : v.respuestas,
+    fotos: paraEl ? vistas.map((f) => fotoCliente(f, hoja, encontrados)) : vistas.map(fotoApi),
+    hallazgos: encontrados.filter((h) => !paraEl || h.estado !== 'descartado').map((h) => hallazgoApi(h, vistas, rol, hoja)),
     lecturaInversor: v.lectura && lecturaPara(v.lectura, rol),
     lecturasAnteriores: v.lecturasAnteriores.map((l) => lecturaPara(l, rol)),
     ...(rol !== 'cliente' && { delInversor: v.delInversor }),

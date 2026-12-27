@@ -10,7 +10,8 @@ import type { Ctx } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { momentoDe } from './situacion.ts'
 import type { Quien, Sistema } from './sistemas.ts'
-import { contextoDe, fotoApi, perfilVisita, type Visita } from './visitas.ts'
+import { dePortada, respuestasCliente, veFoto } from './para-cliente.ts'
+import { contextoDe, fotoApi, fotoCliente, perfilVisita, type Visita } from './visitas.ts'
 
 const NOMBRE_VISITA: Record<Api.VisitaResumen['tipo'], string> = { puesta_en_marcha: 'Puesta en marcha', preventiva: 'Mantenimiento', correctiva: 'Reparación' }
 const NOMBRE_SOLICITUD: Record<Api.Solicitud['tipo'], string> = {
@@ -157,11 +158,15 @@ export async function historial(
   const pagina: Api.Hecho[] = []
   for (const { de, ...fila } of filas.slice((q.pagina - 1) * q.porPagina, q.pagina * q.porPagina)) {
     if (de) {
-      const suyas = await ctx.bd.select().from(fotos).where(eq(fotos.visitaId, de.id))
-      const portada = suyas.find((f) => f.tipo === 'despues') ?? suyas[0]
+      const hs = deVisitas.filter((h) => h.visitaId === de.id), hoja = de.plantilla.id
+      const todasSuyas = await ctx.bd.select().from(fotos).where(eq(fotos.visitaId, de.id))
+      const suyas = campo ? todasSuyas : todasSuyas.filter((f) => veFoto(hoja, f, hs))
+      const candidatas = campo ? suyas : suyas.filter((f) => dePortada(hoja, f))
+      const portada = candidatas.find((f) => f.tipo === 'despues') ?? candidatas[0]
       fila.visita = {
         tipo: de.tipo, duracionMin: duracionDe(de), salud: de.estado === 'cerrada' ? de.salud : (de.saludCalculada?.puntaje ?? null),
-        medidas: await medidasDe(ctx, s, de), fotos: suyas.length, hallazgos: deVisitas.filter((h) => h.visitaId === de.id && (campo || h.estado !== 'descartado')).length,
+        medidas: await medidasDe(ctx, s, campo ? de : { ...de, respuestas: respuestasCliente(hoja, de.respuestas, hs) }),
+        fotos: suyas.length, hallazgos: hs.filter((h) => campo || h.estado !== 'descartado').length,
         cambios: de.cambios.length, portada: portada ? fotoApi(portada).url : null,
       }
     }
@@ -172,13 +177,22 @@ export async function historial(
 
 export async function fotosDelSistema(ctx: Ctx, u: Quien, s: Sistema, q: { pagina: number; porPagina: number }): Promise<Api.PaginaFotos> {
   const donde = and(eq(visitas.sistemaId, s.id), u.rol === 'cliente' ? eq(visitas.estado, 'cerrada') : ne(visitas.estado, 'cancelada'))
-  const [total] = await ctx.bd.select({ n: count() }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(donde)
-  const filas = await ctx.bd.select({ foto: fotos, visita: { id: visitas.id, tipo: visitas.tipo, programada: visitas.programada, dia: visitas.dia, empezada: visitas.empezada, enviada: visitas.enviada, cerrada: visitas.cerrada } })
+  const ordenadas = ctx.bd.select({ foto: fotos, visita: { id: visitas.id, tipo: visitas.tipo, programada: visitas.programada, dia: visitas.dia, empezada: visitas.empezada, enviada: visitas.enviada, cerrada: visitas.cerrada, hoja: sql<string>`${visitas.plantilla} ->> 'id'` } })
     .from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(donde)
     .orderBy(desc(sql`coalesce(${visitas.cerrada}, ${visitas.enviada}, ${visitas.empezada}, ${visitas.programada}, ${visitas.dia}::timestamptz)`), desc(fotos.tomada), desc(fotos.id))
-    .limit(q.porPagina).offset((q.pagina - 1) * q.porPagina)
-  return {
-    filas: filas.map(({ foto, visita }) => ({ ...fotoApi(foto), visitaId: visita.id, visitaTipo: visita.tipo, fecha: diaLocal(cuandoFue(visita), s.zonaHoraria) })),
-    totalFilas: Number(total!.n), pagina: q.pagina, porPagina: q.porPagina,
+  const desde = (q.pagina - 1) * q.porPagina
+  const contar = (filas: Awaited<typeof ordenadas>, totalFilas: number, ver: (x: (typeof filas)[number]) => Api.Foto) => ({
+    filas: filas.map((x) => ({ ...ver(x), visitaId: x.visita.id, visitaTipo: x.visita.tipo, fecha: diaLocal(cuandoFue(x.visita), s.zonaHoraria) })),
+    totalFilas, pagina: q.pagina, porPagina: q.porPagina,
+  })
+  if (u.rol !== 'cliente') {
+    const [total] = await ctx.bd.select({ n: count() }).from(fotos).innerJoin(visitas, eq(fotos.visitaId, visitas.id)).where(donde)
+    return contar(await ordenadas.limit(q.porPagina).offset(desde), Number(total!.n), (x) => fotoApi(x.foto))
   }
+  // Cuáles ve el cliente se decide aquí, con la misma regla que en la visita: se cuenta y se pagina después.
+  const todas = await ordenadas
+  const hs = todas.length ? await ctx.bd.select({ id: hallazgos.id, visitaId: hallazgos.visitaId, campo: hallazgos.campo, estado: hallazgos.estado }).from(hallazgos).where(inArray(hallazgos.visitaId, [...new Set(todas.map((x) => x.visita.id))])) : []
+  const de = (visitaId: string) => hs.filter((h) => h.visitaId === visitaId)
+  const suyas = todas.filter((x) => veFoto(x.visita.hoja, x.foto, de(x.visita.id)))
+  return contar(suyas.slice(desde, desde + q.porPagina), suyas.length, (x) => fotoCliente(x.foto, x.visita.hoja, de(x.visita.id)))
 }

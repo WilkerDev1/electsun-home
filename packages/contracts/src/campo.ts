@@ -63,6 +63,8 @@ export const CampoVisita = z.strictObject({
   marcas: por(Trazos),
   /** Cuántas se gastaron de cada una. */
   piezas: por(Gastadas),
+  /** Solo al cliente, que no recibe `llevar`: cómo se llama cada una de `piezas`. */
+  piezasNombres: por(z.string()).optional(),
   propuestas: por(PropuestaCampo),
   firma: Firma.nullable(),
   /** De cuándo es cada dato: `notas.tablero`, `corte.abierto.b1`, `firma`… Al cliente no le llega. */

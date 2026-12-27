@@ -40683,6 +40683,9 @@
                                     },
                                     "noRevisado": {
                                       "type": "boolean"
+                                    },
+                                    "cliente": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -44277,6 +44280,9 @@
                                     },
                                     "noRevisado": {
                                       "type": "boolean"
+                                    },
+                                    "cliente": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -46510,6 +46516,9 @@
                                     },
                                     "noRevisado": {
                                       "type": "boolean"
+                                    },
+                                    "cliente": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -48657,6 +48666,9 @@
                                       "additionalProperties": false
                                     },
                                     "noRevisado": {
+                                      "type": "boolean"
+                                    },
+                                    "cliente": {
                                       "type": "boolean"
                                     }
                                   },
@@ -50862,6 +50874,9 @@
                                     },
                                     "noRevisado": {
                                       "type": "boolean"
+                                    },
+                                    "cliente": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -52726,6 +52741,16 @@
                         "type": "number",
                         "minimum": 0,
                         "maximum": 9999
+                      }
+                    },
+                    "piezasNombres": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[\\w#:-]{1,80}$"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
                       }
                     },
                     "propuestas": {
@@ -54674,6 +54699,9 @@
                                       "additionalProperties": false
                                     },
                                     "noRevisado": {
+                                      "type": "boolean"
+                                    },
+                                    "cliente": {
                                       "type": "boolean"
                                     }
                                   },
@@ -56971,6 +56999,9 @@
                                     },
                                     "noRevisado": {
                                       "type": "boolean"
+                                    },
+                                    "cliente": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -59263,6 +59294,9 @@
                                     },
                                     "noRevisado": {
                                       "type": "boolean"
+                                    },
+                                    "cliente": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -61410,6 +61444,9 @@
                                       "additionalProperties": false
                                     },
                                     "noRevisado": {
+                                      "type": "boolean"
+                                    },
+                                    "cliente": {
                                       "type": "boolean"
                                     }
                                   },
@@ -63605,6 +63642,9 @@
                                       "additionalProperties": false
                                     },
                                     "noRevisado": {
+                                      "type": "boolean"
+                                    },
+                                    "cliente": {
                                       "type": "boolean"
                                     }
                                   },
