@@ -44,6 +44,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     telefono: cifras(env.TELEFONO_SOPORTE) ?? cifras(env.WHATSAPP_SOPORTE),
     /** Es el servidor de respaldo, desde cuándo y con la copia de qué hora. */
     respaldo: env.RESPALDO_DESDE?.trim() ? { desde: instante('RESPALDO_DESDE', env.RESPALDO_DESDE) ?? new Date().toISOString(), copia: instante('RESPALDO_COPIA', env.RESPALDO_COPIA) ?? null } : undefined,
+    /** La cuenta de servicio de Firebase, en un archivo fuera del repo. Sin ella no se manda nada: los avisos solo se pueden pedir. */
+    fcmCuenta: env.FCM_CUENTA?.trim() ? resolve(raiz, env.FCM_CUENTA.trim()) : undefined,
     emuladorUrl: env.EMULADOR_URL || 'http://127.0.0.1:8091',
     retencionCrudoDias: n(env.RETENCION_CRUDO_DIAS, 3),
     retencionCubosDias: n(env.RETENCION_5MIN_DIAS, 400),

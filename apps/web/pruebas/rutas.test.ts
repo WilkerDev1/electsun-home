@@ -23,6 +23,12 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   // Falta la pantalla.
   ritmoMonitoreo: 'el ritmo del Link no se cambia desde la app',
   identificarMonitoreo: 'no hay botón para que el Link vuelva a reconocer',
+  // Los avisos con la app cerrada: el servidor está y falta la pantalla.
+  registrarAparato: 'lo llamará la app de Android al entrar, con la ficha de Firebase',
+  avisosNuevos: 'lo pedirá la app de Android al despertar',
+  avisosVistos: 'falta que la app de Android marque sus avisos',
+  ajustesAvisos: 'falta la pantalla de qué avisos quiero',
+  guardarAjustesAvisos: 'falta la pantalla de qué avisos quiero',
   // La planta emulada se maneja desde la consola.
   emulador: 'es de la consola del emulador',
   ajustarEmulador: 'es de la consola del emulador',

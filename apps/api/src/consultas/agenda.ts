@@ -8,7 +8,7 @@ import type { Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
 import { ausencias, cotizaciones, descartes, hechosVisita, sistemas, solicitudes, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { lluviaFuerte } from '../clima/index.ts'
-import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { autor, ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { deTipo, leerMotivos, motivosDeLaCasa, origenDe, volverAAbrir } from './motivos.ts'
@@ -124,7 +124,8 @@ export async function cargar(ctx: Ctx, { lluvia = false } = {}): Promise<Cargada
 
 /** Con la agenda tomada: dos a la vez van una detrás de otra, y la segunda ve lo que dejó la primera. */
 export const enAgenda = <T>(ctx: Ctx, hacer: (tx: Ctx) => Promise<T>): Promise<T> => ctx.bd.transaction(async (bd) => {
-  await bd.execute(sql`select pg_advisory_xact_lock(${CANDADO})`)
+  // De paso se dice quién cambia: lo lee el disparador de las visitas.
+  await bd.execute(sql`select pg_advisory_xact_lock(${CANDADO}), set_config('electsun.autor', ${autor.getStore() ?? ''}, true)`)
   return hacer({ ...ctx, bd })
 })
 

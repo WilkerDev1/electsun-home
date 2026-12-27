@@ -490,6 +490,34 @@ export const Alerta = z.strictObject({
   golpe: z.strictObject({ saltos: z.int().min(1), mayorV: z.number(), soltado: z.strictObject({ ts, sinLuz: z.boolean() }).optional() }).optional(),
 })
 
+/** De qué canal es un aviso: el de Android, y lo que cada uno puede callar. */
+export const CanalAviso = z.enum(['fallas', 'apagones', 'visitas', 'cotizaciones', 'solicitudes'])
+export const QueAviso = z.enum([
+  'falla', 'apagon', 'luz', 'apagon_general', 'visita_puesta', 'visita_asignada', 'visita_cambiada', 'visita_quitada', 'manana',
+  'cotizacion', 'respuesta', 'solicitud',
+])
+/** Un aviso al teléfono, ya escrito para quien lo pide. A Google no le llega nada de esto: solo un número. */
+export const AvisoNuevo = z.strictObject({
+  /** El mismo aviso lleva siempre el mismo: la app lo sustituye en vez de repetirlo. */
+  numero: z.int(),
+  que: QueAviso,
+  canal: CanalAviso,
+  gravedad: Gravedad,
+  titulo: z.string(),
+  texto: z.string(),
+  hora: ts,
+  destino: z.strictObject({ pantalla: z.enum(['sistema', 'visita', 'cotizacion', 'solicitud', 'agenda', 'alertas']), sistemaId: id.nullable(), id: id.nullable() }),
+})
+/** Los que siguen sin ver. El que la app tenga puesto y no venga aquí, se quita. */
+export const AvisosNuevos = z.strictObject({ avisos: z.array(AvisoNuevo) })
+export const Plataforma = z.enum(['android', 'ios'])
+/** El teléfono en el que se acaba de entrar, con la ficha que le dio el mensajero. No se devuelve nunca. */
+export const EntradaAparato = z.strictObject({ ficha: z.string().min(16).max(4096).regex(/^[\x21-\x7e]+$/), plataforma: Plataforma })
+/** Los canales de mi papel, y cuáles quiero. `grave`: callarlo es dejar de enterarse de una falla. */
+export const AjustesAvisos = z.strictObject({ canales: z.array(z.strictObject({ canal: CanalAviso, quiere: z.boolean(), grave: z.boolean() })) })
+/** `seguro`: callar un canal grave pide decirlo dos veces. */
+export const EntradaAjustesAvisos = z.strictObject({ callados: z.array(CanalAviso).max(CanalAviso.options.length), seguro: z.boolean().optional() })
+
 export const Periodo = z.enum(['dia', 'semana', 'mes', 'anio'])
 /**
  * Las partes suman lo consumido. Los paneles nunca pasan de lo que dieron. `generador`: la planta eléctrica, si el equipo la
@@ -1204,6 +1232,14 @@ export type InversorSistema = S<typeof InversorSistema>
 export type Sistema = S<typeof Sistema>
 export type Lectura = S<typeof Lectura>
 export type Asunto = S<typeof Asunto>
+export type CanalAviso = S<typeof CanalAviso>
+export type QueAviso = S<typeof QueAviso>
+export type AvisoNuevo = S<typeof AvisoNuevo>
+export type AvisosNuevos = S<typeof AvisosNuevos>
+export type Plataforma = S<typeof Plataforma>
+export type EntradaAparato = S<typeof EntradaAparato>
+export type AjustesAvisos = S<typeof AjustesAvisos>
+export type EntradaAjustesAvisos = S<typeof EntradaAjustesAvisos>
 export type Alerta = S<typeof Alerta>
 export type Periodo = S<typeof Periodo>
 export type Van = S<typeof Van>

@@ -16,7 +16,7 @@ import { cabecerasDeSeguridad, candado, conCandado } from './cabeceras.ts'
 import { abrirMqttWeb } from './mqtt-web.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
-import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
+import { autor, ErrorHttp, noExiste, type Ctx } from './contexto.ts'
 import { cargarCuotas } from './consultas/cuotas.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { lectores } from './consultas/enlaces.ts'
@@ -37,7 +37,10 @@ import { diaLocal, ZONA } from './dominio/tiempo.ts'
 import { EXPORTAR, type Archivo, type Lugar } from './exportar.ts'
 import { MAX_BYTES } from './fotos.ts'
 import { alimentarFlota } from './datos/flota-demo.ts'
+import { despachador, purgarAvisos } from './avisos/enviar.ts'
+import { fcm, type Mensajero } from './avisos/mensajero.ts'
 import { agendaRutas } from './rutas/agenda.ts'
+import { avisosRutas } from './rutas/avisos.ts'
 import { analisisRutas } from './rutas/analisis.ts'
 import { clientesRutas } from './rutas/clientes.ts'
 import { cuenta, DIAS_SESION } from './rutas/cuenta.ts'
@@ -150,12 +153,14 @@ const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): 
   return s
 }
 
-export async function crearServidor(config: Config, o: { ahora?: () => Date; bdEnMemoria?: boolean; registro?: boolean; tareas?: boolean } = {}) {
+export async function crearServidor(config: Config, o: { ahora?: () => Date; bdEnMemoria?: boolean; registro?: boolean; tareas?: boolean; mensajero?: Mensajero } = {}) {
   const base = await abrirBd(config.databaseUrl ? { url: config.databaseUrl } : { carpeta: o.bdEnMemoria ? undefined : join(config.datos, 'bd') })
   const ahora = o.ahora ?? (() => new Date())
   const parcial = { bd: base.bd, config, vivo: crearVivo(), ahora, arranque: ahora(), esperas: new Map() }
   const broker = await abrirBroker(parcial, config.mqttPuerto)
   const ctx: Ctx = Object.assign(parcial, { publicar: broker.publicar })
+  const mensajero = o.mensajero ?? (config.fcmCuenta ? await fcm(config.fcmCuenta, ahora) : null)
+  const despachar = despachador(ctx, mensajero)
 
   // Detrás de un proxy en la misma máquina, la dirección de cada quien es la que él anota. De nadie más se cree.
   const app = Fastify({ logger: o.registro ? { level: 'warn' } : false, bodyLimit: 1024 * 1024, forceCloseConnections: true, trustProxy: 'loopback' })
@@ -207,7 +212,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null, segura: boolean) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax;${segura ? ' Secure;' : ''} Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas, ...avisosRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -228,12 +233,12 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         if (c && r.ruta.startsWith('/cotizaciones/') && !SIN_SISTEMA.includes(nombre)) throw new ErrorHttp(409, 'sin_sistema', 'Esta cotización todavía no es de un sistema.')
         const s = id !== undefined && !c && !(nombre === 'soltarVisita' && valido && await laTuvo(ctx, u!, valido)) ? (valido && await porHaberla(ctx, u!, nombre, r.ruta, valido)) || await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
         const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
-        const dicho = await manejar({
+        const dicho = await autor.run(u?.id ?? '', async () => manejar({
           ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,
           consulta: consulta as never,
           entrada: entrada(r.entrada, req.body) as never,
           ponerCookie: (t) => void res.header('set-cookie', galleta(t, conCandado(req))),
-        })
+        }))
         // Lo suyo se guarda, y de una casa que ya no atiende no se le enseña nada.
         const salida = u?.rol === 'tecnico' && s && CON_LA_VISITA.includes(nombre) && !(await puedeVer(ctx, u, s.id)) ? sinLaCasa(dicho as Api.Visita) : dicho
         // La salida pasa por el contrato: un campo de más es un error, no una fuga.
@@ -410,6 +415,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     await revisarVencimientos(ctx)
     await cargarCuotas(ctx)
     await purgar(ctx)
+    await purgarAvisos(ctx)
   }
   const avisar = (e: Error) => console.error('tarea periódica:', e.message)
   const relojes: NodeJS.Timeout[] = []
@@ -438,11 +444,12 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     rondaDePronosticos()
     rondaDeSol()
     relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000), setInterval(rondaDeSol, 6 * 3_600_000),
-      setInterval(rondaDeSalud, MINUTOS_SALUD * 60_000), setInterval(rondaDePronosticos, 3 * 3_600_000))
+      setInterval(rondaDeSalud, MINUTOS_SALUD * 60_000), setInterval(rondaDePronosticos, 3 * 3_600_000),
+      setInterval(() => void despachar().catch(avisar), 15_000))
   }
 
   return {
-    app, ctx, broker, vigilar,
+    app, ctx, broker, vigilar, despachar,
     async cerrar() {
       relojes.forEach(clearInterval)
       corte.abort()
@@ -450,6 +457,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       await app.close()
       await broker.cerrar()
       await ronda
+      await despachar.terminar()
       await consolidar(ctx)
       await base.cerrar()
     },
