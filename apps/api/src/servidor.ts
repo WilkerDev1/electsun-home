@@ -9,6 +9,7 @@ import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
 import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
+import { comprimir } from './comprimir.ts'
 import { abrirCallado, abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
@@ -50,6 +51,8 @@ import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 
 const COOKIE = 'sesion'
+/** Lo que lleva una sesión o un enlace para entrar no se comprime: su tamaño no debe decir nada de lo que hay dentro. */
+const DE_SESION = /^\/(sesion|acceso)\b|\/acceso$/
 /** Cada cuánto se rehace la salud de todos. Un aviso nuevo adelanta la de su sistema. */
 const MINUTOS_SALUD = 10
 
@@ -198,7 +201,14 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         // La salida pasa por el contrato: un campo de más es un error, no una fuga.
         const validada = r.salida.parse(salida)
         res.header('cache-control', 'no-store')
-        if (consulta?.formato !== 'csv') return res.type('application/json').send(JSON.stringify(validada))
+        if (consulta?.formato !== 'csv') {
+          const texto = JSON.stringify(validada)
+          if (DE_SESION.test(r.ruta)) return res.type('application/json').send(texto)
+          const { cuerpo, con } = await comprimir(texto, req.headers['accept-encoding'])
+          res.header('vary', 'accept-encoding')
+          if (con) res.header('content-encoding', con)
+          return res.type('application/json; charset=utf-8').send(cuerpo)
+        }
         const zona = s?.zonaHoraria ?? ZONA
         const exportar = EXPORTAR[nombre] as (x: unknown, lugar: Lugar, q: unknown) => Archivo
         const a = exportar(validada, { zona, hoy: diaLocal(ctx.ahora(), zona) }, consulta)
