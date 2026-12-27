@@ -67,7 +67,7 @@ export const itemPor = (id: string | null | undefined) => FLOTA.find((x) => x.id
 export function diaFlota(x: Item, _ahora: number): Dia { if (x.id) conFicha(x.id); return diaDeSistema(x.id) }
 
 export interface Vivo { /** Falta algún inversor: `pv` es lo que suman los demás. */ van?: Van | null; vanHoy?: Van | null; pv: number | null; soc: number | null; casa: number | null; hoy: number | null; /** Los últimos siete días contra lo normal de la época. */ rinde: number | null; serie: Curva; esperado: Curva; kwhKwp: number | null
-  /** Lo que gastan los inversores que se leen, si falta alguno: `casa` va nula. */ vanCasa?: Van | null
+  /** Lo que gastan los inversores que se leen, si falta alguno: `casa` va nula. */ vanCasa?: Van | null; /** `casa` sale de una cuenta, no de un contador: va con «≈». */ casaCalculada?: boolean
   /** De dónde sale ahora la energía, y para cuántas horas da la batería sin red. Nulos si no se sabe o lo que hay ya es viejo. */ fuente: Fuente | null; dura: number | null }
 const NADA: Curva = Array<number | null>(N).fill(null)
 let vivos = new Map<string, Vivo>(), cuando = -1
@@ -84,6 +84,7 @@ export function vivoDe(x: Item, _ahora: number): Vivo {
     const dice = x.estado !== 'sindatos' && reciente(f) && !q.situacion.deducida
     const van: Van | null = a ? (a.pv === null ? a.van?.pv ?? null : null) : v.pv === null && x.estado !== 'sindatos' && reciente(f) ? vanDato(q.produccionW, 1e-3) : null, vanHoy = (entera?.contador ? entera.contador.sol : v.hoy) === null ? entera?.contador?.vanSol ?? vanDato(q.hoyKwh) : null
     r = { van, vanHoy, pv: (a ? a.pv : v.pv) ?? van?.v ?? null, soc: a ? a.soc : v.soc, casa: a ? a.casa : v.casa, hoy: entera?.contador?.sol ?? v.hoy ?? vanHoy?.v ?? null, rinde: v.rinde, serie: entera ? entera.pv : serieHoy(q, f.ts, hora.zona, hora.h), esperado: entera ? entera.esperado : q.dia ? normalDe(q.dia.esperadoKw) : NADA, kwhKwp: null, vanCasa: (a ? a.casa : v.casa) !== null || !dice ? null : a ? a.van?.casa ?? null : vanDato(q.consumoW, 1e-3),
+      casaCalculada: a ? !!u?.l.cargaCalculada : q.consumoW.valor !== null && q.consumoW.tipo !== 'medido',
       fuente: dice ? fuenteFlota(q) : null, dura: !dice || q.situacion.autonomiaMin === null ? null : q.situacion.autonomiaMin / 60 }
     r.kwhKwp = r.hoy === null || r.vanHoy || !x.kwp ? null : r.hoy / x.kwp
   }

@@ -29,6 +29,10 @@ describe('qué enseña la tarjeta', () => {
     expect(queEnsena({ ...SIS, estado: 'sindatos' }, V(), DIA)).toEqual({ manda: { que: 'sol', v: null } }); expect(queEnsena(SIS, V({ pv: null, soc: null, casa: null, fuente: null }), NOCHE)).toEqual({ manda: { que: 'casa', v: null } }); expect(queEnsena({ ...SIS, sinLink: true, estado: 'sindatos' }, V(), DIA)).toBeNull()
   })
   it('lo de parte de los inversores va siempre marcado', () => { const van = { v: 12, leidos: 4, de: 5 }, q = queEnsena(SIS, V({ pv: 12, van, casa: null, vanCasa: { v: null, leidos: 4, de: 5 }, vanHoy: { ...van, v: 70 }, hoy: 70 }), DIA)!; expect([q.manda.van, q.casa, q.hoy!.van]).toEqual([van, { v: null, van: { v: null, leidos: 4, de: 5 } }, { ...van, v: 70 }]); expect(renderToStaticMarkup(createElement(Faltan, { van }))).toContain('4 de 5') })
+  it('un consumo deducido lleva su marca, de día y de noche; el medido, no', () => {
+    expect(queEnsena(SIS, V({ casaCalculada: true }), DIA)!.casa).toMatchObject({ v: 1.1, aprox: true }); expect(queEnsena(SIS, V({ pv: 0, casaCalculada: true }), NOCHE)!.manda).toMatchObject({ que: 'casa', v: 1.1, aprox: true })
+    expect(queEnsena(SIS, V(), DIA)!.casa).not.toHaveProperty('aprox'); expect(queEnsena(SIS, V({ casa: null, casaCalculada: true }), DIA)!.casa).not.toHaveProperty('aprox')
+  })
   it('las cifras y los ratos', () => { expect([decimales(118), decimales(4.2), decimales(0.03), decimales(0)]).toEqual([0, 1, 2, 1]); expect([0.001, 0.75, 1.07, 1.93, 3.1, 50].map(cuantoHace)).toEqual(['1 min', '45 min', '1 h', '2 h', '3 h', '2 días']) })
 })
 
@@ -42,6 +46,9 @@ describe('de dónde sale', () => {
   }
   const sit = (c: Partial<S['situacion']>) => ({ situacion: { ...S0.situacion, alertaId: null, ...c } })
   it('la fuente y para cuánto alcanza vienen en la lista', () => { const { v, h } = con(() => sit({ calle: 'no_tiene', fuentes: ['bateria'], autonomiaMin: 372 })); expect([v.fuente, v.dura, h]).toEqual(['bateria', 6.2, null]) })
+  it('si el servidor dice que el consumo sale de una cuenta, así llega', () => {
+    expect(con(() => ({ consumoW: { valor: 900, tipo: 'calculado' } })).v).toMatchObject({ casa: 0.9, casaCalculada: true }); expect(con(() => ({ consumoW: { valor: 900, tipo: 'medido' } })).v.casaCalculada).toBe(false)
+  })
   it('cada aviso, con su propia hora', () => {
     expect(con((s) => ({ estado: 'sin_conexion', ...sit({}), ultimaLectura: hace(3) }), [{ asunto: 'sin_conexion', titulo: 'x', desde: hace(3) }])).toMatchObject({ x: { asunto: 'Sin conexión' }, h: expect.closeTo(3, 1), v: { fuente: null, dura: null, pv: null, casa: null, soc: null } })
     expect(con(() => ({ estado: 'sin_conexion', ultimaLectura: hace(5) })).h).toBeCloseTo(5, 1)

@@ -2,7 +2,7 @@
 import type { Vivo } from '../datos/flota.ts'
 import type { Van } from '../datos/modelo.ts'
 
-export interface Dado { v: number | null; van?: Van | null }
+export interface Dado { v: number | null; van?: Van | null; /** Deducido, no medido: con «≈». */ aprox?: boolean }
 export interface Ensena {
   /** La cifra grande: lo que da el sol, lo que gasta la casa o, si de noche no se sabe lo que gasta, lo que hizo el sol en el día. */
   manda: Dado & { que: 'sol' | 'casa' | 'dia' }
@@ -23,7 +23,7 @@ export const mandaCasa = (pv: number | null, altura: number) => altura < -0.6 ||
 /** Nulo: sin Electsun Link no hay cifras ni las va a haber. */
 export function queEnsena(x: Sis, v: Vivo, altura: number): Ensena | null {
   if (x.sinLink) return null
-  const deCasa = mandaCasa(v.pv, altura), sol: Dado = { v: v.pv, van: v.van }, casa: Dado = { v: v.casa ?? v.vanCasa?.v ?? null, van: v.casa === null ? v.vanCasa : null }
+  const deCasa = mandaCasa(v.pv, altura), sol: Dado = { v: v.pv, van: v.van }, casa: Dado = { v: v.casa ?? v.vanCasa?.v ?? null, van: v.casa === null ? v.vanCasa : null, ...(v.casa !== null && v.casaCalculada && { aprox: true }) }
   // Callado, o con la lista vieja: ni lo de antes ni una fila de rayas.
   if (x.estado === 'sindatos' || (v.pv === null && v.soc === null && v.fuente === null && casa.v === null)) return { manda: { que: deCasa ? 'casa' : 'sol', v: null } }
   const usa = deCasa && v.fuente === 'bateria', bateria = x.bateria ? { bateria: { soc: v.soc, usa, dura: usa ? v.dura : null } } : {}, hoy: Dado | null = v.hoy === null ? null : { v: v.hoy, van: v.vanHoy }
