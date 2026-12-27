@@ -8,7 +8,10 @@ import { estadoPropio } from './datos/hogar.ts'
 import { alFallar, dirDe, ponerAhora, ponerEstado, ponerPapel, seguir, useMotor, verDe, type Papel, type Ver } from './fuentes/motor.ts'
 import { afina, useDetalle } from './graficas/detalle.ts'
 import { quieto, regreso } from './movimiento'
-import { alNavegar, eraDeEncima } from './ui/atras.ts'
+import { recuerda } from './nativo/asoma.ts'
+import { ponPantalla, porGesto } from './nativo/gesto.ts'
+import { esApp } from './nativo/puente.ts'
+import { alNavegar, eraDeEncima, hondura } from './ui/atras.ts'
 import { encierra } from './ui/mirar.ts'
 
 export type { Papel, Ver }
@@ -54,11 +57,12 @@ export function useRecuerdo<T>(k: string, inicial: T) { const [v, poner] = useSt
 export const recordar = (k: string, v: unknown) => recuerdos.set(k, v)
 export const recordado = <T,>(k: string, d: T) => (recuerdos.has(k) ? (recuerdos.get(k) as T) : d)
 /** Cambia de pantalla llevando la casa de donde está a donde va. En nativo: la transición de elemento compartido de Reanimated. */
+let enMedio = false
 export function transita(hacer: () => void, de?: Element | null, a?: () => Element | null, luego?: () => void) {
   const doc = document as Document & { startViewTransition?: (f: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void> } }
-  if (quieto() || !doc.startViewTransition || document.hidden) { flushSync(hacer); return luego?.() }
+  if (quieto() || !doc.startViewTransition || document.hidden || porGesto()) { flushSync(hacer); return luego?.() }
   const n = de as HTMLElement | null | undefined; if (n) n.style.viewTransitionName = 'sis-escena'
-  let z: HTMLElement | null = null; const t = doc.startViewTransition(async () => { flushSync(hacer); luego?.(); if (n) n.style.viewTransitionName = ''; z = (a?.() as HTMLElement | null) ?? null; if (z) z.style.viewTransitionName = 'sis-escena'
+  let z: HTMLElement | null = null; const t = doc.startViewTransition(async () => { enMedio = true; try { flushSync(hacer) } finally { enMedio = false } luego?.(); if (n) n.style.viewTransitionName = ''; z = (a?.() as HTMLElement | null) ?? null; if (z) z.style.viewTransitionName = 'sis-escena'
     // La casa grande llega dibujada: se la espera un momento, nunca más de 300 ms.
     if (n) for (let i = 0; i < 12 && !document.querySelector('.pano-e canvas[data-lista=true]'); i++) await new Promise((r) => setTimeout(r, 25)) })
   // Si empieza otra antes de acabar esta, el navegador la salta y lo dice por aquí. La pantalla ya cambió.
@@ -70,15 +74,21 @@ const mueveReloj = (h: number) => { sinToques(); ponerAhora(h) }
 /** Vuelve a la altura guardada. Si la página aún está creciendo y no alcanza, insiste un momento, salvo que ya se haya movido. */
 const vuelveA = (y: number, veces = 6) => { scrollTo(0, y); const q = scrollY; if (Math.abs(q - y) > 1 && veces) setTimeout(() => Math.abs(scrollY - q) < 2 && vuelveA(y, veces - 1), 60) }
 
+/** Los sitios de la barra de abajo: entre ellos se pasa de lado, sin entrar en nada. */
+const enBarra = (id: string) => ['inicio', 'agenda', 'sistemas', 'cobros'].includes(id)
+const puedeVolver = () => (globalThis as { navigation?: { canGoBack: boolean } }).navigation?.canGoBack ?? history.length > 1
 export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boolean }) {
   const { ahora, papel, estado } = useMotor(), [sid, ponerSistema] = useState(SISTEMA_INICIAL)
   const [mirada, mirar] = useState<number | null>(null), [foco, enfocar] = useState<Foco>(null), [panel, abrir] = useState<Panel>(null)
   const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => ponerAviso(t ? { t, deshacer } : null)
   const [ver, ponerVer] = useState<Ver>(() => verDe(location))
-  useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { if (eraDeEncima()) return; regreso.ya = true; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
+  useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { if (eraDeEncima()) return; regreso.ya = true; if (esApp) document.documentElement.dataset.va = 'vuelve'; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
   const verAhora = useRef(ver); verAhora.current = ver
-  const ir = (pedida: Ver, cambia?: boolean) => { const v = encierra(pedida); if (!v) return ponerAviso({ t: 'Solo estás viendo esta planta' }); regreso.ya = false; const p = dirDe(v); if (alNavegar()) history.replaceState(null, '', p); else if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
+  useEffect(() => ponPantalla(ver.id === 'inicio', () => (puedeVolver() ? history.back() : ir({ id: 'inicio' }, true)))) // eslint-disable-line
+  /** En la app, cambiar de pantalla se ve: la de antes se aparta y la nueva entra. Lo que ya venía dentro de otra transición (una casa que crece) no la repite. */
+  const ir = (pedida: Ver, cambia?: boolean) => { const v = encierra(pedida); if (!v) return ponerAviso({ t: 'Solo estás viendo esta planta' }); if (!esApp || cambia || ancha) return va(v, cambia); recuerda(hondura()); if (enMedio) return va(v); document.documentElement.dataset.va = enBarra(v.id) && enBarra(ver.id) ? 'lado' : 'entra'; transita(() => va(v)) }
+  const va = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = dirDe(v); if (alNavegar()) history.replaceState(null, '', p); else if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
   /** La ficha de un sistema de la flota. `de` es la miniatura que se convierte en la cabecera. */
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null

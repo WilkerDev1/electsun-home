@@ -18,6 +18,8 @@ import { quieto, useMedia } from '../movimiento'
 import { Contar } from '../pantallas/problemas/Contar'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { anotaError } from '../ui/errores.ts'
+import { yaSeVe } from '../nativo/app.ts'
+import { cieloArriba, useBarra } from '../nativo/barras.ts'
 import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
 import { Capa, RUTAS } from '../ui/Navegacion'
@@ -91,6 +93,7 @@ function PonerClave({ sin }: { sin: boolean }) {
 /** Cielo de esta hora con la casa, y lo que haga falta delante. */
 function Portal({ children }: { children: ReactNode }) {
   const { ahora } = useMotor(), noche = useTemaPuesto(ahora, 'puerta', false) === 'noche'
+  useBarra(cieloArriba(ahora, 0.12))
   return <main className="puerta"><Cielo h={ahora} nubes={0.12} /><div className="pu-e"><Vista escena="villa" tipo="hibrido" hora={ahora} ancho={1100} zoom={1.05} /></div>
     <section className="bloque pu-b"><div className="celda pu-t"><img src={noche ? logoB : logo} alt="Electsun" height={42} />{children}</div></section></main>
 }
@@ -105,7 +108,7 @@ class Red extends Component<{ children: ReactNode; /** Quien atiende puede conta
   state = { mal: false }
   static getDerivedStateFromError() { return { mal: true } }
   componentDidCatch(e: unknown) { anotaError(e) }
-  render() { return this.state.mal ? <main className="pu-espera"><img src={emblema} alt="" height={56} /><p>Algo falló en esta pantalla.</p>{this.props.cuenta && <button type="button" className="bt" onClick={() => abreProblema('roto')}>Contar qué pasó</button>}<button type="button" className="bt tono" onClick={() => location.assign('/')}>Volver al inicio</button></main> : this.props.children }
+  render() { return this.state.mal ? <main className="pu-espera" data-roto><img src={emblema} alt="" height={56} /><p>Algo falló en esta pantalla.</p>{this.props.cuenta && <button type="button" className="bt" onClick={() => abreProblema('roto')}>Contar qué pasó</button>}<button type="button" className="bt tono" onClick={() => location.assign('/')}>Volver al inicio</button></main> : this.props.children }
 }
 /** Un enlace a un sistema que esta cuenta no tiene, o a una página que no existe, no enseña otra cosa en su lugar sin decirlo. */
 function useEnlace(listo: boolean, papel: Papel) {
@@ -137,6 +140,7 @@ function Franjas({ children }: { children: ReactNode }) {
     o.observe(d); mide()
     return () => { o.disconnect(); raiz.style.removeProperty('--franja') }
   }, [])
+  useBarra(mirando ? 'alReves' : respaldo() ? 'tema' : null, 1)
   return <div ref={caja} className="franjas">{children}</div>
 }
 function Dentro({ children }: { children: ReactNode }) {
@@ -148,6 +152,8 @@ function Dentro({ children }: { children: ReactNode }) {
 export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()
   useEffect(() => { if (!abierta) { abierta = true; void abrir() } }, [])
+  // Abierta es que ya se ve algo que no es la espera. Sin señal la espera es larga, y eso no es culpa del paquete.
+  useEffect(() => { if (E.fase !== 'abriendo') { yaSeVe(); return } const t = setTimeout(yaSeVe, 8000); return () => clearTimeout(t) }, [E.fase])
   if (E.fase === 'abriendo') return <main className="pu-espera"><Carga t={64} /></main>
   if (E.acceso) return <Portal><PonerClave sin={E.acceso === 'sin'} /></Portal>
   if (E.sinMirar) return <main className="pu-espera"><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">Hace falta señal</h1><p className="tinta2">Ver como otro no funciona sin conexión.</p></div><button type="button" className="bt" onClick={() => location.reload()}>Probar ahora</button><button type="button" className="bt tono" onClick={dejarDeMirar}>Salir</button></main>

@@ -1,9 +1,11 @@
+import './nativo/ensayo.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { color, curvas, tipografia } from '../tokens'
 import { App } from './App'
 import { Puerta } from './entrada/Puerta'
 import { prepararSinRed } from './entrada/sinRed'
+import { arrancaApp } from './nativo/app.ts'
 import { escuchaErrores } from './ui/errores.ts'
 import { visteAlAbrir } from './ui/tema.ts'
 import './estilos.css'
@@ -30,6 +32,7 @@ import './instalacion/instalacion.css'
 import './repaso.css'
 import './periodos.css'
 import './historial.css'
+import './movil.css'
 
 /** tokens.ts manda: de aquí salen las variables CSS de los dos temas, las curvas y los estilos de texto. */
 const vars = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';')
@@ -39,6 +42,7 @@ hoja.textContent = `:root,[data-tema=dia]{${vars(color.dia)};color-scheme:light}
   + Object.entries(tipografia).map(([k, t]) => `.${guion(k)}{font:${t.peso} ${t.tamano}px/${t.linea}px 'Electsun ${t.familia === 'Cifra' ? 'Cifra' : 'Sans'}',system-ui,sans-serif;letter-spacing:${t.tracking}px}`).join('')
 document.head.prepend(hoja)
 escuchaErrores()
+arrancaApp()
 visteAlAbrir()
 createRoot(document.getElementById('raiz')!).render(<StrictMode><Puerta><App /></Puerta></StrictMode>)
 prepararSinRed()

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { color } from '../../tokens'
 import { sol } from '../datos/modelo.ts'
 import { mirando } from './mirar.ts'
+import { temaEnBarras } from '../nativo/barras.ts'
 
 export type Tema = 'hora' | 'dia' | 'noche'
 const CLAVE = 'electsun-tema', oyen = new Set<() => void>()
@@ -12,7 +13,7 @@ export const elegido = (): Tema => (tema ??= lee())
 export function ponTema(t: Tema) { tema = t; try { if (mirando) { /* vale mientras se mira */ } else if (t === 'hora') localStorage.removeItem(CLAVE); else localStorage.setItem(CLAVE, t) } catch { /* sin almacén: vale mientras esté abierta */ } oyen.forEach((f) => f()) }
 export const useTema = (): Tema => useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, elegido)
 /** Viste la página y, con ella, la barra de arriba del teléfono. */
-export function viste(t: 'dia' | 'noche') { const r = document.documentElement; if (r.dataset.tema !== t) r.dataset.tema = t; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
+export function viste(t: 'dia' | 'noche') { const r = document.documentElement; if (r.dataset.tema !== t) r.dataset.tema = t; temaEnBarras(t); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
 /**
  * El de ahora mismo, antes de dibujar nada. Si la página naciera de día y pasara a noche al montarse, el navegador podía quedarse
  * pintando el fondo de día en lo que se fundía, con las letras ya de noche.

@@ -2,12 +2,13 @@ import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useTran
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as PE, type ReactNode, type RefObject } from 'react'
 import { muelles } from '../../tokens'
 import { quieto } from '../movimiento'
-import { useAtras } from './atras.ts'
+import { alCambiarBordes, bordes } from '../nativo/bordes.ts'
+import { useAtras, type Pieza } from './atras.ts'
 import { destino, paradasDe, type Paradas } from './paradas.ts'
 
 /** Mientras hay algo encima de la página: el foco no se escapa, Escape y el botón Atrás del teléfono cierran, y lo de detrás no se desplaza. */
-export function useAtrapa(abierta: boolean, ref: RefObject<HTMLElement | null>, cerrar: () => void) {
-  const cierra = useRef(cerrar), sigue = useIsPresent(); cierra.current = cerrar; useAtras(abierta && sigue, cerrar)
+export function useAtrapa(abierta: boolean, ref: RefObject<HTMLElement | null>, cerrar: () => void, que: Pieza['que'] = 'todo') {
+  const cierra = useRef(cerrar), sigue = useIsPresent(); cierra.current = cerrar; useAtras(abierta && sigue, cerrar, { nodo: ref, que })
   useEffect(() => {
     if (!abierta) return
     const antes = document.activeElement as HTMLElement | null, tecla = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
@@ -37,7 +38,7 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
   const caja = useRef<HTMLDivElement>(null), pasa = useRef<HTMLDivElement>(null), dentro = useRef<HTMLDivElement>(null), asa = useRef<HTMLDivElement>(null)
   const [P, medir] = useState<Paradas>({ alto: 0, media: null, baja: 0 }), [entera, abrir] = useState(false), y = useMotionValue(4000), r = useRef({ P, entera, mano: null as Mano | null, va: null as AnimationPlaybackControls | null, mide: false, fuera: false }), sigue = useIsPresent(), lleno = !fija || abierta
   r.current.P = P; r.current.entera = entera; const cierra = useRef(cerrar); cierra.current = cerrar
-  useAtrapa(!fija && abierta, caja, cerrar); useAtras(!!fija && abierta, cerrar)
+  useAtrapa(!fija && abierta, caja, cerrar, 'hoja'); useAtras(!!fija && abierta, cerrar, { nodo: caja, que: 'hoja', queda: true })
   const lleva = (a: number, v = 0) => { const s = r.current; if (s.fuera) return; s.va?.stop(); if (quieto()) { y.set(a); return } s.va = animate(y, a, { type: 'spring', stiffness: 380, damping: 36, velocity: v }) }
   // Al irse manda la despedida: si se cierra mientras aún subía, el muelle de subir la dejaba puesta y sin poder cerrarse.
   useLayoutEffect(() => { r.current.fuera = !sigue; if (!sigue) r.current.va?.stop() }, [sigue])
@@ -47,7 +48,7 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
   useLayoutEffect(() => {
     const mide = () => {
       if (!dentro.current || !asa.current) return
-      const s = r.current, antes = s.P, n = paradasDe({ pantalla: innerHeight, contenido: dentro.current.offsetHeight + asa.current.offsetHeight, asoma: lleno ? fija?.asoma : undefined, techo: fija?.techo })
+      const s = r.current, antes = s.P, n = paradasDe({ pantalla: innerHeight - bordes().teclado, contenido: dentro.current.offsetHeight + asa.current.offsetHeight, asoma: lleno ? fija?.asoma : undefined, techo: fija?.techo })
       if (n.alto === antes.alto && n.media === antes.media && n.baja === antes.baja && s.mide) return
       const visto = s.mide ? antes.alto - y.get() : fija?.asoma ?? 0; s.P = n; medir(n); y.set(n.alto - visto)
       if (!s.mide || n.media === null) { s.entera = !s.mide && deUna && n.media !== null; abrir(s.entera) }
@@ -57,8 +58,8 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
       alMedir?.(n.alto - (n.media ?? 0))
     }
     r.current.mide = r.current.mide && !!fija; mide()
-    const o = new ResizeObserver(mide); o.observe(dentro.current!); o.observe(asa.current!); addEventListener('resize', mide)
-    return () => { o.disconnect(); removeEventListener('resize', mide) }
+    const o = new ResizeObserver(mide); o.observe(dentro.current!); o.observe(asa.current!); addEventListener('resize', mide); const suelta = alCambiarBordes(mide)
+    return () => { o.disconnect(); suelta(); removeEventListener('resize', mide) }
   }, [lleno]) // eslint-disable-line
   // Con otra cosa dentro, empieza de nuevo a media altura.
   useEffect(() => { if (fija && !abierta) abrir(false) }, [abierta]) // eslint-disable-line
@@ -78,7 +79,7 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
       if (e.cancelable) e.preventDefault(); mueve(t.clientY, e.timeStamp) }
     const sube = () => { if (s.mano && !s.mano.mia) { const { P } = s, a = y.get(); s.mano = null; if (Math.abs(a - (P.media ?? 0)) > 1 && a > 1) lleva(s.entera ? 0 : P.media ?? 0) } else suelta() }
     const rueda = (e: WheelEvent) => { if (e.ctrlKey || e.deltaY <= 0 || y.get() < 1 || s.P.media === null || !lleno) return; e.preventDefault(); if (!s.entera) ve(0) }
-    const foco = (e: FocusEvent) => { if (e.target !== n && s.P.media !== null && !s.entera && lleno && (e.target as Element).getBoundingClientRect().bottom > innerHeight - 8) ve(0) }
+    const foco = (e: FocusEvent) => { if (e.target !== n && s.P.media !== null && !s.entera && lleno && (e.target as Element).getBoundingClientRect().bottom > innerHeight - bordes().teclado - 8) ve(0) }
     n.addEventListener('touchstart', baja, { passive: true }); n.addEventListener('touchmove', anda, { passive: false }); n.addEventListener('touchend', sube); n.addEventListener('touchcancel', sube); n.addEventListener('wheel', rueda, { passive: false }); n.addEventListener('focusin', foco)
     return () => { n.removeEventListener('touchstart', baja); n.removeEventListener('touchmove', anda); n.removeEventListener('touchend', sube); n.removeEventListener('touchcancel', sube); n.removeEventListener('wheel', rueda); n.removeEventListener('focusin', foco) }
   }, [lleno]) // eslint-disable-line

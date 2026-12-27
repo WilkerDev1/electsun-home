@@ -19,7 +19,8 @@ import { useTirar } from './ClienteMovil'
 import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
 import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
-import { Velo } from '../ui/Velo'
+import { cieloArriba, useBarra } from '../nativo/barras.ts'
+import { useBajado, Velo } from '../ui/Velo'
 
 /** Cielo, jornada y el edificio de la visita que toca, con el problema señalado donde está. */
 export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: boolean }) {
@@ -39,7 +40,8 @@ export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: bool
   </section>
 }
 export function TecnicoMovil() {
-  const c = usar(), { ponerMenu, avisar, ahora } = c, tirar = useTirar(() => { refrescar(); avisar('Al día') }), [baja, bajar] = useState(false), antes = useRef(0), ag = agendaDe(ahora), [pieza, elegir] = useState<string | null>(null)
+  const c = usar(), { ponerMenu, avisar, ahora } = c, tirar = useTirar(() => { refrescar(); avisar('Al día') }), [baja, bajar] = useState(false), antes = useRef(0), ag = agendaDe(ahora), [pieza, elegir] = useState<string | null>(null), bajado = useBajado()
+  useBarra(bajado ? null : cieloArriba(ahora, 0.25))
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   return (
     <div className="movil" {...tirar.eventos}>

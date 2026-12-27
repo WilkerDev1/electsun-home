@@ -1,5 +1,5 @@
 /* Lo del cliente que no trae el prototipo: avisos, anotar el dinero y lo que se enseña cuando falta un dato. */
-.cl-h { display: flex; flex-direction: column; gap: 14px; padding: 22px 18px 24px; } .capa-abajo .cl-h { padding: 4px 12px max(20px, env(safe-area-inset-bottom)); } .cl-h > .titular { padding: 0 6px; }
+.cl-h { display: flex; flex-direction: column; gap: 14px; padding: 22px 18px 24px; } .capa-abajo .cl-h { padding: 4px 12px max(20px, var(--aba)); } .cl-h > .titular { padding: 0 6px; }
 .capa-der.cl-capa { width: min(440px, 92vw); }
 .cl-av { flex-direction: row; align-items: flex-start; gap: 14px; padding: 16px; } .cl-av > svg { flex: none; } .cl-av b, .cl-av small { display: block; } .cl-av p { margin: 2px 0 4px; } .cl-av .bt { margin-top: 12px; }
 .cl-nada { align-items: center; justify-content: center; gap: 10px; min-height: 180px; color: var(--bien); }

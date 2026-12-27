@@ -6,6 +6,7 @@ import type { FotoV } from '../../datos/visita.ts'
 import { Icono } from '../../iconos'
 import { claseDe, conBoton, dDe, FOTO, suave, tinta, tocado, type Toque, type Trazo } from '../../lapiz'
 import { BotonIcono } from '../../ui/base'
+import { useBarra } from '../../nativo/barras.ts'
 import { useAtras } from '../../ui/atras.ts'
 import type { Vis } from './Campos'
 import type { DatosVisita } from './datos.ts'
@@ -32,7 +33,7 @@ export function Pizarra({ w, h, L, poner, lapiz = 'fino', clase, nombre }: { w: 
  */
 export function Camara({ campo, cola, nombres, cerrar, ir, marcar, d, hacer }: Vis & { campo: string; /** Las fotos que pide este puesto, en orden. */ cola: string[]; nombres: Record<string, string>; ir: (campo: string) => void; cerrar: () => void; marcar: (id: string) => void }) {
   const F = d.t.fotos.filter((f) => f.campo === campo), [fogonazo, poner] = useState(0), [linterna, luz] = useState(false), sig = cola.slice(cola.indexOf(campo) + 1).concat(cola).find((q) => q !== campo && !d.t.fotos.some((f) => f.campo === q)), hechas = cola.filter((q) => d.t.fotos.some((f) => f.campo === q)).length, u = F.at(-1), ref = useRef<HTMLDivElement>(null), K = useCamara(), hace = useRef<HTMLInputElement>(null), elige = useRef<HTMLInputElement>(null), suya = CAMARA && K.estado === 'archivo', pon = (url?: string) => { hacer.foto(campo, url); poner((n) => n + 1) }, toma = () => { if (!CAMARA) pon(); else if (suya) hace.current?.click(); else void K.toma().then((u) => u && pon(u)) }
-  useAtras(true, cerrar); useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
+  useAtras(true, cerrar, { nodo: ref, que: 'todo' }); useBarra('oscuro', 2); useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   const vivo = useRef({ toma, cerrar }); vivo.current = { toma, cerrar }; useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); vivo.current.cerrar() } else if (e.key === ' ' && !(e.target as Element).closest('button')) { e.preventDefault(); vivo.current.toma() } }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true) }, [])
   return <div ref={ref} className="vi-cam" data-luz={linterna} role="dialog" aria-modal="true" aria-label={`Cámara: ${nombres[campo] ?? 'foto'}`} tabIndex={-1}>
     <div className="vi-cam-v">{suya ? <SinCamara ya={u && <Foto f={u} d={d} />} elegir={() => elige.current?.click()} /> : CAMARA ? <video ref={K.video} className="vi-cam-i quieta" style={{ width: '100%', height: '100%', padding: 0, objectFit: 'cover' }} autoPlay muted playsInline /> : <div className="vi-cam-i"><Marco campo={campo} x={d.item} equipos={d.equipos} n={F.length} hora={d.ahora} /></div>}{suya && ([[hace, 'environment'], [elige, undefined]] as const).map(([r, c]) => <input key={c ?? 'elige'} ref={r} type="file" accept="image/*" capture={c} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void K.deArchivo(f).then((u) => u && pon(u)) }} />)}{!suya && <i className="vi-cam-g" aria-hidden />}{fogonazo > 0 && <i key={fogonazo} className="vi-cam-f" aria-hidden />}
@@ -49,8 +50,8 @@ export function Camara({ campo, cola, nombres, cerrar, ir, marcar, d, hacer }: V
 const SinCamara = ({ ya, elegir }: { ya?: ReactNode; elegir: () => void }) => <div className="vi-cam-i quieta sin-cam">{ya ? <div className="vi-cam-m">{ya}</div> : <p><Icono n="foto" t={52} />La foto se toma con la cámara del aparato</p>}<button type="button" className="bt" onClick={elegir}>Elegir una foto</button></div>
 /** Lo que comparten marcar una foto y escribir a mano: el dibujo a pantalla completa, deshacer y listo. */
 function Mesa({ titulo, L, poner, listo, cerrar, otro, children }: { titulo: string; L: Trazo[]; poner: (L: Trazo[]) => void; listo: () => void; cerrar: () => void; otro: ReactNode; children: ReactNode }) {
-  useAtras(true, cerrar)
-  return <div className="vi-cam marca" role="dialog" aria-modal="true" aria-label={titulo} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }}><div className="vi-cam-v"><div className="vi-cam-i quieta">{children}</div><div className="vi-cam-t"><BotonIcono n="cerrar" nombre="Cerrar sin guardar" onClick={cerrar} /><b>{titulo}</b></div></div>
+  const ref = useRef<HTMLDivElement>(null); useAtras(true, cerrar, { nodo: ref, que: 'todo' }); useBarra('oscuro', 2)
+  return <div ref={ref} className="vi-cam marca" role="dialog" aria-modal="true" aria-label={titulo} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }}><div className="vi-cam-v"><div className="vi-cam-i quieta">{children}</div><div className="vi-cam-t"><BotonIcono n="cerrar" nombre="Cerrar sin guardar" onClick={cerrar} /><b>{titulo}</b></div></div>
     <div className="vi-cam-c"><div className="vi-cam-b"><button type="button" disabled={!L.length} onClick={() => poner(L.slice(0, -1))}><Icono n="deshacer" t={28} />Deshacer</button>{otro}</div><button type="button" autoFocus className="bt en-sol vi-cam-s" onClick={listo}>Listo</button></div></div>
 }
 /** Marcar encima de la foto: un círculo o una flecha dicen más que una nota. Con el lápiz sale fino y también se escribe. */

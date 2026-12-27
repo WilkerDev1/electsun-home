@@ -8,7 +8,9 @@ import { caidoDe, lecturas } from '../datos/sistemas.ts'
 import { trazo } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
 import { useAncho, useMuelle } from '../movimiento'
+import { cieloArriba, useBarra } from '../nativo/barras.ts'
 import { Cifra } from '../ui/base'
+import { useBajado } from '../ui/Velo'
 import { Cielo, suelo } from './Cielo'
 import { ConVida, Corriente, useVida } from './Corriente'
 import { Luces, temaDe, usePaquete } from './Escena'
@@ -75,7 +77,8 @@ export function CasaViva({ modo, alAbrir }: { modo: 'movil' | 'panel' | 'ficha';
   const cables = useMemo(() => pq && { paneles: cable(pq, 'paneles_inversor'), bateria: cable(pq, 'bateria_inversor'), casa: cable(pq, 'inversor_casa'), red: cable(pq, 'red_inversor') }, [pq])
   const flujo = (id: keyof NonNullable<typeof cables>, kw: number | null, color: string, alReves: boolean) => { const v = Math.abs(kw ?? 0); return cables?.[id].map((t, i) => <g key={id + i} style={{ transition: 'opacity .4s' }} opacity={kw === null ? 0 : 1}><path d={t} stroke={color} strokeWidth="5" opacity={v > 0.05 ? 0.85 : 0.2} /></g>) }
   const gotas = (id: keyof NonNullable<typeof cables>, kw: number | null, color: string, alReves: boolean) => cables?.[id].map((t, i) => <Corriente key={id + i} d={t} kw={kw} color={color} alReves={alReves} ancho={1500} alto={1250} r={6.5} cada={42} />)
-  const pan = p('paneles'), rayo = Math.min(1, (m.pv ?? 0) / ((s.planta.kwp || 10) * 0.35)), nubes = Math.min(0.85, (s.planta.nubes ?? 0.2) * 0.9), noche = alt < -0.6
+  const pan = p('paneles'), rayo = Math.min(1, (m.pv ?? 0) / ((s.planta.kwp || 10) * 0.35)), nubes = Math.min(0.85, (s.planta.nubes ?? 0.2) * 0.9), noche = alt < -0.6, bajado = useBajado()
+  useBarra(movil && !bajado ? cieloArriba(h, nubes) : null)
   const colorCasa = cobre && (m.pv ?? 0) < 0.1 ? '#9AA8BE' : usa ? '#31B6EF' : '#F7A230'
   return (
     <ConVida value={vida}><div ref={(n) => { (ref as { current: HTMLDivElement | null }).current = n; (vis as { current: HTMLDivElement | null }).current = n }} className={`viva ${modo}`} data-tema={temaDe(h)} data-foco={foco ?? ''} data-vida={vida ? 'si' : 'no'}>
