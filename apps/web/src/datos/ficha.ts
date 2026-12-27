@@ -12,6 +12,7 @@ import { claveDe } from './parametros.ts'
 import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas, limiteDe, limitesDe, nombresDe, ultimaDe, type Equipo, type L, type Sistema } from './sistemas.ts'
 
 /** Todo lo que la ficha de un sistema enseña además de sus lecturas. Lo que no se sabe es nulo, `NaN` o «—». */
+export { desdeCuando } from '../fuentes/real/adaptar/tiempo.ts'
 export const fechaHace = (d: number, anio = true) => (Number.isFinite(d) ? corta(hora.dia - Math.round(d), anio) : '—')
 export const haceTexto = (d: number) => (!Number.isFinite(d) ? '—' : d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
 /** Días que lleva instalado. */
@@ -142,11 +143,11 @@ export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filte
 export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
 /** `url`: la que subió el técnico. `lugar`: de qué parte es, para juntar el antes con el después. */
 export interface Foto { t: string; url?: string; lugar?: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
-export interface Hecho { id: string; hace: number; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
+export interface Hecho { id: string; hace: number; /** De un aviso: cuándo empezó, con su hora; hasta cuándo, y lo que duró o lleva. */ cuando?: string; hasta?: string; lapso?: string; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
 export function historialDe(x: Item): Hecho[] {
   const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60 } }, 5 * 60_000); if (!p) return []
   const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = f?.sistema.equipos ?? []
-  return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => { const e = S.find((q) => q.id === id); return e && idDe(e.tipo) })
+  return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => { const e = S.find((q) => q.id === id); return e && idDe(e.tipo) }, hora.ms)
 }
 export const abiertosDe = (x: Item) => (fichaDe(x.id)?.hallazgos ?? []).map((h) => ({ ...hallazgoDe(h), hace: hora.dia - diaDe(h.fecha) }))
 

@@ -7,6 +7,7 @@ import { ayerDe, caidoDe, calleDe, historiaDe, HOY, lecturas, limitesDe, PANEL, 
 
 /** Todo lo que la ficha de un sistema enseña además de sus lecturas. Las fechas se cuentan hacia atrás desde hoy, 12 de enero de 2027. */
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export { desdeCuando } from '../../real/adaptar/tiempo.ts'
 export const fechaHace = (d: number, anio = true) => { const f = new Date(Date.UTC(2027, 0, HOY - Math.round(d))); return `${f.getUTCDate()} ${MES[f.getUTCMonth()]}${anio ? ` ${f.getUTCFullYear()}` : ''}` }
 export const haceTexto = (d: number) => (d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
 const nDe = (x: Item) => +x.id.slice(1)

@@ -4,7 +4,7 @@ import { duracion, num, reloj, sol } from '../../../datos/modelo.ts'
 import type { Caso, Medir } from '../../../datos/ficha.ts'
 import { corto, type EstadoFlota } from './flota.ts'
 import { llevarDe } from './llevar.ts'
-import { corta, deTs, diaDe } from './tiempo.ts'
+import { conHora, relojDe, corta, deTs, diaDe } from './tiempo.ts'
 
 /**
  * Los pasos de «Qué revisar» no se enseñan hasta que un técnico de Electsun los revise uno por uno.
@@ -51,7 +51,7 @@ export function casoDeFicha(f: Api.FichaSistema, hoy: number, ms: number, zona: 
   const dias = [...new Set(c.antes.map((q) => deTs(q.desde, zona).dia))], fechas = dias.filter((d) => d !== hoy).slice(0, 3).map((d) => corta(d, false)), antes = [dias.includes(hoy) ? 'hoy' : '', fechas.length ? `el ${lista(fechas)}` : ''].filter(Boolean)
   const medir: Medir[] = (c.medir ?? []).map((m) => ({ id: m.id, que: m.que, espera: espera(m.esperado, m.unidad) }))
   return {
-    titulo: c.clave === 'averiado' ? motivoAveria(c.titulo) : a ? corto(a) : c.titulo, desde: !t ? '—' : t.dia === hoy ? reloj(t.h).replace('\u00a0', ' ') : corta(t.dia, false), hace: duracion(Math.round(h * 12) / 12),
+    titulo: c.clave === 'averiado' ? motivoAveria(c.titulo) : a ? corto(a) : c.titulo, desde: !t ? '—' : t.dia === hoy ? relojDe(t.h).replace('\u00a0', ' ') : conHora(t, hoy).replace('\u00a0', ' '), hace: duracion(Math.round(h * 12) / 12),
     tono: c.clave === 'sin_comunicacion' ? 'cal' : c.gravedad === 'critica' || c.clave === 'sin_red' ? 'mal' : 'sol', prueba: parado(f, ms) ? 'inversor' : PRUEBA[c.clave], desdeH: t && t.dia === hoy ? t.h : 0, linea: LINEA[c.clave] ?? ['pv', 'casa'], datos: datos.slice(0, 3),
     antes: antes.length ? `También ${antes.join(' y ')}` : undefined,
     pasos: PASOS_REVISADOS ? [] : [], medir, toca: c.toca, lleva: (c.llevar ?? []).map(llevarDe),
@@ -60,7 +60,7 @@ export function casoDeFicha(f: Api.FichaSistema, hoy: number, ms: number, zona: 
 }
 function puesta(f: Api.FichaSistema, hoy: number, ms: number, zona: string): Caso {
   const p = f.puesta!, t = p.primeraLectura ? deTs(p.primeraLectura, zona) : null
-  return { titulo: 'Recién instalado', desde: !t ? '' : t.dia === hoy ? reloj(t.h).replace('\u00a0', ' ') : corta(t.dia, false), hace: p.primeraLectura ? duracion((ms - Date.parse(p.primeraLectura)) / 36e5) : '—', tono: 'bat', prueba: 'puesta', linea: ['pv', 'casa'], datos: [], pasos: [], medir: [], toca: [], lleva: [], vecinos: [] }
+  return { titulo: 'Recién instalado', desde: !t ? '' : t.dia === hoy ? relojDe(t.h).replace('\u00a0', ' ') : conHora(t, hoy).replace('\u00a0', ' '), hace: p.primeraLectura ? duracion((ms - Date.parse(p.primeraLectura)) / 36e5) : '—', tono: 'bat', prueba: 'puesta', linea: ['pv', 'casa'], datos: [], pasos: [], medir: [], toca: [], lleva: [], vecinos: [] }
 }
 export interface PasoPuesta { t: string; on: boolean; v: string; f?: number }
 /** Lo que falta para dar por terminada una puesta en marcha. */

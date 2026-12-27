@@ -1,7 +1,8 @@
 /** Lo que enseña el inicio del cliente además de su sistema: qué pasa, dinero, calle, papeles y avisos. Lo que no se sabe es nulo. */
 import type { Api } from '@electsun/contratos'
 import type { NombreIcono } from '../iconos'
-import { deTs, diaDe, partes, cuandoFue } from '../fuentes/real/adaptar/tiempo.ts'
+import { rato } from '../fuentes/real/adaptar/historial.ts'
+import { conHora, deTs, diaDe, partes, cuandoFue } from '../fuentes/real/adaptar/tiempo.ts'
 import { caduca, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { DATOS, estadoDe, itemPor } from './flota.ts'
 import { bandaCalle, fechaHace } from './ficha.ts'
@@ -73,7 +74,7 @@ const PAPELEO = new Set<Api.Alerta['asunto']>(['garantia', 'contrato'])
 const ICONOS: Partial<Record<Api.Alerta['asunto'], NombreIcono>> = { apagon: 'sinluz', sin_conexion: 'sindatos', garantia: 'escudo', contrato: 'documento' }
 /** Lo que sigue abierto en los sistemas de quien mira, lo más grave primero. */
 export const avisosAbiertos = (): AvisoLista[] => { const G = { critica: 0, aviso: 1, info: 2 } as const; return [...(DATOS?.alertas ?? [])].filter((a) => !a.alerta.hasta).sort((a, b) => G[a.alerta.gravedad] - G[b.alerta.gravedad] || b.alerta.desde.localeCompare(a.alerta.desde)).map(({ alerta: a, sistemaId }) => ({ id: a.id, titulo: a.titulo, detalle: a.detalle, cuando: cuandoTexto(a.desde), icono: ICONOS[a.asunto] ?? 'alerta', mal: a.gravedad === 'critica', pedir: a.accion === 'contactar' && !PAPELEO.has(a.asunto) && !pedida(sistemaId), sistema: itemPor(sistemaId)?.nombre ?? '' })) }
-const cuandoTexto = (ts: string) => { const t = deTs(ts, hora.zona); return t.dia === hora.dia ? `Hoy, ${reloj(t.h)}` : t.dia === hora.dia - 1 ? `Ayer, ${reloj(t.h)}` : fechaHace(hora.dia - t.dia, false) }
+const cuandoTexto = (ts: string) => `${conHora(deTs(ts, hora.zona), hora.dia)}, lleva ${rato(Math.max(0, hora.ms - Date.parse(ts)))}`
 export const sistemaDelAviso = (id: string) => DATOS?.alertas.find((a) => a.alerta.id === id)?.sistemaId ?? null
 
 // ── Dinero ──

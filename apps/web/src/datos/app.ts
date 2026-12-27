@@ -4,7 +4,7 @@
  */
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { bateriaDeFicha, loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
-import { corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
+import { conHora, corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { ahoraMs, caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
@@ -63,13 +63,13 @@ const clase = (x: Item, c: Caso | null): Necesidad['visual'] => (x.averia ? 'inv
 /** Qué se dibuja en su tarjeta y las dos frases de abajo. Lo que no se sabe va en blanco. */
 export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
   const c = casoDe(x, ahora), v = vivoDe(x, ahora), visual = clase(x, c), a = DATOS && alertaDe(DATOS, x.id), av = averiaDe(x), t = av && x.estado === 'falla' && c?.clave === 'averiado' ? av.desde : a?.desde ?? null, h = t ? (hora.ms - Date.parse(t)) / 36e5 : NaN
-  const hace = Number.isFinite(h) ? `Hace ${duracion(Math.max(1 / 12, Math.round(h * 12) / 12))}` : '', d = c?.datos[0], baja = v.pv === 0 && sol(ahora).altura > 12 ? 'sin producir' : v.rinde !== null && v.rinde < 0.97 ? `−${num((1 - v.rinde) * 100, 0)} %` : d ? `${d.v}${d.u ? ` ${d.u}` : ''}` : '', q = calorDe(x)
+  const lleva = (ts: number) => `${conHora(local(ts, hora.zona), hora.dia).replace('Hoy, ', '')}, hace ${duracion(Math.max(1 / 12, Math.round((hora.ms - ts) / 3e5) / 12))}`, hace = Number.isFinite(h) ? lleva(Date.parse(t!)) : '', d = c?.datos[0], baja = v.pv === 0 && sol(ahora).altura > 12 ? 'sin producir' : v.rinde !== null && v.rinde < 0.97 ? `−${num((1 - v.rinde) * 100, 0)} %` : d ? `${d.v}${d.u ? ` ${d.u}` : ''}` : '', q = calorDe(x)
   if (visual === 'inversor') return { visual, icono: 'inversor', detalle: [hace, 'sin producir'] }
-  if (visual === 'suelto') return { visual, icono: 'poste', detalle: [`Hace ${duracion(Math.max(1 / 12, Math.round((sistemaDe(x).suelto ?? 0) * 12) / 12))}`, x.planta.bateriaKwh ? 'con sol y batería' : 'con el sol'] }
+  if (visual === 'suelto') return { visual, icono: 'poste', detalle: [lleva(hora.ms - (sistemaDe(x).suelto ?? 0) * 36e5), x.planta.bateriaKwh ? 'con sol y batería' : 'con el sol'] }
   if (visual === 'sinlink') return { visual, icono: 'link', detalle: ['Sin monitoreo', ''] }
   if (visual === 'strings') return { visual, icono: 'panel', detalle: [mediodia ? 'A las 12 pm' : hace, baja] }
   if (visual === 'apagon') return { visual, icono: 'sinluz', detalle: [hace, x.planta.bateriaKwh ? ((v.soc ?? 100) > 10 ? 'le queda batería' : 'batería baja') : 'sin batería'] }
-  if (visual === 'mudo') { const s = calladoHace(ahora, x), k = linkDatos(x).cola(ahora); return { visual, icono: 'sindatos', detalle: [Number.isFinite(s) ? `Hace ${duracion(Math.max(1 / 12, Math.round(s * 12) / 12))}` : 'Nunca ha leído', k ? `${num(k, 0)} en cola` : ''] } }
+  if (visual === 'mudo') { const s = calladoHace(ahora, x), k = linkDatos(x).cola(ahora); return { visual, icono: 'sindatos', detalle: [Number.isFinite(s) ? lleva(hora.ms - s * 36e5) : 'Nunca ha leído', k ? `${num(k, 0)} en cola` : ''] } }
   if (visual === 'calor') return { visual, icono: 'termometro', detalle: [`Límite, ${num(q!.limite, 0)} °C`, hace.toLowerCase()] }
   return { visual, icono: x.estado === 'falla' ? 'inversor' : 'sol', detalle: [hace, baja] }
 }

@@ -7,10 +7,10 @@ import { balance, en, N, num } from '../src/datos/modelo.ts'
 import { casoDeFicha, espera, estadoConCaso, principal, puestaDeFicha } from '../src/fuentes/real/adaptar/caso.ts'
 import { ahoraDe, aTramos, deHoras, diaDeHistoria, esperadoDe } from '../src/fuentes/real/adaptar/dia.ts'
 import { asuntoDe, bateriaDe, citasDe, estadoFlota, jornadaDe, serieHoy, viva } from '../src/fuentes/real/adaptar/flota.ts'
-import { fotoDe, hechosDe } from '../src/fuentes/real/adaptar/historial.ts'
+import { fotoDe, hechosDe, rato } from '../src/fuentes/real/adaptar/historial.ts'
 import { barras, cortesDeFicha, llegadas } from '../src/fuentes/real/adaptar/monitoreo.ts'
 import { entradasDe, juntos, lecturasDeAhora, limitesDeFicha, nominalDe, sistemaDeFicha } from '../src/fuentes/real/adaptar/sistema.ts'
-import { corta, deTs, diaDe, larga, medianoche, msDe, ZONA } from '../src/fuentes/real/adaptar/tiempo.ts'
+import { conHora, corta, desdeCuando, deTs, diaDe, larga, medianoche, msDe, ZONA } from '../src/fuentes/real/adaptar/tiempo.ts'
 
 const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const ficha = (n: string) => Api.FichaSistema.parse(lee(`${n}-ficha`)), historia = (n: string) => Api.Historia.parse(lee(`${n}-historia`))
@@ -93,7 +93,7 @@ describe('lo que hay que atender', () => {
   it('en un sistema sano no hay caso', () => expect(caso(naco)).toBeNull())
   it('una marca de averiado no tapa la falla que prueba el equipo', () => { expect(haina.casos[0]!.clave).toBe('averiado'); expect(principal(haina.casos)!.clave).toBe('falla_equipo'); expect(caso(haina)).toMatchObject({ titulo: 'Resistencia de aislamiento baja', tono: 'mal' }) })
   it('dice qué medir y cuánto debe dar, pero no los pasos, que nadie ha revisado', () => { const c = caso(haina)!; expect(c.pasos).toEqual([]); expect(c.medir!.length).toBe(haina.casos[1]!.medir!.length); expect(c.medir!.map((m) => m.espera)).toContain('Más de 1 MΩ'); expect(c.lleva.length).toBeGreaterThan(0) })
-  it('sin conexión se cuenta desde la última lectura', () => expect(caso(bavaro)).toMatchObject({ titulo: 'Sin conexión', tono: 'cal', prueba: 'mudo', desde: '24 dic' }))
+  it('sin conexión se cuenta desde la última lectura', () => expect(caso(bavaro)).toMatchObject({ titulo: 'Sin conexión', tono: 'cal', prueba: 'mudo', desde: expect.stringMatching(/^24 dic, \d{1,2}:\d\d [ap]m$/) }))
   it('los días que ya pasó, una vez cada uno; la batería, también', () => {
     const base = haina.casos[1]!, luz = { ...base, clave: 'sin_red' as const, alertaId: null, titulo: 'Se fue la luz', antes: ['2026-12-26T09:00:00Z', '2026-12-24T15:00:00Z', '2026-12-24T18:00:00Z', '2026-12-20T18:00:00Z'].map((desde) => ({ desde, hasta: null })), pruebas: [{ clave: 'red.tension', etiqueta: 'Tensión de red', unidad: 'V', valor: { valor: 0, tipo: 'medido' as const }, limite: null, ts: null }, { clave: 'bateria.soc', etiqueta: 'Carga de la batería', unidad: '%', valor: { valor: 100, tipo: 'medido' as const }, limite: null, ts: null }] }
     const c = caso({ ...naco, casos: [luz] })!; expect(c.antes).toBe('También hoy y el 24 dic y 20 dic'); expect(c.datos.map((d) => `${d.v} ${d.u} ${d.t}`)).toEqual(['100 % en la batería', '0 V tensión de red'])
@@ -111,6 +111,13 @@ describe('el historial y sus fotos', () => {
   it('los hallazgos de una visita van dentro de ella, no sueltos', () => { const dentro = H.filas.filter((q) => q.tipo === 'hallazgo' && H.filas.some((v) => v.tipo === 'visita' && v.visitaId === q.visitaId)); expect(L).toHaveLength(H.filas.length - dentro.length); expect(L.flatMap((q) => q.hallazgos ?? [])).toHaveLength(dentro.length) })
   it('cada foto está en su visita y con un rótulo que cabe', () => { expect(L.flatMap((q) => q.fotos ?? [])).toHaveLength(F.filas.filter((f) => H.filas.some((q) => q.tipo === 'visita' && q.visitaId === f.visitaId)).length); for (const f of F.filas) expect(fotoDe(f).t).not.toMatch(/:| · /) })
   it('las corrientes van en el orden de los strings, y si falta una no se corren de sitio', () => { const v = H.filas.find((q) => q.visita?.medidas.some((m) => m.campo.startsWith('string_corriente#')))!, M = v.visita!.medidas.filter((m) => m.campo.startsWith('string_corriente#')); expect(L.find((q) => q.id === v.id)!.strings).toEqual(S.map((s) => M.find((m) => m.campo.endsWith(s.id))!.valor)) })
+  it('un aviso dice a qué hora empezó y cuánto duró, y uno abierto, cuánto lleva', () => {
+    const fila = (id: string, ts: string, hasta: string | null) => ({ ...H.filas.find((q) => q.tipo === 'alerta')!, id, tipo: 'alerta' as const, ts, hasta, abierto: !hasta, quien: null, titulo: id }), hoy = diaDe('2026-12-26'), ms = Date.parse('2026-12-27T01:00:00Z')
+    const V = hechosDe([fila('uno', '2026-12-26T21:16:46Z', '2026-12-26T21:27:28Z'), fila('corto', '2026-12-26T20:00:00Z', '2026-12-26T20:00:20Z'), fila('sigue', '2026-12-26T23:00:00Z', null), fila('cruza', '2026-12-26T02:00:00Z', '2026-12-26T06:00:00Z')], [], [], ZONA, hoy, () => undefined, ms)
+    expect(Object.fromEntries(V.map((q) => [q.titulo, [q.cuando, q.hasta, q.lapso].map((t) => t?.replace(/\u00a0/g, ' '))]))).toEqual({ uno: ['Hoy, 5:16 pm', '5:27 pm', 'duró 11 min'], corto: ['Hoy, 4:00 pm', '4:00 pm', 'duró menos de 1 min'], sigue: ['Hoy, 7:00 pm', undefined, 'sigue abierto, lleva 2 h'], cruza: ['Ayer, 10:00 pm', 'hoy, 2:00 am', 'duró 4 h'] })
+  })
+  it('todo aviso guardado sale con su hora', () => { const A = L.filter((q) => q.que === 'aviso'); expect(A.length).toBeGreaterThan(0); for (const q of A) expect(q.cuando).toMatch(/, \d{1,2}:\d\d\s[ap]m$/) })
+  it('«desde» lleva el artículo que toca', () => { expect(['5:16 pm', '1:05 pm', '12:30 am', '24 dic, 3:00 pm', 'Ayer, 7:20 pm'].map(desdeCuando)).toEqual(['desde las 5:16 pm', 'desde la 1:05 pm', 'desde las 12:30 am', 'desde el 24 dic, 3:00 pm', 'desde ayer, 7:20 pm']); expect(conHora({ dia: 100, h: 15 }, 103)).toMatch(/^\d+ \w{3}, 3:00\spm$/); expect(rato(59_000)).toBe('menos de 1 min') })
   it('sin historial no hay nada que enseñar', () => expect(hechosDe([], [], [], ZONA, AHORA.dia, () => undefined)).toEqual([]))
 })
 
