@@ -16,11 +16,12 @@ import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { parseEnv } from 'node:util'
 
 // ── Lo que se decide (puro) ─────────────────────────────────────────────────
 /** `normal`: atiende el principal. `espera`: cayó hace poco y aquí solo se enseña la página de «ya volvemos». `relevo`: atiende este. */
 export type Fase = 'normal' | 'espera' | 'relevo'
-export interface Estado { fase: Fase; /** Desde cuándo no responde, sin contar los ratos en que el que no tenía internet era este. */ caidoMs: number; visto: number; /** Con el relevo hecho: desde cuándo atiende este y de qué hora es lo que tenía. */ desde?: string; copia?: string }
+export interface Estado { fase: Fase; /** Desde cuándo no responde, sin contar los ratos en que el que no tenía internet era este. */ caidoMs: number; visto: number; /** Con el relevo hecho: desde cuándo atiende este y de qué hora es lo que tenía. */ desde?: string; copia?: string; /** Atiende, pero la dirección aún no se pudo cambiar. */ sinNombre?: boolean }
 /** `aislado`: este equipo no tiene internet, así que no puede decir nada del otro. */
 export type Salud = 'bien' | 'mal' | 'aislado'
 export interface Umbrales { avisoMs: number; relevoMs: number }
@@ -148,8 +149,8 @@ class Relevo {
 
   /** Los del principal, con lo de aquí encima. */
   ajustes(puerto: number, mas: Record<string, string> = {}): NodeJS.ProcessEnv {
-    const e: Record<string, string> = {}
-    for (const l of readFileSync(join(this.secretos, 'ajustes'), 'utf8').split('\n')) { const m = /^([A-Z_]+)=(.*)$/.exec(l); if (m) e[m[1]!] = m[2]! }
+    // Con las reglas de Node, que es quien los lee allí: unas comillas de más podrían abrir aquí lo que en el principal está cerrado.
+    const e = parseEnv(readFileSync(join(this.secretos, 'ajustes'), 'utf8')) as Record<string, string>
     const bd = env('RELEVO_BD_PUERTO', '5433')
     return { ...e, API_HOST: '127.0.0.1', API_PUERTO: String(puerto), MQTT_PUERTO: String(puerto + 1000), WEB_DIR: 'apps/web/dist', DATOS_DIR: join(this.casa, 'datos'), COPIAS_DIR: join(this.casa, 'antes'), BD_PUERTO: bd,
       DATABASE_URL: `postgres://electsun:${encodeURIComponent(e.BD_CLAVE ?? '')}@127.0.0.1:${bd}/electsun`, ...mas }
@@ -189,7 +190,10 @@ class Relevo {
 
   /** A qué túnel va el nombre de la app: es el único interruptor, y nunca pueden atender los dos. */
   async nombreA(tunel: string) {
-    await correr('cloudflared', ['tunnel', '--origincert', join(this.secretos, 'cert.pem'), 'route', 'dns', '--overwrite-dns', tunel, env('RELEVO_NOMBRE')])
+    for (let i = 1; ; i++) {
+      try { return void await correr('cloudflared', ['tunnel', '--origincert', join(this.secretos, 'cert.pem'), 'route', 'dns', '--overwrite-dns', tunel, env('RELEVO_NOMBRE')]) } catch (e) { if (i === 3) throw e }
+      await dormir(5000)
+    }
   }
   async abrirPagina() {
     clearTimeout(this.#cierre)
@@ -212,7 +216,7 @@ class Relevo {
     if (s) await new Promise<void>((ok) => { s.close(() => ok()); s.closeAllConnections() })
   }
 
-  async pasarA(fase: Fase): Promise<Pick<Estado, 'desde' | 'copia'>> {
+  async pasarA(fase: Fase): Promise<Pick<Estado, 'desde' | 'copia' | 'sinNombre'>> {
     if (fase === 'normal') {
       await this.parar(this.puerto); await this.abrirPagina()
       await this.nombreA(env('RELEVO_TUNEL_PRINCIPAL'))
@@ -225,15 +229,23 @@ class Relevo {
     await this.traerCopia().then((n) => di(`Copia de última hora: ${n}`), (e: Error) => di(`Sin copia de última hora: ${e.message}`))
     // De un intento anterior que se quedó a medias.
     await this.parar(this.puerto)
-    const nombre = await this.restaurar(), hecho = { desde: new Date().toISOString(), copia: horaDe(nombre)! }
+    const nombre = await this.restaurar(), antes = this.estado
+    // Se apunta antes de abrir: desde que abre puede haber cosas nuevas, y restaurar otra vez las pisaría.
+    this.estado = { ...antes, fase: 'relevo', desde: new Date().toISOString(), copia: horaDe(nombre)!, sinNombre: true }
+    this.guardar()
     await this.cerrarPagina()
-    try { await this.atender(hecho); await this.nombreA(env('RELEVO_TUNEL')) } catch (e) {
-      // Mejor la página de «ya volvemos» que nada.
-      await this.parar(this.puerto); await this.abrirPagina()
+    try { await this.atender(this.estado) } catch (e) {
+      // No llegó a abrir. Mejor la página de «ya volvemos» que nada.
+      await this.parar(this.puerto); this.estado = antes; this.guardar(); await this.abrirPagina()
       throw e
     }
     di(`Atiende este servidor, con la copia ${nombre}.`)
-    return hecho
+    await this.ponerNombre()
+    return this.estado
+  }
+  /** Si falla se queda apuntado y se vuelve a probar: la app ya atiende y no se toca. */
+  async ponerNombre() {
+    try { await this.nombreA(env('RELEVO_TUNEL')); delete this.estado.sinNombre; di('La dirección ya viene aquí.') } catch (e) { di(`La dirección no cambió: ${(e as Error).message}`) }
   }
   atender(x: Pick<Estado, 'desde' | 'copia'>) { return this.arrancar(this.puerto, { RESPALDO_DESDE: x.desde ?? '', RESPALDO_COPIA: x.copia ?? '' }) }
 
@@ -262,8 +274,8 @@ async function mirar(r: Relevo) {
     if (sigue.fase !== r.estado.fase) {
       di(`${r.estado.fase} → ${sigue.fase}`)
       // Si el cambio no sale, se queda en la fase de antes y se vuelve a intentar en la próxima vuelta.
-      try { r.estado = { ...sigue, ...await r.pasarA(sigue.fase) } } catch (e) { di(`No se pudo: ${(e as Error).message}`); r.estado = { ...sigue, fase: r.estado.fase } }
-    } else r.estado = sigue
+      try { const hecho = await r.pasarA(sigue.fase); r.estado = { ...sigue, ...(sigue.fase === 'relevo' && hecho), fase: sigue.fase } } catch (e) { di(`No se pudo: ${(e as Error).message}`); r.estado = { ...sigue, fase: r.estado.fase } }
+    } else { r.estado = sigue; if (sigue.sinNombre) await r.ponerNombre() }
     r.guardar()
     if (salud === 'bien' && Date.now() - trajo >= cadaCopia) {
       trajo = Date.now()
@@ -282,11 +294,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (que === 'entrega') {
       if (r.estado.fase !== 'relevo') throw new Error('Aquí no se ha atendido a nadie: no hay nada que entregar.')
       console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
-      const seguir = await new Promise<boolean>((ok) => { process.stdin.once('data', () => ok(true)).once('end', () => ok(false)); process.once('SIGINT', () => ok(false)) })
+      const intro = () => new Promise<boolean>((ok) => { process.stdin.resume(); process.stdin.once('data', () => ok(true)).once('end', () => ok(false)); process.once('SIGINT', () => ok(false)) })
+      for (;;) {
+        // Sin entregar no se deja a nadie fuera: vuelve a atender este.
+        if (!(await intro())) { await r.cerrarPagina(); await r.atender(r.estado); throw new Error('Sin entregar: sigue atendiendo este. La copia que se sacó ya no vale.') }
+        if (await r.salud() === 'bien') break
+        console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.')
+      }
       process.stdin.pause()
-      if (!seguir) { await r.cerrarPagina(); await r.atender(r.estado); throw new Error('Sin entregar: sigue atendiendo este. La copia que se sacó ya no vale.') }
     }
-    if (await r.salud() !== 'bien') throw new Error('El principal no responde: no le devuelvo el nombre.')
+    if (que === 'normal' && await r.salud() !== 'bien') throw new Error('El principal no responde: no le devuelvo el nombre.')
     await r.pasarA('normal'); r.estado = { fase: 'normal', caidoMs: 0, visto: Date.now() }; r.guardar(); console.log('Atiende el principal.')
   }
   else if (que === 'ensayo') {
