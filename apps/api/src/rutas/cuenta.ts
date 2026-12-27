@@ -48,7 +48,7 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
       return abrirSesion(p, u)
     },
     async entrarDemo(p) {
-      if (!p.ctx.config.modoDemo) throw new ErrorHttp(403, 'sin_demo', 'La entrada de demostración está apagada.')
+      if (!p.ctx.config.demoAbierta) throw new ErrorHttp(403, 'sin_demo', 'La entrada de demostración está apagada.')
       const [u] = await p.ctx.bd.select().from(usuarios).where(eq(usuarios.correo, CORREOS_DEMO[p.entrada.rol]))
       if (!u) throw new ErrorHttp(404, 'sin_datos', 'Faltan los datos de demostración: ejecuta «sembrar».')
       if (u.sinAcceso) throw SIN_ACCESO()

@@ -1,14 +1,17 @@
 /** Broker MQTT dentro del proceso. Usuario = linkId; cada Link solo toca su rama. */
+import type { IncomingMessage } from 'node:http'
 import { createServer, type Server } from 'node:net'
+import type { Duplex } from 'node:stream'
 import { Aedes } from 'aedes'
 import { eq } from 'drizzle-orm'
 import { TEMA } from '@electsun/contratos'
 import { links } from './bd/esquema.ts'
-import { comprobar } from './claves.ts'
+import { comprobar, limitador } from './claves.ts'
 import type { Ctx } from './contexto.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { ingerir } from './ingesta.ts'
 import { monitoreoDe } from './consultas/vivo.ts'
+import { ipDe } from './mqtt-web.ts'
 
 /** Lo que un Link puede publicar. `orden` queda fuera: solo el servidor ordena. */
 const PUBLICA = ['estado', 'equipo', 'telemetria', 'evento', 'respuesta']
@@ -25,16 +28,20 @@ export async function abrirBroker(ctx: Omit<Ctx, 'publicar'> & Partial<Pick<Ctx,
   let cola = Promise.resolve()
   /** Conexiones con un mensaje sin guardar: lo que venga detrás tampoco se confirma, para que no se adelante. */
   const rotas = new WeakSet<object>()
+  /** Por internet llega cualquiera: comprobar una clave cuesta, y no se hace sin fin para la misma dirección. */
+  const fallidas = limitador(20, 15 * 60_000, completo.ahora)
   const broker = await Aedes.createBroker({
     maximumPacketSize: 256 * 1024,
     authenticate(cliente, usuario, clave, listo) {
       const negar = (returnCode: number) => listo(Object.assign(new Error('no autorizado'), { returnCode }), false)
+      const de = cliente.req && ipDe(cliente.req)
+      if (de && fallidas.agotado(de)) return negar(3)
       if (!usuario || !clave) return negar(4)
       // El identificador de conexión es el suyo: si no, un Link podría echar a otro.
       if (cliente.id !== usuario) return negar(2)
       completo.bd.select({ claveHash: links.claveHash }).from(links).where(eq(links.linkId, usuario))
         .then(async ([l]) => {
-          if (!l || !(await comprobar(clave.toString(), l.claveHash))) return negar(4)
+          if (!l || !(await comprobar(clave.toString(), l.claveHash))) { if (de) fallidas.anotar(de); return negar(4) }
           quien.set(cliente, usuario)
           listo(null, true)
         }).catch((e) => { console.error(`acceso de ${usuario}:`, e.message); negar(3) })
@@ -82,6 +89,8 @@ export async function abrirBroker(ctx: Omit<Ctx, 'publicar'> & Partial<Pick<Ctx,
     puerto: (servidor.address() as { port: number }).port,
     publicar: (tema: string, carga: string) => new Promise<void>((ok, mal) =>
       broker.publish({ cmd: 'publish', topic: tema, payload: carga, qos: 1, retain: false, dup: false }, (e) => (e ? mal(e) : ok()))),
+    /** Un Link que llega por otro camino que el puerto de MQTT. */
+    atender: (flujo: Duplex, req: IncomingMessage) => broker.handle(flujo, req),
     /** Espera a que se procese lo ya recibido. */
     vaciar: () => cola,
     async cerrar() {

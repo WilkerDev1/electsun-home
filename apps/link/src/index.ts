@@ -7,7 +7,7 @@ import { bluetoothDe, Grabador } from '@electsun/modbus'
 import { cargarPerfiles } from '@electsun/perfiles'
 import qr from 'qrcode'
 import { Agente } from './agente.ts'
-import { darDeAlta } from './alta.ts'
+import { darDeAlta, direccionMqtt } from './alta.ts'
 import { cargarIdentidad, enlaceVinculo, tomarTurno } from './identidad.ts'
 import { Ventana } from './ventana.ts'
 
@@ -66,7 +66,7 @@ const grabador = f.grabar ? new Grabador(join(resolve(process.env.INIT_CWD ?? pr
 const ventana = puertoVentana ? new Ventana({ vista: () => agente.vista(), perfil: () => agente.perfil }) : null
 const agente: Agente = new Agente({
   identidad, origen: origen.data!, perfiles: cargarPerfiles(), datos, ...(ritmoS !== undefined && { ritmoS }), aviso,
-  mqtt: env('MQTT_URL', `mqtt://${env('MQTT_HOST', '127.0.0.1')}:${env('MQTT_PUERTO', '1883')}`),
+  mqtt: direccionMqtt(process.env, api),
   ...(f.puerto && { destino: f.puerto }), ...(ids && { ids }), ...(grabador && { grabador }), ...(f.compartido && { compartido: true }), ...(f.seguido && { seguido: true }),
   ...(ventana && { alCambiar: () => ventana.cambio(), mirar: (t) => ventana.trama(t) }),
 })

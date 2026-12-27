@@ -8,6 +8,7 @@
  *   --comprobar   arranca, comprueba que las tres casas responden, apaga y termina
  *   --ver         muestra la salida de cada proceso (siempre queda en datos-locales/demo/registros)
  *
+ * Con DEMO_CON_CLAVE=1 no hay entrada de un toque: para tenerla en un servidor que ve todo internet.
  * La app y la API salen por el mismo puerto. Con WEB_DIR se sirve esa carpeta, ya construida, y aquí no se construye nada.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -243,7 +244,13 @@ async function arrancar() {
   di('API…')
   const api = lanzar('api', process.execPath, ['apps/api/src/index.ts'], env)
   await hasta('la API no contesta', async () => (await fetch(`${API}/yo`, { signal: AbortSignal.timeout(2000) })).status === 401, 90, api)
-  const { token } = await pedir<{ token: string }>('POST', '/sesion/demo', undefined, { rol: 'administrador' })
+  // Con la puerta cerrada se entra como cualquiera. Si alguien cambió esa clave, los Links ya vinculados siguen igual: solo no se revisan.
+  const conClave = process.env.DEMO_CON_CLAVE === '1'
+  const sesion = conClave
+    ? await pedir<{ token: string }>('POST', '/sesion', undefined, { correo: 'admin@demo.electsun.test', clave: estado.claveDemo }).catch(() => null)
+    : await pedir<{ token: string }>('POST', '/sesion/demo', undefined, { rol: 'administrador' })
+  if (!sesion) di('La cuenta de administrador de la demostración ya no abre con su clave. Sigo sin revisar los Links ni las casas.')
+  const token = sesion?.token
 
   di('Links…')
   // El Link usa el Node que pnpm le asigna.
@@ -255,6 +262,7 @@ async function arrancar() {
       ['apps/link/src/index.ts', '--origen', 'emulado', '--puerto', puerto, '--ventana', String(VENTANAS + i)], { ...env, DATOS_DIR: carpeta, MQTT_URL: `mqtt://127.0.0.1:${SALIDAS + i}` })
     const identidad = await hasta<{ linkId: string; codigo: string }>(`el Link de ${casa} no arranca`,
       async () => JSON.parse(readFileSync(join(carpeta, 'link', 'identidad.json'), 'utf8')), 60, link)
+    if (!token) continue
     const sistema = idDemo(casa)
     const actual = (await pedir<{ monitoreo: { linkId: string } | null }>('GET', `/sistemas/${sistema}`, token)).monitoreo
     if (actual?.linkId === identidad.linkId) continue
@@ -267,7 +275,7 @@ async function arrancar() {
 
   di('Comprobando…')
   const filas: string[] = []
-  for (const casa of CASAS) {
+  for (const casa of token ? CASAS : []) {
     const s = await hasta<{ nombre: string; situacion: { frase: string; tono: string }; monitoreo: { enLinea: boolean; ultimaLectura: string | null } }>(
       `${casa} no da datos`,
       async () => {
@@ -283,7 +291,7 @@ async function arrancar() {
 
   di(`\nDemo en marcha (${clase === 'postgres' ? 'PostgreSQL' : 'PGlite'}).\n${filas.join('\n')}\n`)
   di(`API        ${API}${env.WEB_DIR ? `\nWeb        http://127.0.0.1:${PUERTOS.API}` : ''}\nEmulador   ${EMULADOR}/plantas`)
-  di(`Cuentas    cliente@, tecnico@, tecnico2@ y admin@demo.electsun.test · clave ${estado.claveDemo} (o el botón de entrar)`)
+  di(`Cuentas    cliente@, tecnico@, tecnico2@ y admin@demo.electsun.test · clave ${estado.claveDemo}${conClave ? '' : ' (o el botón de entrar)'}`)
   di(`Registros  ${join(DATOS, 'registros')}`)
 }
 

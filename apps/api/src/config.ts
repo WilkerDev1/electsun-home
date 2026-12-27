@@ -22,7 +22,10 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     datos: resolve(raiz, env.DATOS_DIR || './datos-locales'),
     databaseUrl: env.DATABASE_URL || urlDeCompose(env),
     webDir: env.WEB_DIR ? resolve(raiz, env.WEB_DIR) : undefined,
+    /** Los datos de ejemplo están vivos: la flota inventada manda lecturas y el clima es el simulado. */
     modoDemo: env.MODO_DEMO === '1',
+    /** Además, se entra con un toque y sin clave. En un servidor que ve todo internet, no: `DEMO_CON_CLAVE=1`. */
+    demoAbierta: env.MODO_DEMO === '1' && env.DEMO_CON_CLAVE !== '1',
     /** El ajuste de la empresa: con qué nace la cuota de un contrato nuevo. No toca los que ya existen. */
     cuotaAutomatica: env.CUOTA_AUTOMATICA === '1',
     claveAlta: env.CLAVE_ALTA || undefined,
