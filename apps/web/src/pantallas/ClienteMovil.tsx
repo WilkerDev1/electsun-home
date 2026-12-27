@@ -16,6 +16,7 @@ import { Capa, irA, navega } from '../ui/Navegacion'
 import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaMes, CeldaPendiente, CeldaPropia, CeldaSalud, CeldaSemana, CeldasHoy } from './bloques'
 import { Capas } from './cliente/Capas'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
+import { tacto } from '../nativo/tacto.ts'
 import { Velo } from '../ui/Velo'
 
 const DE: Record<string, 'paneles' | 'inversor' | 'bateria' | 'medidor' | null> = { paneles: 'paneles', inversor: 'inversor', bateria: 'bateria', red: 'medidor', medidor: 'medidor', casa: null }
@@ -31,9 +32,11 @@ function Cerca() {
 function Entra({ a, t }: { a: string; t: string }) { const c = usarQuieto(); return <button type="button" className="celda sc-ir" onClick={() => navega(c, a, t)}><span className="crece">{t}</span><Icono n="derecha" t={18} /></button> }
 /** Tirar hacia abajo: la forma se va transformando con el dedo y, al soltar, da vueltas hasta que llega la lectura. */
 export function useTirar(al: () => void) {
+  // En la app, la forma que baja es la que responde al tirón: la página no se estira además.
+  useEffect(() => { const r = document.documentElement; r.dataset.tira = 'si'; return () => { delete r.dataset.tira } }, [])
   const [y, poner] = useState(0), [cargando, cargar] = useState(false), ini = useRef<number | null>(null)
   const baja = (e: PointerEvent) => { if (e.pointerType !== 'mouse' && scrollY <= 0 && !cargando && !(e.target as Element).closest('svg[role=slider]')) ini.current = e.clientY }
-  const mueve = (e: PointerEvent) => { if (ini.current !== null) { const d = e.clientY - ini.current; if (d > 0 && scrollY <= 0) poner(Math.min(110, d * 0.45)); else { ini.current = null; poner(0) } } }
+  const mueve = (e: PointerEvent) => { if (ini.current !== null) { const d = e.clientY - ini.current; if (d > 0 && scrollY <= 0) { const z = Math.min(110, d * 0.45); if (z > 62 && y <= 62) tacto('umbral'); poner(z) } else { ini.current = null; poner(0) } } }
   const suelta = () => { if (ini.current === null) return; ini.current = null; if (y > 62) { poner(70); cargar(true); setTimeout(() => { cargar(false); poner(0); al() }, quieto() ? 200 : 1700) } else poner(0) }
   return { y, cargando, eventos: { onPointerDown: baja, onPointerMove: mueve, onPointerUp: suelta, onPointerCancel: suelta } }
 }

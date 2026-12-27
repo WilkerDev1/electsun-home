@@ -2,6 +2,7 @@ import { animate } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as PE } from 'react'
 import { fuenteFina } from '../datos/finas.ts'
 import { quieto } from '../movimiento'
+import { pasos } from '../nativo/tacto.ts'
 import { acerca, corre, DIA, esDia, MINIMO, pasoFino, pellizca, sujeta, todo, trozo, type Fina, type Ventana } from './ventana.ts'
 
 /** De un tramo a otro, seguido. Con el movimiento reducido, de una vez. */
@@ -23,7 +24,7 @@ const DEDO = 28
  * Hacia arriba y hacia abajo siempre se desplaza la página. Con ratón: recuadro, Ctrl + rueda o pellizco del panel, rueda de lado. Con teclado: + y −, flechas, 0.
  */
 export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, cursor, tope, ahora, minimo = MINIMO, total: T = 24, elegir, salto }: Zoom) {
-  const ENTERO = todo(T), nodo = useRef<E | null>(null), [n, poner] = useState<E | null>(null), ref = useCallback((q: E | null) => { nodo.current = q; poner(q) }, []), [marco, enmarca] = useState<[number, number] | null>(null), q = useRef({ v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, toca: false, cuadro: 0, sig: null as Ventana | null, va: null as { stop: () => void } | null }); Object.assign(q.current, { v: q.current.sig ?? v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T })
+  const ENTERO = todo(T), nodo = useRef<E | null>(null), [n, poner] = useState<E | null>(null), ref = useCallback((q: E | null) => { nodo.current = q; poner(q) }, []), [marco, enmarca] = useState<[number, number] | null>(null), q = useRef({ v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, salto, toca: false, cuadro: 0, sig: null as Ventana | null, va: null as { stop: () => void } | null }); Object.assign(q.current, { v: q.current.sig ?? v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, salto })
   const s = q.current, u = (x: number) => (x - nodo.current!.getBoundingClientRect().left - s.izq) / s.W, hora = (x: number) => s.v[0] + Math.min(1, Math.max(0, u(x))) * (s.v[1] - s.v[0]), en = (x: number) => Math.min(s.tope, Math.max(0.05, hora(x))), lee = (x: number) => (s.elegir ?? s.mirar)(en(x)), /** Lo que se leía se va; lo elegido se queda. */ deja = () => { if (!s.elegir) s.mirar(null) }, entera = () => esDia(s.v, s.T)
   /** Una vez por fotograma, por muchos toques que lleguen. */
   const da = (z: Ventana) => { s.v = s.sig = z; if (!s.cuadro) s.cuadro = requestAnimationFrame(() => { s.cuadro = 0; const y = s.sig; s.sig = null; if (y) s.pon(y) }) }
@@ -37,10 +38,11 @@ export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, curs
     if (!n) return
     let uno: { x: number; y: number; t: number; v: Ventana; quieto: boolean; modo: '' | 'lee' | 'corre' | 'no'; pasos: [number, number][]; /** Se cogió la raya: a cuánto quedó del dedo, para que no salte. */ coge: number | null } | null = null, dos: [number, number] | null = null, antes = { t: 0, x: 0 }, espera = 0, borde = 0, sigue = 0
     const par = (e: TouchEvent) => [e.touches[0]!.clientX, e.touches[1]!.clientX] as [number, number]
+    /** De barra en barra, se nota en la mano. Una línea seguida no tiene escalones: ahí no. */ const nota = pasos()
     const raya = (x: number) => { if (entera() || s.cursor === undefined || s.cursor < s.v[0] - 0.001 || s.cursor > s.v[1] + 0.001) return null; const d = ((s.cursor - s.v[0]) / (s.v[1] - s.v[0]) - u(x)) * s.W; return Math.abs(d) <= DEDO ? d : null }
     /** Con la raya en el borde, la gráfica corre sola mientras quede algo que leer. */
     const empuja = () => { sigue = 0; if (!uno || uno.modo !== 'lee' || !borde || entera()) return; const z = corre(s.v, borde * (s.v[1] - s.v[0]) * 0.014, s.T); if (z[0] !== s.v[0] && !(borde > 0 && hora(uno.x) >= s.tope)) { da(z); lee(uno.x) } sigue = requestAnimationFrame(empuja) }
-    const lleva1 = (x: number) => { const m = uno!; m.x = x + (m.coge ?? 0); lee(m.x); const q = u(m.x); borde = q < 0.05 ? -1 : q > 0.95 ? 1 : 0; if (borde && !sigue) sigue = requestAnimationFrame(empuja) }
+    const lleva1 = (x: number) => { const m = uno!; m.x = x + (m.coge ?? 0); lee(m.x); if (s.salto) nota.por(Math.floor(en(m.x) / s.salto)); const q = u(m.x); borde = q < 0.05 ? -1 : q > 0.95 ? 1 : 0; if (borde && !sigue) sigue = requestAnimationFrame(empuja) }
     const baja = (e: Event) => { const t = e as TouchEvent; s.toca = true; s.va?.stop(); clearTimeout(espera)
       if (t.touches.length === 2) { if (t.cancelable) t.preventDefault(); uno = null; const [a, b] = par(t); dos = [hora(a), hora(b)]; deja(); return }
       if (t.touches.length !== 1) return; const d = t.touches[0]!; dos = null; uno = { x: d.clientX, y: d.clientY, t: t.timeStamp, v: s.v, quieto: true, modo: '', pasos: [], coge: raya(d.clientX) }; borde = 0
@@ -52,7 +54,7 @@ export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, curs
       if (!uno.modo) { if (uno.quieto) return; clearTimeout(espera); uno.modo = Math.abs(dy) > Math.abs(dx) ? 'no' : entera() || uno.coge !== null ? 'lee' : 'corre'; if (uno.modo === 'no') { if (entera()) deja(); return } }
       if (uno.modo === 'no') return; if (t.cancelable) t.preventDefault()
       if (uno.modo === 'lee') lleva1(d.clientX); else { uno.pasos.push([t.timeStamp, d.clientX]); if (uno.pasos.length > 5) uno.pasos.shift(); da(corre(uno.v, (-dx / s.W) * (uno.v[1] - uno.v[0]), s.T)) } }
-    const sube = (e: Event) => { const t = e as TouchEvent; clearTimeout(espera); if (t.touches.length) { uno = null; return } s.toca = false; const m = uno; uno = null; if (dos) { dos = null; if (s.v[1] - s.v[0] > s.T * 0.9375) lleva(todo(s.T)); else holgada(); return } if (!m) return
+    const sube = (e: Event) => { const t = e as TouchEvent; clearTimeout(espera); nota.fin(); if (t.touches.length) { uno = null; return } s.toca = false; const m = uno; uno = null; if (dos) { dos = null; if (s.v[1] - s.v[0] > s.T * 0.9375) lleva(todo(s.T)); else holgada(); return } if (!m) return
       // Un toque es corto y no se mueve, aunque la pantalla haya ido lenta y el de «mantener» ya haya saltado.
       if (m.quieto && t.timeStamp - m.t < 250) { const h = hora(m.x); if (t.timeStamp - antes.t < 340 && Math.abs(m.x - antes.x) < 36) { antes.t = 0; doble(h) } else { antes = { t: t.timeStamp, x: m.x }; if (entera() && !s.elegir) s.mirar(null); else lee(m.x) } return }
       if (m.modo === 'lee' && entera()) deja()

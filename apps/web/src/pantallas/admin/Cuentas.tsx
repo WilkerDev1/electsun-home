@@ -52,7 +52,7 @@ function Formulario({ c, clase: conClase, cerrar, luego }: { c: Cuenta | null; c
     luego?.(r.id); pon({ que: 'enlace', id: r.id })
   }
   return <form className="cl-h vi-hoja" onSubmit={(e) => void manda(e)}><h2 className="titular">{c ? 'Corregir datos' : conClase === 'tecnico' ? 'Nuevo técnico' : 'Nueva cuenta'}</h2>
-    <label className="cl-c"><span>Nombre</span><input className="vi-in" value={d.nombre} maxLength={80} autoFocus={!c} autoComplete="off" onChange={(e) => de('nombre', e.target.value)} /></label>
+    <label className="cl-c"><span>Nombre</span><input className="vi-in" autoCapitalize="words" value={d.nombre} maxLength={80} autoFocus={!c} autoComplete="off" onChange={(e) => de('nombre', e.target.value)} /></label>
     <label className="cl-c"><span>Correo, con el que entra</span><input className="vi-in" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="off" value={d.correo} maxLength={200} onChange={(e) => de('correo', e.target.value)} /></label>
     <Telefono v={d.telefono} poner={(v) => de('telefono', v)} />
     {!c?.yo && <div className="cl-c"><span id="cu-rol">Entra como</span><div className="cu-rol" role="radiogroup" aria-labelledby="cu-rol">{(Object.keys(CLASES) as Clase[]).map((k) => <button type="button" role="radio" key={k} aria-checked={d.clase === k} onClick={() => de('clase', k)}>{CLASES[k]}</button>)}</div></div>}
@@ -128,7 +128,7 @@ export function FichaCuenta({ c }: { c: Cuenta }) {
     : c.clase === 'tecnico' && !c.fuera ? <button type="button" className="bt chico tono" onClick={() => pon({ que: 'zona', id: c.id })}>Zona y teléfono</button> : null
   return <div className="celda cu-f">
     <div className="fila" style={{ gap: 12 }}><Letras n={c.nombre} /><span className="crece"><b className="subtitulo corta">{c.nombre}</b><small className={`etiqueta ${c.conClave || c.fuera ? 'tinta2' : 'cu-ojo'}`}>{CLASES[c.clase]} · {c.estado}</small></span>{c.yo && <span className="pildora gris">Tú</span>}</div>
-    <div className="cu-d">{c.telefono && <a href={`tel:+${t}`}><Icono n="telefono" t={18} />{c.telefono}</a>}<span>{c.correo}</span></div>
+    <div className="cu-d">{c.telefono && <a href={`tel:+${t}`}><Icono n="telefono" t={18} />{c.telefono}</a>}<span className="copia">{c.correo}</span></div>
     {botones && <div className="cu-a">{botones}</div>}</div>
 }
 /** Una línea por cuenta. En los técnicos no hace falta decir que lo son. */

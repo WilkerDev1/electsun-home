@@ -9,6 +9,7 @@ import { Vista } from '../escena/Escena'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto } from '../movimiento'
 import { BotonIcono, Insignia } from './base'
+import { useBarra } from '../nativo/barras.ts'
 import { Hoja, useAtrapa } from './Hoja'
 import { abreProblema } from './problema.tsx'
 import { Logo } from './Marca'
@@ -52,7 +53,7 @@ export function useMenu(papel: Papel) { const n = useCuentas(papel); return NAV[
 export function Capa({ lado, ...q }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string; /** Desde abajo, abre a toda su altura. */ entera?: boolean }) { return lado === 'abajo' ? <Hoja {...q} /> : <Lateral lado={lado} {...q} /> }
 function Lateral({ abierta, cerrar, lado, nombre, children, clase = '' }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der'; nombre: string; children: ReactNode; clase?: string }) {
   const ref = useRef<HTMLDivElement>(null), fuera = { x: lado === 'izq' ? '-104%' : '104%' }, q = quieto()
-  useAtrapa(abierta, ref, cerrar)
+  useAtrapa(abierta, ref, cerrar, lado); useBarra(abierta && lado === 'izq' ? 'tema' : null, 2)
   return <AnimatePresence>{abierta && <div className="sobre"><motion.div className="velo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: q ? 0 : 0.2 }} onClick={cerrar} />
     <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={nombre} tabIndex={-1} className={`capa-${lado} ${clase}`} initial={q ? { opacity: 0 } : fuera} animate={q ? { opacity: 1 } : { x: 0 }} exit={q ? { opacity: 0 } : { ...fuera, transition: { type: 'spring', ...muelles.efecto.lento } }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>{children}</motion.div></div>}</AnimatePresence>
 }

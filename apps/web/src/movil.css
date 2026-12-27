@@ -1,0 +1,60 @@
+/*
+ * Lo que hace falta para que la app de Android no parezca una página. Va el último.
+ * Las primeras reglas valen para todos: sin barras del sistema encima, dan lo mismo que antes. Las de `[data-app]` son solo de la app (`nativo/app.ts`).
+ */
+
+/* ── De borde a borde ── */
+/* El cielo llega hasta arriba, por detrás de la hora; lo que se lee baja lo que ella ocupa. */
+.m-heroe { height: calc(566px + var(--sube)); padding-top: var(--sube); }
+.m-pano { padding-top: var(--sube); } .movil > main:has(> .t-heroe) { padding-top: var(--sube); } .vi-salida > .vi-camino { margin-top: var(--sube); } .vi-s-h { top: calc(84px + var(--sube)); }
+[data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe) { overflow: clip visible; clip-path: inset(calc(-1 * var(--sube)) 0 0 round 0 0 32px 32px); } [data-app] .vi-camino { overflow: clip visible; clip-path: inset(calc(-1 * var(--sube)) 0 0); }
+[data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe, .vi-camino) > .cielo { top: calc(-1 * var(--sube)); }
+.movil, .adm-m { padding-left: var(--izq); padding-right: var(--der); } .m-barra { padding-left: max(12px, var(--izq)); padding-right: max(12px, var(--der)); }
+/* Lo que lleva una hoja acaba por encima de la barra de gestos, y su fila de acción también. */
+.capa-abajo .hoja-m { padding-bottom: max(32px, calc(var(--aba) + 12px)); } .capa-abajo :is(.ficha-eq, .or-l, .dn-hoja, .aj, .pp-v, .ad-hoja) { padding-bottom: max(28px, calc(var(--aba) + 12px)); }
+.capa-abajo.hj :is(.ad-acc, .ad-h-b) { padding-bottom: max(12px, var(--aba)); }
+/* El menú pasa por detrás de la hora sin mezclarse con ella. */
+.capa-izq > .menu::before { content: ''; position: sticky; z-index: 3; top: 0; flex: none; height: var(--arr); margin: calc(-14px - var(--arr)) -12px 14px; background: linear-gradient(var(--fondo) 80%, transparent); pointer-events: none; }
+/* Las franjas de arriba cuentan la hora; sin ninguna, `Franjas` está vacía y no tapa. */
+[data-app] .franjas:empty { display: none; }
+
+/* ── Con el teclado ── */
+[data-teclado] :is(.flota, .pu-red) { visibility: hidden; opacity: 0; translate: -50% 24px; transition: none; }
+.flota { transition: opacity var(--efecto), translate var(--espacioRapido); }
+/* La entrada, como en una pantalla baja: la casa deja su sitio y el botón queda a la vista. */
+[data-teclado] .puerta { min-height: calc(100dvh - var(--tec)); } [data-teclado] .puerta > .pu-b { margin-bottom: 12px; }
+@media (max-width: 899px) { [data-teclado] :is(.pu-e) { min-height: calc(var(--arr) + 12px); } [data-teclado] .pu-t { gap: 10px; padding: 14px 20px 16px; } [data-teclado] .pu-t > img { height: 30px; } [data-teclado] .pu-f { gap: 8px; } [data-teclado] .pu-c { gap: 3px; } [data-teclado] .pu-c input { height: 50px; } [data-teclado] .pu-c .ic { bottom: 3px; } [data-teclado] .pu-m { min-height: 0; } [data-teclado] .pu-m:empty { position: absolute; } }
+[data-teclado] body { padding-bottom: var(--tec); } :root { scroll-padding-bottom: calc(var(--bajo) + 24px); }
+
+/* ── La pantalla de antes, que asoma con el gesto de atrás (`nativo/asoma.ts`), y el paso de una a otra ── */
+.asoma { position: fixed; inset: 0; z-index: 75; overflow: hidden; pointer-events: none; background: var(--fondo); contain: strict; } .asoma *, .asoma *::before, .asoma *::after { animation: none !important; transition: none !important; }
+.as-capa { position: absolute; inset: 0; overflow: hidden; background: var(--fondo); border-radius: 32px; transform: translateZ(0); will-change: scale, translate, opacity; } .as-delante, [data-aparta] { box-shadow: 0 0 0 1px var(--linea), 0 0 40px var(--sombra); } [data-aparta] { border-radius: 32px; overflow: clip; } .as-velo { position: absolute; inset: 0; background: var(--velo); will-change: opacity; }
+[data-app]::view-transition { pointer-events: none; }
+[data-app]::view-transition-old(root), [data-app]::view-transition-new(root) { animation-duration: 300ms; animation-timing-function: cubic-bezier(.05, .7, .1, 1); }
+[data-app][data-va=entra]::view-transition-new(root) { animation-name: va-llega; } [data-app][data-va=entra]::view-transition-old(root) { animation-name: va-se; }
+[data-app][data-va=vuelve]::view-transition-new(root) { animation-name: va-vuelve; } [data-app][data-va=vuelve]::view-transition-old(root) { animation-name: va-sale; }
+@keyframes va-llega { from { opacity: 0; translate: 48px 0; } 40% { opacity: 1; } } @keyframes va-se { 40%, to { opacity: 0; translate: -16px 0; } } @keyframes va-vuelve { from { opacity: 0; translate: -48px 0; } 40% { opacity: 1; } } @keyframes va-sale { 40%, to { opacity: 0; translate: 16px 0; } }
+
+/* ── Que se sienta de aquí (`nativo/tocar.ts`) ── */
+:root[data-app] { touch-action: pan-x pan-y; overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; } :root[data-app][data-tira] { overscroll-behavior-y: none; }
+[data-app] textarea { resize: none; } [data-app] body { user-select: none; -webkit-user-select: none; } [data-app] :is(input, textarea, [contenteditable=true], .copia, .copia *, dd, .as-msj) { user-select: text; -webkit-user-select: text; } [data-app] :is(img, a) { -webkit-user-drag: none; }
+
+/* ── Con la letra del teléfono grande (`nativo/letra.ts`): se quita el adorno antes que el dato ── */
+[data-letra=enorme] .viva .llamada:not(.mini) { padding: 0 8px; } [data-letra=enorme] .viva .llamada:not(.mini) .llam-ic { display: none; } [data-letra] .viva .llamada:not(.mini) small { line-height: 1.1; } [data-letra=enorme] .viva .llam-t { width: 100%; }
+[data-letra] .fuentes { flex-wrap: wrap; justify-content: flex-start; gap: 2px 16px; } [data-letra] .ad-tram { flex-wrap: wrap; row-gap: 12px; } [data-letra] .ad-tram button { min-width: calc(92px * var(--letra)); }
+[data-letra=enorme] .ad-tz .avatar, [data-letra=enorme] .ad-tz > span > i { display: none; }
+[data-letra] .grupo { flex-wrap: wrap; } [data-letra=enorme] .dos > .celda .dinero > .rd { display: block; } [data-letra=enorme] .ad-r3 .cifra-l { font-size: min(44px, 25cqi); } [data-letra] .ad-v-h { width: auto; margin-right: 8px; }
+
+/* ── Tableta: la disposición ancha, con el dedo en vez del ratón. Lo dibujado mide igual; lo que se toca llega a 44 px ── */
+@media (pointer: coarse) {
+  .lateral .menu-i.menu-i.menu-i.menu-i { min-height: 44px; } .e-busca kbd { display: none; }
+  :is(th button, .casilla, .ad-chips button, .grupo.bajo button, .cl-bus, .tit-a, .ficha-serie) { position: relative; }
+  :is(th button, .casilla, .ad-chips button, .ficha-serie)::after { content: ''; position: absolute; inset: -4px -3px; } th button::after { inset: -9px -3px; }
+  .casilla::after { inset: -4px -6px; } .cl-bus { min-height: 44px; border-radius: 22px; } .tit-a::after { content: ''; position: absolute; inset: -7px 0; } .grupo.bajo button::before { inset: -6px 0; }
+  .ad-chips { row-gap: 10px; }
+}
+
+/* Cuatro pestañas en 360 px: antes empujaban la página de lado; ahora se corren ellas. */
+:not(.sc-m) > .adm-mh > .grupo { overflow-x: auto; scrollbar-width: none; padding-block: 5px; margin-block: -5px; overscroll-behavior-x: contain; } :not(.sc-m) > .adm-mh > .grupo button { flex-shrink: 0; }
+/* Con el teclado, la fila de guardar va en una sola línea: lo que ocupe se le quita a lo que se escribe. */
+[data-teclado] .vi-hb.ct-pie { flex-wrap: nowrap; gap: 6px; } [data-teclado] .ct-pie .bt { min-width: 0; padding-inline: 14px; }

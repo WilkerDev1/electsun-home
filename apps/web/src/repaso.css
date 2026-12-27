@@ -54,7 +54,7 @@ select.vi-in.vi-in.vi-in { appearance: none; padding-right: 48px; background-ima
 
 /* ── Letra grande o teléfono angosto (390 al 130 % son 300) ── */
 @media (max-width: 350px) {
-  .flota-b button { min-width: 0; padding: 0 12px; } .flota-b button[aria-current] span { max-width: 74px; } .flota-b { gap: 0; }
+  .flota-b button { min-width: 0; padding: 0 12px; } .flota-b button[aria-current] span { max-width: calc(74px * var(--letra, 1)); } .flota-b { gap: 0; }
   .adm-m .as-dias.ad-dias { grid-template-columns: repeat(7, minmax(0, 1fr)); } .adm-mc.as > .grupo button { padding: 0 4px; } .adm-mc.as > .grupo em { margin-left: 3px; padding: 0 4px; }
   .ad-tram { flex-wrap: wrap; } .ad-tram button { min-width: 100px; }
   .titular[data-largo] { font-size: 19px; line-height: 24px; }

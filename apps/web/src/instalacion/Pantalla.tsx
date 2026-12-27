@@ -10,6 +10,8 @@ import { Inspector } from '../pantallas/sistema/Inspector'
 import { Ruta } from '../pantallas/sistema/Partes'
 import type { useFicha } from '../pantallas/sistema/Sistema'
 import { BotonIcono, Grupo } from '../ui/base'
+import { useBarra } from '../nativo/barras.ts'
+import { useBordes } from '../nativo/bordes.ts'
 import { useAtras } from '../ui/atras'
 import { Hoja } from '../ui/Hoja'
 import { Capa } from '../ui/Navegacion'
@@ -90,19 +92,20 @@ export const Faltan = ({ Q }: { Q: ReturnType<typeof useMesa> }) => Q.incompleto
 export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha; cerrar: () => void; forma: Forma }) {
   const { papel } = usarQuieto(), Q = useMesa(x, f, forma, new URLSearchParams(location.search).get('editar') === '1', forma === 'montaje' ? 'ancha' : forma), { D, id, vieja, edita, pone, poner, termina, modo } = Q, [tapa, medirTapa] = useState(0), mando = useRef<Mando | null>(null), { sel, elegir } = f, alta = forma === 'alta', marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
   const den = Q.dentro !== null, sube = den ? Q.sube : () => elegir(null)
-  useAtras(true, () => (pone ? poner(null) : edita ? termina() : cerrar())); useAtras(den, Q.sube)
+  const caja = useRef<HTMLDivElement>(null), b = useBordes(); useBarra('tema', 2)
+  useAtras(true, () => (pone ? poner(null) : edita ? termina() : cerrar()), { nodo: caja, que: 'todo', queda: edita }); useAtras(den, Q.sube)
   useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !Q.anade && (sel ? sube() : pone ? poner(null) : edita ? termina() : cerrar()); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [sel, edita, pone, Q.anade]) // eslint-disable-line
   // Lo que se tocó queda a la vista en el hueco que deja la hoja. En la tableta el dibujo entero cabe en ese hueco.
   useEffect(() => { if (!id) return; const t = setTimeout(() => (alta ? mando.current?.centra(esString(id) || (Q.dentro !== null && id === 'inversor') ? 'panel' : id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [id, tapa, Q.dentro]) // eslint-disable-line
   useEffect(() => { if (!id) mando.current?.encaja() }, [!id]) // eslint-disable-line
-  return <div className="dg-todo dj-todo" data-edita={edita} role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}>
-    <Dibujo key={`${Q.forma}${Q.dentro ?? ''}`} dentro={den} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: den || (!edita && (Q.faltan > 0 || Q.incompleto)) ? 126 : 78, r: 8, b: (sel && tapa) || (edita ? 104 : 100), l: 8 }} mando={(m) => { mando.current = m }} falta={Q.marca} mira={Q.mira} editar={Q.mano} pide={Q.pide} />
+  return <div ref={caja} className="dg-todo dj-todo" data-edita={edita} role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}>
+    <Dibujo key={`${Q.forma}${Q.dentro ?? ''}`} dentro={den} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: den || (!edita && (Q.faltan > 0 || Q.incompleto)) ? 126 + b.arriba : 78 + b.arriba, r: 8 + b.der, b: (sel && tapa) || (edita ? 104 : 100) + b.abajo, l: 8 + b.izq }} mando={(m) => { mando.current = m }} falta={Q.marca} mira={Q.mira} editar={Q.mano} pide={Q.pide} />
     <div className="dg-arriba">{edita ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><button type="button" className="bt chico en-sol" onClick={() => (pone ? poner(null) : termina())}>{pone ? 'Cancelar' : 'Listo'}</button></>
       : <><BotonIcono n="cerrar" nombre="Cerrar el diagrama" onClick={cerrar} /><Grupo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><BotonIcono n={modo === 'real' ? 'plano' : 'equipos'} nombre={modo === 'real' ? 'Ver el plano' : 'Ver los equipos'} onClick={() => Q.ponerModo(modo === 'real' ? 'plano' : 'real')} />{Q.puede && <BotonIcono n="mover" nombre={porAnotar(D)} onClick={Q.editar} data-n={D.faltan.length || undefined} />}</>}</div>
     <Ruta dentro={Q.dentro} sel={sel} elegir={elegir} clase="dg-ui en-todo" />
     {!edita && !sel && (Q.faltan > 0 || Q.incompleto) && <div className="dj-faltan-p"><Faltan Q={Q} /></div>}
     {edita && !sel && Q.herramientas}
-    {(!edita || sel) && <Hoja abierta={!!sel} cerrar={sube} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={sube} /> : null : null}</Hoja>}
+    {(!edita || sel) && <Hoja abierta={!!sel} cerrar={sube} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92 + b.abajo, techo: 72 + b.arriba }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={sube} /> : null : null}</Hoja>}
     {Q.anadir('abajo')}
   </div>
 }
