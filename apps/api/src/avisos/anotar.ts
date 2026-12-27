@@ -150,9 +150,10 @@ async function deVisitas(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$infe
     const cambios = porVisita.get(v.id)!
     // La copia de lo que hizo quien ya no la llevaba es cosa de la oficina. Y empezada o hecha, ya no hay nada que anunciar.
     if (v.aparteDe || (v.llego && !v.llego.dada) || (!v.cancelada && v.estado !== 'programada')) continue
-    const ahora: Foto | null = !v.cancelada && v.dia ? { dia: v.dia, desde: v.desde, hasta: v.hasta, quienes: vanA(v) } : null
+    // Sin técnico está por agendar, como en la agenda: aún no hay visita que anunciar.
+    const ahora: Foto | null = !v.cancelada && v.dia && v.tecnicoId ? { dia: v.dia, desde: v.desde, hasta: v.hasta, quienes: vanA(v) } : null
     const a = cambios[0]!.antes as { estado: string; dia: string | null; desde: number | null; hasta: number | null; tecnico: string | null; acompanan: string[] | null; cancelada: boolean } | null
-    const antes: Foto | null = a && a.estado === 'programada' && !a.cancelada && a.dia ? { dia: a.dia, desde: a.desde, hasta: a.hasta, quienes: vanA({ tecnicoId: a.tecnico, acompanan: a.acompanan }) } : null
+    const antes: Foto | null = a && a.estado === 'programada' && !a.cancelada && a.dia && a.tecnico ? { dia: a.dia, desde: a.desde, hasta: a.hasta, quienes: vanA({ tecnicoId: a.tecnico, acompanan: a.acompanan }) } : null
     const autor = cambios.at(-1)!.autor
     for (const u of gente) {
       const cliente = u.rol === 'cliente'
@@ -211,7 +212,7 @@ async function deManana(ctx: Ctx, gente: Persona[]): Promise<void> {
   const hoy = diaLocal(ahora, ZONA), manana = sumarDias(hoy, 1)
   const filas = await ctx.bd.select({ id: visitas.id, sistemaId: visitas.sistemaId, clienteId: sistemas.clienteId, tecnicoId: visitas.tecnicoId, acompanan: visitas.acompanan })
     .from(visitas).innerJoin(sistemas, eq(visitas.sistemaId, sistemas.id))
-    .where(and(eq(visitas.dia, manana), eq(visitas.estado, 'programada'), isNull(visitas.cancelada), isNull(visitas.aparteDe), daLaCasa()))
+    .where(and(eq(visitas.dia, manana), isNotNull(visitas.tecnicoId), eq(visitas.estado, 'programada'), isNull(visitas.cancelada), isNull(visitas.aparteDe), daLaCasa()))
   if (!filas.length) return
   const caduca = finDelDia(hoy), datos = { dice: { dia: manana, desde: null, hasta: null } }
   await apuntarAvisos(ctx, gente.flatMap((u): Nuevo[] => {

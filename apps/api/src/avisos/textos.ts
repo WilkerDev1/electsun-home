@@ -2,7 +2,7 @@
  * Lo que dice cada aviso, escrito para quien lo lee y con lo que hay ahora. Lo que ya no es verdad, o quien lo lee ya no
  * puede ver, no se escribe: con esto se decide al mandarlo y otra vez al entregarlo.
  */
-import { and, eq, gte, inArray, isNull } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { episodiosDe, leToca } from '../alertas.ts'
 import { alertas, avisos, cotizaciones, preferencias, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
@@ -57,11 +57,11 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
   // Sistemas con visita ya puesta: de sus fallas la oficina no necesita que le avisen.
   const deFallas = [...new Set([...filas.flatMap((f) => (f.que === 'falla' && f.sistemaId && persona.get(f.usuarioId)?.rol === 'administrador' ? [f.sistemaId] : [])), ...criticas.map((a) => a.sistemaId)])]
   const conVisita = new Set((await leer(deFallas, () => ctx.bd.select({ s: visitas.sistemaId }).from(visitas)
-    .where(and(inArray(visitas.sistemaId, deFallas), inArray(visitas.estado, ['programada', 'en_curso']), gte(visitas.dia, hoy), isNull(visitas.cancelada))))).map((x) => x.s))
+    .where(and(inArray(visitas.sistemaId, deFallas), inArray(visitas.estado, ['programada', 'en_curso']), gte(visitas.dia, hoy), isNotNull(visitas.tecnicoId), isNull(visitas.cancelada))))).map((x) => x.s))
   const tecnicosManana = filas.filter((f) => f.que === 'manana' && !f.ref)
   const deManana = tecnicosManana.length ? await ctx.bd.select({ dia: visitas.dia, sistema: sistemas.nombre, tecnicoId: visitas.tecnicoId, acompanan: visitas.acompanan }).from(visitas)
     .innerJoin(sistemas, eq(visitas.sistemaId, sistemas.id))
-    .where(and(inArray(visitas.dia, [...new Set(tecnicosManana.map((f) => f.datos.dice!.dia))]), eq(visitas.estado, 'programada'), isNull(visitas.cancelada), isNull(visitas.aparteDe), daLaCasa())).orderBy(visitas.orden) : []
+    .where(and(inArray(visitas.dia, [...new Set(tecnicosManana.map((f) => f.datos.dice!.dia))]), isNotNull(visitas.tecnicoId), eq(visitas.estado, 'programada'), isNull(visitas.cancelada), isNull(visitas.aparteDe), daLaCasa())).orderBy(visitas.orden) : []
 
   const de = (f: FilaAviso): Contenido | null => {
     const u = persona.get(f.usuarioId), que = f.que as Api.QueAviso
@@ -96,7 +96,7 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
         const dia = f.datos.dice!.dia
         if (f.ref) {
           const v = V.get(f.ref)
-          return v && s && v.dia === dia && v.estado === 'programada' && !v.cancelada
+          return v && s && v.dia === dia && v.tecnicoId && v.estado === 'programada' && !v.cancelada
             ? sale('Mañana es tu visita', cuando({ dia, desde: v.desde, hasta: v.hasta }), destino('visita', v.id)) : null
         }
         const suyas = deManana.filter((v) => v.dia === dia && vanA(v).includes(u.id))
@@ -105,7 +105,7 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
       case 'visita_puesta': case 'visita_asignada': case 'visita_cambiada': case 'visita_quitada': {
         const v = V.get(f.ref!), dice = f.datos.dice ?? null, sabia = f.datos.sabia ?? null
         if (!v || !s || (!v.cancelada && v.estado !== 'programada')) return null
-        const suya = !v.cancelada && v.dia && (cliente || vanA(v).includes(u.id)) ? { dia: v.dia, desde: v.desde, hasta: v.hasta } : null
+        const suya = !v.cancelada && v.dia && v.tecnicoId && (cliente || vanA(v).includes(u.id)) ? { dia: v.dia, desde: v.desde, hasta: v.hasta } : null
         // Si volvió a cambiar, hablará el aviso siguiente.
         if (dice ? !suya || suya.dia !== dice.dia || suya.desde !== dice.desde || suya.hasta !== dice.hasta : !!suya) return null
         if (que === 'visita_quitada') return sale('Ya no tienes una visita', [sabia && elDia(sabia.dia), visible && s.nombre].filter(Boolean).join(' · '), { pantalla: 'agenda', sistemaId: null, id: null })

@@ -453,6 +453,24 @@ describe('visitas, cotizaciones y solicitudes', () => {
     expect((await nuevos('suelto'))[0]!.texto).toBe('mié 30 dic')
   })
 
+  it('con día y sin técnico no está puesta: se anuncia al ponerle uno', async () => {
+    const id = await poner({ tecnicoId: null, dia: '2026-12-29' })
+    await tras()
+    a('18:00')
+    await vuelta()
+    expect(await que('ana')).toEqual([])
+    // Nadie va: de la falla, la oficina sí se entera.
+    await falla(casa)
+    await tras()
+    expect(await que('oficina')).toEqual(['falla'])
+    await cambiar(id, { tecnicoId: ids.tecnico })
+    await tras()
+    expect(await que('ana')).toEqual(expect.arrayContaining(['visita_puesta']))
+    await cambiar(id, { tecnicoId: null })
+    await tras()
+    expect((await nuevos('ana')).filter((x) => x.que.startsWith('visita_'))).toMatchObject([{ que: 'visita_cambiada', titulo: 'Tu visita quedó sin día' }])
+  })
+
   it('movida y devuelta antes de decirlo: nada', async () => {
     const id = await poner()
     await tras()
