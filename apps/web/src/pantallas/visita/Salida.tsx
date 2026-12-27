@@ -11,6 +11,7 @@ import { Luces, usePaquete } from '../../escena/Escena'
 import { Icono } from '../../iconos'
 import { useAncho } from '../../movimiento'
 import { BotonIcono } from '../../ui/base'
+import { Capa } from '../../ui/Navegacion'
 import { Furgoneta } from './dibujos'
 import { Guardado } from './Guardado'
 import type { Vis } from './Campos'
@@ -26,6 +27,7 @@ function Camino({ d, alto }: { d: Vis['d']; alto: number }) {
 /** Antes de llegar: a dónde, a qué hora se cuenta contigo, qué pasa allí y qué llevar. Un solo botón grande por momento. */
 export function Salida({ d, hacer, abre, volver, ficha, llamar, avisa }: Vis & { volver: () => void; ficha: () => void; llamar: () => void; avisa: (t: string) => void }) {
   const y = d.yo, va = d.t.fase === 'camino', h = y ? aprox(y.h) : null, [ref, { w }] = useAncho<HTMLDivElement>(390), ancha = w >= 700, L = y?.lleva ?? [], hoy = d.dia.some((p) => p.estado === 'hecha' || p.estado === 'sitio' || p.estado === 'camino') || !!y
+  const [dias, abreDias] = useState<ReturnType<typeof hacer.otrosDias> | null>(null), dicho = y?.confirmada ? 'El cliente había confirmado' : y?.dicho ? `Se le dijo ${enPalabras(y.dicho)}` : null
   const texto = `Hola, soy ${d.tecnico}, de Electsun. Voy en camino, llego ≈ ${h === null ? '' : reloj(h)}.`
   return <div ref={ref} className="vi-salida" data-ancha={ancha}>
     <header className="vi-s-b"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><Guardado /><BotonIcono n="telefono" nombre={`Llamar a ${d.item.cliente}`} onClick={llamar} /></header>
@@ -34,11 +36,14 @@ export function Salida({ d, hacer, abre, volver, ficha, llamar, avisa }: Vis & {
     <main className="vi-s-c">
       <section className="bloque"><div className="celda"><h1 className="titular">{d.item.nombre}</h1><p className="tinta2">{d.item.cliente}, {d.item.sector}</p></div>
         {d.caso ? <button type="button" className={`celda vi-ir ${d.caso.tono === 'mal' ? 'mal' : 'sol'}`} onClick={ficha}><Icono n="alerta" t={28} /><span className="crece"><b>{d.caso.titulo}</b><small>{desdeCuando(d.caso.desde)}</small></span><Icono n="derecha" /></button> : <button type="button" className="celda vi-ir" onClick={ficha}><Icono n="visita" t={28} /><span className="crece"><b>{d.titulo}</b><small>{d.motivo}</small></span><Icono n="derecha" /></button>}
-        <div className="dos"><a className="celda dato toca" href={comoLlegar(d.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={24} /><span className="cifra-s">{kmTexto(y?.km ?? null) || '—'}</span><span className="tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={24} /><span className="cifra-s">{duracion(y?.dura ?? 1.5)}</span><span className="tinta2">{d.tipo}</span></div></div></section>
+        <div className="dos"><a className="celda dato toca" href={comoLlegar(d.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={24} /><span className="cifra-s">{kmTexto(y?.km ?? null) || '—'}</span><span className="tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={24} /><span className="cifra-s">{duracion(y?.dura ?? 1.5)}</span><span className="tinta2">{d.tipo}</span></div></div>
+        {!va && <button type="button" className="celda vi-ir" onClick={() => abreDias(hacer.otrosDias())}><Icono n="calendario" t={28} /><span className="crece"><b>Cambiar de día</b></span><Icono n="derecha" /></button>}</section>
       {va ? <section className="bloque"><div className="celda vi-msj"><p>{texto}</p><button type="button" className="bt" onClick={() => { avisa(texto); avisaCliente(d.item, texto) }}><Icono n="telefono" t={22} />Avisar por WhatsApp</button></div></section>
         : L.length > 0 && <section className="bloque"><div className="celda vi-op-t"><h2 className="vi-p">Para llevar</h2><span className="tinta2">{d.t.lleva.length} de {L.length}</span></div><div className="vi-lleva">{L.map((q) => { const on = d.t.lleva.includes(q.id); return <button type="button" key={q.id} className="celda" aria-pressed={on} onClick={() => hacer.lleva(q.id)}>{(() => { const w = dibujoDe(q); return 'd' in w ? <DibujoEquipo n={w.d} t={64} /> : <Icono n={w.i} t={44} /> })()}<b>{q.n > 1 ? `${q.n} ` : ''}{q.nombre}</b><i><Icono n="hecho" t={18} /></i></button> })}</div></section>}
       {d.dia.length > 1 && <section className="bloque" aria-label="Tu día">{d.dia.map((p) => <div key={p.id} className={`celda vi-dia ${p.id === d.id ? 'esta' : ''}`} data-estado={p.estado}><span className="vi-dia-h">{p.real ? '' : '≈ '}{reloj(p.real ? p.h : aprox(p.h))}</span><b className="crece corta">{p.item.nombre}</b>{p.estado === 'hecha' ? <Icono n="hecho" t={22} /> : p.tarde || p.noCabe ? <span className="pildora mal">{p.noCabe ? 'No cabe hoy' : `Se le dijo ${enPalabras(p.dicho!)}`}</span> : <small className="tinta2">{p.item.sector}</small>}</div>)}</section>}
     </main>
+    <Capa abierta={!!dias} cerrar={() => abreDias(null)} lado={ancha ? 'der' : 'abajo'} nombre="Cambiar de día" clase="vi-capa"><div className="vi-hoja"><h2 className="titular">Cambiar de día</h2>{dicho && <p className="pildora aviso"><Icono n="telefono" t={14} />{dicho}: avísale</p>}
+      <section className="bloque">{dias?.map((q) => <button type="button" key={q.dia} className="celda vi-ir" onClick={() => { abreDias(null); hacer.mover(q.dia) }}><span className="crece"><b>{q.nombre}</b><small style={q.noCabe ? { color: 'var(--falla)' } : undefined}>{q.noCabe ? 'No cabe' : q.hay ? `${q.hay} ${q.hay === 1 ? 'visita' : 'visitas'}` : 'Libre'}</small></span><span className="cifra-s">{q.h === null ? '—' : `≈ ${reloj(aprox(q.h))}`}</span></button>)}</section></div></Capa>
     <footer className="vi-pie">{d.otra ? <button type="button" className="bt vi-principal" onClick={volver}>Primero cierra {d.otra.item.nombre}</button> : <>{!d.otroDia && <button type="button" className="bt tono vi-lado" aria-label="Tengo un problema" onClick={() => abre({ q: 'problema' })}><Icono n="alerta" t={24} /><span>Tengo un problema</span></button>}{va ? <button type="button" className="bt en-sol vi-principal" onClick={hacer.llegue}><Icono n="chincheta" t={26} />Llegué</button> : <button type="button" className={`bt ${d.otroDia ? 'tono' : 'en-sol'} vi-principal`} onClick={hacer.salgo} disabled={!hoy}><Icono n="ruta" t={26} />{d.otroDia ? 'Ir hoy' : 'Salgo'}</button>}</>}</footer>
   </div>
 }

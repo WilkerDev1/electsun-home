@@ -27,6 +27,12 @@ type Accion =
   | { tipo: 'enviar'; visitaId: string; termine: Api.EntradaHecho }
   | { tipo: 'soltar'; visitaId: string; soltada: Api.EntradaSoltar }
   | { tipo: 'noPuedo'; visitaId: string; ausencia: Api.EntradaNoPuedo }
+  /** Otro día para una visita sin empezar. `era`: cómo se veía al decidirlo; si al subir ya no está así, no se manda. */
+  | { tipo: 'mover'; visitaId: string; dia: string; programada: string; era: Puesta }
+  /** Una visita nueva; `visitaId` es el nombre que le puso este aparato. `habia`: las abiertas que se le conocían a esa casa: si al subir hay otra, no se duplica. */
+  | { tipo: 'agendar'; visitaId: string; dia: string; sistema: string; entrada: NonNullable<Peticion<'crearVisita'>['entrada']>; habia: string[] }
+/** El día de una visita, quién la lleva y lo que el cliente sabe de él. */
+export interface Puesta { dia: string | null; tecnico: string | null; dicho: { desde: number; hasta: number } | null; confirmada: boolean }
 /** Lo que el técnico hizo y todavía no llegó al servidor. `de`: quién lo hizo; solo sale con su sesión. */
 export type Pendiente = Accion & {
   de?: string
@@ -226,6 +232,13 @@ export function crearCola(c: Correo) {
         const resto = todos.flatMap((x): Pendiente[] => { if (!suyo(x) || x.tipo !== 'campo' || !Object.keys(x.datos).some((k) => k in p.datos)) return [x]; const datos = sinClaves(x.datos, (k) => k in p.datos); return datos ? [otra({ ...x, datos })] : [] }), w = resto.at(-1)
         const juntas = w?.tipo === 'campo' && suyo(w) && cerca(w, p) && JSON.stringify(w.datos).length + JSON.stringify(p.datos).length < CABE
         await cambiar(juntas ? [...resto.slice(0, -1), { ...p, datos: { ...w.datos, ...p.datos } }] : [...resto, p])
+      }
+      else if (p.tipo === 'mover') {
+        const nueva = todos.find((x) => suyo(x) && x.tipo === 'agendar'), antes = todos.find((x) => suyo(x) && x.tipo === 'mover')
+        // La que aún no se creó se crea ya en ese día.
+        if (nueva) await cambiar(todos.map((x) => (x === nueva && x.tipo === 'agendar' ? otra({ ...x, dia: p.dia, entrada: { ...x.entrada, programada: p.programada } }) : x)))
+        // De dos cambios sin subir sale el último, comparado con lo que había antes del primero. Volver a donde estaba es no haberla movido.
+        else { const era = antes?.tipo === 'mover' ? antes.era : p.era, resto = todos.filter((x) => x !== antes); await cambiar(p.dia === era.dia ? resto : [...resto, { ...p, era }]) }
       }
       // La lista de cambios se manda entera: la última pisa a la que aún no salió.
       else if (p.tipo === 'cambios') await cambiar([...todos.filter((x) => !(suyo(x) && x.tipo === 'cambios')), p])

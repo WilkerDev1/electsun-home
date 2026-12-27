@@ -12,7 +12,7 @@ import { efectos, tocaDe, type CasoProblema, type Efecto, type ParadaDia } from 
 import { num, reloj } from './modelo.ts'
 import { cuando, mediaRinde, rindeDe } from './negocio.ts'
 import { diasDeEnergia, fichaDe, ultimaDe, type Equipo } from './sistemas.ts'
-import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, porQueVa, quitaCambio, quitaFoto, saleDe, SIN, suelta, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta } from './trabajos.ts'
+import { abiertaDe, ahora as ahoraMismo, cambia, cambiaEquipo, diaDe, diaVisita, diasPara, dura, empieza, entraEn, envia, guardaFoto, marcaHecho, noPuedo, pasaA, porQueVa, quitaCambio, quitaFoto, saleDe, SIN, suelta, supon, suponDejada, trabajoDe, useSenal, useTrabajos, type Abierta, type DiaPosible } from './trabajos.ts'
 import { avance, borradorDe, camposDe, contesta, corteDePlantilla, corteEn, cuentaDe, propuestasPara, puestosCon, sugiere, type Aplazado, type CambioV, type Contexto, type Cuenta, type EstadoCorte, type Falta, type HallazgoV, type PasoV, type PropuestaV, type Puesto, type PuestoId, type Respuesta, type Trabajo } from './visita.ts'
 
 /** Todo lo que enseña una visita, en un solo objeto. La pantalla no llama a nadie más. */
@@ -44,6 +44,7 @@ export interface DatosVisita {
 }
 export interface AccionesVisita {
   salgo: () => void; llegue: () => void; envia: () => void
+  /** Los días a los que se puede pasar, con lo que ya tienen. */ otrosDias: () => DiaPosible[]; /** Solo antes de ir. */ mover: (dia: number) => void
   paso: (id: string) => void; responde: (clave: string, v: Respuesta) => void; leer: (arreglado?: boolean) => void
   foto: (campo: string, /** La imagen; el prototipo la dibuja. */ url?: string) => void; quitaFoto: (id: string) => void
   previo: (id: string, si: boolean) => void; corta: (id: string, si: boolean) => void; enciende: (id: string, si: boolean) => void
@@ -87,6 +88,8 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   const pon = (f: (t: Trabajo) => Trabajo) => cambia(id, f), P = fijo.P, rotulo = (campo: string) => P.flatMap((p) => camposDe(p, fijo.c)).find((h) => h.clave === campo)?.etiqueta ?? fijo.L.find((q) => campo.startsWith(`+${q.id}`))?.nombre ?? 'Foto'
   const lectura = async () => { if (d.lee !== 'si' || leyendo) return; lee(true); try { recibir('visita', { id }, await mandar('releerVisita', { id })) } catch (e) { avisar(e instanceof Error ? e.message : 'El inversor no contesta') } finally { lee(false) } }
   const hacer: AccionesVisita = {
+    otrosDias: () => diasPara(id),
+    mover: (n) => { const q = diasPara(id).find((x) => x.dia === n), u = pasaA(id, n); if (u && q) avisar(`${item.nombre} pasa a${n === 1 ? ' ' : 'l '}${q.nombre.toLowerCase()}`, u) },
     salgo: () => avisar(`En camino a ${item.nombre}`, marcaHecho(id, 'salgo')),
     // Al empezar, el servidor pone solo lo que ya dice el inversor.
     llegue: () => { const u = marcaHecho(id, 'llegue'); empieza(id); pon((q) => ({ ...q, paso: 'llegada' })); avisar(`Llegada a las ${reloj(ahora)}`, u) },

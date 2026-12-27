@@ -1,6 +1,7 @@
 /** La cola de verdad: lo que el técnico hizo, guardado en el teléfono y subido cuando se puede. Base de las visitas. */
 import type { Api } from '@electsun/contratos'
 import { deNota } from '../../datos/visita.ts'
+import { corta, diaDe as numeroDe, larga } from './adaptar/tiempo.ts'
 import { almacen } from './almacen.ts'
 import { entradaDe } from './campo.ts'
 import { claseDeFallo, crearCola, type Pendiente, type Rechazo } from './cola.ts'
@@ -36,7 +37,43 @@ const siDice = (...codigos: (string | number)[]) => (e: unknown) => { if (!(e in
 /** Ya estaba enviada, o la oficina ya la cerró: un envío que llegó pero cuya respuesta se perdió. */
 const yaEnviada = siDice('enviada', 'bloqueada'), /** Quitar lo que ya no está es haberlo quitado. */ yaNo = siDice(404)
 
+/** La oficina ya la había tocado: no se pisa, se dice cómo está. */
+const choque = (dice: string) => new ErrorDatos(409, 'cambio', dice)
+const elDia = (d: string) => `el ${larga(numeroDe(d)).toLowerCase()}`
+const comoQuedo = (v: Api.VisitaResumen) => `${v.dia ? `${elDia(v.dia)}` : 'sin día'}${v.tecnico ? `, con ${v.tecnico}` : ''}`
+const ABIERTA = (v: Api.VisitaResumen) => v.estado !== 'cerrada' && v.estado !== 'cancelada'
+
 export function crearSubidas(fuente: Fuente) {
+  /** Otro día para una visita, solo si sigue como se veía al decidirlo. La API no deja pedir eso en la misma orden: se mira justo antes. */
+  async function mueve(p: Pendiente & { tipo: 'mover' }, senal: AbortSignal) {
+    const id = (await apuntados())[p.visitaId] ?? p.visitaId
+    // La visita nueva de la que hablaba no llegó a crearse: ya está dicho en la suya.
+    if (cola.estado().rechazos.some((r) => r.que.tipo === 'agendar' && r.que.visitaId === p.visitaId)) return null
+    const v = await fuente.pedir('visita', { id, senal }).catch(siDice(404, 'no_es_tu_visita'))
+    if (!v) throw choque('No se cambió de día: la oficina la quitó de tu agenda.')
+    if (v.estado === 'cancelada') throw choque(`No se cambió de día: la oficina la canceló${v.cancelada?.motivo ? ` (${v.cancelada.motivo})` : ''}.`)
+    if (v.estado === 'cerrada') throw choque('No se cambió de día: la oficina ya la cerró.')
+    // Quien la llevaba al decidirlo, que no siempre es quien lo mueve: también puede el que acompaña.
+    if (v.tecnicoId !== undefined && v.tecnicoId !== p.era.tecnico) throw choque(`No se cambió de día: la oficina ya la cambió. Ahora está ${comoQuedo(v)}.`)
+    // Ya está ese día: llegó y se perdió la respuesta, o la oficina hizo lo mismo.
+    if (v.dia === p.dia) return v
+    const igualDicho = JSON.stringify(v.dicho ?? null) === JSON.stringify(p.era.dicho)
+    if ((v.dia ?? null) !== p.era.dia) throw choque(`No se cambió de día: la oficina ya la cambió. Ahora está ${comoQuedo(v)}.`)
+    if (!igualDicho || !!v.confirmada !== p.era.confirmada) throw choque(`No se cambió de día: la oficina habló con el cliente sobre ${v.dia ? elDia(v.dia) : 'esta visita'}${v.confirmada ? ' y lo confirmó' : ''}.`)
+    return fuente.pedir('moverVisita', { id, senal, entrada: { programada: p.programada } })
+  }
+  /** La visita nueva, si la casa no tiene ya otra que no se conocía. La API no admite un nombre puesto aquí: antes se mira, para no crearla dos veces. */
+  async function agenda(p: Pendiente & { tipo: 'agendar' }, senal: AbortSignal) {
+    const L = await fuente.pedir('visitas', { id: p.sistema, senal }), nuevas = L.filter((v) => ABIERTA(v) && !p.habia.includes(v.id))
+    let v = nuevas.find((q) => q.dia === p.dia && q.tipo === p.entrada.tipo && (q.tecnicoId ?? p.de) === p.de)
+    if (!v) {
+      const otra = nuevas[0]
+      if (otra) throw choque(`No se creó: la oficina ya le puso una visita, ${comoQuedo(otra)}.`)
+      v = await fuente.pedir('crearVisita', { id: p.sistema, senal, entrada: p.entrada })
+    }
+    await apunta(p.visitaId, v.id)
+    return v
+  }
   /** El servidor abre solo la avería de una pregunta contestada mal, sin saber lo que el técnico dijo de ella: va en la nota, en palabras. Se le dice con sus campos. */
   async function conLoDicho(v: Api.Visita, senal: AbortSignal): Promise<Api.Visita> {
     let L = v.hallazgos
@@ -49,7 +86,9 @@ export function crearSubidas(fuente: Fuente) {
     }
     return { ...v, hallazgos: L }
   }
-  const oyeEnvio = new Set<(p: Pendiente, r: unknown) => void>(), oyeSalida = new Set<(L: Pendiente[]) => void>()
+  const oyeEnvio = new Set<(p: Pendiente, r: unknown) => void>(), oyeSalida = new Set<(L: Pendiente[]) => void>(), oyeChoque = new Set<(p: Pendiente) => void>()
+  /** Lo que la agenda no aceptó: se avisa para pedir de nuevo cómo quedó. */
+  const choco = (p: Pendiente) => (e: unknown): never => { if (claseDeFallo(e) === 'rechazo' || claseDeFallo(e) === 'invalido') oyeChoque.forEach((f) => f(p)); throw e }
   const cola = crearCola({
     async enviar(p, senal) {
       const id = p.visitaId; let r: unknown = null
@@ -61,6 +100,8 @@ export function crearSubidas(fuente: Fuente) {
         case 'cambios': r = await fuente.pedir('guardarCambios', { id, senal, entrada: p.cambios.map(({ descripcion: _d, ...c }) => c) }); break
         case 'cambio': r = await fuente.pedir('agregarCambio', { id, senal, entrada: p.cambio }); break
         case 'quitarCambio': r = await fuente.pedir('quitarCambio', { id: p.id, senal }).catch(yaNo); break
+        case 'mover': r = await mueve(p, senal).catch(choco(p)); break
+        case 'agendar': r = await agenda(p, senal).catch(choco(p)); break
         case 'hecho': await fuente.pedir('marcar', { senal, entrada: p.hecho }); break
         case 'desmarcar': await fuente.pedir('desmarcar', { id: p.id, senal }).catch(yaNo); break
         case 'empezar': r = await fuente.pedir('empezarVisita', { id, senal, entrada: { cuando: p.cuando } }); break
@@ -91,6 +132,10 @@ export function crearSubidas(fuente: Fuente) {
     alEnviar(f: (p: Pendiente, r: unknown) => void) { oyeEnvio.add(f); return () => { oyeEnvio.delete(f) } },
     /** Lo que mandó otra pestaña: aquí ya no espera, y lo que se sabe del servidor es de antes. */
     alSalir(f: (L: Pendiente[]) => void) { oyeSalida.add(f); return () => { oyeSalida.delete(f) } },
+    /** Cómo se llama en el servidor algo que nació en este aparato. */
+    async alla(id: string) { return (await apuntados())[id] ?? id },
+    /** Un cambio de día o una visita nueva que no entró. */
+    alChocar(f: (p: Pendiente) => void) { oyeChoque.add(f); return () => { oyeChoque.delete(f) } },
     /** La visita del servidor, guardada en el teléfono; sin señal, la copia. */
     async pedirVisita(id: string): Promise<Api.Visita> {
       try { const v = await fuente.pedir('visita', { id }); void guardarCopia(COPIA_VISITA + id, v); return v } catch (e) {

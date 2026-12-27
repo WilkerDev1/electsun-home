@@ -7,7 +7,7 @@ import { caidoDe, stringsDe, type Equipo } from './sistemas.ts'
 import { casoDe, fechaHace, historialDe, type Caso } from './ficha.ts'
 import { efectos, jornadaDe, tocaDe, type CasoProblema, type Efecto, type ParadaDia } from './jornada.ts'
 import { num, reloj } from './modelo.ts'
-import { cuando, itemDe, lee as negocio, mediaRinde, rindeDe, tecnico } from './negocio.ts'
+import { cuando, itemDe, lee as negocio, mediaRinde, mover as pasa, rindeDe, tecnico } from './negocio.ts'
 import { anteriorDe, avance, borradorDe, camposDe, conLectura, contesta, contextoDe, corteDePlantilla, corteEn, leerInversor, nuevo, pasosDe, plantillaDe, propuestasPara, puestosDe, cuentaDe, sugiere, type CambioV, type Cuenta, type Puesto, type PuestoId, type Contexto, type EstadoCorte, type Falta, type FotoV, type HallazgoV, type PasoV, type PropuestaV, type Respuesta, type Trabajo } from './visita.ts'
 import { rellena } from './visitaDemo.ts'
 import type { Trazo } from '../../../lapiz.ts'
@@ -42,6 +42,7 @@ export interface DatosVisita {
 }
 export interface AccionesVisita {
   salgo: () => void; llegue: () => void; envia: () => void
+  /** Los días a los que se puede pasar, con lo que ya tienen. */ otrosDias: () => { dia: number; nombre: string; hay: number; h: number | null; noCabe: boolean }[]; /** Solo antes de ir. */ mover: (dia: number) => void
   paso: (id: string) => void; responde: (clave: string, v: Respuesta) => void; leer: (arreglado?: boolean) => void
   foto: (campo: string) => void; quitaFoto: (id: string) => void
   previo: (id: string, si: boolean) => void; corta: (id: string, si: boolean) => void; enciende: (id: string, si: boolean) => void
@@ -80,6 +81,8 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   const lectura = (arreglado = false) => { const l = leerInversor(item, ahora, arreglado); if (l) pon((q) => conLectura(q, P, c, l)) }
   const hechosCon = (caso: CasoProblema, o: { extra?: number; suelta?: string[] } = {}) => { const H = { ...hechosDe(0, ahora) }; if (caso === 'tiempo') { H[id] = { ...H[id], extra: (o.extra ?? 0) + (t.extra ?? 0) } } else H[id] = { ...H[id], problema: { caso, h: ahora, detalle: '' } }; for (const s of caso === 'no_puedo' ? dia.filter((p) => p.estado === 'falta').map((p) => p.id) : (o.suelta ?? [])) H[s] = { ...H[s], problema: { caso, h: ahora, detalle: '' } }; return H }
   const hacer: AccionesVisita = {
+    otrosDias: () => [1, 2, 3, 4, 5, 6].map((n) => { const L = diaDe(n, ahora).filter((p) => p.id !== id), h = L.length ? Math.min(17, L.at(-1)!.fin + 0.5) : 8; return { dia: n, nombre: cuando(n), hay: L.length, h, noCabe: false } }),
+    mover: (n) => { const r = pasa(id, { tecnico: YO, dia: n, hora: 9 }, ahora); avisar(r ? `${item.nombre} pasa a ${cuando(n).toLowerCase()}` : 'Ese día no cabe', r?.deshacer) },
     salgo: () => avisar(`En camino a ${item.nombre}`, pon((q) => ({ ...q, fase: 'camino', salio: ahora }))),
     llegue: () => { const u = pon((q) => ({ ...q, fase: 'sitio', salio: q.salio ?? ahora, llego: ahora, paso: 'llegada' })); if (d.lee === 'si') lectura(); avisar(`Llegada a las ${reloj(ahora)}`, u) },
     envia: () => { pon((q) => ({ ...q, fase: 'enviada', termino: Math.max(ahora, (q.llego ?? ahora) + 0.01), resumen: q.resumen ?? d.borrador })) },

@@ -10,8 +10,13 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => tel.get(k) ?? null, setI
 const LINK = 'EL-AB12-CD34', OTRO = 'EL-ZZ99-YY88', CODIGO = '000000', URL_QR = `https://app.example.com/vincular?l=${LINK}&c=${CODIGO}`
 
 describe('el enlace del código', () => {
-  const abre = (pathname: string, search: string) => { const h: string[] = []; return { p: tomaVinculo({ pathname, search }, { replaceState: (_: unknown, __: string, u?: string | URL | null) => void h.push(String(u)) }), h } }
+  const abre = (pathname: string, search: string, hash = '') => { const h: string[] = []; return { p: tomaVinculo({ pathname, search, hash }, { replaceState: (_: unknown, __: string, u?: string | URL | null) => void h.push(String(u)) }), h } }
   it('el código sale de la dirección al llegar', () => { expect(abre('/vincular', `?l=${LINK}&c=${CODIGO}`)).toEqual({ p: { linkId: LINK, codigo: CODIGO, por: 'qr' }, h: ['/'] }) })
+  it('detrás de la almohadilla también vale, y sale igual de la dirección', () => {
+    expect(abre('/vincular', `?l=${LINK}`, `#c=${CODIGO}`)).toEqual({ p: { linkId: LINK, codigo: CODIGO, por: 'qr' }, h: ['/'] })
+    expect(leerEnlace(`https://app.example.com/vincular?l=${LINK}#c=${CODIGO}`)).toEqual({ linkId: LINK, codigo: CODIGO })
+    expect(abre('/vincular', `?l=${LINK}`, '#c=12').p).toEqual({ linkId: LINK, por: 'qr' })
+  })
   it('sin datos, o mal puestos, abre la hoja vacía y también limpia', () => { for (const s of ['', '?c=123456', '?l=cualquier-cosa&c=1']) expect(abre('/vincular/', s)).toEqual({ p: {}, h: ['/'] }) })
   it('un código que no son seis números no se toma', () => { expect(abre('/vincular', `?l=${LINK}&c=12ab56`).p).toEqual({ linkId: LINK, por: 'qr' }) })
   it('en otra página no toca nada', () => { expect(abre('/sistemas', `?l=${LINK}&c=${CODIGO}`)).toEqual({ p: null, h: [] }) })
@@ -86,7 +91,7 @@ describe('después de vincular', () => {
 describe('llegar por el QR', () => {
   it('se conserva al entrar, se olvida al salir y no se escribe en ningún sitio', async () => {
     vi.resetModules()
-    const historia: string[] = [], donde = { pathname: '/vincular', search: `?l=${LINK}&c=${CODIGO}` }
+    const historia: string[] = [], donde = { pathname: '/vincular', search: `?l=${LINK}&c=${CODIGO}`, hash: '' }
     vi.stubGlobal('location', donde); vi.stubGlobal('history', { replaceState: (_e: unknown, _t: string, u: string) => void historia.push(u) })
     vi.stubGlobal('fetch', async () => new Promise(() => {}))
     const E = await import('../src/fuentes/real/entrada.ts'), V = await import('../src/fuentes/real/vinculo.ts')

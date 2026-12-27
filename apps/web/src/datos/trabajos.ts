@@ -15,7 +15,7 @@ import { traeDibujos } from '../fuentes/real/dibujos.ts'
 import { conNombres, junta, SIN_CAMPO, type Datos } from '../fuentes/real/campo.ts'
 import { anota, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
 import { DE_AQUI } from '../fuentes/real/subidas.ts'
-import { ahoraMs, alPublicar, caduca, falloDe, hora, leer, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
+import { ahoraMs, alPublicar, caduca, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { dDe, type Trazo } from '../lapiz.ts'
 import { alVolver, type Prueba } from './corte.ts'
@@ -43,7 +43,7 @@ const enHoras = (ms: number) => { const t = local(ms, hora.zona); return t.h + (
 /** Lo que se acaba de tocar: se ve antes de que termine de guardarse. */
 let recien: Pendiente[] = []
 const pendientes = (): readonly Pendiente[] => (recien.length ? [...subidas.cola.estado().pendientes, ...recien] : subidas.cola.estado().pendientes)
-const DEL_DIA = new Set<Pendiente['tipo']>(['hecho', 'desmarcar', 'preparar', 'enviar', 'soltar', 'noPuedo'])
+const DEL_DIA = new Set<Pendiente['tipo']>(['hecho', 'desmarcar', 'preparar', 'enviar', 'soltar', 'noPuedo', 'mover', 'agendar'])
 function mete(a: Accion) {
   recien = [...recien, a]; DEL_DIA.has(a.tipo) ? publicar() : cambio()
   return subidas.cola.agregar(a).catch(() => {}).finally(() => { recien = recien.filter((x) => x !== a); cambio() })
@@ -65,6 +65,8 @@ subidas.alEnviar((p, r) => {
     case 'desmarcar': mia((m) => ({ ...m, agenda: { ...m.agenda, hechos: m.agenda.hechos.filter((h) => h.id !== p.id) } })); caduca('flota'); break
     case 'soltar': mia((m) => sinEsas(m, [id])); caduca('flota'); break
     case 'noPuedo': mia((m) => dejadoElDia(m, p.ausencia)); caduca('flota'); break
+    case 'mover': { const v = r as Api.VisitaResumen | null; if (v) { mia((m) => conOtroDia(m, id, v.dia ?? null, minutoDe(v.programada))); suya((q) => ({ ...q, ...v, id: q.id })); caduca('flota'); caduca('fichaSistema', v.sistemaId) } break }
+    case 'agendar': { const v = r as Api.VisitaResumen; mia((m) => conNueva(m, p, v.id)); caduca('flota'); caduca('fichaSistema', p.sistema); caduca('historial'); break }
     default: {
       if (r) recibir('visita', { id }, r as Api.Visita); else caduca('visita', id)
       if (r && u) {
@@ -85,14 +87,16 @@ subidas.alSalir((L) => {
   }
   retocar('miAgenda', {}, (m) => L.reduce((q, p) => (p.tipo === 'hecho' ? conHecho(q, p.hecho) : p.tipo === 'enviar' ? conHecho(q, p.termine) : q), m)); caduca('miAgenda'); caduca('flota')
 })
+/** La oficina ya la había tocado: se pide de nuevo cómo quedó. */
+subidas.alChocar((p) => { caduca('miAgenda'); caduca('flota'); if (p.tipo === 'mover') caduca('visita', p.visitaId); if (p.tipo === 'agendar') caduca('fichaSistema', p.sistema) })
 /** Para la demo del prototipo. Aquí no hacen nada: la señal es la que hay y lo anotado no se borra de un toque. */
 export const olvida = () => {}, ponerSenal = (_v: boolean) => {}, prepara = (_id: string, _ahora: number, _punto: string) => {}
 
 /** Lo que el servidor no aceptó: qué era, por qué, y a dónde ir a corregirlo. Se queda aquí hasta que alguien decide. */
-export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string; /** Lo que se va con ella y no se puede rehacer de un toque: se pregunta antes de descartarlo. */ pierde?: string; /** La foto que no entró. */ foto?: string }
+export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string; /** Lo que se va con ella y no se puede rehacer de un toque: se pregunta antes de descartarlo. */ pierde?: string; /** La foto que no entró. */ foto?: string; /** Volver a mandarlo no serviría: solo queda darse por enterado. */ firme?: boolean }
 export interface Senal { senal: boolean; cola: number; rechazos: Rechazo[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ lleno: boolean; /** La oficina la canceló o se la dio a otro mientras se hacía, y lo hecho ya está guardado. */ llego?: { id: string; que: string; dice: string }[] }
 let foto: { de: object; s: Senal } | null = null
-const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', soltar: 'Soltar la visita', noPuedo: 'Devolver el día' }
+const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', soltar: 'Soltar la visita', noPuedo: 'Devolver el día', mover: 'El cambio de día', agendar: 'La visita nueva' }
 function senalDe(): Senal {
   if (foto?.de !== V) { const e = subidas.cola.estado(); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, rechazos: e.rechazos.map(rechazoDe), lleno: e.sinDisco || libretaSinDisco(), llego: llegosDe() } } }
   return foto.s
@@ -115,6 +119,8 @@ function pierde(p: Pendiente): string | undefined {
   const n = p.tipo === 'respuestas' ? Object.keys(p.respuestas).length : 0; return n > 1 ? `Son ${n} respuestas y solo están en este aparato. Si las descartas, se pierden.` : undefined
 }
 function rechazoDe(r: RechazoCola): Rechazo {
+  const q = r.que, cuando = Date.parse(r.cuando ?? '')
+  if (q.tipo === 'mover' || q.tipo === 'agendar') { const x = q.tipo === 'agendar' ? itemPor(q.sistema)?.nombre : casaDe(q.visitaId); return { id: q.n!, que: `${QUE[q.tipo]}${x ? `, ${x}` : ''}`, dice: r.motivo, h: Number.isFinite(cuando) ? local(cuando, hora.zona).h : null, firme: true } }
   const p = r.que, v = p.visitaId, a = v ? abiertaDe(v) : null, k = p.tipo === 'respuestas' ? Object.keys(p.respuestas)[0]?.replace(/:nota$/, '') : p.tipo === 'foto' ? p.foto.campo : p.tipo === 'campo' ? Object.keys(p.datos)[0] : undefined
   const H = a?.P.flatMap((q) => camposDe(q, a.c)).find((q) => q.clave === k), S = a && H ? puestosDe(a.P, a.c).find((q) => [...q.H, ...q.V, ...q.K].some((z) => z.clave === k)) : undefined, t = Date.parse(r.cuando ?? '')
   return {
@@ -133,10 +139,46 @@ export const quitaRechazo = (id: string) => { const r = elRechazo(id); if (r) vo
 export const ponPuesto = (visita: string, puesto: string) => void cambia(visita, (t) => ({ ...t, paso: puesto }))
 /** Lo que se volvió a contestar bien ya no está rechazado. */
 const corregido = (p: Pendiente) => { if (p.tipo !== 'respuestas') return; for (const r of subidas.cola.estado().rechazos) if (r.que.tipo === 'respuestas' && r.que.visitaId === p.visitaId && Object.keys(r.que.respuestas).every((k) => k in p.respuestas)) void subidas.olvidarRechazo(r) }
-/** La visita que está en la agenda pero nunca se bajó. Nulo: ya está, o el servidor dijo otra cosa. */
-export function porBajar(id: string): { x: Item; cuando: string } | null {
-  const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id), e = falloDe('visita', { id }); if (!m || !v || abiertaDe(id) || (e && e.estado !== 0)) return null
-  return { x: paradaEn(m, id, v.casa).item, cuando: nombreDe(diaVisita(id)) }
+/** La visita que está en la agenda pero nunca se bajó. Nulo: ya está, o el servidor dijo otra cosa. `nueva`: se puso aquí y el servidor aún no la tiene. */
+export function porBajar(id: string): { x: Item; cuando: string; nueva?: boolean } | null {
+  const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id), nueva = sinCrear(id), e = nueva ? null : falloDe('visita', { id }); if (!m || !v || abiertaDe(id) || (e && e.estado !== 0)) return null
+  return { x: paradaEn(m, id, v.casa).item, cuando: nombreDe(diaVisita(id)), ...(nueva ? { nueva } : {}) }
+}
+/** El nombre de la casa de una visita, si la agenda la tiene. */
+const casaDe = (id: string) => { const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id); return v ? paradaEn(m!, id, v.casa).item.nombre : undefined }
+/** Puesta en este aparato y todavía sin crear: no hay nada que pedirle al servidor. */
+const sinCrear = (id: string) => pendientes().some((p) => p.tipo === 'agendar' && p.visitaId === id) || subidas.cola.estado().rechazos.some((r) => r.que.tipo === 'agendar' && r.que.visitaId === id)
+
+// ── Otro día, o una nueva ──
+export interface DiaPosible { /** Contado desde hoy. */ dia: number; nombre: string; /** Cuántas hay ya ese día. */ hay: number; /** A qué hora le tocaría, detrás de las que hay. */ h: number | null; noCabe: boolean }
+const conEseDia = (m: Api.MiAgenda, id: string, d: number): ParadaDia[] => diaEn(conOtroDia(m, id, fechaDe(ahora().dia + d), 1439), d)
+/** Los próximos días de trabajo a los que se puede pasar, cada uno con lo que ya tiene. */
+export function diasPara(id: string, cuantos = 6): DiaPosible[] {
+  const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id); if (!m || !v) return []
+  const L: DiaPosible[] = []
+  for (let d = 1; L.length < cuantos && d < 15; d++) {
+    if ((ahora().dia + d) % 7 === 3 || fechaDe(ahora().dia + d) === v.dia) continue
+    const P = conEseDia(m, id, d), p = P.find((q) => q.id === id)
+    L.push({ dia: d, nombre: nombreDe(d), hay: P.filter((q) => q.id !== id).length, h: p && Number.isFinite(p.h) ? p.h : null, noCabe: !!p?.noCabe })
+  }
+  return L
+}
+const alMinuto = (dia: number, min: number) => new Date(medianoche(dia, hora.zona) + min * 60_000).toISOString()
+/** La pasa a otro día, detrás de las que ya tiene. Se ve al momento y sube cuando se pueda. Devuelve cómo dejarla donde estaba. */
+export function pasaA(id: string, d: number): (() => void) | null {
+  const m = agenda(), v = m?.agenda.visitas.find((q) => q.id === id); if (!m || !v || !yo()) return null
+  const otras = m.agenda.visitas.filter((q) => q.id !== id && q.dia === fechaDe(ahora().dia + d) && q.tecnico === yo()), h = conEseDia(m, id, d).find((q) => q.id === id)?.h
+  const min = Math.min(23 * 60, Math.round(Math.max(Number.isFinite(h) ? h! * 60 : 8 * 60, ...otras.map((q) => q.orden + 30)) / 5) * 5)
+  const era = { dia: v.dia, tecnico: v.tecnico, dicho: v.dicho, confirmada: !!v.confirmada }
+  void mete({ tipo: 'mover', visitaId: id, dia: fechaDe(ahora().dia + d), programada: alMinuto(ahora().dia + d, min), era, desde: Date.now() + LUEGO })
+  return () => { const q = agenda()?.agenda.visitas.find((x) => x.id === id); if (!q || !era.dia) return; void mete({ tipo: 'mover', visitaId: id, dia: era.dia, programada: alMinuto(numeroDe(era.dia), v.orden), era: { dia: q.dia, tecnico: q.tecnico, dicho: q.dicho, confirmada: !!q.confirmada }, desde: Date.now() + LUEGO }) }
+}
+/** Una visita nueva, puesta por el técnico. `id` lo pone este aparato. Devuelve cómo quitarla. */
+export function apuntaVisita(id: string, sistema: string, entrada: Extract<Accion, { tipo: 'agendar' }>['entrada'], habia: string[]): () => void {
+  void mete({ tipo: 'agendar', visitaId: id, dia: fechaDe(local(Date.parse(entrada.programada), hora.zona).dia), sistema, entrada, habia, desde: Date.now() + LUEGO })
+  return () => void subidas.cola.retirar((q) => (q.tipo === 'agendar' || q.tipo === 'mover') && q.visitaId === id).then(async (si) => { if (si) return
+    // Ya había subido: se cancela, como hace la oficina.
+    await mandar('cancelarVisita', { id: await subidas.alla(id), entrada: { motivo: 'Se deshizo al agendarla' } }); caduca('miAgenda'); caduca('flota'); caduca('fichaSistema', sistema) }).catch(() => {})
 }
 
 // ── El día ──
@@ -145,6 +187,18 @@ const conPreparado = (m: Api.MiAgenda, id: string, e: Api.EntradaPreparacion): A
 const dejadoElDia = (m: Api.MiAgenda, x: Api.EntradaNoPuedo): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.dia && v.dia >= x.desde && v.dia <= x.hasta && !m.agenda.hechos.some((h) => h.visita === v.id && h.que !== 'salgo') ? { ...v, dia: null, tecnico: null } : v)) } })
 /** Solo esas vuelven a la oficina. */
 const sinEsas = (m: Api.MiAgenda, ids: readonly string[]): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (ids.includes(v.id) ? { ...v, dia: null, tecnico: null } : v)) } })
+/** El minuto del día de una hora universal, allí. */
+const minutoDe = (ts: string) => Math.round(local(Date.parse(ts), hora.zona).h * 60)
+/** Otro día: lo que se le había dicho al cliente del anterior ya no vale, y hay que volver a preguntarle. */
+const conOtroDia = (m: Api.MiAgenda, id: string, dia: string | null, orden: number): Api.MiAgenda => ({ ...m, visitas: m.visitas.map((v) => (v.id === id ? { ...v, confirmada: false } : v)), agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.id === id && v.dia !== dia ? { ...v, dia, orden, dicho: null, confirmada: null } : v)) } })
+/** La visita que se acaba de poner, en mi día antes de que el servidor la sepa. */
+function conNueva(m: Api.MiAgenda, p: Extract<Accion, { tipo: 'agendar' }>, id: string): Api.MiAgenda {
+  if (m.agenda.visitas.some((v) => v.id === id)) return m
+  const x = itemPor(p.sistema) ?? { ...SIN_ITEM, id: p.sistema }, casa = m.agenda.casas.some((c) => c.id === p.sistema)
+  return { ...m, visitas: [...m.visitas, { id, tipo: p.entrada.tipo, informe: 'programada', avance: 0, sistema: x.nombre, sector: x.sector, contacto: null, con: [], confirmada: false, llevar: [] }],
+    agenda: { ...m.agenda, casas: casa ? m.agenda.casas : [...m.agenda.casas, { id: p.sistema, nombre: x.nombre, lugar: { latitud: x.lat, longitud: x.lon }, instalo: null }],
+      visitas: [...m.agenda.visitas, { id, casa: p.sistema, tecnico: yo(), dia: p.dia, orden: minutoDe(p.entrada.programada), dicho: null, confirmada: null, cancelada: null, motivos: [], minutos: p.entrada.duracionMin ?? null, sigue: null }] } }
+}
 /** Mi agenda con lo que marqué, haya subido o no, y a la hora de ahora. */
 function mia(): Api.MiAgenda | null {
   if (!yo()) return null
@@ -153,7 +207,7 @@ function mia(): Api.MiAgenda | null {
   const N = new Map(Object.entries(libretasDe(yo()!)).flatMap(([id, l]) => (l.alla ? [[l.alla, id] as const] : []))), de = (id: string) => N.get(id) ?? id
   if (N.size) m = { ...m, visitas: m.visitas.map((v) => ({ ...v, id: de(v.id) })), agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => ({ ...v, id: de(v.id) })), hechos: m.agenda.hechos.map((h) => ({ ...h, visita: de(h.visita) })) } }
   const P = pendientes(), fuera = new Set(P.flatMap((p) => (p.tipo === 'desmarcar' ? [p.id] : [])))
-  for (const p of P) m = p.tipo === 'hecho' ? conHecho(m, p.hecho) : p.tipo === 'enviar' ? conHecho(m, p.termine) : p.tipo === 'preparar' ? conPreparado(m, p.visitaId, p.entrada) : p.tipo === 'soltar' ? sinEsas(m, [p.visitaId]) : p.tipo === 'noPuedo' ? dejadoElDia(m, p.ausencia) : m
+  for (const p of P) m = p.tipo === 'hecho' ? conHecho(m, p.hecho) : p.tipo === 'enviar' ? conHecho(m, p.termine) : p.tipo === 'preparar' ? conPreparado(m, p.visitaId, p.entrada) : p.tipo === 'soltar' ? sinEsas(m, [p.visitaId]) : p.tipo === 'noPuedo' ? dejadoElDia(m, p.ausencia) : p.tipo === 'mover' ? conOtroDia(m, p.visitaId, p.dia, minutoDe(p.programada)) : p.tipo === 'agendar' ? conNueva(m, p, p.visitaId) : m
   return { ...m, visitas: m.visitas.map((v) => ({ ...v, llevar: conMarcas(v.llevar, P, v.id) })), agenda: { ...m.agenda, ahora: ahoraMs(), hechos: m.agenda.hechos.filter((h) => !fuera.has(h.id)) } }
 }
 let deV: { de: object; m: Api.MiAgenda | null } | null = null
@@ -223,6 +277,7 @@ export interface Abierta { v: Api.Visita; x: Item; P: PasoV[]; /** Lo que toca b
 /** La visita con lo que se contestó, haya subido o no. Nula mientras no llega. */
 export function abiertaDe(id: string): Abierta | null {
   let r = abiertas.get(id); if (r !== undefined) return r
+  if (sinCrear(id)) return null
   const de = leer('visita', { id }, 5 * 60_000); r = null
   if (de) { const v = { ...conPendientes(de, pendientes(), new Date(ahoraMs()).toISOString(), id), id }, x = itemDeCasa(v.sistemaId, undefined), s = v.sistemaInicial ?? fichaDe(v.sistemaId)?.sistema ?? null, y = x.nombre === '—' ? { ...x, nombre: v.sistema, sector: v.sector, cliente: v.contacto?.nombre ?? '' } : x
     // Sin la ficha no se sabe cuántos strings hay: con menos preguntas de las que son, parecería lista antes de tiempo.
@@ -474,7 +529,7 @@ export async function envia(id: string, o: { resumen: string; resueltos: string[
 function preve() {
   const m = agenda(); if (!m) return
   const hoy = diaEn(m, 0), otro = [1, 2, 3, 4, 5, 6].map((d) => diaEn(m, d)).find((D) => D.length) ?? []
-  for (const p of [...hoy.filter((q) => q.estado !== 'hecha'), ...otro]) { leer('visita', { id: p.id }, 5 * 60_000); leer('campoVisita', { id: p.id }, 5 * 60_000); if (p.item.id && fichaDe(p.item.id) && p.item.nombre) historialDe(p.item) }
+  for (const p of [...hoy.filter((q) => q.estado !== 'hecha'), ...otro]) { if (sinCrear(p.id)) continue; leer('visita', { id: p.id }, 5 * 60_000); leer('campoVisita', { id: p.id }, 5 * 60_000); if (p.item.id && fichaDe(p.item.id) && p.item.nombre) historialDe(p.item) }
   if (hoy.length || otro.length) { leer('catalogo', {}, 864e5); traeDibujos([...hoy, ...otro].map((p) => p.item)) }
 }
 alPublicar(() => { cambio(); if (yo()) { preve(); void muda(yo()!) } })

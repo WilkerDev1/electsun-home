@@ -28,10 +28,10 @@ export function Visita() {
 }
 
 /** Esta visita nunca se bajó con señal. Lo que se sabe por la agenda alcanza para llegar; con señal se baja sola. */
-function SinBajar({ x, cuando, volver, llamar }: { x: Item; cuando: string; volver: () => void; llamar: () => void }) {
+function SinBajar({ x, cuando, nueva, volver, llamar }: { x: Item; cuando: string; nueva?: boolean; volver: () => void; llamar: () => void }) {
   const { senal } = useSenal()
   return <div className="vi-salida vi-sin"><header className="vi-s-b"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><BotonIcono n="telefono" nombre={`Llamar a ${x.cliente}`} onClick={llamar} /></header>
-    <main className="vi-sin-c"><Insignia n={senal ? 'descargar' : 'sindatos'} de="galleta9" a="flor" t={104} fondo="var(--celda)" icono={46} /><h1 className="titular">{senal ? 'Bajando la visita' : 'Falta bajar esta visita'}</h1><p className="tinta2">{senal ? 'Un momento' : 'Se baja sola en cuanto haya señal. Lo que midas antes, apúntalo.'}</p>{senal && <Carga t={48} />}</main>
+    <main className="vi-sin-c"><Insignia n={nueva ? (senal ? 'arriba' : 'sindatos') : senal ? 'descargar' : 'sindatos'} de="galleta9" a="flor" t={104} fondo="var(--celda)" icono={46} /><h1 className="titular">{nueva ? 'Visita nueva' : senal ? 'Bajando la visita' : 'Falta bajar esta visita'}</h1><p className="tinta2">{nueva ? (senal ? 'Subiendo' : 'Se crea en cuanto haya señal. Lo que midas antes, apúntalo.') : senal ? 'Un momento' : 'Se baja sola en cuanto haya señal. Lo que midas antes, apúntalo.'}</p>{senal && <Carga t={48} />}</main>
     <section className="bloque"><div className="celda"><b className="titular">{x.nombre}</b><p className="tinta2">{x.cliente}, {x.sector}</p><p className="tinta2">{cuando}</p></div><div className="celda ad-acc"><a className="bt en-sol" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={22} />Cómo llegar</a></div></section></div>
 }
 /** Mientras llega, o por qué no llega. */

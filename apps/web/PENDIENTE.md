@@ -46,6 +46,10 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 Con la API 13 y la auditoría 3, todo lo anotado sube solo: averías (corregir y quitar), cambios fuera de catálogo, la hora de cada cosa y qué quedó sin
 resolver.
 
+**Cambiar de día y poner una visita sin señal** se comprueban en el teléfono justo antes de mandarlas, y entre las dos peticiones cabe un cambio
+de la oficina. Para cerrarlo: que `PUT /visitas/:id` acepte cómo se veía (día, lo dicho y si confirmó, como `soltar` con `dia`) y conteste 409, y que
+`POST /sistemas/:id/visitas` acepte un `clienteId` para no crearla dos veces. No se ha probado con un teléfono de verdad sin red.
+
 **Guardado, pero sin pantalla:** la oficina y el cliente todavía no ven la firma, lo marcado en las fotos, las piezas ni las notas de `campo`.
 
 **Dos pestañas a la vez** se turnan con `navigator.locks`, que solo existe con https. Sin él se escribe igual, y repetir un envío no duplica nada.
@@ -128,6 +132,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
   tarjeta del inicio, con quién y por qué; al tocarla se le busca hueco (`AvisoSinDia`). Al tocarla se abre en la agenda.
 - **Qué quedó sin resolver**, en el Cierre del técnico: por cada motivo, «Resuelto» o «Sin resolver» y qué faltó (`.vi-motivo`).
 - **«No entró»** con Reintentar, Corregir y Descartar, y el aviso de visita cancelada o reasignada (`pantallas/visita/Guardado.tsx`).
+- **«Cambiar de día»**, antes de salir a una visita (`pantallas/visita/Salida.tsx`): hecho aquí con las filas de la propia pantalla. En «No entró»,
+  lo que no sirve volver a mandar tiene solo «Entendido».
 - La red de la casa anotada sin fecha: aquí se dice quién y se calla el día. El prototipo pone «hoy».
 - Herramientas: destornilladores, escalera, arnés, crimpadora, fusibles, medidor de aislamiento, USB a RS485. Hoy salen con un icono; pinza
   y multímetro comparten dibujo. Y qué hacer cuando son diez o más: en escritorio la lista se desplaza.

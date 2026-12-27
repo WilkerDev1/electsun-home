@@ -25,6 +25,6 @@ export function Guardado({ siempre, claro, ir }: { /** Dentro de la visita se ve
 function NoEntro({ r, corrige, fuera }: { r: Rechazo; corrige?: () => void; fuera: () => void }) {
   const [seguro, pregunta] = useState(false)
   return <section className="bloque"><div className="celda vi-rech"><span className="fila entre"><b>{r.que}</b>{r.h !== null && <span className="tinta2">{reloj(r.h)}</span>}</span>{r.foto && <img src={r.foto} alt="" onError={(e) => { e.currentTarget.hidden = true }} />}
-    {seguro ? <><p>{r.pierde}</p><div className="fila"><button type="button" className="bt tono crece" onClick={() => pregunta(false)}>Conservar</button><button type="button" className="bt mal crece" onClick={fuera}>Descartar</button></div></>
+    {r.firme ? <><p>{r.dice}</p><button type="button" className="bt en-sol" onClick={fuera}>Entendido</button></> : seguro ? <><p>{r.pierde}</p><div className="fila"><button type="button" className="bt tono crece" onClick={() => pregunta(false)}>Conservar</button><button type="button" className="bt mal crece" onClick={fuera}>Descartar</button></div></>
       : <><p>{r.dice}</p><div className="fila">{corrige && <button type="button" className="bt en-sol crece" onClick={corrige}>Corregir</button>}<button type="button" className={`bt crece ${corrige ? 'tono' : 'en-sol'}`} onClick={() => reintenta(r.id)}>Reintentar</button><button type="button" className="bt tono crece" onClick={() => (r.pierde ? pregunta(true) : fuera())}>Descartar</button></div></>}</div></section>
 }

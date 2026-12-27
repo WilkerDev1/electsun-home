@@ -9,6 +9,7 @@ import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreM
 import type { Tramo } from './dicho.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
+import { apuntaVisita } from './trabajos.ts'
 import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, vivoDe, zonaDe, type Item, type Parada } from './flota.ts'
 
 // ── Fechas ──
@@ -299,8 +300,13 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
   puestas.add(provisional)
   const enF = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v], solicitudes: F.solicitudes?.filter((s) => s.solicitud.id !== solicitudId) ?? null })), enL = solicitudId ? enSolicitud(solicitudId, { estado: 'en_proceso', visita: { id: provisional, programada, tecnico: v.tecnico } }) : fijo
   const atras = () => { enL(); enF() }, al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema); if (hallazgoId) caduca('listaCotizaciones'); if (solicitudId) caduca('listaSolicitudes') }
-  // Con la cuenta de administrador se elige quién va; un técnico solo se la pone a sí mismo.
-  const va = mandar('crearVisita', { id: q.sistema, entrada: { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: quien.yo?.rol === 'administrador' ? a.tecnico || undefined : undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
+  // El técnico la pone también sin señal: espera en la cola con lo de sus visitas.
+  if (quien.yo?.rol === 'tecnico') {
+    const fuera = apuntaVisita(provisional, q.sistema, { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId }, E.visitas.filter((z) => z.sistema === q.sistema && !z.cancelada && z.id !== provisional).map((z) => z.id))
+    return { hora: h, visita: provisional, deshacer: () => { atras(); fuera() } }
+  }
+  // Con la cuenta de administrador se elige quién va.
+  const va = mandar('crearVisita', { id: q.sistema, entrada: { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: a.tecnico || undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
   return { hora: h, visita: provisional, deshacer: () => { atras(); void va.then((r) => r && mandar('cancelarVisita', { id: r.id, entrada: { motivo: 'Se deshizo al agendarla' } })).catch(falla).finally(al) } }
 }
 /** Cuándo le toca el mantenimiento, en días. */

@@ -71,6 +71,9 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
 - **El día se calcula en el aparato** con `@electsun/agenda`, las mismas reglas del servidor. Las horas marcadas son las de cuando se tocó, no las
   de cuando hubo señal.
 - **Lo que no tiene vuelta atrás espera** a que pase su «Deshacer» (`desde`): devolver el día y quitar una foto que ya subió.
+- **Cambiar de día y poner una visita** funcionan sin señal (`mover` y `agendar` en la cola). Antes de subir se mira cómo está: si la oficina la
+  cambió, la canceló, se la dio a otro o habló con el cliente, o la casa ya tiene una que no se conocía, no se manda y se dice en «No entró», con
+  solo «Entendido».
 - **Para usarla sin señal** hay que haber abierto la app con señal ese día: trae las visitas de hoy y del próximo día, sus fichas, la visita
   anterior, el catálogo y los dibujos (`preve`, unos 5 MB una vez).
 - **El corte no sale** hasta que un técnico de Electsun lo revise (`REVISADO` en `datos/corte.ts`), y tampoco viaja en lo publicado: al compilar entra
@@ -85,7 +88,7 @@ pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390
 
 ## Vincular un Link
 
-`pantallas/vincular/` sobre `datos/vinculo.ts`. Se abre con `ponPedido` o sola al llegar a `/vincular?l=…&c=…`. El código vive en memoria
+`pantallas/vincular/` sobre `datos/vinculo.ts`. Se abre con `ponPedido` o sola al llegar a `/vincular?l=…#c=…` (o `&c=…`). El código vive en memoria
 (`fuentes/real/vinculo.ts`): sale de la dirección al cargar, va en el cuerpo del `POST` y no pasa por la cola, así que sin señal no se vincula. La
 cámara de dentro pide https y `BarcodeDetector`; sin eso se escribe, o se abre el QR con la del teléfono. Quién puede, y si el Link ya es de otro,
 lo decide el servidor.
