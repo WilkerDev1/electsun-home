@@ -6,6 +6,7 @@ import { fichaEquipo } from '../consultas/ficha.ts'
 import { rolDelDinero } from '../consultas/sistemas.ts'
 import { flota } from '../consultas/flota.ts'
 import { rendimientoFlota } from '../consultas/rendimiento-flota.ts'
+import { energiaTotal, hitosEmpresa } from '../consultas/total.ts'
 import { clima, pronostico } from '../consultas/pronostico.ts'
 import { calor, detalle, relojCasa, series } from '../consultas/series.ts'
 import { anotarTarifa } from '../dominio/tarifa.ts'
@@ -13,7 +14,7 @@ import { diaLocal } from '../dominio/tiempo.ts'
 import type { Manejadores } from './tipos.ts'
 
 export const analisisRutas: Manejadores<
-  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'relojCasa' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'rendimientoFlota' | 'editarDinero'
+  'clima' | 'pronostico' | 'rendimiento' | 'ahorro' | 'bateria' | 'calle' | 'calor' | 'relojCasa' | 'series' | 'detalleSeries' | 'equipo' | 'flota' | 'rendimientoFlota' | 'energiaTotal' | 'hitosEmpresa' | 'editarDinero'
 > = {
   async clima({ ctx, s }) {
     return clima(ctx, s)
@@ -50,6 +51,12 @@ export const analisisRutas: Manejadores<
   },
   async flota({ ctx, u }) {
     return flota(ctx, u)
+  },
+  async energiaTotal({ ctx, s }) {
+    return energiaTotal(ctx, s)
+  },
+  async hitosEmpresa({ ctx, u }) {
+    return hitosEmpresa(ctx, u)
   },
   async rendimientoFlota({ ctx, u, consulta }) {
     return rendimientoFlota(ctx, u, consulta.dias)

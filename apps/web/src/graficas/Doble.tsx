@@ -7,7 +7,7 @@ import { redondo, Trama, useIds } from './comun'
 import type { Tramo } from './useZoom'
 
 /** Un rectángulo con las esquinas redondeadas solo por arriba o solo por abajo. */
-const punta = (x: number, y: number, a: number, h: number, r: number, sube: boolean) => { const q = Math.min(r, h, a / 2); return sube ? `M${x} ${y + h}V${y + q}Q${x} ${y} ${x + q} ${y}H${x + a - q}Q${x + a} ${y} ${x + a} ${y + q}V${y + h}Z` : `M${x} ${y}V${y + h - q}Q${x} ${y + h} ${x + q} ${y + h}H${x + a - q}Q${x + a} ${y + h} ${x + a} ${y + h - q}V${y}Z` }
+export const punta = (x: number, y: number, a: number, h: number, r: number, sube: boolean) => { const q = Math.min(r, h, a / 2); return sube ? `M${x} ${y + h}V${y + q}Q${x} ${y} ${x + q} ${y}H${x + a - q}Q${x + a} ${y} ${x + a} ${y + q}V${y + h}Z` : `M${x} ${y}V${y + h - q}Q${x} ${y + h} ${x + q} ${y + h}H${x + a - q}Q${x + a} ${y + h} ${x + a} ${y + h - q}V${y}Z` }
 /**
  * Hacia arriba, lo producido contra lo esperado; hacia abajo, lo gastado y de dónde salió. Las dos con la misma escala, así una barra más larga que la otra
  * dice sola si sobró o faltó. Lo que no se midió queda en blanco.

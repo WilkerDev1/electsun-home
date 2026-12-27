@@ -517,6 +517,9 @@ export const Punto = z.strictObject({
   diasIncompletos: z.int().min(1).optional(),
   /** Menos en `dia`: `carga` no la contó el equipo, sale de los demás totales. Nulo: no hay `carga`. */
   cargaCalculada: z.boolean().nullable().optional(),
+  /** Menos en `dia`, lo mismo que en `totales`: `pv` puede llevar contado lo de otro inversor, y la batería se tomó por una sola. */
+  pvEstimado: z.boolean().optional(),
+  bateriaEstimada: z.boolean().optional(),
   /** De dónde salió `carga`, en su misma unidad. Nulo = no se sabe. */
   origen: OrigenConsumo.nullable(),
   /** Minutos sin luz de la calle dentro del punto. Nulo = sin datos. */

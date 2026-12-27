@@ -18,6 +18,7 @@ import { Esperando } from '../../entrada/Esperando'
 import { Hoja } from '../../ui/Hoja'
 import { Capa } from '../../ui/Navegacion'
 import { AroSalud, PildoraEstado } from '../tecnico'
+import { HistorialEnergia } from './HistorialEnergia'
 import { PorQueSalud } from './PorQueSalud'
 import { Analisis, Parametros } from './Analisis'
 import { Diagnostico } from './Diagnostico'
@@ -68,7 +69,7 @@ function Cuerpo({ x }: { x: Item }) {
   const c = usarQuieto(), { estado, papel, dia, sistema: s, ahora, fin } = c, f = useFicha(x), a = f.acciones, v = a.visita, hoy = visitaHoy(papel, x.id, ahora), tableta = useMedia('(min-width: 720px)'), forma = useMedia('(min-width: 900px)') ? 'montaje' as const : tableta ? 'ancha' as const : 'alta' as const, tumbada = useMedia('(min-width: 720px) and (min-aspect-ratio: 1/1)'), [todo, abrirTodo] = useState(() => new URLSearchParams(location.search).get('todo') === '1'), [hoja, abrir] = useState<'visita' | 'mas' | 'params' | 'averia' | 'salud' | null>(null), [pide, pedir] = useState<string | null>(null), [pleno, ponerPleno] = usePleno()
   const [O] = usePrimero(FIJABLES), tocar = (id: string) => { f.elegir(id); transita(() => abrirTodo(true)) }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
-    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} sel={str(f.sel)} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
+    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} sel={str(f.sel)} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, energia: <HistorialEnergia nombre={x.nombre} />, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
     servicio: <Servicio x={x} llamar={a.llamar} />, monitoreo: <Monitoreo x={x} arranca={a.barrido} />,
   }
   const P = parametrosDe(s, estado), L = lecturasDia(s, dia, estado, `hoy${ahora}`), valores = new Map(P.map((p) => [p.id, serie(p, L, dia)[Math.round(Math.min(ahora, fin) * 6)] ?? null]))

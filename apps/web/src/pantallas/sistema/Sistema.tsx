@@ -25,6 +25,7 @@ import { BotonIcono, Carga, Cifra, Grupo } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
 import { Avatar, ponHoja, useNegocio, useOficina, verVisita } from '../admin/comun'
 import { Chincheta, usePrimero } from '../../panel/primero'
+import { HistorialEnergia } from './HistorialEnergia'
 import { PorQueSalud } from './PorQueSalud'
 import { AroSalud, fechaA, llama, PildoraEstado, tonoSalud, Visitar, VistaItem } from '../tecnico'
 import { Analisis, INICIAL } from './Analisis'
@@ -38,7 +39,7 @@ import { leidosDe } from '../../datos/sistemas.ts'
 import { Burbuja } from './piezas'
 import { Equipos, Historial, Monitoreo, Servicio } from './Secciones'
 
-export const SECCIONES = [['diagrama', 'Diagrama'], ['analisis', 'Análisis'], ['equipos', 'Equipos'], ['historial', 'Historial'], ['servicio', 'Servicio'], ['monitoreo', 'Monitoreo']] as const
+export const SECCIONES = [['diagrama', 'Diagrama'], ['analisis', 'Análisis'], ['energia', 'Energía'], ['equipos', 'Equipos'], ['historial', 'Historial'], ['servicio', 'Servicio'], ['monitoreo', 'Monitoreo']] as const
 export type Seccion = (typeof SECCIONES)[number][0]
 /** Las que se pueden fijar: todas menos el diagrama. */
 export const FIJABLES = SECCIONES.slice(1).map((q) => q[0]) as Exclude<Seccion, 'diagrama'>[]
@@ -147,7 +148,7 @@ export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; ch
 function Cuerpo({ x, cab }: { x: Item; cab: RefObject<HTMLElement | null> }) {
   const f = useFicha(x), [O] = usePrimero(FIJABLES), [pide, pedir] = useState<string | null>(null), tocar = (id: string) => { f.elegir(id); irASeccion('diagrama') }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
-    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} sel={str(f.sel)} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={f.sel} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
+    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} sel={str(f.sel)} /><Strings x={x} f={f} tocar={tocar} /></>, energia: <HistorialEnergia nombre={x.nombre} />, equipos: <Equipos x={x} sel={f.sel} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
     servicio: <Servicio x={x} llamar={f.acciones.llamar} />, monitoreo: <Monitoreo x={x} arranca={f.acciones.barrido} />,
   }
   return <div className="sis"><Cabecera x={x} a={f.acciones} marca={cab} />
