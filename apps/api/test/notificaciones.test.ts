@@ -259,6 +259,19 @@ describe('sin molestar y sin repetir', () => {
     expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
   })
 
+  it('de noche, miles de avisos por reintentar no tapan una falla', async () => {
+    a('22:30')
+    const ahora = new Date(e.reloj.t), antes = new Date(e.reloj.t - 3_600_000)
+    await e.ctx.bd.insert(t.avisos).values(Array.from({ length: 2000 }, (_, i) => ({
+      usuarioId: ids.ana, llave: `cotizacion:${i}`, numero: 1_000_000 + i, que: 'cotizacion' as const, datos: {}, creado: antes, para: antes,
+      caduca: new Date(ahora.getTime() + 86_400_000), liberado: antes, empujado: null, intentos: 1,
+    })))
+    await falla(casa)
+    await tras()
+    expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
+    expect(mensajero.enviados.every((x) => x.urgente)).toBe(true)
+  })
+
   it('de noche solo lo grave; lo demás espera a las siete', async () => {
     a('23:00')
     await apagon(casa)

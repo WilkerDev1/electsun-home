@@ -23,6 +23,8 @@ const REINTENTOS = [1, 5, 15, 60]
 /** Lo que se guarda después de caducar, para que su llave siga impidiendo repetirlo. */
 const DIAS_GUARDADO = 7
 
+/** Lo que puede salir de noche: lo grave, y quitar lo visto, que no suena. */
+const DE_NOCHE = ['repasar', ...Object.keys(REGLAS).filter((q) => REGLAS[q as Api.QueAviso].gravedad === GRAVE)] as FilaAviso['que'][]
 const grave = (f: Pick<FilaAviso, 'que'>) => f.que !== 'repasar' && REGLAS[f.que].gravedad === GRAVE
 
 export async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
@@ -89,12 +91,12 @@ export async function empujar(ctx: Ctx, vivos: Aparato[], mensajero: Mensajero):
     await ctx.bd.update(avisos).set({ empujado: ahora }).where(and(isNull(avisos.empujado), lt(avisos.creado, desde), lt(avisos.para, desde)))
   }
   const suyos = Map.groupBy(vivos, (a) => a.usuarioId)
-  const pendientes = await ctx.bd.select().from(avisos).where(and(
+  // Un reintento tampoco suena de noche. Va en la consulta: los que esperan a la mañana no le quitan el sitio a una falla.
+  const tocan = await ctx.bd.select().from(avisos).where(and(
+    esDeNoche(ahora) ? inArray(avisos.que, DE_NOCHE) : undefined,
     isNotNull(avisos.liberado), isNull(avisos.empujado), isNull(avisos.descartado), isNull(avisos.visto), lte(avisos.para, ahora), gt(avisos.caduca, ahora),
     inArray(avisos.usuarioId, [...suyos.keys()]),
   )).orderBy(avisos.creado, avisos.numero).limit(LOTE)
-  // Un reintento tampoco suena de noche; quitar lo visto no suena.
-  const noche = esDeNoche(ahora), tocan = pendientes.filter((f) => !noche || f.que === 'repasar' || grave(f))
   const porPersona = [...Map.groupBy(tocan, (f) => f.usuarioId)]
 
   for (let i = 0; i < porPersona.length; i += TANDA) {
