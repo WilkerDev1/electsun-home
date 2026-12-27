@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { comparar, debeMarcar, faltas, type Instalacion, type LecturaMedidor, type Tramo } from '@electsun/instalacion'
+import { comparar, conPinzaDe, debeMarcar, faltas, type Instalacion, type LecturaMedidor, type Tramo } from '@electsun/instalacion'
 import { cambiosInstalacion, campoVisita, dibujos, diarios, equipos, fotos, hechosVisita, lecturasMedidor, links, sistemas, strings, visitas, type CambioGuardado } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
@@ -30,20 +30,22 @@ export async function leerInstalacion(ctx: Ctx, s: Sistema): Promise<Leida> {
     equipos: todos.filter((e) => !e.retirado), strings: await ctx.bd.select().from(strings).where(eq(strings.sistemaId, s.id)).orderBy(asc(strings.mppt), asc(strings.nombre)),
   })
   const [link] = await ctx.bd.select({ id: links.linkId }).from(links).where(eq(links.sistemaId, s.id)), filas = await registro(ctx, s.id)
+  const varios = inversoresDe({ equipos: puestos }).length > 1
   const p: Partida = {
     tipo: s.tipo, conLink: !!link, red: servicioDe(s.red), circuito: s.circuito ?? [], inicioDia: (d) => inicioDia(d, s.zonaHoraria).getTime(),
     equipos: puestos.map((e) => {
       const t = e.ficha ? tecnicaDe(e) : null, tecnica = t?.tipo === 'inversor' ? (({ corrientesPorEntradaA: _, ...x }) => x)(t) : t
       return { id: R.get(e.id)!, catalogoId: e.catalogoId, tipo: e.tipo, modelo: nombreDe(e), cantidad: e.cantidad, tecnica }
     }),
-    strings: cadenas.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: R.get(x.panelId) ?? x.panelId, enSerie: x.enSerie })),
+    strings: cadenas.map((x) => ({ id: x.id, mppt: x.mppt, nombre: x.nombre, panelId: R.get(x.panelId) ?? x.panelId, enSerie: x.enSerie, ...(varios && { inversorId: x.inversorId && (R.get(x.inversorId) ?? null) }) })),
   }
   const r = rehacer(p, filas.flatMap(hechoDe)), real = new Map([...R].map(([id, raiz]) => [raiz, id]))
   const inst: Instalacion = {
     ...r.inst, piezas: r.inst.piezas.map((x) => (x.equipo ? { ...x, equipo: real.get(x.equipo) ?? x.equipo } : x)),
-    equipos: r.inst.equipos.map((e) => ({ ...e, id: real.get(e.id) ?? e.id })), strings: r.inst.strings.map((x) => ({ ...x, panelId: real.get(x.panelId) ?? x.panelId })),
+    equipos: r.inst.equipos.map((e) => ({ ...e, id: real.get(e.id) ?? e.id })), strings: r.inst.strings.map((x) => ({ ...x, panelId: real.get(x.panelId) ?? x.panelId, ...(x.inversorId && { inversorId: real.get(x.inversorId) ?? x.inversorId }) })),
   }
-  return { ...r, inst, filas, base: dePlantilla(p, r.como), conLink: !!link, inversores: inversoresDe({ equipos: todos.filter((e) => !e.retirado) }) }
+  const inversores = inversoresDe({ equipos: todos.filter((e) => !e.retirado) })
+  return { ...r, inst: conPinzaDe(inst, inversores.find((e) => e.conPinza)?.id), filas, base: dePlantilla(p, r.como), conLink: !!link, inversores }
 }
 
 /** Una huella de lo que se dibuja: si algo cambió, por aquí o por la ficha, es otra. */

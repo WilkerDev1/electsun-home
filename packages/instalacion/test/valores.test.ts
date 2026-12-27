@@ -206,8 +206,8 @@ describe('otras formas de conectar la casa', () => {
   })
   it('dos inversores en paralelo: del que no se lee no se dice nada', () => {
     const i = casa({ equipos: equipos(XTS, 2, 2) }), L = { 'inversor:inv:1': TARDE }
-    expect(ver(i, L, 'inversor:inv:2')).toBe('sin_monitoreo · no_aplica · no_aplica · sin_monitoreo')
-    expect(ver(i, L, 'casa')).toBe('no_lo_ve')
+    expect(ver(i, L, 'inversor:inv:2')).toBe('sin_lectura · no_aplica · no_aplica · sin_lectura')
+    expect(ver(i, L, 'casa')).toBe('faltan_inversores')
     const los2 = { ...L, 'inversor:inv:2': { ...TARDE, 'carga.potencia': 4000 } }
     expect(ver(i, los2, 'casa')).toBe('≈8800')
     expect(ver(i, los2, 'salida').split(' · ')[0]).toBe('=8800')

@@ -15,6 +15,7 @@ export const SUPUESTOS: Record<Supuesto, string> = {
   pinza_en_entrada: 'Que la pinza del inversor está en la entrada de la casa',
   pinza_en_inversor: 'Que la pinza está dentro del inversor o a su lado, como es normal',
   tabla_cable: 'Cable en tubo, a 30 °C, con tres conductores cargados como mucho y bornes de 75 °C',
+  entrada_sola: 'Que a esa entrada no llega otro string sin inversor anotado',
   cable_caliente: 'Que el cable está a 75 °C. Más frío, cae menos',
   cuentan_igual: 'Que el inversor y el medidor cuentan lo mismo',
   historia_incompleta: 'Que en los ratos sin datos no pasó nada: falta contarlos',
@@ -44,6 +45,9 @@ export const PORQUES: Record<Porque, { motivo: Extract<Valor, { valor: null }>['
   sin_calle: { motivo: 'sin_calle', texto: 'No está conectado a la calle' },
   falta_lectura: { motivo: 'sin_historia', texto: 'Falta anotar lo que marca el medidor' },
   falta_historia: { motivo: 'incompleto', texto: 'Faltan demasiados datos desde la última lectura' },
+  falta_pinza_de: { motivo: 'sin_medida', texto: 'Falta decir qué inversor lee la pinza de la entrada' },
+  falta_inversor: { motivo: 'sin_medida', texto: 'Falta decir de qué inversor es' },
+  faltan_inversores: { motivo: 'incompleto', texto: 'Falta la lectura de algún inversor' },
   no_cuadra: { motivo: 'incompleto', texto: 'Marca menos que la vez anterior: o es otro medidor, o dio la vuelta' },
 }
 
@@ -60,7 +64,8 @@ const certeza = (x: Con) => ({ medido: 30, calculado: 20, estimado: 10 })[x.tipo
 /** De varias formas de saber lo mismo, la más segura. */
 export const mejor = (...X: (Con | null | undefined)[]): Con | undefined => X.filter((x) => !!x).sort((a, b) => certeza(b) - certeza(a))[0]
 
-export const redondo = (v: Valor, decimales = 2): Valor => (v.valor === null ? v : { ...v, valor: Math.round(v.valor * 10 ** decimales) / 10 ** decimales || 0 })
+const redondea = (x: number, decimales: number) => Math.round(x * 10 ** decimales) / 10 ** decimales || 0
+export const redondo = (v: Valor, decimales = 2): Valor => (v.valor !== null ? { ...v, valor: redondea(v.valor, decimales) } : v.van ? { ...v, van: { ...v.van, valor: redondea(v.van.valor, decimales) } } : v)
 /** El `Dato` de los contratos: sin lo que se supuso ni el detalle de por qué falta. */
 export const dato = (v: Valor) => (v.valor === null ? { valor: null, motivo: v.motivo } : { valor: v.valor, tipo: v.tipo })
 

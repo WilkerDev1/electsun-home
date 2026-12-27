@@ -16359,6 +16359,18 @@
                             "minLength": 1,
                             "maxLength": 200
                           },
+                          "inversor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "marca": {
                             "anyOf": [
                               {
@@ -16935,6 +16947,18 @@
                           },
                           "enSerie": {
                             "type": "number"
+                          },
+                          "inversorId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -17243,7 +17267,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -17291,8 +17316,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -17347,7 +17395,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -17395,8 +17444,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -17451,7 +17523,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -17499,8 +17572,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -17555,7 +17651,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -17603,8 +17700,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -17659,7 +17779,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -17707,8 +17828,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -17821,7 +17965,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -17869,8 +18014,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -17925,7 +18093,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -17973,8 +18142,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -18029,7 +18221,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -18077,8 +18270,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -18133,7 +18349,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -18181,8 +18398,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -18476,6 +18716,18 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 200
+                        },
+                        "inversor": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "marca": {
                           "anyOf": [
@@ -19183,6 +19435,18 @@
                             "minLength": 1,
                             "maxLength": 200
                           },
+                          "inversor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "marca": {
                             "anyOf": [
                               {
@@ -19759,6 +20023,18 @@
                           },
                           "enSerie": {
                             "type": "number"
+                          },
+                          "inversorId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -20067,7 +20343,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -20115,8 +20392,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -20171,7 +20471,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -20219,8 +20520,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -20275,7 +20599,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -20323,8 +20648,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -20379,7 +20727,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -20427,8 +20776,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -20483,7 +20855,8 @@
                                               "registro_consumo",
                                               "no_se_tapan",
                                               "entregado_no_cuenta",
-                                              "segun_el_sol"
+                                              "segun_el_sol",
+                                              "entrada_sola"
                                             ]
                                           }
                                         }
@@ -20531,8 +20904,31 @@
                                             "sin_calle",
                                             "falta_lectura",
                                             "falta_historia",
-                                            "no_cuadra"
+                                            "no_cuadra",
+                                            "falta_pinza_de",
+                                            "falta_inversor",
+                                            "faltan_inversores"
                                           ]
+                                        },
+                                        "van": {
+                                          "type": "object",
+                                          "properties": {
+                                            "valor": {
+                                              "type": "number"
+                                            },
+                                            "leidos": {
+                                              "type": "number"
+                                            },
+                                            "de": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "valor",
+                                            "leidos",
+                                            "de"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -20645,7 +21041,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -20693,8 +21090,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -20749,7 +21169,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -20797,8 +21218,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -20853,7 +21297,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -20901,8 +21346,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -20957,7 +21425,8 @@
                                             "registro_consumo",
                                             "no_se_tapan",
                                             "entregado_no_cuenta",
-                                            "segun_el_sol"
+                                            "segun_el_sol",
+                                            "entrada_sola"
                                           ]
                                         }
                                       }
@@ -21005,8 +21474,31 @@
                                           "sin_calle",
                                           "falta_lectura",
                                           "falta_historia",
-                                          "no_cuadra"
+                                          "no_cuadra",
+                                          "falta_pinza_de",
+                                          "falta_inversor",
+                                          "faltan_inversores"
                                         ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "number"
+                                          },
+                                          "de": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [
@@ -23138,6 +23630,18 @@
                                     "minLength": 1,
                                     "maxLength": 200
                                   },
+                                  "inversor": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "marca": {
                                     "anyOf": [
                                       {
@@ -23714,6 +24218,18 @@
                                   },
                                   "enSerie": {
                                     "type": "number"
+                                  },
+                                  "inversorId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -24022,7 +24538,8 @@
                                                       "registro_consumo",
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
-                                                      "segun_el_sol"
+                                                      "segun_el_sol",
+                                                      "entrada_sola"
                                                     ]
                                                   }
                                                 }
@@ -24070,8 +24587,31 @@
                                                     "sin_calle",
                                                     "falta_lectura",
                                                     "falta_historia",
-                                                    "no_cuadra"
+                                                    "no_cuadra",
+                                                    "falta_pinza_de",
+                                                    "falta_inversor",
+                                                    "faltan_inversores"
                                                   ]
+                                                },
+                                                "van": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "valor": {
+                                                      "type": "number"
+                                                    },
+                                                    "leidos": {
+                                                      "type": "number"
+                                                    },
+                                                    "de": {
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "valor",
+                                                    "leidos",
+                                                    "de"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -24126,7 +24666,8 @@
                                                       "registro_consumo",
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
-                                                      "segun_el_sol"
+                                                      "segun_el_sol",
+                                                      "entrada_sola"
                                                     ]
                                                   }
                                                 }
@@ -24174,8 +24715,31 @@
                                                     "sin_calle",
                                                     "falta_lectura",
                                                     "falta_historia",
-                                                    "no_cuadra"
+                                                    "no_cuadra",
+                                                    "falta_pinza_de",
+                                                    "falta_inversor",
+                                                    "faltan_inversores"
                                                   ]
+                                                },
+                                                "van": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "valor": {
+                                                      "type": "number"
+                                                    },
+                                                    "leidos": {
+                                                      "type": "number"
+                                                    },
+                                                    "de": {
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "valor",
+                                                    "leidos",
+                                                    "de"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -24230,7 +24794,8 @@
                                                       "registro_consumo",
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
-                                                      "segun_el_sol"
+                                                      "segun_el_sol",
+                                                      "entrada_sola"
                                                     ]
                                                   }
                                                 }
@@ -24278,8 +24843,31 @@
                                                     "sin_calle",
                                                     "falta_lectura",
                                                     "falta_historia",
-                                                    "no_cuadra"
+                                                    "no_cuadra",
+                                                    "falta_pinza_de",
+                                                    "falta_inversor",
+                                                    "faltan_inversores"
                                                   ]
+                                                },
+                                                "van": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "valor": {
+                                                      "type": "number"
+                                                    },
+                                                    "leidos": {
+                                                      "type": "number"
+                                                    },
+                                                    "de": {
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "valor",
+                                                    "leidos",
+                                                    "de"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -24334,7 +24922,8 @@
                                                       "registro_consumo",
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
-                                                      "segun_el_sol"
+                                                      "segun_el_sol",
+                                                      "entrada_sola"
                                                     ]
                                                   }
                                                 }
@@ -24382,8 +24971,31 @@
                                                     "sin_calle",
                                                     "falta_lectura",
                                                     "falta_historia",
-                                                    "no_cuadra"
+                                                    "no_cuadra",
+                                                    "falta_pinza_de",
+                                                    "falta_inversor",
+                                                    "faltan_inversores"
                                                   ]
+                                                },
+                                                "van": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "valor": {
+                                                      "type": "number"
+                                                    },
+                                                    "leidos": {
+                                                      "type": "number"
+                                                    },
+                                                    "de": {
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "valor",
+                                                    "leidos",
+                                                    "de"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -24438,7 +25050,8 @@
                                                       "registro_consumo",
                                                       "no_se_tapan",
                                                       "entregado_no_cuenta",
-                                                      "segun_el_sol"
+                                                      "segun_el_sol",
+                                                      "entrada_sola"
                                                     ]
                                                   }
                                                 }
@@ -24486,8 +25099,31 @@
                                                     "sin_calle",
                                                     "falta_lectura",
                                                     "falta_historia",
-                                                    "no_cuadra"
+                                                    "no_cuadra",
+                                                    "falta_pinza_de",
+                                                    "falta_inversor",
+                                                    "faltan_inversores"
                                                   ]
+                                                },
+                                                "van": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "valor": {
+                                                      "type": "number"
+                                                    },
+                                                    "leidos": {
+                                                      "type": "number"
+                                                    },
+                                                    "de": {
+                                                      "type": "number"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "valor",
+                                                    "leidos",
+                                                    "de"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -24600,7 +25236,8 @@
                                                     "registro_consumo",
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
-                                                    "segun_el_sol"
+                                                    "segun_el_sol",
+                                                    "entrada_sola"
                                                   ]
                                                 }
                                               }
@@ -24648,8 +25285,31 @@
                                                   "sin_calle",
                                                   "falta_lectura",
                                                   "falta_historia",
-                                                  "no_cuadra"
+                                                  "no_cuadra",
+                                                  "falta_pinza_de",
+                                                  "falta_inversor",
+                                                  "faltan_inversores"
                                                 ]
+                                              },
+                                              "van": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "valor": {
+                                                    "type": "number"
+                                                  },
+                                                  "leidos": {
+                                                    "type": "number"
+                                                  },
+                                                  "de": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "valor",
+                                                  "leidos",
+                                                  "de"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -24704,7 +25364,8 @@
                                                     "registro_consumo",
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
-                                                    "segun_el_sol"
+                                                    "segun_el_sol",
+                                                    "entrada_sola"
                                                   ]
                                                 }
                                               }
@@ -24752,8 +25413,31 @@
                                                   "sin_calle",
                                                   "falta_lectura",
                                                   "falta_historia",
-                                                  "no_cuadra"
+                                                  "no_cuadra",
+                                                  "falta_pinza_de",
+                                                  "falta_inversor",
+                                                  "faltan_inversores"
                                                 ]
+                                              },
+                                              "van": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "valor": {
+                                                    "type": "number"
+                                                  },
+                                                  "leidos": {
+                                                    "type": "number"
+                                                  },
+                                                  "de": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "valor",
+                                                  "leidos",
+                                                  "de"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -24808,7 +25492,8 @@
                                                     "registro_consumo",
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
-                                                    "segun_el_sol"
+                                                    "segun_el_sol",
+                                                    "entrada_sola"
                                                   ]
                                                 }
                                               }
@@ -24856,8 +25541,31 @@
                                                   "sin_calle",
                                                   "falta_lectura",
                                                   "falta_historia",
-                                                  "no_cuadra"
+                                                  "no_cuadra",
+                                                  "falta_pinza_de",
+                                                  "falta_inversor",
+                                                  "faltan_inversores"
                                                 ]
+                                              },
+                                              "van": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "valor": {
+                                                    "type": "number"
+                                                  },
+                                                  "leidos": {
+                                                    "type": "number"
+                                                  },
+                                                  "de": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "valor",
+                                                  "leidos",
+                                                  "de"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -24912,7 +25620,8 @@
                                                     "registro_consumo",
                                                     "no_se_tapan",
                                                     "entregado_no_cuenta",
-                                                    "segun_el_sol"
+                                                    "segun_el_sol",
+                                                    "entrada_sola"
                                                   ]
                                                 }
                                               }
@@ -24960,8 +25669,31 @@
                                                   "sin_calle",
                                                   "falta_lectura",
                                                   "falta_historia",
-                                                  "no_cuadra"
+                                                  "no_cuadra",
+                                                  "falta_pinza_de",
+                                                  "falta_inversor",
+                                                  "faltan_inversores"
                                                 ]
+                                              },
+                                              "van": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "valor": {
+                                                    "type": "number"
+                                                  },
+                                                  "leidos": {
+                                                    "type": "number"
+                                                  },
+                                                  "de": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "valor",
+                                                  "leidos",
+                                                  "de"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -27516,7 +28248,8 @@
                                           "registro_consumo",
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
-                                          "segun_el_sol"
+                                          "segun_el_sol",
+                                          "entrada_sola"
                                         ]
                                       }
                                     }
@@ -27564,8 +28297,31 @@
                                         "sin_calle",
                                         "falta_lectura",
                                         "falta_historia",
-                                        "no_cuadra"
+                                        "no_cuadra",
+                                        "falta_pinza_de",
+                                        "falta_inversor",
+                                        "faltan_inversores"
                                       ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "number"
+                                        },
+                                        "de": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -27620,7 +28376,8 @@
                                           "registro_consumo",
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
-                                          "segun_el_sol"
+                                          "segun_el_sol",
+                                          "entrada_sola"
                                         ]
                                       }
                                     }
@@ -27668,8 +28425,31 @@
                                         "sin_calle",
                                         "falta_lectura",
                                         "falta_historia",
-                                        "no_cuadra"
+                                        "no_cuadra",
+                                        "falta_pinza_de",
+                                        "falta_inversor",
+                                        "faltan_inversores"
                                       ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "number"
+                                        },
+                                        "de": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -27724,7 +28504,8 @@
                                           "registro_consumo",
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
-                                          "segun_el_sol"
+                                          "segun_el_sol",
+                                          "entrada_sola"
                                         ]
                                       }
                                     }
@@ -27772,8 +28553,31 @@
                                         "sin_calle",
                                         "falta_lectura",
                                         "falta_historia",
-                                        "no_cuadra"
+                                        "no_cuadra",
+                                        "falta_pinza_de",
+                                        "falta_inversor",
+                                        "faltan_inversores"
                                       ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "number"
+                                        },
+                                        "de": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -27828,7 +28632,8 @@
                                           "registro_consumo",
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
-                                          "segun_el_sol"
+                                          "segun_el_sol",
+                                          "entrada_sola"
                                         ]
                                       }
                                     }
@@ -27876,8 +28681,31 @@
                                         "sin_calle",
                                         "falta_lectura",
                                         "falta_historia",
-                                        "no_cuadra"
+                                        "no_cuadra",
+                                        "falta_pinza_de",
+                                        "falta_inversor",
+                                        "faltan_inversores"
                                       ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "number"
+                                        },
+                                        "de": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -27932,7 +28760,8 @@
                                           "registro_consumo",
                                           "no_se_tapan",
                                           "entregado_no_cuenta",
-                                          "segun_el_sol"
+                                          "segun_el_sol",
+                                          "entrada_sola"
                                         ]
                                       }
                                     }
@@ -27980,8 +28809,31 @@
                                         "sin_calle",
                                         "falta_lectura",
                                         "falta_historia",
-                                        "no_cuadra"
+                                        "no_cuadra",
+                                        "falta_pinza_de",
+                                        "falta_inversor",
+                                        "faltan_inversores"
                                       ]
+                                    },
+                                    "van": {
+                                      "type": "object",
+                                      "properties": {
+                                        "valor": {
+                                          "type": "number"
+                                        },
+                                        "leidos": {
+                                          "type": "number"
+                                        },
+                                        "de": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "valor",
+                                        "leidos",
+                                        "de"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -28094,7 +28946,8 @@
                                         "registro_consumo",
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
-                                        "segun_el_sol"
+                                        "segun_el_sol",
+                                        "entrada_sola"
                                       ]
                                     }
                                   }
@@ -28142,8 +28995,31 @@
                                       "sin_calle",
                                       "falta_lectura",
                                       "falta_historia",
-                                      "no_cuadra"
+                                      "no_cuadra",
+                                      "falta_pinza_de",
+                                      "falta_inversor",
+                                      "faltan_inversores"
                                     ]
+                                  },
+                                  "van": {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "number"
+                                      },
+                                      "leidos": {
+                                        "type": "number"
+                                      },
+                                      "de": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "leidos",
+                                      "de"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -28198,7 +29074,8 @@
                                         "registro_consumo",
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
-                                        "segun_el_sol"
+                                        "segun_el_sol",
+                                        "entrada_sola"
                                       ]
                                     }
                                   }
@@ -28246,8 +29123,31 @@
                                       "sin_calle",
                                       "falta_lectura",
                                       "falta_historia",
-                                      "no_cuadra"
+                                      "no_cuadra",
+                                      "falta_pinza_de",
+                                      "falta_inversor",
+                                      "faltan_inversores"
                                     ]
+                                  },
+                                  "van": {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "number"
+                                      },
+                                      "leidos": {
+                                        "type": "number"
+                                      },
+                                      "de": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "leidos",
+                                      "de"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -28302,7 +29202,8 @@
                                         "registro_consumo",
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
-                                        "segun_el_sol"
+                                        "segun_el_sol",
+                                        "entrada_sola"
                                       ]
                                     }
                                   }
@@ -28350,8 +29251,31 @@
                                       "sin_calle",
                                       "falta_lectura",
                                       "falta_historia",
-                                      "no_cuadra"
+                                      "no_cuadra",
+                                      "falta_pinza_de",
+                                      "falta_inversor",
+                                      "faltan_inversores"
                                     ]
+                                  },
+                                  "van": {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "number"
+                                      },
+                                      "leidos": {
+                                        "type": "number"
+                                      },
+                                      "de": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "leidos",
+                                      "de"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -28406,7 +29330,8 @@
                                         "registro_consumo",
                                         "no_se_tapan",
                                         "entregado_no_cuenta",
-                                        "segun_el_sol"
+                                        "segun_el_sol",
+                                        "entrada_sola"
                                       ]
                                     }
                                   }
@@ -28454,8 +29379,31 @@
                                       "sin_calle",
                                       "falta_lectura",
                                       "falta_historia",
-                                      "no_cuadra"
+                                      "no_cuadra",
+                                      "falta_pinza_de",
+                                      "falta_inversor",
+                                      "faltan_inversores"
                                     ]
+                                  },
+                                  "van": {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "number"
+                                      },
+                                      "leidos": {
+                                        "type": "number"
+                                      },
+                                      "de": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "leidos",
+                                      "de"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [

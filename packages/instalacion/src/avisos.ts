@@ -64,7 +64,9 @@ export function protege(g: Grafo, h: ReturnType<typeof hilos>[number]): { bien: 
 
 /** `momentos`: lo leído en las últimas horas, el más reciente al final. Con uno solo no se sabe si algo dura. */
 export function avisos(inst: Instalacion, momentos: readonly Momento[]): Aviso[] {
-  const g = new Grafo(inst), A: Aviso[] = [], M = momentos.filter((m) => m.ts > momentos.at(-1)!.ts - (CONTINUA_MIN + HUECO_MIN) * MINUTO).map((m) => ({ ts: m.ts, a: en(g, m.lecturas) }))
+  const g = new Grafo(inst), A: Aviso[] = [], M = momentos.filter((m) => m.ts > momentos.at(-1)!.ts - (CONTINUA_MIN + HUECO_MIN) * MINUTO)
+  // Cada momento se calcula cuando hace falta: si ahora mismo no se pasa nada, los de antes no se miran.
+  const ya: ReturnType<typeof en>[] = [], momento = (k: number) => (ya[k] ??= en(g, M[k]!.lecturas)), ultimo = M.length ? momento(M.length - 1) : undefined
   const [fn, ff] = nominal(inst.servicio)
   const deCarga = new Set(hilos(g).filter((h) => h.puntas.some((u) => g.pieza(u).clase === 'carga' && !g.pieza(u).resto)).flatMap((h) => [...h.cables, ...h.cortan]).map((x) => x.id))
   /**
@@ -72,14 +74,14 @@ export function avisos(inst: Instalacion, momentos: readonly Momento[]): Aviso[]
    * vatios que salen de unos amperios son lo más que puede haber, no lo menos.
    */
   const comoPoco = (x: Valor, id: Id): number | null => (x.valor === null || (x.tipo === 'estimado' && x.supone?.includes('vatios_de_amperios')) ? null : x.tipo === 'medido' || !deCarga.has(id) ? x.valor : (x.valor * ff) / (2 * fn))
-  /** El menor valor de los últimos minutos, si se sabe todo ese rato. */
-  const sostiene = (minutos: number, de: (a: ReturnType<typeof en>) => number | null): number | null => {
+  /** El menor valor de los últimos minutos, si se sabe todo ese rato y nunca baja de `limite`. */
+  const sostiene = (minutos: number, limite: number, de: (a: ReturnType<typeof en>) => number | null): number | null => {
     const fin = M.at(-1)?.ts
     if (fin === undefined) return null
     let menor = Infinity, antes = fin
     for (let k = M.length - 1; k >= 0; k--) {
-      const { ts, a } = M[k]!, x = de(a)
-      if (x === null || antes - ts > HUECO_MIN * MINUTO) return null
+      const { ts } = M[k]!, x = de(momento(k))
+      if (x === null || x <= limite || antes - ts > HUECO_MIN * MINUTO) return null
       menor = Math.min(menor, x); antes = ts
       if (fin - ts >= minutos * MINUTO) return menor
     }
@@ -89,17 +91,17 @@ export function avisos(inst: Instalacion, momentos: readonly Momento[]): Aviso[]
 
   for (const p of inst.piezas) {
     if (!['breaker', 'fusible'].includes(p.clase) || !p.amperios) continue
-    const max = p.amperios * (p.cuantos ?? 1), lee = (a: ReturnType<typeof en>) => comoPoco(a.piezas[p.id]!.corriente, p.id), ya = M.at(-1)?.a.piezas[p.id]?.corriente
-    const pasa = sostiene(PASADO_MIN, lee), bateria = g.suyos(p.id).some((c) => g.serie(c).puntas.some((u) => /\|bateria/.test(u) || g.pieza(u).clase === 'bateria'))
-    const base = { donde: p.id, limite: max, tipo: ya ? tipo(ya) : 'estimado' as const }
-    if (pasa !== null && pasa > max) { A.push({ ...base, que: 'breaker_pasado', valor: pasa, texto: `${p.nombre}: lleva ${n(pasa)} A y es de ${n(max)}`, fuente: NORMA.protege }); continue }
+    const max = p.amperios * (p.cuantos ?? 1), lee = (a: ReturnType<typeof en>) => comoPoco(a.piezas[p.id]!.corriente, p.id), suya = ultimo?.piezas[p.id]?.corriente
+    const pasa = sostiene(PASADO_MIN, max, lee), bateria = g.suyos(p.id).some((c) => g.serie(c).puntas.some((u) => /\|bateria/.test(u) || g.pieza(u).clase === 'bateria'))
+    const base = { donde: p.id, limite: max, tipo: suya ? tipo(suya) : 'estimado' as const }
+    if (pasa !== null) { A.push({ ...base, que: 'breaker_pasado', valor: pasa, texto: `${p.nombre}: lleva ${n(pasa)} A y es de ${n(max)}`, fuente: NORMA.protege }); continue }
     // Para el de la batería no hay una regla clara de carga continua: depende del inversor y de su manual.
-    const horas = p.al100 || bateria ? null : sostiene(CONTINUA_MIN, lee), solar = p.clase === 'fusible'
-    if (horas !== null && horas > 0.8 * max) A.push({ ...base, que: 'carga_continua', valor: horas, limite: 0.8 * max, texto: `${p.nombre}: tres horas por encima del 80 %`, fuente: solar ? NORMA.solar : NORMA.continua })
+    const horas = p.al100 || bateria ? null : sostiene(CONTINUA_MIN, 0.8 * max, lee), solar = p.clase === 'fusible'
+    if (horas !== null) A.push({ ...base, que: 'carga_continua', valor: horas, limite: 0.8 * max, texto: `${p.nombre}: tres horas por encima del 80 %`, fuente: solar ? NORMA.solar : NORMA.continua })
   }
   for (const c of g.cables) {
-    const a = aguantaCable(c, c.va ?? 'aire'), pasa = a && sostiene(PASADO_MIN, (m) => comoPoco(m.cables[c.id]!.corriente, c.id)), ya = M.at(-1)?.a.cables[c.id]?.corriente
-    if (a && pasa !== null && pasa > a.valor) A.push({ que: 'cable_pasado', donde: c.id, valor: pasa, limite: a.valor, tipo: ya ? tipo(ya) : 'estimado', texto: `Cable de ${c.calibre}: lleva ${n(pasa)} A y aguanta ${n(a.valor)}`, fuente: c.va === 'tubo' ? NORMA.tubo : NORMA.aire })
+    const a = aguantaCable(c, c.va ?? 'aire'), pasa = a && sostiene(PASADO_MIN, a.valor, (m) => comoPoco(m.cables[c.id]!.corriente, c.id)), suya = ultimo?.cables[c.id]?.corriente
+    if (a && pasa !== null) A.push({ que: 'cable_pasado', donde: c.id, valor: pasa, limite: a.valor, tipo: suya ? tipo(suya) : 'estimado', texto: `Cable de ${c.calibre}: lleva ${n(pasa)} A y aguanta ${n(a.valor)}`, fuente: c.va === 'tubo' ? NORMA.tubo : NORMA.aire })
   }
   for (const h of hilos(g)) {
     const r = protege(g, h)

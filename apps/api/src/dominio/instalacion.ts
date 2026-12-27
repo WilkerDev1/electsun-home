@@ -191,7 +191,7 @@ export function raices(equipos: readonly { id: string; reemplazaA: string | null
 }
 
 const IGUAL = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-const DEL_SITIO = new Set(['id', 'clase', 'equipo', 'string', 'anotado', 'de', 'a', 'puerto'])
+const DEL_SITIO = new Set(['id', 'clase', 'equipo', 'string', 'inversor', 'anotado', 'de', 'a', 'puerto'])
 /** Lo que alguien cambió de una vez en pantalla, dicho como cambios sueltos: así lo que llegue tarde de otro no se pierde. */
 export function diferencia(antes: Instalacion, despues: { piezas: Pieza[]; cables: Cable[]; servicio: Servicio | null }): Que[] {
   const Q: Que[] = [], P = new Map(antes.piezas.map((x) => [x.id, x])), C = new Map(antes.cables.map((x) => [x.id, x]))

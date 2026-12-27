@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inspect } from 'node:util'
 import { ahora, avisos, comparar, conTension, dato, debeMarcar, faltas, insertar, lecturasDe, limites, plantilla, preguntas, propuestas, queAbrir, SUPUESTOS } from '../src/index.ts'
-import { cadena, con, equipos, servicio, XTS } from './ayuda.ts'
+import { cadena, con, delCatalogo, equipos, PANEL, servicio, XTS } from './ayuda.ts'
 
 const DIA = 86_400_000
 /** Un WeCo XTS con toda la casa en su salida de respaldo, dos strings y dos baterías. */
@@ -47,6 +47,12 @@ const EJEMPLOS: Record<string, () => unknown> = {
     // Pero cuando alguien va, marca 24 440: 60 kWh se fueron por donde el inversor no ve.
     const era = comparar(i, { ts: 0, kwh: 24180, entregado: 900 }, { ts: 20 * DIA, kwh: 24440, entregado: 980 }, historia)
     return { marca: debe.marca, entregado: debe.entregado, fuera: era.fuera, alDia: era.fueraAlDia }
+  },
+  varios: () => {
+    const dos = [delCatalogo('uno', XTS), delCatalogo('dos', XTS), delCatalogo('pan', PANEL, 30)]
+    const i = casa({ equipos: dos, pinza: 'entrada', pinzaDe: 'uno', strings: [{ ...cadena(1, 1), inversorId: 'uno' }, { ...cadena(2, 1), inversorId: 'dos' }, cadena(3, 2)] })
+    const a = ahora(i, lecturasDe(i, null, {}, { uno: { ...LEIDO, 'pv.3.potencia': 0 } }))
+    return { planta: a.planta, calle: a.piezas['calle']!.potencia, string2: a.piezas['string:s2']!.potencia, string3: a.piezas['string:s3']!.potencia, falta: faltas(i).filter((f) => f.datos.includes('inversor')).map((f) => f.donde) }
   },
   faltas: () => faltas(casa({ pinza: null })).slice(0, 4),
   avisos: () => {

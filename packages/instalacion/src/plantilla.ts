@@ -2,7 +2,7 @@
 import { delManual, type Lleva } from './fabricante.ts'
 import { Grafo } from './grafo.ts'
 import type { Cable, Equipo, Fuente, Id, Instalacion, Pieza, Puerto, Servicio, StringPV } from './tipos.ts'
-import { equipoDe } from './vista.ts'
+import { equipoDe, pinzaDeEntrada } from './vista.ts'
 
 export interface Modelo {
   tipo: 'hibrido' | 'inyeccion' | 'aislado'
@@ -13,6 +13,8 @@ export interface Modelo {
   bypass?: boolean
   /** Dónde va la pinza del inversor. Nulo: nadie lo ha dicho. */
   pinza?: 'inversor' | 'entrada' | 'no' | null
+  /** Con varios inversores y la pinza en la entrada, el equipo del que la lee. Nulo: no se sabe. */
+  pinzaDe?: Id | null
   monitoreo?: boolean
   servicio?: Servicio | null
   equipos: Equipo[]
@@ -31,6 +33,8 @@ export function plantilla(m: Modelo): Instalacion {
   })
 
   const inversores = suyos('inversor'), baterias = suyos('bateria'), varios = inversores.length > 1, respaldo = m.tipo !== 'inyeccion'
+  /** La pieza de ese inversor, si se sabe cuál es: de una línea de cinco iguales no se sabe cuál de ellos. */
+  const elDe = (equipo: Id | null | undefined) => { const L = varios ? inversores.filter((x) => x.e.id === equipo) : inversores; return L.length === 1 ? L[0]!.id : null }
   for (const { e, id, n } of inversores) pon(id, 'inversor', `Inversor${n}`, { equipo: e.id, ...(m.pinza === 'no' && { sinPinza: true }) })
 
   // La entrada: de la calle, o del generador si no la hay, hasta el inversor.
@@ -78,9 +82,15 @@ export function plantilla(m: Modelo): Instalacion {
   const primero = inversores[0]?.id
   if (primero) {
     if (genera) une(genera, primero, 'generador')
-    if (m.strings.length) pon('seccionador', 'seccionador', 'Seccionador de paneles')
-    for (const s of m.strings) { fila(pon(`string:${s.id}`, 'panel', s.nombre, { string: s.id }), pon(`fusible:${s.id}`, 'fusible', `Fusible de ${s.nombre}`)); une(`fusible:${s.id}`, 'seccionador', `pv.${s.mppt}`) }
-    for (const mppt of new Set(m.strings.map((s) => s.mppt))) une('seccionador', primero, `pv.${mppt}`)
+    // Cada inversor con sus strings y su seccionador. El primero conserva el nombre de cuando era el único.
+    for (const [x, { id, n }] of inversores.entries()) {
+      const suyos = m.strings.filter((s) => elDe(s.inversorId) === id), corta = x ? `seccionador:${x + 1}` : 'seccionador'
+      if (suyos.length) pon(corta, 'seccionador', `Seccionador de paneles${x ? n : ''}`)
+      for (const s of suyos) { fila(pon(`string:${s.id}`, 'panel', s.nombre, { string: s.id }), pon(`fusible:${s.id}`, 'fusible', `Fusible de ${s.nombre}`)); une(`fusible:${s.id}`, corta, `pv.${s.mppt}`) }
+      for (const mppt of new Set(suyos.map((s) => s.mppt))) une(corta, id, `pv.${mppt}`)
+    }
+    // De estos nadie ha dicho a cuál llegan: quedan sueltos, y `faltas` lo pide.
+    for (const s of m.strings) if (!elDe(s.inversorId)) fila(pon(`string:${s.id}`, 'panel', s.nombre, { string: s.id }), pon(`fusible:${s.id}`, 'fusible', `Fusible de ${s.nombre}`))
   }
   if (baterias.length && primero) {
     const breaker = pon('breaker-bateria', 'breaker', 'Breaker de la batería'), barra = baterias.length > 1 ? fila(pon('barra', 'tablero', 'Barra de baterías', { completo: true }), breaker) && 'barra' : breaker
@@ -88,8 +98,13 @@ export function plantilla(m: Modelo): Instalacion {
     if (varios) { const reparto = fila(breaker, pon('reparto', 'tablero', 'Reparto a los inversores', { completo: true })); for (const { id } of inversores) une(reparto, id, 'bateria') }
     else une(breaker, primero, 'bateria')
   }
-  if (m.monitoreo && primero) une(pon('monitoreo', 'monitoreo', 'Monitoreo', { equipo: m.equipos.find((e) => e.tipo === 'monitoreo')?.id }), primero, 'datos')
-  return { servicio: m.servicio ?? null, piezas, cables, equipos: m.equipos, strings: m.strings }
+  if (m.monitoreo && primero) { pon('monitoreo', 'monitoreo', 'Monitoreo', { equipo: m.equipos.find((e) => e.tipo === 'monitoreo')?.id }); for (const { id } of inversores) une('monitoreo', id, 'datos') }
+  return conPinzaDe({ servicio: m.servicio ?? null, piezas, cables, equipos: m.equipos, strings: m.strings }, m.pinzaDe)
+}
+/** Pone en la pinza de la entrada la pieza del inversor que la lee, y en ninguna otra: `Pieza.inversor` sale siempre de `pinzaDe`. */
+export function conPinzaDe(inst: Instalacion, equipo: Id | null | undefined): Instalacion {
+  const g = new Grafo(inst), I = g.de('inversor'), suyos = I.filter((i) => equipo && i.equipo === equipo), pinza = I.length > 1 && suyos.length === 1 ? pinzaDeEntrada(g) : undefined
+  return { ...inst, piezas: inst.piezas.map(({ inversor: _, ...p }) => (p.id === pinza?.id ? { ...p, inversor: suyos[0]!.id } : p)) }
 }
 
 /** Una transferencia dice de qué pieza toma: si la de al lado cambia, lo anotado la sigue. */

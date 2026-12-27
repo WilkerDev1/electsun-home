@@ -45,6 +45,8 @@ export const Pieza = z.strictObject({
   id: Id, clase: ClasePieza, nombre: z.string(),
   /** El equipo de la ficha, y en `panel` su string. Vienen de ella: no se anotan aquí. */
   equipo: Id.optional(), string: Id.optional(),
+  /** En la pinza de la entrada, la pieza del inversor que la lee. Sale de `como.pinzaDe`: tampoco se anota aquí. */
+  inversor: Id.nullable().optional(),
   ...DATOS_PIEZA,
   /** Nulo: la puso la plantilla y nadie la ha anotado. */
   anotado: Anotado.nullable().optional(),
@@ -78,20 +80,29 @@ export const EquipoDeInstalacion = z.strictObject({
     z.strictObject({ tipo: z.literal('bateria'), capacidadKwh: numero, tensionV: numero, corrienteMaxA: numero }),
   ]).nullable(),
 })
-export const StringDeInstalacion = z.strictObject({ id: Id, mppt: z.number(), nombre: z.string(), panelId: Id, enSerie: z.number() })
+export const StringDeInstalacion = z.strictObject({
+  id: Id, mppt: z.number(), nombre: z.string(), panelId: Id, enSerie: z.number(),
+  /** De qué inversor es, si hay varios. Nulo: no se sabe. */
+  inversorId: Id.nullable().optional(),
+})
 export const SupuestoInstalacion = z.enum([
   'factor_potencia', 'reparto_fases', 'vatios_de_amperios', 'baterias_iguales', 'servicio_120_240', 'fases_iguales', 'salida_como_calle', 'transferencia_en_calle',
   'bypass_sin_poner', 'como_se_anoto', 'nada_antes', 'pinza_en_entrada', 'pinza_en_inversor', 'tabla_cable', 'cable_caliente', 'cuentan_igual', 'historia_incompleta',
-  'a_prorrata', 'sigue_igual', 'registro_consumo', 'no_se_tapan', 'entregado_no_cuenta', 'segun_el_sol',
+  'a_prorrata', 'sigue_igual', 'registro_consumo', 'no_se_tapan', 'entregado_no_cuenta', 'segun_el_sol', 'entrada_sola',
 ])
 export const PorqueInstalacion = z.enum([
   'sin_monitoreo', 'sin_lectura', 'no_lo_ve', 'falta_pinza', 'bypass_puesto', 'quizas_bypass', 'cuelga_antes', 'comparten_entrada', 'luz_o_breaker', 'falta_polos',
   'falta_amperios', 'falta_cable', 'no_aplica', 'falta_largo', 'sin_calle', 'falta_lectura', 'falta_historia', 'no_cuadra',
+  'falta_pinza_de', 'falta_inversor', 'faltan_inversores',
 ])
 /** Un número con lo que hubo que suponer, o por qué falta. `SUPUESTOS` y `PORQUES` del paquete lo dicen en palabras. */
 export const ValorInstalacion = z.union([
   z.strictObject({ valor: z.number(), tipo: z.enum(['medido', 'calculado', 'estimado']), supone: z.array(SupuestoInstalacion).optional() }),
-  z.strictObject({ valor: z.null(), motivo: z.enum(['sin_datos', 'sin_medida', 'sin_capacidad', 'sin_calle', 'sin_historia', 'incompleto']), porque: PorqueInstalacion }),
+  z.strictObject({
+    valor: z.null(), motivo: z.enum(['sin_datos', 'sin_medida', 'sin_capacidad', 'sin_calle', 'sin_historia', 'incompleto']), porque: PorqueInstalacion,
+    /** Lo que suman los inversores que sí se leen: «4 de 5». `valor` no se enseña nunca sin eso. */
+    van: z.strictObject({ valor: z.number(), leidos: z.number(), de: z.number() }).optional(),
+  }),
 ])
 export const FaltaInstalacion = z.strictObject({ donde: z.string(), datos: z.array(z.string()), gana: z.string(), abre: z.array(z.string()) })
 

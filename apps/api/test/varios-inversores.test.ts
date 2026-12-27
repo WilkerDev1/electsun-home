@@ -70,6 +70,12 @@ describe('desde la instalación', () => {
     expect(r.rechazados).toEqual([])
     expect(r.instalacion).toMatchObject({ como: { pinza: 'entrada', pinzaDe: b }, deducida: false, sueltos: [] })
     expect((await ver(s.id)).strings).toMatchObject([{ id: string, inversorId: b }])
+    expect(r.instalacion!.strings).toMatchObject([{ id: string, inversorId: b }])
+    // Guardarla entera sin ese dato, que sale de otro, no apunta un cambio que nadie hizo.
+    const i = r.instalacion!, apuntadas = (x: Api.InstalacionSistema) => x.piezas.filter((q) => q.anotado).map((q) => q.id)
+    expect(i.piezas.some((q) => q.inversor)).toBe(true)
+    const igual = await e.ok<Api.InstalacionSistema>('PUT', `/sistemas/${s.id}/instalacion`, { token: admin, cuerpo: { id: randomUUID(), version: i.version, servicio: i.servicio, cables: i.cables, piezas: i.piezas.map(({ inversor: _, ...q }) => q) } })
+    expect(apuntadas(igual)).toEqual(apuntadas(i))
     expect((await manda(s.id, [{ que: 'como', datos: { pinzaDe: a } }])).instalacion!.como.pinzaDe).toBe(a)
     expect((await manda(s.id, [{ que: 'como', datos: { pinzaDe: null } }])).instalacion!.como.pinzaDe).toBeNull()
     await manda(s.id, [{ que: 'como', datos: { pinzaDe: b } }])

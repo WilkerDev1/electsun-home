@@ -1,9 +1,9 @@
 /** Cuánto debería marcar el medidor desde la última lectura que alguien anotó, y cuánto se fue por donde el inversor no ve. */
-import { ahora } from './ahora.ts'
+import { dePieza, Momento } from './ahora.ts'
 import { Grafo } from './grafo.ts'
 import type { Con, Instalacion, Instante, Pieza, Porque, Supuesto, Valor } from './tipos.ts'
 import { cuenta, falta, redondo } from './valor.ts'
-import { leido } from './vista.ts'
+import { lector, vista } from './vista.ts'
 
 export interface LecturaMedidor {
   ts: Instante
@@ -68,12 +68,12 @@ function contar(historia: readonly Tramo[], desde: Instante, hasta: Instante): C
 
 /** Si lo que el inversor lee de la calle es lo del medidor, y qué se supone para decirlo: se le pregunta a la propia instalación. */
 export function veElMedidor(inst: Instalacion): Supuesto[] | Porque {
-  const g = new Grafo(inst), m = g.de('medidor')[0], i = leido(g)
+  const g = new Grafo(inst), m = g.de('medidor')[0], i = lector(g)
   if (!m) return 'sin_calle'
-  if (!i) return 'no_lo_ve'
+  if (!i) return g.de('inversor').length > 1 && vista(inst).medidor === null ? g.de('pinza').length ? 'falta_pinza_de' : 'falta_pinza' : 'no_lo_ve'
   // De los días que pasaron no se sabe si el bypass estuvo puesto: lo anotado es de un momento.
   const puesto = g.de('bypass').some((b) => b.puesto), casa = { ...inst, piezas: inst.piezas.map((p) => (p.clase === 'bypass' ? { ...p, puesto: p.puesto || null } : p)) }
-  const v = ahora(casa, { [i.id]: { 'red.potencia': 1000, 'red.tension': 240, 'carga.potencia': puesto ? 0 : 1000 } }).piezas[m.id]!.potencia
+  const v = dePieza(new Momento(new Grafo(casa), { [i.id]: { 'red.potencia': 1000, 'red.tension': 240, 'carga.potencia': puesto ? 0 : 1000 } }), m).potencia
   return v.valor === null ? v.porque : v.supone ?? []
 }
 

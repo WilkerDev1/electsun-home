@@ -18,6 +18,10 @@ export type Fases = number[]
 export const total = (x: Fases): number => x.reduce((a, b) => a + b, 0)
 
 export interface Mundo {
+  modelo: Modelo
+  /** De qué inversor es de verdad la pinza de la entrada, y a cuál llega cada string que en el dibujo está suelto. */
+  dueno: string
+  sueltos: Map<string, string>
   /** Lo que se sabe: lo anotado y lo leído. */
   inst: Instalacion
   lecturas: Record<string, Valores>
@@ -59,13 +63,20 @@ export function mundo(z: Azar): Mundo {
   const tipo = z.uno(['hibrido', 'hibrido', 'hibrido', 'inyeccion', 'aislado'] as const), real = z.uno<Servicio>([
     { voltaje: '120/240', fases: 1, amperios: 200, medicionNeta: true }, { voltaje: '120/240', fases: 1, amperios: 200, medicionNeta: false },
     { voltaje: '120/208', fases: 3, amperios: 200, medicionNeta: true }, { voltaje: '277/480', fases: 3, amperios: 400, medicionNeta: true }, { voltaje: '120/208', fases: 1, amperios: 100, medicionNeta: true }])
-  const pinza = tipo === 'inyeccion' ? z.uno(['entrada', 'no'] as const) : z.uno(['inversor', 'inversor', 'entrada'] as const), inversores = tipo !== 'inyeccion' && z.si(0.2) ? 2 : 1
+  const pinza = tipo === 'inyeccion' ? z.uno(['entrada', 'no'] as const) : z.uno(['inversor', 'inversor', 'entrada'] as const), inversores = z.si(0.25) ? z.uno([2, 2, 2, 3, 3, 4, 5, 8, 13, 20]) : 1, varios = inversores > 1
+  /** Como los guarda la ficha: uno por fila. Alguna vez, de antes, varios iguales en una. */
+  const enUna = z.si(0.1), idDe = (k: number) => (varios && !enUna ? `inv-${k + 1}` : 'inv'), suDueno = z.entero(0, inversores - 1)
   const catalogo = tipo === 'inyeccion' ? SOLIS : z.uno([DEYE, XTS, LXP]), modelo: Modelo = {
     tipo, casa: z.si(0.3) ? 'respaldo' : 'toda', generador: z.si(0.7) ? null : z.uno(['inversor', 'red', 'transferencia'] as const), bypass: z.si(0.35), monitoreo: z.si(0.95),
     pinza: z.si(0.5) ? pinza : null, servicio: z.si(0.12) ? null : { ...real, amperios: z.si() ? real.amperios : null },
-    equipos: equipos(catalogo, tipo === 'inyeccion' ? 0 : z.entero(0, 3), inversores), strings: Array.from({ length: z.entero(0, 5) }, (_, k) => cadena(k + 1, z.entero(1, 3), z.entero(6, 12))),
+    equipos: equipos(catalogo, tipo === 'inyeccion' ? 0 : z.entero(0, 3), inversores).flatMap((e) => (e.id === 'inv' && varios && !enUna ? Array.from({ length: inversores }, (_, k) => ({ ...e, id: idDe(k), cantidad: 1 })) : [e])),
+    strings: Array.from({ length: z.entero(0, varios ? Math.min(30, inversores * 3) : 5) }, (_, k) => ({ ...cadena(k + 1, z.entero(1, 3), z.entero(6, 12)), ...(varios && { inversorId: z.si(0.9) ? idDe(z.entero(0, inversores - 1)) : null }) })),
+    ...(varios && { pinzaDe: z.si(0.7) ? idDe(suDueno) : null }),
   }
   let inst = plantilla(modelo)
+  const I = inst.piezas.filter((p) => p.clase === 'inversor').map((p) => p.id), dueno = I[suDueno]!
+  // A cuál llegan de verdad los que en el dibujo no llegan a ninguno.
+  const sueltos = new Map(modelo.strings.filter((s) => varios && !inst.cables.some((c) => c.de === `fusible:${s.id}`)).map((s) => [`string:${s.id}`, `${z.uno(I)}|pv.${s.mppt}`]))
   const P = () => new Map(inst.piezas.map((p) => [p.id, p])), cambia = (id: string, x: Partial<Pieza>) => { inst = { ...inst, piezas: inst.piezas.map((p) => (p.id === id ? { ...p, ...x } : p)) } }
   const fases = real.fases === 3 ? 3 : 2, polos = new Map<string, 1 | 2 | 3>()
 
@@ -154,7 +165,7 @@ export function mundo(z: Azar): Mundo {
   for (const p of inst.piezas) if (p.clase === 'panel') iny.set(p.id, [z.uno([0, z.entre(50, 5500)])]); else if (p.clase === 'bateria') iny.set(p.id, [reparto ? cadaBateria : z.entre(-3000, 3000)])
   for (const c of C) if (muertos.has(c.id)) w.set(c.id, Array(N(c)).fill(0))
   // Lo que la calle, el generador y los bornes del inversor pongan sale de la cuenta.
-  const puertos = [...en.keys()].filter((x) => M.get(x.split('|')[0]!)!.clase === 'inversor'), libres = new Set([...puertos, 'calle', 'generador'])
+  const puertos = [...en.keys()].filter((x) => M.get(x.split('|')[0]!)!.clase === 'inversor'), libres = new Set([...puertos, 'calle', 'generador', ...[...sueltos.keys()].map((s) => [...C.filter((c) => c.de === s).map((c) => c.a)].map((p) => { for (let q = p; ;) { const c = C.find((y) => y.de === q); if (!c) return q; q = c.a } })).flat()])
   if (puertos.some((x) => x.endsWith('|generador'))) { iny.set('generador', reparte(z.uno([0, z.entre(500, 6000)]), vRed)); libres.delete('generador') }
   const entra = (x: string) => en.get(x)!.reduce<Fases | null>((s, c) => { const f = w.get(c.id); return !s || !f ? null : suma(s, f, u(c.a, c) === x ? 1 : -1) }, Array(N(en.get(x)![0]!)).fill(0))
   const elimina = () => {
@@ -199,21 +210,26 @@ export function mundo(z: Azar): Mundo {
     if (forma.includes('ff')) o[`${base}tension`] = V.ff
     if (forma.includes('fases')) V.fn.forEach((x, k) => { o[`${base}${k + 1}.tension`] = x })
   }
+  const otros = z.uno(['callan', 'repiten', 'suyo'] as const), todosLeen = z.si(0.5)
   const loQueVe = (id: string): { red: Fases | null } => {
-    const x = `${id}|red`, primero = id === inst.piezas.find((p) => p.clase === 'inversor')!.id
+    const x = `${id}|red`, k = I.indexOf(id) + 1
     if (pinza === 'no') return { red: null }
     // La pinza anotada mide su cable, esté donde esté. Sin anotar: el borne del inversor o, en la entrada, el que sale del medidor.
-    const anotada = pinza === 'entrada' ? C.find((y) => M.get(y.a)!.clase === 'pinza') : C.find((y) => y.a === (inversores > 1 ? `pinza:${id.at(-1)}` : 'pinza'))
+    const anotada = pinza === 'entrada' ? C.find((y) => M.get(y.a)!.clase === 'pinza') : C.find((y) => y.a === (varios ? `pinza:${k}` : 'pinza'))
     if (pinza === 'inversor' || tipo === 'aislado') return { red: anotada ? w.get(anotada.id)! : en.has(x) ? entra(x) : null }
-    // En la entrada solo la lleva el primero.
-    return { red: primero ? w.get((anotada ?? C.find((y) => y.de === 'medidor')!).id)! : null }
+    // En la entrada la lleva uno. Los demás callan, repiten lo que dice él, o dan lo que entra por su borne.
+    const laDeEl = w.get((anotada ?? C.find((y) => y.de === 'medidor')!).id)!
+    return { red: id === dueno || otros === 'repiten' ? laDeEl : otros === 'suyo' && en.has(x) ? entra(x) : null }
   }
-  if (z.si(0.97)) for (const p of inst.piezas) if (p.clase === 'inversor' && (inversores === 1 || p.id.endsWith(':1') || z.si(0.4))) {
+  if (z.si(0.97)) for (const p of inst.piezas) if (p.clase === 'inversor') {
+    if (varios && !todosLeen && z.si(0.3)) { if (z.si()) lecturas[p.id] = {}; continue }
     const o: Record<string, number> = {}, puerto = (x: string) => (en.has(`${p.id}|${x}`) ? entra(`${p.id}|${x}`) : null)
     for (const x of puertos.filter((y) => y.startsWith(`${p.id}|`)).map((y) => y.split('|')[1]! as Puerto)) if (x.startsWith('pv.') || x === 'bateria') {
       const W = total(puerto(x)!), V = v.get(en.get(`${p.id}|${x}`)![0]!.id)!.ff
       Object.assign(o, { [`${x}.potencia`]: W, [`${x}.tension`]: V, [`${x}.corriente`]: W / V })
     }
+    for (const [s, u] of sueltos) if (u.startsWith(`${p.id}|`)) { const x = u.split('|')[1]!, W = total(iny.get(s)!), V = o[`${x}.tension`] ?? 300; Object.assign(o, { [`${x}.potencia`]: (o[`${x}.potencia`] ?? 0) + W, [`${x}.tension`]: V, [`${x}.corriente`]: ((o[`${x}.potencia`] ?? 0) + W) / V }) }
+    if (varios && z.si(0.3)) o['pv.potencia'] = Object.entries(o).reduce((s, [k, x]) => (/^pv\.\d+\.potencia$/.test(k) ? s + x : s), 0)
     // Una línea que da 0 A aunque lleve vatios: algunos equipos lo hacen.
     const muda = z.si(0.2) ? z.entero(0, fases - 1) : -1
     const { red } = loQueVe(p.id), porRed = puerto('red'), sale = puerto('respaldo')?.map((x) => -x || 0) ?? null, genera = puerto('generador')
@@ -257,8 +273,8 @@ export function mundo(z: Azar): Mundo {
   pon('factor_potencia', fp < 1 || (real.voltaje !== '120/240' && [...polos.values()].includes(2))); pon('reparto_fases', !pareja || C.some((c) => !dc.has(c.id) && polos.get(c.id) && polos.get(c.id) !== fases) || inst.piezas.some((p) => p.clase === 'inversor') && !pareja)
   pon('vatios_de_amperios', falsas.has('factor_potencia') || falsas.has('reparto_fases'))
   pon('baterias_iguales', !reparto); pon('servicio_120_240', real.voltaje !== '120/240'); pon('fases_iguales', !iguales || apagon); pon('salida_como_calle', vSale !== vRed || puesto)
-  pon('transferencia_en_calle', toma !== null && desde(toma).has('generador')); pon('bypass_sin_poner', puesto); pon('como_se_anoto', false); pon('nada_antes', cuelga)
+  pon('transferencia_en_calle', toma !== null && desde(toma).has('generador')); pon('bypass_sin_poner', puesto); pon('como_se_anoto', false); pon('entrada_sola', sueltos.size > 0); pon('nada_antes', cuelga)
   pon('pinza_en_entrada', pinza !== 'entrada'); pon('pinza_en_inversor', pinza !== 'inversor')
   const gasta = -total([...iny].filter(([p]) => M.get(p)?.clase === 'carga' || ocultas.some((o) => o.en === p)).map(([, x]) => total(x)))
-  return { inst, lecturas, w, a, v, dc, falsas, puesto, juntos, toma, gasta, fases, polos, pinza, ocultas, fila: P().has('medidor') ? fila : [] }
+  return { modelo, dueno, sueltos, inst, lecturas, w, a, v, dc, falsas, puesto, juntos, toma, gasta, fases, polos, pinza, ocultas, fila: P().has('medidor') ? fila : [] }
 }

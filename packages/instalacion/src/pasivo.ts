@@ -3,7 +3,7 @@ import { nominal, polosDe, tope } from './ahora.ts'
 import { delManual } from './fabricante.ts'
 import { Grafo } from './grafo.ts'
 import { aguantaCable, NORMA } from './norma.ts'
-import type { Fuente, Id, Instalacion, Puerto, Valor } from './tipos.ts'
+import type { Cable, Fuente, Id, Instalacion, Pieza, Puerto, Valor } from './tipos.ts'
 import { cuenta, falta, redondo } from './valor.ts'
 import { equipoDe } from './vista.ts'
 
@@ -17,12 +17,14 @@ export interface Limite {
   fuente?: Fuente
 }
 /** Los topes de cada pieza y cada cable: lo que se enseña donde, con monitoreo, iría lo que pasa ahora. Lo que nadie anotó no sale. */
-export function limites(inst: Instalacion): Record<Id, Limite[]> {
-  const g = new Grafo(inst), R: Record<Id, Limite[]> = {}, [, ff] = nominal(inst.servicio), tres = polosDe(inst.servicio) === 3
+export const limites = (inst: Instalacion): Record<Id, Limite[]> => limitesDe(new Grafo(inst))
+/** `solo`: nada más que los de esas piezas y esos cables. */
+export function limitesDe(g: Grafo, solo?: { piezas: readonly Pieza[]; cables: readonly Cable[] }): Record<Id, Limite[]> {
+  const { inst } = g, R: Record<Id, Limite[]> = {}, [, ff] = nominal(inst.servicio), tres = polosDe(inst.servicio) === 3
   const pon = (id: Id, que: Limite['que'], valor: number | null | undefined, de: Limite['de'], fuente?: Fuente, puerto?: Puerto) => {
     if (valor) (R[id] ??= []).push({ que, unidad: ({ voltaje: 'V', corriente: 'A', potencia: 'W', energia: 'kWh' } as const)[que], valor: Math.round(valor * 10) / 10, de, ...(puerto && { puerto }), ...(fuente && { fuente }) })
   }
-  for (const p of inst.piezas) {
+  for (const p of solo?.piezas ?? inst.piezas) {
     const t = equipoDe(g, p)?.tecnica
     if (p.clase === 'panel') {
       const s = inst.strings.find((x) => x.id === p.string), f = inst.equipos.find((e) => e.id === s?.panelId)?.tecnica
@@ -37,11 +39,11 @@ export function limites(inst: Instalacion): Record<Id, Limite[]> {
     }
     if (p.clase === 'calle' && inst.servicio?.voltaje) pon(p.id, 'voltaje', ff, 'anotado')
   }
-  for (const i of g.de('inversor')) {
+  for (const i of solo ? solo.piezas.filter((p) => p.clase === 'inversor') : g.de('inversor')) {
     const m = delManual(equipoDe(g, i))
     for (const [k, x] of (m?.entradaA ?? []).entries()) if (g.en(`${i.id}|pv.${k + 1}`).length) pon(i.id, 'corriente', x, 'manual', m!.fuente, `pv.${k + 1}`)
   }
-  for (const c of g.cables) { const a = aguantaCable(c); if (a) pon(c.id, 'corriente', a.valor, a.supone ? 'norma' : 'anotado', a.supone ? (c.va === 'aire' ? NORMA.aire : NORMA.tubo) : undefined) }
+  for (const c of solo?.cables ?? g.cables) { const a = aguantaCable(c); if (a) pon(c.id, 'corriente', a.valor, a.supone ? 'norma' : 'anotado', a.supone ? (c.va === 'aire' ? NORMA.aire : NORMA.tubo) : undefined) }
   return R
 }
 

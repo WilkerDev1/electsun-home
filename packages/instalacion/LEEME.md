@@ -134,6 +134,40 @@ return [dato(v), v.valor !== null && v.supone.map((s) => SUPUESTOS[s])]
 ```
 <!-- / -->
 
+## Varios inversores
+
+Cada inversor es un equipo de la ficha, con su línea. `StringPV.inversorId` y `Modelo.pinzaDe` dicen de cuál es cada string y quién lee la pinza de la entrada; `lecturasDe` recibe lo de cada uno por su equipo.
+
+<!-- varios -->
+```ts
+const dos = [delCatalogo('uno', XTS), delCatalogo('dos', XTS), delCatalogo('pan', PANEL, 30)]
+const i = casa({ equipos: dos, pinza: 'entrada', pinzaDe: 'uno', strings: [{ ...cadena(1, 1), inversorId: 'uno' }, { ...cadena(2, 1), inversorId: 'dos' }, cadena(3, 2)] })
+const a = ahora(i, lecturasDe(i, null, {}, { uno: { ...LEIDO, 'pv.3.potencia': 0 } }))
+return { planta: a.planta, calle: a.piezas['calle'].potencia, string2: a.piezas['string:s2'].potencia, string3: a.piezas['string:s3'].potencia, falta: faltas(i).filter((f) => f.datos.includes('inversor')).map((f) => f.donde) }
+```
+```js
+{
+  planta: {
+    paneles: { valor: null, motivo: 'incompleto', porque: 'faltan_inversores', van: { valor: 5238, leidos: 1, de: 2 } },
+    bateria: { valor: null, motivo: 'sin_capacidad', porque: 'no_aplica' },
+    inversores: { leidos: 1, de: 2 }
+  },
+  calle: { valor: -4761, tipo: 'estimado', supone: [ 'nada_antes' ] },
+  string2: { valor: null, motivo: 'sin_datos', porque: 'sin_lectura' },
+  string3: { valor: null, motivo: 'sin_medida', porque: 'falta_inversor' },
+  falta: [ 'string:s3' ]
+}
+```
+<!-- / -->
+
+- Paneles y batería se suman en `planta`. Si falta uno, `valor` es nulo y `van` lleva lo que suman los demás: «4 de 5». Lo mismo donde se juntan, como el breaker de la batería o el de salida. `van` no se enseña nunca sin su cuenta, ni sirve para calcular otra cosa.
+- Mientras quede un string suelto, de un inversor que no diga nada de esa entrada no se da su total por completo.
+- La calle es solo la del inversor de la pinza. Lo que digan los demás de ella no se suma ni se usa, tampoco si callan todos los otros. Sin saber de quién es, falta: `falta_pinza_de`.
+- Un string sin inversor, o de una línea con `cantidad` mayor que 1, queda suelto: solo con su fusible. `faltas` lo pide, y los de esa misma entrada salen con «≈» y `entrada_sola`. En `conTension` puede dar tensión a cualquiera.
+- `Pieza.inversor` de la pinza no se anota: lo pone `conPinzaDe(inst, pinzaDe)`, que también usa la plantilla. Si cambia `pinzaDe`, se vuelve a llamar.
+- El generador en el borne de un inversor se dibuja en el primero.
+- Con uno solo nada de esto sale, y nulo equivale a ese.
+
 ## El bypass
 
 Nadie lee su posición. Con él puesto, la casa y el medidor faltan, y lo de los paneles sigue:
@@ -309,14 +343,15 @@ Lo de `circuito` pasa a esto: `calibre`, `tipo` y `conductores` al cable, `prote
 - Si la lectura es vieja, no la pases: `ahora(inst, {})` da todo ausente con su porqué. El paquete no tiene reloj.
 - `estimado` lleva «≈». Al tocar, `supone` con `SUPUESTOS`. Ausente es «—» con `PORQUES`. Un `0` siempre se leyó o se calculó.
 - Mientras nadie diga dónde va la pinza, lo de la casa sale con «≈», salvo en los inversores que dan aparte su salida de respaldo. Anotarla lo quita.
+- La casa con varios es lo de sus salidas o, si no se lee, la calle más lo que pone cada inversor.
 - `mppt` de los strings empieza en 1, como en `pv.1.potencia`.
 - `propuestas` son para ofrecer, no para pintar como anotadas.
-- `faltas` prueba muchas cosas y tarda unas decenas de milisegundos. Llámala al abrir, no en cada lectura.
+- Con 1.080 paneles, 60 strings y 20 inversores (215 piezas, 311 cables), en la Legion: `ahora` unos 10 ms, tres horas de `avisos` 8, `conTension` 30, `queAbrir` 35 y `faltas` 45. Con la máquina ocupada, hasta el doble. `faltas` prueba muchas cosas: llámala al abrir, no en cada lectura.
 
 ## Lo que no está comprobado
 
 - La resolución dominicana (SIE-056-2016-MEMI) se conoce por fuentes secundarias que dicen que parte del NEC. Aquí se citan los artículos del NEC. Falta leer el texto oficial.
-- Con varios inversores en paralelo se da por hecho que cada uno informa de lo suyo y no de la suma. Falta verlo en uno.
+- Con varios inversores en paralelo se da por hecho que cada uno informa de lo suyo y no de la suma: paneles, batería y salida. Falta verlo en una instalación de verdad.
 - Las tablas son para 30 °C de ambiente. En un techo a pleno sol el cable aguanta menos, y eso no se avisa.
 - Un breaker en medio de un cable se toma por lo que es: lo que entra, sale. Si alguien colgó algo de sus bornes sin anotarlo, no se ve. En la fila del medidor sí se cuenta con ello.
 

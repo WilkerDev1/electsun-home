@@ -87,7 +87,7 @@ describe('el bypass y la transferencia', () => {
   })
   it('dos inversores: el que sigue encendido alimenta la salida del otro', () => {
     const j = casa({ equipos: equipos(XTS, 2, 2) })
-    expect(hay(j, { abiertos: ['breaker-inversor', 'breaker-inversor 1', 'breaker-inversor 2', 'principal', 'seccionador'].filter((x) => j.piezas.some((p) => p.id === x)), esperado: true }, 'inversor:inv:1>salidas')).toBe(`fuente: ${BATERIAS}`)
+    expect(hay(j, { abiertos: ['breaker-inversor', 'breaker-inversor 1', 'breaker-inversor 2', 'principal', 'seccionador'].filter((x) => j.piezas.some((p) => p.id === x)), esperado: true, noche: true }, 'inversor:inv:1>salidas')).toBe(`fuente: ${BATERIAS}`)
   })
 })
 

@@ -41,6 +41,8 @@ export interface Pieza {
   puesto?: boolean | null
   /** Inversor: alguien miró y no lleva pinza. Si la lleva, es una pieza `pinza` en el cable que mide: en la entrada o junto al inversor. */
   sinPinza?: boolean
+  /** Pinza de la entrada, si hay varios inversores: la pieza del que la lee. Sale de `pinzaDe` con `conPinzaDe`: no se anota aquí. Sin ella, lo de la calle falta. */
+  inversor?: Id | null
   /** Medidor: alguien miró si entre él y el inversor o el primer tablero cuelga algo más. Verdadero: nada. Falso: algo, aunque no se sepa qué. */
   directo?: boolean | null
   /** Medidor: por cuánto se multiplica lo que marca, si va con transformadores de corriente. */
@@ -90,7 +92,11 @@ export type Tecnica =
   | { tipo: 'bateria'; capacidadKwh: number | null; tensionV: number | null; corrienteMaxA: number | null }
 /** Los que ya existen en la ficha del sistema. Aquí solo se leen. */
 export interface Equipo { id: Id; catalogoId: string | null; tipo: 'panel' | 'inversor' | 'bateria' | 'monitoreo' | 'otro'; modelo: string; cantidad: number; tecnica: Tecnica | null }
-export interface StringPV { id: Id; mppt: number; nombre: string; panelId: Id; enSerie: number }
+/**
+ * `inversorId`: el equipo del inversor al que llega; `mppt` se cuenta dentro de él. Nulo: hay varios y nadie ha dicho cuál. Con uno solo,
+ * es ese.
+ */
+export interface StringPV { id: Id; mppt: number; nombre: string; panelId: Id; enSerie: number; inversorId?: Id | null }
 
 export interface Instalacion {
   servicio: Servicio | null
@@ -114,18 +120,21 @@ export type Lecturas = Readonly<Record<Id, Valores>>
 /** Compatible con `Dato`: `dato()` le quita lo que allí no existe. */
 export type Valor =
   | { valor: number; tipo: 'medido' | 'calculado' | 'estimado'; supone?: Supuesto[] }
-  | { valor: null; motivo: 'sin_datos' | 'sin_medida' | 'sin_capacidad' | 'sin_calle' | 'sin_historia' | 'incompleto'; porque: Porque }
+  | { valor: null; motivo: 'sin_datos' | 'sin_medida' | 'sin_capacidad' | 'sin_calle' | 'sin_historia' | 'incompleto'; porque: Porque; van?: Van }
+/** Lo que suman los inversores que sí se leen, cuando falta alguno: «4 de 5». No es lo que pasa por ahí, y por eso no va en `valor`. */
+export interface Van { valor: number; leidos: number; de: number }
 export type Con = Extract<Valor, { valor: number }>
 
 /** Lo que hubo que suponer. `SUPUESTOS` lo dice en palabras. */
 export type Supuesto =
   | 'factor_potencia' | 'reparto_fases' | 'vatios_de_amperios' | 'baterias_iguales' | 'servicio_120_240' | 'fases_iguales' | 'salida_como_calle' | 'transferencia_en_calle'
   | 'bypass_sin_poner' | 'como_se_anoto' | 'nada_antes' | 'pinza_en_entrada' | 'pinza_en_inversor' | 'tabla_cable' | 'cable_caliente' | 'cuentan_igual' | 'historia_incompleta' | 'a_prorrata' | 'sigue_igual' | 'registro_consumo' | 'no_se_tapan'
-  | 'entregado_no_cuenta' | 'segun_el_sol'
+  | 'entregado_no_cuenta' | 'segun_el_sol' | 'entrada_sola'
 /** Por qué falta, con más detalle que `motivo`. `PORQUES` lo dice en palabras. */
 export type Porque =
   | 'sin_monitoreo' | 'sin_lectura' | 'no_lo_ve' | 'falta_pinza' | 'bypass_puesto' | 'quizas_bypass' | 'cuelga_antes' | 'comparten_entrada' | 'luz_o_breaker' | 'falta_polos' | 'falta_amperios' | 'falta_cable'
   | 'no_aplica' | 'falta_largo' | 'sin_calle' | 'falta_lectura' | 'falta_historia' | 'no_cuadra'
+  | 'falta_pinza_de' | 'falta_inversor' | 'faltan_inversores'
 
 export interface Pasa {
   /** W. Positivo en el sentido del cable; en una pieza, en el del cable por el que le llega. */
@@ -142,6 +151,12 @@ export interface Pasa {
   viva: boolean | null
 }
 export interface PasaCable extends Pasa { caidaV: Valor; caida: Valor }
-export interface Ahora { piezas: Record<Id, Pasa>; cables: Record<Id, PasaCable> }
+export interface Ahora {
+  piezas: Record<Id, Pasa>
+  cables: Record<Id, PasaCable>
+  /** Con dos inversores o más, lo que suman. La calle no está: no se suma, es la de la pinza de la entrada. */
+  planta?: Planta
+}
+export interface Planta { paneles: Valor; bateria: Valor; inversores: { leidos: number; de: number } }
 
 export interface Fuente { titulo: string; url?: string }

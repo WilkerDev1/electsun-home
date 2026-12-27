@@ -26,6 +26,12 @@ export class Grafo {
   readonly #sinMirar: Set<Id>
   readonly #en = new Map<string, Cable[]>()
   readonly #pieza = new Map<string, Pieza>()
+  readonly #suyos = new Map<Id, Cable[]>()
+  readonly #clases: ReadonlyMap<string, Pieza[]>
+  readonly #uniones: readonly string[]
+  readonly #bornes: ReadonlyMap<Id, string[]>
+  /** Donde se juntan las entradas de varios inversores. Lo que cada uno dice de la calle no se suma: puede ser lo mismo dicho dos veces. */
+  readonly #entradas = new Set<string>()
   /** Lo que ya se miró: la instalación no cambia. */
   readonly #suman = new Map<string, boolean>()
   readonly #series = new Map<string, { cables: Cable[]; puntas: string[] }>()
@@ -34,17 +40,22 @@ export class Grafo {
     this.inst = inst
     this.piezas = new Map(inst.piezas.map((p) => [p.id, p]))
     this.cables = inst.cables.filter((c) => [c.de, c.a].every((x) => this.piezas.has(x) && !AJENAS.has(this.piezas.get(x)!.clase)) && c.puerto !== 'datos')
-    for (const c of this.cables) for (const p of new Set([c.de, c.a])) { const u = this.union(p, c); this.#en.set(u, [...(this.#en.get(u) ?? []), c]); this.#pieza.set(u, this.piezas.get(p)!) }
+    for (const c of this.cables) for (const p of new Set([c.de, c.a])) { const u = this.union(p, c); this.#en.set(u, [...(this.#en.get(u) ?? []), c]); this.#pieza.set(u, this.piezas.get(p)!); this.#suyos.set(p, [...(this.#suyos.get(p) ?? []), c]) }
+    this.#clases = Map.groupBy(inst.piezas, (p) => p.clase)
+    this.#uniones = [...this.#en.keys()]
+    this.#bornes = Map.groupBy(this.#uniones, (u) => u.slice(0, Math.max(0, u.lastIndexOf('|'))))
     this.#sinMirar = new Set(this.de('medidor').filter((m) => !m.directo).flatMap((m) => this.suyos(m.id).filter((c) => c.de === m.id)).flatMap((c) => this.serie(c)).flatMap(({ cables }) => cables.map((c) => c.a).filter((p) => cables.some((c) => c.de === p) && this.piezas.get(p)!.clase !== 'pinza')))
     this.pares = inst.piezas.flatMap((p) => this.#par(p) ?? [])
+    const I = this.de('inversor'), visto = new Set<string>()
+    if (I.length > 1 && this.de('calle').length) for (const i of I) for (const c of this.en(`${i.id}|respaldo`).length ? this.en(`${i.id}|red`) : []) for (const u of this.serie(c).puntas) if (visto.has(u)) this.#entradas.add(u); else visto.add(u)
   }
-  de = (clase: Pieza['clase']): Pieza[] => this.inst.piezas.filter((p) => p.clase === clase)
+  de = (clase: Pieza['clase']): Pieza[] => this.#clases.get(clase) ?? []
   union = (p: Id, c: Cable): string => (['inversor', 'seccionador'].includes(this.piezas.get(p)!.clase) ? `${p}|${c.puerto ?? ''}` : p)
   en = (union: string): Cable[] => this.#en.get(union) ?? []
-  uniones = (): string[] => [...this.#en.keys()]
+  uniones = (): readonly string[] => this.#uniones
   pieza = (union: string): Pieza => this.#pieza.get(union)!
-  bornes = (inversor: Id): string[] => this.uniones().filter((u) => u.startsWith(`${inversor}|`))
-  suyos = (p: Id): Cable[] => this.cables.filter((c) => c.de === p || c.a === p)
+  bornes = (inversor: Id): string[] => this.#bornes.get(inversor) ?? []
+  suyos = (p: Id): Cable[] => this.#suyos.get(p) ?? []
   otra = (c: Cable, p: Id): Id => (c.de === p ? c.a : c.de)
 
   /**
@@ -96,7 +107,7 @@ export class Grafo {
   abierto = (p: Id): boolean => this.piezas.get(p)!.clase === 'tablero' && this.en(p).length > 0 && !this.cuadra(p)
   /** Que además sea seguro, y no solo lo dibujado. */
   suma(u: string): boolean {
-    const ya = this.#suman.get(u) ?? (this.cuadra(u) && !this.#sinMirar.has(this.pieza(u).id))
+    const ya = this.#suman.get(u) ?? (this.cuadra(u) && !this.#sinMirar.has(this.pieza(u).id) && !this.#entradas.has(u))
     this.#suman.set(u, ya)
     return ya
   }
@@ -181,8 +192,10 @@ export function repartir(g: Grafo, f: Flujo, bornes: Bornes, soloSerie = false):
   const pasada = (hilo: boolean): boolean => {
     let algo = false
     for (const u of g.uniones()) {
+      // Solo donde falta uno. Casi todas están ya completas: se mira antes de sumar nada.
+      if (g.en(u).reduce((n, c) => (f.has(c.id) ? n : n + 1), 0) !== 1) continue
       const r = resto(g, u, f, bornes)
-      if (r?.falta.length !== 1 || !r.usa.length || (r.usa.length === 1) !== hilo || (soloSerie && g.en(u).length > 2)) continue
+      if (!r?.usa.length || (r.usa.length === 1) !== hilo || (soloSerie && g.en(u).length > 2)) continue
       const c = r.falta[0]!, valor = r.entra * r.signo(c) || 0
       f.set(c.id, hilo ? { ...r.usa[0]!, valor } : cuenta(valor, r.usa))
       algo = true
