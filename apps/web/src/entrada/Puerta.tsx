@@ -18,6 +18,7 @@ import { quieto, useMedia } from '../movimiento'
 import { Contar } from '../pantallas/problemas/Contar'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { anotaError } from '../ui/errores.ts'
+import { yaSirve } from '../nativo/listo.ts'
 import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
 import { Capa, RUTAS } from '../ui/Navegacion'
@@ -91,6 +92,7 @@ function PonerClave({ sin }: { sin: boolean }) {
 /** Cielo de esta hora con la casa, y lo que haga falta delante. */
 function Portal({ children }: { children: ReactNode }) {
   const { ahora } = useMotor(), noche = useTemaPuesto(ahora, 'puerta', false) === 'noche'
+  useEffect(() => yaSirve(), [])
   return <main className="puerta"><Cielo h={ahora} nubes={0.12} /><div className="pu-e"><Vista escena="villa" tipo="hibrido" hora={ahora} ancho={1100} zoom={1.05} /></div>
     <section className="bloque pu-b"><div className="celda pu-t"><img src={noche ? logoB : logo} alt="Electsun" height={42} />{children}</div></section></main>
 }
@@ -142,6 +144,7 @@ function Franjas({ children }: { children: ReactNode }) {
 function Dentro({ children }: { children: ReactNode }) {
   const { papel } = useMotor(), hay = hayFlota(), mal = falloFlota()
   useEnlace(hay, papel)
+  useEffect(() => hay ? yaSirve() : undefined, [hay])
   if (!hay) return <main className="pu-espera">{mal ? <><img src={emblema} alt="" height={56} /><div className="pu-nada" role="status"><h1 className="titular">{segunFalla(sinRedDe() ? 'Sin internet' : 'No se pudo cargar')}</h1><p className="tinta2">Se vuelve a probar solo.</p></div><button type="button" className="bt tono" onClick={refrescar}>Probar ahora</button></> : <Carga t={64} gira />}<Franjas><Franja /></Franjas></main>
   return <><Franjas><Franja />{(papel !== 'cliente' || mirando) && <Respaldo />}</Franjas><Red cuenta={papel !== 'cliente'}>{children}</Red><Cuenta papel={papel} /><Contar papel={papel} /><Rotulo /></>
 }
