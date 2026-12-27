@@ -35,8 +35,11 @@ function avisosDe(e: Api.EntradaSistema) {
   })
 }
 
-export async function exigirTecnico(ctx: Ctx, id: string): Promise<void> {
+/** Con la agenda tomada: si no, a quien se le está quitando el acceso todavía se le podría asignar algo. */
+export async function exigirTecnico(ctx: Ctx, id: string, pide?: Quien): Promise<void> {
   const [t] = await ctx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'), conAcceso))
+  // Se lo quitaron mientras lo mandaba: como si llegara un momento después, y en su app se queda por subir.
+  if (!t && pide?.id === id) throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
   if (!t) throw new ErrorHttp(400, 'no_es_tecnico', 'Esa cuenta no es de un técnico con acceso.')
 }
 
@@ -89,13 +92,12 @@ export const sistemasRutas: Manejadores<
     const correo = e.clienteId ? null : e.cliente.correo?.toLowerCase() ?? null
     if (e.tecnicoId && u.rol === 'tecnico' && e.tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
     const tecnicoId = u.rol === 'tecnico' ? u.id : e.tecnicoId
-    if (e.tecnicoId) await exigirTecnico(ctx, e.tecnicoId)
     // Los importes son cosa de la oficina.
     if (e.contrato?.cuota && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La cuota la anota la oficina.')
     const hoy = diaLocal(ctx.ahora(), 'America/Santo_Domingo')
     const contrato = e.contrato && conCuota(e.contrato, null, hoy, ctx.config.cuotaAutomatica)
     let ficha = false
-    const sistema = await ctx.bd.transaction(async (tx) => {
+    const sistema = await enAgenda(ctx, async ({ bd: tx }) => {
       if (e.id) {
         // Dos envíos del mismo alta a la vez: el segundo espera y se lleva el que hizo el primero.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${e.id}, 0))`)
@@ -105,6 +107,7 @@ export const sistemasRutas: Manejadores<
         if (ya?.creadoPor === u.id) throw new ErrorHttp(409, 'ya_creado', 'Ese sistema ya está creado y ahora lo atiende otro.')
         if (ya) throw new ErrorHttp(409, 'ya_existe', 'Ese identificador ya es de otro sistema.')
       }
+      if (tecnicoId) await exigirTecnico({ ...ctx, bd: tx }, tecnicoId, u)
       // Sin esto, el cliente se quedaría sin cuenta y sin que nadie lo sepa.
       const [ocupado] = correo ? await tx.select({ rol: usuarios.rol }).from(usuarios).where(eq(usuarios.correo, correo)) : []
       if (ocupado && ocupado.rol !== 'cliente') throw CORREO_DE_EQUIPO()
@@ -261,7 +264,6 @@ export const sistemasRutas: Manejadores<
   async asignarTecnico({ ctx, u, s, entrada }) {
     const { tecnicoId } = entrada
     await enAgenda(ctx, async (tx) => {
-      // Con la agenda tomada: a quien se le está quitando el acceso no se le asigna nada.
       if (tecnicoId) await exigirTecnico(tx, tecnicoId)
       await tx.bd.delete(asignaciones).where(eq(asignaciones.sistemaId, s.id))
       if (tecnicoId) await tx.bd.insert(asignaciones).values({ sistemaId: s.id, tecnicoId })

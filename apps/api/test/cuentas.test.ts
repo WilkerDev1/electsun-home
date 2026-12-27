@@ -1,5 +1,5 @@
 /** Las cuentas del equipo: la primera desde la terminal, el alta, el enlace, quitar y devolver el acceso, y lo que eso arrastra. */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { and, eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
@@ -250,6 +250,29 @@ describe('el equipo', () => {
     expect([p.estado, p.cuerpo.codigo]).toEqual([409, 'ya_no_va'])
     const suyas = await e.ctx.bd.select({ id: t.visitas.id }).from(t.visitas).where(eq(t.visitas.tecnicoId, id))
     expect(suyas).toEqual([{ id: enCurso.id }])
+  })
+
+  it('un alta de sistema mientras se le quita el acceso, o pasa a oficina, no se queda a su nombre', async () => {
+    const nuevo = {
+      cliente: { nombre: 'Cliente Ficticio', correo: null, telefono: null }, nombre: 'Sistema de prueba', tipo: 'hibrido', sector: 'Naco', latitud: 18.47, longitud: -69.92, instalado: '2026-01-10',
+      equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }, { catalogoId: 'eq-mod-cs-590', cantidad: 8 }],
+    }
+    const { bd } = e.ctx, transaccion = bd.transaction.bind(bd)
+    const casos = [
+      { quien: 'oficina', fuera: (id: string) => activo(id, false), queda: 400 }, { quien: 'el', fuera: (id: string) => activo(id, false), queda: 401 },
+      { quien: 'oficina', fuera: (id: string) => e.pedir('PUT', `/cuentas/${id}`, { token: oficina, cuerpo: { rol: 'administrador' } }), queda: 400 },
+    ]
+    for (const [n, { quien, fuera, queda }] of casos.entries()) {
+      const { id } = (await alta({ nombre: 'Iris Ficticia', correo: `iris${n}@demo.electsun.test` })).cuerpo
+      const suyo = (await usar(e, (await enlace(id)).enlace)).cuerpo.token
+      // El peor momento: el alta ya pasó sus comprobaciones y, justo antes de guardar, se le quita.
+      let quitado = 0
+      const espia = vi.spyOn(bd, 'transaction').mockImplementationOnce(async (...a) => { quitado = (await fuera(id)).estado; return transaccion(...a) })
+      const r = await e.pedir('POST', '/sistemas', { token: quien === 'el' ? suyo : oficina, cuerpo: { ...nuevo, ...(quien === 'oficina' && { tecnicoId: id }) } })
+      espia.mockRestore()
+      expect([quitado, r.estado]).toEqual([200, queda])
+      expect(await bd.select().from(t.asignaciones).where(eq(t.asignaciones.tecnicoId, id))).toEqual([])
+    }
   })
 
   it('una cuenta de cliente no se toca por aquí', async () => {
