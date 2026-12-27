@@ -1,0 +1,12 @@
+/* Imágenes y documentos dentro de la app de Android. */
+.foto-hueco { background: var(--celda3); }
+/* El aviso viene dibujado del tamaño del hueco: que no lo recorte ni lo estire nada. */
+img.foto-mal { background: var(--celda3); object-fit: none !important; cursor: pointer; }
+.ver-foto { position: fixed; inset: 0; z-index: 72; background: #05070C; outline: none; }
+.ver-foto-d { position: absolute; inset: 0; display: grid; overflow: auto; overscroll-behavior: contain; padding: var(--arr, 0px) var(--der, 0px) var(--aba, 0px) var(--izq, 0px); }
+.ver-foto-d img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+/* Tocando la foto se acerca, y se recorre con el dedo: para leer una placa. */
+.ver-foto[data-cerca=true] .ver-foto-d img { width: 260%; height: 260%; max-width: none; }
+.ver-foto .ic { position: absolute; z-index: 2; top: calc(var(--arr, 0px) + 10px); right: calc(var(--der, 0px) + 12px); background: rgba(10, 17, 30, .72); color: #fff; }
+.arc-dice { position: fixed; z-index: 81; left: 50%; bottom: calc(96px + var(--aba, 0px)); translate: -50% 0; display: flex; align-items: center; gap: 14px; width: max-content; max-width: 92vw; }
+.arc-dice button { font: 700 14.5px/20px 'Electsun Sans'; color: var(--sol); min-height: 32px; }

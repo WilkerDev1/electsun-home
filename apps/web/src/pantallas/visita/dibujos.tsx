@@ -8,6 +8,7 @@ import { cajaDe, claseDe, dDe, encuadra, FOTO, type Trazo } from '../../lapiz'
 import { useAncho, useMuelle } from '../../movimiento'
 import { FotoEstudio, piezaDe, usePiezas } from '../estudio'
 import type { Equipo } from '../../datos/sistemas.ts'
+import { FotoApi } from '../../ui/FotoApi.tsx'
 
 /** Un breaker de verdad: la palanca baja con el muelle y, abierto, recibe su candado. `giro`: el seccionador DC, que es de perilla. */
 export function Breaker({ abierto, candado = abierto, giro, t = 84 }: { abierto: boolean; candado?: boolean; giro?: boolean; t?: number }) {
@@ -52,7 +53,7 @@ function Techo({ x, hora, g, nitida }: { x: Item; hora: number; g: number; nitid
 /** Lo que se ve en cada foto. En la app es la foto; aquí, la pieza de estudio o el techo de ese edificio, encuadrados a mano. */
 export function ImagenFoto({ campo, x, equipos, n = 0, alto, hora, url }: { campo: string; x: Item; equipos: Equipo[]; n?: number; alto: number; hora: number; /** La imagen que se tomó. */ url?: string }) {
   usePiezas()
-  if (url) return <img src={url} alt="" className="fv" draggable={false} style={{ display: 'block', width: '100%', height: alto, objectFit: 'cover' }} />
+  if (url) return <FotoApi src={url} alt="" className="fv" draggable={false} style={{ display: 'block', width: '100%', height: alto, objectFit: 'cover' }} />
   const k = campo.split('#')[0]!, eq = (id: string) => { const e = equipos.find((q) => q.id === id); return e ? (piezaDe(e, x.tipo) ?? id) : id }, falla = k.endsWith('_falla'), g = ((n * 47 + k.length * 13) % 7) - 3, h = Math.min(16.200, Math.max(8.500, hora))
   if (/paneles|sombra|suciedad|dano|estructura|techo|cables/.test(k) || (falla && x.estado === 'aviso' && !fallaEnBateria(x))) return <span className="fv techo" style={{ height: alto }}><Techo x={x} hora={h} g={g} nitida={alto > 420} /></span>
   const [id, estado, frente, pantalla] = /pantalla/.test(k) ? [eq('inversor'), undefined, true, true] : /tablero|breaker|protector|sobretension|tierra|terminales|bornes_calle/.test(k) ? ['tablero', 'abierto', false, false] : /bateria|bornes|rejillas|apriete|ambiente|deformacion/.test(k) || (falla && fallaEnBateria(x)) ? [eq('bateria'), undefined, false, false] : falla && x.estado === 'sinluz' ? ['medidor', undefined, true, false] : (falla && x.estado === 'sindatos') || /link|rs485/.test(k) ? ['electsun-link', k.startsWith('despues') ? 'instalado' : undefined, false, false] : /medidor/.test(k) ? ['medidor', undefined, true, false] : falla || /mc4|fusible|voc|strings/.test(k) ? ['panel-bifacial', 'dorso', false, false] : [eq('inversor'), undefined, false, false]
