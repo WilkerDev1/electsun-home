@@ -221,6 +221,14 @@ describe('lo que pinta el inicio', () => {
     expect(f.sistemas.some((s) => s.monitoreo?.llegaron?.dias30 !== null && s.monitoreo?.llegaron?.dias30 !== undefined)).toBe(true)
   })
 
+  it('cada sistema dice cuándo toca su mantenimiento, aunque falten meses para que salga en los vencimientos', async () => {
+    const f = await flota(admin), cerca = new Map(f.vencimientos.mantenimientos.map((m) => [m.sistemaId, m.vence]))
+    for (const [id, vence] of cerca) expect(f.sistemas.find((s) => s.id === id)?.mantenimiento).toBe(vence)
+    const lejos = f.sistemas.filter((s) => s.mantenimiento && !cerca.has(s.id))
+    expect(lejos.length).toBeGreaterThan(0)
+    for (const s of lejos) expect(Date.parse(s.mantenimiento!) - e.reloj.t, s.nombre).toBeGreaterThan(29 * 86_400_000)
+  })
+
   it('lo hecho hoy va aparte de la agenda', async () => {
     const antes = await flota(admin)
     const hoy = antes.agenda.find((v) => v.sistemaId === sitio('haina'))!

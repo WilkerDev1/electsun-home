@@ -14,7 +14,7 @@
 .adm .ad-tecs { grid-auto-rows: minmax(min-content, 1fr); overflow: hidden auto; min-height: 0; scrollbar-width: thin; }
 .adm .ad-t-d.con-cuenta { grid-template-rows: auto minmax(min-content, 1fr) auto; overflow: hidden auto; scrollbar-width: thin; } .adm .con-cuenta .ad-map { min-height: 190px; }
 .ad-capa .ad-t-d.con-cuenta { grid-template-rows: none; } .ad-capa .cu-una { margin: 0 12px 24px; }
-.cu-rol { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .cu-rol button { min-height: 56px; text-align: center; border-radius: 18px; background: var(--celda); font: 600 15px/20px 'Electsun Sans'; } .cu-rol button[aria-checked=true] { background: var(--tinta); color: var(--celda); }
+.cu-rol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .cu-rol button { min-height: 56px; text-align: center; border-radius: 18px; background: var(--celda); font: 600 15px/20px 'Electsun Sans'; } .cu-rol button[aria-checked=true] { background: var(--tinta); color: var(--celda); }
 .cu-prov { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; } .cu-prov button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 14px; border-radius: 20px; background: var(--celda); font: 600 14px/19px 'Electsun Sans'; }
 .cu-nota { padding: 0 6px; margin: 0; } .cu-mal { padding: 0 6px; color: var(--falla); }
 .cu-pend { display: grid; gap: 10px; margin: 0; padding: 14px 18px; list-style: none; border-radius: 26px; background: var(--celda); font: 500 15px/21px 'Electsun Sans'; } .cu-pend li { display: flex; gap: 10px; align-items: flex-start; } .cu-pend svg { flex: none; margin-top: 1px; } .cu-pend .ojo { color: var(--solTexto); }

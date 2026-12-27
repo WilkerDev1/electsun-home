@@ -54,6 +54,8 @@ export const usuarios = pgTable('usuarios', {
   provincias: jsonb().$type<string[]>().notNull().default([]),
   /** De una cuenta del equipo: desde cuándo no puede entrar. No se borra a nadie: lo suyo sigue con su nombre. */
   sinAcceso: ts(),
+  /** Con rol `administrador`: cierta, da y quita accesos a la gente de Electsun («Administrador»); falsa, «Oficina». */
+  daAccesos: boolean().notNull().default(false),
 })
 
 export const sesiones = pgTable('sesiones', {

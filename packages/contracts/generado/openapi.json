@@ -39862,6 +39862,9 @@
                           "administrador"
                         ]
                       },
+                      "daAccesos": {
+                        "type": "boolean"
+                      },
                       "provincias": {
                         "type": "array",
                         "items": {
@@ -39928,6 +39931,7 @@
                       "correo",
                       "telefono",
                       "rol",
+                      "daAccesos",
                       "provincias",
                       "sinAccesoDesde",
                       "clavePuesta",
@@ -40030,7 +40034,7 @@
       },
       "post": {
         "operationId": "crearCuenta",
-        "summary": "Dar de alta a un técnico o a alguien de oficina. Nace sin clave: se le manda un enlace",
+        "summary": "Dar de alta a un técnico, a alguien de oficina o a un administrador. Nace sin clave: se le manda un enlace. Solo un administrador",
         "description": "Roles: administrador",
         "parameters": [],
         "requestBody": {
@@ -40067,6 +40071,9 @@
                       "tecnico",
                       "administrador"
                     ]
+                  },
+                  "daAccesos": {
+                    "type": "boolean"
                   },
                   "provincias": {
                     "maxItems": 32,
@@ -40121,6 +40128,9 @@
                         "tecnico",
                         "administrador"
                       ]
+                    },
+                    "daAccesos": {
+                      "type": "boolean"
                     },
                     "provincias": {
                       "type": "array",
@@ -40188,6 +40198,7 @@
                     "correo",
                     "telefono",
                     "rol",
+                    "daAccesos",
                     "provincias",
                     "sinAccesoDesde",
                     "clavePuesta",
@@ -40291,7 +40302,7 @@
     "/cuentas/{cuenta}": {
       "put": {
         "operationId": "editarCuenta",
-        "summary": "Corregir sus datos. Otro correo anula su enlace; otro rol cierra sus sesiones y, si deja de ser técnico, suelta sus visitas",
+        "summary": "Corregir sus datos o su papel. Otro correo anula su enlace; otro rol cierra sus sesiones y, si deja de ser técnico, suelta sus visitas. Solo un administrador",
         "description": "Roles: administrador",
         "parameters": [
           {
@@ -40338,6 +40349,9 @@
                       "tecnico",
                       "administrador"
                     ]
+                  },
+                  "daAccesos": {
+                    "type": "boolean"
                   },
                   "provincias": {
                     "maxItems": 32,
@@ -40390,6 +40404,9 @@
                             "tecnico",
                             "administrador"
                           ]
+                        },
+                        "daAccesos": {
+                          "type": "boolean"
                         },
                         "provincias": {
                           "type": "array",
@@ -40457,6 +40474,7 @@
                         "correo",
                         "telefono",
                         "rol",
+                        "daAccesos",
                         "provincias",
                         "sinAccesoDesde",
                         "clavePuesta",
@@ -40578,7 +40596,7 @@
     "/cuentas/{cuenta}/acceso": {
       "post": {
         "operationId": "accesoCuenta",
-        "summary": "Enlace de un solo uso (72 h) para que ponga su clave. Anula el anterior",
+        "summary": "Enlace de un solo uso (72 h) para que ponga su clave. Anula el anterior. Solo un administrador",
         "description": "Roles: administrador",
         "parameters": [
           {
@@ -40709,7 +40727,7 @@
     "/cuentas/{cuenta}/pendiente": {
       "get": {
         "operationId": "pendienteDeCuenta",
-        "summary": "Lo suyo que cambiaría al quitarle el acceso",
+        "summary": "Lo suyo que cambiaría al quitarle el acceso. Solo un administrador",
         "description": "Roles: administrador",
         "parameters": [
           {
@@ -40853,7 +40871,7 @@
     "/cuentas/{cuenta}/activo": {
       "put": {
         "operationId": "activarCuenta",
-        "summary": "Quitarle o devolverle el acceso. No borra a nadie. Al quitarlo se cierran sus sesiones y sus visitas sin empezar pasan a «por agendar»",
+        "summary": "Quitarle o devolverle el acceso. No borra a nadie. Al quitarlo se cierran sus sesiones y sus visitas sin empezar pasan a «por agendar». Solo un administrador",
         "description": "Roles: administrador",
         "parameters": [
           {
@@ -40922,6 +40940,9 @@
                             "administrador"
                           ]
                         },
+                        "daAccesos": {
+                          "type": "boolean"
+                        },
                         "provincias": {
                           "type": "array",
                           "items": {
@@ -40988,6 +41009,7 @@
                         "correo",
                         "telefono",
                         "rol",
+                        "daAccesos",
                         "provincias",
                         "sinAccesoDesde",
                         "clavePuesta",
@@ -77447,6 +77469,18 @@
                               }
                             ]
                           },
+                          "mantenimiento": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "foto": {
                             "type": [
                               "string",
@@ -80830,6 +80864,18 @@
                                   "potenciaKw"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mantenimiento": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                               },
                               {
                                 "type": "null"
@@ -84322,6 +84368,18 @@
                                   "potenciaKw"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mantenimiento": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                               },
                               {
                                 "type": "null"
@@ -108633,6 +108691,18 @@
                               }
                             ]
                           },
+                          "mantenimiento": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "foto": {
                             "type": [
                               "string",
@@ -112598,6 +112668,18 @@
                                   "potenciaKw"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mantenimiento": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                               },
                               {
                                 "type": "null"

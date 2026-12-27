@@ -7,7 +7,7 @@ Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se co
 | 1 | ¿Cada cuánto cobran el plan de mantenimiento: al mes, por visita, al año? | Al mes. Cada contrato guarda su período |
 | 2 | ¿Cobran en pesos, en dólares o en los dos? | En los dos, con totales separados que nunca se suman |
 | 3 | ¿Hacen las facturas fiscales en otro programa? | Sí. La app no las emite: solo anota su número |
-| 4 | ¿Cuántos técnicos salen a la calle, y qué zona cubre cada uno? | De 3 a 5, y cualquiera va a cualquier provincia |
+| 4 | ¿Qué zona cubre cada técnico? Son unos cuatro | Que cualquiera va a cualquier provincia |
 | 5 | ¿Qué falla hoy al repartir las visitas por WhatsApp? | Que se pierden mensajes y no se sabe quién confirmó |
 | 6 | ¿Nos pasan el formulario de mantenimiento que usan? | Uno ficticio, que se cambia sin tocar la app |
 | 7 | ¿Cuándo estará lista electsun.net? Hoy solo dice «en mantenimiento», con el contacto | Se usa ya para identificarnos ante el servicio del clima. Lo que diga de planes y servicios se copiará cuando esté |

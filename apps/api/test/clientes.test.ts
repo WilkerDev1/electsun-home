@@ -228,3 +228,15 @@ describe('la ficha', () => {
   })
 })
 
+describe('la próxima visita', () => {
+  it('no es la que se quedó sin día: esa está por agendar', async () => {
+    const de = async () => ({ lista: (await lista()).filas.find((f) => f.id === dueno)!.proximaVisita, ficha: (await ficha(dueno)).sistemas.find((s) => s.id === casa)!.proximaVisita })
+    await e.ok('POST', `/sistemas/${casa}/visitas`, { token: admin, cuerpo: { tipo: 'preventiva', programada: new Date(e.reloj.t + 120 * HORA).toISOString() } })
+    expect((await de()).ficha).not.toBeNull()
+    expect((await de()).lista).not.toBeNull()
+    await e.ctx.bd.update(t.visitas).set({ dia: null, tecnicoId: null }).where(eq(t.visitas.estado, 'programada'))
+    await e.ctx.bd.update(t.visitas).set({ estado: 'cancelada' }).where(eq(t.visitas.estado, 'en_curso'))
+    expect(await de()).toEqual({ lista: null, ficha: null })
+  })
+})
+

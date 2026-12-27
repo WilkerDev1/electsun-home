@@ -225,6 +225,13 @@
       "when": 1798359998072,
       "tag": "0032_cuentas_del_equipo",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798370216689,
+      "tag": "0033_accesos_solo_de_administradores",
+      "breakpoints": true
     }
   ]
 }

@@ -21,7 +21,7 @@ export function FichaSitio({ x, cerrar }: { x: Item; cerrar: () => void }) {
   const { avisar } = usar(), s = sitioDe(x), pon = (q: Partial<Sitio>) => { void ponSitio(x, q).then((mal) => mal && avisar(mal)) }; if (!s) return null
   return <div className="insp al-ficha"><div className="bloque"><div className="celda al-mapa"><Mapa puntos={[{ x: { ...x, lat: s.lat, lon: s.lon }, f: 'sol', kw: 60 }]} elegir={() => {}} provincia={null} ponerProvincia={() => {}} encuadre={s.provincia ? [s.provincia] : undefined} margen={[14, 14, 14, 14]} />{s.provincia && <span className="pildora">{s.provincia}</span>}<BotonIcono n="cerrar" nombre="Cerrar" chico className="insp-x" onClick={cerrar} /></div>
     <div className="celda"><h2 className="titular">Dónde queda</h2><Ubicacion lat={s.lat} lon={s.lon} poner={pon} /></div>
-    <div className="celda"><TextoG t="Nombre del sistema" v={s.nombre} guarda={(nombre) => nombre && pon({ nombre })} maxLength={60} /><TextoG t="Sector" v={s.sector} guarda={(sector) => pon({ sector })} maxLength={60} /></div>
+    <div className="celda"><TextoG t="Nombre del sistema" v={s.nombre} guarda={(nombre) => nombre && pon({ nombre })} maxLength={60} /><TextoG t="Sector" v={s.sector} guarda={(sector) => pon({ sector })} maxLength={60} /><TextoG t="Cómo se llega" v={s.referencia} guarda={(referencia) => pon({ referencia })} maxLength={300} /></div>
     <div className="celda"><Parecidos v={s.escena} poner={(escena) => pon({ escena })} tipo={x.tipo} /></div></div></div>
 }
 

@@ -148,14 +148,19 @@ describe('cadena de servicio', () => {
   it('7. al cerrar se actualiza todo de una vez y queda bloqueada', async () => {
     const cerrar = (cuerpo: object) => e.pedir('POST', `/visitas/${visita.id}/cerrar`, { token: admin, cuerpo })
     expect((await cerrar({ resumen: 'Arreglado.', salud: 10, motivo: null })).cuerpo.codigo).toBe('falta_motivo')
+    // Sigue pendiente una avería grave, la placa del inversor: la nota entera no sale sin decir por qué.
+    const propuesta = visita.propuesta!.salud!
+    expect(propuesta).toBe(Math.min(visita.salud!, 74))
+    expect(visita.salud).toBeGreaterThan(74)
+    expect((await cerrar({ resumen: 'Arreglado.', salud: visita.salud, motivo: null })).cuerpo.codigo).toBe('falta_motivo')
     await e.ok('POST', `/sistemas/${sistema}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2027-01-05T13:00:00Z', alertaId: alerta } })
     const antes = await salud()
-    const r = await cerrar({ resumen: 'Cambiamos el fusible.', salud: visita.salud, motivo: null })
+    const r = await cerrar({ resumen: 'Cambiamos el fusible.', salud: propuesta, motivo: null })
     // Es una reparación: la próxima visita sigue siendo la que ya había en la agenda.
     expect(r.cuerpo).toMatchObject({ estado: 'cerrada', resumen: 'Cambiamos el fusible.', proxima: '2027-02-12' })
     expect((await e.ok('GET', `/sistemas/${sistema}/solicitudes`, { token: cliente }))[0].estado).toBe('cerrada')
     const despues = await salud()
-    expect(despues.ultimaVisita).toMatchObject({ visitaId: visita.id, puntaje: visita.salud })
+    expect(despues.ultimaVisita).toMatchObject({ visitaId: visita.id, puntaje: propuesta })
     expect(despues.historial.at(-1)!.puntaje).toBe(despues.puntaje)
     expect(antes.ultimaVisita!.visitaId).not.toBe(visita.id)
     const historial = await e.ok('GET', `/sistemas/${sistema}/visitas`, { token: cliente })

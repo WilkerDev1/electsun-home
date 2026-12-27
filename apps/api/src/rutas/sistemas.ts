@@ -20,7 +20,7 @@ import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { cancelableDe, cargarCuotas, cobradosDe, conCuota, sinCobro, type CuotaGuardada } from '../consultas/cuotas.ts'
 import { apuntar as apuntarRegistro } from '../consultas/deshacer.ts'
-import { conAcceso } from '../consultas/personal.ts'
+import { apuntarCambios, conAcceso } from '../consultas/personal.ts'
 import { detalleSistema, puedeVer, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
 import { trasCambiarLaFicha } from './instalacion.ts'
@@ -253,12 +253,16 @@ export const sistemasRutas: Manejadores<
   async tecnicos({ ctx }) {
     return tecnicosDe(ctx)
   },
-  async editarTecnico({ ctx, req, entrada: { telefono, provincias } }) {
+  async editarTecnico({ ctx, u, req, entrada: { telefono, provincias } }) {
     const id = z.uuid().safeParse((req.params as { tecnico: string }).tecnico).data
     if (!id) throw noExiste()
-    const [t] = await ctx.bd.update(usuarios).set({ telefono, provincias: provincias && [...new Set(provincias)] })
-      .where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'), conAcceso)).returning({ id: usuarios.id })
-    if (!t) throw noExiste()
+    await ctx.bd.transaction(async (tx) => {
+      const [antes] = await tx.select().from(usuarios).where(and(eq(usuarios.id, id), eq(usuarios.rol, 'tecnico'), conAcceso)).for('update')
+      if (!antes) throw noExiste()
+      const nuevo = { ...(telefono !== undefined && { telefono }), ...(provincias && { provincias: [...new Set(provincias)] }) }
+      await tx.update(usuarios).set(nuevo).where(eq(usuarios.id, id))
+      await apuntarCambios({ ...ctx, bd: tx }, u, antes, nuevo)
+    })
     return (await tecnicosDe(ctx, id))[0]!
   },
   async asignarTecnico({ ctx, u, s, entrada }) {

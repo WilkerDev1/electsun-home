@@ -717,7 +717,8 @@ export const visitasRutas: Manejadores<
     if (v.estado !== 'pendiente_validacion') throw new ErrorHttp(409, 'no_enviada', 'Solo se cierra una visita enviada y sin cerrar.')
     v = await asegurarFoto(ctx, v)
     const c = await contextos(ctx, s, v)
-    if (entrada.salud !== propuestaDe(c.perfil, v).salud && !entrada.motivo?.trim()) {
+    const encontrados = await ctx.bd.select().from(hallazgos).where(eq(hallazgos.visitaId, id))
+    if (entrada.salud !== propuestaDe(c.perfil, v, encontrados).salud && !entrada.motivo?.trim()) {
       throw new ErrorHttp(422, 'falta_motivo', 'Si cambias la salud calculada, explica por qué.')
     }
     const cerrada = ctx.ahora()

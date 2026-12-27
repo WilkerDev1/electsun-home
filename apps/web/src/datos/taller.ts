@@ -153,12 +153,12 @@ export const perdidosDe = (p: Perfil): { id: string; porque: string; quien: stri
 export const incompleto = (p: Perfil): boolean => !!p.r && (deTipo(p, 'inversor').length === 0 || deTipo(p, 'panel').length === 0 || (p.como.tipo !== 'inyeccion' && deTipo(p, 'bateria').length === 0) || p.inst.equipos.some((e) => ['inversor', 'panel', 'bateria'].includes(e.tipo) && !e.modelo) || !p.inst.strings.length)
 
 // ── El sitio: va en la ficha, y hace falta señal ──
-export interface Sitio { nombre: string; sector: string; provincia: string | null; lat: number; lon: number; escena: EscenaId; }
-export function sitioDe(x: Item): Sitio | null { const s = fichaDe(x.id)?.sistema; return s ? { nombre: s.nombre, sector: s.sector, provincia: s.provincia ?? null, lat: s.latitud, lon: s.longitud, escena: s.escena } : null }
+export interface Sitio { nombre: string; sector: string; /** Calle y señas para llegar. */ referencia: string; provincia: string | null; lat: number; lon: number; escena: EscenaId; }
+export function sitioDe(x: Item): Sitio | null { const s = fichaDe(x.id)?.sistema; return s ? { nombre: s.nombre, sector: s.sector, referencia: s.contacto?.direccion ?? '', provincia: s.provincia ?? null, lat: s.latitud, lon: s.longitud, escena: s.escena } : null }
 /** Se ve al momento; si no entra, vuelve a como estaba. Devuelve el motivo si no se pudo. */
 export async function ponSitio(x: Item, d: Partial<Sitio>): Promise<string | null> {
-  const e: Api.EditarSistema = { ...(d.nombre !== undefined && { nombre: d.nombre.trim() }), ...(d.sector !== undefined && { sector: d.sector.trim() }), ...(d.provincia !== undefined && { provincia: d.provincia }), ...(d.lat !== undefined && { latitud: d.lat }), ...(d.lon !== undefined && { longitud: d.lon }), ...(d.escena && { escena: d.escena }) }
-  const atras = cambiar('fichaSistema', { id: x.id }, (f) => ({ ...f, sistema: { ...f.sistema, ...e } as Api.FichaSistema['sistema'] }))
+  const e: Api.EditarSistema = { ...(d.nombre !== undefined && { nombre: d.nombre.trim() }), ...(d.sector !== undefined && { sector: d.sector.trim() }), ...(d.referencia !== undefined && { direccion: d.referencia.trim() || null }), ...(d.provincia !== undefined && { provincia: d.provincia }), ...(d.lat !== undefined && { latitud: d.lat }), ...(d.lon !== undefined && { longitud: d.lon }), ...(d.escena && { escena: d.escena }) }
+  const atras = cambiar('fichaSistema', { id: x.id }, (f) => ({ ...f, sistema: { ...f.sistema, ...e, ...(e.direccion !== undefined && f.sistema.contacto && { contacto: { ...f.sistema.contacto, direccion: e.direccion } }) } as Api.FichaSistema['sistema'] }))
   try { await mandar('editarSistema', { id: x.id, entrada: e }) } catch (f) { atras(); return f instanceof ErrorDatos && f.estado === 0 ? 'Hace falta señal para cambiar esto.' : f instanceof Error ? f.message : 'No se pudo guardar.' }
   for (const n of ['fichaSistema', 'sistema'] as const) caduca(n, x.id); caduca('flota'); return null
 }

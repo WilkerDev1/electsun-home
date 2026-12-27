@@ -53,7 +53,7 @@ const QUE: Record<Api.VisitaResumen['tipo'], string> = { preventiva: 'Mantenimie
 const enHoras = (t: Api.TramoDelDia | null | undefined) => (t ? enPalabras({ desde: t.desde / 60, hasta: t.hasta / 60 }) : null)
 const dia = (d: number) => { const p = partes(hora.dia + d); return { dia: d, mes: nombreMes(p.mes), n: p.n, largo: largoDe(d) } }
 function visitaC(v: Api.VisitaResumen, P: Api.ProximaDelCliente['visita']): VisitaC {
-  const q = P?.id === v.id ? P : null, hecha = v.estado === 'cerrada', d = hecha ? delTs(v.programada) : q ? desde(q.dia) : v.dia ? desde(v.dia) : v.estado === 'programada' ? null : delTs(v.programada), dicho = q ? q.dicho : v.dicho ?? null
+  const q = P?.id === v.id ? P : null, hecha = v.estado === 'cerrada', /* Empezada, vale cuando fue: se pudo ir antes de su día. */ d = hecha || v.estado !== 'programada' ? delTs(v.programada) : q ? desde(q.dia) : v.dia ? desde(v.dia) : v.estado === 'programada' ? null : delTs(v.programada), dicho = q ? q.dicho : v.dicho ?? null
   const estado: EstadoC = hecha ? 'hecha' : v.estado === 'pendiente_validacion' ? 'informe' : v.estado === 'en_curso' || q?.estado === 'en_curso' ? 'trabaja' : d === null ? 'sindia' : q?.estado === 'en_camino' ? 'viene' : (q ? q.confirmada : v.confirmada) ? 'puesta' : 'confirmar'
   return { id: v.id, estado, ...dia(d ?? 0), dicho: hecha || d === null ? null : enHoras(dicho), llega: q?.llega == null ? null : reloj(q.llega / 60), que: QUE[v.tipo], motivo: hecha ? null : q?.motivos[0] ?? v.motivo, tecnico: q?.tecnico ?? v.tecnico, ini: iniciales(q?.tecnico ?? v.tecnico ?? ''), informe: hecha, ...(d !== null && !hecha && { visto: { dia: q?.dia ?? v.dia ?? '', dicho } }) }
 }

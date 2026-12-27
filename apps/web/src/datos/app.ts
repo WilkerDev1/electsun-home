@@ -34,7 +34,9 @@ export const finDeSistema = (s: Sistema, estado: Estado, ahora: number) => (s.id
 // ── Quién está dentro ──
 type Papel = 'cliente' | 'tecnico' | 'admin'
 const DE: Record<Papel, string> = { cliente: 'Cliente', tecnico: 'Técnico', admin: 'Administración' }
-export const cuentaDe = (papel: Papel) => { const u = quien.yo; return { nombre: u?.nombre ?? '', ini: u ? iniciales(u.nombre) : '', de: DE[papel], correo: u?.correo ?? null } }
+/** La oficina y los administradores entran igual: cuál es quien está dentro lo dice su cuenta. Sin haberla leído, «Administración». */
+const deLaCasa = (id: string) => { const c = leer('cuentas', {}, 60_000)?.find((q) => q.id === id); return !c ? DE.admin : c.daAccesos ? 'Administrador' : 'Oficina' }
+export const cuentaDe = (papel: Papel) => { const u = quien.yo; return { nombre: u?.nombre ?? '', ini: u ? iniciales(u.nombre) : '', de: papel === 'admin' && u?.rol === 'administrador' ? deLaCasa(u.id) : DE[papel], correo: u?.correo ?? null } }
 export const yoId = () => quien.yo?.id ?? ''
 /** Lo que se cuenta en el menú. Cero no se enseña. */
 export function cuentasMenu(papel: Papel, _ahora: number): Record<string, number> {

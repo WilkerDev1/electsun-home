@@ -40,6 +40,9 @@ export function mantenimiento(vence: string | null, hoy: string): Componente {
   return componente('mantenimiento', atraso <= 30 ? 70 : 40, `Mantenimiento vencido hace ${atraso} días.`)
 }
 
+/** Con algo grave sin arreglar no se pasa de aquí, midan lo que midan los paneles. */
+export const TOPE_GRAVE = 74
+
 export function indice(componentes: Componente[], tope: boolean): Pick<Api.Salud, 'puntaje' | 'estado' | 'resumen' | 'componentes'> {
   const conDato = componentes.filter((c) => c.puntaje !== null)
   const peso = (cs: Componente[]) => cs.reduce((s, c) => s + c.peso, 0)
@@ -47,7 +50,7 @@ export function indice(componentes: Componente[], tope: boolean): Pick<Api.Salud
     return { puntaje: null, estado: 'desconocida', resumen: 'Sin datos suficientes.', componentes }
   }
   let puntaje = Math.round(conDato.reduce((s, c) => s + c.peso * c.puntaje!, 0) / peso(conDato))
-  if (tope) puntaje = Math.min(puntaje, 74)
+  if (tope) puntaje = Math.min(puntaje, TOPE_GRAVE)
   const estado = puntaje >= 90 ? 'bien' : puntaje >= 75 ? 'atencion' : 'revisar'
   const bajo = [...conDato].sort((a, b) => a.puntaje! - b.puntaje!)[0]!
   const resumen = estado === 'bien' && bajo.puntaje! >= 90 ? 'Todo en orden' : bajo.explicacion

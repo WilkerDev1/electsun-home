@@ -12,6 +12,8 @@ import { Capas } from './Capas'
 /** La barra de abajo del cliente, la misma del inicio. */
 export function BarraCliente() {
   const c = usar(), D: [NombreIcono, string, string][] = [['inicio', 'inicio', 'Inicio'], ['grafica', 'energia', 'Energía'], ['equipos', 'equipos', 'Equipos']]
+  // Sin casa anotada no hay dónde ir ni de qué pedir servicio.
+  if (!c.sistema.id) return null
   return <nav className="flota" aria-label="Principal"><div className="flota-b">{D.map(([n, id, t]) => <button type="button" key={id} aria-current={id === c.ver.id ? 'page' : undefined} aria-label={t} onClick={() => navega(c, id, t)}><Icono n={n} /><span>{t}</span></button>)}</div>
     <button type="button" className="flota-f" onClick={() => navega(c, 'pedir', 'Pedir servicio')} aria-label="Pedir servicio"><Insignia n="llave" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={27} /></button></nav>
 }

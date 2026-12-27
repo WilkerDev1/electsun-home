@@ -632,6 +632,8 @@ export const SistemaFlota = z.strictObject({
   almacenamientoKwh: numero.optional(),
   /** El de la ficha; con varios, el primero, y la potencia de todos. */
   inversor: z.strictObject({ marca: z.string().nullable(), modelo: z.string().nullable(), potenciaKw: numero }).nullable().optional(),
+  /** Cuándo toca su mantenimiento, sea cuando sea; en `vencimientos` solo van los que ya están cerca. */
+  mantenimiento: dia.nullable().optional(),
   /** La de su instalación, de la última visita cerrada que la tenga. */
   foto: z.string().nullable().optional(),
   /** El mismo de `/sistemas`, con `llegaron`. Nulo: sin Electsun Link. */

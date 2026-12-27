@@ -610,3 +610,21 @@ describe('migraciones 0024 a 0026', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0033', () => {
+  it('las cuentas de oficina que había siguen dando accesos, también las que no lo tienen ahora; las demás no', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(32))
+    const hacer = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows
+    await hacer(`insert into clientes (id, nombre) values ('${id(1)}', 'Cliente Ficticio')`)
+    for (const [n, rol, fuera] of [[2, 'administrador', 'null'], [3, 'administrador', `'2026-02-01'`], [4, 'tecnico', 'null'], [5, 'cliente', 'null']] as const) {
+      await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash, cliente_id, sin_acceso) values ('${id(n)}', 'Persona Ficticia', 'p${n}@ejemplo.test', '${rol}', 'x', ${rol === 'cliente' ? `'${id(1)}'` : 'null'}, ${fuera})`)
+    }
+    await x.migrar(todas)
+    expect((await hacer('select rol, da_accesos from usuarios order by id')).map((f) => Object.values(f as object))).toEqual([['administrador', true], ['administrador', true], ['tecnico', false], ['cliente', false]])
+    // Lo que se dé de alta después sin decirlo no da accesos.
+    await hacer(`insert into usuarios (nombre, correo, rol, clave_hash) values ('Nueva', 'n@ejemplo.test', 'administrador', 'x')`)
+    expect(Object.values((await hacer(`select da_accesos from usuarios where correo = 'n@ejemplo.test'`))[0] as object)).toEqual([false])
+    await x.cerrar()
+  })
+})

@@ -170,7 +170,7 @@ export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes,
     const sus = suyos.get(x.id) ?? []
     const de = new Set(sus.map((s) => s.id))
     const kwp = sus.map((s) => armarPerfil({ equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: [] }).potenciaKwp).filter((k) => k !== null)
-    const proxima = agenda.filter((v) => de.has(v.sistemaId) && diaLocal(v.programada, ZONA) >= hoy).sort((a, b) => a.programada.getTime() - b.programada.getTime())[0]
+    const proxima = agenda.filter((v) => de.has(v.sistemaId) && (v.estado !== 'programada' || v.dia !== null) && diaLocal(v.programada, ZONA) >= hoy).sort((a, b) => a.programada.getTime() - b.programada.getTime())[0]
     const entra = acceso(x.id)
     return {
       id: x.id, nombre: x.nombre, correo: x.correo, telefono: x.telefono,

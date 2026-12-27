@@ -37,7 +37,7 @@ function itemDe(q: Api.SistemaFlota, f: Api.Flota): Item {
   return {
     id: q.id, nombre: q.nombre, sector: q.sector, provincia: q.provincia ?? 'Sin provincia', lat: q.latitud, lon: q.longitud, escena: q.escena, tipo: q.tipo, kwp: q.potenciaKwp ?? NaN, cliente: q.cliente ?? 'Sin cliente',
     estado: estadoFlota(q), asunto: asuntoDe(f, q), ...estadoConCaso(estadoFlota(q), lista), inversor: q.inversor?.modelo ?? lista?.sistema.equipos.find((e) => e.tipo === 'inversor')?.modelo ?? FALTA_INVERSOR, salud: q.salud,
-    desde: p ? (primera ? primera.h - (hora.dia - primera.dia) * 24 : Infinity) : undefined, garantia: vence(f.vencimientos.garantias, q.id, hora.dia) ?? NaN, proxima: vence(f.vencimientos.mantenimientos, q.id, hora.dia), foto: !!q.foto,
+    desde: p ? (primera ? primera.h - (hora.dia - primera.dia) * 24 : Infinity) : undefined, garantia: vence(f.vencimientos.garantias, q.id, hora.dia) ?? NaN, proxima: vence(q.mantenimiento ? [{ sistemaId: q.id, vence: q.mantenimiento }] : f.vencimientos.mantenimientos, q.id, hora.dia), foto: !!q.foto,
     planta: { kwp: q.potenciaKwp ?? NaN, inversorKw: lista?.sistema.potenciaInversorKw ?? q.inversor?.potenciaKw ?? NaN, bateriaKwh: bat, tipo: q.tipo, reserva: lista?.sistema.reservaPct ?? undefined, consumo: NaN, semilla: semillaDe(q.id), nubes: q.situacion.nubosidad ?? undefined },
     ...(sinMonitoreo(q) ? { sinLink: true, asunto: 'Sin Electsun Link' } : {}), averia: lista && parado(lista, hora.ms) ? 'inversor' as const : undefined,
   }
@@ -53,6 +53,8 @@ alPublicar(() => {
   // El cliente mira los suyos enteros; quien los atiende, la lista.
   ponerSistemas(deCampo() ? [] : FLOTA.map(sistemaDe))
 })
+/** Ya contestó y no tiene ninguno. Mientras carga, no. */
+export const sinSistemas = (): boolean => DATOS?.sistemas.length === 0
 /** La hora de cada sistema es la suya. */
 export const zonaDe = (id: string) => crudo(id)?.zonaHoraria ?? hora.zona
 /** La agenda y lo que hoy ya se cerró, que el servidor manda aparte. */

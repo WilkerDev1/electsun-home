@@ -7,6 +7,7 @@ import { deTs, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora } from '../fuentes/real/tienda.ts'
 import { fechaHace } from './ficha.ts'
 import { citaDe, faltaTarifa, haLeido, hayClima, papelesDe } from './hogar.ts'
+import { misSolicitudes } from './mio.ts'
 import type { Van } from './modelo.ts'
 import { diasDeEnergia, fichaDe, mesesDe, type Sistema } from './sistemas.ts'
 
@@ -50,6 +51,9 @@ export function pendientesDe(s: Sistema, h: Hay): Pendiente[] {
   if (h.dias && !h.tarifa) L.push({ id: 't', que: 'tarifa', t: '¿A cuánto te sale el kWh?', d: 'Con eso sale tu ahorro', pide: !L.length, ve: 'dinero', nombre: 'Ahorro' })
   if (v) L.push({ id: 'v', que: 'visita', t: v.titulo, d: v.confirma ? '¿Te viene bien ese día?' : `${v.dia} ${v.mes}. ${v.detalle}`, pide: v.confirma, ve: 'visitas', nombre: 'Visitas e informes' })
   if (h.plan && c.queda < 45) L.push({ id: 'p', que: 'plan', t: c.nombre, d: `${c.queda < 0 ? 'Venció' : 'Vence'} el ${c.vence}`, ...(c.queda >= 0 && { v: c.queda === 1 ? '1 día' : `${c.queda} días` }), ve: 'visitas', nombre: 'Visitas e informes' })
-  if (!v) L.push({ id: 's', que: 'servicio', t: 'Pedir servicio', d: h.papeles ? 'Sin visitas agendadas' : 'Sin visitas ni papeles', ve: 'pedir', nombre: 'Pedir servicio' })
+  // Lo que acaba de pedir y aún no tiene día: sin esto, el inicio le dice que no hay nada y lo pide otra vez.
+  const S = misSolicitudes(), pedido = Array.isArray(S) ? S.find((q) => q.de === s.id && q.estado === 'enviada') : undefined
+  if (pedido) L.push({ id: 's', que: 'servicio', t: pedido.detalle || pedido.que, d: 'Pedido. La oficina te contacta', ve: 'ayuda', nombre: 'Ayuda' })
+  else if (!v) L.push({ id: 's', que: 'servicio', t: 'Pedir servicio', d: h.papeles ? 'Sin visitas agendadas' : 'Sin visitas ni papeles', ve: 'pedir', nombre: 'Pedir servicio' })
   return L.slice(0, 4)
 }
