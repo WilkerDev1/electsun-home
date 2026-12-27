@@ -18,6 +18,11 @@ it('enseña lo que no quedó y la nota del técnico', () => {
   con({ cierre: { dicho: true, quien: 'Rafael Demo', cuando: '2026-12-28T19:00:00.000Z', pendientes: [M(1)], resueltos: [M(2)], nota: 'Falta una pieza' } })
   expect(validacionDe(ID)).toMatchObject({ pendientes: [M(1)], resueltos: [M(2)], nota: 'Falta una pieza', dicho: true, tarde: null, faltan: [] })
 })
+it('si fueron dos, se ve lo que dijo cada uno y a qué hora', () => {
+  con({ cierre: { dicho: true, quien: 'Daniela Demo', cuando: '2026-12-28T19:00:00.000Z', pendientes: [], resueltos: [M(1)], nota: null, otros: [{ quien: 'Rafael Demo', cuando: '2026-12-28T17:30:00.000Z', pendientes: [M(1)], resueltos: [], nota: 'Falta una pieza' }] } })
+  expect(validacionDe(ID)).toMatchObject({ quien: 'Daniela Demo', resueltos: [M(1)], otros: [{ quien: 'Rafael Demo', hora: 13.5, pendientes: [M(1)], nota: 'Falta una pieza' }] })
+  con({ cierre: { dicho: true, quien: 'Daniela Demo', cuando: '2026-12-28T19:00:00.000Z', pendientes: [], resueltos: [M(1)], nota: null } }); expect(validacionDe(ID)).toMatchObject({ quien: null, otros: [] })
+})
 it('sin cierre no inventa que quedó todo resuelto', () => { con({ cierre: null }); expect(validacionDe(ID)).toMatchObject({ dicho: null, pendientes: [], resueltos: [], nota: null }) })
 it('dice si llegó de una cancelada, con su motivo, o de una que ya era de otro', () => {
   const llego = { porque: 'cancelada' as const, motivo: 'No puede', fecha: '2026-12-28T18:00:00.000Z', visitaId: null }

@@ -3,7 +3,7 @@ import type { EscenaId, Tipo } from '../datos/modelo.ts'
 import { fraccionDia, sol } from '../datos/modelo.ts'
 import { paqueteDe, respaldo, revelar, type Luz, type Paquete } from './revelador'
 
-export function usePaquete(id: EscenaId) { const [p, poner] = useState<Paquete | null>(null); useEffect(() => { let v = true; paqueteDe(id).then((x) => v && poner(x)); return () => { v = false } }, [id]); return p?.id === id ? p : null }
+export function usePaquete(id: EscenaId) { const [p, poner] = useState<Paquete | null>(null); useEffect(() => { let v = true; const pide = () => { paqueteDe(id).then((x) => v && poner(x), () => { if (v) addEventListener('online', pide, { once: true }) }) }; pide(); return () => { v = false; removeEventListener('online', pide) } }, [id]); return p?.id === id ? p : null }
 /** Un lienzo con el edificio a la hora pedida. Mientras llega la luz exacta no hay hueco: se funde al estar lista. */
 export function Luces({ className = '', alFallar, ...l }: Luz & { className?: string; alFallar?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null), turno = useRef(0), [lista, poner] = useState<0 | 1 | 2>(0), [falla, fallar] = useState(false), [nada, sinNada] = useState(false), nace = useRef(performance.now())

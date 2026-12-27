@@ -24,10 +24,9 @@ día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuand
 
 ## Para la API: el inicio del cliente
 
-- **«De dónde y adónde»** necesita el reparto completo (API 17): qué cargó la batería, sol o calle. Mientras, sale de `destinoSolar` y de lo
-  comprado que no gastó la casa; si no coinciden, la batería se queda sin tramo.
-- **«La calle, 7 días»** sabe las horas leídas de hoy (la curva) y la primera lectura (`puesta`). Los huecos de los otros días no: haría falta
-  que cada punto de `/calle` dijera sus tramos leídos. Hoy un día con un hueco sale entero con luz.
+- **«De dónde y adónde»** sale de `repartoEnergia`. Lo que nadie midió va aparte y rayado, «Sin saber», y la planta eléctrica, si el equipo la mide, con lo suyo.
+  Si el servidor da la autonomía por no sabida (`motivo: 'sin_origen'`), «sin la calle» queda en «—».
+- **«La calle, 7 días»** pinta las horas que dice el servidor y dice de cuántas sale. En los de solo inyección la noche no se juzga.
 
 ## Para la API: la batería
 
@@ -117,6 +116,9 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **No va bien**
 
+- **Al validar, lo que dijo cada técnico** si fueron varios (`Validar.tsx`): hecho aquí con la celda de las averías.
+- **«Sin saber»**, rayado, y **«Planta»** en «De dónde y adónde» (`Balance.tsx`) y «en 138 h leídas» en «La calle, 7 días»: hechos aquí con piezas del sistema.
+- **Una escena que no llegó por falta de señal** no se volvía a pedir y dejaba un error en la consola. Corregido aquí (`revelador.ts`, `Escena.tsx`); falta en el prototipo.
 - **Un circuito suelto anotado** (un aire) salía como otra casa, encima de la primera. Corregido aquí: la casa es la que lleva `resto`, y lo demás va en tarjeta
   con un enchufe (`montaje.ts`, `simbolos.tsx`). Falta en el prototipo.
 - **Con la borna de la batería a la izquierda** (WeCo), el símbolo de su breaker quedaba cortado en el borde. Corregido aquí en `montaje.ts`; falta en el prototipo.

@@ -18,6 +18,13 @@ describe('lo que se publica', () => {
   afterAll(() => { process.env.NODE_ENV = antes })
   it('no lleva la fuente ficticia ni los mandos de la demostración', () => { expect(real.modulos.length).toBeGreaterThan(50); expect(real.modulos.filter((m) => /ficticia|Demo\.tsx/.test(m))).toEqual([]) })
   it('no lleva nombres del prototipo', async () => { const { FLOTA } = await import('../src/fuentes/ficticia/datos/flota.ts'), N = FLOTA.flatMap((s) => [s.nombre, s.cliente]); expect(N.length).toBeGreaterThan(40); expect(N.filter((n) => ficticia.codigo.includes(n)).length).toBeGreaterThan(40); expect(N.filter((n) => real.codigo.includes(n))).toEqual([]) })
+  it('mientras nadie revise el corte, no lleva sus tablas, su orden ni sus textos', async () => {
+    const { ANTES, MANIOBRAS, REVISADO, sitioDe, planDe } = await import('../src/datos/corte.ts'); if (REVISADO) return
+    const S = (['calle', 'salida', 'dc', 'bat'] as const).map((k) => sitioDe(k, 'hibrido')), T = [...ANTES.map((q) => q[1]), ...MANIOBRAS.flatMap((m) => [m.fuente, m.modelo.source, ...(m.previos ?? []).flatMap((p) => [p.texto, p.porque])]), ...S.flatMap((s) => [s.puntas, s.en]), 'Probar el multímetro', 'Quitar el candado y encender', 'Abrir y poner candado', 'Abierto y con candado', 'con candado', 'Cuánto hay que esperar', 'Abrir: ', 'lo medido no vale']
+    expect(planDe).toBeTypeOf('function'); expect(T.length).toBeGreaterThan(20); expect(T.filter((x) => real.codigo.includes(x))).toEqual([])
+    // Las mismas búsquedas sí dan en el modo del diseñador: no pasan por estar mal escritas.
+    expect(T.filter((x) => !ficticia.codigo.includes(x))).toEqual([]); expect(real.modulos.filter((m) => /datos\/corte\.ts|visita\/Corte\.tsx/.test(m))).toEqual([]); expect(real.codigo).toContain('El corte no está revisado')
+  })
   it('no lleva nada de la máquina donde se construyó', () => expect(real.codigo.includes(os.homedir()) || real.html.includes(os.homedir())).toBe(false))
   it('no necesita permisos que el servidor no da: ni guiones en la página ni direcciones de fuera', () => { expect(real.html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/); expect(real.html).not.toMatch(/(?:src|href)="https?:/); expect(real.codigo).not.toMatch(/\beval\(|new Function\(/) })
   it('para abrirse sin señal guarda la página y todo lo que nombra: código, estilos, letra y dibujos', async () => {

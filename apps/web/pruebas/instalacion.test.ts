@@ -10,6 +10,7 @@ import { deLaFicha, leidaDe, valoresDe } from '../src/fuentes/real/adaptar/insta
 import { esquema } from '../src/instalacion/grupos.ts'
 import { monta, type Geos } from '../src/instalacion/montaje.ts'
 import { ordena } from '../src/instalacion/orden.ts'
+import { sinRedSupuesta } from '../src/instalacion/red.ts'
 import { marcasDe } from '../src/instalacion/Pantalla.tsx'
 import { enDibujo, enFicha } from '../src/instalacion/useInstalacion.tsx'
 
@@ -40,6 +41,14 @@ describe('lo que nadie anotó', () => {
     const v = valoresDe({ pv: 3, casa: null, bateria: null, calle: -1, sinLuz: false }, { strings: [{ mppt: 2, kw: 3, v: null, a: null }, { mppt: null, kw: 1, v: 1, a: 1 }], bateriaV: null, bateriaA: null, calleV: null })
     expect(v).toEqual({ 'pv.2.potencia': 3000, 'pv.potencia': 3000, 'red.potencia': -1000 }); expect(valoresDe({ pv: null, casa: 1, bateria: 1, calle: null, sinLuz: true }, { strings: [], bateriaV: 53, bateriaA: null, calleV: 240 })).toMatchObject({ 'red.potencia': 0, 'red.tension': 0 })
     expect(Object.keys(lecturasDe(leidaDe(guardada('naco'), 400, ZONA).inst, v))).toHaveLength(1)
+  })
+})
+describe('la corriente que se deduce', () => {
+  it('sin la red anotada no se enseña; anotada, sí, y lo medido siempre', () => {
+    const r = guardada('gazcue'), de = (servicio: typeof r.servicio) => { const { inst } = leidaDe({ ...r, servicio }, 400, ZONA); return sinRedSupuesta(ahora(inst, lecturasDe(inst, { 'red.potencia': 1200, 'inversor.potencia': 800, 'red.tension': 120, 'pv.potencia': 900, 'pv.1.potencia': 900, 'pv.1.corriente': 4 }))) }
+    const A = (q: ReturnType<typeof de>) => Object.values(q.piezas).filter((x) => x.corriente.valor !== null && x.corriente.supone?.includes('servicio_120_240')).length
+    expect(A(de(null))).toBe(0); expect(de(null).piezas['calle']!.corriente.valor).toBeNull(); expect(de(null).piezas['calle']!.potencia.valor).not.toBeNull(); expect(de(r.servicio).piezas['calle']!.corriente.valor).not.toBeNull()
+    expect(Object.entries(de(null).piezas).some(([k, x]) => k.startsWith('string:') && x.corriente.valor === 4)).toBe(true)
   })
 })
 describe('las entradas del inversor y los strings del dibujo', () => {

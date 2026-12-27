@@ -39,10 +39,27 @@ const fuenteFicticia = (): Plugin => ({
   },
 })
 
+/**
+ * Mientras nadie haya revisado el corte (`REVISADO`), sus tablas y su hoja no entran en lo que se compila: en su lugar van las de `src/cerrado`.
+ * El modo del diseñador y las pruebas usan siempre las de verdad.
+ */
+const CORTE = path.join(DATOS, 'corte.ts'), CERRADO: Record<string, string> = { [CORTE]: 'corte.ts', [path.join(AQUI, 'src/pantallas/visita/Corte.tsx')]: 'Corte.tsx' }
+const sinCorte = (): Plugin => ({
+  name: 'sin-corte',
+  apply: 'build',
+  enforce: 'pre',
+  async resolveId(que, quien) {
+    if (!quien || !/corte/i.test(que)) return null
+    const r = await this.resolve(que, quien, { skipSelf: true }), va = r && CERRADO[r.id]
+    return va ? path.join(AQUI, 'src/cerrado', va) : null
+  },
+})
+const revisado = () => !/export const REVISADO\b[^=]*= null\b/.test(fs.readFileSync(CORTE, 'utf8'))
+
 export default defineConfig(({ mode }) => {
   const api = process.env.API_URL ?? 'http://127.0.0.1:8150'
   return {
-    plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : []), react(), escenas()],
+    plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : revisado() ? [] : [sinCorte()]), react(), escenas()],
     // El CSS va como se escribió: al encogerlo se cambia el orden de `font` y `font-variant-numeric`, y las cifras dejan de alinearse.
     build: { target: 'es2023', cssMinify: false, chunkSizeWarningLimit: 1200 },
     server: { host: '127.0.0.1', port: 8141, strictPort: true, proxy: { '/api': { target: api, changeOrigin: false } } },

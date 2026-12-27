@@ -30,19 +30,28 @@ export interface Libreta extends Partial<Extra> {
 const CLAVE = 'electsun.libreta', DIAS = 14
 type Todas = Record<string, Record<string, Libreta>>
 const hay = () => typeof localStorage !== 'undefined'
-let T: Todas = {}, leido = false, mal = false
+let T: Todas = {}, leido = false
+/** Las que no se pudieron escribir: de esas vale lo de la memoria, no lo del disco. */
+const sinEscribir = new Set<string>()
+/** Lo escrito, con lo de aquí que no llegó a escribirse. Otra pestaña puede haber anotado otra visita. */
+function relee(): Todas {
+  let D: Todas; try { D = JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Todas } catch { return T }
+  for (const k of sinEscribir) { const [yo, id] = k.split('|') as [string, string], L = T[yo]?.[id]; if (L) D = { ...D, [yo]: { ...D[yo], [id]: L } } }
+  return D
+}
 function carga() {
   if (leido) return; leido = true; if (!hay()) return
-  try { T = JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Todas } catch { return }
+  T = relee()
+  if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === CLAVE) T = relee() })
   const tope = Date.now() - DIAS * 864e5
   for (const yo of Object.keys(T)) for (const [id, L] of Object.entries(T[yo]!)) if (L.enviada && L.enviada < tope) delete T[yo]![id]
 }
 /** Lo que no cabe en el aparato se dice: está solo en la memoria. */
-export const libretaSinDisco = () => mal
-const guarda = () => { if (hay()) void escribir(CLAVE, JSON.stringify(T)).then(() => { mal = false }, () => { mal = true }) }
+export const libretaSinDisco = () => sinEscribir.size > 0
+const guarda = (de: string) => { if (!hay()) return; const antes = [...sinEscribir]; sinEscribir.add(de); void escribir(CLAVE, JSON.stringify(T)).then(() => { for (const k of [...antes, de]) sinEscribir.delete(k) }, () => {}) }
 export const libretaDe = (yo: string, id: string): Libreta => { carga(); return T[yo]?.[id] ?? {} }
 export const libretasDe = (yo: string): Record<string, Libreta> => { carga(); return T[yo] ?? {} }
-export function anota(yo: string, id: string, f: (l: Libreta) => Libreta) { carga(); T = { ...T, [yo]: { ...T[yo], [id]: f(T[yo]?.[id] ?? {}) } }; guarda() }
+export function anota(yo: string, id: string, f: (l: Libreta) => Libreta) { carga(); if (hay()) T = relee(); T = { ...T, [yo]: { ...T[yo], [id]: f(T[yo]?.[id] ?? {}) } }; guarda(`${yo}|${id}`) }
 /** Las fotos que solo están aquí, de cualquiera: al cambiar de cuenta no se tiran. */
 export const fotosDeLibreta = () => { carga(); return Object.values(T).flatMap((q) => Object.values(q).flatMap((l) => (l.enviada ? [] : (l.fotos ?? []).map((f) => f.id)))) }
 

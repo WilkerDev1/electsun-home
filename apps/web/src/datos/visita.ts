@@ -1,6 +1,6 @@
 import type { Api } from '@electsun/contratos'
 import { delInversor, delString } from '../fuentes/real/lectura.ts'
-import { dondes, estadoCorte, EN_VIVO, esCero, esString, faltaDespues, impide, marca, minutosDe, planDe, probado, quedaEspera, REVISADO, sitioDe, tocaAlgo, type Donde, type EstadoCorte, type Hecho, type PlanCorte } from './corte.ts'
+import { dondes, estadoCorte, EN_VIVO, esCero, esString, faltaDespues, impide, marca, pasosDelCorte, planDe, REVISADO, tocaAlgo, type Donde, type EstadoCorte, type Hecho, type PasoC, type PlanCorte } from './corte.ts'
 import type { Trazo } from '../lapiz.ts'
 import type { Item } from './flota.ts'
 import { num } from './modelo.ts'
@@ -74,16 +74,7 @@ export const nuevo = (id: string): Trabajo => ({ id, fase: 'lista', paso: null, 
 export type { EstadoCorte }
 /** Dónde va el corte de esta visita. `ms` es la hora de verdad: la espera se cuenta con ella. */
 export const corteEn = (p: PasoV | undefined, t: Trabajo, ms = Date.now()): EstadoCorte => estadoCorte(p?.plan, t, ms)
-/** Los pasos del corte, en orden: abrir, esperar, probar el multímetro, medir en cada sitio y volver a probarlo. `clave` es a dónde llevar. */
-export interface PasoC { q: 'abre' | 'espera' | 'antes' | 'mide' | 'despues'; clave: string; texto: string; hecho: boolean; en?: Donde }
-export function pasosDelCorte(k: PlanCorte, t: Trabajo, ms = Date.now()): PasoC[] {
-  const D = dondes(k), mide = (d: Donde): PasoC => { const v = marca(t, d); return { q: 'mide', clave: `mide:${d}`, en: d, texto: `${v !== null && !esCero(v, d) ? 'No da cero' : 'Medir'}: ${esString(d) ? `string ${+d.slice(1) + 1}` : sitioDe(d, k.tipo).nombre.toLowerCase()}`, hecho: v !== null && esCero(v, d) } }, V = D.filter((d) => !esString(d))
-  return [
-    ...k.previos.map((a): PasoC => ({ q: 'abre', clave: a.id, texto: a.texto, hecho: t.previo?.[a.id] !== undefined })),
-    ...k.abre.map((a): PasoC => ({ q: 'abre', clave: a.id, texto: `Abrir: ${a.nombre.toLowerCase()}`, hecho: t.abierto[a.id] !== undefined })),
-    ...(k.espera ? [{ q: 'espera', clave: 'espera', texto: minutosDe(k, t) === null ? 'Cuánto hay que esperar' : `Esperar ${minutosDe(k, t)} min`, hecho: k.abre.every((a) => t.abierto[a.id] !== undefined) && quedaEspera(k, t, ms) === 0 } satisfies PasoC] : []),
-    { q: 'antes', clave: 'antes', texto: 'Probar el multímetro', hecho: probado(t) }, ...V.map(mide), { q: 'despues', clave: 'despues', texto: 'Probar el multímetro otra vez', hecho: V.every((d) => marca(t, d) !== null) && !faltaDespues(t) }, ...D.filter(esString).map(mide)]
-}
+export { pasosDelCorte, type PasoC }
 /** Lo que impide enviar o dar un paso por hecho. `clave` es a dónde llevar a quien lo toque. */
 export interface Falta { paso: string; clave: string; texto: string }
 export function faltaEn(paso: PasoV, c: Contexto, t: Trabajo, corte?: PasoV, ms = Date.now()): Falta[] {

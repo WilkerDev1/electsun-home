@@ -15,7 +15,7 @@ export function aTramos<T extends { ts: string }>(P: readonly T[], inicio: numbe
   for (const p of P) { const v = de(p); if (v === null) continue; const i = Math.floor((Date.parse(p.ts) - inicio) / 3e5 + 1e-6), j = Math.ceil(i / 2); if (j >= 0 && j < N) { s[j]! += v; n[j]!++ } }
   return Array.from({ length: N }, (_, i) => (n[i] ? (s[i]! / n[i]!) * k : null))
 }
-export const contadorDe = (h: Api.Historia): Contador => { const t = h.totales, o = h.origenConsumo; return { sol: t.pv, casa: t.carga, entregada: t.exportada, comprada: t.importada, carga: t.cargaBateria, descarga: t.descargaBateria, casaMedida: t.cargaCalculada === false, independencia: t.autonomia, solABateria: h.destinoSolar?.bateria ?? null, origen: o && { solar: o.solar, bateria: o.bateria, red: o.red } } }
+export const contadorDe = (h: Api.Historia): Contador => { const t = h.totales, o = h.origenConsumo; return { sol: t.pv, casa: t.carga, entregada: t.exportada, comprada: t.importada, carga: t.cargaBateria, descarga: t.descargaBateria, casaMedida: t.cargaCalculada === false, independencia: t.autonomia, solABateria: h.destinoSolar?.bateria ?? null, reparto: h.repartoEnergia && !h.repartoEnergia.diasFuera ? h.repartoEnergia : null, origen: o ?? null } }
 
 /** Lo que se espera de los paneles hoy: el pronóstico hora a hora o, sin él, un día normal con la forma de un cielo limpio. */
 export function esperadoDe(fecha: string, zona: string, lat: number, lon: number, p: Api.Pronostico | undefined, diaKwh: number | null, deVerdad: boolean): { esperado: Curva; margen: Curva } {

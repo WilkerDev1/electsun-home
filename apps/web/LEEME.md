@@ -71,7 +71,8 @@ Es un modo aparte: `App.tsx` la pone a pantalla completa, sin la navegación. La
 - **Lo que no tiene vuelta atrás espera** a que pase su «Deshacer» (`desde`): devolver el día y quitar una foto que ya subió.
 - **Para usarla sin señal** hay que haber abierto la app con señal ese día: trae las visitas de hoy y del próximo día, sus fichas, la visita
   anterior, el catálogo y los dibujos (`preve`, unos 5 MB una vez).
-- **El corte no sale** hasta que un técnico de Electsun lo revise (`REVISADO` en `datos/corte.ts`). Mientras, lo que toca bornes se pregunta
+- **El corte no sale** hasta que un técnico de Electsun lo revise (`REVISADO` en `datos/corte.ts`), y tampoco viaja en lo publicado: al compilar entra
+  `src/cerrado/` en lugar de `datos/corte.ts` y de su hoja (`vite.config.ts`). Con `REVISADO` puesto vuelven solos. Mientras, lo que toca bornes se pregunta
   como siempre, con su aviso, y en ningún sitio se dice que algo esté cortado.
 - **La cámara** pide https. Sin él, o sin permiso, el disparador abre el selector de archivos. El lector de series necesita `BarcodeDetector`
   (Chrome en Android lo trae); donde no está, se escribe.

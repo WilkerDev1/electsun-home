@@ -14,7 +14,8 @@ export interface Paquete {
 }
 const BASE = `${import.meta.env.BASE_URL}escenas`
 const paquetes = new Map<string, Promise<Paquete>>()
-export const paqueteDe = (id: EscenaId) => { let p = paquetes.get(id); if (!p) paquetes.set(id, (p = fetch(`${BASE}/${id}/escena.json`).then((r) => r.json()))); return p }
+/** Si no llegó, se vuelve a pedir la próxima vez: sin señal no se queda sin casa para siempre. */
+export const paqueteDe = (id: EscenaId) => { let p = paquetes.get(id); if (!p) paquetes.set(id, (p = fetch(`${BASE}/${id}/escena.json`).then((r) => r.json() as Promise<Paquete>).catch((e: unknown) => { paquetes.delete(id); throw e }))); return p }
 
 const SOLES = ['sol0', 'sol1', 'sol2', 'sol3', 'sol4', 'sol5', 'sol6'], T_SOL = [0.035, 0.16, 0.33, 0.5, 0.67, 0.84, 0.965]
 function pesosDe(d: number, nubes: number, luces: number, tabla: number[][]) {
@@ -56,7 +57,7 @@ async function textura(clave: string, hace: () => Promise<ImageBitmap | Offscree
   const g = abrir()!; let t = texturas.get(clave)
   if (t) { texturas.delete(clave); texturas.set(clave, t); return t }
   t = hace().then((img) => { const x = g.createTexture()!; g.activeTexture(g.TEXTURE8); g.bindTexture(g.TEXTURE_2D, x); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]] as const) g.texParameteri(g.TEXTURE_2D, k, v); if ('close' in img) img.close(); return x })
-  texturas.set(clave, t)
+  texturas.set(clave, t); const esta = t; esta.catch(() => { if (texturas.get(clave) === esta) texturas.delete(clave) })
   if (texturas.size > TOPE) { const [v, viejo] = texturas.entries().next().value!; texturas.delete(v); viejo.then((x) => g.deleteTexture(x)).catch(() => {}) }
   return t
 }

@@ -17,6 +17,8 @@ export interface Validacion {
   pendientes: { id: string; texto: string }[]; resueltos: { id: string; texto: string }[]; nota: string | null
   /** Falso: el técnico no dijo qué quedó, y se da todo por resuelto. Nulo: no consta. */
   dicho: boolean | null
+  /** Lo que dijo cada uno de los demás que fueron, si no terminaron a la vez. */ otros: { quien: string; /** A qué hora terminó. */ hora: number; resueltos: { id: string; texto: string }[]; pendientes: { id: string; texto: string }[]; nota: string | null }[]
+  /** Quién dijo lo de arriba. Solo si fueron varios. */ quien: string | null
   /** Lo que pasó con la visita mientras la hacía, en una frase. */
   tarde: string | null; faltan: string[]
   averias: Pick<HallazgoV, 'id' | 'titulo' | 'severidad' | 'nota' | 'queda'>[]; fotos: { id: string; url: string; rotulo: string }[]
@@ -32,7 +34,7 @@ function tardeDe(v: Api.Visita): string | null {
 export function validacionDe(id: string): Validacion | null {
   const v = leer('visita', { id }, AL_DIA); if (!v || v.id !== id) return null
   return {
-    pendientes: v.cierre?.pendientes ?? [], resueltos: v.cierre?.resueltos ?? [], nota: v.cierre?.nota ?? null, dicho: v.cierre?.dicho ?? null, tarde: tardeDe(v), faltan: v.faltan ?? [],
+    pendientes: v.cierre?.pendientes ?? [], resueltos: v.cierre?.resueltos ?? [], nota: v.cierre?.nota ?? null, dicho: v.cierre?.dicho ?? null, quien: v.cierre?.otros?.length ? v.cierre.quien : null, otros: (v.cierre?.otros ?? []).map((o) => ({ quien: o.quien ?? 'Otro técnico', hora: deTs(o.cuando, hora.zona).h, resueltos: o.resueltos, pendientes: o.pendientes, nota: o.nota })), tarde: tardeDe(v), faltan: v.faltan ?? [],
     averias: v.hallazgos.filter((h) => h.estado !== 'descartado').map((h) => ({ id: h.id, titulo: h.titulo, severidad: h.severidad, nota: h.descripcion, queda: h.queda ?? (h.estado === 'resuelto' ? 'aqui' : 'pendiente') })),
     fotos: v.fotos.map((f) => ({ id: f.id, url: f.url, rotulo: f.rotulo })), resumen: v.propuesta?.resumen ?? v.resumen ?? '', salud: v.propuesta?.salud ?? v.salud,
   }

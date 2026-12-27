@@ -6,6 +6,7 @@ import { entradasDeSistema, fichaDe } from './sistemas.ts'
 /**
  * Cortar antes de tocar. Todo lo que decide si un borne se puede tocar está en este archivo, y casi todo es tabla:
  * lo que corrija un técnico de Electsun se cambia aquí arriba y en ningún otro sitio.
+ * Mientras `REVISADO` sea nulo, al compilar entra `src/cerrado/corte.ts` en su lugar: ninguna de estas tablas viaja en lo publicado.
  * Es una propuesta con fuentes (`docs/investigacion/corte-seguro.md`). Mientras `REVISADO` sea nulo, no es un procedimiento de la empresa.
  */
 export const REVISADO: { quien: string; cuando: string } | null = null
@@ -60,7 +61,9 @@ export interface Corte { id: string; nombre: string; eq: string }
 export type Donde = SitioId | `s${number}`
 export interface PlanCorte { /** Antes del primer breaker, según la marca. */ previos: Previo[]; /** En el orden de ese modelo. */ abre: Corte[]; enciende: Corte[]; /** El manual de donde sale la maniobra; nulo si es la general. */ fuente: string | null; /** Donde hay algo que tocar: en ninguno más se pide medir. */ sitios: SitioId[]; strings: number[]; /** Nulo si no hace falta esperar; `min` nulo si no se sabe el de ese modelo. */ espera: { min: number | null } | null; tipo: string }
 const hay = (x: Item): SitioId[] => SITIOS_TODOS.filter((k) => k !== 'bat' || x.planta.bateriaKwh > 0)
-export const tocaAlgo = (campo: string) => campo in TOCA
+/** Las preguntas de la plantilla que tocan bornes. La lista va también en `src/cerrado/corte.ts`. */
+export const TOCAN: ReadonlySet<string> = new Set(Object.keys(TOCA))
+export const tocaAlgo = (campo: string) => TOCAN.has(campo)
 export const sitiosDe = (campo: string, x: Item): SitioId[] => { const q = TOCA[campo] ?? [], H = hay(x); return q === 'todo' ? H : q === 'inversor' ? H.filter((k) => k !== 'calle' || x.tipo !== 'inyeccion') : H.filter((k) => q.includes(k)) }
 export const stringDe = (campo: string): number | null => SEPARA[campo] ?? null
 /** Qué se abre. Si solo se toca el breaker de la calle, solo ese. Para lo demás se apaga el inversor entero: ni la batería ni los paneles se desconectan con carga. */
@@ -159,6 +162,17 @@ export const lista = (N: string[]) => (N.length < 2 ? (N[0] ?? '') : `${N.slice(
 /** Lo que se puede afirmar, y nada más: «0 V en la entrada de paneles, 0 A en el string 3». */
 export const diceCero = (D: Donde[], k: PlanCorte) => { const S = D.filter((d): d is SitioId => !esString(d)), A = D.filter(esString); return [S.length && `0 V en ${S.length > 2 ? `${S.length} sitios` : lista(S.map((d) => sitioDe(d, k.tipo).en))}`, A.length && `0 A en el string ${lista(A.map((d) => String(+d.slice(1) + 1)))}`].filter(Boolean).join(', ') }
 export const diceTension = (q: { d: Donde; v: number }, k: PlanCorte) => (esString(q.d) ? `Pasan ${num(q.v, 1)} A por el string ${+q.d.slice(1) + 1}: no lo separes` : `Hay ${num(q.v, Math.abs(q.v) < 10 ? 1 : 0)} V en ${sitioDe(q.d, k.tipo).en}: no toques`)
+
+/** Los pasos del corte, en orden: abrir, esperar, probar el multímetro, medir en cada sitio y volver a probarlo. `clave` es a dónde llevar. */
+export interface PasoC { q: 'abre' | 'espera' | 'antes' | 'mide' | 'despues'; clave: string; texto: string; hecho: boolean; en?: Donde }
+export function pasosDelCorte(k: PlanCorte, t: Hecho, ms = Date.now()): PasoC[] {
+  const D = dondes(k), mide = (d: Donde): PasoC => { const v = marca(t, d); return { q: 'mide', clave: `mide:${d}`, en: d, texto: `${v !== null && !esCero(v, d) ? 'No da cero' : 'Medir'}: ${esString(d) ? `string ${+d.slice(1) + 1}` : sitioDe(d, k.tipo).nombre.toLowerCase()}`, hecho: v !== null && esCero(v, d) } }, V = D.filter((d) => !esString(d))
+  return [
+    ...k.previos.map((a): PasoC => ({ q: 'abre', clave: a.id, texto: a.texto, hecho: t.previo?.[a.id] !== undefined })),
+    ...k.abre.map((a): PasoC => ({ q: 'abre', clave: a.id, texto: `Abrir: ${a.nombre.toLowerCase()}`, hecho: t.abierto[a.id] !== undefined })),
+    ...(k.espera ? [{ q: 'espera', clave: 'espera', texto: minutosDe(k, t) === null ? 'Cuánto hay que esperar' : `Esperar ${minutosDe(k, t)} min`, hecho: k.abre.every((a) => t.abierto[a.id] !== undefined) && quedaEspera(k, t, ms) === 0 } satisfies PasoC] : []),
+    { q: 'antes', clave: 'antes', texto: 'Probar el multímetro', hecho: probado(t) }, ...V.map(mide), { q: 'despues', clave: 'despues', texto: 'Probar el multímetro otra vez', hecho: V.every((d) => marca(t, d) !== null) && !faltaDespues(t) }, ...D.filter(esString).map(mide)]
+}
 
 // ── Lo que sigue vivo ──
 /** Un cable con tensión. `fuente`: solo desde donde viene hasta su breaker. */

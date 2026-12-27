@@ -62,6 +62,8 @@ export function claseDeFallo(e: unknown): Fallo {
 const JUNTO = 60_000, CABE = 400_000
 /** Cuánto se espera a que el servidor conteste antes de soltar el envío y volver a probar. Una conexión muda no avisa. */
 const TOPE = 60_000, TOPE_FOTO = 240_000
+/** Lo más que algo espera por si se deshace. Si faltara más, es que el reloj del teléfono se corrigió hacia atrás: ya se cumplió. */
+const ESPERA_NORMAL = 30_000
 export interface Correo {
   enviar: (p: Pendiente, senal: AbortSignal) => Promise<void>
   /** Si no puede escribir, que falle: no se calla. */
@@ -167,7 +169,7 @@ export function crearCola(c: Correo) {
     clearTimeout(reloj); poner({ enviando: true })
     while (!e.vencida && (saliendo = todos.find(mio) ?? null)) {
       const esta = saliendo, mi = turno, falta = (esta.desde ?? 0) - Date.now(), menos = () => todos.filter((p) => p.n !== esta.n)
-      if (falta > 0) { saliendo = null; poner({ enviando: false }); luego(falta); return }
+      if (falta > 0 && falta <= ESPERA_NORMAL) { saliendo = null; poner({ enviando: false }); luego(falta); return }
       try {
         await conTope(esta)
       } catch (x) {
