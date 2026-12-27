@@ -29,6 +29,9 @@ export async function anotarEntregas(ctx: Ctx, u: Quien, filas: Pick<typeof coti
   if (nuevas.length) await ctx.bd.update(cotizaciones).set({ entregada: ctx.ahora() }).where(and(inArray(cotizaciones.id, nuevas), eq(cotizaciones.estado, 'enviada'), isNull(cotizaciones.entregada)))
 }
 
+/** Lo de una cotización que solo se le dice a la oficina. */
+export const deOficina = (c: typeof cotizaciones.$inferSelect) => ({ seguimiento: seguimientoDe(c), ...(c.anotada && { anotada: c.anotada }) })
+
 /** Para la oficina. De las enviadas antes de anotarlo solo se dice algo cuando consta. */
 export function seguimientoDe(c: Pick<typeof cotizaciones.$inferSelect, 'estado' | 'seguida' | 'entregada' | 'vista'>): Api.Seguimiento | null {
   if (c.estado === 'borrador' || !(c.seguida || c.entregada || c.vista)) return null

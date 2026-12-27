@@ -204,6 +204,13 @@
       "when": 1798341601811,
       "tag": "0029_varios_en_un_cable",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798344195589,
+      "tag": "0030_cotizaciones_borrador",
+      "breakpoints": true
     }
   ]
 }

@@ -102,7 +102,7 @@ async function clienteDeId(ctx: Ctx, ruta: string, id: string): Promise<string |
   return (await ctx.bd.select({ c: cotizaciones.clienteId }).from(cotizaciones).where(eq(cotizaciones.id, id)))[0]?.c ?? undefined
 }
 /** Las que atienden una cotización sin sistema. */
-const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista']
+const SIN_SISTEMA: readonly NombreApi[] = ['anotarRespuesta', 'asignarCotizacion', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista', 'editarCotizacion', 'borrarCotizacion']
 
 /** Quien soltó una visita puede dejar de ver el sistema. Si el teléfono no supo que llegó y lo repite, se le contesta igual. */
 const laTuvo = async (ctx: Ctx, u: Quien, visita: string) =>

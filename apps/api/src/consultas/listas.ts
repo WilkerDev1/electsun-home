@@ -7,7 +7,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
-import { anotarEntregas, seguimientoDe } from './deshacer.ts'
+import { anotarEntregas, deOficina } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -385,7 +385,7 @@ async function cotizacionesDe(ctx: Ctx, u: Quien, c: Api.ConsultaCotizaciones, s
       estado: x.estado === 'enviada' && x.vence < diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA) ? 'vencida' : x.estado,
       vence: x.vence, moneda: x.moneda, total: x.total, cubierto: x.cubierto,
       enviada: x.enviada?.toISOString() ?? null, lineas: x.lineas, subtotal: x.subtotal, impuesto: x.impuesto, hallazgoId: x.hallazgoId,
-      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin, ...(u.rol === 'administrador' && { seguimiento: seguimientoDe(x) }),
+      visita: visitaDe.get(x.id) ?? null, duracionMin: x.duracionMin, ...(x.nota && { nota: x.nota }), ...(u.rol === 'administrador' && deOficina(x)),
     }
   })
   const { filtradas, ...p } = paginar(filas, c, {

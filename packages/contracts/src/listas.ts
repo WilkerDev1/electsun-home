@@ -122,6 +122,7 @@ export const FilaCotizacion = z.strictObject({
   visita: z.strictObject({ id, programada: ts }).nullable().optional(),
   duracionMin: z.int().nullable().optional(),
   seguimiento: Cotizacion.shape.seguimiento,
+  nota: Cotizacion.shape.nota, anotada: Cotizacion.shape.anotada,
 })
 export const FilaFactura = z.strictObject({
   id, numero: z.string(), sistemaId: id, sistema: z.string(), cliente: z.string().nullable(), estado: Factura.shape.estado,

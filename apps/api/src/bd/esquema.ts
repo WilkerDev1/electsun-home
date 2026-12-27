@@ -712,7 +712,13 @@ export const cotizaciones = pgTable('cotizaciones', {
   entregada: ts(),
   /** Cuándo la abrió el cliente: lo dice su app. */
   vista: ts(),
-}, (t) => [index().on(t.sistemaId), index().on(t.clienteId), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
+  /** Lo que se le escribe al cliente junto a los precios. */
+  nota: text(),
+  /** Si la respuesta la anotó la oficina y no él desde su app. */
+  anotada: jsonb().$type<Api.Anotada>(),
+  /** El `clienteId` de quien la creó: repetir el envío no hace otra. */
+  reintento: uuid(),
+}, (t) => [index().on(t.sistemaId), index().on(t.clienteId), uniqueIndex().on(t.reintento), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
 
 /** Lo que la oficina puede deshacer: quién lo hizo, quién lo deshizo y cómo estaba antes. Solo se añade. */
 export const registro = pgTable('registro', {
