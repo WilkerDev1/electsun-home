@@ -15,7 +15,9 @@ import { Cliente } from './pantallas/admin/Cliente'
 import { Clientes } from './pantallas/admin/Clientes'
 import { Calle } from './pantallas/cliente/Calle'
 import { Clima } from './pantallas/cliente/Clima'
+import { Dinero } from './pantallas/cliente/Dinero'
 import { Energia } from './pantallas/cliente/Energia'
+import { CotizacionesC, DocumentosC, FacturasC, GarantiasC, Visitas } from './pantallas/cliente/Papeles'
 import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
@@ -26,7 +28,7 @@ import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
 const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, clientes: Clientes, cliente: Cliente }
-const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima }
+const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC }
 
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar()

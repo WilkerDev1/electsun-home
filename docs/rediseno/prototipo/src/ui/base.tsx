@@ -16,7 +16,7 @@ export const Cifra = memo(({ v, dec = 1, u, className = '', signo }: { v: number
           ? <span className="d" key={a.length - i}><i>{c}</i><span style={{ translate: `0 ${-(+c) * 10}%` }}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => <em key={k}>{k}</em>)}</span></span>
           : <span key={a.length - i + c}>{c}</span>)}
       </span>
-      {u && <span className="u" aria-hidden>{u}</span>}
+      {u && !falta && <span className="u" aria-hidden>{u}</span>}
     </span>
   )
 })

@@ -293,6 +293,42 @@ Dos modelos de panel son dos filas en «Equipos», cada una con sus strings. Los
 - **`Techo`.** Siete días atrás, hoy y seis adelante. Lo que fue es una barra con la raya de lo que se dijo; lo que viene, un tubo entre lo menos y lo más.
 - La fuente va siempre escrita. Sin conexión lleva la hora del dato.
 
+### Ahorro
+
+`cliente/Dinero.tsx` pinta lo que le da `datos/dinero.ts`. Sin un precio del kWh que alguien haya dicho no sale ni un peso; sin lo que costó, no se habla de recuperarlo.
+
+| Lo que se sabe | Qué se ve |
+|---|---|
+| Sin precio | Anotarlo es la pieza de color. Al lado, los kWh mes a mes; al ir escribiendo ya responden en pesos |
+| Precio | Este mes, desde que se encendió y al año; mes a mes; la luz con y sin paneles, en la misma escala |
+| Precio y costo | Además, lo recuperado (arco) y el camino hasta recuperarlo (`graficas/Camino.tsx`): lleno lo ahorrado, a rayas lo que falta |
+| Menos de dos meses | Los días en vez de los meses |
+| Menos de 30 días | Sin «al año» y sin fecha para recuperarlo |
+
+- El precio se escribe o se saca de la factura de la luz: total entre kWh, con «≈». Más de RD$ 150 escritos a mano, o más de RD$ 1,000 por la factura, se avisan: va el precio de uno solo.
+- Un precio de antes, sin decir quién lo puso, se ofrece («Sigue en RD$ 13.20») y no se usa hasta que alguien toque.
+- Se guarda al momento, con «Deshacer». Dice de dónde salió, quién lo puso y qué día.
+
+### Los papeles
+
+`cliente/Papeles.tsx`, con los datos de `datos/papeles.ts`. En el teléfono, una lista con fichas arriba para pasar de una sección a otra, y cada papel es su página. En escritorio, lista (de 340 a 480) y papel a la vez, con el papel a 820 como mucho (940 desde 1700). Cada uno tiene su dirección.
+
+| Pantalla | Lo primero | Se puede |
+|---|---|---|
+| Visitas e informes | La próxima, con su día y lo que se dijo de la hora | Decir que viene bien; pasarla a otro de los días que caben; abrir el informe |
+| Cotizaciones | La que espera respuesta | Aceptar (se confirma con el total), preguntar por WhatsApp o decir que no |
+| Facturas | Lo que se debe, o «Al día» | Pedir la cuenta por WhatsApp o mandar el comprobante |
+| Garantías | La primera en vencer | Se lee: todas en la misma escala de años, gastado claro y lo que queda lleno |
+| Documentos | La foto, o una hoja con el signo de su tipo | Abrir, descargar |
+
+- Los botones que responden van fijos abajo en el teléfono. Sin conexión se lee todo, pero no se responde: el botón lo dice.
+- Ningún dato de cuenta en la pantalla: los manda la oficina.
+- Una factura por pagar va en `sol`, no en rojo. Lo cubierto por el plan o la garantía sale en el total como cero, con su renglón.
+
+### La batería de respaldo
+
+Con `usoBateria: 'respaldo'`, llena y quieta es lo normal. La tarjeta lleva «Lista» con el escudo, la carga y las horas que aguanta «si se va la luz», y abajo las horas sin luz de los últimos siete días en lugar de una línea plana. «Lista» pide 90 % o más; por debajo solo se dice la carga. En «Ahora» su cifra es la carga, nunca 0.0 kW. Si el uso no se sabe, la tarjeta de siempre.
+
 ## La visita
 
 Un modo aparte: al llegar desaparece la navegación y solo existe esa casa. Se diseñó para la tableta y el teléfono es la versión compacta.

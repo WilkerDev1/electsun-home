@@ -1,6 +1,7 @@
 import { useSenal } from './visita/almacen.ts'
 import { reloj } from '../datos/modelo.ts'
 import { AnimatePresence, motion } from 'motion/react'
+import { hayDe, SEMANA_LEIDA } from '../datos/inicio.ts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { muelles } from '../../../tokens'
 import { usar } from '../contexto'
@@ -10,7 +11,7 @@ import { quieto } from '../movimiento'
 import { BotonIcono, Brota, Carga, Cifra, Insignia } from '../ui/base'
 import { Bloques } from '../panel/Bloques'
 import { Capa, irA, navega } from '../ui/Navegacion'
-import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaPropia, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldaSemana, CeldasHoy, CeldaTension, CeldaVisita } from './bloques'
+import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaPendiente, CeldaPropia, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldaSemana, CeldasHoy, CeldaTension, CeldaVisita } from './bloques'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
 
 const DE: Record<string, 'paneles' | 'inversor' | 'bateria' | 'medidor' | null> = { paneles: 'paneles', inversor: 'inversor', bateria: 'bateria', red: 'medidor', medidor: 'medidor', casa: null }
@@ -36,6 +37,8 @@ export function ClienteMovil() {
   const c = usar(), { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = c, { senal } = useSenal(), tirar = useTirar(() => avisar('Al día')), [baja, bajar] = useState(false), antes = useRef(0)
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   useEffect(() => enfocar(null), [s.id]) // eslint-disable-line
+  /** Una gráfica de meses con dos días de datos es un marco vacío: sale cuando hay qué contar. */
+  const h = hayDe(s), lleno = h.dias >= SEMANA_LEIDA
   return (
     <div className="movil" {...tirar.eventos}>
       <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><button type="button" className="m-sis" onClick={() => ponerMenu(true)}><span className="corta">{s.nombre}{!senal && <small><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</span><Icono n="abajo" t={18} /></button><BotonIcono n="campana" nombre="Avisos: 2 sin leer" aviso={2} onClick={() => irA(avisar, 'avisos', 'Avisos')} /></header>
@@ -47,14 +50,15 @@ export function ClienteMovil() {
           {(estado !== 'normal' || s.suelto) && <Brota><AvisoEstado /></Brota>}
           <Bloques L={[
             { id: 'hoy', nombre: 'Hoy', n: 'grafica', ve: <section className="bloque" aria-label="Hoy"><CeldaDia /><div className="tres"><CeldasHoy /></div><Entra a="energia" t="Ver tu energía" /></section> },
-            { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance /><CeldaPropia /><div className="dos-ancho"><CeldaRetorno /><CeldaCO2 /></div></section> },
-            { id: 'bateria', nombre: 'Batería', n: 'bateria', ve: <section className="bloque"><CeldaBateria /><div className="tres"><CeldasBateria /></div></section> },
+            { id: 'pendiente', nombre: 'Pendiente', n: 'campana', ve: <section className="bloque"><CeldaPendiente /></section> },
+            { id: 'balance', nombre: 'De dónde a dónde', n: 'rayo', ve: <section className="bloque"><CeldaBalance />{lleno && <><CeldaPropia /><div className={h.tarifa ? 'dos-ancho' : ''}>{h.tarifa && <CeldaRetorno />}<CeldaCO2 /></div></>}</section> },
+            ...(h.bateria ? [{ id: 'bateria', nombre: 'Batería', n: 'bateria' as const, ve: <section className="bloque"><CeldaBateria /><div className="tres"><CeldasBateria /></div></section> }] : []),
             { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', ve: <section aria-label="Tus equipos"><h2 className="titular m-t">Tus equipos</h2><CarruselEquipos /></section> },
             { id: 'clima', nombre: 'Clima', n: 'sol', ve: <section className="bloque"><CeldaClima /><CeldaHoras /><div className="cuatro"><CeldasClima /></div><CeldaSemana /><Entra a="clima" t="Ver el clima" /></section> },
-            { id: 'ahorro', nombre: 'Ahorro', n: 'hoja', ve: <section className="bloque"><CeldaAhorro /></section> },
-            { id: 'historia', nombre: 'Lo producido', n: 'calendario', ve: <section className="bloque"><CeldaGeneracion /><CeldaCalor /></section> },
+            ...(h.tarifa && lleno ? [{ id: 'ahorro', nombre: 'Ahorro', n: 'hoja' as const, ve: <section className="bloque"><CeldaAhorro /><Entra a="dinero" t="Ver tu ahorro" /></section> }] : []),
+            ...(lleno ? [{ id: 'historia', nombre: 'Lo producido', n: 'calendario' as const, ve: <section className="bloque"><CeldaGeneracion /><CeldaCalor /></section> }] : []),
             ...(s.tipo !== 'aislado' ? [{ id: 'calle', nombre: 'La calle', n: 'poste' as const, ve: <section className="bloque"><CeldaCalle /><div className="dos"><CeldaTension /></div><Entra a="calle" t="Ver los cortes" /></section> }] : []),
-            { id: 'servicio', nombre: 'Salud y servicio', n: 'escudo', ve: <section className="bloque"><CeldaSalud /><CeldaVisita /><CeldaContrato /></section> },
+            { id: 'servicio', nombre: 'Salud y servicio', n: 'escudo', ve: <section className="bloque"><CeldaSalud />{h.visita && <CeldaVisita />}{h.plan && <CeldaContrato />}</section> },
           ]} />
         </div>
       </main>

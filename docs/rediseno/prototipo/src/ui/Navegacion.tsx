@@ -10,12 +10,13 @@ import { BotonIcono, Insignia } from './base'
 import { Hoja, useAtrapa } from './Hoja'
 import { Logo } from './Marca'
 import { useCuentas } from '../pantallas/admin/comun'
+import { useCuentasCliente } from '../pantallas/cliente/vivo.ts'
 
 export type Destino = { id: string; n: NombreIcono; nombre: string; cuenta?: number; mal?: boolean }
 export const NAV: Record<Papel, { grupo: string; de: Destino[] }[]> = {
   cliente: [
     { grupo: 'Tu energía', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'energia', n: 'grafica', nombre: 'Energía' }, { id: 'equipos', n: 'equipos', nombre: 'Equipos' }, { id: 'calle', n: 'poste', nombre: 'La calle' }, { id: 'clima', n: 'sol', nombre: 'Clima' }, { id: 'dinero', n: 'hoja', nombre: 'Ahorro' }] },
-    { grupo: 'Servicio', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas e informes', cuenta: 1 }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones', cuenta: 1 }, { id: 'facturas', n: 'billete', nombre: 'Facturas' }, { id: 'garantias', n: 'escudo', nombre: 'Garantías' }, { id: 'documentos', n: 'documento', nombre: 'Documentos' }] },
+    { grupo: 'Servicio', de: [{ id: 'visitas', n: 'visita', nombre: 'Visitas e informes' }, { id: 'cotizaciones', n: 'factura', nombre: 'Cotizaciones' }, { id: 'facturas', n: 'billete', nombre: 'Facturas' }, { id: 'garantias', n: 'escudo', nombre: 'Garantías' }, { id: 'documentos', n: 'documento', nombre: 'Documentos' }] },
   ],
   tecnico: [
     { grupo: 'Operación', de: [{ id: 'inicio', n: 'inicio', nombre: 'Inicio' }, { id: 'sistemas', n: 'casa', nombre: 'Sistemas' }, { id: 'agenda', n: 'calendario', nombre: 'Agenda' }, { id: 'alertas', n: 'alerta', nombre: 'Alertas', mal: true }, { id: 'diagnostico', n: 'pulso', nombre: 'Diagnóstico' }, { id: 'links', n: 'link', nombre: 'Electsun Link' }] },
@@ -30,13 +31,13 @@ const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'a
 export const CUENTA = { cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente' }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico' }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora' } }
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id !== 'inicio') avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima'], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos'], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'agenda', 'tecnicos', 'rendimiento', 'clientes', 'cliente', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Qué renglón del menú se marca en cada pantalla: una ficha marca su lista. */
 export const enMenu = (id: string) => (id === 'sistema' ? 'sistemas' : id === 'cliente' ? 'clientes' : id)
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
 export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) } else irA(c.avisar, id, nombre) }
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
-export function useMenu(papel: Papel) { const n = useCuentas(papel); return papel === 'cliente' ? NAV[papel] : NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
+export function useMenu(papel: Papel) { const oficina = useCuentas(papel), casa = useCuentasCliente(), n = papel === 'cliente' ? casa : oficina; return NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
 
 /** Lo que se pone encima de la pantalla: de lado es un panel; de abajo, una `Hoja`, que tiene sus propias alturas. */
 export function Capa({ lado, ...q }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string; /** Desde abajo, abre a toda su altura. */ entera?: boolean }) { return lado === 'abajo' ? <Hoja {...q} /> : <Lateral lado={lado} {...q} /> }

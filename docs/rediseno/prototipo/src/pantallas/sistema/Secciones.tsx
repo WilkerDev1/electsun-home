@@ -33,7 +33,7 @@ export function Equipos({ x, sel, elegir }: { x: Item; sel: string | null; elegi
 // ── Historial ──
 const QUE: Record<Hecho['que'], [NombreIcono, Forma, string, string]> = { visita: ['visita', 'galleta4', 'var(--bienCaja)', 'var(--sobreBien)'], puesta: ['sol', 'soleada', 'var(--sol)', '#2B1700'], cambio: ['llave', 'galleta6', 'var(--bateriaCaja)', 'var(--sobreBateria)'], aviso: ['alerta', 'pentagono', 'var(--solCaja)', 'var(--sobreSol)'], cotizacion: ['factura', 'pentagono', 'var(--celda3)', 'var(--tinta)'] }
 /** Foto de una visita. En el prototipo la hacen el estudio y la escena; en la app, las que subió el técnico. */
-function FotoVisita({ f, x, alto }: { f: Foto; x: Item; alto: number }) {
+export function FotoVisita({ f, x, alto }: { f: Foto; x: Item; alto: number }) {
   const { ahora } = usar()
   if (f.pieza) return <span className={`fv ${f.antes ? 'sucia' : ''}`} style={{ height: alto }}><FotoEstudio id={f.pieza} estado={f.estado} vista="tres-cuartos" alto={alto * 0.86} /></span>
   return <span className="fv" style={{ height: alto }}><Vista escena={x.escena} tipo={x.tipo} hora={Math.min(16, Math.max(8.5, ahora))} ancho={480} zoom={1.3} hacia={f.escena} cerca /></span>

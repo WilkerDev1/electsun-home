@@ -12,6 +12,7 @@ import './remates.css'
 import './gestos.css'
 import './casos.css'
 import './secciones.css'
+import './papeles.css'
 import './instalacion/instalacion.css'
 import './plantas.css'
 
