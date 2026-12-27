@@ -18,6 +18,5 @@ Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se co
 | 12 | ¿La cuota del plan se apunta sola cada período? ¿Para qué clientes? ¿Puede el cliente pararla cuando quiera, o hay contratos con un tiempo mínimo? | En las pruebas, no: la apunta la oficina. La idea es que después sea automática y que el cliente la pueda parar, salvo que su contrato diga que no |
 | 13 | Cuando Odoo funcione, ¿qué se hará allí y qué aquí: cotizaciones de reparaciones, cobros, facturas? | Mientras tanto, cotizaciones y cobros viven en la app; la factura fiscal, fuera, y aquí se anota su número |
 | 14 | Para un técnico: ¿qué temperatura mínima usan al calcular los strings, y es otra en Constanza o Jarabacoa? | 10 °C en todas partes. Con más frío, los paneles dan más voltaje. La app no recomienda un reparto: enseña los que caben según las fichas para anotar lo que ya hay |
-| 15 | En las pruebas entran unos cuatro administradores y dos o tres personas de oficina. ¿Qué no debería poder hacer la oficina: dar y quitar accesos, tocar contratos, anular o deshacer cobros? | Que los dos pueden lo mismo |
 
 La seguridad no se supone. Los pasos para cortar la corriente no saldrán como procedimiento de la empresa hasta que los revise un técnico de Electsun; esa revisión va aparte.
