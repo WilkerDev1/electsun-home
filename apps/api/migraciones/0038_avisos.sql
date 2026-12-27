@@ -81,4 +81,5 @@ END $$;--> statement-breakpoint
 CREATE TRIGGER cotizacion_nueva AFTER INSERT ON cotizaciones FOR EACH ROW
   WHEN (NEW.estado <> 'borrador') EXECUTE FUNCTION suceso_de_cotizacion();--> statement-breakpoint
 CREATE TRIGGER cotizacion_cambiada AFTER UPDATE ON cotizaciones FOR EACH ROW
-  WHEN (OLD.estado IS DISTINCT FROM NEW.estado) EXECUTE FUNCTION suceso_de_cotizacion();
+  -- La vencida que se reenvía sigue «enviada»: lo que cambia es hasta cuándo vale.
+  WHEN (OLD.estado IS DISTINCT FROM NEW.estado OR (NEW.estado = 'enviada' AND OLD.vence IS DISTINCT FROM NEW.vence)) EXECUTE FUNCTION suceso_de_cotizacion();

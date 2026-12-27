@@ -515,6 +515,11 @@ describe('visitas, cotizaciones y solicitudes', () => {
     await vuelta()
     expect(llegaron()).toEqual({ ana: 1 })
     expect(await nuevos('ana')).toMatchObject([{ que: 'cotizacion', titulo: 'Cotización por contestar', texto: 'Cambiar un conector', destino: { pantalla: 'cotizacion', id: c!.id } }])
+    // Vencida y reenviada: vuelve a decirse, una vez.
+    await e.ctx.bd.update(t.avisos).set({ visto: new Date(e.reloj.t) }).where(eq(t.avisos.usuarioId, ids.ana))
+    await e.ctx.bd.update(t.cotizaciones).set({ vence: '2027-02-15' }).where(eq(t.cotizaciones.id, c!.id))
+    await tras()
+    expect(await que('ana')).toEqual(['cotizacion'])
     await e.ok('POST', `/cotizaciones/${c!.id}/respuesta`, { token: token.ana, cuerpo: { acepta: true } })
     await vuelta()
     expect(await que('ana')).toEqual([])

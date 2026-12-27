@@ -193,9 +193,9 @@ async function deCotizaciones(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.
   for (const c of filas) {
     const base = { sistemaId: c.sistemaId, ref: c.id }
     if (c.estado === 'enviada' && c.sistemaId) {
-      // La de quien aún no tiene sistema no la ve en la app.
+      // La de quien aún no tiene sistema no la ve en la app. Con otro plazo es otro aviso.
       for (const u of gente) {
-        if (u.rol === 'cliente' && ven.get(c.sistemaId)?.has(u.id)) nuevos.push({ ...base, usuarioId: u.id, que: 'cotizacion', llave: `cotizacion:${c.id}`, caduca: finDelDia(c.vence) })
+        if (u.rol === 'cliente' && ven.get(c.sistemaId)?.has(u.id)) nuevos.push({ ...base, usuarioId: u.id, que: 'cotizacion', llave: `cotizacion:${c.id}:${c.vence}`, caduca: finDelDia(c.vence) })
       }
     } else if ((c.estado === 'aceptada' || c.estado === 'rechazada') && !c.anotada && porCotizacion.get(c.id)!.some((x) => x.antes?.estado === 'enviada')) {
       // La que anotó la oficina ya la sabe la oficina.
