@@ -18,8 +18,9 @@ async function probar() {
   // De uno en uno: el primero ya dice si el servidor volvió, y uno que vuelve no recibe cien peticiones de golpe.
   for (const url of [...faltan.keys()]) {
     const r = await fetch(url, { signal: AbortSignal.timeout(20_000) }).then(async (x) => { await x.blob(); return x }).catch(() => null)
-    if (!r || r.status >= 500) { bien = false; break }
     const quienes = faltan.get(url); faltan.delete(url)
+    // Pasa al final: si el que falla es solo ese archivo, la próxima vez se empieza por otro y los demás no lo esperan.
+    if (!r || r.status >= 500) { if (quienes?.size) faltan.set(url, quienes); bien = false; break }
     if (r.ok) { entregas.set(url, { n: seguidas(url) + 1, ts: Date.now() }); quienes?.forEach((f) => f()) }
   }
   probando = false; fallos = bien ? 0 : fallos + 1

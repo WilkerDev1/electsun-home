@@ -2,12 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const oyentes: Record<string, () => void> = {}, doc = { hidden: false, addEventListener: (t: string, f: () => void) => { oyentes[t] = f } }
-let estado = 200, pedidas: string[] = []
+let estado = 200, rota = '', pedidas: string[] = []
 vi.stubGlobal('document', doc)
 vi.stubGlobal('addEventListener', (t: string, f: () => void) => { oyentes[t] = f })
-vi.stubGlobal('fetch', async (u: string) => { pedidas.push(u); if (!estado) throw new TypeError('sin red'); return new Response('x', { status: estado }) })
+vi.stubGlobal('fetch', async (u: string) => { pedidas.push(u); if (!estado) throw new TypeError('sin red'); return new Response('x', { status: u === rota ? 500 : estado }) })
 const carga = async () => { vi.resetModules(); return import('../src/escena/otraVez.ts') }
-beforeEach(() => { vi.useFakeTimers(); estado = 200; pedidas = []; doc.hidden = false; return () => { vi.useRealTimers() } })
+beforeEach(() => { vi.useFakeTimers(); estado = 200; rota = ''; pedidas = []; doc.hidden = false; return () => { vi.useRealTimers() } })
 
 describe('los dibujos que no llegaron', () => {
   it('con el servidor caído se prueba uno solo, cada vez más espaciado, y al volver llegan todos', async () => {
@@ -15,9 +15,9 @@ describe('los dibujos que no llegaron', () => {
     estado = 502
     for (const u of ['/a', '/b', '/c']) esperaDibujo(u, () => llego.push(u))
     await vi.advanceTimersByTimeAsync(4 * 60_000)
-    expect(llego).toEqual([]); expect(new Set(pedidas)).toEqual(new Set(['/a'])); expect(pedidas.length).toBeLessThan(10)
+    expect(llego).toEqual([]); expect(pedidas.length).toBeLessThan(10)
     estado = 200; await vi.advanceTimersByTimeAsync(73_000)
-    expect(llego).toEqual(['/a', '/b', '/c'])
+    expect([...llego].sort()).toEqual(['/a', '/b', '/c'])
     pedidas = []; await vi.advanceTimersByTimeAsync(10 * 60_000); expect(pedidas).toEqual([])
   })
   it('al volver la señal no espera al reloj', async () => {
@@ -44,5 +44,11 @@ describe('los dibujos que no llegaron', () => {
     const { esperaDibujo } = await carga(); let llego = 0
     for (let i = 0; i < 8; i++) { estado = 502; esperaDibujo('/a', () => llego++); await vi.advanceTimersByTimeAsync(3 * 60_000); estado = 200; await vi.advanceTimersByTimeAsync(80_000) }
     expect(llego).toBe(8)
+  })
+  it('un archivo que sigue fallando no deja esperando a los demás', async () => {
+    const { esperaDibujo } = await carga(), llego: string[] = []
+    rota = '/a'; for (const u of ['/a', '/b', '/c']) esperaDibujo(u, () => llego.push(u))
+    await vi.advanceTimersByTimeAsync(20_000); expect(llego).toEqual(['/b', '/c'])
+    rota = ''; await vi.advanceTimersByTimeAsync(73_000); expect(llego).toEqual(['/b', '/c', '/a'])
   })
 })
