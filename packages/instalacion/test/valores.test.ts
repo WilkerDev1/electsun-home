@@ -229,6 +229,23 @@ describe('los amperios cruzan lo mismo que los vatios, suponiendo lo mismo', () 
   it('el breaker se juzga con la línea más cargada', () => {
     expect(ver(con(casa({ pinza: null }), 'principal', { amperios: 10 }), L, 'principal').split(' · ')[3]).toBe('≈0.31')
   })
+  it('el 0 A de una línea vale si sus vatios también se leyeron y son cero', () => {
+    // 648 W a 240 V, todos por una línea: 5,40 A. A partes iguales serían 2,70.
+    const i = casa({ pinza: null }), v: Valores = { ...TARDE, 'red.potencia': 648, 'crudo.red.1.corriente': 0, 'crudo.red.2.corriente': 5.4 }, W = (una: number, otra: number): Valores => ({ ...v, 'crudo.red.1.potencia': una, 'crudo.red.2.potencia': otra })
+    expect(A(casa(), W(0, 648), 'pinza>inversor:inv')).toEqual(['5.4', ['0', '5.4'], []])
+    expect(A(casa(), W(0, 648), 'medidor')).toEqual(['≈5.4', ['≈0', '≈5.4'], ['nada_antes']])
+    // Sin decir dónde va la pinza, esos vatios quizá son de otro sitio. Y si esa línea llevara algo, podría ser la más cargada.
+    expect(A(i, W(0, 648), 'principal>inversor:inv')).toEqual(['≈5.4', ['≈0', '5.4'], ['pinza_en_inversor']])
+    // Sin los vatios de esa línea, no se sabe si el cero se leyó o falta.
+    expect(A(i, v, 'principal>inversor:inv').slice(0, 2)).toEqual(['≈2.7', null])
+    expect(A(i, { ...v, 'crudo.red.2.potencia': 648 }, 'principal>inversor:inv').slice(0, 2)).toEqual(['≈2.7', null])
+    // Con vatios en esa línea, el cero es falso: mandan ellos.
+    expect(A(i, W(120, 528), 'principal>inversor:inv').slice(0, 2)).toEqual(['≈4.4', ['≈1', '≈4.4']])
+    // Si ninguna marca, siguen mandando los vatios.
+    expect(A(i, { ...W(0, 648), 'crudo.red.2.corriente': 0 }, 'principal>inversor:inv').slice(0, 2)).toEqual(['≈5.4', ['≈0', '≈5.4']])
+    const r: Valores = { ...TARDE, 'respaldo.potencia': 960, 'crudo.respaldo.1.corriente': 8.3, 'crudo.respaldo.2.corriente': 0, 'crudo.respaldo.1.potencia': 960, 'crudo.respaldo.2.potencia': 0 }
+    expect(A(i, r, 'salida')).toEqual(['8.3', ['8.3', '0'], []])
+  })
   it('sin amperios leídos, los vatios de cada línea también cruzan', () => {
     const v: Valores = { ...TARDE, 'red.potencia': 480, 'crudo.red.1.potencia': 120, 'crudo.red.2.potencia': 360 }, i = casa({ pinza: null })
     for (const id of ['principal>inversor:inv', 'principal', 'calle']) expect(A(i, v, id).slice(0, 2)).toEqual(['≈3', ['≈1', '≈3']])

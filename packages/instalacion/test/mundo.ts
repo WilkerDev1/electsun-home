@@ -214,9 +214,11 @@ export function mundo(z: Azar): Mundo {
       const W = total(puerto(x)!), V = v.get(en.get(`${p.id}|${x}`)![0]!.id)!.ff
       Object.assign(o, { [`${x}.potencia`]: W, [`${x}.tension`]: V, [`${x}.corriente`]: W / V })
     }
+    // Una línea que da 0 A aunque lleve vatios: algunos equipos lo hacen.
+    const muda = z.si(0.2) ? z.entero(0, fases - 1) : -1
     const { red } = loQueVe(p.id), porRed = puerto('red'), sale = puerto('respaldo')?.map((x) => -x || 0) ?? null, genera = puerto('generador')
     if (red) { o['red.potencia'] = total(red); if (z.si(0.4)) red.forEach((x, k) => { o[`crudo.red.${k + 1}.potencia`] = signo * x }) }
-    if (porRed && z.si(0.3)) a.get(en.get(`${p.id}|red`)![0]!.id)!.forEach((x, k) => { o[`crudo.red.${k + 1}.corriente`] = x })
+    if (porRed && z.si(0.3)) a.get(en.get(`${p.id}|red`)![0]!.id)!.forEach((x, k) => { o[`crudo.red.${k + 1}.corriente`] = k === muda ? 0 : x })
     if (porRed) enTension(o, 'red.', v.get(en.get(`${p.id}|red`)![0]!.id)!, formaRed)
     if (genera) { o['generador.potencia'] = total(genera); enTension(o, 'generador.', v.get(en.get(`${p.id}|generador`)![0]!.id)!, 'ff') }
     o['inversor.potencia'] = total(sale ?? [0]) - total(porRed ?? [0])
@@ -224,7 +226,7 @@ export function mundo(z: Azar): Mundo {
       const conLuz = !!porRed && v.get(en.get(`${p.id}|red`)![0]!.id)!.ff > 0, carga = red && porRed ? suma(suma(red, porRed, -1), sale) : sale
       if (red || !porRed || pinza !== 'entrada') { o['carga.potencia'] = total(carga); if (z.si(0.4)) carga.forEach((x, k) => { o[`crudo.carga.${k + 1}.potencia`] = signo * x }) }
       o['respaldo.potencia'] = conLuz && ceroConLuz ? 0 : total(sale)
-      if (z.si(0.4) && !(conLuz && ceroConLuz)) sale.forEach((x, k) => { o[`crudo.respaldo.${k + 1}.potencia`] = signo * x; o[`crudo.respaldo.${k + 1}.corriente`] = a.get(en.get(`${p.id}|respaldo`)![0]!.id)![k]! })
+      if (z.si(0.4) && !(conLuz && ceroConLuz)) sale.forEach((x, k) => { o[`crudo.respaldo.${k + 1}.potencia`] = signo * x; o[`crudo.respaldo.${k + 1}.corriente`] = k === muda ? 0 : a.get(en.get(`${p.id}|respaldo`)![0]!.id)![k]! })
       enTension(o, 'respaldo.', v.get(en.get(`${p.id}|respaldo`)![0]!.id)!, formaSale === 'cero' && !conLuz ? 'ff' : formaSale)
     } else if (red && porRed) { o['carga.potencia'] = total(red) - total(porRed) }
     lecturas[p.id] = Object.fromEntries(Object.entries(o).filter(llega))

@@ -57,6 +57,10 @@ const ROTURAS: [regla: string, archivo: string, de: string, a: string][] = [
   ['lo que cruza se dice con lo que supone', 'grafo', 'x.supone!.length ? cuenta(sabe.valor, [sabe], x.supone!) : igual(sabe)', 'igual(sabe)'],
   ['si los vatios no son los mismos, los amperios no cruzan', 'grafo', 'a && b ? Math.abs(a.valor - b.valor) < 1 :', 'a && b ? true :'],
   ['los vatios de cada fase van con los del cable', 'ahora', 'if (y) this.#luegoFase[k]!.push(', 'if (y && false) this.#luegoFase[k]!.push('],
+  ['un 0 A no vale si esa línea lleva vatios, o no se leyeron', 'ahora', '(marca && num(v[`crudo.${x}.${FASES[n]}.potencia`]) === 0)', 'marca'],
+  ['y vale si sus vatios también son cero', 'ahora', '(marca && num(v[`crudo.${x}.${FASES[n]}.potencia`]) === 0)', 'false'],
+  ['los vatios de la calle son de este borne si la pinza está aquí', 'ahora', "enAmperios('red', cerca)", "enAmperios('red')"],
+  ['si una línea se supone, la más cargada también', 'ahora', 'de.length || F.some((x) => x.supone)', 'de.length'],
   ['unas fases supuestas no acompañan a otra cifra', 'ahora', 'suya.supone && Math.abs(a.valor - suya.valor) > 0.05 + 0.02 * a.valor ? null : F', 'F'],
   ['la pinza de la entrada no ve al generador', 'ahora', 'n !== null && deCalle && ', 'n !== null && '],
   // El medidor

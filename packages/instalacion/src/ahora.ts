@@ -58,7 +58,9 @@ function amperios(w: Con | null, V: Voltaje | null, { polos: dichos, circuito, s
   // Sin luz y sin vatios no pasa nada: eso vale más que un cero que llega suponiendo algo.
   const sola = mejor(unica, unica || A ? (w?.valor === 0 && V && V.ff.valor < SIN_LUZ ? cuenta(0, [w]) : null) : null)
   if (A) {
-    const F = A.map((x) => ({ ...x, valor: Math.abs(x.valor) })), suya = supone.length && F.length < 3 ? cuenta(mayor(F).valor, [mayor(F)], supone) : mayor(F)
+    const F = A.map((x) => ({ ...x, valor: Math.abs(x.valor) })), de = F.length < 3 ? supone : []
+    // Cuál es la más cargada depende de todas: si una se supone, la mayor también.
+    const suya = de.length || F.some((x) => x.supone) ? cuenta(mayor(F).valor, F, de) : mayor(F)
     const a = mejor(suya, sola)!
     // Si lo que se midió aquí no es lo que dicen unas fases supuestas, esas fases son de otra cifra.
     return { a, fases: suya.supone && Math.abs(a.valor - suya.valor) > 0.05 + 0.02 * a.valor ? null : F }
@@ -196,9 +198,13 @@ class Momento {
       for (const m of g.de('medidor')) for (const c of g.suyos(m.id)) if (c.de === m.id) this.#supon(c.id, red, ['pinza_en_entrada'], fases('red', red))
     }
     if (!conRespaldo && salida && hay('red')) this.#bornes.set(borne('red'), igual(salida, -1))
-    // Con un cero no se gana nada: si es de verdad, los vatios ya lo dicen; si no, tapaba la cuenta.
-    const enAmperios = (x: string) => FASES.forEach((k, n) => { const a = lee(`crudo.${x}.${k}.corriente`); if (a?.valor) this.#bornesAFase[n]!.set(borne(x), a) })
-    if (hay('red') && cerca) enAmperios('red')
+    // Un cero suelto no es de fiar: hay equipos que lo dan mientras esa línea lleva vatios. Vale si sus vatios también se leyeron y son cero, y
+    // otra línea sí marca. Los de la calle los da la pinza: son los de este borne si está donde se supone.
+    const enAmperios = (x: string, S: Supuesto[] = []) => {
+      const A = FASES.map((k) => lee(`crudo.${x}.${k}.corriente`)), marca = A.some((a) => a?.valor)
+      A.forEach((a, n) => { if (a && (a.valor || (marca && num(v[`crudo.${x}.${FASES[n]}.potencia`]) === 0))) this.#bornesAFase[n]!.set(borne(x), a.valor || !S.length ? a : cuenta(0, [a], S)) })
+    }
+    if (hay('red') && cerca) enAmperios('red', cerca)
     if (!conRespaldo) return
     enAmperios('respaldo')
     // Con luz, muchos dan un cero en el respaldo aunque estén alimentando la casa: ese cero no es una lectura.

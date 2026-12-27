@@ -118,7 +118,7 @@ return { salida: a.piezas['salida'], medidor: a.piezas['medidor'] }
 <!-- / -->
 
 - `potencia` es positiva en el sentido del cable, que es el natural de la energía: de la calle, los paneles, la batería o el generador hacia la casa. `sentido: 'vuelta'` es vender o cargar.
-- `corriente` es la de la fase más cargada. En alterna sale de dividir vatios entre voltios y es **lo menos** que pasa: con motores o fases desiguales pasa más. Si el inversor da los amperios, como aquí, es medida. Esos amperios, y los vatios de cada línea, siguen por donde siguen los vatios del cable y suponiendo lo mismo: al otro lado del breaker principal salen con «≈», no repartidos a partes iguales. Al revés, los vatios que salen de una pinza que solo da amperios son **lo más** que puede haber.
+- `corriente` es la de la fase más cargada. En alterna sale de dividir vatios entre voltios y es **lo menos** que pasa: con motores o fases desiguales pasa más. Si el inversor da los amperios, como aquí, es medida. Esos amperios, y los vatios de cada línea, siguen por donde siguen los vatios del cable y suponiendo lo mismo: al otro lado del breaker principal salen con «≈», no repartidos a partes iguales. Un 0 A de una línea solo vale si sus vatios también se leyeron y son 0, y otra línea sí marca. Al revés, los vatios que salen de una pinza que solo da amperios son **lo más** que puede haber.
 - `uso` solo sale si alguien anotó de cuánto es. `0.8` es el 80 %.
 - Cada cable trae además `caidaV` y `caida` si se anotaron calibre, material y largo.
 
