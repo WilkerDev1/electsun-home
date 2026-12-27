@@ -132,7 +132,8 @@ describe('el tiempo de una planta', () => {
 
   it('al ir atrás repite el mismo día que ya había vivido', () => {
     const o = new Operacion(c, null)
-    const t = Math.floor(ahora() - 2 * 86400)
+    // A mediodía en Santo Domingo: recién pasada la medianoche el día aún no tiene puntos.
+    const t = Math.floor(ahora() / 86400 - 2) * 86400 + 16 * 3600
     o.ajustar({ hora: t, pausado: true })
     const primera = o.puntos.slice()
     o.ajustar({ hora: t + 86400 })
