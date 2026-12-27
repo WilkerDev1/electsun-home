@@ -10,6 +10,7 @@ import type { Api } from '@electsun/contratos'
 import { accesos, asignaciones, clientes, hechosVisita, registro, sesiones, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, ZONA } from '../dominio/tiempo.ts'
+import { sinSesion } from './aparatos.ts'
 import { cargar, enAgenda, escribirVisita, puestasDe, vanA, visitaDe, type FilaVisita } from './agenda.ts'
 import { nuevoEnlace, sinClave } from './cuentas.ts'
 
@@ -168,6 +169,7 @@ export async function editarCuenta(ctx: Ctx, actor: Actor, id: string, d: Api.Ed
     if (otroRol) {
       // La app guarda con qué rol entró: que vuelva a entrar.
       await tx.bd.delete(sesiones).where(eq(sesiones.usuarioId, u.id))
+      await sinSesion(tx)
       if (u.rol === 'tecnico') hecho = await dejarDeSerTecnico(tx, u, 'Pasó a la oficina')
     }
     await apuntarCambios(tx, actor, u, nuevo)
@@ -197,6 +199,7 @@ export async function activarCuenta(ctx: Ctx, actor: Actor, id: string, activo: 
       if (u.rol === 'administrador' && u.daAccesos) await exigirOtroAdministrador(tx, u.id)
       await tx.bd.update(usuarios).set({ sinAcceso: tx.ahora() }).where(eq(usuarios.id, u.id))
       await tx.bd.delete(sesiones).where(eq(sesiones.usuarioId, u.id))
+      await sinSesion(tx)
       await tx.bd.delete(accesos).where(eq(accesos.usuarioId, u.id))
       await anularLosQueHizo(tx, u.id)
       const suyo = await dejarDeSerTecnico(tx, u, 'Ya no tiene acceso')

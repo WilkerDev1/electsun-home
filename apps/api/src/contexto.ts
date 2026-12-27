@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Api } from '@electsun/contratos'
 import type { Bd } from './bd/conexion.ts'
 import type { Config } from './config.ts'
@@ -15,6 +16,9 @@ export interface Ctx {
   /** Respuestas de escaneo que se esperan, por id de la orden. */
   esperas: Map<string, { linkId: string; resolver(r: import('@electsun/contratos').MsgRespuesta): void }>
 }
+
+/** Quién hace lo que se está atendiendo: la agenda se lo dice a la base para no avisarle de su propio cambio. */
+export const autor = new AsyncLocalStorage<string>()
 
 const viejas = new WeakMap<Vivo, Set<string>>()
 /** Sistemas a los que les cambió algo que pesa en la salud y aún no se les ha rehecho. */

@@ -5,6 +5,7 @@ import type { Api } from '@electsun/contratos'
 import { accesos, clientes, sesiones, usuarios } from '../bd/esquema.ts'
 import { cifrar, huella } from '../claves.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { sinSesion } from './aparatos.ts'
 import type { Cliente, Quien } from './sistemas.ts'
 
 export const CORREO_DE_EQUIPO = () => new ErrorHttp(409, 'correo_de_equipo', 'Ese correo es de una cuenta de Electsun. Usa el del cliente.')
@@ -36,7 +37,10 @@ export async function ponerCorreo(tx: Ctx, c: Cliente, correo: string, nombre: s
   const suya = await cuentaDeCliente(tx, c.id)
   if (!suya) return void (await cuentaNueva(tx, nombre, correo, c.id))
   await tx.bd.update(usuarios).set({ correo, ...(otraPersona && { claveHash: await sinClave(), clavePuesta: null, ultimaEntrada: null }) }).where(eq(usuarios.id, suya.id))
-  if (otraPersona) await tx.bd.delete(sesiones).where(eq(sesiones.usuarioId, suya.id))
+  if (otraPersona) {
+    await tx.bd.delete(sesiones).where(eq(sesiones.usuarioId, suya.id))
+    await sinSesion(tx)
+  }
   // El enlace que hubiera salió para las señas de antes.
   await tx.bd.delete(accesos).where(eq(accesos.usuarioId, suya.id))
 }

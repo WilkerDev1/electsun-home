@@ -260,6 +260,13 @@
       "when": 1798400187637,
       "tag": "0037_sol_dias",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798413146015,
+      "tag": "0038_avisos",
+      "breakpoints": true
     }
   ]
 }

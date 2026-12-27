@@ -29,11 +29,31 @@ export const conSistema = <T extends { sistemaId: string | null }>(filas: T[]) =
 /** Por hacer, en marcha o esperando validación. */
 export const VISITA_ABIERTA = ['programada', 'en_curso', 'pendiente_validacion'] as const
 
-/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque, la lleve o acompañe. No la que volvió a abrirse sola con lo que él mandó. */
+/** La que deja ver la casa a quien va: abierta, y no la que volvió a abrirse sola con lo que él mandó. */
+export const daLaCasa = () => and(inArray(visitas.estado, [...VISITA_ABIERTA]), sql`(${visitas.llego} is null or ${visitas.llego} ->> 'dada' = 'true')`)
+
+/** Los asignados y, mientras la tenga abierta, el de cualquier visita que le toque, la lleve o acompañe. */
 const deTecnico = (ctx: Ctx, tecnicoId: string) => or(
   inArray(sistemas.id, ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, tecnicoId))),
-  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(or(eq(visitas.tecnicoId, tecnicoId), sql`${visitas.acompanan} @> ${JSON.stringify([tecnicoId])}::jsonb`), inArray(visitas.estado, [...VISITA_ABIERTA]), sql`(${visitas.llego} is null or ${visitas.llego} ->> 'dada' = 'true')`))),
+  inArray(sistemas.id, ctx.bd.select({ id: visitas.sistemaId }).from(visitas).where(and(or(eq(visitas.tecnicoId, tecnicoId), sql`${visitas.acompanan} @> ${JSON.stringify([tecnicoId])}::jsonb`), daLaCasa()))),
 )
+
+/**
+ * Lo mismo que `puedeVer`, para muchos a la vez: quiénes de `gente` ven cada uno de esos sistemas. Tres consultas, sean
+ * cuantos sean; una prueba lo compara uno a uno con `puedeVer`.
+ */
+export async function quienesVen(ctx: Ctx, sistemaIds: string[], gente: Pick<Quien, 'id' | 'rol' | 'clienteId'>[]): Promise<Map<string, Set<string>>> {
+  if (!sistemaIds.length) return new Map()
+  const duenos = await ctx.bd.select({ id: sistemas.id, clienteId: sistemas.clienteId }).from(sistemas).where(inArray(sistemas.id, sistemaIds))
+  const hayTecnicos = gente.some((u) => u.rol === 'tecnico')
+  const suyos = hayTecnicos ? await ctx.bd.select().from(asignaciones).where(inArray(asignaciones.sistemaId, sistemaIds)) : []
+  const van = hayTecnicos ? await ctx.bd.select({ sistemaId: visitas.sistemaId, tecnicoId: visitas.tecnicoId, acompanan: visitas.acompanan }).from(visitas)
+    .where(and(inArray(visitas.sistemaId, sistemaIds), daLaCasa())) : []
+  const tecnicos = Map.groupBy([...suyos, ...van.flatMap((v) => [v.tecnicoId, ...(v.acompanan ?? [])].flatMap((t) => (t ? [{ sistemaId: v.sistemaId, tecnicoId: t }] : [])))], (x) => x.sistemaId)
+  const de = (rol: Api.Rol) => gente.filter((u) => u.rol === rol)
+  const oficina = de('administrador').map((u) => u.id), clientesDe = Map.groupBy(de('cliente'), (u) => u.clienteId), deCampo = new Set(de('tecnico').map((u) => u.id))
+  return new Map(duenos.map((s) => [s.id, new Set([...oficina, ...(clientesDe.get(s.clienteId) ?? []).map((u) => u.id), ...(tecnicos.get(s.id) ?? []).flatMap((x) => (deCampo.has(x.tecnicoId) ? [x.tecnicoId] : []))])]))
+}
 
 /** Quién atiende el sistema. */
 export async function tecnicoDe(ctx: Ctx, sistemaId: string): Promise<{ id: string; nombre: string } | null> {
