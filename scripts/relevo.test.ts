@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir, userInfo } from 'node:os'
@@ -151,21 +151,19 @@ describe('la vuelta', () => {
     expect(s.estado).toMatchObject({ fase: 'relevo', sinNombre: true })
   })
   it('una orden a mano y el que mira no van a la vez, y el turno de un muerto no bloquea', async () => {
-    const r = con({}), turno = join(r.casa, '.turno')
+    const r = con({}), s = new Falso()
     expect(r.tomar()).toBe(true)
+    expect(s.tomar()).toBe(false)
     r.soltar()
-    expect(existsSync(turno)).toBe(false)
-    const otro = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'relevo.ts'])
-    await new Promise((ok) => otro.once('spawn', ok))
-    writeFileSync(turno, String(otro.pid))
+    expect(s.tomar()).toBe(true)
+    s.soltar()
+    const otro = spawn(process.execPath, ['-e', `const { DatabaseSync } = require('node:sqlite'); const b = new DatabaseSync(process.argv[1]); b.exec('begin exclusive'); console.log('lo tiene'); setTimeout(() => {}, 20000)`, join(r.casa, 'turno.sqlite')])
+    await new Promise((ok) => otro.stdout.once('data', ok))
     expect(r.tomar()).toBe(false)
     const muerto = new Promise((ok) => otro.once('close', ok))
     otro.kill('SIGKILL'); await muerto
     expect(r.tomar()).toBe(true)
-    // El número lo tiene ahora otro programa.
-    writeFileSync(turno, '1')
-    expect(r.tomar()).toBe(true)
-    expect(readdirSync(r.casa).filter((x) => x.startsWith('.turno'))).toEqual(['.turno'])
+    r.soltar()
   })
 })
 

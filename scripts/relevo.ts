@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto'
 import { closeSync, createReadStream, createWriteStream, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as dormir } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
@@ -118,6 +119,7 @@ export class Relevo {
   #dicho = ''
   #pagina: Server | null = null
   #cierre: NodeJS.Timeout | undefined
+  #turno: DatabaseSync | null = null
   /** Miradas seguidas en que la app de aquí no contestó, con el relevo hecho. */
   sinAbrir = 0
   /** Cómo estaba el principal en la última mirada. */
@@ -136,19 +138,15 @@ export class Relevo {
   }
   guardar() { this.#dicho = JSON.stringify(this.estado); writeFileSync(`${this.#archivo}.n`, this.#dicho, { mode: 0o600 }); renameSync(`${this.#archivo}.n`, this.#archivo) }
 
-  /** Uno a la vez: el que mira y una orden a mano no pueden mover las cosas al mismo tiempo. */
+  /**
+   * Uno a la vez: el que mira y una orden a mano no pueden mover las cosas al mismo tiempo. El candado es del sistema, a través
+   * de SQLite, que viene con Node: si el que lo tiene muere, se suelta solo y no hay que adivinar de quién era.
+   */
   tomar(): boolean {
-    const f = join(this.casa, '.turno'), mio = `${f}-${process.pid}`
-    // Con un enlace aparece ya escrito: nadie puede leerlo vacío y creerlo de un muerto.
-    writeFileSync(mio, String(process.pid))
-    try { linkSync(mio, f); return true } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e } finally { rmSync(mio) }
-    const otro = Number(readFileSync(f, 'utf8'))
-    // Lo dejó uno que mataron. El número puede ser ya de otro programa cualquiera.
-    try { if (otro !== process.pid && readFileSync(`/proc/${otro}/cmdline`, 'utf8').includes('relevo.ts')) return false } catch { /* ya no está */ }
-    rmSync(f, { force: true })
-    return this.tomar()
+    const b = new DatabaseSync(join(this.casa, 'turno.sqlite'))
+    try { b.exec('begin exclusive'); this.#turno = b; return true } catch (e) { b.close(); if ((e as { errcode?: number }).errcode === 5) return false; throw e }
   }
-  soltar() { rmSync(join(this.casa, '.turno'), { force: true }) }
+  soltar() { this.#turno?.close(); this.#turno = null }
 
   // El otro solo entiende estas palabras: su llave no abre nada más (docs/relevo.md).
   pide(que: string, o: { de?: string; a?: string; segundos?: number } = {}) {
