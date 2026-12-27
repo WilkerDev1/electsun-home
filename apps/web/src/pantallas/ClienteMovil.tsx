@@ -16,6 +16,7 @@ import { Capa, irA, navega } from '../ui/Navegacion'
 import { AvisoEstado, CarruselEquipos, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaDia, CeldaGeneracion, CeldaHoras, CeldaMes, CeldaPendiente, CeldaPropia, CeldaSalud, CeldaSemana, CeldasHoy } from './bloques'
 import { Capas } from './cliente/Capas'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
+import { Velo } from '../ui/Velo'
 
 const DE: Record<string, 'paneles' | 'inversor' | 'bateria' | 'medidor' | null> = { paneles: 'paneles', inversor: 'inversor', bateria: 'bateria', red: 'medidor', medidor: 'medidor', casa: null }
 /** Lo que se ve al acercarse a un equipo: sus lecturas encima de la casa y la puerta a su ficha. */
@@ -42,6 +43,7 @@ export function ClienteMovil() {
   useEffect(() => enfocar(null), [s.id]) // eslint-disable-line
   return (
     <div className="movil" {...tirar.eventos}>
+      <Velo />
       <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><button type="button" className="m-sis" onClick={() => ponerMenu(true)}><span className="corta">{s.nombre}{!senal && <small><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</span><Icono n="abajo" t={18} /></button><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('cliente')} sin leer`} aviso={avisosDe('cliente')} onClick={() => irA('avisos')} /></header>
       {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga gira avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
