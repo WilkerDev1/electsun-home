@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { avisoHace, FLOTA, vivoDe, type Vivo } from '../src/datos/flota.ts'
-import { tituloDia, tituloDiaCorto } from '../src/datos/app.ts'
+import { titulosDia } from '../src/datos/app.ts'
 import { Faltan } from '../src/ui/base.tsx'
 import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
@@ -54,5 +54,5 @@ describe('de dónde sale', () => {
   })
   it('con la lista vieja no queda nada de «ahora»', () => { const { v } = con(() => sit({ fuentes: ['bateria'], autonomiaMin: 300 }), [], 20 * 60_000); expect([v.pv, v.casa, v.soc, v.fuente, v.dura]).toEqual([null, null, null, null, null]) })
   it('sin Link no hay desde cuándo', () => expect(con(() => ({ estado: 'sin_datos', monitoreo: null, ultimaLectura: null }))).toMatchObject({ x: { sinLink: true, asunto: 'Sin Electsun Link' }, h: null }))
-  it('el día, entero y en corto', () => { con(() => ({})); expect(tituloDia(true)).toMatch(/^\p{L}+ \d+ de \p{L}+$/u); expect(tituloDiaCorto()).toMatch(/^\p{L}+ \d+ \p{L}{3}$/u) })
+  it('el día, entero y en corto', () => { con(() => ({})); expect(titulosDia()).toEqual(['Sábado 26 de diciembre', 'Sábado 26 dic', 'Sáb 26 dic']) })
 })
