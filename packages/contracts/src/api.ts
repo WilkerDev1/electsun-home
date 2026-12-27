@@ -43,6 +43,8 @@ export const ErrorApi = z.strictObject({
   codigo: z.string(), mensaje: z.string(),
   /** En una visita incompleta: qué falta y el campo al que saltar. */
   faltan: z.array(z.strictObject({ campo: z.string(), texto: z.string() })).optional(),
+  /** Con `ya_tiene`: la visita que la casa ya tiene pendiente. */
+  visita: z.strictObject({ id: z.uuid(), tipo: z.enum(['puesta_en_marcha', 'preventiva', 'correctiva']), dia: z.iso.date().nullable(), tecnico: z.string().nullable() }).optional(),
 })
 
 // ── Sistema ────────────────────────────────────────────────────────────────
@@ -313,9 +315,9 @@ export const Van = z.strictObject({ valor: z.number(), leidos: z.int().min(0), d
  * Por qué falta un total con varios inversores: nadie anotó la pinza de la entrada (`falta_pinza`) o de quién es, falta lo de
  * alguno, quien tiene la pinza no trajo el dato, cada batería dice una carga distinta, el contador de uno lleva también lo de los
  * demás, no se sabe si los inversores comparten la batería (`bateria_compartida`), o la casa toma de la planta eléctrica y nadie mide lo que
- * da (`planta_electrica`).
+ * da (`planta_electrica`), o algo cuelga antes de la pinza y lo que ella ve no es lo de la calle (`cuelga_antes`).
  */
-export const FaltaTotal = z.enum(['falta_pinza', 'falta_pinza_de', 'faltan_inversores', 'falta_lectura', 'distintas', 'del_grupo', 'bateria_compartida', 'planta_electrica'])
+export const FaltaTotal = z.enum(['falta_pinza', 'falta_pinza_de', 'faltan_inversores', 'falta_lectura', 'distintas', 'del_grupo', 'bateria_compartida', 'planta_electrica', 'cuelga_antes'])
 
 // ── Datos en vivo e historia ───────────────────────────────────────────────
 export const Lectura = z.strictObject({
@@ -801,6 +803,8 @@ export const EntradaVisita = z.strictObject({
   duracionMin: z.int().min(15).max(720).optional(),
   /** Lo pone la app y pasa a ser el identificador de la visita: si reintenta sin saber si llegó, recibe la ya creada. */
   clienteId: id.optional(),
+  /** Si la casa ya tiene una pendiente, 409 `ya_tiene` en vez de crear otra. Para tener las dos, se manda sin esto. */
+  soloSiNoTiene: z.boolean().optional(),
 })
 /** Duración y qué llevar. Todo se mezcla y repetirlo no cambia nada: se puede mandar cuando vuelva la señal. */
 export const EntradaPreparacion = z.strictObject({
@@ -1068,6 +1072,7 @@ export type Respuesta = S<typeof Respuesta>
 export type VisitaResumen = S<typeof VisitaResumen>
 export type EntradaMoverVisita = S<typeof EntradaMoverVisita>
 export type Coordenadas = S<typeof Coordenadas>
+export type ErrorApi = S<typeof ErrorApi>
 export type Visita = S<typeof Visita>
 export type CambioEquipo = S<typeof CambioEquipo>
 export type EntradaCambioEquipo = S<typeof EntradaCambioEquipo>

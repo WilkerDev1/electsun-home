@@ -1,6 +1,6 @@
 /** Lo de ahora: la última lectura y el estado del monitoreo. */
 import { and, asc, eq, gte, lt, lte } from 'drizzle-orm'
-import { conAparente } from '@electsun/instalacion'
+import { aparenteDe, conAparente } from '@electsun/instalacion'
 import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { crudo, cubos, links, sistemas, ultimos } from '../bd/esquema.ts'
@@ -11,6 +11,7 @@ import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
 import { llegadasDesde, valorDe } from './historia.ts'
 import { desdeCuando } from './conexion.ts'
+import { anotadoDe } from './generador.ts'
 import { comoUno } from './enlaces.ts'
 import { lecturaDePlanta, plantaDe, revisarPlanta } from './planta.ts'
 
@@ -41,13 +42,16 @@ export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectur
     // Los que ya estaban así antes de guardarse por separado, o el que se acaba de añadir.
     if (!u.planta) await revisarPlanta(ctx, sistemaId)
     const x = (await lecturaDePlanta(ctx, s!, p))!, t = x.ts.getTime()
-    return s?.red ? { ...x.lectura, corrientesCalculadas: corrientesDe(s.red, { ts: x.ts, valores: Object.fromEntries(Object.entries(x.valores).map(([k, v]) => [k, [v, t]])) }) } : x.lectura
+    if (!s?.red) return x.lectura
+    // Lo que mueven los motores de cada línea lo sabe cada inversor, no la suma.
+    const motores = Object.values(x.lectura.porInversor ?? {}).filter((i) => !i.antigua).reduce((a, i) => a + reactiva(i.valores), 0)
+    return { ...x.lectura, corrientesCalculadas: corrientesDe(s.red, { ts: x.ts, valores: Object.fromEntries(Object.entries(x.valores).map(([k, v]) => [k, [v, t]])) }, motores, p.cuelgaAntes) }
   }
   const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
   const lectura = lecturaDesde(u, l?.equipo, ctx.ahora())
   lectura.valores = await conSusVA(u, lectura.valores, (desde) => ctx.bd.select({ ts: crudo.ts, valores: crudo.valores }).from(crudo)
     .where(and(eq(crudo.sistemaId, sistemaId), eq(crudo.origen, u.origen), gte(crudo.ts, desde), lte(crudo.ts, u.ts))).orderBy(asc(crudo.ts)))
-  return s?.red ? { ...lectura, corrientesCalculadas: corrientesDe(s.red, u) } : lectura
+  return s?.red ? { ...lectura, corrientesCalculadas: corrientesDe(s.red, u, reactiva(lectura.valores), !!(await anotadoDe(ctx, sistemaId))?.cuelgaAntes) } : lectura
 }
 
 /**
@@ -82,15 +86,27 @@ export async function conSusVA(u: { ts: Date; valores: Record<string, unknown> }
   return Object.keys(u.valores).some((k) => VA.test(k)) ? ponerVA(valores, await vueltas(new Date(u.ts.getTime() - VIGENCIA_LENTA_MS))) : valores
 }
 
-/** Solo con potencia y tensión de la misma lectura: una de hace un rato con otra de ahora no es una medida. */
-function corrientesDe(red: Api.Acometida, u: Pick<typeof ultimos.$inferSelect, 'ts' | 'valores'>): NonNullable<Api.Lectura['corrientesCalculadas']> {
+/** Lo que los motores del respaldo hacen ir y venir por el cable sin gastarlo, de los VA que aún valen. Sin VA, cero: queda «al menos». */
+function reactiva(valores: Api.Lectura['valores']): number {
+  return [1, 2, 3].reduce((q, n) => {
+    const s = aparenteDe(valores, n), w = valores[`crudo.respaldo.${n}.potencia`]
+    return s && typeof w === 'number' ? q + Math.sqrt(Math.max(0, s.va ** 2 - w ** 2)) : q
+  }, 0)
+}
+
+/**
+ * Solo con potencia y tensión de la misma lectura: una de hace un rato con otra de ahora no es una medida. A lo de la casa se le
+ * suma lo que mueven sus motores. Con algo colgando antes de la pinza, lo de la calle no se sabe.
+ */
+function corrientesDe(red: Api.Acometida, u: Pick<typeof ultimos.$inferSelect, 'ts' | 'valores'>, motores: number, cuelgaAntes: boolean): NonNullable<Api.Lectura['corrientesCalculadas']> {
   const n = (k: string) => { const x = u.valores[k]; return x && x[1] === u.ts.getTime() && typeof x[0] === 'number' ? x[0] : null }
   const calle = n('red.tension')
   // Sin luz de la calle, lo que alimenta la casa es la salida de respaldo.
   const casa = calle !== null && calle >= SIN_CALLE_V ? calle : n('respaldo.tension')
   const de = (w: number | null, v: number | null) => (w === null || v === null ? null : amperios(red, w, v))
   // Con motores pasa más corriente de la que dicen los vatios: es «al menos».
-  return { calle: de(n('red.potencia'), calle), casa: de(n('carga.potencia'), casa), inversor: de(n('inversor.potencia'), casa), alMenos: true }
+  const gasta = n('carga.potencia')
+  return { calle: cuelgaAntes ? null : de(n('red.potencia'), calle), casa: de(gasta === null ? null : Math.hypot(gasta, motores), casa), inversor: de(n('inversor.potencia'), casa), alMenos: true }
 }
 
 /** La lectura que sale de lo último guardado y de lo que dijo ser el equipo. */

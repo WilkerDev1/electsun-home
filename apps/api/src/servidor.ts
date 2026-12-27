@@ -155,7 +155,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   })
 
   app.setErrorHandler((e: Error & { statusCode?: number; code?: string }, req, res) => {
-    if (e instanceof ErrorHttp) return res.code(e.estado).send({ codigo: e.codigo, mensaje: e.message, ...(e.faltan ? { faltan: e.faltan } : {}) })
+    if (e instanceof ErrorHttp) return res.code(e.estado).send({ codigo: e.codigo, mensaje: e.message, ...(e.faltan ? { faltan: e.faltan } : {}), ...e.mas })
     if (e.code === 'FST_REQ_FILE_TOO_LARGE') return res.code(413).send({ codigo: 'foto_grande', mensaje: 'El archivo pasa de 15 MB.' })
     if (e.statusCode && e.statusCode < 500) return res.code(e.statusCode).send({ codigo: 'peticion_invalida', mensaje: 'Petición inválida.' })
     console.error(`${req.method} ${req.url}:`, e)
