@@ -1,7 +1,7 @@
 //! Lo que el binario ofrece a las pantallas (`capa` 1) y las dos capas de actualización.
 
 use std::{
-    sync::{Arc, Mutex, OnceLock, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
     thread,
     time::Duration,
 };
@@ -14,6 +14,11 @@ use tauri::{
     plugin::{Builder, PluginHandle, TauriPlugin},
     utils::config::Csp,
 };
+
+/// A la salida estándar, que en Android va a logcat.
+macro_rules! registra {
+    ($($t:tt)*) => { println!("electsun: {}", format_args!($($t)*)) };
+}
 
 mod pantallas;
 
@@ -101,9 +106,11 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
                 app.path().app_data_dir()?.join("pantallas"),
                 ajustes.numero,
             ));
+            // El APK con el que se actualizó ya no hace falta.
+            let _ = std::fs::remove_dir_all(app.path().app_data_dir()?.join("apk"));
             // Antes de que exista la ventana: qué pantallas van.
             let e = actualizador.arranca();
-            log::info!("pantallas: {:?} (a prueba: {})", e.paquete.as_ref().map(|p| p.numero), e.prueba);
+            registra!("pantallas: {:?} (a prueba: {})", e.paquete.as_ref().map(|p| p.numero), e.prueba);
             sirviendo.pon(e);
             app.manage(Electsun {
                 actualizador,
@@ -158,7 +165,7 @@ fn vigila<R: Runtime>(app: AppHandle<R>) {
             if let Some(e) = app.try_state::<Electsun<R>>() {
                 let _uno = e.tanda.lock().unwrap_or_else(PoisonError::into_inner);
                 if let Err(f) = baja_pantallas(&e) {
-                    log::warn!("pantallas nuevas: {f}");
+                    registra!("pantallas nuevas: {f}");
                 }
             }
             thread::sleep(CADA);
@@ -171,7 +178,7 @@ fn baja_pantallas<R: Runtime>(e: &Electsun<R>) -> Result<(), electsun_nucleo::Fa
         let m = &h.manifiesto;
         if e.actualizador.almacen().pendiente().is_none_or(|p| p.numero < m.numero) {
             e.actualizador.trae_pantallas(&h, e.sirviendo.eleccion().paquete.map(|p| p.numero))?;
-            log::info!("bajadas las pantallas {}", h.manifiesto.numero);
+            registra!("bajadas las pantallas {}", h.manifiesto.numero);
         }
     }
     Ok(())
@@ -215,7 +222,7 @@ fn listo<R: Runtime>(_app: AppHandle<R>, e: State<'_, Electsun<R>>) -> Result<()
         && e.sirviendo.servida()
         && e.actualizador.almacen().confirma(p.numero).map_err(|f| f.to_string())?
     {
-        log::info!("pantallas {} confirmadas", p.numero);
+        registra!("pantallas {} confirmadas", p.numero);
     }
     Ok(())
 }
@@ -290,8 +297,6 @@ fn apk_nuevo<R: Runtime>(
     }
 }
 
-static DIR_APK: OnceLock<std::path::PathBuf> = OnceLock::new();
-
 /// `{ pantallas, apk, fallo }`: lo que hay nuevo. Las pantallas se bajan aquí mismo.
 #[tauri::command]
 async fn actualiza_mira<R: Runtime>(app: AppHandle<R>) -> Result<Value, String> {
@@ -321,8 +326,8 @@ async fn actualiza_instala<R: Runtime>(app: AppHandle<R>) -> Result<Value, Strin
         let _uno = e.tanda.lock().unwrap_or_else(PoisonError::into_inner);
         #[cfg(feature = "propia")]
         if let Some((h, a)) = apk_nuevo(&e)? {
-            let carpeta = DIR_APK.get_or_init(|| app.path().app_data_dir().unwrap_or_default().join("apk"));
-            let ruta = e.actualizador.trae_apk(&h, &a, carpeta.clone()).map_err(|f| f.codigo().to_owned())?;
+            let carpeta = app.path().app_data_dir().map_err(|f| f.to_string())?.join("apk");
+            let ruta = e.actualizador.trae_apk(&h, &a, carpeta).map_err(|f| f.codigo().to_owned())?;
             android(&e, "instalaApk", json!({ "ruta": ruta }))?;
             return Ok(json!({ "que": "apk" }));
         }

@@ -2,9 +2,11 @@ package net.electsun.plugin
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -45,7 +47,7 @@ class Secreto(context: Context) {
         false
     }
 
-    /** Lo que no se puede descifrar (una copia restaurada en otro teléfono) se olvida. */
+    /** Lo que ya no se podrá descifrar nunca se olvida. Un fallo pasajero del Keystore, no: se lee la próxima vez. */
     fun lee(clave: String): String? {
         val junto = guardado.getString(clave, null) ?: return null
         return try {
@@ -54,8 +56,13 @@ class Secreto(context: Context) {
             c.init(Cipher.DECRYPT_MODE, llave(), GCMParameterSpec(128, iv))
             c.updateAAD(clave.toByteArray())
             String(c.doFinal(cifrado))
-        } catch (_: Exception) {
+        } catch (_: AEADBadTagException) {
             borra(clave)
+            null
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            borra(clave)
+            null
+        } catch (_: Exception) {
             null
         }
     }

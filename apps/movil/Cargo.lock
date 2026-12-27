@@ -3046,7 +3046,6 @@ name = "tauri-plugin-electsun"
 version = "0.1.0"
 dependencies = [
  "electsun-nucleo",
- "log",
  "serde",
  "serde_json",
  "tauri",

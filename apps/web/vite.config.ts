@@ -67,7 +67,8 @@ const version = () => { try { return execFileSync('git', ['rev-parse', '--short'
 const servidorMovil = () => {
   const depurando = process.env.TAURI_ENV_DEBUG === 'true'
   const s = (process.env.ELECTSUN_SERVIDOR || (depurando ? 'http://10.0.2.2:8150' : 'https://app.electsun.net')).trim().replace(/\/+$/, '')
-  if (!depurando && !s.startsWith('https://') && !process.env.ELECTSUN_SERVIDOR) throw new Error('La app de verdad va con https')
+  // En claro, solo contra esta misma máquina. Y el binario de verdad tampoco dejaría salir de su servidor.
+  if (!/^https:\/\/|^http:\/\/(10\.0\.2\.2|127\.0\.0\.1|localhost)(:\d+)?$/.test(s)) throw new Error('ELECTSUN_SERVIDOR va con https')
   return s
 }
 
