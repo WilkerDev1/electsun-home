@@ -1,9 +1,10 @@
-import { memo, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { trazo, type Forma } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto, useAncho, useMuelle, useVisto } from '../movimiento'
 import { deCuantos } from './van.ts'
+import { atasco, oyeDatos, reintentar } from '../datos/app.ts'
 import type { Van } from '../datos/modelo.ts'
 
 /** Número que rueda: cada dígito es una tira que se desplaza con el muelle. `null` se ve como ausente, nunca como cero. */
@@ -53,9 +54,12 @@ export const Cambio = ({ v, con, alReves }: { v: number; con: string; alReves?: 
 
 /** Indicador de carga de M3: siete formas encadenadas, una cada 650 ms, girando 90° con un muelle de 0,6 / 200. */
 const CADENA: Forma[] = ['estallido', 'galleta9', 'pentagono', 'pastilla', 'soleada', 'galleta4', 'circulo']
-export function Carga({ t = 48, avance }: { t?: number; avance?: number }) {
+export function Carga({ t = 48, avance, gira }: { t?: number; avance?: number; /** No espera datos: nunca dice que fallaron. */ gira?: boolean }) {
+  const mal = useSyncExternalStore(oyeDatos, atasco)
   const [i, poner] = useState(0)
   useEffect(() => { if (avance !== undefined || quieto()) return; const x = setInterval(() => poner((n) => n + 1), 650); return () => clearInterval(x) }, [avance])
   const x = useMuelle(avance !== undefined ? avance * 3 : i, muelles.carga, 0.005), b = Math.floor(x), k = x - b, n = CADENA.length
+  // Lo que no va a llegar no se queda girando: lo dice y deja probar otra vez.
+  if (mal && avance === undefined && !gira) return <span className="atasco" role="alert"><span>{mal === 'senal' ? 'Hace falta señal' : 'No se pudo cargar'}</span><button type="button" className="bt chico tono" onClick={reintentar}>Reintentar</button></span>
   return <span role="progressbar" aria-label="Cargando" style={{ width: t, height: t, borderRadius: '50%', background: 'var(--solCaja)', color: 'var(--solTrazo)', display: 'grid', placeItems: 'center' }}><svg width={t * 0.79} height={t * 0.79} viewBox="-50 -50 100 100"><path d={trazo(CADENA[((b % n) + n) % n]!, CADENA[(((b + 1) % n) + n) % n]!, k, 44, x * (Math.PI / 2))} fill="currentColor" /></svg></span>
 }

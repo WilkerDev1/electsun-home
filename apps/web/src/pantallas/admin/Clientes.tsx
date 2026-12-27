@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { usar } from '../../contexto'
-import { falloLista, filasClientes, paraLlamar, refresca, type FilaCliente, type Pendiente } from '../../datos/clientes.ts'
+import { filasClientes, paraLlamar, refresca, type FilaCliente, type Pendiente } from '../../datos/clientes.ts'
 import { itemPor, type Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
 import { fecha } from '../../datos/negocio.ts'
@@ -76,7 +76,7 @@ export function Clientes() {
   ]
   const celda = (k: Filtro, t: string, clase: string) => <button type="button" className={`celda dato ${clase}`} aria-pressed={f === k} onClick={() => filtrar(f === k ? 'todos' : k)}><span className="cifra-m"><Cifra v={L ? n(k) : null} dec={0} /></span><span className="etiqueta tinta2">{t}</span></button>
   const cabeza = <><h2 className="subtitulo cl-tit">{NOMBRE_FILTRO[f]}</h2><label className="cl-bus"><Icono n="buscar" t={18} /><input type="search" value={busca} placeholder="Nombre, teléfono o sistema" aria-label="Buscar cliente" onChange={(e) => escribir(e.target.value)} /></label><button type="button" className="bt chico en-sol cl-nuevo" onClick={() => abreCliente(null)}><Icono n="mas" t={18} />Cliente</button></>
-  const lista = !L ? <div className="bloque llena"><div className="celda ad-nada">{falloLista() ? <p className="tinta2">{falloLista()}</p> : <Carga />}</div></div> : <><div className="bloque cl-res"><div className="celda cl-ult"><div className="cabeza"><h2>Última visita</h2></div><UltimaVisita L={V} sel={ancha ? de : null} elegir={toca} /></div><div className="cl-fil" role="group" aria-label="Filtrar">{celda('urge', 'con algo por hacer', 'cl-ojo')}{celda('debe', 'deben hace más de 30 días', 'cl-mal')}{celda('plan', 'sin plan', '')}{celda('app', 'sin entrar a la app', '')}</div></div>
+  const lista = !L ? <div className="bloque llena"><div className="celda ad-nada"><Carga /></div></div> : <><div className="bloque cl-res"><div className="celda cl-ult"><div className="cabeza"><h2>Última visita</h2></div><UltimaVisita L={V} sel={ancha ? de : null} elegir={toca} /></div><div className="cl-fil" role="group" aria-label="Filtrar">{celda('urge', 'con algo por hacer', 'cl-ojo')}{celda('debe', 'deben hace más de 30 días', 'cl-mal')}{celda('plan', 'sin plan', '')}{celda('app', 'sin entrar a la app', '')}</div></div>
     <div className="bloque ad-crece"><TablaA L={V} cols={cols} fila={(x) => ({ vista: <Mosaico ids={x.sistemas.map((s) => s.id)} nombre={x.nombre} />, nombre: x.nombre, sub: deQue(x), der: <Debe q={x} corto />, bajo: urge(x) ? <span className="cl-n">{x.P.filter((p) => p.tono !== '').length} por hacer</span> : x.proxima !== null ? <span className="tinta2">{x.proxima === 0 ? 'visita hoy' : `visita ${fecha(x.proxima)}`}</span> : null })} hoy={f === 'todos' || f === 'debe' ? { t: 'Con algo por hacer', es: urge } : undefined} orden={['nombre', 1]} sel={ancha ? de : null} elegir={toca} nombre="Clientes" archivo="clientes" vacio={busca ? 'Nada con ese nombre' : 'Ningún cliente'} cabeza={cabeza} /></div></>
   return <><Marco titulo="Clientes" nombre="Cliente" clase="cl" cerrar={() => {}} lista={lista} detalle={q && ancha ? <Resumen q={q} abrir={() => ficha(q.id)} /> : null} /><HojasCliente /></>
 }

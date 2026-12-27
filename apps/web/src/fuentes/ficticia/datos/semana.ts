@@ -6,7 +6,6 @@ export type * from '../../../datos/semana.ts'
 const NO = 'En la versión de muestra no se puede.', no = async (): Promise<string> => NO, mal = async (): Promise<Hecho> => ({ mal: NO })
 export const lunesDe = (d: number) => d
 export const semanaDe = (_k: number): SemanaS | null => null
-export const falloSemana = (_k: number): string | null => 'La agenda se ve en el prototipo.'
 export const visitaEn = (_S: SemanaS, _id: string): VisitaS | null => null
 export const propuestasDe: (casa: string) => Promise<OpcionS[] | string> = no
 export const arreglosDe: (visita: string) => Promise<OpcionS[] | string> = no

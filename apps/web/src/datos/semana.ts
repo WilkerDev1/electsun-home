@@ -6,7 +6,7 @@
 import type { Api } from '@electsun/contratos'
 import { deTs, diaDe, fechaDe, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
-import { caduca, falloDe, hora, leer, mandar } from '../fuentes/real/tienda.ts'
+import { caduca, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alrededor, enPalabras, MANANA, TARDE, type Tramo } from './dicho.ts'
 import { cuando, itemDe } from './negocio.ts'
@@ -68,7 +68,6 @@ export function semanaDe(k: number): SemanaS | null {
   const S: SemanaS = { dias, tecnicos, filas, avisos: A.avisos.map((a) => ({ visita: a.visita, texto: a.texto, que: a.que, tecnico: a.tecnico, dia: enDia(a.dia), casa: V.has(a.visita) ? casaDe(V.get(a.visita)!.casa, C.get(V.get(a.visita)!.casa)).nombre : '' })), ausencias: au, descartes: A.descartes.map((x) => ({ id: x.id, casa: x.casa, nombre: casaDe(x.casa, C.get(x.casa)).nombre, texto: x.texto, nota: x.nota, quien: x.quien })) }
   hechas.set(A, { dia: hora.dia, S }); return S
 }
-export const falloSemana = (k: number) => falloDe('semana', peticion(k))?.message ?? null
 export const visitaEn = (S: SemanaS, id: string) => { for (const t of S.tecnicos) for (const c of t.celdas) { const v = c.V.find((q) => q.id === id); if (v) return v } return null }
 
 // ── Lo que se ofrece ──

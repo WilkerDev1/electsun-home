@@ -38,7 +38,7 @@ export function TecnicoMovil() {
   return (
     <div className="movil" {...tirar.eventos}>
       <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><span className="m-sis">{tituloDia()}</span><Guardado /><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('tecnico')}`} aviso={avisosDe('tecnico')} onClick={() => { verAvisos(); irA(avisar, 'avisos', 'Avisos') }} /></header>
-      {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
+      {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga gira avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
       <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
         <h1 className="oculto">Inicio del técnico</h1>
         <HeroeTecnico alto={510} />

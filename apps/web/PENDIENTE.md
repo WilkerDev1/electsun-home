@@ -81,7 +81,6 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | Dato | Pantalla | Mientras no esté |
 | --- | --- | --- |
 | Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
-| La API 32 ya admite `vence` al cotizar un hallazgo: falta mandarlo | Hoja de cotizar | Con otra fecha se guarda el borrador, se corrige y se envía |
 | El `linkId` en cada escaneo: dos Links sueltos sin inversor sabido no se distinguen | Monitoreo | Ven los mismos |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
 | `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
@@ -91,7 +90,7 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 ### Decidido
 
 - **Cuotas del plan:** son cobros pendientes por período, no facturas fiscales, y nada saca dinero. Falta que la empresa diga cada cuánto cobra.
-- **La app no anota una cuota:** ni el importe, ni cada cuánto, ni desde cuándo (contrato, Contratos). Enciende, apaga y apunta las que ya hay.
+- **La cuota se anota en Contratos:** importe, cada cuánto y desde cuándo, en un sistema que ya tiene contrato. A uno sin contrato la app no se lo crea.
 - **Cobros sin apuntar:** no cuentan en el número del menú; se ven al abrir Cobros y en cada contrato.
 - **Comprobante fiscal:** solo un campo para anotar su número.
 - **Pesos y dólares:** no se suman nunca. Cada pantalla lleva un total por moneda (`Total` y `enMoneda` en `pantallas/admin/comun.tsx`).

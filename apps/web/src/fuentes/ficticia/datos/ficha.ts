@@ -12,7 +12,7 @@ export const fechaHace = (d: number, anio = true) => { const f = new Date(Date.U
 /** Cuándo pasó un aviso, siempre con su hora: «Hoy, 5:16 pm», «Ayer, 7:20 pm», «24 dic, 3:00 pm». `d`, días atrás. */
 export const conHora = (d: number, h: number) => `${d < 1 ? 'Hoy' : d < 2 ? 'Ayer' : fechaHace(d, d > 300)}, ${reloj(h)}`
 /** «desde las 5:16 pm», «desde la 1:05 pm», «desde el 24 dic, 3:00 pm», «desde ayer, 7:20 pm». */
-export const desdeCuando = (t: string) => `desde ${/^\d{1,2}(:\d\d)?\s[ap]m$/.test(t) ? (/^1\D/.test(t) ? 'la ' : 'las ') : /^ayer/i.test(t) ? '' : 'el '}${/^ayer/i.test(t) ? t.toLowerCase() : t}`
+export const desdeCuando = (t: string) => !t ? '' : `desde ${/^\d{1,2}(:\d\d)?\s[ap]m$/.test(t) ? (/^1\D/.test(t) ? 'la ' : 'las ') : /^ayer/i.test(t) ? '' : 'el '}${/^ayer/i.test(t) ? t.toLowerCase() : t}`
 /** Un aviso abierto, igual en todas partes: «Hoy, 9:40 am» y «lleva 1 h 56». */
 export const cuandoCaso = (c: Pick<Caso, 'desde' | 'hace'>) => ({ cuando: /^\d{1,2}(:\d\d)?\s[ap]m$/.test(c.desde) ? `Hoy, ${c.desde}` : c.desde, lapso: c.hace && `lleva ${c.hace}` })
 /** El de un sistema, si tiene uno: para las listas, sin abrir su ficha. */

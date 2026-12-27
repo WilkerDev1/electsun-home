@@ -6,7 +6,7 @@ import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { bateriaDeFicha, loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { conHora, corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { ahoraMs, caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
+import { ahoraMs, caduca, cambiar, falloDe, fallos, hora, leer, mandar, oir, publicar, quien, red, reintentar } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
 import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
@@ -126,7 +126,13 @@ export const hayFlota = () => !!DATOS
 /** Por qué no se pudo cargar la flota, si aún no hay ninguna que enseñar. */
 export const falloFlota = () => (DATOS ? null : falloDe('flota')?.message ?? null)
 /** Sin conexión: de cuándo es lo que se ve. «las 3:20 pm» o «el 24 dic». */
-export function sinRedDe(): string | null { if (red.sinDesde === null) return null; const t = local(red.sinDesde, hora.zona); return t.dia === local(ahoraMs(), hora.zona).dia ? `las ${reloj(t.h)}` : `el ${corta(t.dia, false)}` }
+export function sinRedDe(): string | null { return red.sinDesde === null ? null : deCuando(red.sinDesde) }
+const deCuando = (ms: number) => { const t = local(ms, hora.zona); return t.dia === local(ahoraMs(), hora.zona).dia ? `las ${reloj(t.h)}` : `el ${corta(t.dia, false)}` }
+/** Algo que se está esperando y no va a llegar: por qué. Lo dice el indicador de carga. */
+export const atasco = (): 'senal' | 'fallo' | null => fallos().vacio
+/** El servidor falla, con señal: qué se dice arriba. */
+export function servidorMal(): string | null { const f = fallos(); return red.sinDesde !== null || !f.caido ? null : f.viejo === null ? 'No se pudo cargar' : `Sin actualizar, datos de ${deCuando(f.viejo)}` }
+export { oir as oyeDatos, reintentar }
 /** Garantías que vencen en los próximos 90 días. */
 export const garantiasCerca = (): { x: Item; v: number; que: string }[] => (DATOS?.vencimientos.garantias ?? []).filter((g) => g.dias >= 0 && g.dias <= 90).flatMap((g) => { const x = FLOTA.find((q) => q.id === g.sistemaId); return x ? [{ x, v: g.dias, que: g.equipo }] : [] })
 /** La ventana de una batería de 48 V. Las de alta tensión no la llevan. */
