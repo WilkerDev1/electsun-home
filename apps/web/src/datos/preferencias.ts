@@ -4,17 +4,10 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { caduca, leer, mandar, quien, recibir, visto } from '../fuentes/real/tienda.ts'
+import { de, escribe, lee, local, marca, pon, recupera, suya } from '../ui/copiaOrden.ts'
 
 export interface Orden { id: string; t: number }
-interface De { /** De quién es la copia. */ u: string; /** Aún no ha llegado al servidor. */ p: boolean }
-const local = (papel: string) => `panel-${papel}`, marca = (papel: string) => `panel-${papel}-de`, clave = (papel: string) => `inicio-${papel}`
-/** Lo que no cupo en el almacén. Vale mientras esté abierta: lo que se lee después de escribir es siempre lo escrito. */
-const sinSitio = new Map<string, string | null>()
-const lee = (k: string) => { if (sinSitio.has(k)) return sinSitio.get(k)!; try { return localStorage.getItem(k) } catch { return null } }
-const escribe = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); sinSitio.delete(k) } catch { sinSitio.set(k, v) } }
-const de = (papel: string): De | null => { try { return JSON.parse(lee(marca(papel)) ?? 'null') as De | null } catch { return null } }
-/** Una copia sin marca es de antes de guardarse en la cuenta: es de quien la ordenó en este aparato. */
-const suya = (papel: string, yo: string) => { const m = de(papel); return !m || m.u === yo }
+const clave = (papel: string) => `inicio-${papel}`
 const yendo = new Set<string>(), esperar = new Map<string, number>()
 function envia(papel: string) {
   const yo = quien.yo?.id; if (!yo || yendo.has(papel) || Date.now() < (esperar.get(papel) ?? 0)) return
@@ -34,13 +27,14 @@ export function useOrdenInicio(papel: string): [unknown, (v: Orden[] | null) => 
   const v = useMemo(() => { try { return JSON.parse(crudo ?? 'null') as unknown } catch { return null } }, [crudo])
   useEffect(() => {
     if (!yo) return
+    if (recupera(papel, yo)) { latir((k) => k + 1); return envia(papel) }
     const mia = suya(papel, yo); if (mia && de(papel)?.p) return envia(papel)
     if (!P) return
     const s = P[clave(papel)] as { orden?: Orden[] | null } | undefined
-    if (s) { const n = s.orden ? JSON.stringify(s.orden) : null; if (!mia || n !== lee(local(papel))) { escribe(local(papel), n); escribe(marca(papel), JSON.stringify({ u: yo, p: false })); latir((k) => k + 1) } }
-    else if (mia && lee(local(papel))) { escribe(marca(papel), JSON.stringify({ u: yo, p: true })); envia(papel) }
-    else if (!mia) { escribe(local(papel), null); escribe(marca(papel), null) }
+    if (s) { const n = s.orden ? JSON.stringify(s.orden) : null; if (!mia || n !== lee(local(papel))) { pon(papel, yo, n, false); latir((k) => k + 1) } }
+    else if (mia && lee(local(papel))) { pon(papel, yo, lee(local(papel)), true); envia(papel) }
+    else if (!mia) pon(papel, yo, null, false)
   })
-  const guarda = (n: Orden[] | null) => { escribe(local(papel), n ? JSON.stringify(n) : null); if (yo) { escribe(marca(papel), JSON.stringify({ u: yo, p: true })); esperar.delete(papel); envia(papel) } latir((k) => k + 1) }
+  const guarda = (n: Orden[] | null) => { const crudo = n ? JSON.stringify(n) : null; if (yo) { pon(papel, yo, crudo, true); esperar.delete(papel); envia(papel) } else escribe(local(papel), crudo); latir((k) => k + 1) }
   return [v, guarda]
 }
