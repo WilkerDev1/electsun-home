@@ -10,7 +10,8 @@ import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hue
 import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, linkInversores, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
-import { filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQUIPO, unoPorUno, type Equipo, type Perfil } from '../consultas/equipos.ts'
+import { revisarPlanta } from '../consultas/planta.ts'
+import { fijarInversorDelLink, filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQUIPO, unoPorUno, type Equipo, type Perfil } from '../consultas/equipos.ts'
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { sistemasDe, tecnicoDe, VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
@@ -724,6 +725,8 @@ export const visitasRutas: Manejadores<
     })
     if (nueva.cambios.length) {
       await revisarVencimientos(ctx, s.id)
+      await fijarInversorDelLink(ctx, s.id)
+      await revisarPlanta(ctx, s.id)
       await revisarEquipoDetectado(ctx, s.id)
     }
     await emitirSituacion(ctx, s.id)

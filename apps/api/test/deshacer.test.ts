@@ -211,7 +211,7 @@ describe('el rendimiento día a día', () => {
   it('quince días hasta ayer, con el motivo de cada día sin medir', async () => {
     const r = await de()
     expect([r.dias.length, r.dias[0], r.dias.at(-1)]).toEqual([15, '2026-12-11', '2026-12-25'])
-    expect(r.sistemas).toHaveLength(12)
+    expect(r.sistemas).toHaveLength(13)
     for (const s of r.sistemas) {
       expect([s.kwh.length, s.esperadoKwh.length, s.rinde.length, s.sinMedir.length]).toEqual([15, 15, 15, 15])
       s.rinde.forEach((x, i) => {

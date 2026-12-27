@@ -1,14 +1,17 @@
 /** Lo de ahora: la última lectura y el estado del monitoreo. */
-import { and, asc, eq, gte, isNull, lt } from 'drizzle-orm'
+import { and, asc, eq, gte, lt } from 'drizzle-orm'
 import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
-import { crudo, cubos, equipos, linkInversores, links, sistemas, ultimos } from '../bd/esquema.ts'
+import { crudo, cubos, links, sistemas, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { amperios } from '../dominio/acometida.ts'
+import { COLUMNAS } from '../dominio/tramo.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
-import { COLUMNAS, llegadasDesde, valorDe } from './historia.ts'
+import { llegadasDesde, valorDe } from './historia.ts'
 import { desdeCuando } from './conexion.ts'
+import { comoUno } from './enlaces.ts'
+import { lecturaDePlanta, plantaDe, revisarPlanta } from './planta.ts'
 
 let cargados: Perfil[] | undefined
 /** El perfil de registros con el que el Link lee ese equipo. */
@@ -32,8 +35,14 @@ const VIGENCIA_LENTA_MS = 6 * 60_000
 export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectura | null> {
   const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   if (!u) return null
+  const [s] = await ctx.bd.select({ id: sistemas.id, tipo: sistemas.tipo, red: sistemas.red }).from(sistemas).where(eq(sistemas.id, sistemaId)), p = await plantaDe(ctx, sistemaId)
+  if (p.inversores.length > 1) {
+    // Los que ya estaban así antes de guardarse por separado, o el que se acaba de añadir.
+    if (!u.planta) await revisarPlanta(ctx, sistemaId)
+    const x = (await lecturaDePlanta(ctx, s!, p))!, t = x.ts.getTime()
+    return s?.red ? { ...x.lectura, corrientesCalculadas: corrientesDe(s.red, { ts: x.ts, valores: Object.fromEntries(Object.entries(x.valores).map(([k, v]) => [k, [v, t]])) }) } : x.lectura
+  }
   const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
-  const [s] = await ctx.bd.select({ red: sistemas.red }).from(sistemas).where(eq(sistemas.id, sistemaId))
   const lectura = lecturaDesde(u, l?.equipo, ctx.ahora())
   return s?.red ? { ...lectura, corrientesCalculadas: corrientesDe(s.red, u) } : lectura
 }
@@ -54,7 +63,7 @@ export async function lecturaDeEntonces(ctx: Ctx, sistemaId: string, cuando: Dat
 }
 
 /** Solo con potencia y tensión de la misma lectura: una de hace un rato con otra de ahora no es una medida. */
-function corrientesDe(red: Api.Acometida, u: typeof ultimos.$inferSelect): NonNullable<Api.Lectura['corrientesCalculadas']> {
+function corrientesDe(red: Api.Acometida, u: Pick<typeof ultimos.$inferSelect, 'ts' | 'valores'>): NonNullable<Api.Lectura['corrientesCalculadas']> {
   const n = (k: string) => { const x = u.valores[k]; return x && x[1] === u.ts.getTime() && typeof x[0] === 'number' ? x[0] : null }
   const calle = n('red.tension')
   // Sin luz de la calle, lo que alimenta la casa es la salida de respaldo.
@@ -64,7 +73,7 @@ function corrientesDe(red: Api.Acometida, u: typeof ultimos.$inferSelect): NonNu
 }
 
 /** La lectura que sale de lo último guardado y de lo que dijo ser el equipo. */
-export function lecturaDesde(u: typeof ultimos.$inferSelect, equipo: (typeof links.$inferSelect)['equipo'] | undefined, ahora: Date): Api.Lectura {
+export function lecturaDesde(u: Omit<typeof ultimos.$inferSelect, 'planta'> & { planta?: typeof ultimos.$inferSelect['planta'] }, equipo: (typeof links.$inferSelect)['equipo'] | undefined, ahora: Date): Api.Lectura {
   const perfil = perfilDeRegistros(equipo?.perfil)
   const deRitmoLento = perfil ? lentas(perfil) : new Set<string>()
   const valores: Api.Lectura['valores'] = {}
@@ -75,6 +84,7 @@ export function lecturaDesde(u: typeof ultimos.$inferSelect, equipo: (typeof lin
   return {
     ts: u.ts.toISOString(), origen: u.origen, valores, fallidas: u.fallidas,
     antigua: ahora.getTime() - u.ts.getTime() > 3 * Math.max(u.ritmo, 5) * 1000,
+    ...(u.planta && { inversores: { leidos: u.planta.leidos, de: u.planta.de }, ausentes: u.planta.ausentes, ...(u.planta.pvEstimado && { pvEstimado: true }), ...(u.planta.cargaCalculada && { cargaCalculada: true }) }),
   }
 }
 
@@ -82,32 +92,42 @@ export function lecturaDesde(u: typeof ultimos.$inferSelect, equipo: (typeof lin
 export function lecturaPara(l: Api.Lectura, rol: Api.Rol): Api.Lectura {
   if (rol !== 'cliente') return l
   const ve = (k: string) => k === 'inversor.estado' || metricaDe(k)?.cliente === true
-  return { ...l, valores: Object.fromEntries(Object.entries(l.valores).filter(([k]) => ve(k))), fallidas: l.fallidas.filter(ve) }
+  const suyos = <T,>(x: Record<string, T>) => Object.fromEntries(Object.entries(x).filter(([k]) => ve(k)))
+  return {
+    ...l, valores: suyos(l.valores), fallidas: l.fallidas.filter(ve), ...(l.ausentes && { ausentes: suyos(l.ausentes) }),
+    ...(l.porInversor && { porInversor: Object.fromEntries(Object.entries(l.porInversor).map(([id, x]) => [id, { ...x, valores: suyos(x.valores), fallidas: x.fallidas.filter(ve) }])) }),
+  }
 }
 
 export const nombreEquipo = (e: { marca: string | null; modelo: string | null } | null | undefined) =>
   [e?.marca, e?.modelo].filter(Boolean).join(' ') || null
 
 /** `conLlegaron`: cuesta recorrer un mes de datos, y en una lista nadie lo mira. */
-export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = true): Promise<Api.Monitoreo | null> {
-  const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, sistemaId))
+export async function monitoreoDe(ctx: Ctx, sistemaId: string, conLlegaron = true, linkId?: string): Promise<Api.Monitoreo | null> {
+  const p = await plantaDe(ctx, sistemaId), l = comoUno(p.links.map((x) => x.link).filter((x) => !linkId || x.linkId === linkId))
   if (!l) return null
   const [u] = await ctx.bd.select({ origen: ultimos.origen }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
   const [s] = await ctx.bd.select({ planta: sistemas.plantaEmulada }).from(sistemas).where(eq(sistemas.id, sistemaId))
-  const [lee] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(eq(linkInversores.linkId, l.linkId))
-  const varios = (await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'), isNull(equipos.retirado))).limit(2)).length > 1
   return armarMonitoreo(l, {
-    ...(varios && { inversorId: lee?.id ?? null }),
+    ...enlacesApi(l.linkId, p.links, p.inversores.length, !linkId),
     origen: u?.origen, planta: s?.planta, desde: await desdeCuando(ctx, l),
     llegaron: conLlegaron ? await llegadasDesde(ctx, sistemaId, l.vinculado ?? l.registradoDesde) : undefined,
   })
 }
+
+/** Cuál lee cada Link, donde hay más de uno. `todos`: también los demás. */
+export const enlacesApi = (linkId: string, L: { link: typeof links.$inferSelect; inversorId: string | null }[], inversores: number, todos = true): Pick<Parameters<typeof armarMonitoreo>[1], 'inversorId' | 'links'> => ({
+  ...(inversores > 1 && { inversorId: L.find((x) => x.link.linkId === linkId)!.inversorId }),
+  ...(L.length > 1 && todos && { links: L.map(({ link: x, inversorId }) => ({ linkId: x.linkId, inversorId, enLinea: x.enLinea, ultimaLectura: x.ultimaLectura?.toISOString() ?? null, inversorDetectado: nombreEquipo(x.equipo) })) }),
+})
 
 /** Con lo ya leído: para quien arma muchos a la vez. */
 export function armarMonitoreo(l: typeof links.$inferSelect, x: {
   origen: Api.Lectura['origen'] | undefined; planta: string | null | undefined; desde: Date | null; llegaron: Api.Monitoreo['llegaron']
   /** Solo con varios inversores. */
   inversorId?: string | null
+  /** Solo con varios Links. */
+  links?: Api.Monitoreo['links']
 }): Api.Monitoreo {
   return {
     linkId: l.linkId, ...(x.inversorId !== undefined && { inversorId: x.inversorId }), enLinea: l.enLinea, metodo: l.metodo ?? 'manual',
@@ -122,6 +142,6 @@ export function armarMonitoreo(l: typeof links.$inferSelect, x: {
     senalDbm: l.enLinea ? l.estado?.senal ?? null : null,
     enCola: l.enLinea ? l.estado?.enCola ?? null : null,
     ultimaSenal: !l.enLinea && typeof l.estado?.senal === 'number' && l.visto ? { dbm: l.estado.senal, ts: l.visto.toISOString() } : null,
-    llegaron: x.llegaron,
+    llegaron: x.llegaron, ...(x.links && { links: x.links }),
   }
 }

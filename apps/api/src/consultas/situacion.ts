@@ -6,6 +6,7 @@ import { links, sistemas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { alertasActivas, sinVer, type Momento } from '../alertas.ts'
 import { ALTURA_DESPIERTO, situacion } from '../dominio/situacion.ts'
+import { enlaceDe } from './enlaces.ts'
 import { gruposDe, perfilDe, reservaDe, type Perfil } from './equipos.ts'
 import { lecturaDe, perfilDeRegistros } from './vivo.ts'
 
@@ -31,7 +32,7 @@ export async function duermeAhora(ctx: Ctx, sistemaId: string, link: typeof link
 
 export async function situacionDe(ctx: Ctx, s: Sistema, perfil?: Perfil): Promise<Api.Situacion> {
   const p = perfil ?? (await perfilDe(ctx, s.id))
-  const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+  const link = await enlaceDe(ctx, s.id)
   return armarSituacion(ctx, s, p, link, await lecturaDe(ctx, s.id), await alertasActivas(ctx, s.id))
 }
 
@@ -44,7 +45,7 @@ export function armarSituacion(
     tipo: s.tipo, escena: s.escena, zona: s.zonaHoraria, ahora: ctx.ahora(),
     bateria: p.conBateria ? { kwh: p.almacenamientoKwh, soh: typeof soh === 'number' ? soh : null } : null,
     monitoreo: link ? { enLinea: link.enLinea } : null,
-    lectura: l ? { ts: new Date(l.ts), valores: l.valores, antigua: l.antigua } : null,
+    lectura: l ? { ts: new Date(l.ts), valores: { ...Object.fromEntries(Object.entries(l.ausentes ?? {}).flatMap(([k, x]) => (x.van ? [[k, x.van.valor]] : []))), ...l.valores }, antigua: l.antigua, ...(l.inversores && l.inversores.leidos < l.inversores.de && { parcial: true }) } : null,
     dormido: duerme(ctx, s, link, p.conBateria),
     alertas: activas,
     averiado: !!s.averia,

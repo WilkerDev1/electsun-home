@@ -1,5 +1,5 @@
 /** Los pasos que le faltan a un sistema recién instalado. Cada uno sale de algo anotado o medido. */
-import { and, asc, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
 import { crudo, cubos, diarios, links, visitas } from '../bd/esquema.ts'
@@ -50,7 +50,7 @@ export async function puestaDe(ctx: Ctx, s: Sistema, p: Perfil, link: typeof lin
   }
   // Entero: el de la instalación, que empezó a medias, no cuenta.
   const [entero] = await ctx.bd.select({ dia: diarios.dia }).from(diarios)
-    .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, s.instalado ? sumarDias(s.instalado, 1) : '1970-01-01'), lt(diarios.dia, hoy), gte(diarios.cobertura, 0.8))).limit(1)
+    .where(and(eq(diarios.sistemaId, s.id), gte(diarios.dia, s.instalado ? sumarDias(s.instalado, 1) : '1970-01-01'), lt(diarios.dia, hoy), gte(diarios.cobertura, 0.8), isNull(diarios.van))).limit(1)
   paso('primer_dia', 'Primer día entero', !!entero)
 
   const saludDesde = s.instalado ? sumarDias(s.instalado, DIAS_PARA_SALUD) : null

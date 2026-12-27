@@ -49,7 +49,8 @@ export interface Entrada {
   /** Nulo: no tiene batería. */
   bateria: { kwh: number | null; soh: number | null } | null
   monitoreo: { enLinea: boolean } | null
-  lectura: { ts: Date; valores: Record<string, number | string>; antigua: boolean } | null
+  /** `parcial`: falta algún inversor, y lo producido no es todo lo que hubo. */
+  lectura: { ts: Date; valores: Record<string, number | string>; antigua: boolean; parcial?: boolean } | null
   /** El inversor no contesta porque es de noche, y así está previsto. */
   dormido: boolean
   alertas: AlertaViva[]
@@ -91,7 +92,7 @@ function autonomia(e: Entrada, neta: number | null, soc: number | null): number 
 
 /** 0 despejado, 1 cubierto, comparando lo producido con un cielo claro. */
 function nubes(e: Entrada, pv: number | null): number | null {
-  if (!e.cielo || pv === null) return null
+  if (!e.cielo || pv === null || e.lectura?.parcial) return null
   const sol = posicionSol(e.ahora.getTime(), e.cielo.latitud, e.cielo.longitud)
   if (sol.altura < 15) return null
   // Si el equipo está recortando, producir poco no dice nada del cielo.

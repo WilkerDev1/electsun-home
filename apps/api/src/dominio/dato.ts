@@ -16,3 +16,7 @@ export const sumar = (v: (number | null | undefined)[]): number | null => {
   const hay = v.filter((x): x is number => typeof x === 'number')
   return hay.length ? hay.reduce((a, b) => a + b, 0) : null
 }
+
+/** Lo medido o, si le falta algún inversor, lo que suman los demás dicho como tal. */
+export const medidoDe = (valor: number | null | undefined, van: Api.Van | undefined, motivo?: Api.Motivo, decimales = 2): Api.Dato =>
+  van && (valor === null || valor === undefined) ? { valor: null, motivo: 'incompleto', van: { ...van, valor: redondo(van.valor, decimales) } } : medido(valor, motivo, decimales)

@@ -1,26 +1,30 @@
 /** Lo que llega del Link por MQTT. Un mensaje inválido se descarta; un valor imposible, también. */
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import { claveValida, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, TEMA } from '@electsun/contratos'
-import { crudo, cubos, linkInversores, links, ordenesLink, ultimos } from './bd/esquema.ts'
+import { crudo, cubos, equipos, linkInversores, links, ordenesLink, sistemas, ultimos } from './bd/esquema.ts'
 import type { Ctx } from './contexto.ts'
 import { cerrarComunicacion, deEvento, evaluarReglas } from './alertas.ts'
-import { CUBO_MS, esContador } from './dominio/energia.ts'
+import { CUBO_MS } from './dominio/energia.ts'
+import { acumular, resumirTramo } from './dominio/tramo.ts'
 import { calleSegun } from './dominio/situacion.ts'
 import { anotarConexion } from './consultas/conexion.ts'
 import { lecturaDe, monitoreoDe } from './consultas/vivo.ts'
 import { duermeAhora, emitirSituacion } from './consultas/situacion.ts'
 import { anotarInversor, inversorQueLee, ponerInversor, revisarEquipoDetectado } from './consultas/inversor.ts'
 import { marcarDia } from './consultas/historia.ts'
+import { linksDe } from './consultas/enlaces.ts'
+import { caminoDe, guardarDeUno, type DeQuien } from './consultas/planta.ts'
 
-/** Deja solo claves conocidas, del tipo correcto y dentro del rango físico. */
-export function filtrarValores(valores: Record<string, number | string>): Record<string, number | string> {
+/** Deja solo claves conocidas, del tipo correcto y dentro del rango físico. `inversores`: de cuántos es la suma, que sube el tope de lo que se suma. */
+export function filtrarValores(valores: Record<string, number | string>, inversores = 1): Record<string, number | string> {
   const limpio: Record<string, number | string> = {}
   for (const [k, v] of Object.entries(valores)) {
     if (!claveValida(k)) continue
     const m = metricaDe(k)
     if (m) {
       if (typeof v !== 'number' || !Number.isFinite(v)) continue
-      if ((m.min !== undefined && v < m.min) || (m.max !== undefined && v > m.max)) continue
+      const veces = /^\w+\.potencia$|^energia\./.test(k) ? inversores : 1
+      if ((m.min !== undefined && v < m.min * veces) || (m.max !== undefined && v > m.max * veces)) continue
     } else if (typeof v === 'string' && v.length > 200) continue
     limpio[k] = v
   }
@@ -74,7 +78,7 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     if (sistemaId) {
       // La hora de cuando lo vio el Link, sin pasar de ahora ni de antes de estar en este sistema.
       const visto = Math.min(Date.parse(m.data.ts), ctx.ahora().getTime())
-      await anotarInversor(ctx, sistemaId, m.data, new Date(Math.max(visto, link.vinculado?.getTime() ?? 0)))
+      await anotarInversor(ctx, sistemaId, m.data, new Date(Math.max(visto, link.vinculado?.getTime() ?? 0)), linkId)
       const [sabe] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(eq(linkInversores.linkId, linkId))
       if (!sabe) await ponerInversor(ctx, linkId, await inversorQueLee(ctx, sistemaId, { linkId, equipo: m.data }))
       await revisarEquipoDetectado(ctx, sistemaId)
@@ -88,6 +92,8 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     // Lo que sigue activo pasa aunque empezara antes de vincular; lo atrasado, no.
     if (deAntes(link, ts) && !m.data.repetido) return
     // De noche el inversor duerme: que no conteste no es un aviso.
+    // Y si a los demás inversores se les oye, el sistema sigue con conexión.
+    if (sistemaId && m.data.activo && m.data.tipo === 'comunicacion' && await otroLee(ctx, sistemaId, linkId)) return
     if (!sistemaId || (m.data.activo && m.data.tipo === 'comunicacion' && (await duermeAhora(ctx, sistemaId, link)))) return
     await deEvento(ctx, sistemaId, m.data)
     await emitirSituacion(ctx, sistemaId)
@@ -110,47 +116,46 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     const ajena = deAntes(link, ts)
     await ctx.bd.update(links).set({ enLinea: true, visto: ahora, ...(!ajena && (!link.ultimaLectura || ts > link.ultimaLectura) ? { ultimaLectura: ts } : {}) }).where(eq(links.linkId, linkId))
     if (!link.enLinea || !link.registradoDesde) await anotarConexion(ctx, link, true, ahora)
-    if (sistemaId && !ajena) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas)
+    if (sistemaId && !ajena) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas, { linkId })
   }
 }
+
+/** Otro Link del mismo sistema ha mandado lecturas hace un momento. */
+const otroLee = async (ctx: Ctx, sistemaId: string, linkId: string) =>
+  (await linksDe(ctx, sistemaId)).some((l) => l.linkId !== linkId && !!l.ultimaLectura && ctx.ahora().getTime() - l.ultimaLectura.getTime() < ATRASO_MS)
 
 type Origen = 'real' | 'emulado' | 'grabado'
 /** Más vieja que esto al llegar, salió de la cola del Link: es historia, no lo de ahora. */
 const ATRASO_MS = 10 * 60_000
 
 export async function guardarLectura(
-  ctx: Ctx, sistemaId: string, ts: Date, origen: Origen, valores: Record<string, number | string>, fallidas: string[],
+  ctx: Ctx, sistemaId: string, ts: Date, origen: Origen, valores: Record<string, number | string>, fallidas: string[], quien: DeQuien = {},
 ): Promise<void> {
   const inicio = new Date(Math.floor(ts.getTime() / CUBO_MS) * CUBO_MS)
   const tarde = ctx.ahora().getTime() - ts.getTime() >= ATRASO_MS
   // Todo o nada: o la lectura queda entera, o el Link no recibe confirmación y la reenvía.
-  const antes = await ctx.bd.transaction(async (tx) => {
+  const antes = await ctx.bd.transaction(async (bd) => {
+    const tx = bd, conTx = { ...ctx, bd }
+    // Con un inversor y un Link, que es lo corriente, no hay que preguntar de quién es la lectura.
+    const [hay] = await tx.select({ previa: ultimos, varios: sql<boolean>`(select count(*) from ${equipos} where ${equipos.sistemaId} = ${sistemas.id} and ${equipos.tipo} = 'inversor' and ${equipos.retirado} is null) > 1 or (select count(*) from ${links} where ${links.sistemaId} = ${sistemas.id}) > 1` })
+      .from(sistemas).leftJoin(ultimos, eq(ultimos.sistemaId, sistemas.id)).where(eq(sistemas.id, sistemaId))
+    const camino = hay?.varios ? await caminoDe(conTx, sistemaId, ts, quien) : 'uno', previa = hay?.previa ?? undefined
+    if (!camino) return null
+    // Lo que la lectura de hace un momento decía de la calle.
+    const hace = Object.entries(previa?.valores ?? {}).filter(([, [, t]]) => ts.getTime() - t < 120_000), faltaba = calleSegun(Object.fromEntries(hace.map(([k, [v]]) => [k, v]))) === false
+    if (camino !== 'uno') {
+      const r = await guardarDeUno(conTx, camino, { ts, origen, valores, fallidas }, inicio, tarde)
+      return r && { ...r, faltaba }
+    }
     const nueva = await tx.insert(crudo).values({ sistemaId, ts, origen, valores, fallidas }).onConflictDoNothing().returning({ ts: crudo.ts })
     if (!nueva.length) return null
 
-    const [previo] = await tx.select().from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
-    const reciente = !previo || ts >= previo.ts
-    // Al cambiar de origen no se mezcla: ni se arrastra lo anterior ni entra lo rezagado del otro.
-    const otro = !!previo && previo.origen !== origen
-    const acumulado = previo && !(otro && reciente) ? { ...previo.valores } : {}
-    for (const [k, v] of Object.entries(otro && !reciente ? {} : valores)) {
-      if (!acumulado[k] || acumulado[k][1] <= ts.getTime()) acumulado[k] = [v, ts.getTime()]
-    }
-    const intervalo = previo ? (ts.getTime() - previo.ts.getTime()) / 1000 : 0
-    const fila = {
-      sistemaId,
-      ts: reciente ? ts : previo.ts,
-      origen: reciente ? origen : previo.origen,
-      fallidas: reciente ? fallidas : previo.fallidas,
-      // Un silencio largo no es un ritmo nuevo.
-      ritmo: intervalo >= 1 && intervalo <= 300 ? Math.round(intervalo) : (previo?.ritmo ?? 10),
-      valores: acumulado,
-    }
-    await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
-    await recalcularCubo({ ...ctx, bd: tx }, sistemaId, inicio, tarde)
-    // Lo que la lectura de hace un momento decía de la calle.
-    const hace = Object.entries(previo?.valores ?? {}).filter(([, [, t]]) => ts.getTime() - t < 120_000)
-    return { reciente, faltaba: calleSegun(Object.fromEntries(hace.map(([k, [v]]) => [k, v]))) === false }
+    // De la cola, de cuando era el único: lo de ahora ya es de varios y no se toca.
+    const rezagada = !!previa?.planta && ts < previa.ts
+    const { reciente, ...ultimo } = acumular(previa?.planta ? undefined : previa, { ts, origen, valores, fallidas }), fila = { sistemaId, ...ultimo, planta: null }
+    if (!rezagada) await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
+    await recalcularCubo(conTx, sistemaId, inicio, tarde)
+    return { reciente: reciente && !rezagada, faltaba, valores, manda: true }
   })
   if (!antes) return
   marcarDia(ctx, sistemaId, inicio)
@@ -158,7 +163,7 @@ export async function guardarLectura(
   // Lo reenviado desde la cola del Link completa la historia, pero no dispara avisos de «ahora».
   if (antes.reciente && !tarde) {
     if (Object.keys(valores).length) await cerrarComunicacion(ctx, sistemaId, ts)
-    await evaluarReglas(ctx, sistemaId, valores, ts, antes.faltaba)
+    if (antes.manda) await evaluarReglas(ctx, sistemaId, antes.valores, ts, antes.faltaba)
     if (!ctx.vivo.escuchado(sistemaId)) return
     const lectura = await lecturaDe(ctx, sistemaId)
     if (lectura) ctx.vivo.emitir(sistemaId, { event: 'lectura', data: lectura })
@@ -166,46 +171,17 @@ export async function guardarLectura(
   }
 }
 
-const POTENCIAS = { pv: 'pv.potencia', carga: 'carga.potencia', red: 'red.potencia', bateria: 'bateria.potencia', soc: 'bateria.soc', generador: 'generador.potencia' } as const
-
-const redondo = (x: number) => Math.round(x * 10) / 10
-/** Lo que ya tiene columna propia en el cubo. */
-const APARTE = new Set<string>([...Object.values(POTENCIAS), 'red.tension'])
-
 async function recalcularCubo(ctx: Ctx, sistemaId: string, inicio: Date, tarde: boolean): Promise<void> {
   const todas = await ctx.bd.select({ valores: crudo.valores, origen: crudo.origen }).from(crudo)
     .where(and(eq(crudo.sistemaId, sistemaId), gte(crudo.ts, inicio), lt(crudo.ts, new Date(inicio.getTime() + CUBO_MS))))
     .orderBy(asc(crudo.ts))
-  // Nunca se promedia una lectura real con una emulada.
-  const { origen } = todas.at(-1)!
-  const filas = todas.filter((f) => f.origen === origen)
-  const de = (k: string) => filas.map((f) => f.valores[k]).filter((x): x is number => typeof x === 'number')
-  const media = (k: string) => { const v = de(k); return v.length ? redondo(v.reduce((a, b) => a + b, 0) / v.length) : null }
-  const contadores: Record<string, number> = {}
-  for (const { valores } of filas) {
-    for (const [k, v] of Object.entries(valores)) if (esContador(k) && typeof v === 'number') contadores[k] = v
-  }
-  const tensiones = de('red.tension').sort((a, b) => a - b)
-  const medidas: Record<string, number> = {}
-  for (const k of new Set(filas.flatMap((f) => Object.keys(f.valores)))) {
-    const m = metricaDe(k)
-    if (!m || APARTE.has(k) || k.startsWith('energia.')) continue
-    const v = de(k)
-    if (v.length) medidas[k] = Number((v.reduce((a, b) => a + b, 0) / v.length).toFixed(m.decimales + 1))
-  }
-  const cubo = {
-    sistemaId, ts: inicio, origen, contadores, medidas, tarde,
-    pv: media(POTENCIAS.pv), carga: media(POTENCIAS.carga), red: media(POTENCIAS.red), bateria: media(POTENCIAS.bateria), soc: media(POTENCIAS.soc),
-    generador: media(POTENCIAS.generador),
-    // La mediana: dice si hubo luz en la mayor parte del tramo, sin valores a medias.
-    tension: tensiones.length ? redondo(tensiones[Math.floor((tensiones.length - 1) / 2)]!) : null,
-  }
+  const cubo = { sistemaId, ts: inicio, tarde, ...resumirTramo(todas) }
   await ctx.bd.insert(cubos).values(cubo).onConflictDoUpdate({
     target: [cubos.sistemaId, cubos.ts],
     set: {
       ...Object.fromEntries((['origen', 'contadores', 'medidas', 'pv', 'carga', 'red', 'bateria', 'soc', 'generador', 'tension'] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
       // Basta una lectura a tiempo para que el tramo no llegara tarde.
-      tarde: sql`${cubos.tarde} and excluded.tarde`,
+      tarde: sql`${cubos.tarde} and excluded.tarde`, van: null, pvEstimado: null,
     },
   })
 }

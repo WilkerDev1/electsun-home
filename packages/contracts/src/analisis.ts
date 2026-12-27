@@ -6,7 +6,7 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Asunto, Cuota, Escena, EquipoInstalado, ItemLlevar, Monitoreo, OrigenConsumo, Periodo, Situacion, Solicitud, TipoSistema, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, Cuota, DeCuantos, Escena, EquipoInstalado, ItemLlevar, Monitoreo, OrigenConsumo, Periodo, Situacion, Solicitud, TipoSistema, Van, VisitaResumen } from './api.ts'
 import { FaseLink, Origen, ViaInversor } from './mensajes.ts'
 
 const id = z.uuid()
@@ -51,7 +51,8 @@ export const Supuesto = z.enum(['inclinacion', 'orientacion'])
 /** `medido`: lo contó un equipo. `calculado`: cuentas con lo medido. `estimado`: depende de un modelo o de un supuesto. */
 export const Dato = z.union([
   z.strictObject({ valor: z.number(), tipo: z.enum(['medido', 'calculado', 'estimado']) }),
-  z.strictObject({ valor: z.null(), motivo: Motivo }),
+  // `van`: con varios inversores y alguno sin saberse, lo que suman los demás. Solo con `incompleto`.
+  z.strictObject({ valor: z.null(), motivo: Motivo, van: Van.optional() }),
 ])
 
 // ── Clima ──────────────────────────────────────────────────────────────────
@@ -165,6 +166,8 @@ export const PuntoRendimiento = z.strictObject({
   /** El día; en `anio`, el primero de cada mes. */
   fecha: dia,
   kwh: numero,
+  /** Un día al que le falta algún inversor: `kwh` va nulo, y aquí lo que suman los demás. */
+  van: Van.optional(),
   kwhPorKwp: numero,
   /** Lo que da un día normal de esa época: la línea de objetivo. */
   esperadoKwh: numero,
@@ -592,6 +595,8 @@ export const SistemaFlota = z.strictObject({
   produccionW: Dato,
   consumoW: Dato,
   hoyKwh: Dato,
+  /** Con varios inversores, cuántos se leen ahora. */
+  inversores: DeCuantos.optional(),
   /** Últimos 7 días completos frente a lo normal de la época. */
   rendimiento: Dato,
   /** Lo supuesto en lo esperado de `rendimiento` y de `dia`. */
@@ -628,6 +633,8 @@ export const Flota = z.strictObject({
     sistemas: z.int(),
     /** Cuántos tienen lectura reciente: la potencia de ahora es solo la de estos. */
     conDatos: z.int(),
+    /** De esos, a cuántos les falta algún inversor ahora u hoy: suman solo lo que se supo. */
+    incompletos: z.int().min(1).optional(),
     potenciaKwp: Dato,
     produccionW: Dato,
     hoyKwh: Dato,

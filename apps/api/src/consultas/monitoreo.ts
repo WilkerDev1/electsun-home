@@ -5,14 +5,15 @@ import { links, ordenesLink } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { calculado, falta, medido } from '../dominio/dato.ts'
 import { disponibilidadDe } from './conexion.ts'
+import { enlaceDe, linkElegido } from './enlaces.ts'
 import { llegadasPorTramos } from './historia.ts'
 import { monitoreoDe, perfilDeRegistros } from './vivo.ts'
 
 /** La pieza del juego de imágenes (`packages/escenas/salida/equipos`). */
 const IMAGEN = 'electsun-link'
 
-export async function linkDe(ctx: Ctx, sistemaId: string) {
-  const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, sistemaId))
+export async function linkDe(ctx: Ctx, sistemaId: string, linkId?: string) {
+  const l = await linkElegido(ctx, sistemaId, linkId)
   if (!l) throw new ErrorHttp(409, 'sin_link', 'El sistema no tiene monitoreo.')
   return l
 }
@@ -59,9 +60,10 @@ export const ajusteApi = (o: typeof ordenesLink.$inferSelect): Api.AjusteMonitor
   estado: o.ok === null ? 'pendiente' : o.ok ? 'hecho' : 'fallido', error: o.error,
 })
 
-export async function fichaMonitoreo(ctx: Ctx, sistemaId: string, rol: Api.Rol): Promise<Api.FichaMonitoreo> {
+/** Con varios Links y sin decir cuál, la del primero que esté conectado. */
+export async function fichaMonitoreo(ctx: Ctx, sistemaId: string, rol: Api.Rol, linkId?: string): Promise<Api.FichaMonitoreo> {
   // No tener monitoreo es normal: la ficha lo dice vacía. El 409 queda para darle órdenes a lo que no está.
-  const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, sistemaId))
+  const l = linkId ? await linkElegido(ctx, sistemaId, linkId) : await enlaceDe(ctx, sistemaId)
   if (!l) return {
     sistemaId, monitoreo: null, imagen: IMAGEN, senalDbm: falta('sin_datos'),
     disponibilidad: { fraccion: falta('sin_historia'), desde: null, dias: 0 }, cortes: [], totalCortes: 0, diagnostico: null, ajustes: null,
@@ -71,7 +73,7 @@ export async function fichaMonitoreo(ctx: Ctx, sistemaId: string, rol: Api.Rol):
   const senal = l.estado?.senal
   return {
     sistemaId,
-    monitoreo: await monitoreoDe(ctx, sistemaId),
+    monitoreo: await monitoreoDe(ctx, sistemaId, true, linkId),
     imagen: IMAGEN,
     // Una señal de cuando estaba conectado no dice nada de ahora.
     senalDbm: !l.enLinea ? falta('sin_datos') : medido(senal, 'sin_medida', 0),

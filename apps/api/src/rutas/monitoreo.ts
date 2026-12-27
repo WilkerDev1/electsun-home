@@ -12,7 +12,9 @@ import { emitirSituacion } from '../consultas/situacion.ts'
 import { inversorQueLee, ponerInversor, revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { monitoreoDe, nombreEquipo, perfilDeRegistros } from '../consultas/vivo.ts'
 import { ajusteApi, fichaMonitoreo, linkDe } from '../consultas/monitoreo.ts'
-import { apuntarHecho } from '../consultas/instalacion.ts'
+import { apuntarHecho, tomarSistema } from '../consultas/instalacion.ts'
+import { linkElegido, linksDe } from '../consultas/enlaces.ts'
+import { plantaDe, revisarPlanta } from '../consultas/planta.ts'
 import type { Manejadores } from './tipos.ts'
 
 /** Los identificadores de los Link de la flota de demostración: no hay nadie detrás. */
@@ -43,8 +45,8 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
   }
 
   /** Manda una orden al Link, deja escrito quién la dio y espera un poco a que conteste. */
-  async function ordenar(s: Sistema, u: Quien, pedir: { accion: 'ritmo'; segundos: number } | { accion: 'identificar' }): Promise<Api.AjusteMonitoreo> {
-    const l = await linkDe(ctx, s.id)
+  async function ordenar(s: Sistema, u: Quien, pedir: { accion: 'ritmo'; segundos: number } | { accion: 'identificar' }, linkId: string | undefined): Promise<Api.AjusteMonitoreo> {
+    const l = await linkDe(ctx, s.id, linkId)
     if (!l.enLinea) throw new ErrorHttp(409, 'sin_conexion', 'El monitoreo está sin conexión: la orden no llegaría.')
     const id = randomUUID(), pedido = ctx.ahora()
     const segundos = pedir.accion === 'ritmo' ? pedir.segundos : null
@@ -78,9 +80,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     return cambio ? null : e.r
   }
 
-  async function explorar(s: Sistema): Promise<Api.Escaneo> {
-    const [l] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
-    if (!l) throw new ErrorHttp(409, 'sin_link', 'El sistema no tiene monitoreo.')
+  async function explorar(s: Sistema, l: Awaited<ReturnType<typeof linkDe>>): Promise<Api.Escaneo> {
     const id = randomUUID(), pedido = ctx.ahora()
     let respuesta: MsgRespuesta | null = null
     if (l.enLinea) {
@@ -93,14 +93,16 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       respuesta = await espera
       ctx.esperas.delete(id)
     }
-    const perfil = perfilDeRegistros(l.equipo?.perfil), instalado = await perfilDe(ctx, s.id), lee = await inversorLeido(ctx, s.id, instalado), varios = inversoresDe(instalado).length > 1
+    const perfil = perfilDeRegistros(l.equipo?.perfil), instalado = await perfilDe(ctx, s.id), lee = await inversorLeido(ctx, s.id, instalado, l.linkId), varios = inversoresDe(instalado).length > 1
     const previo = respuesta?.ok ? await anterior(s.id, varios ? lee : undefined) : null
+    // Lo que aguanta el que contesta, no otro.
+    const suyo = varios && lee ? { ...instalado, equipos: instalado.equipos.filter((i) => i.tipo !== 'inversor' || i.id === lee), strings: instalado.strings.filter((x) => x.inversorId === lee) } : instalado
     const resultado: Api.Escaneo = {
       id, sistemaId: s.id, pedido: pedido.toISOString(), ...(varios && { inversorId: lee }),
       estado: respuesta?.ok ? 'listo' : 'error',
       duracionMs: respuesta ? (respuesta.duracionMs ?? ctx.ahora().getTime() - pedido.getTime()) : null,
       error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
-      secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo, { previo, limites: limitesDe(instalado) }) : [],
+      secciones: respuesta?.ok ? secciones(respuesta, perfil, ctx.config.socBajo, { previo, limites: limitesDe(suyo) }) : [],
       ...(respuesta?.ok ? { comparado: previo && { id: previo.id, pedido: previo.pedido } } : {}),
       deducido: respuesta?.ok ? deducir(respuesta, l.equipo, instalado, perfil, lee) : [],
     }
@@ -127,11 +129,15 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       if (!l || !iguales(l.codigoHash, huellaCodigo(linkId, codigo))) throw new ErrorHttp(400, 'codigo_incorrecto', 'El equipo o el código no coinciden.')
       intentos.limpiar(linkId)
       if (l.sistemaId && l.sistemaId !== s.id) throw new ErrorHttp(409, 'ya_vinculado', 'Ese equipo ya está vinculado a otro sistema.')
-      const [otro] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
-      if (otro && otro.linkId !== linkId) throw new ErrorHttp(409, 'sistema_con_link', 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
       const lee = await inversorQueLee(ctx, s.id, l, inversorId)
       // Al llegar a un sistema, lo que traiga de antes (lecturas, avisos, su última hora) se queda fuera.
-      await ctx.bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null, registradoDesde: l.enLinea ? ctx.ahora() : null }) }).where(eq(links.linkId, linkId))
+      await ctx.bd.transaction(async (bd) => {
+        await tomarSistema({ ...ctx, bd }, s.id)
+        const p = await plantaDe({ ...ctx, bd }, s.id), otros = p.links.filter((x) => x.link.linkId !== linkId).length
+        // Uno por inversor.
+        if (otros && otros >= p.inversores.length) throw new ErrorHttp(409, 'sistema_con_link', otros > 1 ? 'Cada inversor ya tiene su equipo vinculado. Quita uno primero.' : 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
+        await bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null, registradoDesde: l.enLinea ? ctx.ahora() : null }) }).where(eq(links.linkId, linkId))
+      })
       await ponerInversor(ctx, linkId, lee)
       // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
       const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
@@ -141,35 +147,38 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
       await emitirSituacion(ctx, s.id)
       return monitoreo
     },
-    async desvincular({ ctx, s }) {
+    async desvincular({ ctx, s, consulta }) {
+      const suyos = await linksDe(ctx, s.id), l = await linkElegido(ctx, s.id, consulta.link), quedan = suyos.filter((x) => x !== l && x.linkId !== l?.linkId)
       // Sin Link nadie va a avisar de que lo suyo terminó. Las garantías y el contrato no vienen de él.
       await ctx.bd.transaction(async (tx) => {
-        const [quitado] = await tx.update(links).set({ sistemaId: null, metodo: null, vinculado: null, registradoDesde: null }).where(eq(links.sistemaId, s.id)).returning()
+        const [quitado] = await tx.update(links).set({ sistemaId: null, metodo: null, vinculado: null, registradoDesde: null }).where(and(eq(links.sistemaId, s.id), l && eq(links.linkId, l.linkId))).returning()
         if (quitado) await tx.delete(linkInversores).where(eq(linkInversores.linkId, quitado.linkId))
         if (quitado) await tx.update(linkCortes).set({ hasta: ctx.ahora() }).where(and(eq(linkCortes.linkId, quitado.linkId), isNull(linkCortes.hasta)))
-        await tx.update(alertas).set({ hasta: ctx.ahora() })
+        if (!quedan.length) await tx.update(alertas).set({ hasta: ctx.ahora() })
           .where(and(eq(alertas.sistemaId, s.id), isNull(alertas.hasta), notInArray(alertas.clase, ['garantia'])))
       })
       porRehacer(ctx).add(s.id)
-      ctx.vivo.emitir(s.id, { event: 'monitoreo', data: null })
+      if (quedan.length) await revisarPlanta(ctx, s.id)
+      ctx.vivo.emitir(s.id, { event: 'monitoreo', data: quedan.length ? await monitoreoDe(ctx, s.id) : null })
       await emitirSituacion(ctx, s.id)
       return null
     },
-    async monitoreo({ ctx, u, s }) {
-      return fichaMonitoreo(ctx, s.id, u!.rol)
+    async monitoreo({ ctx, u, s, consulta }) {
+      return fichaMonitoreo(ctx, s.id, u!.rol, consulta.link)
     },
-    async ritmoMonitoreo({ s, u, entrada }) {
-      return ordenar(s, u, { accion: 'ritmo', segundos: entrada.segundos })
+    async ritmoMonitoreo({ s, u, entrada, consulta }) {
+      return ordenar(s, u, { accion: 'ritmo', segundos: entrada.segundos }, consulta.link)
     },
-    async identificarMonitoreo({ s, u }) {
-      return ordenar(s, u, { accion: 'identificar' })
+    async identificarMonitoreo({ s, u, consulta }) {
+      return ordenar(s, u, { accion: 'identificar' }, consulta.link)
     },
-    async escanear({ s }) {
+    async escanear({ s, consulta }) {
+      const l = await linkDe(ctx, s.id, consulta.link)
       // El Link lee un mapa entero a la vez: quien lo pida mientras tanto recibe ese mismo.
-      let pendiente = escaneando.get(s.id)
+      let pendiente = escaneando.get(l.linkId)
       if (!pendiente) {
-        pendiente = explorar(s).finally(() => escaneando.delete(s.id))
-        escaneando.set(s.id, pendiente)
+        pendiente = explorar(s, l).finally(() => escaneando.delete(l.linkId))
+        escaneando.set(l.linkId, pendiente)
       }
       return pendiente
     },

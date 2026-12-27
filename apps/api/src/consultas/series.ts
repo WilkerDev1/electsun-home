@@ -5,12 +5,13 @@ import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { curva, pasoPara, type Muestra } from '../dominio/curva.ts'
+import { COLUMNAS } from '../dominio/tramo.ts'
 import { redondo } from '../dominio/dato.ts'
 import { CUBO_MS, repartir } from '../dominio/energia.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias } from '../dominio/tiempo.ts'
 import type { Sistema } from './analisis.ts'
-import { COLUMNAS, consolidar, consolidarDia, cubosEntre, origenActual, valorDe } from './historia.ts'
+import { consolidar, consolidarDia, cubosEntre, origenActual, valorDe } from './historia.ts'
 
 const HORA = 3_600_000, DIA = 86_400_000
 export const MAX_PUNTOS = 800
@@ -171,6 +172,8 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
   const primero = rejilla + Math.floor((desde - rejilla) / paso) * paso
   // Si de parte del rango ya solo quedan medias, van las medias en todo: mezcladas, el pico de un lado parecería de los dos.
   const enteras = lecturasDesde !== null && (tramosDesde === null || Math.max(desde, tramosDesde) >= Math.floor(lecturasDesde / CUBO_MS) * CUBO_MS)
+    // Con varios inversores, lo de la planta es una suma por tramos: no hay lecturas suyas.
+    && !(s.variosDesde && hasta > s.variosDesde.getTime())
 
   const leidas = new Map<string, Muestra[]>(pedidas.map((k) => [k, []]))
   if (origen !== null && pedidas.length && enteras) {

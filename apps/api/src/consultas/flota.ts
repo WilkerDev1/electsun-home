@@ -6,11 +6,11 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { proponerLlevar } from '../dominio/llevar.ts'
-import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, linkInversores, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi, leToca, sinVer } from '../alertas.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
-import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
+import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
@@ -20,15 +20,16 @@ import { diasParados } from './averias.ts'
 import { anotarEntregas } from './deshacer.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
-import { armarPerfil, nombreDe as nombreEquipo, type Perfil } from './equipos.ts'
+import { armarPerfil, inversoresDe, nombreDe as nombreEquipo, type Perfil } from './equipos.ts'
 import { contarLlegadas, diasLlenos } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
+import { comoUno } from './enlaces.ts'
 import { proximosMantenimientos } from './motivos.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
 import { conSistema, fotosDeSistemas, sistemasDe, VISITA_ABIERTA, visitasDelPlan, type Quien, type Sistema } from './sistemas.ts'
 import { armarResumen } from './visitas.ts'
-import { armarMonitoreo, lecturaDesde } from './vivo.ts'
+import { armarMonitoreo, enlacesApi, lecturaDesde } from './vivo.ts'
 
 const HORA = 3_600_000, MEDIA_HORA = HORA / 2
 const PESO = { info: 0, aviso: 1, critica: 2 } as const
@@ -83,7 +84,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const [filasEquipos, filasStrings, filasLinks, filasUltimos, filasClientes, filasSaludes, abiertas, filasAsignaciones, filasVisitas, filasDiarios, filasHoras, filasCubos, portadas] = await Promise.all([
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, de), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
     ctx.bd.select().from(strings).where(inArray(strings.sistemaId, de)).orderBy(asc(strings.mppt), asc(strings.nombre)),
-    ctx.bd.select().from(links).where(inArray(links.sistemaId, de)),
+    ctx.bd.select().from(links).where(inArray(links.sistemaId, de)).orderBy(asc(links.vinculado), asc(links.linkId)),
     ctx.bd.select().from(ultimos).where(inArray(ultimos.sistemaId, de)),
     ctx.bd.select().from(clientes),
     ctx.bd.select().from(saludes).where(and(inArray(saludes.sistemaId, de), gte(saludes.dia, sumarDias(hoy, -7)))).orderBy(asc(saludes.dia)),
@@ -92,7 +93,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       .innerJoin(usuarios, eq(asignaciones.tecnicoId, usuarios.id)).where(inArray(asignaciones.sistemaId, de)).orderBy(asc(usuarios.nombre)),
     ctx.bd.select().from(visitas).where(inArray(visitas.sistemaId, de)).then((v) => conHora(ctx, v)),
     ctx.bd.select({
-      sistemaId: diarios.sistemaId, dia: diarios.dia, pv: diarios.pv, cobertura: diarios.cobertura, origen: diarios.origen,
+      sistemaId: diarios.sistemaId, dia: diarios.dia, pv: diarios.pv, cobertura: diarios.cobertura, origen: diarios.origen, van: diarios.van,
     }).from(diarios).where(and(inArray(diarios.sistemaId, de), gte(diarios.dia, desdeDias))),
     ctx.bd.select({
       sistemaId: cubos.sistemaId, origen: cubos.origen, hora: sql<number>`floor(extract(epoch from ${cubos.ts}) / 3600)::int`, pv: sql<number | null>`avg(${cubos.pv})`,
@@ -106,13 +107,14 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   // El último corte de cada Link en donde está ahora: dice desde cuándo está como está.
   const cortes = !enlaces.length ? [] : await ctx.bd.selectDistinctOn([linkCortes.linkId, linkCortes.sistemaId]).from(linkCortes)
     .where(inArray(linkCortes.linkId, enlaces)).orderBy(linkCortes.linkId, linkCortes.sistemaId, desc(linkCortes.desde))
+  const leeA = new Map((enlaces.length ? await ctx.bd.select({ linkId: linkInversores.linkId, inversorId: linkInversores.inversorId }).from(linkInversores).where(inArray(linkInversores.linkId, enlaces)) : []).map((x) => [x.linkId, x.inversorId]))
   const corteDe = new Map(cortes.map((c) => [`${c.linkId}|${c.sistemaId}`, c]))
   const instalando = lista.filter((s) => enPuestaEnMarcha(s.instalado, hoyDe(s), filasVisitas.filter((v) => v.sistemaId === s.id)))
   const primeras = await primerasLecturas(ctx, instalando)
   const [mapaEquipos, mapaStrings, mapaDiarios, mapaHoras, mapaVisitas, mapaAlertas, mapaTecnicos, mapaCubos] = [
     porSistema(filasEquipos), porSistema(filasStrings), porSistema(filasDiarios), porSistema(filasHoras), porSistema(filasVisitas), porSistema(abiertas), porSistema(filasAsignaciones), porSistema(filasCubos),
   ]
-  const linkDe = new Map(filasLinks.map((l) => [l.sistemaId!, l]))
+  const linksDe = Map.groupBy(filasLinks, (l) => l.sistemaId!)
   const ultimoDe = new Map(filasUltimos.map((x) => [x.sistemaId, x]))
   const clienteDe = new Map(filasClientes.map((c) => [c.id, c]))
   const saludDe = new Map(filasSaludes.map((x) => [x.sistemaId, x.puntaje]))
@@ -125,14 +127,14 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const actividad: Api.Flota['actividad'] = []
   const estados = { bien: 0, aviso: 0, falla: 0, sin_conexion: 0, sin_datos: 0 }
   const potencias: (number | null)[] = [], hoyKwh: (number | null)[] = [], mesKwh: (number | null)[] = []
-  let conDatos = 0
+  let conDatos = 0, incompletos = 0
   const delDia = { pv: [] as number[][], consumo: [] as number[][], esperado: [] as number[][], comparable: [] as number[][], conDatos: [] as number[], puntos: 48 }
   const consumos: (number | null)[] = [], capacidades: (number | null)[] = [], almacenados: (number | null)[] = [], leidas: (number | null)[] = []
   const esCliente = u.rol === 'cliente'
 
   const sistemas = lista.map((s): Api.SistemaFlota => {
     const p = perfiles.get(s.id)!
-    const link = linkDe.get(s.id), ultimo = ultimoDe.get(s.id)
+    const suyosLinks = linksDe.get(s.id) ?? [], link = comoUno(suyosLinks), ultimo = ultimoDe.get(s.id)
     const lectura = ultimo ? lecturaDesde(ultimo, link?.equipo, ahora) : null
     const viva = lectura && !lectura.antigua ? lectura : null
     const todas = mapaAlertas.get(s.id) ?? []
@@ -145,7 +147,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     const elHoy = hoyDe(s)
 
     const n = (k: string) => (typeof viva?.valores[k] === 'number' ? (viva.valores[k] as number) : null)
-    const produccion = n('pv.potencia'), hoyPv = dias.find((d) => d.dia === elHoy)?.pv ?? null
+    const produccion = n('pv.potencia'), vanAhora = viva?.ausentes?.['pv.potencia']?.van, deHoy = dias.find((d) => d.dia === elHoy), hoyPv = deHoy?.pv ?? null, vanHoy = deHoy?.van?.pv
     const paneles = panelesDe(s, p, sinVer(todas))
     const semana = dias.filter((d) => d.dia < elHoy && d.dia >= sumarDias(elHoy, -7) && d.pv !== null && d.cobertura >= 0.8)
     const andando = semana.filter((d) => !parados.get(s.id)?.has(d.dia)), libres = andando.filter((d) => !llenos.get(s.id)?.has(d.dia))
@@ -199,11 +201,14 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       : situacion.tono === 'aviso' || equipoDistinto || activas.some((a) => a.gravedad === 'aviso') ? 'aviso' : 'bien'
     estados[estado]++
     if (viva) conDatos++
-    potencias.push(produccion)
-    hoyKwh.push(hoyPv)
-    mesKwh.push(sumar(dias.filter((d) => d.dia >= mes).map((d) => d.pv)))
+    if (vanAhora || vanHoy) incompletos++
+    // Al total de todos se suma lo que se sabe de cada uno, y se dice de cuántos no es entero.
+    const hoySuma = hoyPv ?? vanHoy?.valor ?? null
+    potencias.push(produccion ?? vanAhora?.valor ?? null)
+    hoyKwh.push(hoySuma)
+    mesKwh.push(sumar(dias.filter((d) => d.dia >= mes).map((d) => d.pv ?? d.van?.pv?.valor)))
     const prov = provincias.get(s.provincia) ?? { sistemas: 0, kwp: [], hoy: [] }
-    provincias.set(s.provincia, { sistemas: prov.sistemas + 1, kwp: [...prov.kwp, p.potenciaKwp], hoy: [...prov.hoy, hoyPv] })
+    provincias.set(s.provincia, { sistemas: prov.sistemas + 1, kwp: [...prov.kwp, p.potenciaKwp], hoy: [...prov.hoy, hoySuma] })
 
     // La semana solo dice cómo va si llega hasta ayer y no está averiado ahora: si no, el número engaña.
     const sinDecir = !semana.some((d) => d.dia === sumarDias(elHoy, -1)) ? 'sin_datos'
@@ -221,9 +226,10 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       latitud: s.latitud, longitud: s.longitud, tipo: s.tipo, escena: s.escena, estado, situacion,
       potenciaKwp: p.potenciaKwp, salud: saludDe.get(s.id) ?? null, alertas: activas.length, equipoDistinto,
       socPct: !p.conBateria ? falta('sin_bateria') : medido(n('bateria.soc'), viva ? 'sin_medida' : 'sin_datos', 0),
-      produccionW: medido(produccion, viva ? 'sin_medida' : 'sin_datos', 0),
+      produccionW: medidoDe(produccion, vanAhora, viva ? 'sin_medida' : 'sin_datos', 0),
       consumoW: medido(n('carga.potencia'), viva ? 'sin_medida' : 'sin_datos', 0),
-      hoyKwh: medido(hoyPv),
+      hoyKwh: medidoDe(hoyPv, vanHoy),
+      ...(viva?.inversores && { inversores: viva.inversores }),
       rendimiento: !p.potenciaKwp ? falta('sin_potencia') : sinDecir ? falta(sinDecir) : estimado(esperado && libres.length >= 4 ? sumar(libres.map((d) => d.pv))! / esperado : null, andando.length >= 4 && libres.length < 4 ? 'bateria_llena' : andando.length < semana.length ? 'averiado' : 'sin_historia', 3),
       supuesto: supuestosDe(paneles.grupos),
       chispa,
@@ -234,6 +240,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       inversor: inversor ? { marca: inversor.marca, modelo: inversor.modelo, potenciaKw: p.inversorKw } : null,
       foto: portadas.get(s.id) ?? null,
       monitoreo: !link ? null : armarMonitoreo(link, {
+        ...enlacesApi(link.linkId, suyosLinks.map((l) => ({ link: l, inversorId: p.equipos.find((i) => i.id === leeA.get(l.linkId))?.id ?? null })), inversoresDe(p).length),
         origen: ultimo?.origen, planta: s.plantaEmulada, desde: desdeSegun(link, corteDe.get(`${link.linkId}|${s.id}`)),
         llegaron: desdeQueLlego
           ? contarLlegadas({ ...s, conBateria: p.conBateria }, desdeQueLlego, ahora, (mapaCubos.get(s.id) ?? []).map((c) => c.ts), mapaDiarios.get(s.id) ?? [])
@@ -281,7 +288,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       const p = v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfiles.get(v.sistemaId)!
       const llevar = v.llevar ?? proponerLlevar({
         tipo: v.tipo, asunto: v.alertaId ? asuntos.get(v.alertaId) : undefined, hallazgo: v.hallazgoId ? tipos.get(v.hallazgoId) : undefined,
-        baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: linkDe.has(v.sistemaId),
+        baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: linksDe.has(v.sistemaId),
       })
       agenda[i] = { ...agenda[i]!, llevar }
     }
@@ -344,7 +351,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   return {
     ts: ahora.toISOString(),
     resumen: {
-      sistemas: lista.length, conDatos,
+      sistemas: lista.length, conDatos, ...(incompletos > 0 && { incompletos }),
       potenciaKwp: calculado(conPotencia, 'sin_potencia'),
       produccionW: medido(sumar(potencias), 'sin_datos', 0),
       hoyKwh: medido(sumar(hoyKwh), 'sin_datos', 1),

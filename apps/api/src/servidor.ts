@@ -317,10 +317,14 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   /** Lo que no depende de que llegue nada: silencios, vencimientos y limpieza. */
   async function vigilar() {
     await alimentarFlota(ctx)
-    for (const l of await ctx.bd.select().from(links)) {
+    const todos = await ctx.bd.select().from(links)
+    const alguno = (l: (typeof todos)[number], limite: number) => todos.some((x) => x !== l && x.sistemaId === l.sistemaId && !!x.ultimaLectura && x.ultimaLectura.getTime() > limite)
+    for (const l of todos) {
       // Se fue sin que nadie lo viera (con el servidor parado, por ejemplo): el corte se cuenta desde que dejó de verse.
       if (!l.enLinea && l.registradoDesde && l.visto && ctx.ahora().getTime() - l.visto.getTime() > MINUTOS_SIN_COMUNICACION * 60_000) await anotarConexion(ctx, l, false, l.visto)
       if (!l.sistemaId || !l.ultimaLectura || ctx.ahora().getTime() - l.ultimaLectura.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
+      // Con otro que sí se lee, el sistema no se ha quedado sin conexión.
+      if (alguno(l, l.ultimaLectura.getTime())) continue
       if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }
     await consolidar(ctx)

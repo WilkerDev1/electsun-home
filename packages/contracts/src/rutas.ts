@@ -7,6 +7,7 @@ import * as g from './agenda.ts'
 import * as k from './campo.ts'
 import * as a from './api.ts'
 import * as i from './instalacion.ts'
+import { LinkId } from './mensajes.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
 export interface Ruta {
@@ -34,6 +35,9 @@ const conCsv = z.strictObject({ formato: l.Formato })
 /** `tramo` solo elige qué tabla sale en el CSV. */
 const conTramo = z.strictObject({ formato: l.Formato, tramo: z.enum(['horas', 'dias']).default('horas') })
 const instante = z.union([z.iso.datetime(), z.iso.date()])
+
+/** Con varios Links en el sistema, a cuál se le habla. Con uno no hace falta. */
+const deUnLink = z.strictObject({ link: LinkId.optional() })
 
 export const RUTAS = {
   entrar: { metodo: 'POST', ruta: '/sesion', resumen: 'Entrar con correo y clave', roles: 'publica', entrada: a.EntradaSesion, salida: a.Sesion },
@@ -136,8 +140,8 @@ export const RUTAS = {
 
   linksCercanos: { metodo: 'GET', ruta: '/links/cercanos', resumen: 'Links por vincular a la vista del servidor', roles: todos, salida: z.array(a.LinkCercano) },
   vincular: { metodo: 'POST', ruta: '/sistemas/:id/vinculo', resumen: 'Vincular un Link', roles: todos, params: ID, entrada: a.EntradaVinculo, salida: a.Monitoreo },
-  desvincular: { metodo: 'DELETE', ruta: '/sistemas/:id/vinculo', resumen: 'Quitar el Link', roles: campo, params: ID, salida: nada },
-  escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, salida: a.Escaneo },
+  desvincular: { metodo: 'DELETE', ruta: '/sistemas/:id/vinculo', resumen: 'Quitar el Link', roles: campo, params: ID, consulta: deUnLink, salida: nada },
+  escanear: { metodo: 'POST', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneo profundo, solo lectura', roles: campo, params: ID, consulta: deUnLink, salida: a.Escaneo },
   escaneos: { metodo: 'GET', ruta: '/sistemas/:id/escaneos', resumen: 'Escaneos del sistema, el último primero', roles: campo, params: ID, salida: z.array(a.Escaneo) },
   escaneo: { metodo: 'GET', ruta: '/escaneos/:id', resumen: 'Resultado del escaneo', roles: campo, params: ID, salida: a.Escaneo },
 
@@ -167,9 +171,9 @@ export const RUTAS = {
   listaFacturas: { metodo: 'GET', ruta: '/listas/facturas', resumen: 'Tabla de facturas, con lo que suman', roles: precios, consulta: l.ConsultaFacturas, salida: l.PaginaFacturas },
   listaSolicitudes: { metodo: 'GET', ruta: '/listas/solicitudes', resumen: 'Todas las solicitudes, abiertas y atendidas', roles: admin, consulta: l.ConsultaSolicitudes, salida: l.PaginaSolicitudes },
   cobros: { metodo: 'GET', ruta: '/dinero', resumen: 'Por cobrar y cobrado por mes, una lista por moneda', roles: admin, salida: l.Cobros },
-  monitoreo: { metodo: 'GET', ruta: '/sistemas/:id/monitoreo', resumen: 'El monitoreo como un equipo: conexión, disponibilidad y, en campo, diagnóstico', roles: todos, params: ID, salida: n.FichaMonitoreo },
-  ritmoMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/ritmo', resumen: 'Cada cuánto lee el Link. No toca el inversor', roles: campo, params: ID, entrada: n.EntradaRitmo, salida: n.AjusteMonitoreo },
-  identificarMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/identificar', resumen: 'El Link vuelve a reconocer el inversor. Solo lee', roles: campo, params: ID, salida: n.AjusteMonitoreo },
+  monitoreo: { metodo: 'GET', ruta: '/sistemas/:id/monitoreo', resumen: 'El monitoreo como un equipo: conexión, disponibilidad y, en campo, diagnóstico', roles: todos, params: ID, consulta: deUnLink, salida: n.FichaMonitoreo },
+  ritmoMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/ritmo', resumen: 'Cada cuánto lee el Link. No toca el inversor', roles: campo, params: ID, consulta: deUnLink, entrada: n.EntradaRitmo, salida: n.AjusteMonitoreo },
+  identificarMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/identificar', resumen: 'El Link vuelve a reconocer el inversor. Solo lee', roles: campo, params: ID, consulta: deUnLink, salida: n.AjusteMonitoreo },
   buscar: { metodo: 'GET', ruta: '/buscar', resumen: 'Buscador global: sistemas, clientes, equipos y visitas que esa cuenta ve', roles: todos, consulta: l.ConsultaBusqueda, salida: l.Busqueda },
 
   semana: { metodo: 'GET', ruta: '/agenda', resumen: 'La agenda del equipo: siete días, lo que está por agendar y lo que pide una decisión', roles: admin, consulta: g.ConsultaSemana, salida: g.SemanaDeAgenda },

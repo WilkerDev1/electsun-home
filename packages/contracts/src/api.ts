@@ -114,6 +114,8 @@ export const Monitoreo = z.strictObject({
   enCola: z.int().min(0).nullable().optional(),
   /** De los tramos de cinco minutos en que se esperaban datos, en cuántos llegó alguna lectura (0 a 1). */
   llegaron: z.strictObject({ hoy: z.number().min(0).max(1).nullable(), dias30: z.number().min(0).max(1).nullable() }).optional(),
+  /** Con más de un Link en el sistema, todos. Lo de arriba es del primero, salvo `enLinea` y `ultimaLectura`, que valen con uno que cumpla. */
+  links: z.array(z.strictObject({ linkId: LinkId, inversorId: id.nullable(), enLinea: z.boolean(), ultimaLectura: ts.nullable(), inversorDetectado: z.string().nullable() })).optional(),
 })
 
 /**
@@ -250,6 +252,16 @@ export const Documento = z.strictObject({
 export const EditarDocumento = z.strictObject({ nombre: z.string().trim().min(1).max(120).optional(), tipo: TipoDocumento.optional(), ve: QuienVe.optional() })
   .refine((x) => Object.values(x).some((v) => v !== undefined), 'No hay nada que cambiar.')
 
+/** Con varios inversores, cuántos se leen ahora con todas sus entradas de panel. Sin él, hay uno solo. */
+export const DeCuantos = z.strictObject({ leidos: z.int().min(0), de: z.int().min(2) })
+/** Lo que suman los que sí se saben, cuando falta alguno. No es el total, y por eso no va en su sitio, que queda nulo. */
+export const Van = z.strictObject({ valor: z.number(), leidos: z.int().min(0), de: z.int().min(1) })
+/**
+ * Por qué falta un total con varios inversores: nadie anotó quién tiene la pinza de la entrada, falta lo de alguno, quien tiene la
+ * pinza no trajo el dato, cada batería dice una carga distinta, o el contador de uno lleva también lo de los demás.
+ */
+export const FaltaTotal = z.enum(['falta_pinza_de', 'faltan_inversores', 'falta_lectura', 'distintas', 'del_grupo'])
+
 // ── Datos en vivo e historia ───────────────────────────────────────────────
 export const Lectura = z.strictObject({
   ts,
@@ -263,6 +275,22 @@ export const Lectura = z.strictObject({
    * de potencia 1. Solo con la red anotada; nulo: falta uno de los dos datos o la tensión no es la de esa red.
    */
   corrientesCalculadas: z.strictObject({ calle: z.number().nullable(), casa: z.number().nullable(), inversor: z.number().nullable() }).optional(),
+  // Lo que sigue solo viene con dos inversores o más. Entonces `valores` es lo de la planta: suma paneles y baterías, la calle es
+  // la de quien tiene la pinza, y la casa, lo que
+  // sacan los inversores más la calle.
+  inversores: DeCuantos.optional(),
+  /** Claves de la planta que no se pueden dar y por eso no están en `valores`, con su porqué. */
+  ausentes: z.record(z.string(), z.strictObject({ porque: FaltaTotal, van: Van.optional() })).optional(),
+  /** Alguno no da su salida: la casa se calculó con paneles, batería y calle, y lleva dentro lo que se pierde en los inversores. */
+  cargaCalculada: z.boolean().optional(),
+  /** Algún inversor no da sus entradas por separado: no se pudo comprobar que no esté contando también lo de otro. */
+  pvEstimado: z.boolean().optional(),
+  /** Por `equipos.id`, todos los inversores de la ficha. El que nunca se ha leído, con `ts` nulo y `valores` vacío. */
+  porInversor: z.record(id, z.strictObject({
+    ts: ts.nullable(), valores: z.record(z.string(), Valor), fallidas: z.array(z.string()), antigua: z.boolean(),
+    /** Declara más de lo que suman sus entradas, o sea lo de varios: en la planta entra solo esto, en W. */
+    pvPropio: z.number().optional(),
+  })).optional(),
 })
 
 /** De qué trata una alerta. La app decide icono y comportamiento con esto, nunca con el texto ni con `codigo`. */
@@ -304,6 +332,10 @@ export const Punto = z.strictObject({
   /** Neto: positivo = más descargado que cargado. */
   bateria: z.number().nullable(),
   soc: z.number().nullable(),
+  /** Con varios inversores y alguno sin saberse: `pv` o `bateria` van nulos, y aquí lo que suman los demás, en su misma unidad. */
+  van: z.strictObject({ pv: Van.optional(), bateria: Van.optional() }).optional(),
+  /** En un mes del año, los días a los que les falta algún inversor: suman solo lo que se supo. */
+  diasIncompletos: z.int().min(1).optional(),
   /** Menos en `dia`: `carga` no la contó el equipo, sale de los demás totales. Nulo: no hay `carga`. */
   cargaCalculada: z.boolean().nullable().optional(),
   /** De dónde salió `carga`, en su misma unidad. Nulo = no se sabe. */
@@ -331,6 +363,12 @@ export const Historia = z.strictObject({
     ahorroEstimado: z.number().nullable(),
     /** Por qué faltan `autonomia` y `ahorroEstimado` habiendo datos. */
     motivo: z.literal('sin_origen').optional(),
+    /** Un solo día al que le falta algún inversor: ese total va nulo, y aquí lo que suman los demás. */
+    van: z.strictObject({ pv: Van.optional(), cargaBateria: Van.optional(), descargaBateria: Van.optional(), generador: Van.optional() }).optional(),
+    /** En varios días, a cuántos les falta algún inversor: suman solo lo que se supo. */
+    diasIncompletos: z.int().min(1).optional(),
+    /** Algún inversor no da sus entradas por separado: puede estar contando lo de otro. */
+    pvEstimado: z.boolean().optional(),
   }),
   /** De dónde salió lo consumido, en kWh. Se calcula UNA vez aquí; ninguna pantalla lo recalcula. */
   origenConsumo: OrigenConsumo.nullable(),
@@ -907,6 +945,7 @@ export type Lectura = S<typeof Lectura>
 export type Asunto = S<typeof Asunto>
 export type Alerta = S<typeof Alerta>
 export type Periodo = S<typeof Periodo>
+export type Van = S<typeof Van>
 export type Punto = S<typeof Punto>
 export type Historia = S<typeof Historia>
 export type Salud = S<typeof Salud>

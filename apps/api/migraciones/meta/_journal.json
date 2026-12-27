@@ -169,6 +169,13 @@
       "when": 1798338000000,
       "tag": "0024_varios_inversores",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798341000000,
+      "tag": "0025_lecturas_por_inversor",
+      "breakpoints": true
     }
   ]
 }

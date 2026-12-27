@@ -12,7 +12,9 @@ import { panelesDe } from './analisis.ts'
 import { anotarEntregas, seguimientoDe } from './deshacer.ts'
 import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
-import { inversorLeido, perfilDe, type Perfil } from './equipos.ts'
+import { enlaceDe } from './enlaces.ts'
+import { plantaDe } from './planta.ts'
+import { perfilDe, type Perfil } from './equipos.ts'
 import { imagenDe, lecturasDe, tecnicaDe } from './ficha.ts'
 import { circuitoDe, leerInstalacion } from './instalacion.ts'
 import { consolidar, consolidarDia, origenActual } from './historia.ts'
@@ -108,12 +110,14 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
   const perfil = await perfilDe(ctx, s.id)
   const cruda = await lecturaDe(ctx, s.id)
   const lectura = cruda && lecturaPara(cruda, rol)
-  const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+  const link = await enlaceDe(ctx, s.id)
   const todas = await alertasActivas(ctx, s.id)
   const activas = todas.filter((a) => leToca(a, rol))
   const momento = { s: sistema.situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
   const vence = await proximoMantenimiento(ctx, s.id)
-  const lee = await inversorLeido(ctx, s.id, perfil)
+  const planta = await plantaDe(ctx, s.id)
+  // El Link habla con un inversor: es de él lo que dice.
+  const dice = (id: string) => (planta.inversores.length > 1 ? planta.links.find((l) => l.inversorId === id)?.link : planta.inversores[0]?.id === id ? link : undefined)?.equipo?.firmware ?? null
 
   return {
     ts: ahora.toISOString(),
@@ -123,10 +127,9 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
     equipos: perfil.equipos.map((e) => ({
       id: e.id,
       imagen: imagenDe(e),
-      // El Link habla con un inversor: es de él lo que dice.
-      firmware: e.id === lee ? link?.equipo?.firmware ?? null : null,
+      firmware: dice(e.id),
       cambiado: e.reemplazaA ? e.instalado : null,
-      lecturas: lecturasDe(e, perfil, lectura, rol, lee),
+      lecturas: lecturasDe(e, perfil, lectura, rol),
       tecnica: tecnicaDe(e),
     })),
     hoy: await hoyDe(ctx, s, perfil, sinVer(todas)),

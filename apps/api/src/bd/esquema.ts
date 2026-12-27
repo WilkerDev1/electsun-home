@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Hecho, Semana } from '@electsun/agenda'
 import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
+import type { DeDondePv, VanDia, VanTramo } from '../dominio/planta.ts'
 
 const id = () => uuid().primaryKey().defaultRandom()
 const ts = () => timestamp({ withTimezone: true, mode: 'date' })
@@ -101,6 +102,9 @@ export const sistemas = pgTable('sistemas', {
   costoInstalacion: doublePrecision(),
   /** El último inversor que dijo ser lo que contesta, para notar que lo cambiaron. */
   inversorVisto: jsonb().$type<IdentidadInversor>(),
+  /** Desde cuándo se guarda lo de cada inversor por su lado. Lo de antes lo leía uno solo, el de `historiaDe` (su `puesto`). */
+  variosDesde: ts(),
+  historiaDe: uuid(),
   /** Calibre, conductores y protección de cada tramo, tal como los anotó quien instaló. */
   circuito: jsonb().$type<Api.TramoAnotado[]>(),
   /** La luz de la calle que le llega, anotada por alguien en la casa. Parte de «cómo está conectada» (docs/instalacion.md). */
@@ -227,13 +231,15 @@ export const links = pgTable('links', {
   visto: ts(),
   /** Desde cuándo se anotan sus cortes: antes de eso no se sabe si estuvo conectado. */
   registradoDesde: ts(),
-}, (t) => [uniqueIndex().on(t.sistemaId)])
+}, (t) => [index().on(t.sistemaId)])
 
 /** Qué inversor lee cada Link. `canal`: su número en el cable, cuando un Link lea varios; cero, el único que lee. */
 export const linkInversores = pgTable('link_inversores', {
   linkId: text().notNull().references(() => links.linkId, { onDelete: 'cascade' }),
   canal: integer().notNull().default(0),
   inversorId: uuid().notNull().references(() => equipos.id, { onDelete: 'cascade' }),
+  /** El aparato que contestó la última vez, donde hay varios. Con uno solo se mira `sistemas.inversorVisto`. */
+  visto: jsonb().$type<IdentidadInversor>(),
 }, (t) => [primaryKey({ columns: [t.linkId, t.canal] }), uniqueIndex().on(t.inversorId)])
 
 /** Cada vez que un Link deja de estar conectado. `hasta` nulo: sigue fuera. */
@@ -273,6 +279,9 @@ export const crudo = pgTable('crudo', {
   fallidas: jsonb().$type<string[]>().notNull(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.ts] })])
 
+/** De cuántos inversores sale un total y qué claves no se pueden dar, con su porqué. */
+export interface EstadoPlanta { leidos: number; de: number; ausentes: NonNullable<Api.Lectura['ausentes']>; pvEstimado: boolean; cargaCalculada: boolean }
+
 /** Último valor de cada clave. Sobrevive a la purga de crudo y sirve para los datos de ritmo lento. */
 export const ultimos = pgTable('ultimos', {
   sistemaId: uuid().primaryKey().references(() => sistemas.id, { onDelete: 'cascade' }),
@@ -282,6 +291,8 @@ export const ultimos = pgTable('ultimos', {
   ritmo: integer().notNull(),
   fallidas: jsonb().$type<string[]>().notNull(),
   valores: jsonb().$type<Record<string, [number | string, number]>>().notNull(),
+  /** Con varios inversores, `valores` es lo que suman, y esto, de cuántos sale y qué no se puede dar. Nulo: hay uno. */
+  planta: jsonb().$type<EstadoPlanta>(),
 })
 
 /** Foto diaria del índice de salud, para su gráfica. */
@@ -310,6 +321,10 @@ export const cubos = pgTable('cubos', {
   medidas: jsonb().$type<Record<string, number>>().notNull().default({}),
   /** Todo lo del tramo llegó con atraso, de la cola del Link. Nulo: de antes de anotarlo. */
   tarde: boolean(),
+  /** Con varios inversores, los totales a los que les falta el de alguno, con lo que suman los demás: su columna queda nula. */
+  van: jsonb().$type<VanTramo>(),
+  /** Algún inversor no da sus entradas por separado: no se pudo comprobar que no cuente lo de otro. Nulo: había un solo inversor. */
+  pvEstimado: boolean(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.ts] })])
 
 /** Totales de un día local, en kWh. */
@@ -339,7 +354,73 @@ export const diarios = pgTable('diarios', {
   origen: text().$type<Api.Lectura['origen']>().notNull().default('emulado'),
   /** Por clave, [mínimo, media, máximo] del día. */
   medidas: jsonb().$type<Record<string, [number, number, number]>>(),
+  /** Como en `cubos`. `leidos`: aquellos de los que se sabe el día entero. */
+  van: jsonb().$type<VanDia>(),
+  pvEstimado: boolean(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.dia] })])
+
+/*
+ * Lo de cada inversor, solo donde hay dos o más: de aquí sale lo de la planta, que sigue en las tablas de arriba.
+ *
+ * `puesto` es el primer inversor que hubo en ese sitio: quien lo sustituye sigue su historia, y el relevo parte los contadores.
+ * De un Link que no se sabe a cuál lee, sale del Link hasta que se sepa. No es una clave foránea: la historia se queda aunque
+ * el equipo se quite de la ficha.
+ */
+export const crudoInversor = pgTable('crudo_inversor', {
+  sistemaId: sistemaRef(),
+  puesto: uuid().notNull(),
+  ts: ts().notNull(),
+  origen: text().$type<Api.Lectura['origen']>().notNull(),
+  valores: jsonb().$type<Api.Lectura['valores']>().notNull(),
+  fallidas: jsonb().$type<string[]>().notNull(),
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.puesto, t.ts] })])
+
+export const ultimosInversor = pgTable('ultimos_inversor', {
+  sistemaId: sistemaRef(),
+  puesto: uuid().notNull(),
+  ts: ts().notNull(),
+  origen: text().$type<Api.Lectura['origen']>().notNull(),
+  ritmo: integer().notNull(),
+  fallidas: jsonb().$type<string[]>().notNull(),
+  valores: jsonb().$type<Record<string, [number | string, number]>>().notNull(),
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.puesto] })])
+
+export const cubosInversor = pgTable('cubos_inversor', {
+  sistemaId: sistemaRef(),
+  puesto: uuid().notNull(),
+  ts: ts().notNull(),
+  origen: text().$type<Api.Lectura['origen']>().notNull(),
+  tension: doublePrecision(),
+  generador: doublePrecision(),
+  pv: doublePrecision(),
+  /** De dónde sale `pv`: lo que declara, lo que suman sus entradas porque declaraba lo del grupo, o sin poder comprobarlo. */
+  pvDe: text().$type<DeDondePv>().notNull().default('declarado'),
+  carga: doublePrecision(),
+  red: doublePrecision(),
+  bateria: doublePrecision(),
+  soc: doublePrecision(),
+  contadores: jsonb().$type<Record<string, number>>().notNull().default({}),
+  medidas: jsonb().$type<Record<string, number>>().notNull().default({}),
+  tarde: boolean(),
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.puesto, t.ts] })])
+
+export const diariosInversor = pgTable('diarios_inversor', {
+  sistemaId: sistemaRef(),
+  puesto: uuid().notNull(),
+  dia: date().notNull(),
+  pv: doublePrecision(),
+  importada: doublePrecision(),
+  exportada: doublePrecision(),
+  cargaBateria: doublePrecision(),
+  descargaBateria: doublePrecision(),
+  generador: doublePrecision(),
+  /** Se sabe todo lo que dio ese día: contado, o medido casi sin huecos. */
+  entero: boolean().notNull(),
+  pvEstimado: boolean().notNull().default(false),
+  cobertura: doublePrecision().notNull(),
+  origen: text().$type<Api.Lectura['origen']>().notNull(),
+  medidas: jsonb().$type<Record<string, [number, number, number]>>(),
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.puesto, t.dia] })])
 
 export const alertas = pgTable('alertas', {
   id: id(),
@@ -704,4 +785,6 @@ export const relevos = pgTable('relevos', {
   ts: ts().notNull(),
   antes: jsonb().$type<IdentidadInversor>().notNull(),
   despues: jsonb().$type<IdentidadInversor>().notNull(),
+  /** En cuál de varios fue. Nulo: había uno solo. */
+  puesto: uuid(),
 }, (t) => [index().on(t.sistemaId, t.ts)])

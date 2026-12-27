@@ -10,6 +10,7 @@ import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { inversoresDe, nombreDe, perfilDe } from './equipos.ts'
 import { esElInstalado, posibles } from './escaneo.ts'
 import { marcarDia } from './historia.ts'
+import { adoptar, plantaDe, revisarPlanta } from './planta.ts'
 import { nombreEquipo, perfilDeRegistros } from './vivo.ts'
 
 export const EQUIPO_DISTINTO = 'equipo.distinto'
@@ -19,9 +20,21 @@ const plano = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const esOtro = (a: IdentidadInversor, b: IdentidadInversor) =>
   (!!a.perfil && !!b.perfil && a.perfil !== b.perfil) || (!!a.serie && !!b.serie && a.serie !== b.serie) || (!!a.marca && !!b.marca && plano(a.marca) !== plano(b.marca))
 
-export async function anotarInversor(ctx: Ctx, sistemaId: string, dice: MsgEquipo, ts: Date): Promise<void> {
+export async function anotarInversor(ctx: Ctx, sistemaId: string, dice: MsgEquipo, ts: Date, linkId: string): Promise<void> {
   const nuevo: IdentidadInversor = { perfil: dice.perfil, marca: dice.marca, modelo: dice.modelo, serie: dice.serie }
   if (!Object.values(nuevo).some(Boolean)) return
+  const junto = (antes: IdentidadInversor | null) => Object.fromEntries(Object.entries(nuevo).map(([k, v]) => [k, v ?? antes?.[k as keyof IdentidadInversor] ?? null])) as unknown as IdentidadInversor
+  const p = await plantaDe(ctx, sistemaId)
+  if (p.inversores.length > 1) {
+    // Cada Link, con el suyo. Mientras no se sepa cuál es, no hay con qué compararlo.
+    const l = p.links.find((x) => x.link.linkId === linkId)
+    if (!l?.inversorId) return
+    const [fila] = await ctx.bd.select({ visto: linkInversores.visto }).from(linkInversores).where(eq(linkInversores.linkId, linkId)), previo = fila?.visto ?? null, otro = !!previo && esOtro(previo, nuevo)
+    await ctx.bd.update(linkInversores).set({ visto: otro ? nuevo : junto(previo) }).where(eq(linkInversores.linkId, linkId))
+    if (!otro) return
+    await ctx.bd.insert(relevos).values({ sistemaId, ts, antes: previo, despues: nuevo, puesto: l.puesto })
+    return marcarDia(ctx, sistemaId, ts)
+  }
   const [s] = await ctx.bd.select({ visto: sistemas.inversorVisto }).from(sistemas).where(eq(sistemas.id, sistemaId))
   const antes = s?.visto ?? null
   if (antes && esOtro(antes, nuevo)) {
@@ -33,8 +46,7 @@ export async function anotarInversor(ctx: Ctx, sistemaId: string, dice: MsgEquip
     for (const a of abiertas) await cerrarAlerta(ctx, sistemaId, a.codigo, ts)
     marcarDia(ctx, sistemaId, ts)
   } else {
-    const junto = Object.fromEntries(Object.entries(nuevo).map(([k, v]) => [k, v ?? antes?.[k as keyof IdentidadInversor] ?? null])) as unknown as IdentidadInversor
-    await ctx.bd.update(sistemas).set({ inversorVisto: junto }).where(eq(sistemas.id, sistemaId))
+    await ctx.bd.update(sistemas).set({ inversorVisto: junto(antes) }).where(eq(sistemas.id, sistemaId))
   }
 }
 
@@ -52,20 +64,29 @@ export async function inversorQueLee(ctx: Ctx, sistemaId: string, l: Pick<Link, 
 /** Sin saber cuál, se queda como estuviera si sigue siendo de este sistema. */
 export async function ponerInversor(ctx: Ctx, linkId: string, inversorId: string | null): Promise<void> {
   if (!inversorId) return
-  await ctx.bd.insert(linkInversores).values({ linkId, inversorId }).onConflictDoUpdate({ target: [linkInversores.linkId, linkInversores.canal], set: { inversorId } })
+  const [antes] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).where(eq(linkInversores.linkId, linkId))
+  if (antes?.id === inversorId) return
+  await ctx.bd.insert(linkInversores).values({ linkId, inversorId }).onConflictDoUpdate({ target: [linkInversores.linkId, linkInversores.canal], set: { inversorId, visto: null } })
+  const [l] = await ctx.bd.select({ sistemaId: links.sistemaId }).from(links).where(eq(links.linkId, linkId))
+  if (!l?.sistemaId) return
+  if (!antes) await adoptar(ctx, l.sistemaId, linkId)
+  await revisarPlanta(ctx, l.sistemaId)
 }
 
 /** Abre o cierra el aviso de «el equipo detectado no es el registrado» según la ficha de ahora. */
 export async function revisarEquipoDetectado(ctx: Ctx, sistemaId: string): Promise<void> {
-  const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
-  const dice = l?.equipo
-  const inversores = (await perfilDe(ctx, sistemaId)).equipos.filter((e) => e.tipo === 'inversor')
-  const candidatos = dice ? posibles(dice, perfilDeRegistros(dice.perfil), {}) : []
-  const coincide = !dice || (!dice.marca && !dice.modelo && !dice.serie) || !inversores.length
-    || inversores.some((i) => esElInstalado(dice, i, candidatos) !== false && !(i.serie && dice.serie && i.serie !== dice.serie))
-  if (coincide) return cerrarAlerta(ctx, sistemaId, EQUIPO_DISTINTO, ctx.ahora())
+  const todos = (await perfilDe(ctx, sistemaId)).equipos.filter((e) => e.tipo === 'inversor')
   const de = (nombre: string | null, serie: string | null) => [nombre, serie && `serie ${serie}`].filter(Boolean).join(', ') || 'sin identificar'
-  const tecnico = `Contesta: ${de(nombreEquipo(dice), dice!.serie)}. En la ficha: ${inversores.map((i) => de(nombreDe(i), i.serie)).join(' / ')}.`
+  // Cada Link frente a su inversor; si no se sabe cuál lee, basta con que sea alguno.
+  const distintos = (await plantaDe(ctx, sistemaId)).links.flatMap(({ link: { equipo: dice }, inversorId }) => {
+    const suyo = todos.length > 1 ? todos.find((i) => i.id === inversorId) : undefined, inversores = suyo ? [suyo] : todos
+    const candidatos = dice ? posibles(dice, perfilDeRegistros(dice.perfil), {}) : []
+    const coincide = !dice || (!dice.marca && !dice.modelo && !dice.serie) || !inversores.length
+      || inversores.some((i) => esElInstalado(dice, i, candidatos) !== false && !(i.serie && dice.serie && i.serie !== dice.serie))
+    return coincide ? [] : [`Contesta: ${de(nombreEquipo(dice), dice!.serie)}. En la ficha: ${inversores.map((i) => de(nombreDe(i), i.serie)).join(' / ')}.`]
+  })
+  if (!distintos.length) return cerrarAlerta(ctx, sistemaId, EQUIPO_DISTINTO, ctx.ahora())
+  const tecnico = distintos.join(' ')
   await abrirAlerta(ctx, sistemaId, { codigo: EQUIPO_DISTINTO, clase: 'equipo', gravedad: 'info', asunto: 'aviso_equipo', tecnico }, ctx.ahora())
   // Si ya estaba abierto y ahora contesta otro más, el detalle se pone al día.
   await ctx.bd.update(alertas).set({ tecnico }).where(and(eq(alertas.sistemaId, sistemaId), eq(alertas.codigo, EQUIPO_DISTINTO), isNull(alertas.hasta)))

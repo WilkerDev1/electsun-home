@@ -5,8 +5,12 @@ import { corriente, CORRIENTE_VIVA, daAlgo, muertas, TENSION_VIVA } from '../dom
 import type { Ctx } from '../contexto.ts'
 import { diaLocal, inicioDia } from '../dominio/tiempo.ts'
 import { cubosEntre, origenActual } from './historia.ts'
+import { plantaDe } from './planta.ts'
 
 const DIA = 86_400_000
+
+/** Con varios, la entrada 1 de cada uno es otra: en lo de la planta no hay medidas por entrada que mirar. */
+const conVariosInversores = async (ctx: Ctx, sistemaId: string) => (await plantaDe(ctx, sistemaId)).inversores.length > 1
 
 /** Sin mezclar: lo emulado no dice nada de lo real. */
 export async function delOrigen(ctx: Ctx, sistemaId: string, desde: Date, hasta: Date) {
@@ -19,7 +23,7 @@ export async function delOrigen(ctx: Ctx, sistemaId: string, desde: Date, hasta:
  * comparar. Los tramos de noche no dicen nada y se saltan.
  */
 export async function stringsCaidos(ctx: Ctx, sistemaId: string, mppts: number[], ahora: Date) {
-  if (mppts.length < 2) return null
+  if (mppts.length < 2 || await conVariosInversores(ctx, sistemaId)) return null
   const conSol = async (ms: number) => (await delOrigen(ctx, sistemaId, new Date(ahora.getTime() - ms), ahora))
     .filter((c) => mppts.some((m) => (corriente(c.medidas, m) ?? 0) >= 2))
   // Más de un día sin nada que comparar: ya no se sabe cómo está. Y casi siempre no hay ninguna caída: no se mira más atrás.
@@ -44,7 +48,7 @@ export async function stringsCaidos(ctx: Ctx, sistemaId: string, mppts: number[]
  * se sabe (hace falta un día entero, o media hora de sol, en que otra sí diera).
  */
 export async function nuncaVistas(ctx: Ctx, sistemaId: string, mppts: number[], ahora: Date): Promise<{ mppts: number[]; conTension: number[]; desde: Date } | null> {
-  if (mppts.length < 2) return null
+  if (mppts.length < 2 || await conVariosInversores(ctx, sistemaId)) return null
   const [s] = await ctx.bd.select({ zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, sistemaId))
   const origen = await origenActual(ctx, sistemaId)
   if (!s || !origen) return null

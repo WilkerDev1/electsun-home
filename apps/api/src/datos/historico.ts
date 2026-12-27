@@ -7,11 +7,13 @@ import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { and, eq, sql } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
-import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
+import { crudo, cubos, cubosInversor, diarios, sistemas, ultimos, ultimosInversor } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { CANTIDADES, columnasDe, CUBO_MS, esContador, origenDe, REGLA, type Cantidad, type Totales } from '../dominio/energia.ts'
 import { inicioDia, sumarDias } from '../dominio/tiempo.ts'
-import { COLUMNAS, consolidar, cubosEntre, marcarDia, zonaDe } from '../consultas/historia.ts'
+import { COLUMNAS } from '../dominio/tramo.ts'
+import { consolidar, cubosEntre, marcarDia, zonaDe } from '../consultas/historia.ts'
+import { deLaPlanta, plantaDe, ponerUltimo, tramoDeTodos, tramoDeUno } from '../consultas/planta.ts'
 import { filtrarValores } from '../ingesta.ts'
 
 export async function* leerJsonl(archivo: string): AsyncGenerator<unknown> {
@@ -22,7 +24,7 @@ export async function* leerJsonl(archivo: string): AsyncGenerator<unknown> {
 
 export type Linea = { tipo?: 'punto' | 'dia'; ts?: string; fecha?: string; origen?: Api.Lectura['origen']; valores?: Record<string, number | string> }
 
-export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: AsyncIterable<unknown> | Iterable<unknown>) {
+export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: AsyncIterable<unknown> | Iterable<unknown>, inversores = 1) {
   const lote: (typeof cubos.$inferInsert)[] = []
   const totales = new Map<string, Partial<Totales> & { origen: Api.Lectura['origen'] }>()
   let puntos = 0
@@ -43,7 +45,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
   for await (const cruda of lineas) {
     const l = cruda as Linea
     if (l.ts && !Number.isNaN(Date.parse(l.ts))) {
-      const v = filtrarValores(l.valores ?? {})
+      const v = filtrarValores(l.valores ?? {}, inversores)
       const n = (k: string) => (typeof v[k] === 'number' ? (v[k] as number) : null)
       const contadores = Object.fromEntries(Object.entries(v).filter(([k, x]) => esContador(k) && typeof x === 'number')) as Record<string, number>
       lote.push({
@@ -86,6 +88,33 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
     await ctx.bd.insert(diarios).values(fila).onConflictDoUpdate({ target: [diarios.sistemaId, diarios.dia], set: fila })
   }
   return { puntos, dias: totales.size }
+}
+
+/**
+ * Lo mismo para un sistema con varios inversores: las lecturas de cada uno, de cinco en cinco minutos y sin las que faltan. Lo que
+ * hubiera antes de la primera se queda como lo de la planta. `ahora`: con qué hora queda lo último de los que siguen contestando.
+ */
+export async function importarVarios(ctx: Ctx, s: typeof sistemas.$inferSelect, suyos: { inversorId: string; lineas: { ts: number; valores: Record<string, number | string> }[]; callado: boolean }[], ahora: Date) {
+  const p = await plantaDe(ctx, s.id), origen = 'emulado' as const, porTramo = new Map<number, (typeof cubosInversor.$inferSelect)[]>()
+  for (const { inversorId, lineas, callado } of suyos) {
+    const { puesto, entradas } = p.inversores.find((i) => i.id === inversorId)!, ultima = lineas.at(-1)
+    for (const l of lineas) {
+      const c = { sistemaId: s.id, puesto, ts: new Date(l.ts), tarde: false, ...tramoDeUno([{ origen, valores: l.valores }], entradas) }
+      porTramo.get(l.ts)?.push(c) ?? porTramo.set(l.ts, [c])
+    }
+    if (!ultima) continue
+    const ts = callado ? new Date(ultima.ts) : ahora
+    await ctx.bd.insert(ultimosInversor).values({ sistemaId: s.id, puesto, ts, origen, ritmo: 10, fallidas: [], valores: Object.fromEntries(Object.entries(ultima.valores).map(([k, v]) => [k, [v, ts.getTime()] as [number | string, number]])) })
+  }
+  const tramos = [...porTramo].sort(([a], [b]) => a - b), U = await deLaPlanta(ctx, s.id, p)
+  if (!tramos.length) return
+  await ctx.bd.update(sistemas).set({ variosDesde: new Date(tramos[0]![0]), historiaDe: null }).where(eq(sistemas.id, s.id))
+  const filas = tramos.flatMap(([, x]) => x), total = tramos.map(([ts, x]) => tramoDeTodos(s, p, U, new Date(ts), x, false))
+  for (let i = 0; i < filas.length; i += 500) await ctx.bd.insert(cubosInversor).values(filas.slice(i, i + 500))
+  for (let i = 0; i < total.length; i += 500) await ctx.bd.insert(cubos).values(total.slice(i, i + 500))
+  for (const c of total) marcarDia(ctx, s.id, c.ts)
+  await ponerUltimo(ctx, s, p)
+  await consolidar(ctx, s.id)
 }
 
 /** Deja como «último visto» el punto más reciente importado, para que la app sepa desde cuándo no hay datos. */

@@ -9,6 +9,7 @@ import { revisar, type Cable, type Pieza } from '@electsun/instalacion'
 import { cambiosInstalacion, dibujos, fotos, lecturasMedidor, sistemas } from '../bd/esquema.ts'
 import { revisarGrupos } from '../alertas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
+import { revisarPlanta } from '../consultas/planta.ts'
 import { fijarInversorDelLink, revisarVencimientos } from '../consultas/equipos.ts'
 import { apuntar, cuandoPuede, dibujoDe, fotoPiezaApi, instalacionDe, leerInstalacion, medidorDe, tomarSistema, versionDe } from '../consultas/instalacion.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
@@ -27,6 +28,7 @@ const sistemaDe = async (ctx: Ctx, id: string): Promise<Sistema> => (await ctx.b
 /** Cambió un equipo, un string, el tipo o la red: lo que se deduce de la ficha se vuelve a mirar. */
 export async function trasCambiarLaFicha(ctx: Ctx, sistemaId: string): Promise<void> {
   await fijarInversorDelLink(ctx, sistemaId)
+  await revisarPlanta(ctx, sistemaId)
   await revisarVencimientos(ctx, sistemaId)
   await revisarEquipoDetectado(ctx, sistemaId)
   await revisarGrupos(ctx, sistemaId)

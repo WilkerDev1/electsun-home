@@ -52,16 +52,16 @@ function leer(x: string): string[][] {
 describe('las tablas', () => {
   it('sistemas: se filtran, se ordenan y se paginan en el servidor', async () => {
     const todas = await lista<Api.PaginaSistemas>('sistemas', admin)
-    expect(todas.totalFilas).toBe(12)
+    expect(todas.totalFilas).toBe(13)
     expect(todas).toMatchObject({ pagina: 1, porPagina: 25 })
     expect(todas.filas.map((f) => f.nombre)).toEqual([...todas.filas.map((f) => f.nombre)].sort((a, b) => a.localeCompare(b, 'es')))
-    expect(todas.opciones.estado!.reduce((a, o) => a + o.n, 0)).toBe(12)
+    expect(todas.opciones.estado!.reduce((a, o) => a + o.n, 0)).toBe(13)
 
     const paginas = await Promise.all([1, 2, 3].map((n) => lista<Api.PaginaSistemas>('sistemas', admin, `?orden=-potenciaKwp&porPagina=5&pagina=${n}`)))
-    expect(paginas.map((p) => p.filas.length)).toEqual([5, 5, 2])
+    expect(paginas.map((p) => p.filas.length)).toEqual([5, 5, 3])
     const kwp = paginas.flatMap((p) => p.filas.map((f) => f.potenciaKwp!))
     expect(kwp).toEqual([...kwp].sort((a, b) => b - a))
-    expect(new Set(paginas.flatMap((p) => p.filas.map((f) => f.id))).size).toBe(12)
+    expect(new Set(paginas.flatMap((p) => p.filas.map((f) => f.id))).size).toBe(13)
 
     const falla = await lista<Api.PaginaSistemas>('sistemas', admin, '?estado=falla')
     expect(falla.totalFilas).toBeGreaterThan(0)
@@ -117,14 +117,14 @@ describe('las tablas', () => {
 
   it('clientes: la oficina los ve todos; el técnico, los que atiende', async () => {
     const todos = await lista<Api.PaginaClientes>('clientes', admin, '?orden=-potenciaKwp&porPagina=200')
-    // Los doce de la flota y uno que todavía no tiene sistema.
-    expect(todos.totalFilas).toBe(13)
-    expect(todos.filas.map((f) => f.sistemas.length).sort()).toEqual([0, ...Array(12).fill(1)])
+    // Los trece de la flota y uno que todavía no tiene sistema.
+    expect(todos.totalFilas).toBe(14)
+    expect(todos.filas.map((f) => f.sistemas.length).sort()).toEqual([0, ...Array(13).fill(1)])
     const delTecnico = await lista<Api.PaginaClientes>('clientes', tecnico, '?porPagina=200')
     const atendidos = (await e.ok<Api.SistemaResumen[]>('GET', '/sistemas', { token: tecnico })).map((s) => s.id).sort()
     expect(delTecnico.filas.flatMap((f) => f.sistemas.map((s) => s.id)).sort()).toEqual(atendidos)
     expect((await lista<Api.PaginaClientes>('clientes', admin, '?cuenta=true')).filas.every((f) => f.cuenta)).toBe(true)
-    expect((await lista<Api.PaginaClientes>('clientes', admin, '?q=%40demo.electsun.test')).totalFilas).toBe(12)
+    expect((await lista<Api.PaginaClientes>('clientes', admin, '?q=%40demo.electsun.test')).totalFilas).toBe(13)
   })
 
   it('visitas: al cliente, como en su historial', async () => {
@@ -246,7 +246,7 @@ describe('el CSV', () => {
     expect(r.respuesta.headers['content-disposition']).toBe('attachment; filename="sistemas-2026-12-26.csv"')
     expect(r.respuesta.headers['cache-control']).toBe('no-store')
     const [titulos, ...filas] = leer(r.respuesta.body)
-    expect(filas).toHaveLength(12)
+    expect(filas).toHaveLength(13)
     expect(titulos).toContain('Cliente')
     expect(filas.map((f) => f[0])).toContain("'=cmd|calc!A1")
     for (const f of filas) for (const x of f) expect(x.startsWith('=') || x.startsWith('@')).toBe(false)

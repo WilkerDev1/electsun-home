@@ -1,7 +1,7 @@
 /** La salud del sistema, calculada en un solo sitio. */
 import { and, asc, between, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, diarios, hallazgos, links, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import { alertas, diarios, hallazgos, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
 import { GRUPO_SIN_VER } from '../dominio/entradas.ts'
@@ -10,6 +10,7 @@ import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { diasParados } from './averias.ts'
 import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
+import { enlaceDe } from './enlaces.ts'
 import { duerme, situacionDe } from './situacion.ts'
 import { fraseDe } from '../dominio/situacion.ts'
 import { armarPerfil, gruposDe, perfilDe, type Perfil } from './equipos.ts'
@@ -89,7 +90,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
   const deEquipo = fallas.filter((a) => a.clase !== 'bateria')
   const peor = deEquipo.some((a) => a.gravedad === 'critica') ? 'critica' : deEquipo.length ? 'aviso' : null
 
-  const [link] = await ctx.bd.select().from(links).where(eq(links.sistemaId, s.id))
+  const link = await enlaceDe(ctx, s.id)
   const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, s.id))
   const visto = actual
     ? Math.max(u?.ts.getTime() ?? 0, link?.ultimaLectura?.getTime() ?? 0)

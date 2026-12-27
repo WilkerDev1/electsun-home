@@ -1,5 +1,5 @@
 /**
- * La flota de la demostración: nueve sistemas ficticios en otras provincias, con edificios y estados distintos y un año
+ * La flota de la demostración: diez sistemas ficticios en otras provincias, con edificios y estados distintos y un año
  * de historia. Sus lecturas salen de una simulación sencilla con el mismo clima que el emulador, y mientras la
  * demostración está en marcha se siguen alimentando para que no queden «sin datos».
  *
@@ -24,7 +24,7 @@ import { perfilDeRegistros } from '../consultas/vivo.ts'
 import { guardarLectura } from '../ingesta.ts'
 import { programarVisita } from '../rutas/visitas.ts'
 import { archivosDe } from './documentos-demo.ts'
-import { fijarUltimo, importarHistoria } from './historico.ts'
+import { fijarUltimo, importarHistoria, importarVarios } from './historico.ts'
 import { idDemo } from './id-demo.ts'
 
 const ZONA = 'America/Santo_Domingo'
@@ -48,6 +48,8 @@ export interface Sitio {
   panel: string
   /** [MPPT, paneles en serie, azimut, inclinación]. */
   strings: [number, number, number, number][]
+  /** Más de uno: los strings van repartidos por igual entre ellos, en orden, y la pinza de la entrada es del primero. `calla`: el que a ratos no contesta. `flojo`: un string que da de menos. */
+  inversores?: { cuantos: number; calla: number; flojo: { string: number; da: number } }
   bateria?: [string, number]
   /** Hasta qué carga baja en un apagón, si alguien lo anotó. */
   reserva?: number
@@ -98,6 +100,10 @@ export const SITIOS: Sitio[] = [
   { clave: 'barahona', nombre: 'Casa Los Maestros', cliente: 'Yolanda Demo Féliz', tipo: 'hibrido', escena: 'casa', sector: 'Los Maestros', provincia: 'Barahona', latitud: 18.208, longitud: -71.101,
     inversor: 'eq-inv-luxpower-sna-us-6k', identidad: LUXPOWER_6, panel: PANEL,
     strings: [[1, 5, 180, 15], [2, 5, 180, 15]], bateria: ['eq-bat-luxpower-li-11-8', 1], consumo: 16, factor: 0.97, tarifa: 11.5, costo: 480_000, meses: 0, estado: 'sin_link', tecnico: 1 },
+  { clave: 'norte', nombre: 'Parque Industrial Norte', cliente: 'Parque Industrial Norte SRL (demo)', tipo: 'inyeccion', escena: 'fabrica', sector: 'Villa González', provincia: 'Santiago', latitud: 19.54, longitud: -70.79,
+    inversor: 'eq-inv-huawei-sun2000-80k-mgl0', identidad: { perfil: 'huawei-sun2000', marca: 'Huawei', modelo: 'SUN2000-80K-MGL0' }, panel: PANEL,
+    strings: Array.from({ length: 35 }, (_, i) => [(i % 7) + 1, 18, 180, 8] as [number, number, number, number]), inversores: { cuantos: 5, calla: 3, flojo: { string: 16, da: 0.62 } },
+    consumo: 1900, factor: 0.95, tarifa: 9.8, costo: 16_800_000, meses: 13, contrato: { nombre: 'Mantenimiento industrial (demo)', venceEnDias: 160 }, estado: 'bien', tecnico: 2 },
 ]
 
 export const idSitio = (s: Sitio) => idDemo(`flota:${s.clave}`)
@@ -117,13 +123,13 @@ export function corteDe(s: Sitio, dia: string): [number, number] | null {
   return [desde, desde + (6 + Math.round(azar(semilla, 132, n) ** 2 * 30)) * CUBO_MS]
 }
 
-interface Planta { sitio: Sitio; paneles: Paneles; grupos: { mppt: number; enSerie: number; panel: { kwp: number; azimut: number; inclinacion: number } }[]; capacidad: number; inversorKw: number }
+interface Planta { sitio: Sitio; paneles: Paneles; grupos: { mppt: number; enSerie: number; panel: { kwp: number; azimut: number; inclinacion: number }; /** Qué parte da de lo que debería. */ da?: number }[]; capacidad: number; inversorKw: number }
 
 export function plantaDe(s: Sitio): Planta {
   const filas = equiposDe(s)
   const p = armarPerfil({
     equipos: filas.map((f) => ({ ...f, retirado: null }) as typeof t.equipos.$inferSelect),
-    strings: s.strings.map(([mppt, enSerie, azimut, inclinacion], i) => ({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: idSitio(s), mppt, nombre: `String ${i + 1}`, panelId: filas.find((f) => f.catalogoId === s.panel)!.id!, inversorId: filas[0]!.id!, enSerie, azimut, inclinacion })),
+    strings: s.strings.map(([mppt, enSerie, azimut, inclinacion], i) => ({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: idSitio(s), mppt, nombre: `String ${i + 1}`, panelId: filas.find((f) => f.catalogoId === s.panel)!.id!, inversorId: filas[inversorDe(s, i)]!.id!, enSerie, azimut, inclinacion })),
   })
   const grupos = p.strings.map((x) => ({ mppt: x.mppt, enSerie: x.enSerie, panel: { kwp: x.wp / 1000, azimut: x.azimut!, inclinacion: x.inclinacion! } }))
   return {
@@ -132,14 +138,32 @@ export function plantaDe(s: Sitio): Planta {
   }
 }
 
+const cuantos = (s: Sitio) => s.inversores?.cuantos ?? 1
+/** De cuál de sus inversores es el string `i`. */
+const inversorDe = (s: Sitio, i: number) => Math.floor(i / (s.strings.length / cuantos(s)))
+
+/** Lo que tiene cada uno de sus inversores. La luz que gasta el sitio va con el primero, que es quien tiene la pinza. */
+function porInversor(s: Sitio): Planta[] {
+  const p = plantaDe(s), { flojo } = s.inversores!, conDa = p.grupos.map((g, i) => ({ ...g, ...(i === flojo.string && { da: flojo.da }) }))
+  return Array.from({ length: cuantos(s) }, (_, k) => {
+    const grupos = conDa.filter((_g, i) => inversorDe(s, i) === k), inversorKw = p.inversorKw / cuantos(s)
+    return { sitio: { ...s, consumo: k ? 0 : s.consumo }, grupos, capacidad: 0, inversorKw, paneles: { ...p.paneles, grupos: grupos.map((g) => g.panel), kwp: p.paneles.kwp / cuantos(s), inversorKw } }
+  })
+}
+/** El sitio entero como si fuera un inversor: para lo de antes de leer cada uno por separado. Los paneles, que miran todos igual, juntos. */
+function comoUnoSolo(s: Sitio): Planta {
+  const p = plantaDe(s), n = p.grupos.length, { flojo } = s.inversores!, primero = p.grupos[0]!, panel = { ...primero.panel, kwp: p.grupos.reduce((a, g) => a + g.panel.kwp, 0) }
+  return { ...p, grupos: [{ ...primero, panel, da: (n - 1 + flojo.da) / n }], paneles: { ...p.paneles, grupos: [panel] } }
+}
+
 function equiposDe(s: Sitio) {
   const id = idSitio(s)
   const paneles = s.strings.reduce((a, x) => a + x[1], 0)
   return [
-    { catalogoId: s.inversor, cantidad: 1, serie: `DEMO-${s.clave.toUpperCase()}-01` },
-    { catalogoId: s.panel, cantidad: paneles, serie: null },
-    ...(s.bateria ? [{ catalogoId: s.bateria[0], cantidad: s.bateria[1], serie: null }] : []),
-  ].map((c, i) => ({ ...filaEquipo(id, { ...c, instalado: null }, i), id: idDemo(`flota:${s.clave}:equipo${i}`) }))
+    ...Array.from({ length: cuantos(s) }, (_, k) => ({ catalogoId: s.inversor, cantidad: 1, serie: `DEMO-${s.clave.toUpperCase()}-0${k + 1}`, conPinza: k === 0 })),
+    { catalogoId: s.panel, cantidad: paneles, serie: null, conPinza: false },
+    ...(s.bateria ? [{ catalogoId: s.bateria[0], cantidad: s.bateria[1], serie: null, conPinza: false }] : []),
+  ].map(({ conPinza, ...c }, i) => ({ ...filaEquipo(id, { ...c, instalado: null }, i), ...(cuantos(s) > 1 && { conPinza }), id: idDemo(`flota:${s.clave}:equipo${i}`) }))
 }
 
 export interface Acumulado { dia: string; soc: number; pv: number; carga: number; importada: number; exportada: number; cargaBateria: number; descargaBateria: number }
@@ -159,6 +183,8 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, { 
   const sinLuz = !!corte && medio >= corte[0] && medio < corte[1]
   const sucio = 0.96 + 0.08 * azar(semilla, 140, tramo)
   let pv = parado ? 0 : kwEn(p.paneles, medio, cielo.nubes) * s.factor * sucio * 1000
+  const rinde = p.grupos.some((g) => g.da) ? p.grupos.reduce((x, g) => x + g.panel.kwp * (g.da ?? 1), 0) / p.grupos.reduce((x, g) => x + g.panel.kwp, 0) : 1
+  pv *= rinde
   const tabla = s.escena === 'casa' || s.escena === 'villa' || s.escena === 'finca' || s.escena === 'edificio' ? CASA : NEGOCIO
   // Con más calor, más aire; los fines de semana el negocio gasta menos.
   const calor = 1 + (cielo.temperatura - 27) * 0.025
@@ -220,7 +246,7 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, { 
   const entradas = new Map<number, { kw: number; serie: number }>()
   for (const g of p.grupos) {
     const x = entradas.get(g.mppt) ?? { kw: 0, serie: g.enSerie }
-    entradas.set(g.mppt, { kw: x.kw + kwEn({ ...p.paneles, grupos: [g.panel], inversorKw: null }, medio, cielo.nubes), serie: x.serie })
+    entradas.set(g.mppt, { kw: x.kw + kwEn({ ...p.paneles, grupos: [g.panel], inversorKw: null }, medio, cielo.nubes) * (g.da ?? 1), serie: x.serie })
   }
   const total = [...entradas.values()].reduce((x, y) => x + y.kw, 0)
   for (const [mppt, x] of entradas) {
@@ -232,6 +258,29 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, { 
 }
 
 type Valores = Record<string, number | string>
+
+interface DeVarios { suyos: Acumulado[]; importada: number; exportada: number }
+const deVariosNuevo = (n: number): DeVarios => ({ suyos: Array.from({ length: n }, () => acumuladoNuevo()), importada: 0, exportada: 0 })
+/** Lo que sale del inversor por cada vatio que entra de los paneles. */
+const CONVIERTE = 0.985
+/**
+ * Lo que mide cada inversor. De la calle solo sabe el primero, que tiene la pinza: lo que gasta el sitio menos lo que sacan todos.
+ * Nulo, el que a esa hora no contesta: lo que da en ese rato lo lleva igual su contador.
+ */
+export function muestraDeVarios(P: Planta[], ts: number, minutos: number, a: DeVarios): (Valores | null)[] {
+  const { calla } = P[0]!.sitio.inversores!, hoy = diaLocal(new Date(ts), ZONA), rato = Math.floor(ts / (HORA / 2))
+  if (a.suyos[0]!.dia !== hoy) a.importada = a.exportada = 0
+  const L = P.map((p, k) => muestra(p, ts, minutos, a.suyos[k]!)), salen = L.map((v) => Math.round((v['pv.potencia'] as number) * CONVIERTE))
+  const red = L[0]!['red.tension'] === 0 ? 0 : (L[0]!['carga.potencia'] as number) - salen.reduce((x, y) => x + y, 0), kwh = (red * minutos) / 60_000
+  if (red > 0) a.importada += kwh
+  else a.exportada -= kwh
+  return L.map((v, k) => {
+    if (k === calla && azar(semillaDe(P[k]!.sitio), 170, rato) < 0.14) return null
+    const suyo = Object.fromEntries(Object.entries(v).filter(([c]) => !/^(carga|red)\.potencia$|\.(carga|importada|exportada)$/.test(c)))
+    const calor = Math.round(((v['inversor.temperatura'] as number) + [0, 1.4, 2.6, 0.7, 1.9][k % 5]!) * 10) / 10
+    return { ...suyo, 'inversor.potencia': salen[k]!, 'inversor.temperatura': calor, ...(k === 0 && { 'red.potencia': red, 'energia.hoy.importada': Math.round(a.importada * 1000) / 1000, 'energia.hoy.exportada': Math.round(a.exportada * 1000) / 1000 }) }
+  })
+}
 /** Cuánto lleva suelto al sembrar. Desde entonces sigue así. */
 const SUELTO_MS = 3 * HORA
 
@@ -246,8 +295,8 @@ function segunEstado(s: Sitio, valores: Valores, ahora: boolean): Valores {
 /** Cuánto hace que no contesta el que está sin conexión. */
 const CALLADO_MS = 50 * HORA
 
-/** El XTS de verdad no lleva contador de consumo: el de la demostración tampoco, y su consumo sale calculado. */
-const sinContador = (s: Sitio) => s.identidad.perfil === 'weco-xts'
+/** El XTS de verdad no lleva contador de consumo: el de la demostración tampoco, y su consumo sale calculado. Con varios inversores tampoco lo cuenta nadie. */
+const sinContador = (s: Sitio) => s.identidad.perfil === 'weco-xts' || cuantos(s) > 1
 
 export interface OpcionesFlota { /** Días con detalle de cinco minutos (solo la flota). */ detalle?: number; /** Días de historia. */ historia?: number }
 
@@ -374,7 +423,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     const suyos = [...filas, ...(s.estado === 'sin_link' ? [] : [{ sistemaId: id, tipo: 'monitoreo' as const, marca: 'Electsun', modelo: 'Link', cantidad: 1, instalado, orden: filas.length }])]
     await ctx.bd.insert(t.equipos).values(suyos.map((f) => ({ ...f, instaladoPor })))
     for (const [i, [mppt, enSerie, azimut, inclinacion]] of s.strings.entries()) {
-      await ctx.bd.insert(t.strings).values({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: id, mppt, nombre: `String ${i + 1}`, panelId: filas[1]!.id!, inversorId: filas[0]!.id!, enSerie, azimut, inclinacion })
+      await ctx.bd.insert(t.strings).values({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: id, mppt, nombre: `String ${i + 1}`, panelId: filas.find((f) => f.tipo === 'panel')!.id!, inversorId: filas[inversorDe(s, i)]!.id!, enSerie, azimut, inclinacion })
     }
     if (s.estado === 'sin_link') continue
 
@@ -383,28 +432,39 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
     const desdeDetalle = inicioDia(sumarDias(hoy, -detalle), ZONA).getTime()
     const primero = [sumarDias(hoy, -historia), instalado].sort()[1]!
 
-    const acumulado = acumuladoNuevo()
-    await totalesDiarios(ctx, p, id, rangoDias(primero, sumarDias(hoy, -detalle - 1)), acumulado)
+    const acumulado = acumuladoNuevo(), entero = s.inversores ? comoUnoSolo(s) : p
+    // De cada inversor por su lado, los últimos siete días; de antes, lo del sitio entero.
+    const separados = s.inversores ? inicioDia(sumarDias(hoy, -Math.min(detalle, 6)), ZONA).getTime() : Infinity
+    await totalesDiarios(ctx, entero, id, rangoDias(primero, sumarDias(hoy, -detalle - 1)), acumulado)
 
     // Los últimos días, de cinco en cinco minutos.
     const lineas: { ts: string; valores: Valores }[] = []
     let ultima: Valores | undefined, cuando = 0
-    for (let ts = Math.max(desdeDetalle, inicioDia(primero, ZONA).getTime()); ts + CUBO_MS <= fin; ts += CUBO_MS) {
+    for (let ts = Math.max(desdeDetalle, inicioDia(primero, ZONA).getTime()); ts + CUBO_MS <= fin && ts < separados; ts += CUBO_MS) {
       const averiado = s.estado === 'falla' && ts > fin - 26 * HORA
-      const v = segunEstado(s, muestra(p, ts, 5, acumulado, { parado: averiado, suelto: s.estado === 'suelto' && ts >= fin - SUELTO_MS }), averiado)
+      const v = segunEstado(s, muestra(entero, ts, 5, acumulado, { parado: averiado, suelto: s.estado === 'suelto' && ts >= fin - SUELTO_MS }), averiado)
       if (sinContador(s)) delete v['energia.hoy.carga']
+      // Del sitio entero no hay contador: nadie lo cuenta todo.
+      if (s.inversores) for (const k of Object.keys(v)) if (/^(pv\.\d|energia\.)/.test(k)) delete v[k]
       lineas.push({ ts: new Date(ts).toISOString(), valores: v })
       ultima = v
       cuando = ts
     }
-    await importarHistoria(ctx, id, lineas)
+    await importarHistoria(ctx, id, lineas, cuantos(s))
+    const visto = new Date(callado ? cuando : ahora.getTime())
+    if (s.inversores) {
+      const P = porInversor(s), a = deVariosNuevo(P.length), suyos = P.map((_, k) => ({ inversorId: filas[k]!.id!, lineas: [] as { ts: number; valores: Valores }[], callado: false }))
+      for (let ts = separados; ts + CUBO_MS <= fin; ts += CUBO_MS) muestraDeVarios(P, ts, 5, a).forEach((v, k) => { suyos[k]!.callado = !v; if (v) suyos[k]!.lineas.push({ ts, valores: v }) })
+      const [sistema] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, id))
+      await importarVarios(ctx, sistema!, suyos, ahora)
+    }
     await pronosticosPasados(ctx, id)
-    if (ultima) {
+    if (ultima && !s.inversores) {
       const final = segunEstado(s, ultima, true)
       await fijarUltimo(ctx, id, new Date(callado ? cuando : ahora.getTime()), final)
     }
-    const visto = new Date(callado ? cuando : ahora.getTime())
-    await linkDeDemo(ctx, s, ids.length, visto, o.tecnicos[s.tecnico - 1]!)
+    // Uno por inversor.
+    for (let k = 0; k < cuantos(s); k++) await linkDeDemo(ctx, s, ids.length + k, visto, o.tecnicos[s.tecnico - 1]!, k)
 
     // Los cortes de los últimos dos meses, por el mismo camino que los de verdad.
     const apagon = { tipo: 'red', codigo: 'sin_red', texto: 'Sin red eléctrica', gravedad: 'info', clase: 'red', asunto: 'apagon' } as const
@@ -432,12 +492,12 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
 /** Por dónde sale a internet cada uno. La señal solo la da el Wi-Fi: con datos móviles este equipo no la sabe. */
 const SALIDA: Record<string, { red: 'ethernet' | 'wifi' | 'movil'; senal?: number }> = {
   santiago: { red: 'ethernet' }, lavega: { red: 'wifi', senal: -58 }, haina: { red: 'ethernet' }, samana: { red: 'movil' },
-  bavaro: { red: 'wifi', senal: -74 }, puertoplata: { red: 'wifi', senal: -51 }, sanjuan: { red: 'wifi', senal: -66 }, romana: { red: 'ethernet' },
+  bavaro: { red: 'wifi', senal: -74 }, puertoplata: { red: 'wifi', senal: -51 }, sanjuan: { red: 'wifi', senal: -66 }, romana: { red: 'ethernet' }, norte: { red: 'ethernet' },
 }
 const DIAS_REGISTRADOS = 45
 
 /** El Link ficticio de un sitio: lo que contaría de sí mismo, sus cortes y lo que se le ha pedido. */
-async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId: string) {
+async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId: string, cual = 0) {
   const ahora = ctx.ahora(), id = idSitio(s), semilla = semillaDe(s), callado = s.estado === 'sin_conexion'
   const linkId = `EL-DEMO-${String(n).padStart(4, '0')}`
   const registradoDesde = new Date(ahora.getTime() - DIAS_REGISTRADOS * 24 * HORA)
@@ -449,17 +509,18 @@ async function linkDeDemo(ctx: Ctx, s: Sitio, n: number, visto: Date, tecnicoId:
     ...(perfil.id === 'luxpower-sna' ? [{ perfil: 'luxpower-lxp', puntos: 3 }] : []),
   ]
   const vueltas = Math.floor((visto.getTime() - arrancado.getTime()) / 5000)
-  const fallidas = Math.round(vueltas * (0.001 + azar(semilla, 160, n) * 0.004))
+  const fallidas = Math.round(vueltas * ((cual === s.inversores?.calla ? 0.14 : 0) + 0.001 + azar(semilla, 160, n) * 0.004))
   await ctx.bd.insert(t.links).values({
     linkId, claveHash: randomBytes(32).toString('hex'), codigoHash: randomBytes(32).toString('hex'), sistemaId: id,
     metodo: 'qr', enLinea: !callado, ultimaLectura: visto, visto, registradoDesde,
-    equipo: { v: 1, ts: visto.toISOString(), origen: 'emulado', ...s.identidad, perfilVersion: perfil?.version ?? null, serie: `DEMO-${s.clave.toUpperCase()}-01`, firmware: null,
+    equipo: { v: 1, ts: visto.toISOString(), origen: 'emulado', ...s.identidad, perfilVersion: perfil?.version ?? null, serie: `DEMO-${s.clave.toUpperCase()}-0${cual + 1}`, firmware: null,
       puerto: { baudios: perfil?.comunicacion.baudios[0] ?? 9600, paridad: perfil?.comunicacion.paridad ?? 'N', idModbus: perfil?.comunicacion.ids[0] ?? 1 }, candidatos },
     estado: { v: 1, ts: visto.toISOString(), enLinea: !callado, firmware: '0.1.0', plataforma: 'linux', ip: `192.168.1.${20 + n}`, enCola: 0, inversorDormido: false, ...SALIDA[s.clave]!,
       fase: 'leyendo', ritmoS: 5, ...(s.identidad.perfil === 'weco-xts' ? { via: 'bluetooth' as const, adaptador: { puerto: 'bluetooth', chip: null } } : { via: 'rs485' as const, adaptador: { puerto: '/dev/ttyUSB0', chip: 'CH340 · USB Serial' } }), arrancado: arrancado.toISOString(),
       lecturas: { buenas: vueltas - fallidas, fallidas, ilegibles: Math.round(fallidas * 0.2) }, respuestaMs: 140 + Math.round(azar(semilla, 161, n) * 700), otroEquipo: false },
   }).onConflictDoNothing()
-  await fijarInversorDelLink(ctx, id)
+  if (s.inversores) await ctx.bd.insert(t.linkInversores).values({ linkId, inversorId: equiposDe(s)[cual]!.id! }).onConflictDoNothing()
+  else await fijarInversorDelLink(ctx, id)
 
   // Sin luz se apaga el router de quien no tiene respaldo; y de vez en cuando se cae internet.
   const cortes: { desde: number; hasta: number }[] = []
@@ -552,7 +613,7 @@ export async function borrarFlota(ctx: Ctx) {
   await limpiar()
 }
 
-const vivos = new WeakMap<Ctx, Map<string, Acumulado>>()
+const vivos = new WeakMap<Ctx, Map<string, Acumulado>>(), vivosDeVarios = new WeakMap<Ctx, DeVarios>()
 
 /** La lectura de ahora de cada sitio de la flota, como la mandaría su Link. Solo en la demostración. */
 export async function alimentarFlota(ctx: Ctx): Promise<void> {
@@ -563,6 +624,7 @@ export async function alimentarFlota(ctx: Ctx): Promise<void> {
   vivos.set(ctx, estados)
   for (const s of SITIOS) {
     const id = idSitio(s)
+    if (s.inversores) { await alimentarVarios(ctx, s, filas.filter((f) => f.sistemaId === id)); continue }
     const link = filas.find((f) => f.sistemaId === id)
     // El callado sigue callado. Los demás, solo mientras conserven su Link ficticio.
     if (s.estado === 'sin_conexion' || !link?.linkId.startsWith('EL-DEMO-')) continue
@@ -580,5 +642,25 @@ export async function alimentarFlota(ctx: Ctx): Promise<void> {
     // Si se había dado por fuera (un servidor apagado un rato), su corte se cierra.
     if (!link.enLinea) await anotarConexion(ctx, link, true, ahora)
     await ctx.bd.update(t.links).set({ enLinea: true, ultimaLectura: ahora, visto: ahora }).where(eq(t.links.linkId, link.linkId))
+  }
+}
+
+async function alimentarVarios(ctx: Ctx, s: Sitio, enlaces: { linkId: string; enLinea: boolean }[]) {
+  const ahora = ctx.ahora(), hoy = diaLocal(ahora, ZONA), P = porInversor(s)
+  const suyos = await ctx.bd.select({ linkId: t.linkInversores.linkId, inversorId: t.linkInversores.inversorId }).from(t.linkInversores).where(inArray(t.linkInversores.linkId, ['', ...enlaces.map((l) => l.linkId)]))
+  let a = vivosDeVarios.get(ctx)
+  if (!a || a.suyos[0]!.dia !== hoy) {
+    a = deVariosNuevo(P.length)
+    for (let ts = inicioDia(hoy, ZONA).getTime(); ts + CUBO_MS <= ahora.getTime(); ts += CUBO_MS) muestraDeVarios(P, ts, 5, a)
+    vivosDeVarios.set(ctx, a)
+  }
+  const L = muestraDeVarios(P, ahora.getTime() - 30_000, 0.5, a), filas = equiposDe(s)
+  for (const [k, v] of L.entries()) {
+    const link = enlaces.find((l) => l.linkId.startsWith('EL-DEMO-') && suyos.some((x) => x.linkId === l.linkId && x.inversorId === filas[k]!.id))
+    if (!link) continue
+    if (v) await guardarLectura(ctx, idSitio(s), ahora, 'emulado', v, [], { linkId: link.linkId })
+    if (!link.enLinea) await anotarConexion(ctx, { linkId: link.linkId, sistemaId: idSitio(s) }, true, ahora)
+    // El que no contesta es el inversor: su Link sigue conectado.
+    await ctx.bd.update(t.links).set({ enLinea: true, visto: ahora, ...(v && { ultimaLectura: ahora }) }).where(eq(t.links.linkId, link.linkId))
   }
 }

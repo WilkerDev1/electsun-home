@@ -111,10 +111,10 @@ describe('en una visita', () => {
     expect(Object.fromEntries(fin.strings.map((x) => [x.nombre, x.inversorId]))).toEqual({ 'De A': nuevo, 'De B': b })
     expect((await manda(s.id, [{ que: 'como', datos: { bypass: false } }])).instalacion!.como.pinzaDe).toBe(nuevo)
     expect(await suLink(l.linkId)).toBe(nuevo)
-    // Retirado sin otro: lo suyo se queda sin dueño, no pasa al que queda.
+    // Retirado sin otro: sus strings se quedan sin dueño, no pasan al que queda. El Link, que ya es el único, solo puede leer a ese.
     await cambiar(s.id, { accion: 'retirado', equipoId: nuevo, catalogoId: null })
     expect((await e.ctx.bd.select().from(t.strings).where(eq(t.strings.sistemaId, s.id)).orderBy(asc(t.strings.nombre))).map((x) => x.inversorId)).toEqual([null, b])
-    expect(await suLink(l.linkId)).toBeNull()
+    expect(await suLink(l.linkId)).toBe(b)
     await l.cerrar()
   })
   it('dos iguales agregados de una vez son dos', async () => {
@@ -138,10 +138,13 @@ describe('el Link', () => {
     expect((await vincular(s.id, l, { inversorId: b })).cuerpo.inversorId).toBe(b)
     expect((await e.ok<{ enlace: unknown }>('GET', `/sistemas/${s.id}/monitoreo`, { token: admin }))).toBeTruthy()
     expect(await vincular(s.id, l, { inversorId: randomUUID() })).toMatchObject({ estado: 400, cuerpo: { codigo: 'inversor_desconocido' } })
-    // Por ahora, uno por sistema.
+    // Uno por inversor.
     const otro = await linkDePrueba(e, 'EL-VAR2-0002')
-    expect(await vincular(s.id, otro, { inversorId: a })).toMatchObject({ estado: 409, cuerpo: { codigo: 'sistema_con_link' } })
-    await e.ok('DELETE', `/sistemas/${s.id}/vinculo`, { token: admin })
+    expect(await vincular(s.id, otro, { inversorId: b })).toMatchObject({ estado: 409, cuerpo: { codigo: 'inversor_con_link' } })
+    expect((await vincular(s.id, otro, { inversorId: a })).cuerpo.links!.map((x) => [x.linkId, x.inversorId])).toEqual([[l.linkId, b], [otro.linkId, a]])
+    expect(await e.pedir('DELETE', `/sistemas/${s.id}/vinculo`, { token: admin })).toMatchObject({ estado: 400, cuerpo: { codigo: 'cual_link' } })
+    await e.ok('DELETE', `/sistemas/${s.id}/vinculo?link=${l.linkId}`, { token: admin })
+    expect(await suLink(otro.linkId)).toBe(a)
     expect(await suLink(l.linkId)).toBeNull()
     await l.cerrar(); await otro.cerrar()
   })
@@ -162,7 +165,7 @@ describe('el Link', () => {
       const v = async (id: string) => (await e.ok<Api.EquipoDetalle>('GET', `/equipos/${id}`, { token: admin })).lecturas
       const pv = (L: Api.LecturaEquipo[]) => L.find((x) => x.clave === 'pv.potencia')!.valor.valor
       expect(f.equipos.filter((x) => x.id === a || x.id === b).map((x) => pv(x.lecturas))).toEqual([pv(await v(a)), pv(await v(b))])
-      return { a: pv(await v(a)), b: pv(await v(b)), entradas: (await v(p)).filter((x) => x.clave === 'pv.1.tension').map((x) => x.grupo) }
+      return { a: pv(await v(a)), b: pv(await v(b)), entradas: (await v(p)).filter((x) => x.clave === 'pv.1.tension' && x.valor.valor !== null).map((x) => x.grupo) }
     }
     // Sin saber a cuál lee, no se le pone a ninguno.
     const sin = await escanear()

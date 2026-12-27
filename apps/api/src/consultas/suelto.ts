@@ -1,8 +1,9 @@
 /** Desde cuándo va el inversor por su cuenta habiendo luz en la calle. */
 import { and, desc, eq, gt, lte } from 'drizzle-orm'
-import { crudo, links } from '../bd/esquema.ts'
+import { crudo } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { vaPorSuCuenta } from '../dominio/situacion.ts'
+import { enlaceDe } from './enlaces.ts'
 
 /** Más que esto sin verlo ya no es «seguido». Un punto más que el ritmo más lento del Link, que es de cinco minutos. */
 const HUECO_MS = 6 * 60_000
@@ -38,6 +39,6 @@ export async function sueltoDesde(ctx: Ctx, sistemaId: string, ts: Date, basta =
 /** Los que funcionan así por diseño: toman la calle solo cuando les falta batería, y seguir sin ella es lo suyo. */
 const POR_SU_CUENTA = new Set(['luxpower-sna'])
 export async function esSuModo(ctx: Ctx, sistemaId: string): Promise<boolean> {
-  const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
+  const l = await enlaceDe(ctx, sistemaId)
   return POR_SU_CUENTA.has(l?.equipo?.perfil ?? '')
 }

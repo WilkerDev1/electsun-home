@@ -132,19 +132,19 @@ export const unoPorUno = <T extends { id: string; tipo: string; cantidad: number
 
 export const inversoresDe = <T extends { tipo: string }>(p: { equipos: T[] }): T[] => p.equipos.filter((e) => e.tipo === 'inversor')
 
-/** El inversor que lee el Link del sistema. Nulo: hay varios y no se sabe cuál. */
-export async function inversorLeido(ctx: Ctx, sistemaId: string, p: { equipos: { id: string; tipo: string; retirado: Date | null }[] }): Promise<string | null> {
+/** El inversor que lee ese Link, o el del sistema si solo hay uno. Nulo: hay varios y no se sabe cuál. */
+export async function inversorLeido(ctx: Ctx, sistemaId: string, p: { equipos: { id: string; tipo: string; retirado: Date | null }[] }, linkId?: string): Promise<string | null> {
   const hay = inversoresDe(p).filter((e) => !e.retirado)
   if (hay.length < 2) return hay[0]?.id ?? null
-  const [x] = await ctx.bd.select({ id: linkInversores.inversorId }).from(linkInversores).innerJoin(links, eq(links.linkId, linkInversores.linkId)).where(eq(links.sistemaId, sistemaId))
-  return hay.find((e) => e.id === x?.id)?.id ?? null
+  const leen = await ctx.bd.select({ id: linkInversores.inversorId }).from(links).leftJoin(linkInversores, eq(links.linkId, linkInversores.linkId)).where(and(eq(links.sistemaId, sistemaId), linkId ? eq(links.linkId, linkId) : undefined))
+  return leen.length === 1 ? hay.find((e) => e.id === leen[0]!.id)?.id ?? null : null
 }
 
 /** Mientras hay uno solo, su Link lee ese. Se apunta entonces, para saberlo el día que haya otro. */
 export async function fijarInversorDelLink(ctx: Ctx, sistemaId: string): Promise<void> {
   const [solo, otro] = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'), isNull(equipos.retirado))).limit(2)
   if (!solo || otro) return
-  await ctx.bd.insert(linkInversores).select(ctx.bd.select({ linkId: links.linkId, canal: sql<number>`0`.as('canal'), inversorId: sql<string>`${solo.id}::uuid`.as('inversor_id') }).from(links)
+  await ctx.bd.insert(linkInversores).select(ctx.bd.select({ linkId: links.linkId, canal: sql<number>`0`.as('canal'), inversorId: sql<string>`${solo.id}::uuid`.as('inversor_id'), visto: sql<null>`null::jsonb`.as('visto') }).from(links)
     .where(and(eq(links.sistemaId, sistemaId), notExists(ctx.bd.select({ x: sql`1` }).from(linkInversores).where(eq(linkInversores.linkId, links.linkId)))))).onConflictDoNothing()
 }
 

@@ -4,8 +4,8 @@ import type { Api } from '@electsun/contratos'
 import { cubos, diarios, sistemas } from '../bd/esquema.ts'
 import { diasDe, fuenteDe, lugarDe } from '../clima/index.ts'
 import type { Ctx } from '../contexto.ts'
-import { calculado, estimado, falta, medido, redondo, sumar } from '../dominio/dato.ts'
-import { columnasDe, CUBO_MS, faltaOrigen, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '../dominio/dato.ts'
+import { columnasDe, CUBO_MS, faltaOrigen, pvDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { kwhDespejado, type Paneles } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
@@ -55,7 +55,7 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   const p = await perfilDe(ctx, s.id)
   const paneles = panelesDe(s, p, await sinVerDe(ctx, s.id))
   const kwp = p.potenciaKwp
-  const generacion = sumar(q.filas.map((f) => f.pv))
+  const { kwh: generacion, van } = pvDe(q.filas)
   // Contra lo normal y contra el cielo despejado solo se comparan días enteros: el de hoy va a medias.
   const leidos = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
   // Averiado estaba parado con motivo: esos días no dicen cómo rinde.
@@ -94,7 +94,7 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
     periodo, desde: q.primero, hasta: q.ultimo, origen: q.filas.length ? q.origen : null,
     cobertura: await coberturaDe(ctx, s, q.filas, q.primero, q.ultimo),
     potenciaKwp: kwp,
-    generacionKwh: medido(generacion),
+    generacionKwh: medidoDe(generacion, van),
     kwhPorKwp: sinPotencia ? falta('sin_potencia') : calculado(generacion === null ? null : generacion / kwp),
     horasSolPico: estimado(horasSol, conSol.length ? 'sin_clima' : 'sin_datos'),
     frenteALoEsperado: sinPotencia ? falta('sin_potencia') : estimado(esperado ? real! / esperado : null, sinComparar),
@@ -105,11 +105,11 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
     record: record && record.pv! > 0 ? { fecha: record.dia, kwh: record.pv! } : null,
     puntos: puntosDe(periodo, q.primero, q.ultimo).map((clave) => {
       const suyas = delPunto(periodo, q.filas, clave)
-      const kwh = sumar(suyas.map((f) => f.pv))
+      const { kwh, van } = pvDe(suyas)
       const dias = periodo === 'anio' ? rangoDias(clave, sumarDias(sumarMeses(clave, 1), -1)) : [clave]
       return {
         fecha: clave,
-        kwh: kwh === null ? null : redondo(kwh),
+        kwh: kwh === null ? null : redondo(kwh), ...(van && { van }),
         kwhPorKwp: kwh === null || !kwp ? null : redondo(kwh / kwp),
         diasLlenos: suyas.filter((f) => llenos.has(f.dia)).length,
         esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles), 0)) : null,
@@ -137,7 +137,7 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
     const llevado = ctx.ahora().getTime() - inicioDia(q.hoy, q.zona).getTime()
     const inicio = inicioDia(corte, q.zona), fin = new Date(inicio.getTime() + llevado)
     const cerca = await cubosEntre(ctx, s.id, new Date(inicio.getTime() - 36 * 3_600_000), new Date(fin.getTime() + CUBO_MS))
-    const mismos = cerca.filter((c) => c.origen === q.origen)
+    const mismos = cerca.filter((c) => c.origen === q.origen && !c.van)
     const delDia = mismos.filter((c) => c.ts >= inicio && c.ts < fin)
     if (delDia.length) {
       const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: (await perfilDe(ctx, s.id)).conBateria, fin })
@@ -168,7 +168,7 @@ function balance(tipo: Api.TipoSistema, filas: DiaGuardado[], desde: string, has
   const propio = propioDe(o, t.motivo)
   return {
     desde, hasta, hastaHora: hastaHora?.toISOString() ?? null, cobertura,
-    generacionKwh: medido(t.pv),
+    generacionKwh: medidoDe(t.pv, t.van?.pv),
     consumoKwh: consumo(t),
     compradoKwh: medido(t.importada),
     entregadoKwh: medido(t.exportada),
@@ -191,10 +191,10 @@ async function propiaDe(ctx: Ctx, s: Sistema, origen: Api.Lectura['origen'] | nu
   const dias: DiaGuardado[] = origen === null ? [] : await ctx.bd.select({
     dia: diarios.dia, pv: diarios.pv, carga: diarios.carga, cargaCalculada: diarios.cargaCalculada, importada: diarios.importada, exportada: diarios.exportada,
     cargaBateria: diarios.cargaBateria, descargaBateria: diarios.descargaBateria,
-    origenSolar: diarios.origenSolar, origenBateria: diarios.origenBateria, origenRed: diarios.origenRed, origenGenerador: diarios.origenGenerador, cobertura: diarios.cobertura,
+    origenSolar: diarios.origenSolar, origenBateria: diarios.origenBateria, origenRed: diarios.origenRed, origenGenerador: diarios.origenGenerador, cobertura: diarios.cobertura, van: diarios.van,
   }).from(diarios).where(and(eq(diarios.sistemaId, s.id), eq(diarios.origen, origen), lte(diarios.dia, hoy))).orderBy(asc(diarios.dia))
   const de = (empieza: string): Api.Propia => {
-    const suyos = dias.filter((d) => d.dia.startsWith(empieza) && (d.pv !== null || d.carga !== null))
+    const suyos = dias.filter((d) => d.dia.startsWith(empieza) && (d.pv !== null || d.carga !== null || !!d.van))
     const { autonomia, motivo } = sumarTotales(suyos, null).totales
     return {
       autosuficiencia: calculado(autonomia, motivo ?? 'sin_datos', 3), autoconsumo: autoconsumoDe(suyos, s.tipo),
@@ -278,7 +278,7 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
   const cobAntes = a.dias ? Math.round(Math.min(1, a.filas.reduce((x, f) => x + f.cobertura, 0) / a.dias) * 1000) / 1000 : 0
   const anterior = balance(s.tipo, a.filas, a.primero, a.corte, a.hastaHora, cobAntes, tarifa)
   // Frente a un periodo a medio medir, el cambio diría más del hueco que del sistema.
-  const comparable = actual.cobertura >= 0.8 && anterior.cobertura >= 0.8
+  const comparable = actual.cobertura >= 0.8 && anterior.cobertura >= 0.8 && [...q.filas, ...a.filas].every((f) => !f.van)
   const c = (x: Api.Dato, y: Api.Dato) => (comparable ? cambio(x, y) : falta('incompleto'))
   return {
     periodo, origen: q.filas.length ? q.origen : null, actual, anterior,
@@ -289,7 +289,7 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
       const propio = propioDe(o, t.motivo)
       return {
         fecha: clave,
-        generacionKwh: medido(t.pv),
+        generacionKwh: medidoDe(t.pv, t.van?.pv),
         consumoKwh: consumo(t),
         propioKwh: calculado(propio, t.motivo),
         compradoKwh: medido(t.importada),

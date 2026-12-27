@@ -2,14 +2,16 @@
 import { and, asc, between, desc, eq, getTableColumns, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { posicionSol } from '@electsun/sol'
-import { alertas, climaHoras, crudo, cubos, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
+import { alertas, climaHoras, crudo, crudoInversor, cubos, cubosInversor, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { columnasDe, CUBO_MS, destinoDe, REGLA, rehacer, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { COLUMNAS } from '../dominio/tramo.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { reservaDe } from './equipos.ts'
+import { consolidarPlanta, conVarios } from './planta.ts'
 
 const HORA = 3_600_000
 type Lugar = { latitud: number; longitud: number }
@@ -145,7 +147,7 @@ export async function cubosEntre(ctx: Ctx, sistemaId: string, desde: Date, hasta
 }
 
 /** En qué momentos se esperan datos: siempre con batería; sin ella, solo con sol, que de noche el inversor duerme. */
-const seEsperan = (t: number, lugar: Lugar | null) => !lugar || posicionSol(t, lugar.latitud, lugar.longitud).altura > ALTURA_DESPIERTO
+export const seEsperan = (t: number, lugar: Lugar | null) => !lugar || posicionSol(t, lugar.latitud, lugar.longitud).altura > ALTURA_DESPIERTO
 
 function tramos(desde: Date, hasta: Date, lugar: Lugar | null): number {
   let n = 0
@@ -256,6 +258,7 @@ export async function llegadasPorTramos(ctx: Ctx, sistemaId: string, desde: Date
 export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): Promise<void> {
   const s = await datosDe(ctx, sistemaId)
   const desde = inicioDia(dia, s.zonaHoraria), hasta = inicioDia(sumarDias(dia, 1), s.zonaHoraria)
+  if (conVarios(s, hasta) && await consolidarPlanta(ctx, s, dia, desde, hasta)) return
   // De los días vecinos solo hacen falta los contadores: las medidas son casi todo lo que pesa un tramo.
   const medidas = sql<Cubo5['medidas']>`case when ${cubos.ts} >= ${desde.toISOString()}::timestamptz and ${cubos.ts} < ${hasta.toISOString()}::timestamptz then ${cubos.medidas} else '{}'::jsonb end`
   const cerca = await ctx.bd.select({ ...getTableColumns(cubos), medidas }).from(cubos)
@@ -303,9 +306,10 @@ export async function rehacerRepartos(ctx: Ctx, cuantos = 150): Promise<number> 
 }
 
 type Cubo5 = typeof cubos.$inferSelect
+type ConMedidas = Pick<Cubo5, 'pv' | 'carga' | 'red' | 'bateria' | 'soc' | 'generador' | 'tension' | 'contadores' | 'medidas'>
 
 /** Lo que un cubo dice de una clave; nulo si no la trae. */
-export function valorDe(c: Cubo5, clave: string): number | null {
+export function valorDe(c: ConMedidas, clave: string): number | null {
   if (clave in COLUMNAS) {
     const v = c[COLUMNAS[clave as keyof typeof COLUMNAS]]
     // En un apagón no hay tensión que medir: el cero es el corte, no una medida de la calle.
@@ -313,13 +317,8 @@ export function valorDe(c: Cubo5, clave: string): number | null {
   }
   return (clave.startsWith('energia.') ? c.contadores[clave] : c.medidas[clave]) ?? null
 }
-export const COLUMNAS = {
-  'pv.potencia': 'pv', 'carga.potencia': 'carga', 'red.potencia': 'red', 'bateria.potencia': 'bateria', 'bateria.soc': 'soc',
-  'generador.potencia': 'generador', 'red.tension': 'tension',
-} as const
-
 /** [mínimo, media, máximo] de cada clave en esos cubos: lo que queda del día cuando ya no estén. */
-function medidasDe(filas: Cubo5[]): Record<string, [number, number, number]> {
+export function medidasDe(filas: ConMedidas[]): Record<string, [number, number, number]> {
   const claves = new Set([...Object.keys(COLUMNAS), ...filas.flatMap((c) => [...Object.keys(c.medidas), ...Object.keys(c.contadores).filter((k) => k.startsWith('energia.total.'))])])
   const r3 = (x: number) => Math.round(x * 1000) / 1000
   return Object.fromEntries([...claves].flatMap((k) => {
@@ -425,6 +424,7 @@ export async function historia(
       puntos.push({
         ts: new Date(t).toISOString(), pv: c?.pv ?? null, carga: c?.carga ?? null, red: c?.red ?? null, bateria: c?.bateria ?? null, soc: c?.soc ?? null,
         origen: c ? repartir(c) : null, sinLuzMin: c ? sinLuz(avisos, c.ts, new Date(t + CUBO_MS), ctx.ahora()) : null,
+        ...(c?.van && { van: { ...(c.van.pv && { pv: c.van.pv }), ...(c.van.bateria && { bateria: c.van.bateria }) } }),
         situacion: c ? situar(c) : null,
       })
     }
@@ -437,6 +437,7 @@ export async function historia(
       return {
         ts: inicio.toISOString(), pv: t.pv, carga: t.carga, cargaCalculada: t.cargaCalculada,
         red: neto(t.importada, t.exportada), bateria: neto(t.descargaBateria, t.cargaBateria), soc: null,
+        ...(t.van?.pv && { van: { pv: t.van.pv } }), ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
         origen: origenConsumo, sinLuzMin: suyas.length ? sinLuz(avisos, inicio, fin, ctx.ahora()) : null,
       }
     })
@@ -454,9 +455,14 @@ export async function purgar(ctx: Ctx): Promise<void> {
   await consolidar(ctx)
   const antes = (dias: number) => new Date(ctx.ahora().getTime() - dias * 86_400_000)
   // Casa por casa: la clave de las dos tablas empieza por ella, y sin decirla se recorren enteras.
-  for (const { id } of await ctx.bd.select({ id: sistemas.id }).from(sistemas)) {
+  for (const { id, varios } of await ctx.bd.select({ id: sistemas.id, varios: sistemas.variosDesde }).from(sistemas)) {
     await ctx.bd.delete(crudo).where(and(eq(crudo.sistemaId, id), lt(crudo.ts, antes(ctx.config.retencionCrudoDias))))
     await ctx.bd.delete(cubos).where(and(eq(cubos.sistemaId, id), lt(cubos.ts, antes(ctx.config.retencionCubosDias))))
+    if (varios) {
+      await ctx.bd.delete(crudoInversor).where(and(eq(crudoInversor.sistemaId, id), lt(crudoInversor.ts, antes(ctx.config.retencionCrudoDias))))
+      await ctx.bd.delete(cubosInversor).where(and(eq(cubosInversor.sistemaId, id), lt(cubosInversor.ts, antes(ctx.config.retencionCubosDias))))
+      await ctx.bd.update(cubosInversor).set({ medidas: {} }).where(and(eq(cubosInversor.sistemaId, id), lt(cubosInversor.ts, antes(ctx.config.retencionDetalleDias)), sql`${cubosInversor.medidas} <> '{}'::jsonb`))
+    }
     await ctx.bd.update(cubos).set({ medidas: {} }).where(and(eq(cubos.sistemaId, id), lt(cubos.ts, antes(ctx.config.retencionDetalleDias)), sql`${cubos.medidas} <> '{}'::jsonb`))
   }
   await ctx.bd.delete(climaHoras).where(lt(climaHoras.ts, antes(ctx.config.retencionCubosDias)))
