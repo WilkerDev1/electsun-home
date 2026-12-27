@@ -200,6 +200,8 @@ function Hoy({ dia, puntos, sinLuz, jornada, r, tipo, escena }: { dia?: Api.Hist
     { clave: 'solar', etiqueta: 'Sol', color: 'produccion' as const, kwh: o.solar },
     ...(tipo === 'inyeccion' ? [] : [{ clave: 'bateria', etiqueta: 'Batería', color: 'bateria' as const, kwh: o.bateria }]),
     ...(tipo === 'aislado' ? [] : [{ clave: 'red', etiqueta: 'La calle', color: 'calle' as const, kwh: o.red }]),
+    ...(o.generador ? [{ clave: 'planta', etiqueta: 'Planta', color: 'tinta2' as const, kwh: o.generador }] : []),
+    ...(o.sinOrigen ? [{ clave: 'nadie', etiqueta: 'Sin saber', color: 'linea' as const, kwh: o.sinOrigen }] : []),
   ] : []
   const total = (v: number | null | undefined, que: string, color: ColorTema) => (
     <View style={{ flex: 1, gap: 1 }}><Cifra c={energia(v)} tipo="cifra" /><Fila style={{ gap: 6 }}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: t[color] }} /><Texto tipo="nota" color="tinta2" style={{ flexShrink: 1 }}>{que}</Texto></Fila></View>

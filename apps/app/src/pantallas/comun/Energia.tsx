@@ -131,6 +131,8 @@ export function Energia({ sistemaId, periodo: fuera, fecha: fechaFuera, alCambia
     { clave: 'solar', etiqueta: 'Sol', color: 'produccion', kwh: o.solar },
     ...(tipo === 'inyeccion' ? [] : [{ clave: 'bateria', etiqueta: 'Batería', color: 'bateria' as const, kwh: o.bateria }]),
     ...(tipo === 'aislado' ? [] : [{ clave: 'red', etiqueta: 'La calle', color: 'calle' as const, kwh: o.red }]),
+    ...(o.generador ? [{ clave: 'planta', etiqueta: 'Planta', color: 'tinta2' as const, kwh: o.generador }] : []),
+    ...(o.sinOrigen ? [{ clave: 'nadie', etiqueta: 'Sin saber', color: 'linea' as const, kwh: o.sinOrigen }] : []),
   ] : []
   // Lo que el sol dio de más no se pierde de vista: a la batería o a la calle. «No se aprovechó» no lo mide nadie, así que no se dice.
   const fue = historia ? repartoSol(historia) : null, mandado = totales?.exportada ?? 0

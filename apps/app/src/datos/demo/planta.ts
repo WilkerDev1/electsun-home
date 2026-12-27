@@ -8,16 +8,13 @@ export interface Dia { puntos: Api.Punto[]; /** 0 despejado, 1 cubierto, en cada
 
 const PASO = 5
 
-/** De dónde salió lo que gastó la casa: sol, batería y calle, en ese orden. La misma regla que `repartir` en el servidor; una prueba las compara. */
+/** De dónde salió lo que gastó la casa: sol, batería y calle, en ese orden y sin pasar de lo que dio cada uno. La misma regla que `repartir` en el servidor; una prueba las compara. */
 export function repartir(c: { pv: number | null; carga: number | null; red: number | null; bateria: number | null }): Api.Punto['origen'] {
   if (c.carga === null || (c.red === null && c.bateria === null)) return null
-  const carga = Math.max(0, c.carga), hayRed = (c.red ?? 0) > 0, hayBateria = (c.bateria ?? 0) > 0
-  const solar = Math.min(Math.max(c.pv ?? 0, 0), carga)
-  const bateria = Math.min(Math.max(c.bateria ?? 0, 0), carga - solar)
-  const red = Math.min(Math.max(c.red ?? 0, 0), carga - solar - bateria)
-  // Lo que sobra es desajuste de medida: nunca va a una calle que no estaba dando.
-  const resto = carga - solar - bateria - red
-  return { solar: solar + (!hayRed && !hayBateria ? resto : 0), bateria: bateria + (!hayRed && hayBateria ? resto : 0), red: red + (hayRed ? resto : 0) }
+  let falta = Math.max(0, c.carga)
+  const tomar = (dio: number | null) => { const x = Math.min(Math.max(dio ?? 0, 0), falta); falta -= x; return x }
+  const solar = tomar(c.pv), bateria = tomar(c.bateria), red = tomar(c.red)
+  return { solar, bateria, red, ...(falta > 0 && { sinOrigen: falta }) }
 }
 const ruido = (s: number) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x) }
 const suave = (t: number, s: number) => { const i = Math.floor(t), f = t - i, k = f * f * (3 - 2 * f); return ruido(i + s * 57) * (1 - k) + ruido(i + 1 + s * 57) * k }
