@@ -681,6 +681,8 @@ export const Flota = z.strictObject({
   /** Visitas abiertas, por fecha. Al cliente, sin contacto ni distancias, y de las que no se han validado, ni salud ni resumen. */
   /** `llevar`: solo al técnico y al administrador, lo mismo que dice la visita. */
   agenda: z.array(VisitaResumen.extend({ llevar: z.array(ItemLlevar).nullable().optional() })),
+  /** Solo a la oficina: cuántas casas esperan fecha. La misma cuenta que `porAgendar` de `/agenda`. */
+  porAgendar: z.int().min(0).optional(),
   /** Las de hoy que ya se cerraron: la jornada con lo hecho. No están en `agenda`. */
   hechas: z.array(VisitaResumen).optional(),
   vencimientos: z.strictObject({

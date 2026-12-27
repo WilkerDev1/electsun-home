@@ -167,6 +167,9 @@ describe('el técnico no recibe importes', () => {
     await pide('marcar', '', { cuerpo: { id: hecho, visita: suya.id, que: 'salgo', cuando: e.ctx.ahora().toISOString() } })
     expect((await pide<Api.MiAgenda>('miAgenda')).visitas.map((x) => x.id)).toContain(suya.id)
     await pide('desmarcar', hecho)
+    await pide('huecos', casa)
+    // Con las coordenadas a la vista no sale a internet.
+    await pide('ubicarEnlace', '', { cuerpo: { enlace: 'https://maps.google.com/maps?q=18.4701,-69.9202' } })
     await pide('soltarVisita', suya.id, { cuerpo: { id: randomUUID(), dia: '2026-12-27', motivo: 'Prueba' } })
     await pide('noPuedo', '', { cuerpo: { id: randomUUID(), desde: '2026-12-27', hasta: '2026-12-27' } })
     // La ficha entera, con las cotizaciones que trae, el historial, las fotos y los strings.

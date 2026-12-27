@@ -90,6 +90,8 @@ export const RUTAS = {
 
   visitas: { metodo: 'GET', ruta: '/sistemas/:id/visitas', resumen: 'Historial de mantenimiento. El cliente ve las cerradas y, sin su contenido, las que están por hacer o en marcha', roles: todos, params: ID, salida: z.array(a.VisitaResumen) },
   crearVisita: { metodo: 'POST', ruta: '/sistemas/:id/visitas', resumen: 'Programar una visita, también desde una alerta, solicitud o hallazgo', roles: campo, params: ID, entrada: a.EntradaVisita, salida: a.VisitaResumen },
+  huecos: { metodo: 'GET', ruta: '/sistemas/:id/huecos', resumen: 'Dónde cabe una visita a esta casa y a qué hora se llegaría, con la cuenta de la agenda. Al técnico, solo los suyos. No guarda nada', roles: campo, params: ID, consulta: g.ConsultaHuecos, salida: z.array(g.HuecoLibre) },
+  ubicarEnlace: { metodo: 'POST', ruta: '/ubicacion/enlace', resumen: 'La ubicación que hay detrás de un enlace de Google Maps. El enlace no se guarda', roles: campo, entrada: a.EntradaEnlaceMapa, salida: a.Coordenadas },
   visita: { metodo: 'GET', ruta: '/visitas/:id', resumen: 'Visita o informe completo', roles: todos, params: ID, salida: a.Visita },
   pendientes: { metodo: 'GET', ruta: '/visitas/pendientes', resumen: 'Mis visitas por hacer', roles: campo, salida: z.array(a.VisitaResumen) },
   moverVisita: { metodo: 'PUT', ruta: '/visitas/:id', resumen: 'Cambiar fecha o técnico de una visita sin trabajo hecho', roles: campo, params: ID, entrada: a.EntradaMoverVisita, salida: a.VisitaResumen },
@@ -224,6 +226,7 @@ export const POR_ADOPTAR = [
   'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
   'relojCasa', 'documentos', 'subirDocumento', 'editarDocumento', 'quitarDocumento', 'editarTecnico',
   'instalacion', 'guardarInstalacion', 'cambiarInstalacion', 'cambiosInstalacion', 'guardarDibujo', 'subirFotoPieza', 'anotarLectura',
+  'huecos', 'ubicarEnlace',
 ] as const
 export type PorAdoptar = (typeof POR_ADOPTAR)[number]
 /** Todas, para el servidor. */

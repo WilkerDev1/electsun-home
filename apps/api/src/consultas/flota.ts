@@ -15,7 +15,8 @@ import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
-import { conHora } from './agenda.ts'
+import { porAgendar } from '@electsun/agenda'
+import { cargar, conHora } from './agenda.ts'
 import { diasParados } from './averias.ts'
 import { cobroDelPlan, cuotaApi, type Cobrado } from './cuotas.ts'
 import { anotarEntregas } from './deshacer.ts'
@@ -82,6 +83,8 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const hace24 = Math.floor(ahora.getTime() / HORA) - 23
 
   const de = ids.length ? ids : ['00000000-0000-0000-0000-000000000000']
+  // A la oficina, además, cuántas casas esperan fecha: se carga la agenda una vez y sirve también para las horas.
+  const agendaEntera = u.rol === 'administrador' ? cargar(ctx).then((x) => x.agenda) : null
   const [filasEquipos, filasStrings, filasLinks, filasUltimos, filasClientes, filasSaludes, abiertas, filasAsignaciones, filasVisitas, filasDiarios, filasHoras, filasCubos, portadas] = await Promise.all([
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, de), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
     ctx.bd.select().from(strings).where(inArray(strings.sistemaId, de)).orderBy(asc(strings.mppt), asc(strings.nombre)),
@@ -92,7 +95,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     ctx.bd.select().from(alertas).where(and(inArray(alertas.sistemaId, de), or(isNull(alertas.hasta), gte(alertas.desde, new Date(ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000))))),
     ctx.bd.select({ sistemaId: asignaciones.sistemaId, id: usuarios.id, nombre: usuarios.nombre }).from(asignaciones)
       .innerJoin(usuarios, eq(asignaciones.tecnicoId, usuarios.id)).where(inArray(asignaciones.sistemaId, de)).orderBy(asc(usuarios.nombre)),
-    ctx.bd.select().from(visitas).where(inArray(visitas.sistemaId, de)).then((v) => conHora(ctx, v)),
+    ctx.bd.select().from(visitas).where(inArray(visitas.sistemaId, de)).then(async (v) => conHora(ctx, v, (await agendaEntera) ?? undefined)),
     ctx.bd.select({
       sistemaId: diarios.sistemaId, dia: diarios.dia, pv: diarios.pv, cobertura: diarios.cobertura, origen: diarios.origen, van: diarios.van,
     }).from(diarios).where(and(inArray(diarios.sistemaId, de), gte(diarios.dia, desdeDias))),
@@ -382,6 +385,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     sistemas,
     alertas: await conLeidos(ctx, u.id, avisos.sort((a, b) => b.peso - a.peso || b.alerta.desde.localeCompare(a.alerta.desde)).slice(0, 50)),
     agenda,
+    ...(agendaEntera && { porAgendar: porAgendar(await agendaEntera).length }),
     hechas: hechas.map(resumida),
     vencimientos: {
       garantias: garantias.sort((a, b) => a.dias - b.dias),

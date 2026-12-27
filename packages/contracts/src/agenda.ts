@@ -103,6 +103,9 @@ export const SemanaDeAgenda = z.strictObject({
   descartes: z.array(Descarte.extend({ texto: z.string() })),
 })
 export const EntradaPropuestas = z.strictObject({ casa: id })
+/** Dónde cabe una visita: un sitio por técnico y día. `llega` es la hora que dirá la agenda si se pone ahí; `acaba`, a la que terminaría ese día. */
+export const HuecoLibre = z.strictObject({ tecnico: id, dia, llega: minuto, termina: minuto, km: z.number().nullable() })
+export const ConsultaHuecos = z.strictObject({ minutos: z.coerce.number().int().min(15).max(720).optional() })
 export const Problema = z.discriminatedUnion('que', [
   z.strictObject({ que: z.literal('aviso'), visita: id }),
   z.strictObject({ que: z.literal('urgencia'), casa: id }),
@@ -228,6 +231,7 @@ export type MiAgenda = S<typeof MiAgenda>
 export type EntradaHecho = S<typeof EntradaHecho>
 export type EntradaNoPuedo = S<typeof EntradaNoPuedo>
 export type EntradaSoltar = S<typeof EntradaSoltar>
+export type HuecoLibre = S<typeof HuecoLibre>
 export type DiaDicho = S<typeof DiaDicho>
 export type VisitaDelCliente = S<typeof VisitaDelCliente>
 export type ProximaDelCliente = S<typeof ProximaDelCliente>

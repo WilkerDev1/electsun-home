@@ -789,6 +789,8 @@ export const EntradaVisita = z.strictObject({
   /** Quién irá. Solo lo elige el administrador; sin él, el técnico del sistema. */
   tecnicoId: id.optional(),
   duracionMin: z.int().min(15).max(720).optional(),
+  /** Lo pone la app y pasa a ser el identificador de la visita: si reintenta sin saber si llegó, recibe la ya creada. */
+  clienteId: id.optional(),
 })
 /** Duración y qué llevar. Todo se mezcla y repetirlo no cambia nada: se puede mandar cuando vuelva la señal. */
 export const EntradaPreparacion = z.strictObject({
@@ -798,7 +800,11 @@ export const EntradaPreparacion = z.strictObject({
   nuevos: z.array(z.strictObject({ id: z.uuid(), tipo: TipoCosa, nombre: z.string().trim().min(2).max(120), cantidad: z.int().min(1).max(999).default(1), listo: z.boolean().default(false) })).max(50).optional(),
 })
 /** Cambiar fecha o técnico (esto, solo el administrador) de una visita sin trabajo hecho. */
-export const EntradaMoverVisita = z.strictObject({ programada: ts.optional(), tecnicoId: id.nullable().optional() })
+export const EntradaMoverVisita = z.strictObject({
+  programada: ts.optional(), tecnicoId: id.nullable().optional(),
+  /** Cómo se veía al decidir el cambio. Si ya no está así, 409 y no se toca. Lo que no venga no se comprueba. */
+  era: z.strictObject({ dia: z.iso.date().nullable().optional(), dicho: z.strictObject({ desde: z.int().min(0).max(1440), hasta: z.int().min(0).max(1440) }).nullable().optional(), confirmada: z.boolean().optional() }).optional(),
+})
 export const EntradaCotizacion = z.strictObject({
   /** Lo que ocupa el trabajo. */
   duracionMin: z.int().min(15).max(720).optional(),
@@ -811,6 +817,8 @@ export const Cobertura = z.strictObject({
   /** No se puede saber si hay garantía hasta decir de qué equipo se trata. No es lo mismo que «no cubierto». */
   faltaEquipo: z.boolean().optional(),
 })
+export const EntradaEnlaceMapa = z.strictObject({ enlace: z.string().trim().min(1).max(2000) })
+export const Coordenadas = z.strictObject({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
 export const EntradaVinculo = z.strictObject({
   /** Qué inversor va a leer, si hay varios. Sin él: el que tenga su serie, o el único. */
   inversorId: id.optional(),
@@ -1040,6 +1048,8 @@ export type Foto = S<typeof Foto>
 export type Hallazgo = S<typeof Hallazgo>
 export type Respuesta = S<typeof Respuesta>
 export type VisitaResumen = S<typeof VisitaResumen>
+export type EntradaMoverVisita = S<typeof EntradaMoverVisita>
+export type Coordenadas = S<typeof Coordenadas>
 export type Visita = S<typeof Visita>
 export type CambioEquipo = S<typeof CambioEquipo>
 export type EntradaCambioEquipo = S<typeof EntradaCambioEquipo>

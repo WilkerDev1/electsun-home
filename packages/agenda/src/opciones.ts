@@ -12,7 +12,7 @@ const CERCA_KM = 15
 const SEMANA = 7
 
 export interface Sitio { tecnico: string; dia: Dia; /** Delante de cuál. Nulo: la última. */ antesDe: string | null }
-interface Candidato { /** La primera es la suya. */ filas: Visita[]; dia: Dia; tecnico: string; llega: Minuto; /** Nulo si no se sabe de dónde sale. */ km: number | null; /** Cuándo queda libre ese día. */ acaba: Minuto; pasa: boolean }
+interface Candidato { /** La primera es la suya. */ filas: Visita[]; dia: Dia; tecnico: string; llega: Minuto; /** Cuándo acaba esta. */ termina: Minuto; /** Nulo si no se sabe de dónde sale. */ km: number | null; /** Cuándo queda libre ese día. */ acaba: Minuto; pasa: boolean }
 
 /** La visita abierta de una casa o, si no hay, una nueva con el identificador que se le dé. */
 function visitaDe(L: Lectura, casa: string, nueva: string): Visita {
@@ -65,11 +65,12 @@ const puestasDe = (L: Lectura, dia: Dia, menos: string): Paso[] => delDia(L, dia
 const colaDe = (puestas: Paso[], tecnico: string): Paso[] => puestas.filter((p) => equipoDe(p.v).includes(tecnico))
 
 /** Todos los huecos de un día donde cabe sin que aparezca ningún aviso, ni suyo ni de nadie. `dicho`: lo que se le va a decir al cliente. */
-function huecos(L: Lectura, v: Visita, dia: Dia, quien: (tecnico: string) => boolean = () => true, dicho?: Tramo): Candidato[] {
+function huecos(L: Lectura, v: Visita, dia: Dia, quien: (tecnico: string) => boolean = () => true, dicho?: Tramo, sinPorQue = false): Candidato[] {
   // Hoy ya se fue y no había nadie: si vuelve, lo marca el técnico.
   if (L.de(v)?.nadie === dia) return []
   const otras = delDia(L, dia).filter((p) => p.v.id !== v.id), puestas = otras.filter((p) => p.estado === 'puesta'), motivos = L.vaPor(v), minutos = L.minutosDe(motivos, v)
-  const avisos = (d: ReturnType<typeof recorrer>) => [...d].flatMap(([t, x]) => avisosDe(L, dia, t, x).map((y) => `${y.que}|${y.visita}`))
+  // `sinPorQue`: la piden a mano; que no haya nada pendiente en la casa no quita el sitio.
+  const avisos = (d: ReturnType<typeof recorrer>) => [...d].flatMap(([t, x]) => avisosDe(L, dia, t, x).flatMap((y) => (sinPorQue && y.que === 'sin_motivo' && y.visita === v.id ? [] : [`${y.que}|${y.visita}`])))
   const base = recorrer(L, dia, otras), habia = new Set(avisos(base))
   return L.a.tecnicos.flatMap(({ id: tecnico }) => {
     const turno = L.turno(tecnico, dia)
@@ -81,7 +82,8 @@ function huecos(L: Lectura, v: Visita, dia: Dia, quien: (tecnico: string) => boo
       const d = recorrer(L, dia, ordenar(L, [...resto, { v: fila, estado: 'puesta', motivos, minutos }])), suyo = d.get(tecnico)!
       // Avisar se avisa con holgura, pero proponer no planifica horas extra.
       if (suyo.horas.at(-1)!.termina > turno.hasta || avisos(d).some((x) => !habia.has(x))) return []
-      return [{ filas: [fila, ...corridas], dia, tecnico, llega: suyo.horas.find((h) => h.v.id === v.id)!.llega, km: antes.horas.length || L.tecnicos.get(tecnico)!.base ? suyo.km - antes.km : null, acaba: suyo.horas.at(-1)!.termina, pasa: antes.horas.length > 0 }]
+      const esta = suyo.horas.find((h) => h.v.id === v.id)!
+      return [{ filas: [fila, ...corridas], dia, tecnico, llega: esta.llega, termina: esta.termina, km: antes.horas.length || L.tecnicos.get(tecnico)!.base ? suyo.km - antes.km : null, acaba: suyo.horas.at(-1)!.termina, pasa: antes.horas.length > 0 }]
     })
   })
 }
@@ -120,6 +122,31 @@ export function descartar(a: Agenda, casa: string, motivos: string[], { quien, n
   const queda = (v && estado !== 'por_agendar' ? L.motivosDe(v) : L.porQue(casa)).some((m) => !fuera.includes(m))
   const filas = v && !queda && estado !== 'en_curso' ? [{ ...v, cancelada: { cuando: a.ahora, porque: nota } }] : []
   return opcion(a, `Ya no hace falta: ${fuera.map((m) => m.texto).join(', ')}`, filas, [], fuera.map((m) => ({ id: m.id, casa, cuando: a.ahora, quien, nota })))
+}
+
+export interface Libre { tecnico: string; dia: Dia; /** A la que llegaría. */ llega: Minuto; termina: Minuto; /** Nulo si no se sabe de dónde sale. */ km: number | null }
+/**
+ * Dónde cabe una visita a esa casa: por técnico y día, el sitio que menos camino añade, con la hora a la que se llegaría. Es la
+ * misma cuenta que hará la agenda al ponerla. `minutos`: cuánto se tardará, si se sabe mejor que por sus motivos.
+ */
+export function huecosDe(a: Agenda, casa: string, { nueva, minutos, tecnico, dias = HORIZONTE }: { nueva: string; minutos?: number | undefined; tecnico?: string | undefined; dias?: number | undefined }): Libre[] {
+  const L = leer(a), suya = visitaDe(L, casa, nueva)
+  if (L.de(suya)?.estado === 'en_curso') return []
+  const v = minutos ? { ...suya, minutos, motivos: L.vaPor(suya).map((m) => m.id) } : suya
+  return entreDias(L.hoy, sumarDias(L.hoy, dias)).flatMap((dia) => [...Map.groupBy(huecos(L, v, dia, tecnico ? (t) => t === tecnico : undefined, undefined, true), (c) => c.tecnico).values()]
+    .map((C) => mejor(C, menosCamino)!).map(({ tecnico: t, llega, termina, km }) => ({ tecnico: t, dia, llega, termina, km })))
+}
+
+/**
+ * El número de orden con que una visita queda donde se vería a esa hora: delante de la primera a la que aún no se habría llegado.
+ * La hora no se guarda; el sitio en el día, sí. `menos`: la que se está moviendo.
+ */
+export function ordenA(a: Agenda, { tecnico, dia, minuto, menos = '' }: { tecnico: string; dia: Dia; minuto: Minuto; menos?: string | undefined }): number {
+  const L = leer(a), puestas = puestasDe(L, dia, menos), cola = colaDe(puestas, tecnico)
+  const horas = recorrer(L, dia, ordenar(L, delDia(L, dia).filter((p) => p.v.id !== menos))).get(tecnico)?.horas ?? []
+  const llega = new Map(horas.map((h) => [h.v.id, h.llega])), i = cola.findIndex((p) => (llega.get(p.v.id) ?? 0) >= minuto), j = i < 0 ? cola.length : i
+  const antes = cola[j - 1]?.v.orden, luego = cola[j]?.v.orden
+  return antes === undefined ? (luego === undefined ? 0 : luego - 1) : luego === undefined ? antes + 1 : (antes + luego) / 2
 }
 
 /** Hasta tres sitios donde cabe una casa, cada uno el mejor en algo que se dice en una línea. `nueva`: el identificador si hay que crearla. */

@@ -2,9 +2,11 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import { z } from 'zod'
-import { decidir, descartar, diaDe, feriado, jornada, mensajeCliente, mensajeTecnico, poner, porAgendar, proponer, remedios, aplicar, type Agenda, type Decision, type Opcion, type Visita } from '@electsun/agenda'
+import { decidir, descartar, diaDe, feriado, huecosDe, jornada, mensajeCliente, mensajeTecnico, poner, porAgendar, proponer, remedios, aplicar, type Agenda, type Decision, type Opcion, type Visita } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
 import { clientes, hallazgos, hechosVisita, sistemas, usuarios, visitas } from '../bd/esquema.ts'
+import { limitador } from '../claves.ts'
+import { ubicar } from '../consultas/enlace-mapa.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
@@ -12,6 +14,7 @@ import { origenDe } from '../consultas/motivos.ts'
 import { puedeMandar } from '../consultas/quien-va.ts'
 import { puedeVer, sistemasDe } from '../consultas/sistemas.ts'
 import { llevarDe, resumenVisita } from '../consultas/visitas.ts'
+import { redondo } from '../dominio/dato.ts'
 import { diaLocal, rangoDias, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { enlaceA } from '../whatsapp.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
@@ -93,10 +96,25 @@ function otrosDias(a: Agenda, id: string): { cuando: Api.DiaDicho; opcion: Opcio
   })
 }
 
+const ENLACES_POR_HORA = 60
+const frenos = new WeakMap<Ctx, ReturnType<typeof limitador>>()
+
 export const agendaRutas: Manejadores<
   'semana' | 'propuestas' | 'remedios' | 'ponerVisita' | 'descartarMotivos' | 'decidir' | 'detallarVisita' | 'ajustarTecnico' | 'textoTecnico' | 'textoCliente' |
-  'miAgenda' | 'marcar' | 'desmarcar' | 'noPuedo' | 'soltarVisita' | 'proximaVisita' | 'confirmarVisita' | 'otrosDias' | 'pedirOtroDia'
+  'miAgenda' | 'marcar' | 'desmarcar' | 'noPuedo' | 'soltarVisita' | 'proximaVisita' | 'confirmarVisita' | 'otrosDias' | 'pedirOtroDia' | 'huecos' | 'ubicarEnlace'
 > = {
+  async ubicarEnlace({ ctx, u, entrada }) {
+    const freno = frenos.get(ctx) ?? limitador(ENLACES_POR_HORA, 3_600_000, ctx.ahora)
+    frenos.set(ctx, freno)
+    if (freno.agotado(u!.id)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados enlaces seguidos. Espera un rato.')
+    freno.anotar(u!.id)
+    return ubicar(entrada.enlace)
+  },
+  async huecos({ ctx, u, s, consulta }) {
+    const { agenda: a } = await cargar(ctx)
+    return huecosDe(a, s.id, { nueva: randomUUID(), minutos: consulta.minutos, tecnico: u!.rol === 'tecnico' ? u!.id : undefined })
+      .map((h) => ({ ...h, km: h.km === null ? null : redondo(h.km, 1) }))
+  },
   // ── Oficina: preguntar no guarda nada; aceptar, siempre por `decidir` ──
   async semana({ ctx, consulta }) {
     return semanaDe(ctx, await con(ctx), consulta.desde ?? lunesDe(diaLocal(ctx.ahora(), ZONA)))

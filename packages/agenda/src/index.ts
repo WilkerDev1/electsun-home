@@ -2,7 +2,7 @@
 export type * from './tipos.ts'
 export { jornada, kmEntre } from './jornada.ts'
 export { porAgendar } from './por-agendar.ts'
-export { descartar, poner, proponer, remedios, type Sitio } from './opciones.ts'
+export { descartar, huecosDe, ordenA, poner, proponer, remedios, type Libre, type Sitio } from './opciones.ts'
 export { aplicar, decidir, type Resultado } from './decision.ts'
 export { mensajeCliente, mensajeTecnico, type Detalle } from './mensajes.ts'
 export { feriado, feriados } from './feriados.ts'

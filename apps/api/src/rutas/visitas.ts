@@ -19,6 +19,7 @@ import { cargarVisita, dondeAnota, dondeLee, exigirQueVaya, faltaEl } from '../c
 import { lecturaDe, lecturaDeEntonces } from '../consultas/vivo.ts'
 import { revisarEquipoDetectado } from '../consultas/inversor.ts'
 import { emitirSituacion, situacionDe } from '../consultas/situacion.ts'
+import { ordenA, type Agenda, type Visita as EnAgenda } from '@electsun/agenda'
 import { anotarHecho, anotarTermine, cargar, conHora, enAgenda, enlazarSolicitudes, escribirVisita, porLosQueIba, puestasDe, SIN_DESHACER, SIN_EMPEZAR, vanA, visitaDe } from '../consultas/agenda.ts'
 import { darPorResueltos, deTipo, mesesDe } from '../consultas/motivos.ts'
 import { campoDe, mezclarCampo } from '../consultas/campo.ts'
@@ -160,6 +161,9 @@ export async function programarVisita(
   const tecnicoId = e.tecnicoId !== undefined ? e.tecnicoId : ((await tecnicoDe(ctx, s.id))?.id ?? null)
   return enAgenda(ctx, async (tx) => {
     const id = e.id ?? randomUUID(), { agenda } = await cargar(tx)
+    // Con la agenda tomada: dos reintentos a la vez no la crean dos veces.
+    const [repetida] = e.id ? await tx.bd.select().from(visitas).where(and(eq(visitas.id, id), eq(visitas.sistemaId, s.id))) : []
+    if (repetida) return repetida
     const [a] = alertaId ? await tx.bd.select().from(alertas).where(and(eq(alertas.id, alertaId), eq(alertas.sistemaId, s.id))) : []
     if (alertaId && !a) throw ajeno()
     const [ya] = a ? await tx.bd.select().from(visitas).where(and(eq(visitas.alertaId, a.id), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1) : []
@@ -170,7 +174,7 @@ export async function programarVisita(
       e.tipo === 'preventiva' && agenda.motivos.find((m) => m.tipo === 'mantenimiento' && m.casa === s.id && !m.resuelto)?.id,
     ].filter((m): m is string => !!m)
     const [v] = await tx.bd.insert(visitas).values({
-      id, sistemaId: s.id, tipo: e.tipo, estado: 'programada', tecnicoId, dia: diaLocal(e.programada, ZONA), orden: Math.round(horaDelDia(e.programada, ZONA) * 60),
+      id, sistemaId: s.id, tipo: e.tipo, estado: 'programada', tecnicoId, dia: diaLocal(e.programada, ZONA), orden: ordenDe(agenda, tecnicoId, e.programada, id),
       motivos: suyos.length ? suyos : [`visita:${id}`], plantilla: PLANTILLA, motivo: motivo || a?.titulo || null,
       alertaId: a?.id ?? null, solicitudId: e.solicitudId ?? null, hallazgoId: e.hallazgoId ?? null, duracionMin: e.duracionMin ?? null,
     }).returning()
@@ -178,6 +182,21 @@ export async function programarVisita(
     return v!
   })
 }
+
+/**
+ * El sitio que le toca en el día de su técnico a la hora pedida: la hora no se guarda, se calcula, así que se pone donde en
+ * la agenda se vería a esa hora. Sin técnico no hay día que recorrer: se guarda la hora para ordenarlas.
+ */
+const ordenDe = (a: Agenda, tecnico: string | null, programada: Date, id: string): number => {
+  const minuto = Math.round(horaDelDia(programada, ZONA) * 60)
+  return tecnico ? ordenA(a, { tecnico, dia: diaLocal(programada, ZONA), minuto, menos: id }) : minuto
+}
+
+/** ¿Ya no está como la veía quien manda el cambio? Solo se mira lo que dice. */
+const cambioDesde = (v: EnAgenda, era: NonNullable<Api.EntradaMoverVisita['era']>): boolean =>
+  (era.dia !== undefined && era.dia !== v.dia)
+  || (era.dicho !== undefined && (era.dicho?.desde !== v.dicho?.desde || era.dicho?.hasta !== v.dicho?.hasta))
+  || (era.confirmada !== undefined && era.confirmada !== !!v.confirmada)
 
 /** Qué medida del inversor rellena este hueco (`*` es el MPPT del string). Nada si no se sabe de quién sería. */
 function medidaDe(h: Hueco, p: Perfil, valores: Record<string, number | string>): string | null {
@@ -309,7 +328,13 @@ export const visitasRutas: Manejadores<
     // De lo que aún no se ha validado, el cliente solo sabe que existe, cuándo y por qué.
     return u.rol === 'cliente' ? lista.map((v) => (v.estado === 'cerrada' ? v : { ...v, salud: null, resumen: null, avance: 0, portada: null })) : lista
   },
-  async crearVisita({ ctx, u, s, entrada }) {
+  async crearVisita({ ctx, u, s, entrada: { clienteId, ...entrada } }) {
+    // Antes que nada: un reintento de hace días no puede fallar porque su fecha ya pasó.
+    const ya = clienteId ? (await ctx.bd.select().from(visitas).where(eq(visitas.id, clienteId)))[0] : undefined
+    if (ya) {
+      if (ya.sistemaId !== s.id) throw new ErrorHttp(409, 'id_usado', 'Ese identificador ya está usado.')
+      return resumenVisita(ctx, ya, u.rol)
+    }
     const programada = new Date(entrada.programada)
     exigirDia(ctx, s, programada)
     let { tecnicoId } = entrada
@@ -317,7 +342,7 @@ export const visitasRutas: Manejadores<
       if (tecnicoId && tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
       tecnicoId = u.id
     } else if (tecnicoId) await exigirTecnico(ctx, tecnicoId)
-    const v = await programarVisita(ctx, s, { ...entrada, programada, tecnicoId })
+    const v = await programarVisita(ctx, s, { ...entrada, programada, tecnicoId, ...(clienteId && { id: clienteId }) })
     return resumenVisita(ctx, v, u.rol)
   },
   async visita({ ctx, u, id }) {
@@ -342,7 +367,7 @@ export const visitasRutas: Manejadores<
     editable(v, 'administrador')
     const sinTrabajo = () => new ErrorHttp(409, 'ya_empezada', 'La visita ya tiene trabajo anotado: no se mueve. Se puede cancelar.')
     if (v.estado === 'pendiente_validacion' || (v.estado === 'en_curso' && v.trabajada)) throw sinTrabajo()
-    const { tecnicoId } = entrada
+    const { tecnicoId, era } = entrada
     if (entrada.programada === undefined && tecnicoId === undefined) throw new ErrorHttp(400, 'datos_invalidos', 'Falta la fecha o el técnico.')
     if (tecnicoId !== undefined && tecnicoId !== v.tecnicoId) {
       if (u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina cambia de técnico.')
@@ -359,8 +384,14 @@ export const visitasRutas: Manejadores<
       // El técnico marcó que está allí, aunque aún no haya anotado nada.
       if (puestasDe(c.agenda).get(id)?.parada.estado === 'en_curso') throw sinTrabajo()
       const antes = visitaDe(x!), dia = programada ? diaLocal(programada, ZONA) : antes.dia, mismo = dia === antes.dia
+      const tecnico = tecnicoId === undefined ? antes.tecnico : tecnicoId
+      if (era && cambioDesde(antes, era)) {
+        // Un reintento de un cambio de día que ya se hizo no es un choque. Cualquier otra diferencia sí.
+        if (era.dia === undefined || era.dia === dia || antes.dia !== dia || antes.tecnico !== tecnico) throw new ErrorHttp(409, 'cambio', 'La visita ya no es la que veías. Mira cómo quedó.')
+        return x!
+      }
       await escribirVisita(tx, c, id, {
-        ...antes, dia, tecnico: tecnicoId === undefined ? antes.tecnico : tecnicoId, orden: programada ? Math.round(horaDelDia(programada, ZONA) * 60) : antes.orden,
+        ...antes, dia, tecnico, orden: programada ? ordenDe(c.agenda, tecnico, programada, id) : antes.orden,
         dicho: mismo ? antes.dicho : null, confirmada: mismo ? antes.confirmada : null,
       })
       return (await tx.bd.update(visitas).set(SIN_EMPEZAR).where(eq(visitas.id, id)).returning())[0]!

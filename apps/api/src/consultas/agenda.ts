@@ -273,9 +273,9 @@ export type ConHora<T> = T & { programada: Date; tramo: Api.VisitaResumen['tramo
  * Las filas con su hora calculada en `programada`: a la que se llegó, o a la que se llegaría. Una sin día, cuándo empezó a
  * hacer falta. En las de antes de la agenda que ya pasaron, la que tenían. `tramo`: desde la parada anterior de ese día.
  */
-export async function conHora<T extends FilaVisita & { cerrada?: Date | null }>(ctx: Ctx, filas: T[]): Promise<ConHora<T>[]> {
+export async function conHora<T extends FilaVisita & { cerrada?: Date | null }>(ctx: Ctx, filas: T[], cargada?: Agenda): Promise<ConHora<T>[]> {
   // Sin nada por hacer no hay nada que calcular: es lo que pasa cada vez que se guarda una respuesta.
-  const a = filas.some((v) => v.estado === 'programada') ? (await cargar(ctx)).agenda : null
+  const a = cargada ?? (filas.some((v) => v.estado === 'programada') ? (await cargar(ctx)).agenda : null)
   const puestas = a ? puestasDe(a) : new Map<string, Puesta>(), esperan = new Map(a ? porAgendar(a).flatMap((f) => (f.visita ? [[f.visita, f.desde] as const] : [])) : [])
   return filas.map((v) => {
     const p = puestas.get(v.id), pendiente = v.estado === 'programada'
