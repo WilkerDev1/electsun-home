@@ -11,6 +11,7 @@ import { quieto, regreso } from './movimiento'
 import { recuerda } from './nativo/asoma.ts'
 import { ponPantalla, porGesto } from './nativo/gesto.ts'
 import { esApp } from './nativo/puente.ts'
+import { deAviso, tacto } from './nativo/tacto.ts'
 import { alNavegar, eraDeEncima, hondura } from './ui/atras.ts'
 import { encierra } from './ui/mirar.ts'
 
@@ -80,7 +81,7 @@ const puedeVolver = () => (globalThis as { navigation?: { canGoBack: boolean } }
 export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boolean }) {
   const { ahora, papel, estado } = useMotor(), [sid, ponerSistema] = useState(SISTEMA_INICIAL)
   const [mirada, mirar] = useState<number | null>(null), [foco, enfocar] = useState<Foco>(null), [panel, abrir] = useState<Panel>(null)
-  const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => ponerAviso(t ? { t, deshacer } : null)
+  const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => { if (t) tacto(deAviso(t)); ponerAviso(t ? { t, deshacer } : null) }
   const [ver, ponerVer] = useState<Ver>(() => verDe(location))
   useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { if (eraDeEncima()) return; regreso.ya = true; if (esApp) document.documentElement.dataset.va = 'vuelve'; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
@@ -95,7 +96,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const tocarSistema = (id: string, en?: Element | null) => (!ancha || !document.querySelector('.t-lado') || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
   // Llega en vivo lo del sistema que se está mirando: el de la ficha o el que está al lado.
   const vivo = papel === 'cliente' ? (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!).id || null : ver.id === 'sistema' || ver.id === 'taller' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
-  useEffect(() => seguir(vivo), [vivo]); useEffect(() => alFallar((t) => ponerAviso({ t })), [])
+  useEffect(() => seguir(vivo), [vivo]); useEffect(() => alFallar((t) => { tacto('rechaza'); ponerAviso({ t }) }), [])
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
   const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = estadoPropio(sistema, estado)
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora

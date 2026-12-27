@@ -128,7 +128,7 @@ export function FichaCuenta({ c }: { c: Cuenta }) {
     : c.clase === 'tecnico' && !c.fuera ? <button type="button" className="bt chico tono" onClick={() => pon({ que: 'zona', id: c.id })}>Zona y teléfono</button> : null
   return <div className="celda cu-f">
     <div className="fila" style={{ gap: 12 }}><Letras n={c.nombre} /><span className="crece"><b className="subtitulo corta">{c.nombre}</b><small className={`etiqueta ${c.conClave || c.fuera ? 'tinta2' : 'cu-ojo'}`}>{CLASES[c.clase]} · {c.estado}</small></span>{c.yo && <span className="pildora gris">Tú</span>}</div>
-    <div className="cu-d">{c.telefono && <a href={`tel:+${t}`}><Icono n="telefono" t={18} />{c.telefono}</a>}<span>{c.correo}</span></div>
+    <div className="cu-d">{c.telefono && <a href={`tel:+${t}`}><Icono n="telefono" t={18} />{c.telefono}</a>}<span className="copia">{c.correo}</span></div>
     {botones && <div className="cu-a">{botones}</div>}</div>
 }
 /** Una línea por cuenta. En los técnicos no hace falta decir que lo son. */

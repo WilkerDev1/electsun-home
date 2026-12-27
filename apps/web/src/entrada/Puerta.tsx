@@ -19,6 +19,7 @@ import { Contar } from '../pantallas/problemas/Contar'
 import { BotonIcono, Carga, Insignia } from '../ui/base'
 import { anotaError } from '../ui/errores.ts'
 import { yaSeVe } from '../nativo/app.ts'
+import { tacto } from '../nativo/tacto.ts'
 import { cieloArriba, useBarra } from '../nativo/barras.ts'
 import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
@@ -43,7 +44,7 @@ function Formulario({ de }: { de?: string }) {
   /** Lo que se pidió y no llegó. Sale solo al volver, mientras no se toque lo escrito. */
   const [espera, esperar] = useState<{ hace: () => Promise<Mal | null> } | null>(null), pedido = useRef(espera)
   const deja = (f: (() => Promise<Mal | null>) | null) => { pedido.current = f && { hace: f }; esperar(pedido.current) }
-  const manda = useUna(async (f: () => Promise<Mal | null>): Promise<Corte | null> => { ir(true); const m = await f(), c = esCorte(m); ir(false); if (c) return c; deja(null); fallar(m); return null })
+  const manda = useUna(async (f: () => Promise<Mal | null>): Promise<Corte | null> => { ir(true); const m = await f(), c = esCorte(m); ir(false); if (c) return c; deja(null); if (m) tacto('rechaza'); fallar(m); return null })
   const R = useReintento(async () => (await mirarServicio()) ?? (pedido.current ? manda(pedido.current.hace) : null))
   const intenta = async (f: () => Promise<Mal | null>) => { if (va) return; R.corta(); fallar(null); deja(f); const c = await manda(f); if (!c) return R.bien(); R.falla(c); setTimeout(() => aviso.current?.scrollIntoView({ block: 'nearest', behavior: quieto() ? 'auto' : 'smooth' }), 60) }
   const lleno = !!correo.trim() && !!clave, escribe = (pon: (t: string) => void) => (e: ChangeEvent<HTMLInputElement>) => { pon(e.target.value); if (mal && mal.que !== 'espera') fallar(null); if (pedido.current) deja(null) }
@@ -100,7 +101,7 @@ function Portal({ children }: { children: ReactNode }) {
 function Cuenta({ papel }: { papel: Papel }) {
   const [abre, abrirla] = useState(false), ancha = useMedia('(min-width: 1120px)'), u = cuentaDe(papel)
   useEffect(() => { const f = () => abrirla(true); addEventListener('cuenta', f); return () => removeEventListener('cuenta', f) }, [])
-  return <Capa abierta={abre} cerrar={() => abrirla(false)} lado={ancha ? 'der' : 'abajo'} nombre="Tu cuenta" clase="pu-cu"><div className="hoja-m"><div className="fila pu-q"><span className="pu-i"><Insignia de="galleta9" a="flor" t={56} fondo="var(--sol)" /><b>{u.ini}</b></span><span className="crece"><b className="titular">{u.nombre}</b><small className="tinta2">{u.de}{u.correo && <><br />{u.correo}</>}</small></span><BotonIcono n="cerrar" nombre="Cerrar" chico claro onClick={() => abrirla(false)} /></div>
+  return <Capa abierta={abre} cerrar={() => abrirla(false)} lado={ancha ? 'der' : 'abajo'} nombre="Tu cuenta" clase="pu-cu"><div className="hoja-m"><div className="fila pu-q"><span className="pu-i"><Insignia de="galleta9" a="flor" t={56} fondo="var(--sol)" /><b>{u.ini}</b></span><span className="crece"><b className="titular">{u.nombre}</b><small className="tinta2">{u.de}{u.correo && <><br /><span className="copia">{u.correo}</span></>}</small></span><BotonIcono n="cerrar" nombre="Cerrar" chico claro onClick={() => abrirla(false)} /></div>
     <button type="button" className="bt tono pu-s" onClick={() => { abrirla(false); void salir() }}><Icono n="salir" t={20} />Salir</button></div></Capa>
 }
 /** Un fallo nuestro no deja la pantalla en blanco: lo dice y ofrece volver. */

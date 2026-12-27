@@ -1,12 +1,14 @@
 import { sigueBordes } from './bordes.ts'
 import { atiendeAtras } from './gesto.ts'
 import { esApp, listo } from './puente.ts'
+import { alTocar } from './tocar.ts'
+import { sigueTacto } from './tacto.ts'
 import { sigueTeclado } from './teclado.ts'
 
 /** Lo que se conecta al arrancar dentro de la app de Android. En el navegador, nada. */
 export function arrancaApp() {
   if (!esApp) return
-  document.documentElement.dataset.app = 'android'; sigueBordes(); atiendeAtras(); sigueTeclado()
+  document.documentElement.dataset.app = 'android'; sigueBordes(); atiendeAtras(); sigueTeclado(); sigueTacto(); alTocar()
 }
 let dicho = false
 /** Las pantallas ya se ven: el paquete vale. Si una se rompió al abrir (`Red`, en `entrada/Puerta.tsx`), no se dice, y el binario vuelve al de antes. */

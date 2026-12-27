@@ -32,9 +32,9 @@ let va: Marcha | null = null
 function empieza(borde: GestoAtras['borde']): Marcha {
   const q = loDeEncima(); if (!q) return quieto() ? { nada: true } : { pantalla: asoma(borde) }
   const n = q.pieza?.nodo.current; if (!n || quieto()) return { nada: true }
-  n.style.willChange = 'scale, translate'; return { q, n, w: n.offsetWidth, h: n.offsetHeight, p: 0, borde }
+  n.style.willChange = 'scale, translate'; if (q.pieza!.que === 'todo') n.dataset.aparta = ''; return { q, n, w: n.offsetWidth, h: n.offsetHeight, p: 0, borde }
 }
-const suelta = (m: Extract<Marcha, { n: HTMLElement }>) => { animate(m.p, 0, { type: 'spring', stiffness: 380, damping: 34, onUpdate: (p) => { if (va !== m) viste(m.n, pose(m.q.pieza!.que, p, m.borde, m.w, m.h)) }, onComplete: () => { if (va !== m) { viste(m.n, null); m.n.style.willChange = '' } } }) }
+const suelta = (m: Extract<Marcha, { n: HTMLElement }>) => { animate(m.p, 0, { type: 'spring', stiffness: 380, damping: 34, onUpdate: (p) => { if (va !== m) viste(m.n, pose(m.q.pieza!.que, p, m.borde, m.w, m.h)) }, onComplete: () => { if (va !== m) { viste(m.n, null); m.n.style.willChange = ''; delete m.n.dataset.aparta } } }) }
 export function sigue(g: GestoAtras) {
   if (g.fase === 'empieza') { if (va && 'pantalla' in va) va.pantalla.fuera(); va = empieza(g.borde); return }
   if (g.fase === 'avanza') { if (!va) va = empieza(g.borde); if ('pantalla' in va) va.pantalla.lleva(frena(g.p)); else if ('n' in va) { va.p = g.p; viste(va.n, pose(va.q.pieza!.que, g.p, va.borde, va.w, va.h)) } return }
@@ -44,7 +44,7 @@ export function sigue(g: GestoAtras) {
   if (!m || 'nada' in m) { if (loDeEncima()) history.back(); else vuelve(); return }
   if ('pantalla' in m) { void m.pantalla.hecho(() => { gesto = true; try { vuelve() } finally { setTimeout(() => { gesto = false }, 400) } }); return }
   const { q, n } = m, cierra = () => { if (q.puesta && loDeEncima() === q) history.back() }
-  if (q.pieza!.que === 'todo') { const f = n.animate({ opacity: 0, translate: `${m.borde === 'izq' ? 96 : -96}px 0` }, { duration: 160, easing: 'cubic-bezier(.3,0,1,1)', fill: 'forwards' }); f.finished.then(cierra, cierra).finally(() => setTimeout(() => { f.cancel(); viste(n, null) }, 120)) } else cierra()
+  if (q.pieza!.que === 'todo') { const f = n.animate({ opacity: 0, translate: `${m.borde === 'izq' ? 96 : -96}px 0` }, { duration: 160, easing: 'cubic-bezier(.3,0,1,1)', fill: 'forwards' }); f.finished.then(cierra, cierra).finally(() => setTimeout(() => { f.cancel(); viste(n, null); delete n.dataset.aparta }, 120)) } else cierra()
   // Si no se fue (se recoge, o preguntó antes de cerrar), vuelve a su sitio.
   if (q.pieza!.queda) suelta(m); else setTimeout(() => { if (q.puesta && n.isConnected && !va) suelta(m) }, 520)
 }

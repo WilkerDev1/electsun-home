@@ -42,10 +42,10 @@ export function asoma(borde: 'izq' | 'der'): Asoma {
   caja.append(detras.c, velo, delante); document.body.append(caja); for (const [n, x, y] of [...(antes?.corre ?? []), ...ahora.corre]) { n.scrollLeft = x; n.scrollTop = y }
   let k = 0, viva = true
   const D = (v: number) => ({ scale: `${1 - 0.1 * v}`, translate: `${s * Math.max(0, w / 20 - 8) * v}px 0` }), A = (v: number) => ({ scale: `${0.94 + 0.02 * v}` }), fuera = () => { if (!viva) return; viva = false; caja.remove(); /* La copia vuelve a su sitio: si no se llegó a volver, hará falta otra vez. */ if (antes) antes.nodo.append(...detras.d.childNodes) }
-  const lleva = (v: number) => { k = v; Object.assign(delante.style, D(v)); Object.assign(detras.c.style, A(v)); velo.style.opacity = `${1 - 0.35 * v}` }; lleva(0)
+  const lleva = (v: number) => { k = v; Object.assign(delante.style, D(v)); Object.assign(detras.c.style, A(v)); velo.style.opacity = `${0.8 - 0.45 * v}` }; lleva(0)
   return {
     lleva, fuera,
-    cancela: () => { const t = { duration: 220, easing: LLEGA, fill: 'forwards' as const }; velo.animate({ opacity: 1 }, t); detras.c.animate(A(0), t); delante.animate(D(0), t).finished.then(fuera, fuera) },
+    cancela: () => { const t = { duration: 220, easing: LLEGA, fill: 'forwards' as const }; velo.animate({ opacity: 0.8 }, t); detras.c.animate(A(0), t); delante.animate(D(0), t).finished.then(fuera, fuera) },
     // Las animaciones las lleva la gráfica del teléfono: aunque montar la pantalla cueste, no se paran.
     hecho: async (cambia) => {
       const t = { duration: 280, easing: LLEGA, fill: 'forwards' as const }; velo.animate({ opacity: 0 }, t); const llega = detras.c.animate({ scale: '1', borderRadius: '0px' }, t)

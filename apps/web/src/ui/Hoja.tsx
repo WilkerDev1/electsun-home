@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { muelles } from '../../tokens'
 import { quieto } from '../movimiento'
 import { alCambiarBordes, bordes } from '../nativo/bordes.ts'
+import { tacto } from '../nativo/tacto.ts'
 import { useAtras, type Pieza } from './atras.ts'
 import { destino, paradasDe, type Paradas } from './paradas.ts'
 
@@ -69,7 +70,7 @@ function Cuerpo({ abierta, cerrar, nombre, children, clase = '', fija, alMedir, 
     m.sobra = q < 0 && !m.asa && c && c.scrollHeight > c.clientHeight + 1 ? -q : 0; if (m.sobra) c!.scrollTop = m.s0 + m.sobra
     y.set(q >= 0 ? Math.min(q, s.P.baja) : m.sobra ? 0 : -Math.min(26, -q * 0.12)) }
   const suelta = () => { const s = r.current, m = s.mano; s.mano = null; if (!m?.mia) return false; const [a, b] = [m.pasos[0]!, m.pasos.at(-1)!], v = b[0] > a[0] && performance.now() - b[0] < 90 ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000 : 0, c = pasa.current
-    if (m.sobra) { abrir(true); y.set(0); if (c && v < -80 && !quieto()) s.va = animate(c.scrollTop, c.scrollTop - v * 0.32, { type: 'tween', ease: [0.16, 1, 0.3, 1], duration: 0.7, onUpdate: (z) => { c.scrollTop = z } }) } else ve(destino(y.get(), v, s.P), v); return true }
+    if (m.sobra) { abrir(true); y.set(0); if (c && v < -80 && !quieto()) s.va = animate(c.scrollTop, c.scrollTop - v * 0.32, { type: 'tween', ease: [0.16, 1, 0.3, 1], duration: 0.7, onUpdate: (z) => { c.scrollTop = z } }) } else { const a = destino(y.get(), v, s.P); if (Math.abs(a - m.y0) > 4) tacto('umbral'); ve(a, v) } return true }
   // Con el dedo. `touchmove` sin `passive`: es la única forma de decidir, antes que el navegador, si el gesto mueve la hoja o lo que lleva.
   useEffect(() => {
     const n = caja.current!, s = r.current

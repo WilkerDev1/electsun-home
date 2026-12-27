@@ -14,6 +14,8 @@ export function aLaVista() {
   const s = corre(n), pagina = s === document.scrollingElement, c = pagina ? { top: 0, bottom: innerHeight } : s.getBoundingClientRect(), r = (n.closest('label') ?? n).getBoundingClientRect(), q = r.height < 160 ? r : n.getBoundingClientRect()
   let abajo = Math.min(c.bottom, innerHeight - bordes().teclado)
   for (const p of document.querySelectorAll(PIE)) { if (p.contains(n) || !/sticky|fixed/.test(getComputedStyle(p).position)) continue; const z = p.getBoundingClientRect(); if (z.height && z.top > c.top + 80 && z.top < abajo) abajo = z.top }
+  // Al buscar, lo que se lee son los resultados: el campo sube arriba y les deja el sitio.
+  if (pagina && (n as HTMLInputElement).type === 'search') { const d = q.top - bordes().arriba - 76; if (d > 8) scrollBy({ top: d, behavior: quieto() ? 'auto' : 'smooth' }); return }
   const d = cuanto(q, Math.max(c.top, bordes().arriba + (pagina ? 60 : 0)), abajo); if (Math.abs(d) > 1) s.scrollBy({ top: d, behavior: quieto() ? 'auto' : 'smooth' })
 }
 /** «Siguiente» mientras quede otro campo en el mismo formulario u hoja; en el último, «listo». Lo que ya lo diga, o tenga varias líneas, se respeta. */
