@@ -178,6 +178,28 @@ export const Cuota = z.strictObject({
   cada: Cada,
   /** El primer período que se cobra. Sin él lo pone el servidor, desde el mes en que se anota: lo de antes no se inventa. */
   desde: dia.nullable().optional(),
+  /** Si el cobro de cada período se apunta solo. Sin él no se apunta nada solo. Al editar, si no se manda se queda como estaba. */
+  automatica: z.boolean().optional(),
+  /** Si el cliente puede parar él los cobros automáticos. Nulo o sin él: sin anotar, y no se le ofrece. */
+  cancelable: z.boolean().nullable().optional(),
+  /** Con `cancelable: false` hace falta uno de los dos: hasta cuándo está comprometido, o por qué. */
+  comprometidoHasta: dia.nullable().optional(),
+  motivoCompromiso: z.string().trim().max(300).nullable().optional(),
+})
+/** Un período del plan sin su cobro. */
+export const PeriodoSinCobro = z.strictObject({ desde: dia, hasta: dia, concepto: z.string(), moneda: Moneda, total: z.number() })
+/** Cómo se está cobrando la cuota. Va fuera de `contrato` porque no se devuelve al guardarlo. */
+export const CobroDelPlan = z.strictObject({
+  automatico: z.boolean(),
+  /** Cuándo se apuntará el siguiente. Nulo: no es automático, o el contrato no llega a otro período. */
+  proximo: dia.nullable(),
+  cancelable: z.enum(['si', 'no', 'sin_anotar']),
+  /** El cliente puede pararlo ahora. */
+  puedeParar: z.boolean(),
+  /** Quién lo paró desde su cuenta y cuándo, mientras la oficina no lo vuelva a encender. */
+  parado: z.strictObject({ cuando: ts, quien: z.string() }).nullable(),
+  /** Los períodos que ya empezaron y no tienen cobro, hasta un año atrás. Solo la oficina. */
+  sinCobro: z.array(PeriodoSinCobro).optional(),
 })
 
 /** Contrato de mantenimiento. */
@@ -232,6 +254,8 @@ export const Sistema = SistemaResumen.extend({
   inversores: z.array(InversorSistema).min(2).optional(),
   /** `visitas`: las del plan y las preventivas ya hechas en su periodo. Nulo si no se anotaron las incluidas. */
   contrato: Contrato.extend({ visitas: z.strictObject({ incluidas: z.int(), usadas: z.int() }).nullable().optional() }).nullable(),
+  /** Solo si el contrato tiene cuota. Al técnico no le llega. */
+  cobroDelPlan: CobroDelPlan.optional(),
   contacto: Contacto.nullable(),
   /** RD$ por kWh, para estimar ahorro. Al técnico le llega nulo, como todo importe. */
   tarifaKwh: z.number().nullable(),
@@ -925,7 +949,12 @@ export const EditarEquipo = z.strictObject({
   instaladoPor: z.string().trim().min(2).max(120).nullable().optional(),
   notas: z.string().trim().max(500).nullable().optional(),
 })
-export const EditarContrato = z.strictObject({ contrato: Contrato.nullable() })
+export const EditarContrato = z.strictObject({
+  contrato: Contrato.nullable(),
+  /** Hace falta para volver a encender los cobros que paró el cliente: un contrato leído antes no los enciende sin querer. */
+  reactivar: z.boolean().optional(),
+})
+export const ApuntarCuota = z.strictObject({ /** El primer día del período, como lo da `sinCobro`. */ desde: dia })
 /** Lo que dice el hallazgo lo corrige quien lleva la visita hasta enviarla, y la oficina hasta cerrarla. */
 export const EditarHallazgo = z.strictObject({
   tipo: TipoHallazgo.optional(), severidad: Severidad.optional(),
@@ -1015,6 +1044,8 @@ export type Visita = S<typeof Visita>
 export type CambioEquipo = S<typeof CambioEquipo>
 export type EntradaCambioEquipo = S<typeof EntradaCambioEquipo>
 export type Cuota = S<typeof Cuota>
+export type PeriodoSinCobro = S<typeof PeriodoSinCobro>
+export type CobroDelPlan = S<typeof CobroDelPlan>
 export type Contrato = S<typeof Contrato>
 export type Seguimiento = S<typeof Seguimiento>
 export type Cotizacion = S<typeof Cotizacion>

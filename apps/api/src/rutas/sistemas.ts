@@ -18,7 +18,8 @@ import { historia } from '../consultas/historia.ts'
 import { apuntar, apuntarHecho } from '../consultas/instalacion.ts'
 import { ponerAveria } from '../consultas/averias.ts'
 import { calcularSalud } from '../consultas/salud.ts'
-import { cargarCuotas, conCuota } from '../consultas/cuotas.ts'
+import { cancelableDe, cargarCuotas, cobradosDe, conCuota, sinCobro, type CuotaGuardada } from '../consultas/cuotas.ts'
+import { apuntar as apuntarRegistro } from '../consultas/deshacer.ts'
 import { detalleSistema, puedeVer, resumenSistema, sistemasDe, type Quien, type Sistema } from '../consultas/sistemas.ts'
 import { lecturaDe, lecturaPara } from '../consultas/vivo.ts'
 import { trasCambiarLaFicha } from './instalacion.ts'
@@ -70,7 +71,7 @@ async function tecnicosDe(ctx: Ctx, id?: string): Promise<Api.Tecnico[]> {
 }
 
 export const sistemasRutas: Manejadores<
-  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'crearAcceso' | 'editarSistema' | 'editarContrato' | 'editarEquipo' |
+  'sistemas' | 'crearSistema' | 'revisarSistema' | 'sistema' | 'cambiarEscena' | 'crearAcceso' | 'editarSistema' | 'editarContrato' | 'pararCuota' | 'editarEquipo' |
   'tecnicos' | 'editarTecnico' | 'asignarTecnico' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
 > = {
   async sistemas({ ctx, u }) {
@@ -91,7 +92,7 @@ export const sistemasRutas: Manejadores<
     // Los importes son cosa de la oficina.
     if (e.contrato?.cuota && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La cuota la anota la oficina.')
     const hoy = diaLocal(ctx.ahora(), 'America/Santo_Domingo')
-    const contrato = e.contrato && conCuota(e.contrato, null, hoy)
+    const contrato = e.contrato && conCuota(e.contrato, null, hoy, ctx.config.cuotaAutomatica)
     let ficha = false
     const sistema = await ctx.bd.transaction(async (tx) => {
       if (e.id) {
@@ -191,16 +192,46 @@ export const sistemasRutas: Manejadores<
   },
   async editarContrato({ ctx, u, s, entrada }) {
     const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-    const contrato = entrada.contrato && conCuota(entrada.contrato, s.contrato, hoy)
     // Lo que estaba pendiente de apuntar con el contrato de antes se apunta antes de cambiarlo.
     await cargarCuotas(ctx, s.id)
-    const [nuevo] = await ctx.bd.update(sistemas).set({ contrato }).where(eq(sistemas.id, s.id)).returning()
+    // Se lee y se guarda con el candado de los cobros: si el cliente los para a la vez, no se le vuelven a encender.
+    const nuevo = await ctx.bd.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(7001)`)
+      const [antes] = await tx.select({ contrato: sistemas.contrato }).from(sistemas).where(eq(sistemas.id, s.id)).for('update')
+      const anterior = antes!.contrato
+      const pendientes = anterior?.cuota ? sinCobro(anterior, await cobradosDe({ ...ctx, bd: tx }, s.id), hoy) : []
+      const contrato = entrada.contrato && conCuota(entrada.contrato, anterior, hoy, ctx.config.cuotaAutomatica, pendientes)
+      const parada = (anterior?.cuota as CuotaGuardada | null | undefined)?.parada
+      if (parada && contrato?.cuota?.automatica && !entrada.reactivar) throw new ErrorHttp(409, 'parada_por_cliente', 'El cliente paró los cobros automáticos. Para volver a encenderlos, confírmalo.')
+      return (await tx.update(sistemas).set({ contrato }).where(eq(sistemas.id, s.id)).returning())[0]!
+    })
     // Renovado o quitado: el aviso del anterior termina. Si el nuevo también está por vencer, sale el suyo.
     if (s.contrato && s.contrato.vence !== entrada.contrato?.vence) await cerrarAlerta(ctx, s.id, 'contrato', ctx.ahora())
     await revisarVencimientos(ctx, s.id)
     await cargarCuotas(ctx, s.id)
     await emitirSituacion(ctx, s.id)
     return detalleSistema(ctx, nuevo!, u.rol)
+  },
+  async pararCuota({ ctx, u, s }) {
+    // Lo que ya empezó se apunta antes: vale desde el período siguiente.
+    await cargarCuotas(ctx, s.id)
+    const nuevo = await ctx.bd.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(7001)`)
+      const [fila] = await tx.select().from(sistemas).where(eq(sistemas.id, s.id)).for('update')
+      const c = fila!.contrato, cuota = c?.cuota as CuotaGuardada | null | undefined
+      if (!c || !cuota) throw new ErrorHttp(409, 'sin_cuota', 'Este sistema no tiene cuota.')
+      // Repetido: ya está parado.
+      if (!cuota.automatica && cuota.parada) return fila!
+      if (!cuota.automatica) throw new ErrorHttp(409, 'no_automatica', 'Tu cuota no se apunta sola.')
+      const cancelable = cancelableDe(cuota, diaLocal(ctx.ahora(), fila!.zonaHoraria))
+      if (cancelable === 'no') throw new ErrorHttp(409, 'no_cancelable', 'Tu contrato no permite pararlo todavía. Habla con la oficina.')
+      if (cancelable !== 'si') throw new ErrorHttp(409, 'sin_anotar', 'En tu contrato no está anotado si se puede parar. Habla con la oficina.')
+      const { automatica: _, automaticaDesde: _d, ...resto } = cuota
+      const parada = { cuando: ctx.ahora().toISOString(), quien: u.nombre }
+      await apuntarRegistro({ ...ctx, bd: tx }, u, 'cuota_parada', s.id)
+      return (await tx.update(sistemas).set({ contrato: { ...c, cuota: { ...resto, parada } as CuotaGuardada } }).where(eq(sistemas.id, s.id)).returning())[0]!
+    })
+    return detalleSistema(ctx, nuevo, u.rol)
   },
   async editarEquipo({ ctx, u, s, id, entrada }) {
     const [e] = await ctx.bd.select().from(equipos).where(eq(equipos.id, id))

@@ -1,7 +1,7 @@
 /**
- * La cuota del plan. Con ella anotada en el contrato, el servidor apunta el cobro pendiente de cada período: una vez y
- * solo una, aunque se reinicie, porque dos cobros del mismo sistema no pueden empezar el mismo día. Es un cobro
- * pendiente, no una factura fiscal. Cada cuánto se cobra es un dato del contrato, no algo decidido aquí.
+ * La cuota del plan. Cada período se cobra una vez y solo una. Con `automatica`, el servidor apunta el cobro pendiente cuando
+ * empieza el período; sin ella lo apunta la oficina a mano. Es un cobro pendiente, no una factura fiscal. Cada cuánto se
+ * cobra es un dato del contrato, no algo decidido aquí.
  */
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
@@ -10,6 +10,19 @@ import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { numerar } from './numerar.ts'
+
+/** Un período con lo que se cobra por él. */
+export type Periodo = Api.PeriodoSinCobro
+/** La cuota como se guarda: lo que se manda y se lee, más lo que solo lleva el servidor. */
+export type CuotaGuardada = Api.Cuota & {
+  /** Desde qué día empiezan los períodos que se apuntan solos: lo de antes de encenderlo no se cobra de golpe. */
+  automaticaDesde?: string
+  /** Quién paró los cobros automáticos desde su cuenta, mientras la oficina no los vuelva a encender. */
+  parada?: { cuando: string; quien: string }
+  /** Períodos de las condiciones de antes que quedaron sin cobro: con su importe de entonces, y nunca solos. */
+  atrasados?: Periodo[]
+}
+export type Cobrado = { desde: string | null; hasta: string | null }
 
 const PASO: Record<Api.Cuota['cada'], number> = { mes: 1, trimestre: 3, semestre: 6, anio: 12 }
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -27,12 +40,70 @@ export function nombrePeriodo(desde: string, cada: Api.Cuota['cada']): string {
 /** Desde cuándo rige: sin anotarlo, el año que termina al vencer. */
 export const inicioDe = (c: Pick<Api.Contrato, 'desde' | 'vence'>) => c.desde ?? sumarMeses(c.vence, -12)
 
+/** Los períodos del contrato, en orden, mientras `sigue` los quiera. Lo de antes del contrato no se debe. */
+function periodos(c: Api.Contrato, sigue: (desde: string) => boolean): Periodo[] {
+  const cuota = c.cuota
+  if (!cuota?.desde) return []
+  const salen: Periodo[] = []
+  for (let k = 0; ; k++) {
+    const desde = sumarMeses(cuota.desde, k * PASO[cuota.cada])
+    if (desde >= c.vence || !sigue(desde)) return salen
+    if (desde < (c.desde ?? desde)) continue
+    salen.push({ desde, hasta: sumarDias(sumarMeses(cuota.desde, (k + 1) * PASO[cuota.cada]), -1), concepto: `${c.nombre}, ${nombrePeriodo(desde, cuota.cada)}`, moneda: cuota.moneda, total: cuota.total })
+  }
+}
+
+const pisa = (p: Periodo, desde: string, hasta: string) => desde <= p.hasta && hasta >= p.desde
+/** Lo que ya tiene un cobro, aunque esté anulado, no se vuelve a cobrar. */
+const cubierto = (p: Periodo, cobrados: Cobrado[]) => cobrados.some((f) => f.desde && f.hasta && pisa(p, f.desde, f.hasta))
+
+/** Los períodos que ya empezaron y no tienen cobro, hasta un año atrás. Lo atrasado manda sobre lo que se le solape. */
+export function sinCobro(c: Api.Contrato, cobrados: Cobrado[], hoy: string): Periodo[] {
+  const atrasados = (c.cuota as CuotaGuardada | null | undefined)?.atrasados ?? []
+  const nuevos = periodos(c, (d) => d <= hoy).filter((p) => !atrasados.some((a) => pisa(p, a.desde, a.hasta)))
+  const tope = sumarMeses(hoy, -MESES_ATRAS)
+  return [...atrasados, ...nuevos].filter((p) => p.desde >= tope && !cubierto(p, cobrados)).sort((a, b) => a.desde.localeCompare(b.desde))
+}
+
+/** El primero que se apuntará solo. */
+function proximo(c: Api.Contrato, hoy: string): string | null {
+  const cuota = c.cuota as CuotaGuardada | null | undefined
+  if (!cuota?.automatica || !cuota.automaticaDesde) return null
+  let hallado: string | null = null
+  periodos(c, (d) => { if (d > hoy && d >= cuota.automaticaDesde!) hallado ??= d; return !hallado })
+  return hallado
+}
+
+/** Sin anotar no se supone; pasada la fecha hasta la que estaba comprometido, sí puede. */
+export const cancelableDe = (c: Api.Cuota, hoy: string): Api.CobroDelPlan['cancelable'] =>
+  c.cancelable === true ? 'si' : c.cancelable === false ? (c.comprometidoHasta && c.comprometidoHasta < hoy ? 'si' : 'no') : 'sin_anotar'
+
+/** Cómo se cobra el plan hoy. `cobrados`: solo para la oficina, que ve además lo que falta por apuntar. */
+export function cobroDelPlan(c: Api.Contrato, cobrados: Cobrado[] | null, hoy: string): Api.CobroDelPlan {
+  const cuota = c.cuota as CuotaGuardada
+  const automatico = !!cuota.automatica, siguiente = proximo(c, hoy), cancelable = cancelableDe(cuota, hoy)
+  return {
+    automatico, proximo: siguiente, cancelable,
+    puedeParar: automatico && cancelable === 'si' && siguiente !== null,
+    parado: cuota.parada ?? null,
+    ...(cobrados && { sinCobro: sinCobro(c, cobrados, hoy) }),
+  }
+}
+
+/** La cuota que se lee: sin lo que solo lleva el servidor, para que se pueda devolver tal cual. */
+export function cuotaApi(c: Api.Cuota | null | undefined): Api.Cuota | null {
+  if (!c) return null
+  const { automaticaDesde: _, parada: _p, atrasados: _a, ...suya } = c as CuotaGuardada
+  return suya
+}
+
 /**
  * El contrato que se guarda, con `cuota.desde` puesto. Lo que no se manda, se queda: un cliente que no sabe de cuotas no
  * la borra al renovar. El primer período cambia solo si cambia algo de lo que lo decide; lo ya cobrado no se repite.
+ * `deNacimiento`: con qué nace una cuota que no dice si es automática. `pendientes`: lo que había sin cobro.
  */
-export function conCuota(nuevo: Api.Contrato, anterior: Api.Contrato | null, hoy: string): Api.Contrato {
-  const antes = anterior?.cuota ?? null
+export function conCuota(nuevo: Api.Contrato, anterior: Api.Contrato | null, hoy: string, deNacimiento: boolean, pendientes: Periodo[] = []): Api.Contrato {
+  const antes = (anterior?.cuota ?? null) as CuotaGuardada | null
   const cuota = nuevo.cuota === undefined ? antes : nuevo.cuota
   if (!cuota) return { ...nuevo, cuota: null }
   // Devolver la fecha que ya estaba no es pedirla: el que la manda es el que la leyó.
@@ -52,36 +123,60 @@ export function conCuota(nuevo: Api.Contrato, anterior: Api.Contrato | null, hoy
     while (periodo(k) < tope) k++
     desde = periodo(k)
   }
-  return { ...nuevo, cuota: { moneda: cuota.moneda, total: redondo(cuota.total), cada: cuota.cada, desde } }
+
+  const queda = <K extends 'cancelable' | 'comprometidoHasta' | 'motivoCompromiso'>(k: K) => (cuota[k] === undefined ? antes?.[k] : cuota[k])
+  const automatica = cuota.automatica ?? (antes ? !!antes.automatica : deNacimiento)
+  const cancelable = queda('cancelable') ?? null
+  const hasta = cancelable === false ? queda('comprometidoHasta') || null : null, motivo = cancelable === false ? queda('motivoCompromiso') || null : null
+  if (cancelable === false && !hasta && !motivo) throw new ErrorHttp(400, 'compromiso_sin_motivo', 'Di por qué no se puede cancelar o hasta cuándo está comprometido.')
+  // Si cambian las condiciones, lo que faltaba por cobrar se queda con las de entonces; con una fecha nueva, solo lo anterior a ella.
+  const atrasados = igual && !pedida ? antes.atrasados : pendientes.filter((p) => !pedida || p.desde < pedida)
+
+  const guardada: CuotaGuardada = {
+    moneda: cuota.moneda, total: redondo(cuota.total), cada: cuota.cada, desde,
+    // Encendida ahora: desde hoy en adelante. Ya lo estaba: sigue contando desde cuando se encendió.
+    ...(automatica && { automatica: true, automaticaDesde: antes?.automatica ? antes.automaticaDesde ?? hoy : hoy }),
+    ...(cancelable !== null && { cancelable }),
+    ...(hasta && { comprometidoHasta: hasta }), ...(motivo && { motivoCompromiso: motivo }),
+    ...(!automatica && antes?.parada && { parada: antes.parada }),
+    ...(atrasados?.length && { atrasados }),
+  }
+  return { ...nuevo, cuota: guardada }
 }
 
-/** Apunta los cobros que faltan hasta hoy, de un sistema o de todos. Repetirlo no apunta nada dos veces. */
+export const cobradosDe = (ctx: Ctx, sistemaId: string): Promise<Cobrado[]> =>
+  ctx.bd.select({ desde: facturas.periodoDesde, hasta: facturas.periodoHasta }).from(facturas).where(eq(facturas.sistemaId, sistemaId))
+
+/** Con el candado de `numerar` ya tomado. Nulo: ese período ya tenía el suyo. */
+export async function cobrar(tx: Ctx, sistemaId: string, p: Periodo): Promise<typeof facturas.$inferSelect | null> {
+  const [f] = await tx.bd.insert(facturas).values({
+    numero: await numerar(tx, facturas, 'CUO'), sistemaId,
+    moneda: p.moneda, lineas: [{ concepto: p.concepto, cantidad: 1, precio: p.total }], subtotal: p.total, impuesto: 0, total: p.total,
+    estado: 'pendiente', emitida: p.desde, concepto: p.concepto, periodoDesde: p.desde, periodoHasta: p.hasta,
+  }).onConflictDoNothing().returning()
+  return f ?? null
+}
+
+/** Apunta los cobros automáticos que faltan hasta hoy, de un sistema o de todos. Repetirlo no apunta nada dos veces. */
 export async function cargarCuotas(ctx: Ctx, sistemaId?: string): Promise<number> {
-  const lista = await ctx.bd.select({ id: sistemas.id, zonaHoraria: sistemas.zonaHoraria, contrato: sistemas.contrato }).from(sistemas)
-    .where(and(isNotNull(sistemas.contrato), sistemaId ? eq(sistemas.id, sistemaId) : undefined))
+  const lista = await ctx.bd.select({ id: sistemas.id }).from(sistemas)
+    .where(and(isNotNull(sistemas.contrato), sql`${sistemas.contrato} -> 'cuota' ->> 'automatica' = 'true'`, sistemaId ? eq(sistemas.id, sistemaId) : undefined))
   let nuevos = 0
-  for (const s of lista) {
-    const c = s.contrato, cuota = c?.cuota
-    if (!c || !cuota?.desde) continue
-    const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
-    nuevos += await ctx.bd.transaction(async (tx) => {
+  for (const { id } of lista) {
+    nuevos += await ctx.bd.transaction(async (bd) => {
+      const tx = { ...ctx, bd }
       // El mismo candado que al numerar: dos rondas a la vez no miran lo cobrado antes de que la otra lo apunte.
-      await tx.execute(sql`select pg_advisory_xact_lock(7001)`)
-      const [cobrado] = await tx.select({ hasta: sql<string | null>`max(${facturas.periodoHasta})::text` }).from(facturas).where(eq(facturas.sistemaId, s.id))
+      await bd.execute(sql`select pg_advisory_xact_lock(7001)`)
+      // Se lee ya con el candado: quien lo para mientras tanto no recibe un cobro de después.
+      const [s] = await bd.select({ zona: sistemas.zonaHoraria, contrato: sistemas.contrato }).from(sistemas).where(eq(sistemas.id, id))
+      const cuota = s?.contrato?.cuota as CuotaGuardada | null | undefined
+      if (!cuota?.automatica || !cuota.automaticaDesde) return 0
+      const hoy = diaLocal(ctx.ahora(), s!.zona), cobrados = await cobradosDe(tx, id)
       let puestos = 0
-      for (let k = 0; ; k++) {
-        const desde = sumarMeses(cuota.desde!, k * PASO[cuota.cada])
-        if (desde > hoy || desde >= c.vence) return puestos
-        // Lo de antes del contrato no se debe, y lo que ya cubre un cobro (aunque esté anulado) no se vuelve a cobrar.
-        if (desde < (c.desde ?? desde) || (cobrado?.hasta && desde <= cobrado.hasta)) continue
-        const concepto = `${c.nombre}, ${nombrePeriodo(desde, cuota.cada)}`
-        const hecho = await tx.insert(facturas).values({
-          numero: await numerar({ ...ctx, bd: tx }, facturas, 'CUO'), sistemaId: s.id,
-          moneda: cuota.moneda, lineas: [{ concepto, cantidad: 1, precio: cuota.total }], subtotal: cuota.total, impuesto: 0, total: cuota.total,
-          estado: 'pendiente', emitida: desde, concepto, periodoDesde: desde, periodoHasta: sumarDias(sumarMeses(cuota.desde!, (k + 1) * PASO[cuota.cada]), -1),
-        }).onConflictDoNothing().returning({ id: facturas.id })
-        puestos += hecho.length
+      for (const p of periodos(s!.contrato!, (d) => d <= hoy)) {
+        if (p.desde >= cuota.automaticaDesde && !cubierto(p, cobrados) && await cobrar(tx, id, p)) puestos++
       }
+      return puestos
     })
   }
   return nuevos

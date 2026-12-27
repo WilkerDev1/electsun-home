@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm'
+import { cobradosDe, cobroDelPlan, cuotaApi } from './cuotas.ts'
 import type { Api } from '@electsun/contratos'
 import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
@@ -145,9 +146,10 @@ export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promis
       }
     }),
     contrato: s.contrato && {
-      ...s.contrato, cuota: rol === 'tecnico' ? null : s.contrato.cuota ?? null,
+      ...s.contrato, cuota: rol === 'tecnico' ? null : cuotaApi(s.contrato.cuota),
       visitas: visitasDelPlan(s, await ctx.bd.select({ tipo: visitas.tipo, estado: visitas.estado, cerrada: visitas.cerrada }).from(visitas).where(eq(visitas.sistemaId, s.id))),
     },
+    ...(rol !== 'tecnico' && s.contrato?.cuota && { cobroDelPlan: cobroDelPlan(s.contrato, rol === 'administrador' ? await cobradosDe(ctx, s.id) : null, hoy) }),
     contacto: await contactoDe(ctx, s, rol),
     tarifaKwh: rol === 'tecnico' ? null : s.tarifaKwh,
     instalado: s.instalado,

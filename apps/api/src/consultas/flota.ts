@@ -17,6 +17,7 @@ import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { conHora } from './agenda.ts'
 import { diasParados } from './averias.ts'
+import { cobroDelPlan, cuotaApi, type Cobrado } from './cuotas.ts'
 import { anotarEntregas } from './deshacer.ts'
 import { panelesDe } from './analisis.ts'
 import { desdeSegun } from './conexion.ts'
@@ -131,6 +132,11 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const delDia = { pv: [] as number[][], consumo: [] as number[][], esperado: [] as number[][], comparable: [] as number[][], conDatos: [] as number[], puntos: 48 }
   const consumos: (number | null)[] = [], capacidades: (number | null)[] = [], almacenados: (number | null)[] = [], leidas: (number | null)[] = []
   const esCliente = u.rol === 'cliente'
+  // Lo que ya tiene cobro, para decirle a la oficina lo que falta por apuntar.
+  const cobrados = new Map<string, Cobrado[]>()
+  if (u.rol === 'administrador' && ids.length) {
+    for (const f of await ctx.bd.select({ de: facturas.sistemaId, desde: facturas.periodoDesde, hasta: facturas.periodoHasta }).from(facturas).where(inArray(facturas.sistemaId, ids))) cobrados.set(f.de, [...(cobrados.get(f.de) ?? []), f])
+  }
 
   const sistemas = lista.map((s): Api.SistemaFlota => {
     const p = perfiles.get(s.id)!
@@ -252,8 +258,9 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       // Al técnico no le llega ningún importe, y con la cuota iría uno.
       contrato: u.rol === 'tecnico' || !s.contrato ? null : {
         nombre: s.contrato.nombre, desde: s.contrato.desde ?? null, vence: s.contrato.vence, cubreMantenimiento: s.contrato.cubreMantenimiento,
-        visitas: visitasDelPlan(s, mapaVisitas.get(s.id) ?? []), cuota: s.contrato.cuota ?? null,
+        visitas: visitasDelPlan(s, mapaVisitas.get(s.id) ?? []), cuota: cuotaApi(s.contrato.cuota),
       },
+      ...(u.rol !== 'tecnico' && s.contrato?.cuota && { cobroDelPlan: cobroDelPlan(s.contrato, u.rol === 'administrador' ? cobrados.get(s.id) ?? [] : null, diaLocal(ahora, s.zonaHoraria)) }),
     }
   })
 

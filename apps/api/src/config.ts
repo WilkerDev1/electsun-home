@@ -23,6 +23,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     databaseUrl: env.DATABASE_URL || urlDeCompose(env),
     webDir: env.WEB_DIR ? resolve(raiz, env.WEB_DIR) : undefined,
     modoDemo: env.MODO_DEMO === '1',
+    /** El ajuste de la empresa: con qué nace la cuota de un contrato nuevo. No toca los que ya existen. */
+    cuotaAutomatica: env.CUOTA_AUTOMATICA === '1',
     claveAlta: env.CLAVE_ALTA || undefined,
     whatsapp: cifras(env.WHATSAPP_SOPORTE),
     /** Para llamar. Sin uno propio, el de WhatsApp. */

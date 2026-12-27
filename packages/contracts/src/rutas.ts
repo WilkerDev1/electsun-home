@@ -112,6 +112,8 @@ export const RUTAS = {
     resueltos: z.array(z.string()).max(50).optional() }), salida: a.Visita },
 
   cotizaciones: { metodo: 'GET', ruta: '/sistemas/:id/cotizaciones', resumen: 'Cotizaciones de reparación', roles: precios, params: ID, salida: z.array(a.Cotizacion) },
+  apuntarCuota: { metodo: 'POST', ruta: '/sistemas/:id/cuotas', resumen: 'Apuntar a mano el cobro de un período del plan. Repetirlo devuelve el mismo', roles: admin, params: ID, entrada: a.ApuntarCuota, salida: a.Factura },
+  pararCuota: { metodo: 'POST', ruta: '/sistemas/:id/cuota/parar', resumen: 'El cliente para los cobros automáticos de su plan, desde el período siguiente. Ni el contrato ni las visitas cambian', roles: ['cliente'], params: ID, salida: a.Sistema },
   facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
   deshacerPago: { metodo: 'DELETE', ruta: '/facturas/:id/pago', resumen: 'Deshacer un cobro marcado por error, hasta 24 h después', roles: admin, params: ID, salida: a.Factura },
   anularFactura: { metodo: 'POST', ruta: '/facturas/:id/anular', resumen: 'Quitar un cobro pendiente, diciendo por qué', roles: admin, params: ID, entrada: a.EntradaCancelar, salida: a.Factura },
@@ -209,7 +211,7 @@ export const RUTAS = {
  * de la app, que tiene que responder a todas las de `NombreRuta`.
  */
 export const POR_ADOPTAR = [
-  'editarSistema', 'editarContrato', 'editarEquipo', 'tecnicos', 'asignarTecnico', 'moverVisita', 'cancelarVisita',
+  'apuntarCuota', 'pararCuota', 'editarSistema', 'editarContrato', 'editarEquipo', 'tecnicos', 'asignarTecnico', 'moverVisita', 'cancelarVisita',
   'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
   'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'detalleSeries', 'equipo', 'flota',
   'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',

@@ -31,45 +31,82 @@ const lista = <T = any>(ruta: string, token = admin) => e.ok<T>('GET', ruta, { t
 const PLAN = { nombre: 'Plan de prueba', vence: '2027-12-31', cubreMantenimiento: true }
 const CUOTA = { moneda: 'DOP', total: 1500, cada: 'mes' } as const
 
+const AUTO = { ...CUOTA, automatica: true } as const
+const apuntar = (s: string, desde: string, token = admin) => e.pedir<Api.Factura & { codigo?: string }>('POST', `/sistemas/${s}/cuotas`, { token, cuerpo: { desde } })
+const parar = (s: string, token = cliente) => e.pedir<Api.Sistema & { codigo?: string }>('POST', `/sistemas/${s}/cuota/parar`, { token })
+const sistema = (s: string, token = admin) => lista<Api.Sistema>(`/sistemas/${s}`, token)
+const guardar = (s: string, x: Api.Contrato | null, reactivar?: boolean) => e.pedir<Api.Sistema & { codigo?: string }>('PUT', `/sistemas/${s}/contrato`, { token: admin, cuerpo: { contrato: x, ...(reactivar && { reactivar }) } })
+const desdeDe = async (s: string) => (await delPlan(s)).map((f) => f.periodo!.desde)
+
 describe('la cuota del plan', () => {
   it('sin cuota anotada no se apunta nada, y se ve que falta', async () => {
     const s = await contrato(otra, PLAN)
     expect(s.contrato!.cuota).toBeNull()
+    expect(s.cobroDelPlan).toBeUndefined()
     expect(await facturas(otra)).toEqual([])
     const flota = await lista<Api.Flota>('/flota')
     expect(flota.sistemas.find((x) => x.id === otra)!.contrato).toEqual({ nombre: PLAN.nombre, desde: null, vence: PLAN.vence, cubreMantenimiento: true, visitas: null, cuota: null })
   })
 
-  it('al anotarla se apunta el mes que corre, pendiente y sin impuesto aparte; los de antes, no', async () => {
+  it('anotada, no se apunta sola: la oficina ve lo que falta y lo apunta a mano, una vez', async () => {
     const s = await contrato(otra, { ...PLAN, cuota: CUOTA })
     expect(s.contrato!.cuota).toEqual({ ...CUOTA, desde: '2026-12-01' })
-    expect(await delPlan(otra)).toMatchObject([{
-      concepto: 'Plan de prueba, diciembre 2026', periodo: { desde: '2026-12-01', hasta: '2026-12-31' }, emitida: '2026-12-01',
-      estado: 'pendiente', moneda: 'DOP', subtotal: 1500, impuesto: 0, total: 1500, cotizacionId: null, comprobante: null,
-    }])
+    const diciembre = { desde: '2026-12-01', hasta: '2026-12-31', concepto: 'Plan de prueba, diciembre 2026', moneda: 'DOP', total: 1500 }
+    expect(s.cobroDelPlan).toEqual({ automatico: false, proximo: null, cancelable: 'sin_anotar', puedeParar: false, parado: null, sinCobro: [diciembre] })
+    expect((await lista<Api.Flota>('/flota')).sistemas.find((x) => x.id === otra)!.cobroDelPlan).toEqual(s.cobroDelPlan)
+    expect(await cargarCuotas(e.ctx)).toBe(0)
+    expect(await delPlan(otra)).toEqual([])
+
+    for (const token of [tecnico, cliente]) expect((await apuntar(otra, '2026-12-01', token)).estado).toBe(403)
+    for (const d of ['2026-12-02', '2027-01-01', '2026-11-01']) expect((await apuntar(otra, d)).cuerpo.codigo).toBe('periodo_desconocido')
+    const [a, b] = await Promise.all([apuntar(otra, '2026-12-01'), apuntar(otra, '2026-12-01')])
+    expect(a.cuerpo).toMatchObject({ concepto: diciembre.concepto, periodo: { desde: '2026-12-01', hasta: '2026-12-31' }, emitida: '2026-12-01', estado: 'pendiente', moneda: 'DOP', subtotal: 1500, impuesto: 0, total: 1500, cotizacionId: null, comprobante: null })
+    expect(b.cuerpo.id).toBe(a.cuerpo.id)
+    expect(await delPlan(otra)).toHaveLength(1)
+    expect((await sistema(otra)).cobroDelPlan!.sinCobro).toEqual([])
   })
 
-  it('una vez y solo una, aunque se repita o dos rondas coincidan; al pasar los meses, los que faltan', async () => {
-    expect(await cargarCuotas(e.ctx)).toBe(0)
+  it('lo anotado con un importe sigue así al cambiarlo, y lo de antes no desaparece de lo que falta', async () => {
+    await reloj('2027-02-10T12:00:00Z')
+    await contrato(otra, { ...PLAN, vence: '2028-12-31', cuota: { ...CUOTA, total: 1800 } })
+    const faltan = (await sistema(otra)).cobroDelPlan!.sinCobro!
+    expect(faltan.map((p) => [p.desde, p.total])).toEqual([['2027-01-01', 1500], ['2027-02-01', 1500]])
+    expect((await apuntar(otra, '2027-01-01')).cuerpo.total).toBe(1500)
+    // Con otra fecha puesta a propósito, desde ella rige lo nuevo: así se corrige un importe mal puesto.
+    await contrato(otra, { ...PLAN, vence: '2028-12-31', cuota: { ...CUOTA, total: 1900, desde: '2027-01-01' } })
+    expect((await sistema(otra)).cobroDelPlan!.sinCobro!.map((p) => [p.desde, p.total])).toEqual([['2027-02-01', 1900]])
+    await reloj('2026-12-26T16:00:00Z')
+  })
+
+  it('al encenderla no se cobran los viejos: empieza en el siguiente, una vez y solo una', async () => {
+    await e.ctx.bd.delete(t.facturas)
+    await contrato(otra, null)
+    await contrato(otra, { ...PLAN, cuota: CUOTA })
+    const s = await contrato(otra, { ...PLAN, cuota: AUTO })
+    expect(s.contrato!.cuota).toEqual({ ...AUTO, desde: '2026-12-01' })
+    expect(s.cobroDelPlan).toMatchObject({ automatico: true, proximo: '2027-01-01', cancelable: 'sin_anotar', puedeParar: false })
+    expect(s.cobroDelPlan!.sinCobro!.map((p) => p.desde)).toEqual(['2026-12-01'])
+    expect(await delPlan(otra)).toEqual([])
     await reloj('2027-02-10T12:00:00Z')
     const [a, b] = await Promise.all([cargarCuotas(e.ctx, otra), cargarCuotas(e.ctx, otra)])
     expect(a + b).toBe(2)
     expect(await cargarCuotas(e.ctx, otra)).toBe(0)
-    expect((await delPlan(otra)).map((f) => f.periodo!.desde)).toEqual(['2026-12-01', '2027-01-01', '2027-02-01'])
-    expect(new Set((await delPlan(otra)).map((f) => f.numero)).size).toBe(3)
+    expect(await desdeDe(otra)).toEqual(['2027-01-01', '2027-02-01'])
+    expect(new Set((await delPlan(otra)).map((f) => f.numero)).size).toBe(2)
+    // Guardar otra vez sin decirlo no la apaga ni cambia desde cuándo cuenta.
+    await contrato(otra, { ...PLAN, cuota: CUOTA })
+    expect((await sistema(otra)).cobroDelPlan).toMatchObject({ automatico: true, proximo: '2027-03-01', sinCobro: [{ desde: '2026-12-01' }] })
   })
 
-  it('renovar sin mandar la cuota la conserva y no repite; cambiar el importe vale desde el período siguiente', async () => {
+  it('cambiar el importe vale desde el período siguiente; renovar la conserva', async () => {
     const renovado = await contrato(otra, { ...PLAN, vence: '2028-12-31' })
-    expect(renovado.contrato!.cuota).toMatchObject({ total: 1500 })
-    expect(await delPlan(otra)).toHaveLength(3)
+    expect(renovado.contrato!.cuota).toMatchObject({ total: 1500, automatica: true })
     const subido = await contrato(otra, { ...PLAN, vence: '2028-12-31', cuota: { ...CUOTA, total: 1800 } })
     // Devolver la fecha que ya tenía es lo mismo que no mandarla.
     await contrato(otra, { ...PLAN, vence: '2028-12-31', cuota: subido.contrato!.cuota! })
-    expect((await delPlan(otra)).map((f) => f.total)).toEqual([1500, 1500, 1500])
     await reloj('2027-03-02T12:00:00Z')
     await cargarCuotas(e.ctx, otra)
-    expect((await delPlan(otra)).map((f) => [f.periodo!.desde, f.total])).toEqual([['2026-12-01', 1500], ['2027-01-01', 1500], ['2027-02-01', 1500], ['2027-03-01', 1800]])
+    expect((await delPlan(otra)).map((f) => [f.periodo!.desde, f.total])).toEqual([['2027-01-01', 1500], ['2027-02-01', 1500], ['2027-03-01', 1800]])
   })
 
   it('un contrato vencido deja de cobrar, y al renovarlo no se cobra el hueco', async () => {
@@ -77,15 +114,15 @@ describe('la cuota del plan', () => {
     await reloj('2027-07-15T12:00:00Z')
     expect(await cargarCuotas(e.ctx, otra)).toBe(0)
     await contrato(otra, { ...PLAN, vence: '2028-12-31' })
-    expect((await delPlan(otra)).map((f) => f.periodo!.desde).at(-1)).toBe('2027-07-01')
-    expect(await delPlan(otra)).toHaveLength(5)
+    expect((await desdeDe(otra)).at(-1)).toBe('2027-07-01')
+    expect(await delPlan(otra)).toHaveLength(4)
   })
 
   it('el trimestre lo dice el contrato, y la fecha de inicio pedida no puede ir a más de un año atrás', async () => {
-    const antiguo = await e.pedir('PUT', `/sistemas/${otra}/contrato`, { token: admin, cuerpo: { contrato: { ...PLAN, vence: '2028-12-31', cuota: { ...CUOTA, desde: '2024-01-01' } } } })
+    const antiguo = await guardar(otra, { ...PLAN, vence: '2028-12-31', cuota: { ...CUOTA, desde: '2024-01-01' } })
     expect([antiguo.estado, antiguo.cuerpo.codigo]).toEqual([400, 'desde_lejano'])
     await contrato(otra, null)
-    await contrato(otra, { ...PLAN, vence: '2028-12-31', desde: '2027-08-01', cuota: { ...CUOTA, cada: 'trimestre' } })
+    await contrato(otra, { ...PLAN, vence: '2028-12-31', desde: '2027-08-01', cuota: { ...AUTO, cada: 'trimestre' } })
     // El primer trimestre del contrato empieza en agosto: todavía no ha llegado.
     expect((await delPlan(otra)).filter((f) => f.periodo!.desde >= '2027-08-01')).toEqual([])
     await reloj('2027-08-02T12:00:00Z')
@@ -102,20 +139,100 @@ describe('la cuota del plan', () => {
     await reloj('2026-12-26T16:00:00Z')
   })
 
-  it('al técnico no le llega, y el dueño de la casa sí la ve', async () => {
-    const suya = async (token: string) => (await lista<Api.Flota>('/flota', token)).sistemas.find((x) => x.id === casa)!.contrato
-    expect((await suya(cliente))!.cuota).toMatchObject({ total: 1850, cada: 'mes' })
-    expect(await suya(tecnico)).toBeNull()
-    expect((await lista<Api.Sistema>(`/sistemas/${casa}`, cliente)).contrato!.cuota).toMatchObject({ total: 1850 })
-    expect((await lista<Api.Sistema>(`/sistemas/${casa}`, tecnico)).contrato!.cuota).toBeNull()
-    expect((await suya(admin))!.visitas).toEqual((await lista<Api.Sistema>(`/sistemas/${casa}`)).contrato!.visitas)
+  it('al técnico no le llega, y el dueño de la casa sí la ve, sin lo que falta por apuntar', async () => {
+    const suyo = async (token: string) => (await lista<Api.Flota>('/flota', token)).sistemas.find((x) => x.id === casa)!
+    expect((await suyo(cliente)).contrato!.cuota).toMatchObject({ total: 1850, cada: 'mes' })
+    expect((await suyo(cliente)).cobroDelPlan).toEqual({ automatico: false, proximo: null, cancelable: 'sin_anotar', puedeParar: false, parado: null })
+    expect((await suyo(tecnico)).contrato).toBeNull()
+    expect((await suyo(tecnico)).cobroDelPlan).toBeUndefined()
+    expect((await sistema(casa, cliente)).contrato!.cuota).toMatchObject({ total: 1850 })
+    expect((await sistema(casa, cliente)).cobroDelPlan).not.toHaveProperty('sinCobro')
+    expect((await sistema(casa, tecnico)).contrato!.cuota).toBeNull()
+    expect((await sistema(casa, tecnico)).cobroDelPlan).toBeUndefined()
+    expect((await suyo(admin)).contrato!.visitas).toEqual((await sistema(casa)).contrato!.visitas)
     const nuevo = {
       cliente: { nombre: 'Cliente Ficticio', correo: null, telefono: null }, nombre: 'Sistema de prueba', tipo: 'hibrido', sector: 'Naco',
       latitud: 18.47, longitud: -69.92, equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }], contrato: { ...PLAN, cuota: CUOTA },
     }
     expect((await e.pedir('POST', '/sistemas', { token: tecnico, cuerpo: nuevo })).estado).toBe(403)
     const creado = (await e.ok<{ sistema: Api.Sistema }>('POST', '/sistemas', { token: admin, cuerpo: nuevo })).sistema
-    expect(await delPlan(creado.id)).toHaveLength(1)
+    expect(creado.cobroDelPlan).toMatchObject({ automatico: false })
+    expect(await delPlan(creado.id)).toHaveLength(0)
+  })
+})
+
+describe('el cliente para los cobros automáticos', () => {
+  const con = (x: Partial<Api.Cuota> = {}) => ({ ...PLAN, cuota: { ...AUTO, ...x } })
+  beforeAll(async () => {
+    await e.ctx.bd.delete(t.facturas)
+    await contrato(casa, null)
+  })
+
+  it('sin anotar si puede, no se le ofrece', async () => {
+    await contrato(casa, con())
+    expect((await sistema(casa, cliente)).cobroDelPlan).toMatchObject({ automatico: true, proximo: '2027-01-01', cancelable: 'sin_anotar', puedeParar: false })
+    expect((await parar(casa)).cuerpo.codigo).toBe('sin_anotar')
+  })
+
+  it('comprometido por contrato: la oficina dice por qué o hasta cuándo, y pasada la fecha ya puede', async () => {
+    expect((await guardar(casa, con({ cancelable: false }))).cuerpo.codigo).toBe('compromiso_sin_motivo')
+    await contrato(casa, con({ cancelable: false, comprometidoHasta: '2027-03-31' }))
+    const s = await sistema(casa, cliente)
+    expect(s.contrato!.cuota).toMatchObject({ cancelable: false, comprometidoHasta: '2027-03-31' })
+    expect(s.cobroDelPlan).toMatchObject({ cancelable: 'no', puedeParar: false })
+    expect((await parar(casa)).cuerpo.codigo).toBe('no_cancelable')
+    await reloj('2027-04-01T12:00:00Z')
+    expect((await sistema(casa, cliente)).cobroDelPlan).toMatchObject({ cancelable: 'si', puedeParar: true })
+    await reloj('2026-12-26T16:00:00Z')
+  })
+
+  it('vale desde el período siguiente, no borra nada y queda quién y cuándo; encenderlos es cosa de la oficina', async () => {
+    const antes = await contrato(casa, con({ cancelable: true }))
+    expect(antes.contrato!.cuota).not.toHaveProperty('comprometidoHasta')
+    await reloj('2027-01-05T12:00:00Z')
+    const visitas = await lista<Api.VisitaResumen[]>(`/sistemas/${casa}/visitas`)
+    for (const token of [tecnico, admin]) expect((await parar(casa, token)).estado).toBe(403)
+    const r = await parar(casa)
+    expect(r.estado).toBe(200)
+    expect(r.cuerpo.cobroDelPlan).toEqual({ automatico: false, proximo: null, cancelable: 'si', puedeParar: false, parado: { cuando: '2027-01-05T12:00:00.000Z', quien: expect.any(String) } })
+    // Enero ya había empezado: se apunta y ahí se queda.
+    expect(await desdeDe(casa)).toEqual(['2027-01-01'])
+    expect((await parar(casa)).cuerpo.cobroDelPlan).toEqual(r.cuerpo.cobroDelPlan)
+    expect((await sistema(casa)).contrato).toMatchObject({ nombre: PLAN.nombre, vence: PLAN.vence })
+    expect(await lista<Api.VisitaResumen[]>(`/sistemas/${casa}/visitas`)).toEqual(visitas)
+    expect((await sistema(casa)).cobroDelPlan!.parado).toEqual(r.cuerpo.cobroDelPlan!.parado)
+    await reloj('2027-02-05T12:00:00Z')
+    expect(await cargarCuotas(e.ctx, casa)).toBe(0)
+
+    // Guardar lo leído no los enciende; un contrato leído antes de que los parara, tampoco sin confirmarlo.
+    await contrato(casa, { ...PLAN, cuota: (await sistema(casa)).contrato!.cuota! })
+    expect((await sistema(casa)).cobroDelPlan).toMatchObject({ automatico: false, parado: r.cuerpo.cobroDelPlan!.parado })
+    expect((await guardar(casa, con({ cancelable: true }))).cuerpo.codigo).toBe('parada_por_cliente')
+    const encendida = (await guardar(casa, con({ cancelable: true }), true)).cuerpo
+    expect(encendida.cobroDelPlan).toMatchObject({ automatico: true, proximo: '2027-03-01', parado: null })
+    expect(await desdeDe(casa)).toEqual(['2027-01-01'])
+    await reloj('2026-12-26T16:00:00Z')
+  })
+
+  it('la de otro no la para', async () => {
+    const [ajeno] = (await e.ctx.bd.select().from(t.sistemas)).filter((s) => s.nombre === 'Sistema de prueba')
+    expect((await parar(ajeno!.id)).estado).toBe(404)
+  })
+})
+
+describe('el ajuste de la empresa', () => {
+  let otro: Entorno
+  beforeAll(async () => { otro = await crearEntorno({ env: { CUOTA_AUTOMATICA: '1' } }) }, 120_000)
+  afterAll(() => otro.cerrar())
+
+  it('dice con qué nace una cuota nueva, y no toca las que ya había', async () => {
+    const token = await otro.entrar('administrador')
+    const pon = (cuota: Api.Cuota) => otro.ok<Api.Sistema>('PUT', `/sistemas/${otra}/contrato`, { token, cuerpo: { contrato: { ...PLAN, cuota } } })
+    expect((await otro.ok<Api.Sistema>('GET', `/sistemas/${casa}`, { token })).cobroDelPlan).toMatchObject({ automatico: false })
+    expect((await pon(CUOTA)).cobroDelPlan).toMatchObject({ automatico: true, proximo: '2027-01-01', cancelable: 'sin_anotar' })
+    // La que se dice manda sobre el ajuste.
+    expect((await pon({ ...CUOTA, automatica: false })).cobroDelPlan).toMatchObject({ automatico: false })
+    expect((await pon(CUOTA)).cobroDelPlan).toMatchObject({ automatico: false })
   })
 })
 
@@ -125,7 +242,7 @@ describe('anular un cobro y anotar su comprobante', () => {
     await e.ctx.bd.delete(t.facturas)
     await contrato(otra, null)
     await contrato(otra, { ...PLAN, cuota: CUOTA })
-    id = (await delPlan(otra))[0]!.id
+    id = (await apuntar(otra, '2026-12-01')).cuerpo.id
   })
 
   it('solo la oficina, y con motivo', async () => {
@@ -152,6 +269,8 @@ describe('anular un cobro y anotar su comprobante', () => {
     expect((await lista<Api.Flota>('/flota')).facturas).toEqual([])
     expect(await lista<Api.Cobros>('/dinero')).toEqual({ monedas: [] })
     expect(await cargarCuotas(e.ctx, otra)).toBe(0)
+    expect((await apuntar(otra, '2026-12-01')).cuerpo.codigo).toBe('anulado')
+    expect((await sistema(otra)).cobroDelPlan!.sinCobro).toEqual([])
     for (const [ruta, cuerpo] of [[`/facturas/${id}/pago`, { fecha: '2026-12-26', forma: 'efectivo' }], [`/facturas/${id}/anular`, { motivo: 'Otra vez' }]] as const) {
       expect((await e.pedir('POST', ruta, { token: admin, cuerpo })).estado).toBe(409)
     }
@@ -159,6 +278,7 @@ describe('anular un cobro y anotar su comprobante', () => {
   })
 
   it('lo ya cobrado no se anula', async () => {
+    await contrato(otra, { ...PLAN, cuota: AUTO })
     await reloj('2027-01-05T12:00:00Z')
     await cargarCuotas(e.ctx, otra)
     const [enero] = await delPlan(otra)

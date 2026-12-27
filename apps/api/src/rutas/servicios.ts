@@ -5,6 +5,7 @@ import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { aLas, diaLocal, fechaCorta, sumarDias } from '../dominio/tiempo.ts'
 import { conHora } from '../consultas/agenda.ts'
 import { estadoGarantia, nombreDe, perfilDe, type Perfil } from '../consultas/equipos.ts'
+import { cargarCuotas, cobrar, cobradosDe, sinCobro } from '../consultas/cuotas.ts'
 import { VISITA_ABIERTA, type Sistema } from '../consultas/sistemas.ts'
 import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
@@ -130,7 +131,7 @@ async function visitaDe(ctx: Ctx, c: typeof cotizaciones.$inferSelect): Promise<
 }
 
 export const serviciosRutas: Manejadores<
-  'cotizaciones' | 'facturas' | 'pagarFactura' | 'deshacerPago' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'quitarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
+  'cotizaciones' | 'apuntarCuota' | 'facturas' | 'pagarFactura' | 'deshacerPago' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'quitarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
   'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'deshacerAtender' | 'soporte'
 > = {
   async soporte({ ctx }) {
@@ -144,6 +145,22 @@ export const serviciosRutas: Manejadores<
     return Promise.all(filas.map(async (c) => ({
       ...cotizacionApi({ ...c, sistemaId: s.id }, hoy, await visitaDe(ctx, c)), ...(u.rol === 'administrador' && { seguimiento: seguimientoDe(c) }),
     })))
+  },
+  async apuntarCuota({ ctx, s, entrada: { desde } }) {
+    // Lo automático que falte se apunta antes: así no quedan dos caminos para el mismo período.
+    await cargarCuotas(ctx, s.id)
+    return ctx.bd.transaction(async (bd) => {
+      const tx = { ...ctx, bd }
+      await bd.execute(sql`select pg_advisory_xact_lock(7001)`)
+      const [ya] = await bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), eq(facturas.periodoDesde, desde)))
+      if (ya?.anulada) throw new ErrorHttp(409, 'anulado', 'El cobro de ese período se anuló.')
+      if (ya) return facturaApi(ya)
+      const [fila] = await bd.select().from(sistemas).where(eq(sistemas.id, s.id))
+      if (!fila!.contrato?.cuota) throw new ErrorHttp(409, 'sin_cuota', 'Este sistema no tiene cuota.')
+      const periodo = sinCobro(fila!.contrato, await cobradosDe(tx, s.id), diaLocal(ctx.ahora(), fila!.zonaHoraria)).find((p) => p.desde === desde)
+      if (!periodo) throw new ErrorHttp(400, 'periodo_desconocido', 'No hay un período sin cobrar que empiece ese día.')
+      return facturaApi((await cobrar(tx, s.id, periodo))!)
+    })
   },
   async facturas({ ctx, s }) {
     const filas = await ctx.bd.select().from(facturas).where(and(eq(facturas.sistemaId, s.id), isNull(facturas.anulada))).orderBy(desc(facturas.emitida), desc(facturas.numero))
