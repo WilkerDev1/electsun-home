@@ -1,3 +1,4 @@
+import type { Api } from '@electsun/contratos'
 import type { Bd } from './bd/conexion.ts'
 import type { Config } from './config.ts'
 import type { Vivo } from './vivo.ts'
@@ -25,11 +26,14 @@ export class ErrorHttp extends Error {
   estado: number
   codigo: string
   faltan?: { campo: string; texto: string }[]
-  constructor(estado: number, codigo: string, mensaje: string, faltan?: { campo: string; texto: string }[]) {
+  /** Lo demás que la respuesta lleva, según el código. */
+  mas?: Pick<Api.ErrorApi, 'visita'> | undefined
+  constructor(estado: number, codigo: string, mensaje: string, faltan?: { campo: string; texto: string }[], mas?: Pick<Api.ErrorApi, 'visita'>) {
     super(mensaje)
     this.estado = estado
     this.codigo = codigo
     this.faltan = faltan
+    this.mas = mas
   }
 }
 export const noExiste = () => new ErrorHttp(404, 'no_existe', 'No existe.')

@@ -136,7 +136,7 @@ async function enlazar(tx: Ctx, v: Visita, alertaId: string | undefined, solicit
  * Es la puerta de antes: pone una visita donde se le diga. La agenda propone, y pasa por `rutas/agenda.ts`.
  */
 export async function programarVisita(
-  ctx: Ctx, s: Sistema, e: { id?: string; tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null; duracionMin?: number },
+  ctx: Ctx, s: Sistema, e: { id?: string; tipo: Api.VisitaResumen['tipo']; programada: Date; motivo?: string; alertaId?: string; solicitudId?: string; hallazgoId?: string; tecnicoId?: string | null; duracionMin?: number; soloSiNoTiene?: boolean },
 ): Promise<Visita> {
   const ajeno = () => new ErrorHttp(400, 'origen_ajeno', 'Ese origen no es de este sistema.')
   let { motivo, alertaId } = e
@@ -168,6 +168,12 @@ export async function programarVisita(
     if (alertaId && !a) throw ajeno()
     const [ya] = a ? await tx.bd.select().from(visitas).where(and(eq(visitas.alertaId, a.id), inArray(visitas.estado, [...VISITA_ABIERTA]))).limit(1) : []
     if (ya) { await enlazar(tx, ya, alertaId, e.solicitudId); return ya }
+    // Solo quien lo pide: la segunda visita de una casa es legítima, y quien no sabe preguntar la sigue creando.
+    const [pendiente] = e.soloSiNoTiene ? await tx.bd.select().from(visitas).where(and(eq(visitas.sistemaId, s.id), inArray(visitas.estado, ['programada', 'en_curso']))).orderBy(asc(visitas.dia), asc(visitas.orden)).limit(1) : []
+    if (pendiente) {
+      const [quien] = pendiente.tecnicoId ? await tx.bd.select({ nombre: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, pendiente.tecnicoId)) : []
+      throw new ErrorHttp(409, 'ya_tiene', 'Esta casa ya tiene una visita pendiente.', undefined, { visita: { id: pendiente.id, tipo: pendiente.tipo, dia: pendiente.dia, tecnico: quien?.nombre ?? null } })
+    }
     const [cotizada] = e.hallazgoId ? await tx.bd.select({ id: cotizaciones.id }).from(cotizaciones).where(and(eq(cotizaciones.hallazgoId, e.hallazgoId), eq(cotizaciones.estado, 'aceptada'))).limit(1) : []
     const suyos = [
       a && `alerta:${a.id}:${a.gravedad}:${a.reabierta}`, e.solicitudId && `solicitud:${e.solicitudId}`, e.hallazgoId && (cotizada ? `cotizacion:${cotizada.id}` : `hallazgo:${e.hallazgoId}`),

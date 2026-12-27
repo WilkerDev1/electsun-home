@@ -32,6 +32,8 @@ export interface DatosCerrada {
   dicho: DichoCerrado[]
   /** Lo que se envió sin contestar, o sin poderse hacer. */
   sinHacer: string[]
+  /** Lo que sigue abierto y se puede cotizar. Solo de una visita ya dada por buena: antes el servidor no deja. */
+  porCotizar: { id: string; titulo: string }[]
   /** Las otras visitas del mismo viaje. */
   aparte: { id: string; tecnico: string | null; seVe: boolean }[]
   /** Lo anotado fuera de la hoja no se pudo traer: notas, firma y marcas faltan, no es que no las haya. */
@@ -94,7 +96,7 @@ export function armaCerrada(a: Abierta, C: Api.CampoVisita, sinAnotado: string |
   return {
     id: v.id, sistema: { id: v.sistemaId, nombre: x.nombre === '—' ? v.sistema : x.nombre }, porValidar: v.estado === 'pendiente_validacion', informe: { ...informe, strings: strings.length ? informe.strings : [], proxima: v.proxima ? corta(diaDe(v.proxima)) : null },
     medido, notas, fotos: fotos.map((f) => ({ t: deFoto(f), f })), descartadas: v.hallazgos.flatMap((h) => (h.estado === 'descartado' && h.motivoDescarte ? [{ k: h.id, t: h.titulo, porque: h.motivoDescarte }] : [])),
-    dicho, sinHacer: [...(v.faltan ?? []), ...(aplazado ?? []).flatMap((q) => q.que)], aparte: (v.aparte ?? []).map((q) => ({ id: q.id, tecnico: q.tecnico, seVe: q.estado === 'cerrada' || q.estado === 'pendiente_validacion' })), sinAnotado,
+    dicho, porCotizar: v.estado === 'cerrada' ? v.hallazgos.flatMap((h) => (h.estado === 'abierto' || h.estado === 'en_cotizacion' ? [{ id: h.id, titulo: h.titulo }] : [])) : [], sinHacer: [...(v.faltan ?? []), ...(aplazado ?? []).flatMap((q) => q.que)], aparte: (v.aparte ?? []).map((q) => ({ id: q.id, tecnico: q.tecnico, seVe: q.estado === 'cerrada' || q.estado === 'pendiente_validacion' })), sinAnotado,
   }
 }
 

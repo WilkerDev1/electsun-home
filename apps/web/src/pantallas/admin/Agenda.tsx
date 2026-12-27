@@ -32,7 +32,7 @@ export function Agenda() {
   // Se llega aquí desde otras pantallas con una visita, una solicitud, una cotización o un sistema.
   const v = de && S ? visitaEn(S, de) : null, casa = v?.casa.id ?? (de && S ? S.filas.find((f) => f.casa.id === de || f.visita === de)?.casa.id ?? cosaDe(N, de)?.sistema : undefined)
   // Su visita puede estar en otra semana: se va a ella.
-  const esta = !!S && (!!v || S.tecnicos.some((t) => t.celdas.some((q) => q.V.some((x) => x.casa.id === casa && x.estado !== 'terminada'))) || S.filas.some((f) => f.casa.id === casa)), lejos = !esta && de ? N.visitas.find((q) => q.id === de && !q.cancelada) ?? N.visitas.filter((q) => casa && q.sistema === casa && !q.cancelada && q.dia >= 0).sort((a, b) => a.dia - b.dia)[0] : undefined
+  const esta = !!S && (!!v || S.tecnicos.some((t) => t.celdas.some((q) => q.V.some((x) => x.casa.id === casa && x.estado !== 'terminada'))) || S.filas.some((f) => f.casa.id === casa)), lejos = !esta && de ? N.visitas.find((q) => q.id === de && !q.cancelada) ?? N.visitas.filter((q) => casa && q.sistema === casa && !q.cancelada && q.estado !== 'cerrada' && q.dia >= 0).sort((a, b) => a.dia - b.dia)[0] : undefined
   const otra = lejos ? deDia(lejos.dia) : null, ido = useRef<string | null>(null)
   useEffect(() => { if (otra !== null && otra !== k && ido.current !== de) { ido.current = de; semana(otra) } }, [otra, de]) // eslint-disable-line
   const suya = v ?? (casa && S ? S.tecnicos.flatMap((t) => t.celdas.flatMap((q) => q.V)).find((q) => q.casa.id === casa && q.estado !== 'terminada') ?? null : null), fila = casa && S ? S.filas.find((f) => f.casa.id === casa) ?? null : null, tec = de && S ? S.tecnicos.find((t) => t.id === de) : undefined

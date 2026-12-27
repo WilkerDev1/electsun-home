@@ -286,7 +286,7 @@ export function rehacer(d: Totales & { cargaCalculada: boolean | null; bateriaDe
   return { carga: t.carga, generador, origen: origenDe(cubos, { ...t, generador }, completo(cubos, 'carga', transcurridos), d.bateriaDeCalle) }
 }
 
-export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null; bateriaDeCalle?: number | null; generador?: number | null; origenGenerador?: number | null; /** Con varios inversores, los totales a los que les falta el de alguno: van nulos, y aquí lo que suman los demás. */ van?: VanDia | null; pvEstimado?: boolean | null; bateriaEstimada?: boolean | null }
+export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null; bateriaDeCalle?: number | null; generador?: number | null; origenGenerador?: number | null; /** De lo que la casa sacó de la batería, lo que había entrado de la calle o de la planta, y lo que no se sabe de dónde. Los pone `conMezcla`. */ bateriaAjena?: number; bateriaSinSaber?: number; /** Con varios inversores, los totales a los que les falta el de alguno: van nulos, y aquí lo que suman los demás. */ van?: VanDia | null; pvEstimado?: boolean | null; bateriaEstimada?: boolean | null }
 
 /** Lo que se guarda del reparto de un día. */
 export const columnasDe = (o: Origen | null, generador: number | null) => ({
@@ -317,7 +317,10 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
         return { carga, solar, bateria, red, generador, sinOrigen: redondear(Math.max(0, carga - solar - bateria - red - generador)) }
       })()
     : null
-  const noSeSabe = !!origen && faltaOrigen(origen.carga, origen.sinOrigen), propio = origen && !noSeSabe ? redondear(origen.solar + origen.bateria) : null
+  // Lo de la batería solo es propio si le entró del sol: lo demás se compró, o no se sabe.
+  const ajena = redondear(conOrigen.reduce((s, d) => s + (d.bateriaAjena ?? 0), 0)), dudosa = redondear(conOrigen.reduce((s, d) => s + (d.bateriaSinSaber ?? 0), 0))
+  const sinSaber = origen ? redondear(origen.sinOrigen + dudosa) : 0
+  const noSeSabe = !!origen && faltaOrigen(origen.carga, sinSaber), propio = origen && !noSeSabe ? redondear(Math.max(0, origen.solar + origen.bateria - ajena - dudosa)) : null
   return {
     totales: {
       pv: suma('pv'), carga: origen?.carga ?? suma('carga'), importada: suma('importada'), exportada: suma('exportada'),
@@ -331,6 +334,8 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
       ...(dias.some((d) => d.pvEstimado) && { pvEstimado: true }), ...(dias.some((d) => d.bateriaEstimada) && { bateriaEstimada: true }),
     },
     origenConsumo: origen ? { solar: origen.solar, bateria: origen.bateria, red: origen.red, ...(origen.generador > 0 && { generador: origen.generador }), ...(origen.sinOrigen > 0 && { sinOrigen: origen.sinOrigen }) } : null,
+    /** De lo gastado: lo propio, lo que la batería devolvió de la calle o de la planta, y lo que no se sabe de dónde salió. */
+    deCasa: origen ? { propio, deCalleEnBateria: ajena, sinSaber } : null,
   }
 }
 
@@ -412,4 +417,49 @@ export function repartoDe(dias: DiaGuardado[], hay: Hay) {
     sinOrigen: sumarTramos(filas.map((x) => x.sinOrigen)), diasFuera: conAlgo.length - filas.length,
     ...(conPlanta.length && { generador: sumarTramos(conPlanta) }),
   }
+}
+
+/** Cuántos días de cargas dicen de qué es lo que da la batería (ese y los de antes), y hasta cuándo se recuerda la última. */
+const DIAS_MEZCLA = 3, DIAS_MEMORIA = 30
+/** Cuánto antes del primer día que se pide hay que leer para que `conMezcla` diga siempre lo mismo de él. */
+export const DIAS_ANTES = DIAS_MEMORIA + DIAS_MEZCLA
+
+/** De qué se cargó la batería ese día, en kWh: del sol, de la calle o la planta, y de no se sabe. Nulo: no se leyó cuánto cargó, que no es cero. */
+function cargaDe(d: DiaGuardado, hay: Hay): number[] | null {
+  if (d.cargaBateria === null) return null
+  if (!d.cargaBateria) return [0, 0, 0]
+  const r = repartoDelDia(d, hay)
+  return r ? [r.sol.bateria / 1000, (r.calle.bateria + (r.generador?.bateria ?? 0)) / 1000, r.sinOrigen.bateria / 1000] : [0, 0, positivo(d.cargaBateria)]
+}
+
+/**
+ * De lo que la casa sacó de la batería, cuánto no es propio. La batería devuelve la mezcla de lo que le entró: la de ese día y
+ * los dos de antes y, si en ellos no cargó, la de la última vez. Sin ninguna carga conocida, o si de alguno de esos días no se
+ * sabe cuánto cargó (sin leer, o sin nada guardado), no se sabe de dónde salió.
+ * `dias`: en orden, y con `DIAS_ANTES` por delante de los que se vayan a usar.
+ */
+export function conMezcla<T extends DiaGuardado>(dias: T[], hay: Hay): (T & DiaGuardado)[] {
+  // Los reales y los de prueba no se mezclan.
+  const deQue = (d: DiaGuardado) => (d as { origen?: unknown }).origen, numero = (d: DiaGuardado) => Date.parse(`${d.dia}T00:00:00Z`) / 86_400_000
+  const cargas = new Map<unknown, { primero: number; de: Map<number, number[] | null> }>()
+  for (const d of dias) {
+    const n = numero(d), suyas = cargas.get(deQue(d)) ?? { primero: n, de: new Map() }
+    suyas.de.set(n, cargaDe(d, hay))
+    cargas.set(deQue(d), suyas)
+  }
+  return dias.map((d) => {
+    const dio = d.origenBateria
+    if (!dio) return d
+    const { primero, de } = cargas.get(deQue(d))!, hoy = numero(d), entro = [0, 0, 0]
+    // Hacia atrás hasta la última carga y, desde ella, los días de la mezcla. Antes del primero no hay nada que saber.
+    for (let n = hoy, hasta = Math.max(primero, hoy - DIAS_MEMORIA), hubo = false; n >= hasta; n--) {
+      const c = de.get(n)
+      if (!c) return { ...d, bateriaSinSaber: redondear(dio) }
+      if (!hubo && c.some((x) => x > 0)) { hubo = true; hasta = Math.max(primero, n - DIAS_MEZCLA + 1) }
+      c.forEach((x, k) => { entro[k]! += x })
+    }
+    const todo = entro[0]! + entro[1]! + entro[2]!
+    if (!todo) return { ...d, bateriaSinSaber: redondear(dio) }
+    return { ...d, bateriaAjena: redondear((dio * entro[1]!) / todo), bateriaSinSaber: redondear((dio * entro[2]!) / todo) }
+  })
 }

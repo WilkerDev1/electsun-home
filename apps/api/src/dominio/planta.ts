@@ -30,7 +30,7 @@ export interface Parte extends Sitio {
   /** Todo lo que ha dado alguna vez: lo que no trae hoy y suele traer, falta. Nulo: nunca se le ha leído. */
   suele: ReadonlySet<string> | null
 }
-export interface Conjunto { /** Alguien anotó quién tiene la pinza. */ hayPinza: boolean; conCalle: boolean; /** Hay batería en la ficha: del inversor que no la diga, no se sabe lo que le entra. */ conBateria?: boolean; /** La casa toma ahora de la planta eléctrica, y nadie mide lo que da. */ generadorSuelto?: boolean; /** Hay una pinza dibujada y nadie ha dicho de quién es. */ pinzaSinDueno?: boolean; /** Sin él, cada inversor tiene la suya. */ baterias?: Baterias }
+export interface Conjunto { /** Alguien anotó quién tiene la pinza. */ hayPinza: boolean; conCalle: boolean; /** Hay batería en la ficha: del inversor que no la diga, no se sabe lo que le entra. */ conBateria?: boolean; /** La casa toma ahora de la planta eléctrica, y nadie mide lo que da. */ generadorSuelto?: boolean; /** Hay una pinza dibujada y nadie ha dicho de quién es. */ pinzaSinDueno?: boolean; /** Algo cuelga antes de la pinza: de la calle no se sabe, como en el paquete de la instalación. */ cuelgaAntes?: boolean; /** Sin él, cada inversor tiene la suya. */ baterias?: Baterias }
 
 const num = (v: Valores | null, k: string): number | null => (typeof v?.[k] === 'number' ? v[k] : null)
 
@@ -172,7 +172,8 @@ export function juntar(partes: Parte[], c: Conjunto): Total {
   const pinza = partes.find((p) => p.pinza), sinPinza: Porque = !c.hayPinza ? (c.pinzaSinDueno ? 'falta_pinza_de' : 'falta_pinza') : pinza?.valores ? 'falta_lectura' : 'faltan_inversores'
   if (c.conCalle) for (const k of DE_LA_PINZA) {
     const x = num(pinza?.valores ?? null, k)
-    if (x !== null) valores[k] = x
+    if (c.cuelgaAntes) { if (k === 'red.potencia' || suelen.has(k) || x !== null) ausentes[k] = { porque: 'cuelga_antes' } }
+    else if (x !== null) valores[k] = x
     else if (k === 'red.potencia' || suelen.has(k)) ausentes[k] = { porque: sinPinza }
   }
   for (const k of claves) {
@@ -216,7 +217,7 @@ export interface SitioDelDia { conPaneles: boolean; conBateria: boolean; /** El 
  * El día de la planta: la suma de los días de cada uno, no la de sus contadores, que daría saltos cada vez que uno calla.
  * `idos`: lo de los que ese día dejaron de estar. Lo que falte de alguno no da total: queda en `van` lo que suman los demás.
  */
-export function juntarDia(sitios: SitioDelDia[], idos: DiaDeUno[], pinza: DiaDeUno | null, cubos: Cubo[], o: { conCalle: boolean; conBateria: boolean; deTodoElDia: boolean; bateriaSinSaber?: boolean; /** Buena parte del día no se supo lo que gastaba la casa, aunque se leyera a todos. */ sinCasa?: boolean }) {
+export function juntarDia(sitios: SitioDelDia[], idos: DiaDeUno[], pinza: DiaDeUno | null, cubos: Cubo[], o: { conCalle: boolean; cuelgaAntes?: boolean; conBateria: boolean; deTodoElDia: boolean; bateriaSinSaber?: boolean; /** Buena parte del día no se supo lo que gastaba la casa, aunque se leyera a todos. */ sinCasa?: boolean }) {
   const van: VanDia = {}, hay = [...sitios.flatMap((x) => x.dia ?? []), ...idos]
   const suma = (k: Suma): number | null => {
     const deBateria = k === 'cargaBateria' || k === 'descargaBateria', de = sitios.map((x, i) => x.bateriaDe ?? i)
@@ -227,7 +228,7 @@ export function juntarDia(sitios: SitioDelDia[], idos: DiaDeUno[], pinza: DiaDeU
     van[k] = { valor: total, leidos, de: cuentan.length }
     return null
   }
-  const generador = hay.some((d) => d.generador !== null) ? suma('generador') : null, calle = o.conCalle && pinza?.entero ? pinza : null
+  const generador = hay.some((d) => d.generador !== null) ? suma('generador') : null, calle = o.conCalle && !o.cuelgaAntes && pinza?.entero ? pinza : null
   const t: Totales = { pv: suma('pv'), carga: null, importada: calle?.importada ?? null, exportada: calle?.exportada ?? null, cargaBateria: suma('cargaBateria'), descargaBateria: suma('descargaBateria') }
   if (!o.sinCasa && !Object.keys(van).length && sitios.every((x) => x.dia?.entero)) t.carga = balance(o.conCalle ? t : { ...t, importada: 0, exportada: 0 }, o.conBateria, generador)
   // Quien contó el día entero sin mandar todos sus tramos no tiene huecos: vale lo que cubrieron los demás.

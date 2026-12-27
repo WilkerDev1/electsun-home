@@ -5,7 +5,7 @@ import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, crudoInversor, cubos, cubosInversor, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
-import { columnasDe, CUBO_MS, destinoDe, REGLA, rehacer, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
+import { columnasDe, conMezcla, CUBO_MS, DIAS_ANTES, destinoDe, REGLA, rehacer, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { COLUMNAS } from '../dominio/tramo.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
@@ -338,6 +338,13 @@ export function medidasDe(filas: ConMedidas[]): Record<string, [number, number, 
 export const diasEntre = (ctx: Ctx, sistemaId: string, desde: string, hasta: string) =>
   ctx.bd.select().from(diarios).where(and(eq(diarios.sistemaId, sistemaId), between(diarios.dia, desde, hasta))).orderBy(asc(diarios.dia))
 
+/** Los mismos días, sabiendo cuánto de lo que dio la batería no era del sol: es con lo que se cuenta lo propio y el ahorro. */
+export async function diasConMezcla(ctx: Ctx, s: { id: string; tipo: Api.TipoSistema }, desde: string | null, hasta: string) {
+  const filas = await diasEntre(ctx, s.id, desde === null ? '0001-01-01' : sumarDias(desde, -DIAS_ANTES), hasta)
+  const con = conMezcla(filas, { bateria: true, calle: s.tipo !== 'aislado' })
+  return desde === null ? con : con.filter((d) => d.dia >= desde)
+}
+
 /** `corridos`: los 7 días, los 30 días o los 12 meses que terminan ese día, en vez de los del calendario. */
 export function rango(periodo: Api.Periodo, fecha: string, corridos = false): [string, string] {
   if (periodo === 'dia') return [fecha, fecha]
@@ -354,6 +361,8 @@ export function rango(periodo: Api.Periodo, fecha: string, corridos = false): [s
   return [`${fecha.slice(0, 4)}-01-01`, `${fecha.slice(0, 4)}-12-31`]
 }
 
+/** Lo que de la suma va en la historia: lo demás es del ahorro. */
+const totalesDe = (...a: Parameters<typeof sumarTotales>) => { const { totales, origenConsumo } = sumarTotales(...a); return { totales, origenConsumo } }
 const neto = (a: number | null, b: number | null) => (a === null && b === null ? null : Math.round(((a ?? 0) - (b ?? 0)) * 1000) / 1000)
 
 type Aviso = typeof alertas.$inferSelect
@@ -408,7 +417,7 @@ export async function historia(
   // Lo de hoy cambia con la hora.
   if (primero <= hoy && hoy <= ultimo) await consolidarDia(ctx, s.id, hoy)
   const origen = await origenActual(ctx, s.id)
-  const filas: DiaGuardado[] = (await diasEntre(ctx, s.id, primero, ultimo)).filter((d) => d.origen === origen)
+  const filas: DiaGuardado[] = (await diasConMezcla(ctx, s, primero, ultimo)).filter((d) => d.origen === origen)
   const desde = inicioDia(primero, zona), hasta = inicioDia(sumarDias(ultimo, 1), zona)
   const cobertura = await coberturaDe(ctx, s, filas, primero, ultimo)
 
@@ -446,7 +455,7 @@ export async function historia(
     periodo, desde: desde.toISOString(), hasta: hasta.toISOString(), origen: filas.length || puntos.some((p) => p.pv !== null || p.carga !== null) ? origen : null,
     unidad: periodo === 'dia' ? 'W' : 'kWh', puntos,
     // El técnico no recibe importes: tampoco el ahorro.
-    ...sumarTotales(filas, rol === 'tecnico' ? null : tarifaDe(s)),
+    ...totalesDe(filas, rol === 'tecnico' ? null : tarifaDe(s)),
     destinoSolar: destinoDe(filas, hay), repartoEnergia: repartoDe(filas, hay), cobertura,
   }
 }

@@ -102,12 +102,12 @@ const NOMBRE_EQ: Record<string, string> = { panel: 'Paneles', inversor: 'Inverso
 export interface CotizacionC {
   id: string; numero: string; motivo: string; estado: EstadoCotizacion; /** Nulo: no se anotó cuándo salió. */ enviada: number | null; vence: number; lineas: Linea[]; subtotal: number; impuesto: number; total: number; moneda: Moneda
   /** Horas de trabajo. Nulo: no se anotó. */ dura: number | null; /** Quién paga, si no es el cliente: entonces el total es cero. */ cubierto: 'contrato' | 'garantia' | null
-  /** La visita que quedó al aceptarla. */ visita: VisitaC | null; /** Está en la lista de lo que espera una respuesta. */ pide: boolean
+  /** La visita que quedó al aceptarla. */ visita: VisitaC | null; /** Está en la lista de lo que espera una respuesta. */ pide: boolean; /** Lo que la oficina le escribió en ella. */ nota?: string
 }
 export function cotizacionesDe(s: Sistema, ahora: number): Trae<CotizacionC[]> {
   if (!s.id) return { L: null, falta: 'cargando' }
   const { v: C, falta } = trae('cotizaciones', { id: s.id }), V = visitasDe(s, ahora).L; if (!C) return { L: null, falta }
-  return { falta: null, L: C.filter((c) => c.estado !== 'borrador').map((c): CotizacionC => ({ id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? delTs(c.enviada) : null, vence: desde(c.vence), lineas: c.lineas, subtotal: c.subtotal, impuesto: c.impuesto, total: c.total, moneda: c.moneda, dura: c.duracionMin ? c.duracionMin / 60 : null, cubierto: c.cubierto, visita: c.visita && V ? [...V.proximas, ...V.hechas].find((v) => v.id === c.visita!.id) ?? null : null, pide: c.estado === 'enviada' })).sort((a, b) => +b.pide - +a.pide || (b.enviada ?? -1e6) - (a.enviada ?? -1e6)) }
+  return { falta: null, L: C.filter((c) => c.estado !== 'borrador').map((c): CotizacionC => ({ id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado, enviada: c.enviada ? delTs(c.enviada) : null, vence: desde(c.vence), lineas: c.lineas, subtotal: c.subtotal, impuesto: c.impuesto, total: c.total, moneda: c.moneda, dura: c.duracionMin ? c.duracionMin / 60 : null, cubierto: c.cubierto, visita: c.visita && V ? [...V.proximas, ...V.hechas].find((v) => v.id === c.visita!.id) ?? null : null, pide: c.estado === 'enviada', nota: c.nota })).sort((a, b) => +b.pide - +a.pide || (b.enviada ?? -1e6) - (a.enviada ?? -1e6)) }
 }
 /** Acepta o dice que no. Al aceptarla nace su cobro, y la oficina le busca día. */
 export const responder = (s: Sistema, q: CotizacionC, acepta: boolean): Promise<string | null> => mandar('responderCotizacion', { id: q.id, entrada: { acepta } }).then(() => { for (const n of ['cotizaciones', 'visitas', 'proximaVisita', 'facturas', 'fichaSistema'] as const) caduca(n, s.id); caduca('flota'); return null }, (e: unknown) => { caduca('cotizaciones', s.id); return motivo(e) })

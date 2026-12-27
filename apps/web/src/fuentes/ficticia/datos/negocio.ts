@@ -101,7 +101,9 @@ export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 
 // ── Cotizaciones ──
 export type EstadoCotizacion = 'borrador' | 'enviada' | 'aceptada' | 'rechazada' | 'vencida'
 export interface Linea { concepto: string; cantidad: number; precio: number }
-export interface Cotizacion { id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; clienteId?: string; quien?: string }
+export type Via = 'whatsapp' | 'telefono' | 'persona'
+export const VIAS: [Via, string][] = [['whatsapp', 'WhatsApp'], ['telefono', 'Teléfono'], ['persona', 'En persona']]
+export interface Cotizacion { nota?: string; anotada?: { quien: string; dia: number; via: Via | null; ms: number }; cubierto?: 'contrato' | 'garantia'; duracionMin?: number; hallazgo?: string; moneda?: 'DOP' | 'USD'; id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; clienteId?: string; quien?: string }
 export const deQuien = (c: Cotizacion) => (c.sistema ? itemDe(c.sistema).nombre : c.quien ?? '')
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
 export const subtotalDe = (L: Linea[]) => redondo(L.reduce((a, l) => a + l.cantidad * l.precio, 0)), impuestoDe = (L: Linea[]) => redondo(subtotalDe(L) * ITBIS), totalDe = (L: Linea[]) => redondo(subtotalDe(L) + impuestoDe(L))
@@ -231,16 +233,29 @@ export const pagar = (id: string, dia: number, forma: Forma) => { const f = E.fa
 /** Renovar suma un año desde que vence, o desde hoy si ya venció. */
 export const renovar = (sistema: string) => cambia({ contratos: E.contratos.map((c) => (c.sistema === sistema ? { ...c, vence: Math.max(0, c.vence) + 365 } : c)) })
 // ── Cotizar ──
-export interface EntradaCotizacion { cliente: string; sistema: string; motivo: string; moneda: 'DOP' | 'USD'; lineas: Linea[]; vence: string; duracionMin: number | null }
+export interface EntradaCotizacion { cliente: string; sistema: string; motivo: string; moneda: 'DOP' | 'USD'; lineas: Linea[]; vence: string; duracionMin: number | null; nota: string; borrador: boolean; intento: string; hallazgo?: string }
 export const isoDe = (d: number) => FECHA(d).toISOString().slice(0, 10)
 const diasDe = (iso: string) => Math.round((Date.parse(iso) - FECHA(0).getTime()) / 864e5)
-export async function cotizar({ cliente, sistema, motivo, lineas, vence, duracionMin }: EntradaCotizacion): Promise<{ id: string; deshacer: () => void } | { mal: string }> {
+let intentos = 0
+export const nuevoIntento = () => `i${++intentos}`
+const escrita = (q: Pick<EntradaCotizacion, 'motivo' | 'moneda' | 'lineas' | 'vence' | 'nota' | 'duracionMin'>) => ({ motivo: q.motivo.trim(), moneda: q.moneda, lineas: q.lineas, total: totalDe(q.lineas), vence: diasDe(q.vence), nota: q.nota.trim() || undefined, duracionMin: q.duracionMin ?? undefined, dura: q.duracionMin ? q.duracionMin / 60 : 2 })
+export async function cotizar(q: EntradaCotizacion): Promise<{ id: string; deshacer?: () => void } | { mal: string; id?: string }> {
   const n = 200 + E.cotizaciones.length, id = `c${n}`
-  return { id, deshacer: cambia({ cotizaciones: [{ id, numero: `COT-0${n}`, sistema, clienteId: cliente, motivo, estado: 'enviada', enviada: 0, vence: diasDe(vence), lineas, total: totalDe(lineas), dura: duracionMin ? duracionMin / 60 : 2 }, ...E.cotizaciones] }) }
+  return { id, deshacer: cambia({ cotizaciones: [{ id, numero: `COT-0${n}`, sistema: q.sistema, clienteId: q.cliente, hallazgo: q.hallazgo, ...escrita(q), estado: q.borrador ? 'borrador' : 'enviada', enviada: q.borrador ? null : 0 }, ...E.cotizaciones] }) }
 }
+export async function corregir(c: Cotizacion, q: Parameters<typeof escrita>[0]): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, c.id, escrita(q)) }); return null }
+export const sePuedeBorrar = (c: Cotizacion) => c.estado === 'borrador'
+export async function borrar(c: Cotizacion): Promise<string | null> { cambia({ cotizaciones: E.cotizaciones.filter((x) => x.id !== c.id) }); return null }
 export async function enviar(c: Cotizacion, vence: string): Promise<{ deshacer: () => void } | { mal: string }> {
   return c.estado !== 'borrador' && c.estado !== 'vencida' ? { mal: 'Solo se envía un borrador o una vencida.' } : { deshacer: cambia({ cotizaciones: en(E.cotizaciones, c.id, { estado: 'enviada', enviada: 0, vence: diasDe(vence) }) }) }
 }
-export async function anotarRespuesta(id: string, acepta: boolean): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { estado: acepta ? 'aceptada' : 'rechazada' }) }); return null }
+export async function anotarRespuesta(id: string, acepta: boolean, via: Via): Promise<{ deshacer: () => void } | { mal: string }> { return { deshacer: cambia({ cotizaciones: en(E.cotizaciones, id, { estado: acepta ? 'aceptada' : 'rechazada', anotada: { quien: 'La oficina', dia: 0, via, ms: 0 } }) }) } }
+export const sePuedeDesdecir = (c: Cotizacion) => !!c.anotada
+export async function deshacerRespuesta(id: string): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { estado: 'enviada', anotada: undefined }) }); return null }
+export interface Averia { id: string; sistema: string; titulo: string }
+export const cotizacionDe = (S: Negocio, hallazgo: string) => S.cotizaciones.find((c) => c.hallazgo === hallazgo && (c.estado === 'enviada' || c.estado === 'aceptada')) ?? S.cotizaciones.find((c) => c.hallazgo === hallazgo && c.estado === 'borrador') ?? null
+export interface Cubre { cubierto: 'contrato' | 'garantia' | null; explicacion: string; equipos?: { id: string; nombre: string }[] }
+export async function cubre(_q: Pick<Averia, 'id' | 'sistema'>): Promise<Cubre | { mal: string }> { return { cubierto: null, explicacion: 'No hay contrato de mantenimiento.' } }
+export async function deQueEquipo(_q: Pick<Averia, 'id' | 'sistema'>, _equipo: string): Promise<string | null> { return null }
 export async function pasarASistema(id: string, sistema: string): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { sistema }) }); return null }
 export { diaFlota }

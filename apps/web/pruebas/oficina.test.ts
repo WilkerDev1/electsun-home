@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
 import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
-import { abre, agendar, alFallar, anotarRespuesta, atender, cancelar, caminoDe, confirmar, cotizar, cuantasPorAgendar, deQuien, huecosPara, enviar, pasarASistema, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { abre, agendar, alFallar, anotarRespuesta, atender, borrar, cancelar, caminoDe, confirmar, corregir, cotizacionDe, cotizar, cuantasPorAgendar, cubre, deQuien, deshacerRespuesta, sePuedeBorrar, sePuedeDesdecir, huecosPara, enviar, pasarASistema, horasDe, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
 import { cifraEscrita } from '../src/ui/cifraEscrita.ts'
@@ -17,11 +17,14 @@ const J = (n: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirnam
 const CLIENTE = '00000000-0000-4000-8000-0000000000c1', GRABADAS = J('admin-cotizaciones') as Api.PaginaCotizaciones, COT: Api.PaginaCotizacionesTodas = { ...GRABADAS, filas: GRABADAS.filas.map((c) => ({ ...c, clienteId: CLIENTE })) }, F0 = Api.Flota.parse(J('admin-flota')), LISTA = { consulta: { pagina: 1, porPagina: 200 } } as const, NACO = F0.sistemas.find((s) => s.nombre === 'Villa Naco')!.id, S0 = Api.Sistema.parse(J('admin-naco-sistema'))
 type Pedido = { n: NombreApi; id?: string; entrada?: unknown }
 const pedidos: Pedido[] = []; let falla: ErrorDatos | null = null
-const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada }); return p.entrada === undefined ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve({ id: '00000000-0000-4000-8000-0000000000aa' }) }, escuchar: () => () => {} } as unknown as Fuente
+/** Lo que contesta el servidor al escribir. Al cotizar, la cotización: lo mandado, salvo que la prueba diga otra cosa. */
+let guardada: Record<string, unknown> | null = null
+const contesta = (n: NombreApi, e: unknown) => ({ id: '00000000-0000-4000-8000-0000000000aa', ...(/^(cotizar|editarCotizacion)/.test(n) && { duracionMin: null, moneda: 'DOP', ...(e as object), estado: (e as { borrador?: boolean }).borrador ? 'borrador' : 'enviada', ...guardada }) })
+const fuente = { pedir: (n: NombreApi, p: Pedido) => { pedidos.push({ n, id: p.id, entrada: p.entrada }); return p.entrada === undefined && !/^(borrar|deshacerRespuesta)/.test(n) ? new Promise(() => {}) : falla ? Promise.reject(falla) : Promise.resolve(contesta(n, p.entrada)) }, escuchar: () => () => {} } as unknown as Fuente
 const manda = () => pedidos.filter((p) => p.entrada !== undefined), un = () => new Promise((ok) => setTimeout(ok, 0))
 const ROL = { administrador: 'admin', tecnico: 'tecnico', cliente: 'cliente' } as const
 function entra(rol: keyof typeof ROL, cambia: (f: Api.Flota) => Api.Flota = (f) => f) {
-  pedidos.length = 0; falla = null; const f = cambia(Api.Flota.parse(J(`${ROL[rol]}-flota`))), yo = rol === 'tecnico' ? F0.tecnicos!.find((t) => t.sistemas === 8)!.id : '00000000-0000-4000-8000-000000000001'
+  pedidos.length = 0; falla = null; guardada = null; const f = cambia(Api.Flota.parse(J(`${ROL[rol]}-flota`))), yo = rol === 'tecnico' ? F0.tecnicos!.find((t) => t.sistemas === 8)!.id : '00000000-0000-4000-8000-000000000001'
   arrancar(fuente, { id: yo, nombre: 'Persona', correo: 'p@example.com', rol }); poner('flota', {}, f)
   if (rol === 'administrador') { poner('listaCotizacionesTodas', LISTA, COT); poner('listaFacturas', LISTA, J('admin-facturas')); poner('tecnicos', {}, J('admin-tecnicos')); for (const s of f.sistemas) poner('sistema', { id: s.id }, { ...S0, id: s.id, contrato: s.id === NACO ? S0.contrato : null }) }
   ponerAhora(Date.parse(f.ts) + 1000)
@@ -147,19 +150,58 @@ describe('cotizar desde la oficina', () => {
   const LINEAS = [{ concepto: 'Protector', cantidad: 2, precio: 4500 }], SUELTA = { ...COT.filas[0]!, id: '00000000-0000-4000-8000-0000000000d1', numero: 'COT-SUELTA', sistemaId: null, sistema: null, cliente: 'Cliente sin sistema', clienteId: CLIENTE, estado: 'aceptada' as const, hallazgoId: null, visita: null }
   const conSuelta = (mas: Partial<typeof SUELTA> = {}) => { entra('administrador'); poner('listaCotizacionesTodas', LISTA, { ...COT, filas: [...COT.filas, { ...SUELTA, ...mas }] as Api.PaginaCotizacionesTodas['filas'] }); ponerAhora(hora.ms + 1000); return lee().cotizaciones.find((c) => c.id === SUELTA.id)! }
   it('la de quien aún no tiene sistema sale con su nombre, y no va a la agenda', () => { const c = conSuelta(); expect([c.sistema, deQuien(c), c.clienteId]).toEqual(['', 'Cliente sin sistema', CLIENTE]); expect(porAgendar(lee()).map((p) => p.id)).not.toContain(c.id) })
+  const INTENTO = '00000000-0000-4000-8000-0000000000e1', NUEVA = { cliente: CLIENTE, sistema: '', motivo: 'Cambio de protector', moneda: 'DOP' as const, lineas: LINEAS, vence: '2027-01-30', duracionMin: null, nota: '', borrador: false, intento: INTENTO }
   it('se manda con sus líneas; sin sistema, con `sistemaId` nulo, y el envío se puede retirar', async () => {
-    entra('administrador'); const r = await cotizar({ cliente: CLIENTE, sistema: '', motivo: '  Cambio de protector ', moneda: 'USD', lineas: LINEAS, vence: '2027-01-30', duracionMin: null })
-    expect('id' in r).toBe(true); expect(manda()).toEqual([{ n: 'cotizarCliente', id: CLIENTE, entrada: { sistemaId: null, motivo: 'Cambio de protector', moneda: 'USD', lineas: LINEAS, vence: '2027-01-30' } }]); expect(Api.EntradaCotizacionCliente.safeParse(manda()[0]!.entrada).success).toBe(true)
-    if ('deshacer' in r) r.deshacer(); await un(); expect(pedidos.some((p) => p.n === 'deshacerEnvio')).toBe(true)
+    entra('administrador'); const r = await cotizar({ ...NUEVA, motivo: '  Cambio de protector ', moneda: 'USD', nota: ' Incluye la mano de obra ' })
+    expect('mal' in r).toBe(false); expect(manda()).toEqual([{ n: 'cotizarCliente', id: CLIENTE, entrada: { sistemaId: null, motivo: 'Cambio de protector', moneda: 'USD', lineas: LINEAS, vence: '2027-01-30', borrador: false, clienteId: INTENTO, nota: 'Incluye la mano de obra' } }]); expect(Api.EntradaCotizacionCliente.safeParse(manda()[0]!.entrada).success).toBe(true)
+    if ('deshacer' in r) r.deshacer!(); await un(); expect(pedidos.some((p) => p.n === 'deshacerEnvio')).toBe(true)
   })
+  it('guardar sin enviar no manda nada al cliente, y no hay envío que retirar', async () => {
+    entra('administrador'); const r = await cotizar({ ...NUEVA, borrador: true }); expect(r).toEqual({ id: expect.any(String) })
+    expect(manda().map((p) => p.n)).toEqual(['cotizarCliente']); expect(manda()[0]!.entrada).toMatchObject({ borrador: true, clienteId: INTENTO })
+  })
+  it('al repetir un envío que se cortó, la que ya llegó se pone al día si sigue sin enviar', async () => {
+    entra('administrador'); guardada = { estado: 'borrador', lineas: [{ concepto: 'Otra cosa', cantidad: 1, precio: 1 }] }
+    expect('mal' in (await cotizar(NUEVA))).toBe(false); expect(manda().map((p) => p.n)).toEqual(['cotizarCliente', 'editarCotizacion', 'enviarCotizacion'])
+    expect(Api.EditarCotizacion.safeParse(manda()[1]!.entrada).success).toBe(true); expect(manda()[1]!.entrada).toMatchObject({ lineas: LINEAS, nota: null, duracionMin: null, vence: '2027-01-30' })
+  })
+  it('y si ya se había enviado como estaba antes, se dice en vez de darla por buena', async () => {
+    entra('administrador'); guardada = { estado: 'enviada', lineas: [{ concepto: 'Otra cosa', cantidad: 1, precio: 1 }] }
+    expect(await cotizar(NUEVA)).toMatchObject({ mal: expect.stringContaining('ya está enviada') }); expect(manda().map((p) => p.n)).toEqual(['cotizarCliente'])
+  })
+  it('la de una avería va por ella; con otro plazo se guarda, se le pone y se envía', async () => {
+    entra('administrador'); const H = '00000000-0000-4000-8000-0000000000f1'; guardada = { vence: '2027-01-01' }
+    expect('mal' in (await cotizar({ ...NUEVA, sistema: NACO, hallazgo: H, vence: '2027-02-15' }))).toBe(false)
+    expect(manda().map((p) => [p.n, p.id])).toEqual([['cotizarHallazgo', H], ['editarCotizacion', expect.any(String)], ['enviarCotizacion', expect.any(String)]]); expect(Api.EntradaCotizacion.safeParse(manda()[0]!.entrada).success).toBe(true); expect(manda()[0]!.entrada).not.toHaveProperty('motivo'); expect(manda()[2]!.entrada).toEqual({ vence: '2027-02-15' })
+  })
+  it('un borrador se corrige y se borra; y se sabe de qué avería es', async () => {
+    const c = conSuelta({ estado: 'borrador' as never, enviada: null, hallazgoId: '00000000-0000-4000-8000-0000000000f1' as never, nota: 'Ojo' } as never); expect([c.nota, cotizacionDe(lee(), c.hallazgo!)?.id, cotizacionDe(lee(), 'otra')]).toEqual(['Ojo', c.id, null])
+    expect(await corregir(c, { motivo: 'Otro', moneda: 'DOP', lineas: LINEAS, vence: '2027-01-30', duracionMin: 60, nota: '' })).toBeNull(); expect(Api.EditarCotizacion.safeParse(manda()[0]!.entrada).success).toBe(true)
+    expect(await borrar(c)).toBeNull(); expect(pedidos.filter((p) => /Cotizacion$/.test(p.n)).map((p) => [p.n, p.id])).toEqual([['editarCotizacion', c.id], ['borrarCotizacion', c.id]]); ponerAhora(hora.ms + 1000); expect(lee().cotizaciones.map((q) => q.id)).not.toContain(c.id)
+  })
+  it('antes de poner precio a una avería se pregunta quién paga', async () => { entra('administrador'); guardada = null; void cubre({ id: 'h1', sistema: NACO }); await un(); expect(pedidos.map((p) => [p.n, p.id])).toContainEqual(['coberturaHallazgo', 'h1']) })
   it('lo que no entra se dice; sin señal, que hace falta', async () => {
     entra('administrador'); falla = new ErrorDatos(400, 'fecha_pasada', 'Esa fecha ya pasó.'); expect(await enviar(lee().cotizaciones[0]!, '2020-01-01')).toEqual({ mal: 'Esa fecha ya pasó.' })
-    falla = new ErrorDatos(0, 'sin_red', 'Sin red'); expect(await cotizar({ cliente: CLIENTE, sistema: NACO, motivo: 'Algo', moneda: 'DOP', lineas: LINEAS, vence: '2027-01-30', duracionMin: 60 })).toEqual({ mal: 'Hace falta señal para esto.' })
+    falla = new ErrorDatos(0, 'sin_red', 'Sin red'); expect(await cotizar({ cliente: CLIENTE, sistema: NACO, motivo: 'Algo', moneda: 'DOP', lineas: LINEAS, vence: '2027-01-30', duracionMin: 60, nota: '', borrador: false, intento: '00000000-0000-4000-8000-0000000000e2' })).toEqual({ mal: 'Hace falta señal para esto.' })
   })
   it('reenviar manda la fecha nueva', async () => { entra('administrador'); const c = lee().cotizaciones[0]!; await enviar(c, '2027-02-01'); expect(manda()).toEqual([{ n: 'enviarCotizacion', id: c.id, entrada: { vence: '2027-02-01' } }]) })
-  it('lo que contestó, y pasarla a su sistema cuando lo tiene', async () => {
-    const c = conSuelta({ estado: 'enviada' as never }); expect(await anotarRespuesta(c.id, false)).toBeNull(); expect(await pasarASistema(c.id, NACO)).toBeNull()
-    expect(manda().map((p) => [p.n, p.id, p.entrada])).toEqual([['anotarRespuesta', c.id, { acepta: false }], ['asignarCotizacion', c.id, { sistemaId: NACO }]])
+  it('lo que contestó y por dónde, también en las de un sistema, y pasarla a su sistema cuando lo tiene', async () => {
+    const c = conSuelta({ estado: 'enviada' as never }), suya = lee().cotizaciones.find((q) => q.sistema)!; expect(await anotarRespuesta(c.id, false, 'telefono')).toHaveProperty('deshacer'); expect(await anotarRespuesta(suya.id, true, 'whatsapp')).toHaveProperty('deshacer'); expect(await pasarASistema(c.id, NACO)).toBeNull()
+    expect(manda().map((p) => [p.n, p.id, p.entrada])).toEqual([['anotarRespuesta', c.id, { acepta: false, via: 'telefono' }], ['anotarRespuesta', suya.id, { acepta: true, via: 'whatsapp' }], ['asignarCotizacion', c.id, { sistemaId: NACO }]])
+  })
+  it('quién la anotó llega a la oficina, y se puede deshacer un día', () => {
+    const c = conSuelta({ anotada: { quien: 'Persona', cuando: F0.ts, via: 'persona' } } as never); expect(c.anotada).toEqual({ quien: 'Persona', dia: expect.any(Number), via: 'persona', ms: Date.parse(F0.ts) })
+    expect(sePuedeDesdecir(c)).toBe(true); ponerAhora(Date.parse(F0.ts) + 25 * 3600_000); expect(sePuedeDesdecir(c)).toBe(false)
+  })
+  it('si no deja deshacerla, dice por qué', async () => {
+    const c = conSuelta({ anotada: { quien: 'Persona', cuando: F0.ts, via: null } } as never)
+    expect(await deshacerRespuesta(c.id)).toBeNull(); expect(pedidos.at(-1)).toMatchObject({ n: 'deshacerRespuesta', id: c.id })
+    falla = new ErrorDatos(409, 'ya_cobrado', 'Su cobro ya está pagado: la respuesta no se deshace.'); expect(await deshacerRespuesta(c.id)).toBe('Su cobro ya está pagado: la respuesta no se deshace.')
+  })
+  it('un borrador que ya salió no se ofrece borrar', async () => {
+    const c = conSuelta({ estado: 'borrador' as never }); expect(sePuedeBorrar(c)).toBe(true)
+    falla = new ErrorDatos(409, 'ya_salio', 'Ya se llegó a enviar: se queda guardada con su rastro.');
+    expect(await borrar(c)).toContain('se queda guardada'); expect(sePuedeBorrar(c)).toBe(false)
   })
   it('una cifra escrita: vacío no es cero, y la coma solo separa miles', () => { expect([cifraEscrita(''), cifraEscrita('0'), cifraEscrita('1,500.50'), cifraEscrita(' 12 500 '), cifraEscrita('1,5'), cifraEscrita('-2'), cifraEscrita('abc')]).toEqual([null, 0, 1500.5, 12500, null, null, null]) })
 })

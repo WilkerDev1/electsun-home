@@ -1,4 +1,4 @@
-/** Lo que hace falta de la instalación anotada para sumar varios inversores: por dónde entra la planta eléctrica y si hay pinza en la entrada. */
+/** Lo que hace falta de la instalación anotada para la lectura: por dónde entra la planta eléctrica, si hay pinza en la entrada y si algo cuelga antes. */
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Instalacion } from '@electsun/instalacion'
 import { cambiosInstalacion, equipos, sistemas } from '../bd/esquema.ts'
@@ -8,8 +8,8 @@ import { leerInstalacion } from './instalacion.ts'
 
 /** `enBorne`: los inversores, por su equipo, a los que llega la planta eléctrica. `suelto`: la casa toma de ella sin pasar por un inversor, y nadie lo mide. */
 export interface Generador { enBorne: string[]; suelto: boolean }
-/** `pinza`: hay una dibujada, se sepa o no qué inversor la lee. */
-export interface Anotado extends Generador { pinza: boolean }
+/** `pinza`: hay una dibujada, se sepa o no qué inversor la lee. `cuelgaAntes`: algo toma corriente entre el medidor y el inversor, y él no lo ve. */
+export interface Anotado extends Generador { pinza: boolean; cuelgaAntes: boolean }
 
 /**
  * Con una transferencia, solo si alguien anotó que está puesta en la planta: sin decirlo se supone que toma de la calle, como hace el
@@ -41,7 +41,7 @@ function desde(inst: Pick<Instalacion, 'cables'>, t: string, a: string): string[
 const guardados = new WeakMap<Vivo, Map<string, { huella: string; g: Anotado }>>()
 /** Nulo: nadie ha anotado nada de esto, que es lo corriente. Rehacer la instalación cuesta, y se pregunta en cada lectura: se guarda hasta que algo cambie. */
 export async function anotadoDe(ctx: Ctx, sistemaId: string): Promise<Anotado | null> {
-  const [c] = await ctx.bd.select({ n: sql<number>`count(*)::int`, suyos: sql<number>`(count(*) filter (where ${cambiosInstalacion.cambio}::text ~ 'generador|transferencia|pinza'))::int`, ultimo: sql<string | null>`max(${cambiosInstalacion.recibido})::text` })
+  const [c] = await ctx.bd.select({ n: sql<number>`count(*)::int`, suyos: sql<number>`(count(*) filter (where ${cambiosInstalacion.cambio}::text ~ 'generador|transferencia|pinza|directo'))::int`, ultimo: sql<string | null>`max(${cambiosInstalacion.recibido})::text` })
     .from(cambiosInstalacion).where(eq(cambiosInstalacion.sistemaId, sistemaId))
   if (!c!.suyos) return null
   const E = await ctx.bd.select({ id: equipos.id }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), isNull(equipos.retirado))).orderBy(equipos.id), [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, sistemaId))
@@ -49,7 +49,7 @@ export async function anotadoDe(ctx: Ctx, sistemaId: string): Promise<Anotado | 
   guardados.set(ctx.vivo, suyos)
   const ya = suyos.get(sistemaId)
   if (ya?.huella === huella) return ya.g
-  const { inst } = await leerInstalacion(ctx, s!), g = { ...porDondeEntra(inst, s!.tipo), pinza: inst.piezas.some((x) => x.clase === 'pinza') }
+  const { inst } = await leerInstalacion(ctx, s!), g = { ...porDondeEntra(inst, s!.tipo), pinza: inst.piezas.some((x) => x.clase === 'pinza'), cuelgaAntes: inst.piezas.some((x) => x.clase === 'medidor' && x.directo === false) }
   suyos.set(sistemaId, { huella, g })
   return g
 }

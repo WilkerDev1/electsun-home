@@ -8,6 +8,7 @@ import { useCerrada, type DatosCerrada } from '../../datos/cerrada.ts'
 import { Icono } from '../../iconos'
 import { BotonIcono, Carga } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
+import { CotizarAveria } from '../admin/CotizarHoja'
 import { Informe } from '../informe/Informe'
 import { Foto, HOJA } from '../visita/Camara'
 import { Trazos } from '../visita/dibujos'
@@ -33,8 +34,10 @@ function Visita({ id, cerrar }: { id: string; cerrar: () => void }) {
 
 function Entera({ d }: { d: DatosCerrada }) {
   const [grande, agranda] = useState<string | null>(null), F = { item: d.informe.item, equipos: d.informe.equipos, ahora: 12 }
+  const { papel } = usar()
   return <>
     {d.sinAnotado && <div className="bloque"><p className="celda cv-ojo" role="status">{d.sinAnotado}</p></div>}
+    {papel === 'admin' && d.porCotizar.length > 0 && <section className="bloque"><div className="celda cv-s"><h3 className="subtitulo">Por atender</h3><ul className="cv-l">{d.porCotizar.map((h) => <li key={h.id}><span className="cv-i mal"><Icono n="alerta" t={16} /></span><b className="crece">{h.titulo}</b><CotizarAveria q={{ id: h.id, titulo: h.titulo, sistema: d.sistema.id }} antes={() => pon(null)} /></li>)}</ul></div></section>}
     <Informe d={d.informe} />
     {d.dicho.map((q, i) => <section className="bloque" key={i}><div className="celda cv-s"><h3 className="subtitulo">{!q.dicho ? 'Se da por hecho, nadie lo marcó' : q.quien ? `Al terminar, según ${q.quien === 'La oficina' ? 'la oficina' : q.quien}` : 'Al terminar'}</h3>
       {(q.resueltos.length > 0 || q.pendientes.length > 0) && <ul className="cv-l">{q.resueltos.map((m) => <li key={m.t}><span className="cv-i bien"><Icono n="hecho" t={16} /></span><span className="crece"><b>{m.t}</b><small>Resuelto</small></span></li>)}{q.pendientes.map((m) => <li key={m.t}><span className="cv-i mal"><Icono n="reloj" t={16} /></span><span className="crece"><b>{m.t}</b><small>Sin resolver{m.porque ? `: ${m.porque}` : ''}</small></span></li>)}</ul>}

@@ -37,6 +37,8 @@ export interface Planta {
   generadorSuelto: boolean
   /** Hay una pinza dibujada. Solo cuenta si no se sabe qué inversor la lee. */
   pinzaSinDueno: boolean
+  /** Algo cuelga entre el medidor y los inversores: lo de la pinza no es lo de la calle. */
+  cuelgaAntes: boolean
 }
 
 /** Por cuánto crece el tope de lo que pasa por la entrada, que es lo de todos juntos. El que no se sabe de qué tamaño es cuenta con el de siempre. */
@@ -57,7 +59,7 @@ export async function plantaDe(ctx: Ctx, sistemaId: string): Promise<Planta> {
   })
   const suyos = (await lectores(ctx, eq(links.sistemaId, sistemaId)))
     .map((x) => { const i = inversores.find((y) => y.id === x.inversorId); return { link: x.link, canal: x.canal, inversorId: i?.id ?? null, puesto: i?.puesto ?? sinSaber(x.link.linkId, x.canal) } })
-  return { inversores, conBateria: filas.some((e) => e.tipo === 'bateria' && !e.retirado), generadorSuelto: !!anotado?.suelto, pinzaSinDueno: !!anotado?.pinza, links: suyos, puestos: [...new Set([...inversores.map((i) => i.puesto), ...suyos.filter((l) => !l.inversorId).map((l) => l.puesto)])] }
+  return { inversores, conBateria: filas.some((e) => e.tipo === 'bateria' && !e.retirado), generadorSuelto: !!anotado?.suelto, pinzaSinDueno: !!anotado?.pinza, cuelgaAntes: !!anotado?.cuelgaAntes, links: suyos, puestos: [...new Set([...inversores.map((i) => i.puesto), ...suyos.filter((l) => !l.inversorId).map((l) => l.puesto)])] }
 }
 
 /** Uno que calla más que esto ya no se está leyendo. */
@@ -107,7 +109,7 @@ function sumarAhora(s: Pick<Sistema, 'tipo'>, p: Planta, U: Ultimo[], ahora: Dat
   }))
   // El mismo corte para el total y para lo de cada uno. Con todos callados, ninguno es de ahora.
   const hayAlguno = U.some((u) => fresco(u, ahora.getTime())), contados = new Set(hayAlguno ? leidos.map((u) => u.puesto) : [])
-  return { contados, ts: new Date(T), origen: ultimo.origen, ritmo: Math.max(...leidos.map((u) => u.ritmo)), ...juntar(partes, { hayPinza: !!pinza, conCalle: s.tipo !== 'aislado', conBateria: p.conBateria, generadorSuelto: p.generadorSuelto, pinzaSinDueno: p.pinzaSinDueno, baterias }) }
+  return { contados, ts: new Date(T), origen: ultimo.origen, ritmo: Math.max(...leidos.map((u) => u.ritmo)), ...juntar(partes, { hayPinza: !!pinza, conCalle: s.tipo !== 'aislado', conBateria: p.conBateria, generadorSuelto: p.generadorSuelto, pinzaSinDueno: p.pinzaSinDueno, cuelgaAntes: p.cuelgaAntes, baterias }) }
 }
 
 /** Con el tramo de la última lectura dentro. */
@@ -276,7 +278,7 @@ export function tramoDeTodos(s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, U: Ulti
   const x = juntar(asientos(p, filas).sitios.map(({ fila: c, ...i }): Parte => ({
     valores: c && { ...c.medidas, ...Object.fromEntries(POR_COLUMNA.flatMap(([k, col]) => (c[col] === null ? [] : [[k, c[col]]]))) },
     ...(c && { pv: { w: c.pv, de: c.pvDe } }), pinza: i.conPinza, suele: sueleDe(U, i.puesto), entradas: i.entradas, conPaneles: i.conPaneles, conGenerador: i.conGenerador,
-  })), { hayPinza: !!conPinza(p), conCalle: s.tipo !== 'aislado', conBateria: p.conBateria, generadorSuelto: p.generadorSuelto, pinzaSinDueno: p.pinzaSinDueno, baterias })
+  })), { hayPinza: !!conPinza(p), conCalle: s.tipo !== 'aislado', conBateria: p.conBateria, generadorSuelto: p.generadorSuelto, pinzaSinDueno: p.pinzaSinDueno, cuelgaAntes: p.cuelgaAntes, baterias })
   const van: VanTramo = Object.fromEntries((['pv', 'bateria', 'generador'] as const).flatMap((k) => { const y = x.ausentes[`${k}.potencia`]?.van; return y ? [[k, y]] : [] }))
   return {
     sistemaId: s.id, ts: inicio, origen, van: Object.keys(van).length ? van : null, pvEstimado: x.pvEstimado, contadores: {}, tarde: tarde && filas.every((c) => c.tarde),
@@ -366,7 +368,7 @@ export async function consolidarPlanta(ctx: Ctx, s: Sistema & { conBateria: bool
   const conBat = sitios.filter((i) => i.fila && i.fila.d.cargaBateria !== null).length > 1
   const baterias = conBat ? repartir({ ...p, inversores: sitios }, deUno.filter((c) => dentro(c) && c.origen === origen).map((c) => ({ ...c, tension: c.medidas['bateria.tension'] ?? null, corriente: c.medidas['bateria.corriente'] ?? null }))) : undefined
   const x = juntarDia(sitios.map((i, k) => ({ ...(baterias && { bateriaDe: baterias.de[k]! }), conPaneles: i.conPaneles, conBateria: sueleDe(U, i.puesto)?.has('bateria.potencia') ?? s.conBateria, dia: i.fila?.d ?? null })), [...idos, ...libres.map((l) => l.d)],
-    (pinza && dias.get(pinza)) || null, mismos, { conCalle: s.tipo !== 'aislado', conBateria: s.conBateria, deTodoElDia: completo(mismos, 'carga', transcurridos), bateriaSinSaber: baterias?.duda, sinCasa: sinCasa(mismos) })
+    (pinza && dias.get(pinza)) || null, mismos, { conCalle: s.tipo !== 'aislado', cuelgaAntes: p.cuelgaAntes, conBateria: s.conBateria, deTodoElDia: completo(mismos, 'carga', transcurridos), bateriaSinSaber: baterias?.duda, sinCasa: sinCasa(mismos) })
   const fila = {
     sistemaId: s.id, dia, origen, pv: x.pv, carga: x.carga, cargaCalculada: x.carga === null ? null : true, importada: x.importada, exportada: x.exportada,
     cargaBateria: x.cargaBateria, descargaBateria: x.descargaBateria, bateriaDeCalle: null, ...columnasDe(x.origen, x.generador), regla: REGLA,

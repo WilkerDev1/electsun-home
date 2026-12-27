@@ -64,13 +64,13 @@ export function informeD(s: Sistema, v: VisitaC): DatosInforme {
 // ── Cotizaciones (`GET /sistemas/:id/cotizaciones`) ──
 export interface CotizacionC {
   id: string; numero: string; motivo: string; estado: EstadoCotizacion; enviada: number; vence: number; lineas: Linea[]; subtotal: number; impuesto: number; total: number; moneda: Moneda
-  /** Horas de trabajo. */ dura: number; /** Quién paga, si no es el cliente: entonces el total es cero. */ cubierto: 'contrato' | 'garantia' | null
+  /** Horas de trabajo. */ dura: number; /** Quién paga, si no es el cliente: entonces el total es cero. */ cubierto: 'contrato' | 'garantia' | null; nota?: string
   /** La visita que quedó al aceptarla. */ visita: VisitaC | null; /** Está en la lista de lo que espera una respuesta. */ pide: boolean
 }
 const ANTES: Record<string, { n: string; motivo: string; estado: EstadoCotizacion; e: number; v: number; l: [string, number, number][]; dura: number; cubierto?: 'contrato' | 'garantia' }[]> = {
   s0: [{ n: '0097', motivo: 'Cambio de Electsun Link', estado: 'aceptada', e: -161, v: -146, l: [['Electsun Link', 1, 7800], ['Mano de obra', 1, 2200]], dura: 1, cubierto: 'garantia' }, { n: '0083', motivo: 'Lavado cada tres meses', estado: 'vencida', e: -232, v: -217, l: [['Lavado de 20 paneles', 4, 2600]], dura: 2 }],
 }
-const deCot = (c: Cotizacion, S: Negocio, ahora: number, cubierto: CotizacionC['cubierto'] = null): CotizacionC => { const v = S.visitas.find((q) => q.id === c.visita && !q.cancelada); return { id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado, enviada: c.enviada ?? 0, vence: c.vence, lineas: c.lineas, subtotal: subtotalDe(c.lineas), impuesto: impuestoDe(c.lineas), total: cubierto ? 0 : c.total, moneda: 'DOP', dura: c.dura, cubierto, visita: v ? puesta(v, ahora) : null, pide: c.estado === 'enviada' } }
+const deCot = (c: Cotizacion, S: Negocio, ahora: number, cubierto: CotizacionC['cubierto'] = null): CotizacionC => { const v = S.visitas.find((q) => q.id === c.visita && !q.cancelada); return { id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado, enviada: c.enviada ?? 0, vence: c.vence, lineas: c.lineas, subtotal: subtotalDe(c.lineas), impuesto: impuestoDe(c.lineas), total: cubierto ? 0 : c.total, moneda: 'DOP', dura: c.dura, cubierto, visita: v ? puesta(v, ahora) : null, pide: c.estado === 'enviada', nota: c.nota } }
 export function cotizacionesD(s: Sistema, S: Negocio, ahora: number): CotizacionC[] {
   if (sinPapeles) return []
   const x = itemDelCliente(s), vivas = S.cotizaciones.filter((c) => c.sistema === x.id && c.estado !== 'borrador').map((c) => deCot(c, S, ahora))

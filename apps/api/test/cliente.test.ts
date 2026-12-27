@@ -22,7 +22,7 @@ const DIAS = rangoDias('2026-12-16', '2026-12-25')
 const CORTES: [string, string, number][] = [['2026-12-20', '19:00', 95], ['2026-12-22', '02:00', 30]]
 const pedir = <T>(ruta: string, token = cliente) => e.ok<T>('GET', `/sistemas/${casa}/${ruta}`, { token })
 const poner = (cuerpo: object, token = cliente) => e.pedir<Api.Dinero>('PUT', `/sistemas/${casa}/dinero`, { token, cuerpo })
-/** Los kWh que dio la batería en los cortes: 125 minutos a 500 W. */
+/** Los kWh que dio la batería en los cortes: 125 minutos a 500 W. Como nunca consta que cargara, no se sabe de dónde salieron. */
 const DE_BATERIA = 125 / 120
 
 beforeAll(async () => {
@@ -56,10 +56,12 @@ describe('energía propia', () => {
     expect(dia.propia).toEqual(mes.propia)
     const { hoy, mes: m, anio, siempre } = mes.propia!
     // Hoy no ha llegado nada: ausente, no cero.
-    expect(hoy).toEqual({ autosuficiencia: { valor: null, motivo: 'sin_datos' }, autoconsumo: { valor: null, motivo: 'sin_datos' }, desde: null, dias: 0 })
+    const nada = { valor: null, motivo: 'sin_datos' }
+    expect(hoy).toEqual({ autosuficiencia: nada, autoconsumo: nada, propioKwh: nada, sinSaberKwh: nada, desde: null, dias: 0 })
     for (const x of [m, anio, siempre]) {
       expect(x).toMatchObject({ desde: '2026-12-16', dias: 10 })
-      expect(x.autosuficiencia.valor).toBeCloseTo((20 + DE_BATERIA) / 120, 2)
+      expect(x.autosuficiencia.valor).toBeCloseTo(20 / 120, 2)
+      expect([x.propioKwh!.valor, x.sinSaberKwh!.valor]).toEqual([expect.closeTo(20, 1), expect.closeTo(DE_BATERIA, 1)])
       expect(x.autoconsumo.valor).toBeCloseTo(20 / 160, 2)
     }
     // Es la misma cuenta que la del periodo.
@@ -117,7 +119,7 @@ describe('la tarifa y su fuente', () => {
     expect((await e.ok<Api.Sistema>('GET', `/sistemas/${casa}`, { token: cliente })).tarifaKwh).toBe(11.5)
     await poner({ tarifaKwh: 11.5 })
     const b = await pedir<Api.Ahorro>('ahorro')
-    expect(b.actual.ahorro!.valor).toBeCloseTo((20 + DE_BATERIA) * 11.5, 0)
+    expect(b.actual.ahorro!.valor).toBeCloseTo(20 * 11.5, 0)
     expect(b.actual.costoCalle!.valor).toBeCloseTo((100 - DE_BATERIA) * 11.5, 0)
   })
 
