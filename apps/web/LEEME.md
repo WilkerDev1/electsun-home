@@ -125,7 +125,11 @@ CLAVE=… pnpm --filter @electsun/web recorrido:instalacion http://127.0.0.1:815
 
 Con varios inversores y uno callado, la cifra es lo que suman los demás y lleva siempre su «4 de 5» (`Van` en `modelo.ts`, `Faltan` y `Cifra van` en `ui/base.tsx`, las frases en `ui/van.ts`). Quien pinte `m.pv` o `b.sol` pinta también `m.van?.pv` o `b.van`.
 La curva deja el hueco y lo parcial va a trazos (`dia.van`). Con algo parcial no hay comparación con ayer ni previsión. En varios días juntos se suma lo que se supo y se dice «2 días incompletos».
-`porInversor` solo trae lo de ahora: a una hora pasada el diagrama usa lo de la planta (`Aparte.planta`), y los strings hora a hora no se ofrecen hasta que el servidor los dé.
+**A una hora pasada** `porInversor` no sirve: lo de cada uno sale de `/sistemas/:id/historia/inversores` (`adaptar/inversores.ts`), con sus mismos
+huecos, y con ello se arma la lectura de esa hora (`cadaUnoA` en `datos/sistemas.ts`). Los inversores se piden al abrir la planta y sus strings solo al
+mirar atrás (`pideCadaUno`); lo pedido después de esa hora no se repite. Sin respuesta, el diagrama usa lo de la planta (`Aparte.planta`). El total de
+paneles y el de cada inversor salen de lo que dice el inversor (`Aparte.totales`): dos strings en la misma entrada no salen uno a uno en el dibujo. El mapa
+«Strings, hora a hora» sigue sin ofrecerse en plantas: pediría los strings de todo el día al abrir.
 
 ## Energía, La calle y Clima
 

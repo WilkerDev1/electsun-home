@@ -193,7 +193,9 @@ export const numeroDe = (s: Sistema, i: number) => nombresDe(s)[i]!.slice(7)
 export const mudosDe = (s: Sistema, h: number): ReadonlySet<number> => new Set(h > DESDE_MUDO ? s.especial?.sinLeer ?? [] : [])
 /** La parte del techo que se está leyendo: lo que falta no cuenta como cero, falta. */
 export function parteLeida(s: Sistema, h: number, /** Contar lo que los flojos dejan de dar. */ conBajos = true): number { const E = s.especial; if (!E) return 1; const D = E.strings.flatMap((L, k) => L.map((n) => ({ n, k }))), M = mudosDe(s, h), todo = D.reduce((a, q) => a + q.n, 0); return D.reduce((a, q, i) => a + (M.has(q.k) ? 0 : q.n * (conBajos ? E.bajos?.[`s${i}`] ?? 1 : 1)), 0) / todo }
-/** Aquí sí se sabe lo de cada uno a cualquier hora. */
+/** Aquí sí se sabe lo de cada uno a cualquier hora: no hay nada que pedir. */
+export const pideCadaUno = (_s: Sistema, _h: number) => {}
+export const totalesDe = (_s: Sistema, _h: number): (number | null)[] | null => null
 export const sinHoraDe = (_s: Sistema, _h: number) => false
 /** Desde cuándo calla uno. */
 export const mudoDesde = (_s: Sistema, _k: number, ahora: number): { cuando: string; lapso: string } | null => ({ cuando: `Hoy, ${reloj(DESDE_MUDO)}`, lapso: `lleva ${duracion(Math.max(0.1, ahora - DESDE_MUDO))}` })

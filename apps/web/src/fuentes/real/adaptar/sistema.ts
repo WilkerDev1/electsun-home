@@ -105,7 +105,9 @@ const con = (E: readonly Entrada[], lee: Lee, caido: number): L => {
     calleV: lee('red.tension'), calleHz: lee('red.frecuencia'),
   }
 }
-export const lecturasDeAhora = (E: readonly Entrada[], l: Api.Lectura | null, caido: number) => con(E, (k, i) => { const v = (i === undefined ? l?.valores : i !== null && l?.porInversor?.[i]?.antigua === false ? l.porInversor[i]!.valores : undefined)?.[k]; return typeof v === 'number' ? v : null }, caido)
+/** Lo que hace falta de una lectura. A una hora pasada se arma con lo guardado de cada inversor. */
+export interface Leido { valores: Api.Lectura['valores']; porInversor?: Readonly<Record<string, { antigua: boolean; valores: Api.Lectura['valores'] }>> | null }
+export const lecturasDeAhora = (E: readonly Entrada[], l: Leido | null, caido: number) => con(E, (k, i) => { const v = (i === undefined ? l?.valores : i !== null && l?.porInversor?.[i]?.antigua === false ? l.porInversor[i]!.valores : undefined)?.[k]; return typeof v === 'number' ? v : null }, caido)
 export const lecturasDeCurvas = (E: readonly Entrada[], C: ReadonlyMap<string, Curva>, i: number, caido: number) => con(E, (k, de) => (de === undefined ? C.get(k)?.[i] ?? null : null), caido)
 /** Lo que hace falta pedir para dibujar cualquier parámetro de este sistema, de ocho en ocho, y solo lo que su inversor da. */
 export function clavesDe(E: readonly Entrada[], da: (k: string) => boolean): string[][] {

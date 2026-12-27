@@ -61,6 +61,8 @@ export function leer<N extends NombreRuta>(n: N, p: Peticion<N> = {}, caduca = 6
   if (fuente && !c.va && c.vista - c.en >= caduca && c.vista >= c.espera) { c.va = true; queueMicrotask(() => turno(() => pide(n, p, k, c!))) }
   return c.v as Salida<N> | undefined
 }
+/** Lo que ya está, sin pedir nada. Quien lo mira lo mantiene en memoria. */
+export function visto<N extends NombreRuta>(n: N, p: Peticion<N>): Salida<N> | undefined { const c = casillas.get(claveDe(n, p)); if (c) c.vista = Date.now(); return c?.v as Salida<N> | undefined }
 /** Por qué no está, si se pidió y falló. */
 export const falloDe = <N extends NombreRuta>(n: N, p: Peticion<N> = {}) => casillas.get(claveDe(n, p))?.error ?? null
 /** Que se vuelva a pedir la próxima vez que alguien lo lea; lo que había se sigue viendo. */
