@@ -80,5 +80,7 @@ export function enDibujo(inst: Instalacion, e: Esquema, viejo: string): Id | nul
   const de: Record<string, () => Id | null> = { inversor: () => dondeEsta(e, 'inversor'), poste: () => hay('calle'), acometida: () => hay('calle'), calle: () => (viejo === 'calle' ? hay('principal') ?? hay('calle') : hay('calle')), medidor: () => hay('medidor'), tablero: () => hay('tablero-casa') ?? hay('tablero'), casa: () => hay('carga') ?? hay('casa'), link: () => hay('monitoreo'), datos: () => hay('monitoreo'), generador: () => hay('generador') }
   return de[id]?.() ?? dondeEsta(e, id)
 }
+/** Un string de paneles, no su cable: el cable se llama `string:… > …`, como la pieza de la que sale. */
+export const esString = (id: Id) => id.startsWith('string:') && !id.includes('>')
 /** Y al revés: los que tienen su ficha hecha. Nulo: la pinta `FichaPieza`. */
-export const enFicha = (id: Id, inst: Instalacion): string | null => (id.startsWith('string:') ? `s${Math.max(0, entradas(inst).findIndex((L) => L.includes(id.slice(7))))}` : inversoresDe(inst).length > 1 && inversoresDe(inst).includes(id) ? `i${inversoresDe(inst).indexOf(id)}` : ({ inversor: 'inversor', bateria: 'bateria', monitoreo: 'link', calle: 'poste', carga: 'casa' } as Record<string, string>)[id] ?? null)
+export const enFicha = (id: Id, inst: Instalacion): string | null => (esString(id) ? `s${Math.max(0, entradas(inst).findIndex((L) => L.includes(id.slice(7))))}` : inversoresDe(inst).length > 1 && inversoresDe(inst).includes(id) ? `i${inversoresDe(inst).indexOf(id)}` : ({ inversor: 'inversor', bateria: 'bateria', monitoreo: 'link', calle: 'poste', carga: 'casa' } as Record<string, string>)[id] ?? null)
