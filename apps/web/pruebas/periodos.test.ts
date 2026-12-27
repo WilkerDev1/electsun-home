@@ -123,6 +123,10 @@ describe('lo que se pide para dibujar un mes', () => {
     expect(S).toHaveLength(1); expect(S[0]!.consulta.desde).toBe(T0); expect(S[0]!.consulta.claves!.split(',').sort()).toEqual(['bateria.potencia', 'bateria.soc', 'carga.potencia', 'pv.potencia', 'red.potencia'])
     expect(f.pv!.v).toEqual([1, null, 3, 4]); expect(f.pv!.t).toEqual([0.5, 1.5, 2.5, 3.25]); expect(f.soc!.v[0]).toBe(1000)
   })
+  it('el detalle se pide aunque del periodo entero no haya línea; si se sabe que no se leyó nada, no', async () => {
+    const q = { sistema: ID, ids: ['hz'], k0: 30, desde: 700, hasta: 706, lecturas: true, ahora: hora.h }, vacia = (v: null[]) => ({ hz: { desde: 0, hasta: MES, paso: 1, t: v.map((_, i) => i), v } }), pide = (v: null[]) => { pedidas = []; void fuenteDias.pide({ ...q, base: vacia(v) }).catch(() => {}); return pedidas.filter((p) => p.n === 'detalleSeries').length }
+    expect(pide([])).toBe(1); expect(pide([null, null])).toBe(0)
+  })
   it('sin luz la frecuencia no baja a cero, y si solo quedan medias del día entero no hay línea', async () => {
     let min = 60; contesta = (n, c) => n === 'series' ? { desde: T0, hasta: '2026-11-26T09:00:00.000Z', intervaloMin: min, ts: [0, 1, 2, 3, 4].map((i) => new Date(Date.parse(T0) + i * 36e5).toISOString()), series: c.claves!.split(',').map((k) => serie(k, [60, 31, 0, 60, 60])) } : new Promise(() => {})
     const q = { sistema: ID, ids: ['hz'], k0: 30, desde: 0, hasta: MES, ahora: hora.h }; expect((await fuenteDias.pide(q)).hz!.v).toEqual([60, null, null, null, 60]); min = 1440; expect((await fuenteDias.pide(q)).hz!.v).toEqual([])

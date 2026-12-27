@@ -18,7 +18,8 @@ const POR_VEZ = 8, HORA = 3_600_000
 /** Una petición por cada ocho curvas, sean los días que sean: el servidor da las medias que caben en 800 puntos. */
 async function pide(q: PideDias): Promise<Record<string, Fina>> {
   const s = SISTEMAS.find((x) => x.id === q.sistema) ?? FLOTA.filter((x) => x.id === q.sistema).map(sistemaDe)[0], dia0 = hora.dia - q.k0
-  if (q.lecturas) return fuenteFina.pide({ sistema: q.sistema, ids: q.ids, desde: q.desde, hasta: q.hasta, paso: (q.hasta - q.desde) / 700, dia: Object.fromEntries(q.ids.map((id) => [id, q.base?.[id]?.v ?? [0]])), ahora: q.ahora, otroDia: dia0, senal: q.senal })
+  // Sin lecturas en todo el periodo no hay detalle que pedir; con la base vacía no se sabe: puede que solo queden las de los últimos días.
+  if (q.lecturas) return fuenteFina.pide({ sistema: q.sistema, ids: q.ids, desde: q.desde, hasta: q.hasta, paso: (q.hasta - q.desde) / 700, dia: Object.fromEntries(q.ids.map((id) => [id, q.base?.[id]?.v.length ? q.base[id].v : [0]])), ahora: q.ahora, otroDia: dia0, senal: q.senal })
   const cero = medianoche(dia0, hora.zona), ini = cero + q.desde * HORA, fin = Math.min(cero + q.hasta * HORA, hora.ms), nada = (): Fina => ({ desde: q.desde, hasta: q.hasta, paso: 1, t: [], v: [] })
   const r: Record<string, Fina> = Object.fromEntries(q.ids.map((id) => [id, nada()])); if (!s || fin <= ini) return r
   const C = q.ids.flatMap((id) => { const c = claveFina(s, id); return c ? [{ id, ...c }] : [] }), claves = [...new Set(C.map((c) => c.clave))]
