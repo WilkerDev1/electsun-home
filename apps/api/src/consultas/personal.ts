@@ -1,10 +1,11 @@
 /**
- * Las cuentas del equipo, técnicos y oficina: dar de alta, corregir, mandar el enlace y quitar o devolver el acceso. No se borra a
- * nadie: su historial, sus visitas y sus firmas siguen con su nombre. Todo cambio va con la agenda tomada, así que dos a la vez
- * van uno detrás de otro y ninguna visita se le asigna a quien se está quitando.
+ * Las cuentas del equipo (técnicos, oficina y administradores): dar de alta, corregir, mandar el enlace y quitar o devolver el
+ * acceso. Eso es solo de administradores; la oficina las ve. No se borra a nadie: su historial, sus visitas y sus firmas siguen
+ * con su nombre. Todo cambio va con la agenda tomada, así que dos a la vez van uno detrás de otro y ninguna visita se le asigna a
+ * quien se está quitando.
  */
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, eq, gt, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { accesos, asignaciones, clientes, hechosVisita, registro, sesiones, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
@@ -18,6 +19,17 @@ export const conAcceso = isNull(usuarios.sinAcceso)
 /** Quién lo hace. Sin `id`: la terminal (`pnpm cuenta`). */
 export interface Actor { id: string | null; nombre: string }
 type Cuenta = typeof usuarios.$inferSelect
+
+/** Quien da y quita accesos: administrador, no de oficina. */
+const esAdministrador = and(eq(usuarios.rol, 'administrador'), eq(usuarios.daAccesos, true))
+
+/** Lo mira en la base: lo que valía al entrar puede no valer ya. La terminal no tiene cuenta. */
+async function exigirAdministrador(tx: Ctx, actor: Actor): Promise<void> {
+  if (!actor.id) return
+  const [yo] = await tx.bd.select({ rol: usuarios.rol, daAccesos: usuarios.daAccesos }).from(usuarios).where(and(eq(usuarios.id, actor.id), conAcceso))
+  if (yo?.rol !== 'administrador') throw new ErrorHttp(403, 'sin_permiso', 'Tu cuenta ya no puede hacer esto.')
+  if (!yo.daAccesos) throw new ErrorHttp(403, 'solo_administrador', 'Dar y quitar accesos es cosa de un administrador.')
+}
 
 const apuntar = async (tx: Ctx, a: Actor, que: (typeof registro.$inferInsert)['que'], de: string, antes?: Record<string, unknown>) =>
   void (await tx.bd.insert(registro).values({ que, de, cuando: tx.ahora(), quien: a.nombre, antes: antes ?? null }))
@@ -40,7 +52,7 @@ export async function cuentasEquipo(ctx: Ctx, id?: string): Promise<Api.CuentaEq
     .where(and(ne(usuarios.rol, 'cliente'), id ? eq(usuarios.id, id) : undefined)).orderBy(asc(usuarios.nombre), asc(usuarios.id))
   const atiende = new Map((await ctx.bd.select({ t: asignaciones.tecnicoId, n: count() }).from(asignaciones).groupBy(asignaciones.tecnicoId)).map((x) => [x.t, Number(x.n)]))
   return filas.map(({ u, vence }) => ({
-    id: u.id, nombre: u.nombre, correo: u.correo, telefono: u.telefono, rol: u.rol as Api.RolEquipo, provincias: u.provincias,
+    id: u.id, nombre: u.nombre, correo: u.correo, telefono: u.telefono, rol: u.rol as Api.RolEquipo, daAccesos: u.daAccesos, provincias: u.provincias,
     sinAccesoDesde: u.sinAcceso?.toISOString() ?? null, clavePuesta: u.clavePuesta?.toISOString() ?? null, ultimaEntrada: u.ultimaEntrada?.toISOString() ?? null,
     enlaceVence: vence?.toISOString() ?? null, sistemas: atiende.get(u.id) ?? 0,
   }))
@@ -53,20 +65,23 @@ async function delEquipo(tx: Ctx, id: string): Promise<Cuenta> {
   return u
 }
 
-/** Con la agenda tomada se vuelve a mirar quién lo pide: pudieron quitarle el acceso mientras esperaba su turno. */
+/** Con la agenda tomada se vuelve a mirar quién lo pide: pudieron quitarle el acceso o bajarle a oficina mientras esperaba su turno. */
 async function cambiando<T>(ctx: Ctx, actor: Actor, hacer: (tx: Ctx) => Promise<T>): Promise<T> {
   return enAgenda(ctx, async (tx) => {
-    if (actor.id) {
-      const [yo] = await tx.bd.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, actor.id), eq(usuarios.rol, 'administrador'), conAcceso))
-      if (!yo) throw new ErrorHttp(403, 'sin_permiso', 'Tu cuenta ya no puede hacer esto.')
-    }
+    await exigirAdministrador(tx, actor)
     return hacer(tx)
   })
 }
 
-async function exigirOtraOficina(tx: Ctx, menos: string): Promise<void> {
-  const [x] = await tx.bd.select({ n: count() }).from(usuarios).where(and(eq(usuarios.rol, 'administrador'), conAcceso, ne(usuarios.id, menos)))
-  if (!Number(x!.n)) throw new ErrorHttp(409, 'ultima_oficina', 'Es la única cuenta de oficina con acceso. Da de alta otra antes.')
+async function exigirOtroAdministrador(tx: Ctx, menos: string): Promise<void> {
+  const [x] = await tx.bd.select({ n: count() }).from(usuarios).where(and(esAdministrador, conAcceso, ne(usuarios.id, menos)))
+  if (!Number(x!.n)) throw new ErrorHttp(409, 'ultimo_administrador', 'Es el único administrador con acceso. Nombra otro antes.')
+}
+
+/** Quien deja de dar accesos no se queda con los que hizo para otros de Electsun: con uno entraría como esa persona. */
+async function anularLosQueHizo(tx: Ctx, id: string): Promise<void> {
+  const delEquipoMenosEl = tx.bd.select({ id: usuarios.id }).from(usuarios).where(and(ne(usuarios.rol, 'cliente'), ne(usuarios.id, id)))
+  await tx.bd.delete(accesos).where(and(eq(accesos.creadoPor, id), inArray(accesos.usuarioId, delEquipoMenosEl)))
 }
 
 export async function crearCuenta(ctx: Ctx, actor: Actor, d: Api.NuevaCuenta): Promise<Api.CuentaEquipo> {
@@ -75,9 +90,10 @@ export async function crearCuenta(ctx: Ctx, actor: Actor, d: Api.NuevaCuenta): P
     await exigirCorreoLibre(tx, correo)
     const [u] = await tx.bd.insert(usuarios).values({
       nombre: d.nombre, correo, rol: d.rol, telefono: d.telefono ?? null, claveHash: await sinClave(),
+      daAccesos: d.rol === 'administrador' && d.daAccesos === true,
       provincias: d.rol === 'tecnico' ? [...new Set(d.provincias ?? [])] : [],
-    }).returning({ id: usuarios.id })
-    await apuntar(tx, actor, 'cuenta_creada', u!.id, { rol: d.rol })
+    }).returning({ id: usuarios.id, daAccesos: usuarios.daAccesos })
+    await apuntar(tx, actor, 'cuenta_creada', u!.id, { rol: d.rol, daAccesos: u!.daAccesos })
     return laCuenta(tx, u!.id)
   })
 }
@@ -113,26 +129,38 @@ async function dejarDeSerTecnico(tx: Ctx, u: Cuenta, motivo: string) {
   return { ...r, sistemas }
 }
 
-export async function pendienteDeCuenta(ctx: Ctx, id: string): Promise<Api.PendienteDeCuenta> {
+export async function pendienteDeCuenta(ctx: Ctx, actor: Actor, id: string): Promise<Api.PendienteDeCuenta> {
+  await exigirAdministrador(ctx, actor)
   await delEquipo(ctx, id)
   const { empezadas, suyas } = await susVisitas(ctx, id)
   const [s] = await ctx.bd.select({ n: count() }).from(asignaciones).where(eq(asignaciones.tecnicoId, id))
   return { porSoltar: suyas.length, confirmadas: suyas.filter((f) => f.confirmada).length, enCurso: empezadas.length, sistemas: Number(s!.n) }
 }
 
+/** Lo que cambió de una cuenta, como estaba y como queda. El papel son dos columnas: si cambia, van las dos. */
+export async function apuntarCambios(tx: Ctx, actor: Actor, antes: Cuenta, despues: Partial<Cuenta>): Promise<void> {
+  const cambia = (Object.keys(despues) as (keyof Cuenta)[]).filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(despues[k]))
+  if (!cambia.length) return
+  if (cambia.includes('rol') || cambia.includes('daAccesos')) for (const k of ['rol', 'daAccesos'] as const) if (!cambia.includes(k)) cambia.push(k)
+  const de = (c: Partial<Cuenta>) => Object.fromEntries(cambia.map((k) => [k, c[k] === undefined ? antes[k] : c[k]]))
+  await apuntar(tx, actor, 'cuenta_corregida', antes.id, { ...de(antes), despues: de(despues) })
+}
+
 export async function editarCuenta(ctx: Ctx, actor: Actor, id: string, d: Api.EditarCuenta): Promise<Api.CambioDeCuenta> {
   const r = await cambiando(ctx, actor, async (tx) => {
     const u = await delEquipo(tx, id), rol = d.rol ?? (u.rol as Api.RolEquipo), correo = d.correo?.toLowerCase()
-    const otroRol = rol !== u.rol, otroCorreo = correo !== undefined && correo !== u.correo.toLowerCase()
-    if (otroRol && u.id === actor.id) throw new ErrorHttp(409, 'tu_cuenta', 'No puedes cambiarte el rol. Pídeselo a otra persona de la oficina.')
-    if (otroRol && u.rol === 'administrador' && !u.sinAcceso) await exigirOtraOficina(tx, u.id)
+    const daAccesos = rol === 'administrador' && (d.daAccesos ?? u.daAccesos)
+    const otroRol = rol !== u.rol, otroPapel = otroRol || daAccesos !== u.daAccesos, otroCorreo = correo !== undefined && correo !== u.correo.toLowerCase()
+    if (otroPapel && u.id === actor.id) throw new ErrorHttp(409, 'tu_cuenta', 'No puedes cambiar tu propio papel. Pídeselo a otro administrador.')
+    if (u.daAccesos && !daAccesos && u.rol === 'administrador' && !u.sinAcceso) await exigirOtroAdministrador(tx, u.id)
+    if (u.daAccesos && !daAccesos) await anularLosQueHizo(tx, u.id)
     if (otroCorreo) {
       await exigirCorreoLibre(tx, correo, u.id)
       // El enlace que hubiera salió para las señas de antes.
       await tx.bd.delete(accesos).where(eq(accesos.usuarioId, u.id))
     }
     const nuevo = {
-      nombre: d.nombre ?? u.nombre, correo: correo ?? u.correo, rol, telefono: d.telefono === undefined ? u.telefono : d.telefono,
+      nombre: d.nombre ?? u.nombre, correo: correo ?? u.correo, rol, daAccesos, telefono: d.telefono === undefined ? u.telefono : d.telefono,
       provincias: rol === 'tecnico' ? [...new Set(d.provincias ?? u.provincias)] : [],
     }
     await tx.bd.update(usuarios).set(nuevo).where(eq(usuarios.id, u.id))
@@ -142,8 +170,7 @@ export async function editarCuenta(ctx: Ctx, actor: Actor, id: string, d: Api.Ed
       await tx.bd.delete(sesiones).where(eq(sesiones.usuarioId, u.id))
       if (u.rol === 'tecnico') hecho = await dejarDeSerTecnico(tx, u, 'Pasó a la oficina')
     }
-    const antes = Object.fromEntries((Object.keys(nuevo) as (keyof typeof nuevo)[]).filter((k) => JSON.stringify(u[k]) !== JSON.stringify(nuevo[k])).map((k) => [k, u[k]]))
-    if (Object.keys(antes).length) await apuntar(tx, actor, 'cuenta_corregida', u.id, antes)
+    await apuntarCambios(tx, actor, u, nuevo)
     return { cuenta: await laCuenta(tx, u.id), soltadas: hecho.soltadas, enCurso: hecho.enCurso }
   })
   await ctx.vivo.revisar()
@@ -165,12 +192,13 @@ export async function activarCuenta(ctx: Ctx, actor: Actor, id: string, activo: 
   const r = await cambiando(ctx, actor, async (tx) => {
     const u = await delEquipo(tx, id)
     let hecho = { soltadas: 0, enCurso: 0 }
-    if (!activo && u.id === actor.id) throw new ErrorHttp(409, 'tu_cuenta', 'No puedes quitarte el acceso. Pídeselo a otra persona de la oficina.')
+    if (!activo && u.id === actor.id) throw new ErrorHttp(409, 'tu_cuenta', 'No puedes quitarte el acceso. Pídeselo a otro administrador.')
     if (!activo && !u.sinAcceso) {
-      if (u.rol === 'administrador') await exigirOtraOficina(tx, u.id)
+      if (u.rol === 'administrador' && u.daAccesos) await exigirOtroAdministrador(tx, u.id)
       await tx.bd.update(usuarios).set({ sinAcceso: tx.ahora() }).where(eq(usuarios.id, u.id))
       await tx.bd.delete(sesiones).where(eq(sesiones.usuarioId, u.id))
       await tx.bd.delete(accesos).where(eq(accesos.usuarioId, u.id))
+      await anularLosQueHizo(tx, u.id)
       const suyo = await dejarDeSerTecnico(tx, u, 'Ya no tiene acceso')
       hecho = suyo
       await apuntar(tx, actor, 'acceso_quitado', u.id, { ...suyo })
@@ -186,28 +214,28 @@ export async function activarCuenta(ctx: Ctx, actor: Actor, id: string, activo: 
 }
 
 /**
- * La puerta de la terminal: la primera cuenta de oficina, o un enlace nuevo para una que ya existe, que así se recupera. A una
- * de técnico o de cliente no la toca.
+ * La puerta de la terminal: un administrador nuevo, o un enlace nuevo para una cuenta de administrador o de oficina que ya
+ * existe, que así se recupera y sigue siendo lo que era. A una de técnico o de cliente no la toca.
  */
-export async function cuentaDeOficina(ctx: Ctx, nombre: string, correo: string): Promise<{ acceso: Api.Acceso; nombre: string; que: 'creada' | 'enlace' | 'devuelta' }> {
+export async function cuentaDeAdministrador(ctx: Ctx, nombre: string, correo: string): Promise<{ acceso: Api.Acceso; nombre: string; que: 'creada' | 'enlace' | 'devuelta'; daAccesos: boolean }> {
   const terminal: Actor = { id: null, nombre: 'Terminal' }
   return enAgenda(ctx, async (tx) => {
     const [u] = await tx.bd.select().from(usuarios).where(delCorreo(correo.toLowerCase()))
     if (u && u.rol !== 'administrador') {
-      throw new ErrorHttp(409, 'no_es_de_oficina', `${u.correo} es de ${u.rol === 'tecnico' ? `un técnico (${u.nombre})` : `un cliente (${u.nombre})`}. No se toca: usa otro correo para la oficina.`)
+      throw new ErrorHttp(409, 'no_es_de_oficina', `${u.correo} es de ${u.rol === 'tecnico' ? `un técnico (${u.nombre})` : `un cliente (${u.nombre})`}. No se toca: usa otro correo para el administrador.`)
     }
     let id = u?.id
     if (!id) {
       await exigirCorreoLibre(tx, correo.toLowerCase())
-      const [nueva] = await tx.bd.insert(usuarios).values({ nombre, correo: correo.toLowerCase(), rol: 'administrador', claveHash: await sinClave() }).returning({ id: usuarios.id })
+      const [nueva] = await tx.bd.insert(usuarios).values({ nombre, correo: correo.toLowerCase(), rol: 'administrador', daAccesos: true, claveHash: await sinClave() }).returning({ id: usuarios.id })
       id = nueva!.id
-      await apuntar(tx, terminal, 'cuenta_creada', id, { rol: 'administrador' })
+      await apuntar(tx, terminal, 'cuenta_creada', id, { rol: 'administrador', daAccesos: true })
     } else if (u!.sinAcceso) {
       await tx.bd.update(usuarios).set({ sinAcceso: null }).where(eq(usuarios.id, id))
       await apuntar(tx, terminal, 'acceso_devuelto', id, { desde: u!.sinAcceso.toISOString() })
     }
     const acceso = await nuevoEnlace(tx, id, null)
     await apuntar(tx, terminal, 'cuenta_enlace', id)
-    return { acceso, nombre: u?.nombre ?? nombre, que: !u ? 'creada' as const : u.sinAcceso ? 'devuelta' as const : 'enlace' as const }
+    return { acceso, nombre: u?.nombre ?? nombre, que: !u ? 'creada' as const : u.sinAcceso ? 'devuelta' as const : 'enlace' as const, daAccesos: u?.daAccesos ?? true }
   })
 }

@@ -141,7 +141,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
     return (await ctx.bd.select({ id: t.usuarios.id }).from(t.usuarios).where(eq(t.usuarios.correo, u.correo)))[0]!.id
   }
   const tecnico = await cuenta({ id: tecnicoId, nombre: INSTALADOR, correo: CORREOS_DEMO.tecnico, rol: 'tecnico', claveHash, telefono: '809-555-0190', provincias: ['Distrito Nacional', 'Santo Domingo', 'San Cristóbal'] })
-  const oficina = await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', claveHash })
+  const oficina = await cuenta({ id: idDemo('admin'), nombre: 'Marta Demo', correo: CORREOS_DEMO.administrador, rol: 'administrador', daAccesos: true, claveHash })
   const segundo = flota ? await cuenta({ id: idDemo('tecnico2'), nombre: 'Daniela Demo', correo: 'tecnico2@demo.electsun.test', rol: 'tecnico', claveHash, telefono: '809-555-0191', provincias: ['Santiago', 'La Vega', 'Puerto Plata'] }) : null
 
   const plantas = z.array(Planta).parse(JSON.parse(readFileSync(new URL('../../../emulador/plantas.json', import.meta.url), 'utf8')))

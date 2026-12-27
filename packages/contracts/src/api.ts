@@ -290,9 +290,11 @@ export const EditarTecnico = z.strictObject({
 
 // ── El equipo de Electsun ──────────────────────────────────────────────────
 export const RolEquipo = z.enum(['tecnico', 'administrador'])
-/** Una cuenta de técnico o de oficina. Solo la ve la oficina. */
+/** Una cuenta del equipo: técnico, oficina o administrador. Solo la ven la oficina y los administradores. */
 export const CuentaEquipo = z.strictObject({
   id, nombre: z.string(), correo: z.email(), telefono: z.string().nullable(), rol: RolEquipo,
+  /** Da y quita accesos. Con rol `administrador`: cierta es un administrador, falsa es de oficina. */
+  daAccesos: z.boolean(),
   /** De un técnico: las que cubre. Vacía: no se ha dicho. */
   provincias: z.array(z.string()),
   /** Desde cuándo no puede entrar. Nulo: tiene acceso. */
@@ -309,9 +311,11 @@ const nombreDeCuenta = z.string().trim().min(2).max(80)
 const correoDeCuenta = z.string().trim().max(200).pipe(z.email())
 const telefonoDeCuenta = z.string().trim().min(7).max(40).nullable()
 const provinciasDeCuenta = z.array(z.string().trim().min(2).max(60)).max(32)
-export const NuevaCuenta = z.strictObject({ nombre: nombreDeCuenta, correo: correoDeCuenta, telefono: telefonoDeCuenta.optional(), rol: RolEquipo, provincias: provinciasDeCuenta.optional() })
+export const NuevaCuenta = z.strictObject({ nombre: nombreDeCuenta, correo: correoDeCuenta, telefono: telefonoDeCuenta.optional(), rol: RolEquipo,
+  /** Solo cuenta con rol `administrador`. Sin decirlo, es de oficina. */
+  daAccesos: z.boolean().optional(), provincias: provinciasDeCuenta.optional() })
 /** Solo cambia lo que se manda. */
-export const EditarCuenta = z.strictObject({ nombre: nombreDeCuenta.optional(), correo: correoDeCuenta.optional(), telefono: telefonoDeCuenta.optional(), rol: RolEquipo.optional(), provincias: provinciasDeCuenta.optional() })
+export const EditarCuenta = z.strictObject({ nombre: nombreDeCuenta.optional(), correo: correoDeCuenta.optional(), telefono: telefonoDeCuenta.optional(), rol: RolEquipo.optional(), daAccesos: z.boolean().optional(), provincias: provinciasDeCuenta.optional() })
   .refine((x) => Object.values(x).some((v) => v !== undefined), 'No hay nada que cambiar.')
 /** Lo suyo que cambiaría al quitarle el acceso. */
 export const PendienteDeCuenta = z.strictObject({

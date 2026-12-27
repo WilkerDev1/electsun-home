@@ -27,7 +27,7 @@ describe('la lista', () => {
 it('la visita que se quedó sin día sale en lo pendiente de su cliente, para agendarla', () => {
   const v = F.agenda.find((q) => q.sistemaId === NACO.id && q.estado === 'programada')!
   entra([fila(11, { sistemas: [{ id: NACO.id, nombre: NACO.nombre }] })]); const de = () => filasClientes(lee(), plata)![0]!.P.filter((p) => p.va?.de === v.id && p.que === 'agendar')
-  expect(de()).toEqual([]); poner('flota', {}, { ...F, agenda: F.agenda.map((q) => (q.id === v.id ? { ...q, dia: null } : q)) })
+  expect(de()).toEqual([]); poner('flota', {}, { ...F, agenda: F.agenda.map((q) => (q.id === v.id ? { ...q, dia: null } : q)) }); ponerAhora(Date.parse(F.ts) + 2000)
   expect(de()).toMatchObject([{ t: expect.stringMatching(/, falta poner el día$/), haz: 'Agendar', sistema: NACO.id }])
 })
 it('una fecha lleva el año si es de otro y queda lejos', () => { entra([]); expect([fecha(20), fecha(200), fecha(-20), fecha(-400)].map((t) => /20\d\d$/.test(t))).toEqual([false, true, false, true]) })

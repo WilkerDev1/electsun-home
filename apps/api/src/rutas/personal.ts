@@ -1,4 +1,4 @@
-/** Las cuentas del equipo. Todas son solo de la oficina: lo dice `RUTAS` y lo comprueba el servidor antes de llegar aquí. */
+/** Las cuentas del equipo. `RUTAS` las cierra a técnicos y clientes; verlas también puede la oficina, y lo demás solo un administrador. */
 import { z } from 'zod'
 import { activarCuenta, crearCuenta, cuentasEquipo, editarCuenta, enlaceDeCuenta, pendienteDeCuenta } from '../consultas/personal.ts'
 import { noExiste } from '../contexto.ts'
@@ -24,7 +24,7 @@ export const personalRutas: Manejadores<'cuentas' | 'crearCuenta' | 'editarCuent
     return enlaceDeCuenta(p.ctx, p.u, cual(p))
   },
   async pendienteDeCuenta(p) {
-    return pendienteDeCuenta(p.ctx, cual(p))
+    return pendienteDeCuenta(p.ctx, p.u, cual(p))
   },
   async activarCuenta(p) {
     return activarCuenta(p.ctx, p.u, cual(p), p.entrada.activo)

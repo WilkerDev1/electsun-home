@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { and, eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
-import { cuentaDeOficina } from '../src/consultas/personal.ts'
+import { cuentaDeAdministrador } from '../src/consultas/personal.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
 
@@ -17,7 +17,7 @@ describe('con la base vacía', () => {
   afterAll(() => e.cerrar())
 
   it('la terminal crea la primera cuenta de oficina con un enlace, y nunca una clave', async () => {
-    const r = await cuentaDeOficina(e.ctx, 'Rosa Ficticia', 'Rosa@Demo.Electsun.Test')
+    const r = await cuentaDeAdministrador(e.ctx, 'Rosa Ficticia', 'Rosa@Demo.Electsun.Test')
     expect(r.que).toBe('creada')
     expect(Date.parse(r.acceso.vence) - e.reloj.t).toBe(72 * 3_600_000)
     expect((await entrarCon(e, 'rosa@demo.electsun.test')).estado).toBe(401)
@@ -26,13 +26,13 @@ describe('con la base vacía', () => {
     expect(s.cuerpo.usuario).toMatchObject({ nombre: 'Rosa Ficticia', correo: 'rosa@demo.electsun.test', rol: 'administrador' })
     const lista = await e.ok<Api.CuentaEquipo[]>('GET', '/cuentas', { token: s.cuerpo.token })
     expect(lista).toHaveLength(1)
-    expect(lista[0]).toMatchObject({ sinAccesoDesde: null, enlaceVence: null, sistemas: 0 })
+    expect(lista[0]).toMatchObject({ rol: 'administrador', daAccesos: true, sinAccesoDesde: null, enlaceVence: null, sistemas: 0 })
     expect(lista[0]!.clavePuesta).not.toBeNull()
     expect((await e.pedir('POST', '/sesion/demo', { cuerpo: { rol: 'administrador' } })).estado).toBe(403)
   })
 
   it('con el correo de un administrador hace otro enlace, y con él se recupera', async () => {
-    const r = await cuentaDeOficina(e.ctx, 'Otro Nombre', 'rosa@demo.electsun.test')
+    const r = await cuentaDeAdministrador(e.ctx, 'Otro Nombre', 'rosa@demo.electsun.test')
     expect(r).toMatchObject({ que: 'enlace', nombre: 'Rosa Ficticia' })
     const vieja = (await entrarCon(e, 'rosa@demo.electsun.test')).cuerpo.token
     expect((await usar(e, r.acceso.enlace, 'otra-clave-123')).estado).toBe(200)
@@ -40,11 +40,11 @@ describe('con la base vacía', () => {
     expect((await usar(e, r.acceso.enlace)).estado).toBe(410)
   })
 
-  it('a un técnico o a un cliente no los convierte en oficina: se niega y lo dice', async () => {
+  it('a un técnico o a un cliente no los convierte en administradores: se niega y lo dice', async () => {
     await e.ctx.bd.insert(t.usuarios).values({ nombre: 'Pedro Ficticio', correo: 'pedro@demo.electsun.test', rol: 'tecnico', claveHash: 'x' })
     await e.ctx.bd.insert(t.clientes).values({ nombre: 'Cliente Ficticio', correo: 'cliente@demo.electsun.test' })
-    await expect(cuentaDeOficina(e.ctx, 'X Y', 'pedro@demo.electsun.test')).rejects.toThrow('es de un técnico')
-    await expect(cuentaDeOficina(e.ctx, 'X Y', 'cliente@demo.electsun.test')).rejects.toThrow('es de un cliente')
+    await expect(cuentaDeAdministrador(e.ctx, 'X Y', 'pedro@demo.electsun.test')).rejects.toThrow('es de un técnico')
+    await expect(cuentaDeAdministrador(e.ctx, 'X Y', 'cliente@demo.electsun.test')).rejects.toThrow('es de un cliente')
     const [p] = await e.ctx.bd.select().from(t.usuarios).where(eq(t.usuarios.correo, 'pedro@demo.electsun.test'))
     expect(p).toMatchObject({ rol: 'tecnico', claveHash: 'x' })
     await e.ctx.bd.delete(t.usuarios).where(eq(t.usuarios.id, p!.id))
@@ -204,12 +204,12 @@ describe('el equipo', () => {
     expect((await e.pedir('POST', '/agenda/hechos', { token: otra, cuerpo: hecho })).estado).toBe(200)
   })
 
-  it('nadie se quita el acceso ni se cambia el rol, y siempre queda una cuenta de oficina', async () => {
+  it('nadie se quita el acceso ni se cambia el rol, y siempre queda un administrador', async () => {
     const yo = idDemo('admin')
     expect((await activo(yo, false)).cuerpo.codigo).toBe('tu_cuenta')
     expect((await e.pedir('PUT', `/cuentas/${yo}`, { token: oficina, cuerpo: { rol: 'tecnico' } })).cuerpo.codigo).toBe('tu_cuenta')
 
-    const { id } = (await alta({ nombre: 'Carla Ficticia', correo: 'carla@demo.electsun.test', rol: 'administrador' })).cuerpo
+    const { id } = (await alta({ nombre: 'Carla Ficticia', correo: 'carla@demo.electsun.test', rol: 'administrador', daAccesos: true })).cuerpo
     const carla = (await usar(e, (await enlace(id)).enlace)).cuerpo.token
     // Las dos a la vez, cada una a la otra: solo pasa una.
     const [a, b] = await Promise.all([activo(id, false, oficina), activo(yo, false, carla)])

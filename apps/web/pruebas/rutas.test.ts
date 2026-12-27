@@ -21,7 +21,6 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   editarCircuito: 'los tramos se anotan con `cambiarInstalacion`',
   revisarSistema: 'el sistema nace sin equipos y lo que no aguanta se ve en el taller',
   // Falta la pantalla.
-  editarTecnico: 'no hay ficha del técnico que corregir',
   ritmoMonitoreo: 'el ritmo del Link no se cambia desde la app',
   identificarMonitoreo: 'no hay botón para que el Link vuelva a reconocer',
   // La planta emulada se maneja desde la consola.

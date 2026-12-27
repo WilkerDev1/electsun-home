@@ -1,6 +1,6 @@
 # Poner en marcha Electsun Home
 
-De un equipo sin nada a la oficina dentro, para hacer las pruebas con la gente de la casa. Se hace una vez. Las órdenes se escriben en una terminal, una por línea, **dentro de la carpeta del programa**.
+De un equipo sin nada a la gente de la casa dentro, para hacer las pruebas con la gente de la casa. Se hace una vez. Las órdenes se escriben en una terminal, una por línea, **dentro de la carpeta del programa**.
 
 ## Antes de empezar
 
@@ -55,11 +55,20 @@ Levanta PostgreSQL y apunta su clave en `.env`. Sin Docker, sáltate este paso.
 pnpm cuenta "Nombre Apellido" correo@empresa.com
 ```
 
-Sale un enlace. Ábrelo, pon una clave de 8 letras o más y ya estás dentro. El enlace vale 72 horas y se usa una sola vez.
+Sale un enlace. Ábrelo, pon una clave de 8 letras o más y ya estás dentro. El enlace vale 72 horas y se usa una sola vez. Esa primera cuenta es de **Administrador**.
 
-- Las demás cuentas se crean **desde la app**: los técnicos en **Técnicos**, la gente de oficina en **Ajustes**. A cada uno se le manda su enlace.
-- ¿Alguien de la oficina perdió la clave? Otra persona de la oficina le manda un enlace desde **Ajustes**.
-- ¿Se quedó fuera toda la oficina? La misma orden con su correo le hace un enlace nuevo.
+Hay tres clases de cuenta:
+
+| Cuenta | Qué puede |
+| --- | --- |
+| **Administrador** | Todo, y además dar y quitar accesos a la gente de Electsun. |
+| **Oficina** | Todo lo demás: agenda, clientes, cotizaciones, contratos, cobros, validar visitas y dar acceso a los clientes. De un técnico cambia la zona, el teléfono, el horario y sus sistemas. |
+| **Técnico** | Lo de sus visitas y sus sistemas, sin precios. |
+
+- Las demás cuentas las crea un administrador **desde la app**: los técnicos en **Técnicos**, la oficina y otros administradores en **Ajustes**. A cada uno se le manda su enlace. Conviene tener **dos administradores** por lo menos.
+- En la ficha de cada cuenta, un administrador cambia cuál es. Nadie se cambia la suya, y siempre queda al menos un administrador con acceso.
+- ¿Alguien perdió la clave? Un administrador le manda un enlace desde **Ajustes** (o desde **Técnicos**).
+- ¿Se quedaron fuera todos los administradores? La misma orden con el correo de uno le hace un enlace nuevo. Con el correo de alguien de oficina también hace un enlace, pero la cuenta sigue siendo de oficina; para tener otro administrador, usa un correo nuevo.
 
 Con la base embebida (sin Docker), `pnpm cuenta` solo funciona con el programa apagado.
 
