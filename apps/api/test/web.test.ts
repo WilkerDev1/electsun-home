@@ -63,3 +63,10 @@ it('todo sale con las cabeceras de seguridad, y el guion de la página entra sol
     expect(csp, ruta).not.toMatch(/https?:|unsafe-eval|\*/)
   }
 })
+
+it('la página de fuera de servicio también entra por su huella', async () => {
+  poner('fuera.html', '<p>Electsun</p><script>var espera = 1</script>')
+  const h = await pedir('/fuera.html')
+  expect(h.statusCode).toBe(200)
+  expect(String(h.headers['content-security-policy'])).toContain(`'sha256-${createHash('sha256').update('var espera = 1').digest('base64')}'`)
+})

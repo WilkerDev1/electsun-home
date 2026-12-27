@@ -1,3 +1,4 @@
+import { segunFalla } from '../../datos/app.ts'
 import { useId, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { usar } from '../../contexto'
@@ -36,11 +37,11 @@ export function PonTarifa({ actual, antigua, guarda, vivo, foco, senal = true }:
     {modo === 'factura' && !alta && v !== null && <p className="dn-sale"><span className="tinta2">Sale a</span><b>≈ RD$ {num(v, 2)}</b><span className="tinta2">por kWh</span></p>}
     {alta && <p className="dn-ojo" role="alert"><Icono n="alerta" t={18} />Va el precio de un solo kWh, no el total</p>}
     {antigua !== null && actual === null && modo === 'se' && !t && <button type="button" className="bt chico tono" disabled={!senal} onClick={() => guarda(antigua, null)}>Sigue en RD$ {num(antigua, 2)}</button>}
-    <button type="submit" className="bt en-sol" disabled={!senal || !bien || (v === actual && modo === 'se')}>{senal ? 'Guardar' : 'Sin conexión'}</button></form>
+    <button type="submit" className="bt en-sol" disabled={!senal || !bien || (v === actual && modo === 'se')}>{senal ? 'Guardar' : segunFalla('Sin conexión')}</button></form>
 }
 export function PonCosto({ actual, guarda, foco, senal = true }: { senal?: boolean; actual: number | null; guarda: (v: number | null) => void; foco?: boolean }) {
   const [t, escribe] = useState(actual ? num(actual, 0) : ''), v = leePesos(t)
-  return <form className="dn-f" onSubmit={(e) => { e.preventDefault(); if (v && senal) guarda(v) }}><Campo grande foco={foco} t="Todo lo que pagaste por el sistema" antes="RD$" v={t} poner={escribe} /><button type="submit" className="bt en-sol" disabled={!senal || !v || v === actual}>{senal ? 'Guardar' : 'Sin conexión'}</button>{actual !== null && <button type="button" className="bt chico tono" disabled={!senal} onClick={() => guarda(null)}>Quitarlo</button>}</form>
+  return <form className="dn-f" onSubmit={(e) => { e.preventDefault(); if (v && senal) guarda(v) }}><Campo grande foco={foco} t="Todo lo que pagaste por el sistema" antes="RD$" v={t} poner={escribe} /><button type="submit" className="bt en-sol" disabled={!senal || !v || v === actual}>{senal ? 'Guardar' : segunFalla('Sin conexión')}</button>{actual !== null && <button type="button" className="bt chico tono" disabled={!senal} onClick={() => guarda(null)}>Quitarlo</button>}</form>
 }
 
 /** Mes a mes. Sin tarifa, en kWh: es lo que se sabe. */

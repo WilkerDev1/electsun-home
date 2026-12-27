@@ -126,7 +126,7 @@ export const serviciosRutas: Manejadores<
   'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'deshacerAtender' | 'soporte'
 > = {
   async soporte({ ctx }) {
-    return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null, demo: ctx.config.demoAbierta }
+    return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null, demo: ctx.config.demoAbierta, ...(ctx.config.respaldo && { respaldo: ctx.config.respaldo }) }
   },
   async cotizaciones({ ctx, u, s }) {
     const filas = await ctx.bd.select().from(cotizaciones)

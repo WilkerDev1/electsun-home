@@ -30,10 +30,15 @@ export const Usuario = z.strictObject({ id, nombre: z.string(), correo: z.email(
 export const Sesion = z.strictObject({ token: z.string(), vence: ts, usuario: Usuario })
 /** El enlace para que un cliente ponga su clave. Sirve una vez. */
 export const Acceso = z.strictObject({ enlace: z.url(), vence: ts })
+/** Antes de poner la clave: si el enlace todavía vale. El nombre, para que se vea de quién es; el correo no se dice. */
+export const MirarAcceso = z.strictObject({ codigo: z.string().min(1).max(200) })
+export const AccesoVale = z.strictObject({ nombre: z.string() })
 export const EntradaAcceso = z.strictObject({ codigo: z.string().min(1).max(200), clave: z.string().min(8).max(200) })
 const numero = z.string().regex(/^[0-9]+$/).nullable()
 /** A dónde escribir y llamar: solo cifras, con código de país. Nulo si no está configurado. */
-export const Soporte = z.strictObject({ whatsapp: numero, telefono: numero, /** Si este servidor admite entrar como un rol de demostración. */ demo: z.boolean().optional() })
+export const Soporte = z.strictObject({ whatsapp: numero, telefono: numero, /** Si este servidor admite entrar como un rol de demostración. */ demo: z.boolean().optional(),
+  /** Es el servidor de respaldo: desde cuándo atiende y de cuándo es la copia con la que arrancó (nula: no se sabe). Sin él, es el de siempre. */
+  respaldo: z.strictObject({ desde: ts, copia: ts.nullable() }).optional() })
 
 /** Lo que guarda una pantalla para esa cuenta (paneles, orden). El servidor no lo mira: solo que sea un objeto de hasta 8 KB. */
 export const Preferencia = z.record(z.string(), z.unknown())
@@ -45,6 +50,8 @@ export const ErrorApi = z.strictObject({
   faltan: z.array(z.strictObject({ campo: z.string(), texto: z.string() })).optional(),
   /** Con `ya_tiene`: la visita que la casa ya tiene pendiente. */
   visita: z.strictObject({ id: z.uuid(), tipo: z.enum(['puesta_en_marcha', 'preventiva', 'correctiva']), dia: z.iso.date().nullable(), tecnico: z.string().nullable() }).optional(),
+  /** Con `demasiados_intentos` al entrar: segundos hasta que se pueda volver a probar. */
+  espera: z.number().int().positive().optional(),
 })
 
 // ── Sistema ────────────────────────────────────────────────────────────────
@@ -1167,6 +1174,7 @@ export type Escena = S<typeof Escena>
 export type Usuario = S<typeof Usuario>
 export type Sesion = S<typeof Sesion>
 export type Soporte = S<typeof Soporte>
+export type AccesoVale = S<typeof AccesoVale>
 export type Preferencia = S<typeof Preferencia>
 export type Acceso = S<typeof Acceso>
 export type Tecnico = S<typeof Tecnico>

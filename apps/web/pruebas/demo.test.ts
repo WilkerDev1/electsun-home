@@ -19,14 +19,13 @@ beforeEach(() => { tel.clear(); Object.assign(servidor, { demo: false, red: true
 
 describe('entrar en la demostración', () => {
   it('fuera de ella no se ofrece, y si alguien lo intenta no entra', async () => {
-    const E = await nueva(); await E.mirarDemo(); expect(E.leeEntrada().demo).toBe(false)
-    expect(await E.entrarDemo('administrador')).toBe('La entrada de demostración está apagada.'); expect(E.leeEntrada().usuario).toBeNull(); expect([...tel.keys()]).toEqual([])
+    const E = await nueva(); await E.mirarServicio(); expect(E.leeEntrada().demo).toBe(false)
+    expect(await E.entrarDemo('administrador')).toEqual({ que: 'otro', t: 'La entrada de demostración está apagada.' }); expect(E.leeEntrada().usuario).toBeNull(); expect([...tel.keys()]).toEqual([])
   })
-  it('sin respuesta del servidor tampoco se ofrece', async () => { servidor.red = false; const E = await nueva(); await E.mirarDemo(); expect(E.leeEntrada().demo).toBe(false) })
+  it('sin respuesta del servidor tampoco se ofrece', async () => { servidor.red = false; const E = await nueva(); expect(await E.mirarServicio()).toBe('internet'); expect(E.leeEntrada().demo).toBe(false) })
   it('dentro de ella sí, y preguntarlo no deja a nadie dentro', async () => {
-    servidor.demo = true; const E = await nueva(); await E.mirarDemo(); expect(E.leeEntrada()).toMatchObject({ demo: true, usuario: null }); expect([...tel.keys()]).toEqual([])
+    servidor.demo = true; const E = await nueva(); await E.mirarServicio(); expect(E.leeEntrada()).toMatchObject({ demo: true, usuario: null }); expect([...tel.keys()]).toEqual([])
     expect(servidor.pedidos.map((q) => q.ruta)).toEqual(['/api/soporte'])
-    await E.mirarDemo(); expect(servidor.pedidos).toHaveLength(1)
   })
   it('se entra con el papel que se toca', async () => { servidor.demo = true; const E = await nueva(); expect(await E.entrarDemo('tecnico')).toBeNull(); expect(E.leeEntrada()).toMatchObject({ fase: 'dentro', usuario: { rol: 'tecnico' }, vencida: false }); expect(tel.get('electsun.sesion')).toBe('t-1'); await E.salir() })
 })

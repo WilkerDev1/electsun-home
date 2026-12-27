@@ -1,4 +1,5 @@
 /** Los papeles del sistema en su ficha: subirlos, decir quién los ve, corregirlos, abrirlos y quitarlos. */
+import { segunFalla } from '../../datos/app.ts'
 import { useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { usar } from '../../contexto'
@@ -19,7 +20,7 @@ export function Documentos({ x, informes, hayInformes }: { x: Item; informes: Re
     {L?.map((q) => <div key={q.id} className="serv-f doc-f"><a className="doc-a" href={q.abre} target="_blank" rel="noopener"><span className="doc-i"><Icono n={q.foto ? 'foto' : 'documento'} t={20} /></span><span className="crece"><b>{q.nombre}</b><small className="tinta2">{NOMBRE_DOC[q.tipo]}, {q.hace}<span className="doc-v" title={loVeElCliente(q.ve) ? 'El cliente lo ve' : 'El cliente no lo ve'}><Icono n={loVeElCliente(q.ve) ? 'ojo' : 'ojono'} t={14} /><span className="oculto">{loVeElCliente(q.ve) ? 'El cliente lo ve' : 'El cliente no lo ve'}</span></span></small></span></a>
       {q.editable && <BotonIcono n="ajustes" nombre={`Corregir ${q.nombre}`} chico claro onClick={() => abrir(q.id)} />}</div>)}
     {informes}
-    {!L && <p className="vacia">{falta === 'cargando' ? <Carga t={28} /> : falta === 'sinred' ? 'Hace falta señal' : 'No se pudo cargar'}</p>}
+    {!L && <p className="vacia">{falta === 'cargando' ? <Carga t={28} /> : falta === 'sinred' ? segunFalla('Hace falta señal') : 'No se pudo cargar'}</p>}
     {L && !L.length && !hayInformes && !e && <p className="vacia"><Icono n="documento" t={22} />Ninguno todavía</p>}
     {createPortal(<Capa abierta={nuevo || !!d} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre={nuevo ? 'Subir un documento' : 'Corregir un documento'} clase="cl-capa" entera>{nuevo ? <Nuevo x={x} cerrar={cerrar} /> : d ? <Corregir key={d.id} x={x} d={d} cerrar={cerrar} /> : null}</Capa>, document.body)}</div>
 }

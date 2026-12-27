@@ -23,6 +23,8 @@ export function limitador(maximo: number, ventanaMs: number, ahora: () => Date) 
   const recientes = (k: string) => (marcas.get(k) ?? []).filter((t) => ahora().getTime() - t < ventanaMs)
   return {
     agotado: (k: string) => recientes(k).length >= maximo,
+    /** Segundos hasta que vuelva a caber uno. */
+    faltan(k: string) { const r = recientes(k); return r.length < maximo ? 0 : Math.max(1, Math.ceil((r[r.length - maximo]! + ventanaMs - ahora().getTime()) / 1000)) },
     anotar(k: string) {
       if (marcas.size > 10_000) marcas.clear()
       marcas.set(k, [...recientes(k), ahora().getTime()])

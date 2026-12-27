@@ -1,3 +1,4 @@
+import { segunFalla } from '../../datos/app.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ANTES, conTension, diceCero, diceTension, dondes, esString, hayCorte, lista, mayus, marca, minutosDe, nombreDe, previosHechos, probado, quedaEspera, sitioDe, unidadDe, type Donde, type PlanCorte } from '../../datos/corte.ts'
 import { num, reloj } from '../../datos/modelo.ts'
@@ -70,7 +71,7 @@ const Escala = ({ s }: { s: Donde }) => (esString(s) ? null : <i className="vi-e
 /** Lo que cambió: la primera lectura de la visita contra la de después de encender. */
 function Vuelve({ d, hacer }: Vis) {
   const L = d.t.lecturas, a = L[0]?.valores, b = L.length > 1 ? L.at(-1)!.valores : null, M = ([['pv.potencia', 'Paneles', 'kW', 2], ['inversor.temperatura', 'Inversor', '°C', 0], ['red.frecuencia', 'La calle', 'Hz', 2], ['bateria.soc', 'Batería', '%', 0]] as const).filter(([k]) => a?.[k] !== undefined)
-  return <section className="bloque"><div className="celda bien"><b className="titular">Encendido</b><span>{reloj(Math.max(...Object.values(d.t.cerrado)))}</span></div>{d.lee === 'sin-link' && !b ? null : <button type="button" className="celda vi-ir" disabled={d.lee !== 'si'} onClick={() => hacer.leer(true)}><Icono n="link" t={26} /><span className="crece"><b>{d.leyendo ? 'Leyendo el inversor' : b ? 'Volver a leer' : 'Leer el inversor'}</b><small>{d.lee === 'sin-senal' ? 'Sin señal: compruébalo en la pantalla del inversor' : b ? `Última lectura, ${reloj(L.at(-1)!.h)}` : 'Comprueba que vuelve a dar'}</small></span><Icono n="derecha" /></button>}
+  return <section className="bloque"><div className="celda bien"><b className="titular">Encendido</b><span>{reloj(Math.max(...Object.values(d.t.cerrado)))}</span></div>{d.lee === 'sin-link' && !b ? null : <button type="button" className="celda vi-ir" disabled={d.lee !== 'si'} onClick={() => hacer.leer(true)}><Icono n="link" t={26} /><span className="crece"><b>{d.leyendo ? 'Leyendo el inversor' : b ? 'Volver a leer' : 'Leer el inversor'}</b><small>{d.lee === 'sin-senal' ? `${segunFalla('Sin señal')}: compruébalo en la pantalla del inversor` : b ? `Última lectura, ${reloj(L.at(-1)!.h)}` : 'Comprueba que vuelve a dar'}</small></span><Icono n="derecha" /></button>}
     {b && a && <div className="vi-comp">{M.map(([k, n, u, dec]) => <div className="celda" key={k}><small className="tinta2">{n}</small><span><s>{num(a[k]!, dec)}</s><b>{b[k] === undefined ? '—' : num(b[k], dec)}</b><span className="u">{u}</span></span></div>)}</div>}</section>
 }
 export { Grupo, MOTIVOS }

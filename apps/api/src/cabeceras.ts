@@ -25,15 +25,18 @@ const politica = (pagina: string) => [
   "frame-ancestors 'none'",
 ].join('; ')
 
-/** `web` es la carpeta exportada, si la hay. La página se vuelve a mirar cuando cambia: exportar no pide reiniciar. */
+/** Las que llevan guiones dentro: la app y la que sale cuando no hay servicio. */
+const PAGINAS = ['index.html', 'fuera.html']
+
+/** `web` es la carpeta exportada, si la hay. Las páginas se vuelven a mirar cuando cambian: exportar no pide reiniciar. */
 export function cabecerasDeSeguridad(web: string | null): () => Record<string, string> {
-  let visto = 0, csp = politica('')
+  let visto = '', csp = politica('')
   return () => {
-    const indice = web && join(web, 'index.html')
-    const cambio = indice ? (statSync(indice, { throwIfNoEntry: false })?.mtimeMs ?? 0) : 0
-    if (indice && cambio && cambio !== visto) {
+    const suyas = web ? PAGINAS.map((n) => join(web, n)).map((f) => [f, statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0] as const).filter(([, m]) => m) : []
+    const cambio = suyas.join()
+    if (cambio !== visto) {
       visto = cambio
-      csp = politica(readFileSync(indice, 'utf8'))
+      csp = politica(suyas.map(([f]) => readFileSync(f, 'utf8')).join('\n'))
     }
     return {
       'content-security-policy': csp,

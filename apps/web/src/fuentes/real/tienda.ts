@@ -9,13 +9,14 @@ import type { Api, NombreApi as NombreRuta, Salida } from '@electsun/contratos'
 import { local, ZONA } from './adaptar/tiempo.ts'
 import { claseDeFallo } from './cola.ts'
 import { COPIA_DATO, guardarCopia, leerCopiaFechada } from './copias.ts'
-import { ErrorDatos, type Fuente, type Peticion } from './fuente.ts'
+import { esperaDe, type Corte } from '../../ui/reintento.ts'
+import { corteDe, ErrorDatos, type Fuente, type Peticion } from './fuente.ts'
 
 interface Casilla { v?: unknown; /** Cuándo llegó. 0: nunca, o hay que repetirla. */ en: number; /** De cuándo es lo que se tiene, con la hora del servidor. */ de?: number; va: boolean; error: ErrorDatos | null; intentos: number; /** No se repite antes de esto. */ espera: number; vista: number; /** Sube cada vez que se cambia desde aquí: lo que se pidió antes de eso ya no vale. */ sello?: number }
 /** El momento que se está pintando. `ms`: hora universal. `h` y `dia`: los de la zona del sistema. */
 export const hora = { ms: 0, h: 0, dia: 0, zona: ZONA, lat: 18.48, lon: -69.93, version: 0 }
-/** Hace cuánto que no se habla con el servidor. Nulo: hay conexión. */
-export const red: { sinDesde: number | null } = { sinDesde: null }
+/** Hace cuánto que no se habla con el servidor. Nulo: hay conexión. `porque`: quién falla, mientras no la haya. */
+export const red: { sinDesde: number | null; porque: Corte } = { sinDesde: null, porque: 'internet' }
 export const vivas = new Map<string, Api.Lectura>()
 /** Quién está dentro: lo que no puede pedir no se pide. */
 export const quien: { yo: Api.Usuario | null } = { yo: null }
@@ -47,10 +48,24 @@ const pronto = () => { avisado ??= setTimeout(publicar, 40) }
 function hayContacto(suya?: string) {
   contacto = Date.now()
   if (suya) { const d = Date.parse(suya) - contacto; desvio = Math.abs(d) < 5000 ? 0 : d; if (Math.abs(desvio - recordado()) > 2000) try { if (desvio) localStorage.setItem(RELOJ, String(desvio)); else localStorage.removeItem(RELOJ) } catch { /* sin sitio: queda en memoria */ } }
-  if (red.sinDesde !== null) { red.sinDesde = null; for (const c of casillas.values()) c.espera = 0; pronto() }
+  abre(); caidas = 0
+  // Al volver puede ser otro el que atiende: se pregunta de nuevo si es el de respaldo.
+  if (red.sinDesde !== null) { red.sinDesde = null; for (const [k, c] of casillas) { c.espera = 0; if (k.startsWith('soporte|')) c.en = 0 } pronto() }
+}
+/**
+ * Con el servidor caído no se le insiste desde cada casilla: se espera cada vez más y, al cumplirse, sale una tanda de unas pocas.
+ * Lo que se quiera leer mientras tanto se queda sin pedir y dice por qué.
+ */
+let caidas = 0, cerradoHasta = 0, puerta: ReturnType<typeof setTimeout> | null = null, ultimo: ErrorDatos | null = null
+const cerrado = () => Date.now() < cerradoHasta
+function abre() { cerradoHasta = 0; if (puerta) clearTimeout(puerta); puerta = null }
+function cierra(e: ErrorDatos) {
+  ultimo = e; if (cerrado()) return
+  abre(); const ms = esperaDe(++caidas); cerradoHasta = Date.now() + ms
+  puerta = setTimeout(() => { puerta = null; if (typeof document === 'undefined' || !document.hidden) publicar() }, ms + 5)
 }
 /** Al abrir sin señal, lo que se ve es de la última copia y la hora también. */
-function sinContacto() { if (red.sinDesde === null) { red.sinDesde = contacto ? contacto + desvio : Date.now() + desvio; pronto() } }
+function sinContacto(porque: Corte = 'internet') { if (red.sinDesde !== null && red.porque === porque) return; red.porque = porque; red.sinDesde ??= contacto ? contacto + desvio : Date.now() + desvio; pronto() }
 
 const claveDe = <N extends NombreRuta>(n: N, p: Peticion<N>) => `${n}|${p.id ?? ''}|${p.consulta ? JSON.stringify(p.consulta) : ''}`
 /** Lo último que se sabe. Si falta o tiene más de `caduca` ms, además lo pide. */
@@ -58,7 +73,7 @@ export function leer<N extends NombreRuta>(n: N, p: Peticion<N> = {}, caduca = 6
   const k = claveDe(n, p); let c = casillas.get(k)
   if (!c) { casillas.set(k, c = { en: 0, va: false, error: null, intentos: 0, espera: 0, vista: 0 }); if (CON_COPIA.has(n)) void deCopia(k, c) }
   c.vista = Date.now()
-  if (fuente && !c.va && c.vista - c.en >= caduca && c.vista >= c.espera) { c.va = true; queueMicrotask(() => turno(() => pide(n, p, k, c!))) }
+  if (fuente && !c.va && c.vista - c.en >= caduca && c.vista >= c.espera) if (cerrado()) { if (c.v === undefined && !c.error) { c.error = ultimo; pronto() } } else { c.va = true; queueMicrotask(() => turno(() => pide(n, p, k, c!))) }
   return c.v as Salida<N> | undefined
 }
 /** Lo que ya está, sin pedir nada. Quien lo mira lo mantiene en memoria. */
@@ -69,10 +84,12 @@ export const falloDe = <N extends NombreRuta>(n: N, p: Peticion<N> = {}) => casi
 const MIRADO = 35_000
 /**
  * Lo que se está mirando y no se pudo pedir. `vacio`: hay algo sin nada que enseñar y ninguna otra petición por llegar.
- * `caido`: el que falla es el servidor. `viejo`: de cuándo es lo más antiguo que se enseña porque no se pudo volver a pedir.
+ * `caido`: algo no se pudo pedir por culpa del servidor. `viejo`: de cuándo es lo más antiguo que se enseña porque no se pudo volver a pedir.
  */
-export function fallos(): { vacio: 'senal' | 'fallo' | null; caido: boolean; viejo: number | null } {
-  const hace = Date.now() - MIRADO; let vacio: 'senal' | 'fallo' | null = null, viene = false, caido = false, viejo: number | null = null
+export type Vacio = 'senal' | 'servidor' | 'fallo'
+const PEOR = { internet: 'senal', servidor: 'servidor', fallo: 'fallo' } as const, ORDEN: Record<Vacio, number> = { fallo: 0, servidor: 1, senal: 2 }
+export function fallos(): { vacio: Vacio | null; caido: boolean; viejo: number | null } {
+  const hace = Date.now() - MIRADO; let vacio: Vacio | null = null, viene = false, caido = false, viejo: number | null = null
   for (const c of casillas.values()) {
     if (c.vista < hace) continue
     const e = c.error
@@ -80,19 +97,21 @@ export function fallos(): { vacio: 'senal' | 'fallo' | null; caido: boolean; vie
     if (!e || e.estado === 401) continue
     const suyo = e.estado >= 500 || e.estado === 429
     caido ||= suyo
-    if (c.v === undefined) vacio = e.estado === 0 || vacio === 'senal' ? 'senal' : 'fallo'
+    if (c.v === undefined) { const q = PEOR[corteDe(e) ?? 'fallo']; if (!vacio || ORDEN[q] > ORDEN[vacio]) vacio = q }
     else if (suyo && c.de !== undefined) viejo = Math.min(viejo ?? c.de, c.de)
   }
   return { vacio: viene ? null : vacio, caido, viejo }
 }
 /** «Reintentar»: lo que falló se pide ya, y mientras va se vuelve a ver que carga. */
-export function reintentar() { for (const c of casillas.values()) if (c.error) { c.error = null; c.intentos = 0; c.en = 0; c.espera = 0 } publicar() }
+export function reintentar() { abre(); for (const c of casillas.values()) if (c.error) { c.error = null; c.intentos = 0; c.en = 0; c.espera = 0 } publicar() }
 /** Que se vuelva a pedir la próxima vez que alguien lo lea; lo que había se sigue viendo. */
 export function caduca(n: NombreRuta, id?: string) { for (const [k, c] of casillas) if (k.startsWith(`${n}|${id ?? ''}`)) { c.en = 0; c.espera = 0 } pronto() }
 
 const turno = (f: () => Promise<void>) => { const va = () => { enCurso++; void f().finally(() => { enCurso--; enFila.shift()?.() }) }; enCurso < A_LA_VEZ ? va() : enFila.push(va) }
 async function pide<N extends NombreRuta>(n: N, p: Peticion<N>, k: string, c: Casilla) {
-  const con = fuente, sello = c.sello; if (!con) { c.va = false; return }
+  const con = fuente, sello = c.sello, sale = Date.now(); if (!con) { c.va = false; return }
+  // Esperaba su turno detrás de otra que ya vio el servidor caído.
+  if (cerrado()) { c.va = false; if (c.v === undefined && !c.error) { c.error = ultimo; pronto() } return }
   try {
     const v = await con.pedir(n, p); if (con !== fuente) return
     // Mientras venía se cambió aquí: esto es de antes. Se vuelve a pedir.
@@ -105,7 +124,11 @@ async function pide<N extends NombreRuta>(n: N, p: Peticion<N>, k: string, c: Ca
     const x = e instanceof ErrorDatos ? e : new ErrorDatos(500, 'respuesta', 'El servidor contestó algo que no se entiende.')
     if (x !== e) console.error(k, e)
     c.error = x; c.intentos++; c.espera = Date.now() + (claseDeFallo(x) === 'red' ? Math.min(60_000, 3000 * 2 ** (c.intentos - 1)) : 60_000)
-    if (x.estado === 0) sinContacto(); else hayContacto()
+    const corte = corteDe(x)
+    if (corte === 'internet') sinContacto()
+    // Si mientras tanto otra sí llegó, el servidor está: es esa petición la que no sale.
+    else if (corte === 'servidor') { if (contacto <= sale) { cierra(x); c.espera = 0; sinContacto('servidor') } }
+    else hayContacto()
   } finally { c.va = false; if (con === fuente) pronto() }
 }
 async function deCopia(k: string, c: Casilla) { const g = await leerCopiaFechada(COPIA_DATO + k); if (g && c.v === undefined) { c.v = g.dato; c.de = g.guardada + desvio; if (red.sinDesde !== null && !contacto) red.sinDesde = Math.min(red.sinDesde, g.guardada + desvio); pronto() } }
@@ -122,7 +145,7 @@ export function seguir(id: string | null) {
   })
 }
 /** Repite lo que se está viendo, por ejemplo al tirar de la pantalla. */
-export function refrescar() { const hace = Date.now() - 90_000; for (const c of casillas.values()) if (c.vista > hace) { c.en = 0; c.espera = 0 } publicar() }
+export function refrescar() { abre(); const hace = Date.now() - 90_000; for (const c of casillas.values()) if (c.vista > hace) { c.en = 0; c.espera = 0 } publicar() }
 
 const CADA = 15_000, alCortar = () => sinContacto()
 const late = () => { if (!document.hidden) { for (const [k, c] of casillas) if (!c.va && c.vista && Date.now() - c.vista > 600_000) casillas.delete(k); publicar() } }
@@ -134,7 +157,7 @@ export function arrancar(f: Fuente, yo: Api.Usuario | null = null) {
 /** Al salir: nada de quien estaba dentro se queda en memoria. */
 export function parar() {
   if (latido) { clearInterval(latido); latido = null; document.removeEventListener('visibilitychange', late); removeEventListener('online', refrescar); removeEventListener('offline', alCortar) }
-  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; contacto = 0; desvio = recordado()
+  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; red.porque = 'internet'; abre(); caidas = 0; ultimo = null; contacto = 0; desvio = recordado()
 }
 /** Para las pruebas: deja una respuesta como si acabara de llegar, y la hora donde se diga. */
 export function poner<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>) { casillas.set(claveDe(n, p), { v, en: Date.now(), va: false, error: null, intentos: 0, espera: 0, vista: 0 }) }

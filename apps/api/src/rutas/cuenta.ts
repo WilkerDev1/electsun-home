@@ -27,7 +27,11 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
   return { token, vence: vence.toISOString(), usuario: usuarioApi(u) }
 }
 
-export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos' | 'preferencias' | 'guardarPreferencia'> {
+/** Cuánto falta va aparte del texto, para que la app lo vaya contando. */
+const DEMASIADOS = (espera: number) => new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.', undefined, { espera })
+const GASTADO = () => new ErrorHttp(410, 'enlace_vencido', 'Ese enlace ya no sirve. Pide uno nuevo.')
+
+export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAcceso' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos' | 'preferencias' | 'guardarPreferencia'> {
   const intentos = limitador(5, 15 * 60_000, ctx.ahora)
   const porIp = limitador(30, 15 * 60_000, ctx.ahora)
   // Se compara contra algo aunque el correo no exista, para que tarde lo mismo.
@@ -36,11 +40,12 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
     async entrar(p) {
       const correo = p.entrada.correo.toLowerCase()
       const clave = `${p.req.ip}|${correo}`
-      if (intentos.agotado(clave) || porIp.agotado(p.req.ip)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.')
+      if (intentos.agotado(clave) || porIp.agotado(p.req.ip)) throw DEMASIADOS(Math.max(intentos.faltan(clave), porIp.faltan(p.req.ip)))
       // Se anota antes de comprobar: cien a la vez no pueden pasar todos por delante del contador.
       intentos.anotar(clave)
       porIp.anotar(p.req.ip)
-      const [u] = await p.ctx.bd.select().from(usuarios).where(eq(usuarios.correo, correo))
+      // Si es la base la que no contesta, ese intento no se le cuenta a nadie: la app prueba sola hasta que vuelve.
+      const [u] = await p.ctx.bd.select().from(usuarios).where(eq(usuarios.correo, correo)).catch((e: unknown) => { intentos.descontar(clave); porIp.descontar(p.req.ip); throw e })
       if (!(await comprobar(p.entrada.clave, u?.claveHash ?? (await senuelo))) || !u) throw new ErrorHttp(401, 'credenciales', 'Correo o clave incorrectos.')
       intentos.limpiar(clave)
       porIp.descontar(p.req.ip)
@@ -54,24 +59,33 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'usarAcc
       if (u.sinAcceso) throw SIN_ACCESO()
       return abrirSesion(p, u)
     },
+    async mirarAcceso(p) {
+      if (porIp.agotado(p.req.ip)) throw DEMASIADOS(porIp.faltan(p.req.ip))
+      porIp.anotar(p.req.ip)
+      const [a] = await p.ctx.bd.select({ nombre: usuarios.nombre }).from(accesos).innerJoin(usuarios, eq(accesos.usuarioId, usuarios.id))
+        .where(and(eq(accesos.huella, huella(p.entrada.codigo)), gt(accesos.vence, p.ctx.ahora()), isNull(usuarios.sinAcceso)))
+        .catch((e: unknown) => { porIp.descontar(p.req.ip); throw e })
+      if (!a) throw GASTADO()
+      porIp.descontar(p.req.ip)
+      return a
+    },
     async usarAcceso(p) {
-      if (porIp.agotado(p.req.ip)) throw new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.')
+      if (porIp.agotado(p.req.ip)) throw DEMASIADOS(porIp.faltan(p.req.ip))
       porIp.anotar(p.req.ip)
       const vale = and(eq(accesos.huella, huella(p.entrada.codigo)), gt(accesos.vence, p.ctx.ahora()))
-      const gastado = () => new ErrorHttp(410, 'enlace_vencido', 'Ese enlace ya no sirve. Pide uno nuevo.')
-      if (!(await p.ctx.bd.select().from(accesos).where(vale)).length) throw gastado()
+      if (!(await p.ctx.bd.select().from(accesos).where(vale)).length) throw GASTADO()
       const claveHash = await cifrar(p.entrada.clave)
       const u = await p.ctx.bd.transaction(async (tx) => {
         // Quien lo borra es quien lo usa: de dos a la vez con el mismo enlace, pasa uno.
         const [a] = await tx.delete(accesos).where(vale).returning()
-        if (!a) throw gastado()
+        if (!a) throw GASTADO()
         // Con clave nueva, lo que estuviera abierto se cierra.
         await tx.delete(sesiones).where(eq(sesiones.usuarioId, a.usuarioId))
         const usado = p.ctx.ahora()
         await tx.insert(accesosUsados).values({ usuarioId: a.usuarioId, creadoPor: a.creadoPor, creado: a.creado, usado })
         const [puesta] = await tx.update(usuarios).set({ claveHash, clavePuesta: usado }).where(and(eq(usuarios.id, a.usuarioId), isNull(usuarios.sinAcceso))).returning()
         // Se le quitó el acceso mientras tanto: el enlace ya no sirve y nada de esto queda.
-        if (!puesta) throw gastado()
+        if (!puesta) throw GASTADO()
         return puesta
       })
       porIp.descontar(p.req.ip)

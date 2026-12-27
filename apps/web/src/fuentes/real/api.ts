@@ -1,6 +1,7 @@
 import { RUTAS, type Api, type Ruta } from '@electsun/contratos'
 import { anotaPeticion } from '../../ui/errores.ts'
-import { ErrorDatos, type Aviso, type Fuente } from './fuente.ts'
+import { conAzar } from '../../ui/reintento.ts'
+import { ErrorDatos, errorDe, type Aviso, type Fuente } from './fuente.ts'
 
 /**
  * Lo que contesta el servidor, comprobado. Si trae un campo que esta versión de la app no conoce, se quita y se avisa por la consola: el teléfono
@@ -26,13 +27,23 @@ export function fuenteApi(base: string): Fuente {
   /** El 401 de una sesión que ya se cambió no dice nada de la de ahora. */
   const caducada = (estado: number, usado: string | null) => { if (estado === 401 && usado && usado === token) vencio() }
   /** `que`: método y ruta de la tabla, para apuntar el fallo. Sin él, no se apunta. */
-  const leer = async (hacer: () => ReturnType<typeof fetch>, usado: string | null = null, que?: [string, string]) => {
+  const leer = async (hacer: () => ReturnType<typeof fetch>, usado: string | null = null, que?: [string, string], senal?: AbortSignal) => {
+    // Cancelada a propósito sigue como está. Vencida la espera, unos navegadores dicen TimeoutError y otros AbortError: manda el motivo de la señal.
+    const sinRed = (e: unknown): never => {
+      const muda = [e, senal?.reason].some((x) => (x as Error | undefined)?.name === 'TimeoutError')
+      if (!muda && (e as Error)?.name === 'AbortError') throw e
+      if (que) anotaPeticion(...que, 0)
+      throw new ErrorDatos(0, muda ? 'sin_respuesta' : 'sin_internet', 'No hay conexión a internet.')
+    }
     let res: Awaited<ReturnType<typeof fetch>>
-    try { res = await hacer() } catch (e) { if ((e as Error)?.name === 'AbortError') throw e; if (que) anotaPeticion(...que, 0); throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.') }
-    const cuerpo = res.status === 204 ? null : await res.json().catch(() => null)
+    try { res = await hacer() } catch (e) { return sinRed(e) }
+    let roto = false
+    const cuerpo = res.status === 204 ? null : await res.json().catch((e) => { if (['AbortError', 'TimeoutError'].includes((e as Error)?.name)) sinRed(e); roto = true; return null })
     caducada(res.status, usado)
     if (!res.ok && que) anotaPeticion(...que, res.status)
-    if (!res.ok) throw new ErrorDatos(res.status, cuerpo?.codigo ?? 'error', cuerpo?.mensaje ?? 'Algo falló en el servidor.', cuerpo?.faltan)
+    if (!res.ok) throw errorDe(res.status, cuerpo, res.headers.get('retry-after'))
+    // Un «bien» con una página en vez de datos no es de la API: lo dio otro por el camino. Si no es página, se cortó a medias.
+    if (roto) throw /html/.test(res.headers.get('content-type') ?? '') ? errorDe(502, null) : new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')
     return cuerpo
   }
 
@@ -61,7 +72,8 @@ export function fuenteApi(base: string): Fuente {
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
       const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
-      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined) }), usado, [r.metodo, r.ruta])
+      const senal = p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined)
+      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: senal }), usado, [r.metodo, r.ruta], senal)
       try { return entiende(r.salida, cuerpo, nombre) as never } catch (e) { anotaPeticion(r.metodo, `${r.ruta}: respuesta que no se entiende`, 200); throw e }
     },
     // `tomada`: la hora en que se hizo, no la de cuando hubo señal.
@@ -117,7 +129,7 @@ export function fuenteApi(base: string): Fuente {
               for (const t of trozos) { const a = leerEvento(t); if (a) alLlegar(a) }
             }
           } catch { if (corte.signal.aborted) return } finally { clearTimeout(muda) }
-          await pausa(espera)
+          await pausa(conAzar(espera))
         }
       })()
       return () => corte.abort()

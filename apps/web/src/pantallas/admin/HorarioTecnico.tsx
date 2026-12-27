@@ -1,4 +1,5 @@
 /** En la ficha de un técnico: de dónde sale y qué horas trabaja. */
+import { segunFalla } from '../../datos/app.ts'
 import { useState, type FormEvent } from 'react'
 import { usar } from '../../contexto'
 import { DIAS, guardaHorario, horarioDe, type Horario, type Turno } from '../../datos/horario.ts'
@@ -25,7 +26,7 @@ export function HorarioTecnico({ id }: { id: string }) {
   const { v, falta } = horarioDe(id), [edita, editar] = useState(false)
   if (falta === 'nada') return null
   return <div className="celda ho"><div className="cabeza"><h2>Salida y horas</h2>{v && !edita && <button type="button" className="bt chico tono" onClick={() => editar(true)}>Cambiar</button>}</div>
-    {!v ? <p className="vacia">{falta === 'cargando' ? <Carga t={28} /> : falta === 'sinred' ? 'Hace falta señal' : 'No se pudo cargar'}</p> : edita ? <Editar id={id} v={v} fin={() => editar(false)} /> : <dl className="ho-r"><div><dt>Sale de</dt><dd>{v.base ? <a href={`https://www.google.com/maps?q=${v.base.lat},${v.base.lon}`} target="_blank" rel="noreferrer">{v.base.lat.toFixed(5)}, {v.base.lon.toFixed(5)}</a> : '—'}</dd></div>{resumen(v.semana ?? v.empresa).map((g) => <div key={g.dias}><dt>{g.dias}</dt><dd>{g.t}</dd></div>)}{!v.semana && <div><dt className="tinta2">Horario de la empresa</dt></div>}</dl>}</div>
+    {!v ? <p className="vacia">{falta === 'cargando' ? <Carga t={28} /> : falta === 'sinred' ? segunFalla('Hace falta señal') : 'No se pudo cargar'}</p> : edita ? <Editar id={id} v={v} fin={() => editar(false)} /> : <dl className="ho-r"><div><dt>Sale de</dt><dd>{v.base ? <a href={`https://www.google.com/maps?q=${v.base.lat},${v.base.lon}`} target="_blank" rel="noreferrer">{v.base.lat.toFixed(5)}, {v.base.lon.toFixed(5)}</a> : '—'}</dd></div>{resumen(v.semana ?? v.empresa).map((g) => <div key={g.dias}><dt>{g.dias}</dt><dd>{g.t}</dd></div>)}{!v.semana && <div><dt className="tinta2">Horario de la empresa</dt></div>}</dl>}</div>
 }
 
 function Editar({ id, v, fin }: { id: string; v: Horario; fin: () => void }) {
