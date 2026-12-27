@@ -1,17 +1,19 @@
 /**
  * El servidor de respaldo, en otra casa y con otra conexión. Mira si el principal responde, trae su copia cada poco y, si pasa
- * demasiado rato caído, atiende él con la última copia. Explicado en docs/relevo.md. Sin dependencias: `node scripts/relevo.ts`.
+ * demasiado rato caído, atiende él con la última copia. Cuando el principal lleva un rato bien, le pasa todo y se aparta.
+ * Explicado en docs/relevo.md. Sin dependencias: `node scripts/relevo.ts`.
  *
  *   relevo.ts            se queda mirando
  *   relevo.ts estado     dice cómo está
  *   relevo.ts traer      trae ahora una copia y el programa
  *   relevo.ts ensayo     restaura la última copia y comprueba que la app abre con ella, sin atender a nadie
- *   relevo.ts entrega    tras un relevo: deja de atender, saca la copia para el principal y espera a que la tenga para devolverle el nombre
+ *   relevo.ts entrega    tras un relevo: le pasa todo al principal y le devuelve el nombre, sin esperar a que le toque
+ *   relevo.ts entrega --a-mano   lo mismo, pero la copia la lleva y la restaura una persona
  *   relevo.ts normal     devuelve el nombre al principal sin más: lo que se hizo aquí se queda aquí
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, createReadStream, createWriteStream, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
@@ -21,24 +23,39 @@ import { parseEnv } from 'node:util'
 // ── Lo que se decide (puro) ─────────────────────────────────────────────────
 /** `normal`: atiende el principal. `espera`: cayó hace poco y aquí solo se enseña la página de «ya volvemos». `relevo`: atiende este. */
 export type Fase = 'normal' | 'espera' | 'relevo'
-export interface Estado { fase: Fase; /** Desde cuándo no responde, sin contar los ratos en que el que no tenía internet era este. */ caidoMs: number; visto: number; /** Con el relevo hecho: desde cuándo atiende este y de qué hora es lo que tenía. */ desde?: string; copia?: string; /** Atiende, pero la dirección aún no se pudo cambiar. */ sinNombre?: boolean }
+export interface Estado { fase: Fase; /** Desde cuándo no responde, sin contar los ratos en que el que no tenía internet era este. */ caidoMs: number; visto: number; /** Con el relevo hecho: desde cuándo atiende este y de qué hora es lo que tenía. */ desde?: string; copia?: string; /** Atiende, pero la dirección aún no se pudo cambiar. */ sinNombre?: boolean
+  /** Con el relevo hecho: cuánto lleva el principal respondiendo sin fallar, y cuántas veces se le quiso devolver y no salió. */ bienMs?: number; intentos?: number
+  /** El principal ya tiene lo de aquí y solo falta la dirección. Desde ese momento aquí no se atiende más: lo nuevo se hace allí. */ entregado?: boolean
+  /** Cuándo se le devolvió por última vez. */ vuelta?: number }
 /** `aislado`: este equipo no tiene internet, así que no puede decir nada del otro. */
 export type Salud = 'bien' | 'mal' | 'aislado'
-export interface Umbrales { avisoMs: number; relevoMs: number }
-export const UMBRALES: Umbrales = { avisoMs: 2 * 60_000, relevoMs: 30 * 60_000 }
+/** `vueltaMs`: lo que tiene que aguantar bien el principal para devolverle el servicio. Con 0, solo a mano. */
+export interface Umbrales { avisoMs: number; relevoMs: number; vueltaMs: number }
+export const UMBRALES: Umbrales = { avisoMs: 2 * 60_000, relevoMs: 10 * 60_000, vueltaMs: 5 * 60_000 }
+/** Cada intento es un corte: a la tercera que no sale, que lo mire una persona. */
+export const INTENTOS = 3
 
 export function decidir(e: Estado, salud: Salud, ahora: number, u: Umbrales = UMBRALES): Estado {
-  // Con el relevo hecho no se vuelve solo: aquí ya hay cosas nuevas que el principal no tiene.
-  if (e.fase === 'relevo') return { ...e, visto: ahora }
-  if (salud === 'bien') return { fase: 'normal', caidoMs: 0, visto: ahora }
-  if (salud === 'aislado') return { ...e, visto: ahora }
   // Un salto grande es que este equipo estuvo dormido o apagado: ese rato no se vio nada.
-  const rato = ahora - e.visto, caidoMs = e.caidoMs + (rato > 0 && rato <= 5 * 60_000 ? rato : 0)
-  return { fase: caidoMs >= u.relevoMs ? 'relevo' : caidoMs >= u.avisoMs ? 'espera' : e.fase, caidoMs, visto: ahora }
+  const paso = ahora - e.visto, rato = paso > 0 && paso <= 5 * 60_000 ? paso : 0
+  if (e.fase === 'relevo') {
+    if (e.entregado) return { ...e, visto: ahora }
+    // La dirección nunca llegó a venir y el principal ha vuelto: la gente está allí y aquí no hay nada nuevo.
+    if (e.sinNombre && salud === 'bien') return { ...e, visto: ahora, fase: 'normal' }
+    const bienMs = salud === 'bien' ? (e.bienMs ?? 0) + rato : 0
+    // Si ya se cayó otra vez hoy, o si la vuelta no salió, se le pide que aguante más: cada ida y vuelta es un corte.
+    const falta = u.vueltaMs * (e.intentos || (e.vuelta && ahora - e.vuelta < 86_400_000) ? 6 : 1)
+    return { ...e, bienMs, visto: ahora, fase: u.vueltaMs > 0 && (e.intentos ?? 0) < INTENTOS && bienMs >= falta ? 'normal' : 'relevo' }
+  }
+  if (salud === 'bien') return { fase: 'normal', caidoMs: 0, visto: ahora, ...(e.vuelta && { vuelta: e.vuelta }) }
+  if (salud === 'aislado') return { ...e, visto: ahora }
+  const caidoMs = e.caidoMs + rato
+  return { ...e, fase: caidoMs >= u.relevoMs ? 'relevo' : caidoMs >= u.avisoMs ? 'espera' : e.fase, caidoMs, visto: ahora }
 }
 
 const NOMBRE = /^electsun-(\d{4}-\d{2}-\d{2})_(\d{6})\.tar\.gz$/
-/** De cuándo es una copia, por su nombre. Van en hora UTC. */
+/** El nombre de una copia dice de cuándo es, en hora UTC. */
+export const nombreDe = (d: Date) => `electsun-${d.toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '')}.tar.gz`
 export const horaDe = (nombre: string) => { const m = NOMBRE.exec(nombre); return m ? `${m[1]}T${m[2]!.replace(/(..)(..)(..)/, '$1:$2:$3')}Z` : null }
 /** Las que se quedan: todas las de las últimas 24 h, la última de cada día de dos semanas y la última de cada semana de dos meses. */
 export function quedan(nombres: string[], ahora: Date): Set<string> {
@@ -60,16 +77,18 @@ export const paraSystemd = (v: string) => `"${v.replace(/["\\`$]/g, '\\$&')}"`
 const env = (k: string, d?: string) => process.env[k] || d || (() => { throw new Error(`Falta ${k}`) })()
 const di = (t: string) => console.log(`${new Date().toISOString().slice(0, 19)}Z  ${t}`)
 
-function correr(orden: string, args: string[], o: { cwd?: string; env?: NodeJS.ProcessEnv; a?: string; segundos?: number } = {}): Promise<string> {
+function correr(orden: string, args: string[], o: { cwd?: string; env?: NodeJS.ProcessEnv; de?: string; a?: string; segundos?: number } = {}): Promise<string> {
   return new Promise((ok, mal) => {
-    const p = spawn(orden, args, { cwd: o.cwd, env: { ...process.env, ...o.env }, stdio: ['ignore', 'pipe', 'pipe'], timeout: (o.segundos ?? 120) * 1000 })
+    const entra = o.de ? openSync(o.de, 'r') : undefined
+    const p = spawn(orden, args, { cwd: o.cwd, env: { ...process.env, ...o.env }, stdio: [entra ?? 'ignore', 'pipe', 'pipe'], timeout: (o.segundos ?? 120) * 1000 })
+    if (entra !== undefined) closeSync(entra)
     let dicho = '', error = ''
-    p.stderr.on('data', (d) => { error = (error + d).slice(-2000) })
+    p.stderr!.on('data', (d) => { error = (error + d).slice(-2000) })
     const fin = (codigo: number | null) => (codigo === 0 ? ok(dicho.trim()) : mal(new Error(`${orden} ${args[0] ?? ''}: ${codigo ?? 'cortado'} ${error.trim().split('\n').slice(-3).join(' · ')}`)))
     p.on('error', mal)
-    if (!o.a) { p.stdout.on('data', (d) => { dicho += d }); p.on('close', fin); return }
+    if (!o.a) { p.stdout!.on('data', (d) => { dicho += d }); p.on('close', fin); return }
     const s = createWriteStream(o.a, { mode: 0o600 })
-    p.stdout.pipe(s)
+    p.stdout!.pipe(s)
     let codigo: number | null | undefined, escrito = false
     const quiza = () => { if (codigo !== undefined && escrito) fin(codigo) }
     s.on('error', mal).on('close', () => { escrito = true; quiza() }); p.on('close', (c) => { codigo = c; quiza() })
@@ -83,7 +102,13 @@ async function responde(url: string, vale: (r: Response) => boolean, sonda = fal
 /** A quien no conoce la API le contesta 401 en JSON: con eso responden ella, su base y su túnel. */
 export const abre = (base: string) => responde(`${base}/api/yo`, (r) => r.status === 401 && !!r.headers.get('content-type')?.includes('json'), true)
 
-class Relevo {
+async function huella(archivo: string) {
+  const h = createHash('sha256')
+  for await (const x of createReadStream(archivo)) h.update(x as Buffer)
+  return h.digest('hex')
+}
+
+export class Relevo {
   readonly casa = env('RELEVO_DIR')
   readonly secretos = env('RELEVO_SECRETOS')
   readonly app = join(this.casa, 'app')
@@ -93,6 +118,10 @@ class Relevo {
   #dicho = ''
   #pagina: Server | null = null
   #cierre: NodeJS.Timeout | undefined
+  /** Miradas seguidas en que la app de aquí no contestó, con el relevo hecho. */
+  sinAbrir = 0
+  /** Cómo estaba el principal en la última mirada. */
+  salio: Salud | '' = ''
   estado: Estado
 
   constructor() {
@@ -107,9 +136,23 @@ class Relevo {
   }
   guardar() { this.#dicho = JSON.stringify(this.estado); writeFileSync(`${this.#archivo}.n`, this.#dicho, { mode: 0o600 }); renameSync(`${this.#archivo}.n`, this.#archivo) }
 
+  /** Uno a la vez: el que mira y una orden a mano no pueden mover las cosas al mismo tiempo. */
+  tomar(): boolean {
+    const f = join(this.casa, '.turno'), mio = `${f}-${process.pid}`
+    // Con un enlace aparece ya escrito: nadie puede leerlo vacío y creerlo de un muerto.
+    writeFileSync(mio, String(process.pid))
+    try { linkSync(mio, f); return true } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e } finally { rmSync(mio) }
+    const otro = Number(readFileSync(f, 'utf8'))
+    // Lo dejó uno que mataron. El número puede ser ya de otro programa cualquiera.
+    try { if (otro !== process.pid && readFileSync(`/proc/${otro}/cmdline`, 'utf8').includes('relevo.ts')) return false } catch { /* ya no está */ }
+    rmSync(f, { force: true })
+    return this.tomar()
+  }
+  soltar() { rmSync(join(this.casa, '.turno'), { force: true }) }
+
   // El otro solo entiende estas palabras: su llave no abre nada más (docs/relevo.md).
-  pide(que: string, a?: string) {
-    return correr('ssh', ['-F', join(this.secretos, 'ssh.conf'), '-o', 'BatchMode=yes', 'principal', que], { ...(a && { a }), segundos: 300 })
+  pide(que: string, o: { de?: string; a?: string; segundos?: number } = {}) {
+    return correr('ssh', ['-F', join(this.secretos, 'ssh.conf'), '-o', 'BatchMode=yes', 'principal', que], { segundos: 300, ...o })
   }
   ultima(): string | undefined { return readdirSync(this.copias).filter((n) => NOMBRE.test(n)).sort().at(-1) }
 
@@ -117,10 +160,10 @@ class Relevo {
     // Una por proceso: `traer` a mano no pisa la que esté llegando. Las que quedaron a medias se quitan.
     for (const n of readdirSync(this.copias)) if (n.startsWith('.llegando') && Date.now() - statSync(join(this.copias, n)).mtimeMs > 3_600_000) rmSync(join(this.copias, n))
     const parcial = join(this.copias, `.llegando-${process.pid}`)
-    await this.pide('copia', parcial)
+    await this.pide('copia', { a: parcial })
     // Entera, y con lo que ella misma dice que lleva: una a medias no puede pasar por buena.
     await correr('tar', ['-tzf', parcial])
-    const nombre = `electsun-${new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '')}.tar.gz`
+    const nombre = nombreDe(new Date())
     renameSync(parcial, join(this.copias, nombre))
     const si = quedan(readdirSync(this.copias), new Date())
     for (const n of readdirSync(this.copias)) if (NOMBRE.test(n) && !si.has(n)) rmSync(join(this.copias, n))
@@ -128,7 +171,7 @@ class Relevo {
   }
   /** Los ajustes y el programa del otro, ya compilado: el día que haga falta no se depende de nadie. */
   async traerPrograma() {
-    await this.pide('ajustes', join(this.secretos, 'ajustes.n'))
+    await this.pide('ajustes', { a: join(this.secretos, 'ajustes.n') })
     renameSync(join(this.secretos, 'ajustes.n'), join(this.secretos, 'ajustes'))
     const suyo = await this.pide('commit')
     if (!/^[0-9a-f]{40}$/.test(suyo)) throw new Error('el principal no dijo qué versión tiene')
@@ -139,7 +182,7 @@ class Relevo {
     rmSync(listo, { force: true })
     di(`Programa nuevo: ${suyo.slice(0, 7)}`)
     const bulto = join(this.casa, 'programa.bundle')
-    await this.pide('programa', bulto)
+    await this.pide('programa', { a: bulto })
     if (!mio) await correr('git', ['clone', '-q', '--no-checkout', bulto, this.app])
     else await correr('git', ['fetch', '-q', bulto, 'HEAD'], { cwd: this.app })
     await correr('git', ['checkout', '-q', '--detach', suyo], { cwd: this.app })
@@ -168,7 +211,7 @@ class Relevo {
     const sabe = readFileSync(join(this.app, 'scripts/copia.ts'), 'utf8').includes('--con-sesiones')
     for (const copia of copias) {
       // Recién copiada, quien estaba dentro sigue dentro. Con una vieja volverían a valer sesiones que ya se cerraron.
-      const reciente = sabe && Date.now() - Date.parse(horaDe(copia)!) < 3_600_000 + Number(env('RELEVO_MIN', '30')) * 60_000
+      const reciente = sabe && Date.now() - Date.parse(horaDe(copia)!) < 3_600_000 + Number(env('RELEVO_MIN', '10')) * 60_000
       try { await correr(process.execPath, ['scripts/copia.ts', 'restaurar', join(this.copias, copia), '--encima', ...(reciente ? ['--con-sesiones'] : [])], { cwd: this.app, env: a, segundos: 600 }) } catch (e) { di(`${copia} no vale: ${(e as Error).message}`); if (copia === copias.at(-1)) throw e; continue }
       // Cada restauración guarda lo que había. Aquí eso es la copia anterior: con las últimas basta.
       const antes = join(this.casa, 'antes')
@@ -192,12 +235,46 @@ class Relevo {
     const vuelta = join(this.casa, 'vuelta')
     // 2 es que falta el archivo de alguna foto: la copia vale y lo dice.
     await correr(process.execPath, ['scripts/copia.ts'], { cwd: this.app, env: { ...this.ajustes(this.puerto), COPIAS_DIR: vuelta }, segundos: 600 }).catch((e: Error) => { if (!/: 2 /.test(e.message)) throw e; di(e.message) })
-    return join(vuelta, readdirSync(vuelta).filter((n) => NOMBRE.test(n)).sort().at(-1)!)
+    const copia = join(vuelta, readdirSync(vuelta).filter((n) => NOMBRE.test(n)).sort().at(-1)!)
+    // También entre las que se restauran: si el principal cae nada más volver, la última que trajo de él sería la de antes de todo esto.
+    linkSync(copia, join(this.copias, nombreDe(new Date())))
+    return copia
+  }
+  /** Le pasa al principal todo lo que se hizo aquí. Si algo falla antes de que lo tenga, sigue atendiendo este. */
+  async volver() {
+    if (this.estado.sinNombre) await this.sacar().catch((e: Error) => di(`Sin copia de lo de aquí: ${e.message}`))
+    else {
+      // Lo que se puede saber sin parar nada: que se llega a él por dentro, que sabe recibir y que la dirección se deja cambiar.
+      if (await this.pide('vuelta') !== 'listo') throw new Error('el principal no sabe recibir lo de aquí')
+      await this.nombreA(env('RELEVO_TUNEL'))
+      this.estado = { ...this.estado, intentos: (this.estado.intentos ?? 0) + 1, bienMs: 0 }; this.guardar()
+      try {
+        const copia = await this.sacar()
+        await this.pide(`vuelta ${await huella(copia)}`, { de: copia, segundos: 900 })
+        for (let i = 0; !(await abre(env('RELEVO_PRINCIPAL'))); i++) { if (i === 60) throw new Error('el principal no abre con lo de aquí'); await dormir(2000) }
+      } catch (e) { await this.seguir(); throw e }
+    }
+    // Desde que cambie la dirección, lo nuevo se hace allí: volver a atender o a mandarle esta copia lo pisaría. Se apunta antes.
+    this.estado = { ...this.estado, entregado: true }; this.guardar()
+  }
+  /** La dirección, al principal. Es lo último: ya tiene todo. */
+  async devolver() {
+    await this.pasarA('normal')
+    this.estado = { fase: 'normal', caidoMs: 0, visto: Date.now(), vuelta: Date.now() }; this.guardar()
+    di('Atiende el principal.')
+  }
+  /** Volver a atender con la base que hay. Si no abre, al menos la página. */
+  async seguir() {
+    await this.cerrarPagina()
+    try {
+      await correr('docker', ['compose', 'up', '-d', '--wait', 'bd'], { cwd: this.app, env: this.ajustes(this.puerto), segundos: 180 })
+      await this.atender(this.estado)
+    } catch (e) { await this.parar(this.puerto); await this.abrirPagina(); di(`Aquí tampoco abre: ${(e as Error).message}`) }
   }
   async parar(puerto: number) { await correr('systemctl', ['--user', 'stop', `electsun-respaldo-${puerto}`]).catch(() => {}) }
 
   /** A qué túnel va el nombre de la app: es el único interruptor, y nunca pueden atender los dos. */
-  async nombreA(tunel: string) {
+  async nombreA(tunel: string): Promise<void> {
     for (let i = 1; ; i++) {
       try { return void await correr('cloudflared', ['tunnel', '--origincert', join(this.secretos, 'cert.pem'), 'route', 'dns', '--overwrite-dns', tunel, env('RELEVO_NOMBRE')]) } catch (e) { if (i === 3) throw e }
       await dormir(5000)
@@ -240,7 +317,8 @@ class Relevo {
     await this.parar(this.puerto)
     const nombre = await this.restaurar(), antes = this.estado
     // Se apunta antes de abrir: desde que abre puede haber cosas nuevas, y restaurar otra vez las pisaría.
-    this.estado = { ...antes, fase: 'relevo', desde: new Date().toISOString(), copia: horaDe(nombre)!, sinNombre: true }
+    // Desde la página, la dirección ya venía aquí. `sinNombre` dice que aquí no pudo entrar nadie: no se pone si hay duda.
+    this.estado = { ...antes, fase: 'relevo', desde: new Date().toISOString(), copia: horaDe(nombre)!, ...(antes.fase !== 'espera' && { sinNombre: true }) }
     this.guardar()
     await this.cerrarPagina()
     try { await this.atender(this.estado) } catch (e) {
@@ -265,32 +343,102 @@ class Relevo {
   }
 }
 
-async function mirar(r: Relevo) {
-  const u: Umbrales = { avisoMs: Number(env('RELEVO_AVISO_MIN', '2')) * 60_000, relevoMs: Number(env('RELEVO_MIN', '30')) * 60_000 }
-  const cadaCopia = Number(env('RELEVO_COPIA_MIN', '10')) * 60_000, cada = Number(env('RELEVO_CADA_S', '30')) * 1000
-  // Tras un reinicio se sigue donde iba: la página, o la app si ya atendía.
-  if (r.estado.fase === 'espera') await r.abrirPagina()
-  if (r.estado.fase === 'relevo' && !(await abre(`http://127.0.0.1:${r.puerto}`))) {
-    await correr('docker', ['compose', 'up', '-d', '--wait', 'bd'], { cwd: r.app, env: r.ajustes(r.puerto) })
-    await r.atender(r.estado)
-  }
-  let trajo = 0, antes: Salud | '' = ''
-  for (;;) {
-    r.leer()
-    const salud = r.estado.fase === 'relevo' ? 'mal' : await r.salud(), sigue = decidir(r.estado, salud, Date.now(), u)
-    if (salud !== antes && r.estado.fase !== 'relevo') di(`Principal: ${salud}`)
-    antes = salud
-    if (sigue.fase !== r.estado.fase) {
-      di(`${r.estado.fase} → ${sigue.fase}`)
-      // Si el cambio no sale, se queda en la fase de antes y se vuelve a intentar en la próxima vuelta.
-      try { const hecho = await r.pasarA(sigue.fase); r.estado = { ...sigue, ...(sigue.fase === 'relevo' && hecho), fase: sigue.fase } } catch (e) { di(`No se pudo: ${(e as Error).message}`); r.estado = { ...sigue, fase: r.estado.fase } }
-    } else { r.estado = sigue; if (sigue.sinNombre) await r.ponerNombre() }
-    r.guardar()
-    if (salud === 'bien' && Date.now() - trajo >= cadaCopia) {
-      trajo = Date.now()
-      await r.traer().catch((e: Error) => di(`No llegó la copia: ${e.message}`))
+/** Una mirada: cómo está el principal, y lo que toque. */
+export async function paso(r: Relevo, u: Umbrales): Promise<Salud> {
+  r.leer()
+  const de = r.estado.fase, salud = r.estado.entregado ? 'bien' : await r.salud(), sigue = decidir(r.estado, salud, Date.now(), u)
+  if (salud !== r.salio) di(`Principal: ${salud}`)
+  r.salio = salud
+  try {
+    if (r.estado.entregado) await r.devolver()
+    else if (sigue.fase === de) {
+      r.estado = sigue
+      if (sigue.sinNombre) await r.ponerNombre()
+      if (de === 'relevo') {
+        r.sinAbrir = await abre(`http://127.0.0.1:${r.puerto}`) ? 0 : r.sinAbrir + 1
+        if (r.sinAbrir === 3) { r.sinAbrir = 0; di('La app de aquí no contesta: se arranca otra vez.'); await r.seguir() }
+      }
+    } else {
+      di(`${de} → ${sigue.fase}`)
+      if (de === 'relevo') { await r.volver(); await r.devolver() }
+      else { const hecho = await r.pasarA(sigue.fase); r.estado = { ...sigue, ...hecho, fase: sigue.fase } }
     }
+  } catch (e) {
+    // Se queda en la fase de antes y se vuelve a intentar.
+    di(`No se pudo: ${(e as Error).message}`)
+    r.estado = de === 'relevo' ? { ...r.estado, fase: de, bienMs: 0 } : { ...sigue, fase: de }
+    if (r.estado.intentos === INTENTOS && !r.estado.entregado) di('No se intenta más: hace falta una persona. Sigue atendiendo este servidor.')
+  }
+  r.guardar()
+  return salud
+}
+
+async function mirar(r: Relevo) {
+  const min = (k: string, d: number) => Number(env(k, String(d))) * 60_000
+  const u: Umbrales = { avisoMs: min('RELEVO_AVISO_MIN', 2), relevoMs: min('RELEVO_MIN', 10), vueltaMs: min('RELEVO_VUELTA_MIN', 5) }
+  const cadaCopia = min('RELEVO_COPIA_MIN', 10), cada = Number(env('RELEVO_CADA_S', '30')) * 1000
+  let trajo = 0
+  for (;;) {
+    if (r.tomar()) try {
+      // Tras un reinicio se sigue donde iba: la página, o la app si ya atendía.
+      if (!r.salio) {
+        r.leer()
+        if (r.estado.fase === 'espera' || r.estado.entregado) await r.abrirPagina()
+        else if (r.estado.fase === 'relevo' && !(await abre(`http://127.0.0.1:${r.puerto}`))) await r.seguir()
+      }
+      const salud = await paso(r, u)
+      // Solo mientras atiende él: con el relevo hecho, lo suyo es lo viejo.
+      if (salud === 'bien' && r.estado.fase === 'normal' && Date.now() - trajo >= cadaCopia) {
+        trajo = Date.now()
+        await r.traer().catch((e: Error) => di(`No llegó la copia: ${e.message}`))
+      }
+    } finally { r.soltar() }
     await dormir(cada)
+  }
+}
+
+/** Las órdenes a mano, con el turno cogido: el programa que mira espera a que acaben. */
+async function orden(r: Relevo, que: string, aMano: boolean) {
+  if (que === 'traer') {
+    if (r.estado.fase === 'relevo') throw new Error('Atiende este servidor: la copia del principal es más vieja que lo de aquí.')
+    console.log(await r.traer())
+  } else if (que === 'normal') {
+    if (await r.salud() !== 'bien') throw new Error('El principal no responde: no le devuelvo el nombre.')
+    try { await r.devolver() } catch (e) { if (r.estado.fase === 'relevo' && !r.estado.entregado) await r.seguir(); else await r.cerrarPagina(); throw e }
+  } else if (que === 'entrega') {
+    if (r.estado.fase !== 'relevo' || r.estado.entregado) throw new Error('Aquí no se está atendiendo a nadie: no hay nada que entregar.')
+    // Desde antes de parar nada: un Ctrl-C o una conexión que se corta no pueden dejar esto a medias.
+    const corte = new AbortController()
+    for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(x, () => corte.abort())
+    if (!aMano) {
+      if (await r.salud() !== 'bien') throw new Error('El principal no responde: sigue atendiendo este servidor.')
+      await r.volver()
+      try { await r.devolver() } catch (e) { await r.cerrarPagina(); throw new Error(`El principal ya lo tiene todo, pero la dirección no cambió: ${(e as Error).message}. Se sigue intentando solo.`) }
+      return
+    }
+    const intro = () => new Promise<boolean>((ok) => {
+      if (corte.signal.aborted) return ok(false)
+      corte.signal.addEventListener('abort', () => ok(false), { once: true })
+      process.stdin.resume(); process.stdin.once('data', () => ok(true)).once('end', () => ok(false))
+    })
+    try {
+      console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
+      for (;;) {
+        if (!(await intro())) throw new Error('Sin entregar. La copia que se sacó ya no vale.')
+        if (await r.salud() !== 'bien') { console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.'); continue }
+        // La página sigue puesta hasta que la dirección cambie de verdad.
+        try { await r.devolver(); break } catch (e) { console.log(`La dirección no cambió: ${(e as Error).message}\nPulsa Intro para probar otra vez, o Ctrl-C para que siga atendiendo este.`) }
+      }
+    } catch (e) {
+      // Falle lo que falle, no se deja a nadie fuera: vuelve a atender este.
+      await r.seguir()
+      throw new Error(`${(e as Error).message} Sigue atendiendo este servidor.`)
+    }
+    process.stdin.pause()
+  } else {
+    if (r.estado.fase === 'relevo') throw new Error('Está atendiendo: un ensayo pisaría lo que hay.')
+    const copia = await r.restaurar(), puerto = r.puerto + 5
+    try { await r.arrancar(puerto); console.log(`La app abre con ${copia} (${(await huella(join(r.copias, copia))).slice(0, 12)}).`) } finally { await r.parar(puerto) }
   }
 }
 
@@ -298,41 +446,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const r = new Relevo(), que = process.argv[2] ?? ''
   if (!que) await mirar(r)
   else if (que === 'estado') { const c = r.ultima(); console.log(JSON.stringify({ ...r.estado, principal: await r.salud(), copia: c ?? null, copiaHace: c ? `${Math.round((Date.now() - statSync(join(r.copias, c)).mtimeMs) / 60_000)} min` : null, copias: readdirSync(r.copias).length }, null, 1)) }
-  else if (que === 'traer') console.log(await r.traer())
-  else if (que === 'normal' || que === 'entrega') {
-    if (que === 'entrega') {
-      if (r.estado.fase !== 'relevo') throw new Error('Aquí no se ha atendido a nadie: no hay nada que entregar.')
-      // Desde antes de parar nada: un Ctrl-C o una conexión que se corta no pueden dejar esto a medias.
-      const corte = new AbortController()
-      for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(x, () => corte.abort())
-      const intro = () => new Promise<boolean>((ok) => {
-        if (corte.signal.aborted) return ok(false)
-        corte.signal.addEventListener('abort', () => ok(false), { once: true })
-        process.stdin.resume(); process.stdin.once('data', () => ok(true)).once('end', () => ok(false))
-      })
-      try {
-        console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
-        for (;;) {
-          if (!(await intro())) throw new Error('Sin entregar. La copia que se sacó ya no vale.')
-          if (await r.salud() !== 'bien') { console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.'); continue }
-          // La página sigue puesta hasta que la dirección cambie de verdad.
-          try { await r.pasarA('normal'); break } catch (e) { console.log(`La dirección no cambió: ${(e as Error).message}\nPulsa Intro para probar otra vez, o Ctrl-C para que siga atendiendo este.`) }
-        }
-      } catch (e) {
-        // Falle lo que falle, no se deja a nadie fuera: vuelve a atender este.
-        await r.cerrarPagina(); await r.atender(r.estado)
-        throw new Error(`${(e as Error).message} Sigue atendiendo este servidor.`)
-      }
-      process.stdin.pause()
-    } else {
-      if (await r.salud() !== 'bien') throw new Error('El principal no responde: no le devuelvo el nombre.')
-      try { await r.pasarA('normal') } catch (e) { await r.cerrarPagina(); if (r.estado.fase === 'relevo') await r.atender(r.estado); throw e }
-    }
-    r.estado = { fase: 'normal', caidoMs: 0, visto: Date.now() }; r.guardar(); console.log('Atiende el principal.')
-  }
-  else if (que === 'ensayo') {
-    if (r.estado.fase === 'relevo') throw new Error('Está atendiendo: un ensayo pisaría lo que hay.')
-    const copia = await r.restaurar(), puerto = r.puerto + 5
-    try { await r.arrancar(puerto); console.log(`La app abre con ${copia} (${createHash('sha256').update(readFileSync(join(r.copias, copia))).digest('hex').slice(0, 12)}).`) } finally { await r.parar(puerto) }
+  else if (['traer', 'normal', 'entrega', 'ensayo'].includes(que)) {
+    for (let i = 0; !r.tomar(); i++) { if (i === 90) { console.error('El programa que mira está a mitad de algo. Prueba en un rato.'); process.exit(1) } await dormir(2000) }
+    r.leer()
+    await orden(r, que, process.argv.includes('--a-mano')).catch((e: Error) => { console.error(e.message); process.exitCode = 1 }).finally(() => r.soltar())
   } else { console.error('No conozco esa orden.'); process.exitCode = 2 }
 }

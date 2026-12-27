@@ -28,41 +28,26 @@
 | Cuando no se puede entrar | La app distingue la clave mala, demasiados intentos, el teléfono sin internet y Electsun caído, y vuelve a probar sola. Un enlace gastado se sabe al abrirlo. El servidor de respaldo se anuncia a la gente de Electsun, y `apps/web/public/fuera.html` es la página para cuando ni la app carga (`docs/api-cambios-40.md`, `recorrido:caidas`) |
 | Menús | Cada entrada de los tres papeles tiene su pantalla: Alertas, Por vencer, Visitas, Electsun Link, Catálogo, Ayuda y Ajustes (`docs/api-cambios-35.md`). `pruebas/menus.test.ts` impide que vuelva a haber una sin ella y `recorrido:menus` las abre todas. Diagnóstico se quitó: repetía Alertas y la ficha. |
 | Ficha del sistema | Desde ella se suben y corrigen documentos, se cambia el técnico (y se ve qué visitas pasan con él), se anotan garantías a mano, se cambia el edificio, se vincula un Link y se ve quién cambió qué (`docs/api-cambios-36.md`). Un cobro o una solicitud atendida se deshacen durante 24 h. El QR del Link se lee también en iPhone y Firefox, sin probar aún en uno de verdad. Un documento elegido y sin subir se pierde si se recarga la página |
-| Servidor | Desde el 27-dic, en el servidor de la empresa: https://app.electsun.net, con la base vacía, cuentas con clave y sin modo demostración. Entra por un túnel de Cloudflare (`docs/arranque.md`). Copia de la app y del equipo entero cada noche, a otro disco. La demostración y «Mi casa» siguen en la Legion |
-| En curso | De noche, el Link de la casa sigue leyendo. Después: pasar «Mi casa» al servidor y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 21 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
+| Servidor | Desde el 27-dic, en el servidor de la empresa: https://app.electsun.net, por un túnel de Cloudflare (`docs/arranque.md`). Por ahora es el de pruebas: lleva los datos de ejemplo y «Mi casa». Copia de la app y del equipo entero cada noche, a otro disco |
+| Servidor de respaldo | Otro equipo, en otra casa, trae una copia cada 10 minutos. Con el principal 10 minutos caído atiende él, y se lo devuelve todo cuando lleva 5 bien (`docs/relevo.md`). Nadie tiene que volver a entrar |
+| En curso | Ver la app como la vería el cliente o el técnico, tema fijo al explorar datos, colores por string y lenguaje de las alertas |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 25 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. El repositorio es público desde el 27-dic a las 7:15 am para que sean gratis; se volverá privado más adelante, y entonces cuenta el límite de minutos del mes. Mientras, **nada de datos de personas ni de la empresa** en commits, PR ni registros. Si no arrancan, se corren en la Legion (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
-## La demo en marcha
+## En marcha
 
-Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
+- **La app**: https://app.electsun.net, en el servidor. Allí corre `scripts/demo.ts` como servicio, con cuentas con clave. Los enlaces viejos de la Legion reenvían allí.
+- **El lector de la casa** sigue en la Legion, que es la que está al lado del inversor: servicio `electsun-link-casa`, por Bluetooth. Manda las lecturas al servidor; si no contesta, las guarda y las entrega al volver.
+- **La revisión del técnico** (pasos del corte y formulario): puerto 8094 de la Legion, solo por Tailscale, fuera de git en `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
+- **El prototipo del diseño**: puerto 8093, archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-12`.
 
-
-`pnpm demo` compila `apps/web` y la sirve con la API en un solo puerto, el 8090. El 8092 lleva al mismo sitio (servicio `electsun-app`). Se actualiza con `~/.cache/electsun-limpio/publica-app.sh <commit>`; las casas dadas de alta a mano se quedan con sus lecturas.
-
-En esa base hay una casa real, «Mi casa», y sus datos solo están ahí. La lee el servicio `electsun-link-casa` (Bluetooth seguido). Si la API se para, guarda las lecturas y las manda al volver.
-
-La revisión del técnico (pasos del corte y formulario) está en http://100.70.170.119:8094, servicio `electsun-revision`, fuera de git: `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
-
-El prototipo del diseño (entrega 10b) está en http://100.70.170.119:8093, servicio `electsun-prototipo`: archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-12`. Las anteriores quedan al lado, con su número.
-
-- Ver: `journalctl --user -u electsun-demo -o cat`. Parar: `systemctl --user stop electsun-demo electsun-demo-tailscale electsun-consola-tailscale`.
-- Actualizar: en la copia, `git checkout <commit>`, `pnpm install`, `pnpm --filter @electsun/consola montar` y volver a arrancar (`--sembrar` al final de `scripts/demo.ts` rehace los datos de ejemplo):
-
-```sh
-D=~/.t3/worktrees/electsun-home/demo
-systemd-run --user --unit=electsun-demo --working-directory=$D --setenv=PATH="$PATH" -p KillSignal=SIGINT -p KillMode=mixed -p TimeoutStopSec=40 $(command -v node) scripts/demo.ts
-systemd-run --user --unit=electsun-demo-tailscale -p Restart=always -p RestartSec=5 $(command -v socat) TCP-LISTEN:8090,bind=$(tailscale ip -4),fork,reuseaddr TCP:127.0.0.1:8090
-systemd-run --user --unit=electsun-consola-tailscale -p Restart=always -p RestartSec=5 --setenv=PATH="$PATH" $(command -v node) $D/scripts/consola-tailscale.ts
-```
-
-- Falta el https: `sudo tailscale serve --bg --https=8443 http://100.70.170.119:8090`, que pide la clave del dueño. El 443 es de otro servicio. Sin https no hay cámara en vivo dentro de la app ni se puede recargar sin señal; la foto se toma con el selector del teléfono.
+Publicar, consultar la base y lo demás del servidor está en las notas privadas, `~/Proyectos/electsun-home-material/servidor/`, fuera de git.
 
 Si la Legion se reinició a mitad: `git status` muestra el trabajo sin subir de cada agente; mirar si quedó abierta una sesión de Colab (`colab sessions`) y retomar cada hilo delegado.
 
 Lo siguiente, por orden:
 
-1. Tras un reinicio, `bash ~/.cache/electsun-limpio/levanta.sh` arranca la app, el Link de la casa y lo demás, y no toca lo que ya esté en marcha. También pone la copia de las lecturas de la casa de cada noche (3:30, `electsun-respaldo.timer`), que queda en la misma Legion.
+1. Tras un reinicio de la Legion, `bash ~/.cache/electsun-limpio/levanta.sh` arranca el lector de la casa y lo poco que queda aquí, y no toca lo que ya esté en marcha.
 2. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
 3. Lo esperado usa la irradiancia de Santo Domingo en todo el país: falta la de cada provincia. PVGIS estaba fuera de servicio el 26-dic (anunciaban hasta el 4 de enero); volver a probarlo entonces y comparar con PVWatts y NASA POWER, siempre con un punto genérico.
 
