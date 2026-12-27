@@ -398,6 +398,8 @@ export const cuantasPorAgendar = (_S: Negocio) => DATOS?.porAgendar
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' | 'visita'; /** Por qué se quedó sin día. */ nota?: string | null }) | null {
   const q = porAgendar(S).find((x) => x.id === id) ?? S.sinDia.map((x) => ({ ...x, de: 'visita' as const })).find((x) => x.id === id); if (q) return q
+  // `marcha:` y el sistema: la visita de dejarlo andando, que se pide desde su taller.
+  if (id.startsWith('marcha:')) return { id, de: 'sistema', sistema: id.slice(7), motivo: 'Puesta en marcha', dura: 3, tipo: 'Puesta en marcha' }
   const x = FLOTA.find((y) => y.id === id); return x ? { id, de: 'sistema', sistema: id, motivo: x.asunto ?? MANT, dura: x.estado === 'bien' ? 2 : 1.5, tipo: x.estado === 'bien' ? P : C } : null
 }
 /** La próxima visita sin cerrar de un sistema; una que se pasó de fecha, si no hay otra. */

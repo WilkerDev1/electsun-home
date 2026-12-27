@@ -10,5 +10,6 @@ export { comparar, debeMarcar, type Comparacion, type Hueco, type LecturaMedidor
 export { aguantaCable, breakerPara, calibre, ESTANDAR, NORMA } from './norma.ts'
 export { deberian, gasto, limites, type Limite, type Recibo } from './pasivo.ts'
 export { conPinzaDe, insertar, plantilla, propuestas, quitar, revisar, type Modelo, type Propuesta } from './plantilla.ts'
+export { deCatalogo, entradasDe, POR_ENTRADA, repartos, vocEnFrio, type EnEntrada, type Entrada, type PanelEnSerie } from './strings.ts'
 export { dato, PORQUES, SUPUESTOS } from './valor.ts'
 export { preguntas, vista, type Vista } from './vista.ts'

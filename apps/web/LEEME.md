@@ -137,6 +137,21 @@ mirar atrás (`pideCadaUno`); lo pedido después de esa hora no se repite. Sin r
 paneles y el de cada inversor salen de lo que dice el inversor (`Aparte.totales`): dos strings en la misma entrada no salen uno a uno en el dibujo. El mapa
 «Strings, hora a hora» sigue sin ofrecerse en plantas: pediría los strings de todo el día al abrir.
 
+## El taller
+
+`pantallas/alta/Taller.tsx` es el mismo dibujo en modo edición (`useMesa` con `taller`), con lo que falta al lado y la ficha de lo que se toca (`Equipo.tsx`,
+`Fichas.tsx`). Se llega al crear un sistema, con «Completar» en la ficha de uno al que le faltan cosas y con «Corregir» en la de cada equipo (`/taller/<id>/<pieza>`).
+
+- `datos/taller.ts` no guarda nada aparte: cada gesto es un cambio de `instalacion/cambios`, con su deshacer, y sin señal espera en la cola como los demás.
+- El inversor, los paneles y la batería que aún no se saben salen a trazos para poder tocarlos (`conHuecos`). **Son del dibujo: no se guardan** ni cuentan en los totales.
+- `pendientesDe` ordena lo que falta por cuándo se sabe (en la oficina, en la casa, al conectar el Link) y dice qué se gana. No hay porcentajes.
+- El voltaje de un string es el de vacío en frío (`vocEnFrio`), la misma cuenta que usa el servidor. Sin ficha del panel o del inversor no sale voltaje ni reparto.
+- La versión ficticia no lo lleva (`TALLER = false`): allí «Editar» sigue abriendo el dibujo.
+
+```sh
+CLAVE=… pnpm --filter @electsun/web recorrido:taller http://127.0.0.1:8150   # ESCRIBE: crea un cliente y un sistema por pasada. O solo `telefono`, `escritorio`
+```
+
 ## Energía, La calle y Clima
 
 Hasta qué día se puede ir atrás lo dice la primera lectura si el servidor la da (solo en los recién puestos en marcha); si no, los días y meses con algo

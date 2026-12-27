@@ -12,12 +12,16 @@ export type Aviso =
 
 export interface FotoNueva { uri: string; tipo: Api.Foto['tipo']; rotulo: string; campo: string; clienteId: string; /** Cuándo se hizo. */ tomada?: string }
 
+/** La foto de una pieza o de una placa, sin visita. `lecturaId`: la lectura del medidor que enseña. */
+export interface FotoPiezaNueva { uri: string; pieza: string; que: Api.QueFoto; rotulo: string; clienteId: string; tomada: string; lecturaId?: string }
+
 /** De dónde salen los datos. Las pantallas solo conocen esto. */
 export interface Fuente {
   demo: boolean
   pedir<N extends NombreRuta>(nombre: N, p?: Peticion<N>): Promise<Salida<N>>
   /** Única ruta que no va en JSON. Repetir el mismo `clienteId` no duplica. */
   subirFoto(visitaId: string, f: FotoNueva, senal?: AbortSignal): Promise<Api.Foto>
+  subirFotoPieza(sistemaId: string, f: FotoPiezaNueva, senal?: AbortSignal): Promise<Api.FotoPieza>
   /** Cómo pintar una foto de la API: en nativo hace falta la sesión en la cabecera. */
   foto(url: string): { uri: string; headers?: Record<string, string> }
   /** Vivo por SSE. Devuelve cómo dejar de escuchar. */

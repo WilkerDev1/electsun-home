@@ -1,4 +1,4 @@
-/** Crear un sistema: lo que se va anotando, el catálogo para elegir los equipos y el envío (`POST /sistemas`). */
+/** Crear un sistema: lo que se va anotando y el envío (`POST /sistemas`). Lo que lleva puesto se dice después, en su taller. Aquí está también el catálogo. */
 import type { Api } from '@electsun/contratos'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { ahoraMs, caduca, falloDe, leer, mandar } from '../fuentes/real/tienda.ts'
@@ -8,21 +8,18 @@ import type { EscenaId, Tipo } from './modelo.ts'
 
 export type PlantillaId = 'toda' | 'respaldo' | 'inyeccion' | 'aislado'
 export type QueEquipo = 'inversor' | 'panel' | 'bateria'
-/** `catalogoId` nulo: no está en el catálogo y se escribió a mano, sin sus datos. */
-export interface Elegido { catalogoId: string | null; modelo: string; marca: string | null; /** kW, W o kWh de uno. */ v: number | null; cantidad: number }
 export interface Borrador {
   /** Con el que nace el sistema: si se corta la señal al crearlo y se repite, no salen dos. */
   id: string; cliente: string
   plantilla: PlantillaId | null; generador: boolean; bypass: boolean
   nombre: string; lat: number | null; lon: number | null; provincia: string | null; sector: string; referencia: string; escena: EscenaId
-  inversor: Elegido | null; panel: Elegido | null; bateria: Elegido | null; /** Para qué está la batería. */ uso: 'respaldo' | 'diario' | null
   tecnico: string; /** `2026-05-31`, o vacío si no se sabe. */ desde: string
 }
 /** Mientras no se crea vive aquí: se puede ir a otra pantalla y volver. Uno por cliente. */
 const borradores = new Map<string, Borrador>()
 export const borradorDe = (cliente: string): Borrador => {
   const b = borradores.get(cliente); if (b) return b
-  const n: Borrador = { id: uuid(), cliente, plantilla: null, generador: false, bypass: false, nombre: '', lat: null, lon: null, provincia: null, sector: '', referencia: '', escena: 'casa', inversor: null, panel: null, bateria: null, uso: null, tecnico: '', desde: '' }
+  const n: Borrador = { id: uuid(), cliente, plantilla: null, generador: false, bypass: false, nombre: '', lat: null, lon: null, provincia: null, sector: '', referencia: '', escena: 'casa', tecnico: '', desde: '' }
   borradores.set(cliente, n); return n
 }
 export const guardaBorrador = (b: Borrador) => { borradores.set(b.cliente, b) }
@@ -58,19 +55,15 @@ export const falloCatalogo = () => falloDe('catalogo', {})?.message ?? null
 // ── Crear ──
 /** Lo que se manda. De lo que no se sabe no va nada: ni ceros ni supuestos. */
 export function entradaDe(b: Borrador, nombreCliente: string, cuando: string, nuevo: () => string = uuid): Api.EntradaSistema {
-  const tipo = tipoDe(b.plantilla!), puestos = (['inversor', 'panel', ...(tipo === 'inyeccion' ? [] : ['bateria' as const])] as QueEquipo[]).flatMap((q) => (b[q] ? [{ q, e: b[q]! }] : []))
-  const instalado = b.desde || null
+  const tipo = tipoDe(b.plantilla!)
   const cambios: Api.CambioInstalacion[] = [{ id: nuevo(), cuando, que: 'como', datos: {
     tipo, ...(tipo === 'hibrido' ? { casa: b.plantilla === 'respaldo' ? 'respaldo' as const : 'toda' as const } : {}),
     // Sin marcar no es «no lleva»: es que nadie lo ha dicho.
     ...(b.generador ? { generador: tipo === 'inyeccion' ? 'transferencia' as const : 'inversor' as const } : {}), ...(b.bypass && tipo === 'hibrido' ? { bypass: true } : {}),
   } }]
-  // Los que no están en el catálogo. Los inversores, de uno en uno.
-  for (const { q, e } of puestos) if (!e.catalogoId) for (let i = 0; i < (q === 'inversor' ? e.cantidad : 1); i++) cambios.push({ id: nuevo(), cuando, que: 'equipo', equipo: nuevo(), datos: { es: { tipo: q, modelo: e.modelo }, cantidad: q === 'inversor' ? 1 : e.cantidad, ...(instalado ? { instalado } : {}) } })
   return {
-    id: b.id, clienteId: b.cliente, cliente: { nombre: nombreCliente, correo: null, telefono: null }, nombre: b.nombre.trim() || nombreCliente, tipo, escena: b.escena, sector: b.sector.trim(), latitud: b.lat!, longitud: b.lon!, provincia: b.provincia, direccion: b.referencia.trim() || null, instalado, contrato: null, strings: [],
-    equipos: puestos.flatMap(({ e }) => (e.catalogoId ? [{ catalogoId: e.catalogoId, cantidad: e.cantidad, serie: null, instalado, garantias: [] }] : [])),
-    ...(b.tecnico ? { tecnicoId: b.tecnico } : {}), ...(b.bateria && b.uso && tipo !== 'inyeccion' ? { usoBateria: b.uso } : {}), cambios,
+    id: b.id, clienteId: b.cliente, cliente: { nombre: nombreCliente, correo: null, telefono: null }, nombre: b.nombre.trim() || nombreCliente, tipo, escena: b.escena, sector: b.sector.trim(), latitud: b.lat!, longitud: b.lon!, provincia: b.provincia, direccion: b.referencia.trim() || null, instalado: b.desde || null, contrato: null, strings: [], equipos: [],
+    ...(b.tecnico ? { tecnicoId: b.tecnico } : {}), cambios,
   }
 }
 export type Creado = { id: string; avisos: { texto: string; grave: boolean }[] } | { mal: string }

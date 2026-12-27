@@ -72,7 +72,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
   const tocarSistema = (id: string, en?: Element | null) => (!ancha || !document.querySelector('.t-lado') || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
   // Llega en vivo lo del sistema que se está mirando: el de la ficha o el que está al lado.
-  const vivo = papel === 'cliente' ? (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!).id || null : ver.id === 'sistema' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
+  const vivo = papel === 'cliente' ? (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!).id || null : ver.id === 'sistema' || ver.id === 'taller' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
   useEffect(() => seguir(vivo), [vivo]); useEffect(() => alFallar((t) => ponerAviso({ t })), [])
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
   const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = estadoPropio(sistema, estado)

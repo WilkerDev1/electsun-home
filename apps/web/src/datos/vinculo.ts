@@ -47,7 +47,7 @@ export function cercanos(): { linkId: string; inversor: string | null; senal: nu
 export const buscaCercanos = () => caduca('linksCercanos')
 
 const motivo = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
-const cambio = (sistema: string) => { for (const n of ['fichaSistema', 'sistema', 'alertas', 'ahora'] as const) caduca(n, sistema); caduca('flota'); caduca('linksCercanos') }
+const cambio = (sistema: string) => { for (const n of ['fichaSistema', 'sistema', 'alertas', 'ahora', 'instalacion'] as const) caduca(n, sistema); caduca('flota'); caduca('linksCercanos') }
 /** Devuelve el motivo si no se pudo. */
 export async function vincula(sistema: string, q: { linkId: string; codigo: string; metodo: 'qr' | 'wifi' | 'manual'; inversor?: string }): Promise<string | null> {
   try { await mandar('vincular', { id: sistema, entrada: { linkId: q.linkId, codigo: q.codigo, metodo: q.metodo, ...(q.inversor && { inversorId: q.inversor }) } }) } catch (e) { return motivo(e) }

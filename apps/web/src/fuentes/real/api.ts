@@ -33,6 +33,17 @@ export function fuenteApi(base: string): Fuente {
     return cuerpo
   }
 
+  /** Una foto con sus datos. El archivo va el último: el servidor lee el formulario en orden. */
+  const conFoto = async (ruta: string, f: { uri: string; rotulo: string }, datos: Record<string, string | undefined>, senal?: AbortSignal) => {
+    // La sesión se toma antes de esperar nada: la foto sale a nombre de quien la mandó.
+    const usado = token, cab = cabeceras(), d = new FormData(), archivo = await fetch(f.uri).then((r) => r.blob()).catch(() => null)
+    // Sin el archivo no hay nada que reintentar: se dice.
+    if (!archivo) throw new ErrorDatos(410, 'foto_perdida', `La foto «${f.rotulo}» ya no está en el teléfono.`)
+    for (const [k, v] of Object.entries(datos)) if (v !== undefined) d.append(k, v)
+    d.append('archivo', archivo, 'foto.jpg')
+    return leer(() => fetch(base + ruta, { method: 'POST', headers: cab, body: d, signal: senal }), usado)
+  }
+
   return {
     demo: false,
     ponerToken(t) { token = t; fotos.clear() },
@@ -49,18 +60,9 @@ export function fuenteApi(base: string): Fuente {
       const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined) }), usado)
       return entiende(r.salida, cuerpo, nombre) as never
     },
-    async subirFoto(id, f, senal) {
-      // La sesión se toma antes de esperar nada: la foto sale a nombre de quien la mandó.
-      const usado = token, cab = cabeceras(), d = new FormData()
-      const archivo = await fetch(f.uri).then((r) => r.blob()).catch(() => null)
-      // Sin el archivo no hay nada que reintentar: se dice.
-      if (!archivo) throw new ErrorDatos(410, 'foto_perdida', `La foto «${f.rotulo}» ya no está en el teléfono.`)
-      for (const k of ['tipo', 'rotulo', 'campo', 'clienteId'] as const) d.append(k, f[k])
-      // La hora en que se hizo, no la de cuando hubo señal. Antes del archivo: el servidor lee el formulario en orden.
-      if (f.tomada) d.append('tomada', f.tomada)
-      d.append('archivo', archivo, 'foto.jpg')
-      return entiende(RUTAS.subirFoto.salida, await leer(() => fetch(`${base}/visitas/${id}/fotos`, { method: 'POST', headers: cab, body: d, signal: senal }), usado), 'subirFoto') as Api.Foto
-    },
+    // `tomada`: la hora en que se hizo, no la de cuando hubo señal.
+    async subirFoto(id, f, senal) { return entiende(RUTAS.subirFoto.salida, await conFoto(`/visitas/${id}/fotos`, f, { tipo: f.tipo, rotulo: f.rotulo, campo: f.campo, clienteId: f.clienteId, tomada: f.tomada }, senal), 'subirFoto') as Api.Foto },
+    async subirFotoPieza(id, f, senal) { return entiende(RUTAS.subirFotoPieza.salida, await conFoto(`/sistemas/${id}/instalacion/fotos`, f, { pieza: f.pieza, que: f.que, rotulo: f.rotulo, clienteId: f.clienteId, tomada: f.tomada, lecturaId: f.lecturaId }, senal), 'subirFotoPieza') as Api.FotoPieza },
     foto(url) {
       // El mismo objeto para la misma foto: en la web, uno nuevo la vuelve a descargar en cada dibujo.
       let f = fotos.get(url)

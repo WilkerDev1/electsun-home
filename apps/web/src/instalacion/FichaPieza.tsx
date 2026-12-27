@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { num } from '../datos/modelo.ts'
 import { Icono } from '../iconos'
+import { BotonFoto } from '../pantallas/alta/comun'
 import { FotoEstudio } from '../pantallas/estudio'
 import { BotonIcono, Grupo } from '../ui/base'
 import type { Hilo } from './grupos.ts'
 import { aguantaCable, avisos, ESTANDAR, holgado, limites, PORQUES, preguntas, propuestas, SUPUESTOS, type Cable, type Clase, type Id, type Pasa, type Pieza, type Valor } from './motor.ts'
-import { anota, DIA_MS, fechaDia, fechaTs as fecha, haceTs as hace, HOY_MS, hoyIso, mete, saca, type Nota, type Perfil } from '../datos/instalacion.ts'
+import { anota, conLectura, DIA_MS, fechaDia, fechaTs as fecha, haceTs as hace, HOY_MS, hoyIso, mete, saca, type Nota, type Perfil } from '../datos/instalacion.ts'
 import { nombreDe } from './pintura.ts'
 import { NOMBRE_CLASE, Simbolo } from './simbolos'
 import type { Datos } from './useInstalacion'
@@ -29,7 +30,7 @@ const Anotado = ({ a }: { a: Pieza['anotado'] }) => (a ? <small className="tinta
 // ── Anotar ──
 const CALIBRES = ['14 AWG', '12 AWG', '10 AWG', '8 AWG', '6 AWG', '4 AWG', '2 AWG', '1/0 AWG', '2/0 AWG', '3/0 AWG', '4/0 AWG', '250 kcmil', '350 kcmil', '500 kcmil']
 /** Los tamaños que hay, en una tira que se pasa con el dedo. */
-function Tira({ de, v, poner, nombre, u = '' }: { de: readonly (string | number)[]; v: string | number | null | undefined; poner: (v: never) => void; nombre: string; u?: string }) {
+export function Tira({ de, v, poner, nombre, u = '' }: { de: readonly (string | number)[]; v: string | number | null | undefined; poner: (v: never) => void; nombre: string; u?: string }) {
   return <div className="fp-tira" role="radiogroup" aria-label={nombre} data-propio ref={(n) => { const s = n?.querySelector<HTMLElement>('[aria-checked=true]'); if (n && s && !n.dataset.ya) { n.dataset.ya = '1'; n.scrollLeft = s.offsetLeft - n.clientWidth / 2 + s.clientWidth / 2 } }}>{de.map((q) => <button type="button" role="radio" key={q} aria-checked={v === q} onClick={() => poner(q as never)}>{q}{u}</button>)}</div>
 }
 const Campo = ({ t, children }: { t: string; children: ReactNode }) => <div className="fp-c"><span>{t}</span>{children}</div>
@@ -65,14 +66,15 @@ function Anotar({ p, c, D, A, cerrar }: { p?: Pieza; c?: Cable; D: Datos; A: Acc
 }
 /** Lo que marca el medidor ahora: un número y una foto. Con la anterior se sabe si algo se fue por donde el inversor no ve. */
 function Marca({ D, A }: { D: Datos; A: Acciones }) {
-  const u = D.p.lecturas.at(-1), m = D.aparte.marca, [v, poner] = useState(''), [foto, tomar] = useState(false), [abre, abrir] = useState(false), n = parseInt(v.replace(/\D/g, ''), 10), dif = m && m.valor !== null && Number.isFinite(n) ? n - m.valor : null
+  const u = D.p.lecturas.at(-1), m = D.aparte.marca, [v, poner] = useState(''), [w, ponerE] = useState(''), [foto, tomar] = useState<string | null>(null), [abre, abrir] = useState(false), cifra = (q: string) => parseInt(q.replace(/\D/g, ''), 10), n = cifra(v), dos = D.inst.piezas.find((q) => q.clase === 'medidor')?.registros === 'dos', e = cifra(w), fuera = () => { abrir(false); poner(''); ponerE(''); tomar(null) }, dif = m && m.valor !== null && Number.isFinite(n) ? n - m.valor : null
   return <div className="bloque"><div className="celda fp-med"><span className="fp-con" aria-label="Lo que debería marcar">{m && m.valor !== null ? <><i>≈</i>{num(m.valor, 0)}<small>kWh</small></> : <span className="tinta2">—<small>kWh</small></span>}</span>{u ? <span className="etiqueta tinta2">{num(u.kwh, 0)} el {fecha(HOY_MS - u.hace * DIA_MS)}, {u.quien}</span> : <span className="etiqueta tinta2">Nadie ha anotado lo que marca</span>}
     {m && m.valor === null && u && <span className="etiqueta tinta2">{PORQUES[m.porque].texto}</span>}</div>
-    {A.puede && (abre ? <form className="celda fp-a" onSubmit={(e) => { e.preventDefault(); if (!Number.isFinite(n)) return; A.guardar({ ...D.p, lecturas: [...D.p.lecturas, { hace: 0, kwh: n, entregado: null, quien: A.quien }] }, 'Lectura anotada'); abrir(false); poner(''); tomar(false) }}>
-      <label className="fp-num"><span className="oculto">Lo que marca</span><input autoFocus inputMode="numeric" placeholder={m && m.valor !== null ? num(m.valor, 0) : '00 000'} value={v} onChange={(e) => poner(e.target.value.replace(/[^\d ,.]/g, '').slice(0, 9))} /><small>kWh</small></label>
+    {A.puede && (abre ? <form className="celda fp-a" onSubmit={(ev) => { ev.preventDefault(); if (!Number.isFinite(n)) return; A.guardar(conLectura(D.p, { kwh: n, entregado: dos && Number.isFinite(e) ? e : null, foto }, A.quien), 'Lectura anotada'); fuera() }}>
+      <label className="fp-num"><span className={dos ? 'fp-cual' : 'oculto'}>{dos ? 'Consumido' : 'Lo que marca'}</span><input autoFocus inputMode="numeric" placeholder={m && m.valor !== null ? num(m.valor, 0) : '00 000'} value={v} onChange={(e) => poner(e.target.value.replace(/[^\d ,.]/g, '').slice(0, 9))} /><small>kWh</small></label>
+      {dos && <label className="fp-num"><span className="fp-cual">Entregado</span><input inputMode="numeric" placeholder="00 000" value={w} onChange={(q) => ponerE(q.target.value.replace(/[^\d ,.]/g, '').slice(0, 9))} /><small>kWh</small></label>}
       {dif !== null && Math.abs(dif) > 15 && <p className="etiqueta">{dif > 0 ? `${num(dif, 0)} kWh que el inversor no vio` : u && n < u.kwh ? 'Marca menos que la vez anterior' : `${num(-dif, 0)} kWh menos de lo que debía`}</p>}
-      <button type="button" className={`bt chico ${foto ? 'en-sol' : 'tono'}`} aria-pressed={foto} onClick={() => tomar(!foto)}><Icono n={foto ? 'hecho' : 'foto'} t={18} />{foto ? 'Con foto' : 'Foto del medidor'}</button>
-      <div className="fila fp-ab"><button type="button" className="bt chico tono" onClick={() => abrir(false)}>Cancelar</button><button type="submit" className="bt chico en-sol crece" disabled={!Number.isFinite(n)}>Anotar</button></div></form>
+      <BotonFoto t={foto ? 'Con foto' : 'Foto del medidor'} on={!!foto} hecho={tomar} />
+      <div className="fila fp-ab"><button type="button" className="bt chico tono" onClick={fuera}>Cancelar</button><button type="submit" className="bt chico en-sol crece" disabled={!Number.isFinite(n)}>Anotar</button></div></form>
       : <div className="celda fp-b"><button type="button" className="bt chico en-sol crece" onClick={() => abrir(true)}><Icono n="mas" t={18} />Anotar lo que marca</button></div>)}</div>
 }
 
@@ -80,18 +82,18 @@ function Marca({ D, A }: { D: Datos; A: Acciones }) {
 const gana = (D: Datos, id: Id) => D.faltan.find((f) => f.donde === id)?.gana
 export const datoPieza = (p: Pieza) => (p.clase === 'pinza' ? (p.anotado ? 'puesta' : '—') : p.visto ? `${p.visto.estado === 'bien' ? 'Bien' : 'Mal'} el ${fechaDia(p.visto.fecha)}` : p.amperios ? `${(p.cuantos ?? 1) > 1 ? `${p.cuantos} × ` : ''}${num(p.amperios, 0)} A${p.polos ? `, ${p.polos} ${p.polos > 1 ? 'polos' : 'polo'}` : ''}` : '—')
 export const datoCable = (c: Cable) => (c.calibre ? `${(c.porPolo ?? 1) > 1 ? `${c.porPolo} × ` : ''}${c.calibre}${c.largoM ? `, ${num(c.largoM, c.largoM % 1 ? 1 : 0)} m` : ''}` : '—')
-function Tramo({ c, n, D, A, abierto, abrir }: { c: Cable; n: number; D: Datos; A: Acciones; abierto: Id | null; abrir: (id: Id | null) => void }) {
+function Tramo({ c, n, g, D, A, abierto, abrir }: { c: Cable; n: number; /** Lo que se gana al anotarlo, si no se ha dicho ya más arriba. */ g?: string; D: Datos; A: Acciones; abierto: Id | null; abrir: (id: Id | null) => void }) {
   const [pone, poner] = useState(false), a = D.a.cables[c.id], tope = limites(D.inst)[c.id]?.[0]?.valor, dato = c.puerto === 'datos', calle = c.de === 'calle', f = !!gana(D, c.id), caida = a?.caida
   if (dato) return <li className="fp-cable dato"><i /><div className="fp-r"><b>RS485</b></div></li>
-  return <li className={`fp-cable ${f ? 'falta' : ''}`}><i />{calle ? <div className="fp-r"><span className="tinta2">De la distribuidora</span></div> : <button type="button" className="fp-r" aria-expanded={abierto === c.id} disabled={!A.puede} onClick={() => abrir(abierto === c.id ? null : c.id)}><b>{n > 1 ? `${n} × ` : ''}{datoCable(c)}</b>{caida && caida.valor !== null && caida.valor > 0.002 && <small className="tinta2">≈ {num(caida.valor * 100, 1)} % se pierde</small>}{f && <small>{gana(D, c.id)}</small>}</button>}
+  return <li className={`fp-cable ${f ? 'falta' : ''}`}><i />{calle ? <div className="fp-r"><span className="tinta2">De la distribuidora</span></div> : <button type="button" className="fp-r" aria-expanded={abierto === c.id} disabled={!A.puede} onClick={() => abrir(abierto === c.id ? null : c.id)}><b>{n > 1 ? `${n} × ` : ''}{datoCable(c)}</b>{caida && caida.valor !== null && caida.valor > 0.002 && <small className="tinta2">≈ {num(caida.valor * 100, 1)} % se pierde</small>}{f && g && <small>{g}</small>}</button>}
     {!calle && tope && a && a.uso.valor !== null && a.uso.valor > 0.8 ? <Uso p={a} a={tope} /> : null}
     {A.editando && !calle && <><button type="button" className="fp-mas" aria-expanded={pone} aria-label="Poner una pieza aquí" onClick={() => poner(!pone)}><Icono n="mas" t={18} /></button>{pone && <div className="fp-pone">{(['breaker', 'seccionador', 'fusible', 'tablero', 'pinza', 'transformador'] as Clase[]).map((q) => <button type="button" key={q} onClick={() => { const [p2, id] = mete(D.p, c.id, { clase: q, nombre: NOMBRE_CLASE[q], anotado: null }); A.guardar(p2, `${NOMBRE_CLASE[q]} puesto`); poner(false); abrir(id) }}><Simbolo clase={q} t={26} />{NOMBRE_CLASE[q]}</button>)}</div>}</>}
     {abierto === c.id && <Anotar c={c} D={D} A={A} cerrar={() => abrir(null)} />}</li>
 }
-function Protege({ L, D, A, abierto, abrir }: { L: Pieza[]; D: Datos; A: Acciones; abierto: Id | null; abrir: (id: Id | null) => void }) {
+function Protege({ L, calla, D, A, abierto, abrir }: { L: Pieza[]; /** Ya se dijo más arriba lo que se gana. */ calla?: boolean; D: Datos; A: Acciones; abierto: Id | null; abrir: (id: Id | null) => void }) {
   const p = L[0]!, mira = L.find((q) => q.id === abierto) ?? null, a = D.a.piezas[p.id], f = L.some((q) => gana(D, q.id)), av = avisos(D.inst, []).filter((q) => L.some((z) => z.id === q.donde)), peor = L.map((q) => D.a.piezas[q.id]).filter((q) => q && q.corriente.valor !== null).sort((x, y) => (y!.corriente.valor ?? 0) - (x!.corriente.valor ?? 0))[0] ?? a
   const borra = saca(D.p, p.id)
-  return <li className={`fp-pieza ${f ? 'falta' : ''} ${av.length ? 'aviso' : ''}`}><i className="fp-s"><Simbolo clase={p.clase} t={24} /></i><button type="button" className="fp-r" aria-expanded={L.some((q) => q.id === abierto)} disabled={!A.puede} onClick={() => abrir(mira ? null : p.id)}><span className="fila entre"><b>{L.length > 1 ? `${L.length} × ${NOMBRE_CLASE[p.clase].toLowerCase()}` : p.nombre}</b><span className={p.anotado ? '' : 'tinta2'}>{datoPieza(p)}</span></span>{f && !p.anotado && <small>{gana(D, p.id)}</small>}{!f && L.length === 1 && <Anotado a={p.anotado} />}</button>
+  return <li className={`fp-pieza ${f ? 'falta' : ''} ${av.length ? 'aviso' : ''}`}><i className="fp-s"><Simbolo clase={p.clase} t={24} /></i><button type="button" className="fp-r" aria-expanded={L.some((q) => q.id === abierto)} disabled={!A.puede} onClick={() => abrir(mira ? null : p.id)}><span className="fila entre"><b>{L.length > 1 ? `${L.length} × ${NOMBRE_CLASE[p.clase].toLowerCase()}` : p.nombre}</b><span className={p.anotado ? '' : 'tinta2'}>{datoPieza(p)}</span></span>{f && !calla && !p.anotado && <small>{gana(D, p.id)}</small>}{!f && L.length === 1 && <Anotado a={p.anotado} />}</button>
     {L.every((q) => q.amperios) && p.clase !== 'pinza' && <Uso p={peor} a={p.amperios} />}
     {av.map((q) => <p key={q.que} className="fp-av"><Icono n="alerta" t={18} /><span>{q.texto}<small>{q.fuente.titulo}</small></span></p>)}
     {mira && <><Anotar key={mira.id} p={mira} D={D} A={A} cerrar={() => abrir(null)} />{L.length > 1 && <div className="fp-otros" role="group" aria-label="Cuál">{L.map((q, i) => <button type="button" key={q.id} aria-pressed={q === mira} onClick={() => abrir(q.id)}>{i + 1}</button>)}</div>}{A.editando && L.length === 1 && borra && <button type="button" className="bt chico tono fp-quita" onClick={() => { A.guardar(borra, `${p.nombre} fuera`); abrir(null) }}><Icono n="cerrar" t={18} />Quitar del dibujo</button>}</>}</li>
@@ -101,9 +103,10 @@ function DeHilo({ h, D, A }: { h: Hilo; D: Datos; A: Acciones }) {
   const [abierto, abrir] = useState<Id | null>(null), G = (id: Id) => D.e.grupos.find((g) => g.id === id)!, punta = (id: Id) => <li className="fp-punta"><i className="fp-s">{G(id).union ? null : <Simbolo clase={G(id).clase} de={G(id).piezas[0]} t={26} />}</i><span className="fp-r"><b>{G(id).union ? 'Se reparte aquí' : nombreDe(G(id))}</b></span></li>
   const nivel: { cables: Cable[]; pieza?: Pieza[] }[] = []; let de = G(h.de).piezas.map((p) => p.id)
   for (const g of [...h.pasa, null]) { const C = h.cables.filter((c) => de.includes(c.de)); nivel.push({ cables: C, pieza: g?.piezas }); if (g) de = g.piezas.map((p) => p.id) }
+  const dicho = new Set<string>(), /** Lo que se gana se dice una vez por ficha. */ una = (t?: string) => (!t || dicho.has(t) ? undefined : (dicho.add(t), t))
   const v = D.pintura.h[h.id]!, primera = h.cables.find((c) => G(h.de).piezas.some((p) => p.id === c.de)), a = primera && D.a.cables[primera.id], ultima = nivel.at(-1)!.cables[0], uno = nivel[0]!.cables.length === 1 ? a : ultima && nivel.at(-1)!.cables.length === 1 ? D.a.cables[ultima.id] : null
   return <>{v.color !== 'nada' && D.aparte.link && <div className="bloque fp-tres"><Dato n="Potencia" v={uno?.potencia ?? (v.kw === null ? a?.potencia : { valor: v.kw * 1000, tipo: 'calculado' })} u="kW" k={0.001} /><Dato n="Tensión" v={a?.tension} u="V" /><Dato n="Corriente" v={uno?.corriente ?? a?.corriente} u="A" /></div>}
-    <div className="bloque" style={{ ['--hilo' as string]: `var(--${{ sol: 'sol', bateria: 'bateria', calle: 'calle', nada: 'bien' }[v.color]})` }}>{v.abierto && <p className="celda fp-suelto"><Icono n="suelto" t={24} /><span><b>Suelto en el inversor</b>Hay luz y no pasa corriente</span></p>}<ol className="celda fp-l">{punta(h.de)}{nivel.map((q, i) => { const iguales = new Set(q.cables.map(datoCable)).size === 1; return [q.cables.length > 0 && <Tramo key={`c${i}`} c={(iguales ? null : q.cables.find((c) => gana(D, c.id))) ?? q.cables[0]!} n={q.cables.length} D={D} A={A} abierto={abierto} abrir={abrir} />, q.pieza && <Protege key={`p${i}`} L={q.pieza} D={D} A={A} abierto={abierto} abrir={abrir} />] })}{punta(h.a)}</ol>
+    <div className="bloque" style={{ ['--hilo' as string]: `var(--${{ sol: 'sol', bateria: 'bateria', calle: 'calle', nada: 'bien' }[v.color]})` }}>{v.abierto && <p className="celda fp-suelto"><Icono n="suelto" t={24} /><span><b>Suelto en el inversor</b>Hay luz y no pasa corriente</span></p>}<ol className="celda fp-l">{punta(h.de)}{nivel.map((q, i) => { const iguales = new Set(q.cables.map(datoCable)).size === 1, c = (iguales ? null : q.cables.find((z) => gana(D, z.id))) ?? q.cables[0]; return [c && <Tramo key={`c${i}`} c={c} g={una(gana(D, c.id))} n={q.cables.length} D={D} A={A} abierto={abierto} abrir={abrir} />, q.pieza && <Protege key={`p${i}`} L={q.pieza} calla={!una(gana(D, q.pieza[0]!.id))} D={D} A={A} abierto={abierto} abrir={abrir} />] })}{punta(h.a)}</ol>
       {h.ramas.length > 0 && <ol className="celda fp-l fp-ramas">{h.ramas.map((p) => <Protege key={p.id} L={[p]} D={D} A={A} abierto={abierto} abrir={abrir} />)}</ol>}</div></>
 }
 const FOTO: Partial<Record<Clase, string>> = { medidor: 'medidor', tablero: 'tablero', generador: 'generador' }

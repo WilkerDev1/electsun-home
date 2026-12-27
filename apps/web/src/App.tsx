@@ -27,6 +27,7 @@ import { VisitaSuelta } from './pantallas/admin/Suelta'
 import { InformeCerrado } from './pantallas/cerrada/Cerrada'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
 import { Alta } from './pantallas/alta/Alta'
+import { Taller } from './pantallas/alta/Taller'
 import { SistemaMovil } from './pantallas/sistema/SistemaMovil'
 import { Vinculo } from './pantallas/vincular/Vincular'
 import { Dias } from './pantallas/visita/Dias'
@@ -50,7 +51,7 @@ function useSobreElPie(hay: boolean) {
 }
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar(), encima = useSobreElPie(!!aviso)
-  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel === 'cliente' ? CASA[ver.id] : RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
+  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel === 'cliente' ? CASA[ver.id] : RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : ver.id === 'taller' ? Taller : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
   const visita = ver.id === 'visita' && papel === 'tecnico'
   return <>
     {visita ? <Visita key={ver.de} /> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}

@@ -1,6 +1,7 @@
 import type { Api } from '@electsun/contratos'
+import type { Parche } from './adaptar/cambios.ts'
 import { sinClaves, type Datos } from './campo.ts'
-import { ErrorDatos, type FotoNueva, type Peticion } from './fuente.ts'
+import { ErrorDatos, type FotoNueva, type FotoPiezaNueva, type Peticion } from './fuente.ts'
 import { uuid } from './uuid.ts'
 
 type Accion =
@@ -31,6 +32,13 @@ type Accion =
   | { tipo: 'mover'; visitaId: string; dia: string; programada: string; era: Puesta }
   /** Una visita nueva; `visitaId` es el nombre que le puso este aparato. `habia`: las abiertas que se le conocían a esa casa: si al subir hay otra, no se duplica. */
   | { tipo: 'agendar'; visitaId: string; dia: string; sistema: string; entrada: NonNullable<Peticion<'crearVisita'>['entrada']>; habia: string[] }
+  // En los cuatro que siguen, `visitaId` es el sistema: no hace falta ninguna visita.
+  /** Lo anotado, añadido o quitado en su instalación. `repone`: lo que había antes de cada `deshacer`, para verlo aquí mientras no sube. */
+  | { tipo: 'instalacion'; visitaId: string; cambios: Api.CambioInstalacion[]; repone?: Record<string, Parche> }
+  /** Dónde quedó cada cosa del dibujo: solo sale lo último de cada forma. */
+  | { tipo: 'dibujo'; visitaId: string; dibujo: NonNullable<Peticion<'guardarDibujo'>['entrada']> }
+  | { tipo: 'lectura'; visitaId: string; lectura: NonNullable<Peticion<'anotarLectura'>['entrada']> }
+  | { tipo: 'fotoPieza'; visitaId: string; foto: FotoPiezaNueva }
 /** El día de una visita, quién la lleva y lo que el cliente sabe de él. */
 export interface Puesta { dia: string | null; tecnico: string | null; dicho: { desde: number; hasta: number } | null; confirmada: boolean }
 /** Lo que el técnico hizo y todavía no llegó al servidor. `de`: quién lo hizo; solo sale con su sesión. */
@@ -65,7 +73,7 @@ export function claseDeFallo(e: unknown): Fallo {
   return e.estado === 0 || e.estado === 408 || e.estado === 429 || e.estado >= 500 ? 'red' : 'rechazo'
 }
 /** Lo anotado con menos de esto entre medias sale junto, mientras quepa en una petición (el servidor admite 1 MB). */
-const JUNTO = 60_000, CABE = 400_000
+const JUNTO = 60_000, CABE = 400_000, /** Los que admite una petición. */ CAMBIOS = 300
 /** Cuánto se espera a que el servidor conteste antes de soltar el envío y volver a probar. Una conexión muda no avisa. */
 const TOPE = 60_000, TOPE_FOTO = 240_000
 /** Lo más que algo espera por si se deshace. Si faltara más, es que el reloj del teléfono se corrigió hacia atrás: ya se cumplió. */
@@ -85,6 +93,8 @@ export interface Correo {
   /** Lo que se veía aquí y ya mandó otra pestaña. */
   salieron?: (L: Pendiente[]) => void
 }
+/** La foto que lleva, si lleva una: su archivo está en el aparato. */
+export const fotoEn = (p: Pendiente) => (p.tipo === 'foto' || p.tipo === 'fotoPieza' ? p.foto : null)
 const nombreDe = (p: Pendiente) => p.n!, deRechazo = (r: Rechazo) => r.que.n!
 /** El mismo contenido cambiado es otra cosa. */
 const otra = <T extends Pendiente>(p: T): T => ({ ...p, n: uuid() })
@@ -117,7 +127,7 @@ export function crearCola(c: Correo) {
   const oyentes = new Set<() => void>()
   const mio = (p: Pendiente) => dueno !== null && p.de === dueno, sale = (p: Pendiente) => p.n === saliendo?.n
   const poner = (n: Partial<EstadoCola> = {}) => {
-    e = { ...e, ...n, pendientes: todos.filter(mio), rechazos: malos.filter((r) => mio(r.que)), sinDisco: falloAlEscribir || todos.some((p) => p.tipo === 'foto' && sueltas.has(p.foto.clienteId)) }
+    e = { ...e, ...n, pendientes: todos.filter(mio), rechazos: malos.filter((r) => mio(r.que)), sinDisco: falloAlEscribir || todos.some((p) => sueltas.has(fotoEn(p)?.clienteId ?? '')) }
     oyentes.forEach((f) => f())
   }
   // Lo que dejó una versión anterior no tenía nombre: se le pone el del sitio donde está, que en todas las pestañas es el mismo.
@@ -159,7 +169,7 @@ export function crearCola(c: Correo) {
 
   /** El envío, con su tope. Al cumplirse se corta y cuenta como no haber llegado. */
   const conTope = (p: Pendiente) => new Promise<void>((si, no) => {
-    const corte = new AbortController(), t = setTimeout(() => { no(new ErrorDatos(0, 'sin_respuesta', 'El servidor no contestó.')); corte.abort() }, p.tipo === 'foto' ? TOPE_FOTO : TOPE)
+    const corte = new AbortController(), t = setTimeout(() => { no(new ErrorDatos(0, 'sin_respuesta', 'El servidor no contestó.')); corte.abort() }, fotoEn(p) ? TOPE_FOTO : TOPE)
     c.enviar(p, corte.signal).then(si, no).finally(() => clearTimeout(t))
   })
   const luego = (ms: number) => { clearTimeout(reloj); if (!cerrada) reloj = setTimeout(() => void vaciar(), ms) }
@@ -192,6 +202,10 @@ export function crearCola(c: Correo) {
         // Lo mismo con lo anotado, y si es que algo no cabe.
         if (esta.tipo === 'campo' && Object.keys(esta.datos).length > 1 && (clase === 'invalido' || (x instanceof ErrorDatos && x.estado === 413))) {
           await cambiar(todos.flatMap((p): Pendiente[] => (p.n !== esta.n ? [p] : Object.entries(esta.datos).map(([k, v]) => otra({ ...esta, datos: { [k]: v } })))))
+          continue
+        }
+        if (esta.tipo === 'instalacion' && esta.cambios.length > 1 && clase === 'invalido') {
+          await cambiar(todos.flatMap((p): Pendiente[] => (p.n !== esta.n ? [p] : esta.cambios.map((c) => otra({ ...esta, cambios: [c] })))))
           continue
         }
         await cambiar(menos(), [...malos, { que: esta, motivo: x instanceof Error ? x.message : 'No se pudo guardar.', cuando: new Date().toISOString(), ...(x instanceof ErrorDatos ? { codigo: x.codigo } : {}) }])
@@ -240,6 +254,12 @@ export function crearCola(c: Correo) {
         // De dos cambios sin subir sale el último, comparado con lo que había antes del primero. Volver a donde estaba es no haberla movido.
         else { const era = antes?.tipo === 'mover' ? antes.era : p.era, resto = todos.filter((x) => x !== antes); await cambiar(p.dia === era.dia ? resto : [...resto, { ...p, era }]) }
       }
+      // Lo de un mismo dibujo va junto y en el orden en que se hizo.
+      else if (p.tipo === 'instalacion') {
+        const ya = todos.findLast((x) => suyo(x) && x.tipo === 'instalacion')
+        await cambiar(ya?.tipo === 'instalacion' && ya.cambios.length + p.cambios.length <= CAMBIOS ? todos.map((x) => (x === ya ? { ...p, cambios: [...ya.cambios, ...p.cambios], repone: { ...ya.repone, ...p.repone } } : x)) : [...todos, p])
+      }
+      else if (p.tipo === 'dibujo') await cambiar([...todos.filter((x) => !(suyo(x) && x.tipo === 'dibujo' && x.dibujo.forma === p.dibujo.forma)), p])
       // La lista de cambios se manda entera: la última pisa a la que aún no salió.
       else if (p.tipo === 'cambios') await cambiar([...todos.filter((x) => !(suyo(x) && x.tipo === 'cambios')), p])
       // Una avería que se corrige antes de subir sube ya corregida.
@@ -282,7 +302,7 @@ export function crearCola(c: Correo) {
     /** Los archivos de foto que todavía hacen falta, de cualquier cuenta. */
     async fotosEnEspera() {
       await cargar()
-      return new Set([...todos, ...malos.map((r) => r.que)].flatMap((p) => (p.tipo === 'foto' ? [p.foto.clienteId] : [])))
+      return new Set([...todos, ...malos.map((r) => r.que)].flatMap((p) => fotoEn(p)?.clienteId ?? []))
     },
     /** El archivo de una foto no se pudo guardar en el teléfono. */
     fotoSinDisco(clienteId: string) { sueltas.add(clienteId); poner() },
