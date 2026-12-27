@@ -30,6 +30,8 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 - El QR lleva el código en `?c=`: la app lo saca de la dirección al cargar, pero la primera petición de la página llega al servidor con él. Con `#c=`
   no saldría del teléfono; lo arma `apps/link`.
 - El cliente puede vincular el suyo llegando por el QR. En sus pantallas no hay botón.
+- Varios inversores en un cable: falta preguntar cuál es cada dirección (`canales` en `POST /sistemas/:id/vinculo`). Los que no se reconocen salen
+  como «Inversor sin saber». El escaneo no trae `idModbus`, así que de esos solo se ve el que se acaba de pedir.
 
 ## Para la API: el inicio del cliente
 

@@ -101,8 +101,8 @@ export const datosGenerador = (_s: Sistema): [string, string][] => [['Estado', '
 export const averiadoDe = (_x: Item) => false
 export const correctivaDe = (_x: Item): string | null => 'corr'
 export const escribeA = (x: Item): string | null => `Abriendo WhatsApp con ${x.cliente}`
-export const escaneoDe = (x: Item): Escaneo => { const C = cambiadosDe(x, 12); return { va: false, secciones: seccionesDe(x, sistemaDe(x), diaFlota(x, 12), 12, estadoDe(x)), total: REGISTROS, malos: C.map((c) => c.r), distintos: C.map((c) => ({ r: `${c.r}`, t: c.t, a: c.a, b: c.b })), cuando: '9 ene', error: null } }
-export const escanea = (_x: Item): Promise<string | null> => Promise.resolve(null)
+export const escaneoDe = (x: Item, _uno?: unknown): Escaneo => { const C = cambiadosDe(x, 12); return { va: false, secciones: seccionesDe(x, sistemaDe(x), diaFlota(x, 12), 12, estadoDe(x)), total: REGISTROS, malos: C.map((c) => c.r), distintos: C.map((c) => ({ r: `${c.r}`, t: c.t, a: c.a, b: c.b })), cuando: '9 ene', error: null } }
+export const escanea = (_x: Item, _uno?: unknown): Promise<string | null> => Promise.resolve(null)
 export const pulsa = () => {}
 export const nombresDe = (s: Sistema) => stringsDe(s).map((_, i) => `String ${i + 1}`)
 export const panelDe = (_s: Sistema, _i: number) => PANEL

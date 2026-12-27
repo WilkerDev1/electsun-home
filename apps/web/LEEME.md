@@ -98,6 +98,9 @@ pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390
 cámara de dentro pide https y `BarcodeDetector`; sin eso se escribe, o se abre el QR con la del teléfono. Quién puede, y si el Link ya es de otro,
 lo decide el servidor.
 
+Un Link puede leer varios inversores del mismo cable (API 19d): su `linkId` se repite en `monitoreo.links` y la fila es `linkId` + `idModbus`
+(`clave` en `linksDe`). Escanear manda esa dirección; quitarlo quita todos.
+
 ## El dibujo de la instalación
 
 `src/instalacion/` es el del prototipo. El cálculo (qué pasa por cada cable, qué falta, qué no aguanta) es de `@electsun/instalacion`, el mismo paquete que usa

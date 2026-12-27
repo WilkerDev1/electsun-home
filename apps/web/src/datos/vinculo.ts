@@ -58,12 +58,13 @@ export async function desvincula(sistema: string, linkId: string): Promise<strin
   cambio(sistema); return null
 }
 
-export interface Marcha { /** El equipo que el Link dice que lee. Nulo: aún no lo ha dicho. */ detectado: string | null; /** La hora de su primera lectura aquí. Nulo: no ha llegado. */ lectura: string | null; enLinea: boolean; /** No coincide con la ficha: lo que dice el servidor. */ distinto: string | null; /** Sin sol el inversor duerme: hasta el día no habrá lectura. */ duerme: boolean }
+export interface Marcha { /** El equipo que el Link dice que lee; con varios en el cable, cuántos van. Nulo: aún ninguno. */ detectado: string | null; /** La hora de su primera lectura aquí; con varios, cuántos van. Nulo: ninguna. */ lectura: string | null; /** Todos han dicho qué son, o han mandado su lectura. */ detectados: boolean; leidos: boolean; enLinea: boolean; /** No coincide con la ficha: lo que dice el servidor. */ distinto: string | null; /** Sin sol el inversor duerme: hasta el día no habrá lectura. */ duerme: boolean }
 export function marchaDe(sistema: string, linkId: string): Marcha {
-  const m = fichaDe(sistema)?.sistema.monitoreo, l = m?.links?.find((q) => q.linkId === linkId) ?? (m?.linkId === linkId ? m : undefined)
+  const m = fichaDe(sistema)?.sistema.monitoreo, varias = m?.links?.filter((q) => q.linkId === linkId) ?? [], L = varias.length ? varias : m?.linkId === linkId ? [m] : [], n = L.length
   const a = leer('alertas', { id: sistema }, 60_000)?.find((q) => q.codigo === 'equipo.distinto' && !q.hasta)
-  const t = l?.ultimaLectura ? deTs(l.ultimaLectura, hora.zona) : null
-  return { detectado: l?.inversorDetectado ?? null, lectura: t ? reloj(t.h) : null, enLinea: l?.enLinea ?? false, distinto: l && a ? a.tecnico ?? a.titulo : null, duerme: fichaDe(sistema)?.sistema.situacion.tono === 'descanso' }
+  const E = L.flatMap((l) => l.inversorDetectado ?? []), T = L.flatMap((l) => l.ultimaLectura ?? []).sort(), t = T.length ? deTs(T.at(-1)!, hora.zona) : null
+  const detectados = !!n && E.length === n, leidos = !!n && T.length === n, van = (k: number) => (k ? `${k} de ${n}` : null), modelos = [...new Set(E)]
+  return { detectados, leidos, detectado: !detectados ? van(E.length) : n === 1 ? E[0]! : modelos.length === 1 ? `${n} × ${modelos[0]}` : modelos.join(', '), lectura: !leidos ? van(T.length) : reloj(t!.h), enLinea: L.some((l) => l.enLinea), distinto: n && a ? a.tecnico ?? a.titulo : null, duerme: fichaDe(sistema)?.sistema.situacion.tono === 'descanso' }
 }
 /** Mientras se espera la primera lectura, se vuelve a preguntar. */
 export function miraMarcha(sistema: string) { caduca('fichaSistema', sistema); caduca('alertas', sistema) }

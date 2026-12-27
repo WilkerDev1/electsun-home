@@ -14,5 +14,5 @@ export const cercanos = (): { linkId: string; inversor: string | null; senal: nu
 export const buscaCercanos = () => {}
 export const vincula = async (_s: string, _q: { linkId: string; codigo: string; metodo: 'qr' | 'wifi' | 'manual'; inversor?: string }): Promise<string | null> => null
 export const desvincula = async (_s: string, _l: string): Promise<string | null> => null
-export const marchaDe = (_s: string, _l: string): Marcha => ({ detectado: null, lectura: null, enLinea: false, distinto: null, duerme: false })
+export const marchaDe = (_s: string, _l: string): Marcha => ({ detectado: null, lectura: null, detectados: false, leidos: false, enLinea: false, distinto: null, duerme: false })
 export const miraMarcha = (_s: string) => {}

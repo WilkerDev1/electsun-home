@@ -211,9 +211,13 @@ export interface SeccionE { titulo: string; filas: FilaE[] }
 export interface Escaneo { va: boolean; /** Lo que contestó, por secciones; lo que cambió, primero. */ secciones: SeccionE[]; total: number; malos: number[]; distintos: { r: string; t: string; a: string; b: string }[]; /** Cuándo fue el último; nulo si nunca. */ cuando: string | null; error: string | null }
 /** El que se acaba de pedir, hasta que salga en la lista. */
 const pedidos = new Map<string, string>()
-/** `uno`: con varios inversores, el Link que lee y de cuál es. */
-export function escaneoDe(x: Item, uno?: { id: string; inversorId: string | null } | null): Escaneo {
-  const clave = x.id + (uno?.id ?? ''), L = leer('escaneos', { id: x.id }, 60_000)?.filter((q) => !uno || (q.inversorId ?? null) === uno.inversorId), p = pedidos.get(clave), id = p ?? (L?.[0]?.estado === 'pendiente' ? L[0].id : null)
+/** El último pedido aquí por cada fila: con varias sin inversor sabido, la lista del servidor no dice cuál es de cuál. */
+const propios = new Map<string, string>()
+/** Una fila de `linksDe`: la que se lee. */
+type Fila = { id: string; clave: string; idModbus: number | null; inversorId: string | null; dudoso: boolean }
+/** `uno`: con varios inversores, cuál. */
+export function escaneoDe(x: Item, uno?: Fila | null): Escaneo {
+  const clave = x.id + (uno?.clave ?? ''), L = leer('escaneos', { id: x.id }, 60_000)?.filter((q) => !uno || (uno.dudoso ? q.id === propios.get(clave) : (q.inversorId ?? null) === uno.inversorId)), p = pedidos.get(clave), id = p ?? (L?.[0]?.estado === 'pendiente' ? L[0].id : null)
   // Mientras lee, se pregunta seguido por ese escaneo.
   const e = id ? leer('escaneo', { id }, 1500) ?? L?.find((q) => q.id === id) : undefined, va = !!id && (!e || e.estado === 'pendiente'), u = e && !va ? e : L?.find((q) => q.estado !== 'pendiente'), listo = u?.estado === 'listo' ? u : L?.find((q) => q.estado === 'listo')
   if (id && !va) { pedidos.delete(clave); if (L?.[0]?.id !== id || L[0].estado === 'pendiente') caduca('escaneos', x.id) }
@@ -224,7 +228,7 @@ export function escaneoDe(x: Item, uno?: { id: string; inversorId: string | null
   return { va, secciones, total: F.length, malos: F.flatMap((f, i) => (f.nivel === 'normal' ? [] : [i])), distintos: [...cambio, ...noCuadra].map((f) => ({ r: '', t: f.etiqueta, a: f.antes ?? '', b: f.valor ?? '—' })), cuando: listo ? corta(deTs(listo.pedido, hora.zona).dia, false) : null, error: u?.estado === 'error' ? u.error ?? 'El inversor no contestó' : null }
 }
 /** Pide al Link que lea el inversor entero. Solo lectura. Devuelve el motivo si no se pudo. */
-export const escanea = (x: Item, link?: string): Promise<string | null> => mandar('escanear', { id: x.id, ...(link && { consulta: { link } }) }).then((e) => { pedidos.set(x.id + (link ?? ''), e.id); caduca('escaneos', x.id); return null }, (e: unknown) => (e instanceof Error ? e.message : 'No se pudo escanear.'))
+export const escanea = (x: Item, uno?: Fila | null): Promise<string | null> => mandar('escanear', { id: x.id, ...(uno && { consulta: { link: uno.id, ...(uno.idModbus && { idModbus: uno.idModbus }) } }) }).then((e) => { const clave = x.id + (uno?.clave ?? ''); pedidos.set(clave, e.id); propios.set(clave, e.id); caduca('escaneos', x.id); return null }, (e: unknown) => (e instanceof Error ? e.message : 'No se pudo escanear.'))
 /** Vuelve a mirar ya, sin esperar al latido: mientras se escanea. */
 export const pulsa = () => publicar()
 /** Si lo último que llegó no es de hoy: ese día, hasta qué hora y cuál es. */

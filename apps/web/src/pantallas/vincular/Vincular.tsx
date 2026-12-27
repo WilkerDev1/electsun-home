@@ -25,7 +25,7 @@ function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
   useEffect(() => { if (hecho) return; const t = setInterval(buscaCercanos, 5000); return () => clearInterval(t) }, [hecho])
   if (hecho) return <EnMarcha sistema={hecho.sistema} linkId={hecho.linkId} cerrar={cerrar} />
 
-  const d = sistema ? destinoDe(sistema) : null, mismo = !!d?.links.some((l) => l.linkId === link), libres = d?.inversores.filter((i) => !i.link || i.link === link) ?? []
+  const d = sistema ? destinoDe(sistema) : null, puestos = [...new Set(d?.links.map((l) => l.linkId))], mismo = !!d?.links.some((l) => l.linkId === link), libres = d?.inversores.filter((i) => !i.link || i.link === link) ?? []
   const varios = (d?.inversores.length ?? 0) > 1, elegido = inversor || (libres.length === 1 ? libres[0]!.id : '')
   const lleno = !!d && !d.falta && !d.cabe && !mismo
   const listo = VALE.test(link) && codigo.length === 6 && !!d && !d.falta && !lleno && (!varios || !!elegido)
@@ -57,8 +57,8 @@ function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
       </>}
 
     {d ? <>
-      <div className="vin-f"><Icono n="casa" t={24} /><span className="crece"><b>{d.nombre}</b><small className="tinta2">{d.falta === 'cargando' ? 'Cargando' : d.falta ? 'No se pudo cargar' : mismo ? 'Este Link ya es suyo' : d.links.length ? `Ya tiene ${d.links.map((l) => l.linkId).join(' y ')}` : 'Sin Link'}</small></span><button type="button" className="bt chico tono" onClick={() => { ponSistema(null); ponInversor(''); fallar(null) }}>Cambiar</button></div>
-      {lleno && <><p className="etiqueta vin-p" role="alert">{d.links.length > 1 ? 'Cada inversor ya tiene su Link.' : 'El sistema ya tiene un Link.'} {puedeQuitar() ? 'Quita uno primero.' : 'Lo quita un técnico.'}</p>{puedeQuitar() && d.links.map((l) => <Quitar key={l.linkId} sistema={d.id} linkId={l.linkId} />)}</>}
+      <div className="vin-f"><Icono n="casa" t={24} /><span className="crece"><b>{d.nombre}</b><small className="tinta2">{d.falta === 'cargando' ? 'Cargando' : d.falta ? 'No se pudo cargar' : mismo ? 'Este Link ya es suyo' : puestos.length ? `Ya tiene ${puestos.join(' y ')}` : 'Sin Link'}</small></span><button type="button" className="bt chico tono" onClick={() => { ponSistema(null); ponInversor(''); fallar(null) }}>Cambiar</button></div>
+      {lleno && <><p className="etiqueta vin-p" role="alert">{puestos.length > 1 ? 'Cada inversor ya tiene su Link.' : 'El sistema ya tiene un Link.'} {puedeQuitar() ? 'Quita uno primero.' : 'Lo quita un técnico.'}</p>{puedeQuitar() && puestos.map((l) => <Quitar key={l} sistema={d.id} linkId={l} />)}</>}
       {varios && !lleno && <div className="vin-l" role="radiogroup" aria-label="Qué inversor lee"><span className="etiqueta tinta2 vin-p">Qué inversor lee</span>
         {d.inversores.map((i) => <button type="button" role="radio" key={i.id} className="ac-f" aria-checked={elegido === i.id} disabled={!!i.link && i.link !== link} onClick={() => ponInversor(i.id)}><Icono n="inversor" t={20} /><span className="crece"><b>{i.nombre}</b><small>{i.link && i.link !== link ? `Ya lo lee ${i.link}` : i.detalle}</small></span>{elegido === i.id && <Icono n="hecho" t={18} />}</button>)}
         <button type="button" role="radio" className="ac-f" aria-checked={elegido === 'no-se'} onClick={() => ponInversor('no-se')}><Icono n="ayuda" t={20} /><span className="crece"><b>No sé cuál</b><small>Se reconoce por la serie</small></span>{elegido === 'no-se' && <Icono n="hecho" t={18} />}</button></div>}
@@ -83,29 +83,29 @@ function Lector({ hecho, cerrar }: { hecho: (texto: string) => void; cerrar: () 
 
 /** Ya está vinculado: falta que diga qué inversor lee y que llegue la primera lectura. */
 function EnMarcha({ sistema, linkId, cerrar }: { sistema: string; linkId: string; cerrar: () => void }) {
-  const { ver, verSistema } = usar(), m = marchaDe(sistema, linkId), d = destinoDe(sistema), completo = !!m.lectura && !!m.detectado
+  const { ver, verSistema } = usar(), m = marchaDe(sistema, linkId), d = destinoDe(sistema), completo = m.leidos && m.detectados
   useEffect(() => { miraMarcha(sistema); if (completo) return; const t = setInterval(() => miraMarcha(sistema), 3000); return () => clearInterval(t) }, [sistema, completo])
-  const P: [string, string, boolean][] = [['Vinculado', linkId, true], ['Inversor detectado', m.detectado ?? '—', !!m.detectado], ['Primera lectura', m.lectura ?? 'Esperando', !!m.lectura]]
+  const P: [string, string, boolean][] = [['Vinculado', linkId, true], ['Inversor detectado', m.detectado ?? '—', m.detectados], ['Primera lectura', m.lectura ?? 'Esperando', m.leidos]]
   return <div className="cl-h vi-hoja vin">
     <h2 className="titular">{d.nombre}</h2>
     <ul className="celda puesta vin-m" aria-live="polite">{P.map(([t, v, on]) => <li key={t} className={on ? 'on' : ''}><i>{on && <Icono n="hecho" t={16} />}</i><span className="crece">{t}</span><b>{v}</b></li>)}</ul>
     {m.distinto && <p className="etiqueta vin-mal" role="alert"><Icono n="alerta" t={18} /><span>No coincide con la ficha. {m.distinto}</span></p>}
-    {!m.lectura && <p className="etiqueta tinta2 vin-p">{m.duerme ? 'El inversor descansa sin sol: la primera lectura llega de día.' : 'Puede tardar un minuto.'}</p>}
+    {!m.leidos && <p className="etiqueta tinta2 vin-p">{m.duerme ? 'El inversor descansa sin sol: la primera lectura llega de día.' : 'Puede tardar un minuto.'}</p>}
     <div className="vi-hb">{!(ver.id === 'sistema' && ver.de === sistema) && <button type="button" className="bt tono" onClick={() => { cerrar(); setTimeout(() => verSistema(sistema), 260) }}>Ver la ficha</button>}<button type="button" className="bt en-sol crece" onClick={cerrar}>Listo</button></div>
   </div>
 }
 
 /** Quitar un Link, preguntando antes: desde ahí el sistema deja de verse en vivo. */
 export function Quitar({ sistema, linkId }: { sistema: string; linkId: string }) {
-  const { avisar } = usar(), [seguro, preguntar] = useState(false), [va, ir] = useState(false)
+  const { avisar } = usar(), [seguro, preguntar] = useState(false), [va, ir] = useState(false), n = destinoDe(sistema).links.filter((l) => l.linkId === linkId).length
   const quita = async () => { ir(true); const r = await desvincula(sistema, linkId); ir(false); preguntar(false); avisar(r ?? `${linkId} quitado`) }
   if (!seguro) return <button type="button" className="bt chico tono" onClick={() => preguntar(true)}><Icono n="cerrar" t={18} />Quitar {linkId}</button>
-  return <div className="vin-q" role="group" aria-label={`¿Quitar ${linkId}?`}><p><b>¿Quitar {linkId}?</b><small className="tinta2">Deja de verse en vivo. Se vuelve a poner con su código.</small></p><button type="button" className="bt chico tono" onClick={() => preguntar(false)}>No</button><button type="button" className="bt chico mal" disabled={va} onClick={() => void quita()}>{va ? 'Quitando' : 'Quitar'}</button></div>
+  return <div className="vin-q" role="group" aria-label={`¿Quitar ${linkId}?`}><p><b>¿Quitar {linkId}?</b><small className="tinta2">{n > 1 ? `Sus ${n} inversores dejan` : 'Deja'} de verse en vivo. Se vuelve a poner con su código.</small></p><button type="button" className="bt chico tono" onClick={() => preguntar(false)}>No</button><button type="button" className="bt chico mal" disabled={va} onClick={() => void quita()}>{va ? 'Quitando' : 'Quitar'}</button></div>
 }
 
 /** En «Monitoreo» de la ficha: quitar el Link que hay, o poner el que falta. */
 export function LinkDelSistema({ x }: { x: Item }) {
   const { papel } = usar(); if (papel === 'cliente') return null
   const d = destinoDe(x.id); if (d.falta || (!d.links.length && !d.cabe)) return null
-  return <div className="celda vin-a">{puedeQuitar() && d.links.map((l) => <Quitar key={l.linkId} sistema={x.id} linkId={l.linkId} />)}{d.cabe && <button type="button" className="bt chico tono" onClick={() => ponPedido({ sistema: x.id })}><Icono n="link" t={18} />{d.links.length ? 'Vincular otro' : 'Vincular un Link'}</button>}</div>
+  return <div className="celda vin-a">{puedeQuitar() && [...new Set(d.links.map((l) => l.linkId))].map((l) => <Quitar key={l} sistema={x.id} linkId={l} />)}{d.cabe && <button type="button" className="bt chico tono" onClick={() => ponPedido({ sistema: x.id })}><Icono n="link" t={18} />{d.links.length ? 'Vincular otro' : 'Vincular un Link'}</button>}</div>
 }
