@@ -172,16 +172,17 @@ describe('lo que recibe el principal', () => {
   const pon = (n: string, t: string) => { writeFileSync(join(bin, n), `#!/bin/bash\n${t}\n`); chmodSync(join(bin, n), 0o755) }
   beforeAll(() => {
     mkdirSync(bin); mkdirSync(join(app, 'scripts'), { recursive: true }); writeFileSync(join(app, 'scripts/copia.ts'), '')
-    pon('systemctl', `[ "$2" = is-active ] && exit 1; echo "$*" >> "${raiz}/hizo"`)
+    // «show» dice si el servicio existe: en el equipo, en el del usuario o en ninguno.
+    pon('systemctl', `case "$*" in *is-active*) exit 1;; --user*show*) [ "$DONDE" = usuario ] && echo loaded || echo not-found;; show*) [ "$DONDE" = equipo ] && echo loaded || echo not-found;; *) echo "$*" >> "${raiz}/hizo";; esac`)
     pon('runuser', 'shift 3; exec "$@"')
     pon('systemd-run', 'while [[ $1 == --* ]]; do [[ $1 == --setenv=* ]] && export "${1#--setenv=}"; shift; done; exec "$@"')
     pon('nodo', `echo "restaura $(cat "$4")" >> "${raiz}/hizo"; [ ! -e "${raiz}/falla" ]`)
   })
   afterAll(() => rmSync(raiz, { recursive: true, force: true }))
-  const recibe = (args: string[], falla = false) => {
+  const recibe = (args: string[], falla = false, donde = 'equipo') => {
     rmSync(join(raiz, 'hizo'), { force: true }); rmSync(join(raiz, 'falla'), { force: true })
     if (falla) writeFileSync(join(raiz, 'falla'), '')
-    const r = spawnSync('bash', [join(import.meta.dirname, 'recibe-vuelta.sh'), ...args], { input: copia, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, APP: app, USUARIO: userInfo().username, NODO: join(bin, 'nodo'), SITIO: join(raiz, 'sitio') } })
+    const r = spawnSync('bash', [join(import.meta.dirname, 'recibe-vuelta.sh'), ...args], { input: copia, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, APP: app, USUARIO: userInfo().username, NODO: join(bin, 'nodo'), SITIO: join(raiz, 'sitio'), DONDE: donde } })
     return { codigo: r.status, dijo: r.stdout.trim(), hizo: existsSync(join(raiz, 'hizo')) ? readFileSync(join(raiz, 'hizo'), 'utf8').trim().split('\n') : [], queda: existsSync(join(raiz, 'sitio')) }
   }
   const sha = createHash('sha256').update(copia).digest('hex')
@@ -191,7 +192,14 @@ describe('lo que recibe el principal', () => {
     expect(recibe(['0'.repeat(64)])).toMatchObject({ codigo: 1, hizo: [], queda: false })
     expect(recibe(['pon; reboot'])).toMatchObject({ codigo: 2, hizo: [] })
   })
-  it('sin huella solo dice que podría', () => { expect(recibe([])).toMatchObject({ codigo: 0, dijo: 'listo', hizo: [] }) })
+  it('con la app como servicio de un usuario, para y arranca ese', () => {
+    const suyo = `--user -M ${userInfo().username}@`
+    expect(recibe([sha], false, 'usuario')).toMatchObject({ codigo: 0, hizo: [`${suyo} stop electsun-api`, 'restaura una copia de mentira', `${suyo} start electsun-api`] })
+  })
+  it('sin huella solo dice que podría; si no sabe qué parar, no lo dice', () => {
+    expect(recibe([])).toMatchObject({ codigo: 0, dijo: 'listo', hizo: [] })
+    expect(recibe([], false, 'ninguno')).toMatchObject({ codigo: 1, dijo: '', hizo: [] })
+  })
 })
 
 describe('qué copias se guardan', () => {

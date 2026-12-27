@@ -6,10 +6,15 @@
 set -euo pipefail
 APP=${APP:-/srv/electsun/app} USUARIO=${USUARIO:-electsun} NODO=${NODO:-/usr/local/bin/node} SERVICIO=${SERVICIO:-electsun-api}
 SITIO=${SITIO:-/var/tmp/electsun-vuelta}
+# La app puede ser un servicio del equipo o del usuario que la corre, como en docs/arranque.md.
+esta() { [ "$("$@" show -p LoadState --value "$SERVICIO" 2>/dev/null)" = loaded ]; }
+if esta systemctl; then servicio() { systemctl "$1" "$SERVICIO"; }
+elif esta systemctl --user -M "$USUARIO@"; then servicio() { systemctl --user -M "$USUARIO@" "$1" "$SERVICIO"; }
+else echo "no encuentro el servicio $SERVICIO" >&2; exit 1; fi
 
 if [ "${1:-}" = pon ]; then
-  trap 'systemctl start "$SERVICIO"; rm -rf "$SITIO"' EXIT
-  systemctl stop "$SERVICIO"
+  trap 'servicio start; rm -rf "$SITIO"' EXIT
+  servicio stop
   cd "$APP"
   runuser -u "$USUARIO" -- "$NODO" --env-file=.env scripts/copia.ts restaurar "$SITIO/copia.tar.gz" --encima --con-sesiones
   exit

@@ -51,7 +51,7 @@ En el principal, una llave SSH que solo entiende cinco palabras, con `restrict,c
 | `copia` | Una copia recién hecha con `scripts/copia.ts` |
 | `ajustes` | Su `.env` |
 | `programa` | `git bundle create - HEAD` |
-| `vuelta` y `vuelta <sha256>` | `scripts/recibe-vuelta.sh`, instalado aparte y de root, con ese mismo argumento o sin ninguno |
+| `vuelta` y `vuelta <sha256>` | `scripts/recibe-vuelta.sh`, instalado aparte y de root, con ese mismo argumento o sin ninguno. Se le dice por el entorno dónde está la app (`APP`), de quién es (`USUARIO`), qué Node usa (`NODO`) y su servicio (`SERVICIO`), sea del equipo o de ese usuario |
 
 Sin la última, el respaldo atiende igual pero la vuelta es a mano: ponle `RELEVO_VUELTA_MIN=0`.
 
