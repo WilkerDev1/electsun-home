@@ -12,13 +12,14 @@ Un segundo equipo, en otra casa y con otra conexión, guarda copias del servidor
 
 - La cuenta solo corre si el respaldo tiene internet: si el que se quedó sin conexión es él, no hace nada.
 - Se pierde, como mucho, lo de los últimos 10 minutos. Los Electsun Link guardan lo que no pudieron mandar y lo entregan a quien atienda.
+- Quien estaba dentro sigue dentro: no hay que volver a entrar.
 - **La vuelta no es sola.** Cuando el principal reviva, el respaldo ya tiene visitas, cobros y lecturas que él no tiene: devolverle el nombre sin pasárselos los perdería.
 - Guarda todas las copias de las últimas 24 horas, una por día de dos semanas y una por semana de dos meses.
 
 ## Volver al principal
 
 1. En el respaldo: `node relevo.ts entrega`. Deja de atender, saca la copia y dice dónde está.
-2. Llevarla al principal, parar allí la app y restaurarla: `pnpm copia:restaurar <archivo> --encima`. Arrancar la app.
+2. Llevarla al principal, parar allí la app y restaurarla: `pnpm copia:restaurar <archivo> --encima --con-sesiones`. Arrancar la app.
 3. Pulsar Intro en el respaldo. El nombre vuelve al principal.
 
 Si no se hizo nada que importe durante el relevo, basta con `node relevo.ts normal`.

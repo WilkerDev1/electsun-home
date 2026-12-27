@@ -31,6 +31,8 @@ pnpm copia:restaurar ~/electsun-copias/electsun-2026-12-26_033000.tar.gz
 
 Después de recuperar, **todos tienen que volver a entrar** y los enlaces para poner la clave hay que mandarlos otra vez; los Link instalados siguen conectando solos. Las cuentas y claves son las del día de la copia: revisa a quién se le quitó el acceso desde entonces.
 
+Con `--con-sesiones` nadie sale de su cuenta. Es para pasar de un servidor a otro con una copia de hace minutos ([relevo.md](relevo.md)); con una vieja volverían a valer sesiones que alguien cerró.
+
 Antes de tocar nada comprueba que la copia esté entera. Si ya hay datos, se niega. Para reemplazarlos, añade `--encima` al final: primero guarda lo que hay en un archivo `electsun-antes-de-restaurar-…`, que nunca se borra solo.
 
 ## Que se haga sola cada noche

@@ -151,6 +151,12 @@ describe('con la base embebida', () => {
     await comprobarPuertas(destino, puertas)
   }, 90_000)
 
+  it('de un servidor a otro, con las sesiones: nadie tiene que volver a entrar', async () => {
+    const destino = lugar()
+    await restaurar(copia, destino, { sesiones: true })
+    expect(await contenido(destino)).toEqual(filas)
+  }, 90_000)
+
   it('cortada a medias: no vale y no toca nada', async () => {
     const cortada = join(raiz, 'cortada.tar.gz')
     writeFileSync(cortada, readFileSync(copia))

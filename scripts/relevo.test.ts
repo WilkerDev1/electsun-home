@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { decidir, horaDe, quedan, type Estado, type Salud } from './relevo.ts'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { abre, decidir, horaDe, quedan, type Estado, type Salud } from './relevo.ts'
 
 const MIN = 60_000, T0 = Date.parse('2026-12-27T12:00:00Z')
 /** Mira cada medio minuto lo que se le diga. */
@@ -53,5 +55,19 @@ describe('qué copias se guardan', () => {
   it('lo que no es una copia ni se cuenta, y las tres últimas se quedan por viejas que sean', () => {
     const viejas = [400, 300, 200, 100].map((d) => nombre(T0 - d * 86_400_000))
     expect([...quedan([...viejas, 'notas.txt', '.llegando'], new Date(T0))].sort()).toEqual(viejas.slice(1).sort())
+  })
+})
+
+describe('si el principal responde', () => {
+  it('con la base caída no vale, aunque a quien no trae llave le conteste', async () => {
+    let base = true
+    const s = createServer((q, r) => { const c = q.headers.authorization && !base ? 500 : 401; r.writeHead(c, { 'content-type': 'application/json' }); r.end('{}') })
+    await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok))
+    const url = `http://127.0.0.1:${(s.address() as AddressInfo).port}`
+    expect(await abre(url)).toBe(true)
+    base = false
+    expect(await abre(url)).toBe(false)
+    s.close(); s.closeAllConnections()
+    expect(await abre(url)).toBe(false)
   })
 })

@@ -72,11 +72,12 @@ function correr(orden: string, args: string[], o: { cwd?: string; env?: NodeJS.P
   })
 }
 
-async function responde(url: string, vale: (r: Response) => boolean): Promise<boolean> {
-  try { return vale(await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: 'manual', cache: 'no-store' })) } catch { return false }
+async function responde(url: string, vale: (r: Response) => boolean, sonda = false): Promise<boolean> {
+  // La llave no es de nadie: obliga a la API a buscarla en su base. Sin ninguna contestaría aunque la base estuviera caída.
+  try { return vale(await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: 'manual', cache: 'no-store', ...(sonda && { headers: { authorization: 'Bearer sonda-del-respaldo' } }) })) } catch { return false }
 }
-/** La API sin sesión contesta 401 en JSON: con eso responden ella, su base y su túnel. */
-const abre = (base: string) => responde(`${base}/api/yo`, (r) => [200, 401].includes(r.status) && !!r.headers.get('content-type')?.includes('json'))
+/** A quien no conoce la API le contesta 401 en JSON: con eso responden ella, su base y su túnel. */
+export const abre = (base: string) => responde(`${base}/api/yo`, (r) => r.status === 401 && !!r.headers.get('content-type')?.includes('json'), true)
 
 class Relevo {
   readonly casa = env('RELEVO_DIR')
@@ -87,6 +88,7 @@ class Relevo {
   readonly #archivo = join(this.casa, 'estado.json')
   #dicho = ''
   #pagina: Server | null = null
+  #cierre: NodeJS.Timeout | undefined
   estado: Estado
 
   constructor() {
@@ -127,7 +129,10 @@ class Relevo {
     const suyo = await this.pide('commit')
     if (!/^[0-9a-f]{40}$/.test(suyo)) throw new Error('el principal no dijo qué versión tiene')
     const mio = existsSync(join(this.app, '.git')) ? await correr('git', ['rev-parse', 'HEAD'], { cwd: this.app }) : ''
-    if (mio === suyo && existsSync(join(this.app, 'apps/web/dist/index.html'))) return
+    // Se apunta al acabar: una que se quedó a medias se prepara otra vez, aunque el código ya sea el nuevo.
+    const listo = join(this.casa, 'preparado')
+    if (mio === suyo && existsSync(listo) && readFileSync(listo, 'utf8') === suyo) return
+    rmSync(listo, { force: true })
     di(`Programa nuevo: ${suyo.slice(0, 7)}`)
     const bulto = join(this.casa, 'programa.bundle')
     await this.pide('programa', bulto)
@@ -137,6 +142,7 @@ class Relevo {
     rmSync(bulto)
     await correr('pnpm', ['install', '--frozen-lockfile'], { cwd: this.app, segundos: 900 })
     await correr('pnpm', ['--filter', '@electsun/web', 'build'], { cwd: this.app, segundos: 900 })
+    writeFileSync(listo, suyo)
   }
   async traer() { await this.traerPrograma(); return this.traerCopia() }
 
@@ -153,7 +159,9 @@ class Relevo {
     if (!copia) throw new Error('no hay ninguna copia')
     const a = this.ajustes(this.puerto)
     await correr('docker', ['compose', 'up', '-d', '--wait', 'bd'], { cwd: this.app, env: a, segundos: 180 })
-    await correr(process.execPath, ['scripts/copia.ts', 'restaurar', join(this.copias, copia), '--encima'], { cwd: this.app, env: a, segundos: 600 })
+    // Recién copiada, quien estaba dentro sigue dentro. Con una vieja volverían a valer sesiones que ya se cerraron.
+    const reciente = Date.now() - Date.parse(horaDe(copia)!) < 3_600_000 + Number(env('RELEVO_MIN', '30')) * 60_000
+    await correr(process.execPath, ['scripts/copia.ts', 'restaurar', join(this.copias, copia), '--encima', ...(reciente ? ['--con-sesiones'] : [])], { cwd: this.app, env: a, segundos: 600 })
     // Cada restauración guarda lo que había. Aquí eso es la copia anterior: con las últimas basta.
     const antes = join(this.casa, 'antes')
     if (existsSync(antes)) for (const n of readdirSync(antes).filter((x) => x.startsWith('electsun-antes-de-restaurar-')).sort().slice(0, -5)) rmSync(join(antes, n))
@@ -184,6 +192,7 @@ class Relevo {
     await correr('cloudflared', ['tunnel', '--origincert', join(this.secretos, 'cert.pem'), 'route', 'dns', '--overwrite-dns', tunel, env('RELEVO_NOMBRE')])
   }
   async abrirPagina() {
+    clearTimeout(this.#cierre)
     if (this.#pagina) return
     const ruta = join(this.app, 'apps/web/dist/fuera.html')
     const s = createServer((req, res) => {
@@ -197,13 +206,20 @@ class Relevo {
     this.#pagina = s
   }
   async cerrarPagina() {
+    clearTimeout(this.#cierre)
     const s = this.#pagina
     this.#pagina = null
     if (s) await new Promise<void>((ok) => { s.close(() => ok()); s.closeAllConnections() })
   }
 
   async pasarA(fase: Fase): Promise<Pick<Estado, 'desde' | 'copia'>> {
-    if (fase === 'normal') { await this.nombreA(env('RELEVO_TUNEL_PRINCIPAL')); await this.cerrarPagina(); await this.parar(this.puerto); return {} }
+    if (fase === 'normal') {
+      await this.parar(this.puerto); await this.abrirPagina()
+      await this.nombreA(env('RELEVO_TUNEL_PRINCIPAL'))
+      // Durante un minuto largo hay quien sigue llegando aquí: que vea la página, que vuelve sola, y no un error.
+      this.#cierre = setTimeout(() => void this.cerrarPagina(), 120_000)
+      return {}
+    }
     if (fase === 'espera') { await this.abrirPagina(); await this.nombreA(env('RELEVO_TUNEL')); return {} }
     // Puede estar vivo y sin salida a internet: si todavía se llega a él por dentro, se trae lo último.
     await this.traerCopia().then((n) => di(`Copia de última hora: ${n}`), (e: Error) => di(`Sin copia de última hora: ${e.message}`))
