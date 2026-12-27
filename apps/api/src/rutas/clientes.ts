@@ -1,11 +1,12 @@
 /** Los clientes de la oficina, tengan o no sistema. */
-import { and, eq, gte, inArray, isNull, ne, notInArray } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
-import { clientes, contactos, cotizaciones, hallazgos, sistemas, usuarios } from '../bd/esquema.ts'
+import { clientes, contactos, cotizaciones, facturas, hallazgos, registro, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import { fichaCliente } from '../consultas/clientes.ts'
 import { cuentaDeCliente, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
 import { contestar, facturar, nueva } from '../consultas/cotizaciones.ts'
 import { apuntar, deshacer, deOficina } from '../consultas/deshacer.ts'
+import { candadoNumeros } from '../consultas/numerar.ts'
 import type { Cliente } from '../consultas/sistemas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
@@ -59,7 +60,7 @@ async function ponerContactos(tx: Ctx, c: Cliente, lista: NonNullable<Api.Entrad
   }
 }
 
-export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'editarCliente' | 'invitarCliente' | 'cotizarCliente' | 'anotarRespuesta' | 'asignarCotizacion' | 'editarCotizacion' | 'borrarCotizacion' | 'enviarCotizacion' | 'deshacerEnvio' | 'cotizacionVista'> = {
+export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'editarCliente' | 'invitarCliente' | 'cotizarCliente' | 'anotarRespuesta' | 'asignarCotizacion' | 'editarCotizacion' | 'borrarCotizacion' | 'deshacerRespuesta' | 'enviarCotizacion' | 'deshacerEnvio' | 'cotizacionVista'> = {
   async crearCliente({ ctx, u, entrada }) {
     const c = await ctx.bd.transaction(async (tx) => {
       const enTx = { ...ctx, bd: tx }
@@ -128,6 +129,9 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
   async borrarCotizacion({ ctx, id }) {
     await ctx.bd.transaction(async (tx) => {
       await borradorDe({ ...ctx, bd: tx }, id, 'Una cotización enviada no se borra.')
+      // La que salió y se retiró vuelve a ser borrador, pero se queda, con su rastro.
+      const [salio] = await tx.select({ id: registro.id }).from(registro).where(and(eq(registro.de, id), eq(registro.que, 'enviada'))).limit(1)
+      if (salio) throw new ErrorHttp(409, 'ya_salio', 'Ya se llegó a enviar: se queda guardada con su rastro.')
       await tx.delete(cotizaciones).where(eq(cotizaciones.id, id))
     })
     return null
@@ -191,8 +195,35 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
     // La de un sistema la contesta su dueño en su app (`/respuesta`); aquí, solo la oficina por él.
     if (s && !oficina) throw new ErrorHttp(409, 'con_sistema', 'Esta es de un sistema: la responde su dueño.')
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
-    const x = await contestar(ctx, id, entrada.acepta, hoy, oficina ? { quien: u.nombre, cuando: ctx.ahora().toISOString(), via: entrada.via ?? null } : null)
+    const x = await contestar(ctx, id, entrada.acepta, hoy, oficina ? { u, via: entrada.via ?? null } : null)
     return { ...cotizacionApi(x, hoy, await visitaDe(ctx, x)), clienteId: s?.clienteId ?? c.id, ...(oficina && deOficina(x)) }
+  },
+  async deshacerRespuesta({ ctx, u, c, s, id }) {
+    const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
+    const x = await ctx.bd.transaction(async (tx) => {
+      const enTx = { ...ctx, bd: tx }
+      await candadoNumeros(enTx)
+      const [x] = await tx.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
+      if (x!.estado !== 'aceptada' && x!.estado !== 'rechazada') throw new ErrorHttp(409, 'sin_respuesta', 'Esta cotización no está contestada.')
+      if (!x!.anotada) throw new ErrorHttp(409, 'la_contesto_el_cliente', 'La contestó el cliente desde su app: no se deshace.')
+      // Lo que se puso en la agenda por haberla aceptado.
+      const suyas = x!.estado !== 'aceptada' ? [] : await tx.select({ estado: visitas.estado }).from(visitas)
+        .where(and(or(x!.hallazgoId ? eq(visitas.hallazgoId, x!.hallazgoId) : undefined, sql`${visitas.motivos} ? ${`cotizacion:${id}`}`), ne(visitas.estado, 'cancelada')))
+      if (suyas.some((v) => v.estado !== 'programada')) throw new ErrorHttp(409, 'ya_hecha', 'Ya se hizo una visita por ella: la respuesta no se deshace.')
+      if (suyas.length) throw new ErrorHttp(409, 'con_visita', 'Hay una visita puesta por ella. Cancélala antes.')
+      // Tras un «no» se pudo volver a cotizar: no pueden quedar dos esperando por lo mismo.
+      const otras = !x!.hallazgoId ? [] : await tx.select({ id: cotizaciones.id }).from(cotizaciones)
+        .where(and(eq(cotizaciones.hallazgoId, x!.hallazgoId), ne(cotizaciones.id, id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, hoy)))
+      if (otras.length) throw new ErrorHttp(409, 'ya_cotizado', 'Ya hay otra cotización por lo mismo.')
+      const [cobro] = await tx.select().from(facturas).where(and(eq(facturas.cotizacionId, id), isNull(facturas.anulada))).for('update')
+      if (cobro?.estado === 'pagada') throw new ErrorHttp(409, 'ya_cobrado', 'Su cobro ya está pagado: la respuesta no se deshace.')
+      const antes = await deshacer(enTx, u, 'respuesta', id, { estado: x!.estado, anotada: x!.anotada }) as { hallazgo?: Api.Hallazgo['estado'] | null }
+      // El cobro que nació se anula, no se borra.
+      if (cobro) await tx.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: 'Se deshizo la respuesta a la cotización', por: u.nombre } }).where(eq(facturas.id, cobro.id))
+      if (x!.hallazgoId && antes.hallazgo === 'en_cotizacion') await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, x!.hallazgoId), eq(hallazgos.estado, 'abierto')))
+      return (await tx.update(cotizaciones).set({ estado: 'enviada', anotada: null }).where(eq(cotizaciones.id, id)).returning())[0]!
+    })
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...deOficina(x) }
   },
   async asignarCotizacion({ ctx, c, s, id, entrada }) {
     const suyo = s?.clienteId ?? c.id

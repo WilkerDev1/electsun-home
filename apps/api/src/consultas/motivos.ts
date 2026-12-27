@@ -90,7 +90,7 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
 
   const aceptadas = en('cotizacion'), conCotizacion = new Set<string>()
   const cotizado = await ctx.bd.select({ id: cotizaciones.id, sistemaId: cotizaciones.sistemaId, motivo: cotizaciones.motivo, hallazgoId: hallazgos.id, tipo: hallazgos.tipo, estado: hallazgos.estado, emitida: facturas.emitida, enviada: cotizaciones.enviada, duracionMin: cotizaciones.duracionMin })
-    .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, eq(facturas.cotizacionId, cotizaciones.id))
+    .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, and(eq(facturas.cotizacionId, cotizaciones.id), isNull(facturas.anulada)))
     .where(or(and(eq(cotizaciones.estado, 'aceptada'), notInArray(hallazgos.estado, ['resuelto', 'descartado'])), aceptadas ? inArray(cotizaciones.id, aceptadas) : undefined))
   for (const c of cotizado) {
     // Lo que nace de un hallazgo siempre tiene sistema.

@@ -7,7 +7,7 @@ import type { Quien } from './sistemas.ts'
 
 export const PLAZO_MS = 24 * 3_600_000
 type Que = (typeof registro.$inferSelect)['que']
-const CONTRARIO = { cobro: 'cobro_deshecho', atendida: 'atendida_deshecha', enviada: 'envio_deshecho' } as const satisfies Partial<Record<Que, Que>>
+const CONTRARIO = { cobro: 'cobro_deshecho', atendida: 'atendida_deshecha', enviada: 'envio_deshecho', respuesta: 'respuesta_deshecha' } as const satisfies Partial<Record<Que, Que>>
 
 /** Va en la misma transacción que el cambio: o los dos, o ninguno. */
 export const apuntar = async (tx: Ctx, u: Quien, que: Que, de: string, antes?: Record<string, unknown>): Promise<void> =>

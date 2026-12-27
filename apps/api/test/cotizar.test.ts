@@ -173,3 +173,80 @@ describe('repetir el envío', () => {
     expect((await cotizar(con)).id).toBe(a.id)
   })
 })
+
+describe('deshacer lo que anotó la oficina', () => {
+  const dicho = (id: string, acepta = true) => e.ok<Api.CotizacionCliente>('POST', `/cotizaciones/${id}/dicho`, { token: admin, cuerpo: { acepta } })
+  const deshacer = (id: string, token = admin) => codigo('DELETE', `/cotizaciones/${id}/dicho`, undefined, token)
+  const contestada = async (acepta = true) => { const c = await cotizar(); await dicho(c.id, acepta); return c.id }
+  const visitaPor = async (id: string) => {
+    const v = (await e.ok<Api.VisitaResumen>('POST', `/sistemas/${casa}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2026-12-29T13:00:00Z', motivo: 'Lo aceptado' } })).id
+    await e.ctx.bd.update(t.visitas).set({ motivos: [`cotizacion:${id}`] }).where(eq(t.visitas.id, v))
+    return v
+  }
+
+  it('vuelve a esperar, y su cobro queda anulado, no borrado', async () => {
+    const id = await contestada()
+    for (const token of [tecnico, cliente]) expect((await pide('DELETE', `/cotizaciones/${id}/dicho`, undefined, token)).estado).toBe(403)
+    const r = (await pide('DELETE', `/cotizaciones/${id}/dicho`)).cuerpo
+    expect(r).toMatchObject({ estado: 'enviada', sistemaId: casa })
+    expect(r).not.toHaveProperty('anotada')
+    expect(await cobros(id)).toMatchObject([{ estado: 'pendiente', anulada: { motivo: 'Se deshizo la respuesta a la cotización' } }])
+    expect(await deshacer(id)).toEqual([409, 'sin_respuesta'])
+    expect(JSON.stringify((await pide('GET', `/sistemas/${casa}/historial?porPagina=100`)).cuerpo)).toContain('Se deshizo la respuesta a la cotización')
+    // Se puede volver a contestar, también él, y nace un cobro nuevo.
+    await e.ok('POST', `/cotizaciones/${id}/respuesta`, { token: cliente, cuerpo: { acepta: true } })
+    expect((await cobros(id)).filter((f) => !f.anulada)).toHaveLength(1)
+    expect(await deshacer(id)).toEqual([409, 'la_contesto_el_cliente'])
+  })
+
+  it('no, si el cobro ya está pagado o pasaron las 24 horas', async () => {
+    const id = await contestada(), [f] = await cobros(id)
+    await e.ok('POST', `/facturas/${f!.id}/pago`, { token: admin, cuerpo: { fecha: '2026-12-26', forma: 'efectivo' } })
+    expect(await deshacer(id)).toEqual([409, 'ya_cobrado'])
+    expect((await fila(id)).estado).toBe('aceptada')
+    const otra = await contestada()
+    e.reloj.t += 25 * 3_600_000
+    try {
+      admin = await e.entrar('administrador')
+      expect(await deshacer(otra)).toEqual([409, 'fuera_de_plazo'])
+      expect((await cobros(otra))[0]!.anulada).toBeNull()
+    } finally { e.reloj.t -= 25 * 3_600_000; admin = await e.entrar('administrador') }
+  })
+
+  it('no, si ya hay una visita por ella: puesta, se cancela antes; hecha, ya no', async () => {
+    const id = await contestada(), v = await visitaPor(id)
+    expect(await deshacer(id)).toEqual([409, 'con_visita'])
+    await e.ok('POST', `/visitas/${v}/cancelar`, { token: admin, cuerpo: { motivo: 'No era' } })
+    expect(await deshacer(id)).toEqual([200, undefined])
+    const hecha = await contestada()
+    await e.ctx.bd.update(t.visitas).set({ estado: 'cerrada', cerrada: e.ctx.ahora() }).where(eq(t.visitas.id, await visitaPor(hecha)))
+    expect(await deshacer(hecha)).toEqual([409, 'ya_hecha'])
+  })
+
+  it('un «no» deshecho vuelve a dejar el hallazgo cotizado, salvo que ya se cotizara otra vez', async () => {
+    const h = await hallazgo()
+    const de = () => e.ok<Api.Cotizacion>('POST', `/hallazgos/${h}/cotizacion`, { token: admin, cuerpo: { lineas } })
+    const a = await de()
+    await dicho(a.id, false)
+    expect(await estadoDe(h)).toBe('abierto')
+    expect(await deshacer(a.id)).toEqual([200, undefined])
+    expect(await estadoDe(h)).toBe('en_cotizacion')
+    await dicho(a.id, false)
+    await de()
+    expect(await deshacer(a.id)).toEqual([409, 'ya_cotizado'])
+  })
+})
+
+describe('los números', () => {
+  it('lo que salió no se borra aunque se retire, y un número borrado no vuelve', async () => {
+    const enviada = await cotizar()
+    await e.ok('DELETE', `/cotizaciones/${enviada.id}/enviar`, { token: admin })
+    expect((await fila(enviada.id)).estado).toBe('borrador')
+    expect(await codigo('DELETE', `/cotizaciones/${enviada.id}`)).toEqual([409, 'ya_salio'])
+
+    const borrador = await cotizar({ borrador: true })
+    expect((await pide('DELETE', `/cotizaciones/${borrador.id}`)).estado).toBe(200)
+    const siguiente = await cotizar({ borrador: true })
+    expect(Number(siguiente.numero.slice(-4))).toBe(Number(borrador.numero.slice(-4)) + 1)
+  })
+})

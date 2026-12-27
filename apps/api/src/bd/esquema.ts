@@ -724,7 +724,7 @@ export const cotizaciones = pgTable('cotizaciones', {
 export const registro = pgTable('registro', {
   /** En el orden en que pasó. */
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'cuota_parada'>().notNull(),
+  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta' | 'respuesta_deshecha' | 'cuota_parada'>().notNull(),
   /** La factura, la solicitud, la cotización o el sistema. */
   de: uuid().notNull(),
   cuando: ts().notNull(),
@@ -740,6 +740,12 @@ export const averias = pgTable('averias', {
   desde: ts().notNull(),
   hasta: ts().notNull(),
 }, (t) => [index().on(t.sistemaId, t.hasta)])
+
+/** Hasta qué número se ha dado en cada serie (`COT-2027-`). No baja aunque se borre lo que lo llevaba. */
+export const contadores = pgTable('contadores', {
+  serie: text().primaryKey(),
+  ultimo: integer().notNull(),
+})
 
 export const preferencias = pgTable('preferencias', {
   usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
