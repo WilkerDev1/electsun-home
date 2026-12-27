@@ -6,10 +6,8 @@
  *
  * `CORREO` y `OFICINA`: otras cuentas, con la misma clave. `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8150', ANCHO = '390'] = process.argv.slice(2), { CORREO = 'cliente@demo.electsun.test', OFICINA = 'admin@demo.electsun.test', CLAVE, CAPTURAS, NAVEGADOR } = process.env
 if (!CLAVE) { console.error('Falta CLAVE'); process.exit(2) }
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })

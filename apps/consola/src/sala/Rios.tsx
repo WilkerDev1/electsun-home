@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { cieloDe, esOscura, rgb } from '@electsun/tokens'
 import type { Astros } from '@/cielo/tipos'
-import { alturaEn } from '@/reloj/sol'
+import { alturaEn } from '@/sol'
 import { useAnimatedReaction, useReducedMotion, type SharedValue } from '../base/animado'
 import { useReloj } from '../base/reloj'
 import { TINTAS } from '../ui/tema'

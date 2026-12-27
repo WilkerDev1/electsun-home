@@ -159,8 +159,8 @@ describe('servidor de la consola', () => {
     expect((await manda('/plantas/casa-deye', {}, { origin: url })).status).toBe(200)
   })
 
-  it('sirve los edificios de la app y nada más del disco', async () => {
-    const archivo = readdirSync(new URL('../../app/public/escenas/casa/', import.meta.url)).find((f) => f.endsWith('.webp') || f.endsWith('.json'))!
+  it('sirve los edificios y nada más del disco', async () => {
+    const archivo = readdirSync(new URL('../../../packages/escenas/salida/casa/', import.meta.url)).find((f) => f.endsWith('.webp') || f.endsWith('.json'))!
     const r = await fetch(`${url}/escenas/casa/${archivo}`)
     expect(r.status).toBe(200)
     expect(r.headers.get('content-security-policy')).toContain("default-src 'self'")

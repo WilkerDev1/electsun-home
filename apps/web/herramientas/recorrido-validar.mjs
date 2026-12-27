@@ -5,10 +5,8 @@
  *
  * Pone sus propias visitas de hoy. `CAPTURAS`, `NAVEGADOR`, `ANCHO` y `ALTO`, como en `recorrido-visita.mjs`; `TEMA=dia` o `noche` para las capturas.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8150'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR, ANCHO = 1440, ALTO = 900, CLAVE = 'demo', TEMA } = process.env
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const malos = [], fallos = []; let n = 0, p

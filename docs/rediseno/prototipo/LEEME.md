@@ -75,7 +75,7 @@ node herramientas/costo.mjs "8140:1440:900:papel=tecnico&ver=sistema&de=s4"     
 
 Con `PUERTO=…` se dirigen a otro servidor. Antes de entregar, pásalas también sobre lo construido: `npm run build` y `dist/` servido como archivos fijos, con `packages/escenas/salida` al lado como `escenas/`.
 
-Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 …`.
+Usan el Playwright de `apps/web`. En la Legion van con tope: `systemd-run --user --scope -q -p MemoryMax=1500M -p MemorySwapMax=0 …`.
 
 ## Dónde está cada cosa
 

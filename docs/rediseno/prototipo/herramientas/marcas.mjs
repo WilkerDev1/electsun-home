@@ -1,7 +1,7 @@
 // Que ninguna marca de «Qué revisar» tape a otra, ni una pieza, una cifra o un texto: node herramientas/marcas.mjs   Todos los sistemas con caso, en escritorio (en el teléfono el dibujo solo enseña el que se está mirando); con `1280` o `1440`, solo uno. Los que no tienen ningún paso que enseñar no deben tener marcas.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 const { FLOTA } = await import('../src/datos/flota.ts'), { casoDe } = await import('../src/datos/ficha.ts')
 const L = FLOTA.filter((x) => casoDe(x, 11.6)).map((x) => x.id), sin = new Set(FLOTA.filter((x) => !casoDe(x, 11.6)?.pasos.length).map((x) => x.id)); let mal = 0

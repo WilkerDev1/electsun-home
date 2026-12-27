@@ -1,7 +1,7 @@
 // Crear un sistema de principio a fin, con toques y teclas de verdad: node herramientas/alta.mjs [carpeta]. TEMA=noche, MEDIDAS=390x844,1440x900
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', carpeta = process.argv[2], hora = process.env.TEMA === 'noche' ? '&hora=noche' : ''
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let mal = 0
 const di = (ok, t) => { console.log(ok ? '  bien' : '  MAL ', t); if (!ok) mal++ }

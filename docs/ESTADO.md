@@ -1,19 +1,20 @@
 # Estado
 
-27 de diciembre de 2026, 4:10 am.
+27 de diciembre de 2026, 4:45 am.
 
 | Pieza | Estado |
 | --- | --- |
 | Contratos, API, emulador, laboratorio, perfiles, Link | Hechos y con pruebas. El Link lee un inversor real por Bluetooth desde el 26-dic |
-| Diseño, tokens, entrada e inicio del cliente, con la casa 3D definitiva | Hechos. Auditoría de interfaz 1 corregida (commit bc57dec) |
-| Los seis edificios 3D | Terminados y en la app (`packages/escenas/salida`). El detalle a 2,5× de los equipos está en los paquetes, pero la app aún no lo usa al acercarse |
+| Diseño, tokens y casa 3D definitiva | Hechos. La app es `apps/web`; la consola del emulador guarda en `apps/consola/src/casa` su copia de la casa y el cielo |
+| Los seis edificios 3D | Terminados y en la app (`packages/escenas/salida`). La app usa el detalle a 2,5× al acercarse a un equipo |
 | Auditorías 1 (interna y de interfaz) | Hechas (`docs/auditorias/01-*`). C1 interno corregido |
 | Correcciones de Link, perfiles, laboratorio y emulador | Hechas y con pruebas (commit c42c4de) |
 | API: situación única y correcciones de la auditoría interna 1 | Hechas (ab197b3, ya en GitHub). `pnpm demo --sin-web --comprobar` arranca las tres casas con PostgreSQL |
-| Pantallas del cliente, del técnico y del administrador | Hechas, con segunda vuelta (985f297) |
+| App vieja (`apps/app`, Expo) | Retirada el 27-dic. Estuvo entera por última vez en el commit `380b4e2` (`git show 380b4e2:apps/app/…`). La app nativa de más adelante no saldrá de ella |
+| Lo que solo tenía la app vieja | Pantalla «Ayuda» del cliente (sus solicitudes y escribir o llamar a Electsun en cualquier momento), «Olvidé mi clave», cambiar el edificio de un sistema ya creado, mandos del emulador en la ficha del técnico, anotar garantías a mano, leer el QR del Link sin `BarcodeDetector` (iPhone, Firefox), cambiar con motivo la salud propuesta al validar y elegir día o noche (la nueva sigue la hora y tiene «Pleno sol») |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
-| Integración | `herramientas/integracion.mjs` recorre los tres roles contra el servidor real sin errores. Un apagón emulado llega a la app abierta en 8,6 s (`herramientas/apagon.mjs`) |
-| La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. El cliente pone su clave desde su enlace. El diagrama toma el tamaño de cada pantalla y dice la corriente de cada línea. Cada aviso lleva su hora y cuánto duró. Del cliente faltan por dentro Energía, La calle, Clima, Ahorro y papeles. Falta la semana de la oficina y lo de `apps/web/PENDIENTE.md` |
+| Integración | `apps/web/herramientas/recorrido*.mjs` recorren la app contra la demo; `recorrido.mjs` provoca en el emulador un apagón y una falla y espera a verlos en la app abierta |
+| La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. El cliente pone su clave desde su enlace. El diagrama toma el tamaño de cada pantalla y dice la corriente de cada línea. Cada aviso lleva su hora y cuánto duró. Falta lo de `apps/web/PENDIENTE.md` |
 | Agenda | Hecha: el día del técnico y la semana de la oficina, con lo que falta por agendar y por decidir. El técnico cambia de día y pone visitas sin señal (`docs/api-cambios-22.md`) |
 | Oficina | Clientes, crear un sistema tocando su dibujo (el taller), cotizar una avería de punta a punta con borradores y respuestas que se deshacen, y volver a abrir una visita cerrada. Los repartos de strings del taller faltan por revisar con un técnico |
 | Papeles del cliente | Ahorro, visitas, cotizaciones, facturas, garantías y documentos. De una visita solo le llega lo que la plantilla marca (`docs/api-cambios-27.md`) |
@@ -22,8 +23,8 @@
 | Auditorías internas 3 y 4 | Hechas (`docs/auditorias/`). Corregido lo encontrado en el servidor y en la app, menos mover y anotar visitas sin señal |
 | Sistemas grandes | Reglas en `docs/sistemas-grandes.md`. El servidor suma varios inversores y dice «4 de 5» si falta alguno; la app enseña la planta por bloques, con cada inversor y cada string, también a una hora pasada. Un solo Link lee varios inversores del mismo cable, sin probar con dos de verdad (`docs/api-cambios-19d.md`) |
 | Revisión a fondo (fase 3) | Funciones y pantallas, cada una con su informe en `docs/auditorias/05-*`, corregidas. Los cabos que quedaban: el día de lo sumado a una visita, «¿Quedó hecho?» al cerrar, planes nuevos y elegir la visita al agendar (`docs/api-cambios-33.md`) |
-| En curso | De noche, el Link de la casa sigue leyendo. Después: la app nueva sustituye a la vieja, copias de seguridad y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 4 fusionados y publicados |
+| En curso | De noche, el Link de la casa sigue leyendo. Después: copias de seguridad y entrega |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 5 fusionados y publicados |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. **Desde el 27-dic a la 1:44 am no arrancan** por un aviso de facturación de la cuenta; mientras, se corren en la Legion los grupos que toca cada cambio (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha
@@ -31,7 +32,7 @@
 Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
 
-El 8090 sirve la app con el diseño viejo. **La nueva está en http://100.70.170.119:8092**, servicio `electsun-app`, con la API de la misma demo. `~/.cache/electsun-limpio/publica-app.sh <commit>` actualiza todo: siembra otra vez solo lo de ejemplo, y las casas dadas de alta a mano se quedan con sus lecturas.
+`pnpm demo` compila `apps/web` y la sirve con la API en un solo puerto, el 8090. La copia de la demo aún no tiene este cambio: hasta actualizarla, el 8090 sigue con la app vieja y la nueva está en http://100.70.170.119:8092 (servicio `electsun-app`, que actualiza `~/.cache/electsun-limpio/publica-app.sh <commit>`). Al actualizar la demo, el 8092 sobra. Las casas dadas de alta a mano se quedan con sus lecturas.
 
 En esa base hay una casa real, «Mi casa», y sus datos solo están ahí. La lee el servicio `electsun-link-casa` (Bluetooth seguido). Si la API se para, guarda las lecturas y las manda al volver.
 
@@ -49,7 +50,7 @@ systemd-run --user --unit=electsun-demo-tailscale -p Restart=always -p RestartSe
 systemd-run --user --unit=electsun-consola-tailscale -p Restart=always -p RestartSec=5 --setenv=PATH="$PATH" $(command -v node) $D/scripts/consola-tailscale.ts
 ```
 
-- Falta el https: `sudo tailscale serve --bg --https=8443 http://100.70.170.119:8092`, que pide la clave del dueño. El 443 es de otro servicio. Sin https no hay cámara en vivo dentro de la app ni se puede recargar sin señal; la foto se toma con el selector del teléfono.
+- Falta el https: `sudo tailscale serve --bg --https=8443 http://100.70.170.119:8090`, que pide la clave del dueño. El 443 es de otro servicio. Sin https no hay cámara en vivo dentro de la app ni se puede recargar sin señal; la foto se toma con el selector del teléfono.
 
 Si la Legion se reinició a mitad: `git status` muestra el trabajo sin subir de cada agente; mirar si quedó abierta una sesión de Colab (`colab sessions`) y retomar cada hilo delegado.
 
@@ -67,5 +68,5 @@ Mejora para más adelante:
 
 - Lista de sistemas: el inversor de inyección dormido sale como «Sin datos» en ámbar; de noche eso es normal.
 - Alta de cliente: el ejemplo «809 000 0000» del teléfono parece un valor ya escrito.
-- Ficha del técnico: la caja del inversor en falla lleva borde rojo, y docs/diseno.md no admite bordes de color.
+- Ficha del técnico: la caja del inversor en falla lleva borde rojo (era la app vieja).
 - El texto de las alertas tutea también al técnico (no hay voz de campo).

@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { energia, horaDe } from '@/formato'
-import type { Jornada } from '@/reloj/sol'
+import type { Jornada } from '@/sol'
 import { Dudoso } from '../bus/Lecturas'
 import { di, vatios } from '../palabras'
 import { Cifra, useCaja } from '../ui/piezas'

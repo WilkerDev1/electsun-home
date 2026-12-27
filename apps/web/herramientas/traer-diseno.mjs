@@ -34,7 +34,7 @@ export const recoloca = (t, f) => {
   return t.replace(/(from ')(\.[^']+)'/g, (_, d, q) => { const s = path.posix.join(path.posix.dirname(f), q), r = path.posix.relative(path.posix.dirname(`apps/web/${a}`), s.startsWith(DE) ? `apps/web/${destino(s)}` : s); return `${d}${r.startsWith('.') ? r : `./${r}`}'` })
 }
 /** Las diferencias sabidas se igualan antes de comparar: así no cuentan como cambio de nadie. */
-export const iguala = (t) => t.replace(/'((?:\.\.\/)+)\.\.\/tokens'/g, "'$1tokens'").replace(/'(?:\.\.\/)+apps\/app\/assets\/marca\//g, "'../../marca/")
+export const iguala = (t) => t.replace(/'((?:\.\.\/)+)\.\.\/tokens'/g, "'$1tokens'").replace(/'(?:\.\.\/)+apps\/(?:app\/assets|web)\/marca\//g, "'../../marca/")
 
 // ── Fusión palabra a palabra ──
 const FICHAS = /[\p{L}\p{N}_$]+|\s+|./gsu, TEXTO = /\.(tsx?|css|json|html|mjs)$/

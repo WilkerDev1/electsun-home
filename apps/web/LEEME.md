@@ -6,7 +6,7 @@ nombres de archivo. Aquí solo cambia de dónde salen los datos.
 ```
 pnpm --filter @electsun/web dev          # http://127.0.0.1:8141, contra la API de API_URL (por defecto http://127.0.0.1:8150)
 pnpm --filter @electsun/web dev:ficticia # las mismas pantallas con los datos del prototipo
-pnpm --filter @electsun/web build        # dist/, lo que sirve la API con WEB_DIR
+pnpm --filter @electsun/web build        # dist/, lo que sirve la API con WEB_DIR (`pnpm demo` la construye y la sirve sola)
 pnpm --filter @electsun/web test         # adaptadores, sesión, cola, frontera y lo que se publica
 pnpm --filter @electsun/web tipos
 CLAVE=… pnpm --filter @electsun/web recorrido http://127.0.0.1:8150 http://127.0.0.1:8151  # de punta a punta, con la demo en marcha

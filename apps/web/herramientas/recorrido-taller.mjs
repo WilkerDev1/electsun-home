@@ -6,10 +6,9 @@
  *
  * `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8540', solo] = process.argv.slice(2), { CAPTURAS, NAVEGADOR, CLAVE = 'demo' } = process.env
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const T0 = Date.now(), malos = [], cab = { 'content-type': 'application/json', origin: APP }, { token } = await (await fetch(`${APP}/api/sesion`, { method: 'POST', headers: cab, body: JSON.stringify({ correo: 'admin@demo.electsun.test', clave: CLAVE }) })).json()

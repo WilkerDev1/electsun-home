@@ -2,7 +2,7 @@
 // hojas: las que suben desde abajo. zoom: pellizcar, arrastrar y doble toque en las gráficas. grande: el marco de la tira, la pantalla completa y el sistema recién puesto. raton: Ctrl + rueda, recuadro y teclado. plano: el diagrama elegido en el teléfono, sin nada encima de nada.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 const [carpeta, cual = 'todo', ANCHO = '390'] = process.argv.slice(2), W = +ANCHO, H = W === 360 ? 740 : 844; fs.mkdirSync(carpeta, { recursive: true })
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let mal = 0

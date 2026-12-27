@@ -7,10 +7,8 @@
  * `inicio`: la gráfica del inicio del cliente; sus pantallas aún no están en la app de verdad, así que va con los datos ficticios. `avisos`: su inicio con corte de luz, avería y sin lectura, de día y de noche. `tableta`: esa misma gráfica con las lecturas del servidor, en la ficha al lado de la lista. `ficha`: las del sistema, la pantalla completa y las hojas. `atras`: el botón Atrás del teléfono. `casa`: las lecturas de un sistema de verdad.
  * Solo mira: no agenda, no guarda y no marca nada. `ANCHO`: 390 o 360. `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8150', cual = 'inicio'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR } = process.env, W = +(process.env.ANCHO || (cual === 'tableta' ? 1280 : 390)), H = W > 1000 ? 800 : W < 380 ? 740 : 844, X = W / 2
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const b = await chromium.launch(NAVEGADOR ? { executablePath: NAVEGADOR } : {}), c = await b.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'es-DO', timezoneId: 'America/Santo_Domingo' }), p = await c.newPage(), cdp = await c.newCDPSession(p); p.setDefaultTimeout(6000)

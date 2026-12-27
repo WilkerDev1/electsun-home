@@ -1,7 +1,7 @@
 // La oficina de verdad, en el navegador: node herramientas/oficina.mjs <carpeta> <arrastrar|teclado|dinero|movil>…   Mueve visitas con el ratón, el dedo y las flechas; cobra, renueva y deshace.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', [carpeta, ...que] = process.argv.slice(2)
 fs.mkdirSync(carpeta, { recursive: true }); let mal = 0
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })

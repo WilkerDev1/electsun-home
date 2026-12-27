@@ -1,7 +1,7 @@
 // ENTERA=1 captura la página completa; TIRAS=1, pantalla a pantalla (los tableros miden sus filas con el alto de la ventana y ENTERA lo cambia). Capturas rápidas mientras se diseña: node herramientas/ver.mjs <carpeta> <nombre|ancho|alto|query|espera|js>…  Sin esperar al lienzo 3D.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), [carpeta, ...L] = process.argv.slice(2)
 fs.mkdirSync(carpeta, { recursive: true })

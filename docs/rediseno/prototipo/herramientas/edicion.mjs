@@ -1,7 +1,7 @@
 /** El modo edición con dedos y ratón de verdad: node herramientas/edicion.mjs <carpeta> [ancho]   390 por defecto; 1440 es el escritorio. */
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
 const [carpeta, ANCHO = '390'] = process.argv.slice(2), W = +ANCHO, movil = W < 960; fs.mkdirSync(carpeta, { recursive: true })
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let mal = 0

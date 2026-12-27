@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
 import { esOscura, faseDe, tokens, type Fase } from '@electsun/tokens'
-import type { Reloj } from '@/reloj/Reloj'
-import { alturaEn, diaLocal, jornadaDe, SANTO_DOMINGO } from '@/reloj/sol'
+import { CtxReloj, type Reloj } from './base/reloj'
+import { alturaEn, diaLocal, jornadaDe, SANTO_DOMINGO } from '@/sol'
 import { cancelAnimation, Easing, useAnimatedReaction, useReducedMotion, useSharedValue, withTiming } from './base/animado'
-import { CtxReloj } from './base/reloj'
 import type { Detalle } from './datos'
 
 const mov = tokens.movimiento
@@ -16,7 +15,7 @@ const CADA = 110
 export const pasoReloj = (velocidad: number, ancho = 1440) => Math.min(1000, Math.max(33, (60_000 * 1440) / (velocidad * ancho)))
 
 /**
- * El reloj de la planta emulada, puesto donde la app tiene el suyo: el cielo, la casa y la curva del día no notan la diferencia.
+ * El reloj de la planta emulada: de él beben el cielo, la casa y la curva del día.
  * Arrastrar el sol cambia la hora de la planta de verdad, hacia atrás y hacia delante, y al soltarlo ahí se queda.
  */
 export function RelojEmulado({ detalle: d, alMover, children }: PropsWithChildren<{ detalle: Pick<Detalle, 'nombre' | 'lugar' | 'hora' | 'velocidad' | 'pausado'> | null; alMover: (iso: string) => void | Promise<void> }>) {

@@ -5,10 +5,8 @@
  *
  * Va en teléfono y en escritorio con la cuenta «Cliente» de la demostración. `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [APP = 'http://127.0.0.1:8150'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR } = process.env, malos = []
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const b = await chromium.launch(NAVEGADOR ? { executablePath: NAVEGADOR } : {})

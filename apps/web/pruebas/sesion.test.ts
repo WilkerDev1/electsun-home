@@ -1,4 +1,4 @@
-/** La sesión, lo que queda en el teléfono y quién lo puede ver. Traída de `apps/app/test/interna.test.ts`. La cola está en `cola.test.ts`. */
+/** La sesión, lo que queda en el teléfono y quién lo puede ver. La cola está en `cola.test.ts`. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import { fuenteApi } from '../src/fuentes/real/api.ts'

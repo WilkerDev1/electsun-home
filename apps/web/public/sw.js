@@ -1,5 +1,5 @@
 // La app se abre sin señal: aquí se guarda la cáscara (la página, el código, la letra y los dibujos). Los datos no pasan
-// por aquí: la copia de lo leído y lo que falta por subir los lleva la propia app, y /api nunca se toca. Viene de `apps/app/public/sw.js`.
+// por aquí: la copia de lo leído y lo que falta por subir los lleva la propia app, y /api nunca se toca.
 const CAJA = 'electsun-web-1'
 const DE_LA_APP = /^\/(assets|escenas)\//
 // Con la huella en el nombre no cambian nunca.

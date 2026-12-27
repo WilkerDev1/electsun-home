@@ -6,12 +6,10 @@
  * Necesita una visita del técnico para hoy; si no la hay, se pone una. `CAPTURAS`: carpeta para lo que se ve en cada paso. `NAVEGADOR`: ejecutable de Chromium. `ANCHO` y `ALTO`: el aparato.
  * Sin https no hay cámara dentro de la app ni se guarda para abrirla sin señal: las fotos van por el selector de archivos y la recarga sin señal se salta, diciéndolo. `INSEGURO=1` lo prueba contra una dirección local.
  * Se para en el primer paso que deje algo abierto encima: los siguientes fallarían por lo mismo.
- * La cámara es la de mentira del navegador. Playwright es el de `apps/app`.
+ * La cámara es la de mentira del navegador. Playwright es el de `apps/web`.
  */
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import fs from 'node:fs'
-import path from 'node:path'
-const { chromium } = createRequire(path.resolve(import.meta.dirname, '../../app/package.json'))('playwright')
 const [DIR = 'http://127.0.0.1:8150'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR, ANCHO = 1280, ALTO = 800, INSEGURO } = process.env, APP = INSEGURO ? DIR.replace(/127\.0\.0\.1|localhost/, 'sin-https.test') : DIR
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const T0 = Date.now(), malos = [], fallos = [], saltos = []; let n = 0, segura = true

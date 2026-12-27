@@ -1,7 +1,7 @@
 import type { Perfil } from '@electsun/contratos'
 import { useMemo, useState } from 'react'
 import { horaDe } from '@/formato'
-import { alturaEn } from '@/reloj/sol'
+import { alturaEn } from '@/sol'
 import { useReloj } from '../base/reloj'
 import type { Detalle, Dia, Entrada } from '../datos'
 import { ACHAQUES, averias, FALLAS, normalidad, ORDEN_ACHAQUES, ORDEN_FALLAS, tocada } from '../palabras'

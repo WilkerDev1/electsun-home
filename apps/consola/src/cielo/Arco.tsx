@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { caminoSol, type Curvas } from '@/cielo/serie'
 import type { Astros } from '@/cielo/tipos'
-import type { Marco } from '@/pantallas/plano'
-import { alturaEn } from '@/reloj/sol'
+import type { Marco } from '@/plano'
+import { alturaEn } from '@/sol'
 import { useAnimatedReaction, useSharedValue, type SharedValue } from '../base/animado'
 import { useReloj } from '../base/reloj'
 

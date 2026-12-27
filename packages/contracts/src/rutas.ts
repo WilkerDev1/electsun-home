@@ -212,31 +212,8 @@ export const RUTAS = {
   ajustarEmulador: { metodo: 'POST', ruta: '/sistemas/:id/emulador', resumen: 'Provocar apagón, nubes o fallas en la planta emulada', roles: campo, params: ID, entrada: a.EntradaEmulador, salida: a.EstadoEmulador },
 } as const satisfies Record<string, Ruta>
 
-/**
- * Rutas que el servidor ya atiende y la app todavía no usa. Al adoptar una se borra de aquí y se escribe en la demostración
- * de la app, que tiene que responder a todas las de `NombreRuta`.
- */
-export const POR_ADOPTAR = [
-  'apuntarCuota', 'pararCuota', 'editarSistema', 'editarContrato', 'editarEquipo', 'tecnicos', 'asignarTecnico', 'moverVisita', 'cancelarVisita',
-  'agregarCambio', 'quitarCambio', 'pagarFactura', 'editarHallazgo', 'atenderSolicitud', 'escaneos',
-  'clima', 'pronostico', 'rendimiento', 'ahorro', 'bateria', 'calle', 'calor', 'series', 'detalleSeries', 'equipo', 'flota',
-  'editarDinero', 'listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'listaCotizaciones', 'listaFacturas', 'buscar',
-  'monitoreo', 'ritmoMonitoreo', 'identificarMonitoreo', 'releerVisita', 'prepararVisita', 'campoVisita', 'guardarCampo',
-  'fichaSistema', 'historial', 'fotosSistema', 'stringsSistema', 'inversorSistema', 'historiaInversores', 'editarCircuito', 'avisosLeidos',
-  'preferencias', 'guardarPreferencia', 'rendimientoFlota', 'deshacerPago', 'deshacerAtender', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista',
-  'crearCliente', 'fichaCliente', 'editarCliente', 'invitarCliente', 'cotizarCliente', 'anotarRespuesta', 'asignarCotizacion', 'listaCotizacionesTodas', 'editarCotizacion', 'borrarCotizacion', 'deshacerRespuesta',
-  'listaSolicitudes', 'cobros', 'anularFactura', 'anotarComprobante',
-  'semana', 'propuestas', 'remedios', 'ponerVisita', 'descartarMotivos', 'decidir', 'detallarVisita', 'ajustarTecnico', 'textoTecnico', 'textoCliente',
-  'miAgenda', 'marcar', 'desmarcar', 'noPuedo', 'soltarVisita', 'quitarHallazgo', 'proximaVisita', 'confirmarVisita', 'otrosDias', 'pedirOtroDia',
-  'relojCasa', 'documentos', 'subirDocumento', 'editarDocumento', 'quitarDocumento', 'editarTecnico',
-  'instalacion', 'guardarInstalacion', 'cambiarInstalacion', 'cambiosInstalacion', 'guardarDibujo', 'subirFotoPieza', 'anotarLectura',
-  'huecos', 'ubicarEnlace', 'decirCanales'
-] as const
-export type PorAdoptar = (typeof POR_ADOPTAR)[number]
-/** Todas, para el servidor. */
+/** El nombre de cada ruta. Las que `apps/web` no usa, con su motivo, están en `apps/web/pruebas/rutas.test.ts`. */
 export type NombreApi = keyof typeof RUTAS
-/** Las que usa la app. */
-export type NombreRuta = Exclude<NombreApi, PorAdoptar>
 type R<N extends NombreApi> = (typeof RUTAS)[N]
 export type Salida<N extends NombreApi> = z.output<R<N>['salida']>
 export type Entrada<N extends NombreApi> = R<N> extends { entrada: infer E extends z.ZodType } ? z.input<E> : undefined

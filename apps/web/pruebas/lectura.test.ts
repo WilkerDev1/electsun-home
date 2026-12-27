@@ -1,4 +1,4 @@
-/** Lo que el inversor contesta por el técnico durante una visita. Traída de `apps/app/test/tecnico.test.ts`. */
+/** Lo que el inversor contesta por el técnico durante una visita. */
 import { describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import { campos, PLANTILLA } from '@electsun/contratos/visita'

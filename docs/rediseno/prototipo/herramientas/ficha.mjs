@@ -1,7 +1,7 @@
 // La ficha de un sistema, recorrida como la usaría un técnico. node herramientas/ficha.mjs <carpeta> <cual>…
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-const { chromium } = createRequire(new URL('../../../../apps/app/package.json', import.meta.url))('playwright')
+const { chromium } = createRequire(new URL('../../../../apps/web/package.json', import.meta.url))('playwright')
 const exe = process.env.CHROMIUM ?? '/home/ishiro/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', [dir, ...cual] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true })
 const b = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const abre = async (w, h, q = '') => { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 700, isMobile: w < 700 }), p = await c.newPage(); p.setDefaultTimeout(15000); p.mal = []; p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && p.mal.push(m.text().slice(0, 200))); p.on('pageerror', (e) => p.mal.push('ERR ' + (process.env.TRAZA ? e.stack.slice(0, 900) : e.message.slice(0, 200)))); await p.goto(`http://127.0.0.1:${process.env.PUERTO ?? 8140}/?demo=0&fijo=1&papel=tecnico&${q}`); await p.waitForTimeout(2600); return p }
