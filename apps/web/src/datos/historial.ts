@@ -6,7 +6,7 @@ import { sinEllo, type Falta } from './secciones.ts'
 import type { Sistema } from './sistemas.ts'
 
 /** La energía de un sistema por meses, por años y desde siempre, y lo que evitó. */
-export type QueHistorial = 'mes' | 'anio' | 'total'
+export type QueHistorial = 'semana' | 'mes' | 'anio' | 'total'
 /** En kWh. Nulo: no se leyó. `calculada`: lo consumido sale de los demás totales y lleva «≈»; `solAprox` y `bateriaAprox`, lo mismo cuando varios inversores no dejan saber cuánto es de cada uno. `faltan`: días a los que les falta algún inversor. */
 export interface Sumas { sol: number | null; casa: number | null; calculada: boolean; solAprox: boolean; bateriaAprox: boolean; comprado: number | null; vendido: number | null; carga: number | null; descarga: number | null; faltan: number }
 export interface BarraH extends Sumas {
@@ -32,7 +32,7 @@ const juntas = (L: Sumas[]): Sumas => L.reduce((a, b) => ({ sol: mas(a.sol, b.so
 const hayAlgo = (s: Sumas) => s.sol !== null || s.casa !== null || s.comprado !== null || s.vendido !== null
 
 const totalDe = (id: string) => leer('energiaTotal', { id }, RATO)
-/** `paso`: cuántos meses o años hacia atrás. */
+/** `paso`: cuántas semanas, meses o años hacia atrás. La semana son los 7 días que acaban hoy, como en las demás pantallas. */
 export function historialDe(s: Sistema, que: QueHistorial, paso: number): HistorialE | Exclude<Falta, null> {
   if (!s.id) return 'nada'
   const E = totalDe(s.id), desde = E?.desde ? diaDe(E.desde) : null
@@ -41,11 +41,11 @@ export function historialDe(s: Sistema, que: QueHistorial, paso: number): Histor
     const d = E.puntos.map((p): BarraH => { const dia = deTs(p.ts, hora.zona).dia, { anio, mes } = partes(dia), k = mesesAtras(dia), v = sumas(p), anios = E.cada === 'anio'; return { ...v, id: p.ts, futuro: false, ...(anios ? { corto: String(anio), medio: String(anio), largo: String(anio) } : { corto: MESES[mes]![0]!, medio: `${nombreMes(mes)} ${String(anio).slice(2)}`, largo: `${MESES[mes]} ${anio}` }), abre: hayAlgo(v) ? (anios ? { que: 'anio', paso: partes(hora.dia).anio - anio } : { que: 'mes', paso: k }) : null } }), c = E.contador
     return { titulo: `Desde el ${corta(desde!)}`, d, total: juntas(d), antes: false, contador: c && { sol: c.pv, comprado: c.importada, vendido: c.exportada, carga: c.cargaBateria, descarga: c.descargaBateria } }
   }
-  const anio = partes(hora.dia).anio - paso, ini = que === 'mes' ? primero(paso) : Math.round(Date.UTC(anio, 0, 1) / 864e5)
-  const p = { id: s.id, consulta: { periodo: que, ...(paso ? { fecha: fechaDe(ini) } : {}) } }, h = leer('historia', p, paso ? 2 * RATO : 5 * 60_000)
+  const anio = partes(hora.dia).anio - paso, sem = que === 'semana', ini = sem ? hora.dia - 7 * paso - 6 : que === 'mes' ? primero(paso) : Math.round(Date.UTC(anio, 0, 1) / 864e5)
+  const p = { id: s.id, consulta: { periodo: que, ...(sem && { corridos: 'true' as const }), ...(paso ? { fecha: fechaDe(sem ? ini + 6 : ini) } : {}) } }, h = leer('historia', p, paso ? 2 * RATO : 5 * 60_000)
   if (!h) return sinEllo(falloDe('historia', p)) ?? 'cargando'
-  const d = h.puntos.map((q): BarraH => { const dia = deTs(q.ts, hora.zona).dia, k = que === 'mes' ? hora.dia - dia : mesesAtras(dia), v = sumas(q); return { ...v, id: q.ts, ...nombreDe(que === 'mes' ? 'dia' : 'mes', k), futuro: k < 0, abre: que === 'anio' && hayAlgo(v) ? { que: 'mes', paso: k } : null } })
-  return { titulo: que === 'mes' ? `${MESES[partes(ini).mes]} ${partes(ini).anio}` : String(anio), d, total: sumas(h.totales), antes: desde !== null && desde < ini, contador: null }
+  const d = h.puntos.map((q): BarraH => { const dia = deTs(q.ts, hora.zona).dia, k = que === 'anio' ? mesesAtras(dia) : hora.dia - dia, v = sumas(q); return { ...v, id: q.ts, ...nombreDe(que === 'anio' ? 'mes' : 'dia', k), futuro: k < 0, abre: que === 'anio' && hayAlgo(v) ? { que: 'mes', paso: k } : null } })
+  return { titulo: sem ? (paso ? `${corta(ini, false)} a ${corta(ini + 6, false)}` : 'Últimos 7 días') : que === 'mes' ? `${MESES[partes(ini).mes]} ${partes(ini).anio}` : String(anio), d, total: sumas(h.totales), antes: desde !== null && desde < ini, contador: null }
 }
 /** Lo que evitó desde siempre. Nulo: no se sabe, o no ha llegado. */
 export const huellaDe = (s: Sistema): HuellaV | null => (s.id ? totalDe(s.id)?.huella ?? null : null)

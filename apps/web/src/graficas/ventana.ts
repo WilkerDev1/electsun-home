@@ -80,6 +80,8 @@ export const BARRA = 24
 /** En qué barra cae una hora del eje. */
 export const barraEn = (h: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(h / BARRA)))
 /** Menos de tres barras ya no se comparan. */
+/** De `n` barras, `caben` seguidas que acaban en `fin`. Con sitio para todas, todas. */
+export const trozoBarras = (n: number, caben: number, fin: number): Ventana => { if (caben >= n) return [0, n * BARRA]; const c = Math.max(Math.min(3, n), Math.floor(caben)), b = Math.min(n, Math.max(c, Math.round(fin))); return [(b - c) * BARRA, b * BARRA] }
 export const minimoBarras = (n: number) => Math.min(3, n) * BARRA
 /** Las que se ven, contando la que asoma por la mitad o más. */
 export const barrasDe = ([a, b]: Ventana, n: number): [number, number] => { const i = Math.min(n - 1, Math.max(0, Math.round(a / BARRA))); return [i, Math.max(i, Math.min(n - 1, Math.round(b / BARRA) - 1))] }
