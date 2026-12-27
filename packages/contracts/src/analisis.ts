@@ -6,7 +6,7 @@
  * lugar. En las series, un hueco es `null`.
  */
 import { z } from 'zod'
-import { Alerta, Asunto, CobroDelPlan, Cuota, DeCuantos, Escena, EquipoInstalado, ItemLlevar, Monitoreo, OrigenConsumo, Periodo, Situacion, Solicitud, TipoSistema, Van, VisitaResumen } from './api.ts'
+import { Alerta, Asunto, CobroDelPlan, Cuota, DeCuantos, Escena, EquipoInstalado, ItemLlevar, Monitoreo, OrigenConsumo, Periodo, Punto, Situacion, Solicitud, TipoSistema, Van, VisitaResumen } from './api.ts'
 import { FaseLink, Origen, ViaInversor } from './mensajes.ts'
 
 const id = z.uuid()
@@ -577,6 +577,41 @@ export const EquipoDetalle = z.strictObject({
   historial: z.array(z.strictObject({ fecha: dia, tipo: z.enum(['instalacion', 'visita', 'hallazgo', 'solicitud']), titulo: z.string(), visitaId: id.nullable() })),
 })
 
+// ── Desde siempre ──────────────────────────────────────────────────────────
+/** Lo que evitó la energía de los paneles frente a comprarla a la red. Equivalencias aproximadas: siempre con «≈». */
+export const Huella = z.strictObject({
+  /** De cuánta energía sale. */
+  kwh: z.number(),
+  co2Kg: z.number(),
+  /** Carbón que no se quemó. */
+  carbonKg: z.number(),
+  /** Árboles que guardarían ese CO₂ en sus primeros diez años. */
+  arboles: z.int(),
+})
+/** La energía de un sistema desde su primera lectura hasta hoy, por meses; con más de tres años, por años. */
+export const EnergiaTotal = z.strictObject({
+  /** El primer día con lecturas. Nulo: ninguno. */
+  desde: dia.nullable(),
+  origen: Origen.nullable(),
+  cada: z.enum(['mes', 'anio']),
+  /** Seguidos, sin saltarse ninguno. Lo que no se leyó va nulo. */
+  puntos: z.array(Punto.pick({ ts: true, pv: true, carga: true, cargaCalculada: true, importada: true, exportada: true, cargaBateria: true, descargaBateria: true, van: true, diasIncompletos: true })),
+  /** Lo que lleva contado el inversor desde que se encendió, también lo de antes de leerlo. Nulo: no lo dice. */
+  contador: z.strictObject({ pv: numero, importada: numero, exportada: numero, cargaBateria: numero, descargaBateria: numero }).nullable(),
+  /** De todo lo producido: lo que cuenta el inversor o, si es más, lo que se fue sumando. */
+  huella: Huella.nullable(),
+})
+/** Lo que han producido todos los sistemas de la empresa y lo que evitó. */
+export const HitosEmpresa = z.strictObject({
+  desde: dia.nullable(),
+  /** De cuántos sale, y de cuántos no se sabe nada todavía. */
+  sistemas: z.int(),
+  sinDato: z.int(),
+  huella: Huella.nullable(),
+  /** Media de los últimos 30 días: con ella se calcula cuándo llega el próximo. */
+  porDiaKwh: numero,
+})
+
 // ── Flota ──────────────────────────────────────────────────────────────────
 /** Por qué un día no dice cómo rinde un sistema. `averia`: estaba averiado o con una falla grave del equipo. `sin_potencia`: no están anotados sus paneles. */
 export const SinMedir = z.enum(['sin_datos', 'bateria_llena', 'averia', 'sin_potencia'])
@@ -765,6 +800,9 @@ export type DetalleSeries = S<typeof DetalleSeries>
 export type LecturaEquipo = S<typeof LecturaEquipo>
 export type EquipoDetalle = S<typeof EquipoDetalle>
 export type SinMedir = S<typeof SinMedir>
+export type Huella = S<typeof Huella>
+export type EnergiaTotal = S<typeof EnergiaTotal>
+export type HitosEmpresa = S<typeof HitosEmpresa>
 export type RendimientoFlota = S<typeof RendimientoFlota>
 export type EstadoFlota = S<typeof EstadoFlota>
 export type SistemaFlota = S<typeof SistemaFlota>

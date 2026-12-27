@@ -6,6 +6,7 @@ import type { Api } from '@electsun/contratos'
 import { corta, diaDe, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { caduca, falloDe, hora, leer, mandar, retocar } from '../fuentes/real/tienda.ts'
 import { faltaTarifa, haLeido } from './hogar.ts'
+import { huellaDe, type HuellaV } from './historial.ts'
 import type { Dia } from './modelo.ts'
 import { sinEllo, type Falta } from './secciones.ts'
 import type { Sistema } from './sistemas.ts'
@@ -21,7 +22,7 @@ export interface VistaDinero {
   meses: MesD[]
   /** Con menos de dos meses, los días. */ porDia: { t: string; largo: string; propio: number | null; calle: number | null }[] | null
   recupera: { parte: number; fecha: string; ya: boolean; faltan: number } | { parte: number | null; falta: 'costo' | 'historia' | 'origen' } | null
-  co2: { kg: number | null; t: string }
+  /** Desde el primer día. Nulo: no se sabe, o no ha llegado. */ huella: HuellaV | null
   /** Lo ahorrado al acabar cada mes, en años desde el primero. */ medido: { a: number; v: number }[]
 }
 /** De dónde salió lo que la casa gastó este mes, en kWh. `enBateria`: de la calle o la planta y pasado por la batería, que no es ahorro. Nulo: no se sabe. */
@@ -65,7 +66,7 @@ export function verDinero(s: Sistema, _dia: Dia, _ahora: number): { d: VistaDine
     total: { v, kwh: desdeSiempre ? vale(desdeSiempre) : kwh, t: desdeSiempre || dentro || v !== null ? desdeEl(inicio) : 'En 12 meses' }, anual: tarifa ? vale(D.ahorroAnual) : null, meses, medido,
     porDia: meses.length > 1 ? null : A.puntos.filter((p) => diaDe(p.fecha) >= inicio).map((p) => { const dia = diaDe(p.fecha), k = hora.dia - dia; return { t: String(partes(dia).n), largo: k === 0 ? 'Hoy' : k === 1 ? 'Ayer' : corta(dia, false), propio: vale(p.propioKwh), calle: s.tipo === 'aislado' ? null : vale(p.compradoKwh) } }),
     recupera: !tarifa ? null : costo === null ? { parte: null, falta: 'costo' } : r.fecha === null || parte === null ? { parte, falta: r.fecha === null && r.motivo === 'sin_origen' ? 'origen' : 'historia' } : { parte, fecha: mesDe(diaDe(r.fecha)), ya: r.yaRecuperado, faltan: (diaDe(r.fecha) - hora.dia) / ANIO },
-    co2: { kg: vale(B.actual.co2EvitadoKg), t: dentro ? 'de CO₂ que no salió' : 'de CO₂ que no salió en 12 meses' },
+    huella: huellaDe(s),
   } }
 }
 const falloEn = (p: Parameters<typeof leer<'ahorro'>>[1]) => falloDe('ahorro', p)

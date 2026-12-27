@@ -1,7 +1,8 @@
 import { mirando, negar } from '../../../ui/mirar.ts'
 import type * as Real from '../../../datos/dinero.ts'
 import { CASO } from './casos.ts'
-import { ahorroDe, CO2, energiaDe } from './cliente.ts'
+import { ahorroDe, energiaDe } from './cliente.ts'
+import { huellaDe } from './historial.ts'
 import { edadDe } from './secciones.ts'
 import type { Dia } from './modelo.ts'
 import { balance } from './modelo.ts'
@@ -23,7 +24,6 @@ export interface VistaDinero {
   meses: MesD[]
   /** Con menos de dos meses, los días: `/energia?periodo=mes`. */ porDia: { t: string; largo: string; propio: number; calle: number }[] | null
   /** `dinero.retorno` y `.recuperacion`. */ recupera: { parte: number; fecha: string; ya: boolean; faltan: number } | { parte: number | null; falta: 'costo' | 'historia' } | null
-  /** `actual.co2EvitadoKg` de todo el tiempo. */ co2: number
 }
 /** Con menos de un mes no se dice cuánto sale al año ni cuándo se recupera. */
 export const HISTORIA = 30
@@ -69,7 +69,6 @@ export function vistaDineroD(s: Sistema, hoy: Dia, ahora: number, a: Anotado): V
     mes: { nombre: este.largo, ahorro: este.ahorro, calle: t === null ? null : este.calle * t, propio: este.propio, comprado: este.calle }, total: { v: total, kwh, desde: q.desde }, anual, meses,
     porDia: meses.length > 1 ? null : energiaDe(s, hoy, ahora, 'mes', 0, edad).tramos.map((x) => ({ t: x.t, largo: x.largo, propio: x.b.solCasa + x.b.bateriaCasa, calle: x.b.calleCasa })),
     recupera: t === null ? null : a.costo === null ? { parte: null, falta: 'costo' } : anual === null || !q.recupera ? { parte, falta: 'historia' } : { parte: parte!, fecha: q.recupera.fecha, ya: q.recupera.ya, faltan: Math.max(0, (a.costo - total!) / anual) },
-    co2: kwh * CO2,
   }
 }
 /** El camino hasta recuperar la inversión, en años desde que se encendió: lo ya ahorrado, mes a mes, y desde hoy, al paso del último año. */
@@ -82,7 +81,7 @@ export function caminoDe(d: VistaDinero): { medido: { a: number; v: number }[]; 
 // ── La forma que piden las vistas, la misma que da la real. No llega por parche: es nuestra. ──
 export function verDinero(s: Sistema, hoy: Dia, ahora: number): ReturnType<typeof Real.verDinero> {
   const d = vistaDineroD(s, hoy, Math.floor(ahora * 6) / 6, anotadoDe(s)), M = d.meses, m0 = d.dias / 365
-  return { falta: null, d: { ...d, mes: { ...d.mes, enBateria: null, sinSaber: null }, meses: M.map((m) => ({ ...m, t: MES[(12 - m.k) % 12]! })), total: { v: d.total.v, kwh: d.total.kwh, t: `Desde el ${d.total.desde}` }, co2: { kg: d.co2, t: 'de CO₂ que no salió' }, medido: M.flatMap((m) => (m.k && m.acumulado !== null ? [{ a: m0 - m.k / 12 + 0.04, v: m.acumulado }] : [])) } }
+  return { falta: null, d: { ...d, mes: { ...d.mes, enBateria: null, sinSaber: null }, meses: M.map((m) => ({ ...m, t: MES[(12 - m.k) % 12]! })), total: { v: d.total.v, kwh: d.total.kwh, t: `Desde el ${d.total.desde}` }, huella: huellaDe(s as unknown as Parameters<typeof huellaDe>[0]), medido: M.flatMap((m) => (m.k && m.acumulado !== null ? [{ a: m0 - m.k / 12 + 0.04, v: m.acumulado }] : [])) } }
 }
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 export const origenDe = (_s: Sistema): Real.Origen | null => null

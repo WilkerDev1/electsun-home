@@ -12,6 +12,7 @@ import { Barras } from '../../graficas/Varias'
 import { BotonGrande } from '../../graficas/Zoom'
 import { Icono } from '../../iconos'
 import { BotonIcono, Cifra, Grupo, Insignia, Llena } from '../../ui/base'
+import { Huella } from '../../ui/Huella'
 import { Capa } from '../../ui/Navegacion'
 import { useSenal } from '../visita/almacen.ts'
 import { Hueco, Lee, Seccion } from './comun'
@@ -88,7 +89,7 @@ export function DineroVista({ d, ancha, senal, ponTarifa, ponCosto }: DineroP) {
   const aislado = !d.haycalle && <div className="celda dn-cs"><span className="fila entre dn-ap"><span className="etiqueta tinta2">De tus paneles este mes</span><b>{enKwh(d.mes.propio)}</b></span><Aparte o={d.mes} planta /></div>
   const datos = <div className={d.porDia ? 'dos' : 'tres'}>{!d.porDia && <Dato t={d.mes.nombre}><Pesos v={d.mes.ahorro} clase={ancha ? 'cifra-l' : 'cifra-m'} /></Dato>}<Dato t={d.total.t}><Pesos v={d.total.v} clase={ancha ? 'cifra-l' : 'cifra-m'} />{suyos}</Dato><Dato t="Al año"><Pesos v={d.anual} clase={ancha ? 'cifra-l' : 'cifra-m'} /></Dato></div>
   const camino = traza && <div className="celda sc-med"><div className="cabeza"><h2>Hasta recuperarlo</h2><BotonGrande titulo="Hasta recuperarlo">{traza}</BotonGrande></div>{ancha ? <Llena min={170}>{traza}</Llena> : traza(230)}</div>
-  const kg = d.co2.kg, t = kg !== null && kg >= 1000, co2 = kg !== null && <div className="celda dn-co2"><Insignia n="hoja" de="galleta9" a="flor" t={44} fondo="var(--bienCaja)" tinta="var(--sobreBien)" /><span><span className="cifra-m">≈ <Cifra v={t ? kg / 1000 : kg} dec={t ? 1 : 0} u={t ? 't' : 'kg'} /></span><span className="etiqueta tinta2">{d.co2.t}</span></span></div>
+  const co2 = d.huella && <div className="hi-hu"><Huella h={d.huella} t={32} /></div>
   if (!ancha) return <Seccion titulo="Ahorro" clase="sc-dinero"><div className="bloque"><div className="celda sol dn-gr"><span className="etiqueta tinta2">Ahorrado {d.total.t[0]!.toLowerCase() + d.total.t.slice(1)}</span><Pesos v={d.total.v} clase="cifra-xl" /><span className="etiqueta">{enKwh(d.total.kwh)} de tus paneles</span></div><div className="dos"><Dato t={d.mes.nombre}><Pesos v={d.mes.ahorro} clase="cifra-m" /></Dato><Dato t="Al año"><Pesos v={d.anual} clase="cifra-m" /></Dato></div><PorMes d={d} vivo={null} ancha={false} /></div>
     <div className="bloque">{inv}{camino}</div><div className="bloque">{d.haycalle ? <ConYSin d={d} /> : aislado}{tarifa}{co2}</div>{cambio}</Seccion>
   return <Seccion titulo="Ahorro" clase={`sc-dinero ${camino ? '' : 'corto'}`}><div className="bloque sc-a">{datos}<PorMes d={d} vivo={null} ancha /></div><div className="bloque sc-b">{inv}{tarifa}{aislado}{!d.haycalle && co2}</div>

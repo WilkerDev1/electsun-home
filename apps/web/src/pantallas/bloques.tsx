@@ -13,7 +13,7 @@ import { Clima } from '../dibujos/clima'
 import { trazo } from '../formas'
 import { nombreDe } from '../datos/periodos.ts'
 import { Balance } from '../graficas/Balance'
-import { nuevoPeriodo, rotulos } from '../graficas/Columnas'
+import { Columnas, nuevoPeriodo, rotulos } from '../graficas/Columnas'
 import { Composicion } from '../graficas/Composicion'
 import { DiasSeguidos, useDiasSeguidos } from '../graficas/DiasCliente'
 import { Arco, Chispa, horaEje, Onda } from '../graficas/comun'
@@ -74,11 +74,13 @@ function Ahorro({ alto = 74, libre }: Alto) {
 /** Falta una cifra que solo sabe el dueño: se dice qué se gana y se anota en Ahorro. */
 function Anotar({ t, boton }: { t: string; boton: string }) { const c = usar(); return <div className="anotar"><p className="etiqueta tinta2">{t}</p><button type="button" className="bt chico en-sol" onClick={() => navega(c, 'dinero', 'Ahorro')}>{boton}</button></div> }
 /** Lo que va de mes: el dinero si hay tarifa, y si no la energía. Los días que faltan ya tienen su sitio; el que no se leyó va rayado. */
-export function CeldaMes({ fuerte, libre, alto = 92 }: Alto & { /** Es la pieza de color de la pantalla. */ fuerte?: boolean }) {
-  const { sistema: s } = usarQuieto(), { b } = useResumen(), M = useMemo(() => mesDe(s, { v: b.sol, van: b.van }), [s, b]), [i, elegir] = useState<number | null>(null), D = M.dias, top = Math.max(1, ...D.map((q) => q.v ?? 0)), x = i === null ? null : D[i], rd = M.ahorro !== null
-  return <div className={`celda c-mes ${fuerte ? 'mar' : ''}`}><div className="cabeza"><Insignia n={rd ? 'billete' : 'sol'} de="galleta7" a="galleta12" t={36} fondo={fuerte ? 'var(--sol)' : 'var(--solCaja)'} tinta={fuerte ? '#2B1700' : 'var(--sobreSol)'} /><Titulo t={x ? x.largo : `${rd ? 'Ahorro de' : 'Sol de'} ${M.titulo}`} a={rd ? 'dinero' : 'energia'} /></div>
-    <div className="fila entre c-mes-v">{rd && <span className="cifra-l"><span className="rd">{M.ahorro !== null && '≈ '}RD$</span><Cifra v={M.ahorro} dec={0} /></span>}<span className={rd ? 'cifra-s' : 'cifra-l'}><Cifra v={x ? x.v : M.total} dec={0} u="kWh" /></span></div>{M.faltan > 0 && <span className="etiqueta tinta2">{diasFaltan(M.faltan)}</span>}
-    <Hueco libre={libre} alto={alto} min={44}>{(H) => <div className="c-mes-b" style={{ height: H }} onPointerLeave={() => elegir(null)}>{Array.from({ length: M.de }, (_, j) => { const q = D[j], hoy = j === D.length - 1; return <i key={j} className={!q ? 'falta' : q.v === null ? 'vacio' : hoy ? 'hoy' : ''} onPointerEnter={() => elegir(q ? j : null)}><em style={{ height: q && q.v !== null ? `${Math.max(4, (q.v / top) * 100)}%` : undefined }} /></i> })}</div>}</Hueco></div>
+export function CeldaMes({ fuerte, libre, alto = 124 }: Alto & { /** Es la pieza de color de la pantalla. */ fuerte?: boolean }) {
+  const { sistema: s } = usarQuieto(), { b } = useResumen(), M = useMemo(() => mesDe(s, { v: b.sol, van: b.van }), [s, b]), [sel, elegir] = useState<number | null>(null), [sobre, mirar] = useState<number | null>(null), D = M.dias, n = D.length, top = Math.max(1, ...D.map((q) => q.v ?? 0)), i = sobre ?? sel, x = i === null ? null : D[i] ?? null, rd = M.ahorro !== null && !x
+  // Los que no han llegado no se eligen: se queda en hoy.
+  const pon = (f: (i: number | null) => void) => (j: number | null) => f(j === null ? null : Math.min(j, n - 1)), rotulo = (j: number) => nombreDe('dia', n - 1 - j)
+  return <div className={`celda c-mes ${fuerte ? 'mar' : ''}`}><div className="cabeza"><Insignia n={rd ? 'billete' : 'sol'} de="galleta7" a="galleta12" t={36} fondo={fuerte ? 'var(--sol)' : 'var(--solCaja)'} tinta={fuerte ? '#2B1700' : 'var(--sobreSol)'} /><Titulo t={x ? x.largo : `${rd ? 'Ahorro de' : 'Sol de'} ${M.titulo}`} a={rd ? 'dinero' : 'energia'} />{sel !== null && <BotonIcono n="cerrar" nombre="Ver el mes entero" chico claro onClick={() => elegir(null)} />}</div>
+    <div className="fila entre c-mes-v">{rd && <span className="cifra-l"><span className="rd">≈ RD$</span><Cifra v={M.ahorro} dec={0} /></span>}{x && x.v === null ? <span className="cifra-s tinta2">Sin lecturas</span> : <span className={rd ? 'cifra-s' : 'cifra-l'}><Cifra v={x ? x.v : M.total} dec={x ? 1 : 0} u="kWh" /></span>}</div>{!x && M.faltan > 0 && <span className="etiqueta tinta2">{diasFaltan(M.faltan)}</span>}
+    <Hueco libre={libre} alto={alto} min={72}>{(H) => <Columnas fija sinTramo n={M.de} rotulo={rotulo} alto={H} izq={0} der={0} arriba={4} llena={0.72} max={22} sel={sel} elegir={pon(elegir)} sobre={sobre} mirar={pon(mirar)} nombre={`Lo producido cada día de ${M.titulo}`} dice={(j) => { const q = D[Math.min(j, n - 1)]!; return `${q.largo}: ${q.v === null ? 'sin lecturas' : `${num(q.v, 1)} kWh`}` }}>{(m) => ({ barras: Array.from({ length: M.de }, (_, j) => { const v = D[j]?.v ?? null, h = v === null ? 3 : Math.max(4, (v / top) * (m.aba - m.arr)); return <rect key={j} x={m.x(j)} y={m.aba - h} width={m.a} height={h} rx={Math.min(5, m.a / 2.4, h / 2)} fill={v === null ? 'currentColor' : 'var(--sol)'} opacity={v === null ? 0.16 : i === null ? (j === n - 1 ? 1 : fuerte ? 0.72 : 0.62) : i === j ? 1 : 0.4} style={{ transition: 'opacity .15s' }} /> }) })}</Columnas>}</Hueco></div>
 }
 const DE_QUE = { cotizacion: 'factura', factura: 'billete', visita: 'visita', plan: 'documento', tarifa: 'billete', servicio: 'llave' } as const
 /** Lo que espera respuesta y lo que viene. Solo lo que pide contestar lleva color. */

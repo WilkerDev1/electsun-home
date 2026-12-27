@@ -78,6 +78,15 @@ Fuente: [NASA POWER](https://power.larc.nasa.gov/), parámetro `ALLSKY_SFC_SW_DW
 
 **0,6277 tCO₂/MWh, año 2024**: el factor simplificado para inventarios de gases y huella de carbono del [resumen ejecutivo «Actualización del factor de emisión de CO₂ del SENI (2019–2024)»](https://mem.gob.do/wp-content/uploads/2025/08/Resumen-ejecutivo-para-tomadores-de-decisiones.pdf), Ministerio de Energía y Minas, publicado en agosto de 2025. El margen combinado para proyectos MDL del mismo documento es otro (0,6649) y no se usa. Es una cifra citada, no se copia material del documento. La respuesta de `/ahorro` lleva el valor, el año y la fuente.
 
+### Árboles y carbón: EPA
+
+[Greenhouse Gas Equivalencies Calculator, cálculos y referencias](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references), de la agencia ambiental de Estados Unidos (dominio público). Consultado el 27 de diciembre de 2026; la página dice actualizada el 4 de agosto de 2026.
+
+- **Árbol**: 0,060 t de CO₂ por árbol urbano plantado y crecido durante diez años. Por eso la pantalla dice «árboles en diez años».
+- **Carbón**: 9,00 × 10⁻⁴ t de CO₂ por libra quemada, 1,984 kg de CO₂ por kilo.
+
+Se aplican al CO₂ que sale del factor dominicano de arriba. Otras apps de inversores usan factores más altos (cerca de 1 kg de CO₂ por kWh y 18 kg por árbol al año), y sus cifras salen mayores con la misma energía.
+
 ## Avisos de seguridad abiertos
 
 | Paquete | Gravedad | Por dónde entra | Alcance aquí |

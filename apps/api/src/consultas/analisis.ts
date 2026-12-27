@@ -8,6 +8,7 @@ import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '..
 import { columnasDe, conMezcla, CUBO_MS, DIAS_ANTES, faltaOrigen, pvDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { kwhDespejado, type Paneles } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
+import { FACTOR_CO2 } from '../dominio/huella.ts'
 import { solReal } from '../clima/nasa.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
@@ -20,12 +21,6 @@ import { situacionDe } from './situacion.ts'
 import { lecturaDe } from './vivo.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
-
-/** El factor simplificado de la red dominicana para huella de carbono. */
-export const FACTOR_CO2 = {
-  kgPorKwh: 0.6277, anio: 2024,
-  fuente: 'Ministerio de Energía y Minas de la República Dominicana, Actualización del factor de emisión de CO₂ del SENI (2019–2024), 2025',
-}
 
 export const panelesDe = (s: { latitud: number; longitud: number }, p: Perfil, sinVer: string[]): Paneles =>
   ({ grupos: gruposDe(p, sinVer), kwp: p.potenciaKwp ?? 0, inversorKw: p.inversorKw, zona: { latitud: s.latitud, longitud: s.longitud } })
