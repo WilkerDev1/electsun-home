@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { abre, decidir, horaDe, quedan, type Estado, type Salud } from './relevo.ts'
+import { abre, decidir, horaDe, paraSystemd, quedan, type Estado, type Salud } from './relevo.ts'
 
 const MIN = 60_000, T0 = Date.parse('2026-12-27T12:00:00Z')
 /** Mira cada medio minuto lo que se le diga. */
@@ -70,4 +70,9 @@ describe('si el principal responde', () => {
     s.close(); s.closeAllConnections()
     expect(await abre(url)).toBe(false)
   })
+})
+
+it('un ajuste llega a la app tal cual, lleve lo que lleve', () => {
+  expect(paraSystemd(`a'b c%d#e`)).toBe(`"a'b c%d#e"`)
+  expect(paraSystemd('a"b\\c$d`e')).toBe('"a\\"b\\\\c\\$d\\`e"')
 })

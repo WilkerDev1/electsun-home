@@ -53,6 +53,9 @@ export function quedan(nombres: string[], ahora: Date): Set<string> {
   return si
 }
 
+/** Un valor para un `EnvironmentFile`, tal cual: entre comillas dobles solo hay que escapar estas cuatro. */
+export const paraSystemd = (v: string) => `"${v.replace(/["\\`$]/g, '\\$&')}"`
+
 // ── Lo que se hace ──────────────────────────────────────────────────────────
 const env = (k: string, d?: string) => process.env[k] || d || (() => { throw new Error(`Falta ${k}`) })()
 const di = (t: string) => console.log(`${new Date().toISOString().slice(0, 19)}Z  ${t}`)
@@ -171,8 +174,7 @@ class Relevo {
   /** La app, como un servicio aparte: sigue aunque este programa se reinicie. */
   async arrancar(puerto: number, mas: Record<string, string> = {}) {
     const a = this.ajustes(puerto, mas), ajustes = join(this.secretos, `app-${puerto}.env`)
-    // Con comillas simples: systemd no interpreta lo que lleven dentro.
-    writeFileSync(ajustes, Object.entries(a).map(([k, v]) => `${k}='${String(v).replaceAll("'", '')}'`).join('\n'), { mode: 0o600 })
+    writeFileSync(ajustes, Object.entries(a).map(([k, v]) => `${k}=${paraSystemd(String(v))}`).join('\n'), { mode: 0o600 })
     await this.parar(puerto)
     await correr('systemd-run', ['--user', `--unit=electsun-respaldo-${puerto}`, '--collect', `--working-directory=${this.app}`, '-p', `EnvironmentFile=${ajustes}`, '-p', 'Restart=always', '-p', 'RestartSec=5', process.execPath, 'apps/api/src/index.ts'])
     for (let i = 0; i < 60; i++) { if (await abre(`http://127.0.0.1:${puerto}`)) return; await dormir(1000) }
@@ -298,8 +300,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(`Copia para el principal: ${await r.sacar()}\nRestáurala allí y pulsa Intro. Mientras, se ve la página de «ya volvemos».`)
         for (;;) {
           if (!(await intro())) throw new Error('Sin entregar. La copia que se sacó ya no vale.')
-          if (await r.salud() === 'bien') break
-          console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.')
+          if (await r.salud() !== 'bien') { console.log('El principal no responde todavía. Arréglalo y pulsa Intro, o Ctrl-C para que siga atendiendo este.'); continue }
+          // La página sigue puesta hasta que la dirección cambie de verdad.
+          try { await r.pasarA('normal'); break } catch (e) { console.log(`La dirección no cambió: ${(e as Error).message}\nPulsa Intro para probar otra vez, o Ctrl-C para que siga atendiendo este.`) }
         }
       } catch (e) {
         // Falle lo que falle, no se deja a nadie fuera: vuelve a atender este.
@@ -307,9 +310,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         throw new Error(`${(e as Error).message} Sigue atendiendo este servidor.`)
       }
       process.stdin.pause()
+    } else {
+      if (await r.salud() !== 'bien') throw new Error('El principal no responde: no le devuelvo el nombre.')
+      try { await r.pasarA('normal') } catch (e) { await r.cerrarPagina(); if (r.estado.fase === 'relevo') await r.atender(r.estado); throw e }
     }
-    if (que === 'normal' && await r.salud() !== 'bien') throw new Error('El principal no responde: no le devuelvo el nombre.')
-    await r.pasarA('normal'); r.estado = { fase: 'normal', caidoMs: 0, visto: Date.now() }; r.guardar(); console.log('Atiende el principal.')
+    r.estado = { fase: 'normal', caidoMs: 0, visto: Date.now() }; r.guardar(); console.log('Atiende el principal.')
   }
   else if (que === 'ensayo') {
     if (r.estado.fase === 'relevo') throw new Error('Está atendiendo: un ensayo pisaría lo que hay.')
