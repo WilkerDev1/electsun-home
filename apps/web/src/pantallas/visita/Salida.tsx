@@ -1,4 +1,5 @@
 import { desdeCuando } from '../../datos/ficha.ts'
+import { cieloArriba, useBarra } from '../../nativo/barras.ts'
 import { useState } from 'react'
 import { avisaCliente, dibujoDe, kmTexto } from '../../datos/app.ts'
 import { aprox } from '../../datos/jornada.ts'
@@ -20,6 +21,7 @@ import { BotonProblema } from '../../ui/problema.tsx'
 /** La carretera hasta la casa. La furgoneta sale al marcar «Salgo»; no dice dónde va, porque no se sigue a nadie. */
 function Camino({ d, alto }: { d: Vis['d']; alto: number }) {
   const [ref, { w }] = useAncho<HTMLDivElement>(390), x = d.item, pq = usePaquete(x.escena), c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], va = d.t.fase === 'camino', noche = sol(d.ahora).altura < -0.6, suelo = alto - 54, W = Math.min((w * (w > 700 ? 0.44 : 0.72)) / (c[2]! - c[0]!), (w > 700 ? (alto - 150) * 1.200 : alto - 240) / (c[3]! - c[1]!)), H = (W * 1250) / 1500, ox = w - 14 - c[2]! * W, oy = suelo + 12 - c[3]! * H
+  useBarra(cieloArriba(d.ahora, 0.25))
   return <div ref={ref} className="vi-camino" style={{ height: alto }} data-va={va} data-noche={noche}><Cielo h={d.ahora} nubes={0.25} corte={70} ancho={w} hasta={noche ? '#0C1626' : '#DCE9F2'} />
     <svg className="vi-lomas" width={w} height={alto} aria-hidden><path d={`M0 ${suelo - 34}C${w * 0.2} ${suelo - 78} ${w * 0.32} ${suelo - 60} ${w * 0.46} ${suelo - 38}S${w * 0.8} ${suelo - 70} ${w} ${suelo - 44}V${alto}H0Z`} fill={noche ? '#14233C' : '#B9D3DC'} /><path d={`M0 ${suelo - 12}C${w * 0.24} ${suelo - 30} ${w * 0.5} ${suelo - 8} ${w} ${suelo - 16}V${alto}H0Z`} fill={noche ? '#1B2E45' : '#A3C4B4'} /></svg>
     <div className="vi-c-casa" style={{ left: ox, top: oy, width: W, height: H }}><Luces escena={x.escena} tipo={x.tipo} d={fraccionDia(d.ahora)} nubes={0.2} gris={x.estado === 'sindatos' ? 0.600 : 0} /></div>

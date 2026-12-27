@@ -12,6 +12,7 @@ export function fotografia(raiz: Element): Foto {
   const copia = (n: Element): Element => {
     if (n instanceof HTMLCanvasElement) { const c = n.cloneNode(false) as HTMLCanvasElement; if (n.width && n.height) c.getContext('2d')?.drawImage(n, 0, 0); return c }
     if (n instanceof SVGElement || n instanceof HTMLTableElement) return n.cloneNode(true) as Element
+    if (n instanceof HTMLImageElement) { const c = n.cloneNode(false) as HTMLImageElement; c.decoding = 'sync'; c.loading = 'eager'; return c }
     const r = n.getBoundingClientRect(), c = n.cloneNode(false) as HTMLElement; c.removeAttribute('id'); c.removeAttribute('autofocus')
     if (r.height > 0 && (r.bottom < -AIRE || r.top > alto + AIRE) && getComputedStyle(n).position !== 'fixed') { c.style.boxSizing = 'border-box'; c.style.height = c.style.minHeight = `${r.height}px`; return c }
     if (n.scrollLeft || n.scrollTop) corre.push([c, n.scrollLeft, n.scrollTop])

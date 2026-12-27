@@ -6,9 +6,9 @@
 /* ── De borde a borde ── */
 /* El cielo llega hasta arriba, por detrás de la hora; lo que se lee baja lo que ella ocupa. */
 .m-heroe { height: calc(566px + var(--sube)); padding-top: var(--sube); }
-.m-pano { padding-top: var(--sube); } .movil > main:has(> .t-heroe) { padding-top: var(--sube); }
-[data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe) { overflow: clip visible; clip-path: inset(calc(-1 * var(--sube)) 0 0 round 0 0 32px 32px); }
-[data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe) > .cielo { top: calc(-1 * var(--sube)); }
+.m-pano { padding-top: var(--sube); } .movil > main:has(> .t-heroe) { padding-top: var(--sube); } .vi-salida > .vi-camino { margin-top: var(--sube); } .vi-s-h { top: calc(84px + var(--sube)); }
+[data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe) { overflow: clip visible; clip-path: inset(calc(-1 * var(--sube)) 0 0 round 0 0 32px 32px); } [data-app] .vi-camino { overflow: clip visible; clip-path: inset(calc(-1 * var(--sube)) 0 0); }
+[data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe, .vi-camino) > .cielo { top: calc(-1 * var(--sube)); }
 .movil, .adm-m { padding-left: var(--izq); padding-right: var(--der); } .m-barra { padding-left: max(12px, var(--izq)); padding-right: max(12px, var(--der)); }
 /* Lo que lleva una hoja acaba por encima de la barra de gestos, y su fila de acción también. */
 .capa-abajo .hoja-m { padding-bottom: max(32px, calc(var(--aba) + 12px)); } .capa-abajo :is(.ficha-eq, .or-l, .dn-hoja, .aj, .pp-v, .ad-hoja) { padding-bottom: max(28px, calc(var(--aba) + 12px)); }

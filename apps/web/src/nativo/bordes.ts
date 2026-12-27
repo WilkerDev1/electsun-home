@@ -13,7 +13,7 @@ export const alCambiarBordes = (f: () => void) => { oyen.add(f); return () => { 
 const px = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0)
 export function ponBordes(b: Bordes, r: HTMLElement = document.documentElement) {
   ahora = { arriba: px(b.arriba), abajo: px(b.abajo), izq: px(b.izq), der: px(b.der), teclado: px(b.teclado) }
-  for (const [k, v] of [['arr', ahora.arriba], ['aba', ahora.abajo], ['izq', ahora.izq], ['der', ahora.der], ['tec', ahora.teclado]] as const) r.style.setProperty(`--${k}`, `${v}px`)
+  for (const [k, v] of [['arr', ahora.arriba], /* con el teclado puesto, la barra de gestos queda dentro de él */ ['aba', ahora.teclado ? 0 : ahora.abajo], ['izq', ahora.izq], ['der', ahora.der], ['tec', ahora.teclado]] as const) r.style.setProperty(`--${k}`, `${v}px`)
   if (ahora.teclado) r.dataset.teclado = 'si'; else delete r.dataset.teclado
   oyen.forEach((f) => f())
 }
