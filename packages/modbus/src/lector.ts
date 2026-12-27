@@ -55,6 +55,9 @@ export interface Vuelta {
 /** Por debajo de esta tensión no hay luz de la calle. */
 export const SIN_RED_V = 50
 
+/** Ninguno de los que se leen es mayor: más que esto es una lectura rota, y no abre el tope. */
+const MAYOR_W = 400_000
+
 /** Cada cuántas vueltas se vuelve a probar lo que el equipo dijo que no existe. */
 const REPASO = 200
 const claveDe = (b: Bloque) => `${b.funcion}:${b.direccion}+${b.cantidad}`
@@ -64,6 +67,8 @@ export class LectorPerfil {
   readonly #noExisten = new Map<string, number>()
   readonly #buenos = new Set<string>()
   #vuelta = 0
+  /** El tamaño que dice el propio equipo. Hasta que lo diga, el tope de una casa. */
+  #kw: number | null = null
 
   readonly maestro: Maestro
   readonly perfil: Perfil
@@ -139,9 +144,10 @@ export class LectorPerfil {
     this.#noExisten.delete(clave)
     for (const r of b.registros) {
       const w = palabras.slice(r.direccion - b.direccion, fin(r) - b.direccion)
-      const d = decodificar(r, w)
+      const d = decodificar(r, w, this.#kw)
       if (d.ok) {
         v.valores[r.clave] = d.valor
+        if (r.clave === 'identidad.potenciaNominal' && typeof d.valor === 'number' && d.valor > 0 && d.valor <= MAYOR_W) this.#kw = d.valor / 1000
         if (r.clave.startsWith('alarma.') || r.clave.startsWith('falla.')) v.avisosLeidos.push(r.clave)
         v.avisos.push(...avisosDe(r, w))
       } else {
@@ -171,7 +177,7 @@ export class LectorPerfil {
       }
       const total = Number((xs as number[]).reduce((a, b) => a + b, 0).toFixed(6))
       if (d.ceroSinMedir && total === 0) { v.ausentes.push(d.clave); v.motivos[d.clave] = 'da 0: no se está midiendo'; continue }
-      const mal = fueraDeRango(d.clave, total)
+      const mal = fueraDeRango(d.clave, total, this.#kw)
       if (mal) { v.fallidas.push(d.clave); v.motivos[d.clave] = mal } else v.valores[d.clave] = total
     }
   }

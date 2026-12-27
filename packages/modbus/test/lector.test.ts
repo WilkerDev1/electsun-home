@@ -49,6 +49,19 @@ describe('lector', () => {
     const p = perfilPrueba({ registros: [...Array.from({ length: 100 }, (_, i) => reg(`crudo.r${i}`, i)), reg('bateria.soc', 200)] })
     expect(planificar(p, p.registros).map((b) => [b.direccion, b.cantidad])).toEqual([[0, 40], [40, 40], [80, 20], [200, 1]])
   })
+  it('el tope de potencia es el del tamaño que dice el equipo: una casa no lo abre, y uno roto tampoco', async () => {
+    const con = async (nominal: number | null, pv: number, red: number) => {
+      const R = [reg('identidad.potenciaNominal', 0, { tipo: 'u32be', palabras: 2, ritmo: 'unica' }), reg('pv.potencia', 10, { tipo: 'u32be', palabras: 2 }), reg('red.potencia', 12, { tipo: 's32be', palabras: 2 }), reg('bateria.soc', 14)]
+      const { l } = await lector({ registros: { 4: { 0: (nominal ?? 0) >> 16, 1: (nominal ?? 0) & 0xffff, 10: pv >> 16, 11: pv & 0xffff, 12: (red >> 16) & 0xffff, 13: red & 0xffff, 14: 240 } } }, { registros: nominal === null ? R.slice(1) : R })
+      if (nominal !== null) await l.leer('unica')
+      return (await l.leer('rapida')).valores
+    }
+    expect(await con(null, 110_000, -110_000)).toEqual({})
+    expect(await con(8000, 110_000, -110_000)).toEqual({})
+    expect(await con(80_000, 110_000, -390_000)).toEqual({ 'pv.potencia': 110_000, 'red.potencia': -390_000 })
+    expect(await con(80_000, 130_000, -2_000_000)).toEqual({})
+    expect(await con(900_000_000, 110_000, 0)).toEqual({ 'red.potencia': 0 })
+  })
   it('separa ritmos', async () => {
     const { l, e } = await lector({ registros: { 4: { 0: 80, 1: 99, 2: 0, 3: 0, 4: 0, 5: 3000, 60: 0xff38, 90: 123 } } }, { registros })
     expect((await l.leer('rapida')).valores).toEqual({ 'bateria.soc': 80, 'bateria.soh': 99, 'pv.potencia': 3000, 'red.potencia': -200 })

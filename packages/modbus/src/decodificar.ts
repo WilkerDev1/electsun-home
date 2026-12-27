@@ -1,4 +1,4 @@
-import { ESTADOS_INVERSOR, metricaDe, type MsgEvento, type Perfil } from '@electsun/contratos'
+import { creceConTamano, ESTADOS_INVERSOR, metricaDe, type MsgEvento, pasaPorLaEntrada, type Perfil, vecesTope } from '@electsun/contratos'
 
 type Registro = Perfil['registros'][number]
 export type Valor = number | string
@@ -30,16 +30,25 @@ export function crudo(r: Registro, w: readonly number[]): number {
   }
 }
 
-export function fueraDeRango(clave: string, v: number): string | null {
-  const m = metricaDe(clave)
+/** Desde aquí puede ser uno de varios, y por la entrada del sitio pasa lo de todos. */
+const DE_PLANTA_KW = 20, MUCHOS = 10
+/**
+ * Por cuánto crece el tope de esa clave en un inversor de `kw`. Desde el cable no se ve cuántos hay: en uno grande, lo de la entrada
+ * se deja pasar con holgura, y quien sabe cuántos son lo vuelve a mirar al recibirlo.
+ */
+const crece = (clave: string, kw: number | null): number => (!creceConTamano(clave) ? 1 : vecesTope((kw ?? 0) * ((kw ?? 0) >= DE_PLANTA_KW && pasaPorLaEntrada(clave) ? MUCHOS : 1)))
+
+/** `kw`: el tamaño del inversor. Nulo: no se sabe, y vale el tope de una casa. */
+export function fueraDeRango(clave: string, v: number, kw: number | null = null): string | null {
+  const m = metricaDe(clave), veces = crece(clave, kw)
   if (!Number.isFinite(v)) return 'no es un número'
   if (!m) return null
-  if (m.min !== undefined && v < m.min) return `${v} por debajo de ${m.min}`
-  if (m.max !== undefined && v > m.max) return `${v} por encima de ${m.max}`
+  if (m.min !== undefined && v < m.min * veces) return `${v} por debajo de ${m.min * veces}`
+  if (m.max !== undefined && v > m.max * veces) return `${v} por encima de ${m.max * veces}`
   return null
 }
 
-export function decodificar(r: Registro, w: readonly number[]): Lectura {
+export function decodificar(r: Registro, w: readonly number[], kw: number | null = null): Lectura {
   if (w.length < r.palabras) return { ok: false, motivo: 'invalido', detalle: 'respuesta corta' }
   if (r.tipo === 'ascii') {
     const t = textoAscii(w, r.byte === 'intercambiado')
@@ -61,7 +70,7 @@ export function decodificar(r: Registro, w: readonly number[]): Lectura {
     return { ok: true, valor: t ?? `Código ${n}` }
   }
   const v = redondear(n * r.escala + r.desplazamiento)
-  const mal = fueraDeRango(r.clave, v)
+  const mal = fueraDeRango(r.clave, v, kw)
   return mal ? { ok: false, motivo: 'invalido', detalle: mal } : { ok: true, valor: v }
 }
 
