@@ -1,7 +1,9 @@
 /** El gemelo ficticio de `datos/hogar.ts`: lo que en el prototipo iba escrito dentro de las tarjetas del cliente. */
 import type { NombreIcono } from '../../../iconos'
 import { enPalabras } from './dicho.ts'
+import { anotadoDe } from './dinero.ts'
 import { fechaHace } from './ficha.ts'
+import { cotizacionesDe, dinero, facturasDe, visitasDe } from './papeles.ts'
 import { duracion, reloj, type Apagon, type Dia } from './modelo.ts'
 import { caidoDe, calleDe, historiaDe, HOY, mesesDe, PANEL, stringsDe, type Equipo, type Estado, type Sistema } from './sistemas.ts'
 
@@ -30,11 +32,9 @@ export const avisosAbiertos = (): AvisoLista[] => [
 ]
 export const sistemaDelAviso = (_id: string): string | null => null
 
-export const faltaTarifa = (_s: Sistema): { vieja: number | null } | null => null
+export const faltaTarifa = (s: Sistema): { vieja: number | null } | null => (anotadoDe(s).tarifa ? null : { vieja: null })
 export interface Inversion { parte: number | null; anios: number | null; falta: 'tarifa' | 'costo' | null }
 export function inversionDe(s: Sistema): Inversion { const M = mesesDe(s), anual = M.slice(0, 11).reduce((a, x) => a + x.ahorro, 0) * (12 / 11); return { parte: s.ahorrado / s.costo, anios: (s.costo - s.ahorrado) / anual, falta: null } }
-export const dineroDe = (s: Sistema): { tarifa: number | null; nota: string; costo: number | null } => ({ tarifa: s.tarifa, nota: '', costo: s.costo })
-export const anotarDinero = async (_s: Sistema, _x: { tarifa?: number; nota?: string; costo?: number }): Promise<string | null> => null
 /** kg por kWh: el factor del SENI (2024) que usa la API en `consultas/analisis.ts`. */
 const CO2_KG_KWH = 0.6277
 export const co2De = (s: Sistema): number | null => mesesDe(s).at(-1)!.kwh * CO2_KG_KWH
@@ -58,13 +58,17 @@ export const topesDe = (_s: Sistema): { temperatura: number | null; disipador: n
 export const puestoDe = (s: Sistema, id: Equipo['id']): { serie: string | null; puesto: string | null } => ({ serie: `•••• ${1000 + ((s.id.length * 977 + id.length * 613) % 8999)}`, puesto: id === 'link' ? '9 dic 2025' : '15 dic 2025' })
 export const saludDe = (s: Sistema, estado: Estado): { total: number | null; partes: { id: string; nombre: string; valor: number | null }[] } => (estado === 'falla' ? { total: 61, partes: s.salud.partes.map((p, i) => (i ? p : { ...p, valor: 48 })) } : s.salud)
 
-export interface Cita { mes: string; dia: string; titulo: string; detalle: string }
-export const citaDe = (s: Sistema): Cita | null => { const v = s.visita; return { mes: v.mes, dia: String(v.dia), titulo: `${v.semana[0]!.toUpperCase() + v.semana.slice(1)}${v.dicho ? `, ${enPalabras(v.dicho)}` : ''}`, detalle: `Mantenimiento con ${v.tecnico}` } }
+export interface Cita { mes: string; dia: string; titulo: string; detalle: string; confirma: boolean }
+export const citaDe = (s: Sistema): Cita | null => { const v = s.visita; return { mes: v.mes, dia: String(v.dia), titulo: `${v.semana[0]!.toUpperCase() + v.semana.slice(1)}${v.dicho ? `, ${enPalabras(v.dicho)}` : ''}`, detalle: `Mantenimiento con ${v.tecnico}`, confirma: false } }
 export interface Papel { id: string; t: string; n: NombreIcono; d: string; f: string; i: string | null; e: string; tono: 'aviso' | 'gris' | 'bien' | 'mal'; de: 'visitas' | 'dinero' }
-const PAPELES: Papel[] = [
-  { id: 'p1', t: 'Cotización', n: 'factura', d: 'Protector de sobretensión', f: '8 ene', i: 'RD$ 10,620', e: 'Espera tu respuesta', tono: 'aviso', de: 'dinero' }, { id: 'p2', t: 'Visita', n: 'visita', d: 'Mantenimiento preventivo', f: '28 ene', i: null, e: 'Programada', tono: 'gris', de: 'visitas' }, { id: 'p3', t: 'Factura', n: 'billete', d: 'Plan Cuidado, enero', f: '2 ene', i: 'RD$ 2,400', e: 'Pagada', tono: 'bien', de: 'dinero' },
-  { id: 'p4', t: 'Informe', n: 'documento', d: 'Puesta en marcha', f: '15 dic', i: null, e: 'Listo', tono: 'bien', de: 'visitas' }, { id: 'p5', t: 'Factura', n: 'billete', d: 'Plan Cuidado, diciembre', f: '2 dic', i: 'RD$ 2,400', e: 'Pagada', tono: 'bien', de: 'dinero' },
-]
-export const papelesDe = (_s: Sistema): Papel[] | null => PAPELES
+export function papelesDe(s: Sistema): Papel[] | null {
+  const V = visitasDe(s, 11.6).L!, L: (Papel & { k: number })[] = [
+    ...cotizacionesDe(s, 11.6).L!.map((c) => ({ k: c.enviada ?? 0, id: c.id, t: 'Cotización', n: 'factura' as const, d: c.motivo, f: fechaHace(-(c.enviada ?? 0), false), i: c.cubierto ? null : dinero(c.total, c.moneda), e: c.pide ? 'Espera tu respuesta' : c.estado === 'aceptada' ? 'Aceptada' : 'Cerrada', tono: c.pide ? 'aviso' as const : c.estado === 'aceptada' ? 'bien' as const : 'gris' as const, de: 'dinero' as const })),
+    ...V.proximas.map((v) => ({ k: v.dia, id: v.id, t: 'Visita', n: 'visita' as const, d: v.que, f: `${v.n} ${v.mes}`, i: null, e: v.estado === 'confirmar' ? 'Por confirmar' : 'Programada', tono: v.estado === 'confirmar' ? 'aviso' as const : 'gris' as const, de: 'visitas' as const })),
+    ...facturasDe(s).L!.map((q) => ({ k: q.emitida, id: q.id, t: 'Factura', n: 'billete' as const, d: q.concepto, f: fechaHace(-q.emitida, false), i: dinero(q.total, q.moneda), e: q.estado === 'pendiente' ? 'Por pagar' : 'Pagada', tono: q.estado === 'pendiente' ? 'aviso' as const : 'bien' as const, de: 'dinero' as const })),
+    ...V.hechas.map((v) => ({ k: v.dia, id: v.id, t: 'Informe', n: 'documento' as const, d: v.que, f: `${v.n} ${v.mes}`, i: null, e: 'Listo', tono: 'bien' as const, de: 'visitas' as const })),
+  ]
+  return L.sort((a, b) => +(b.tono === 'aviso') - +(a.tono === 'aviso') || b.k - a.k).slice(0, 8)
+}
 export const firmaClima = (_s: Sistema): string | null => null
 export const hayClima = (_s: Sistema): boolean => true

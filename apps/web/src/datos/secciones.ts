@@ -82,7 +82,7 @@ export function faltaEnergia(s: Sistema, periodo: Periodo, paso: number): Falta 
   const p = { id: s.id, consulta: consultaDe(periodo, paso) }
   return s.id && leer('historia', p, paso ? 2 * RATO : 5 * 60_000) ? null : sinEllo(s.id ? falloDe('historia', p) : null)
 }
-const sinEllo = (e: { estado: number } | null): Falta => (!enLinea() ? 'sinred' : e && e.estado !== 0 ? 'fallo' : 'cargando')
+export const sinEllo = (e: { estado: number } | null): Falta => (!enLinea() ? 'sinred' : e && e.estado !== 0 ? 'fallo' : 'cargando')
 /** Los del mapa de calor. Más filas no se leen de un vistazo. */
 const FILAS = 12
 export function vistaEnergia(s: Sistema, hoy: Dia, ahora: number, estado: Estado, periodo: Periodo, paso: number): VistaEnergia | null {

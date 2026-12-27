@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { usar, useResumen } from '../../contexto'
 import { rangoTemp, rangoV } from '../../datos/app.ts'
-import { anotaReserva, bateriaDe, reservaDe } from '../../datos/bateria.ts'
+import { anotaReserva, anotaUso, bateriaDe, reservaDe, usoDe, type Uso } from '../../datos/bateria.ts'
 import type { Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie } from '../../datos/parametros.ts'
@@ -41,9 +41,9 @@ export function Bateria({ x, abrirAnalisis }: { x: Item; abrirAnalisis: (ids: st
     <div className="bloque"><div className="celda bt-f">
       <div className="fila entre"><span className="cifra-l"><Cifra v={m.soc} dec={0} u="%" /></span>{B.guardada !== null && <span className="bt-k"><b>≈ {num(B.guardada)} <span className="u">kWh</span></b><small className="tinta2">guardados, de {num(B.cabe)}</small></span>}</div>
       {m.soc !== null && <Rango v={m.soc} a={0} b={100} bueno={s.planta.reserva === undefined ? undefined : [s.planta.reserva, 100]} u="%" />}
-      {(kw !== null || P.length > 0) && <div className="bt-p">{kw !== null && <span><b>{quieta ? 'En reposo' : `${num(Math.abs(kw))} kW`}</b>{!quieta && <small className="tinta2">{kw < 0 ? 'cargando' : 'entregando'}</small>}</span>}{P.map(([v, t]) => <span key={t}><b>{v}</b><small className="tinta2">{t}</small></span>)}</div>}
+      {(kw !== null || P.length > 0) && <div className="bt-p">{kw !== null && <span><b>{quieta ? (usoDe(s) === 'respaldo' ? 'De respaldo' : 'En reposo') : `${num(Math.abs(kw))} kW`}</b>{!quieta && <small className="tinta2">{kw < 0 ? 'cargando' : 'entregando'}</small>}</span>}{P.map(([v, t]) => <span key={t}><b>{v}</b><small className="tinta2">{t}</small></span>)}</div>}
     </div></div>
-    <Reserva />
+    <div className="bloque">{s.tipo !== 'aislado' && <ParaQue />}<Reserva /></div>
     <DiaBateria x={x} abrirAnalisis={abrirAnalisis} />
     {M.length > 0 && <Medidas m={M} />}
     {celdas && <div className="bloque"><div className="celda pru"><h3 className="etiqueta tinta2">Celdas, de la más baja a la más alta</h3><Celdas a={L.celdaMin} b={L.celdaMax} /></div></div>}
@@ -54,8 +54,15 @@ const PCT = [10, 15, 20, 30, 50]
 /** Lo que se guarda para un apagón: la anotan la oficina y el técnico. Mientras nadie la anote, lo que dura es una suposición. */
 function Reserva() {
   const { sistema: s, ancha } = usar(), r = reservaDe(s), ya = r && !r.supuesta, [abierta, abrir] = useState(false), cerrar = () => abrir(false)
-  return <><div className="bloque"><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Reserva para un apagón</small><b className="cifra-s">{!r ? '—' : `${ya ? '' : '≈ '}${num(r.pct, 0)} %`}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div></div>
+  return <><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Reserva para un apagón</small><b className="cifra-s">{!r ? '—' : `${ya ? '' : '≈ '}${num(r.pct, 0)} %`}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div>
     {createPortal(<Capa abierta={abierta} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Reserva para un apagón" clase="red-c"><EditorReserva key={`${abierta}`} ya={ya ? r.pct : null} cerrar={cerrar} /></Capa>, document.body)}</>
+}
+const USOS: [Uso, string, string][] = [['respaldo', 'Para los apagones', 'Espera llena a que se vaya la luz'], ['diario', 'Cada día', 'Guarda el sol y lo da de noche']]
+/** Para qué se usa: lo anotan la oficina y el técnico, y con eso el inicio del cliente sabe si estar quieta es lo normal. */
+function ParaQue() {
+  const { sistema: s, ancha, avisar } = usar(), ya = usoDe(s), [abierta, abrir] = useState(false), pon = (u: Uso | null) => { const d = anotaUso(s, u, avisar); avisar(u ? 'Uso anotado' : 'Uso quitado', d); abrir(false) }
+  return <><div className="celda bt-r"><span className="crece"><small className="etiqueta tinta2">Para qué se usa</small><b className="cifra-s">{USOS.find(([u]) => u === ya)?.[1] ?? '—'}</b></span><button type="button" className={`bt chico ${ya ? 'tono' : 'en-sol'}`} aria-label={`${ya ? 'Cambiar' : 'Anotar'} para qué se usa la batería`} onClick={() => abrir(true)}>{ya ? 'Cambiar' : 'Anotar'}</button></div>
+    {createPortal(<Capa abierta={abierta} cerrar={() => abrir(false)} lado={ancha ? 'der' : 'abajo'} nombre="Para qué se usa la batería" clase="red-c"><div className="vi-hoja"><h2 className="titular">Para qué se usa</h2><div className="bloque bt-u">{USOS.map(([u, t, d]) => <button type="button" key={u} className="celda" aria-pressed={u === ya} onClick={() => (u === ya ? abrir(false) : pon(u))}><b className="subtitulo">{t}</b><small className="tinta2">{d}</small></button>)}</div>{ya && <div className="vi-hb"><button type="button" className="bt tono" onClick={() => pon(null)}>Quitar</button></div>}</div></Capa>, document.body)}</>
 }
 function EditorReserva({ ya, cerrar }: { ya: number | null; cerrar: () => void }) {
   const { sistema: s, avisar } = usar(), [v, poner] = useState(ya === null ? '' : String(ya)), n = /^\d{1,2}$/.test(v) && +v <= 95 ? +v : null

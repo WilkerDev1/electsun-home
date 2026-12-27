@@ -90,9 +90,6 @@ export function inversionDe(s: Sistema): Inversion {
   const d = ahorroDe(s)?.dinero; if (!d) return { parte: null, anios: null, falta: null }
   return { parte: vale(d.retorno), anios: vale(d.recuperacionAnios), falta: !d.fuenteTarifa ? 'tarifa' : vale(d.costo) === null ? 'costo' : null }
 }
-/** Lo anotado, para corregirlo. */
-export const dineroDe = (s: Sistema): { tarifa: number | null; nota: string; costo: number | null } => { const d = ahorroDe(s)?.dinero; return { tarifa: vale(d?.tarifaKwh) ?? faltaTarifa(s)?.vieja ?? null, nota: d?.fuenteTarifa?.nota ?? '', costo: vale(d?.costo) } }
-export const anotarDinero = (s: Sistema, x: { tarifa?: number; nota?: string; costo?: number }): Promise<string | null> => mandar('editarDinero', { id: s.id, entrada: { ...(x.tarifa === undefined ? {} : { tarifaKwh: x.tarifa, ...((x.nota?.trim().length ?? 0) >= 3 ? { notaTarifa: x.nota!.trim() } : {}) }), ...(x.costo === undefined ? {} : { costoInstalacion: x.costo }) } }).then(() => { for (const r of ['ahorro', 'fichaSistema', 'sistema'] as const) caduca(r, s.id); return null }, motivo)
 /** Kilos de CO₂ de este mes. */
 export const co2De = (s: Sistema): number | null => vale(ahorroDe(s)?.actual.co2EvitadoKg)
 
@@ -166,13 +163,13 @@ export function puestoDe(s: Sistema, id: Equipo['id']): { serie: string | null; 
 export const saludDe = (s: Sistema, _estado: Estado): { total: number | null; partes: { id: string; nombre: string; valor: number | null }[] } => ({ total: Number.isFinite(s.salud.total) ? s.salud.total : null, partes: s.salud.partes.map((p) => ({ ...p, valor: Number.isFinite(p.valor) ? p.valor : null })) })
 
 // ── Servicio ──
-export interface Cita { mes: string; dia: string; titulo: string; detalle: string }
+export interface Cita { mes: string; dia: string; titulo: string; detalle: string; /** Espera que diga si le viene bien. */ confirma: boolean }
 const MAY = (t: string) => t[0]!.toUpperCase() + t.slice(1)
 /** La próxima visita o, sin ninguna puesta, cuándo toca el mantenimiento. Nulo: ni una cosa ni la otra. */
 export function citaDe(s: Sistema): Cita | null {
   const q = s.id ? leer('proximaVisita', { id: s.id }, 5 * 60_000) : undefined, de = (f: string) => { const p = partes(diaDe(f)); return { mes: fechaHace(hora.dia - diaDe(f), false).split(' ')[1]!, dia: String(p.n), sem: MAY(['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][p.semana]!) } }
-  if (q?.visita) { const v = q.visita, f = de(v.dia), t = v.llega !== null ? `≈ ${reloj(v.llega / 60)}` : v.dicho; return { mes: f.mes, dia: f.dia, titulo: `${f.sem}${tramo(t)}`, detalle: `${v.motivos[0] ?? 'Visita'}${v.tecnico ? `, con ${v.tecnico}` : ''}` } }
-  if (q?.toca) { const f = de(q.toca); return { mes: f.mes, dia: f.dia, titulo: 'Toca mantenimiento', detalle: 'Aún sin día' } }
+  if (q?.visita) { const v = q.visita, f = de(v.dia), t = v.llega !== null ? `≈ ${reloj(v.llega / 60)}` : v.dicho; return { mes: f.mes, dia: f.dia, titulo: `${f.sem}${tramo(t)}`, detalle: `${v.motivos[0] ?? 'Visita'}${v.tecnico ? `, con ${v.tecnico}` : ''}`, confirma: v.estado === 'puesta' && !v.confirmada } }
+  if (q?.toca) { const f = de(q.toca); return { mes: f.mes, dia: f.dia, titulo: 'Toca mantenimiento', detalle: 'Aún sin día', confirma: false } }
   return null
 }
 const QUE: Record<string, string> = { preventiva: 'Mantenimiento', correctiva: 'Reparación', puesta_en_marcha: 'Puesta en marcha' }

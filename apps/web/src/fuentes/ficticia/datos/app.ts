@@ -9,7 +9,8 @@ import { agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, JORNADA, sistemaDe, t
 import { duracion, en, irradianciaLimpia, num, type Apagon, type Dia } from './modelo.ts'
 import { cuando, fecha, itemDe, lee, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
 import { diaVisita, quedanHoy } from './trabajos.ts'
-import { HOY, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
+import { cotizacionesDe, facturasDe, visitasDe } from './papeles.ts'
+import { HOY, PANEL, SISTEMAS, stringsDe, type Estado, type Sistema } from './sistemas.ts'
 
 export const tituloDia = (mes = false) => (mes ? 'Martes 12 de enero' : 'Martes 12')
 export const fechaEn = (d: number | null) => { if (d === null) return '—'; const M: [string, number][] = [['ene', 31], ['feb', 28], ['mar', 31], ['abr', 30]]; let n = 12 + d, i = 0; while (n > M[i]![1]) { n -= M[i]![1]; i++ } return `${n} ${M[i]![0]}` }
@@ -20,7 +21,7 @@ export const finDeSistema = (_s: Sistema, estado: Estado, ahora: number) => (est
 type Papel = 'cliente' | 'tecnico' | 'admin'
 export const cuentaDe = (papel: Papel) => ({ cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente', correo: null }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico', correo: null }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora', correo: null } })[papel]
 export const yoId = () => 't1'
-export const cuentasMenu = (papel: Papel, ahora: number): Record<string, number> => { if (papel === 'cliente') return { visitas: 1, cotizaciones: 1 }; return { agenda: papel === 'tecnico' ? quedanHoy(ahora) : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: FLOTA.filter((x) => x.garantia <= 30).length } }
+export const cuentasMenu = (papel: Papel, ahora: number): Record<string, number> => { if (papel === 'cliente') { const s = SISTEMAS[0]!; return { visitas: visitasDe(s, ahora).L!.proximas.filter((v) => v.estado === 'confirmar').length, cotizaciones: cotizacionesDe(s, ahora).L!.filter((q) => q.pide).length, facturas: facturasDe(s).L!.filter((f) => f.estado === 'pendiente').length } }; return { agenda: papel === 'tecnico' ? quedanHoy(ahora) : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: FLOTA.filter((x) => x.garantia <= 30).length } }
 export const avisosDe = (papel: Papel) => (papel === 'cliente' ? 2 : 5)
 export const SISTEMA_INICIAL = () => new URLSearchParams(location.search).get('sistema') ?? 'villa'
 export const nDe = (x: Item) => +x.id.slice(1)

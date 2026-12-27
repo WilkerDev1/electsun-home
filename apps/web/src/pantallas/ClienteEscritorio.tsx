@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { usar, useResumen, type Foco } from '../contexto'
-import { num, type Van } from '../datos/modelo.ts'
+import { siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
+import { duracion, num, type Van } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
 import { fabricaDe, hayDe } from '../datos/inicio.ts'
@@ -16,7 +17,6 @@ import { Panel } from '../panel/Panel'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { BotonIcono, Cifra, Grupo, Insignia, Faltan } from '../ui/base'
 import { Escritorio } from '../ui/Escritorio'
-import { navega } from '../ui/Navegacion'
 import { AvisoEstado, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaMes, CeldaPendiente, CeldaGeneracion, CeldaIndependencia, CeldaPropia, CeldaHoras, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldasHoy, CeldaSemana, CeldaTension, CeldaVisita } from './bloques'
 import { Capas } from './cliente/Capas'
 import { FichaEquipo, garantia, ICONO, ImagenEquipo, lecturasDe, resumenEquipo, Senal } from './equipos'
@@ -27,14 +27,16 @@ const AFOCO = { paneles: 'paneles', inversor: 'inversor', bateria: 'bateria', me
 function Ahora({ t = 0 }: { t?: number }) {
   const { m, dia, ahora, mirada, sistema: s, abrir, enfocar, fin } = usar(), { b } = useResumen(), hasta = Math.round(fin * 6)
   const alta = useMedia('(min-height: 1000px)')
-  const F: { id: Exclude<Foco, null>; n: NombreIcono; nombre: string; v: number | null; serie: (number | null)[]; c: string; r?: string; hoy: number | null; van?: Van | null; vanHoy?: Van | null; tono: string; forma: 'galleta12' | 'pentagono' | 'cuadrado' | 'gema' }[] = [
+  /** De respaldo y llena: su cifra es la carga, no un cero. */
+  const lista = usoDe(s) === 'respaldo' && m.bateria !== null && Math.abs(m.bateria) <= 0.05 && (m.soc ?? 0) >= 90, luz = lista ? siSeVaLaLuz(s) : null
+  const F: { id: Exclude<Foco, null>; n: NombreIcono; nombre: string; v: number | null; u?: string; serie: (number | null)[]; c: string; r?: string; hoy: number | null; van?: Van | null; vanHoy?: Van | null; tono: string; forma: 'galleta12' | 'pentagono' | 'cuadrado' | 'gema' }[] = [
     { id: 'paneles', n: 'sol', nombre: m.estimado ? 'Sol, previsto' : 'Sol', v: m.pv, van: m.van?.pv, serie: dia.pv, c: 'var(--sol)', hoy: b.sol, vanHoy: b.van, tono: 'var(--sol)', forma: 'galleta12' }, { id: 'casa', n: 'casa', nombre: 'Casa', v: m.casa, van: m.van?.casa, serie: dia.casa, c: 'var(--casa)', hoy: b.casa, tono: 'var(--casa)', forma: 'pentagono' },
-    ...(s.tipo !== 'inyeccion' ? [{ id: 'bateria' as const, n: 'bateria' as const, nombre: (m.bateria ?? 0) < -0.05 ? 'Cargando' : (m.bateria ?? 0) > 0.05 ? 'De la batería' : 'Batería', v: m.bateria === null ? null : Math.abs(m.bateria), van: m.van?.bateria, serie: dia.bateria.map((x) => (x === null ? null : Math.abs(x))), c: 'var(--bateriaTrazo)', hoy: (m.bateria ?? 0) < 0 ? b.solBateria : b.bateriaSale, tono: 'var(--bateria)', forma: 'cuadrado' as const }] : []),
+    ...(s.tipo !== 'inyeccion' ? [{ id: 'bateria' as const, n: 'bateria' as const, nombre: (m.bateria ?? 0) < -0.05 ? 'Cargando' : (m.bateria ?? 0) > 0.05 ? 'De la batería' : lista ? 'Batería, lista' : 'Batería', v: lista ? m.soc : m.bateria === null ? null : Math.abs(m.bateria), u: lista ? '%' : undefined, van: m.van?.bateria, serie: lista ? dia.soc : dia.bateria.map((x) => (x === null ? null : Math.abs(x))), c: 'var(--bateriaTrazo)', hoy: (m.bateria ?? 0) < 0 ? b.solBateria : b.bateriaSale, tono: 'var(--bateria)', forma: 'cuadrado' as const }] : []),
     ...(s.tipo !== 'aislado' ? [{ id: 'red' as const, n: (m.sinLuz ? 'sinluz' : 'poste') as NombreIcono, nombre: m.sinLuz ? 'Sin luz' : m.suelto ? 'Calle, con luz' : (m.calle ?? 0) < -0.05 ? 'A la calle' : 'De la calle', v: m.sinLuz ? null : m.calle === null ? null : Math.abs(m.calle), serie: dia.calle.map((x) => (x === null ? null : Math.abs(x))), c: 'var(--calle)', hoy: (m.calle ?? 0) < 0 ? b.solCalle : b.comprada, tono: m.sinLuz ? 'var(--fallaViva)' : 'var(--calle)', forma: 'gema' as const }] : []),
   ]
   return <div className={`bloque ahora a-${t}`}>{F.map((f) => <button type="button" key={f.id} className="celda" onClick={() => { enfocar(f.id); const e = AEQUIPO[f.id]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }) }}>
-    <span className="fila"><Insignia n={f.n} de={f.forma} a="circulo" t={34} fondo={f.tono} tinta={f.id === 'casa' ? 'var(--celda)' : '#0A1B3D'} /><span className="etiqueta crece corta">{f.nombre}</span><span className="mini tinta2">{num(f.hoy, (f.hoy ?? 0) >= 1000 ? 0 : 1)} kWh<Faltan van={f.vanHoy} /></span></span>
-    <span className="ah-b"><span className="cifra-m"><Cifra v={f.v} u={f.van && f.v === null ? undefined : 'kW'} van={f.van} /></span><span className="ah-g"><Chispa v={f.serie} esperado={f.id === 'paneles' ? dia.esperado : undefined} color={f.c} alto={t === 2 ? 34 : alta ? 70 : 40} hasta={hasta} marca={mirada ?? ahora} /></span></span></button>)}</div>
+    <span className="fila"><Insignia n={f.n} de={f.forma} a="circulo" t={34} fondo={f.tono} tinta={f.id === 'casa' ? 'var(--celda)' : '#0A1B3D'} /><span className="etiqueta crece corta">{f.nombre}</span><span className="mini tinta2">{f.u ? luz && (luz.horas >= 47 ? '+2 días' : `≈ ${duracion(Math.round(luz.horas * 2) / 2)}`) : <>{num(f.hoy, (f.hoy ?? 0) >= 1000 ? 0 : 1)} kWh<Faltan van={f.vanHoy} /></>}</span></span>
+    <span className="ah-b"><span className="cifra-m"><Cifra v={f.v} dec={f.u ? 0 : 1} u={f.van && f.v === null ? undefined : f.u ?? 'kW'} van={f.van} /></span><span className="ah-g"><Chispa v={f.serie} esperado={f.id === 'paneles' ? dia.esperado : undefined} color={f.c} alto={t === 2 ? 34 : alta ? 70 : 40} hasta={hasta} marca={mirada ?? ahora} /></span></span></button>)}</div>
 }
 /** El tiempo, escrito sobre el propio cielo de la escena. */
 function EnElCielo() {
@@ -58,10 +60,10 @@ export function TablaEquipos({ corta, justa, por = 'nombre' }: { corta?: boolean
       <td>{estado === 'sindatos' && e.id !== 'link' ? <span className="pildora">Sin lectura</span> : <span className={`pildora ${mal(e.id) ? 'mal' : 'bien'}`}><Icono n={mal(e.id) ? 'alerta' : 'hecho'} t={15} />{mal(e.id) ? (e.id === 'link' ? 'Sin conexión' : 'Falla') : 'Bien'}</span>}</td></tr>) })}</tbody></table></div>
 }
 /** En qué página vive cada papel. */
-const PAGINA: Record<string, [string, string]> = { Cotización: ['cotizaciones', 'Cotizaciones'], Factura: ['facturas', 'Facturas'], Visita: ['visitas', 'Visitas e informes'], Informe: ['visitas', 'Visitas e informes'], Documento: ['documentos', 'Documentos'] }
+const PAGINA: Record<string, string> = { Cotización: 'cotizaciones', Factura: 'facturas', Visita: 'visitas', Informe: 'visitas', Documento: 'documentos' }
 function Papeles({ justa }: { justa?: boolean }) {
-  const c = usar(), [f, filtrar] = useState<'todo' | 'visitas' | 'dinero'>('todo'), { sistema: s } = c, va = (t: string) => { const [id, n] = PAGINA[t] ?? PAGINA.Documento!; navega(c, id, n) }, T = papelesDe(s), L = (T ?? []).filter((p) => f === 'todo' || f === p.de)
-  return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Servicio y papeles</h2><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={[['todo', 'Todo'], ['visitas', 'Visitas'], ['dinero', 'Dinero']]} /></div><table className="tabla"><tbody>{L.map((p) => <tr key={p.id} tabIndex={0} onClick={() => va(p.t)} onKeyDown={(e) => e.key === 'Enter' && va(p.t)}><td><span className="fila" style={{ gap: 12 }}><Icono n={p.n} t={22} /><span className="corta"><b>{p.d}</b><small className="tinta2">{p.t}</small></span></span></td><td className="tinta2"><span className="junto">{p.f}</span></td><td className="cifra-s der">{p.i}</td><td><span className={`pildora ${p.tono}`}>{p.e}</span></td></tr>)}</tbody></table>{T && !L.length && <p className="etiqueta tinta2" style={{ padding: '10px 8px' }}>Nada todavía</p>}</div>
+  const c = usar(), [f, filtrar] = useState<'todo' | 'visitas' | 'dinero'>('todo'), { sistema: s } = c, va = (p: { t: string; id: string }) => c.ir({ id: PAGINA[p.t] ?? 'documentos', ...(p.t !== 'Visita' && p.t !== 'Documento' && { de: p.id }) }), T = papelesDe(s), L = (T ?? []).filter((p) => f === 'todo' || f === p.de)
+  return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Servicio y papeles</h2><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={[['todo', 'Todo'], ['visitas', 'Visitas'], ['dinero', 'Dinero']]} /></div><table className="tabla"><tbody>{L.map((p) => <tr key={p.id} tabIndex={0} onClick={() => va(p)} onKeyDown={(e) => e.key === 'Enter' && va(p)}><td><span className="fila" style={{ gap: 12 }}><Icono n={p.n} t={22} /><span className="corta"><b>{p.d}</b><small className="tinta2">{p.t}</small></span></span></td><td className="tinta2"><span className="junto">{p.f}</span></td><td className="cifra-s der">{p.i}</td><td><span className={`pildora ${p.tono}`}>{p.e}</span></td></tr>)}</tbody></table>{T && !L.length && <p className="etiqueta tinta2" style={{ padding: '10px 8px' }}>Nada todavía</p>}</div>
 }
 /** El Link de casa, en grande: si está en línea, por dónde y con qué señal. */
 export function CeldaLink({ alto = 150 }: { alto?: number }) {

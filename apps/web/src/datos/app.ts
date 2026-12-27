@@ -36,7 +36,10 @@ export const cuentaDe = (papel: Papel) => { const u = quien.yo; return { nombre:
 export const yoId = () => quien.yo?.id ?? ''
 /** Lo que se cuenta en el menú. Cero no se enseña. */
 export function cuentasMenu(papel: Papel, _ahora: number): Record<string, number> {
-  const f = DATOS; if (papel === 'cliente') return { visitas: 0, cotizaciones: SISTEMAS.reduce((n, s) => n + (s.id ? leer('cotizaciones', { id: s.id }, 30 * 60_000) ?? [] : []).filter((c) => c.estado === 'enviada').length, 0) }
+  const f = DATOS; if (papel === 'cliente') {
+    const S = SISTEMAS.filter((s) => s.id), cuantas = (de: (id: string) => number) => S.reduce((n, s) => n + de(s.id), 0)
+    return { visitas: cuantas((id) => { const v = leer('proximaVisita', { id }, 5 * 60_000)?.visita; return +(v?.estado === 'puesta' && !v.confirmada) }), cotizaciones: cuantas((id) => (leer('cotizaciones', { id }, 30 * 60_000) ?? []).filter((c) => c.estado === 'enviada').length), facturas: cuantas((id) => (leer('facturas', { id }, 30 * 60_000) ?? []).filter((f) => f.estado === 'pendiente' && !f.anulada).length) }
+  }
   if (!f) return { visitas: 0, cotizaciones: 0 }
   return { agenda: papel === 'tecnico' ? quedanHoy() : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: f.vencimientos.garantias.filter((g) => g.dias >= 0 && g.dias <= 30).length }
 }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { anotaReserva, barraTension, bateriaDe, enMarcha, reservaDe, respaldoSupuesto } from '../src/datos/bateria.ts'
+import { anotaReserva, anotaUso, barraTension, bateriaDe, enMarcha, reservaDe, respaldoSupuesto, siSeVaLaLuz, usoDe } from '../src/datos/bateria.ts'
 import { revisionesDe } from '../src/datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, sistemaDe } from '../src/datos/flota.ts'
 import { reloj } from '../src/datos/modelo.ts'
@@ -31,6 +31,14 @@ describe('lo que se calcula', () => {
   it('cuánto dura y a dónde va lo dice el servidor', () => {
     const antes = monta().B(50); expect([antes.dura, antes.rumbo]).toEqual([null, null]); const ts = new Date(hora.ms + 2 * 3_600_000).toISOString(), r = monta({}, /^$/, { autonomiaMin: { valor: 300, tipo: 'estimado' }, estimacion: { tipo: 'llena', ts } }).B(50)
     expect(r.dura).toBe(5); expect(r.rumbo).toMatchObject({ que: 'llena' }); expect(r.rumbo!.falta).toBeCloseTo(2)
+  })
+})
+describe('para qué se usa', () => {
+  it('sin anotar no se sabe, y lo que aguanta lo dice el servidor', () => { const { s } = monta(); expect(usoDe(s)).toBeNull(); expect(siSeVaLaLuz(s)).toBeNull(); const q = monta({}, /^$/, { autonomiaMin: { valor: null, motivo: 'sin_datos' }, siSeVaLaLuz: { horas: { valor: 12.4, tipo: 'estimado' }, supuesto: true } }).s; expect(siSeVaLaLuz(q)).toEqual({ horas: 12.4, supuesto: true }) })
+  it('se anota al momento, se deshace y, si no entra, vuelve', async () => {
+    const { s } = monta(), P: unknown[] = []; let mal: Error | null = null, dice = ''; parar(); arrancar({ pedir: (_: string, p: { entrada?: unknown }) => { if (!p.entrada) return new Promise(() => {}); P.push(p.entrada); return mal ? Promise.reject(mal) : Promise.resolve({}) }, escuchar: () => () => {} } as never, { id: 'a', nombre: 'P', correo: 'p@example.com', rol: 'administrador' }); poner('flota', {}, FLOTA0); poner('fichaSistema', { id: ID }, FICHA); publicar()
+    const atras = anotaUso(s, 'respaldo', (t) => { dice = t }); expect(usoDe(s)).toBe('respaldo'); atras(); expect(usoDe(s)).toBeNull(); expect(P).toEqual([{ usoBateria: 'respaldo' }, { usoBateria: null }])
+    mal = new Error('No llega'); anotaUso(s, 'diario', (t) => { dice = t }); await new Promise((ok) => setTimeout(ok, 0)); expect(usoDe(s)).toBeNull(); expect(dice).toBe('No llega')
   })
 })
 describe('la reserva', () => {

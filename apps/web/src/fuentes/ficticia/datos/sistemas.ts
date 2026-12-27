@@ -16,6 +16,8 @@ export interface Sistema {
   averia?: 'inversor'; sinLink?: boolean
   /** Hay luz en la calle, pero el inversor se soltó de ella hace estas horas. */
   suelto?: number
+  /** Para qué se usa la batería, según lo que hace el inversor. Sin saberlo, falta. */
+  usoBateria?: 'respaldo' | 'diario'
   /** Una planta armada a mano, inversor por inversor. */
   especial?: Especial
   /** Cuántos paneles van en cada string, si alguien lo anotó. */
@@ -43,7 +45,7 @@ export const SISTEMAS: Sistema[] = [
     visita: { dia: 28, mes: 'ene', semana: 'jueves', tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Cuidado', vence: '10 feb', queda: 29 },
   },
   {
-    id: 'colmado', nombre: 'Colmado La Fe', sector: 'Villa Mella', escena: 'comercio', tipo: 'hibrido', tarifa: 13.2, costo: 1_164_000, ahorrado: 508_900, ciclos: 402, soh: 95,
+    id: 'colmado', nombre: 'Colmado La Fe', sector: 'Villa Mella', escena: 'comercio', tipo: 'hibrido', tarifa: 13.2, costo: 1_164_000, ahorrado: 344_500, ciclos: 402, soh: 95,
     planta: { kwp: 17.7, inversorKw: 16, bateriaKwh: 32, tipo: 'hibrido', consumo: 2.3, semilla: 9, nubes: 0.34, negocio: true },
     salud: { total: 88, partes: [{ id: 'produccion', nombre: 'Producción', valor: 86 }, { id: 'equipos', nombre: 'Equipos', valor: 92 }, { id: 'bateria', nombre: 'Batería', valor: 95 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 82 }] },
     equipos: equipos(30, 'CS6.1-72TB-590', ['LuxpowerTek', 'GEN-LB-US 16K', 'eq-inv-luxpowertek-gen-lb-us-16k'], ['HinaESS', '16K', 2, 'eq-bat-hinaess-16k']),
@@ -51,15 +53,17 @@ export const SISTEMAS: Sistema[] = [
     visita: { dia: 19, mes: 'ene', semana: 'martes', dicho: TARDE, tecnico: 'Rafael Peña' }, contrato: { nombre: 'Plan Negocio', vence: '3 ago', queda: 203 },
   },
   {
-    id: 'finca', nombre: 'Finca Jamao', sector: 'Jamao al Norte', escena: 'finca', tipo: 'aislado', tarifa: 16, costo: 545_000, ahorrado: 248_900, ciclos: 611, soh: 93,
+    id: 'finca', nombre: 'Finca Jamao', sector: 'Jamao al Norte', escena: 'finca', tipo: 'aislado', tarifa: 16, costo: 545_000, ahorrado: 134_100, ciclos: 611, soh: 93,
     planta: { kwp: 7.1, inversorKw: 6, bateriaKwh: 28.6, reserva: 15, tipo: 'aislado', consumo: 0.82, semilla: 15, nubes: 0.42 },
     salud: { total: 91, partes: [{ id: 'produccion', nombre: 'Producción', valor: 90 }, { id: 'equipos', nombre: 'Equipos', valor: 100 }, { id: 'bateria', nombre: 'Batería', valor: 93 }, { id: 'mantenimiento', nombre: 'Mantenimiento', valor: 80 }] },
     equipos: equipos(12, 'CS6.1-72TB-590', ['LuxpowerTek', 'SNA-US-6K', 'eq-inv-luxpower-sna-us-6k'], ['HinaESS', 'PowerGem Plus 14.3', 2, 'eq-bat-hinaess-powergem-plus-14-3-kwh']).filter((e) => e.id !== 'medidor'),
     apagones: [], visita: { dia: 14, mes: 'ene', semana: 'jueves', dicho: alrededor(14), tecnico: 'Daniela Cruz' }, contrato: { nombre: 'Plan Cuidado', vence: '22 sep', queda: 253 },
   },
 ]
-if (CASO === 'sinbateria') { const v = SISTEMAS[0]!; v.tipo = 'inyeccion'; v.planta = { ...v.planta, tipo: 'inyeccion', bateriaKwh: 0 }; v.equipos = v.equipos.filter((e) => e.id !== 'bateria') }
+if (CASO === 'sinbateria') { const v = SISTEMAS[0]!; v.tipo = 'inyeccion'; v.ahorrado = 62_400; v.planta = { ...v.planta, tipo: 'inyeccion', bateriaKwh: 0 }; v.equipos = v.equipos.filter((e) => e.id !== 'bateria') }
 // Una casa encendida ayer no tiene cortes de la semana pasada.
+if (CASO === 'respaldo') { const v = SISTEMAS[0]!; v.usoBateria = 'respaldo'; v.planta = { ...v.planta, respaldo: true }; v.ciclos = 31 }
+if (CASO === 'nuevo') for (const s of SISTEMAS) { s.ciclos = 1; s.soh = 100; s.salud = { total: 100, partes: s.salud.partes.map((p) => ({ ...p, valor: 100 })) } }
 if (CASO === 'nuevo') for (const s of SISTEMAS) s.apagones = s.apagones.filter((a) => a.dia >= HOY - 1)
 
 export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean; /** Hay luz y el inversor está suelto de ella. */ suelto?: boolean }
@@ -135,11 +139,11 @@ export const ayerDe = (s: Sistema): Dia => diaPasado(s, 1)
 const MESES = ['feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic', 'ene'], sumados = new Map<string, { mes: string; kwh: number; esperado: number; ahorro: number; casa: number; compra: number; venta: number }[]>()
 /** Los doce últimos meses, sumando sus días. Enero va hasta ayer. */
 export const mesesDe = (s: Sistema) => {
-  let r = sumados.get(s.id)
+  const c = `${s.id}|${s.tarifa}`; let r = sumados.get(c)
   if (!r) {
     r = MESES.map((mes) => ({ mes, kwh: 0, esperado: 0, ahorro: 0, casa: 0, compra: 0, venta: 0 }))
     for (let k = 1; k <= 345; k++) { const f = new Date(Date.UTC(2027, 0, HOY - k)), i = 11 - ((2027 - f.getUTCFullYear()) * 12 - f.getUTCMonth()), d = diaPasado(s, k), b = balance(d), q = r[i]!; q.kwh += b.sol; q.casa += b.casa; q.compra += b.calleCasa; q.venta += b.solCalle; q.esperado += s.tipo === 'aislado' ? b.sol / (0.93 + 0.1 * azar(k)) : suma(d.esperado); q.ahorro += (b.casa - b.calleCasa) * s.tarifa }
-    for (const q of r) q.ahorro = Math.round(q.ahorro); sumados.set(s.id, r)
+    for (const q of r) q.ahorro = Math.round(q.ahorro); sumados.set(c, r)
   }
   return r
 }

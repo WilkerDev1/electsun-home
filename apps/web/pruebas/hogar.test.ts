@@ -117,6 +117,6 @@ describe('servicio y papeles', () => {
   it('la visita dice día y tramo; sin ella, cuándo toca; sin nada, nada', () => {
     expect(citaDe(yo())).toBeNull(); poner('proximaVisita', { id: ID }, { visita: null, toca: '2027-02-12' }); expect(citaDe(yo())).toMatchObject({ mes: 'feb', dia: '12', titulo: 'Toca mantenimiento' })
     const v = { id: ID, dia: '2026-12-28', dicho: { desde: 720, hasta: 1440 }, estado: 'puesta', tecnico: 'Persona', con: [], motivos: ['Mantenimiento'], confirmada: false, llega: null } as never
-    poner('proximaVisita', { id: ID }, { visita: v, toca: null }); expect(citaDe(yo())).toEqual({ mes: 'dic', dia: '28', titulo: 'Lunes, por la tarde', detalle: 'Mantenimiento, con Persona' })
+    poner('proximaVisita', { id: ID }, { visita: v, toca: null }); expect(citaDe(yo())).toEqual({ mes: 'dic', dia: '28', titulo: 'Lunes, por la tarde', detalle: 'Mantenimiento, con Persona', confirma: true })
   })
 })

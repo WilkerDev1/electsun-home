@@ -134,7 +134,7 @@ export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
 export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 /** Sin cobrar: [sistema, meses atrás]. */
-const DEBEN: [number, number][] = [[31, 0], [31, 1], [31, 2], [22, 0], [22, 1], [5, 0], [17, 0], [18, 0], [28, 0], [12, 0], [25, 0], [16, 0]]
+const DEBEN: [number, number][] = [[31, 0], [31, 1], [31, 2], [22, 0], [22, 1], [5, 0], [17, 0], [18, 0], [28, 0], [12, 0], [25, 0], [16, 0], ...(CASO === 'debe' ? [[0, 0], [0, 1]] as [number, number][] : [])]
 const FACTURAS: Factura[] = (() => {
   const r: Omit<Factura, 'id' | 'numero'>[] = []
   for (let k = 11; k >= 0; k--) { const e = Math.round((Date.UTC(2027, -k, 2) - Date.UTC(2027, 0, 12)) / 864e5); for (const c of CONTRATOS) { const i = +c.sistema.slice(1), a = azar(i * 13 + k * 7); if (k > 1 + Math.round(azar(i * 41) * 16)) continue; const debe = DEBEN.some(([s, m]) => s === i && m === k), dias = Math.round(Math.pow(a, 1.6) * 24); r.push({ sistema: c.sistema, concepto: `Plan Cuidado, ${NOMBRE_MES(k)}`, total: c.cuota, emitida: e, pagada: debe ? null : Math.min(0, i === 0 ? e : e + dias), forma: debe ? null : a < 0.62 ? 'transferencia' : a < 0.84 ? 'tarjeta' : 'efectivo' }) } }
@@ -197,6 +197,10 @@ export function mover(id: string, a: { tecnico: string; dia: number; hora: numbe
   return { hora: h, deshacer: cambia({ visitas: en(E.visitas, id, { tecnico: a.tecnico, dia: a.dia, hora: h, dicho: a.dia === v.dia ? v.dicho : undefined, porConfirmar: a.dia !== v.dia ? true : v.porConfirmar }) }) }
 }
 export function cancelar(id: string, motivo: string, ahora: number) { const v = E.visitas.find((q) => q.id === id); return !v || motivo.trim().length < 3 || estadoVisita(v, ahora) !== 'programada' ? null : cambia({ visitas: en(E.visitas, id, { cancelada: motivo.trim() }) }) }
+/** El cliente la pasa a otro de los días que caben: queda confirmada y con el rato que eligió (`POST /visitas/:id/otro-dia`). */
+export const otroDia = (id: string, dia: number, tarde: boolean) => cambia({ visitas: en(E.visitas, id, { dia, hora: tarde ? 14 : 9, dicho: tarde ? TARDE : PORLAMANANA, porConfirmar: undefined }) })
+/** Lo que contesta el cliente a una cotización (`POST /cotizaciones/:id/respuesta`). */
+export const responder = (id: string, acepta: boolean) => { const c = E.cotizaciones.find((q) => q.id === id); return !c || c.estado !== 'enviada' ? null : cambia({ cotizaciones: en(E.cotizaciones, id, { estado: acepta ? 'aceptada' : 'rechazada' }) }) }
 export const confirmar = (id: string) => cambia({ visitas: en(E.visitas, id, { porConfirmar: undefined }) })
 /** Lo que espera fecha: solicitudes y cotizaciones aceptadas que aún no tienen visita. */
 export interface PorAgendar { id: string; de: 'solicitud' | 'cotizacion'; sistema: string; motivo: string; dura: number; tipo: TipoVisita }

@@ -36,7 +36,7 @@ export function fabricaDe(h: Hay): Puesta[] {
   return h.bateria ? [...arriba, ...P(['dia', 3], ['mes', 0], ['semana', 3], ['balance', 2], ['pendiente', 1])] : [...arriba, ...P(['dia', 3], ['balance', 0], ['semana', 4], ['pendiente', 2])]
 }
 
-export interface Pendiente { id: string; que: 'cotizacion' | 'factura' | 'visita' | 'plan' | 'tarifa' | 'servicio'; t: string; d: string; /** Lo que se lee a la derecha. */ v?: string; /** Espera una respuesta: es lo único con color. */ pide?: boolean; ve: string; nombre: string }
+export interface Pendiente { id: string; que: 'cotizacion' | 'factura' | 'visita' | 'plan' | 'tarifa' | 'servicio'; t: string; d: string; /** Lo que se lee a la derecha. */ v?: string; /** Espera una respuesta: es lo único con color. */ pide?: boolean; ve: string; /** Cuál abre, si es uno solo. */ de?: string; nombre: string }
 /** Este mes, día a día. `v` nulo: ese día no se leyó, o aún no llega. */
 export interface MesI { titulo: string; dias: { largo: string; v: number | null }[]; /** Cuántos días tiene. */ de: number; total: number | null; /** Pesos ahorrados; nulo sin tarifa. */ ahorro: number | null; /** Días a los que les faltó algún inversor. */ faltan: number }
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -46,10 +46,10 @@ export function mesDe(s: Sistema, hoy: { v: number | null; van?: Van | null }): 
 }
 /** Lo que espera algo del cliente o le viene encima, en ese orden. Sin nada, la puerta para pedir servicio. */
 export function pendientesDe(s: Sistema, h: Hay): Pendiente[] {
-  const L: Pendiente[] = (papelesDe(s) ?? []).filter((p) => p.tono === 'aviso').slice(0, 2).map((p) => { const cot = p.t === 'Cotización'; return { id: p.id, que: cot ? 'cotizacion' : 'factura', t: p.d, d: cot ? 'Cotización' : `${p.e}, ${p.f}`, ...(p.i && { v: p.i }), pide: true, ve: cot ? 'cotizaciones' : 'facturas', nombre: cot ? 'Cotizaciones' : 'Facturas' } }), v = citaDe(s), c = s.contrato
+  const L: Pendiente[] = (papelesDe(s) ?? []).filter((p) => p.tono === 'aviso').slice(0, 2).map((p) => { const cot = p.t === 'Cotización'; return { id: p.id, que: cot ? 'cotizacion' : 'factura', t: p.d, d: cot ? 'Cotización' : `${p.e}, ${p.f}`, ...(p.i && { v: p.i }), pide: true, ve: cot ? 'cotizaciones' : 'facturas', de: p.id, nombre: cot ? 'Cotizaciones' : 'Facturas' } }), v = citaDe(s), c = s.contrato
   if (h.dias && !h.tarifa) L.push({ id: 't', que: 'tarifa', t: '¿A cuánto te sale el kWh?', d: 'Con eso sale tu ahorro', pide: !L.length, ve: 'dinero', nombre: 'Ahorro' })
-  if (v) L.push({ id: 'v', que: 'visita', t: v.titulo, d: `${v.dia} ${v.mes}. ${v.detalle}`, ve: 'visitas', nombre: 'Visitas e informes' })
-  if (h.plan && c.queda < 45) L.push({ id: 'p', que: 'plan', t: c.nombre, d: `${c.queda < 0 ? 'Venció' : 'Vence'} el ${c.vence}`, ...(c.queda >= 0 && { v: c.queda === 1 ? '1 día' : `${c.queda} días` }), ve: 'documentos', nombre: 'Documentos' })
+  if (v) L.push({ id: 'v', que: 'visita', t: v.titulo, d: v.confirma ? '¿Te viene bien ese día?' : `${v.dia} ${v.mes}. ${v.detalle}`, pide: v.confirma, ve: 'visitas', nombre: 'Visitas e informes' })
+  if (h.plan && c.queda < 45) L.push({ id: 'p', que: 'plan', t: c.nombre, d: `${c.queda < 0 ? 'Venció' : 'Vence'} el ${c.vence}`, ...(c.queda >= 0 && { v: c.queda === 1 ? '1 día' : `${c.queda} días` }), ve: 'visitas', nombre: 'Visitas e informes' })
   if (!v) L.push({ id: 's', que: 'servicio', t: 'Pedir servicio', d: h.papeles ? 'Sin visitas agendadas' : 'Sin visitas ni papeles', ve: 'pedir', nombre: 'Pedir servicio' })
   return L.slice(0, 4)
 }

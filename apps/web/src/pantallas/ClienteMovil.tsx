@@ -58,7 +58,7 @@ export function ClienteMovil() {
             ...(lee ? [{ id: 'balance', nombre: 'De dónde a dónde', n: 'rayo' as const, aparte: bat, ve: <section className="bloque"><CeldaBalance /></section> }] : []),
             { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', aparte: lee, ve: <section aria-label="Tus equipos"><h2 className="titular m-t">Tus equipos</h2><CarruselEquipos /></section> },
             ...(lee ? [{ id: 'propia', nombre: 'Energía propia', n: 'escudo' as const, aparte: true, ve: <section className="bloque"><CeldaPropia /></section> },
-            { id: 'ahorro', nombre: 'Ahorro', n: 'hoja' as const, aparte: true, ve: <section className="bloque"><CeldaAhorro /></section> },
+            { id: 'ahorro', nombre: 'Ahorro', n: 'hoja' as const, aparte: true, ve: <section className="bloque"><CeldaAhorro /><Entra a="dinero" t="Ver tu ahorro" /></section> },
             { id: 'historia', nombre: 'Lo producido', n: 'calendario' as const, aparte: true, ve: <section className="bloque"><CeldaGeneracion /><CeldaCalor /></section> }] : []),
             ...(hayClima(s) ? [{ id: 'clima', nombre: 'Clima', n: 'nube' as const, aparte: lee, ve: <section className="bloque"><CeldaClima /><CeldaHoras /><Entra a="clima" t="Ver el clima" /></section> }] : []),
             ...(lee && s.tipo !== 'aislado' ? [{ id: 'calle', nombre: 'La calle', n: 'poste' as const, aparte: true, ve: <section className="bloque"><CeldaCalle /><Entra a="calle" t="Ver los cortes" /></section> }] : []),

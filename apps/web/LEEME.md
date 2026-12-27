@@ -246,4 +246,18 @@ en «Personalizar» y «Ordenar el inicio», y lo que cada uno guardó se respet
 
 Un aviso dice siempre su hora y lo que lleva: «Hoy, 9:40 am, lleva 1 h 56».
 
+## Ahorro y papeles del cliente
+
+`pantallas/cliente/Dinero.tsx` y `Papeles.tsx` reciben todo hecho de `datos/dinero.ts` y `datos/papeles.ts`. Lo que aún no está llega como `{ L, falta }`: aún llega,
+sin red, falló o no hay. Sin tarifa anotada no sale ningún peso: se pide, y mientras se ven los kWh. Pesos y dólares van cada uno con su total.
+Se ven sin señal, y no se manda nada: una respuesta o un cambio de día no pasan por la cola, porque el servidor compara con lo que se tenía delante.
+
+Una batería de respaldo (`usoBateria`) se anota en su ficha, junto a la reserva. Con eso, quieta y llena es «Lista», y la cifra que manda es cuánto dura «si se va la luz».
+
+En la ficticia: `?papel=cliente&ver=dinero|visitas|cotizaciones|facturas|garantias|documentos` y `caso=nuevo|sintarifa|sinpapeles|debe|respaldo`.
+
+```sh
+CLAVE=… node herramientas/recorrido-papeles.mjs http://127.0.0.1:8150 390   # ESCRIBE: acepta la cotización y contesta la visita. Una demo limpia cada vez
+```
+
 Lo que falta en la API está en `PENDIENTE.md`.

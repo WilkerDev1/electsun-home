@@ -1,3 +1,4 @@
+import type { Api } from '@electsun/contratos'
 import { caduca, cambiar, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { HAY, type Dia } from './modelo.ts'
 import { deTs } from '../fuentes/real/adaptar/tiempo.ts'
@@ -39,10 +40,25 @@ export function reservaDe(s: Sistema): { pct: number; supuesta: boolean } | null
 }
 /** Lo que dura la batería se calculó con una reserva que nadie anotó. */
 export const respaldoSupuesto = (s: Sistema): boolean => !!s.id && s.planta.bateriaKwh > 0 && fichaDe(s.id)?.sistema.situacion.reservaSupuesta === true
+/** Para qué se usa la batería: está para los apagones, o se carga y se gasta cada día. Nadie lo supone: nulo, no se sabe. */
+export type Uso = 'respaldo' | 'diario'
+export const usoDe = (s: Sistema): Uso | null => (s.id && s.planta.bateriaKwh > 0 ? fichaDe(s.id)?.sistema.usoBateria ?? null : null)
+/** Cuánto aguantaría la casa si se va la luz ahora, en horas, con lo que gasta un día normal. Nulo si no se sabe. */
+export function siSeVaLaLuz(s: Sistema): { horas: number; supuesto: boolean } | null {
+  const q = s.id && s.planta.bateriaKwh > 0 ? leer('bateria', { id: s.id, consulta: { periodo: 'dia' } }, 60_000)?.ahora.siSeVaLaLuz : undefined, h = q?.horas.valor
+  return h == null ? null : { horas: h, supuesto: !!q!.supuesto }
+}
+/** Lo mismo que `anotaReserva`, para qué se usa. */
+export function anotaUso(s: Sistema, uso: Uso | null, falla: (t: string) => void): () => void { const antes = usoDe(s); ponEnFicha(s, { usoBateria: uso }, (q) => { const { usoBateria: _, ...resto } = q; return uso ? { ...resto, usoBateria: uso } : resto }, falla); return () => { ponEnFicha(s, { usoBateria: antes }, (q) => { const { usoBateria: _, ...resto } = q; return antes ? { ...resto, usoBateria: antes } : resto }, falla) } }
+/** Se ve al momento; si el servidor no lo acepta, vuelve a como estaba y `falla` dice por qué. */
+function ponEnFicha(s: Sistema, entrada: Api.EditarSistema, f: (q: Api.FichaSistema['sistema']) => Api.FichaSistema['sistema'], falla: (t: string) => void) {
+  const atras = cambiar('fichaSistema', { id: s.id }, (q) => ({ ...q, sistema: f(q.sistema) }))
+  void mandar('editarSistema', { id: s.id, entrada }).then(() => { for (const r of ['fichaSistema', 'sistema', 'bateria'] as const) caduca(r, s.id); caduca('flota') }, (e: unknown) => { atras(); falla(e instanceof Error ? e.message : 'No se pudo guardar.') })
+}
 /** Se ve al momento; si el servidor no la acepta, vuelve a como estaba y `falla` dice por qué. Nulo la borra. Devuelve cómo dejarla igual que antes. */
 export function anotaReserva(s: Sistema, pct: number | null, falla: (t: string) => void): () => void {
   const antes = fichaDe(s.id)?.sistema.reservaPct ?? null
-  const pon = (v: number | null) => { const atras = cambiar('fichaSistema', { id: s.id }, (f) => ({ ...f, sistema: { ...f.sistema, reservaPct: v } })); void mandar('editarSistema', { id: s.id, entrada: { reservaPct: v } }).then(() => { for (const r of ['fichaSistema', 'sistema', 'bateria'] as const) caduca(r, s.id); caduca('flota') }, (e: unknown) => { atras(); falla(e instanceof Error ? e.message : 'No se pudo guardar.') }) }
+  const pon = (v: number | null) => ponEnFicha(s, { reservaPct: v }, (q) => ({ ...q, reservaPct: v }), falla)
   pon(pct); return () => pon(antes)
 }
 

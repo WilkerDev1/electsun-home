@@ -9,8 +9,7 @@
 .tj .con-foto .bat-c { flex: 1; min-height: 0; } .tj .con-foto .bat-foto { position: relative; min-height: 0; } .tj .con-foto .bat-g { margin-top: 0; }
 /* Equipos, Ahorro y los papeles: las piezas que salieron del inicio, en su sitio. */
 .cp { position: relative; display: grid; gap: 12px; align-items: start; } .cp-dos { grid-template-columns: minmax(0, 1fr) 400px; } .cp-lado { display: grid; gap: 12px; } .cp .tabla-c { overflow: hidden; }
-.cp-papeles { max-width: 1080px; } .cp .tabla tbody tr:not([tabindex]) { cursor: default; } .cp-nada { min-height: 220px; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-.pp-l { gap: 2px; padding: 8px; } .pp-l > div { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 10px; } .pp-l > div > svg { flex: none; } .pp-l b, .pp-l small { display: block; } .pp-l .crece { min-width: 0; } .pp-l .crece b { font: 600 15px/20px 'Electsun Sans'; } .pp-l small { font: 500 13px/18px 'Electsun Sans'; color: var(--tinta2); } .pp-d { display: grid; justify-items: end; gap: 4px; }
+.cp .tabla tbody tr:not([tabindex]) { cursor: default; }
 .pide-q { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .pide-q button { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; border-radius: 18px; background: var(--celda2); font: 600 14.5px/19px 'Electsun Sans'; text-align: left; } .pide-q button[aria-checked=true] { background: var(--primario); color: var(--sobrePrimario); } .cl-c textarea.vi-in { min-height: 104px; padding-block: 12px; resize: vertical; }
 .movil .semana .mini > * { display: block; text-align: center; }
 .sc.sc-libre { display: block; height: auto; min-height: 0; }

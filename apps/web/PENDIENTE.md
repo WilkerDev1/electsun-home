@@ -33,7 +33,18 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 
 ## Para la API: el inicio del cliente
 
-- **Responder una cotización** desde la app y **abrir** una factura o un documento: sin pantalla todavía. La lista los enseña, sin botón.
+- **Los papeles** (`pantallas/cliente/Papeles.tsx`, `Dinero.tsx`; `datos/papeles.ts`, `dinero.ts`) están conectados. Lo que la API no da:
+
+  | Dato | Mientras no esté |
+  | --- | --- |
+  | kWh propios desde el primer día | Salen de los pesos entre la tarifa, con «≈»; sin tarifa, los de 12 meses. El CO₂ de siempre sale de ahí |
+  | Lo que se cargó de la calle a la batería, aparte del ahorro | `ahorro` cuenta esa energía como propia al salir de la batería: sale más de lo real |
+  | Garantía de la mano de obra | No sale |
+  | Cuánto duró de verdad cada visita, y cuántas averías quedaron, en la lista `/visitas` | Se sabe al abrir el informe |
+  | Una cotización aceptada no deja nada en `/visitas` hasta que la oficina le pone día | La cotización dice «Falta poner el día» |
+  | A qué cuenta se transfiere, y un sitio para subir el comprobante | Se pide y se manda por WhatsApp; sin número de la empresa, va como solicitud y «Preguntar» no sale |
+
+- **En escritorio, la cotización que se enseña al lado de la lista cuenta como vista**: la primera se abre sola.
 - **«De dónde y adónde»** sale de `repartoEnergia`. Lo que nadie midió va aparte y rayado, «Sin saber», y la planta eléctrica, si el equipo la mide, con lo suyo.
   Si el servidor da la autonomía por no sabida (`motivo: 'sin_origen'`), «sin la calle» queda en «—».
 - **«La calle, 7 días»** pinta las horas que dice el servidor y dice de cuántas sale. En los de solo inyección la noche no se juzga.
@@ -52,16 +63,9 @@ resolver.
 de la oficina. Para cerrarlo: que `PUT /visitas/:id` acepte cómo se veía (día, lo dicho y si confirmó, como `soltar` con `dia`) y conteste 409, y que
 `POST /sistemas/:id/visitas` acepte un `clienteId` para no crearla dos veces. No se ha probado con un teléfono de verdad sin red.
 
-**Al cliente, la API le manda de más** de una visita cerrada (`pantallas/cerrada/Cerrada.tsx` enseña lo que llega, sin filtrar): todas las respuestas
-salvo las `:nota`, también las que son de puertas adentro («Otros trabajos», «Cliente informado», lo que reportó, los códigos de falla), y los hallazgos
-descartados, sin el motivo. Además no le llega `llevar`, así que una pieza fuera de las comunes le sale con su identificador en vez de su nombre.
-
 **Dos pestañas a la vez** se turnan con `navigator.locks`, que solo existe con https. Sin él se escribe igual, y repetir un envío no duplica nada.
 
 **Validar** (`pantallas/admin/Validar.tsx`) no deja cambiar la salud propuesta: la API pide un motivo y falta dónde escribirlo.
-
-**`POST /cotizaciones/:id/vista`** se llama al abrir una cotización en la app del cliente, que aún no tiene esa pantalla. Mientras, la oficina ve
-«Entregada» pero nunca «Vista».
 
 **Para el corte**, cuando un técnico lo revise:
 
@@ -97,8 +101,8 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
   borrador, reenviar una vencida, anotar lo que contestó quien no tiene sistema y pasar la cotización al que se le dé de alta. Cotizar un hallazgo concreto
   (`POST /hallazgos/:id/cotizacion`) aún no tiene pantalla.
 - **Una visita ya cerrada** (`pantallas/cerrada/Cerrada.tsx`, `datos/cerrada.ts`): el informe, lo que quedó, las notas, las fotos con sus marcas y lo
-  anotado paso a paso; desde el historial y los documentos del sistema, la ficha del cliente, la agenda, «Visitas e informes» del cliente y la pantalla
-  de enviada. Falta cotizar desde ahí una avería abierta, y la demostración no guarda visitas cerradas.
+  anotado paso a paso; desde el historial y los documentos del sistema, la ficha del cliente, la agenda y la pantalla de enviada. El cliente ve en
+  «Visitas e informes» solo el informe (`informeCliente`), sin lo que es de puertas adentro. Falta cotizar desde ahí una avería abierta, y la demostración no guarda visitas cerradas.
 - **Agenda de la oficina** (`pantallas/admin/Agenda.tsx`, `AgendaLado.tsx`, `datos/semana.ts`): la semana de todos, por agendar y por decidir. Cada casilla lleva sus visitas en
 - **Alta de un sistema** (`pantallas/alta/`, `datos/alta.ts`, `alta.css`): de quién es, cómo es, dónde queda, qué lleva y quién lo atiende, y `POST /sistemas`. Falta crearlo **sobre el dibujo** (el taller, que está haciendo el diseñador): los strings, la serie, la placa, el servicio de la calle y la pinza se anotan después en la ficha. También falta el alta del técnico en la casa, un solo modelo por clase de equipo (el segundo se añade en la ficha) y los enlaces cortos de Google Maps, que no traen el punto: hace falta que la API los abra.
   orden, no a escala de horas. En el teléfono y en tableta se mueve desde la ficha; arrastrar es solo con ratón. Falta pantalla para de dónde sale cada técnico y su horario
@@ -123,14 +127,15 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **Falta dibujar**
 
-- **Del cliente**: las páginas Equipos, Garantías, Ahorro, Visitas e informes, Cotizaciones, Facturas y Documentos (`pantallas/cliente/Paginas.tsx`) y
-  «Pedir servicio» están hechas aquí con piezas del sistema. Faltan los papeles por dentro (una visita, una cotización con su respuesta, una factura).
+- **Del cliente**: Equipos (`pantallas/cliente/Paginas.tsx`) y «Pedir servicio» están hechas aquí con piezas del sistema. En los papeles, también lo está
+  «Falta poner el día» de una cotización aceptada.
+- **Para qué se usa la batería** (respaldo o cada día, en su ficha, junto a la reserva) y las horas sin luz de la semana en la tarjeta del cliente: hechos aquí.
 - **«Vincular un Link»** (`pantallas/vincular/`): hecha con las piezas de «Dar acceso», la visita y la puesta en marcha.
 - **«De dónde y adónde»**: una cifra de cinco dígitos (el año) se salía de su caja en el prototipo. Aquí baja a 15 px y la caja gana 8. Lo que no se sabe
   de dónde salió solo sale si pasa del 0.5 %.
 - **Clima sin margen de error todavía** (casa recién conectada): la curva del techo se salía de la gráfica en el prototipo, porque la escala solo miraba el margen.
 - **Los avisos de hoy en Análisis** que se pisan bajan un renglón, y dicen su hora y lo que duraron. Hecho aquí.
-- **Avisos** del cliente y **anotar la tarifa o el costo** (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
+- **Avisos** del cliente (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
 - «Ver consejos» en un apagón: el prototipo solo enseña un aviso. En la app el botón no sale.
 - **La reserva de la batería** (`Bateria.tsx`): fila en su ficha, con «Anotar» o «Cambiar», y una hoja con las más comunes y otra cifra. Hecha aquí
   con piezas del sistema.

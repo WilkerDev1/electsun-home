@@ -24,7 +24,7 @@ export const irradianciaLimpia = (hora: number, dia = 12) => { const a = sol(hor
 export const azar = (s: number) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 export const ruido = (x: number, s = 0) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return azar(i + s * 57) * (1 - k) + azar(i + 1 + s * 57) * k }
 
-export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number; /** Lo que la batería guarda en un apagón, en %. Sale del ajuste del inversor o de quien instaló. Sin dato no se supone. */ reserva?: number }
+export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number; /** Lo que la batería guarda en un apagón, en %. Sale del ajuste del inversor o de quien instaló. Sin dato no se supone. */ reserva?: number; /** La batería solo entra cuando se va la luz. */ respaldo?: boolean }
 export interface Dia { pv: (number | null)[]; casa: (number | null)[]; bateria: (number | null)[]; calle: (number | null)[]; soc: (number | null)[]; esperado: number[]; margen: number[]; sinLuz: boolean[]; /** Con luz en la calle y el inversor suelto de ella. Falta si no pasó. */ suelto?: boolean[] }
 export interface Apagon { dia: number; desde: number; hasta: number; /** Hay luz, pero el inversor se soltó de ella: ni compra ni entrega. No es un corte. */ suelto?: boolean }
 
@@ -48,7 +48,7 @@ export const claridad = (p: Planta, h: number, dia: number) => {
 /** `previsto`: hora desde la que ya no hay medida y el día sigue con lo esperado, con su batería y su calle. */
 export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: number; socInicial?: number; previsto?: number } = {}): Dia {
   const r: Dia = { pv: [], casa: [], bateria: [], calle: [], soc: [], esperado: [], margen: [], sinLuz: [] }
-  let soc = o.socInicial ?? 0.42
+  let soc = p.respaldo ? 1 : o.socInicial ?? 0.42
   const dt = PASO / 60, tope = p.inversorKw * 0.55
   for (let i = 0; i < N; i++) {
     const h = horaDe(i), g = irradianciaLimpia(h, d) / 1000
@@ -61,7 +61,7 @@ export function dia(p: Planta, d = 12, o: { apagones?: Apagon[]; sinSeries?: num
     let bat = 0, calle = 0
     if (p.bateriaKwh) {
       const sobra = pv - casa / ETA
-      if (sobra > 0) { bat = -Math.min(sobra, tope, ((1 - soc) * p.bateriaKwh) / dt) } else { const piso = hayRed ? 0.2 : (p.reserva ?? 8) / 100; bat = Math.min(-sobra, hayRed ? tope : p.inversorKw, Math.max(0, ((soc - piso) * p.bateriaKwh) / dt)) }
+      if (sobra > 0) { bat = -Math.min(sobra, tope, ((1 - soc) * p.bateriaKwh) / dt) } else { const piso = hayRed ? (p.respaldo ? 1 : 0.2) : (p.reserva ?? 8) / 100; bat = Math.min(-sobra, hayRed ? tope : p.inversorKw, Math.max(0, ((soc - piso) * p.bateriaKwh) / dt)) }
       soc -= (bat * dt * (bat < 0 ? 0.97 : 1.03)) / p.bateriaKwh
     }
     // Sin calle, lo que sobra no se saca del techo; y si no alcanza, la casa recibe lo que hay.

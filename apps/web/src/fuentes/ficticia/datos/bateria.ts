@@ -1,7 +1,7 @@
 /** El gemelo ficticio de `src/datos/bateria.ts`. No llega por parche: es nuestro. */
 import type { Barra, Bateria } from '../../../datos/bateria.ts'
 import { en, type Dia } from './modelo.ts'
-import { autonomia, type Sistema } from './sistemas.ts'
+import { autonomia, hoyDe, type Sistema } from './sistemas.ts'
 
 const hastaFinal = (kw: number, kwh: number, h: number, que: 'llena' | 'minimo') => { const falta = kwh / kw; return falta > 0.02 && falta < 48 ? { que, falta, a: (h + falta) % 24 } : null }
 const barraTension = (corte: number | null, tope: number | null): Barra | undefined => (corte === null || tope === null ? undefined : { a: corte - (tope - corte) * 0.15, b: tope + (tope - corte) * 0.15, bueno: [corte, tope] })
@@ -14,3 +14,6 @@ export const enMarcha = (s: Sistema) => s.ciclos * 24
 export const reservaDe = (s: Sistema): { pct: number; supuesta: boolean } | null => (s.planta.bateriaKwh > 0 ? { pct: s.planta.reserva ?? 10, supuesta: s.planta.reserva === undefined } : null)
 export const respaldoSupuesto = (_s: Sistema): boolean => false
 export const anotaReserva = (_s: Sistema, _pct: number | null, _falla: (t: string) => void) => () => {}
+export const usoDe = (s: Sistema): 'respaldo' | 'diario' | null => (s.planta.bateriaKwh > 0 ? s.usoBateria ?? null : null)
+export const siSeVaLaLuz = (s: Sistema): { horas: number; supuesto: boolean } | null => (s.usoBateria === 'respaldo' ? { horas: autonomia(s, hoyDe(s, 'normal', 11.6), 11.6) ?? 0, supuesto: false } : null)
+export const anotaUso = (s: Sistema, uso: 'respaldo' | 'diario' | null, _falla: (t: string) => void) => { const era = s.usoBateria; s.usoBateria = uso ?? undefined; return () => { s.usoBateria = era } }
